@@ -2811,26 +2811,26 @@ class PosedActor:
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
-            raw = cells.pool_features(pool, text, feed=feed).tolist()
+
+            def read(p, text=text, feed=feed):  # the one feed into Q's features (G10 R-FEED)
+                return cells.pool_features(p, text, feed=feed).tolist()
+
+            raw = read(pool)
             features = self.reader.lines(raw) if self.reader.ticks == 1 else None
         if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
-            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, text, feed)])
+            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, read)])
         return features, ranks, crossing
 
-    def _scratch_ticks(self, pool, text, feed):
-        """Order code r1 (lenses C+D): ticks 2..K of the last turn, read on a scratch COPY of the fork
-        driven by the same input and feed; the fork itself advances exactly as for any reader."""
-        from snn_data_lake.instruments import g5_readout_cells as cells
-
+    def _scratch_ticks(self, pool, read):
+        """Order code r1 (lenses C+D): ticks 2..K of the last turn, `read` (the last turn's own
+        pool read, same input and feed) on a scratch COPY of the fork; the fork itself advances
+        exactly as for any reader."""
         _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
         scratch = copy.deepcopy(pool)
         _need(
             scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"
         )
-        return [
-            cells.pool_features(scratch, text, feed=feed).tolist()
-            for _ in range(self.reader.ticks - 1)
-        ]
+        return [read(scratch) for _ in range(self.reader.ticks - 1)]
 
     def _unit_credit(self, value, ranks, tau, afferents):
         """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn

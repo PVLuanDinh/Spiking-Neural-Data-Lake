@@ -45,3 +45,10 @@ C8 no-rerun rule; C9 epoch 60 kept; D N3 explicit class map; D N4 docstring; D N
 Dated line 2026-12-15 ~04:06Z (before any row): seeds 50460-50467 (n = 8), SEEDS.md line 163, claimed by the
 coordinator ("T131 order code K=4, event.v2/ticks4, second attempt, PR 93 060e98acc"). Src at run time equals the
 pin 1b654637b (commits after it touch docs only). Run in the cloud, 3 jobs at a time, rows to run-50460/.
+
+Dated line 2026-12-15 ~05:20Z (after the counted run; src changes, behaviour unchanged): precheck folds at the next
+commit change src after the pin 1b654637b: _turn_features keeps ONE pool_features site (G10 R-FEED; the scratch
+ticks call the last turn's own `read`), READER_CODE_LIVE also refuses a saved marked carrier at boot (a gap: a
+carrier restored on the live home without refusal), and census/pin rows. Equivalence: 50460 ii.xor rule and
+rule-shuf re-run at the new src give rows byte-identical to run-50460/rows.jsonl (10/10). The counted record stands
+at 1b654637b; the release carries to the new head by this equivalence line.
