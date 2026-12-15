@@ -111,3 +111,13 @@ r1 -> r2 (A: reservoir control was a capacity test -> closed-form + teach with F
 bound on a fixed draw, validity scope, stale text removed, total planted map; B: hunk sha -> getsource sha, 2000
 pass cap via the module global, map domain, R7 tuple for red (h), partition file named). Q1: proceed now. Q2: 3 of 4.
 Q3: percept arm has a level pass used as a validity check, not credit.
+
+## 8. Dated re-pin 2026-12-15 ~22:15Z: grid interface 9688ff7 (N-2 grounding landed)
+
+Supersedes section 1's pin: grid branch head 9688ff7 (PR 108), `readout/grid_answer.py` blob 256e3e5; the
+`Brain.answer_grid_task` hunk changed only its docstring (its getsource sha is re-recorded by R3). What changed: the
+per-cell carrier reset is grounded on scan-order invariance (grid red R11), the recolour pilot chooses nothing, the
+pilot is committed (`evidence/grid-io-pilot-1215/`), every interface value's source is in grid-io-DESIGN section 10,
+`arc_score --engine` refuses the evaluation split without a `--prereg` file. So the "chosen on a toy grid pilot
+(disclosed)" label in section 1 is RETIRED. Every result now carries `demo_solved` (bool) beside `passes`; R3 reports
+it instead of "cap reached, solved unknown".
