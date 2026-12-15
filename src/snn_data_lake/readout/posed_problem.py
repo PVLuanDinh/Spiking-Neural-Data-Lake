@@ -92,7 +92,8 @@ RANK_RULE = "rank_code v1"
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
-READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2}
+READER_CODE_TICKS4 = "event.v2/ticks4"
+READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2, READER_CODE_TICKS4: 4}
 
 
 def _reader_learner(labels, seed, code):
@@ -102,9 +103,11 @@ def _reader_learner(labels, seed, code):
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
     _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
-    from snn_data_lake.readout.event_code import EventCodeLearner, TickCodeLearner
+    from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
 
-    cls = EventCodeLearner if code == READER_CODE_EVENT else TickCodeLearner
+    cls = {READER_CODE_EVENT: EventCodeLearner, READER_CODE_TICKS: TickCodeLearner}.get(
+        code, Tick4CodeLearner
+    )
     return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
 
 
