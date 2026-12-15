@@ -303,7 +303,8 @@ scaffold cannot fix it.
 - What this costs:
   - G3's taught path (`pose_taught`) grows plain canonical problems only, so a composite D2 population needs a
     construction or driver that does not exist yet;
-  - the S0C1 / c1d cell narrows again, to "the return path on a composite actor whose parts are c1d-grown";
+  - the S0C1 / c1d cell narrows again, to "the return path on a composite c1d actor whose parts are ii.xor and ii.twin,
+    grown by G3" (see section 7; ii.twin has no held-out split, which is harmless for a part and disclosed);
   - the 9520-9543 block stays unspent until that design is reviewed.
 - The alternative, plain actors with the return rows excluded, is recorded but not recommended. Under it PD-R4 can only
   read NOT APPLICABLE.
@@ -361,6 +362,74 @@ cross-actor form, on c1d.
 **Still owed after r0:** the posed-channel positive control (11526-11533) on the composite, which `delivered` now makes
 buildable; the counted D2 amendment, which freezes m, the floor, the population clause, the cross-actor narrowing
 and the D.4 cell change; and the cost per seed, measured on the dev seed.
+
+## 7a. Composite driver r1: the readers' rulings (2026-12-15, two reviewer subagents at c12776f9)
+
+**Q1 is SETTLED: composite actors only.** Both readers recommend it, and it is adopted under the Dec 11 rule. On plain
+actors (d2) is recorded as NOT APPLICABLE ("no in-event causal pre"), which is not a NOT MET. Reading plain actors with
+the return rows excluded would guarantee no answer.
+
+**Section 7 r0: CONFIRM WITH CHANGES from both readers.** r1 below supersedes r0 wherever they differ.
+
+Reader B's probes (throwaway homes, seeds 9901-9903, non-port Brain) found:
+- D-a builds. pose_taught grew ii.xor and ii.twin (45 units each, UNSOLVED at 1 epoch), and then a composite out_v1 c1d
+  bound on the same Brain with no fault and taught through `part_turns`.
+- The door fills `delivered` from the parts' answers; a caller cannot supply it.
+- Q learns only from a NONZERO start. With keyed weights at 0 nothing moves (no out means no role means no credit).
+  At 0.3 over 40 teaches, |dw| = 0.053 and out = 0.12. With `return_neutered` set on a teach, |dw| = 0.
+
+**r1 arms on Q. The posed re-attempt is the ONLY channel.**
+- A composite is never published to chat (PUBLISH_COMPOSITE_REFUSED), so D.6's "next answer" leg is NOT APPLICABLE on
+  Q.
+- **INTACT.** Q as taught.
+- **NEUTER.** Q's keyed return weights are zeroed on a rolled-back copy for the read. This is instrument-side, with no
+  schema change. `return_neutered` cannot neuter delivered packets on a read (`grown_code.py:514-533`).
+- **RESET.** Q's keyed weights are restored to their pinned bind values w0. This separates the TAUGHT return from the
+  constructed wiring: a MET needs INTACT to differ from RESET as well as from NEUTER.
+- **TSHUF, named "answer-shuffled delivery".** The parts' `part_turns` episodes are circularly shifted across Q's
+  events by floor(n/2). It permutes WHICH answer is delivered, at the fixed pinned offsets (2, 2). It is not a timing
+  shift, because a composite refuses other offsets. The amendment must say that D.6's time-shuffle has no timing form
+  on a composite.
+- **LATE is dropped.** The pinned offsets refuse it.
+
+**Pinned before 9520 runs (frozen in the counted D2 amendment):**
+- w0;
+- m_out (the tests' 0.05 is a fixture value);
+- the parts' teach epochs;
+- the effect-materiality m 0.10, and the 1e-6 floors of materiality and of the gate.
+
+**Q's unit form.** Q's units are BORN through the admission door with a birth row (origin "born", as the test's `_bind`
+path does), with unit ids that do not collide with the parts' ids. `strict_targets` therefore passes on c1d's labelled
+units. G10's constructed form, which has no birth row, is not used.
+
+**Narrowing, verbatim in the amendment.** "A MET credits connection 6 only in CROSS-ACTOR form: the parts' (ii.xor,
+ii.twin, grown by G3) delivered answers on a composite c1d actor's born-constructed units, read on the posed re-attempt.
+It credits nothing for an actor's own readout feeding back to its own grown units, nothing for S0C1 and nothing for
+D1's tuning cell."
+
+The section 4 population clause ("GROWN by G3's loop, not a constructed one") is REPLACED for Q's units by this form. A
+counted MET differs from PD-P2 in two ways: it needs INTACT to differ from RESET (a TAUGHT return, measured against
+its own bind values), and the parts are grown.
+
+**Seeds.**
+- The dev gate runs on exactly 9520, for the parts and for Q.
+- It runs only after the board claim (SEEDS.md line 159, per the coordinator) and G3's dated naming line.
+- 9520 is SPENT by the gate and never counts. A failed gate is reported and never re-rolled. A re-gate after an
+  amendment uses 9521 onward.
+- The confirmatory seeds 9528-9535 stay clean.
+
+**Gate (r1).** All of these must hold:
+- Q's keyed weights move past 1e-6 from w0;
+- out is above 0 on some unit;
+- TSHUF is material by the effect rule;
+- INTACT is not equal to NEUTER, and INTACT is not equal to RESET, on the posed re-attempt.
+
+If any fails, STOP and amend.
+
+**Still owed:**
+- the planted TSHUF case (11488-11495);
+- the posed-channel control (11526-11533), now buildable on a composite;
+- D-b (Q's units grown by a composite growth path).
 
 ## 5a. Review record
 
