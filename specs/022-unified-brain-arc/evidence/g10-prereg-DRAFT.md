@@ -2202,19 +2202,29 @@ REFUSED).
 **N38.5 2b's dated line (2026-12-15; pointer added in 2b).** The posed reader is a SECOND read site of
 `readout.learning_rate`, following 2b's mechanism: it reads the harness rate through the door's stamp, else keeps
 its constructor's rate, and is byte-identical with no harness rate set (G3 F10), with its own red (R0). The static
-rate red's site list gains `posed_problem.py` pinned to one site, `PosedActor.__init__` under `reader_lr` (G3's
-test change, labelled pending this line, is adopted by it). Two of 2b's sentences gain dated exceptions: "never
+rate red's site list gains `posed_problem.py` pinned to one site: one helper under `reader_lr`, with two callers
+(G3's build 7b5b31280; its two callers named at that commit). G3's test change, labelled pending this line, is
+adopted by it. Two of 2b's sentences gain dated exceptions: "never
 saved": the FIELD is still never saved, but the bound rate is journaled with each posed bind factory and restored
 (READER_LR_RESTORE refuses disagreement); `m_r`, which depends on the rate, is pinned at bind (built). "Nothing
 adapts a label neuron's rate at runtime": a posed reader's neurons are set once, at bind, and never re-rated.
 `examinee_reader_lr` is a receipt field, not brain state.
 
 **N38.6 The menu on `cap4d` (fact (iv)).** A `cap4d` sitting carries only `readout.learning_rate` and the
-`selfbuild.*` chooser values; any other refuses at bind (`SETTING_UNREACHED`), recorded as an N37.7 fault (G10 red
-owed with the flip).
+`selfbuild.*` chooser values; any other refuses at bind (`SETTING_UNREACHED`), recorded as an N37.7 fault. G10's
+own check runs in `_sit` BEFORE the examinee starts (`check_cap4d_menu`, PR 100 6794e25fe), so a sitting that binds
+nothing under an off-menu setting is refused too (G3 ruling condition (d)); it also refuses a rate that is not a
+float, since the posed door turns a bool into a float (G3 ruling LOW).
 
-**N38.7 N37.8 gains.** `T6B_SHOWN` also waits on: G3's N37.0 path BUILT and confirmed, its build commit recorded
-here, facts (iii)-(v) re-checked at that commit; a ruling by A and B, at that commit, that the path (door stamp,
+**N38.6a Carried actors (G3 ruling condition (c)).** A carried posed actor bound at an older rate, or bound before
+the boot adopted its settings, VOIDs the seed by design (its bound rate disagrees with the rate in force: the door
+refuses a re-pose at another rate, G3 F6, and the N38.4 witness refuses the receipt). So carried `cap4d` sittings
+cannot run after a rate change; G10's sittings bind fresh ids on fresh copies (N37.7), and a VOID from a carried
+actor is a fault, counted, never rerun.
+
+**N38.7 N37.8 gains.** `T6B_SHOWN` also waits on: G3's N37.0 path BUILT and confirmed (reds 3f93a2c8e, build
+7b5b31280, record 80c01aa27, branch g3-lmn-build; A and B ruled it meets N37.0 WITH CONDITIONS, (c) and (d) folded
+here as N38.6a and N38.6), its build commit recorded here, facts (iii)-(v) re-checked at that commit; a ruling by A and B, at that commit, that the path (door stamp,
 `bound_m_r`, READER_LR_RESTORE, one-way per actor) meets N37.0 and the `m_r` reconciliation; N38.4's witness at its
 commit; after the flip and before any seed, an end-to-end `_sit` red on a `cap4d` id for a missing and for a wrong
 witness, and the N38.6 red. For the run-2 line (not the flip): N38.3 steps (1)-(4).
