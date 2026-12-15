@@ -602,6 +602,29 @@ A seed takes about 12 s.
 SEEDS.md:158`. The mode is refused unless it gets the whole block, a clean tree at a known HEAD, and the go and board
 references. The records are fsynced per seed, and the read is refused if the live lake changed.
 
+
+## 7f. Reads of 7e (2026-12-15, two fresh reviewer subagents at c1d34ffe): both CONFIRM WITH CHANGES
+
+**Code lens.** The control's answers come from the keyed return. NEUTER really silences the units, and `--planted`
+behaves as before. Mutations were caught except for three, which are now covered by reds at 3e0408c4:
+- `--posed-control` mapped to the PD-P2 block;
+- `read_pc` with `any` in place of `all`;
+- main's printed read swapped.
+
+Further folds: the mode is recorded in the header and payload, a mode flag must be the FIRST argument, an empty range
+is refused, and a close fault never replaces a built record. The refusal text names "PD-P2 planted" again.
+
+**Plan lens.** The control is adequate for design 5.2. Clause 2 (TSHUF follows the shifted labels) is the one that
+separates a return from a correct answer. PC_OUT 4.0 is acceptable as disclosed pre-data tuning. Folds:
+- NOT MET halts counted posed-channel D2;
+- the omitted RESET arm is registered, not silent;
+- the neuter-flip count and the shift share are reported;
+- a reader change voids the reach.
+
+The plan lens's amendment text is appended to the frozen plan as D2-PC (code sha pinned at 3e0408c4). The docstrings
+now cite 7e. The board line (SEEDS.md 158) is not in this worktree; its run's board ref must be verified on the
+board.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

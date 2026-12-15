@@ -2515,3 +2515,70 @@ references, so surviving lines are tied to the code even if the payload is never
 - every seed's record.
 
 The read happens once, after all 8 seeds.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-PC): the posed-channel positive control, block 11526-11533, its MET rule frozen
+
+**Status.** This amendment is pre-data: no seed of 11526-11533 has run. Two fresh reviewer subagents read the design
+and built code at c1d34ffe (plan lens and code lens). Both returned CONFIRM WITH CHANGES, and their changes are folded
+at 3e0408c4. The text below is the plan lens's draft with the fold's sha filled in.
+- Design: `g5-d2-DESIGN-DRAFT-1214.md`, sections 7d-7f.
+- Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 3e0408c4, file sha256 (LF-normalised)
+  89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f. The record's `code_sha256` must equal it, so the
+  block runs only from a tree whose copy of that file hashes to this value.
+- AMD-5 applies.
+- PD-P2 still runs only from 6b722b36, as D2-PD-P2 pins it (it has already run).
+
+**PC.1 Construction.** Each seed runs on a private throwaway Brain, isolated as in P2.5.
+- **The parts.** ii.xor and ii.twin are CONSTRUCTED, with one silent unit each. Their answers are never read.
+- **Q (c1d).** Q has one CONSTRUCTED unit per label. Each unit's out is one-hot at PC_OUT = 4.0 (the canonical out
+  band). Each keyed `part:label` is attached to its label's unit at PC_W = 1.0. There is no teaching.
+- **Delivery.** Both parts are delivered each event's probe label (the oracle).
+- **Arms.** Cold held reads with learning off, rolled back:
+  - INTACT;
+  - NEUTER, with the keyed weights at 0;
+  - TSHUF, with the delivered labels circularly shifted by n//2.
+
+  There is no RESET arm, because no learned state exists to reset. There is likewise no "return learned" clause of
+  PD-P2's kind.
+
+**PC.2 MET rule (frozen; `pc_met_rule`).** A seed is MET iff all four hold:
+- INTACT equals the delivered labels at every event;
+- TSHUF equals the shifted labels at every event;
+- TSHUF ≠ INTACT;
+- NEUTER ≠ INTACT.
+
+The block is MET iff 8/8 seeds are MET. There is no majority rule. A seed that cannot be built, or raises, is NOT MET
+with its reason; no seed is dropped, replaced or re-rolled.
+
+Reported, not ruled on:
+- per-arm accuracy;
+- the count of events where NEUTER differs from INTACT. Clause 4 needs only one; a partial neuter would pass it, which
+  is accepted for a positive control;
+- the share of events where the shifted label differs from the delivered one. A degenerate sequence fails safe
+  through clause 3.
+
+**PC.3 Claim limit.** A MET shows only this: the instrument, under the posed reader at this code, sees a cross-actor
+return on Q's posed re-attempt, on a constructed population with planted part answers, at the maximum out band.
+- It measures Q reading the delivered answers, not the parts answering.
+- It credits nothing to D.6, PD-R4 or connection 6.
+- The record carries AMD-5's instrument limit.
+
+Disclosed:
+- **Pre-data tuning on fixture seeds 261100-261107.** At PC_OUT 1.0, fixture 261102 failed (the reader's own margin
+  beat the planted unit). At 4.0, all 8 were MET.
+- **A posed-reader change voids this reach** for any counted D2 read until the control is re-run on a freshly
+  registered block.
+
+**PC.4 What NOT MET means.** NOT MET halts every counted posed-channel D2 read, PD-R4 included. They stay NOT READABLE
+until a dated amendment names the cause. It is no red on connection 6. P4d applies: only this instrument's code is
+reverted or rebuilt. There is no reserve block and no re-run; the 8 seeds are spent on either outcome.
+
+**PC.5 Run.** Run from a clean worktree at the pushed head that carries this amendment, with a scratch NORD_HOME and
+SNDL_LIVE_HOME_GUARD=1:
+
+`python -m snn_data_lake.instruments.g5_part_d2 --posed-control 11526 11533 --out OUT/g5-d2-pc.json --lead-go --go-ref <GO> --board-ref SEEDS.md:158`
+
+- The seeds are 11526-11533. The board claim was relayed by the coordinator as SEEDS.md line 158 (P2.2). The run's
+  board ref must name the line as verified on the board.
+- The record follows P2.6. If the live lake changed, the records are kept and the read is refused.
+- The read happens once, after all 8 seeds.
