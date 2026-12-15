@@ -43,3 +43,23 @@ Every seed passes checks 1-8 and its null arm (exercised, neither signature). Lo
 First 8/8 epoch 8, 28, 2, 13, 23, 19, 16, 15 of 30: seed 9979 settles at epoch 28, so the 240-teach margin is
 thin (disclosed; red 3's check 4 asks only the last 2 epochs).
 Label: "role planted (NOT_AND), vote learned, out step tuned"; planted parts; a red, not a counted run.
+
+## Sign-off folds (dated 2026-12-15, after JUDGE; lenses A and B SIGNED WITH FOLDS)
+
+- **Screen table** `screen.jsonl` (23 rows, learner-free, labels only) added AFTER JUDGE; the design asked for it before
+  TUNE. Only the seed lists were committed before TUNE. The screen is a fixed function of the labels and the
+  lenses reproduced it independently (skips 9972, 9975, 9981, 9982, 9985), so no seed choice was open.
+- **"Run once"** is shown, not proven: one commit, 16 records, no duplicate keys, all at head 01081bb4b. The driver
+  skips keys already in a file, so a discarded earlier file would leave no trace; none existed. Future drivers record
+  a dirty-tree flag.
+- **As implemented.** Check 8 is read at the answer level (INTACT answers GREET on the non-GG pairs), not as a
+  term-level out-vs-prior comparison. The erosion deposit is the constant 0.026776 x out step, checked against the
+  largest observed lead change (it matched on all 120 records).
+- **Known risk for the counted run (not a re-pick).** Across 19 seeds at x2-b0.3 the first 8/8 epoch ranged 2-28
+  of 30 (9979: 28). A fresh 8-seed run may have a seed that has not settled by 240 teaches (lens B's rough guess:
+  about 30%). At 320 the TUNE runs were the 240 runs plus 10 more all-right epochs, but 320 was never judged; the
+  pin is 240 by the rule. Any move to 320 needs its own dated line, lens confirmation and a "chosen after JUDGE" label.
+- **Before G5's pin line.** The out_step pin is in G5's own `_bind_q` (PR 95 bc9e8b2d), with a red that its bind
+  equals this driver's record on an exposed PRE point; the pin names m_out 0.05 and the reader step; module
+  defaults move to w0 0.35 and 240 teaches; the `label_1a` exception line (posed-reader-rule-DESIGN-1207 sec 16,
+  PR 99 branch) is confirmed by lenses A and B first.
