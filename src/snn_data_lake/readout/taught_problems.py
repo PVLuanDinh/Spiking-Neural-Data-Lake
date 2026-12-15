@@ -324,7 +324,10 @@ def capacity_table_digest():
 def growth_refusal(pid):
     """None if `pid` may be posed for growth, else why not: a registered problem, or a generated id of an (l)
     family that is served in the committed table, scoreable (CAP_IN_SET, G2's own line), and whose family's
-    C16g PASS names this table's digest."""
+    C16g PASS names this table's digest. An id is a plain `str` (no subclass: its `__eq__`/`__hash__` would
+    answer the membership tests)."""
+    if type(pid) is not str:
+        return f"a problem id is a plain str, got {type(pid).__name__}"
     if pid in PROBLEMS:
         return None
     if not pg.is_generated(pid):
@@ -364,6 +367,10 @@ def is_growth_problem(problem):
     builds a new object per call, so a generated problem is compared by id, kind and every field, type-exact,
     against a fresh `pg.problem(id)`: an edited field, an always-equal subclass or an instance-level method
     override is refused; users of an admitted generated problem keep a fresh one, never the caller's)."""
+    if (
+        type(problem.id) is not str or type(problem.kind) is not str
+    ):  # plain ids only (lens A round 4)
+        return False
     if PROBLEMS.get(problem.id) is problem:
         return True
     if (

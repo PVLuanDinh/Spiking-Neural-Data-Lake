@@ -67,11 +67,18 @@ so every generated id is still refused on every path.
   on receipts: part of the owed label work above.
 
 ## Lens A round 3 (re-sign of SITE_CUSTOM REFUSED at f4c090d2b), folded
-- A's own doctoring passed `vars() ==`: always-equal int/tuple/str subclasses, and a change to the caller's object
+- A's own doctoring passed `vars() ==`: always-equal int/tuple/str subclasses in FIELDS, and a change to the caller's object
   after the adapter's check. Fold: `is_growth_problem` compares type-exact at every level (`_same`); the
   generated adapter keeps a FRESH `pg.problem(id)`, never the caller's object (OwnedPartDReader keeps only the id
-  and re-resolves). Reds a07edd2a6 (lying int, lying tuple, lying element; fresh problem; Fold 4 on depth).
+  and re-resolves). Reds 33fb43561 (a07edd2a6 amended before the fix: the depth red doctors the segment read back; lying int,
+  lying tuple, lying element; fresh problem; Fold 4 on depth; at the reds commit the depth red fails downstream
+  with PosedRefused, not FOLD4).
 - The round-2 line "an edited field ... is refused" held only for plain values until this fold.
 - Fold 4 compares every GrownUnit field (pre, depth and chain included).
 - The boot red (tests/test_g3_flat_first_budget.py N-R13) reads SOURCE only; it never boots on a corrupt ledger.
   The marker step now closes the brain on any exception, not only LedgerError/EngineRefused.
+
+## Lens A round 4 (SITE_CUSTOM REFUSED at 61dbb2a1d: a lying str-subclass ID), folded
+- `growth_refusal` refuses any id that is not a plain `str`; `is_growth_problem` refuses a non-str id or kind
+  before any lookup. A registered-equal str subclass is now refused too (a tightening; no src caller passes one).
+  Red 1664b20fe.
