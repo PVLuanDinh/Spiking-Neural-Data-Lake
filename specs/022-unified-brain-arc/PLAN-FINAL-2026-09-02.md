@@ -2259,12 +2259,12 @@ the yardstick; engine alone, symbolic alone and both together are reported (C7);
 
 - **GA / T143: the brain reads a grid.** An ARC grid (any HxW from 1x1 to 30x30, colours 0-9; anything else refused)
   enters the brain's reservoir through the generic `input_map` hook shape (`apply()` / `reset()` / `record()`) at the
-  reservoir's input width (P2: no second input-map form), with a NEW schema (planned `grid.cell5.v1`: one percept per
+  reservoir's input width (P2: no second input-map form; the copy-sweep is a separate read path, not a second live input), with a NEW schema (planned `grid.cell5.v1`: one percept per
   cell, the cell and its 4 neighbours, one-hot; not the SHD `EncoderInput` encoder). Grid cells are NOT fed through
   `percept_source` or the wake tick: the wake path discards the reservoir state the reader needs and would count grid
-  cells as wake percepts. The grid sweep runs on a copy of the brain's own reservoir, and the live brain is left
-  byte-for-byte unchanged (red). *(Wording settled 2026-12-15 ~21:40Z with the grid thread's design
-  `evidence/grid-io-DESIGN-1215.md` r1, before these rows reached `main`; the earlier draft said "through the existing
+  cells as wake percepts. The grid sweep runs on a copy of the brain's own reservoir (the pool's `count`/adaptation window and carriers
+  advance on every percept), and a red (owed) checks that the live brain is left byte-for-byte unchanged. *(Wording settled 2026-12-15 ~21:40Z with the grid thread's design r1
+  (`evidence/grid-io-DESIGN-1215.md`, to land with these rows), before these rows reached `main`; the earlier draft said "through the existing
   `percept_source` hook".)* It sits under G3's encoding contract (added features get their own mapping; the word
   code is not changed). Reds: lossless encode (a decoder recovers every cell), determinism, refusal of out-of-range
   input, and a bottleneck red: a planted grid whose answer needs information outside the cell and its 4 neighbours must fail
