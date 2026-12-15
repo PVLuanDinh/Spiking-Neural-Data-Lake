@@ -154,9 +154,9 @@ def test_r7_every_batch_seed_of_the_top_admission_seed_lies_in_the_board_claim(m
 
 
 def test_r2_r11_two_arms_bind_equal_poses_and_equal_m_r_end_to_end(root, monkeypatch):  # noqa: F811
-    """R2: two arms at one rate bind actors whose m_r is equal and equals bound_m_r at that rate
-    (read from the bound actors). R11: their pose dicts are equal apart from seed-derived fields
-    (here the seeds are equal too, so equal outright, the per-problem ledger aside)."""
+    """R2/R11, weak form (N39.6a): two identical CARRIED sittings at rate None bind actors whose m_r
+    (read from the bound actors) equals bound_m_r at that rate, with equal pose dicts. Parity across
+    distinct arm modes, shams and controls at a set rate is owed."""
     from pathlib import Path
 
     from snn_data_lake.readout import _IXN_INTENTS
@@ -188,7 +188,7 @@ def test_r9_the_real_pose_on_a_port_copy_carries_train_units(root, monkeypatch):
     from pathlib import Path
 
     from test_engine_generation import TeachArm
-    from test_g3_n39_served_port import _train
+    from test_g3_n39_served_port import _spies, _train
     from test_g3_served_sitting import JOB, _gen_id, _items_script, _no_items, _play
 
     from snn_data_lake.engine.brain import Brain
@@ -214,6 +214,7 @@ def test_r9_the_real_pose_on_a_port_copy_carries_train_units(root, monkeypatch):
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
+            calls = _spies(monkeypatch)  # G3's judge spies (R-B3a/b/e)
             monkeypatch.setattr(Brain, "close", close)
             served = {
                 "problem_id": _gen_id(),
@@ -238,3 +239,7 @@ def test_r9_the_real_pose_on_a_port_copy_carries_train_units(root, monkeypatch):
     assert len(out) == len(script) and pop and set(train) <= set(pop[-1])
     assert receipt["multi_problem_port"] is True and receipt["judge_skipped"] == ["ii.xor"]
     assert receipt["units_admitted"] > 0 and receipt["state"] in gb.SERVED_STATES
+    assert [c for c in calls if c[1] not in (_gen_id(), None)] == []  # no other id judged (G3 form)
+    assert not [
+        c for c in calls if c[0] in ("trial_open", "retire_posed_unit", "consolidate_posed")
+    ]
