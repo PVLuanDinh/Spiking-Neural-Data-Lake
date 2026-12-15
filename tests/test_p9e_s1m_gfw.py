@@ -72,7 +72,7 @@ def test_m_r1_a_the_teacher_step_is_the_posed_label_margin_body():
     t = MarginTeacher(a, cap=50)
     actor = SimpleNamespace(
         _teach_pass=None,
-        factory={"reader_teach": pp.READER_TEACH_MARGIN, "m_r": t.m_r},
+        factory={"reader_teach": pp.READER_TEACH_RULE, "m_r": t.m_r},
         reader=SimpleNamespace(learner=b),
     )
     for x, y in _items(8, n=12):
@@ -190,3 +190,37 @@ def test_widen_refuses_state_it_does_not_extend(setup, match):
         widen_lines(lr, 2)
     with pytest.raises(ValueError, match="positive int"):
         widen_lines(_learner(), 0)
+
+
+def test_w_r2_a_saved_carrier_survives_widen_and_a_widened_carrier_reloads():
+    """W-R2: a carrier saved at width n, then the learner widened, then the old carrier loaded:
+    width n and every drive back; and a carrier saved after widening loads into a fresh learner
+    with every drive on padded percepts equal to the pre-widen drives."""
+    lr = _learner()
+    for x, y in _items(4):
+        lr.interact(x, y)
+    xs = [x for x, _ in _items(5)]
+    d0 = [_drives(lr, x) for x in xs]
+    saved = lr.state_dict()  # not copied: the save must not alias live per-line state
+    widen_lines(lr, 3)
+    wide = lr.state_dict()
+    lr.load_state_dict(saved)
+    assert lr.n_in == N_IN and [_drives(lr, x) for x in xs] == d0
+    fresh = _learner()
+    fresh.load_state_dict(wide)
+    assert fresh.n_in == N_IN + 3 and [_drives(fresh, x + [0.0] * 3) for x in xs] == d0
+
+
+def test_b6_s1m_band_matches_the_incumbent_live_bind():
+    """B6: the incumbent bind (a new posed bind on the live home) must carry reader_teach
+    label_margin_v1 and reader_band; S1-M's dated choice: band ON, same canonical value."""
+    import inspect
+
+    from snn_data_lake.engine import brain
+
+    src = inspect.getsource(brain)
+    assert "READER_RULE_LIVE" in src and "READER_BAND_LIVE" in src
+    assert pp.S1M_BAND is True and pp.READER_TEACH_RULE == "label_margin_v1"
+    lr = _learner()
+    MarginTeacher(lr, cap=1, band=pp.S1M_BAND)
+    assert lr._g9_reader_band == pp.canonical_out_w_max(len(LABELS), lr.seed)
