@@ -56,14 +56,17 @@ def test_the_precondition_reads_the_honest_run_only(stream, monkeypatch):
     selection is the same."""
     monkeypatch.setattr(md, "_leaky_activity_tap", lambda: contextlib.nullcontext())
     monkeypatch.setattr(md, "_leaky_tap", lambda: contextlib.nullcontext())
-    assert md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)[0] == (24, 32, 38)
+    # re-pinned 2026-12-15 linux/cloud, refit_seed (oracle fix row step 3): was (24, 32, 38)
+    assert md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)[0] == (24, 32, 40)
 
 
 def test_a_precondition_refusal_is_inadmissible_and_steps_down(stream):
-    """A: a cut whose mutation does not reach the final W (44, 43, 42 here) is inadmissible like a
-    vacuous one; 44's block selects 41."""
+    """A: a cut whose mutation does not reach the final W (44 here) is inadmissible like a
+    vacuous one; 44's block selects 43."""
     cuts, log = md.select_cuts(stream, SHORT, b=B, registered=(24, 32, 44))
-    assert cuts == (24, 32, 41)
+    # re-pinned 2026-12-15 linux/cloud, refit_seed (oracle fix row step 3): was (24, 32, 41), with
+    # 44, 43 and 42 "did not reach"; now 44 alone does not reach
+    assert cuts == (24, 32, 43)
     assert {s["cut"]: s["why"] for s in log[2]["steps"]}[44] == "did not reach"
 
 
