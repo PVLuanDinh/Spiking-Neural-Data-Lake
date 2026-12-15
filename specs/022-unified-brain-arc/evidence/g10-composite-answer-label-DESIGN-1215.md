@@ -231,3 +231,74 @@ tests nothing.
 the nine shifts 0.138; RR is forced silent by the three taught cells' lines. The start w0 = 0.3 sits at margin
 -0.029 (every taught cell fires). m = 0.031 absolute is 6.2% of theta 0.5, twice the theta-1 rows' relative margin;
 disclosed, not changed.
+
+## 7. r3 (2026-12-15, DRAFT r0, for lenses A and B): red 3 failed; the role needs a symmetry breaker
+
+**What happened.** G5's compose_dev (PR 95 `39b557b3`, exposed 9901-9902) read NOT READ on every seed: Q's unit took
+no role. A scratch planted control, with parts planted to answer their labels and Q bound and taught by G5's own
+`_bind_q` / `teach_q_compose` at G5's pins, reproduces Q's values bit for bit. So this is red 3 failing; red 3 had
+not been run before the driver. Under r2 item 5 the design returns here. Label carried on the dev rows: "NOT READ
+(Q's unit took no role); dev only; run before red 3; red 3 FAILED at the current pins; no counted pin frozen."
+
+**Cause (lens B, 2026-12-15).**
+1. **A symmetric fixed point.** At w0 0.3 every delivered cell peaks at 0.5295 against theta 0.5, so the one unit
+   fires on GG, GR and RG alike. The out deposit (`posed_problem.py:2965-2978`) therefore sees only label frequency,
+   which 2.19 made 4:4. Under 1a the target deposit is zeroed when the answer is right, so the out is driven back to
+   the tie. `out_role` needs a lead of m_out (3.7 deposits) and never gets one; with no role there is no credit
+   (`grown_code.py:744`).
+2. **A deadlock.** Credit fires only on the 1-4 teaches where a role exists for a moment. Its single step (0.053) is
+   larger than the start's firing margin (0.0295), so it silences the cells that share the depressed row. The out
+   deposits only on a spike, so silence is permanent.
+3. **Out-of-task answers.** Q's reader has no `reader_teach`, so the ungated teach's -1 on the learner's own answer
+   rotates the argmax through all 12 labels (`interaction_learning.py:678-684`). The POSED-READER RULE row
+   (`label_margin_v1` for every posed problem) is enforced only on the live home.
+4. **What a role buys.** With a planted role (out born GREET 0.1) the unit separates within 40 teaches on all three
+   seeds (dw -0.159 on both parts, the role's sign), so credit works once a role exists. With `label_1a` and 160
+   teaches, 2 of 3 seeds read 8/8. On 9902 the out term had not yet overtaken the reader's flips.
+5. **Levers that do not work alone** (scratch, planted parts, 9901-9903): more teaches (160/320), m_out 2s, and
+   restricting answers to GOAL/GREET. That restriction is also unlicensed by 2.19 and needs none: the null LEAK cap
+   of 4/8 holds for any function of the cell.
+
+**r3.1 The symmetry breaker (the choice; recommendation P).**
+- **P (rec.): role planted, vote learned.** Q's out is born on GREET at a pinned value above m_out, so the unit's
+  role is NOT_AND from the first teach. The delivered row weights (the vote) and the out's size are then learned by
+  the counted rule. This departs from r2 item 5's "out LEARNED" and needs this dated line. Every result is labelled
+  "role planted, vote learned". The design's claim is unchanged: Q learns which delivered answers carry the label.
+  Only the role's direction is supplied. It is the one option with evidence (item 4).
+- **I: teach-label imbalance** (add RR pairs; a 2.19 amendment). The alpha precedent learned its role from a 3:1
+  label frequency, but under 1a only 2 of 8 seeds did. It also changes the null's balance.
+- **F: a role-free credit rule.** New mechanism; the longest path.
+
+**r3.2 Q's reader rule: `label_1a`** (answer-gated, out term included).
+- `label_margin_v1` / `label_1a_margin` count the reader's margin with the out term excluded. On a constant cue with
+  w_feed 0 the features never change, so the margin can never hold on both labels and the reader ping-pongs.
+- `label_1a` is licensed by the existing posed-reader rows. It needs only G5's dated pin line and a line that Q is
+  the documented exception to `label_margin_v1` (constant cue).
+- No answer restriction.
+
+**r3.3 The start must fire with room to learn.** w0 is pinned so that the start's firing margin on every taught cell
+is at least 2 credit steps (about 0.11 above theta). The value is chosen on the planted control's fixture seeds,
+never on 9901-9903. A deadlock red: the unit fires on at least one taught cell at every epoch end.
+
+**r3.4 Red 3, committed, before any dev seed.** A planted-control driver on 8 fixture seeds from the admission block
+(never board seeds, never 9901-9903), at the pins it fixes. It passes only if all 8 seeds pass every check:
+- the role is non-None from the first teach and never flips;
+- from epoch 2, every pre-teach answer is GOAL or GREET, and the reader's prior equals the silent cell's label;
+- the unit fires on at least one taught cell at every epoch end;
+- INTACT reads all 8 pairs right;
+- TSHUF's answers follow the shifted delivery;
+- NEUTER differs from INTACT on at least one pair;
+- the out term beats the reader's prior on the firing cells.
+
+Q_TEACHES and the out step / m_out are frozen only after red 3 passes. If no pin set passes on all 8 seeds, the design
+returns here again, and option I or F is drafted.
+
+**r3.5 Order.**
+1. r3 to the lenses.
+2. Red 3 driver built and passing (G10 builds it on a branch off G5's PR 95; G5 reviews the binding).
+3. G5's dated pin line.
+4. compose_dev on 9901-9902 again, dev only, `cq.and` and `cq.null`.
+5. The counted amendment.
+
+The null's mechanism judgment (item 4) is unchanged. A planted role lies under both `cq.and` and `cq.null`, so the
+role-consistent sign signature still separates count drift from answer-specific learning.
