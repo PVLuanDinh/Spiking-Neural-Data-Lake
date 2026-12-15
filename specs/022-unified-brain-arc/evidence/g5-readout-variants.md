@@ -2890,3 +2890,17 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 - **AMD-6.5's licence (clarified).** "Licenses admission of the dev block" and "factory pools unchanged since Dec 5"
   hold for `linux|numpy2.5.5`. Admission in any other environment waits for its own bound pin. AMD-4 is unchanged.
 - **Unchanged.** Every bound source hash, the linux pin, READOUT_HOLD, and the dev block and its reserve.
+
+### AMD-6.8 Re-bind after merging main bd479a81 (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- PR 25 merged main bd479a81 (the combined engine-finish landing, PR 79). Two bound sources changed:
+  - `reservoir/recurrent_pool.py`: `make_pool` takes the born size `n` (default N = 256), and `KernelLsmPool` keeps an
+    applied-join history (`joins`);
+  - `engine/brain.py::make_reservoir`: an optional `n` (None = N), and the reservoir record carries `born` only
+    when n0 != N.
+- At the default size the draws are unchanged. Measured: `pool_pin_ok()` is True on all 32 registered seeds under
+  `linux|numpy2.5.5` at the merge head, and every other bound hash is unchanged.
+- The two hashes are replaced in place: recurrent_pool.py 03e61f2a04def6f5d94d3fed2c57d60f3733465a8880dfb6c404c1e728886752, make_reservoir 616d06c4ed42393b4b507cc53d8ef440be4683980f86268bfede671821f78103. `binding_ok()` is True.
+- Move gate 366, measured by import: main's 364 plus this PR's two REGIONS-only rows.
+- Unchanged: the linux pin, READOUT_HOLD, AMD-6.7's environment rule (win32 still waits on its own bound pin), and the
+  dev block 11510-11517 with its reserve 11518-11525.

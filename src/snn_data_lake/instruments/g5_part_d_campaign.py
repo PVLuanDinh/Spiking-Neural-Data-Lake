@@ -109,7 +109,8 @@ WITNESS_FBB1F38E = {
 #: {"sources": {source: LF sha256}, "pool_pin": {seed: crc}} set by the dated source-binding amendment that
 #: must precede any D1 block. None: unbound.
 SOURCE_BINDING = {
-    # AMD-6.5 (2026-12-14): bound after the two reviewer folds and the precheck fix (AMD-6.6)
+    # AMD-6.5 (2026-12-14): bound after the two reviewer folds and the precheck fix (AMD-6.6);
+    # AMD-6.8 (2026-12-15): recurrent_pool.py + make_reservoir re-bound after the main bd479a81 merge
     "sources": {
         "instruments/g5_part_d_adaptors.py": "36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab",
         "instruments/g5_part_d_cells.py": "ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36",
@@ -117,11 +118,11 @@ SOURCE_BINDING = {
         "instruments/g5_readout_cells.py": "129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd",
         "readout/interaction_learning.py": "ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce",
         "readout/event_code.py": "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373",
-        "reservoir/recurrent_pool.py": "4ee0bfede1379f783cc84bc25cfdef76761005965edcb39732a57a1c5b1581ee",
+        "reservoir/recurrent_pool.py": "03e61f2a04def6f5d94d3fed2c57d60f3733465a8880dfb6c404c1e728886752",
         "engine/brain.py::RESERVOIR_SEED_BASE": "514653d3700cddfdb380ba56a30c31c43d0279418bd5a886cfcea7cdb076970d",
         "engine/brain.py::RESERVOIR_SEED_MAX": "6ad4ed12aa7e9b70dfd021bbc3c6040643b19a0d027ceae8cbac93c60799f21c",
         "engine/brain.py::reservoir_recording_seed": "ef25da061b3ad6f7d881eb6c2724930ad86e6ee1bb774c75661a373de498afc0",
-        "engine/brain.py::make_reservoir": "8ed7a1d4972350c8873857f5de7da6639b10c70b12f7b8c55ebcf257a397dc9d",
+        "engine/brain.py::make_reservoir": "616d06c4ed42393b4b507cc53d8ef440be4683980f86268bfede671821f78103",
     },
     "pool_pin": {
         "11410": 2667571426,
