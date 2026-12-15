@@ -69,6 +69,63 @@ def late_delivery(context):
     return out
 
 
+TSHUF_FLOOR = 0.20  # design sec 5 item 1: at least this share of event slots must change content
+TIE_TOL = 1e-6  # two packets whose weights agree within this are the same packet
+
+
+def _packets(context):
+    """-> (sorted event slots, {slot: {unit_id: sorted weights}}). An event slot is one distinct arrival
+    time in the published context: every arrival of one teach event shares its time."""
+    packets = {}
+    for uid, pairs in context["afferents"]:
+        for t, w in pairs:
+            packets.setdefault(float(t), {}).setdefault(uid, []).append(float(w))
+    for packet in packets.values():
+        for ws in packet.values():
+            ws.sort()
+    return sorted(packets), packets
+
+
+def _same_packet(a, b):
+    return set(a) == set(b) and all(
+        len(a[u]) == len(b[u]) and all(abs(x - y) <= TIE_TOL for x, y in zip(a[u], b[u], strict=True))
+        for u in a
+    )
+
+
+def time_shuffle(context):
+    """-> (context, receipt): the time-shuffled return (D.6). Each event's packet (the arrivals it left, by
+    unit and weight) is moved to the time slot of the event floor(n/2) further on, circularly. Same units,
+    same weights per unit, same count; only WHICH event's time carries them changes. Refuses with fewer
+    than two event slots, or when under TSHUF_FLOOR of the slots change content (an immaterial shuffle is
+    a disguised INTACT, never a control). The receipt checks delivered == expected per unit."""
+    slots, packets = _packets(context)
+    n = len(slots)
+    if n < 2:
+        raise D2Refused(f"TSHUF: {n} event slot(s); a shuffle needs at least two")
+    k = n // 2
+    moved = {slots[i]: packets[slots[(i + k) % n]] for i in range(n)}
+    changed = sum(not _same_packet(moved[t], packets[t]) for t in slots)
+    f_material = changed / n
+    if f_material < TSHUF_FLOOR:
+        raise D2Refused(
+            f"TSHUF: only {changed} of {n} event slots change content (f_material {f_material:.3f} "
+            f"< {TSHUF_FLOOR}); the shuffle is immaterial"
+        )
+    out = copy.deepcopy(context)
+    by_unit = {uid: [] for uid, _ in out["afferents"]}
+    for t in slots:
+        for uid, ws in moved[t].items():
+            by_unit[uid].extend([t, w] for w in ws)
+    out["afferents"] = [[uid, sorted(by_unit[uid])] for uid, _ in out["afferents"]]
+    expected = {uid: sorted(float(w) for _, w in pairs) for uid, pairs in context["afferents"]}
+    delivered = {uid: sorted(w for _, w in by_unit[uid]) for uid in by_unit}
+    if delivered != expected:
+        raise D2Refused("TSHUF: delivered weights per unit differ from the expected ones")
+    receipt = {"slots": n, "shift": k, "changed": changed, "f_material": f_material}
+    return out, receipt
+
+
 def zero_return(context):
     if not any(pairs for _, pairs in context["afferents"]):
         raise D2Refused("ZERO: the context carries no arrival, so the transform would be vacuous")
@@ -203,6 +260,12 @@ def arm_answers(brain, actor):
     out["ZERO"] = ixn.route_text(QUERY)
     ixn._g9_context = late_delivery(learned)
     out["LATE"] = ixn.route_text(QUERY)
+    try:  # REPORTED only: never part of PD-P2's frozen MET rule (amendment D2-PD-P2 P2.1)
+        shuffled, receipt = time_shuffle(learned)
+        ixn._g9_context = shuffled
+        out["_tshuf"] = {"answer": ixn.route_text(QUERY), **receipt}
+    except D2Refused as exc:
+        out["_tshuf"] = {"answer": None, "refused": str(exc)}
     brain._g9_publish_context(actor)
     if ixn.route_text(QUERY) != out["INTACT"]:
         raise D2Refused("republishing the learned context did not restore the INTACT answer")
@@ -282,6 +345,7 @@ def planted_seed(seed):
                 episodes_taught=taught,
                 max_return_weight=max(actor.port.weights),
                 n_arrivals=answers.pop("_n_arrivals") if answers else 0,
+                tshuf_reported=answers.pop("_tshuf") if answers else None,
                 answers=answers,
                 posed_reattempt_reported=reattempt,
             )

@@ -169,3 +169,47 @@ def test_a_seed_that_raises_inside_its_brain_is_a_not_met_record(monkeypatch):
     rec = d2.planted_seed(d2.FIXTURE_SEEDS[0])
     assert rec["met"] is False and rec["error"] is True
     assert rec["reason"] == "RuntimeError: planted step broke"
+
+
+def _ctx():
+    # two teach events: event A (t=-1) left unit 0 a strong arrival, event B (t=-40) left unit 1 one
+    return {
+        "units": [{"unit_id": 0, "window": 4}, {"unit_id": 1, "window": 4}],
+        "afferents": [[0, [[-1.0, 1.0]]], [1, [[-40.0, 1.0]]]],
+    }
+
+
+def test_time_shuffle_moves_packets_between_event_slots_and_keeps_each_units_weights():
+    out, receipt = d2.time_shuffle(_ctx())
+    assert out["afferents"] == [[0, [[-40.0, 1.0]]], [1, [[-1.0, 1.0]]]]
+    assert receipt == {"slots": 2, "shift": 1, "changed": 2, "f_material": 1.0}
+    assert _ctx()["afferents"][0][1] == [[-1.0, 1.0]]  # input untouched
+
+
+def test_an_immaterial_or_single_event_shuffle_refuses():
+    same = {
+        "units": [{"unit_id": 0, "window": 4}],
+        "afferents": [[0, [[-500.0, 0.3], [-250.0, 0.3], [-1.0, 0.3]]]],  # the planted seed's shape
+    }
+    with pytest.raises(d2.D2Refused, match="immaterial"):
+        d2.time_shuffle(same)
+    with pytest.raises(d2.D2Refused, match="at least two"):
+        d2.time_shuffle({"units": [], "afferents": [[0, [[-1.0, 0.3]]]]})
+
+
+def test_tshuf_is_not_a_disguised_neuter_on_the_grown_code_latency():
+    # design sec 5 item 1's constructed case: INTACT fires unit 0 only, TSHUF unit 1 only, NEUTER
+    # fires neither, so TSHUF differs from both (the Brain-level planted case is block 11488-11495)
+    from snn_data_lake.growth.grown_code import GrownUnit, latency
+
+    units = [GrownUnit(u, (0.0,) * 52, 0.5, 4, 1, (0.0,)) for u in (0, 1)]
+    ranks, tau = (0,) * 52, 8.0
+
+    def fired(ctx):
+        aff = {uid: [tuple(p) for p in pairs] for uid, pairs in ctx["afferents"]} if ctx else {}
+        return {u.unit_id: latency(u, ranks, tau, afferents=aff) is not None for u in units}
+
+    intact, (shuf, _), neuter = _ctx(), d2.time_shuffle(_ctx()), None
+    assert fired(intact) == {0: True, 1: False}
+    assert fired(shuf) == {0: False, 1: True}
+    assert fired(neuter) == {0: False, 1: False}
