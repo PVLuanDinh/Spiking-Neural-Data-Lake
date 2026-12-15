@@ -2403,3 +2403,30 @@ Build: PR 103 (branch claude/project-thread-47j6si-t6bm), on G3's PR 102 B1, B2 
    - `served_pose=None` on a run with `cap4d` ids refuses at the first dense sitting, not at construction:
      the binder's problem lists are per-generation callables.
    - R4's unit check (one scorer presentation = one actor teach) is owed with the served KEEP end-to-end red.
+
+**N39.5 Dated line (2026-12-15, PRE-DATA): the K driver is built; lens A and lens B CONFIRM WITH FOLDS, folded.**
+`g10_engine_binder.RunAdmission` (PR 103) meets N39.4 item 3 as follows. Each item below is enforced in code
+unless it says otherwise.
+1. **Drawing K.** K is drawn with `secrets.token_bytes(32)`, once per run seed. The claim is checked first, so a
+   refused claim logs nothing. The run log then gets one line, appended and fsynced:
+   `N37.2 admission key sha256 <hex> run_seed <s> claim <a> <b>`.
+   A second draw for a run seed that already has a line in that log is refused.
+2. **Refusing without the line.** Every served sitting refuses before the examinee unless the binder's run log
+   holds K's line for its claim and no stored line for K. A missing log, an unreadable log or a non-ascii log
+   counts as no line.
+3. **After the run.** `store(dir)` writes `admission_key.<run_seed>.json` (run_seed, claim, key hex, sha256),
+   once, with O_EXCL. It then logs `N37.2 admission key stored ...`. After that, every binder holding K refuses
+   its sittings, and `binder_kw` refuses too.
+4. **Replay.** `RunAdmission.replay(store, run_seed, run_log)` accepts the stored K only when it matches its own
+   sha256 and the logged line.
+5. **Convention, not code (disclosed).**
+   - The same K reaches every arm, sham, control, KEEP side, A/A fork and redraw only because callers use one
+     `RunAdmission.binder_kw()` per run seed. `EngineBinder` still takes any key whose line is in the log it is
+     given.
+   - Whether [a, b) is fresh on the board is not checked by code. It is claimed through the coordinator before
+     the run, and its line is named in the run's dated line.
+6. **Owed.** R10's other half: a red that K is absent from the receipt, `verdicts.jsonl` and the scores store
+   in a real served KEEP. That red waits on the (c) end-to-end red, which is blocked on G2's cap4d line.
+7. **Choices without a ruling (recorded here).** The log-line format, the store file name and its schema, and
+   matching the line by K and claim rather than by run seed. These are formats only, and no reading depends on
+   them.
