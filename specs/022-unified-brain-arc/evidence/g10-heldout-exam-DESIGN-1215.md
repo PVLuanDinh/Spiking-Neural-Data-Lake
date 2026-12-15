@@ -19,9 +19,9 @@ used: the brain reads short word sequences through a 52-rank code and answers fr
 |---|---|---|
 | G10 rung C criterion (combine earlier solutions; select first, grow only if needed) | `g10-composition-criterion-DRAFT-2026-12-06.md` (main), PR 28 | Reported BESIDE rung C, not as its read (section 11, A2). Rung C has no held-out split; X2 onward adds a real one. Rung C's co-primary 4 (grow only if needed) is reported per task (section 6). |
 | G2 compose kind: `cq.and`, `cq.null`, `cq.projx/projt/nand` | `readout/taught_problems.py` on PR 95's base (G2 2.19/2.20) | Exam tasks are new `compose` problems over the same parts (`ii.xor`, `ii.twin`), same constant cue, same pairing. Today every compose split returns the 8 teach pairs (2.19.7 item 5); the exam needs a real held-out split (section 3). |
-| G5 `compose_dev` and its arms INTACT / NEUTER / RESET / TSHUF, planted control | `instruments/g5_part_d2.py`, PR 95 | Same driver and arms. Adds FRESH and a held-out read. |
+| G5 `compose_dev` and its arms INTACT / NEUTER / RESET / TSHUF, planted control | `instruments/g5_part_d2.py`, PR 95 | Same arms, inside a compose examinee adapter (section 12). Adds CONST and a held-out read. |
 | G10 cq.and design r3 (Q unit, born-out symmetry breaker, label_1a, out step x2, T240) | `g10-composite-answer-label-DESIGN-1215.md`, PR 92 | The exam inherits these pins unchanged for every rule. The born-out direction is one constant for all rules, so it carries no task information (section 4.3). |
-| `sealed_exam.py` (scorer process holds labels; examinee gets pipes only) | main | Needs a compose wire extension, a placeholder id resolved by a scorer-side draw, and a compose examinee adapter (section 11, B-H1). |
+| `sealed_exam.py` (scorer process holds labels; examinee gets pipes only) | main (but main's copy imports `instruments.taught_problems`, which has no compose kind: builds on the PR 95 branch's `readout/taught_problems.py`, section 13) | Needs a compose wire extension, a placeholder id resolved by a scorer-side draw, and a compose examinee adapter (section 11, B-H1). |
 | G3 composite budget (`open_composite`), R-PART-CHANGE retention rule | PR 23 / PR 89 | Unchanged: a task's growth is charged by G3's ledger; parts must stay solved (section 5). |
 | `tools/arc_score.py` (real ARC, 400 eval tasks; 18/400 = 4.50% library off, 2026-08-03, `docs/coverage/Gf.md`) | main, `docs/coverage/Gf.md` | **Not this exam.** It scores the symbolic `ArcExpert` program search, not the engine's learned neurons. It stays a report-only far rung (section 8). |
 
@@ -91,7 +91,7 @@ pass/fail item. The brain's answer on the withheld cell is reported (what does i
 | INTACT | parts solved, answers delivered | solves |
 | NEUTER | delivery cut | fails |
 | TSHUF | deliveries shifted across pairs (the `cq` TSHUF form) | fails |
-| FRESH | same Q, parts never taught (constructed unsolved) | fails: shows the earlier knowledge is what carries the task |
+| CONST (was FRESH; section 12 B-4) | same Q, stub parts with constant delivery | fails |
 | PLANTED (positive control) | parts planted to answer their labels, Q as INTACT | must solve, or the seed is NOT READ (apparatus, not brain) |
 
 ### 4.2 Construction checks (learner-free, run before any brain)
@@ -124,8 +124,8 @@ re-read on its held-out set.
 Per seed: **task passed** = PLANTED solves (else NOT READ) AND INTACT is stable on the demos within the cap AND
 INTACT answers all 8 held-out pairs right AND no P4b red.
 
-Per rung X1 (MET rule, the G5 D2-CQ precedent): MET when INTACT passes on all 8 read seeds and NEUTER, TSHUF and FRESH
-pass on none. NOT READ rule: section 12 A-3.
+Per rung X1 (MET rule, the G5 D2-CQ precedent): MET when INTACT passes on all 12 read seeds (section 12 A-3) and NEUTER, TSHUF and CONST
+pass the held-out read on none. NOT READ rule: section 12 A-3.
 
 Reported beside (never bars): per-rule pass counts; cost (presentations at stable start) INTACT vs PLANTED; units
 grown during the task from G3's ledger (rung C co-primary 4: select first, grow only if needed); the withheld-cell guess.
@@ -168,7 +168,7 @@ Nothing in this design touches the five brainstem safety files or the live lake.
 
 ## 10. Open questions for the lenses
 
-- Q1. Is MET at all 8 seeds the right bar for X1, or should per-rule pooling (8 rules x 1 seed) replace per-seed? (Recommend per seed, rules drawn, per-rule reported.)
+- Q1. (Answered: section 11 A Q1, section 12 A-3.) Is MET at all 8 seeds the right bar for X1, or should per-rule pooling (8 rules x 1 seed) replace per-seed? (Recommend per seed, rules drawn, per-rule reported.)
 - Q2. Should rules already taught by G5 be skipped by the draw, or kept as a "seen rule" reference arm?
 - Q3. Is the held-out pair read worth keeping given it is automatic at `Q_W_IN 0` (section 3.1 note)? (Recommend keep: leak guard and part check, cheap.)
 - Q4. Does the X1 cap (T240) need its own pin per rule, or is one cap for all rules right? (Recommend one cap: a per-rule cap is task information.)
@@ -226,7 +226,7 @@ x AND NOT t gives dw_x < 0, dw_t > 0).
 this rule. INTACT differs from PLANTED given release -> red (should be impossible). PLANTED's value: it runs before
 parts are solved.
 
-**A6 + B-M4: FRESH.** Built as unsolved stub parts (`_bind_stub_part`), exempt from release. Its part answers are
+**A6 + B-M4: FRESH.** ~~withdrawn by section 12 B-4 (now CONST)~~ Built as unsolved stub parts (`_bind_stub_part`), exempt from release. Its part answers are
 logged; a FRESH pass with exact parts is "part-luck", otherwise "untaught parts encode the rule". FRESH is mainly the
 efficiency reference for X2.
 
@@ -297,3 +297,19 @@ hard-codes cq.and's pairs, `g5_part_d2.py:2028-2031`).
 | B3 | CONST arm, held-out multi-arm read inside the adapter | G5 |
 | B4 | Pre/post part reads (R-PART-CHANGE) | G3 |
 | B5 | Board block 12 + 12, dated pin line, two lenses | coordinator + G10 |
+
+## 13. r3 folds (lenses A and B on r2, 2026-12-15; both CONFIRM WITH CHANGES; the changes below are applied)
+
+- **B-1 (HIGH): code base.** The compose kind exists only on `claude/g5-d2-es1-1215` (PR 95,
+  `readout/taught_problems.py`); main's `sealed_exam` imports `instruments.taught_problems`, which has none. New first
+  build item **B-1: PR 95's compose path lands** (or B1/B2 build on that branch until it does).
+- **B-2 (HIGH): registered `hx.draw` vs the sealed label.** `serve` resolves labels through
+  `pg.resolve -> teach_epochs -> Problem.label -> labelling` (`problem_generator.py:218-222`). So the registered
+  `hx.draw` carries a `labelling` that RAISES if called, and B2 swaps the drawn rule into a scorer-only copy of the
+  Problem. C-6 also forbids the adapter from importing the scorer's draw module. Disclosed: the draw uses a public
+  seed, so the separation is by process and convention (as `sealed_exam` limit 1), not cryptographic.
+- **B-3 (MED):** split routing also covers `items_in_order`'s hard-coded `items(seed, "teach")` (`taught_problems.py:340, 349`).
+- **Stale text** (A-1, A-2, B-4): section 6's MET bar now reads 12 read seeds and CONST; the FRESH arm row is now CONST;
+  section 11 A6 struck; Q1 marked answered.
+- **Dependencies of the section 12 build list:** B-1 -> B1 -> B0 (needs B1's split routing and the 6 label functions, held
+  by the scorer copy) -> B2, B3, B4 -> B5.

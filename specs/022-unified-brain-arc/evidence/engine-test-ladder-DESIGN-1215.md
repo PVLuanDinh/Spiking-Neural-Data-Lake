@@ -61,7 +61,7 @@ levels. G4 and G7 enter as attribution checks (section 3); G8 has no test.
   only at its own red). The engine passing while a neuter arm also passes = that part is not used.
 - **L7.** Pass = INTACT beats NEUTER, RESET and TSHUF on taught items (D2-CQ's rule). Limit, stated: role planted; taught items only.
 - **L8-L10.** The exam's own rules (exam sections 6, 11, 12): at L8 exact match on demos, held-out read as a leak guard; from L9 exact match on held-out items; PLANTED control must pass or the
-  seed is NOT READ; FRESH and NEUTER must fail or it is a leak red.
+  seed is NOT READ; CONST, NEUTER and TSHUF must fail or it is a leak red.
 - **L11.** Pass = cost per solved problem falls along the stream for the carried lake and not for the amnesic twin, and
   growth happens only when selection fails (co-primary 4).
 - **L12.** Not pass/fail: slopes. A size that cannot be built is a finding (G11's own rule).
@@ -90,7 +90,7 @@ adds only the order, the cumulative re-read and the dial sweep, which need their
 
 | # | Gap | Level | Owner (proposed) |
 |---|---|---|---|
-| M1 | Exam rung X1: held-out compose problems, scorer rule draw, FRESH arm (exam section 9, B1-B4) | 8 | G2/G10, G5, G3 |
+| M1 | Exam rung X1: held-out compose problems, scorer rule draw, CONST arm (exam sections 12-13, B-1 and B0-B5) | 8 | G2/G10, G5, G3 |
 | M2 | Multi-problem sequence read for never-forget while awake (N problems in a row, every earlier one re-read) | 4 | G3 (retention) |
 | M3 | Recurrence-vs-leak span cell (D1-CG, varied fillers) | 2 | G5 |
 | M4 | G9 re-cut freeze and run | 6 | coordinator holds |
@@ -158,3 +158,10 @@ from project records; the coordinator re-checks them before the ladder's pre-reg
   or planted), so an L7/L8 pass gives no credit to L3.
 - **L7 wording:** NAND is a control-block arm (CONTROL-MET), not a counted MET.
 - **L8 FRESH** is a constant-delivery control (exam section 12 B-4).
+
+## 9. r3 folds (lenses A and B on r2; applied)
+
+- **Headline above L6:** each of L7-L13 counts toward the headline only when its section 7 predecessors pass
+  (L7-L8 need L1 and released parts; L9 needs L8; L10 needs L8; L11 needs L3; L12 needs the level it scales; L13 needs
+  L11). Otherwise it is reported as an independent read, not in the headline.
+- Stale FRESH wording replaced by CONST; M1 points to the exam's section 12-13 build list.
