@@ -2418,9 +2418,10 @@ the original row).
 
 Pre-data. No seed of 11464-11471 has been run, and no D2 number exists. Author: the G5 campaign thread, on branch
 `claude/g5-d2-1214` (draft PR 91; base PR 89 = G3's port on the compose tree, 8a117428). Design:
-`g5-d2-DESIGN-DRAFT-1214.md` r2. Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit bed02c5c. Two fresh
+`g5-d2-DESIGN-DRAFT-1214.md` r2. Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 58b7d8bc (file sha256, LF-normalised:
+3187814cabb7891b5650e891ee21230a2651d1a8034a3425090bc4c3744a3814; the record's `code_sha256` must equal it). Two fresh
 reviewer reads of r1 (plan lens and code lens, 2026-12-14) both came back CONFIRM WITH CHANGES. This amendment is the plan
-lens's required changes 1-3. The code lens's changes are in bed02c5c. AMD-5 (1bab93e7) applies. AMD-6 is on PR 25 and is
+lens's required changes 1-3. The code lens's changes are in bed02c5c, and the re-read's (r2) lows in 58b7d8bc. AMD-5 (1bab93e7) applies. AMD-6 is on PR 25 and is
 not an ancestor of this branch; neither changes the posed reader, which stays the incumbent R.
 
 ### P2.1 What 11464-11471 covers now
@@ -2441,12 +2442,15 @@ The posed re-attempt is read INTACT vs NEUTER and is reported only.
 ### P2.2 Fresh blocks for what this block no longer covers (PROPOSED; a board claim comes before either runs)
 
 The grep was run on 2026-12-14 with `git grep -P '(?<![\d.])N(?![\d.])'` over the whole tree, excluding .json and .pdf. It
-covered branch `claude/g5-d2-1214`, PR 25's branch and origin/main. The `4242` positive control fired in 31 files.
+covered branch `claude/g5-d2-1214`, PR 25's branch and origin/main. The `4242` positive control fired in 30 files at this
+branch's HEAD (28-38 across refs). "No hit" below holds for those three refs only.
+The plan-lens re-read also grepped every ref. Its only other hits are post numbers #11526, #11528, #11529 and #11533 on
+the D14 branches, none of them seeds.
 - **11488-11495: TSHUF planted case**, where a real time-shuffled return differs from NEUTER (design section 5 item 1).
   No hit.
-- **11526-11533: positive control on the posed re-attempt channel** (design section 5 item 2). The only hit is
-  `range(11518, 11526)` in `g5_part_d_campaign.py:57`, which is AMD-4's reserve with 11526 as its exclusive end, so not
-  a seed.
+- **11526-11533: positive control on the posed re-attempt channel** (design section 5 item 2). On the three refs, the
+  only hit is `range(11518, 11526)` in `g5_part_d_campaign.py:57`. That file is on PR 25's branch and origin/main, not on
+  this branch. The hit is AMD-4's reserve, with 11526 as its exclusive end, so it is not a seed.
 
 11480-11487 was not chosen because of the 11484 DOI hit at :536. Neither block may run until its instrument exists and
 has its own two reads.
@@ -2474,7 +2478,10 @@ Every seed gets a record:
 ### P2.4 What a NOT MET means
 
 PD-P2 NOT MET halts the D2 chat channel. No counted D2 chat-channel read runs until a dated amendment names the cause.
-There is no reserve block and no re-run, so the 8 seeds are spent on either outcome. P4d applies: the return port and the
+There is no reserve block and no re-run, so the 8 seeds are spent on either outcome.
+
+A MET shows only that this instrument sees a chat-channel return on a CONSTRUCTED population. It credits nothing to
+connection 6 or to PD-R4. PD-R4 still waits on the 11488-11495 and 11526-11533 controls and a grown population (D.6). P4d applies: the return port and the
 readout neurons are owner-drawn and stay whatever this control reads. Only this instrument's code is reverted or rebuilt.
 
 ### P2.5 Correction of D.5's "brain-free"
@@ -2495,12 +2502,16 @@ SNDL_LIVE_HOME_GUARD=1:
 python -m snn_data_lake.instruments.g5_part_d2 --planted 11464 11471 --out OUT/g5-pd-p2.json --lead-go --go-ref <ref> --board-ref <ref>
 ```
 `--out` and `OUT/g5-pd-p2.json.seeds.jsonl` are created before any seed runs; an existing file refuses. Each seed is
-fsynced as it ends. The record carries:
+fsynced as it ends. The log's first line is a header with argv, the code sha256, the git HEAD and the go and board
+references, so surviving lines are tied to the code even if the payload is never written. The record carries:
 - the seeds and argv;
-- the code sha256 and the git HEAD, with a clean-tree flag (a dirty tree refuses);
+- the code sha256, the module path, and the git HEAD with a clean-tree flag. A dirty tree refuses, and untracked files
+  under `src/` count as dirty. The module path must lie inside the run's worktree, because an editable install
+  elsewhere would record that other tree;
 - the go and board references;
 - UTC start and end times;
-- the lake stamps;
+- the lake stamps. The "after" digest comes from a snapshot taken right after the untouched check, which takes its own
+  snapshot;
 - every seed's record.
 
 The read happens once, after all 8 seeds.
