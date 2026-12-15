@@ -694,6 +694,77 @@ There are two candidate causes, both for the reader owner and not decided here:
 
 Counted D2 stays held. No bar is loosened.
 
+## 7j. Counted D2 on the released order code: draft r0 for the readers (2026-12-15, pre-data; PR 95)
+
+**What changed since 7h/7i (7i is on PR 91 f2fc1c70).**
+- **Reader.** T131 RELEASED the order code `event.v2/ticks4` (K=4) on its second attempt. Its counted check ran on
+  50460-50467 (SEEDS.md line 163): 16/16 cells at 1.0, pooled shuffled 0.469 (PR 93 86ce00f5e, `order-code-k4-1215/
+  run-50460/RESULT-1215.md`). Citation form: "second attempt; K=2 NOT RELEASED on 50452-50459 (line 162)". The src pin
+  is 1b654637b. PR 93 bf304383 is merged here, and its src is byte-equal to the pin. This branch also carries G3 (PR 23)
+  and G5 code, so the run head is this branch, not the pin, and that is disclosed.
+- **Teaching.** The parts are taught by `label_margin_v1` plus band: m_r = D1 per active line, the registered teach
+  cap, and the canonical band (`_pose_part` sets these for any `ORDER_CODES` reader). Such parts are not
+  RSTDP_BRAIN-tuned and earn no connection-5 credit.
+- **Budget.** G3's composite budget (PR 23 1c769d9bc; rule 53e49181b, folds 469062d36 and 5964ac1ef). `composite_dev`
+  calls `_open_composite`, which runs `ledger.open_composite("c1d", [(ii.xor, n), (ii.twin, n), (c1d, n)])` with n
+  taken from `n_teach_codes(seed)`, before the first part is posed. The composite row is copied into the record. G3's
+  seven conditions are carried into the amendment verbatim:
+  - cite 53e49181b and 5964ac1ef;
+  - call open_composite before the first part;
+  - copy the composite row;
+  - VOID a run whose bound parts differ from the row;
+  - every budget is `first`, not beta, with no claim about sequence budgeting or beta;
+  - a member that never solves leaves every later open on that ledger refused for its life;
+  - a composite ledger is never an (h) seed.
+
+  The earlier `v2pre` pre-open stays dev-only.
+- **Release clause (c), pooled.** `part_release` now REPORTS the per-seed shuffled clause instead of barring on it. The
+  block reader `pooled_shuffled` passes iff 16 cells (8 seeds x 2 parts) are present and their mean is < 0.625,
+  matching T131's bar. (a), (b) and (d) stay per seed and per part.
+  - **OPEN (Q-c).** The shuffled TEACHING differs. Mine permutes the labels across the whole schedule
+    (`shuffle_schedule_labels`); T131's draws a fresh random label per teach episode. T131 sized the 0.038 null
+    false-fail rate for its own form. Should D2 adopt T131's form, or keep mine and disclose it?
+
+**Dev rows (exposed 9901-9903, parts at 8 epochs, i.e. a 64-epoch schedule; `g5-d2-es1-dev-1215/rows.txt`).**
+
+| seed | parts (units) | part release | Q gate | INTACT / NEUTER / RESET / TSHUF | TSHUF effect |
+|---|---|---|---|---|---|
+| 9901 | SOLVED 18 / 18 | both pass (acc 1.0, margins 11.9 / 13.6, shuffled 0.5) | pass | 0.083 / 0.167 / 0.0 / 0.104 | 0.10, material |
+| 9902 | SOLVED 18 / 9 | both pass (margins 10.8 / 9.5) | FAIL (tshuf_material, intact_ne_neuter, intact_ne_reset) | 0.5 / 0.5 / 0.5 / 0.5 | 0.0 |
+| 9903 | SOLVED 18 / 9 | both pass (margins 7.6 / 10.7) | pass | 0.542 / 0.583 / 0.5 / 0.521 | 0.19, material |
+
+- About 2 min per seed in the cloud (3 seeds in parallel).
+- The parts are now informative on every dev seed. The remaining risk is Q.
+- Q keeps the incumbent reader R, because a composite refuses `reader_code`. This is disclosed: the order code is the
+  PARTS' reader only.
+- 9901's INTACT accuracy is BELOW chance. c1d's label is independent of its parts (7i), so a MET means "changes, not
+  helps", exactly as 7i requires.
+
+**Questions for the readers (r0).**
+1. **Gate yield.** Q passes 2 of 3 dev seeds. Under 5d, "fewer than 8 material seeds = PD-R4 NOT READ", so the chance
+   that 8/8 confirmatory seeds are material is about (2/3)^8, roughly 4%. Options:
+   - (i) run as frozen and expect NOT READ;
+   - (ii) a pre-data change to Q's levers (Q_UNITS, m_out), checked on 9901-9903 only, then pinned;
+   - (iii) a pre-data reserve rule (a seed with immaterial TSHUF is replaced from 9536-9543, at most N times, and
+     counted as reported).
+
+   Recommendation: (iii) with N = 4, plus (ii) only if a lever change is measured first.
+2. **The counted PD-R4 MET rule, which has never been frozen (proposed).**
+   - Per confirmatory seed: TSHUF material, INTACT's answers differ from NEUTER's on at least one held event, and
+     INTACT's answers differ from RESET's on at least one held event. Answers are compared event by event, not as
+     accuracies.
+   - Block: MET iff every counted seed (8) meets that, the pooled (c) passes, and every part on every seed passes
+     (a), (b) and (d).
+   - Any part failing release makes that seed NOT READ (replaced under Q1's rule), never NOT MET.
+   - The headline is "changes, not helps".
+3. **Pins to freeze.** Q_W0 0.3, Q_M_OUT 0.05, Q_TEACHES 40, Q_UNITS 1, parts epochs 8 (schedule 8 x 8), units 135,
+   TSHUF_M 0.10, floors 1e-6, the reader code `event.v2/ticks4`, and the code sha at the amendment commit.
+4. **Seeds.** Unchanged from 7a: the dev gate on 9520 only (spent, never counted), confirmatory 9528-9535, reserve
+   9536-9543 (SEEDS.md line 159). The run is short (about 2 min per seed), so it is a cloud run.
+5. **Fresh D2-PC.** The reader change voids D2-PC's reach. I recommended DROPPING the b41d7088 run, which keeps
+   11526-11533 unspent, and re-pinning the control to the new code sha by a dated amendment (PC.3). If that run has
+   already gone, a fresh block is owed instead.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
