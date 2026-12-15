@@ -8,7 +8,7 @@ from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import g10_pilot as gp
 
 
-def _run(tmp_path, spec=None, make=None, seed=53000):
+def _run(tmp_path, spec=None, make=None, seed=1):
     spec = spec or gp.fixture_spec()
     binders = {}
 
@@ -99,13 +99,15 @@ def test_red_a_tree_pin_other_than_the_pilots_refuses(monkeypatch, tmp_path):
 
 def test_red_seeds_outside_the_block_and_reserve_seeds_refuse(tmp_path):
     with pytest.raises(gp.PilotRefused, match="reserve seed"):
-        _run(tmp_path, seed=53016)
+        _run(tmp_path, seed=17)
     with pytest.raises(gp.PilotRefused, match="not in the pilot's run block"):
-        _run(tmp_path, seed=52999)
+        _run(tmp_path, seed=0)
     spec = dict(gp.SPECS["cap4d"], chooser=dict(gp.FIXTURE_CHOOSER))
     with pytest.raises(gp.PilotRefused, match="no dated board line"):
         gp.world_of(spec, 1)
-    assert gp.world_of(gp.fixture_spec(), 53015) == 115
+    assert gp.world_of(gp.fixture_spec(), 16) == 115
+    assert gp.world_of(gp.SPECS["cap4r"], 53015) == 115
+    assert not set(gp.FIXTURE_BLOCK) & set(range(53000, 53024))  # the reds burn no board seed
 
 
 def test_both_specs_name_the_first_16_stream_worlds():
@@ -126,7 +128,7 @@ def test_a_seed_void_ends_the_seed_for_every_arm_and_is_recorded(tmp_path):
 
     out, _ = _run(tmp_path, make=make)
     assert out["void"]["arm"] == "LOOP" and "unjudged" in out["void"]["why"]
-    assert list(out["arms"]) == ["FROZEN"]  # nothing after the void is run
+    assert out["arms"] == {} and out["records"] == {}  # the whole seed is VOID, FROZEN's rows too
 
 
 def test_any_other_error_is_not_swallowed(tmp_path):
@@ -137,3 +139,54 @@ def test_any_other_error_is_not_swallowed(tmp_path):
 
     with pytest.raises(ZeroDivisionError):
         _run(tmp_path, make=make)
+
+
+def test_red_sham_random_moves_the_same_with_its_shadow_keep_on_or_off(tmp_path):
+    """E3 (r11/r12): SHAM-RANDOM's verdicts are recorded, never applied."""
+    spec = gp.fixture_spec()
+    rows = {}
+    with gp.pinned(spec):
+        for on in (True, False):
+            b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+            lake = str(tmp_path / f"s{on}.bin")
+            init = gp.initial_values(spec)
+            rows[on] = ga.run_arm("SHAM-RANDOM", 3, b, lake, init, 2.0, 5, shadow_keep=on)
+    assert [{k: v for k, v in r.items() if k != "verdict"} for r in rows[True]] == rows[False]
+    assert all("verdict" in r for r in rows[True] if r["id"])
+
+
+@pytest.mark.parametrize("key,value", [("G", 8), ("K", 5), ("world_base", 101), ("shift", 2)])
+def test_red_a_spec_that_moved_from_the_amendment_refuses(key, value):
+    with pytest.raises(gp.PilotRefused, match="differ from the amendment"):
+        gp.check_spec(dict(gp.fixture_spec(), **{key: value}))
+
+
+def test_red_a_margin_other_than_zero_or_a_foreign_archive_refuses(tmp_path):
+    def margin(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.margin = 0.1
+        return b
+
+    with pytest.raises(gp.PilotRefused, match="margin 0"):
+        _run(tmp_path, make=margin)
+
+    def foreign(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.archive = tmp_path / "elsewhere.bin"
+        return b
+
+    with pytest.raises(gp.PilotRefused, match="not its binder's"):
+        _run(tmp_path, make=foreign)
+
+
+def test_the_wrapper_checks_void_before_its_forks_and_forwards_the_rest(tmp_path):
+    b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+    b.engine = type("E", (), {"void": [("row", 3)]})()
+    b.name_seen = "inner"
+    w = gp.LoopReads(b)
+    assert w.name_seen == "inner"
+    w.begin({gp.RATE: 0.06}, 0)
+    w.keep({gp.RATE: 0.06}, {gp.RATE: 0.07}, 0)
+    with pytest.raises(gp.PilotRefused, match="SEED VOID: taught_refusal"):
+        w.begin({gp.RATE: 0.07}, 1)
+    assert ("aa", 0) not in b.calls

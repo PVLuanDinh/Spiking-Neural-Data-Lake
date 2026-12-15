@@ -84,6 +84,10 @@ def check_spec(spec):
         raise PilotRefused(
             "the chooser's own values and the step factor are OWED by a dated amendment (design r2, 8)"
         )
+    pinned_keys = ("G", "K", "shift", "world_base", "w_decisions", "label")
+    moved = [k for k in pinned_keys if spec[k] != SPECS[spec["family"]][k]]
+    if moved:
+        raise PilotRefused(f"{spec['family']}: {moved} differ from the amendment's SPEC")
     served = cf.STREAM_WORLDS[spec["family"]]
     want = tuple(range(spec["world_base"], spec["world_base"] + 16))
     if served[:16] != want:
@@ -130,10 +134,22 @@ class LoopReads:
     def __init__(self, inner):
         self.inner, self.pending, self.reads = inner, None, []
 
+    def __getattr__(
+        self, name
+    ):  # everything else is the inner binder's (name, decisions, forks, ...)
+        return getattr(self.inner, name)
+
     def _void(self):
+        """The inner `begin`'s two VOID checks, made BEFORE the forks (design 8, B4)."""
         engine = getattr(self.inner, "engine", None)
         if engine is not None and getattr(engine, "void", None):
             raise seed_void(f"taught_refusal not rolled back: {engine.void}")
+        if hasattr(self.inner, "archive") and getattr(self.inner, "judged", False):
+            from snn_data_lake.instruments import g10_engine_binder as eb
+
+            bad = eb.unjudged(sb.fold_settings(str(self.inner.archive))[1], self.inner.verdicts())
+            if bad:
+                raise seed_void(f"an unjudged or unreverted candidate is in the record: {bad}")
 
     def keep(self, before, after, generation):
         kept = self.inner.keep(before, after, generation)
@@ -175,31 +191,49 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
     world = world_of(spec, seed)
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
-    out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "void": None}
+    out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
     with pinned(spec):
         for arm in ARMS:
             inner = make_binder(arm, world)
+            if getattr(inner, "margin", 0.0) != 0.0:  # E3 (r24, A4): margin 0, strict "lower"
+                raise PilotRefused(f"{arm}: the pilot decides with margin 0, not {inner.margin}")
+            lake = lake_of(arm)
+            if hasattr(inner, "archive") and str(inner.archive) != str(lake):
+                raise PilotRefused(
+                    f"{arm}: the arm's archive is not its binder's ({inner.archive})"
+                )
             binder = LoopReads(inner) if arm == "LOOP" else inner
             try:
                 rows = ga.run_arm(
                     arm,
                     spec["G"],
                     binder,
-                    lake_of(arm),
+                    lake,
                     initial,
                     factor,
                     seed,
                     shadow_keep=arm == "SHAM-RANDOM",
                 )
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
-                if "SEED VOID" not in str(exc):
+                if not str(exc).startswith("SEED VOID"):
                     raise
-                out["void"] = {"arm": arm, "why": str(exc)}
+                # the whole seed is VOID, every arm: no row of it is kept for any reading (E2, design 7)
+                out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": str(exc)})
                 return out
+            if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
+                missing = [r["generation"] for r in rows if r["id"] and "verdict" not in r]
+                if missing:
+                    raise PilotRefused(f"SHAM-RANDOM candidates with no shadow verdict: {missing}")
             if arm == "LOOP":
                 binder.finish()
                 out["loop_reads"] = binder.reads
             out["arms"][arm] = rows
+            # the binder's own rows, whole (signed A/A costs and solved counts for E6.6; forks and
+            # sittings for PRICE); a fixture binder has none
+            out["records"][arm] = {
+                k: list(getattr(inner, k, ()))
+                for k in ("decisions", "forks", "sittings", "training")
+            }
     return out
 
 
@@ -238,9 +272,17 @@ class FixtureLoopBinder(ga.FixtureBinder):
 FIXTURE_CHOOSER = {"selfbuild.step_size": 0.05, "selfbuild.select_lr": 0.02, "factor": 2.0}
 
 
+FIXTURE_BLOCK = tuple(range(1, 17))  # never board seeds: the reds can burn nothing
+
+
 def fixture_spec():
-    """The cap4r SPEC with fixture chooser values: for reds only, never a pilot run."""
-    return dict(SPECS["cap4r"], chooser=dict(FIXTURE_CHOOSER))
+    """The cap4r SPEC with fixture chooser values and a fixture seed block: for reds only."""
+    return dict(
+        SPECS["cap4r"],
+        chooser=dict(FIXTURE_CHOOSER),
+        block=FIXTURE_BLOCK,
+        reserve=tuple(range(17, 25)),
+    )
 
 
 def _selfcheck(tmp):
@@ -253,7 +295,7 @@ def _selfcheck(tmp):
         binders[arm] = FixtureLoopBinder(RATE, best=0.03, shifted=0.15, shift_at=2)
         return binders[arm]
 
-    got = run_seed(spec, 53000, make, lambda arm: str(Path(tmp) / f"{arm}.bin"))
+    got = run_seed(spec, 1, make, lambda arm: str(Path(tmp) / f"{arm}.bin"))
     assert got["world"] == 100 and got["void"] is None and list(got["arms"]) == list(ARMS)
     made = [r["generation"] for r in got["arms"]["LOOP"] if r["id"]]
     assert [r["generation"] for r in got["loop_reads"]] == made
