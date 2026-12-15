@@ -80,7 +80,7 @@ def _state_attrs(obj):
     """Checkpoint fields, excluding only declared wiring and lake-derived caches."""
     excluded = set()
     # T131: the posed E.S1 reader (readout.event_code) carries the incumbent's fields and wiring
-    if type(obj).__name__ in ("SpikingInteractionLearner", "EventCodeLearner"):
+    if type(obj).__name__ in ("SpikingInteractionLearner", "EventCodeLearner", "TickCodeLearner"):
         excluded = {
             "_authority",
             "teach_sink",
@@ -1071,6 +1071,8 @@ def widen_lines(learner, k):
         raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
     if learner._g9_context is not None or learner._g9_carriers:
         raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    if getattr(learner, "CODE_RULE", "").startswith("event.v2/"):
+        raise ValueError("REFUSED: appended lines would break the order code's per-tick layout")
     for n in learner.neurons:
         n.w.extend([0.0] * k)
         n.e.extend([0.0] * k)

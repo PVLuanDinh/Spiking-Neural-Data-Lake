@@ -90,6 +90,9 @@ RANK_RULE = "rank_code v1"
 #: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
 #: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors only.
 READER_CODE_EVENT = "event.v1/raw"
+#: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
+READER_CODE_TICKS = "event.v2/ticks2"
+READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2}
 
 
 def _reader_learner(labels, seed, code):
@@ -98,10 +101,11 @@ def _reader_learner(labels, seed, code):
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
-    _need(code == READER_CODE_EVENT, f"reader_code: only {READER_CODE_EVENT!r} is known")
-    from snn_data_lake.readout.event_code import EventCodeLearner
+    _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
+    from snn_data_lake.readout.event_code import EventCodeLearner, TickCodeLearner
 
-    return EventCodeLearner(list(labels), cells.PD_H, seed=seed)
+    cls = EventCodeLearner if code == READER_CODE_EVENT else TickCodeLearner
+    return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
 
 
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
@@ -388,8 +392,10 @@ def behaviour_digest(reader):
     twin._restore_snapshot(reader.learner._snapshot())
     producer = copy.deepcopy(reader.producer)
     rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
-    vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
-    vectors += [[float(rng.random() < 0.1) for _ in range(cells.PD_H)] for _ in range(PROBE_MASKS)]
+    # PD_H for every one-tick reader (the draws are unchanged); PD_H x K for the order code
+    width = twin.n_in
+    vectors = [[rng.random() for _ in range(width)] for _ in range(PROBE_VECTORS)]
+    vectors += [[float(rng.random() < 0.1) for _ in range(width)] for _ in range(PROBE_MASKS)]
     if getattr(reader, "code", None) is not None:  # the event reader reads fired masks only
         vectors = vectors[PROBE_VECTORS:]
     out = []
@@ -502,13 +508,15 @@ class OwnedPartDReader:
         on, so every line is a born one and the stamp is a function of the learner alone (a replay
         on a later, wider pool stamps the same set). `joined` ([unit_id, "live" | "left"] rows)
         is empty until a widened learner exists."""
-        pool, n = self.drive._pool, self.learner.n_in
+        pool, n = self.drive._pool, self.born
         _need(
             pool.n >= n and not any(i in pool._joined for i in range(n)),
             "READOUT_LINE_MAP_MISMATCH: the learner's lines are not the pool's first born lines",
         )
         rule = RANK_RULE if self.code is None else self.code
         stamp = {"born": n, "joined": [], "t_post": float(self.learner.t_post), "rule": rule}
+        if self.ticks > 1:  # order code: the born width per tick and the tick count
+            stamp["ticks"] = self.ticks
         return {**stamp, "digest": _stamp_digest(stamp)}
 
     @property
@@ -541,11 +549,28 @@ class OwnedPartDReader:
         )
         return hashlib.sha256(blob.encode()).hexdigest()
 
+    @property
+    def ticks(self):
+        """Per-tick masks one read gives this learner: 1, or the order code's K."""
+        return 1 if self.code is None else READER_CODES[self.code]
+
+    @property
+    def born(self):
+        """The pool lines one tick gives this learner (its n_in for every one-tick code)."""
+        _need(self.learner.n_in % self.ticks == 0, "the order code's width is born x ticks")
+        return self.learner.n_in // self.ticks
+
+    def tick_lines(self, ticks):
+        """The order code's read: each tick's features cut to the born lines (as `lines`), then
+        concatenated in tick order."""
+        _need(len(ticks) == self.ticks, "the order code reads exactly its own tick count")
+        return [v for t in ticks for v in self.lines(t)]
+
     def lines(self, features):
         """`features` (one value per pool unit) cut to this learner's line set. A pool wider than
         the learner is read only by a SOLVED learner, over the set it was solved at; an open one
         is refused (R2, the widened learning learner, is held)."""
-        n = self.learner.n_in
+        n = self.born
         if len(features) != n:
             _need(
                 self.solved is not None and len(features) > n,
@@ -960,14 +985,15 @@ def posed_source(value):
         need(
             "reader_code" not in f
             or (
-                f["reader_code"] == READER_CODE_EVENT
-                and not {"reader_teach", "teach_key", "composite", "composite_port", "reader_band"}
-                & set(f)
+                f["reader_code"] in READER_CODES
+                and not {"teach_key", "composite", "composite_port"} & set(f)
+                and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
-            f"reader_code: only {READER_CODE_EVENT}, on a plain actor with the arm's own teach (no "
-            "reader_teach, teach_key, composite or reader_band: their rules read the rank code or "
-            "were never probed) and return rows at delay 0 (the inert-return ruling's dated line)",
+            f"reader_code: only {sorted(READER_CODES)}, on a plain actor taught by the arm's own teach "
+            f"or reader_teach {READER_TEACH_RULE} (band allowed; no teach_key, composite or other "
+            "reader_teach: their rules read the rank code or were never probed) and return rows at "
+            "delay 0 (the inert-return ruling's dated line)",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -1544,11 +1570,11 @@ def teach_cap_for(problem_id, seed):
 def reader_d1(learner):
     """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
     and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
-    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
-    _need(
-        getattr(learner, "CODE_RULE", None) is None,
-        "READER_D1_REFUSED: D1 is derived for the rank code only (T131 event reader)",
-    )
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility.
+    The event reader (E.S1, T131 lens ruling 2026-12-15): every active line has the one tick-0 kernel,
+    so |phi|^2 = k x the one line's term and depends on the percept's active-line count k. D1 is then
+    returned PER ACTIVE LINE (a constant of the reader); `margin_counted` scales it by the percept's k,
+    which is the drive change one +1 deposit on that percept makes on that percept."""
     n = learner.neurons[0]
     _need(
         all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
@@ -1557,6 +1583,10 @@ def reader_d1(learner):
         and learner.naca is None,
         "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
     )
+    if getattr(learner, "CODE_RULE", None) is not None:
+        _need(learner.CODE_RULE in READER_CODES, "reader_d1: an unknown code rule")
+        dt = learner.t_post - 0.0
+        return float(n.lr) * (learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus)))
     total = 0.0
     for k in range(learner.n_in):
         dt = learner.t_post - k
@@ -1624,6 +1654,8 @@ def margin_counted(learner, features, tgt, m_r):
     code = learner.encode(features)
     drives = [learner._drive(n, code) for n in learner.neurons]
     lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+    if getattr(learner, "CODE_RULE", None) is not None:  # event reader: m_r is D1 per active line
+        m_r = m_r * sum(1 for t in code if t is not None)
     return tgt if lead >= m_r else -1
 
 
@@ -2297,8 +2329,8 @@ class PosedActor:
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
-            and feed.shape == (self.reader.learner.n_in, len(self.units))
-            and self.reader.drive._pool.n >= self.reader.learner.n_in,
+            and feed.shape == (self.reader.born, len(self.units))
+            and self.reader.drive._pool.n >= self.reader.born,
             "real pool x unit feed matrix; no shape coercion",
         )
         check_feed(feed, self.units)
@@ -2709,7 +2741,7 @@ class PosedActor:
             "port actor; eligibility row r1)",
         )
         _need(
-            self.reader.solved is not None or self.reader.drive._pool.n == self.reader.learner.n_in,
+            self.reader.solved is not None or self.reader.drive._pool.n == self.reader.born,
             "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
         )
         _need(
@@ -2774,8 +2806,26 @@ class PosedActor:
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
-            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+            raw = cells.pool_features(pool, text, feed=feed).tolist()
+            features = self.reader.lines(raw) if self.reader.ticks == 1 else None
+        if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
+            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, text, feed)])
         return features, ranks, crossing
+
+    def _scratch_ticks(self, pool, text, feed):
+        """Order code r1 (lenses C+D): ticks 2..K of the last turn, read on a scratch COPY of the fork
+        driven by the same input and feed; the fork itself advances exactly as for any reader."""
+        from snn_data_lake.instruments import g5_readout_cells as cells
+
+        _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
+        scratch = copy.deepcopy(pool)
+        _need(
+            scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"
+        )
+        return [
+            cells.pool_features(scratch, text, feed=feed).tolist()
+            for _ in range(self.reader.ticks - 1)
+        ]
 
     def _unit_credit(self, value, ranks, tau, afferents):
         """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
