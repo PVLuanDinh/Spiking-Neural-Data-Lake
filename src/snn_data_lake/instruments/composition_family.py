@@ -22,6 +22,25 @@ import itertools
 
 from snn_data_lake.instruments import capacity_family as cf
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+#: 2026-12-15, landing batch PR 89: declared for PR 86 (the DELTA build), which added these two and
+#: left them UNDETERMINABLE here.
+GRADIENT_CLAIM = {
+    "fit_contexts": (
+        "NOT_A_RULE",
+        "D1's fit-set selection: r3's w0 contexts plus the first W1_TAKE word-disjoint texts of the "
+        "other world, refused when too few exist or check_fit fails. It carries the learn verb "
+        "'fit' in its name only; it returns a list of texts, reads no error signal and moves no "
+        "weight (the LP fit that uses this set is item_units')",
+    ),
+    "check_fit": (
+        "NOT_A_RULE",
+        "D1's exact checks on a fit set: a boolean that no fit text holds a partner word or is a "
+        "partner or Q text. It carries the learn verb 'fit' in its name only; it reads strings and "
+        "moves no weight",
+    ),
+}
+
 NEW = ("INTEROCEPT", "MEMORY")  # Q's answer labels (criteria pin B2)
 FAMILY = "cap4"
 FORMS = {

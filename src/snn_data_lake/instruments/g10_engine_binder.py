@@ -181,7 +181,7 @@ class EngineBinder:
                 raise BinderRefused(f"problem {p} was already used as {self._used[p]}")
         return ids
 
-    def _sit(self, role, g, problem, copy, settings):
+    def _sit(self, role, g, problem, copy, settings, raw=None):
         job = {
             "tag": f"{self.tag}:g{g}:{role}",
             "problem": problem,
@@ -190,7 +190,7 @@ class EngineBinder:
             "cap": self.cap,
         }
         argv = self.engine.examinee_argv(copy, settings)
-        _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv)
+        _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
         closed = se.read_scores(self.store, {k: receipt[k] for k in ("rows", "head")})[-1]
         source = "record" if settings.get(FROM_RECORD) else "argument"
         row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
@@ -245,19 +245,27 @@ class EngineBinder:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
         before, after = dict(before), dict(after)  # two objects, so the sides can be told apart
         e, sides, state = self.engine, iter(SIDES), {"copy": None, "side": None}
+        scored = {s: [] for s in SIDES}
 
+        # 2026-12-15: since e99b80a6f (C+D) the engine's keep takes the examinee's RAW (returncode, stdout,
+        # stderr) from `sit` and reads it itself (VOID / crash / receipt); this sit had kept the older
+        # contract (a scored row) and keep refused it. The scored rows are kept here instead; stdout was the
+        # exam channel, relayed to the scorer, so none is left to hand over.
         def sit(copy, settings, problem, homes):
             if settings is not state["copy"]:  # the engine passes each side's own settings object
                 state.update(copy=settings, side=next(sides))
-            return self._sit(f"{kind}-{state['side']}", g, problem, copy, settings)
+            raw = {}
+            row = self._sit(f"{kind}-{state['side']}", g, problem, copy, settings, raw=raw)
+            scored[state["side"]].append(row)
+            return raw["returncode"], "", raw["stderr"]
 
         mini = [(p, e.seed) for p in self._ids("train", g + 1)]
         got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
             self.forks.append({"generation": g, "kind": kind, "side": side, "ticks": ticks})
-        cost = {s: _mean([r["presentations"] for r in got[s]]) for s in SIDES}
-        solved = {s: sum(r["solved"] for r in got[s]) for s in SIDES}
+        cost = {s: _mean([r["presentations"] for r in scored[s]]) for s in SIDES}
+        solved = {s: sum(r["solved"] for r in scored[s]) for s in SIDES}
         kept = cost["before"] - cost["after"] > self.margin and solved["after"] >= solved["before"]
         row = {"generation": g, "kind": kind, "cost": cost, "solved": solved, "kept": kept}
         self.decisions.append(row)

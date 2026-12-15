@@ -1319,12 +1319,19 @@ def posed_source(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+_UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
+#: grown cascade, 2026-12-05: the link keys, written only for a unit with links
+_LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
 def unit_rows(units):
-    units = sorted(units, key=lambda u: u.unit_id)
-    for u in units:  # rows carry no links: a linked unit would be saved as an unlinked one
-        _need(not getattr(u, "pre", ()), "linked unit refused: unit rows carry no links")
-    return [
-        {
+    """The saved form: seven keys per unit, plus "pre", "depth" and "chain" ONLY for a unit with links, so every
+    unlinked row keeps its bytes (one saved form per unit)."""
+    from snn_data_lake.growth.grown_cascade import link_rows
+
+    rows = []
+    for u in sorted(units, key=lambda u: u.unit_id):
+        row = {
             "unit_id": u.unit_id,
             "w_in": list(u.w_in),
             "threshold": u.threshold,
@@ -1333,11 +1340,16 @@ def unit_rows(units):
             "out": list(u.out),
             "active": u.active,
         }
-        for u in units
-    ]
+        # fail closed: empty links with a depth or chain would save as unlinked and restore different
+        _need(u.pre or not (u.depth or u.chain), "unit with depth or chain but no links refused")
+        if u.pre:
+            row["pre"], row["depth"], row["chain"] = link_rows(u), u.depth, u.chain
+        rows.append(row)
+    return rows
 
 
 def units_from_rows(rows, label_count):
+    from snn_data_lake.growth.grown_cascade import check_snapshot, links_from_rows
     from snn_data_lake.growth.grown_code import GrownUnit, _check_unit
 
     _need(type(rows) is list, "actual unit rows required")
@@ -1345,12 +1357,28 @@ def units_from_rows(rows, label_count):
     for r in rows:
         _need(
             type(r) is dict
-            and set(r) == {"unit_id", "w_in", "threshold", "window", "sign", "out", "active"}
+            and set(r) in (_UNIT_KEYS, _UNIT_KEYS | _LINK_UNIT_KEYS)
             and type(r["unit_id"]) is int
             and r["unit_id"] >= 0
             and type(r["active"]) is bool,
             "unit carrier fields",
         )
+        pre, depth, chain = (), 0, 0
+        if "pre" in r:  # one saved form: explicit link keys only for a linked unit
+            _need(
+                type(r["pre"]) is list
+                and r["pre"]
+                and type(r["depth"]) is int
+                and r["depth"] > 0
+                and type(r["chain"]) is int
+                and r["chain"] > 0,
+                "linked unit rows: non-empty pre, positive depth and chain",
+            )
+            try:
+                pre = links_from_rows(r["pre"])
+            except ValueError as exc:
+                _need(False, f"linked unit rows: {exc}")
+            depth, chain = r["depth"], r["chain"]
         u = GrownUnit(
             r["unit_id"],
             tuple(r["w_in"]),
@@ -1359,6 +1387,9 @@ def units_from_rows(rows, label_count):
             r["sign"],
             tuple(r["out"]),
             r["active"],
+            pre=pre,
+            depth=depth,
+            chain=chain,
         )
         _check_unit(u, u.out)
         _need(
@@ -1370,6 +1401,10 @@ def units_from_rows(rows, label_count):
         [u.unit_id for u in units] == sorted({u.unit_id for u in units}),
         "unit IDs must be distinct and ordered",
     )
+    try:  # the cascade module's own checker, against the saved state (a snapshot, not a replay)
+        check_snapshot(units)
+    except ValueError as exc:
+        _need(False, f"linked unit rows: {exc}")
     return tuple(units)
 
 
@@ -1534,6 +1569,64 @@ def consolidate_certificate(actor, episodes, labels):
         },
     }
     return d, record
+
+
+def margin_counted(learner, features, tgt, m_r):
+    """The reader margin test of label_1a_margin / label_margin_v1 (reader margin row r1), for a RIGHT
+    answer: `tgt` when the target's drive leads every other label's by at least `m_r`, else -1 (never
+    the target, so the arm-1a gate deposits). One body for the posed actor and the P9e S1-M teacher."""
+    code = learner.encode(features)
+    drives = [learner._drive(n, code) for n in learner.neurons]
+    lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+    return tgt if lead >= m_r else -1
+
+
+#: B6 dated line 2026-12-15 (P9e design r1 section 8): S1-M's band is ON, as the incumbent bind: a
+#: new posed bind on the live home must carry reader_teach label_margin_v1 AND reader_band ratchet_v1
+#: (Brain's READER_BAND_LIVE gate). Part B's runner passes band=S1M_BAND. Red: test_p9e_s1m_gfw B6.
+S1M_BAND = True
+
+
+class MarginTeacher:
+    """P9e S1-M (PREREG-P9E-DRAFT s1.1; design r1 sections 3 and 8 B6-B8): label_margin_v1's teach step
+    on a bare SpikingInteractionLearner, for the T131 ladder cell (no posed actor around it). One
+    `teach_one(x, y)` = one teach EVENT: the pre-teach answer; if it is wrong, or right by less than
+    m_r = reader_d1(learner), the learner's label step under an all-True neuron mask. The step IS
+    `PosedActor._reader_label_1a` (label_margin_v1 branch), called on a stand-in actor that holds only
+    this learner, the marker and m_r: one body, one arm-1a gate (P2). It records into the replay ring
+    as the posed path and the ladder's R arm do; the one intended difference from the posed path is
+    the ring KEY and event id (no posed turn here: None).
+    `cap` = teach events per learner, counted over every task together (B7: the posed cap counts
+    events cumulatively; set by a dated line, 400 x items per task on the ladder). At the cap the step
+    deposits nothing and sets `cut` (P9-R11: a cut A60 or B60 VOIDs S1-M's read). `band`: False = no
+    band (an unbanded posed bind); True = the posed bind's own band, canonical_out_w_max(labels,
+    seed). No other band value is accepted. The arm's choice is S1M_BAND (dated line, B6)."""
+
+    def __init__(self, learner, cap, band=False):
+        _need(type(cap) is int and cap > 0, "MarginTeacher: cap is a positive int of teach events")
+        _need(type(band) is bool, "MarginTeacher: band is True (canonical) or False (none)")
+        self.learner, self.cap, self.events, self.cut = learner, cap, 0, False
+        self.m_r = reader_d1(learner)
+        if band:
+            learner._g9_reader_band = canonical_out_w_max(len(learner.neurons), learner.seed)
+
+    def teach_one(self, x, y):
+        if self.events >= self.cap:
+            self.cut = True
+            return None
+        self.events += 1
+        from types import SimpleNamespace
+
+        lr = self.learner
+        answer = lr.respond(x)
+        actor = SimpleNamespace(
+            _teach_pass=None,
+            factory={"reader_teach": READER_TEACH_RULE, "m_r": self.m_r},
+            reader=SimpleNamespace(learner=lr),
+        )
+        value = {"neuron_mask": [True] * len(lr.neurons), "turns": [[None]]}
+        PosedActor._reader_label_1a(actor, value, None, x, answer, y)
+        return answer
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -2659,10 +2752,7 @@ class PosedActor:
             READER_TEACH_MARGIN,
             READER_TEACH_RULE,
         ):
-            code = learner.encode(features)
-            drives = [learner._drive(n, code) for n in learner.neurons]
-            lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
-            counted = tgt if lead >= self.factory["m_r"] else -1  # -1: never the target
+            counted = margin_counted(learner, features, tgt, self.factory["m_r"])
         if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
             return
         old_mask = learner._g9_neuron_mask
@@ -3641,12 +3731,16 @@ def grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neur
     body: the chat deposit and an out_v1 actor's posed deposit both call it). Returns the units."""
     from dataclasses import replace
 
-    from snn_data_lake.growth.grown_code import clip_to_sign, latency
+    from snn_data_lake.growth.grown_code import clip_to_sign, latencies
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
 
     updated = []
+    # once, cascade-aware, exactly as the read (segment_psp) times them: a linked unit's spike
+    # includes its links
+    ids = sorted(u.unit_id for u in units)
+    times = dict(zip(ids, latencies(units, ranks, tau, afferents=afferents)))
     for k, unit in enumerate(units):
-        t = latency(unit, ranks, tau, afferents=afferents) if unit.active else None
+        t = times[unit.unit_id]
         if t is None or not eligible[k][li]:
             updated.append(unit)
             continue

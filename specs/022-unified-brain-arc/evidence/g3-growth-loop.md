@@ -1707,3 +1707,20 @@ Owed, as a design input to this loop: units admitted beyond k* are reported besi
 source; if error-directed, T13's revival rules apply as a new row with both dev blocks exposed). Its
 first candidate (A) places thresholds between the items' drives, so a unit can fire on exactly one or
 exactly three items. The row waits on RSI's latency why-look and on the posed trial fork's grower half.
+
+## Amendment (k), 2026-12-15 (dated, PRE-DATA): G5 D2's seed sub-block inside G3's block (nothing run)
+
+G5's counted D2 (draft PR 91 at 0bcc31e5) asked whether G3's posed path takes i.S0C1 on 11430-11455. Two reviewer lenses
+(Opus subagents, read-only) read it at that head and recommended (b), and it was settled on that recommendation under
+Luan's 2026-12-11 rule.
+
+1. **Problem: c1d. G3 changes nothing.** `CANONICAL_PROBLEMS` stays (ii.xor, ii.twin, c1d), and i.S0C1 stays refused.
+   The adapter reads probe-only, so i.S0C1's 8 teach episodes give 4 texts. The complete-item-set check refuses that,
+   and test_canonical_adapter_problems.py pins the check to stay. The narrowing (S0C1 replaced by c1d) is G5's to state
+   in its own D2 amendment.
+2. **Seeds: 9520-9543, a sub-block of `SEED_BLOCK`.** Dev is 9520-9527, confirmatory 9528-9535 and reserve 9536-9543.
+   The board claim is SEEDS.md line 159 (coordinator, 2026-12-15 ~00:25Z). Because the block lies inside
+   [9000, 10000), no second block is registered, and amendment (e) stays the only named second block. G3's own runs
+   never draw from 9520-9543.
+3. **Released, never run.** 11430-11455 was G5's D.5 D2 set. It is released at SEEDS.md line 160, and nothing from it
+   was read.

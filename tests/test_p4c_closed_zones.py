@@ -30,7 +30,8 @@ def _baseline():
 def test_the_closed_lists_are_exact_and_carry_their_reason():
     b = _baseline()
     assert b["_closed_zones"]["specs"] == SPECS
-    assert len(b["_closed_zones"]["docs"]) == b["zones"]["docs"] == 23
+    # 23 -> 50: hand edit 2026-12-15, landing batch PR 89 (+34 PR 31/86 evidence drivers, -7 gone)
+    assert len(b["_closed_zones"]["docs"]) == b["zones"]["docs"] == 50
     assert all("*" not in p for z in b["_closed_zones"].values() for p in z)
     reason = "frozen evidence drivers, run in place; moving changes pinned bytes"
     assert reason in b["_closed_reason"]

@@ -25,6 +25,59 @@ from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+#: 2026-12-15, landing batch PR 89: declared for PR 80 / PR 31, which added these seven and left
+#: e1_fit / e1_fit_recent MISSING_DECLARATION and the other five UNDETERMINABLE here.
+GRADIENT_CLAIM = {
+    "e1_fit": (
+        "DIRECT_SOLVE",
+        "D3 E1's ridge readout (e1_capacity's training half alone): per (channel, delay) a "
+        "closed-form numpy.linalg.solve of the regularised normal equations over a recorded "
+        "raster, frozen for e1_score. No error is propagated, nothing is iterated and no pool "
+        "weight is touched -- the instrument's readout is solved, not trained (the same "
+        "disposition as instruments/prior_drift_harness::fit_readout). Its x_tr.T is the "
+        "normal-equation transpose of a data matrix, not a transported weight",
+    ),
+    "e1_fit_recent": (
+        "DIRECT_SOLVE",
+        "e1_fit on the last round(f * half) rows of the training half (the replay-coverage "
+        "recency baseline); the same closed-form ridge solve over a recorded raster, so the same "
+        "disposition as e1_fit. f = 1 is e1_fit exactly",
+    ),
+    "pool_arm": (
+        "NOT_A_RULE",
+        "builds one throwaway pool per arm of rung 5a (BASE / JOIN / ISOLATED / BORN_LARGE / "
+        "ZERO_REC) by construction, with optional dose plants that zero or scale chosen entries. "
+        "The weight writes are a fixed arm construction keyed on a seed, not an update driven by "
+        "any error or activity signal; the brain's own pool is never an arm",
+    ),
+    "refit_voids": (
+        "NOT_A_RULE",
+        "the refit-recovery void check: compares the NOCOIN arm's refit capacities to the born "
+        "cells' and returns the seeds that void. It carries the learn verb 'fit' in its name only; "
+        "it reads recorded numbers and moves no weight",
+    ),
+    "refit_reading": (
+        "NOT_A_RULE",
+        "the refit-recovery reading: paired COIN - NOCOIN differences labelled by dose_label, the "
+        "recovered fractions and the plant checks over already-recorded cells. It carries the "
+        "learn verb 'fit' in its name only; it computes a report and moves no weight",
+    ),
+    "attr_arm_pool": (
+        "NOT_A_RULE",
+        "the attribution read's diagnostic copy of a snapshot pool per arm (UNSIGNED / "
+        "ENC_MATCHED / ROW_MATCHED / BOTH): a fixed re-draw or norm-matched rescale of the "
+        "snapshot's arrays into a fresh KernelLsmPool, never through apply_join. A construction "
+        "keyed on the arm, not an update driven by any error or activity signal",
+    ),
+    "force_arm_pool": (
+        "NOT_A_RULE",
+        "the forcing read's fresh KernelLsmPool over force_arm_arrays' arrays, with the x3 or "
+        "shift plant applied by construction; never apply_join. A fixed arm construction, not an "
+        "update driven by any error or activity signal",
+    ),
+}
+
 #: DATED 2026-12-05, named widening (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 8, reviewer D's
 #: blocker): the joined-vs-feed-only contrast's claimed deciding block, its only admitted use
 JOIN_CONTRAST_DECIDING = range(772000, 772064)
@@ -480,6 +533,155 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
     return row
 
 
+#: Decision 2 (PLAN-FINAL "Saved answers are protected", 2026-12-11): every change that could move a
+#: saved answer is tried on a copy at sleep first. Kind -> the live site that runs it through the
+#: trial, or None = UNWIRED (no live caller passes it through `trial_on_copy` yet). The first live
+#: use of any kind needs its row wired (plan "First live uses": the guard wired, not dormant);
+#: `guard_unwired()` names the rest. P9e design r1 sections 1.3 and 8 A3.
+#: Join and leave are `trial_on_copy`'s zero-scope callers (design J-G3/B2/B4; 2026-12-15 closes the
+#: 12-14 fold-A2 deviation): rows and effects byte-identical to the direct build (red G-R3,
+#: tests/test_trial_on_copy_join_leave.py golden), plus one `trial_cost` row per trial. Dated line
+#: 2026-12-15 (lens A fold 6): on HOLD the cost row follows the hold row; on APPLY the guard writes
+#: no verdict row, so the cost row comes first and the caller's join / leave row follows it.
+#: `read_s` is wall clock: no digest or lake-equality check may read a trial_cost row.
+GUARDED_SITES = {
+    "join": "growth.feed_readout.join_in_transaction",
+    "leave": "growth.feed_readout.leave_joined_unit",
+    "feeding": None,
+    "sleep_plasticity": None,
+    "prune": None,
+    "re_teach": None,
+    "rule_step": None,
+    "consolidate": None,
+    "widen": None,
+}
+
+
+def guard_unwired():
+    """The change kinds no live site yet runs through the trial (sorted)."""
+    return sorted(k for k, site in GUARDED_SITES.items() if site is None)
+
+
+def _iter_or_refuse(v):
+    try:
+        return list(v)
+    except TypeError:
+        raise ValueError(f"REFUSED: scope value {v!r} is not iterable") from None
+
+
+def trial_on_copy(
+    kind,
+    target,
+    stage,
+    ledger,
+    *,
+    change_key,
+    pool_tag,
+    read_held,
+    readers,
+    params,
+    scope,
+    n,
+    read_held_out=None,
+):
+    """Decision 2's guard (P9e design r1 section 1 + 8): `_transaction_read` with a DECLARED SCOPE.
+    `target` is every carrier the change mutates (a pool, a learner, or a tuple of them; deep-copied
+    as one object so shared references stay shared); `stage(copy)` applies the change to the copy
+    only and returns the left units (or ()); `read_held(copy, left)` reads every reader's held items.
+    `scope` maps problem_id -> item indices the change may move (re-teach: its item; rule step: the
+    corrected items; every other kind: {}). A loss = an item right before and wrong after, OUTSIDE the
+    scope. Returns ("APPLY", judged, before) -- the caller then applies the live change; `before` is
+    the before-read {problem_id: answers}, for the caller's held_read counts -- or the `<kind>_hold`
+    row (verdict HOLD+VOID as `_hold` writes it; the retry key is (kind, pool_tag, change_key, digest)).
+    Either way a separate `trial_cost` row follows (option (c), the owed measurement: refusals and
+    their cost), so the verdict rows stay as join and leave wrote them. The live `target` is never
+    touched. `params`: an int (the pool's staged params fingerprint, as join and leave pass it) goes
+    into the retry key and the hold row as is; anything else is hashed as canonical JSON (sets
+    sorted) to an int first. `read_held_out(copy, left)` (optional; design section 2, J-G1): the
+    never-taught probes, read on the same two copies and journaled in the cost row as
+    `held_out_moved` (right before, wrong after); never protected, never in the verdict (red G-R4)."""
+    import copy
+    import hashlib
+    import json
+    import time
+
+    if kind not in GUARDED_SITES:
+        raise ValueError(f"REFUSED: {kind!r} is not a guarded change kind")
+    if type(scope) is not dict:
+        raise ValueError(
+            "REFUSED: scope is a dict problem_id -> item indices (empty for most kinds)"
+        )
+    for p, v in scope.items():
+        if isinstance(v, (str, bytes)) or not all(type(i) is int for i in _iter_or_refuse(v)):
+            raise ValueError(f"REFUSED: scope[{p!r}] is not an iterable of int item indices")
+    if isinstance(params, int | np.integer) and not isinstance(params, bool):
+        pint = int(params)  # a numpy int would not serialise into the hold row
+    else:
+        canon = json.dumps(params, sort_keys=True, default=sorted)
+        pint = int(hashlib.sha256(canon.encode()).hexdigest()[:15], 16)
+    t0 = time.perf_counter()
+    ho = []
+
+    def read(copy_, left):
+        got = read_held(copy_, left)  # the protected read first, on the trial's copy
+        if read_held_out is not None:  # held-out on its own copy: it can never move the verdict
+            ho.append(read_held_out(copy.deepcopy(copy_), left))
+        return got
+
+    before, judged, lost, digest = _transaction_read(
+        kind,
+        target,
+        change_key,
+        ledger,
+        pool_tag=pool_tag,
+        read_held=read,
+        readers=readers,
+        stage=stage,
+        params=pint,
+    )
+    stray = sorted(str(p) for p in scope if p not in judged)
+    if stray:
+        raise ValueError(f"REFUSED: scope names problems the read did not judge: {stray}")
+    out = {p: [i for i in v if i not in set(scope.get(p, ()))] for p, v in lost.items()}
+    out = {p: v for p, v in out.items() if v}
+    cost_ho = {}
+    if read_held_out is not None:  # checked and computed before any write
+        ho_b, ho_a = ho
+        if set(ho_b) != set(ho_a) or any(len(ho_b[p]) != len(ho_a[p]) for p in ho_b):
+            raise ValueError("REFUSED: the before and after held-out reads cover different items")
+        moved = {
+            str(p): [i for i, (b, a) in enumerate(zip(v, ho_a[p], strict=True)) if b and not a]
+            for p, v in sorted(ho_b.items(), key=lambda kv: str(kv[0]))
+        }
+        cost_ho = {"held_out_moved": {p: v for p, v in moved.items() if v}}
+    result = (
+        _hold(kind, ledger, change_key, pool_tag, pint, judged, digest, out, n)
+        if out
+        else ("APPLY", judged, before)
+    )
+    ledger.record_event(
+        {
+            "kind": "trial_cost",
+            "of": kind,
+            "change_key": change_key,
+            "pool": pool_tag,
+            "verdict": "APPLY" if not out else "HOLD+VOID",
+            "scope": {
+                str(p): sorted(v) for p, v in sorted(scope.items(), key=lambda kv: str(kv[0]))
+            },
+            "in_scope_moved": {
+                str(p): [i for i in v if i in set(scope.get(p, ()))]
+                for p, v in lost.items()
+                if set(v) & set(scope.get(p, ()))
+            },
+            "read_items": 2 * sum(len(v) for v in before.values()),
+            "read_s": round(time.perf_counter() - t0, 6),
+            **cost_ho,
+        }
+    )
+    return result
+
+
 #: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
 #: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
 #: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn
@@ -539,6 +741,8 @@ def join_in_transaction(
             f"REFUSED: the coin on the live path needs a full-coverage refit ({COIN_LIVE_RULE}); "
             f"refit_coverage is {refit_coverage!r}"
         )
+    if type(pool) is not KernelLsmPool:  # before the trial writes its cost row (lens B fold 5)
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     if pool.n + 1 > JOIN_GROWTH_LIMIT:
@@ -560,19 +764,22 @@ def join_in_transaction(
         trial.apply_join(record)
         return ()
 
-    before, judged, lost, digest = _transaction_read(
+    got = trial_on_copy(
         "join",
         pool,
-        unit_id,
+        stage,
         ledger,
+        change_key=unit_id,
         pool_tag=pool_tag,
         read_held=read_held,
         readers=readers,
-        stage=stage,
         params=params,
+        scope={},
+        n=pool.n,
     )
-    if lost:
-        return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost, pool.n)
+    if type(got) is dict:
+        return got
+    _, judged, before = got
     counts = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
     return join_fed_unit(
         pool,
@@ -680,21 +887,22 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         trial.apply_leave(record)
         return (unit_id,)
 
-    before, judged, lost, digest = _transaction_read(
+    got = trial_on_copy(
         "leave",
         pool,
-        unit_id,
+        stage,
         ledger,
+        change_key=unit_id,
         pool_tag=pool_tag,
         read_held=read_held,
         readers=readers,
-        stage=stage,
         params=record["params"],
+        scope={},
+        n=pool.n,
     )
-    if lost:
-        return _hold(
-            "leave", ledger, unit_id, pool_tag, record["params"], judged, digest, lost, pool.n
-        )
+    if type(got) is dict:
+        return got
+    _, judged, before = got
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
     record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}

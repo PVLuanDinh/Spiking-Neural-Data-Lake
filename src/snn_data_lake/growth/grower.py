@@ -397,6 +397,11 @@ def commit_percept(engine):
     if getattr(engine, "full_history", False) and pruned and retention:
         held = {engine._unit_ids[j] for j in engine._answer_protect(m, len(engine._unit_ids))}
         rescued = [u for u in pruned if u in held]  # an archived answer needs it: committed
+        # 2026-12-15 (A+B answer ladder): `held` judges each unit alone; the rows dropped TOGETHER are
+        # checked jointly under the beta the commit installs (the kept rows of m.beta). A flip rescues
+        # every judged candidate: the commit then changes no archived answer
+        if engine._commit_flips(m, [u for u in pruned if u not in set(rescued)]):
+            rescued = list(pruned)
         # G3 LOW on PR 67: the probe judged `kept` before the rescue, so the final set is probed again;
         # a breach refuses the whole rescue (the probe's authority stands) and is recorded
         if rescued and engine.retention_probe is not None:
@@ -1195,6 +1200,11 @@ TAUGHT_BIRTH_FIELDS = ("unit_id", "w_in", "threshold", "window", "sign")
 COLUMN_BIRTH_FIELDS = ("feed_column", "feed_rule", "scope")
 
 
+#: a linked unit's links are immutable birth fields too (grown cascade, PR 45): compared whenever either the unit
+#: or its birth row carries them, so every unlinked unit's bytes are unchanged
+LINK_BIRTH_FIELDS = ("pre", "depth", "chain")
+
+
 @dataclasses.dataclass(frozen=True)
 class Held:
     """A solved problem as the grower holds it (record section 32 point 4): `read(state)` gives, item
@@ -1216,18 +1226,25 @@ def _held_state(learner):
 
 
 def _unit_fields(unit):
-    return {
+    fields = {
         "unit_id": int(unit.unit_id),
         "w_in": [float(x) for x in unit.w_in],
         "threshold": float(unit.threshold),
         "window": int(unit.window),
         "sign": int(unit.sign),
     }
+    if unit.pre:
+        from snn_data_lake.growth.grown_cascade import link_rows
+
+        fields.update(pre=link_rows(unit), depth=int(unit.depth), chain=int(unit.chain))
+    return fields
 
 
 def _birth_bytes(row):
-    """The immutable birth fields as the lake stores them (the birth row's own JSON encoding)."""
-    return json.dumps({f: row[f] for f in TAUGHT_BIRTH_FIELDS}, sort_keys=True).encode()
+    """The immutable birth fields as the lake stores them (the birth row's own JSON encoding); a linked
+    unit's link fields are part of them."""
+    keys = TAUGHT_BIRTH_FIELDS + tuple(k for k in LINK_BIRTH_FIELDS if k in row)
+    return json.dumps({f: row[f] for f in keys}, sort_keys=True).encode()
 
 
 def _door_discard(exc):
