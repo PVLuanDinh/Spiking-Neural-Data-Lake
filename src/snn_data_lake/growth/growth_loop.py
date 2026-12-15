@@ -1837,15 +1837,15 @@ class CanonicalGrowthAdapter:
     )
 
     @staticmethod
-    def _identity_refusal(problem):
-        """None for one of the CANONICAL_PROBLEMS objects, else the refusal (the closed identity list)."""
+    def _identity_check(problem):
+        """Refuses anything but one of the CANONICAL_PROBLEMS objects (the closed identity list; the
+        raise line is byte-pinned, tests/test_taught_problems_home.py SITE_ADAPTER)."""
         from snn_data_lake.readout import taught_problems as tp
 
         if type(problem) is not tp.Problem or not any(
             problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
-            return "registered ii.xor/ii.twin/c1d problem required"
-        return None
+            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
 
     def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
@@ -1871,9 +1871,7 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        why = self._identity_refusal(problem)
-        if why is not None:
-            raise ValueError(why)
+        self._identity_check(problem)
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -2681,13 +2679,14 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
     item set and `seed_block` included. ACCEPTANCE IS NOT SOLVABILITY."""
 
     @staticmethod
-    def _identity_refusal(problem):
+    def _identity_check(problem):
         from snn_data_lake.readout import taught_problems as tp
 
         if type(problem) is not tp.Problem or problem.kind != "gen":
-            return "a generated problem required"
+            raise ValueError("a generated problem required")
         why = tp.growth_refusal(problem.id)
-        return None if why is None else f"(l)-admitted generated problem required: {why}"
+        if why is not None:
+            raise ValueError(f"(l)-admitted generated problem required: {why}")
 
 
 def main():
