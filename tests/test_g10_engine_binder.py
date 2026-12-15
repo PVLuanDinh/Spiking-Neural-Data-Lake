@@ -107,11 +107,19 @@ def test_the_margin_decides_a_keep(root):
     with _engine(root) as e:
         b = _binder(e, root, None, None, margin=2.0)
         b._ran = 0
-        e.keep = lambda g, problems, before, after, sit, mini: {
-            "fork": {},
-            "before": [{"presentations": 10, "solved": True}],
-            "after": [{"presentations": after["p"], "solved": after["s"]}],
-        }
+
+        # 2026-12-15: keep takes the examinee's raw (returncode, stdout, stderr) from sit since
+        # e99b80a6f, so the binder scores from its own sittings: stub one sitting per side.
+        def fake_keep(g, problems, before, after, sit, mini):
+            for settings in (before, after):
+                sit(None, settings, "q", ())
+            return {"fork": {}}
+
+        def fake_sit(role, g, problem, copy, settings, raw=None):
+            raw.update(returncode=0, stderr="")
+            return {"presentations": settings.get("p", 10), "solved": settings.get("s", True)}
+
+        e.keep, b._sit = fake_keep, fake_sit
         b._problems = {"train": lambda g: [], "keep": lambda g: []}
         assert b.keep({}, {"p": 7, "s": True}, 0) is True
         assert (

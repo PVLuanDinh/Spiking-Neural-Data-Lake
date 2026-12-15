@@ -24,6 +24,9 @@ LABEL = (
     "unprotected; exposed seeds"
 )
 #: the identity code must be byte-identical on both trees (criteria r2 [H])
+#: 2026-12-15: these are the N-A run's own blobs (dd835f59 = PR 44 03be7dfe); both files have moved since
+#: (7a951ce32..2a4eaf80a; 071c14abc), so on later trees blobs_ok() is False and a diagnose of the N-A
+#: pickles reads NOT IDENTICAL, as it must. Not re-pinned: a new dump/diagnose pair pins its own code.
 EXPECTED_BLOBS = {
     "readout/interaction_learning.py": "972a82fa8e5d8d94102420ce9b3e3a378002c55a",
     "instruments/g10_shared_weights.py": "e4349f3301a8282e5213dc4ca53c20b818546694",
