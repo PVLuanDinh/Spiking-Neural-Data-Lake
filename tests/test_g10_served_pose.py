@@ -151,3 +151,90 @@ def test_r7_every_batch_seed_of_the_top_admission_seed_lies_in_the_board_claim(m
                 adm([], "gen.cap4d.v1.w0.i0", batch_id, resolve_problem=None, known_unit=None)
     assert seeds == [9985, 9985, 9999, 9999]
     assert all(claim[0] <= s < claim[1] for s in seeds)
+
+
+def test_r2_r11_two_arms_bind_equal_poses_and_equal_m_r_end_to_end(root, monkeypatch):  # noqa: F811
+    """R2: two arms at one rate bind actors whose m_r is equal and equals bound_m_r at that rate
+    (read from the bound actors). R11: their pose dicts are equal apart from seed-derived fields
+    (here the seeds are equal too, so equal outright, the per-problem ledger aside)."""
+    from pathlib import Path
+
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout import posed_problem as pp
+
+    _opened(monkeypatch)
+    seen = _spy(monkeypatch)
+    actors = []
+    for arm in ("LOOP", "FROZEN"):
+        with monkeypatch.context() as m:  # _sit_at's item guard ends with each arm's sitting
+            _sit_at(str(Path(root) / arm), m, G10_SEED, gb.SERVED_POSE)
+        brain, problem, _ = seen["pose"][-1]
+        actors.append(brain._g9_actors[problem.id].factory["m_r"])
+    (a, pa, ka), (b, pb, kb) = seen["pose"]
+    assert actors[0] == actors[1] == pp.bound_m_r(list(_IXN_INTENTS), G10_SEED, None)
+    assert a is not b and a.posed_reader_lr() == b.posed_reader_lr() is None
+    for key in ("factory", "projections", "unit_arm", "k", "allowed_block"):
+        assert ka[key] == kb[key]
+    one, two = seen["admission"]
+    assert one.pop("per_problem_ledger") is not two.pop("per_problem_ledger")
+    assert one == two
+
+
+def test_r9_the_real_pose_on_a_port_copy_carries_train_units(root, monkeypatch):  # noqa: F811
+    """R9 (B3, G3 PR 102 995ff8849): on a port-on exam copy the served actor posed by N39's pose
+    joins the one population, reads the TRAIN units, judges only the served id, and admits units.
+    Fixture TRAIN units (G3's `_train`); results come from discarded port-on copies, never the
+    live brain."""
+    from pathlib import Path
+
+    from test_engine_generation import TeachArm
+    from test_g3_n39_served_port import _train
+    from test_g3_served_sitting import JOB, _gen_id, _items_script, _no_items, _play
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.instruments import engine_generation as eg
+
+    _opened(monkeypatch)
+    pop = []
+    real_close = Brain.close
+
+    def close(self, *a, **k):
+        actor = self._g9_actors.get(_gen_id())
+        if actor is not None:
+            pop.append(sorted(u.unit_id for u in actor.population.units))
+        return real_close(self, *a, **k)
+
+    script = _items_script(_gen_id(), 9900, epochs=2)
+    kw = {"bind": TeachArm, "B": 400, "G": 10_000, "teach_ticks": 1, "wake_ticks": 3}
+    with eg.carried_lake_engine(
+        root, G10_SEED, "CARRIED", sleep_ticks=3, fresh_process=False, port=True, **kw
+    ) as e:
+        e.make_learner()
+        train = _train(e.brain)
+        e.finish()
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(Brain, "close", close)
+            served = {
+                "problem_id": _gen_id(),
+                "job": JOB,
+                "pose": gb.SERVED_POSE,
+                "admission_seed": ADMISSION,
+            }
+            out = []
+            receipt = eg.examinee_session(
+                copy,
+                G10_SEED,
+                400,
+                1,
+                {},
+                None,
+                None,
+                out,
+                _play(script),
+                eg.saved_harness(Path(copy).parent),
+                served=served,
+            )
+    assert len(out) == len(script) and pop and set(train) <= set(pop[-1])
+    assert receipt["multi_problem_port"] is True and receipt["judge_skipped"] == ["ii.xor"]
+    assert receipt["units_admitted"] > 0 and receipt["state"] in gb.SERVED_STATES
