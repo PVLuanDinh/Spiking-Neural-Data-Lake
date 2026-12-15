@@ -1331,8 +1331,8 @@ def run_feed_pilot_seed(
     floor guard fails on the bound pool."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth.column_batch import K_PRIMARY
-    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.growth.grower import Grower
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home
 

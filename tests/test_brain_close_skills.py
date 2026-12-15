@@ -1,10 +1,10 @@
 """Brain.close releases the nightly skills' scratch store (2026-12-15).
 
-The persisting brain's sleep builds NightlySkills lazily, and its scratch index (<home>/skills.spkl)
-opens a LakeMemory over a StreamingHub append handle. Brain._close_rest never closed it, so on win32 a
-fork copy's rmtree(ignore_errors=True) left the copy behind (g10_engine_binder's and
-engine_generation's keep-fork reds). RED: drop the skills close from Brain._close_rest and the hub's
-handle stays open after close()."""
+The persisting brain's sleep builds NightlySkills lazily, and its scratch index
+(<home>/skills.spkl) opens a LakeMemory over a StreamingHub append handle. Brain._close_rest never
+closed it, so on win32 a fork copy's rmtree(ignore_errors=True) left the copy behind
+(g10_engine_binder's and engine_generation's keep-fork reds). RED: drop the skills close from
+Brain._close_rest and the hub's handle stays open after close()."""
 
 from snn_data_lake.engine import brain as B
 from snn_data_lake.sleep.nightly_skills import NightlySkills

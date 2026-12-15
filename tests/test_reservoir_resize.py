@@ -162,7 +162,8 @@ def test_a_tampered_resized_record_is_refused(plant):
 
 def test_a_record_join_row_of_another_schema_is_refused_by_name():
     """Reviewer fold 2026-12-15: apply_join checks a row's prior sources and unit_crc only on a
-    JOIN_SCHEMA row, so the record-only replay refuses any other schema by name, before it applies."""
+    JOIN_SCHEMA row, so the record-only replay refuses any other schema by name, before it
+    applies."""
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
 
     rec = _roundtrip(reservoir_carrier(_grown(3, born=257), 0, 12))
@@ -197,7 +198,9 @@ def _forged(edit):
 def test_a_forged_live_table_with_a_self_consistent_record_is_refused(edit):
     from snn_data_lake.engine.brain import restore_reservoir
 
-    with pytest.raises(ValueError, match=r"REFUSED: reservoir record bound to another .*params_crc"):
+    with pytest.raises(
+        ValueError, match=r"REFUSED: reservoir record bound to another .*params_crc"
+    ):
         restore_reservoir(_forged(globals()[edit]), 0)
 
 
