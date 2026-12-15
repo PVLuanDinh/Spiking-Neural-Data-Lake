@@ -35,9 +35,10 @@ def test_the_planted_block_and_unknown_seeds_are_refused():
 
 @pytest.mark.pool
 def test_pd_p2_chat_channel_is_inert_after_p11b():
-    """Dated 2026-12-15 (PR 89 33711a2d = main bd479a81 P11b): an input that names no problem is answered by
-    G0's learned route alone, so a planted return no longer reaches the chat answer. PD-P2's MET stands at
-    its own head 6b722b36 (seeds 11464-11471 spent); the chat channel is NOT APPLICABLE from here on."""
+    """Dated 2026-12-15 (PR 89 33711a2d = main bd479a81 P11b): an input that names no problem
+    is answered by G0's learned route alone, so a planted return no longer reaches the chat
+    answer. PD-P2's MET stands at its own head 6b722b36 (seeds 11464-11471 spent); the chat
+    channel is NOT APPLICABLE from here on."""
     rec = d2.planted_seed(d2.FIXTURE_SEEDS[1])
     assert rec["return_learned"] and rec["before_teach"] == rec["baseline"]
     a = rec["answers"]
@@ -756,9 +757,55 @@ def test_cq_tshuf_shifts_distinct_pairs_by_four():
     assert d2.cq_tshuf_delivery(list(range(8))) == [4, 5, 6, 7, 0, 1, 2, 3]
 
 
-def test_cq_null_signatures():
-    r = _cq_rec()
+def test_cq_null_signatures_judge_the_planted_role():
+    r = {
+        **_cq_rec(),
+        "credit_step": 0.05,
+        "role": None,
+    }  # the null's final role is irrelevant (r3.5)
+    r["dw"] = dict.fromkeys(d2.Q_PARTS, -0.10)  # NOT_AND sign, exactly 2 steps on both parts
     assert d2.cq_null_signatures(r) == ["and_pattern", "role_sign"]
+    r["dw"] = {"ii.xor": -0.10, "ii.twin": -0.099}  # one part short of 2 steps
+    assert d2.cq_null_signatures(r) == ["and_pattern"]
+    r["dw"] = dict.fromkeys(d2.Q_PARTS, 0.2)  # AND sign: not the planted role's
     r["answers"]["INTACT"] = ["GOAL", "GREET"] * 4
-    r["role"] = None
     assert d2.cq_null_signatures(r) == []
+    with pytest.raises(d2.D2Refused):
+        d2.cq_null_signatures({**r, "credit_step": None})
+
+
+def test_born_out_plants_greet_only_and_refuses_a_non_positive_value():
+    labels = ["GOAL", "GREET", "EXPLORE"]
+    assert d2._born_out(labels, None) == (0.0, 0.0, 0.0)
+    assert d2._born_out(labels, 0.2) == (0.0, 0.2, 0.0)
+    for bad in (0.0, -0.1, 1):
+        with pytest.raises(d2.D2Refused):
+            d2._born_out(labels, bad)
+
+
+@pytest.mark.pool
+def test_bind_q_sets_the_born_out_before_the_bind(monkeypatch):
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    seen = {}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=9901, persist=True)
+        try:
+            real = type(brain).bind_part_d_reader
+
+            def spy(self, factory):
+                seen["out"] = factory["units"][0]["out"]
+                seen["teach"] = factory.get("reader_teach")
+                return real(self, factory)
+
+            monkeypatch.setattr(type(brain), "bind_part_d_reader", spy)
+            d2._open_composite(brain, 9901, "cq.and")
+            labels = list(brain.brain._ixn.responses)
+            q = d2._bind_q(brain, 9901, problem_id="cq.and", born_out=0.2, reader_teach="label_1a")
+            assert seen["out"][labels.index("GREET")] == 0.2 and sum(seen["out"]) == 0.2
+            assert seen["teach"] == "label_1a"
+            assert q.units[0].out[labels.index("GREET")] == 0.2
+        finally:
+            brain.close()

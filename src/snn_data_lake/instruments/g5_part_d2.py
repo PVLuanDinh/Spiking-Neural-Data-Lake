@@ -674,7 +674,17 @@ def _composite_record(ledger, problem_id=D2_PROBLEM):
     return {**row, "member_rows": members, "first": taught_values().first}
 
 
-def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT, problem_id=D2_PROBLEM):
+def _bind_q(
+    brain,
+    seed,
+    *,
+    w0=Q_W0,
+    n_units=Q_UNITS,
+    m_out=Q_M_OUT,
+    problem_id=D2_PROBLEM,
+    born_out=None,
+    reader_teach=None,
+):
     """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
     (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
     attached to every unit at weight `w0` -> the actor."""
@@ -690,7 +700,7 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT, problem_id=
         ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
     units = tuple(
-        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, _born_out(labels, born_out))
         for i in range(n_units)
     )
     admission = gl.make_admission(
@@ -743,9 +753,24 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT, problem_id=
         "m_out": float(m_out),
         "out_rule": "1a",
     }
+    if (
+        reader_teach is not None
+    ):  # G10 r3.2: a compose Q reads by label_1a (composite only, scratch home)
+        factory["reader_teach"] = reader_teach
     brain.bind_part_d_reader(factory)
     _no_fault(brain, seed, "bind Q")
     return brain._g9_actors[problem.id]
+
+
+def _born_out(labels, born_out):
+    """Q's out at birth: zeros, or (G10 r3.1, role planted NOT_AND) `born_out` on GREET only, set in the
+    unit row BEFORE `bind_part_d_reader`. A value not above 0 is refused (it plants no role)."""
+    out = [0.0] * len(labels)
+    if born_out is not None:
+        if not (isinstance(born_out, float) and born_out > 0.0):
+            raise D2Refused(f"born_out must be a positive float, got {born_out!r}")
+        out[labels.index(CQ_GREET)] = born_out
+    return tuple(out)
 
 
 def _keyed(actor):
@@ -1190,8 +1215,10 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
     items = problem.items_in_order(seed, "teach", epochs=epochs)
     if len(q_eps) != len(items):
         raise D2Refused("items_in_order and teach_epochs disagree in length")
+    steps = []
     for i in range(n):
         q = brain._g9_actors[problem.id]
+        before = [q.port.weights[k] for k, _s, _t in _keyed(q)]
         brain.learn_part_d_episode(
             problem.id,
             q_eps[i],
@@ -1201,6 +1228,14 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
             part_turns=[part_episode(part, x) for part, x in problem.part_items(items[i])],
         )
         _no_fault(brain, seed, "teach Q")
+        q = brain._g9_actors[problem.id]
+        steps += [
+            abs(q.port.weights[k] - w)
+            for (k, _s, _t), w in zip(_keyed(q), before, strict=True)
+            if q.port.weights[k] != w
+        ]
+    # the credit step (G10 r3.5's unit): the smallest per-row keyed change a teach made (None if none)
+    teach_q_compose.last_credit_step = min(steps) if steps else None
     return brain._g9_actors[problem.id], items[:n]
 
 
@@ -1277,6 +1312,8 @@ def compose_dev(
     teaches=Q_TEACHES,
     n_units=Q_UNITS,
     reader_code=D2_READER,
+    born_out=None,
+    q_reader_teach=None,
 ):
     """DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
     `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
@@ -1305,6 +1342,8 @@ def compose_dev(
         "teaches": teaches,
         "part_epochs": epochs,
         "part_reader_code": reader_code,
+        "born_out": born_out,
+        "q_reader_teach": q_reader_teach,
     }
     why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
     if why:
@@ -1332,9 +1371,18 @@ def compose_dev(
                 rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
                 rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
             rec["parts_exact_before"] = cq_parts_exact(brain, seed, problem)
-            q = _bind_q(brain, seed, w0=w0, n_units=n_units, problem_id=problem_id)
+            q = _bind_q(
+                brain,
+                seed,
+                w0=w0,
+                n_units=n_units,
+                problem_id=problem_id,
+                born_out=born_out,
+                reader_teach=q_reader_teach,
+            )
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
             q, taught_items = teach_q_compose(brain, seed, problem, teaches)
+            rec["credit_step"] = teach_q_compose.last_credit_step
             rec["taught_cells"] = sorted({cq_cell(it) for it in taught_items})
             rec["max_dw"] = max(
                 abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
@@ -1382,7 +1430,9 @@ def compose_dev(
             if problem_id == "cq.and":
                 rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec)
             else:
-                rec["null_signatures"] = cq_null_signatures(rec)
+                rec["null_signatures"] = (
+                    cq_null_signatures(rec) if rec["credit_step"] is not None else None
+                )
                 # 2.19.7 item 6 / 2.19.8 item 2: Q's reads are cold and learning-off (stateless), so a
                 # cq.null INTACT accuracy above 4/8 is a LEAK red (text or state reaching Q), never a result
                 rec["leak"] = rec["accuracy"]["INTACT"] > 0.5
@@ -1561,17 +1611,25 @@ def cq_seed_met(rec):
     return ("MET" if not failed else "NOT MET"), failed
 
 
-def cq_null_signatures(rec):
-    """cq.null judged on mechanism (r2 item 4) -> the delivery/count signatures its Q shows: "and_pattern"
-    (its answers equal cq_and of the delivered cell on every teach pair) and "role_sign" (the role-
-    consistent weight sign on both parts). Answer-specific is claimed only if cq.and is MET and this is
-    empty; a null Q with no role cannot show role_sign."""
+CQ_PLANTED_ROLE = "NOT_AND"  # G10 r3.1: Q's out is born on GREET, so the role is planted NOT_AND
+
+
+def cq_null_signatures(rec, planted_role=CQ_PLANTED_ROLE):
+    """cq.null judged on mechanism against the PLANTED role (G10 r3.5, amends r2 item 4) -> the signatures
+    its Q shows: "and_pattern" (INTACT's answers at the read equal cq_and of the delivered answers on all 8
+    distinct read pairs) and "role_sign" (net dw = w[part:GOAL] - w[part:GREET] has the planted role's
+    sign on BOTH parts with |net dw| >= 2 credit steps on each; `rec["credit_step"]` is required).
+    Answer-specific is claimed only if cq.and is MET and an exercised null shows neither."""
+    step = rec.get("credit_step")
+    if not (isinstance(step, float) and step > 0.0):
+        raise D2Refused("cq_null_signatures needs the credit step (a positive float)")
     out = []
     if list(rec["answers"]["INTACT"]) == [cq_and(*d) for d in rec["delivered"]]:
         out.append("and_pattern")
-    role = rec.get("role")
-    if role in CQ_ROLES and all(
-        (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == CQ_ROLES[role] for p in Q_PARTS
+    want = CQ_ROLES[planted_role]
+    if all(
+        (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == want and abs(rec["dw"][p]) >= 2 * step
+        for p in Q_PARTS
     ):
         out.append("role_sign")
     return out
