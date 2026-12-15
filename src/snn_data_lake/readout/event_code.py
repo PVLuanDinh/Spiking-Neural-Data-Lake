@@ -80,6 +80,18 @@ class EventCodeLearner(SpikingInteractionLearner):
         return super().interact(stimulus, feedback, _record, _key, _event_id)
 
 
+#: the order-carrying code (design POSED-ORDER-CODE-DESIGN-R0-1215.md r1, lenses C+D): K per-tick fired masks
+CODE_RULE_TICKS = "event.v2/ticks2"
+TICKS = 2
+
+
+class TickCodeLearner(EventCodeLearner):
+    """E.T2: the same rule over TICKS per-tick fired masks of one read, concatenated (line (t, i) = pool unit i
+    spiked at tick t of the read). Built at TICKS x the born width; nothing else differs from E.S1."""
+
+    CODE_RULE = CODE_RULE_TICKS
+
+
 def main():
     """Self-check: a two-label reader learns a fired-mask rule; silent lines never move."""
     lr = EventCodeLearner(["A", "B"], 4, seed=3)

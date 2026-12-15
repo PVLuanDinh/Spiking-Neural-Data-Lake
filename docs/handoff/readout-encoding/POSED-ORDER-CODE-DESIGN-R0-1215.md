@@ -50,3 +50,25 @@ Recurrence at tick 2 turns input amplitude (order) into which units fire when; o
   but changes every multi-turn read's carried state for marked actors only).
 - Q3: is "pool unit i spiked at tick t" read from the step's returned activity enough (the probe did), or must the
   code name the kernel's spike record explicitly?
+
+## r1 (04:2xZ): lenses C+D joint ruling, folded (CONFIRM-for-build after these)
+- Q1: K = 2, fixed now (code `event.v2/ticks2`). CAT_4 is a dev row only; if K = 2 fails on fresh seeds, K = 4 needs a
+  new design and a new block. Q2: scratch copy. Q3: the step's returned mask (KernelLsmPool.step returns the fired
+  mask as float64, binary) is the spike record; a red ties the scratch ticks to `step`.
+- Hook (lens D): inside PosedActor._turn_features, after the LAST turn only, gated on the v2 code:
+  scratch = deepcopy(pool) with observer None (refused otherwise); K-1 further `pool_features(scratch, text, feed)`
+  calls with the same input and feed; a reader method cuts EACH tick to the born width B = n_in // K, then
+  concatenates. Unmarked and v1 actors never take the branch. g5_readout_cells (a receipt file) is not edited.
+- Break list with reds: _reader_learner at PD_H x K; actor init w_feed / pool.n checks and _effect's pool.n check
+  against B; line stamp (born B, K); behaviour probe built at PD_H x K; reader_d1 accepts v2; marker accepts v2;
+  READER_CODE_LIVE refuses v2; posed_keys names the code; capacity certificate refuses (as for v1); joins: per-tick
+  born cut (an open learner on a joined pool refused as today).
+- Bars 1-2 on 9901-9903 are FIXTURE checks (the held split is the 4 taught texts x 4), read through the posed path
+  (fed fork, label_margin_v1 + band), with the minimum pairwise Hamming distance of the 4 percepts reported per seed
+  and part. COUNTED bar before G5 uses the code: release (a)-(d) for BOTH parts through the posed path on every seed of
+  a fresh block of n = 8 seeds claimed by the coordinator; any seed failing any clause = not released.
+- shuffle_labels: per-episode random labels (each item's taught label drawn afresh per episode), never a consistent
+  relabel of the 4 texts (a working code would learn that at 1.0).
+- Plants (P8): event.v1 fails red 1 at 9901 (3 distinct in the probe's cell walk; read on the posed fork too); ANY_4
+  fails 9903 ii.xor (dev row); mutation red: a variant that writes the scratch ticks back into the fork breaks the
+  check that the fork state after the event equals the unmarked path's; P4b restart bit-equality extended to v2.

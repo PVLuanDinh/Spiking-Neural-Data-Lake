@@ -80,7 +80,7 @@ def _state_attrs(obj):
     """Checkpoint fields, excluding only declared wiring and lake-derived caches."""
     excluded = set()
     # T131: the posed E.S1 reader (readout.event_code) carries the incumbent's fields and wiring
-    if type(obj).__name__ in ("SpikingInteractionLearner", "EventCodeLearner"):
+    if type(obj).__name__ in ("SpikingInteractionLearner", "EventCodeLearner", "TickCodeLearner"):
         excluded = {
             "_authority",
             "teach_sink",
