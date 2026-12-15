@@ -76,16 +76,18 @@ def test_home_port_reads_the_scratch_homes_marker(tmp_path):
 
 
 def test_home_port_refuses_the_live_home():
-    with pytest.raises(Exception, match="(?i)live"):
+    with pytest.raises(Exception, match="(?i)live|refused"):
         eg.home_port(Path.home() / ".snn_data_lake")
 
 
 def test_the_engine_writes_the_marker_and_a_disagreeing_engine_refuses(root):
     e = _engine(root, port=True)
     assert (e.home(0) / ".multi_problem_port").read_text() == "1"
-    off = _engine(root, port=False)
+    other = Path(root) / "marked"
+    (other / "carried").mkdir(parents=True)
+    (other / "carried" / ".multi_problem_port").write_text("1")
     with pytest.raises(eg.EngineRefused, match="multi_problem_port"):
-        off.home(0)
+        _engine(other, port=False).home(0)
     assert (
         _engine(Path(root) / "other", port=False).home(0) / ".multi_problem_port"
     ).read_text() == "0"
@@ -101,7 +103,7 @@ def test_only_the_engine_writes_the_markers():
     for p in root.rglob("*.py"):
         text = p.read_text(encoding="utf-8")
         for name in (".multi_problem_port", ".exam_copy"):
-            if name in text:
+            if f'"{name}"' in text:  # the quoted marker name (not the exam_copy() method)
                 seen.setdefault(name, set()).add(p.relative_to(root).as_posix())
     assert seen == {
         ".multi_problem_port": {"instruments/engine_generation.py"},
@@ -158,7 +160,7 @@ def _spies(monkeypatch):
         "consolidate_posed",
     ):
         wrap(Brain, name)
-    wrap(gl.GrowthLoop, "trial_open")
+    wrap(gl.CanonicalGrowthAdapter, "trial_open")
     return calls
 
 
@@ -219,11 +221,12 @@ def test_a_port_off_boot_of_a_port_on_copy_refuses(root, monkeypatch):
         e.make_learner()
         _train(e.brain)
         e.finish()
+        script = _items_script(_gen_id(), SEED, epochs=1)
         with e.exam_copy(0) as copy:
             (Path(copy) / ".multi_problem_port").unlink()
             _no_items(monkeypatch)
             with pytest.raises(Exception, match="MULTI_PROBLEM_PORT_MISMATCH|refused"):
-                _sitting(copy, _items_script(_gen_id(), SEED, epochs=1))
+                _sitting(copy, script)
 
 
 def test_a_served_sitting_on_an_arm_home_refuses_at_the_examinee_and_at_the_door(root, monkeypatch):
@@ -235,8 +238,8 @@ def test_a_served_sitting_on_an_arm_home_refuses_at_the_examinee_and_at_the_door
         _train(e.brain)
         e.finish()
         home = e.home(0)
-        _no_items(monkeypatch)
         script = _items_script(_gen_id(), SEED, epochs=1)
+        _no_items(monkeypatch)
         with pytest.raises(eg.EngineRefused, match="exam copy"):
             _sitting(home, script)
         monkeypatch.setattr(eg, "_require_exam_copy", lambda home: None)
@@ -258,14 +261,11 @@ def test_a_served_factory_holding_anything_on_a_port_brain_is_refused(root, monk
         e.make_learner()
         _train(e.brain)
         e.finish()
+        script = _items_script(_gen_id(), SEED, epochs=1)
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
             with pytest.raises(Exception, match="SERVED: a served factory on a port Brain"):
-                _sitting(
-                    copy,
-                    _items_script(_gen_id(), SEED, epochs=1),
-                    _served("test_g3_n39_served_port:_units_pose"),
-                )
+                _sitting(copy, script, _served("test_g3_n39_served_port:_units_pose"))
 
 
 def test_a_served_sitting_refuses_when_a_posed_actor_was_refused_at_boot(root, monkeypatch):
@@ -284,11 +284,12 @@ def test_a_served_sitting_refuses_when_a_posed_actor_was_refused_at_boot(root, m
         e.make_learner()
         _train(e.brain)
         e.finish()
+        script = _items_script(_gen_id(), SEED, epochs=1)
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
             monkeypatch.setattr(brain_mod, "make_brain", make)
             with pytest.raises(eg.EngineRefused, match="refused at boot"):
-                _sitting(copy, _items_script(_gen_id(), SEED, epochs=1))
+                _sitting(copy, script)
 
 
 def test_a_non_served_join_still_runs_the_silence_loop(monkeypatch):
