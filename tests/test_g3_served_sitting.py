@@ -979,8 +979,12 @@ POSE_SEEDS = []
 
 
 def _spy_pose(brain, problem, seed):
+    """N37.2 form: the seed the pose is given is the ADMISSION seed (make_admission); the factory
+    keeps the posed learner's own seed (the canonical adapter refuses any other)."""
     POSE_SEEDS.append(seed)
-    return _served_pose(brain, problem, seed)
+    kw = _served_pose(brain, problem, seed)
+    kw["factory"]["seed"] = brain.brain._ixn.seed
+    return kw
 
 
 def _bare_served(**extra):
@@ -992,9 +996,11 @@ def _bare_served(**extra):
     }
 
 
-def test_a_served_seed_reaches_the_pose_and_the_adapter_instead_of_the_boot_seed(root, monkeypatch):
-    """N37.2: G10's admission seed (served["seed"]) is the seed the pose is called with, and so the
-    posed adapter's seed; the boot seed (make_brain) is untouched."""
+def test_a_served_seed_reaches_the_pose_and_the_admission_instead_of_the_boot_seed(
+    root, monkeypatch
+):
+    """N37.2: G10's admission seed (served["seed"]) is the seed the pose is called with and the seed
+    make_admission draws from; the boot seed (make_brain, the learner, the adapter) is untouched."""
     from test_engine_generation import SEED
 
     from snn_data_lake.growth import growth_loop as gl
@@ -1002,21 +1008,37 @@ def test_a_served_seed_reaches_the_pose_and_the_adapter_instead_of_the_boot_seed
     admission = 9950
     assert admission != SEED
     _opened(monkeypatch)
-    seen = []
-    real_init = gl.ServedGrowthAdapter.__init__
+    adapter_seeds, admission_seeds = [], []
+    real_init, real_admission = gl.ServedGrowthAdapter.__init__, gl.make_admission
 
     def spy_init(self, learner, problem, *, seed, **kw):
-        seen.append(seed)
+        adapter_seeds.append(seed)
         real_init(self, learner, problem, seed=seed, **kw)
 
+    def spy_admission(**kw):
+        admission_seeds.append(kw["seed"])
+        return real_admission(**kw)
+
     monkeypatch.setattr(gl.ServedGrowthAdapter, "__init__", spy_init)
+    monkeypatch.setattr(gl, "make_admission", spy_admission)
     POSE_SEEDS.clear()
     script = _items_script(_gen_id(), SEED, epochs=1)
     served_kw = {"pose": "test_g3_served_sitting:_spy_pose", "seed": admission}
     receipt, out = _sit(root, monkeypatch, script, served_kw=served_kw)
-    assert POSE_SEEDS == [admission]
-    assert seen and set(seen) == {admission}
+    assert POSE_SEEDS == [admission] and admission_seeds == [admission]
+    assert adapter_seeds and set(adapter_seeds) == {SEED}
     assert len(out) == len(script)
+
+
+def test_a_served_pose_that_puts_the_admission_seed_in_the_factory_is_refused(root, monkeypatch):
+    """Pin (built behaviour): the canonical adapter refuses a factory seed other than the
+    learner's."""
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=1)
+    with pytest.raises(ValueError, match="canonical seed must match learner.seed"):
+        _sit(root, monkeypatch, script, served_kw={"seed": 9950})
 
 
 def test_without_a_served_seed_the_pose_gets_the_boot_seed(root, monkeypatch):
