@@ -36,6 +36,8 @@ import copy
 import json
 import sys
 
+READER_CODE_TICKS = "event.v2/ticks2"  # T131 order code (PR 93); taught by label_margin_v1 + band
+
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
 FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
 ARMS = ("INTACT", "NEUTER", "ZERO", "LATE")
@@ -499,6 +501,23 @@ def _pose_part(
     }
     if reader_code is not None:
         factory["reader_code"] = reader_code
+    if reader_code == READER_CODE_TICKS:
+        # T131's order code is taught by label_margin_v1 + band (ORDER-CODE-PREDATA-1215.md): m_r = D1 per
+        # active line, the registered teach cap, the canonical band. Such parts earn no connection-5 credit.
+        from snn_data_lake.readout import posed_problem as pp
+
+        proto = pp._reader_learner(list(labels), seed, reader_code)
+        factory.update(
+            {
+                "reader_teach": pp.READER_TEACH_RULE,
+                "m_r": pp.reader_d1(proto),
+                "teach_cap": pp.teach_cap_for(problem_id, seed),
+                "reader_band": {
+                    "form": pp.READER_BAND_FORM,
+                    "w_max": pp.canonical_out_w_max(len(labels), seed),
+                },
+            }
+        )
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
     schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
