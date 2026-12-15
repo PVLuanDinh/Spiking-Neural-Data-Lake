@@ -1737,6 +1737,7 @@ def cq_ctl_seed(seed):
 
 
 def _arm_broken(arm):
+    """An arm that errored, refused or VOIDed, or holds no verdict (missing) -> True."""
     return any(k in arm for k in ("error", "refused", "void")) or "verdict" not in arm
 
 
@@ -1759,11 +1760,12 @@ def read_cq_ctl(records, expect_sha=None):
     sha = _one_sha(ran)
     if expect_sha is not None and sha != expect_sha:
         raise D2Refused(f"control records are from {sha[:8]}, not {expect_sha[:8]}")
+    # 7r fold (both readers): ANY arm that errored, refused, VOIDed or is missing on ANY run seed VOIDs
+    # the block, NOT READ or not (an arm's own refusal or crash is an instrument red, never a reserve draw)
     broken = {
         r["seed"]: [a for a in CQ_CTL_ARMS if _arm_broken(r.get(a, {}))]
         for r in ran
         if any(_arm_broken(r.get(a, {})) for a in CQ_CTL_ARMS)
-        and not any(r.get(a, {}).get("verdict") == "NOT READ" for a in CQ_CTL_ARMS)
     }
     read = [r for r in ran if cq_ctl_seed_read(r)][:CQ_READ_N]
     pooled = pooled_shuffled([r["cq.and"] for r in read])
@@ -1779,7 +1781,13 @@ def read_cq_ctl(records, expect_sha=None):
         "spent_seeds": [r["seed"] for r in ran],
         "screened": sorted(r["seed"] for r in records if r.get("screened")),
         "not_read": {
-            r["seed"]: {a: r.get(a, {}).get("verdict_reasons") for a in CQ_CTL_ARMS}
+            r["seed"]: {
+                a: r.get(a, {}).get("verdict_reasons")
+                or r.get(a, {}).get("refused")
+                or r.get(a, {}).get("void")
+                or r.get(a, {}).get("error")
+                for a in CQ_CTL_ARMS
+            }
             for r in ran
             if not cq_ctl_seed_read(r)
         },

@@ -1093,30 +1093,23 @@ def test_cq_blocks_lie_inside_g3_seed_block_and_outside_ones_refuse_first():
     d2._cq_in_g3_block(d2.CQ_FIXTURE)
 
 
-def _ctl_problems(monkeypatch):
-    """Until G2 lands cq.projx/projt/nand, register them as compose Problems over cq.and's pairs
-    (scratch, tests only) with labels = the arm's map of the parts' true labels."""
+def test_g2_control_labels_equal_the_driver_maps():
+    """7r fold: G2's cq.projx/projt/nand (PR 104, line 2.20) label every teach and future pair of
+    the control block and the fixtures exactly as CQ_MAPS does on the parts' true labels."""
     from snn_data_lake.readout import taught_problems as tp
 
-    for pid in d2.CQ_CTL_ARMS[1:]:
-        if pid in tp.PROBLEMS:
-            continue
-        fn = d2.CQ_MAPS[pid]
-
-        def lab(seed, pair, _fn=fn):
-            c = tp.cq_cell(pair)
-            return _fn(*("GOAL" if ch == "G" else "GREET" for ch in c))
-
-        monkeypatch.setitem(
-            tp.PROBLEMS, pid, tp.Problem(pid, "compose", labelling=lab, parts=tp.CQ_PARTS)
-        )
+    for pid in d2.CQ_CTL_ARMS:
+        prob = tp.PROBLEMS[pid]
+        for s in (*d2.CQ_CTL_SEEDS, *d2.CQ_FIXTURE):
+            for it in set(prob.items(s, "teach")) | set(prob.items(s, "future")):
+                truth = ("GOAL" if ch == "G" else "GREET" for ch in tp.cq_cell(it))
+                assert prob.label(s, it) == d2.CQ_MAPS[pid](*truth), (pid, s, it)
 
 
 @pytest.mark.parametrize("arm", ["cq.and", "cq.projx", "cq.projt", "cq.nand"])
-def test_cq_ctl_arm_is_reachable_at_the_pin_on_a_fixture_seed(monkeypatch, arm):
+def test_cq_ctl_arm_is_reachable_at_the_pin_on_a_fixture_seed(arm):
     """7p reachability red: each arm, LEARNED at the 7l pin with planted parts on exposed 9901,
     is MET under its own map and signature, and keeps the planted role."""
-    _ctl_problems(monkeypatch)
     rec = d2.compose_dev(9901, arm, planted=True)
     assert rec["verdict"] == "MET", (rec.get("verdict_reasons"), rec.get("dw"), rec.get("refused"))
     assert rec["role"] == "NOT_AND"
@@ -1178,3 +1171,12 @@ def test_read_cq_ctl_rules():
     assert d2.read_cq_ctl(nr)["CONTROL"] == "NOT READ" and 9556 in d2.read_cq_ctl(nr)["not_read"]
     err = [*recs[:7], {**recs[7], "cq.projx": {"error": "KeyError: x"}}]
     assert d2.read_cq_ctl(err)["CONTROL"] == "VOID"
+    # a crash beside a NOT READ arm on the same seed still VOIDs, with its reason kept
+    hid = [
+        {**recs[0], "cq.projt": _ctl_arm("cq.projt", "NOT READ"), "cq.nand": {"error": "Boom"}},
+        *recs[1:],
+    ]
+    r3 = d2.read_cq_ctl(hid)
+    assert r3["CONTROL"] == "VOID" and r3["not_read"][9556]["cq.nand"] == "Boom"
+    missing = [*recs[:7], {k: v for k, v in recs[7].items() if k != "cq.and"}]
+    assert d2.read_cq_ctl(missing)["CONTROL"] == "VOID"
