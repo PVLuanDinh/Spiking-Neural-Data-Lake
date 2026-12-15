@@ -194,7 +194,13 @@ FORMS = (
 # READER_BAND_LIVE dormant). With the band unset the deposit is the derived form unchanged, so
 # section 2's derivation holds for every stack-ON read without a reader band; a read WITH a band
 # re-opens section 2 for that ratchet.
-FORMS_DIGEST = "ca56562944d6f25905a290d53a38416d9ef1872a3676ee5dee57ee5630cf69b0"
+# DATED 2026-12-15 (PR 93, T131 event reader, UNCERTIFIED; C+D read 15c889d6): re-pinned ca565629 ->
+# bbe55099. The ONLY form that moved is SpikingInteractionLearner._deposit: a None line (the event
+# reader's silent line) delivers no pre spike, adds 0.0 activity. Before it `float(None)` raised,
+# so no input that reached the old form contains None: for every read section 2 derived the deposit
+# is the same arithmetic. The new branch runs only on an event-code reader (reader_code, dormant on
+# the live home: READER_CODE_LIVE).
+FORMS_DIGEST = "bbe55099aa095c1d7153145c97bffe432d667c15988072c6ffca42e5106157fa"
 
 
 def _forms_digest():

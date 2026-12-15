@@ -96,6 +96,31 @@ READER_CODE_TICKS4 = "event.v2/ticks4"
 READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2, READER_CODE_TICKS4: 4}
 
 
+def is_compose(problem_id):
+    """G2 2.19: a registered problem of the `compose` kind (posed ONLY as a composite over its parts)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    return getattr(tp.PROBLEMS.get(problem_id), "kind", None) == "compose"
+
+
+def compose_bind_check(factory):
+    """G2 2.19.7 item 3 + 2.19.8 item 1 (posed-path guards): a compose id binds only as a composite
+    whose parts equal its problem's `parts`, in order; a compose id is never a composite's part."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    comp = factory.get("composite")
+    if is_compose(factory["problem_id"]):
+        parts = getattr(tp.PROBLEMS[factory["problem_id"]], "parts", None)
+        _need(
+            comp is not None and parts is not None and tuple(comp["parts"]) == tuple(parts),
+            "COMPOSE_COMPOSITE_ONLY: a compose problem binds only as a composite over its own parts",
+        )
+    _need(
+        comp is None or not any(is_compose(q) for q in comp["parts"]),
+        "COMPOSE_NOT_A_PART: a compose problem is never a composite's part",
+    )
+
+
 def _reader_learner(labels, seed, code):
     """The posed reader's label learner: the incumbent (code None) or the E.S1 event reader."""
     from snn_data_lake.instruments import g5_part_d_cells as cells
@@ -2264,6 +2289,7 @@ class PosedActor:
             | ({"population": True} if "composite_port" in factory else {})
         )
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
+        compose_bind_check(factory)
         self.factory = copy.deepcopy(factory)
         self.reader = OwnedPartDReader(
             tp.PROBLEMS[factory["problem_id"]],
@@ -2811,26 +2837,26 @@ class PosedActor:
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
-            raw = cells.pool_features(pool, text, feed=feed).tolist()
+
+            def read(p, text=text, feed=feed):  # the one feed into Q's features (G10 R-FEED)
+                return cells.pool_features(p, text, feed=feed).tolist()
+
+            raw = read(pool)
             features = self.reader.lines(raw) if self.reader.ticks == 1 else None
         if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
-            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, text, feed)])
+            features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, read)])
         return features, ranks, crossing
 
-    def _scratch_ticks(self, pool, text, feed):
-        """Order code r1 (lenses C+D): ticks 2..K of the last turn, read on a scratch COPY of the fork
-        driven by the same input and feed; the fork itself advances exactly as for any reader."""
-        from snn_data_lake.instruments import g5_readout_cells as cells
-
+    def _scratch_ticks(self, pool, read):
+        """Order code r1 (lenses C+D): ticks 2..K of the last turn, `read` (the last turn's own
+        pool read, same input and feed) on a scratch COPY of the fork; the fork itself advances
+        exactly as for any reader."""
         _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
         scratch = copy.deepcopy(pool)
         _need(
             scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"
         )
-        return [
-            cells.pool_features(scratch, text, feed=feed).tolist()
-            for _ in range(self.reader.ticks - 1)
-        ]
+        return [read(scratch) for _ in range(self.reader.ticks - 1)]
 
     def _unit_credit(self, value, ranks, tau, afferents):
         """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
