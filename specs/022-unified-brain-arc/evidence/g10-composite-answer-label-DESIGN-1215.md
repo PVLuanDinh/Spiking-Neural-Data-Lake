@@ -39,8 +39,8 @@ that every split is balanced:
   so validation and future are never-taught PRESENTATIONS of the 8 teach pairs (4 passes each, as the same-items
   problems do). This is disclosed: `cq.and` has no novel-combination split, so it measures learning a function of
   the delivered answers, not generalisation to new pairs.
-- The 4 AND-false teach pairs are drawn per seed by `random.Random(f"g2.cq.and-split:{seed}")`, rejecting any draw
-  that leaves some xor or twin item outside the teach pairs.
+- ~~The 4 AND-false teach pairs are drawn per seed by `random.Random(f"g2.cq.and-split:{seed}")`, rejecting any draw
+  that leaves some xor or twin item outside the teach pairs.~~ Superseded by r1 item 1 (cells pinned, stream `g2.cq-split`).
 
 **Part pairing.** Q's episode for pair (x, t) is taught and read with `part_turns` = the label-free episodes of x (to
 ii.xor) and t (to ii.twin). The door fills `delivered` from the parts' cold held reads, as today. This replaces the
@@ -54,8 +54,9 @@ by-index pairing that c1d uses.
   from `random.Random(f"g2.cq.null-label:{seed}")` once per pair. It is a composite whose label does not depend on
   the answers, like c1d, but on the same population. A PD-R4 MET on `cq.and` with a NOT MET on `cq.null` is the
   contrast G5 wants. Whether G5 makes `cq.null` a co-primary or report-only is G5's call.
-- TSHUF on `cq.and` permutes which answer is delivered. It now changes Q's label truth as well as the delivery, so
-  TSHUF material + INTACT != TSHUF reads as "Q uses which answer arrived".
+- ~~TSHUF on `cq.and` permutes which answer is delivered. It now changes Q's label truth as well as the delivery.~~
+  Superseded by r1 item 10 and r2 item 2: TSHUF breaks the match between the delivery and the label; Q's label is
+  unchanged.
 
 ## 4. Reds and the positive control (before any seed)
 
@@ -66,8 +67,8 @@ by-index pairing that c1d uses.
    (`read_held(parts=...)`, as 7d's posed-channel control). Q must reach the exact (2,2) AND polytope and answer
    every teach pair right. The delivered GOAL weights must exceed the GREET weights for both parts. If this fails,
    the design returns to the lenses before anything else is built on it.
-4. `cq.null` planted the same way must NOT separate GOAL from GREET weights by more than the A/A-style floor
-   (fixed when the control is run, before any counted seed).
+4. ~~`cq.null` planted the same way must NOT separate GOAL from GREET weights by more than a floor fixed when the
+   control is run.~~ Deleted (r1 item 5); the null is judged on mechanism (r2 item 4).
 
 ## 5. Where the code goes, and who rules
 
@@ -87,7 +88,7 @@ by-index pairing that c1d uses.
 
 ## 6. Questions for the lenses (r0)
 
-- L1. AND over XOR: is one unit and a 0.75 constant baseline acceptable, given the balanced teach split?
+- L1. AND over XOR: is one unit acceptable? (The 0.75 constant baseline is gone: r1 balances every read 4/4.)
 - L2. No novel-pair split: acceptable for PD-R4 (a return-materiality read), with the disclosure above?
 - L3. Is the null twin needed, or is c1d itself the null (different population and words)?
 - L4. Labels from truth rather than answers: agreed that release is then a precondition (parts' answers = labels)?
@@ -181,3 +182,52 @@ amendment; G3's 04:36Z reading covers the budget side only.
 **What a MET licenses (A).** "Q's posed re-attempt uses WHICH grown-part answers arrive, through a taught cross-actor
 return, on born-constructed Q units, memorising 8 pairs." It makes no claim about generalisation to new pairs, about
 c1d, or about D.6's own-actor return. "Next answer" is NOT APPLICABLE.
+
+## 9. r2: lens A and B round 2 (both CONFIRM WITH FOLDS), folded (2026-12-15)
+
+Where r2 and earlier sections differ, r2 governs. Stale text in sections 2-6 is struck above.
+
+**1. The split (A).** The cell pins plus coverage leave exactly 4 x 4 = 16 admissible splits (lens B counted: of 36
+GR x RG draws, 16 cover every item, and all 16 pass the flip red). Per seed, the GR pairs are a matching onto both
+twin-GREET items and the RG pairs onto both xor-GREET items. A MET licenses the function "on the three cells taught"
+(GG, GR, RG); AND and XNOR agree on those cells.
+
+**2. TSHUF on `cq.and` (A HIGH).** 4 passes of 8 pairs make an n//2 shift over 32 events the identity at item level.
+So:
+- TSHUF shifts over the 8 DISTINCT pairs in their read order, by 4, and the same shifted pairing is used on every
+  pass.
+- NOT READ precondition: the AND of the shifted delivered answers differs from the true label on at least one pair.
+- The TSHUF contrast is 7e's positive form: INTACT's answers equal the true labels' pattern, and TSHUF's answers
+  equal the AND (by role, item 3) of the shifted delivered answers, on every pair. A Q that reads which answer
+  arrived follows the shift. A Q that answers by count or prior does not.
+
+**3. Direction by role (B HIGH).** A correct single unit may be AND (votes GOAL) or NOT_AND (votes GREET). Its role
+comes from `out_role` (`posed_problem.py:2851-2853`) and is learned by out rule 1a. GREET rows never go negative
+(`clip_to_sign`, `grown_code.py:208`), so a NOT_AND unit's difference w[part:GOAL] - w[part:GREET] is negative.
+- The sign clause is: the sign is +1 if Q's unit's recorded role is AND, -1 if NOT_AND, on both parts.
+- A seed whose unit never takes a role is NOT READ, not NOT MET.
+- The MET clause contrasts INTACT with NEUTER, RESET and TSHUF (G5 7k r1), not NEUTER and TSHUF only (A).
+
+**4. The null is judged on mechanism (A HIGH).** With zero information between cell and label, `cq.null`'s INTACT
+accuracy is 4/8 for any cell-reading Q, so a MET rule can never hold there: as a co-primary under the MET rule it
+tests nothing.
+- Instead, `cq.null`'s Q is read for the two signatures a count- or delivery-driven Q would also show on
+  `cq.and`. One is the AND answer pattern (answers equal the role's AND of the delivered cell on every teach pair).
+  The other is the role-consistent weight sign on both parts.
+- "Answer-specific" is claimed only if `cq.and` is MET AND `cq.null` shows neither signature. Both runs share the
+  pairs and so the delivery counts, so count drift would show on the null too.
+- The null's labels are drawn by shuffling a fixed balanced label list inside each cell (GG [G,G,R,R], GR [G,R], RG
+  [G,R]) with `random.Random(f"g2.cq.null-label:{seed}")` (B), which gives exact balance.
+
+**5. The planted control (A, B).** Red 3 at the counted pins, Q_UNITS = 1:
+- the unit's out is LEARNED by the counted rule (1a), and its role is recorded;
+- the parts are planted to answer their labels;
+- it must show, on every teach pair, Q's answer flipping with the delivered cell; TSHUF's answers following the
+  shifted delivery (item 2); NEUTER's answers differing from INTACT's on at least one pair; the out term beating the
+  reader's label prior;
+- if no role is learned on the planted control, the design returns to the lenses before the driver is built.
+
+**6. Margins (B).** The AND polytope is feasible at Q's threshold 0.5, tau 8, offsets (2,2): best margin 0.165, over
+the nine shifts 0.138; RR is forced silent by the three taught cells' lines. The start w0 = 0.3 sits at margin
+-0.029 (every taught cell fires). m = 0.031 absolute is 6.2% of theta 0.5, twice the theta-1 rows' relative margin;
+disclosed, not changed.
