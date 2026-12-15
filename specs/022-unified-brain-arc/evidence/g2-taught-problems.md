@@ -741,8 +741,8 @@ Changes to 2.18 only: (1) M1: 2.18.2a interval corrected from "about 34 h" to 58
 
 Append-only; nothing above is edited. Asked through the coordinator for G5 D2's return read (PD-R4). The design is G10's
 `g10-composite-answer-label-DESIGN-1215.md` r2 (docs PR 92 `ddb04a37`, lenses A and B, two rounds). This amendment
-registers only what the contract (2.6) must carry. It changes no existing problem, label, split or budget ("counts
-only go up", ruling 12).
+registers only what the contract (2.6) must carry. It changes no existing problem, label, split or budget, and so
+respects ruling 12's "counts only go up" (a constraint here, not the authority; r1, lens A).
 
 **2.19.1 The kind.** `Problem(pid, "compose", parts=("ii.xor", "ii.twin"), labelling=...)`. A compose problem is
 posed ONLY as a composite over its parts (G10's alpha-route door). Its own text never carries its label.
@@ -790,3 +790,82 @@ generalisation, and nothing about c1d or rung C composition.
 coverage; the flip red; the null's zero mutual information; `n_teach_codes` 8; that no existing problem's items,
 labels or splits change (byte check of every other id's episodes for seeds 8000-8003); and every registry-wide red
 re-run with the new ids (`check_b11`, the taught-text and construction reds).
+
+##### 2.19.7 r1: lens A and lens B round 1 (both CONFIRM WITH CHANGES), folded (2026-12-15)
+
+Where r1 and 2.19.1-2.19.6 differ, r1 governs.
+
+1. **The cue is fixed now (A1 HIGH; X1 is not repeated).** `CQ_CUE = "rum ten"`. "rum" is in bucket 10 and "ten" in
+   bucket 39. Neither word is used by any registered problem or by `problem_generator_pure.WORDS`.
+   - Lens B ran `delayed_cue.check_b1` with the other families' buckets forbidden and the pair passed, firewall
+     `reject`. That run had `mujoco` stubbed, so the firewall check is owed again on the real environment at the
+     build.
+   - Disclosed (B1): the generator vocabulary covers every bucket from 8 to 51. Its words in these buckets are "ash"
+     (10) and "bet" (39), so the cue is word-disjoint from the generator but shares its buckets.
+   - Preflight red: any compose run, dev and fixture included, refuses unless `CQ_CUE` equals this line.
+2. **Budget and beta (A2 HIGH).**
+   - A compose problem's spend never enters 2.7's baseline.
+   - A compose ledger is never an (h) or beta seed (G3, 04:36Z; F8 stays open, untouched).
+   - E (2.7) and the retry rule K do not apply: a compose problem has no G3 attempt, and its teach length is the
+     caller's pinned value (G5's `Q_TEACHES`).
+3. **Who enforces "composite only" (A3 HIGH, B d/6).** Nothing enforces it today: `pose_taught` refuses only by the
+   accident of `CANONICAL_PROBLEMS`. Each guard below has a reachable red, built with the registration:
+   - **Posed path** (beside `posed_problem.py:2266` at `4aaac10f`; posed-path / G10 owner): a compose id binds only
+     with a `composite` factory whose parts equal `problem.parts`. A solo bind raises.
+   - **G3** (`growth_loop.py`, PR 23 `1c769d9b`):
+     - `open_composite` accepts a compose id only as Q, with parts equal to its `parts`, and refuses a compose id as
+       a part.
+     - `open_problem` refuses a compose id outside a composite.
+   - The G3 guards are G3's to build. They are asked of the G3 runners thread, not edited here.
+4. **P1 and the parked parts (A4).** The parts are (ii), parked since 2026-10-13, and (ii) owes a P1 section (D-67).
+   A compose read depends on the parts only through the release precondition: every part item is read exact before
+   Q's first teach and at Q's read, else NOT READ (design r1 item 2). So this amendment makes no claim about (ii).
+   - The P1 Sample size section and the seed block belong to the consumer's dated amendment (G5 D2, block
+     9528-9543).
+   - 2.19 itself names no seed.
+5. **Contract fields (A5, B3-B5).** All of the following apply to compose only; 2.6's split rule is replaced for
+   compose, as 2.15.1 did for C1-d.
+   - **Items.** `items(seed, split)` = the 8 teach pairs for every split. The 16 pairs are the universe, never
+     presented whole.
+   - **Splits.** Validation and future are 4 passes over the same 8 pairs. The effective n is 8, and accuracies are
+     reported over 8. 2.6's stateless-reader disclosure applies.
+   - **The draw.** Fixed in full so that it is byte-reproducible:
+     - The GR and RG lists are built in `UV`-product order, x then t.
+     - Each draw is `rng.sample(GR, 2)` then `rng.sample(RG, 2)`, with `rng = random.Random(f"g2.cq-split:{seed}")`.
+     - A draw that leaves a part item untaught is rejected and redrawn, at most 10,000 times (as `combo_partition`).
+     - 16 of the 36 teach sets are admissible.
+   - **Alignment.** `items_in_order(seed, split, epochs=None)` takes the epoch count for teach, because one
+     `Random(seed)` stream runs across all epochs.
+   - **Code.** `Problem.__init__` gains `parts`. `_items`, `_episode` and `label` get explicit compose branches, and
+     a red refuses the fallthrough to `im.UV`/`im.TEXTS`.
+   - **Public episode builder.** A public `part_episode(part_id, item)` gives drivers the label-free episode of a
+     part item.
+   - **`check_b3_stream` and the taught campaign** bar compose ids: Q's text is constant.
+   - **Disclosed:** 8 codes over-counts Q's distinct inputs (three cells). This is harmless because 2.7's floor is
+     pacing-only.
+6. **A reachable red on the null (A6, P8).** `cq.null` is balanced inside every cell, so a Q that sees no text
+   (`w_in = 0`) and reads only the cell caps at 4/8. A `cq.null` accuracy above 4/8, or a solve, is registered as a
+   LEAK red (text or state reaching Q), never as a result.
+7. **Byte checks (A7, B c).**
+   - **What must stay unchanged:** the generator-only episodes of every pre-amendment id are byte-compared with the
+     pre-amendment commit, for seeds 8000-8003 and 5.1's 8200-8207. So are the outputs of every `PROBLEMS` iterator
+     (`check_b11` floors, `taught_problems.py:416`, `sealed_exam.py:388`).
+   - **Tests that change with the two new ids, each moved deliberately in the build commit:**
+     - `tests/test_problem_generator.py:47` (`len(PROBLEMS) == 11` becomes 13);
+     - `:28` `REGISTERED_CONTENT`, whose hash is restricted to the old eleven ids;
+     - `tests/test_taught_problems_home.py:179` (`PROBLEM_IDS`).
+   - **`tests/test_g10_engine_binder.py:18,23`** (`IDS = sorted(PROBLEMS)`) is pinned to the old eleven ids, since
+     `IDS[5]` would otherwise shift to `cq.and` and silently change what TRAIN(1) teaches.
+   - The cue gets no bucket table, so `registered_buckets` and `REGISTERED_BUCKETS` stay unchanged.
+8. **What this licenses (A8).** Everything in 2.19.5 still holds, plus:
+   - a solve is read only under the release precondition;
+   - Q's units are born-constructed, not grown, and the task is memorising 8 pairs;
+   - AND and XNOR agree on the three cells read;
+   - "answer-specific" needs `cq.null` to show neither signature (design r2 item 4);
+   - nothing is claimed about D.6's own-actor return, and "next answer" is NOT APPLICABLE.
+9. **Ruling (A10).** A new kind and new ids are an integrator decision. Under the owner's 2026-12-11 rule they
+   proceed on both lenses' recommendation, reported after. That recommendation is recorded here once round 2
+   confirms.
+10. **Consumer note (B).** `g5_part_d2.py:758-812` pairs parts with Q by index modulo length, which is wrong for
+    compose: each part's future has 16 episodes, Q's has 32. G5's driver switches to `items_in_order` and
+    `part_episode`. That is G5's change.
