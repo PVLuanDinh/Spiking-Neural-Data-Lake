@@ -1072,6 +1072,23 @@ def fresh_baseline(ledger_path):
     return None if out == "None" else float(out)
 
 
+class HRunnerRefused(RuntimeError):
+    pass
+
+
+def h_ledger_refusal(ledger):
+    """Amendment (h) point 10 + amendment (n): every runner of (h)'s setting or check half calls this first.
+    Refused (HRunnerRefused, nothing run, no row): a ledger holding a composite row (a composite's summed
+    baseline entry is never (h)'s m) or the flat_first marker (no baseline is read there). The setting half
+    has no runner yet; when it is built it calls this first too."""
+    if ledger.composite_groups():
+        raise HRunnerRefused(
+            "H10_COMPOSITE_LEDGER: an (h) runner refuses a ledger with a composite row"
+        )
+    if ledger.flat_first():
+        raise HRunnerRefused("H_FLAT_FIRST_LEDGER: an (h) runner refuses a flat_first ledger")
+
+
 def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     """One (seed, arm) SEQUENCE reading on its OWN ledger chain (never the primary family's home):
     TARGETED on (ii), then, if (ii) solved with positive spend s_B, TARGETED on (i) S0C1, whose budget at
@@ -1090,6 +1107,7 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     second `ArmLearner` on a learner whose first problem solved WITH grown units is refused at its
     construction; the carried reading stays blocked on the multi-problem port (amendment (h) line 5)."""
     first_id, second_id = SEQUENCE
+    h_ledger_refusal(make_ledger())  # (h) point 10 + (n): before any arm or row
     first_arm = make_arm(first_id, None)
     first = run_arm("TARGETED", first_arm, make_ledger(), **run)
     s_b = make_ledger().ledger(first_id).spend_units

@@ -1612,6 +1612,16 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     (g3-composite-budget-DESIGN-1215.md sec 5.7 and 7). Any runner of this amendment's setting half or check half
     must refuse a ledger that holds a composite row (`Ledger.composite_groups()` non-empty). A composite's summed
     baseline entry is never this amendment's m. The condition is not built, because (h)'s read has no runner yet.
+11. **Dated line 2026-12-15 (G3, pre-data; A+B lens review pending): point 10 BUILT for the check half.**
+    `growth_campaign.h_ledger_refusal(ledger)` refuses (HRunnerRefused, before any arm or row) a ledger with a
+    composite row (H10_COMPOSITE_LEDGER) or amendment (n)'s flat_first marker (H_FLAT_FIRST_LEDGER);
+    `sequence_outcome` (the check-half runner, draft r3 sec 6/13) calls it first. The setting half has no runner
+    yet; when built it calls the same check. Status of the other runner pieces: `held=` is wired in the check
+    runner (7e668ab7c, run_held_arm C1, by construction); the carried check stays BLOCKED on the arm path's
+    one-problem port (point 5: a second ArmLearner on a learner whose first problem grew units is refused). The
+    posed-path check (draft r3 sec 13) is NOT built as a code guard: every posed red that plants BETA = 4
+    (`planted`) would meet it; proposed instead, the record that enters BETA must name that check's result first
+    (procedural, for A+B). Reds tests/test_g3_h_runner.py (4).
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
