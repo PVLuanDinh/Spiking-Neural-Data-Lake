@@ -131,6 +131,40 @@ class ExplicitHistory:
         return self.unit.learn_turn(self.text(turns), None, feedback=label)
 
 
+# ---- (i) with varied fillers, and the C1-d lead-in (2.21 r1, 2026-12-15) ---------------------------------
+# F filler turns drawn per episode from FILLERS_V, keyed WITHOUT the cue, so the j-th episode of (0, p, q) and of
+# (1, p, q) get the same fillers in every stream: cue-independence is exact (2.21.3). The new buckets are free
+# in every G2 family (2.21.8 item 1); 39 stays in reserve.
+FILLERS_V = (FILLER, "ash", "axe", "fun")
+BUCKETS_V = {"ash": 10, "axe": 12, "fun": 36}
+DELAYS = (4, 16, 64)
+LEAD_IN = "egg"  # c1d.lead's fixed, label-free first turn (2.21.5)
+BUCKETS_LEAD = {LEAD_IN: 46}
+
+
+def filler_draw(delay, seed, stream, item, j):
+    """The F fillers of the j-th episode of `item` in `stream` (teach:{k} / validation / future); no cue in the key."""
+    _, p, q = item
+    rng = random.Random(f"g2.if:{delay}:{seed}:{stream}:{p}{q}:{j}")
+    return tuple(rng.choice(FILLERS_V) for _ in range(delay))
+
+
+def episode_if(item, fillers):
+    c, _, _ = item
+    return ((CUE[c], "context"), *((w, "context") for w in fillers), (probe_text(item), "probe"))
+
+
+def history_if(item):
+    """The `if` history control's probe input: the cue turn and the probe turn, fillers left out (2.21.4)."""
+    return f"{CUE[item[0]]} {probe_text(item)}"
+
+
+def history_select(turns):
+    """2.21.8 item 5's SELECTOR: the first turn plus the last turn (a one-turn prefix is the turn alone)."""
+    texts = [t.text if hasattr(t, "text") else t[0] for t in turns]
+    return texts[0] if len(texts) == 1 else f"{texts[0]} {texts[-1]}"
+
+
 # ---- C1-d and A_c1d (2.15.1; rulings 12, 14, 15) ---------------------------------------------------------
 # R0 2026-10-04 (dev, no learner): first fit over a fixed sorted list of three-letter words; every bucket
 # distinct, >= 8, outside (i), (ii) and A_ii; firewall kind `reject` ("go home" reads `arm`).
@@ -391,10 +425,10 @@ def texts_combo(family):
 
 def _family_buckets():
     return {
-        "i": set(BUCKETS_I.values()),
+        "i": set(BUCKETS_I.values()) | set(BUCKETS_V.values()),
         "ii": set(BUCKETS_II.values()),
         "aii": set(BUCKETS_AII.values()),
-        "c1d": set(BUCKETS_C1D.values()),
+        "c1d": set(BUCKETS_C1D.values()) | set(BUCKETS_LEAD.values()),
         "ac1d": set(BUCKETS_AC1D.values()),
     }
 
@@ -411,6 +445,29 @@ def check_b1_all():
         "c1d": check_b1(combo_words("c1d"), texts_combo("c1d"), _others("c1d"), BUCKETS_C1D),
         "ac1d": check_b1(combo_words("ac1d"), texts_combo("ac1d"), _others("ac1d"), BUCKETS_AC1D),
         "aii": check_b1(WORDS_AII, list(TEXTS_AII.values()), _others("aii"), BUCKETS_AII),
+    }
+    return {"ok": all(r["ok"] for r in results.values()), "families": results}
+
+
+def check_b1_if():
+    """2.21.6 B1: (i)'s words with FILLERS_V over every `if` turn text and every text the history selector
+    and its constant-cue red route on any prefix; c1d's words with the lead-in over the lead-in and every c1d
+    text. Each family stays disjoint from every other family."""
+    words = (*CUE, *FILLERS_V, *P_WORDS, *Q_WORDS)
+    selected = {f"{c} {w}" for c in CUE for w in FILLERS_V}  # cue + a filler turn, mid-episode
+    texts = sorted(
+        {*CUE, *FILLERS_V, *(probe_text(it) for it in ITEMS_I), *(history_if(it) for it in ITEMS_I)}
+        | selected
+    )
+    lead_words = (*combo_words("c1d"), LEAD_IN)
+    results = {
+        "if": check_b1(words, texts, _others("i"), {**BUCKETS_I, **BUCKETS_V}),
+        "c1d.lead": check_b1(
+            lead_words,
+            [LEAD_IN, *texts_combo("c1d")],
+            _others("c1d"),
+            {**BUCKETS_C1D, **BUCKETS_LEAD},
+        ),
     }
     return {"ok": all(r["ok"] for r in results.values()), "families": results}
 

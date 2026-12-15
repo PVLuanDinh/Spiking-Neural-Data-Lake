@@ -26,6 +26,9 @@ def test_registry_covers_every_registered_problem():
         "aii",
         "U",
         "U_S",
+        # G2 2.21 (2026-12-15): varied-filler delayed cue and the C1-d lead-in
+        *(f"i.{c}.f{f}" for c in ("S1C0", "S1C1") for f in (4, 16, 64)),
+        "c1d.lead",
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -158,6 +161,9 @@ def test_b9_b11_b12():
         "ii.xor": 4,
         "ii.twin": 4,
         "aii": 4,
+        # G2 2.21 (2026-12-15)
+        **{f"i.{c}.f{f}": 8 for c in ("S1C0", "S1C1") for f in (4, 16, 64)},
+        "c1d.lead": 32,
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 
