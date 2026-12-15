@@ -265,3 +265,10 @@ section 10); (2) "plus a new shift" and "it searches the same DSL and solves the
 shift is a private scorer-side primitive, NOT added to the DSL, so `arc_solver` has no shift and misses A2 shift
 tasks (known gap, reported); (3) the ceiling "symbolic `arc_solver` at DSL depth 1" now reads "full-DSL symbolic
 ceiling, `make_solver(time_budget=None)`".
+
+## 15. Dated amendment 2026-12-15 ~22:30Z: A0-A1 are "stateless" as built (A0/A1 prereg r1)
+
+The grid interface (grid branch d62db105e) teaches a fresh reader per task on a reservoir copy and keeps nothing.
+Section 8's "committed (A0-A2)" is narrowed: A0-A1 are STATELESS; G-a and G-e are not applicable to them and their
+passes are labelled "(stateless, G-a/G-e N/A)". They join the cumulative re-solve set by dated line once a kept grid
+reader lands (P4b owed by the grid thread). A2 keeps its committed status until its own prereg.
