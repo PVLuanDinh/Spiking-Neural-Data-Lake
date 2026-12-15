@@ -257,12 +257,12 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
 
     stub.held_output_record = held_output_record
     with pytest.raises(_Stop):
-        Brain._g9_shared_admit_judge(stub, {}, ())
+        Brain._g9_shared_admit_judge(stub, {"problem_id": pid}, ())
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
     from snn_data_lake.readout.posed_problem import PosedRefused
 
     with pytest.raises(PosedRefused, match="no registered held texts"):
-        Brain._g9_shared_admit_judge(stub, {}, ())
+        Brain._g9_shared_admit_judge(stub, {"problem_id": pid}, ())
 
 
 # L-R7f fork family: the fork's bind resolves through the one resolver (static: a fork needs a

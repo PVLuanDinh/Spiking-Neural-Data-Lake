@@ -794,6 +794,13 @@ class Brain:
         # at Luan's answer or 2026-12-31, whichever comes first. Adopted: the same change turns it
         # on for live homes and retires the per-actor path (no fallback). Declined or lapsed: the
         # True path is removed, with history kept. Only one path survives either way.
+        # DATED AMENDMENT 2026-12-15 (A+B joint recommendation under Luan's standing rule,
+        # specs/022-unified-brain-arc/evidence/multi-problem-port-P3-RECOMMENDATION-1215.md; NOT
+        # "Adopted"): the True path is kept for scratch and instrument homes only; the only src callers
+        # are engine_generation's scratch-home boots (`home_port`, census red); the live home refuses
+        # it below (MULTI_PROBLEM_PORT_LIVE). Expiry re-dated to Luan's answer, G10's cap4d carry
+        # verdict or 2027-03-31, whichever comes first; a carry red showing no effect lapses it. Live
+        # adoption and the migration stay Luan's own yes.
         self._g9_port_mode = multi_problem_port is True
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
@@ -878,6 +885,11 @@ class Brain:
             self._persist = os.environ.get("NORD_PERSIST") != "0"
         else:
             self._persist = bool(persist)
+        if self._g9_port_mode and self._g9_on_live_home():  # P3 amendment 2026-12-15 (A+B)
+            raise RuntimeError(
+                "MULTI_PROBLEM_PORT_LIVE: the multi-problem port is for scratch and instrument homes "
+                "only; live adoption is Luan's own yes"
+            )
 
         # ---- the full live brain: PROVEN self-improve config ----
         # jepa=True is REQUIRED or the spiking curiosity yields no intrinsic reward.
@@ -7517,11 +7529,13 @@ class Brain:
         solved actor's held_out.v1 record against one taken on the live objects just before staging
         (same key: exact, no tolerance). Any loss refuses before the append. Returns (staged
         registry, the row's trial record)."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out
+        from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out, is_served
         from snn_data_lake.readout.taught_problems import growth_problem, growth_refusal
 
         actors = self._g9_actors
         solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
+        if is_served(actors[value["problem_id"]].factory):  # G10 N39 B3 (design r2)
+            solved = [p for p in solved if p == value["problem_id"]]
         for p in solved:
             if growth_refusal(p) is not None:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
@@ -7729,6 +7743,14 @@ class Brain:
                     value["factory"]["t_post_g"] == 15.0,
                     "multi-problem port: t_post_g is pinned at 15.0 (step 0c)",
                 )
+            if self._g9_port_mode and op in ("bind", "admit"):  # G10 N39 B3 (design r2): the
+                # served judge is limited to the served id, so it runs only on a discarded exam copy
+                factory = value["factory"] if op == "bind" else self._g9_actors[pid].factory
+                _need(
+                    not posed_problem.is_served(factory) or self._g9_exam_copy_home(),
+                    "SERVED_PORT_EXAM_COPY: a served bind or admit on a port Brain runs only on an "
+                    "exam copy (never a carried or live home)",
+                )
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(
                 not getattr(self, "_g9_unabandoned", None),
@@ -7827,9 +7849,10 @@ class Brain:
                 # decided. Refused before the append, counted for the session.
                 from snn_data_lake.readout.posed_problem import held_silence
 
-                refused, unsolved, bound_only = held_silence(
-                    self._g9_actors, pid, new, value["attachments"]
+                judged = (  # G10 N39 B3: a served owner is judged on the served id only
+                    {pid: old} if posed_problem.is_served(old.factory) else self._g9_actors
                 )
+                refused, unsolved, bound_only = held_silence(judged, pid, new, value["attachments"])
                 if shared_admit:  # a2 (B form, A+B 13:26Z): a scoped unit's silence is judged
                     # only on actors in its scope; non-owners are protected by step 3's staged
                     # read (held items + held_out.v1 exact) and the scope tripwire
@@ -8442,6 +8465,15 @@ class Brain:
                 mode="live",
             )
         return value
+
+    def _g9_exam_copy_home(self):
+        """G10 N39 B3: True when this brain booted on a discarded exam copy (the `.exam_copy` marker that
+        only `CarriedLakeEngine.exam_copy` writes) that is not the live home. Read only."""
+        import os
+
+        return os.path.isfile(os.path.join(self._boot_home, ".exam_copy")) and not (
+            self._g9_on_live_home()
+        )
 
     def _g9_on_live_home(self):
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the

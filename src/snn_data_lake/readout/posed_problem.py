@@ -1571,6 +1571,12 @@ SCORER_V1 = "scorer_v1"
 SERVED_N_CODES = {"cap4d": 4}
 
 
+def is_served(factory):
+    """G10 N39 B3: a posed actor bound for a G3 (m) served sitting (its engine binding is scorer_v1)."""
+    eb = factory.get("engine_binding")
+    return type(eb) is dict and eb.get("schedule") == SCORER_V1
+
+
 def served_teach_cap(problem_id):
     """A scorer_v1 bind's teach cap: TEACH_CAP_V1 epochs x the family's served item count."""
     from snn_data_lake.readout import problem_generator_pure as pg
@@ -2373,19 +2379,8 @@ class PosedActor:
             "explicit source-bound grown-segment read time",
         )
         self.port = None
+        rule = self._return_rule()
         if self.units:
-            n = self.reader.learner.neurons[0]
-            rule = {
-                k: float(getattr(n, k))
-                for k in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus", "tau_e")
-            }
-            _need(
-                all(
-                    {k: float(getattr(other, k)) for k in rule} == rule
-                    for other in self.reader.learner.neurons
-                ),
-                "one actual Part D local rule profile",
-            )
             self.port = GrownReturnPort(
                 self.units,
                 born,
@@ -2420,6 +2415,33 @@ class PosedActor:
         # path piece 2 (A+B 23:12Z fold 2): S1 arm 1b's per-label sums, LEARNED state (carrier,
         # held digest, snapshot); empty unless an out_v1 actor runs arm 1b
         self.out_stats = {}
+
+    def _return_rule(self):
+        """The reader's one Part D local rule profile: the return port's `rule` (one derivation for a
+        port the actor builds and for a unit-less actor's declared return spec)."""
+        n = self.reader.learner.neurons[0]
+        rule = {
+            k: float(getattr(n, k))
+            for k in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus", "tau_e")
+        }
+        _need(
+            all(
+                {k: float(getattr(other, k)) for k in rule} == rule
+                for other in self.reader.learner.neurons
+            ),
+            "one actual Part D local rule profile",
+        )
+        return rule
+
+    def declared_return_spec(self):
+        """The factory-declared return spec: the sources, signs, rule and wiring the port this actor
+        builds would carry (GrownReturnPort's factory fields; PosedActor passes no wiring)."""
+        sources = list(self.reader.labels + self.composite_keys())
+        return {
+            "sources": sources,
+            "signs": {x: self.factory["source_signs"][x] for x in sources},
+            "rule": self._return_rule(),
+        }
 
     def composite_keys(self):
         """The keyed return sources (`part:label`) of a composite actor; () for every other."""
@@ -2556,31 +2578,51 @@ class PosedActor:
 
     def _join(self, shared, attach):
         """Step 2d-i P5: every check BEFORE any write; then append (or verify on restore)."""
+        from snn_data_lake.growth.grown_code import GrownReturnPort
+
         own_units, own_feed, own = self.population.units, self.population.feed, self.port
-        _need(own is not None and shared.learned is not None, "port actors hold units")
+        # N39 B3 r3 (a): a unit-less actor joins on its factory-declared return spec; it appends
+        # nothing and reads the population's units through a view of the kind it would build
+        _need(
+            shared.learned is not None,
+            "port actors hold units"
+            if own is not None
+            else "a unit-less join needs a population with units (F8: no learned half to read yet)",
+        )
+        _need(own is not None or not own_units, "port actors hold units")
         _need(
             shared.out_band == self.population.out_band,
             "one out_band per population: a join between bound-ON and bound-OFF is refused",
         )
-        sl, ol = shared.learned, own._learned
+        sl, ol = shared.learned, None if own is None else own._learned
+        of = own._learned.factory if own is not None else self.declared_return_spec()
         # G10 step 3 S1 (A+B 06:00Z): the population's vocabulary is the union of the plain labels
         # and every composite's keyed sources (keyed rows exist only on composite targets); the
         # plain prefix, each source's sign, the rule and the wiring stay single
-        ss, os_ = sl.factory["sources"], ol.factory["sources"]
+        ss, os_ = sl.factory["sources"], of["sources"]
         plain = [x for x in os_ if SOURCE_SEP not in x]
         _need(
             ss[: len(plain)] == plain
             and [x for x in ss if SOURCE_SEP not in x] == plain
-            and all(sl.factory["signs"].get(x, v) == v for x, v in ol.factory["signs"].items())
-            and sl.factory["rule"] == ol.factory["rule"]
-            and sl.factory.get("wiring") == ol.factory.get("wiring"),
+            and all(sl.factory["signs"].get(x, v) == v for x, v in of["signs"].items())
+            and sl.factory["rule"] == of["rule"]
+            and sl.factory.get("wiring") == of.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )
         _need(
             not attach or set(os_) <= set(ss), "actor segment differs from the population carrier"
         )
+        _need(
+            self.factory["t_post_g"] > max((u.window for u in shared.units), default=0),
+            "explicit source-bound grown-segment read time (over the population's units)",
+        )
         own_ids = [u.unit_id for u in own_units]
-        if attach:
+        if own is None:
+            _need(
+                not any(SOURCE_SEP in x for x in os_),
+                "a unit-less join adds no keyed source (a composite holds units)",
+            )
+        elif attach:
             from dataclasses import fields
 
             def bind_fields(u):
@@ -2624,7 +2666,7 @@ class PosedActor:
                     sl.factory["sources"].append(x)
                     sl.factory["signs"][x] = ol.factory["signs"][x]
         self.population = shared
-        self.port = own.view_on(sl)
+        self.port = own.view_on(sl) if own is not None else GrownReturnPort.episode_view(sl)
         self.shared = True
 
     def grow_view(self):

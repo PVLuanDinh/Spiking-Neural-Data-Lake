@@ -241,16 +241,44 @@ def saved_harness(root):
 
 
 _CHILD = """
-import json
+import json, os
 from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.instruments.engine_generation import crossing_facts, learner_digest, posed_digest
-b = make_brain(seed={seed}, persist=True)
+from snn_data_lake.instruments.engine_generation import crossing_facts, home_port, learner_digest, posed_digest
+b = make_brain(seed={seed}, persist=True, multi_problem_port=home_port(os.environ["NORD_HOME"]))
 try:
     print("ENGINE CROSSING " + json.dumps(crossing_facts(b)), flush=True)
     print("ENGINE CHILD " + json.dumps({{"fault": b._r2_fault, "learner": learner_digest(b.brain._ixn), "posed": posed_digest(b)}}), flush=True)
 finally:
     b.close()
 """
+
+
+#: G10 N39 B3: the scratch home's port marker ("1" on / "0" off; absent = off, a legacy home) and the
+#: discarded exam copy's marker. CarriedLakeEngine is their only writer (static red).
+PORT_MARKER, EXAM_COPY_MARKER = ".multi_problem_port", ".exam_copy"
+
+
+def home_port(home):
+    """The multi-problem port setting of scratch `home`, read off its marker (A+B P3 amendment 2026-12-15:
+    the only value any src boot passes as `multi_problem_port`). The live home is refused; a home bound
+    against its marker is refused at replay (MULTI_PROBLEM_PORT_MISMATCH)."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    path = Path(assert_not_live_home(str(home))) / PORT_MARKER
+    if not path.exists():
+        return False
+    value = path.read_text("utf-8")
+    if value not in ("0", "1"):
+        raise EngineRefused(f"the home's multi_problem_port marker holds {value!r}, not 0 or 1")
+    return value == "1"
+
+
+def _require_exam_copy(home):
+    """G10 N39 B3 (design r2 D5'): a served sitting runs only on a discarded exam copy."""
+    if not (Path(home) / EXAM_COPY_MARKER).is_file():
+        raise EngineRefused(
+            "SERVED: a served sitting runs only on an exam copy (no .exam_copy marker)"
+        )
 
 
 def fresh_process_read(home, seed, timeout=900):
@@ -290,10 +318,17 @@ def apply_settings(brain, settings, dotted):
     getattr(importlib.import_module(mod), fn)(brain, settings)
 
 
-def home_digest(path):
-    """sha256 over every file's relative path and bytes under `path` (the arm's home)."""
+def home_digest(path, *, exam_copy=False):
+    """sha256 over every file's relative path and bytes under `path` (the arm's home). exam_copy=True
+    (G10 N39 B3): `path` is an exam copy, which must hold the `.exam_copy` marker; the marker alone is
+    left out, so the copy's digest equals its arm's."""
+    skip = None
+    if exam_copy:
+        skip = Path(path) / EXAM_COPY_MARKER
+        if not skip.is_file():
+            raise EngineRefused("home_digest(exam_copy=True): no .exam_copy marker")
     h = hashlib.sha256()
-    for f in sorted(p for p in Path(path).rglob("*") if p.is_file()):
+    for f in sorted(p for p in Path(path).rglob("*") if p.is_file() and p != skip):
         h.update(str(f.relative_to(path)).encode() + b"\0" + f.read_bytes())
     return h.hexdigest()
 
@@ -378,13 +413,17 @@ def examinee_session(
     from snn_data_lake.substrate.home import assert_not_live_home
 
     os.environ["NORD_HOME"] = assert_not_live_home(str(home))
+    if served is not None:
+        _require_exam_copy(home)
     cpu0 = time.process_time()
     previous = None
     refuse_selfmod()
-    brain = make_brain(seed=int(seed), persist=True)
+    brain = make_brain(seed=int(seed), persist=True, multi_problem_port=home_port(home))
     try:
         if brain._r2_fault is not None:
             raise EngineRefused(f"examinee boot refused R2: {brain._r2_fault}")
+        if served is not None and brain._g9_refused:  # design r2 D7': e.g. a port mismatch by actor
+            raise EngineRefused(f"a posed actor was refused at boot: {sorted(brain._g9_refused)}")
         try:
             void_on_crossing(brain, harness)
         except PermissionError as exc:
@@ -602,6 +641,11 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         "ticks": budget.spent,
         "growth_evals": ledger.ledger(pid).spend_evals,  # r2 point 5: reported, never charged here
         "admission_seed": admission_seed,  # N39 R5: as received (transport); its use is the pose's
+        "multi_problem_port": brain._g9_port_mode,  # N39 B3: the driver checks N37.6's port pin
+        # N39 B3 (design r2 D5'): the other actors this sitting's admissions were NOT judged against
+        "judge_skipped": sorted(p for p in brain._g9_actors if p != pid)
+        if brain._g9_port_mode
+        else [],
         **served_receipt_fields(
             brain._g9_actors[pid], ledger, job=job, state=state, units_admitted=units
         ),
@@ -693,6 +737,7 @@ class CarriedLakeEngine:
         selector=None,
         resume=False,
         budget_rule=None,
+        port=False,
     ):
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
@@ -719,6 +764,8 @@ class CarriedLakeEngine:
                 f"G {G} must cover the fixed wake + sleep ticks ({wake_ticks} + {sleep_ticks})"
             )
         self.root, self.seed, self.mode = Path(root), int(seed), mode
+        # G10 N39 B3 (design r2 D6'): the port setting each home carries as its marker, read at every boot
+        self.port = port is True
         self._bind_arg = (
             bind  # as given: a fork is built with it, never with this engine's bound one
         )
@@ -772,10 +819,24 @@ class CarriedLakeEngine:
     # ---- homes and the brain ----
     def home(self, g):
         if self._home_fixed is not None:  # a forked mini-generation on an exam copy
-            return self._home_fixed
+            return self._port_marked(self._home_fixed)
         name = "carried" if self.mode == "CARRIED" else f"amnesic-{g}"
         path = self.root / name
         path.mkdir(parents=True, exist_ok=True)
+        return self._port_marked(path)
+
+    def _port_marked(self, path):
+        """Write this engine's port marker on `path` (explicit "1"/"0"), or refuse a home already marked
+        otherwise (design r2 B4: one value per home, never repaired)."""
+        marker = path / PORT_MARKER
+        if marker.exists():
+            if home_port(path) != self.port:
+                raise EngineRefused(
+                    f"the home {path.name} is marked multi_problem_port={home_port(path)}, this "
+                    f"engine {self.port}"
+                )
+        else:
+            marker.write_text("1" if self.port else "0", "utf-8")
         return path
 
     def _void_on_crossing(self, g, check):
@@ -791,11 +852,16 @@ class CarriedLakeEngine:
         from snn_data_lake.instruments.growth_campaign import void_on_crossing
         from snn_data_lake.substrate.home import assert_not_live_home
 
-        os.environ["NORD_HOME"] = assert_not_live_home(str(self.home(g)))
+        home = self.home(g)
+        os.environ["NORD_HOME"] = assert_not_live_home(str(home))
+        if self._home_fixed is None and (home / EXAM_COPY_MARKER).exists():  # design r2 B6
+            raise EngineRefused(f"the arm home {home.name} holds an .exam_copy marker")
         refuse_selfmod()
-        self.brain = make_brain(seed=self.seed, persist=True)
+        self.brain = make_brain(seed=self.seed, persist=True, multi_problem_port=home_port(home))
         if self.brain._r2_fault is not None:
             raise EngineRefused(f"boot refused R2: {self.brain._r2_fault}")
+        if self.brain._g9_refused:  # design r2 D7' at every boot
+            raise EngineRefused(f"boot refused posed actor(s) {sorted(self.brain._g9_refused)}")
         try:
             self._void_on_crossing(g, lambda saved: void_on_crossing(self.brain, saved))
         except EngineRefused:  # the run stops here: close the brain, write no generation row
@@ -1047,6 +1113,7 @@ class CarriedLakeEngine:
         self._exam_n += 1
         copy = self.root / f".exam-{home.name}-{g}-{self._exam_n}"
         shutil.copytree(home, copy)
+        (copy / EXAM_COPY_MARKER).write_text("", "utf-8")  # N39 B3: the door's limited-judge guard
         try:
             yield copy
         finally:
@@ -1106,6 +1173,7 @@ class CarriedLakeEngine:
             settings=settings,
             apply_settings=self.apply_settings if settings is not None else None,
             home=copy,
+            port=self.port,
         )
         with fork:
             ixn = fork._boot(0)

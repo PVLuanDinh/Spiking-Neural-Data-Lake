@@ -136,3 +136,79 @@ Verdicts on r0: A said CONFIRM WITH CHANGES, B said CONFIRM WITH CHANGES. Each p
   - A2: contrasts compare growth unjudged against other problems in every arm. Report `judge_skipped` and the solved count per arm.
   - A4: `judged: []` alone cannot tell "limited" from "nothing solved". The SCORER_V1 bind row and the receipt's `judge_skipped` show it.
   - A3, A5 (VOID counting per arm, ordinal <= 14): G10's.
+
+## r3 question (2026-12-15, build finding; part 1 built at 7a1dbe8fd)
+
+The build hit a precondition that r0, r1 and r2 all missed: **an actor with no units cannot join a port
+population.**
+
+`PosedActor.__init__` sets `self.port = None` when the factory holds no units (posed_problem.py ~2381).
+`_join` then refuses with `_need(own is not None and shared.learned is not None, "port actors hold units")`
+(~2566). It also needs `own._learned` for the vocabulary, sign, rule and wiring checks, and
+`own.view_on(sl)` (grown_code.py:932) to build the actor's episode view.
+
+A served actor is fresh: D2' makes it hold nothing. So the served bind on a port copy is refused at the join,
+and the carry red (R-B3a) stays red. The same refusal stops any growth-from-empty problem from being a second
+bind on a port home, which matters for the TRAIN pose under port (N39.0 A9).
+
+Options:
+- **(a) Unit-less join** (recommended). In `_join`, an actor whose own port is None (no units) may join.
+  - The append part (units, feed, rows, weights, scopes) is skipped, because there is nothing to append.
+  - The vocabulary, sign, rule and wiring checks run against the return spec the factory declares (the
+    sources, signs, rule and wiring its port would have had), not against `own._learned`.
+  - The actor's view is `type(shared.learned's owning port).view_on(sl)`, or the port kind its factory
+    names. Both must agree; if they differ, the join is refused.
+  - Every check still runs before any write.
+  - Reds: the unit-less join holds equal reads for the existing actors (byte-equal population); the actor reads
+    the shared units; a mismatched vocabulary or kind is refused; a restore or replay of a unit-less join
+    gives the same result; a first admit after a unit-less join goes through the shared admit.
+- **(b)** The served actor binds standalone, and its first admit joins. This is not built, and it is a
+  larger change to the door.
+- **(c)** The served factory carries a placeholder unit. This is refused: a fake unit is a fixture inside a
+  measurement.
+
+Asked of A and B: is (a) sound, and what does the factory-declared return spec mean concretely for a
+unit-less actor?
+
+## r3 ruling (A+B, 2026-12-15 ~16:10Z): option (a), unit-less join, plus F6
+
+Both lenses RECOMMEND (a). (b) starts carry late and a bind-nothing sitting would carry nothing; (c) stays refused.
+Conditions, all built with reds in tests/test_g3_n39_unitless_join.py:
+
+- F1: one derivation of the return rule (`_return_rule`) feeds the port an actor builds and a unit-less actor's
+  `declared_return_spec()` (sources = labels + composite keys, signs restricted, rule; no wiring). The join reads
+  `own._learned.factory` or the declared spec. HAZARD for G10: the rule includes `lr`, so a served factory stamped
+  with another boot's `reader_lr` than TRAIN's is refused at the join (R3).
+- F2: `GrownReturnPort.episode_view(learned)` classmethod, not a bare `__new__`.
+- F3: the unit-less path covers attach=True (restore, admitted_onto, retired_onto) too.
+- F4: a unit-less join adds no keyed source; own None implies no own units; every check before any write.
+- F5: every join checks `t_post_g > max(window)` over the population's units (R4 reaches it only by a planted
+  window: the door pins t_post_g at 15.0 and every unit-holding actor checks its own windows).
+- F6 (second blocker the r3 question missed): the brain-bound growth adapter's `segment` and `admit` read
+  `segment_units()` / `segment_feed()` (equal to units/feed with the port off); before, grower guard 2 refused
+  a shared actor ("unit 0 is in the segment with no birth row"). This also blocked TRAIN growth under port.
+- F8 precondition: a unit-less actor joins only a population that already holds a learned half; two unit-less
+  binds on an empty port home are refused by name (R8). Option (d) (a Brain-level empty learned half) not built.
+
+### r3 as built (A+B CONFIRM WITH CHANGES, folded)
+
+Mutants: removing F5, the rule compare, the sign compare, the out_band check or the F8 message each turns its red
+red; reverting the adapter's `segment`/`admit` turns R7 AND the carry e2e red (F6 reached by behaviour). Port
+off is byte-unchanged (segment_units/segment_feed equal units/feed, same order, on every call in the adapter
+and growth suites). Folds:
+- R9 rescoped: a unit-less composite is refused at the bind validation ("composite:") before any join; the
+  `_join` keyed-source line is kept as defence only and is NOT red-tested (F4's keyed half).
+- R8 split: the first unit-less bind founds the population; the second is the one refused by name.
+- Added reds: R6 (first admit after a unit-less join goes through `_g9_population_admit`, segment == [20],
+  population [0, 1, 20]); F3 restaging on a TRAIN admit (`admitted_onto`) and a TRAIN retire (`retired_onto`).
+- Recorded: F5 now runs on every join incl. restore/restaging; harmless while the t_post_g pin (15.0) holds,
+  but a new refusal path on replay if a window ever reaches 15. `own is not None or not own_units` is
+  redundant (kept, harmless).
+- For G10's pre-registration (claim integrity): (i) pin the sitting's posed reader rate equal to TRAIN's;
+  a refusal at the join is a failure of the sitting, never "no carry"; (ii) carry needs TRAIN to have bound
+  an actor holding units first; after a unit-less founder a later TRAIN bind is refused ("port actors hold
+  units"), a protocol failure, not a result.
+- Fixture fix in tests/test_g3_generated_growth_admission.py::test_admit_family_admits_a_solved_generated_actor:
+  its stub admit value was `{}`; B3 part 1's judge reads `value["problem_id"]` (the door always passes one),
+  so the stub now passes `{"problem_id": pid}`; the assertions are unchanged.
+- Regression (port, admit, served, engine suites): 393 pass before folds; after the folds only the 5 known taught-binding reds in test_engine_generation fail (they fail at 248df83f4). Found by the regression, not the lens: B3 part 1's .exam_copy marker made test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting red (copy digest != arm). Fixed by home_digest(path, exam_copy=True): requires the marker, leaves it alone out; the test now also pins that the plain digest differs and that an arm home refuses exam_copy=True.
