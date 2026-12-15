@@ -1738,3 +1738,36 @@ So (d2)'s red is met only on composite actors, whose delivered packets set pre b
 it reads as a real (d2) RED, never as "targets silent". G3's growth loop and grower are not the cause, and units
 born with out = 0 is by design. The fix, if wanted, belongs to the posed-path / return-port-timing owners
 (eligibility r1 Q1, or the reader's emit time). G3 changes nothing until they rule.
+
+**Dated line 2026-12-15: how (d2) reads on plain actors.** (d2) was signed at r2, so G3's reviewer lenses A and B
+read this change. Both returned CONFIRM WITH CHANGES, and their changes are folded below.
+
+The line follows the posed path's ruling, posed-plain-return-inert-RULING-1215.md (held batch
+claude/project-thread-h3yg19 c65fd31ef, sec 3 items 1-2): a plain posed actor's return rows are structurally
+inert under eligibility r1.
+
+- **New precondition clause.** (d2)'s precondition gains a second clause, beside "the target crosses threshold on
+  at least one of the 10": **a causal in-event pre exists**.
+  - The clause is structural, not observed: it is decided from the bind row alone. It holds when the actor's bind
+    factory carries `composite`, so every teach carries delivered rows at the pinned offsets
+    (posed_problem.py:2552-2560 at c65fd31ef).
+  - It fails only for a non-composite actor on a `per_event` bind under r1. The posed path refuses that actor the
+    `delivered` route.
+  - The record proves the label by journalling the actor's kind (plain or composite) and its eligibility mode.
+    Without that proof, (d2) reads as signed.
+- **Reading on a plain actor.** (d2) reads **NOT APPLICABLE ("no in-event causal pre")**. It never reads NOT MET or
+  PASS. NOT APPLICABLE takes precedence over "targets silent", but whether targets cross is still reported.
+- **A composite actor always gets a verdict.** If its delivered pre never lands in the event within the 10 episodes,
+  that is a (d2) RED, never NOT APPLICABLE.
+- **Arms with return learning off are not (d2) reads on any actor.** That covers RSTDP_NOTUNE and return_neutered.
+  The clause is necessary, not sufficient: learning also needs a teach op, a non-neutered port, and a row that is
+  eligible and not frozen.
+- **Lapse.** NOT APPLICABLE lapses if r1 Q1 is amended (ruling sec 4, option 3), or if R-PLAIN-INERT
+  (tests/test_posed_plain_return_inert.py) stops holding.
+- **Relabelled.** The PR 91 2bef4de6 dev read (seed 9900, c1d) is relabelled NOT APPLICABLE. No confirmatory (d2)
+  read exists to relabel.
+- **G5 D2.** PD-R4 still needs G5's own choice under ruling sec 3 item 3. NOT APPLICABLE never counts as a pass
+  there.
+- **Unchanged.** The red, the 10-episode window, the "leaves zero" bar and the fallback value stay as signed.
+- **Supersedes** one sentence in the previous dated line: "On a plain actor it reads as a real (d2) RED, never as
+  'targets silent'". That sentence was written before the posed path ruled.
