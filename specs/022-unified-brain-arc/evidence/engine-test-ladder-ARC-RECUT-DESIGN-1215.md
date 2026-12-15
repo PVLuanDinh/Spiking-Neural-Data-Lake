@@ -272,3 +272,47 @@ The grid interface (grid branch d62db105e) teaches a fresh reader per task on a 
 Section 8's "committed (A0-A2)" is narrowed: A0-A1 are STATELESS; G-a and G-e are not applicable to them and their
 passes are labelled "(stateless, G-a/G-e N/A)". They join the cumulative re-solve set by dated line once a kept grid
 reader lands (P4b owed by the grid thread). A2 keeps its committed status until its own prereg.
+
+## 16. Dated amendment 2026-12-15 ~22:05Z: no training for the benchmark (Luan's direction)
+
+Luan 2026-12-15 21:58:55Z: "Do not train the brain for the benchmark but rather refine a solution using the engine to
+help it solve problems dynamically." Reading (coordinator's and this thread's, not Luan's words): ARC stays the
+yardstick; nothing in the brain is fitted to it. The brain works each task out at test time from that task's own
+demos, using the general engine (select existing units first, grow only if needed, compose, never forget).
+
+Rules added (they govern every A-level, every pre-registration under this design, and the generator):
+
+- **N-1. No teach stream.** No generator task, ARC task or ARC-like fixture is ever presented with learning on, except
+  a task's OWN demos while that task is being answered. The generator's `teach` stream (section 8 A-5, section 9
+  "Train/test separation", generator design section 4) is RETIRED: it is never used to teach the brain. Section 2's
+  line "generator families used for teaching at a level never supply that level's scored tasks" is replaced by N-1.
+- **N-2. Pins are not fitted to ARC-shaped data.** No interface or engine value (reader rule, reservoir form, pass
+  cap, shape rule, thresholds) is chosen, tuned or re-tuned by its score on generator tasks, ARC tasks or ARC-like
+  fixtures. Values are fixed on engine grounds before any A-level read. Disclosed exception, already made: the grid
+  thread chose "carriers reset before every cell" from a one-seed pilot on three toy rules (grid-io-DESIGN-1215.md
+  section 3). It stays frozen as built and is labelled "chosen on a toy grid pilot (disclosed)"; it is never re-tuned,
+  and no A-level stream overlaps the pilot's grids. Any later change to a pin goes through a dated amendment that
+  states its engine reason, and all A-level reads before it are reported as a separate block.
+- **N-3. No sweeps on the yardstick.** Dial sweeps and break points belong to the L-track (engine problems). A-levels
+  are read once per pre-registered stream; no A-level result is used to pick a setting.
+- **N-4. ARC training split is a report, not development.** Section 8's A-6 "A6 labelled DEVELOPMENT" now reads:
+  A6 is read once and REPORTED; it is never used to choose or change anything. A6b (evaluation split) stays the first
+  counted real milestone. The ARC-AGI-2 and evaluation splits are never read before their own frozen pre-registration.
+- **N-5. Carry only what the brain built itself.** Where later levels carry knowledge across tasks (A4 composition,
+  G-a, G-e), the only knowledge carried is what the brain built while answering earlier tasks from their own demos at
+  test time (no test outputs, no labels beyond demos, no offline pass over a task set). Every carried read is
+  reported beside a no-carry twin on the same tasks.
+- **N-6. Symbolic number stays a ceiling.** `arc_solver` (written by looking at ARC-AGI-1 training tasks) is reported
+  as the full-DSL ceiling only; never the engine's number, never mixed into the engine's answer path (C7: all three
+  reported, the learning path's own number is the yardstick).
+
+Compliance of what exists today:
+
+| Part | Status under N-1..N-6 |
+|---|---|
+| Grid interface as built (fresh reader per task, learns only that task's demos, answers with learning off) | complies (this IS "solve dynamically") |
+| A0/A1 prereg r2 (stateless, no teach tasks, planted controls, p0 draw on a separate stream) | complies; adds N-2's disclosure label and N-1's red |
+| Task generator (scored stream, p0 stream, leakage guard) | complies except the `teach` stream name: kept only as a leakage test input, never a teaching source (N-1) |
+| Reservoir form "reset per cell" | disclosed exception under N-2, frozen |
+| L-track engine gates (G2 taught problems, G5/G10 problems) | comply: they are engine problems, not ARC-shaped |
+| Section 8 A-5 teach/scored split, section 2 separation line, section 8 A-6 | changed by N-1 and N-4 above |

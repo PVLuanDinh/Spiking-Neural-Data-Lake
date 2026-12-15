@@ -17,7 +17,10 @@ target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (
 - A0-A1 are STATELESS (re-cut section 15): G-a and G-e are not applicable; passes are labelled "(stateless, G-a/G-e
   N/A)"; the tasks join the cumulative re-solve set by dated line once a kept grid reader lands (P4b, owed by the
   grid thread). Only `brain._grid_percepts` moves (brain.py:5824, never persisted); red (h) checks the rest.
-- Teach tasks have no effect and are not used. The generator's leakage rule still runs (trivially met).
+- No benchmark training (re-cut section 16, Luan 2026-12-15 21:58:55Z): nothing is taught except each task's own
+  demos while it is answered; no teach stream is used; no value is chosen from an A0/A1 result. The reservoir form
+  "carriers reset before every cell" is labelled "chosen on a toy grid pilot (disclosed)" in every A0/A1 record.
+  The generator's leakage rule still runs (trivially met).
 - Arms: `reservoir` (the engine claim) and `percept` (the 64-wide frame; control). Both are reported at every level.
 - MAX_PASSES = 40 is C8's per-task compute cap for A0-A1. `passes` = 40 does not say whether the demos were solved
   (grid_answer.py:171); R3 recomputes a demo-solved flag only if the interface exposes it (asked of the grid
@@ -93,7 +96,8 @@ target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (
   generator or see test outputs; (e) a record missing the arm label is refused; (f) another interface sha is refused;
   (g) a FAIL is never replaced by a reserve; (h) brain state before and after A1 identical except `_grid_percepts`:
   the R7 tuple (`res.fingerprint()`, `res.count`, `_reservoir_ticks`, `_reservoir_fp`, test_grid_answer.py:146) plus
-  a hash of the lake tree; (i) a second VOID marks the level INCONCLUSIVE.
+  a hash of the lake tree; (i) a second VOID marks the level INCONCLUSIVE; (j) the runner refuses any `generate(...,
+  "teach", ...)` task and any learning call outside a task's own demos (re-cut N-1).
 
 ## 7. Fold log
 

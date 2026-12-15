@@ -107,7 +107,7 @@ def test_a_determinism():
     for lv in G.LEVELS:
         one = json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
         assert one == json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
-    assert G.generate("A1", "scored", 7, 4)[0] != G.generate("A1", "teach", 7, 4)[0]
+    assert G.generate("A1", "scored", 7, 4)[0] != G.generate("A1", "p0", 7, 4)[0]
 
 
 @pytest.mark.parametrize("level", G.LEVELS)
@@ -182,7 +182,7 @@ def test_h_a1_ceiling_never_drops():
 
 def test_e_leakage_refused():
     tasks, _ = G.generate("A2", "scored", 9, 5)
-    teach, _ = G.generate("A2", "teach", 9, 3)
+    teach, _ = G.generate("A2", "teach", 9, 3, _allow_teach=True)
     lower, _ = G.generate("A1", "scored", 9, 3)
     fixture = [[1, 2], [3, 4]]
     learned = [t["test"][0]["input"] for t in tasks] + [t["test"][0]["output"] for t in tasks]
@@ -259,3 +259,8 @@ def test_a2_round_robin():
     _, rep = G.generate("A2", "scored", 4, 20)
     names = [p["program"] for p in rep["programs"]]
     assert all(names.count(p) == 2 for p in G.A2_PROGRAMS)
+
+
+def test_n1_teach_stream_refused():
+    with pytest.raises(G.GenRefused, match="no teach stream"):
+        G.generate("A1", "teach", 0, 1)

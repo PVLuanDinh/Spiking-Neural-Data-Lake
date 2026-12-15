@@ -189,3 +189,9 @@ Build folds (lens A + lens B code reads on 03f623bc0, both CONFIRM WITH CHANGES;
   seed `arc.gen.baseline:{stream}:{level}:{seed}:{draw}` recorded per task.
 - Reds: (a) compares JSON bytes; (b) 10 tasks per level plus a raw-draw agreement check of C against the second
   implementation; (d) asserts exactly one baseline redraw; (f) AST-scans every module outside `instruments/`.
+
+## 12. Dated note 2026-12-15 ~22:05Z: no teach stream (re-cut section 16, N-1)
+
+Following Luan's direction 21:58:55Z ("Do not train the brain for the benchmark ..."), no stream of this generator is
+ever used to teach the brain. Section 4's teach stream is retired as a teaching source; `generate` refuses the stream
+name "teach" except under the leakage red, which needs a set of grids to plant. Scored and p0 streams only.

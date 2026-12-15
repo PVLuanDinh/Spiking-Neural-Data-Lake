@@ -324,15 +324,20 @@ def _baseline_hits(level, stream, seed, draw_no, demos, test_in, test_out):
     return bseed, hits
 
 
-def generate(level, stream, seed, n, learned=()):
+def generate(level, stream, seed, n, learned=(), _allow_teach=False):
     """n accepted tasks for `level` from stream f"arc.gen.{stream}:{level}:{seed}". Returns (tasks, report).
 
     `tasks` = ARC JSON dicts with an "id"; `report` (scorer side) holds programs, canonical ids, baseline hits on
     the draws that passed rules 1-3 (before the leak check), baseline seeds, ceilings, redraws per rule and |C|.
-    `learned` = grids presented with learning on before this read; each accepted task's demo grids are added to it
+    No stream is a teaching source (re-cut section 16, N-1): "teach" is refused unless `_allow_teach` (the leakage red
+    only, which needs plant grids). `learned` = grids presented with learning on before this read; each accepted task's demo grids are added to it
     as the call proceeds, so a later task's test grid never repeats an earlier task's demo (design section 10)."""
     if level not in LEVELS:
         raise GenRefused(f"REFUSED: level {level!r} not in {LEVELS}")
+    if stream == "teach" and not _allow_teach:
+        raise GenRefused(
+            "REFUSED: no teach stream (re-cut N-1: never train the brain for the benchmark)"
+        )
     learned = {_tup(g) for g in learned}
     rng = random.Random(f"arc.gen.{stream}:{level}:{seed}")
     pre = dict.fromkeys(NAMES, 0)
