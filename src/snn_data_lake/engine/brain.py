@@ -9559,6 +9559,14 @@ class Brain:
                 wm.close(remove=True)
         except Exception:
             pass
+        try:  # the nightly skills' SCRATCH index (<home>/skills.spkl through LakeMemory -> StreamingHub):
+            # its append handle stays open until closed, so on win32 a fork copy's rmtree(ignore_errors)
+            # left the copy behind (g10 binder / engine_generation keep-fork reds, 2026-12-15).
+            # NightlySkills.close is idempotent; its durable state is the lake's skills/*.npz records
+            if self._skills is not None:
+                self._skills.close()
+        except Exception:  # noqa: BLE001 - teardown must not raise
+            pass
         try:  # the reasoning bridge's LakeChat: close its temp lake now and drop its atexit hook, whose
             # closure (lc.brain is the LiveBrain) otherwise kept this closed brain alive until exit
             closer = getattr(self.brain, "_lakechat_close", None)
