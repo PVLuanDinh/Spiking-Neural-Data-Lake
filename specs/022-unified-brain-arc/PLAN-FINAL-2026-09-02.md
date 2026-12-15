@@ -2258,10 +2258,14 @@ the yardstick; engine alone, symbolic alone and both together are reported (C7);
 (19/400 on the evaluation split via `tools/arc_score.py`, 2026-09-02, 4f20a7e8) is never credited to these rows. Not yet pre-registered.
 
 - **GA / T143: the brain reads a grid.** An ARC grid (any HxW from 1x1 to 30x30, colours 0-9; anything else refused)
-  enters the brain as percepts through the existing `percept_source` hook and the generic `input_map` hook
-  (`apply()` / `reset()` / `record()`) at the reservoir's input width (P2: no second input path), with a NEW input-map
-  schema (not the SHD `EncoderInput` encoder); the planned form is one percept per cell (the cell and its 4
-  neighbours, one-hot). It sits under G3's encoding contract (added features get their own mapping; the word
+  enters the brain's reservoir through the generic `input_map` hook shape (`apply()` / `reset()` / `record()`) at the
+  reservoir's input width (P2: no second input-map form), with a NEW schema (planned `grid.cell5.v1`: one percept per
+  cell, the cell and its 4 neighbours, one-hot; not the SHD `EncoderInput` encoder). Grid cells are NOT fed through
+  `percept_source` or the wake tick: the wake path discards the reservoir state the reader needs and would count grid
+  cells as wake percepts. The grid sweep runs on a copy of the brain's own reservoir, and the live brain is left
+  byte-for-byte unchanged (red). *(Wording settled 2026-12-15 ~21:40Z with the grid thread's design
+  `evidence/grid-io-DESIGN-1215.md` r1, before these rows reached `main`; the earlier draft said "through the existing
+  `percept_source` hook".)* It sits under G3's encoding contract (added features get their own mapping; the word
   code is not changed). Reds: lossless encode (a decoder recovers every cell), determinism, refusal of out-of-range
   input, and a bottleneck red: a planted grid whose answer needs information outside the cell and its 4 neighbours must fail
   the percept arm, and where the 64-wide reservoir input limit bites (wider neighbourhood, position) is named. Build owner: thread "Make the brain read

@@ -240,3 +240,10 @@ checks stay as gates; three new plan rows for grid in, grid out and the ARC task
 GA, GB, GC) are ruled. C2, C4-C9 proceed as recommended (section 6, 8, 9) under the Dec 11 rule. Next: dated plan lines
 for GA/GB/GC (via the coordinator), the L-track gates pre-registration, then A0/A1's pre-registration pinned to the
 grid interface's sha.
+
+## 12. Dated correction 2026-12-15 ~21:40Z: grid input does not use `percept_source`
+
+Section 8 (N1) and section 9 (C2) said the grid enters through `percept_source` + `EncoderInput`. Superseded by the
+grid thread's design (`grid-io-DESIGN-1215.md` r1): a new `input_map`-shaped schema `grid.cell5.v1` (64 wide) feeds
+a COPY of the brain's reservoir directly; not `percept_source` and not the wake tick (the wake path discards the
+reservoir state the reader needs and would count grid cells as wake percepts). Plan row GA reworded to match.
