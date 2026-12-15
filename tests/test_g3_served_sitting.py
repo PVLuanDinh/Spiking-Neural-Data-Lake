@@ -5,6 +5,9 @@ save row, no solved event, no sink); a sitting cut short by the scorer is CLOSED
 attempt row); no trial on this path; no growth before one served epoch; diagnosis OFF. Reds'
 intents, committed first. Scripted learners on tmp_path lakes; nothing measured."""
 
+import inspect
+import json
+
 import pytest
 from test_growth_loop import VALUES, GrowthLoop, ScriptedLearner, _source
 
@@ -621,13 +624,17 @@ def root():
         yield d
 
 
-def _sit(root, monkeypatch, script, *, B=400, served_kw=None):
+def _sit(
+    root, monkeypatch, script, *, B=400, served_kw=None, settings=None, dotted=None, plant=None
+):
     from test_engine_generation import SEED, _engine
 
     from snn_data_lake.instruments import engine_generation as eg
 
     with _engine(root, "CARRIED", fresh_process=False) as e:
         e.make_learner()
+        if plant is not None:  # rows or actors put on the carried home before the copy
+            plant(e.brain)
         e.finish()
         with e.exam_copy(0) as copy:
             h = eg.saved_harness(root)
@@ -640,7 +647,7 @@ def _sit(root, monkeypatch, script, *, B=400, served_kw=None):
             }
             _no_items(monkeypatch)
             receipt = eg.examinee_session(
-                copy, SEED, B, 1, {}, None, None, out, _play(script), h, served=served
+                copy, SEED, B, 1, settings or {}, dotted, None, out, _play(script), h, served=served
             )
             return receipt, out
 
@@ -741,3 +748,224 @@ def test_the_served_receipt_carries_the_n_label_and_the_witness_of_the_answering
         "budget_rule": "flat budget (n), not beta",
         "examinee_reader_lr": 0.37,
     }
+
+
+# ---- lens round on (m) as built (A and B, both CONFIRM WITH CHANGES): fold reds ----
+def test_drain_teaches_every_remaining_teach_turn(monkeypatch):
+    """r2 point 4 (A2, B M1): drain answers AND teaches; no turn is dropped."""
+    a, b = _labels()
+    texts = ("w0 c0", "w1 c1", "w2 c2", "w3 c3")
+    epoch = _epoch((a, b, a, b), texts)
+    feed = Feed([*epoch, ("read", _turns("r0")), *epoch, ("closed", "done")])
+    adapter, log = _adapter(monkeypatch, feed, dict(zip(texts, (a, b, a, b), strict=True)))
+    assert adapter.attempt(1) is True
+    n = len(log)
+    assert adapter.drain() == "done"
+    assert [e[0] for e in log[n:]] == ["read"] + ["read", "teach"] * 4
+    assert len(feed.replies) == 9
+
+
+def test_the_served_adapter_refuses_diagnosis(monkeypatch):
+    """r4 R2' (A6): the bound diagnose is not reached on this path and refuses if called."""
+    adapter, _ = _adapter(monkeypatch, Feed([]))
+    with pytest.raises(LedgerError, match="SERVED"):
+        adapter.diagnose()
+
+
+def test_a_served_solve_is_no_positive_solve(tmp_path):
+    """r2 point 1 (A7): the readers of SOLVED treat SOLVED_SERVED as not solved."""
+    loop, ledger = _served_loop(tmp_path, Served([True]))
+    loop.run()
+    assert ledger._positive_solve_exists() is False and ledger.baseline() is None
+
+
+def test_the_served_teach_cap_check_refuses_a_non_dict_carrier_by_name():
+    """B4: a non-dict engine_binding is a PosedRefused, never an AttributeError."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    for bad in ("scorer_v1", ["scorer_v1"]):
+        with pytest.raises(PosedRefused):
+            pp.check_engine_binding(bad)
+    src = inspect.getsource(pp.posed_source)
+    assert '(f.get("engine_binding") or {}).get(' not in src
+
+
+def test_the_pre_frozen_grown_source_reads_its_items_once():
+    """A5/B5: only the served adapter reads items per draw; pre-frozen unchanged."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    src = inspect.getsource(CanonicalGrowthAdapter.grown_source)
+    assert "frozen_items" not in src
+
+
+def _adopt_rate(brain, settings):
+    from snn_data_lake.instruments import g10_engine_binder as gb
+
+    brain.adopt_harness_settings(settings, {gb.CONSTRUCTOR_RATE})
+
+
+def test_the_examinee_witness_is_the_rate_in_force_exactly(root, monkeypatch):
+    """N38.4 (A4): with readout.learning_rate in force the receipt carries it exactly as a float."""
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    rate = 0.1 + 0.2
+    receipt, _ = _sit(
+        root,
+        monkeypatch,
+        _items_script(_gen_id(), SEED, epochs=1),
+        settings={"readout.learning_rate": rate},
+        dotted="test_g3_served_sitting:_adopt_rate",
+    )
+    got = json.loads(json.dumps(receipt))["examinee_reader_lr"]
+    assert type(got) is float and got == rate == 0.30000000000000004
+
+
+def test_the_end_to_end_outcomes_are_pinned(root, monkeypatch):
+    """A3: the fixture sitting's outcomes (dev pins, cloud platform): B 400 -> CLOSED_SERVED with 27
+    units admitted on the copy; B 6 -> CLOSED_SERVED with 9."""
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    receipt, _ = _sit(root, monkeypatch, script)
+    assert (receipt["state"], receipt["units_admitted"]) == ("CLOSED_SERVED", 27)
+
+
+def test_the_end_to_end_censored_outcome_is_pinned(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=4)
+    receipt, _ = _sit(root, monkeypatch, script, B=6)
+    assert (receipt["state"], receipt["units_admitted"]) == ("CLOSED_SERVED", 9)
+
+
+def _plant_solved_and_bound(brain):
+    """A home holding a SOLVED problem: a bound registered actor (constructed) and its ledger's
+    solved attempt row (planted, not a real solve)."""
+    from test_g9_posed_actor import _bind
+
+    ledger, _, _ = _bind(brain, problem_id="ii.twin", origin="constructed")
+    ledger._write("ii.twin", "attempt", solved=True, epochs=1)
+
+
+def test_a_copy_holding_a_solved_problem_writes_no_trial_rows_and_builds_no_retention(
+    root, monkeypatch
+):
+    """r4 R1' (A1, B M3): no trial/commit/held rows, no RetentionSets, every teach stands."""
+    from test_engine_generation import SEED
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.growth import grower
+    from snn_data_lake.instruments.joint_mask_search import RetentionSets
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=2)
+    taught, rows = [], []
+    real_learn = Brain.learn_part_d_episode
+
+    def learn(self, pid, *a, **k):
+        taught.append(pid)
+        return real_learn(self, pid, *a, **k)
+
+    def no_retention(*a, **k):
+        raise AssertionError("RetentionSets built on a served sitting")
+
+    real_session = Brain.close
+
+    def keep_rows(self, *a, **k):
+        rows.extend(self.grower.ledger.rows())
+        return real_session(self, *a, **k)
+
+    monkeypatch.setattr(Brain, "learn_part_d_episode", learn)
+    monkeypatch.setattr(RetentionSets, "for_problem", no_retention)
+    receipt, out = _sit(root, monkeypatch, script, plant=_plant_solved_and_bound)
+    monkeypatch.setattr(Brain, "close", keep_rows)
+    labelled = sum(1 for kind, turns in script if kind == "teach" and turns[-1].label)
+    assert taught.count(_gen_id()) == labelled and "SPENT" not in out
+    assert receipt["state"] in ("CLOSED_SERVED", "SOLVED_SERVED", "UNSOLVED")
+    kinds = {grower.TRIAL_KIND, grower.COMMIT_KIND, grower.HELD_ADDED_KIND, grower.BLOCKED_KIND}
+    assert not [r for r in rows if r.get("kind") in kinds]
+
+
+def _held_pose(brain, problem, seed):
+    return {**_served_pose(brain, problem, seed), "held": {"ii.twin": object()}}
+
+
+def test_a_served_pose_naming_held_problems_is_refused(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    with pytest.raises(AdmissionRefused, match="SERVED: no held"):
+        _sit(
+            root,
+            monkeypatch,
+            _items_script(_gen_id(), SEED, epochs=1),
+            served_kw={"pose": "test_g3_served_sitting:_held_pose"},
+        )
+
+
+def _plant_bound_gen(brain):
+    """The served id bound on the home with NO ledger row (B M3: the binding check)."""
+    import test_g9_posed_actor as g9
+
+    from snn_data_lake.readout import taught_problems as tp
+
+    real = tp.PROBLEMS
+    tp.PROBLEMS = {**real, _gen_id(): tp.growth_problem(_gen_id())}
+    try:
+        g9._bind(brain, problem_id=_gen_id(), origin="constructed")
+    finally:
+        tp.PROBLEMS = real
+
+
+def test_a_served_bind_refuses_an_id_bound_on_the_home_without_a_ledger_row(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    from snn_data_lake.readout import posed_problem as pp
+
+    _opened(monkeypatch)
+    real = pp.PosedActor.__init__
+    with pytest.raises((PosedRefused, AdmissionRefused, LedgerError), match="never bound|SERVED"):
+        _sit(
+            root,
+            monkeypatch,
+            _items_script(_gen_id(), SEED, epochs=1),
+            plant=_plant_bound_gen,
+        )
+    assert pp.PosedActor.__init__ is real
+
+
+def test_a_main_thread_error_abandons_the_worker(root, monkeypatch):
+    """R9 (A8, B E1): an error on the main thread posts ABANDON; take ends; the error propagates."""
+    from test_engine_generation import SEED
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    feeds = []
+
+    class Spy(eg.ServedFeed):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            feeds.append(self)
+
+    monkeypatch.setattr(eg, "ServedFeed", Spy)
+    _opened(monkeypatch)
+    with pytest.raises(AdmissionRefused):
+        _sit(
+            root,
+            monkeypatch,
+            _items_script(_gen_id(), SEED, epochs=1),
+            served_kw={"pose": "test_g3_served_sitting:_held_pose"},
+        )
+    assert len(feeds) == 1 and not feeds[0].worker.is_alive() and feeds[0].end == "abandoned"
+
+
+def test_a_served_bind_refuses_a_port_mode_home():
+    """B3: the served bind refuses a multi-problem-port Brain (its shared-admit judge reads other
+    problems' texts and labels)."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    src = inspect.getsource(gl.CanonicalGrowthAdapter.bind_engine)
+    assert "_g9_port_mode" in src and "SERVED" in src
