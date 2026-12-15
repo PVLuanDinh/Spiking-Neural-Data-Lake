@@ -1791,3 +1791,26 @@ inert under eligibility r1.
 - **Unchanged.** The red, the 10-episode window, the "leaves zero" bar and the fallback value stay as signed.
 - **Supersedes** one sentence in the previous dated line: "On a plain actor it reads as a real (d2) RED, never as
   'targets silent'". That sentence was written before the posed path ruled.
+
+## Amendment (l), 2026-12-15 (dated, PRE-DATA): generated cap4d problems may be posed for growth (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, two rounds, 2026-12-15). Text: `g3-generated-growth-AMENDMENTS-DRAFT-
+1215.md` sections (l), (l) r1 L1-L8 and r2 L9-L12, entered here by reference at this commit (the file's (l) parts
+are frozen from it). It CHANGES the CANONICAL_PROBLEMS pin's "never ... generated" for one scope: a second
+closed list `GENERATED_GROWTH_FAMILIES = ("cap4d",)`, admitted by id (served in the committed table, scoreable
+with `CAP_IN_SET` True by G2's own dated line, family's C16g PASSED on every cell, stack OFF, recorded by the
+table digest). CANONICAL_PROBLEMS, its identity check, the item-set check and `seed_block` are unchanged. One
+resolver `admitted_problem` at every registered-id site. Acceptance is not solvability; for gen ids the solved
+predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_IN_SET line, the C16g run.
+
+## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
+
+Confirmed by lenses A and B (two rounds, 2026-12-15). Text: the same file's (n), (n) r1 N1-N5 and r2 N6-N9, entered
+by reference at this commit. **(n) loosens (h) point 1, and sets aside (h) point 9's "no part-, run- or dated
+value" and "pre-opening is never counted", within its scope only.** Scope: a ledger whose `budget_rule`
+`flat_first_gen_v1` marker precedes every non-standing problem row and pose row, written only by the G10 engine
+path on a throwaway home. There, every (l)-admitted problem's budget is `first` (52); beta never enters. Walls,
+each a red: marker writer guard; unmarked ledger still BETA_UNSET; composite and accept_values refuse on a marked
+ledger; baseline and `_positive_solve_exists` never read there; readiness agrees. A marked ledger is never a G3
+read of any kind and is labelled "flat budget (n), not beta". (h)'s runners refusing the marker is owed with (h)
+point 10. BETA stays None.

@@ -173,3 +173,21 @@ learner, not the posed actor; `bind_engine` journals the whole schedule and refu
    each named on the problem's bind row; `units_admitted` on a sitting row counts sitting growth only.
 Size (B): (l) ~400-500 lines + reds; (m) r1 ~300-400 (pull adapter, posed routing in the examinee, binding
 kind) + reds; (n) ~100-150 + reds.
+
+## r2: lens round 2 (A and B, 2026-12-15). (l) and (n) CONFIRMED WITH CHANGES (folded below, entered as G3
+## amendments (l) and (n)); (m) r1 REJECTED by B (A: CONFIRM WITH CHANGES, three blocking) -> (m) r2 owed.
+
+(l) r2 folds: L9 (A L-1) a sitting row on an (l)-admitted id carries `port_control: "C16g, stack OFF"` unless
+C16g was read at the sitting's own stack configuration; the sitting never claims a control it did not have.
+L10 (A L-2) for gen ids G2's solved predicate reads only the 4 taught texts (no generalisation): stated beside
+"acceptance is not solvability". L11 (B L-b) a cell whose fixture learner already reads every item right
+(`witness` returns ()) is REFUSED, never passed. L12 (B L-c) `check_witness` is run on the witness AS BUILT
+(planted outputs); the learned arm then zeroes the outputs.
+(n) r2 folds: N6 (A N-1) N1 now reads: (n) loosens (h) 1 AND sets aside, within its scope only, (h) 9's "G3 gives
+no part-, run- or dated value" and "pre-opening is never counted"; (h) 9 did not anticipate it (it named a
+composite rule). N7 (A N-2) red: `baseline()` and `_positive_solve_exists` are never read for a marked ledger;
+`readiness(ledger=)` takes the marker branch (B N-a). N8 (B N-c) N2's predicate is over `kind == "problem"` rows
+other than the standing percept row, and the grower's pose rows. N9 (B N-b, M2) N4's sitting bound: a problem the
+home has already run is a RETRY on the copy (one attempt, then paused, growth_loop.py:1479-1486), so copy growth
+occurs only for ids never run on the home; G10's slots give KEEP/EXAM ids never taught as TRAIN (generator slot
+rule), and a sitting on an id already run on the home is refused, not silently growth-free.
