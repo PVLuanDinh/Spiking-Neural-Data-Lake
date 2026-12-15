@@ -178,14 +178,17 @@ def serve(store, home, inp, out):
             source == "reserve"
         ):  # sec 12 A-3: only a seed NOT READ for a scorer-recorded reason is replaced
             ruled_out = not hx_exam.tshuf_screen(replaces, rule)
-            hung_up = any(
-                r["seed"] == replaces and r["kind"] == "closed" and r.get("abandoned")
+            hung_up = any(  # abandoned, or NOT READ on its parts' pre-read (sec 5 amendment)
+                r["seed"] == replaces
+                and r["kind"] == "closed"
+                and r.get("rule_source") == "counted"
+                and (r.get("abandoned") or r.get("not_read") == "parts_pre_unsolved")
                 for r in hx_rows
             )
             if not (ruled_out or hung_up):
                 raise Unsealed(
-                    f"read seed {replaces} is read: a reserve replaces only a screened-out or "
-                    "abandoned read seed"
+                    f"read seed {replaces} is read: a reserve replaces only a screened-out, "
+                    "abandoned or parts-pre-unsolved read seed"
                 )
             if not hx_exam.tshuf_screen(seed, rule):
                 raise Unsealed(f"reserve seed {seed} is screened out under {rule}")
@@ -263,9 +266,16 @@ def serve(store, home, inp, out):
 
     body, ends, taught_at = dict(key, kind="closed", solved=False), [], []
     try:
+        pre_unsolved = []
         if hx:  # B4: before Q's teach
             body["part_reads"] = {"pre": part_reads()}
-        for k, epoch in enumerate(problem.teach_epochs(seed, job["cap"])):
+            # sec 5 amendment (PR 106 852d39c27): a part unsolved on its pre-read is a precondition
+            # failure: the sitting ends before Q's first teach and the seed is NOT READ
+            pre_unsolved = [p for p in tp.CQ_PARTS if not body["part_reads"]["pre"][p]]
+            if pre_unsolved:
+                body.update(not_read="parts_pre_unsolved", parts_pre_unsolved=pre_unsolved)
+        epochs = () if pre_unsolved else problem.teach_epochs(seed, job["cap"])
+        for k, epoch in enumerate(epochs):
             if count["taught"] + len(epoch) > job["cap"]:
                 break
             items = problem.items_in_order(seed, "teach", k + 1)[-len(epoch) :] if hx else None
@@ -284,7 +294,16 @@ def serve(store, home, inp, out):
                 body["confirmed"] = read("future", 0)
                 body["solved"] = body["confirmed"]
                 break
-        if hx:  # sec 12 B-1: ONE taught Q, then the held-out set under every arm; INTACT is the confirming read
+        if (
+            hx and pre_unsolved
+        ):  # NOT READ: no Q teach, no held-out read; the release is still asked
+            try:
+                out.write(json.dumps({"diagnostics": True}) + "\n")
+                out.flush()
+                body["examinee_reported"] = json.loads(inp.readline())
+            except (ValueError, OSError) as exc:
+                body["examinee_reported_error"] = type(exc).__name__
+        elif hx:  # sec 12 B-1: ONE taught Q, then the held-out set under every arm; INTACT confirms
             arms = {}
             for arm in hx_exam.ARMS:
                 pairs = {}
@@ -315,7 +334,9 @@ def serve(store, home, inp, out):
     body.update(
         presentations=onset,
         taught=count["taught"],
-        censored=not body["solved"],
+        censored=None
+        if body.get("not_read")
+        else not body["solved"],  # NOT READ is no censored FAIL
         reported_ticks=count["ticks"],
     )
     _append(store, body)
@@ -489,6 +510,8 @@ def _examinee(kind):
             memory[key(turns, parts)] = turns[-1].label
 
     def route(turns, parts=None, arm=None, part=None):
+        if part is not None:  # an hx part read: planted parts (sec 5 amendment: else NOT READ)
+            return _planted_part(part, turns[-1].text)
         answered[0] += turns[-1].role == "probe"
         if not rote or (fade is not None and answered[0] > fade):
             return "x"
@@ -496,6 +519,14 @@ def _examinee(kind):
 
     take(sys.stdin, sys.stdout, route, teach, stop=(OverflowError,))
     return 0
+
+
+def _planted_part(part, text):
+    """A planted X1 part's cold answer: its own label of the item its text names."""
+    from snn_data_lake.readout import inseparable_problem as im
+
+    x = {im.TEXTS[u]: u for u in im.UV}[text]
+    return im.label_xor(*x) if part == "ii.xor" else im.label_twin(*x)
 
 
 def _cell_examinee():
@@ -517,8 +548,7 @@ def _cell_examinee():
 
     def route(turns, parts=None, arm=None, part=None):
         if part is not None:  # B4: a planted part answers its own label by text
-            x = texts[turns[-1].text]
-            return im.label_xor(*x) if part == "ii.xor" else im.label_twin(*x)
+            return _planted_part(part, turns[-1].text)
         if not parts or arm in ("NEUTER", "CONST", "RESET"):
             return tp.GREET
         return table.get(cell(parts), tp.GREET)

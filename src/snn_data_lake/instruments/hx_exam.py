@@ -84,6 +84,7 @@ TSHUF_SHIFT = (
 ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF", "CONST")  # the held-out read arms, in read order
 #: B5's dated pin line fills this with (12 read seeds, 12 reserve seeds); None until then (dev rules only)
 BLOCK = None
+PARTS_AT_X1 = "planted"  # the rung's parts (a constant of the rung, never read from the examinee)
 
 
 def assign(read_seeds):
@@ -142,6 +143,13 @@ def read_row(row):
     the rule's label of the pair it was sent."""
     arms = row.get("arms") or {}
     rule, seed = row["rule"], row["seed"]
+    pre_unsolved = sorted(
+        p for p, ok in ((row.get("part_reads") or {}).get("pre") or {}).items() if not ok
+    )
+    # sec 5 amendment: NOT READ only on the scorer's own grounds (the TSHUF screen voids its arm only)
+    not_read = (
+        "parts_pre_unsolved" if pre_unsolved else "abandoned" if row.get("abandoned") else None
+    )
     order, sent = tshuf_order(scorer_problem(rule), seed)
     screen = tshuf_screen(seed, rule)
     tshuf = arms.get("TSHUF", {}).get("by_pair") if screen else None  # screened out: TSHUF NOT READ
@@ -152,18 +160,70 @@ def read_row(row):
         "seed": seed,
         "rule": rule,
         "rule_source": row.get("rule_source"),
-        "intact_passed": bool(row.get("solved")),  # B4: False on a P4b red (sec 5)
+        "tag": row.get("tag"),
+        "replaces": row.get("replaces"),
+        "not_read": not_read,
+        # sec 5 amendment: at X1 the parts are planted, so a pre-unsolved part is an apparatus red; the
+        # examinee's reported release never changes it (sec 12 B-1: unsealed, never a verdict)
+        "apparatus_red": bool(pre_unsolved) and PARTS_AT_X1 == "planted",
+        # None on a NOT READ seed (never a pass); False on a P4b red (sec 5)
+        "intact_passed": None if not_read else bool(row.get("solved")),
         "p4b_red": row.get("p4b_red"),  # None = NOT JUDGED (sitting ended early): never read as []
         "part_reads": row.get("part_reads"),
         # sec 6 premise: the parts solve before Q; a part unsolved before is reported (owner question)
-        "parts_pre_unsolved": sorted(
-            p for p, ok in ((row.get("part_reads") or {}).get("pre") or {}).items() if not ok
-        ),
+        "parts_pre_unsolved": pre_unsolved,
         "controls_pass_held_out": controls,
         "tshuf_screen": screen,
         "tshuf_follows": None
         if tshuf is None
         else all(tshuf[repr(it)] == rule_label(rule, sent[it]) for it in order),
+    }
+
+
+def tally(reads, block=None):
+    """Sec 5 amendment + sec 12 A-3, over `read_row` outputs of ONE tag's counted block (a reserve counts
+    for the rule it inherits): NOT READ seeds per rule and per reason (screened-out read seeds of the
+    pinned block, never opened by serve, counted here as "tshuf_screen"), read seeds per rule, the rung
+    NOT READ when any counted rule has fewer than 2 read seeds, and HALT (the design returns to the
+    lenses) when any seed raised the apparatus red."""
+    block = BLOCK if block is None else block
+    if block is None:
+        raise ValueError("the tally needs the pinned block (B5)")
+    if len({r["tag"] for r in reads}) > 1:
+        raise ValueError("one tag's block at a time")
+    seeds = [r["seed"] for r in reads]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("a seed is tallied twice")
+    by_seed = {r["seed"]: r for r in reads}
+    per_rule = {r: {"read": 0, "not_read": {}} for r in COUNTED}
+
+    def miss(rule, why):
+        per_rule[rule]["not_read"][why] = per_rule[rule]["not_read"].get(why, 0) + 1
+
+    for r in reads:
+        if r["rule_source"] not in ("counted", "reserve"):
+            raise ValueError(f"seed {r['seed']}: only counted and reserve sittings are tallied")
+        if r["rule_source"] == "reserve":
+            gone = by_seed.get(r["replaces"])
+            if gone is not None and gone["not_read"] is None:
+                raise ValueError(
+                    f"reserve {r['seed']} replaces read seed {r['replaces']}, which was read"
+                )
+        if r["not_read"] is None:
+            per_rule[r["rule"]]["read"] += 1
+        else:
+            miss(r["rule"], r["not_read"])
+    for seed, rule in assign(block[0]).items():
+        if not tshuf_screen(seed, rule):
+            miss(rule, "tshuf_screen")
+    short = sorted(r for r, v in per_rule.items() if v["read"] < 2)
+    red = sorted(r["seed"] for r in reads if r["apparatus_red"])
+    return {
+        "per_rule": per_rule,
+        "short_rules": short,
+        "apparatus_red": red,
+        "halt": bool(red),  # returns the design to the lenses (sec 5 amendment)
+        "rung_not_read": bool(short or red),
     }
 
 

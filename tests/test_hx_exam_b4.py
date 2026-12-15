@@ -124,7 +124,7 @@ def test_b4_red_a_part_perturbed_between_the_reads_fails_the_task_and_is_a_p4b_r
     assert read["intact_passed"] is False and read["p4b_red"] == ["ii.twin"]
 
 
-def test_b4_a_part_unsolved_before_is_reported_and_is_not_a_p4b_red(tmp_path):
+def _wrong_xor():
     route, teach = _composer()
 
     def wrong_xor(turns, parts=None, arm=None, part=None):
@@ -132,9 +132,136 @@ def test_b4_a_part_unsolved_before_is_reported_and_is_not_a_p4b_red(tmp_path):
             return "x"
         return route(turns, parts=parts, arm=arm, part=part)
 
-    row, _ = _sit(tmp_path, wrong_xor, teach)
-    assert row["part_reads"]["pre"]["ii.xor"] is False and row["p4b_red"] == []
-    assert hx.read_row(row)["parts_pre_unsolved"] == ["ii.xor"]
+    return wrong_xor, teach
+
+
+def test_b4_a_part_unsolved_before_q_ends_the_sitting_not_read_before_any_teach(tmp_path):
+    """Sec 5 amendment (PR 106 852d39c27): a precondition failure, not a task result: no Q teach, no
+    held-out read, NOT READ (never a pass, never a FAIL); at X1 (planted) an apparatus red."""
+    row, wire = _sit(tmp_path, *_wrong_xor())
+    assert row["part_reads"] == {"pre": {"ii.xor": False, "ii.twin": True}}
+    assert row["not_read"] == "parts_pre_unsolved" and row["parts_pre_unsolved"] == ["ii.xor"]
+    assert row["taught"] == 0 and "arms" not in row and "p4b_red" not in row
+    assert not any(m.get("phase") == "teach" for m in wire) and not any("arm" in m for m in wire)
+    assert not any("parts" in m for m in wire)  # no Q turn at all
+    read = hx.read_row(row)
+    assert read["not_read"] == "parts_pre_unsolved" and read["intact_passed"] is None
+    assert read["parts_pre_unsolved"] == ["ii.xor"] and read["apparatus_red"] is True
+    assert row["censored"] is None  # NOT READ is never a censored FAIL
+    claim = hx.read_row(dict(row, examinee_reported={"release": "grown"}))
+    assert claim["apparatus_red"] is True  # the examinee's report never lifts the red (B-1)
+
+
+def test_b4_a_reserve_replaces_a_parts_pre_unsolved_seed_and_never_a_fully_read_one(
+    tmp_path, monkeypatch
+):
+    import pytest
+
+    monkeypatch.setattr(hx, "BLOCK", (tuple(range(9000, 9012)), tuple(range(9012, 9024))))
+    store = tmp_path / "exam"
+    store.mkdir()
+    base = {"problem": tp.HX_ID, "split": "validation", "cap": 120, "rule_source": "counted"}
+    for seed, extra in ((9003, {"not_read": "parts_pre_unsolved"}), (9004, {"solved": False})):
+        se._append(store, dict(base, tag="a", seed=seed, kind="opened"))
+        se._append(store, dict(base, tag="a", seed=seed, kind="closed", **extra))
+    seen = []
+    monkeypatch.setattr(se, "_append", lambda st, row: seen.append(row))  # stop after the check
+    job = dict(base, tag="a", seed=9012, replaces=9003)
+    try:
+        se.serve(store, tmp_path / "home", io.StringIO(json.dumps(job) + "\n"), io.StringIO())
+    except (
+        Exception
+    ) as exc:  # past the reserve check the scorer goes on to sit: any later stop is fine
+        assert not isinstance(exc, se.Unsealed), exc
+    assert seen and seen[0]["rule_source"] == "reserve" and seen[0]["replaces"] == 9003
+    job = dict(base, tag="a", seed=9013, replaces=9004)
+    with pytest.raises(se.Unsealed, match="parts-pre-unsolved"):
+        se.serve(store, tmp_path / "home", io.StringIO(json.dumps(job) + "\n"), io.StringIO())
+
+
+def _read(seed, rule, not_read=None, red=False, source="counted", replaces=None, tag="a"):
+    return {
+        "seed": seed,
+        "rule": rule,
+        "rule_source": source,
+        "replaces": replaces,
+        "tag": tag,
+        "not_read": not_read,
+        "apparatus_red": red,
+    }
+
+
+BLOCK = (tuple(range(9000, 9012)), tuple(range(9012, 9024)))
+
+
+def _block_reads():
+    return [_read(s, r) for s, r in hx.assign(BLOCK[0]).items()]
+
+
+def test_b4_the_tally_counts_not_read_per_rule_and_reason_and_caps_the_rung(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(hx, "tshuf_screen", lambda seed, rule: True)
+    t = hx.tally(_block_reads(), BLOCK)
+    assert t["short_rules"] == [] and not t["rung_not_read"] and not t["halt"]
+    # a read seed NOT READ on its parts, and its reserve also fails pre: the rule has 1 read seed
+    reads = _block_reads()
+    rule = reads[0]["rule"]
+    reads[0] = _read(reads[0]["seed"], rule, "parts_pre_unsolved")
+    reads.append(
+        _read(9012, rule, "parts_pre_unsolved", source="reserve", replaces=reads[0]["seed"])
+    )
+    t = hx.tally(reads, BLOCK)
+    assert t["per_rule"][rule] == {"read": 1, "not_read": {"parts_pre_unsolved": 2}}
+    assert t["short_rules"] == [rule] and t["rung_not_read"] and not t["halt"]
+    # an abandoned read seed whose reserve reads: the rule keeps 2
+    reads = _block_reads()
+    reads[0] = _read(reads[0]["seed"], rule, "abandoned")
+    reads.append(_read(9012, rule, source="reserve", replaces=reads[0]["seed"]))
+    t = hx.tally(reads, BLOCK)
+    assert t["per_rule"][rule]["not_read"] == {"abandoned": 1} and not t["rung_not_read"]
+    # the apparatus red HALTs the rung (the design returns to the lenses)
+    reads[1] = _read(reads[1]["seed"], reads[1]["rule"], "parts_pre_unsolved", red=True)
+    reads.append(_read(9013, reads[1]["rule"], source="reserve", replaces=reads[1]["seed"]))
+    t = hx.tally(reads, BLOCK)
+    assert t["apparatus_red"] == [reads[1]["seed"]] and t["halt"] and t["rung_not_read"]
+    with pytest.raises(ValueError, match="counted and reserve"):
+        hx.tally([_read(8001, rule, source="dev")], BLOCK)
+    with pytest.raises(ValueError, match="pinned block"):
+        hx.tally(_block_reads())
+
+
+def test_b4_the_tally_refuses_mixed_tags_repeats_and_a_reserve_for_a_read_seed(monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(hx, "tshuf_screen", lambda seed, rule: True)
+    reads = _block_reads()
+    with pytest.raises(ValueError, match="one tag"):
+        hx.tally([*reads[:-1], dict(reads[-1], tag="b")], BLOCK)
+    with pytest.raises(ValueError, match="twice"):
+        hx.tally([*reads, reads[0]], BLOCK)
+    bad = _read(9012, reads[0]["rule"], source="reserve", replaces=reads[0]["seed"])
+    with pytest.raises(ValueError, match="which was read"):
+        hx.tally([*reads, bad], BLOCK)
+
+
+def test_b4_screened_out_read_seeds_of_the_block_are_counted_not_read(monkeypatch):
+    table = hx.assign(BLOCK[0])
+    out = sorted(table)[0]
+    monkeypatch.setattr(hx, "tshuf_screen", lambda seed, rule: seed != out)
+    reads = [r for r in _block_reads() if r["seed"] != out]  # serve never opened it
+    t = hx.tally(reads, BLOCK)
+    assert t["per_rule"][table[out]] == {"read": 1, "not_read": {"tshuf_screen": 1}}
+    assert t["short_rules"] == [table[out]]
+
+
+def test_b4_the_tshuf_screen_never_makes_a_dev_seed_not_read(monkeypatch):
+    monkeypatch.setattr(hx, "tshuf_screen", lambda seed, rule: False)
+    arms = {a: {"solved": False, "by_pair": {}} for a in hx.ARMS}
+    row = {"seed": 8001, "rule": "OR", "solved": True, "arms": arms, "tag": "a"}
+    read = hx.read_row(row)
+    assert read["not_read"] is None and read["intact_passed"] is True
+    assert read["tshuf_follows"] is None
 
 
 def test_b4_the_adapter_reads_a_part_cold_through_its_own_actor():

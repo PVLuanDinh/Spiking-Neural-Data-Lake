@@ -82,7 +82,10 @@ def _serve_in_process(tmp_path, seed, rule, answer):
     try:
         t = threading.Thread(target=scorer)
         t.start()
-        se.take(from_scorer, to_scorer, lambda turns, **kw: answer, lambda turns, **kw: None)
+        def route(turns, part=None, **kw):  # planted parts (an unsolved pre-read is NOT READ)
+            return se._planted_part(part, turns[-1].text) if part else answer
+
+        se.take(from_scorer, to_scorer, route, lambda turns, **kw: None)
         to_scorer.close()
         t.join()
     finally:
@@ -167,7 +170,7 @@ def _serve_job(tmp_path, job, rows=()):
 def test_a_reserve_replaces_only_a_screened_out_or_abandoned_read_seed(tmp_path, monkeypatch):
     monkeypatch.setattr(hx, "BLOCK", (tuple(range(9000, 9012)), tuple(range(9012, 9024))))
     job = {"tag": "x", "problem": tp.HX_ID, "seed": 9012, "split": "validation", "cap": 80}
-    with pytest.raises(se.Unsealed, match="replaces only a screened-out or abandoned"):
+    with pytest.raises(se.Unsealed, match="replaces only a screened-out, abandoned"):
         _serve_job(tmp_path, dict(job, replaces=9003))  # 9003 screens in and was never sat
     with pytest.raises(se.Unsealed, match="another replaces="):
         _serve_job(
