@@ -60,23 +60,28 @@ def test_m_r1_one_margin_body_and_the_reader_d1_floor():
     assert MarginTeacher(lr, cap=1).m_r == reader_d1(lr)
 
 
-def test_m_r1_a_one_step_body_teacher_and_posed_branch_share_it():
-    """M-R1 (a), structural part: the teacher's step equals the shared posed bodies called by hand
-    (byte-identical weights), and the posed label_margin_v1 branch calls those same bodies. OWED:
-    the end-to-end compare against a bound label_margin_v1 PosedActor (needs a brain fixture)."""
+def test_m_r1_a_the_teacher_step_is_the_posed_label_margin_body():
+    """M-R1 (a), structural part: the teacher calls PosedActor._reader_label_1a itself (one arm-1a
+    gate in the file), and equals that body called by hand on a copy (byte-identical weights and
+    ring). OWED: the end-to-end compare against a bound label_margin_v1 PosedActor."""
     import inspect
+    import re
+    from types import SimpleNamespace
 
     a, b = _learner(), _learner()
     t = MarginTeacher(a, cap=50)
+    actor = SimpleNamespace(
+        _teach_pass=None,
+        factory={"reader_teach": pp.READER_TEACH_MARGIN, "m_r": t.m_r},
+        reader=SimpleNamespace(learner=b),
+    )
     for x, y in _items(8, n=12):
         t.teach_one(x, y)
-        ans = b.respond(x)
-        tgt, pred = LABELS.index(y), LABELS.index(ans)
-        counted = margin_counted(b, x, tgt, t.m_r) if pred == tgt else pred
-        pp.label_1a_step(b, x, y, counted, [True] * 3)
-    assert _weights(a) == _weights(b) and len(a._replay) == len(b._replay)
-    body = inspect.getsource(pp.PosedActor._reader_label_1a)
-    assert "margin_counted(" in body and "label_1a_step(" in body
+        value = {"neuron_mask": [True] * 3, "turns": [[None]]}
+        pp.PosedActor._reader_label_1a(actor, value, None, x, b.respond(x), y)
+    assert _weights(a) == _weights(b) and len(a._replay) == len(b._replay) > 0
+    assert "PosedActor._reader_label_1a(" in inspect.getsource(MarginTeacher.teach_one)
+    assert len(re.findall(r'out_arm_d\(\s*"1a"', inspect.getsource(pp))) == 1
 
 
 def test_band_is_canonical_or_none():

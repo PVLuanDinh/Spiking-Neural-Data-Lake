@@ -1546,31 +1546,15 @@ def margin_counted(learner, features, tgt, m_r):
     return tgt if lead >= m_r else -1
 
 
-def label_1a_step(learner, features, label, counted, mask, **interact_kw):
-    """The ONE arm-1a gate + label step (P2; posed `_reader_label_1a` and the P9e S1-M teacher both
-    call it): `counted` is the answer index the gate sees (a thin right answer arrives as -1 from
-    `margin_counted`). A counted-right answer deposits nothing (returns False); otherwise the
-    learner's label step runs under `mask` (restored after) and this returns True."""
-    tgt = learner.responses.index(label)
-    if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
-        return False
-    old_mask = learner._g9_neuron_mask
-    learner._g9_neuron_mask = list(mask)
-    try:
-        learner.interact(features, label, **interact_kw)
-    finally:
-        learner._g9_neuron_mask = old_mask
-    return True
-
-
 class MarginTeacher:
     """P9e S1-M (PREREG-P9E-DRAFT s1.1; design r1 sections 3 and 8 B6-B8): label_margin_v1's teach step
     on a bare SpikingInteractionLearner, for the T131 ladder cell (no posed actor around it). One
     `teach_one(x, y)` = one teach EVENT: the pre-teach answer; if it is wrong, or right by less than
-    m_r = reader_d1(learner), the learner's label step under an all-True neuron mask (the same
-    `margin_counted` + `label_1a_step` bodies as `_reader_label_1a`'s label_margin_v1 branch). The
-    step records into the replay ring as the posed path and the ladder's R arm do; the one intended
-    difference from the posed path is the ring KEY (no posed turn key here: None).
+    m_r = reader_d1(learner), the learner's label step under an all-True neuron mask. The step IS
+    `PosedActor._reader_label_1a` (label_margin_v1 branch), called on a stand-in actor that holds only
+    this learner, the marker and m_r: one body, one arm-1a gate (P2). It records into the replay ring
+    as the posed path and the ladder's R arm do; the one intended difference from the posed path is
+    the ring KEY and event id (no posed turn here: None).
     `cap` = teach events per learner, counted over every task together (B7: the posed cap counts
     events cumulatively; set by a dated line, 400 x items per task on the ladder). At the cap the step
     deposits nothing and sets `cut` (P9-R11: a cut A60 or B60 VOIDs S1-M's read). `band`: False = no
@@ -1591,11 +1575,17 @@ class MarginTeacher:
             self.cut = True
             return None
         self.events += 1
+        from types import SimpleNamespace
+
         lr = self.learner
         answer = lr.respond(x)
-        tgt, pred = lr.responses.index(y), lr.responses.index(answer)
-        counted = margin_counted(lr, x, tgt, self.m_r) if pred == tgt else pred
-        label_1a_step(lr, x, y, counted, [True] * len(lr.neurons))
+        actor = SimpleNamespace(
+            _teach_pass=None,
+            factory={"reader_teach": READER_TEACH_MARGIN, "m_r": self.m_r},
+            reader=SimpleNamespace(learner=lr),
+        )
+        value = {"neuron_mask": [True] * len(lr.neurons), "turns": [[None]]}
+        PosedActor._reader_label_1a(actor, value, None, x, answer, y)
         return answer
 
 
@@ -2723,15 +2713,14 @@ class PosedActor:
             READER_TEACH_RULE,
         ):
             counted = margin_counted(learner, features, tgt, self.factory["m_r"])
-        label_1a_step(
-            learner,
-            features,
-            label,
-            counted,
-            value["neuron_mask"],
-            _key=value["turns"][-1][0],
-            _event_id=event_id,
-        )
+        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
+            return
+        old_mask = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
+        finally:
+            learner._g9_neuron_mask = old_mask
 
     def _pa1_step(self, value, event_id, features, label):
         """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -
