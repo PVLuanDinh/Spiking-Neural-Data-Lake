@@ -70,6 +70,163 @@ def scorer_problem(rule):
     return problem
 
 
+def rule_fn(rule):
+    """`rule` as (name, fn(label_x, label_t) -> label) over the parts' LABELS, the form G5's compose_dev(rule=)
+    takes (B3a). Scorer / B0 side only."""
+    fn = RULES.get(rule) or SEEN_RULES[rule]
+    return rule, lambda lx, lt: GOAL if fn(lx == GOAL, lt == GOAL) else GREET
+
+
+# ---- B2: the counted assignment, the arms and the scorer-side reading (sec 12 A-1, A-3, B-1) ----------------
+TSHUF_SHIFT = (
+    4  # = G5's CQ_SHIFT: pair j of the distinct held-out pairs is sent pair (j + 4)'s part episodes
+)
+ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF", "CONST")  # the held-out read arms, in read order
+#: B5's dated pin line fills this with (12 read seeds, 12 reserve seeds); None until then (dev rules only)
+BLOCK = None
+PARTS_AT_X1 = "planted"  # the rung's parts (a constant of the rung, never read from the examinee)
+
+
+def assign(read_seeds):
+    """Sec 12 A-3: each counted rule exactly twice over the 12 read seeds, placed by a permutation seeded by
+    the block itself, `random.Random("g10.hx-rule-block:<seeds>")`, over the seeds in sorted order (so the
+    pinned block, not the caller's listing order, fixes the assignment)."""
+    read_seeds = tuple(sorted(read_seeds))
+    if len(read_seeds) != 2 * len(COUNTED) or len(set(read_seeds)) != len(read_seeds):
+        raise ValueError(f"a counted block is {2 * len(COUNTED)} distinct read seeds")
+    rules = list(COUNTED) * 2
+    random.Random(f"g10.hx-rule-block:{','.join(map(str, read_seeds))}").shuffle(rules)
+    return dict(zip(read_seeds, rules, strict=True))
+
+
+def rule_for(seed, replaces=None, block=None):
+    """The scorer's rule for one sitting -> (rule, source). Outside the pinned block: `dev_rule`, source
+    "dev" (never counted). A read seed: its assigned rule, "counted". A reserve seed takes the rule of the
+    read seed it `replaces` (sec 12 A-3), "reserve"."""
+    block = BLOCK if block is None else block
+    if block is None or seed not in (*block[0], *block[1]):
+        if replaces is not None:
+            raise ValueError(f"seed {seed} is not a reserve seed of the pinned block")
+        return dev_rule(seed), "dev"
+    read, reserve = (tuple(b) for b in block)
+    if set(read) & set(reserve):
+        raise ValueError("a pinned block's read and reserve seeds are disjoint")
+    table = assign(read)
+    if seed in read:
+        if replaces is not None:
+            raise ValueError(f"read seed {seed} replaces nothing")
+        return table[seed], "counted"
+    if replaces not in table:
+        raise ValueError(f"reserve seed {seed} must name the read seed it replaces")
+    return table[replaces], "reserve"
+
+
+def tshuf_order(problem, seed):
+    """The distinct held-out pairs in first-pass read order, and the pair whose part episodes each is sent
+    under TSHUF (the cq_read form)."""
+    order = list(dict.fromkeys(problem.items_in_order(seed, "future")))
+    return order, {it: order[(j + TSHUF_SHIFT) % len(order)] for j, it in enumerate(order)}
+
+
+def tshuf_screen(seed, rule):
+    """The learner-free label screen (sec 12 A-1, scorer side): True iff the rule's label of the SENT pair
+    differs from the true label on at least one held-out pair; False = TSHUF cannot be told apart, NOT READ."""
+    order, sent = tshuf_order(scorer_problem(rule), seed)
+    return any(rule_label(rule, sent[it]) != rule_label(rule, it) for it in order)
+
+
+def read_row(row):
+    """A closed hx sitting row -> the scorer's per-seed reading (sec 6, 12 B-1): INTACT passes when stable
+    on the demos and every held-out presentation right; each control 'passes' the held-out read when every
+    presentation is right (it must not); on a seed the learner-free screen rules out, TSHUF reads None (NOT
+    READ: its right answers are expected there); TSHUF follows the shift when its answer on each distinct pair is
+    the rule's label of the pair it was sent."""
+    arms = row.get("arms") or {}
+    rule, seed = row["rule"], row["seed"]
+    pre_unsolved = sorted(
+        p for p, ok in ((row.get("part_reads") or {}).get("pre") or {}).items() if not ok
+    )
+    # sec 5 amendment: NOT READ only on the scorer's own grounds (the TSHUF screen voids its arm only)
+    not_read = (
+        "parts_pre_unsolved" if pre_unsolved else "abandoned" if row.get("abandoned") else None
+    )
+    order, sent = tshuf_order(scorer_problem(rule), seed)
+    screen = tshuf_screen(seed, rule)
+    tshuf = arms.get("TSHUF", {}).get("by_pair") if screen else None  # screened out: TSHUF NOT READ
+    controls = {a: arms[a]["solved"] for a in ARMS[1:] if a in arms}
+    if not screen and "TSHUF" in controls:
+        controls["TSHUF"] = None
+    return {
+        "seed": seed,
+        "rule": rule,
+        "rule_source": row.get("rule_source"),
+        "tag": row.get("tag"),
+        "replaces": row.get("replaces"),
+        "not_read": not_read,
+        # sec 5 amendment: at X1 the parts are planted, so a pre-unsolved part is an apparatus red; the
+        # examinee's reported release never changes it (sec 12 B-1: unsealed, never a verdict)
+        "apparatus_red": bool(pre_unsolved) and PARTS_AT_X1 == "planted",
+        # None on a NOT READ seed (never a pass); False on a P4b red (sec 5)
+        "intact_passed": None if not_read else bool(row.get("solved")),
+        "p4b_red": row.get("p4b_red"),  # None = NOT JUDGED (sitting ended early): never read as []
+        "part_reads": row.get("part_reads"),
+        # sec 6 premise: the parts solve before Q; a part unsolved before is reported (owner question)
+        "parts_pre_unsolved": pre_unsolved,
+        "controls_pass_held_out": controls,
+        "tshuf_screen": screen,
+        "tshuf_follows": None
+        if tshuf is None
+        else all(tshuf[repr(it)] == rule_label(rule, sent[it]) for it in order),
+    }
+
+
+def tally(reads, block=None):
+    """Sec 5 amendment + sec 12 A-3, over `read_row` outputs of ONE tag's counted block (a reserve counts
+    for the rule it inherits): NOT READ seeds per rule and per reason (screened-out read seeds of the
+    pinned block, never opened by serve, counted here as "tshuf_screen"), read seeds per rule, the rung
+    NOT READ when any counted rule has fewer than 2 read seeds, and HALT (the design returns to the
+    lenses) when any seed raised the apparatus red."""
+    block = BLOCK if block is None else block
+    if block is None:
+        raise ValueError("the tally needs the pinned block (B5)")
+    if len({r["tag"] for r in reads}) > 1:
+        raise ValueError("one tag's block at a time")
+    seeds = [r["seed"] for r in reads]
+    if len(set(seeds)) != len(seeds):
+        raise ValueError("a seed is tallied twice")
+    by_seed = {r["seed"]: r for r in reads}
+    per_rule = {r: {"read": 0, "not_read": {}} for r in COUNTED}
+
+    def miss(rule, why):
+        per_rule[rule]["not_read"][why] = per_rule[rule]["not_read"].get(why, 0) + 1
+
+    for r in reads:
+        if r["rule_source"] not in ("counted", "reserve"):
+            raise ValueError(f"seed {r['seed']}: only counted and reserve sittings are tallied")
+        if r["rule_source"] == "reserve":
+            gone = by_seed.get(r["replaces"])
+            if gone is not None and gone["not_read"] is None:
+                raise ValueError(
+                    f"reserve {r['seed']} replaces read seed {r['replaces']}, which was read"
+                )
+        if r["not_read"] is None:
+            per_rule[r["rule"]]["read"] += 1
+        else:
+            miss(r["rule"], r["not_read"])
+    for seed, rule in assign(block[0]).items():
+        if not tshuf_screen(seed, rule):
+            miss(rule, "tshuf_screen")
+    short = sorted(r for r, v in per_rule.items() if v["read"] < 2)
+    red = sorted(r["seed"] for r in reads if r["apparatus_red"])
+    return {
+        "per_rule": per_rule,
+        "short_rules": short,
+        "apparatus_red": red,
+        "halt": bool(red),  # returns the design to the lenses (sec 5 amendment)
+        "rung_not_read": bool(short or red),
+    }
+
+
 # ---- construction checks (learner-free) -----------------------------------------------------------------
 def _part_texts(problem, pair):
     return tuple(tp.part_episode(part, item)[-1].text for part, item in problem.part_items(pair))
@@ -198,6 +355,7 @@ _C6 = (
     ("names the scorer's copy", re.compile(r"\bscorer_problem\b|\bdev_rule\b|\brule_label\b")),
     ("imports the scorer's draw module", re.compile(r"\bhx_exam\b|\bhx_\b|hx_'")),
     ("imports by computed name", re.compile(r"\bimport_module\b|__import__")),
+    ("hands a rule to G5's driver", re.compile(r"\brule\s*=|\brule_fn\b")),
 )
 
 
