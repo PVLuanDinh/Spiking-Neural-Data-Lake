@@ -71,7 +71,7 @@ def test_g_r2_out_of_scope_loss_is_refused_and_journaled():
 def test_g_r2_twin_an_in_scope_only_move_applies():
     live, ledger = _live(), _Ledger()
     got = _trial(live, ledger, _flip(("p", 0)), scope={"p": [0]})
-    assert got == ("APPLY", ["p", "q"])
+    assert got == ("APPLY", ["p", "q"], {"p": [True, True, False], "q": [True]})
     assert [r["kind"] for r in ledger.rows] == ["trial_cost"]
 
 
