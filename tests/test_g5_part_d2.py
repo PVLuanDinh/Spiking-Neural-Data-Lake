@@ -813,3 +813,38 @@ def test_bind_q_sets_the_born_out_before_the_bind(monkeypatch):
             assert q.units[0].out[labels.index("GREET")] == 0.2
         finally:
             brain.close()
+
+
+def test_compose_dev_defaults_are_g10_red3_pick():
+    """G10 red 3 pick (lenses A+B): Q_TEACHES 240, out step x2, born 0.3, w0 0.35, label_1a,
+    m_out 0.05."""
+    import inspect
+
+    p = inspect.signature(d2.compose_dev).parameters
+    assert p["teaches"].default == 240 and p["w0"].default == 0.35
+    assert p["out_step"].default == 2.0 and p["born_out"].default == 0.3
+    assert p["q_reader_teach"].default == "label_1a" and d2.Q_M_OUT == 0.05
+    assert "out step tuned (x2)" in d2.cq_label(2.0) and "(absent (x1))" in d2.cq_label(None)
+
+
+def test_bind_q_out_step_equals_the_red3_driver_on_exposed_9991(monkeypatch):
+    """G10 lenses' condition (1): `_bind_q(out_step=2.0, born_out=0.3, reader_teach="label_1a",
+    w0=0.35)` gives the driver's bind_out_step and the same record on PRE point T240-x2-b0.3 at 9991
+    (exposed). The driver (tests/cq_red3.py, copy of PR 99 01081bb4b) injects the key at
+    bind_part_d_reader; seam "own" turns that off, so only our kwarg can set it."""
+    import functools
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(__file__))
+    import cq_red3 as r3
+
+    pt = {"teaches": 240, "out_step": 2.0, "born": 0.3, "w0": 0.35}
+    a = r3.run(9991, "cq.and", pt)
+    monkeypatch.setattr(d2, "_bind_q", functools.partial(d2._bind_q, out_step=2.0))
+    b = r3.run(9991, "cq.and", pt, seam="own")
+    drop = {"out_step_seam", "head"}
+    assert a["bind_out_step"] == b["bind_out_step"] == 2.0
+    assert {k: v for k, v in a.items() if k not in drop} == {
+        k: v for k, v in b.items() if k not in drop
+    }

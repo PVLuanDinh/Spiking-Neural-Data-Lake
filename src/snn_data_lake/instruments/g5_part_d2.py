@@ -617,10 +617,17 @@ Q_W_IN = 0.0  # Q sees no text (cq.and design r1 item 3, lens B: 0.1 on all 52 l
 Q_W0 = (
     0.3  # reader B's probe: Q learns only from a nonzero start (|dw| 0.053 at 0.3 over 40 teaches)
 )
-Q_M_OUT = 0.05  # the tests' fixture value
+Q_M_OUT = 0.05  # the tests' fixture value; pinned for cq.and Q by G10 red 3
 Q_TEACHES = 40
 Q_UNITS = 1
 GATE_FLOOR = 1e-6  # the gate's weight-move floor (7a)
+# cq.and Q pin (G10 red 3 PASSED, lenses A+B; docs PR 92 ef15163f7 g10-cq-red3/PRE-SURVIVORS.md; driver
+# PR 99 01081bb4b). compose_dev's defaults. Q_W0/Q_TEACHES above stay c1d's dev values (c1d is HELD).
+CQ_W0 = 0.35
+CQ_TEACHES = 240  # Q's effort bound (a label_1a Q has no teach_cap, m_r or band)
+CQ_BORN_OUT = 0.3  # on GREET: role planted NOT_AND
+CQ_OUT_STEP = 2.0  # PR 98 key: x2 the reader neuron's lr x d in Q's out deposit (x1 = key absent)
+CQ_READER_TEACH = "label_1a"
 
 
 def _label_free(ep):
@@ -1307,19 +1314,25 @@ def cq_role_and_dw(actor, m_out=Q_M_OUT):
     return role, dw
 
 
+def cq_label(out_step):
+    """The cq.and result label (G10 r3, 7l); the out step multiplier is printed in it."""
+    step = "absent (x1)" if out_step is None else f"x{float(out_step):g}"
+    return f"role planted (NOT_AND), vote learned, out step tuned ({step}); label_1a, out term included, no margin floor; unclipped reader"
+
+
 def compose_dev(
     seed,
     problem_id="cq.and",
     *,
     units=135,
     epochs=8,
-    w0=Q_W0,
-    teaches=Q_TEACHES,
+    w0=CQ_W0,
+    teaches=CQ_TEACHES,
     n_units=Q_UNITS,
     reader_code=D2_READER,
-    born_out=None,
-    q_reader_teach=None,
-    out_step=None,
+    born_out=CQ_BORN_OUT,
+    q_reader_teach=CQ_READER_TEACH,
+    out_step=CQ_OUT_STEP,
 ):
     """DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
     `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
@@ -1351,6 +1364,7 @@ def compose_dev(
         "born_out": born_out,
         "q_reader_teach": q_reader_teach,
         "out_step": out_step,
+        "label": cq_label(out_step),
     }
     why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
     if why:

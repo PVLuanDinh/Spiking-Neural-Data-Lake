@@ -873,6 +873,48 @@ The 7g release needs both parts to pass.
 - **Optional, uncounted.** A dev probe of the gate's other clauses (dw, TSHUF material, INTACT != RESET) with ii.twin
   label-taught, on 9901-9903 only, once PR 93's label teaching is in this stack.
 
+## 7l. Counted D2 moves to cq.and: Q pin line (2026-12-15, pre-data; G10 red 3 PASSED, lenses A+B)
+
+Dated pin line, 2026-12-15. Counted D2's composite is cq.and (G10 design r3, docs PR 92 e97fbc0c2 sec 10).
+Its Q is pinned at G10's red-3 pick, chosen by the pre-written rule (record docs PR 92 ef15163f7,
+`specs/.../evidence/g10-cq-red3/PRE-SURVIVORS.md`: pre 72, tune 32, judge 16 records; JUDGE 8/8 on
+9978-9980, 9983, 9984, 9986-9988, with every null exercised and neither signature shown; driver draft PR 99,
+runs at 01081bb4b). The pinned values are PR 95 module constants and `compose_dev`'s defaults:
+
+| value | pin | note |
+|---|---|---|
+| Q_TEACHES | 240 (`CQ_TEACHES`) | Q's effort bound. A label_1a Q bind carries no teach_cap, no m_r and no band, so sec 14's teach-cap stop and sec 15's at-cap report do not cover Q. |
+| out step | x2 (`CQ_OUT_STEP` 2.0) | PR 98 factory key `out_step` (45629e5cd). Base = the reader neuron's lr x d in Q's out deposit; the key scales that deposit only. x1 means the key is ABSENT (today's bytes), never the key at 1.0. |
+| born_out | 0.3 on GREET (`CQ_BORN_OUT`) | role planted NOT_AND, set in the unit row before the bind |
+| w0 | 0.35 (`CQ_W0`) | every keyed `part:label` source |
+| Q reader | `label_1a` (`CQ_READER_TEACH`) | the exception line in posed-reader-rule-DESIGN-1207 sec 16 (PR 99 after a44822a80), confirmed by lenses A+B with folds |
+| m_out | 0.05 (`Q_M_OUT`) | was "the tests' fixture value"; now pinned |
+| reader step | the label_1a step of the reader neuron (lr x d), unclipped | `teach_q_compose.last_credit_step` is recorded per run |
+
+- Every bind row records `out_step` (the multiplier, 2.0). The result label is "role planted (NOT_AND),
+  vote learned, out step tuned (x2)". Reader results also carry "label_1a, out term included, no margin
+  floor" and "unclipped reader".
+- The live-home refusal on this path is READER_RULE_LIVE, not DORMANT.
+- c1d's dev constants Q_W0 0.3 / Q_TEACHES 40 stay as they are: c1d is HELD (7k), and its dev rows were cut
+  at those values.
+- **Bind equals the driver (lenses' condition 1).** Red
+  `test_bind_q_out_step_equals_the_red3_driver_on_exposed_9991`: on exposed PRE point T240-x2-b0.3 at
+  seed 9991, `_bind_q(out_step=2.0, born_out=0.3, reader_teach="label_1a", w0=0.35)` with the driver's
+  key injection off gives bind_out_step 2.0 and a record equal to the driver's (all keys except head and
+  seam text). Checks 1-8 are all True on that run. `tests/cq_red3.py` is a byte copy of PR 99 01081bb4b.
+  Red `test_compose_dev_defaults_are_g10_red3_pick` pins the defaults.
+- **Known risk, carried into the counted run (not a re-pick).** The first epoch at 8/8 ranged from 2 to 28
+  of 30 across 19 seeds (9979 settled at 28), so a fresh seed may not settle by 240 teaches. Moving to 320
+  after data would be post-data and needs its own dated line.
+- **Dev re-run at the pin (fixture 9901-9902, DEV ONLY, never counted; rows `g5-d2-es1-dev-1215/cq-pin/`).**
+  G3-grown parts on event.v2/ticks4 are exact before the teach and at the read, and every precondition holds.
+  9901: INTACT 1.0, NEUTER 0.5, RESET 0.5, TSHUF 0.0. 9902: INTACT 1.0, NEUTER 0.5, RESET 0.5, TSHUF 0.5.
+  Both are MET, with role NOT_AND, credit step 0.05295, max |dw| 0.1059, and TSHUF material (slot share
+  1.0 and 0.75). About 220 s per seed.
+- Next: the counted amendment
+  (G3's seven conditions, the citation form, a fresh D2-PC block, and the release of 11526-11533 and
+  11488-11495), then two reads. Seeds come through the coordinator.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
