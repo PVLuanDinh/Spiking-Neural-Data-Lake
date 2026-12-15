@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import contextlib
 import math
+import re
 import sys
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
@@ -256,8 +257,13 @@ E8_BUILT = False  # E5.11: the crossed-check instrument with its plants (its own
 LIVENESS_BUILT = False  # design 7 A4: part of the runner; E5.11 is not shown while it is OWED
 PRICE_BUILT = False  # design 7 B3: wall and CPU per generation, home copy time, home size, peak RSS
 PREREG = "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md"
-# --priced / --effect (design 8 A3): the named commit is an ancestor of HEAD and ADDS a prereg line holding this
-NEEDLE = {"priced": "affordab", "effect": "claimed effect"}
+# --priced / --effect (design 8 A3; lens A+B round 1): the named commit is an ancestor of HEAD and its own diff
+# ADDS a prereg line opening with this fixed, dated form. Protocol prose that merely mentions affordability or a
+# claimed effect does not match. The forms are proposed in the prereg's runner line, for A and B.
+LINE_FORM = {
+    "priced": re.compile(r"^AFFORDABILITY RULING \(dated \d{4}-\d{2}-\d{2}\)"),
+    "effect": re.compile(r"^\| 14b CLAIMED EFFECT \(dated \d{4}-\d{2}-\d{2}\)"),
+}
 REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
 KEEP_ROLES = (
     "keep-before",
@@ -266,19 +272,26 @@ KEEP_ROLES = (
 
 
 def named_commit(repo, sha, what):
-    """True iff `sha` is an ancestor of `repo`'s HEAD and its own diff ADDS a line to the prereg holding
-    NEEDLE[what] (design 8 A3). Anything else refuses: a named commit that is not that line stops the read."""
+    """True iff `sha` names a commit that is an ancestor of `repo`'s HEAD and whose diff against its own parent
+    ADDS a prereg line in LINE_FORM[what] (design 8 A3). Anything else refuses, a shallow clone included (its
+    boundary commit diffs against an empty tree, so every prereg line would count as added)."""
     import subprocess
 
     def git(*args):
         return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
 
-    if git("merge-base", "--is-ancestor", sha, "HEAD").returncode != 0:
+    if git("rev-parse", "--is-shallow-repository").stdout.strip() != "false":
+        raise PilotRefused(f"--{what} {sha}: {repo} is shallow or not a git repository")
+    if git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{sha}^{{commit}}").returncode:
+        raise PilotRefused(f"--{what} {sha}: no such commit in {repo}")
+    if git("merge-base", "--is-ancestor", "--end-of-options", sha, "HEAD").returncode != 0:
         raise PilotRefused(f"--{what} {sha}: not an ancestor of HEAD in {repo}")
-    diff = git("show", "--format=", "-U0", sha, "--", PREREG).stdout.splitlines()
-    added = [x for x in diff if x.startswith("+") and not x.startswith("+++")]
-    if not any(NEEDLE[what] in x.lower() for x in added):
-        raise PilotRefused(f"--{what} {sha}: adds no prereg line naming {NEEDLE[what]!r}")
+    diff = git("diff", "-U0", f"{sha}^", sha, "--", PREREG).stdout.splitlines()
+    added = [x[1:] for x in diff if x.startswith("+") and not x.startswith("+++")]
+    if not any(LINE_FORM[what].match(x) for x in added):
+        raise PilotRefused(
+            f"--{what} {sha}: adds no prereg line of the form {LINE_FORM[what].pattern}"
+        )
     return True
 
 
@@ -287,24 +300,29 @@ def _q90(xs):
     return xs[math.ceil(0.9 * len(xs)) - 1]
 
 
+def _pair_sum(xs, ys):
+    """sum over i < j of (x_i - x_j)(y_i - y_j): the cross-product form, which takes no mean of anything."""
+    n = len(xs)
+    return sum((xs[i] - xs[j]) * (ys[i] - ys[j]) for i in range(n) for j in range(i + 1, n))
+
+
 def _sd(xs):
+    """Sample SD (n - 1) in the pairwise form: var = sum_{i<j} (x_i - x_j)^2 / (n (n - 1))."""
     if len(xs) < 2:
         return None
-    m = sum(xs) / len(xs)
-    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+    return math.sqrt(_pair_sum(xs, xs) / (len(xs) * (len(xs) - 1)))
 
 
 def _paired_sd_corr(pairs_a, pairs_b):
     """The ONE helper that touches co-primary arrays (design 7 A5): per seed (loop, frozen) for each
-    co-primary. Returns only the SD of each paired difference and their correlation: no difference, no mean."""
+    co-primary. Returns only the SD of each paired difference and their correlation. It computes no mean
+    (E6.8: "the script does not compute one"): both use the pairwise forms."""
     da = [lo - fr for lo, fr in pairs_a]
     db = [lo - fr for lo, fr in pairs_b]
     sa, sb_ = _sd(da), _sd(db)
     corr = None
     if sa and sb_:
-        ma, mb = sum(da) / len(da), sum(db) / len(db)
-        cov = sum((x - ma) * (y - mb) for x, y in zip(da, db, strict=True)) / (len(da) - 1)
-        corr = cov / (sa * sb_)
+        corr = _pair_sum(da, db) / math.sqrt(_pair_sum(da, da) * _pair_sum(db, db))
     return sa, sb_, corr
 
 
@@ -324,15 +342,21 @@ def step_price(ctx):
     """E6.1. HALT until the coordinator's dated affordability line is named (--priced)."""
     lines = []
     for arm in ARMS:
-        cpu, fork = {}, {}
+        cpu, apart, fork = {}, {}, {}
         for _, _, s in _sittings(ctx, (arm,)):
-            cpu[s["generation"]] = cpu.get(s["generation"], 0.0) + s.get("cpu_s", 0.0)
+            into = (
+                cpu if s["role"] in ("exam", *KEEP_ROLES) else apart
+            )  # A/A, redraw, live: apart (B3)
+            into[s["generation"]] = into.get(s["generation"], 0.0) + s.get("cpu_s", 0.0)
         for res in ctx["seeds"]:
             for k in res["records"].get(arm, {}).get("forks", ()):
                 fork[k["kind"]] = fork.get(k["kind"], 0) + k["ticks"]
         n = len(ctx["seeds"]) or 1
         per = ", ".join(f"g{g} {c / n:.3f}" for g, c in sorted(cpu.items())) or "none"
-        lines.append(f"{arm}: examinee CPU s per seed by generation: {per}")
+        lines.append(f"{arm}: examinee CPU s per seed by generation, EXAM and KEEP sittings: {per}")
+        if apart:
+            per = ", ".join(f"g{g} {c / n:.3f}" for g, c in sorted(apart.items()))
+            lines.append(f"{arm}: examinee CPU s per seed, A/A and redraw sittings (apart): {per}")
         kinds = ", ".join(f"{k} {t / n:.1f}" for k, t in sorted(fork.items())) or "none"
         lines.append(
             f"{arm}: fork ticks per seed by kind (A/A, redraw, live priced apart): {kinds}"
@@ -391,7 +415,7 @@ def step_aa(ctx):
     """E6.5. The A/A margin and the reversal rate at K = 3; above 0.2 is a question, not a stop."""
     reads = [x for res in ctx["seeds"] for x in res["loop_reads"]]
     if not reads:
-        return ["no LOOP decision was read"], HALT
+        return ["no LOOP decision was read: no A/A row to read"], OWED
     diffs = [x["aa"] for x in reads]
     rev = sum(bool(x["redraw_reverses"]) for x in reads) / len(reads)
     lines = [
@@ -437,38 +461,26 @@ def step_keep(ctx):
 
 
 def step_bg(ctx):
-    """E6.7. B and G 0.90 quantiles; HALT at a loose cap (rerun on the reserve only by dated amendment)."""
+    """E6.7. B's 0.90 quantile, HALT at its loose cap (rerun on the reserve only by dated amendment). G is OWED:
+    no producer records the replay ticks asked per generation (design 7 B3), and the "trends up" test and the
+    reserved base ticks have no dated rule yet (lens A round 1)."""
     loose = ctx["spec"].get("loose")
     if not loose:
         return ["loose B, loose G and teach_ticks have no dated line (E5.12)"], OWED
     ticks = [
         s["ticks"] if s["solved"] else loose["B"] for _, _, s in _sittings(ctx, ("FROZEN", "LOOP"))
     ]
-    gens = [
-        x
-        for res in ctx["seeds"]
-        for arm in ("FROZEN", "LOOP")
-        for x in res["records"].get(arm, {}).get("generations", ())
-    ]
-    if not ticks or not gens:
-        return ["no sitting, or no replay-asked record per generation (design 7 B3)"], OWED
+    if not ticks:
+        return ["no FROZEN or LOOP sitting"], OWED
     b = _q90(ticks)
-    n_gen = ctx["spec"]["G"]
-    third = max(1, n_gen // 3)
-    early = [x["replay_asked"] for x in gens if x["generation"] < third]
-    late = [x["replay_asked"] for x in gens if x["generation"] >= n_gen - third]
-    up = bool(early and late) and sum(late) / len(late) > sum(early) / len(early)
-    g = max(x["base_ticks"] for x in gens) + _q90(late if up else [x["replay_asked"] for x in gens])
     lines = [
-        f"B {b} ticks (loose cap {loose['B']}), {len(ticks)} sittings, teach_ticks {loose['teach_ticks']}",
-        f"G {g} ticks (loose cap {loose['G']}), replay over {'the last third' if up else 'all'} generations",
+        f"B {b} ticks (loose cap {loose['B']}), {len(ticks)} sittings, teach_ticks {loose['teach_ticks']}"
     ]
-    if b >= loose["B"] or g >= loose["G"]:
-        lines.append(
-            "STOP: a quantile at its loose cap (rerun looser once, on the reserve, by amendment)"
-        )
+    if b >= loose["B"]:
+        lines.append("STOP: B at its loose cap (rerun looser once, on the reserve, by amendment)")
         return lines, HALT
-    return lines, REPORT
+    lines.append("G: replay ticks asked per generation are not recorded, and its rule is not dated")
+    return lines, OWED
 
 
 def step_sd(ctx):
@@ -481,11 +493,12 @@ def step_sd(ctx):
     for res in ctx["seeds"]:
         per = {}
         for arm in ("LOOP", "FROZEN"):
-            ex = [
-                s
-                for s in res["records"].get(arm, {}).get("sittings", ())
-                if s["role"] == "exam" and s["generation"] in window
+            every = [
+                s for s in res["records"].get(arm, {}).get("sittings", ()) if s["role"] == "exam"
             ]
+            if any(not 0 <= s["generation"] < n_gen for s in every):
+                raise PilotRefused(f"seed {res['seed']}: an EXAM generation outside 0..{n_gen - 1}")
+            ex = [s for s in every if s["generation"] in window]
             if not ex:
                 break
             per[arm] = (
@@ -503,13 +516,14 @@ def step_sd(ctx):
         lines.append(
             f"paired SD LOOP vs FROZEN, solved rate: {_f(sb_)}; their correlation {_f(corr)}"
         )
-    for arm in ("LOOP", "FROZEN"):
-        sel = []
-        for res in ctx["seeds"]:
-            ss = res["records"].get(arm, {}).get("sittings", ())
-            sel.append(sum(s.get("cpu_s", 0.0) for s in ss if s["role"] in KEEP_ROLES))
-        lines.append(f"{arm}: seed-to-seed SD of SELECTION CPU s {_f(_sd(sel))}")
-        lines.append(f"{arm}: units admitted per sitting, TRAINING CPU: NOT RECORDED (design 7 B3)")
+    sel = []
+    for res in ctx["seeds"]:
+        ss = res["records"].get("LOOP", {}).get("sittings", ())
+        sel.append(sum(s.get("cpu_s", 0.0) for s in ss if s["role"] in KEEP_ROLES))
+    lines.append(f"LOOP: seed-to-seed SD of examinee-side CPU s on KEEP sittings {_f(_sd(sel))}")
+    lines.append(
+        "SELECTION CPU with fork cpu_s, units admitted per sitting, TRAINING CPU: NOT RECORDED (B3)"
+    )
     return lines, REPORT
 
 
@@ -519,7 +533,12 @@ def step_counts(ctx):
     decisions = spec["w_decisions"] or tuple(range(spec["G"] - 1))
     for res in ctx["seeds"]:
         w = ga.weight_spread(res["arms"].get("LOOP", []), decisions)
-        lines.append(f"seed {res['seed']}: weight spread max {_f(w and w['max'])}")
+        per = (
+            "n/a" if w is None else ", ".join(f"d{g} {v:.4f}" for g, v in w["per_decision"].items())
+        )
+        lines.append(
+            f"seed {res['seed']}: weight spread per decision {per}; max {_f(w and w['max'])}"
+        )
     tried, runs = set(), []
     for res in ctx["seeds"]:
         ids = [r["id"] for r in res["arms"].get("LOOP", []) if r["id"]]
