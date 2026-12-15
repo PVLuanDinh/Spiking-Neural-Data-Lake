@@ -7377,24 +7377,45 @@ class Brain:
             and problem_id in (a.factory.get("composite") or {}).get("parts", ())
         )
 
+    def _g9_part_episodes(self, problem_id, registry, n):
+        """Per episode i of a composite's first teach epoch (n episodes), each part's episode, in the
+        composite's parts order. A compose Q (G2 2.19) pairs by its items: `items_in_order(seed,
+        "teach", 1)`[i] -> `part_items` -> `part_episode` (every Q episode has the same text, so the
+        item is the only pairing). Any other composite: part i's own first teach epoch at its seed, at
+        the same index modulo its length (alpha route, unchanged)."""
+        from snn_data_lake.readout.posed_problem import _need, is_compose
+        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+
+        parts = registry[problem_id].factory["composite"]["parts"]
+        if is_compose(problem_id):
+            prob = PROBLEMS[problem_id]
+            items = prob.items_in_order(registry[problem_id].factory["seed"], "teach", epochs=1)
+            _need(
+                len(items) == n, "COMPOSE_PAIRING: items_in_order is not the teach epoch's length"
+            )
+            rows = [prob.part_items(item) for item in items]
+            _need(
+                all([p for p, _ in row] == list(parts) for row in rows),
+                "COMPOSE_PAIRING: part_items order is not the composite's parts order",
+            )
+            return [[part_episode(p, x) for p, x in row] for row in rows]
+        part_eps = [
+            next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1))) for p in parts
+        ]
+        return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
+
     def _g9_composite_probe(self, problem_id, copies):
         """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
-        (each episode of its first teach epoch at its seed, part i read on its own first teach epoch's
-        episode at the same index, modulo its length), with `copies` (staged part actors) in place of
-        the live ones. Answers, not correctness: any change counts. No event, no journal row."""
-        from snn_data_lake.readout.posed_problem import _need, is_compose
+        (each episode of its first teach epoch at its seed, each part read on its paired episode,
+        `_g9_part_episodes`), with `copies` (staged part actors) in place of the live ones. Answers,
+        not correctness: any change counts. No event, no journal row."""
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
-        # G2 2.19.8 item 7: index-modulo pairing is wrong for a compose Q (each part's future has 16
-        # episodes, Q's 32); refused until a compose-aware pairing lands (posed-path owner)
-        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: composite probe of a compose Q")
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         parts = q.factory["composite"]["parts"]
         (q_epoch,) = PROBLEMS[problem_id].teach_epochs(q.factory["seed"], 1)
-        part_eps = [
-            next(iter(PROBLEMS[p].teach_epochs(actors[p].factory["seed"], 1))) for p in parts
-        ]
+        paired = self._g9_part_episodes(problem_id, actors, len(q_epoch))
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -7403,8 +7424,7 @@ class Brain:
             q.read_held(
                 bare(ep),
                 parts=[
-                    actors[p].read_held(bare(pe[i % len(pe)]))
-                    for p, pe in zip(parts, part_eps, strict=True)
+                    actors[p].read_held(bare(pe)) for p, pe in zip(parts, paired[i], strict=True)
                 ],
             )
             for i, ep in enumerate(q_epoch)
@@ -7416,18 +7436,9 @@ class Brain:
         at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
         with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
         admit's staged read): a registry in place of the live one."""
-        from snn_data_lake.readout.posed_problem import (
-            HELD_OUT_V,
-            _need,
-            held_out_digest,
-            is_compose,
-            platform_key,
-        )
+        from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
-        # G2 2.19.8 item 7: the same index-modulo pairing as `_g9_composite_probe`; refused for a
-        # compose Q until a compose-aware pairing lands
-        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: held record of a compose Q")
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
         if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
@@ -7440,14 +7451,11 @@ class Brain:
         comp = actor.factory.get("composite")
         parts_list = None
         if comp is not None:
-            part_eps = [
-                next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1)))
-                for p in comp["parts"]
-            ]
+            paired = self._g9_part_episodes(problem_id, registry, len(epoch))
             parts_list = [
                 [
-                    registry[p].read_held(bare(pe[i % len(pe)]))
-                    for p, pe in zip(comp["parts"], part_eps, strict=True)
+                    registry[p].read_held(bare(pe))
+                    for p, pe in zip(comp["parts"], paired[i], strict=True)
                 ]
                 for i in range(len(epoch))
             ]

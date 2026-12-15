@@ -14,6 +14,19 @@ from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import taught_problems as tp
 
 IDS = pg.all_ids("sep4", 0)
+OLD_IDS = (
+    "i.S0C0",
+    "i.S1C0",
+    "i.S0C1",
+    "i.S1C1",
+    "c1d",
+    "ac1d",
+    "ii.xor",
+    "ii.twin",
+    "aii",
+    "U",
+    "U_S",
+)
 # sha256 over the five registered bucket dictionaries, and over every episode of the eleven
 # registered ids at seeds 8000 to 8002; both taken at 55057c5, BEFORE the generator (point A)
 REGISTERED_BUCKETS = "33831dfe96e0da1413094ff00f725f3cb09352114ac1ce7d4bf7201f93bf257f"
@@ -25,7 +38,7 @@ GOLDEN_NEW4 = "2007681b19e620282b036fcc0045e8cebf29594133ed270c9bc54ee81af15494"
 
 def _registered_content():
     h = hashlib.sha256()
-    for pid in sorted(tp.PROBLEMS):
+    for pid in sorted(OLD_IDS):  # g2 2.19.7 item 7: the hash stays on the eleven pre-compose ids
         p = tp.PROBLEMS[pid]
         for seed in (8000, 8001, 8002):
             body = [list(map(list, e)) for epoch in p.teach_epochs(seed, 1) for e in epoch]
@@ -44,10 +57,12 @@ def _registered_buckets():
 def test_the_registered_problems_are_byte_identical_with_the_generator_present():
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
-    assert len(tp.PROBLEMS) == 11 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    assert len(tp.PROBLEMS) == 16 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():
+    """Of the five free buckets, 10 and 39 are now the compose cue's ("rum ten", g2 2.19.8 item 4);
+    the cue has no bucket table, so they stay free in the registered tables."""
     used = set(pg.registered_buckets().values())
     assert len(pg.registered_buckets()) == len(used) == 39
     assert sorted(set(range(dc.MIN_BUCKET, dc.N_IN)) - used) == [10, 12, 36, 39, 46]

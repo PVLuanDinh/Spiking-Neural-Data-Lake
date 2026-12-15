@@ -1,0 +1,18 @@
+import sys, json
+import snn_data_lake.instruments.g5_part_d2 as d
+from snn_data_lake import home
+from snn_data_lake.engine.brain import make_brain
+seed=int(sys.argv[1]); E=int(sys.argv[2])
+with home.throwaway_home():
+    home.require_isolated_home()
+    b=make_brain(seed=seed, persist=True)
+    try:
+        for p in d.Q_PARTS:
+            st=d._pose_part(b,p,seed,epochs=E,reader_code=d.READER_CODE_TICKS)
+            a=b._g9_actors[p]
+            led=b.grower.ledger
+            r=led.ledger(p)
+            ans,lab,m=d._part_held(b,seed,p)
+            print(p, st.state, len(a.units), r.state, r.spend_units, r.budget, sum(x==y for x,y in zip(ans,lab))/len(lab), sorted(set(ans)), flush=True)
+    finally:
+        b.close() if hasattr(b,'close') else None
