@@ -96,6 +96,31 @@ READER_CODE_TICKS4 = "event.v2/ticks4"
 READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2, READER_CODE_TICKS4: 4}
 
 
+def is_compose(problem_id):
+    """G2 2.19: a registered problem of the `compose` kind (posed ONLY as a composite over its parts)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    return getattr(tp.PROBLEMS.get(problem_id), "kind", None) == "compose"
+
+
+def compose_bind_check(factory):
+    """G2 2.19.7 item 3 + 2.19.8 item 1 (posed-path guards): a compose id binds only as a composite
+    whose parts equal its problem's `parts`, in order; a compose id is never a composite's part."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    comp = factory.get("composite")
+    if is_compose(factory["problem_id"]):
+        parts = getattr(tp.PROBLEMS[factory["problem_id"]], "parts", None)
+        _need(
+            comp is not None and parts is not None and tuple(comp["parts"]) == tuple(parts),
+            "COMPOSE_COMPOSITE_ONLY: a compose problem binds only as a composite over its own parts",
+        )
+    _need(
+        comp is None or not any(is_compose(q) for q in comp["parts"]),
+        "COMPOSE_NOT_A_PART: a compose problem is never a composite's part",
+    )
+
+
 def _reader_learner(labels, seed, code):
     """The posed reader's label learner: the incumbent (code None) or the E.S1 event reader."""
     from snn_data_lake.instruments import g5_part_d_cells as cells
@@ -2264,6 +2289,7 @@ class PosedActor:
             | ({"population": True} if "composite_port" in factory else {})
         )
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
+        compose_bind_check(factory)
         self.factory = copy.deepcopy(factory)
         self.reader = OwnedPartDReader(
             tp.PROBLEMS[factory["problem_id"]],

@@ -7246,8 +7246,12 @@ class Brain:
         (each episode of its first teach epoch at its seed, part i read on its own first teach epoch's
         episode at the same index, modulo its length), with `copies` (staged part actors) in place of
         the live ones. Answers, not correctness: any change counts. No event, no journal row."""
+        from snn_data_lake.readout.posed_problem import _need, is_compose
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
+        # G2 2.19.8 item 7: index-modulo pairing is wrong for a compose Q (each part's future has 16
+        # episodes, Q's 32); refused until a compose-aware pairing lands (posed-path owner)
+        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: composite probe of a compose Q")
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         parts = q.factory["composite"]["parts"]
@@ -7276,9 +7280,18 @@ class Brain:
         at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
         with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
         admit's staged read): a registry in place of the live one."""
-        from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
+        from snn_data_lake.readout.posed_problem import (
+            HELD_OUT_V,
+            _need,
+            held_out_digest,
+            is_compose,
+            platform_key,
+        )
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
+        # G2 2.19.8 item 7: the same index-modulo pairing as `_g9_composite_probe`; refused for a
+        # compose Q until a compose-aware pairing lands
+        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: held record of a compose Q")
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
         if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
