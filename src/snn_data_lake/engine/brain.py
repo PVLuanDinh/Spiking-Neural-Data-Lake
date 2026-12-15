@@ -777,6 +777,7 @@ class Brain:
         self._seed = int(seed)
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
+        # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
         self._harness_settings = None
         import os as _os_boot
 
@@ -5117,6 +5118,12 @@ class Brain:
         "intent",
     )
 
+    def posed_reader_lr(self):
+        """G3 N37.0: the rate a NEW posed bind is stamped with (`reader_lr`): this boot's harness
+        `readout.learning_rate` as a float, or None (no harness rate: the constructor's rate)."""
+        rate = (self._harness_settings or {}).get("readout.learning_rate")
+        return None if rate is None else float(rate)
+
     def adopt_harness_settings(self, settings, saved_rates):
         """G10 prereg 2b (DRAFT; the first use on the live home is the owner's own yes, and this refuses
         it). Set the harness settings field, once per boot. The one read site today: with
@@ -8392,6 +8399,26 @@ class Brain:
                 "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
                 "ratchet_v1 (posed-reader band row)",
             )
+        if op == "bind" and type(f) is dict:
+            # G3 N37.0 (r1 F1, F4): every NEW bind takes this boot's harness rate, stamped here only
+            rate = self.posed_reader_lr()
+            _need(
+                "reader_lr" not in f or (rate is not None and f["reader_lr"] == rate),
+                f"READER_LR_SOURCE: reader_lr is stamped from this boot's harness rate ({rate!r}), "
+                "never a hand value",
+            )
+            if rate is not None:
+                unreached = sorted(
+                    k
+                    for k in self._harness_settings
+                    if k != "readout.learning_rate" and not k.startswith("selfbuild.")
+                )
+                _need(
+                    not unreached,
+                    f"SETTING_UNREACHED: harness settings {unreached} reach no posed learner",
+                )
+                f = {**f, "reader_lr": rate}
+                value = {**value, "factory": f}
         if op == "bind" and type(f) is dict and "trace" not in f:
             f = {**f, "trace": TRACE_PER_EVENT}
             if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit

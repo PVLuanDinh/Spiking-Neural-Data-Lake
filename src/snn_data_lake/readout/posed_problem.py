@@ -852,7 +852,7 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key"}
+            - {"reader_band", "teach_key", "reader_lr"}
             == {
                 "problem_id",
                 "labels",
@@ -870,6 +870,7 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        check_reader_lr(f)  # G3 N37.0: the bound reader rate, typed (a one-way door)
         rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
         need(
             rb is None
@@ -1520,6 +1521,57 @@ def reader_d1(learner):
         if dt > 0.0:
             total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
     return float(n.lr) * total
+
+
+def check_reader_lr(factory):
+    """G3 N37.0 (g3-n37-reader-rate-path-DESIGN-1215.md r1): `reader_lr`, when present, is a finite
+    float > 0 (stamped by the Brain's door from this boot's harness rate; never a hand value)."""
+    if "reader_lr" in factory:
+        v = factory["reader_lr"]
+        _need(
+            type(v) is float and math.isfinite(v) and v > 0.0,
+            f"reader_lr: a finite float > 0, got {v!r}",
+        )
+
+
+def set_reader_rate(learner, rate):
+    """G3 N37.0: the ONE site that sets a posed reader learner's rate (at bind; static red,
+    tests/test_g10_read_sites.py): the learner and every label neuron, deposit cache rebuilt."""
+    learner.lr = float(rate)
+    for n in learner.neurons:
+        n.lr = learner.lr
+    learner._syn_delta = None
+
+
+def reader_default_lr():
+    """The rate a posed reader learner is built with (its constructor's)."""
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
+    return float(cells._learner(["A", "B"], cells.PD_H, 0).neurons[0].lr)
+
+
+def bound_m_r(labels, seed, reader_lr):
+    """G3 N37.0 F7: the m_r a label_margin_v1 / pa1_band_v1 bind must carry when its reader is bound at
+    `reader_lr` (the Brain's `posed_reader_lr()`; None = the constructor's rate): reader_d1 at that rate."""
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
+    learner = cells._learner(list(labels), cells.PD_H, seed)
+    if reader_lr is not None:
+        set_reader_rate(learner, reader_lr)
+    return reader_d1(learner)
+
+
+def check_restored_reader_lr(actor):
+    """READER_LR_RESTORE (N37.0 r1 F8): after a restore loads the saved learner, its rate (the learner
+    and every neuron) must equal the bind factory's `reader_lr`, when the factory carries one."""
+    want = actor.factory.get("reader_lr")
+    if want is None:
+        return
+    learner = actor.reader.learner
+    _need(
+        {learner.lr} | {n.lr for n in learner.neurons} == {want},
+        f"READER_LR_RESTORE: the saved reader rate differs from the bind's reader_lr {want!r}",
+    )
 
 
 def reader_weights_digest(neurons):
@@ -2202,6 +2254,8 @@ class PosedActor:
                 f"reader_band: w_max must equal the canonical accessor's ({band})",
             )
             self.reader.learner._g9_reader_band = band
+        if "reader_lr" in factory:  # G3 N37.0: bound before the m_r pin is judged
+            set_reader_rate(self.reader.learner, factory["reader_lr"])
         _need(
             factory.get("reader_teach") not in (READER_TEACH_RULE, READER_TEACH_PA1)
             or factory["m_r"] == reader_d1(self.reader.learner),
@@ -3556,6 +3610,7 @@ class PosedActor:
             "admitted population/feed differs from the saved factory",
         )
         staged.reader.load_state_dict(saved["reader"], accept_code_change=accept_code_change)
+        check_restored_reader_lr(staged)
         _need((staged.port is None) == (saved["port"] is None), "missing actual return carrier")
         if staged.shared:
             staged.port.load_episode_state(saved["port"])

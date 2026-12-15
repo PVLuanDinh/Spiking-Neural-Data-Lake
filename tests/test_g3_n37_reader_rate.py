@@ -81,7 +81,7 @@ def test_a_factory_already_carrying_trace_is_still_stamped():
         try:
             _, _, actor = _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, 0.37))
         finally:
-            del brain.bind_part_d_reader
+            brain.__dict__.pop("bind_part_d_reader", None)
         assert actor.factory["reader_lr"] == 0.37 and _rates(actor) == {0.37}
 
 
@@ -100,7 +100,7 @@ def test_a_caller_reader_lr_differing_from_the_harness_rate_refuses():
             with pytest.raises(PosedRefused, match="READER_LR_SOURCE"):
                 _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, 0.2))
         finally:
-            del brain.bind_part_d_reader
+            brain.__dict__.pop("bind_part_d_reader", None)
 
 
 def test_a_caller_reader_lr_equal_to_the_harness_rate_passes():
@@ -110,7 +110,7 @@ def test_a_caller_reader_lr_equal_to_the_harness_rate_passes():
         try:
             _, _, actor = _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, 0.37))
         finally:
-            del brain.bind_part_d_reader
+            brain.__dict__.pop("bind_part_d_reader", None)
         assert _rates(actor) == {0.37}
 
 
@@ -121,7 +121,7 @@ def test_a_reader_lr_without_a_harness_rate_refuses():
             with pytest.raises(PosedRefused, match="READER_LR_SOURCE"):
                 _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, 0.37))
         finally:
-            del brain.bind_part_d_reader
+            brain.__dict__.pop("bind_part_d_reader", None)
 
 
 @pytest.mark.parametrize("bad", [0.0, -0.1, math.inf, math.nan, "0.37"])
