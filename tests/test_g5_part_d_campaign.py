@@ -430,6 +430,7 @@ def _bound(monkeypatch):
 
 
 def test_amd5_pauses_every_dev_run_that_spends_a_dev_seed(monkeypatch):
+    _unspend_dev(monkeypatch)
     binding = _bound(monkeypatch)
     monkeypatch.setattr(cp, "DEV_PAUSE", "AMD-5 planted pause")
     with pytest.raises(cp.CampaignRefused, match="AMD-5"):
@@ -438,6 +439,7 @@ def test_amd5_pauses_every_dev_run_that_spends_a_dev_seed(monkeypatch):
 
 
 def test_amd6_lifts_the_dev_pause_keeps_the_hold_and_binds_the_es1_reader(monkeypatch):
+    _unspend_dev(monkeypatch)
     assert cp.DEV_PAUSE is None and cp.READOUT_HOLD is not None
     assert "readout/event_code.py" in cp.BOUND_SOURCES
     # the pause is gone, but a dev run still needs the lead's go and a matching binding
@@ -463,6 +465,7 @@ def test_amd6_preflight_refuses_a_record_whose_reader_map_is_not_amd6s():
 
 
 def test_a_dev_block_is_refused_until_the_board_claim_is_recorded(monkeypatch):
+    _unspend_dev(monkeypatch)
     binding = _bound(monkeypatch)
     assert cp.DEV_BOARD_CLAIM["line"] == 46  # the claim this build records
     monkeypatch.setattr(cp, "DEV_BOARD_CLAIM", None)
@@ -494,6 +497,7 @@ def test_a_dev_seed_never_reaches_a_registered_verdict():
 
 
 def test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched(decoy, monkeypatch):
+    _unspend_dev(monkeypatch)
     live, out = decoy
     _bound(monkeypatch)
     monkeypatch.setattr(cp, "DEV_BOARD_CLAIM", {"date": "2026-12-05", "revision": "test"})
@@ -573,3 +577,32 @@ def test_amd610_admission_call_reads_the_win32_pin_on_win32(monkeypatch):
     assert cp.pool_pin_ok() is True and cp.pin_diff() == {}
     monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(cp.SOURCE_BINDING["pool_pin"]))
     assert cp.pool_pin_ok() is False and set(cp.pin_diff()) == {"11515"}
+
+
+def _unspend_dev(monkeypatch):
+    # the dev block ran on 2026-12-15 (EXPOSED/SPENT):
+    # pre-run admission tests read the ledger as it stood
+    dev = set(cp.D1_DEV_SEEDS)
+    monkeypatch.setattr(cp, "EXPOSED", tuple(s for s in cp.EXPOSED if s not in dev))
+    monkeypatch.setattr(cp, "SPENT", tuple(s for s in cp.SPENT if s not in dev))
+
+
+def test_the_2026_12_15_dev_run_exposed_its_cohort_and_the_reserve_is_spent_unseen():
+    assert set(cp.D1_DEV) <= set(cp.EXPOSED) and set(cp.D1_DEV_RESERVE) <= set(cp.SPENT)
+    with pytest.raises(cp.CampaignRefused):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True)
+
+
+def test_main_ends_a_dev_run_on_its_records_without_a_result_record(monkeypatch, tmp_path):
+    # the PC dev run raised CampaignRefused in result_text after recording (exit 1)
+    import contextlib
+
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(cp, "admit", lambda *a, **k: "dev")
+    monkeypatch.setattr(cp, "run_campaign", lambda *a, **k: {"dev_diagnostic": True})
+    monkeypatch.setattr(home, "throwaway_home", lambda parent=None: contextlib.nullcontext())
+    out = str(tmp_path / "d.json")
+    argv = ["--seeds", "11510", "11517", "--reserve", "11518", "11525", "--out", out, "--lead-go"]
+    assert cp.main(argv) == 0
+    assert not (tmp_path / "d.json.result.md").exists()

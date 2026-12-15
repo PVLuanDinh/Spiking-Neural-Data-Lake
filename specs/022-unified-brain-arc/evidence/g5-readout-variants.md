@@ -2952,3 +2952,31 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
   `pool_pin_ok(binding)` branch with no `env` reads the linux pin; `run_campaign` never takes it.
 - Unchanged: every bound source hash (AMD-6.8), the linux pin, READOUT_HOLD, the dev block 11510-11517 and its
   reserve 11518-11525.
+
+### D1 DEV READ 2026-12-15 (AMD-4 dev diagnostic; no claim, no verdict, no hypothesis decided)
+
+- **Run.** On the PC at PR 25 81c4e342 (AMD-6.10), env `win32|numpy2.5.5`, pin key `pool_pin_win32`; the admission pin
+  check passed on all 32 seeds (HEAVY-RUN.lock 09:21-09:25 CST, as the coordinator relayed). Cohort 11510-11517 accepted, no
+  replacement, no reserve seed drawn; controls ran first. Evidence: `g5-d1-dev-1215/` (g5-d1-dev.json sha256
+  0054e1f15e0aa7a757c2ba9c50f10afbfcf28158d0f190db32845cb8d2304b96, log g5-d1-dev.log.txt).
+- **Instrument fault, after recording.** `main()` called `result_text` on the dev verdict, which refuses by design (a
+  dev run has no result record). The run exited 1 with an empty `.result.md`. The records were already written
+  and fsynced, so nothing is lost. Fixed here: `main()` ends a dev run on its records (exit 0) with a test.
+- **Ledger.** `EXPOSED` = 11510-11517 (the record's `exposed_on_use`). The reserve 11518-11525 was never drawn or seen.
+  It is entered in `SPENT` because the board marks the whole block spent. Never admitted again.
+- **Per-cell table, as logged (mean held-out accuracy, solved of 8).**
+  - S0C0: every pool arm and EXPANSION_H 8/8; reset and neuter variants of RSTDP_D 8/8; shuffles and NOTUNE/PRODNEUTER
+    0/8.
+  - S0C1: RSTDP_D 8/8 (and at neuter_carry, neuter_reset, reset); RSTDP_BRAIN 7/8; RSTDP_BYPASS 4/8; DELTA 8/8, SOM 8/8,
+    PC 3/8 (PC_CTRL 6/8); EXPANSION_H 2/8; controls 0/8.
+  - S1C0 and S1C1: RSTDP_D, RSTDP_BRAIN and neuter_carry 8/8; RSTDP_D@neuter_reset and @reset 0/8 (0.5); EXPANSION_H
+    0/8; RSTDP_BYPASS 8/8 (S1C0) and 4/8 (S1C1).
+  - AII (detached capacity diagnostic): RSTDP_D 7/8 at every variant; RSTDP_BRAIN 7/8; BYPASS 4/8; EXPANSION_H 8/8;
+    RSTDP_D_SHUF 1/8.
+  - Scalar f_material min 0.800-1.000; label shift f min 0.400-0.450.
+- **How to read it.** These are dev rows. They decide nothing and seed no hypothesis by themselves. Under AMD-6 the
+  pool label arms read through E.S1 and EXPANSION_H through R, so pool-vs-EXPANSION_H contrasts cross readers and are
+  reported, not credited. Under AMD-6.10 these win32 rows are not bit-comparable to any cloud run. 11515 is included.
+  READOUT_HOLD stays; nothing here lifts it or re-binds anything.
+- **Next, by AMD-6:** the re-bind + READOUT_HOLD-lifting amendment, which must also bind the owed one-environment
+  check (AMD-6.10) and change read_d1's PD-R2 S0C1 leg; it gets its own two reads.

@@ -67,13 +67,19 @@ DEV_BOARD_CLAIM = {
 }
 #: AMD-4 review fold: dev seeds a dev run has used (accepted or drawn from the reserve), entered by a dated
 #: commit after the run from the record's "exposed_on_use"; never admitted again
-EXPOSED = ()
+EXPOSED = (
+    # D1 dev at 81c4e342 on the PC (win32|numpy2.5.5), 2026-12-15 ~15:2xZ: record g5-d1-dev-1215/g5-d1-dev.json
+    # (sha256 0054e1f1...), exposed_on_use = the cohort; no reserve seed was drawn
+    *range(11510, 11518),
+)
 #: A1's ledger: spent or exposed blocks are never a cohort or a reserve again
 SPENT = (
     *range(11400, 11408),  # D1 dev, exposed (notes (b)/(d))
     *range(11456, 11464),  # PD-P1 attempt 1
     *range(11472, 11480),  # PD-P1 attempt 2, post-data
     *range(11500, 11508),  # clean PD-P1
+    # D1 dev reserve: never drawn, never seen; the board marks it spent with the dev block
+    *range(11518, 11526),
 )
 #: arms read beside, never as a bar
 REPORTED = ("EXPANSION_H_TEXTS", "RSTDP_D_SHUF", "RSTDP_BRAIN_LABELSHUF")
@@ -1028,6 +1034,11 @@ def main(argv=None):
     parent = argv[argv.index("--home-parent") + 1] if "--home-parent" in argv else None
     with home.throwaway_home(parent=parent):
         v = run_campaign(cohort, reserve, out, epochs=epochs, lead_go="--lead-go" in argv)
+    if v.get("dev_diagnostic"):
+        # the 2026-12-15 PC dev run raised here after recording (exit 1, empty .result.md): a dev run has no
+        # result record, so it ends on its records alone
+        print(f"D1 dev diagnostic recorded in {out}; no verdict, no result record (AMD-4)")
+        return 0
     with open(out + ".result.md", "w") as f:
         f.write(result_text(out, v))
     print(f"D1 verdict: {v}  (result record {out}.result.md)")
