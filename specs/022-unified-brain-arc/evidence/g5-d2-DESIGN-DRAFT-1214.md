@@ -1080,6 +1080,53 @@ The amendment text appended to the frozen plan will be 7m with these folds.
 PD-R4 stays at cq.and's 16 cells; the nulls get their own 16-cell pool, which gates only "answer-specific". (3) The
 reserve rule stands, now that NOT READ is Q-independent.
 
+## 7o. Candidate pre-data amendment: a control task that CAN learn (2026-12-15, draft r0; research finding via the coordinator)
+
+**Why.** The signed D2-CQ result discloses that every cq.null Q answered one constant label and never learned. So
+"answer-specific" means only that a Q taught non-AND labels did not produce AND. A research lookup (Hewitt and Liang
+2019, "control tasks"; read as an abstract) suggests a control arm that CAN learn: give each input type a fixed random
+label, which is memorisable but has no structure, and report selectivity = real-task accuracy minus control accuracy.
+This is a candidate for a NEW block. It changes nothing in the signed D2-CQ result.
+
+**What "input type" means for Q.** Q sees no text (Q_W_IN 0). Its only inputs are its parts' delivered answers, so
+its input types are the CELLS (GG, GR, RG; RR is never taught). cq.null deals labels per PAIR, balanced within each
+cell, so cell and label share no information and no reader of delivered answers can learn it (that is its job as a
+null). A Hewitt-Liang control deals labels per TYPE: one fixed label per cell, which is memorisable.
+
+**Options.**
+- **(A) Random cell map, "cq.ctl".** One `random.Random(f"g2.cq.ctl:{seed}")` draw of a GOAL/GREET label per cell (GG,
+  GR, RG), redrawn while the map equals AND's or is constant. Selectivity_s = acc(cq.and) - acc(cq.ctl) per seed.
+  - Problem: Q has one born unit with its role PLANTED NOT_AND (out on GREET). It can only express maps where "unit
+    fires" means GREET and "silent" means the reader prior. Most random maps are outside that class, so low control
+    accuracy would measure Q's tiny capacity, not specificity. Hewitt-Liang's point concerns high-capacity probes; for a
+    fixed one-unit probe, selectivity is mostly decided before the data.
+- **(B) Learnable-alternative maps (recommended).** Use the cell maps that Q's class CAN express, other than AND:
+  "cq.projx" (label = ii.xor's label: GG and GR GOAL, RG GREET) and "cq.projt" (label = ii.twin's label). They are
+  memorisable by the same mechanism (one part's net dw alone crosses threshold) and structurally different from AND. A
+  MET on cq.and plus MET-equivalent learning on each projection shows that Q learns WHAT IT IS TAUGHT over its parts'
+  answers, rather than defaulting to AND, which is the claim a learning null should test. Report selectivity as the
+  per-seed contrast: on each arm's own taught labels, INTACT acc (should be 1.0 for each); cross-read, the cq.and-taught
+  Q answering projx's labels (should be at most 0.75).
+- **(C) Do nothing.** Keep the narrow "answer-specific" wording as signed.
+
+**What (B) needs, pre-data.**
+- G2/G10 problem code: `cq.projx` and `cq.projt` as compose problems over the same parts, same pairs, same split and same
+  teach/future streams; labels from one part's label. G2 owns `taught_problems.py`.
+- Arms per seed: cq.and (already spent seeds are not reused), cq.projx and cq.projt, each on its own Brain at the 7l pin.
+  The planted NOT_AND role fits both projections (a projection is also GOAL only where the unit stays silent).
+  A pre-data check that each projection is reachable is a constructed red: weights set by hand give 8/8. If either is
+  not reachable at the pin, it is dropped by a dated line before any seed.
+- Rule (proposed): CONTROL-MET iff, on all 8 READ seeds, each projection arm's INTACT equals its own labels and
+  differs from the cq.and arm's INTACT on at least one pair. Selectivity is reported, not barred.
+- Seeds: a fresh block inside G3's SEED_BLOCK (the board claims it); the reserve and screen rules as in D2-CQ (the
+  screen recomputed for each problem's labels). D2-PC' is not re-run (the instrument is unchanged), unless the readers
+  ask.
+- Cost: about 3 x 4 min per seed, so about 1.5 h for 8 seeds, in the cloud with the thread held open.
+
+**Questions for the readers.** (1) A, B or C? (2) If B, is "each arm learns its own labels and differs from cq.and"
+the right bar, or should selectivity carry a threshold? (3) Should the projection arms run on the same seeds as a new
+block only, or also re-read on 9528-9536 (spent; would need a dated exposure line)?
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
