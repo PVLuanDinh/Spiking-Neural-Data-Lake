@@ -98,3 +98,32 @@ excluded from the confirmation (sec 4).
   read, or should it be a held read (answers or drives) moving?
 - Q4 Does v2 change anything G10 must pre-register (the zero arm beside every figure; drive_only counters; the
   label "feed columns by join_law_ordinal.v2, kappa 8 from pool THR and w")?
+
+## 7. r1: HELD (lenses A and B, 2026-12-15; A DO NOT BUILD r0, B BUILD WITH CONDITIONS for the law, DO NOT RUN sec 4)
+
+- **The premise is fixture-scoped (B, probe).** v1 already moves the unsolved reader's features on c1d -> ii.twin and
+  ii.twin -> c1d (seeds 9001 and 9002, which the probe used; they must be left out of any block). So sec 1's "v1 is null"
+  holds for ii.xor -> ii.twin at BRAIN_SEED only, and sec 4's PASS clause "v1 stays equal to zero" would fail by
+  construction. The F5 record carries the dated correction (sec 7.1).
+- **kappa is a post-hoc pick from a menu (A).** Pool-derived rules span 0.8, the steady-state membrane
+  2THR(1-lambda)/w, up to 8. 2THR/w was chosen knowing x10 moved the seen fixture. Any gain must say so, and its
+  claim must rest on held-out confirmation, not on the derivation.
+- **The fixtures are not held out (A, B).**
+  - The posed path accepts only ii.xor, ii.twin and c1d (growth_loop CANONICAL_PROBLEMS), so the i.* pairs cannot
+    be built.
+  - i.S0C0, i.S1C0 and ii.twin are in g10_stage0 KEEP; c1d is G10-alpha's Q.
+- **Folds owed by any r2 (if a gain is still wanted):**
+  - per-seed brains (the factory seed is the brain seed);
+  - planting declared;
+  - a zero-births seed counted as a refusal;
+  - per-arm end-to-end growth, or a narrowed "v2 columns on fixed births" claim;
+  - phi reported per seed;
+  - overshoot reports (lines changed, changed answers);
+  - V8 sequential admits against the original solve record;
+  - V9 the grower's own held_out under its own v2 columns;
+  - a PURE_LIF spec check (FEED_LAW_GAIN otherwise);
+  - per-name law key sets;
+  - max_line_drive in a session-only report (the admit row's key set is exact).
+- **Next (recommended, not yet asked of the lenses):** a pre-registered v1 REACH read on the legal fixtures before
+  any gain. Count lines differing vs the zero arm, held answers moved, and phi per seed, with the zero arm beside
+  each figure, on fresh brain seeds the coordinator claims. A gain is designed only if reach at v1 proves rare.
