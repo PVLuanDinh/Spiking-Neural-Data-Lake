@@ -697,3 +697,66 @@ def test_composite_dev_opens_the_composite_before_the_first_part_and_voids_a_mis
 
     monkeypatch.setattr(d2, "_open_composite", mismatch)
     assert "COMPOSITE_BUDGET_MISMATCH" in d2.composite_dev(9901, reader_code=d2.D2_READER)["void"]
+
+
+def _cq_rec():
+    G, R = "GOAL", "GREET"
+    delivered = [
+        (G, G),
+        (G, G),
+        (G, G),
+        (G, G),
+        (G, R),
+        (G, R),
+        (R, G),
+        (R, G),
+    ]  # 4 GG + 2 GR + 2 RG
+    labels = [d2.cq_and(*d) for d in delivered]
+    shifted = [d2.cq_and(*d) for d in d2.cq_tshuf_delivery(delivered)]
+    return {
+        "labels": labels,
+        "delivered": delivered,
+        "answers": {"INTACT": labels, "NEUTER": [R] * 8, "RESET": [G] * 8, "TSHUF": shifted},
+        "role": "AND",
+        "dw": dict.fromkeys(d2.Q_PARTS, 0.2),
+        "parts_exact": True,
+        "preconditions": {"weights_moved": True, "tshuf_material": True},
+    }
+
+
+def test_cq_and_rule_met_and_each_failure():
+    assert d2.cq_seed_met(_cq_rec()) == ("MET", [])
+    r = _cq_rec()
+    r["answers"]["TSHUF"] = list(r["labels"])  # a count/prior Q does not follow the shift
+    assert d2.cq_seed_met(r)[0] == "NOT MET" and "tshuf_follows_shift" in d2.cq_seed_met(r)[1]
+    r = _cq_rec()
+    r["dw"]["ii.twin"] = -0.1  # an AND unit must vote GOAL on both parts
+    assert d2.cq_seed_met(r) == ("NOT MET", ["sign_by_role"])
+    r = _cq_rec()
+    r["role"], r["dw"] = "NOT_AND", dict.fromkeys(d2.Q_PARTS, -0.2)
+    assert d2.cq_seed_met(r) == ("MET", [])
+
+
+def test_cq_and_rule_not_read_cases():
+    for key, val in (("parts_exact", False), ("role", None), ("preconditions", {})):
+        r = _cq_rec()
+        r[key] = val
+        assert d2.cq_seed_met(r)[0] == "NOT READ"
+    r = _cq_rec()
+    r["delivered"] = [("GOAL", "GOAL")] * 8  # every shift leaves the labels unchanged
+    r["labels"] = ["GOAL"] * 8
+    assert d2.cq_seed_met(r)[0] == "NOT READ"
+    with pytest.raises(d2.D2Refused):
+        d2.cq_tshuf_delivery([])
+
+
+def test_cq_tshuf_shifts_distinct_pairs_by_four():
+    assert d2.cq_tshuf_delivery(list(range(8))) == [4, 5, 6, 7, 0, 1, 2, 3]
+
+
+def test_cq_null_signatures():
+    r = _cq_rec()
+    assert d2.cq_null_signatures(r) == ["and_pattern", "role_sign"]
+    r["answers"]["INTACT"] = ["GOAL", "GREET"] * 4
+    r["role"] = None
+    assert d2.cq_null_signatures(r) == []

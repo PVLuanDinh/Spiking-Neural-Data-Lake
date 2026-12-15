@@ -689,7 +689,8 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
     ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
     units = tuple(
-        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
+        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+        for i in range(n_units)
     )
     admission = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
@@ -1244,6 +1245,82 @@ def _bind_planted_q(brain, seed, *, out=PC_OUT, w=PC_W):
     brain.bind_part_d_reader(factory)
     _no_fault(brain, seed, "bind planted Q")
     return brain._g9_actors[D2_PROBLEM]
+
+
+# ---- counted D2 on cq.and (G10 design r2, PR 92 ddb04a37; pure rules, the driver binds them) ----------
+CQ_GOAL, CQ_GREET = "GOAL", "GREET"
+CQ_SHIFT = 4  # TSHUF over the 8 DISTINCT pairs in read order, by 4, the same pairing on every pass (r2 item 2)
+CQ_ROLES = {
+    "AND": 1,
+    "NOT_AND": -1,
+}  # role-signed direction of w[part:GOAL] - w[part:GREET] (r2 item 3)
+
+
+def cq_and(a_xor, a_twin):
+    """cq.and's function of the delivered (or true) part answers: GOAL iff both are GOAL."""
+    return CQ_GOAL if a_xor == CQ_GOAL and a_twin == CQ_GOAL else CQ_GREET
+
+
+def cq_tshuf_delivery(delivered, shift=CQ_SHIFT):
+    """-> the answer-shuffled delivery over the distinct pairs in read order: pair j receives pair
+    (j + shift) % n's delivered answers. Refuses an empty list."""
+    n = len(delivered)
+    if not n:
+        raise D2Refused("TSHUF over no pairs")
+    return [delivered[(j + shift) % n] for j in range(n)]
+
+
+def cq_seed_met(rec):
+    """One cq.and seed under MET r2 (7k r1 + G10 r1 items 2, 5 and r2 items 2-3) -> (verdict, reasons).
+    `rec`: "labels" (true cq.and label per distinct pair, read order), "delivered" ((xor, twin) answers
+    per pair as delivered at Q's read), "answers" {arm: [answer per pair]} for INTACT, NEUTER, RESET,
+    TSHUF, "role" (Q unit's recorded out role or None), "dw" {part: w[part:GOAL] - w[part:GREET]},
+    "parts_exact" (each part's cold held read equals its label on every item, before teach and at read),
+    and "preconditions" (the 7k per-seed preconditions, all True). Verdicts: NOT READ (a precondition
+    failed, no role, or the shift leaves the label pattern unchanged), MET, NOT MET."""
+    why = []
+    if not rec.get("parts_exact"):
+        why.append("parts not exact on every item")
+    if not all(rec.get("preconditions", {}).values()) or not rec.get("preconditions"):
+        why.append("a 7k precondition failed")
+    if rec.get("role") not in CQ_ROLES:
+        why.append("Q's unit took no role")
+    labels, delivered, ans = rec["labels"], rec["delivered"], rec["answers"]
+    shifted = cq_tshuf_delivery(delivered)
+    tshuf_truth = [cq_and(*d) for d in shifted]
+    if tshuf_truth == list(labels):
+        why.append("the shifted delivery's AND equals the true labels on every pair")
+    if why:
+        return "NOT READ", why
+    intact = ans["INTACT"]
+    clauses = {
+        "intact_is_truth": list(intact) == list(labels),
+        "tshuf_follows_shift": list(ans["TSHUF"]) == tshuf_truth,
+        "intact_ne_neuter": list(intact) != list(ans["NEUTER"]),
+        "intact_ne_reset": list(intact) != list(ans["RESET"]),
+        "intact_ne_tshuf": list(intact) != list(ans["TSHUF"]),
+        "sign_by_role": all(
+            (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == CQ_ROLES[rec["role"]] for p in Q_PARTS
+        ),
+    }
+    failed = [k for k, ok in clauses.items() if not ok]
+    return ("MET" if not failed else "NOT MET"), failed
+
+
+def cq_null_signatures(rec):
+    """cq.null judged on mechanism (r2 item 4) -> the delivery/count signatures its Q shows: "and_pattern"
+    (its answers equal cq_and of the delivered cell on every teach pair) and "role_sign" (the role-
+    consistent weight sign on both parts). Answer-specific is claimed only if cq.and is MET and this is
+    empty; a null Q with no role cannot show role_sign."""
+    out = []
+    if list(rec["answers"]["INTACT"]) == [cq_and(*d) for d in rec["delivered"]]:
+        out.append("and_pattern")
+    role = rec.get("role")
+    if role in CQ_ROLES and all(
+        (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == CQ_ROLES[role] for p in Q_PARTS
+    ):
+        out.append("role_sign")
+    return out
 
 
 def pc_met_rule(rec):
