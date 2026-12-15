@@ -396,7 +396,7 @@ def test_sleep_id_census_every_reader_is_named():
     src = pathlib.Path(__file__).resolve().parents[1] / "src"
     pat = re.compile(r"_sleep_n\b|_sleep_id\(|percept-sleep-")
     hits = sorted(
-        str(f.relative_to(src)) for f in src.rglob("*.py") if pat.search(f.read_text("utf-8"))
+        f.relative_to(src).as_posix() for f in src.rglob("*.py") if pat.search(f.read_text("utf-8"))
     )
     assert hits == [
         "snn_data_lake/engine/brain.py",  # telemetry "sleeps" (/api/state), report only
