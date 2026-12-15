@@ -2485,3 +2485,64 @@ are judged on the served id only. The receipts carry `multi_problem_port` and `j
      - the port flag's expiry (2026-12-31), re-dated to Luan's answer;
      - the "first Brain use" ruling, owed before the first real sitting;
      - the Brain's own refusal of a live port.
+
+## 29. Dated amendment N40 (2026-12-15, r0 DRAFT, PRE-DATA, for lens A and lens B): the G10 TRAIN pose for `cap4d`
+
+Owed by N39.0 (A9) and N39.6a item 3(a). Code read at PR 103 5d69d6f80 (G3 PR 102 995ff8849 merged). Nothing is
+built or run under this text. No value was chosen by looking at an outcome. UNCERTIFIED.
+
+**N40.0 Scope.**
+- The TRAIN pose is one function, `g10_engine_binder.train_pose(run_admission)`. It returns the
+  `pose(brain, problem, seed)` that `engine_generation.TaughtPose` calls when a generation teaches its TRAIN
+  ids on the carried home (engine_generation.py:666-682). That `pose` returns `Grower.pose_taught`'s
+  keywords.
+- It applies to every `cap4d` TRAIN id of every arm, sham and control, under N37.6's equal pins.
+- TRAIN runs in the driver's own process on the arm's carried home, never in a sealed examinee. So K (N37.2) may
+  be held by the pose's closure: it reaches no argv, receipt or row (R10 applies unchanged).
+
+**N40.1 Values.**
+1. **The same as N39.1.** The following are taken unchanged, each with its N39.1 source:
+   - item 1: reader rule `label_margin_v1` plus band `ratchet_v1`, w_max = `canonical_out_w_max`;
+   - item 4: BATCH9, k 8; projection table sized the way `pose_taught` sizes it; return rows weight 0.0;
+   - item 5: labels `_IXN_INTENTS`; factory seed = the boot seed, in the G10 run block (B2), passed with
+     `allowed_block = G10_RUN_BLOCK`;
+   - item 6: the fresh-actor fields (RSTDP_D, born, `units []`, w_feed, t_post_g 15.0, signs +1);
+   - item 7: site, centre and density.
+
+   `m_r` = `pose_m_r(brain, labels, seed)`. Under N39.6 (i), the rate it is stamped at is the one rate of
+   the run seed, equal to every sitting's. A re-pose after a restart takes the factory as restored
+   (`brain._g9_actors[pid].factory`, deep-copied) and is otherwise identical.
+2. **`teach_cap` = `teach_cap_for(pid, seed)`. CHOICE**, for the same reason as N39.1 item 2: the door's maximum
+   for a non-served bind is 400 epochs x the problem's items (posed_problem.py:1463).
+3. **`teach_schedule` = `problem.teach_epochs(seed, 400)` frozen as tuples. CHOICE.** Its length equals
+   TEACH_CAP_V1, so the schedule and the door cap end together. The tick budget B (section 2) and the loop's own
+   stop end TRAIN earlier in practice. `epochs` = 1 per attempt; `diagnosis` False (gate 10).
+4. **Admission seed = `admission_seed(K, pid, claim)` (N37.2 and N39.4 item 1), with the run seed's
+   `RunAdmission`.**
+   - It is the same formula and the same board claim as the served sittings.
+   - TRAIN and served ids differ, so their seeds differ except by collision. N37.2 allows collisions.
+   - `make_admission(..., per_problem_ledger = brain.grower.ledger)` (B4).
+
+**N40.2 Units first on a port home (N39.6 (ii), N39.6a 3(a)).** A TRAIN pose binds unit-less, and B3's F8 lets
+a unit-less actor join only a population that already has a learned half.
+- So on a port-on arm home the FIRST TRAIN bind founds the population.
+- No later bind, TRAIN or served, may happen until the founder's growth has given the population a learned
+  half.
+- Generation 0 poses its TRAIN ids in their seeded order, one at a time.
+- If a later bind is refused for want of a learned half, the run seed is a SEED VOID (protocol failure,
+  N39.4 item 4), never a result.
+
+**N40.3 Blocker B5 (G3 code fact owed).** Does the founder's first admitted batch install the population's
+learned half, so that a later unit-less bind joins?
+- G3's r3 record says "after a unit-less founder a later TRAIN bind is refused".
+- If that holds even after the founder has admitted units, TRAIN growth under the port carries nothing between
+  TRAIN ids, and the `cap4d` stream stays BLOCKED (N36.2) until G3 builds a fix with A and B.
+- Red owed with B5: on a port home, founder TRAIN admits a batch, then a second TRAIN id binds unit-less and
+  reads the founder's units.
+
+**N40.4 Reds owed (before `T6B_SHOWN`).**
+- T1: a golden on the TRAIN pose dict (every value above), both on the first pose and on a re-pose.
+- T2: no TRAIN pose holds K in any row, argv, receipt or ledger row.
+- T3: a TRAIN pose with another rate than the sittings' refuses at the join (N39.6 (i)).
+- T4: the B5 red above.
+- T5: the read-level carry red (N37.8; N39.6a 3(b)) on a REAL TRAIN pose, not fixture units.
