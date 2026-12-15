@@ -1,0 +1,259 @@
+"""G3 O4 (gate10-amendment-DESIGN-1215.md O4, A+B joint; build design o4-scoped-train-DESIGN-1215.md
+r0, A+B BUILD WITH CONDITIONS): a TRAIN pose on a multi-problem port Brain declares a scope
+{"train": [...], "served": [...]}; every birth is stamped with the owner plus the declared ids still
+unsolved; the door validates a new birth's scope (typed, owner in it, no solved member); the
+grower's backstop skips a held id the unit's scope excludes; a served join is refused when a scoped
+unit excludes the served id. Gate 10 is unamended: solved ids are unexposed by structure
+(scoped_feed).
+PLANTED, disclosed: taught_problems.solved -> True and BETA = 4 (test_posed_trial_grower's
+`planted`). Reds' intents, committed before the build; throwaway homes; nothing measured."""
+
+import contextlib
+import gc
+import re
+
+import pytest
+from test_one_grower_t6b import BRAIN_SEED
+from test_posed_trial_grower import _args, planted  # noqa: F401
+
+from snn_data_lake.growth.grower import BACKSTOP_KIND, Held
+from snn_data_lake.readout.posed_problem import PosedRefused
+
+SCOPE_TWIN = {"train": ["ii.twin"], "served": []}
+
+
+@contextlib.contextmanager
+def _port(port=True):
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home() as d:
+        brain = make_brain(seed=BRAIN_SEED, persist=True, multi_problem_port=port)
+        try:
+            assert brain._r2_fault is None
+            yield brain, d
+        finally:
+            if not getattr(brain, "_r2_draft_closed", False):
+                brain.close()
+            del brain
+            gc.collect()
+
+
+def _loud(kw):
+    """Non-zero feed columns (pytest-only today, F5) so a scoped unit's read is not vacuous."""
+    kw["projections"] = {k: {**v, "feed": [0.05] * 256} for k, v in kw["projections"].items()}
+    return kw
+
+
+def _xor_solved(brain):
+    g = brain.grower
+    problem, kw = _args(brain, "ii.xor")
+    adapter = g.pose_taught(brain, problem, **kw).learner
+    assert g.run("ii.xor").state == "SOLVED"
+    h = adapter.as_held()
+    return g, {"held": {"ii.xor": Held(h.read, h.texts, True)}, "report": lambda: {"n": 1}}
+
+
+def _births(brain, pid):
+    return [r for r in brain.grower.ledger.units() if r["problem_id"] == pid]
+
+
+# ---- R-O4-1: bind refusals -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "scope,match",
+    [
+        ({"train": ["ii.xor"], "served": []}, "owner"),
+        ({"train": ["ii.twin"]}, "served"),
+        ({"train": "ii.twin", "served": []}, "malformed"),
+        ({"train": ["ii.twin", "ii.twin"], "served": []}, "malformed"),
+        ({"train": ["ii.twin"], "served": [], "x": 1}, "malformed"),
+    ],
+)
+def test_r_o4_1_a_malformed_or_ownerless_scope_is_refused_at_bind(planted, scope, match):  # noqa: F811
+    with _port() as (brain, _):
+        problem, kw = _args(brain, "ii.twin")
+        with pytest.raises(ValueError, match=f"O4_SCOPE_REFUSED.*{match}"):
+            brain.grower.pose_taught(brain, problem, **kw, scope=scope)
+        assert "ii.twin" not in brain._g9_actors
+
+
+def test_r_o4_1_a_scope_off_the_port_is_refused(planted):  # noqa: F811
+    with _port(port=False) as (brain, _):
+        problem, kw = _args(brain, "ii.twin")
+        with pytest.raises(ValueError, match="O4_SCOPE_REFUSED.*port"):
+            brain.grower.pose_taught(brain, problem, **kw, scope=SCOPE_TWIN)
+
+
+def test_r_o4_1_a_declared_solved_id_is_refused_at_bind(planted):  # noqa: F811
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        with pytest.raises(ValueError, match="O4_SCOPE_REFUSED.*solved"):
+            g.pose_taught(
+                brain, problem, **kw, **held, scope={"train": ["ii.twin", "ii.xor"], "served": []}
+            )
+
+
+def test_r_o4_1_the_scope_is_in_the_binding_config_and_absent_scope_is_byte_identical(planted):  # noqa: F811
+    import json
+
+    with _port() as (brain, _):
+        problem, kw = _args(brain, "ii.twin")
+        adapter = brain.grower.pose_taught(brain, problem, **kw, scope=SCOPE_TWIN).learner
+        cfg = json.loads(adapter._engine_binding["config"])
+        assert cfg["scope"] == SCOPE_TWIN
+    with _port() as (brain, _):
+        problem, kw = _args(brain, "ii.twin")
+        adapter = brain.grower.pose_taught(brain, problem, **kw).learner
+        assert "scope" not in json.loads(adapter._engine_binding["config"])
+        assert adapter.birth_extra(()) is None
+
+
+# ---- R-O4-2/4/5: stamp, P4b through the real grower path, scope-aware backstop -------------------
+
+
+def test_r_o4_4_a_scoped_twin_grows_beside_solved_xor_and_xor_is_untouched(planted):  # noqa: F811
+    """The same pose unscoped is refused (GATE10 or the backstop: test below); scoped away from the
+    solved ii.xor it is admitted, no backstop row names ii.xor, every birth carries scope
+    ['ii.twin'], and ii.xor's held_out.v1 record and held items are byte-unchanged."""
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        rec, items = brain.held_output_record("ii.xor"), brain._g9_actors["ii.xor"].reader.solved
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        g.run("ii.twin")
+        births = _births(brain, "ii.twin")
+        assert births and all(r["scope"] == ["ii.twin"] for r in births)
+        assert not [e for e in g.ledger.events() if e.get("kind") == BACKSTOP_KIND]
+        assert brain.held_output_record("ii.xor") == rec
+        assert brain._g9_actors["ii.xor"].reader.solved == items
+        assert g._held["ii.twin"]["backstop_scope_skips"] > 0
+
+
+def test_r_o4_6_carry_is_non_vacuous_to_a_declared_unsolved_id_and_zero_to_the_solved_one(
+    planted,  # noqa: F811
+):
+    """c1d grows with scope [c1d, ii.twin]; ii.twin (bound, unsolved) takes a NON-ZERO column from
+    c1d's units, ii.xor (solved) takes zero (scoped_feed), on non-zero projection columns
+    (pytest-only today, F5)."""
+    from snn_data_lake.readout.posed_problem import scoped_feed
+
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **kw, **held)  # bound, not run: unsolved
+        problem, kw = _args(brain, "c1d")
+        scope = {"train": ["c1d", "ii.twin"], "served": []}
+        g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope)
+        g.run("c1d")
+        births = {r["unit_id"] for r in _births(brain, "c1d")}
+        assert births and all(r["scope"] == ["c1d", "ii.twin"] for r in _births(brain, "c1d"))
+        pop = brain._g9_population
+        cols = [j for j, u in enumerate(pop.units) if u.unit_id in births]
+        scopes = pop.unit_scopes()
+        twin = scoped_feed(pop.feed, scopes, "ii.twin")
+        xor = scoped_feed(pop.feed, scopes, "ii.xor")
+        assert any(row[j] for row in twin for j in cols)
+        assert not any(row[j] for row in xor for j in cols)
+
+
+def test_r_o4_4_the_same_pose_unscoped_is_refused(planted):  # noqa: F811
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **_loud(kw), **held)
+        with pytest.raises(Exception, match="GATE10_HELD_SILENCE|backstop"):
+            g.run("ii.twin")
+            raise AssertionError("ran")
+
+
+def test_r_o4_5_the_backstop_skip_reads_the_units_scope_not_a_blanket_off(planted, monkeypatch):  # noqa: F811
+    """A planted scope CONTAINING the solved id keeps the backstop live (a skip-all mutant dies)."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    real = gl.CanonicalGrowthAdapter.birth_extra
+    monkeypatch.setattr(
+        gl.CanonicalGrowthAdapter,
+        "birth_extra",
+        lambda self, units: {
+            u: {"scope": sorted({*r["scope"], "ii.xor"})} for u, r in real(self, units).items()
+        },
+    )
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        with pytest.raises(Exception, match="backstop|O4_SCOPE_NAMES_SOLVED"):
+            g.run("ii.twin")
+            raise AssertionError("ran")
+
+
+# ---- R-O4-3: the door validates a new birth's scope ---------------------------------------------
+
+
+def _scoped_admit(brain, scope, monkeypatch):
+    """test_g10_shared_admit's admit value with the new unit's BIRTH ROW (in the lake) carrying
+    `scope` (the door compares value births with the lake's)."""
+    from test_g10_shared_admit import _live_true, _unit, _value_and_ticket
+    from test_multi_problem_port_2di import _two
+
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    _two(brain)
+    _live_true(monkeypatch)
+    real = Ledger.record_units
+    monkeypatch.setattr(
+        Ledger,
+        "record_units",
+        lambda self, units, *a, **k: real(
+            self, units, *a, extra={u.unit_id: {"scope": scope} for u in units}, **k
+        ),
+    )
+    value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+    monkeypatch.setattr(Ledger, "record_units", real)
+    return value, ticket
+
+
+@pytest.mark.parametrize(
+    "scope,match",
+    [
+        ("ii.twin", "O4_SCOPE_MALFORMED"),
+        (["ii.xor"], "O4_SCOPE_MALFORMED"),  # the admitting owner is not in it
+        (["ii.twin", "ii.xor"], "O4_SCOPE_NAMES_SOLVED"),
+        ([], "O4_SCOPE_MALFORMED"),
+    ],
+)
+def test_r_o4_3_the_door_refuses_a_bad_new_scope_before_any_write(scope, match, monkeypatch):
+    from test_multi_problem_port_2b import _port_brain
+
+    with _port_brain() as (brain, _):
+        value, ticket = _scoped_admit(brain, scope, monkeypatch)
+        n = len(brain._g9_population.units)
+        with pytest.raises(PosedRefused, match=match):
+            brain._g9_apply_source(value, ticket=ticket)
+        assert len(brain._g9_population.units) == n and not ticket.consumed
+
+
+# ---- R-O4-8: cascade pinned both ways ------------------------------------------------------------
+
+
+def test_r_o4_8_port_sources_are_str_and_an_int_sourced_attachment_is_refused():
+    from snn_data_lake.readout.posed_problem import SCOPED_CASCADE_REFUSED, refuse_scoped_cascade
+
+    refuse_scoped_cascade({5: ("a",)}, [5], [{"source": "GREET"}, {"source": "p:GREET"}])
+    with pytest.raises(PosedRefused, match=re.escape(SCOPED_CASCADE_REFUSED)):
+        refuse_scoped_cascade({5: ("a",)}, [5], [{"source": 5}])
+
+
+# ---- R-O4-9: the served pin ----------------------------------------------------------------------
+
+
+def test_r_o4_9_a_served_bind_is_refused_when_a_scoped_unit_excludes_the_served_id():
+    """Static half (the e2e half runs with the served sitting reds): the refusal names the code."""
+    import inspect
+
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    assert "O4_SERVED_EXCLUDED" in inspect.getsource(CanonicalGrowthAdapter.bind_engine)
