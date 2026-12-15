@@ -61,7 +61,7 @@ Not borrowed:
 same cell look the same to Q. Generalising from demo pairs to held-out pairs is therefore automatic WHEN the parts
 answer right; it is not something Q learns. What the held-out read does measure: (a) that the answer comes from the
 parts and not from a pair memory (a raw-text memoriser scores 0 on every held-out pair: construction check C-1);
-(b) that the parts still answer correctly on pairs whose combination was never taught together; (c) any leak, if a
+~~(b) parts on untaught combinations~~ (struck r2: vacuous, section 11 A1); (c) any leak, if a
 later build gives Q text input. What Q itself must learn is the **unknown rule from 8 demos**: that is X1's real content.
 
 ### 3.2 Rung X2 (after X1): reuse a solved rule on new parts
@@ -103,7 +103,7 @@ pass/fail item. The brain's answer on the withheld cell is reported (what does i
 
 ### 4.3 Why the inherited symmetry breaker is not a leak
 
-r3 plants Q's out born on GREET (role NOT_AND) for `cq.and`. In the exam the same born direction is used for every
+r3 plants Q's out born toward GREET for `cq.and`. In the exam the same born direction is used for every
 rule, so it tells Q nothing about which rule it faces. It may still suit some rules better than others (rules whose
 GREET cells are one cell vs three); results are therefore reported per rule as well as pooled.
 
@@ -125,7 +125,7 @@ Per seed: **task passed** = PLANTED solves (else NOT READ) AND INTACT is stable 
 INTACT answers all 8 held-out pairs right AND no P4b red.
 
 Per rung X1 (MET rule, the G5 D2-CQ precedent): MET when INTACT passes on all 8 read seeds and NEUTER, TSHUF and FRESH
-pass on none. Fewer than 8 read seeds after the reserve = NOT READ.
+pass on none. NOT READ rule: section 12 A-3.
 
 Reported beside (never bars): per-rule pass counts; cost (presentations at stable start) INTACT vs PLANTED; units
 grown during the task from G3's ledger (rung C co-primary 4: select first, grow only if needed); the withheld-cell guess.
@@ -138,13 +138,13 @@ answer labels, or input the 52-rank code cannot separate (FEASIBILITY PROBE: lat
 
 A zero is readable because each failure sits on a different control:
 - PLANTED fails -> the apparatus or Q's learning rule, not the brain's knowledge. Seed NOT READ.
-- PLANTED passes, INTACT fails on the demos -> Q cannot learn this rule from the parts' real answers (part answers noisy, or credit fails).
-- INTACT solves the demos but fails held-out -> parts answer wrong on untaught combinations, or a pair memory (should be impossible at Q_W_IN 0: a red).
-- INTACT passes and FRESH or NEUTER also passes -> the answer does not come from the earlier knowledge: a leak red, not a pass.
+- Release holds, PLANTED passes, INTACT differs -> a red (should be impossible given release; section 11 A5).
+- INTACT solves the demos but fails held-out -> leaked state only: a red (section 11 A1).
+- NEUTER or TSHUF passes -> leak red. FRESH passing: see section 12 B-4 (constant delivery).
 A zero would NOT mean "the brain cannot reason". It would mean this one route (parts -> door -> one Q unit) failed at
 this rule set, and which step failed.
 
-Expected today, said before data: AND and NAND are known MET 8/8 at these pins (D2-CQ, D2-CQ-CTL; taught items, no RR
+Expected today, said before data: AND is MET 8/8 at these pins (D2-CQ) and NAND passed as a control-block arm (D2-CQ-CTL; taught items, no RR
 cell). The other 6 rules have never been run. The born-GREET breaker may favour some rules (section 11, A4).
 
 ## 8. The far rung: real ARC
@@ -157,11 +157,11 @@ many-valued answers and rungs X2-X3; none is on today's plan.
 
 | # | Piece | Owner (proposed) | Depends on |
 |---|---|---|---|
-| B1 | G2 2.22: compose problems `hx.<rule>` with a real held-out split (demos 2 per cell, held-out the other 8), the rule table, C-1..C-4 | G2 / G10 problem-set thread | none |
+| B1 | G2 2.22: one compose problem `hx.draw` (section 11) with a real held-out split (demos 2 per cell, held-out the other 8), the rule table, C-1..C-4 | G2 / G10 problem-set thread | none |
 | B2 | Scorer-side rule draw and held-out labels in `sealed_exam` for compose sittings | G10 | B1 |
-| B3 | `compose_dev`: FRESH arm, held-out read, per-rule report | G5 | B1 |
+| B3 | see section 12 (superseded) | G5 | B1 |
 | B4 | Pre/post part reads (reuse R-PART-CHANGE) wired into the exam sitting | G3 | B3 |
-| B5 | Seed block (8 + 8 reserve, in G3's SEED_BLOCK) and a dated pin line freezing this design | coordinator + G10 | B1-B4, two lenses |
+| B5 | Seed block (12 read + 12 reserve, section 12, in G3's SEED_BLOCK) and a dated pin line freezing this design | coordinator + G10 | B1-B4, two lenses |
 | later | X2 composite-as-part; X3 linked units | G10 / G3 | rung C C2, gate-10 key |
 
 Nothing in this design touches the five brainstem safety files or the live lake.
@@ -188,7 +188,7 @@ not in this row). The held-out read stays as a leak and part-stability guard; "s
 mean leaked state and is a red.
 
 **A2 (HIGH): not rung C's read.** Inherits cq.and section 7's disclaimer: no composition claim for rung C. A pass is
-worded "learned an undrawn Boolean rule over delivered part answers; role planted (NOT_AND); parts supplied by the
+worded "learned a rule unnamed to the examinee over delivered part answers; Q's out born toward GREET (same for all rules); parts supplied by the
 door; no selection", reported beside rung C. Rung C's certificate (fresh needs growth, every part necessary,
 distractors, sham union) is not part of X1.
 
@@ -196,7 +196,7 @@ distractors, sham union) is not part of X1.
 only in the scorer. The TSHUF label screen runs on the scorer's side and is committed per seed before any run. Red: no
 string, pin or ledger key on the examinee's side varies with the rule.
 
-**B-H2 (HIGH) + A Q2: the draw.** AND and NAND already ran at these pins (MET 8/8). The home-dependent skip is
+**B-H2 (HIGH) + A Q2: the draw.** AND ran at these pins (D2-CQ counted MET 8/8); NAND ran as an arm of the D2-CQ-CTL control block (CONTROL-MET 8/8, not a counted MET). The home-dependent skip is
 dropped (it broke C-3). The counted draw is over the **6 unseen rules** (OR, NOR, x AND NOT t, NOT x AND t,
 x OR NOT t, NOT x OR t); AND and NAND run as a report-only "seen rule" reference arm.
 
@@ -244,3 +244,56 @@ part item appears in both positions (1016 of 1296 sets admissible, lens B count)
 scorer draw, compose examinee adapter (G10); B3 FRESH stub arm, held-out read, CQ_SIGNATURES for 6 rules, per-rule report
 (G5); B4 pre/post part reads (G3); B0 the planted 6-rule pre-estimate on fixture seeds (G10 + G5), run before any block
 is claimed; then the dated pin line and two lenses.
+
+## 12. r2 folds (lenses A and B on r1, 2026-12-15; both CONFIRM WITH CHANGES). Governs where it differs.
+
+**A-1 + B-2 (HIGH): rule identity on the examinee side.** Everything rule-keyed moves to the scorer: the `hx.draw`
+label function (NOT in the shared `taught_problems` module, because a compose `Problem.label` calls
+`labelling(seed, item)` and any importer could recover the rule; B: `taught_problems.py:324-325`), CQ_MAPS /
+CQ_SIGNATURES entries, the TSHUF label screen and "follows the shift" check, and all per-rule tallies, joined by seed
+after the sitting. Teaching labels reach the examinee only on the wire. Construction checks added: **C-5** the
+examinee side run under two different rules is byte-identical apart from wire labels; **C-6** a static red that the
+compose examinee adapter never calls `.label` / `labelling` / `PROBLEMS[...]` for `hx.draw` (`_plant_parts` and
+`compose_dev`'s in-process teaching do today, `g5_part_d2.py:1546-1550`, so the adapter cannot reuse them as is).
+
+**B-1 (HIGH): arms through the sealed exam.** B2 adds a multi-arm read in one sitting: one taught Q, then label-free
+reads of the held-out set under INTACT / NEUTER / RESET / TSHUF delivery (read-time changes, as `compose_dev`). The
+examinee also reports a diagnostics record (role, dw signs, parts_exact, release items). These are
+**examinee-reported, not sealed**; only answers are scorer-judged. Signature clauses of `cq_seed_met` stay reported
+beside the scored answer verdict.
+
+**A-3: seed counts and reserve.** 12 read seeds (each of the 6 rules twice, scorer-side permutation) + 12 reserve. A
+reserve seed takes the same rule as the seed it replaces. NOT READ when any rule has fewer than 2 read seeds after the
+reserve.
+
+**A-4 + B-6: B0, the planted pre-estimate, in numbers.** 4 fixture seeds per rule (24, from the board's exposed fixture
+range, disjoint from the block). A rule "fails" when PLANTED misses the stable demo solve or any held-out item on more
+than 1 of its 4. B0 also MEASURES each rule's CQ_SIGNATURES (the dw-sign line in section 11 B-M2 is a prediction).
+Any change to the rule set after B0 (dropping a rule) needs a new lens round and is labelled post-data.
+
+**B-3: split routing (B1).** `_items`, `_episodes`, `presentations` and `items_in_order` route teach -> demos,
+validation -> demos, future -> held-out for `hx.draw` (today all three return the teach pairs for compose,
+`taught_problems.py:297, 383, 394`). Demos are taught through `teach_epochs` and read on validation.
+
+**B-4: FRESH as built is a constant-delivery control.** `_bind_stub_part` is one silent unit with zero weights
+(`g5_part_d2.py:1831-1834`), so FRESH gives Q a constant input. It is relabelled **CONST** (constant delivery); it must
+fail, and it says nothing about efficiency. A FRESH with truly untaught grown parts (the X2 efficiency reference) is
+owed design. The A6 "part-luck / untaught parts encode" split is withdrawn.
+
+**B-5, B-8: B1/B3 completeness.** `hx.draw` registers with `kind="compose"`, `parts=CQ_PARTS` (so `_compose_parts`
+and the `COMPOSE_PARTS` guard apply, `growth_loop.py:305-312`); `compose_preflight` probes it; the new
+`open_composite` caller is added to the allow list of `test_c9_open_composite_has_no_caller_outside_the_allow_list`
+(`tests/test_g3_composite_budget.py:172`) by the G3 owner; `cq_tshuf_screen` reads hx's real held-out split (today it
+hard-codes cq.and's pairs, `g5_part_d2.py:2028-2031`).
+
+**Line citations corrected:** ledger refusals are `growth_loop.py:372-376`; `COMPOSE_PARTS` 367-371.
+
+**Build list (supersedes sections 9 and 11):**
+| # | Piece | Owner (proposed) |
+|---|---|---|
+| B0 | Planted 6-rule pre-estimate on 24 fixture seeds; measures signatures | G10 + G5 |
+| B1 | `hx.draw` registration, split routing, `g2.hx-split` stream, C-1..C-6 | G2 / G10 |
+| B2 | Scorer: rule draw + label function + rule-keyed maps/screens/tallies; wire extension; compose examinee adapter; multi-arm read; diagnostics record | G10 |
+| B3 | CONST arm, held-out multi-arm read inside the adapter | G5 |
+| B4 | Pre/post part reads (R-PART-CHANGE) | G3 |
+| B5 | Board block 12 + 12, dated pin line, two lenses | coordinator + G10 |

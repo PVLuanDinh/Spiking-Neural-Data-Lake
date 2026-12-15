@@ -15,7 +15,8 @@ The ladder adds three things the rows do not have on their own:
 1. **Order and cumulation.** A level counts only if every level below it still passes on the same brain copy
    (a "ladder sitting"). Never-forget (P4b) is checked by re-reading every lower level at the end.
 2. **Break points.** For each level, the largest dial value that still passes, not only pass/fail at one setting.
-3. **Held-out reads at the top.** Levels 8-10 are scored only on items never taught (the ARC-style exam).
+3. **Held-out reads at the top.** At L8 the held-out read only guards against leaks (it is input-identical to the demos at
+   today's scale); real held-out generalisation starts at L9 (the ARC-style exam, section 7).
 
 Status column: FILLED = a test exists and has a recorded read; BUILT = test exists, no counted read; PARTIAL = covers
 part of the level; MISSING = nothing measures it. Statuses are as recorded in the 2026-12-14 engine census and
@@ -33,7 +34,7 @@ project records up to 2026-12-15 21:00Z; the lenses are asked to correct any tha
 | 5 | Keeps everything through sleep and a fresh restart, with no reteaching | G6, R1, R2 | R2/T103 sleep replay MET (PR 55); R1/T102 machine runs owed (PR 27); G6 deciding read waits on a solved posed population | PARTIAL | restarts; lake size; sleeps between learning and recall |
 | 6 | The whole engine on one problem: attempt, grow, reservoir, readout, solve, sleep, recall in a fresh process | G9 (+ G1, G4, G5 as charged parts) | G9 re-cut (PR 29) with arms engine / transport neuter / feed neuter | MISSING read: re-cut unfrozen, on the held batch | problems per run; reservoir size |
 | 7 | Combines two solved answers into a new taught answer | G10 rung C, G5 D2 | G5 D2-CQ counted MET 8/8 (cq.and, PR 95) + control block CONTROL-MET 8/8; role planted NOT_AND | FILLED with limits: role planted, taught items, parts released, AND + NAND only | composite pairs taught; out-step |
-| 8 | Fits a NEW (undrawn) rule from 8 labelled demos over solved parts' answers; held-out read is a leak guard | G10 rung C | `g10-heldout-exam-DESIGN-1215.md` rung X1 | MISSING (designed today) | teach cap (efficiency, not few-shot) |
+| 8 | Fits a rule unnamed to the examinee from 8 labelled demos over solved parts' answers; held-out read is a leak guard | G10 rung C | `g10-heldout-exam-DESIGN-1215.md` rung X1 | MISSING (designed today) | teach cap (efficiency, not few-shot) |
 | 9 | Reuses a solved rule on different parts, faster than a fresh learner (compounding) | G10 compounding rung | exam rung X2; G10 carried-vs-amnesic twin (prereg r22, PR 28 / PR 92) | MISSING: composite-as-part refused by `compose_preflight` | rules carried; parts swapped |
 | 10 | Depth two: rules needing two steps (XOR) or three parts | G10 rung C C2 | exam rung X3 | MISSING: blocked on the composite gate-10 key | depth; parts per rule |
 | 11 | On an open stream of problems, picks existing neurons first and grows only when needed; later problems cost less (self-improving) | G10 self-improving rung, G3, G11 | cap4d stream pilot (N31, PR 86/92), N40 train pose (PR 103), co-primary 4 | BUILT, not readable (carry starved; gate 10 refuses TRAIN units on a solved actor) | stream length G; K |
@@ -59,7 +60,7 @@ levels. G4 and G7 enter as attribution checks (section 3); G8 has no test.
 - **L6.** Pass = G9's engine arm solves and recalls, and each neuter arm costs it something (each connection credited
   only at its own red). The engine passing while a neuter arm also passes = that part is not used.
 - **L7.** Pass = INTACT beats NEUTER, RESET and TSHUF on taught items (D2-CQ's rule). Limit, stated: role planted; taught items only.
-- **L8-L10.** The exam's own rules (exam sections 6-7): exact match on held-out items; PLANTED control must pass or the
+- **L8-L10.** The exam's own rules (exam sections 6, 11, 12): at L8 exact match on demos, held-out read as a leak guard; from L9 exact match on held-out items; PLANTED control must pass or the
   seed is NOT READ; FRESH and NEUTER must fail or it is a leak red.
 - **L11.** Pass = cost per solved problem falls along the stream for the carried lake and not for the amnesic twin, and
   growth happens only when selection fails (co-primary 4).
@@ -75,6 +76,7 @@ passes with a part neutered does not credit that part.
 
 ## 4. How a ladder sitting runs (when built)
 
+*(Steps 1-4 below are superseded by section 7 A-B1/A-B3: committed vs fork levels, sweeps on forks only.)*
 1. Fresh scratch home (never the live lake). L0 to the highest buildable level in order, each at its base dial.
 2. Stop at the first failing level; record it and which control localised the fault.
 3. For each passed level, turn its dial up (doubling) until the first failure: that is the level's break point.
@@ -146,3 +148,13 @@ the L2 and L4 break points).
 
 **Statuses not verified by either lens** (L1 50460-50467, L2 PR 25 f49a8dfc, L3/L11 PRs 103 and 86, L5 PR 55) are
 from project records; the coordinator re-checks them before the ladder's pre-registration.
+
+## 8. r2 folds (lenses A and B on r1, 2026-12-15; both CONFIRM WITH CHANGES)
+
+- **Headline order** is over the dependency graph of section 7: L0, L1, L2 (counted passed only for "holds the cue";
+  "the reservoir holds it" is reported beside), L3, L4a, L4b, L5, L6, then L7-L13 each read independently. The headline is
+  the highest level reached along that order with every predecessor passed.
+- **Supplied by construction** column adds, for L7 and L8: ii.xor's solve is supplied (parts released by construction
+  or planted), so an L7/L8 pass gives no credit to L3.
+- **L7 wording:** NAND is a control-block arm (CONTROL-MET), not a counted MET.
+- **L8 FRESH** is a constant-delivery control (exam section 12 B-4).
