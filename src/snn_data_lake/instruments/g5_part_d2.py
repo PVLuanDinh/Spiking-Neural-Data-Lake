@@ -470,10 +470,14 @@ def shuffle_schedule_labels(schedule, seed):
     )
 
 
-def _pose_part(brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False):
+def _pose_part(
+    brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False, reader_code=None
+):
     """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
     CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
-    `shuffle_labels`: teach the shuffled-label control's schedule (release check (c))."""
+    `shuffle_labels`: teach the shuffled-label control's schedule (release check (c)). `reader_code`: the
+    part's posed reader marker (None = the incumbent R; "event.v1/raw" = T131's E.S1, PR 93, dormant on the
+    live home)."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import taught_problems as tp
 
@@ -493,6 +497,8 @@ def _pose_part(brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=F
         "attachments": [],
         "out_eligible": [],
     }
+    if reader_code is not None:
+        factory["reader_code"] = reader_code
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
     schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
@@ -850,7 +856,7 @@ def _part_held(brain, seed, problem_id):
     return answers, labels, margins
 
 
-def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
+def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code=None):
     """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
     read on the TRUE future labels -> (accuracy, share of answers outside the task's labels)."""
     import gc
@@ -862,7 +868,15 @@ def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            _pose_part(brain, problem_id, seed, units=units, epochs=epochs, shuffle_labels=True)
+            _pose_part(
+                brain,
+                problem_id,
+                seed,
+                units=units,
+                epochs=epochs,
+                shuffle_labels=True,
+                reader_code=reader_code,
+            )
             answers, labels, _m = _part_held(brain, seed, problem_id)
         finally:
             brain.close()
@@ -898,10 +912,13 @@ def q_gate(rec):
     return not failed, failed
 
 
-def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_units=Q_UNITS):
+def composite_dev(
+    seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_units=Q_UNITS, reader_code=None
+):
     """DEV ONLY (7a r1): grow the parts through G3's taught path, bind Q with born units at w0, teach Q
     through `part_turns`, then read the four arms on the posed re-attempt -> a record with the gate's
-    verdict and wall times. Refuses when G3's adapter refuses the seed. No D2 claim."""
+    verdict and wall times. Refuses when G3's adapter refuses the seed. No D2 claim. `reader_code` marks
+    the PARTS' posed reader (and their shuffled twins'); Q keeps the incumbent (a composite refuses it)."""
     import gc
     import time
 
@@ -920,18 +937,24 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
         "teaches": teaches,
         "q_units": n_units,
         "part_epochs": epochs,
+        "part_reader_code": reader_code,
     }
     t0 = time.monotonic()
     # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, run before this
     # seed's own home opens (throwaway homes are never nested)
-    twins = {p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs) for p in Q_PARTS}
+    twins = {
+        p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs, reader_code=reader_code)
+        for p in Q_PARTS
+    }
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
             rec["parts"] = {}
             for p in Q_PARTS:
-                state = _pose_part(brain, p, seed, units=units, epochs=epochs)
+                state = _pose_part(
+                    brain, p, seed, units=units, epochs=epochs, reader_code=reader_code
+                )
                 a = brain._g9_actors[p]
                 rec["parts"][p] = {
                     "state": state.state,

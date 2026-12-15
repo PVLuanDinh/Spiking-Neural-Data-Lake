@@ -663,6 +663,37 @@ later head records a different `code_sha256`, and its read is void under D2-PC.
 - **Reading of "Q's held read events".** Each part's own 16 future probes are read. Q's 48 read events repeat these
   same 16 reads three times (`f[j % 16]`), so (a) and (b) give the same result, and n = 16 is the honest count.
 
+
+## 7h. The release check with E.S1 parts: NOT released (2026-12-15, dev, fixture seeds 9901-9903)
+
+**Setup.**
+- Branch `claude/g5-d2-es1-1215`, stacked on PR 93 (head 9f116a8c, T131's posed event reader) with PR 91 merged in.
+- `composite_dev`, `_pose_part` and `shuffled_twin_accuracy` gain `reader_code`. It marks the PARTS' posed reader and
+  their shuffled twins' reader as `event.v1/raw`. Q keeps the incumbent, since a composite refuses the marker.
+- Rows and scripts are in `g5-d2-es1-dev-1215/`. All seeds are exposed G3-namespace fixture seeds; no counted seed ran.
+
+**Results.**
+- **Parts grown by G3, read by E.S1** (`composite_dev(9901)` at part epochs 1, 4 and 8):
+  - the release fails at every epoch count;
+  - ii.xor answers one label at every epoch count;
+  - ii.twin gives 3 distinct answers at 1 epoch, at chance, and one answer at 4 and 8 epochs.
+
+  The gate fails on parts_informative and parts_release, and on the NEUTER/RESET clauses. TSHUF is material only at
+  1 epoch.
+- **Constructed parts with E.S1, taught directly** for 60 epochs through `learn_part_d_episode`:
+  - **ii.xor** answers ONE label (GREET, acc 0.5) from epoch 15 on, on all three seeds.
+  - **ii.twin** learns on 9902 and 9903 (8/8 split, acc 1.0 from epoch 15). On 9901 it stays at GREET x16.
+- **Comparison with T131's probe.** The probe (reader-probe-1215: Part D cell walk, no Brain) found E.S1 informative in
+  6/6 cells at 60 epochs. Through PR 93's posed path, ii.xor is informative in 0/3 and ii.twin in 2/3.
+
+**Reading.** As built in PR 93, E.S1 does not release D2 on these fixtures: ii.xor fails (a) and (b) on every seed.
+There are two candidate causes, both for the reader owner and not decided here:
+- the posed path's teaching or features differ from the probe's cell walk (the reservoir's every-tick pool versus the
+  cell's pool, or the arm's own teach rule);
+- ii.xor needs more than the probe's setting.
+
+Counted D2 stays held. No bar is loosened.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

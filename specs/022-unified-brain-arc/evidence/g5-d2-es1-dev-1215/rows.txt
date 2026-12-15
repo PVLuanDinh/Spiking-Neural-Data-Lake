@@ -1,0 +1,29 @@
+# 9901 direct (60 epochs)
+ii.xor 1 {ATTENTION:12,INTEROCEPT:4} 0.0 | 5 {SAFETY:16} 0.0 | 15/30/60 {GREET:16} 0.5
+ii.twin 1 {ATTENTION:12,INTEROCEPT:4} 0.0 | 5 {ARM:4,GREET:8,MEMORY:4} 0.5 | 15/30/60 {GREET:16} 0.5
+# 9902 direct
+ii.xor epoch 1 {'GREET': 16} acc 0.5
+ii.xor epoch 5 {'GREET': 16} acc 0.5
+ii.xor epoch 15 {'GREET': 16} acc 0.5
+ii.xor epoch 30 {'GREET': 16} acc 0.5
+ii.xor epoch 60 {'GREET': 16} acc 0.5
+ii.twin epoch 1 {'MEMORY': 12, 'EXPLORE': 4} acc 0.0
+ii.twin epoch 5 {'GOAL': 16} acc 0.5
+ii.twin epoch 15 {'GREET': 8, 'GOAL': 8} acc 1.0
+ii.twin epoch 30 {'GREET': 8, 'GOAL': 8} acc 1.0
+ii.twin epoch 60 {'GREET': 8, 'GOAL': 8} acc 1.0
+# 9903 direct
+ii.xor epoch 1 {'ATTENTION': 8, 'GREET': 8} acc 0.25
+ii.xor epoch 5 {'CONSCIOUS': 8, 'GREET': 8} acc 0.25
+ii.xor epoch 15 {'GREET': 16} acc 0.5
+ii.xor epoch 30 {'GREET': 16} acc 0.5
+ii.xor epoch 60 {'GREET': 16} acc 0.5
+ii.twin epoch 1 {'ATTENTION': 8, 'GREET': 8} acc 0.25
+ii.twin epoch 5 {'GREET': 8, 'MEMORY': 4, 'GOAL': 4} acc 0.75
+ii.twin epoch 15 {'GREET': 8, 'GOAL': 8} acc 1.0
+ii.twin epoch 30 {'GREET': 8, 'GOAL': 8} acc 1.0
+ii.twin epoch 60 {'GREET': 8, 'GOAL': 8} acc 1.0
+# 9901 composite_dev via G3, epochs 4
+{"parts": {"ii.xor": {"state": "UNSOLVED", "units": 45, "solved": false}, "ii.twin": {"state": "UNSOLVED", "units": 45, "solved": false}}, "part_release": {"ii.xor": {"n_events": true, "distinct": false, "accuracy": false, "shuffled_control": true, "margin": true, "passed": false, "acc": 0.5, "chance": 0.5, "shuffled_acc": 0.0, "median_margin": 0.7281754505418294, "shuffled_outside_share": 1.0}, "ii.twin": {"n_events": true, "distinct": false, "accuracy": false, "shuffled_control": true, "margin": true, "passed": false, "acc": 0.5, "chance": 0.5, "shuffled_acc": 0.5, "median_margin": 8.499340286643324, "shuffled_outside_share": 0.0}}, "part_answers_distinct": {"ii.xor": 1, "ii.twin": 1}, "tshuf_effect": {"max_drive_change": 0.0, "units_material": 0, "material": false, "slot_share": 0.0}, "accuracy": {"INTACT": 0.5, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "gate": false, "gate_failed": ["parts_informative", "parts_release", "tshuf_material", "intact_ne_neuter", "intact_ne_reset"], "wall_s": 113.2, "refused": null, "max_dw": 0.3, "max_out": 0.3706874839511959}
+# 9901 composite_dev via G3, epochs 8
+{"parts": {"ii.xor": {"state": "UNSOLVED", "units": 45, "solved": false}, "ii.twin": {"state": "UNSOLVED", "units": 45, "solved": false}}, "part_release": {"ii.xor": {"n_events": true, "distinct": false, "accuracy": false, "shuffled_control": true, "margin": true, "passed": false, "acc": 0.5, "chance": 0.5, "shuffled_acc": 0.0, "median_margin": 0.7255712555114782, "shuffled_outside_share": 1.0}, "ii.twin": {"n_events": true, "distinct": false, "accuracy": false, "shuffled_control": true, "margin": true, "passed": false, "acc": 0.5, "chance": 0.5, "shuffled_acc": 0.0, "median_margin": 8.5411868246114, "shuffled_outside_share": 1.0}}, "part_answers_distinct": {"ii.xor": 1, "ii.twin": 1}, "tshuf_effect": {"max_drive_change": 0.0, "units_material": 0, "material": false, "slot_share": 0.0}, "accuracy": {"INTACT": 0.5, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "gate": false, "gate_failed": ["parts_informative", "parts_release", "tshuf_material", "intact_ne_neuter", "intact_ne_reset"], "wall_s": 172.9, "refused": null, "max_dw": 0.3, "max_out": 0.3706874839511959}

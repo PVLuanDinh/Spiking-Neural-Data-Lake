@@ -603,7 +603,7 @@ def test_shuffled_twin_is_grown_from_the_shuffled_schedule(monkeypatch):
     monkeypatch.setattr(d2, "_pose_part", fake_pose)
     with pytest.raises(RuntimeError, match="stop after"):
         d2.shuffled_twin_accuracy(9901, "ii.xor", units=7, epochs=2)
-    assert seen == {"units": 7, "epochs": 2, "shuffle_labels": True}
+    assert seen == {"units": 7, "epochs": 2, "shuffle_labels": True, "reader_code": None}
 
 
 def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkeypatch):
