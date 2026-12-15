@@ -622,6 +622,28 @@ def _label_free(ep):
     return tuple(Turn(t.text, t.role, None) for t in ep)
 
 
+def _open_composite(brain, seed):
+    """Open c1d's problems together on the seed's ledger BEFORE the first part is posed (G3 composite
+    budget, PR 23 53e49181b + 5964ac1ef): every member opens at `first`, never at beta; n_codes from the
+    same seed pose_taught uses. -> the ledger's composite row, copied into the record. A member that never
+    solves leaves every later open on this ledger refused for its life; a composite ledger is never an
+    amendment (h) seed."""
+    from snn_data_lake.growth.grower import taught_values
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    ledger = brain.grower.ledger
+    before = ledger.values
+    ledger.values = taught_values()  # as pose_taught sets it
+    try:
+        ledger.open_composite(
+            D2_PROBLEM,
+            [(p, PROBLEMS[p].n_teach_codes(seed)) for p in (*Q_PARTS, D2_PROBLEM)],
+        )
+    finally:
+        ledger.values = before
+    return ledger.composite(D2_PROBLEM)
+
+
 def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
     """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
     (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
@@ -969,6 +991,7 @@ def composite_dev(
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
+            rec["composite_budget"] = _open_composite(brain, seed)
             rec["parts"] = {}
             for p in Q_PARTS:
                 state = _pose_part(
