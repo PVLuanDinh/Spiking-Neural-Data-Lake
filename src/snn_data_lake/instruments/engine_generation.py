@@ -547,19 +547,29 @@ def served_receipt_fields(actor, ledger, *, job, state, units_admitted):
 
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
-    values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed)); the loop
+    values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed); seed =
+    `served["seed"]` when given, G10's N37.2 admission seed for `make_admission`, else the boot seed; the
+    factory keeps the learner's own seed, which the canonical adapter checks); the loop
     runs with diagnosis OFF, then every remaining served turn is answered (drain). Any error ABANDONs:
     the worker lets `take` end and the process exits, so the scorer records the sitting abandoned."""
     import importlib
 
-    from snn_data_lake.growth.growth_loop import ScorerSchedule
+    from snn_data_lake.growth.growth_loop import SEED_BLOCK, ScorerSchedule
     from snn_data_lake.readout import problem_generator_pure as pg
     from snn_data_lake.readout.posed_problem import SERVED_N_CODES
 
-    if set(served) != {"problem_id", "job", "pose"}:
+    if set(served) - {"seed"} != {"problem_id", "job", "pose"}:
         raise EngineRefused(
-            f"a served sitting names problem_id, job and pose, got {sorted(served)}"
+            "a served sitting names problem_id, job and pose (and optionally seed), got "
+            f"{sorted(served)}"
         )
+    if "seed" in served:  # G10 N37.2: the admission seed the pose gets instead of the boot seed
+        seed = served["seed"]
+        if type(seed) is not int or not SEED_BLOCK[0] <= seed < SEED_BLOCK[1]:
+            raise EngineRefused(
+                f"SERVED: the served seed must be an exact int in SEED_BLOCK {SEED_BLOCK}, "
+                f"got {seed!r}"
+            )
     pid, job = served["problem_id"], served["job"]
     problem = tp.growth_problem(pid)
     mod, _, fn = served["pose"].partition(":")
