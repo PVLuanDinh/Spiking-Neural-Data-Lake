@@ -601,6 +601,7 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         "acked": feed.acked,
         "ticks": budget.spent,
         "growth_evals": ledger.ledger(pid).spend_evals,  # r2 point 5: reported, never charged here
+        "admission_seed": admission_seed,  # N39 R5: the driver checks it against its HMAC value
         **served_receipt_fields(
             brain._g9_actors[pid], ledger, job=job, state=state, units_admitted=units
         ),
