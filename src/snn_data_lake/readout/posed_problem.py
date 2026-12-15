@@ -13,6 +13,10 @@ import math
 from pathlib import Path
 
 GRADIENT_CLAIM = {
+    "_reader_learner": (
+        "NOT_A_RULE",
+        "T131 reader_code: constructs the posed reader's label learner (the incumbent or the E.S1 event reader); it reads no error or reward and moves no weight.",
+    ),
     "consolidate_certificate": (
         "NOT_A_RULE",
         "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
@@ -82,6 +86,22 @@ LINE_SET_OPS = ("solved",)
 TRACE_PER_EVENT = "per_event"
 TRACE_OPS = ("trace",)
 RANK_RULE = "rank_code v1"
+#: T131 posed reader code marker (design r1 2026-12-15, /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-
+#: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
+#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors only.
+READER_CODE_EVENT = "event.v1/raw"
+
+
+def _reader_learner(labels, seed, code):
+    """The posed reader's label learner: the incumbent (code None) or the E.S1 event reader."""
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
+    if code is None:
+        return cells._learner(labels, cells.PD_H, seed)
+    _need(code == READER_CODE_EVENT, f"reader_code: only {READER_CODE_EVENT!r} is known")
+    from snn_data_lake.readout.event_code import EventCodeLearner
+
+    return EventCodeLearner(list(labels), cells.PD_H, seed=seed)
 
 
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
@@ -363,18 +383,20 @@ def behaviour_digest(reader):
     from snn_data_lake.instruments import g5_part_d_cells as cells
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
 
-    twin = cells._learner(reader.labels, cells.PD_H, reader.seed)
+    twin = _reader_learner(reader.labels, reader.seed, getattr(reader, "code", None))
     twin._restore_snapshot(reader.learner._snapshot())
     producer = copy.deepcopy(reader.producer)
     rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
     vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
     vectors += [[float(rng.random() < 0.1) for _ in range(cells.PD_H)] for _ in range(PROBE_MASKS)]
+    if getattr(reader, "code", None) is not None:  # the event reader reads fired masks only
+        vectors = vectors[PROBE_VECTORS:]
     out = []
 
     def read():
         for v in vectors:
             code = twin.encode(v)
-            out.append([float(t) for t in code])
+            out.append([-1.0 if t is None else float(t) for t in code])
             out.append([float(twin._drive(n, code)) for n in twin.neurons])
 
     read()
@@ -407,7 +429,7 @@ class OwnedPartDReader:
     DELTA comparators stay in pd_cell until their OWN full carriers are provided.
     """
 
-    def __init__(self, problem, labels, seed, arm, reservoir_of):
+    def __init__(self, problem, labels, seed, arm, reservoir_of, code=None):
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
         from snn_data_lake.readout import taught_problems as tp
@@ -449,7 +471,8 @@ class OwnedPartDReader:
             and isinstance(self.drive._pool, KernelLsmPool),
             "noncanonical pool host",
         )
-        self.learner = cells._learner(self.labels, cells.PD_H, self.seed)
+        self.code = code  # T131 reader_code marker: None = the incumbent rank reader
+        self.learner = _reader_learner(self.labels, self.seed, code)
         # restores that found the reservoir's structure changed since the save (carrier design
         # note item 3): the actor resumed on a fresh reset fork instead of being refused
         self.structure_resumes = 0
@@ -483,7 +506,8 @@ class OwnedPartDReader:
             pool.n >= n and not any(i in pool._joined for i in range(n)),
             "READOUT_LINE_MAP_MISMATCH: the learner's lines are not the pool's first born lines",
         )
-        stamp = {"born": n, "joined": [], "t_post": float(self.learner.t_post), "rule": RANK_RULE}
+        rule = RANK_RULE if self.code is None else self.code
+        stamp = {"born": n, "joined": [], "t_post": float(self.learner.t_post), "rule": rule}
         return {**stamp, "digest": _stamp_digest(stamp)}
 
     @property
@@ -661,7 +685,12 @@ class OwnedPartDReader:
             "G9_CODE_CHANGED_UNBOUND: source files changed and no behaviour digest was saved",
         )
         staged = type(self)(
-            tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
+            tp.PROBLEMS[self.problem_id],
+            self.labels,
+            self.seed,
+            self.arm,
+            self.reservoir_of,
+            code=self.code,
         )
         staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
         staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
@@ -852,7 +881,7 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key"}
+            - {"reader_band", "teach_key", "reader_code"}
             == {
                 "problem_id",
                 "labels",
@@ -926,6 +955,15 @@ def posed_source(value):
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
             "reader_teach: label_margin_v1 or pa1_band_v1 on any factory; label_1a or "
             "label_1a_margin on a composite factory only",
+        )
+        need(
+            "reader_code" not in f
+            or (
+                f["reader_code"] == READER_CODE_EVENT
+                and not {"reader_teach", "teach_key", "composite", "composite_port"} & set(f)
+            ),
+            f"reader_code: only {READER_CODE_EVENT}, on a plain actor with the arm's own teach (no "
+            "reader_teach, teach_key or composite: their rules read the rank code)",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -2188,6 +2226,7 @@ class PosedActor:
             factory["seed"],
             factory["arm"],
             reservoir_of,
+            code=factory.get("reader_code"),
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
         if factory.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1):
@@ -3073,7 +3112,8 @@ class PosedActor:
         neuron = copy.deepcopy(learner.neurons[li])
         code = learner.encode(features)
         for k, t in enumerate(code):
-            neuron.pre_spike(k, float(t))
+            if t is not None:  # event reader: a silent line delivers nothing
+                neuron.pre_spike(k, float(t))
         neuron.post_spike(learner.t_post)
         packet = (answer, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0

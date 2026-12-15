@@ -56,8 +56,19 @@ GRADIENT_CLAIM = {
 _TOL = 1e-9  # LP support threshold: a multiplier below it is treated as zero before the exact check
 
 
+def _rank_reader(learner):
+    """The certificate's algebra reads a rank code (one PSP per line); the T131 event reader (silent lines,
+    readout.event_code) is refused by name until its own derivation exists."""
+    if getattr(learner, "CODE_RULE", None) is not None:
+        raise ValueError(
+            f"REFUSED: the capacity certificate is derived for the rank code only, not {learner.CODE_RULE}"
+        )
+    return learner
+
+
 def item_ranks(learner, texts):
     """The learner's frozen rank code (one integer latency per input synapse) for each text."""
+    _rank_reader(learner)
     return [tuple(learner.encode(text_features(t, learner.n_in))) for t in texts]
 
 
@@ -632,6 +643,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
     ).hexdigest()
     n_lab, n_in, n_items = len(learner.responses), learner.n_in, len(texts)
     ys = [learner.responses.index(lab) for lab in labels]
+    _rank_reader(learner)
     codes = [learner.encode(text_features(t, n_in)) for t in texts]
     tcodes = [learner.encode(text_features(t, n_in)) for t in taught_texts]
     tys = [learner.responses.index(lab) for lab in taught_labels]
@@ -900,6 +912,7 @@ def stack_separating_witness(learner, texts, labels):
         return None, log
     n_lab, n_in, n = len(learner.responses), learner.n_in, len(texts)
     ys = [learner.responses.index(lab) for lab in labels]
+    _rank_reader(learner)
     codes = [learner.encode(text_features(t, n_in)) for t in texts]
     psp = np.array([[learner._psp(learner.t_post - r) for r in code] for code in codes])
     elig = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
@@ -2048,6 +2061,7 @@ def cone_system(learner, codes, ys, signs):
 
     n_lab = len(learner.neurons)
     codes = [list(c) for c in codes]
+    _rank_reader(learner)
     psp = np.array([[learner._psp(learner.t_post - t) for t in code] for code in codes])
     e_rows = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
     w0 = np.array([list(n.w) for n in learner.neurons])
@@ -2082,6 +2096,7 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, r
         return Diagnosis("UNRESOLVED", 0, log={**log, "why": why})
     n_lab = len(learner.neurons)
     codes = [list(r) for r in ranks_list]
+    _rank_reader(learner)
     psp = np.array([[learner._psp(learner.t_post - t) for t in code] for code in codes])
     e_rows = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
     w0 = np.array([list(n.w) for n in learner.neurons])

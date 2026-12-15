@@ -1,0 +1,103 @@
+"""T131 readout encoding row: the event-code reader E.S1 ("event.v1/raw") for posed actors, a SUBCLASS of the incumbent.
+
+Ported from PR 46 (claude/project-thread-6ycc2d, src/snn_data_lake/readout/event_code.py at e1c901d45), scale
+"raw" and no bias line only: the arm the T131 confirmatory (PR 46 3cfb406f), ladder (b7431cb5) and the posed-reader
+informativeness probe (2026-12-15, /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-R0-1215.md r1) read.
+Selected per posed actor by the bind factory's `reader_code` marker (posed_problem.READER_CODE_EVENT); every
+other learner stays the incumbent. Dormant on the live home until its pre-data line passes (design r1).
+
+The rule. The input is a fired mask: every value exactly 0.0 or 1.0. An active line emits one input spike at
+tick 0 and the label neuron's post spike lands at t_post = 1, so every spike has the one kernel c = exp(-1/tau)
+through the incumbent's own PSP. A silent line emits nothing: no drive term, no eligibility, no weight change.
+Drives are correctly rounded sums (`math.fsum`), so a drive does not depend on the order of its lines.
+Said plainly: at one tick per percept no spike timing is left; this is a linear readout of the fired mask with
+a reward-gated update on the active lines.
+
+Port differences from PR 46 (each so the incumbent's hooks keep working, none moves a drive or a deposit):
+- the label drives enter the incumbent's `_argmax_label` through its `_label_drives` seam, so the chat grown
+  drives, the out_v1 grown drives and the held-read capture apply as they do for the incumbent;
+- the deposit IS the incumbent's `_deposit` (mask, band, stack, record, chat deposit), which skips silent lines;
+  with scale "raw" and no bias it is PR 46's deposit;
+- the carrier is the incumbent's (`r2.v1`), restored onto a learner of this class only.
+
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.readout.event_code
+"""
+
+import math
+
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+#: the code rule a posed line stamp records for this reader (the incumbent's is posed_problem.RANK_RULE)
+CODE_RULE = "event.v1/raw"
+
+
+class ZeroSpikePercept(ValueError):
+    """A percept with no active line reached an event-code reader (it has no bias line)."""
+
+
+# distinct-from: readout/interaction_learning.py::SpikingInteractionLearner -- the incumbent rank-coded
+#   learner this subclasses; its encode and drives are overridden here and its own are untouched.
+class EventCodeLearner(SpikingInteractionLearner):
+    """The incumbent's label neurons reading the pool's own spikes (E.S1, scale raw, no bias)."""
+
+    CODE_RULE = CODE_RULE
+
+    def __init__(self, responses, n_in, *, seed=0, lr=0.06, tau=8.0, w0=0.3):
+        super().__init__(responses, n_in, seed=seed, lr=lr, tau=tau, w0=w0, t_post=1.0)
+        self.kernel = self._psp(self.t_post - 0.0)  # c: the one kernel of a tick-0 spike
+
+    def encode(self, stimulus):
+        """-> per line, 0 (one spike at tick 0) or None (silent). Refuses a value that is not 0.0 or 1.0,
+        and a percept with no spike."""
+        if len(stimulus) != self.n_in:
+            raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
+        code = []
+        for v in stimulus:
+            if v == 1.0:
+                code.append(0)
+            elif v == 0.0:
+                code.append(None)
+            else:
+                raise ValueError(f"EVENT_CODE: a feature must be exactly 0.0 or 1.0, got {v!r}")
+        if all(t is None for t in code):
+            raise ZeroSpikePercept("EVENT_CODE: no line fired and this reader has no bias line")
+        return code
+
+    def _label_drives(self, code):
+        """Every label neuron's drive for one encoded percept: the correctly rounded sum over its spikes."""
+        active = [i for i, t in enumerate(code) if t is not None]
+        c = self.kernel
+        return [math.fsum(n.w[i] * c for i in active) for n in self.neurons]
+
+    def _drive(self, neuron, code):
+        return self._label_drives(code)[self.neurons.index(neuron)]
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        self.encode(
+            stimulus
+        )  # a refused percept is refused before anything is remembered or learned
+        return super().interact(stimulus, feedback, _record, _key, _event_id)
+
+
+def main():
+    """Self-check: a two-label reader learns a fired-mask rule; silent lines never move."""
+    lr = EventCodeLearner(["A", "B"], 4, seed=3)
+    xa, xb = [1.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 1.0]
+    for _ in range(30):
+        lr.interact(xa, "A", _record=False)
+        lr.interact(xb, "B", _record=False)
+    assert lr.respond(xa) == "A" and lr.respond(xb) == "B"
+    w2 = [n.w[2] for n in lr.neurons]
+    lr.interact(xa, "A", _record=False)
+    assert [n.w[2] for n in lr.neurons] == w2, "a silent line moved"
+    try:
+        lr.respond([0.0] * 4)
+    except ZeroSpikePercept:
+        pass
+    else:
+        raise AssertionError("a zero-spike percept was read")
+    print("event_code self-check OK")
+
+
+if __name__ == "__main__":
+    main()

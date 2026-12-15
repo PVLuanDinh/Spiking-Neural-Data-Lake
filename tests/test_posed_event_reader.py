@@ -1,0 +1,126 @@
+"""T131 E.S1 posed reader behind the `reader_code` bind marker (design r1 2026-12-15,
+/mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-R0-1215.md). Fixtures only; no live path:
+a live-home bind with the marker is refused (READER_CODE_LIVE)."""
+
+import hashlib
+import json
+import random
+
+import pytest
+from test_g9_posed_actor import _bind, _teach
+from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
+
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.event_code import CODE_RULE, EventCodeLearner, ZeroSpikePercept
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+#: PR 46 EventCodeLearner(["A","B","C"], 64, seed=11, scale="raw", bias=False) on the stream below,
+#: run at PR 46 e1c901d45 under Python 3.14t (2026-12-15): weights digest and final reads.
+PR46_DIGEST = "a642039cf627b890b3d5f026c0740d46cf19721106b50b85b6cfeac96d3c2339"
+PR46_READS = "BBCACCCCCCACCCCBCCCCCCCCCACACCBCCACCCBCA"
+
+
+def _stream():
+    rng = random.Random(5)
+    xs = [[1.0 if rng.random() < 0.3 else 0.0 for _ in range(64)] for _ in range(40)]
+    xs = [x if any(x) else [1.0] + x[1:] for x in xs]
+    return xs, [rng.choice("ABC") for _ in xs]
+
+
+def test_r_port_byte_equal_to_pr46_e_s1():
+    """R-PORT-EQUAL: the engine port reproduces PR 46's E.S1 (raw, no bias) weights bit for bit."""
+    xs, ys = _stream()
+    lr = EventCodeLearner(["A", "B", "C"], 64, seed=11)
+    for _ in range(5):
+        for x, y in zip(xs, ys, strict=True):
+            lr.interact(x, y, _record=False)
+    w = json.dumps([[float(v).hex() for v in n.w] for n in lr.neurons])
+    assert hashlib.sha256(w.encode()).hexdigest() == PR46_DIGEST
+    assert "".join(lr.respond(x) for x in xs) == PR46_READS
+
+
+def test_the_incumbent_reads_through_the_seam_unchanged():
+    """The `_label_drives` seam is the incumbent's own drive list (its answers do not move)."""
+    xs, ys = _stream()
+    lr = SpikingInteractionLearner(["A", "B", "C"], 64, seed=11)
+    for x, y in zip(xs, ys, strict=True):
+        lr.interact(x, y, _record=False)
+    for x in xs:
+        code = lr.encode(x)
+        assert lr._label_drives(code) == [lr._drive(n, code) for n in lr.neurons]
+
+
+def test_silent_lines_never_move_and_a_zero_spike_percept_is_refused():
+    lr = EventCodeLearner(["A", "B"], 4, seed=3)
+    before = [n.w[3] for n in lr.neurons]
+    lr.interact([1.0, 0.0, 1.0, 0.0], "A", _record=False)
+    assert [n.w[3] for n in lr.neurons] == before
+    with pytest.raises(ZeroSpikePercept):
+        lr.respond([0.0] * 4)
+    with pytest.raises(ValueError, match="exactly 0.0 or 1.0"):
+        lr.respond([0.5, 0.0, 0.0, 0.0])
+
+
+def _bind_event(brain, monkeypatch, **extra):
+    real = brain.bind_part_d_reader
+
+    def marked(factory):
+        return real({**factory, "reader_code": posed_problem.READER_CODE_EVENT, **extra})
+
+    monkeypatch.setattr(brain, "bind_part_d_reader", marked)
+    return _bind(brain)
+
+
+@pytest.mark.pool
+def test_a_marked_actor_reads_teaches_and_survives_a_real_restart(monkeypatch):
+    """R-EVENT-ACTOR: a bind carrying reader_code teaches and reads through E.S1 (stamp names the
+    event rule, the return packet carries only active lines), and its carrier survives a restart
+    in a new process with the same semantic state."""
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        assert actor.factory["reader_code"] == posed_problem.READER_CODE_EVENT
+        assert type(actor.reader.learner) is EventCodeLearner
+        assert actor.reader.line_stamp()["rule"] == CODE_RULE
+        w0 = [list(n.w) for n in actor.reader.learner.neurons]
+        _teach(brain, actor)
+        assert [list(n.w) for n in actor.reader.learner.neurons] != w0
+        assert all(a < actor.clock for _, a in actor.port.pending)
+        assert brain._flush_interaction_learner()
+        _teach(brain, actor)
+        expected = _semantic(brain)
+        brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize(
+    "extra, why",
+    [
+        ({"reader_code": "event.v2/raw"}, "reader_code"),
+        ({"reader_teach": posed_problem.READER_TEACH_RULE}, "reader_code"),
+    ],
+)
+def test_the_marker_is_refused_off_its_form(monkeypatch, extra, why):
+    with _private_brain() as (brain, _):
+        with pytest.raises(Exception, match=why):
+            _bind_event(brain, monkeypatch, **extra)
+
+
+@pytest.mark.pool
+def test_a_live_home_bind_with_the_marker_is_refused(monkeypatch):
+    """READER_CODE_LIVE: dormant until the design r1 pre-data line passes."""
+    with _private_brain() as (brain, _):
+        monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
+        with pytest.raises(Exception, match="READER_CODE_LIVE"):
+            _bind_event(brain, monkeypatch)
+
+
+def test_the_capacity_certificate_refuses_the_event_reader_by_name():
+    from snn_data_lake.growth.capacity_certificate import item_ranks
+
+    lr = EventCodeLearner(["A", "B"], 52, seed=0)
+    with pytest.raises(ValueError, match="rank code only"):
+        item_ranks(lr, ["dog cat"])

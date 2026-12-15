@@ -7500,6 +7500,19 @@ class Brain:
                 "COLD_TEACH_LIVE: teach_key cold_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
             )
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and "reader_code" in value["factory"]
+        ):
+            # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
+            _need(
+                not self._g9_on_live_home(),
+                "READER_CODE_LIVE: reader_code event.v1/raw has no live caller yet (dormant landing; "
+                "the pre-data line in design r1 comes first)",
+            )
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
