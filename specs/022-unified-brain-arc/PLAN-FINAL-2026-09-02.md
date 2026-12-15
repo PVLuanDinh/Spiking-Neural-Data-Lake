@@ -2288,17 +2288,24 @@ the yardstick; engine alone, symbolic alone and both together are reported (C7);
   must score 100% runs at A0 and at each level's pre-registration. Owner: this plan's ladder thread, with G2's owner for the amendment.
 - **GD / T146: grid tasks through the engine (select, refine, keep).** *DATED 2026-12-15 (Owner, decision card on
   the grid thread 22:22Z, chose verbatim: "Yes, design it next"; that choice is for the design; the build needs the
-  owner's own yes, asked separately).* The brain answers a grid task first with a reader it already holds that
-  reproduces every demo cell (select), else refines a copy of its best held reader on the task's own demos (refine),
-  and keeps every reader that reproduces the demos in the one lake, never moved or deleted (keep, P4b). What is kept
-  is chosen only by the brain's own demo check, never by the scorer, and only from tasks that were themselves scored
-  reads (no training for the benchmark, owner 2026-12-15 21:58:55Z, verbatim: "Do not train the brain for the
-  benchmark but rather refine a solution using the engine to help it solve problems dynamically"). Read CARRIED vs
-  FRESH vs SHAM on held-out exact (demos or passes needed secondary); every real-ARC headline is the CLEAN arm, a brain
-  carrying nothing from ARC-shaped tasks, with the carried number beside it (owner's decision card 22:14:47Z, chose
-  verbatim: "Clean score first, practice beside"). Carry is through readout weights only and needs the reservoir
-  unchanged between carried tasks. Owed before live use: re-binding across a reservoir change, sleep prune, P4d
-  budget. Design: `evidence/grid-engine-route-DESIGN-1215.md` (grid thread, PR 108). Build owner: as GA.
+  owner's own yes, asked separately).* To build: today `Brain.answer_grid_task` (`readout/grid_answer.py`) teaches a
+  fresh reader per task on a reservoir copy and keeps nothing. The row: the brain answers a grid task first with a
+  reader it already holds that reproduces every demo cell (select), else refines a copy of its best held reader on
+  the task's own demos (refine), and keeps every reader that reproduces the demos, on a persisted brain written to the
+  one lake (`save_state("grid_readers.json")` beside the reservoir; in memory only when persist is off), never moved
+  or deleted (keep, P4b); kept on the demos it was fitted on, a disclosed departure from P4d's held-out "solved", with
+  a leave-one-demo-out result recorded. What is kept is chosen only by the brain's own demo check, never by the
+  scorer, and only from tasks that were themselves scored reads (re-cut N-5 (a)-(b), under the owner's direction
+  2026-12-15 21:58:55Z, verbatim: "Do not train the brain for the benchmark but rather refine a solution using the
+  engine to help it solve problems dynamically"). Read CARRIED vs FRESH vs SHAM on held-out exact and demos solved
+  within budget (passes secondary; select hits and refine passes reported apart); every real-ARC headline is the
+  CLEAN arm, a brain carrying nothing from ARC-shaped tasks, with the carried number beside it (owner's decision card
+  22:14:47Z, chose verbatim: "Clean score first, practice beside"). Carry is through readout weights only, and a held
+  reader is used only while its recorded binding (`_reservoir_binding(pool, seed)` plus `pool.n`) matches the
+  brain's reservoir; otherwise it is held, unbound, never deleted (red E6, to build). Owed before live use:
+  re-binding across a reservoir change, sleep prune, P4d budget. Design: `evidence/grid-engine-route-DESIGN-1215.md`
+  (grid thread, PR 108, branch `claude/project-thread-ajo5rg`, not on this branch). Build owner: as GA. The first
+  grid record in the live brain's lake is the owner's separate yes.
 
 **Saved answers are protected, as an outcome rule (review decision 2).** *DATED 2026-12-11 (Owner, 2026-12-11 03:31
 CST, in the project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."):* decision
