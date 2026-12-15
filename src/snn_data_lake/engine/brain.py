@@ -8407,16 +8407,16 @@ class Brain:
                 f"READER_LR_SOURCE: reader_lr is stamped from this boot's harness rate ({rate!r}), "
                 "never a hand value",
             )
+            unreached = sorted(
+                k
+                for k in self._harness_settings or {}
+                if k != "readout.learning_rate" and not k.startswith("selfbuild.")
+            )
+            _need(
+                not unreached,
+                f"SETTING_UNREACHED: harness settings {unreached} reach no posed learner",
+            )
             if rate is not None:
-                unreached = sorted(
-                    k
-                    for k in self._harness_settings
-                    if k != "readout.learning_rate" and not k.startswith("selfbuild.")
-                )
-                _need(
-                    not unreached,
-                    f"SETTING_UNREACHED: harness settings {unreached} reach no posed learner",
-                )
                 f = {**f, "reader_lr": rate}
                 value = {**value, "factory": f}
         if op == "bind" and type(f) is dict and "trace" not in f:

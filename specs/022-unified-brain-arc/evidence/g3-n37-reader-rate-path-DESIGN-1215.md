@@ -97,3 +97,21 @@ BLOCKED. Nothing here is a measurement. No edit to plasticity_rule_stack.py, no 
   (`_pa1_step`, posed_problem.py ~2773: deposits tau / lr, |phi|^2 = D1 / lr). Under **label_margin_v1**
   (`_reader_label_1a`) a wrong or thin answer runs `learner.interact`, the learner's own lr-scaled step, so there
   the rate scales the step AND sets the m_r floor. Pins: tests/test_g3_n37_reader_rate.py.
+
+## As built (reds 7a5bdcad1, build 83c3cc321) and the as-built lens round (A and B, CONFIRM WITH CHANGES), folded
+- A1/B1: SETTING_UNREACHED now runs whenever harness settings exist (a non-rate setting alone refused the bind
+  silently before). Red added.
+- A4/B2: `set_reader_rate` callers pinned to `PosedActor.__init__` and `bound_m_r` (AST red); the static rate red
+  pins its `.lr =` lines inside the helper. `setattr(n, "lr", ...)` is outside the regex (known limit).
+- B4/A5: READER_LR_RESTORE red runs through `PosedActor.restore` (green at its intents commit: the wiring was
+  built; the earlier red called the helper only). One way only: a carrier without `reader_lr` is not checked
+  against the constructor's rate; gated binds are caught by the m_r pin, ungated ones need a tampered carrier.
+- A2/B3 F6 STRUCK as a tested claim: no red runs `bind_engine`'s re-pose of a carried actor (the engine
+  taught-binding fixture fails pre-existing at 248df83f4). Both lenses read the mechanism from code
+  (growth_loop.py `==` on the restored factory, no door): a re-pose must echo the old `reader_lr`; the current
+  rate gives G9_ENGINE_CONFIG_DRIFT. Red OWED once that fixture is fixed.
+- A3: R6 (a 2b menu pin) is replaced by F4's runtime refusal (SETTING_UNREACHED), now unconditional.
+- A6: R7 shows different weights at two rates through `MarginTeacher` (label_margin_v1's `interact` step scales
+  with lr, so this does not isolate the m_r floor); pa1's "lr only through m_r" is a source pin only; the
+  saturation report is NOT produced. B8: a bind made before `adopt` in the same boot is unstamped.
+- F3 witness (`examinee_reader_lr`) is (m)'s build; G10's `_sit` check is G10's. N37.8 stays unmet until both.
