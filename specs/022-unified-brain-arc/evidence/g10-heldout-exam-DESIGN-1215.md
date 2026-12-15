@@ -119,6 +119,16 @@ Before the task and after its held-out read: a cold, label-free read of each par
 says, and is reported as a P4b red. At the end of a multi-task sitting (X2 onward), every earlier exam task is
 re-read on its held-out set.
 
+**Dated amendment 2026-12-15 ~23:30Z (joint A+B recommendation, G10 problem-set thread, settled under the owner's
+Dec 11 rule; relayed by the coordinator).** A part unsolved on its pre-read is a precondition failure, not a task
+result: the sitting ends before Q's first teach and the seed is NOT READ (reason `parts_pre_unsolved`), replaceable
+by one reserve like a screened-out or abandoned seed. NOT READ seeds are reported per rule and per reason, and
+section 12 A-3's rule (any rule with fewer than 2 read seeds, the rung is NOT READ) applies. At X1, where parts are
+planted, any pre-unsolved part is also an apparatus red that returns the design to the lenses. Why: report-only would
+be a false-pass hole (`read_row` still sets `intact_passed` from solved, and P4b cannot be judged), and FAIL would
+blame Q for a part fault. Mechanics (G10): serve ends the sitting right after `part_reads.pre` fails; `pre_unsolved`
+is a third reserve reason (still one reserve per read seed); the A-3 cap is unchanged.
+
 ## 6. Scoring
 
 Per seed: **task passed** = PLANTED solves (else NOT READ) AND INTACT is stable on the demos within the cap AND
