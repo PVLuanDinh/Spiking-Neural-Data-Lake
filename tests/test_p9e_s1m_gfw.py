@@ -72,7 +72,7 @@ def test_m_r1_a_the_teacher_step_is_the_posed_label_margin_body():
     t = MarginTeacher(a, cap=50)
     actor = SimpleNamespace(
         _teach_pass=None,
-        factory={"reader_teach": pp.READER_TEACH_MARGIN, "m_r": t.m_r},
+        factory={"reader_teach": pp.READER_TEACH_RULE, "m_r": t.m_r},
         reader=SimpleNamespace(learner=b),
     )
     for x, y in _items(8, n=12):
@@ -190,3 +190,72 @@ def test_widen_refuses_state_it_does_not_extend(setup, match):
         widen_lines(lr, 2)
     with pytest.raises(ValueError, match="positive int"):
         widen_lines(_learner(), 0)
+
+
+def test_w_r2_a_saved_carrier_survives_widen_and_a_widened_carrier_reloads():
+    """W-R2: a carrier saved at width n, then the learner widened, then the old carrier loaded:
+    width n and every drive back; and a carrier saved after widening loads into a fresh learner
+    with every drive on padded percepts equal to the pre-widen drives."""
+    lr = _learner()
+    for x, y in _items(4):
+        lr.interact(x, y)
+    xs = [x for x, _ in _items(5)]
+    d0 = [_drives(lr, x) for x in xs]
+    saved = lr.state_dict()  # not copied: the save must not alias live per-line state
+    snap = copy.deepcopy(saved)
+    widen_lines(lr, 3)
+    assert saved == snap  # widening moved nothing inside the saved carrier
+    wide = lr.state_dict()
+    lr.load_state_dict(saved)
+    assert lr.n_in == N_IN and [_drives(lr, x) for x in xs] == d0
+    assert all(len(n.w) == len(n.e) == len(n.t_pre) == n.n == N_IN for n in lr.neurons)
+    fresh = _learner()
+    fresh.load_state_dict(wide)
+    assert fresh.n_in == N_IN + 3 and [_drives(fresh, x + [0.0] * 3) for x in xs] == d0
+
+
+@pytest.mark.parametrize("banded", [False, True], ids=["unbanded", "banded_b6"])
+def test_m_r1_a_end_to_end_the_teacher_equals_a_bound_label_margin_v1_posed_reader(
+    monkeypatch, banded
+):
+    """M-R1 (a) end to end: a label_margin_v1 PosedActor taught two epochs of ii.twin through the
+    brain, and a MarginTeacher on a copy of its reader taken at bind, fed the same (features,
+    label) events in order: the same pre-teach answers and byte-identical final weights. Measured
+    2026-12-15: this fixture's right answers are thin (lead / m_r 0.26-0.85), so the margin step
+    runs; a teacher m_r at 0.5x fails this red, a closed mask on one neuron fails it too.
+    B6 (banded_b6): the incumbent bind's form, reader_band ratchet_v1 at the canonical w_max (the
+    live home requires it, Brain READER_BAND_LIVE), against MarginTeacher(band=S1M_BAND): the
+    band values are equal and the weights stay byte-identical under the band."""
+    from test_posed_reader_band import _bind_banded
+    from test_posed_reader_rule import _bind_marked, _epoch
+    from test_r2_replay_hydration import _private_brain
+
+    seen, real = [], pp.PosedActor._reader_label_1a
+
+    def spy(self, value, event_id, features, answer, label):
+        if self._teach_pass != "warm" and self is actor[0]:
+            seen.append((list(features), answer, label))
+        return real(self, value, event_id, features, answer, label)
+
+    actor = [None]
+    monkeypatch.setattr(pp.PosedActor, "_reader_label_1a", spy)
+    with _private_brain() as (brain, _):
+        _, _, a = (_bind_banded if banded else _bind_marked)(brain)
+        actor[0], lr = a, a.reader.learner
+        twin = SpikingInteractionLearner(list(lr.responses), lr.n_in, seed=lr.seed)
+        twin.load_state_dict(lr.state_dict())
+        twin._g9_reader_band = None  # the teacher alone decides the twin's band
+        assert _weights(twin) == _weights(lr)
+        born = _weights(lr)
+        for _ in range(2):
+            _epoch(brain, a, "ii.twin")
+        t = MarginTeacher(twin, cap=10**6, band=pp.S1M_BAND if banded else False)
+        assert t.m_r == a.factory["m_r"] and seen
+        if banded:
+            assert pp.S1M_BAND is True and a.factory["reader_band"]["w_max"] == twin._g9_reader_band
+            assert lr._g9_reader_band == twin._g9_reader_band
+        else:
+            assert "reader_band" not in a.factory and twin._g9_reader_band is None
+        answers = [t.teach_one(x, y) for x, _ans, y in seen]
+        assert answers == [ans for _x, ans, _y in seen]
+        assert _weights(twin) == _weights(lr) != born

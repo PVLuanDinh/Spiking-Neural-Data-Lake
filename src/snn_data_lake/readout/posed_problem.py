@@ -1581,6 +1581,12 @@ def margin_counted(learner, features, tgt, m_r):
     return tgt if lead >= m_r else -1
 
 
+#: B6 dated line 2026-12-15 (P9e design r1 section 8): S1-M's band is ON, as the incumbent bind: a
+#: new posed bind on the live home must carry reader_teach label_margin_v1 AND reader_band ratchet_v1
+#: (Brain's READER_BAND_LIVE gate). Part B's runner passes band=S1M_BAND. Red: test_p9e_s1m_gfw B6.
+S1M_BAND = True
+
+
 class MarginTeacher:
     """P9e S1-M (PREREG-P9E-DRAFT s1.1; design r1 sections 3 and 8 B6-B8): label_margin_v1's teach step
     on a bare SpikingInteractionLearner, for the T131 ladder cell (no posed actor around it). One
@@ -1594,8 +1600,7 @@ class MarginTeacher:
     events cumulatively; set by a dated line, 400 x items per task on the ladder). At the cap the step
     deposits nothing and sets `cut` (P9-R11: a cut A60 or B60 VOIDs S1-M's read). `band`: False = no
     band (an unbanded posed bind); True = the posed bind's own band, canonical_out_w_max(labels,
-    seed), ON only by a dated line (B6). No other band value is accepted. OWED: B6's red comparing
-    this choice with the incumbent bind's factory."""
+    seed). No other band value is accepted. The arm's choice is S1M_BAND (dated line, B6)."""
 
     def __init__(self, learner, cap, band=False):
         _need(type(cap) is int and cap > 0, "MarginTeacher: cap is a positive int of teach events")
@@ -1616,7 +1621,7 @@ class MarginTeacher:
         answer = lr.respond(x)
         actor = SimpleNamespace(
             _teach_pass=None,
-            factory={"reader_teach": READER_TEACH_MARGIN, "m_r": self.m_r},
+            factory={"reader_teach": READER_TEACH_RULE, "m_r": self.m_r},
             reader=SimpleNamespace(learner=lr),
         )
         value = {"neuron_mask": [True] * len(lr.neurons), "turns": [[None]]}

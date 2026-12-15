@@ -443,7 +443,7 @@ def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
     assert row["judged"] == ["a", "b"]
     assert live.params_fingerprint() == before and rp.N not in live._left
     assert not [r for r in ledger.events() if r["kind"] == "leave"]
-    assert [r["kind"] for r in ledger.events()][-1] == "leave_hold"
+    assert [r["kind"] for r in ledger.events()][-2:] == ["leave_hold", "trial_cost"]
     assert reader.marked == [] and (40, "live") in reader.line_map
     with pytest.raises(ValueError, match="no reader changed since its hold"):  # retry rule
         leave_joined_unit(

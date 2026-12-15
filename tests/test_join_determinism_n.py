@@ -71,7 +71,8 @@ def _grow(tmp_path, n_target):
         readers=(),
     )
     assert pool.n == n_target and rest == ()
-    assert all(r["kind"] == "join" and r["repoint"] == REPOINT_RULE for r in ledger.events()[-m:])
+    rows = [r for r in ledger.events() if r["kind"] != "trial_cost"]  # P9e guard cost rows
+    assert all(r["kind"] == "join" and r["repoint"] == REPOINT_RULE for r in rows[-m:])
     assert all(r["retargeted"] == [] for r in out)  # coin OFF: no born entry points at a joiner
     return pool, ledger
 
