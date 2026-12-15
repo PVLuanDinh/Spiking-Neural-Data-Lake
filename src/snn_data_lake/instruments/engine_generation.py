@@ -370,8 +370,9 @@ def examinee_session(
     `teach_ticks` to a fresh budget B before it teaches, so B stops the sitting and the scorer closes it
     censored. Returns {"acked", "ticks", "cpu_s"} (the examinee's own process CPU, for keep's totals).
     `harness` is the run's saved harness sha: a crossing VOIDs the sitting before any exam is read.
-    G3 (m): with `served` = {"problem_id", "job", "pose"} the sitting is served (`_served_sitting`): the
-    POSED actor answers and is taught, growth runs on this copy, and the receipt adds the (m) fields."""
+    G3 (m): with `served` = {"problem_id", "job", "pose", "admission_seed"} the sitting is served
+    (`_served_sitting`): the POSED actor answers and is taught, growth runs on this copy, and the
+    receipt adds the (m) fields."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.growth_campaign import void_on_crossing
     from snn_data_lake.substrate.home import assert_not_live_home
@@ -547,23 +548,32 @@ def served_receipt_fields(actor, ledger, *, job, state, units_admitted):
 
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
-    values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed)); the loop
+    values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed,
+    admission_seed): `seed` is the boot seed (the factory keeps it; the canonical adapter checks it),
+    `admission_seed` is G10's N37.2 value, which G10's pose hands to `make_admission`); the loop
     runs with diagnosis OFF, then every remaining served turn is answered (drain). Any error ABANDONs:
     the worker lets `take` end and the process exits, so the scorer records the sitting abandoned."""
     import importlib
 
-    from snn_data_lake.growth.growth_loop import ScorerSchedule
+    from snn_data_lake.growth.growth_loop import SEED_BLOCK, ScorerSchedule
     from snn_data_lake.readout import problem_generator_pure as pg
     from snn_data_lake.readout.posed_problem import SERVED_N_CODES
 
-    if set(served) != {"problem_id", "job", "pose"}:
+    if set(served) != {"problem_id", "job", "pose", "admission_seed"}:
         raise EngineRefused(
-            f"a served sitting names problem_id, job and pose, got {sorted(served)}"
+            f"a served sitting names problem_id, job, pose and admission_seed, got {sorted(served)}"
+        )
+    # G10 N39 B1 / N37.2: the admission seed comes beside the boot seed, never in its place
+    admission_seed = served["admission_seed"]
+    if type(admission_seed) is not int or not SEED_BLOCK[0] <= admission_seed < SEED_BLOCK[1]:
+        raise EngineRefused(
+            f"SERVED: the admission seed must be an exact int in SEED_BLOCK {SEED_BLOCK}, "
+            f"got {admission_seed!r}"
         )
     pid, job = served["problem_id"], served["job"]
     problem = tp.growth_problem(pid)
     mod, _, fn = served["pose"].partition(":")
-    kw = dict(getattr(importlib.import_module(mod), fn)(brain, problem, seed))
+    kw = dict(getattr(importlib.import_module(mod), fn)(brain, problem, seed, admission_seed))
     if {"teach_schedule", "diagnosis", "epochs", "served"} & set(kw):
         raise EngineRefused("the served pose names no schedule, diagnosis, epochs or served")
     ledger = brain.grower.ledger
@@ -591,6 +601,7 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         "acked": feed.acked,
         "ticks": budget.spent,
         "growth_evals": ledger.ledger(pid).spend_evals,  # r2 point 5: reported, never charged here
+        "admission_seed": admission_seed,  # N39 R5: as received (transport); its use is the pose's
         **served_receipt_fields(
             brain._g9_actors[pid], ledger, job=job, state=state, units_admitted=units
         ),

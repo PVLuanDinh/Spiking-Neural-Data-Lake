@@ -688,6 +688,11 @@ class Ledger:
         problems and restarts, so `labels_by(records, "batch_id")` never merges two columns."""
         return max((r["batch_id"] for r in self.units()), default=-1) + 1
 
+    def problem_batches(self, problem_id):
+        """How many batches `problem_id` has had born on this lake (distinct batch ids in its immortal birth
+        rows): the problem's own batch ordinal for its next batch (G10 N39 B4)."""
+        return len({r["batch_id"] for r in self.units() if r["problem_id"] == problem_id})
+
     def next_unit_id(self):
         """One past the highest unit id in the immortal birth rows (pruned units included): a new
         source, loop, problem or process on this lake continues past every unit ever born, so no id
@@ -1292,10 +1297,24 @@ JOIN_BOARD_CLAIM = {
     "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
 }
 
+#: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
+#: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
+#: inside it by later dated board lines. Accepted only where a caller names it (G10 hands it to `pose_taught`
+#: as `allowed_block`); every default stays G3's block, so G3's own callers refuse a G10 seed. The admission
+#: seed stays in SEED_BLOCK: make_admission refuses this block by name.
+G10_RUN_BLOCK = (880000, 881000)
+G10_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 170,
+    "time": "2026-12-15T14:38:27Z",
+    "sha256": "3ff8fad7aaf714694b3badb3cb068e296102e47782763bef7661df9a89c2d5d6",
+}
+
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
-    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or a named dated block (the join contrast's, G10's run
+    block). Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK, G10_RUN_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 
@@ -1311,17 +1330,29 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
+def make_admission(
+    *, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK, per_problem_ledger=None
+):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
     resolve_problem, known_unit) -> (labels, ticket). The labels are created and gated in ONE function, which is
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
-    never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
+    never leaves the block (a default 0 + batch 300 once reached a protected seed). With `per_problem_ledger`
+    (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
+    batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
+    default keeps the global offset."""
+    if allowed_block == G10_RUN_BLOCK:  # N39 B2 (lens A): run seeds boot; admission seeds never
+        raise ValueError("REFUSED: the admission seed stays in SEED_BLOCK, never the G10 run block")
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
+
+    def offset(problem_id, batch_id):
+        if per_problem_ledger is None:
+            return batch_id
+        return per_problem_ledger.problem_batches(problem_id)
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -1331,7 +1362,7 @@ def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED
             site=site,
             problem_id=problem_id,
             batch_id=batch_id,
-            seed=lo + (seed - lo + batch_id) % (hi - lo),
+            seed=lo + (seed - lo + offset(problem_id, batch_id)) % (hi - lo),
             roles=["E" if u.sign > 0 else "I" for u in units],
             centre_um=centre_um,
             density_per_mm2=density_per_mm2,
@@ -1902,7 +1933,10 @@ class CanonicalGrowthAdapter:
         # Check the namespace BEFORE any Problem access or schedule RNG.
         lo, hi = seed_block(allowed_block)
         if type(seed) is not int or not lo <= seed < hi:
-            raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
+            raise ValueError(
+                f"canonical seed must be an exact int in its seed block {lo}-{hi - 1} "
+                "(SEED_BLOCK unless a named block is passed)"
+            )
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS

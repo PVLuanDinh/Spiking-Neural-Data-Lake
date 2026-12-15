@@ -1612,15 +1612,27 @@ class Grower:
         return built
 
     def pose_taught(
-        self, owner, problem, *, factory, teach_schedule, projections, unit_arm, k, **loop
+        self,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        unit_arm,
+        k,
+        allowed_block=None,
+        **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
         Binds the REAL owner actor through the existing door (`CanonicalGrowthAdapter.for_brain`) and builds
         the loop on the grower's ledger with the adapter's own trace-trained source. After a restart the
         caller poses again with the SAME factory, arm and k (a differing one is refused) and the loop
         resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
-        owner has said yes."""
+        owner has said yes. `allowed_block` (G10 N39 B2) is the seed block the factory seed is checked
+        against, handed on to `for_brain`; omitted, it is G3's SEED_BLOCK."""
         from snn_data_lake.growth.growth_loop import (
+            SEED_BLOCK,
             CanonicalGrowthAdapter,
             GeneratedGrowthAdapter,
             ScorerSchedule,
@@ -1689,7 +1701,12 @@ class Grower:
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(
-            owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
+            owner,
+            problem,
+            factory=factory,
+            teach_schedule=teach_schedule,
+            projections=projections,
+            allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
