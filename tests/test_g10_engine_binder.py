@@ -790,9 +790,10 @@ def test_red_n39_r5_a_receipt_echoing_another_admission_seed_is_a_seed_void(monk
 
 @pytest.mark.xfail(
     strict=True,
-    raises=se.Unsealed,
-    reason="BLOCKED: the sealed scorer refuses cap4d until G2's cap4d line (PR 101) and its flip "
-    "(SHA_FLIP e863d27cb, PR 86 stack) reach this stack; pg.scoreable refuses in the scorer",
+    raises=gb.BinderRefused,
+    reason="BLOCKED (2026-12-15, after the flip joined): the scorer now opens cap4d, but the served "
+    "examinee refuses in tp.growth_problem: no C16g PASS is recorded for cap4d (G3 amendment (l) 4). "
+    "A child process cannot be monkeypatched; flip when C16G_PASSED names cap4d's table",
 )
 def test_n39_c_a_served_keep_runs_end_to_end_through_the_real_pose(root, monkeypatch):
     """N39 (c): a cap4d KEEP pair on a G10 boot seed sits SERVED through the real examinee and the

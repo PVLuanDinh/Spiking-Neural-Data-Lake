@@ -270,7 +270,9 @@ def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
 def test_fork_family_reads_the_resolver():
     from snn_data_lake.instruments import engine_generation as eg
 
-    assert "fork.bind(ixn, tp.growth_problem(pid), sd)" in inspect.getsource(eg)
+    # PR 103: the fork binds through problem_for, which takes G3's resolver under a taught pose
+    assert "fork.bind(ixn, self.problem_for(pid), sd)" in inspect.getsource(eg)
+    assert "return tp.growth_problem(pid)" in inspect.getsource(eg.CarriedLakeEngine.problem_for)
 
 
 # L-R9 (B2): the table digest is LF-normalised (a CRLF checkout keeps the C16g pass) and cached
