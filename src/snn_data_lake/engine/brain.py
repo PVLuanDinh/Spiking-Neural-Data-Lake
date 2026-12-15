@@ -4565,6 +4565,9 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
+            "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
+            "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
+            "grid_held_flush_failed": self._grid_held_flush_failed,
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
@@ -5814,7 +5817,7 @@ class Brain:
             self._input_map.reset()
         self._grower_target = None
 
-    def answer_grid_task(self, demos, tests, arm="reservoir", carry=True):
+    def answer_grid_task(self, demos, tests, arm="reservoir", carry=False):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
         grid-io-DESIGN-1215.md r2). `demos` = [(in, out), ...], `tests` = [grid, ...]; one result per test
         grid, {"attempts": [g1, g2], "confidence", "shape", "passes", "demo_solved", "start", ...} or
@@ -5823,8 +5826,10 @@ class Brain:
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
-        at the night flush and close. `carry=False` = a fresh reader and the held set untouched (FRESH /
-        CLEAN). Arm "percept" is the control that skips the reservoir; it never carries."""
+        at the night flush and close. `carry=False` (the default) = a fresh reader and the held set
+        untouched (FRESH / CLEAN): a caller asks to carry, so no default call writes a grid record (the
+        live lake's first one is Luan's own yes, design E8). Arm "percept" is the control that skips the
+        reservoir; it never carries."""
         import copy
 
         from snn_data_lake.readout.grid_answer import HeldSet, answer_grid_task
@@ -5848,36 +5853,46 @@ class Brain:
         refused reader (sha mismatch, malformed) is carried and kept by `_flush_grid_held` under its own
         name before the first overwrite; a refused whole record is carried the same way. Never raises."""
         self._grid_held = None
-        self._grid_held_restored = 0
+        self._grid_held_restored = []  # (index, sha256) of every restored reader, in order
         self._grid_held_carried = []
         self._grid_held_flush_failed = 0
+        self._grid_held_locked = (
+            False  # True: the lake could not be read, so this brain never writes H
+        )
         if not self._persist:
             return "not persisted: no held grid readers"
         try:
-            from snn_data_lake.substrate.home import load_state
+            from snn_data_lake.substrate.home import load_named_state
 
-            rec = load_state(GRID_READERS_STATE, default=None)
+            blob = load_named_state(GRID_READERS_STATE)
         except Exception as e:
-            return f"read raised: no held grid readers ({e})"
-        if rec is None:
+            self._grid_held_locked = True
+            return f"read raised: grid readers locked, never written by this brain ({e})"
+        if blob is None:
             return "absent: the lake holds no grid readers"
         try:
             from snn_data_lake.readout.grid_answer import HeldSet
 
+            rec = json.loads(blob.decode("ascii"))
+        except Exception as e:  # corrupt bytes: carried as they are, never read as "absent"
+            self._grid_held_carried = [{"unparsed_hex": blob.hex()}]
+            return f"refused: unreadable grid readers record ({e})"
+        try:
             self._grid_held, refused = HeldSet.from_record(rec)
         except Exception as e:
             self._grid_held_carried = [rec]
             return f"refused: no held grid readers ({e})"
-        self._grid_held_restored = len(self._grid_held.readers)
+        self._grid_held_restored = [(r["index"], r["sha256"]) for r in self._grid_held.readers]
         self._grid_held_carried = refused
         return f"refused {len(refused)} reader(s)" if refused else None
 
     def _flush_grid_held(self):
         """GD: write the held grid readers to the ONE lake beside the reservoir (night block, close).
         Writes nothing when none are held and none were restored (a default brain writes no grid
-        record); refuses a held set shorter than the one restored (never forget); keeps carried refused
-        records first, and a failed keep writes nothing."""
-        if not self._persist:
+        record); refuses a held set whose head is not exactly the restored readers (never forget: none
+        dropped or replaced); keeps carried refused records first, and a failed keep writes nothing. A
+        brain whose lake read raised never writes. Failures counted at `state()["grid_held_flush_failed"]`."""
+        if not self._persist or self._grid_held_locked:
             return False
         held = self._grid_held
         if (
@@ -5898,7 +5913,10 @@ class Brain:
                 self._grid_held_carried.remove(rec)
             if held is None:
                 return False
-            if len(held.readers) < self._grid_held_restored:
+            head = [
+                (r["index"], r["sha256"]) for r in held.readers[: len(self._grid_held_restored)]
+            ]
+            if head != self._grid_held_restored:
                 self._grid_held_flush_failed += 1
                 return False
             return bool(save_state(GRID_READERS_STATE, held.record()))

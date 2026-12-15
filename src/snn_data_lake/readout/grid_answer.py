@@ -288,7 +288,11 @@ class HeldSet:
             except Exception:  # one bad reader is refused by itself; the rest of H loads
                 refused.append(r)
         held.uses = list(rec["uses"])
-        indexes = [r["index"] for r in held.readers if type(r) is dict]
+        indexes = [  # refused readers' indexes too, so no new reader reuses one
+            r["index"]
+            for r in held.readers + refused
+            if type(r) is dict and type(r.get("index")) is int
+        ]
         held.next_index = max([int(rec.get("next_index", 0))] + [i + 1 for i in indexes])
         return held, refused
 

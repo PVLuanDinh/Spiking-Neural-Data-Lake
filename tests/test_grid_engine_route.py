@@ -86,15 +86,23 @@ def test_e1_select_answers_with_the_held_reader_and_zero_passes(pool):
 
 def test_e2_held_bytes_never_move_and_the_check_reads_the_bytes(pool):
     held, _, _ = _solved_held(pool)
-    first = _shas(held)
-    for seed, rule in ((1, _near), (2, _recolour)):
-        demos, t, _ = _task(rule, seed)
-        _run(pool, demos, t, held)  # refine (warm start from reader 0) and keep
-    bad = [([[1, 7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1]], [[1, 7, 1, 1, 1, 1, 1, 8, 1, 2, 1, 1]])]
-    _run(pool, bad, bad[0][0], held)  # unsolved
-    assert _shas(held)[:1] == first
+    bad = [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])]
+    steps = [
+        _task(_near, 1)[:2],
+        _task(_recolour, 2)[:2],
+        (bad, bad[0][0]),
+        _task(_recolour, 0)[:2],
+    ]
+    for demos, t in steps:  # refine + keep, refine + keep, unsolved, select
+        before = _shas(held)
+        _run(pool, demos, t, held)
+        assert _shas(held)[: len(before)] == before  # every earlier record, after every step
+    assert len(held.readers) == 3 and held.uses[-1]["reader"] == 0
     for rec in held.readers:  # every record's bytes still hash to its recorded sha
         assert hashlib.sha256(bytes.fromhex(rec["beta_hex"])).hexdigest() == rec["sha256"]
+    # The design's plant (train H's own reader instead of a clone) cannot move a record: H holds
+    # bytes and rebuilds a reader from them per task, so that plant is vacuous by construction.
+    # Planted "KEEP overwrites the warm-start record" turns the prefix check red (run by hand).
     # positive control: one moved weight in the bytes is caught (by the check above and at restore)
     moved = copy.deepcopy(held.readers[0])
     moved["beta_hex"] = ("1" if moved["beta_hex"][0] != "1" else "2") + moved["beta_hex"][1:]
@@ -146,6 +154,25 @@ def test_e4_warm_start_from_the_best_held_reader(pool):
     assert _run(pool, demos, t, nothing)["start"] == "zero"
 
 
+def test_e4_best_is_the_higher_cell_count_not_the_earliest(pool):
+    solved, _, _ = _solved_held(pool)
+    held = ga.HeldSet()
+    held.keep(ga.GridReader(pool.n), BIND, "d", 1, "zero", None)  # says 0 everywhere: a few cells
+    held.keep(ga._reader_from(solved.readers[0]), BIND, "d", 1, "zero", None)  # most cells
+    demos, t, _ = _task(_near, 1)
+    assert _run(pool, demos, t, held)["start"] == "refined from 1"
+
+
+def test_kept_record_carries_leave_one_demo_out(pool):
+    held, _, _ = _solved_held(pool)
+    loo = held.readers[0]["loo"]
+    assert set(loo) == {"exact", "of"} and loo["of"] == 4 and 0 <= loo["exact"] <= 4
+    one = ga.HeldSet()
+    demos, t, _ = _task(_recolour, 0, n=1)
+    _run(pool, demos, t, one)
+    assert one.readers[0]["loo"] is None  # one demo: nothing to leave out
+
+
 def test_e6_unbound_readers_skipped_counted_never_deleted(pool):
     held, demos, t = _solved_held(pool)
     before = json.dumps(held.readers)
@@ -162,10 +189,14 @@ def test_e6_a_changed_reservoir_unbinds_the_brains_readers():
 
     brain = make_brain(seed=0, persist=False, device="cpu")
     demos, t, _ = _task(_recolour, 0)
-    assert brain.answer_grid_task(demos, [t])[0]["kept"] == 0
-    assert brain.answer_grid_task(demos, [t])[0]["start"] == "selected 0"
+    assert brain.answer_grid_task(demos, [t])[0]["start"] == "zero"  # default: nothing carried
+    assert brain._grid_held is None
+    assert brain.answer_grid_task(demos, [t], carry=True)[0]["kept"] == 0
+    for _ in range(5):  # wake ticks move the pool's fingerprint, not its binding: still bound
+        brain.tick()
+    assert brain.answer_grid_task(demos, [t], carry=True)[0]["start"] == "selected 0"
     brain.reservoir = make_reservoir(1)  # another pool: params_crc differs
-    r = brain.answer_grid_task(demos, [t])[0]
+    r = brain.answer_grid_task(demos, [t], carry=True)[0]
     assert r["start"] == "zero" and r["unbound"] == 1 and len(brain._grid_held.readers) == 2
     # carry=False is the FRESH / CLEAN read: held set untouched
     n = json.dumps(brain._grid_held.record())
@@ -236,7 +267,10 @@ from snn_data_lake.engine.brain import make_brain, GRID_READERS_STATE, GRID_READ
 from snn_data_lake.substrate.home import load_state, named_states, save_state
 mode, tasks = sys.argv[1], json.loads(sys.argv[2])
 out = {}
-if mode == "tamper":  # move one weight of reader 0 in the lake, keep its sha
+if mode == "corrupt":
+    from snn_data_lake.substrate.home import save_named_state
+    save_named_state(GRID_READERS_STATE, b"\xff not json")
+elif mode == "tamper":  # move one weight of reader 0 in the lake, keep its sha
     rec = load_state(GRID_READERS_STATE)
     h = rec["readers"][0]["beta_hex"]
     rec["readers"][0]["beta_hex"] = ("1" if h[0] != "1" else "2") + h[1:]
@@ -244,9 +278,12 @@ if mode == "tamper":  # move one weight of reader 0 in the lake, keep its sha
 else:
     b = make_brain(seed=0, persist=True, device="cpu")
     out["note"] = b._grid_held_note
-    out["answers"] = [b.answer_grid_task(d, [t])[0] for d, t in tasks]
+    out["answers"] = [b.answer_grid_task(d, [t], carry=True)[0] for d, t in tasks]
+    out["state"] = {k: v for k, v in b.state().items() if k.startswith("grid_held")}
     if mode == "drop":
         b._grid_held.readers.pop()
+    if mode == "replace":  # same count, reader 0 replaced by reader 1
+        b._grid_held.readers[0] = b._grid_held.readers[1]
     b.close()
     out["flush_failed"] = b._grid_held_flush_failed
 rec = load_state(GRID_READERS_STATE, default=None)
@@ -300,3 +337,21 @@ def test_e5_e9_lake_round_trip_refusal_carry_and_no_write_by_default(tmp_path):
     assert len(after["kept_refused"]) == 1
     again = _child(tmp_path, "run", [])
     assert again["kept_refused"] == after["kept_refused"] and again["lake"] == after["lake"]
+    assert (
+        again["state"]["grid_held_readers"] == 1 and again["state"]["grid_held_flush_failed"] == 0
+    )
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_lake_refuses_a_replaced_reader_and_carries_a_corrupt_record(tmp_path):
+    a, b = _task(_recolour, 0), _task(_near, 1)
+    wrote = _child(tmp_path, "run", [a, b])
+    # same count, reader 0 replaced: the flush is refused and the lake keeps both
+    replaced = _child(tmp_path, "replace", [])
+    assert replaced["flush_failed"] == 1 and replaced["lake"] == wrote["lake"]
+    # unreadable bytes are carried under the refused prefix, never read as "absent"
+    _child(tmp_path, "corrupt")
+    after = _child(tmp_path, "run", [a])
+    assert after["note"].startswith("refused: unreadable grid readers record")
+    assert len(after["kept_refused"]) == 1 and after["answers"][0]["kept"] == 0

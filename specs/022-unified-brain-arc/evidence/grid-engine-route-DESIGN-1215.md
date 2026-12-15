@@ -180,3 +180,25 @@ section 3), so it cannot yet run beside live G3 growth; and the reservoir arm's 
 inherited: carried readers over phi may help little if phi itself is hard to read from a few demos. When G3's reach read shows
 joined-unit carry helps, growing reservoir units for grid tasks (section 6 item 2) becomes the second
 carry channel, read with its own arm.
+
+## 12. As built (2026-12-15, after Luan's card "Yes, build it", 22:56Z)
+
+Built on PR 108 (`readout/grid_answer.py` HeldSet / `_solve`; `Brain.answer_grid_task(carry=...)`,
+`_restore_grid_held`, `_flush_grid_held`; reds `tests/test_grid_engine_route.py`). Scratch homes only; nothing run on
+the live brain. Code-as-built lens (B) read: CONFIRM WITH CHANGES, all folded:
+- A corrupt or unreadable lake record is carried under `grid_readers.refused.*`, never read as "absent"; a lake read
+  that raises locks the held set (this brain never writes it). Red: corrupt bytes carried.
+- `carry` defaults to False: no default call writes a grid record (E8 held by code, not only by tests). The CARRIED
+  arm passes carry=True; `tools/arc_score.py --engine` scores the CLEAN arm.
+- The flush refuses unless the held set's head is exactly the restored (index, sha256) list (a replaced reader at the
+  same count is refused too). Red: replace.
+- `state()` shows `grid_held_restore`, `grid_held_readers`, `grid_held_flush_failed`.
+- Refused readers' indexes are never reused. Reds added: best by cell count over index, LOO recorded, wake ticks keep
+  the binding (a fingerprint binding turns it red), E2 checks every earlier record after every step.
+- E2's plant as written is vacuous by construction (H holds bytes and rebuilds readers per task); the planted fault
+  "KEEP overwrites the warm-start record" turns E2 red instead. Other planted faults confirmed red: no select, keep
+  when unsolved, no shorter-flush refusal, no refused-record carry.
+
+E4's empirical prediction on its fixture (6 x 6 recolour, 4 demos, one recolour away; one pool seed, toy, not a
+measurement): from the held start 1 pass vs 2 from zero. On 3 x 3 grids every task fits in 1-2 passes from zero, so
+passes cannot show warm-start help there; the read belongs to the ladder (held-out exact headline).
