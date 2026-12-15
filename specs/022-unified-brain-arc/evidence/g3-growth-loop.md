@@ -1593,6 +1593,26 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
    and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).
 
+9. **Dated line 2026-12-15 (A+B lenses, pre-data): BETA stays None, and G5 D2 hit the refusal as designed.**
+   - **What happened.** G5 D2 (PR 95 3d3297a8, dev seed 9901, 8 epochs) solved ii.xor with positive spend. The
+     open of ii.twin was then refused: "BETA is unset" (taught_problems.budget via Ledger.budget_for).
+   - **The read is still not takeable.** None of points 4, 5 and 8 above has closed on the held batch 5f6dd2888:
+     G2's repair and C16 re-run, the O1 contest, the retention read, the multi-problem port for the check half,
+     and `held=` wiring. Draft r3 sections 12-13 also owe a check on the posed path before first use there.
+   - **No other value.** G3 gives no part-scoped, run-scoped or dated value.
+   - **Pre-opening is not a budget rule.** Opening ledger rows before any solve gives later problems `first` = 52
+     instead of beta x baseline. G3 does not recognize this, and it is never counted. G5's v2pre runs are dev-only.
+     It gets around point 1's "second growing problems stay refused".
+   - **Readiness refusal is dormant in production.** CanonicalGrowthAdapter.readiness refuses once a baseline
+     exists only when it is given `ledger=`, and production callers pass none. Later passes of an already-open
+     problem are therefore not refused. Reviewer B read this from code; it is noted here, not changed.
+   - **Open design option, not built.** A G3 rule that budgets the problems of one composite on one ledger
+     together, without beta. It would need its own reviewed design.
+10. **Dated line 2026-12-15 (A+B lenses, pre-data): owed condition from the composite budget**
+    (g3-composite-budget-DESIGN-1215.md sec 5.7 and 7). Any runner of this amendment's setting half or check half
+    must refuse a ledger that holds a composite row (`Ledger.composite_groups()` non-empty). A composite's summed
+    baseline entry is never this amendment's m. The condition is not built, because (h)'s read has no runner yet.
+
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
 Signed in form by reviewers A and B (relay 2026-12-05 17:19Z). r2: both confirmed the r1 text at 009a536f
@@ -1724,3 +1744,50 @@ Luan's 2026-12-11 rule.
    never draw from 9520-9543.
 3. **Released, never run.** 11430-11455 was G5's D.5 D2 set. It is released at SEEDS.md line 160, and nothing from it
    was read.
+
+**Dated line 2026-12-15 (finding against (d2); diagnosis only, nothing changed in code).** G5 D2's dev scaffold
+(PR 91 2bef4de6, `grow_dev`, c1d, exposed seed 9900, 1 epoch) bound a PLAIN posed actor on G3's grown population.
+Two reviewer lenses (Opus subagents, read-only) and a spy on `GrownReturnPort.apply` agree on what happened:
+- 416 apply calls, all `per_event`.
+- The readout packet lands at start + 256, because the actor's reader is built with t_post = n_in = 256.
+- The units' first crossings are at 1-4.
+- So every pairing is anticausal, and max |dw| = 0.06 x exp(-252/8) = 1.25e-15, as measured.
+
+Under the eligibility rule r1 (per_event, which the live bind forces), a plain actor's return rows cannot leave zero.
+So (d2)'s red is met only on composite actors, whose delivered packets set pre before the posts. On a plain actor
+it reads as a real (d2) RED, never as "targets silent". G3's growth loop and grower are not the cause, and units
+born with out = 0 is by design. The fix, if wanted, belongs to the posed-path / return-port-timing owners
+(eligibility r1 Q1, or the reader's emit time). G3 changes nothing until they rule.
+
+**Dated line 2026-12-15: how (d2) reads on plain actors.** (d2) was signed at r2, so G3's reviewer lenses A and B
+read this change. Both returned CONFIRM WITH CHANGES, and their changes are folded below.
+
+The line follows the posed path's ruling, posed-plain-return-inert-RULING-1215.md (held batch
+claude/project-thread-h3yg19 c65fd31ef, sec 3 items 1-2): a plain posed actor's return rows are structurally
+inert under eligibility r1.
+
+- **New precondition clause.** (d2)'s precondition gains a second clause, beside "the target crosses threshold on
+  at least one of the 10": **a causal in-event pre exists**.
+  - The clause is structural, not observed: it is decided from the bind row alone. It holds when the actor's bind
+    factory carries `composite`, so every teach carries delivered rows at the pinned offsets
+    (posed_problem.py:2552-2560 at c65fd31ef).
+  - It fails only for a non-composite actor on a `per_event` bind under r1. The posed path refuses that actor the
+    `delivered` route.
+  - The record proves the label by journalling the actor's kind (plain or composite) and its eligibility mode.
+    Without that proof, (d2) reads as signed.
+- **Reading on a plain actor.** (d2) reads **NOT APPLICABLE ("no in-event causal pre")**. It never reads NOT MET or
+  PASS. NOT APPLICABLE takes precedence over "targets silent", but whether targets cross is still reported.
+- **A composite actor always gets a verdict.** If its delivered pre never lands in the event within the 10 episodes,
+  that is a (d2) RED, never NOT APPLICABLE.
+- **Arms with return learning off are not (d2) reads on any actor.** That covers RSTDP_NOTUNE and return_neutered.
+  The clause is necessary, not sufficient: learning also needs a teach op, a non-neutered port, and a row that is
+  eligible and not frozen.
+- **Lapse.** NOT APPLICABLE lapses if r1 Q1 is amended (ruling sec 4, option 3), or if R-PLAIN-INERT
+  (tests/test_posed_plain_return_inert.py) stops holding.
+- **Relabelled.** The PR 91 2bef4de6 dev read (seed 9900, c1d) is relabelled NOT APPLICABLE. No confirmatory (d2)
+  read exists to relabel.
+- **G5 D2.** PD-R4 still needs G5's own choice under ruling sec 3 item 3. NOT APPLICABLE never counts as a pass
+  there.
+- **Unchanged.** The red, the 10-episode window, the "leaves zero" bar and the fallback value stay as signed.
+- **Supersedes** one sentence in the previous dated line: "On a plain actor it reads as a real (d2) RED, never as
+  'targets silent'". That sentence was written before the posed path ruled.

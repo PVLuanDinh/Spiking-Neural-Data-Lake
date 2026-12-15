@@ -321,10 +321,26 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, fix-ulg on the PR 89 batch head 0ba4ff2f6: readout.problem_generator (PR 86,
     # unregistered; its bare name is instruments.problem_generator's) renamed and registered as
     # readout.problem_generator_pure, a REGIONS-only moved name: measured by import, 384 -> 385.
+    # origin/main's own lines (to bd479a81a), kept as written there:
+    # gates.ast_cache (2026-12-13, shared content-keyed ast.parse): 354.
+    # growth.brian2_reference (2026-12-13, torch-free Brian2 child of brian2_backend): 355.
+    # 2026-12-14 (cloud finish thread, PR 79): instruments.g11_cost (G11 / T142): 356;
+    # with draft PR 28 merged in, six G10 REGIONS-only rows (g10_arms, g10_design,
+    # problem_generator, g10_generator_dev, g10_shared_weights, sealed_exam): 362
+    # (measured by import on the branch head).
+    # 2026-12-14 (G9 re-cut run thread): instruments.g9_recut_run: 363.
+    # 2026-12-14 (P9e driver thread): instruments.p9e_ab, one more REGIONS-only row: 363.
+    # 2026-12-14 (combined branch, both rows): 364.
+    # 2026-12-15:
+    # merging origin/main bd479a81a (364) into the PR 89 batch H' (385+): measured by import
+    # on the merged tree, not summed: 388 (main's g11_cost, g9_recut_run, p9e_ab beyond the six
+    # PR 28 G10 rows both histories hold).
     # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
     # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
     # by import, 386.
-    assert len(S._MOVED) == 386 and "claustrum" not in S._MOVED
+    # 2026-12-15, PR 93 merging PR 89 33711a2d5 (388 above): + readout.event_code, measured by
+    # import on the merged tree: 389.
+    assert len(S._MOVED) == 389 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

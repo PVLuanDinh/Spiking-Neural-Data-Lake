@@ -1,0 +1,68 @@
+{
+ "incumbent_seed": 11,
+ "window": 12,
+ "tau": 8.0,
+ "results": [
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "contexts": "partner gen.cap4.v1.w0.i10 (4 texts)",
+   "n_contexts": 4,
+   "GREET": {
+    "fire_texts": 16,
+    "silent_texts": 21,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   },
+   "GOAL": {
+    "fire_texts": 16,
+    "silent_texts": 21,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   }
+  },
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "contexts": "every other served cap4 w0 id (40 texts)",
+   "n_contexts": 40,
+   "GREET": {
+    "fire_texts": 160,
+    "silent_texts": 201,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   },
+   "GOAL": {
+    "fire_texts": 160,
+    "silent_texts": 201,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   }
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "contexts": "partner gen.cap4.v1.w0.i0 (4 texts)",
+   "n_contexts": 4,
+   "GREET": {
+    "fire_texts": 16,
+    "silent_texts": 21,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   },
+   "GOAL": {
+    "fire_texts": 16,
+    "silent_texts": 21,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   }
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "contexts": "every other served cap4 w0 id (40 texts)",
+   "n_contexts": 40,
+   "GREET": {
+    "fire_texts": 160,
+    "silent_texts": 201,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   },
+   "GOAL": {
+    "fire_texts": 160,
+    "silent_texts": 201,
+    "lift": "EXCLUDED (exact Farkas witness)"
+   }
+  }
+ ],
+ "seconds": 0.2
+}

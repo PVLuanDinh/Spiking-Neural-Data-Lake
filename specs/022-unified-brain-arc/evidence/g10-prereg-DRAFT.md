@@ -1,6 +1,30 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r22)
+# G10 / T141 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (r25, PILOT PROTOCOL FROZEN 2026-12-14)
 
-> **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
+> **Status: FROZEN 2026-12-14 as a PILOT PROTOCOL (scope: the freeze-scope section). No claim seed; claim numbers come
+> by dated pre-data amendment and a second freeze (§14).**
+> - **Freeze marker.** Frozen at the commit that writes this status line and drops "DRAFT" from the title (the
+>   convention of `e1d-plan-w-pc2.md` and `pl1-plasticity-loss.md`: a commit cannot name its own sha, so the sha is
+>   recorded with the pilot block's claim on the board and in the next commit that cites this file). The file name
+>   keeps "-DRAFT" because renaming it would break every citation of it; this line, not the name, says what the file is.
+> - **Reviewers.** The cloud finish thread's lens A and lens B (Opus subagents), 2026-12-14: on r23, A CONFIRM WITH
+>   FOLDS and B BLOCK; on r24, both CONFIRM WITH FOLDS; r25 folds all of them (sections 17 and 17b). Under the owner's
+>   rule of 2026-12-11 03:31 CST, verbatim "I approve of any decision as recommended, save that as a rule too.", the
+>   freeze proceeds on their joint recommendation, and every item marked PROPOSED inside the frozen scope stands on
+>   that recommendation. Not an owner freeze.
+> - **This commit's role.** It writes this status line; fills 8e E2's seed row and section 10's seed row with the
+>   board's claim line, quoted; ticks the section 16 items it satisfies (16a), leaving the rest visibly open; and
+>   enters reds 1-17 (section 7) and the 13a/13b reds into Part F of `PLAN-FINAL-2026-09-02.md` as row G-R10
+>   (item 16.15). Nothing was run for it, and no seed was drawn.
+> - **The pilot does NOT start.** Its start conditions 8e E5.1-E5.6, E5.8, E5.9, E5.11 and E5.12 are NOT met: none
+>   has its dated "shown" line. Only E5.7 (the board line) is shown, by this commit. The pilot cannot run, and seed
+>   53000 is not drawn, until every one of them is shown in a dated line in E5.
+> - **Later changes.** Dated pre-data amendments only (section 14 for the claim numbers). A change to the frozen scope
+>   in any other form is a new pre-registration on a fresh block.
+> - Run so far, none of it a claim: stage 0 (section 8a), the generator's dev read (section 8d) and the G10 looks the
+>   index lists (section 12). No claim seed has been spent or claimed.
+> *(Until this freeze the line read: "Status: DRAFT r25, a FREEZE-READY CANDIDATE for a PILOT-PROTOCOL freeze (scope:
+> the section after this header). Nothing in this file is frozen." Until r23 it read "Status: DRAFT. Nothing in this
+> file is frozen, and nothing has been run." written 2026-12-05 before stage 0.)*
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
 >   No reviewer has read this file.
 > - It implements the decisions D1-D8 and the eight design rules recorded in
@@ -80,9 +104,78 @@
 >   before any private-codes fallback is built). v1 is reused as the shared-weights testbed
 >   (`g10-shared-weights-testbed-PLAN-2026-12-05.md`), which fills no rung. 8d amendment items 4 to 6 and 10
 >   are superseded by this.
-> - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
->   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
-> - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
+> - **r23 (2026-12-14, UNCERTIFIED; not read by A or B):** the row is renumbered T141 (`main`'s plan row G10 / T141).
+>   The signed rulings since r22 are folded by quotation (section 12; rung C and selection S2 marked BLOCKED, each
+>   entering only by its own later amendment). Plan note N29's two controls enter by dated amendment (section 13).
+>   The file is restructured into a PILOT-PROTOCOL freeze (the next section; 8e; section 6 with the pilot as the
+>   declared SD source; section 14 lists every claim number as a dated pre-data amendment owed after the pilot).
+>   Section 10's four DATED rows that expire 2026-12-31 get a proposed ruling or renewal each (section 15).
+>   Section 16 is the FREEZE-CHECKLIST. Written under the owner's rule of 2026-12-11 03:31 CST, verbatim: "I approve
+>   of any decision as recommended, save that as a rule too." So every choice marked PROPOSED here stands only on A
+>   and B's joint recommendation at freeze; the author's proposal alone decides nothing.
+> - **r24 (2026-12-14, UNCERTIFIED; folds reviewer A's CONFIRM WITH FOLDS and reviewer B's BLOCK on r23):**
+>   - **B's blocker:** `cap4r` cannot serve the stream as the contract and the code stand. E5.8 adds the start
+>     conditions that let it (block-rule amendment, dated table for worlds 100-123, parser change), and E4 fixes
+>     G = 3 by stated arithmetic, with the 8->16 extension struck.
+>   - **Other E5 additions:** the contract's section 6 gates (E5.9); the routing record as a claim-freeze condition
+>     (E5.10, 13b, 13c); the code the pilot runs on (E5.11); loose B, loose G and `teach_ticks` as a dated pre-run
+>     line (E5.12).
+>   - **Smaller folds:** the fixture learning-rate range placed (E10); provisional margin 0 during the pilot (E3);
+>     effect amendment before the SD print (E6.8); VOID seeds and the bound; E8's limit; SHUFFLED-TWIN's unit
+>     count; the forgetting arm's rows excluded; Part F item (16.15); rung C's date as row E of section 15; the
+>     citation guard's exemption (section 11).
+>   - Where the author differs from a reviewer, section 17 says so.
+> - **r25 (2026-12-14, UNCERTIFIED; A+B re-review CONFIRM WITH FOLDS, folded):** the scope statement (rungs 2
+>   and 3 are not run on `cap4r` v1; the pilot is a rung 1 measurement shake-down) in the freeze-scope section and
+>   E1, with an owed row in section 10; one role per served id marked PROPOSED, for E5.8 (a) to rule on, with
+>   test-then-train; the claim-stream bound restated as 4 generations (no REDRAW) or 5 (test-then-train), set
+>   against the lag (3a (ii)); G on `cap4r` bounded by E4, the chooser-exercised precondition a check (section 2);
+>   E5.8 (a) assigns each EXAM id a taught TRAIN parent and prints the count; the citation guard's reason text.
+>   Section 17 records the checks.
+> - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No CLAIM seed
+>   block is claimed (r23: the pilot's block is named in 8e and is claimed at freeze). No data may be read for a
+>   claim until the CLAIM design is frozen (section 14) with both reviewers' confirmation; the pilot-protocol freeze
+>   licenses the pilot only.
+> - The row's ids are G10 / T141: `main`'s plan row "G10 / T141" (`PLAN-FINAL-2026-09-02.md`, added 2026-12-10 on the
+>   owner's "Add row G10 (decision 4)."). Renumbered 2026-12-14 (r23) from T128, which `main` gave to CI-IN on
+>   2026-12-01. Commits and records before r23 say T128; they mean this row.
+
+## Freeze scope (r23, PROPOSED for A and B): a PILOT-PROTOCOL freeze, not a claim freeze
+
+*(2026-12-14, at freeze: this section's scope is the one frozen, on lens A and lens B's joint recommendation; see the
+status line. Where it says "once A and B confirm section 16", section 16a records the state of each item.)*
+
+The design cannot be frozen as a claim campaign now: its numbers (margins, effects, B, G, seed counts, caps, looks)
+come from a stream pilot that has not run, and the pilot itself is blocked (section 8, "What blocks the full
+pilot"; the engine batch, draft PRs 35, 40 and 44, is held). So the freeze is cut in two. The first freeze, this
+one, fixes how the pilot runs and how it is read, before it runs. The second, owed after the pilot, fixes the claim
+numbers by dated pre-data amendments (section 14) and only then spends a claim seed.
+
+**FROZEN at this freeze (once A and B confirm section 16):**
+
+| part | what is frozen | note |
+|---|---|---|
+| section 8a, stage 0 | its rules as written before it ran, and its record as run (`g10-stage0-result-2026-12-05.md`) | Stage 0 ran on 2026-12-05. Freezing it fixes the record; it is NOT re-run and nothing from it is pinned into the campaign (8a's own rule). |
+| section 8e, the stream pilot | the pilot's problem family, arms, seed block, generation count, start conditions, and EVERY reading rule it uses (collected there from sections 2, 2b, 3a, 8, 8c, 8d and 13c, plus the crossed check r22 requires) | The pilot reads no claim contrast; it prints SDs, counts and prices only. |
+| section 6 | the sample-size method, with the stream pilot (8e) as the declared and only SD source, and the pilot's own Sample size (P1) | The numbers the method needs are owed (section 14). |
+| sections 2, 2b, 3, 3a, 4, 5, 7, 9 | as RULES the pilot's readings feed (the keep rule, the A/A margin rule, the rule for B, the rule for G, the live-knob gate, the endpoints, the contrasts' form, the reds, the dispositions) | Rules only. Every number they leave OWED stays owed (section 14), and none is pinned by this freeze. |
+| section 13 | the N29 amendment's definitions and reading rules | Its draw count D is a claim number (section 14). |
+
+**NOT frozen at this freeze:** every claim number (section 14); rung C and the selection row's S2 (section 12c,
+each by its own later amendment); rung 3's pilot (W, the trial margin and k need TWO-LEVEL trials, which this
+pilot does not run; section 8e); any change to the writable set (D5, section 12b); the v1 shared-weights testbed
+(closed; fills no rung).
+
+**Scope (r25, pre-data; both reviewers' recommendation).** Rungs 2 and 3 are not run on `cap4r` v1. They require (i) a new family version with more codes, or (ii) a
+block rule that reuses ids across roles, sized by E4's arithmetic to at least the lag at the pinned selector rate.
+Either comes by a dated 14b amendment with its own pilot on that version. This pilot's LOOP − FROZEN SD is labelled
+'`cap4r`, G=3, not for rung 2 sizing'.
+The pilot is a measurement shake-down for rung 1: it prints the price, the positive control, the crossed check,
+liveness, the A/A margin, the K = 3 reversal rate and the LOOP keep-rate. It sizes no rung 2 or rung 3 claim.
+
+**Seeds under this freeze.** NO claim seed is spent and no claim seed block is claimed. The pilot's block is named in
+8e (53000-53023) and is marked "claimed at freeze": it is claimed on the board through the coordinator in the same
+step as the freeze line, and never used for a claim.
 
 ## 0. Null-scale record (P8 amendment item 1), to be completed at disposition
 
@@ -228,9 +321,11 @@ Nothing here licenses "general intelligence", a claim on the live brain, or a cl
   from the copied home. Limit stated: the seal is that the brain is never told the path or the seed.
 - **What the exam measures.** Its positive control is a rote memoriser, so it measures how fast a problem is
   LEARNED. No licensed sentence speaks of generalisation.
-- **Generations.** G is set by the pilot from the chooser-exercised precondition (section 5): the smallest G at
-  which the median pilot seed shows the pinned number of kept changes to a chooser value. No floor is asserted
-  here; three generations is too few at a selector learning rate of 0.02 (reviewer A).
+- **Generations.** On `cap4r`, G is bounded by E4's arithmetic. The chooser-exercised precondition (section 5) is
+  read as a check, not a setter. No floor is asserted here; three generations is too few at a selector learning
+  rate of 0.02 (reviewer A). *(r24 read "G is set by the pilot from the chooser-exercised precondition (section
+  5): the smallest G at which the median pilot seed shows the pinned number of kept changes to a chooser value".
+  r25: E4's arithmetic, not the pilot, fixes G on this family.)*
 
 ## 2b. Where the brain reads its settings (DECIDED 2026-12-05, both reviewers, three rounds)
 
@@ -450,17 +545,24 @@ null. The pilot measures both without reading a contrast.
 
 ## 6. Sample size (P1)
 
-- **Measured SD:** OWED. No prior run of this design exists. The pilot (section 8) measures ONE paired-difference
-  SD, RSI minus FROZEN, per endpoint. **Assumption stated before the pilot:** every other contrast (the shams,
+- **Measured SD: the declared source is the stream pilot (section 8e), and only it (r23, dated 2026-12-14).** No
+  prior run of this design exists; stage 0 (8a), the generator's dev read (8d) and every look in section 12 are NOT
+  SD sources for the claim (different stream, path or learner). The pilot measures ONE paired-difference SD, LOOP
+  minus FROZEN (the arm this line called RSI), per endpoint, on the capacity family's judged stream on the engine
+  path. Its value is OWED until the pilot runs, and is pinned by the dated amendment of section 14. **Assumption stated before the pilot:** every other contrast (the shams,
   KNOWLEDGE-FROZEN, TUNED-FIXED, ONE-LEVEL, FROZEN minus AMNESIC) borrows that SD until its own is measured; the
   design uses the upper 80% confidence bound of the pilot SD, not its point value; at look 1 each contrast's own
   SD is reported, and a contrast whose SD exceeds the borrowed bound makes its rung INCONCLUSIVE at that cap
   rather than re-sized after data.
 - **Effect** the claim needs: OWED, set before the pilot's contrast values are read, as the smallest difference in
-  solved rate and in presentations worth claiming; the pilot supplies only SDs and prices.
+  solved rate and in presentations worth claiming; the pilot supplies only SDs and prices. (r23: the pilot never
+  reads a contrast value, so the effect is pinned by section 14's dated pre-data amendment after the pilot, and its
+  reason may not cite the pilot's SD: an effect chosen to fit the affordable seed count is the "not affordable" branch
+  below, not a smaller effect.)
 - **Target:** the fixed-sample seed count at power .8 for the JOINT requirement of the rung (all its contrasts on
   both co-primaries), one-sided alpha .05, computed by simulation with the pilot's SDs and correlations.
-- **Looks:** three, at one third, two thirds and all of the cap.
+- **Looks:** three, at one third, two thirds and all of the cap (the proposed form; the count and the seed numbers
+  of each look are pinned with the cap in section 14).
 - **Spending:** Lan-DeMets O'Brien-Fleming, by the tree's `rpe_charge.seq_boundaries`.
 - **Futility:** non-binding, taken only at a look whose mde at the pilot SD is at or below the claimed effect.
 - **Cap:** the fixed-sample target times the design's inflation factor, so power at the cap is still at least .8.
@@ -475,6 +577,24 @@ null. The pilot measures both without reading a contrast.
   pilot replaces. Its example cap (51 seeds for a four-contrast rung) rests on those assumed inputs.
 - **If the priced design is not affordable:** the campaign is not started at a smaller count and called a test.
   The affordable count's mde is reported, and the row waits or its scope is cut by an amendment before data.
+
+### Sample size (P1) of the stream pilot itself (r23, PROPOSED for A and B)
+
+- **What it estimates:** SDs, correlations, prices and counts; never an effect. So its size is set by the precision
+  of the SD it hands the design, not by power. There is no measured SD before it (that is its job); the effect and
+  target fields of the claim are section 14's.
+- **Seed count: 16 run seeds plus 8 reserve (block 53000-53023, section 8e).** Section 6 sizes the claim on the
+  upper 80% confidence bound of the pilot SD. That bound is the point SD times sqrt((n-1)/chi2_0.20(n-1)): 1.35 at
+  8 seeds, 1.25 at 12, 1.21 at 16, 1.16 at 24 (computed with scipy, 2026-12-14). In seeds of the claim (which scale
+  with the SD squared) the inflation is 1.83x at 8, 1.46x at 16, 1.34x at 24. 16 is proposed as the point where a
+  further 8 seeds of pilot buys under 10% of the claim's seed count; 8 (the floor in 8) would nearly double it.
+  *(r24, reviewer A.)* VOID seeds (sections 2 and 2b) lower n and are never retaken. The upper 80% bound is computed
+  at the non-VOID n, and the inflation at that n is printed beside it.
+- **Looks:** one (the pilot is read once). **Spending:** none (no test is run on it). **Futility:** its stops are
+  8e's start and stop rules (price not affordable; no live setting; positive control failed; crossed check failed),
+  each of which ends or redirects the pilot before any SD is used. **Cap:** 16 run seeds; the 8 reserve seeds are
+  used only by a dated amendment (8e), never to top up after a read.
+
 
 ## 7. Reds (each constructed and seen to fire before any claim run)
 
@@ -511,7 +631,10 @@ null. The pilot measures both without reading a contrast.
     by name, so no settings source can reach it; a caller added later is a red. It guards the budget multiplier,
     attempt count and k_max, which are outside the writable set.
 
-## 8. The pilot (runs before freeze; it reads no claim contrast)
+## 8. The pilot (runs after the PILOT-PROTOCOL freeze and before the CLAIM freeze; it reads no claim contrast)
+
+*(r23, dated 2026-12-14: this heading said "runs before freeze". The freeze is now cut in two; see the freeze-scope
+section. The stream pilot's frozen protocol is 8e.)*
 
 **What blocks the full pilot (r15).** The taught-problem set has 11 problems, each may be used by one
 generation only, and a generation needs its own TRAIN, KEEP and EXAM problems, so no stream longer than three
@@ -747,6 +870,259 @@ recurrent wiring. LIMIT, stated: nothing read on v1, on either path, is evidence
 about any wiring change; a later writable value that acts through recurrent wiring cannot be judged on
 one-turn problems and needs a multi-turn family first.
 
+### 8e. The stream pilot: its frozen protocol (r23, 2026-12-14, PROPOSED for A and B; nothing here has run)
+
+Collected from the rules already signed in sections 2, 2b, 3a, 8, 8c, 8d and r22, plus what r23 adds (each addition
+marked "r23"). Where a rule below and its source section differ, A and B decide at freeze which wording is frozen
+(FREEZE-CHECKLIST item 4); the author has tried to copy, not change.
+
+**E1. Problem family (r23).** The capacity family's judged stream `cap4r` (`g10-capacity-family-contract-DRAFT-2026-12-06.md`,
+r3 FROZEN plus dated amendments 1-4), drawn by that contract's string-keyed rule. Not v1: v1 carries no rung, its
+exchangeability FAILED (r22, final for v1), and section 8c item 1 makes rung 1 wait for a stream whose classes need
+growth. Worlds: world number = 100 + the seed's position in the pilot block (worlds 100-115 run, 116-123 reserve).
+Every G10 record so far used worlds 0 to 15 only (grep of this directory, 2026-12-14), so these are fresh. After the
+pilot, these worlds and seeds are EXPOSED for G10: no claim run may use them (as 8a's exposure rule).
+*(r24, 2026-12-14, reviewer B's blocker.)* As the contract stands, `cap4r` cannot serve this stream: its section 3
+refuses KEEP, REDRAW and EXAM slots "until a dated amendment gives this class its own block rule. The streams are
+TRAIN only". The code refuses them too (`parse` in `readout/problem_generator.py` lines 117-118, and
+`instruments/capacity_family.py` line 23, both on draft PR 44 only). The committed table serves 21 `cap4r` ids per
+world on worlds 0 and 1 only (`readout/capacity_table.json`, PR 44). E5.8 makes the block rule, the table for worlds
+100-123 and the parser change start conditions, and E4 fixes a length the family can serve. *(r24, reviewer A.)*
+The pilot says nothing about compose-first ordering (rung C, section 12c). It poses no composition task, and none
+of its readings bears on whether composing before growing helps.
+*(r25, pre-data, A and B.)* Rungs 2 and 3 are not run on `cap4r` v1. They require (i) a new family version with more codes, or (ii) a
+block rule that reuses ids across roles, sized by E4's arithmetic to at least the lag at the pinned selector rate.
+Either comes by a dated 14b amendment with its own pilot on that version. This pilot's LOOP − FROZEN SD is labelled
+'`cap4r`, G=3, not for rung 2 sizing'.
+The pilot is a measurement shake-down for rung 1: it prints the price, the positive control, the crossed check,
+liveness, the A/A margin, the K = 3 reversal rate and the LOOP keep-rate. It sizes no rung 2 or rung 3 claim.
+
+**E2. Seed block (r23): 53000-53023, "claimed at freeze".** Run seeds 53000-53015, reserve 53016-53023. Chosen
+because no tracked text on any branch of `origin` names a seed in 53000-54999 (grep of every remote head's `*.md`,
+`*.py` and `*.json` for five-digit ranges and for seed lines in that band, 2026-12-14; the highest claimed ranges found
+were 52200-52299 and, sequentially, 50428-50451). The board itself is the coordinator's and was not read from
+this thread, so the coordinator checks the board before the claim line is written; if the block collides there, the
+next free block of 24 replaces it by a dated line at freeze, before any seed runs. Board line wording proposed:
+"G10 stream pilot 16 + reserve 8, claimed at freeze, never a claim seed". The reserve is used only by a dated
+amendment for one of: the crossed check's one re-check (E8), or a pilot rerun looser for B or G (E9); never to
+replace a VOID seed (VOID seeds are counted and never retaken, sections 2 and 2b).
+
+**Board claim (dated 2026-12-14, at the pilot-protocol freeze).** The block did not collide; it is unchanged. The
+board on the owner's PC (`SEEDS.md` line 154), verbatim:
+"53000-53023 (24 seeds) | G10 stream pilot 16 (53000-53015) + reserve 8 (53016-53023), worlds 100-123; G10 pre-registration draft section 8e E2 (claude/project-thread-6o3uf8, draft PR 79); claimed at freeze, never a claim seed | claimed 2026-12-14 by battery-owed thread for the G10 thread"
+This is E5.7's "shown" line. The block is the PILOT block only; no claim seed block is claimed (section 14a).
+
+**E3. Arms (r23 narrows section 8's "FROZEN and RSI only" to what the reading rules need).** Per seed, paired, the same
+problem order: FROZEN; LOOP (rung 2's arm; its chooser values fixed at generation 0); SHAM-SELECT (for the keep-rate
+print); SHAM-RANDOM run WITH keep, every verdict recorded and never applied, with the red that its trajectory is
+identical with keep on and off (r11/r12). At every LOOP decision, one A/A fork pair (the same settings on both forks,
+from the same state and seed). Not in the pilot: AMNESIC, TUNED-FIXED, KNOWLEDGE-FROZEN, SHUFFLED-TWIN (13c prices
+it only), TWO-LEVEL and CHOOSER-SHAM. Their SDs borrow the pilot's under section 6. Rung 3's numbers (W, the trial
+margin, k) need TWO-LEVEL trials and are left to a rung 3 pilot by its own later amendment, run only if the P = 0.5
+rule (3a) is read on this pilot's prices.
+*(r24, reviewer A's A4.)* During the pilot, every selecting arm decides with margin 0 and strict "lower". This
+covers LOOP, SHAM-SELECT, SHAM-RANDOM's shadow verdicts and the A/A pairs. The margin is PROVISIONAL, because the
+keep margin does not exist before E6.5. The raw KEEP costs of both sides of every decision are logged, and E6.6
+recomputes every keep rate under E6.5's margin. Decisions taken during the run are not re-run.
+
+**E4. Generations (r24, fixed).** G = 3 on every seed and every arm, with no extension. The last generation makes no
+decision (2), so each LOOP seed makes 2 decisions. One EXAM problem per generation per arm (8c item 10). *(r23 read
+"8, extended once to 16 if the LOOP arm's median seed shows no kept change to a brain setting by generation 8".
+Both reviewers struck it: no `cap4r` world can serve that length (B), and an extension that depends on the data
+is not a fixed length (A).)* The arithmetic rests on four rules, three in force and one proposed:
+- **One world per seed.** This is 8c item 5, signed. `same_home` (`readout/problem_generator.py`) refuses a second
+  world on one home. Every world draws on the same 44 buckets, and the witness's silence check runs within one
+  world only, so two worlds on one home is not a stated rule today. Several worlds per seed was considered and not
+  taken.
+- **A `cap4r` world serves at most 21 ids.** 44 codes = 4 + 2 x 20 (contract section 3). It serves fewer if an id
+  is refused at the end check.
+- **One role per served id on a home.** No id is sat in two roles, and none is taught after it was sat. One role
+  per served id is PROPOSED here, not in force. E5.8(a) rules on it explicitly, including EXAM(g) = TRAIN(g+1)
+  (test-then-train) on the carried home.
+- **What each generation spends.** One TRAIN and one EXAM per generation. Per decision, K KEEP and K REDRAW (the
+  reversal read, E6.5). The fork's mini-generation teaches the next generation's TRAIN id, so it costs no extra id.
+
+Ids per seed = 2G + 2K(G - 1). At K = 3, 8G - 6 <= 21 gives G <= 3.375. So G = 3 uses 18 ids (3 TRAIN, 3 EXAM, 6
+KEEP, 6 REDRAW) and leaves 3 unused. For comparison, r23's 16 generations needed 2(16) + 6(15) = 122 ids, or 80
+without REDRAW, against 21. K is fixed at 3 for the pilot. K = 5 or K = 8 leaves G = 2, which is one decision
+(4 + 10 = 14 ids; 4 + 16 = 20 ids). So E6.5's "smallest of 3, 5, 8" is read at 3 only.
+**The consequence, stated now:** the same arithmetic bounds a claim stream on `cap4r` at 4 (no REDRAW), or 5 with
+test-then-train reuse; either is far below the lag of about 50 generations at 0.02 (3a (ii)), and near the lag of
+about 5 at 0.20. *(Without REDRAW a claim stream spends 2G + K(G - 1) = 5G - 3 ids at K = 3, and 5G - 3 <= 21
+gives G = 4 (17 ids). With EXAM(g) = TRAIN(g+1), TRAIN and EXAM take G + 1 ids, so 4G - 2 <= 21 gives G = 5 (18
+ids). r24 read "at 3 generations at K = 3", which counted REDRAW.)*
+Section 2 ("Generations") records reviewer A's line that three generations is too few at a selector learning rate
+of 0.02. A longer claim stream needs one of two things, each by a dated pre-data amendment before the claim freeze
+(14b): a block rule that lets an id serve more than one role (as v1's conveyor reuses codes), or a new family
+version with more codes. If the block-rule amendment (E5.8 (a)) allows a longer pilot stream, that same amendment
+restates E4 by this arithmetic, before seed 53000. E4 is never restated from a pilot reading.
+
+**E5. Start conditions: the pilot does not start until each is shown, in a dated line here.**
+1. The engine batch holding the binder and driver (draft PRs 35, 40, 44) has landed or is composed into one tested
+   head, with the reds those PRs owe green (section 11).
+2. T6b's binding of the grower to posed problems (growth inside a sitting); G3's beta for a second growing problem
+   on one home, with section 10's beta-transfer check (row D, section 15).
+3. The capacity family's own gates for the judged stream on the posed path: gate 10 (the certificate reads the code
+   the posed read uses) and positive control B on the real binding (contract amendment 2, items 7 and 8).
+4. The red that a sat sitting on a copy leaves the carried home byte-identical (row B, section 15); red 13; the
+   killed-sitting, unjudged-candidate and grower-voided-home VOID checks (sections 2, 2b) wired in the binder.
+5. The settings fold's cache (section 10, "REQUIRED before any long run") and the read site for
+   `readout.learning_rate` (2b (a)) on the same head.
+6. The planted forgetting arm (8c item 6) run on seed 53000 before any pilot reading is opened, seen to FAIL the
+   retention check. If it passes, the pilot stops and the retention read goes back to A and B. *(r24, reviewer
+   A.)* The planted arm's rows are excluded from every SD, count and price the pilot prints.
+7. The coordinator's board line for 53000-53023 (E2).
+8. *(r24, reviewer B's blocker; reviewer A's A3.)* `cap4r` can serve the stream:
+   (a) A dated amendment to the capacity contract, confirmed by A and B before seed 53000, gives the class its
+   own KEEP / REDRAW / EXAM block rule. It states which served index takes which role in each generation, the
+   problems per role per generation, and the served-id count each world needs (18 under E4). *(r25, reviewer A.)*
+   (a) assigns roles so that each EXAM id's reuse parent is a TRAIN id taught to the carried home, and prints, per
+   world, the count of EXAM ids whose parent was taught. It also rules on one role per served id (E4), including
+   EXAM(g) = TRAIN(g+1) on the carried home.
+   (b) A dated commit of `readout/capacity_table.json` for worlds 100-123. Today `WORLDS = (0, 1)`, and "a new
+   world is a dated commit before use" (`instruments/capacity_family.py` line 47, PR 44). The commit shows the
+   per-world proof and witness passing on every served id, and the self-check prints the served and refused
+   counts per world (contract gate 6). If a world serves fewer ids than (a) needs, the pilot does not start and
+   the world rule returns to A and B. The author swaps no world.
+   (c) The parser change that serves the roles of (a), with its red (a slot outside (a)'s rule is still refused).
+   (d) E4's length is checked against (a). If (a) needs more ids per generation, the same amendment restates E4 by
+   E4's arithmetic.
+9. *(r24, reviewer A's A2.)* The capacity contract's section 6 gates not named above, each shown before seed 53000:
+   - **Gate 1:** G2's stack repair has landed.
+   - **Gate 7:** the PORT rows of contract 3c for a multi-problem read: PORT-SHARED-LEARNER, PORT-ADMIT-SHARED,
+     PORT-GENERATED-PROBLEMS and PORT-READER-CELLS.
+   - **Gate 8:** the order of contract 3a as amended (amendment 1). Both fixture halves come first, then the port
+     screen on the carried GROW learner after positive control B, then the pilot's seeds.
+   - **Gate 9:** the stack-ON carried certificate (contract amendment 2, 5c). The contract scopes it to "the judged
+     multi-problem rung". It is applied here too, because the pilot's carried arms grow on carried learners.
+   - **The growth batch size:** contract amendment 3 item 3 asks for a batch size of 1, or the excess over k* = 1
+     reported. It is fixed by a dated line before seed 53000, because it changes what the pilot measures.
+
+   The other gates are covered elsewhere. Gates 2 and 3 are E5.2. Gate 6 is E5.8 (b). Gate 10 is E5.3. Gate 4 is
+   MET (PR 19 `bf7c5b2c`). Gate 5 is E5.7. **Owed at the CLAIM freeze, not here:** amendment 3's FIXED-K reference
+   arm at K = 1, because the pilot runs no FIXED-K arm (E3), and its sentence that a batch above k* builds
+   over-growth into the first admission (a claim reading of the more-than-4 harm bar).
+10. *(r24, reviewers B and A, B2/A5; a CLAIM-FREEZE condition, NOT a pilot start condition.)* A routing record on
+    the posed path, with its red. Per EXAM sitting it names the grown units the solve used. The red has two halves:
+    a planted solve through named units names them, and a planted solve through none names none. No such record
+    exists on any branch read on 2026-12-14. The only silencing operation is `silence_units`
+    (`growth/candidate_lifecycle.py` line 111). Until the record exists, 13c's counts print NOT MEASURABLE (13c).
+    It must exist, with its red green, before the claim freeze, because 13b's read cannot be sized without it.
+11. *(r24, reviewer B's B4.)* The code the pilot runs on, each piece with its reds green:
+    - the tick counter `TickBudget` (`instruments/engine_generation.py`, draft PR 40), with red 15;
+    - the binder's `aa_read`, `aa_margin` and the read of `out["fork"]` (`instruments/g10_engine_binder.py`, draft
+      PR 44);
+    - the E8 crossed-check instrument, with its plants;
+    - the planted forgetting arm that E5.6 runs;
+    - the pilot runner script, which runs E3's arms in E6's order and prints only what E6 lists, with a red that it
+      computes no difference between arms;
+    - the settings fold's cache (E5.5).
+
+    The last four did not exist on any branch read on 2026-12-14.
+12. *(r24, reviewer B's B3.)* A dated pre-run line, committed before seed 53000, gives the pilot's loose B (ticks),
+    loose G (ticks per generation) and `teach_ticks`, each with the rule that set it.
+    - **`teach_ticks`** is measured once by the driver, on one `cap4r` TRAIN sitting on a throwaway home on an
+      exposed world (0 or 1), never on a pilot world. This is section 2's "measured once on the pilot family", and
+      E6.7 does not measure it again.
+    - **Loose B and loose G** are set from readings taken before the pilot (the fixture halves and the port screen
+      of gate 8, E5.9), never from a pilot seed.
+
+    Stage 0's values (B 320, G 10,000, `teach_ticks` 1) are NOT carried over: they were set on registered problems
+    with no growth.
+
+E5.10 does not hold up the pilot. Every other item does: each gets its own dated "shown" line before seed 53000 runs.
+
+**State at freeze (dated 2026-12-14).** Shown: E5.7 only (the board line, quoted in E2). NOT met: E5.1, E5.2, E5.3,
+E5.4, E5.5, E5.6, E5.8, E5.9, E5.11, E5.12. The pilot cannot run until each of those has its own dated "shown" line
+here. E5.10 stays a claim-freeze condition.
+
+**E5.8 shown (dated 2026-12-14, both review lenses' recommendation, under the owner's rule of 2026-12-11 03:31
+CST).** Contract amendment 5 (`g10-capacity-family-contract-DRAFT-2026-12-06.md`) is the block-rule amendment;
+code on branch `claude/project-thread-47j6si-cap` (off draft PR 44 `46094d50`), head `d5ae6e2e` (rule at
+`0150aa4b`; `d5ae6e2e` leaves every `cap4r` role map and table entry byte-identical). Lens A (protocol) and lens B
+(code as built), two rounds each, both CONFIRM WITH FOLDS; folds made. (a) one role per served id IN FORCE,
+test-then-train NOT adopted; TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9; every EXAM id's reused codes come from TRAIN
+ids taught through its generation on all 24 worlds (72 of 72; printed per world). (b) worlds 100-123 committed
+in `readout/capacity_table.json`, 20-21 served per world, end-refused 0, proof and witness pass on every served
+id against every other; worlds 0 and 1 unchanged. (c) parser and role-map refusals with reds
+(`tests/test_capacity_stream_block_rule.py`). (d) 18 ids per world at G = 3, K = 3: E4 stands unchanged. Not run
+on a learner. E5.8 is SHOWN; every other E5 condition except E5.7 stays NOT met.
+The owed row for rungs 2-3 (a family version with more ids): amendment 6 offers `cap4d` (195 and 198 served on
+worlds 0 and 1; G <= 25 with REDRAW, <= 39 without, at K = 3). At a selector rate of 0.02 the row stays OWED;
+the 14b amendment decides.
+
+**E6. Order of reading, and the stops (each stop is written before the pilot runs).**
+1. PRICE first (section 8, reviewer B's order): seconds and memory per generation per arm, home copy and hashing
+   time, one fork, one sitting, the home's size, CPU per tick and per replay step (a price; never used to re-pin a
+   tick price), and 13c's two prices. Then the price of the whole campaign at the design instrument's cap. **Stop:**
+   if the coordinator rules it not affordable, the scope is cut by amendment before any later reading is opened.
+2. POSITIVE CONTROL on the engine path (8d amendment item 9; 8c item 7's line): at least 7 of 8 KEEP and EXAM problems solved
+   inside the cap at some rate in range, pooled, with the per-seed share reported beside it. **Stop:** if it fails,
+   the family returns to A and B; no SD is used.
+3. CROSSED CHECK (E8). **Stop:** if it fails, no EXAM-based SD from this pilot is used, and r22's rule applies.
+4. LIVENESS, the live-knob gate (2b (d)), on this pilot's stream and seeds: a setting is LIVE if moving it across its
+   pinned range changes KEEP cost by more than the A/A margin on a majority of seeds. **Stop:** no live setting
+   means rung 2 is not run and reads INCONCLUSIVE by design; the pilot still reports rung 1's SD.
+5. A/A MARGIN (section 2): 0 with strict "lower" if every A/A pair ties, else the 0.90 quantile of the paired A/A
+   absolute difference in mean KEEP cost. KEEP problems per decision (8a, reviewer B's proposal, made a pilot rule
+   here): the smallest of 3, 5, 8 whose keep-reversal rate under redrawn KEEP problems is at or below 0.2; the same
+   reversal rate is the lock-in noise rate (3a (ii)). *(r24: on `cap4r`, the pilot reads K = 3 only (E4).
+   K = 5 and K = 8 cannot be served on one world under E4's rule. If the reversal rate at 3 is above 0.2, the
+   pilot reports it and the KEEP count returns to A and B. It is not raised to 5 or 8 by rule.)*
+6. KEEP RATES under that margin, for LOOP, SHAM-SELECT, SHAM-RANDOM's shadow keep and the A/A pairs, printed only now
+   that the read site exists (section 2's rule). **Triggers (r11, no automatic raise):** a sham keep rate above 0.25
+   or an A/A keep rate above 0.10 sends the keep rule back to A and B; a LOOP keep rate below 0.05 is reported.
+7. B and G by section 2's rules (B: 0.90 quantile over all pilot sittings pooled over FROZEN and LOOP and all
+   generations, unsolved counted at the loose cap; G: reserved base ticks plus the 0.90 quantile of replay asked,
+   over the last third of generations if it trends up). **Stop:** a quantile at its loose cap means the family is too
+   hard (B) or the allowance too tight (G): rerun looser once, on the reserve, by dated amendment; never stretched.
+   `teach_ticks` is the value measured once, by the driver, on this family, in E5.12's pre-run line (r24; r23
+   read "measured once, by the driver, on this family, before any SD is printed").
+8. SDs: the paired SD of LOOP minus FROZEN per co-primary (presentations; solved rate), their correlation, and the
+   seed-to-seed spread of units admitted per sitting and of TRAINING and SELECTION CPU (for the compute guard's
+   margins). Never a mean difference between arms: the script does not compute one. *(r24, reviewer A's A6.)* The
+   claimed-effect amendment (14b, "the claimed effect") is committed before this SD print is opened. The commit
+   order on the branch is the proof: its commit comes before the commit that records the print.
+9. COUNTS: the selector's weight spread per generation (for w); menu coverage, run lengths per candidate, distinct
+   candidates tried; 13c's reused / not-reused grown-unit counts; VOID seeds and why.
+
+**E7. What it may not be used for.** No claim contrast is computed or printed. Every number is labelled "stream
+pilot". Nothing from it enters the campaign except through section 14's dated amendments, each written and
+confirmed by A and B before any claim seed is drawn.
+
+**E8. The crossed check (r22 requires it before ANY stream's EXAM reading rides the conveyor; r23 writes it).**
+Fresh learners only (no carried state), on the pilot's KEEP and EXAM problems, at the start value of the rate.
+Layout: run seed at position i (0..15) sits world 100+i and world 100+((i+1) mod 16), so each seed sits two worlds,
+each world is sat by two seeds, and slots are balanced (each seed sits each of its worlds' problems in the same slot
+order). Statistic: the between-world sum of squares of cost after each seed's own mean is subtracted. Null: within
+each seed, its two world labels swapped at random (2,000 draws from a fixed string-keyed stream), which keeps every
+seed effect and removes any world effect. PASS: observed at or below the 0.95 quantile. Plants on the same rows: one
+world's sittings set to the cap must be caught, or the check is VOID; realistic plants (one world's cost times 1.25,
+1.5, 2, 3) report the smallest caught. Both outcomes, stated now: PASS: worlds are exchangeable with seed effects
+removed, and EXAM readings may ride the conveyor on this family. FAIL: no EXAM reading rides the conveyor on this
+family; if the world effect is "hard for every seed" (the same worlds hardest on both their seeds), its cause is
+found before any private-codes fallback is built (r22); one re-check on the reserve worlds is allowed by dated
+amendment. Seed differences are reported, never tested. *(r24, reviewer A.)* Limit, stated now: fresh learners
+carry no state, so the check cannot see interference that only a carried home has (a world that is hard only after
+earlier problems were taught). A PASS licenses exchangeability for fresh sittings only.
+
+**E9. Reserve.** See E2.
+
+**E10. The fixture learning-rate range in `g10_arms` (r24, reviewer B's B8; checked 2026-12-14).**
+`instruments/g10_arms.py` lines 290-299 set `readout.learning_rate` to 0.01-0.41 with start 0.37. These numbers
+belong to the arms runner's FIXTURE path and nowhere else:
+- **Where they are used:** the in-process `FixtureBinder` self-check, which writes them onto
+  `brain_native_selfbuild._SETTINGS` for its own process and restores them after; and the tests
+  (`tests/test_g10_arms.py`, plus `tests/test_g10_engine_binder.py` and `tests/test_g10_read_sites.py` on draft
+  PR 44, which monkeypatch them onto `_SETTINGS` around a throwaway home).
+- **Where they are not used:** no source module other than `g10_arms` reads them (grep of this branch and PR 44).
+  The tree pins `None` (`infra/brain_native_selfbuild.py`, `_SETTINGS`), and a `None` range refuses every value.
+
+So they never reach an engine run on a real home or a pilot home. They DO reach the engine binder's tests, on
+throwaway homes. The pilot uses 8a's range (0.02 to 0.20, start 0.06) and no other. It is pinned by the read-site
+line (E5.5), with a red that the pilot runner refuses to start if the range is not (0.02, 0.20) or the start is not
+0.06.
+
 ## Sample size for the dev read (P1)
 
 Eight seeds is the claimed block's size and its cap; it was not sized for power, and no measured SD exists
@@ -763,6 +1139,9 @@ the campaign stops and the fault goes to G9 / CI1). Expected at small counts, st
 recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 
 ## 10. Owed before freeze
+
+*(r23, dated 2026-12-14: "freeze" in this table means the CLAIM freeze (section 14a). A row the stream pilot needs
+is also one of its start conditions (8e E5); none of these rows blocks the pilot-protocol freeze itself.)*
 
 | item | from |
 |---|---|
@@ -786,15 +1165,20 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
 | the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
-| seed block claim on the board | at freeze |
-| DATED 2026-12-05, owed before the generator's dev read, each with its pass line written here first: positive control and floor check for TRAIN slots and sat slots separately; late generations still have cost to lose; the gap between KEEP cost and EXAM cost by generation; the exchangeability check (another world's code order, same schedule) with a planted non-exchangeable code; the shift's expected direction | this thread; expiry 2026-12-31 |
-| DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical (learner state and everything it persists) | this thread, at the PR 44 re-merge; expiry 2026-12-31 |
-| DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts. The adapter (PR 23 at 6213f824) accepts exactly one growable problem, c1d; i.S0C1 stays refused, ii.twin never licenses growth, ii.xor is not expressible. A two-problem growth sequence on a Brain home is therefore not possible yet. Reviewer A's route: a generated capacity class through the resolver port. Not assumed to exist. Also unmeasured: whether c1d solves on the posed path with the stack on | this thread (the generated class, a later generator version) with G2's author (resolver port); expiry 2026-12-31 |
-| DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path, with the problems actually posed there, that the value transfers | G3's thread and this thread; expiry 2026-12-31 |
+| seed block claim on the board (r23: split in two. The PILOT block 53000-53023 is claimed at the pilot-protocol freeze, section 8e E2; the CLAIM block is claimed at the claim freeze, section 14a). PILOT block DONE 2026-12-14; the board (`SEEDS.md` line 154 on the owner's PC), verbatim: "53000-53023 (24 seeds) \| G10 stream pilot 16 (53000-53015) + reserve 8 (53016-53023), worlds 100-123; G10 pre-registration draft section 8e E2 (claude/project-thread-6o3uf8, draft PR 79); claimed at freeze, never a claim seed \| claimed 2026-12-14 by battery-owed thread for the G10 thread". The CLAIM block is still OWED, at the claim freeze | at freeze |
+| (r25) new capacity family version (more codes) or a cross-role block rule, for rungs 2-3 (scope, freeze-scope section and E1) | owner: G10 row |
+| (r23: row A; proposed ruling or renewal in section 15) DATED 2026-12-05, owed before the generator's dev read, each with its pass line written here first: positive control and floor check for TRAIN slots and sat slots separately; late generations still have cost to lose; the gap between KEEP cost and EXAM cost by generation; the exchangeability check (another world's code order, same schedule) with a planted non-exchangeable code; the shift's expected direction | this thread; expiry 2026-12-31 |
+| (r23: row B; proposed ruling or renewal in section 15) DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical (learner state and everything it persists) | this thread, at the PR 44 re-merge; expiry 2026-12-31 |
+| (r23: row C; proposed ruling or renewal in section 15) DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts. The adapter (PR 23 at 6213f824) accepts exactly one growable problem, c1d; i.S0C1 stays refused, ii.twin never licenses growth, ii.xor is not expressible. A two-problem growth sequence on a Brain home is therefore not possible yet. Reviewer A's route: a generated capacity class through the resolver port. Not assumed to exist. Also unmeasured: whether c1d solves on the posed path with the stack on | this thread (the generated class, a later generator version) with G2's author (resolver port); expiry 2026-12-31 |
+| (r23: row D; proposed ruling or renewal in section 15) DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path, with the problems actually posed there, that the value transfers | G3's thread and this thread; expiry 2026-12-31 |
 
 ## 11. Battery owed (this branch; no battery has been run on it)
 
 - Docs: citation_guard, doc_command_guard, and sample_size_gate once this file carries a freeze marker.
+- (r24, reviewer B's B5) `tools/citation_guard.py` exited 1 on this branch. The signed record
+  `g10-capacity-latency-why-look-RESULT-2026-12-06.md` line 9 names `instruments/g10_latency_look.py`, which is
+  tracked only on draft PR 44. The record's body is not edited. The line is exempted in the guard's own `EXEMPT`
+  table, with its reason and a retirement condition (PR 44 lands). The guard was re-run green after the exemption.
 - Tests added, run green only in the cloud environment, never in a battery: `tests/test_sealed_exam.py`,
   `tests/test_selfbuild_setting_kind.py`, `tests/test_selfbuild_selector_untrained.py`, `tests/test_g10_design.py`,
   `tests/test_g10_arms.py`. Re-run with them: `tests/test_p4b_sidecar_migration.py`, `tests/test_selfbuild_route.py`
@@ -810,3 +1194,405 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
   stack under draft PR 40 has it at `readout.taught_problems`.
 - (2026-12-05 18:03Z, from draft PR 23 head ecd5588e, `BATTERY-OWED-PR23-SORTED.md` group 3; nothing built) Owed by G10 before any engine-path run: name the `accept_values` red; G10's sources must learn the "retire" op; the next re-merge of PR 23 into the engine binder (draft PR 44) meets eight new ledger row kinds, a changed `trace_train` signature (`masked=`, `negatives=`), `FAMILIES` now eight, and new spend-row fields.
 - (2026-12-05 20:10Z, owed, reviewers A+B) The shared-weights testbed's +3.8 return cost under `combined` is unexplained (`g10-return-cost-look-result-2026-12-05.md`): re-measure it first after G2's stack repair lands; the seven per-piece variants may ride a later block as reported cells; bring the paired read forward only if the return cost is seen growing.
+
+## 12. Signed rulings since r22, folded (dated 2026-12-14, r23; quoted, not rewritten)
+
+Until r23 this file stopped at 2026-12-05 11:47Z. The rulings signed since then were listed only in the pointer
+file `g10-INDEX-after-r22-2026-12-10.md` (at PR 28 head `6d590aabf`) and, for D5, in the amendment
+(`rsi-top-goal-amendment-DRAFT-2026-12-05.md`, commit `6d590aabf`). They are folded here by QUOTING them; the
+signed text is in the records each line names, and where a quote and its record differ, the record rules. Nothing
+in this section is a new ruling. The two state marks in 12c are the only text added, and they say what the
+quoted records already say.
+
+### 12a. The index's sections 1 to 4, verbatim (pointer text; each line names the record that holds the ruling; its four "##" headings are shown bold so they do not become sections of this file)
+
+> **1. Shared-weights testbed (generator v1 reused; fills no rung; closed 2026-12-06)**
+> - Plan r2 and amendments 1-5: `g10-shared-weights-testbed-PLAN-2026-12-05.md`.
+> - Results: `g10-shared-weights-testbed-result-2026-12-05.md`, `-a1-` ... `-a4-result-2026-12-05.md`.
+>   Signed state: `combined` = protection BASELINE candidate only (no forgetting, no harm; not compounding); on reused
+>   words it is ~7x the fresh cost, so it is not a route on reused inputs until the growth rung.
+> - Looks: `g10-nofill-look-2026-12-05.md`, `g10-switched-answers-why-look-result-2026-12-05.md`,
+>   `g10-return-cost-look-result-2026-12-05.md`, `g10-extra-units-look-result-2026-12-05.md`,
+>   `g10-capacity-screen-result-2026-12-05.md`. Generator: `g10-generator-contract-DRAFT-2026-12-05.md`,
+>   `g10-generator-dev-result-2026-12-05.md`.
+>
+> **2. Capacity family (a generated family the bare learner fails; growth rung prerequisites)**
+> - Contract r3 FROZEN (5a07f136) plus dated amendments 1-4: `g10-capacity-family-contract-DRAFT-2026-12-06.md`.
+> - Signed results: bare-fails (`-bare-fails-RESULT`, `-bare-fails-a1-RESULT`), PC-A why-look, arm-path look,
+>   latency why-look (+ a1), why-not-learned N-A and N-B (`g10-capacity-*-RESULT-2026-12-06.md`). Owner-facing
+>   wording: `g10-capacity-luan-lines-2026-12-06.md`.
+>
+> **3. Rung C: composition (owner's goal addition 2026-12-06 19:16Z / 19:18Z)**
+> - Criterion: `g10-composition-criterion-DRAFT-2026-12-06.md` (r2 confirmed 17317c20; amendment 1 DELTA;
+>   amendment 2 two-read (c); ruling line 7ed8605e). **State: BLOCKED ON ROUTING** (not NOT MET).
+> - Signed results: feasibility probe, (b) probe, DELTA = ITEM FORM REFUSED (`g10-composition-delta-RESULT`),
+>   alpha timing gate (`g10-composition-alpha-gate-RESULT-2026-12-06.md`, ae85d6a8: buffered delivery passes at
+>   offsets 1..10; reset-only form dead). The route design row is G3's (draft PR 23).
+> - Queued: (epsilon) re-test under PR 46's readout code if adopted (back to reviewers if not by 2026-12-31).
+>
+> **4. Selection row (owner: pick existing neurons first, grow only if needed)**
+> - Criteria: `g10-selection-learning-row-DRAFT-2026-12-06.md` (r1 confirmed 6cebe3e0; S0 re-run lines; S1 run note
+>   and folds c3eb534b; cause F amendment 1 f1ff7934: F at key level DELETED under P8).
+> - S0 SIGNED: `g10-selection-s0-RESULT-2026-12-06.md` (64/64 identical; A SUPPORTED 47/50 units, "spread half
+>   measured (item table)"; B CONSISTENT, not discriminating; C, E not supported; D ruled out).
+> - S1 dev SIGNED: `g10-selection-s1-RESULT-2026-12-07.md` (b380e5b3): 0/64 solved in every arm incl. the control
+>   (floor); 1a = net depression; band cost finding (N-B's 2 solves lost under the band).
+> - **S2 WAITS** on G3's unit-source row, or on a fixture first shown to have a non-floor control.
+
+### 12b. D5: the reservoir-settings OUT row, verbatim from the amendment (`6d590aabf`, 2026-12-11)
+
+> *Clarified 2026-12-11 (design thread round-8 question; both reviewers confirmed with folds): no change to the decided
+> in/out lists.* One more OUT row: **the reservoir's own settings (membrane time constants, delays, spectral radius,
+> wiring density, pool plasticity rates): OUT.** They set the code every reader keys on, so one change moves the read
+> of every saved problem at once (P4b). OUT means the chooser does not write the value; the pool's existing
+> plasticity, D3's adaptive threshold included, keeps running under its own rules and reds, and that is not a D5
+> move. Pool size N (new units joining the reservoir) is growth, governed by P4d and the 2026-10-29 owner target
+> (uncapped, paced by budget); it is not a D5 setting and "wiring density" does not cover it. Joining needs its own
+> dated amendment after rung 3, with: (a) P1's reach over them ruled; (b) a registered range per value, degenerate
+> ends excluded (A's note: take the ends from measured reads where they exist, e.g. the weight-scale read, 1.5 ran
+> away and 0.8125 was stable, and name the source per value); (c) a pre-data rule that a change is kept only on zero
+> loss in D4's full read of every saved problem, or through a re-encode path that is first shown at zero loss on a
+> copy by the same full read before the keep; each proposal costs O(saved problems), so the amendment names the
+> scale cost (millions of saved problems; P1); (d) one value per sleep under part (b)'s keep/revert rule; (e) reds
+> for an out-of-range value and for a code-edit source naming one; (f) live arming is the owner's own yes (D6).
+> Owner-ruled reservoir choices (the every-tick reservoir, the widening grid) are already OUT as owner-ruled
+> constants.
+
+### 12c. State of each folded line in THIS pre-registration (r23)
+
+| line | state here | what it means for the freeze |
+|---|---|---|
+| shared-weights testbed (12a section 1) | CLOSED 2026-12-06; fills no rung | `combined` is a protection BASELINE candidate only. Nothing in the pilot protocol rests on it. The return-cost line of section 11 stays owed. |
+| capacity family, contract r3 FROZEN + amendments 1-4 (12a section 2) | SIGNED; the family the growth rung needs | Named as the stream pilot's problem family (section 8e), with its own gates as pilot start conditions. |
+| rung C, composition (12a section 3) | **BLOCKED (on routing; G3's route design row, draft PR 23). Enters this file only by its own later dated amendment.** | Not in the frozen scope. No rung C arm, reading or seed is part of the pilot or of this freeze. Its (epsilon) date (2026-12-31) is rung C's own and is not renewed here. |
+| selection row, S0 and S1 signed (12a section 4) | **S2 BLOCKED (waits on G3's unit-source row, or on a fixture first shown to have a non-floor control). Enters this file only by its own later dated amendment.** | Not in the frozen scope. The pilot's arms do not use the selection row's picking rule. |
+| D5 reservoir-settings OUT (12b) | SIGNED (A+B confirmed with folds, 2026-12-11) | The writable set (section 3) is unchanged; no reservoir setting is on the menu; pool size N is growth, not a D5 setting. A red for "no source names a reservoir setting" joins red 11's static cross-check when the joining amendment is written; nothing is built for it now. |
+
+## 13. Dated amendment N29 (2026-12-14, r23, pre-data): the shuffled-label twin and equal-count silencing
+
+**Basis.** `main`'s plan row G10 / T141 (`PLAN-FINAL-2026-09-02.md`), reviewers A and B on 2026-12-11 (their merged
+answer as the coordinator relayed it, note N29 in `engine-design-review-1210/pack/RELAYS-coordinator-1211.md`),
+verbatim: "the compounding rung should also read G3's shuffled-label twin and SC-012b's equal-count silencing.
+Waiting for G9's presized read binds only a claim that credits growth or reuse. The compounding rung compares a
+carried lake with an amnesic twin, and the chooser's claims rest on FROZEN, SHAM-SELECT, TUNED-FIXED and
+KNOWLEDGE-FROZEN; neither needs G9. All of these enter G10's pre-registration by its own dated amendment." This
+section is that amendment. The two controls' definitions are G3's (plan row G3, DATED 2026-12-10 note and its
+2026-12-11 fold); G3's own comparison rule lives in G3's amendment and is NOT imported. The G10 reading rules below
+are the author's, written before any G10 data on any stream that grows, and are PROPOSED for A and B's confirmation
+at freeze (FREEZE-CHECKLIST item 6). No data of any kind has been read for them.
+
+**Scope of the G9 line, written into this file.** Waiting for G9's presized read binds only a sentence that
+credits growth or reuse of grown units. Rung 1's comparison (carried lake against AMNESIC) and rung 2's (LOOP
+against FROZEN, SHAM-SELECT, TUNED-FIXED and KNOWLEDGE-FROZEN) do not wait for G9.
+
+### 13a. SHUFFLED-TWIN (new arm; rung 1)
+
+- **What it is.** A carried arm run exactly as FROZEN (same seed, same problem order, same budgets B and G, same
+  growth budget and draw caps, same `teach_ticks`), except that in every TRAIN problem of every generation BEFORE the
+  one being examined the item labels are shuffled by a fixed string-keyed permutation (seed, generation, problem
+  id), within the problem's own label pair, so label counts per problem are unchanged. Its batch count per
+  generation is YOKED to the FROZEN arm's actual count on the same seed (N29 item 1 (i), read across from G3): it
+  is taught the same number of taught episodes and may grow at most the same number of units per generation; if it
+  would grow fewer, that is recorded, not padded. EXAM, KEEP and the scorer are untouched (EXAM labels are never
+  shuffled).
+- **What it guards.** That rung 1's gain comes from WHAT the carried lake learned, not from carrying a lake of that
+  size: unit count, threshold calibration and the readout's scale alone, with wrong content, must not pass.
+- **Claims it guards.** Rung 1's sentence ("a brain that kept what it learned solved later problems from fewer
+  presentations ...") and every later sentence that rests on it. On a stream with no growth (v1) it guards the
+  named floor ("carried weights are reused, no growth") only, and that floor fills no rung (section 8c item 1).
+- **Reading rule.** Rung 1 gains one contrast: FROZEN vs SHUFFLED-TWIN, one-sided, by the same rule as every rung
+  contrast (better on presentations AND no worse on solved rate by d), crossing at the same look as FROZEN vs
+  AMNESIC (intersection-union, section 5; no extra alpha is spent). Rung 1 is MET only if both cross. A red: on a
+  fixture where the shuffle is the identity (a planted no-op shuffle), FROZEN vs SHUFFLED-TWIN must read no
+  difference at the design's alpha; on a fixture where carried content is planted to pay, FROZEN must beat the twin.
+  SHUFFLED-TWIN's own SD borrows the pilot's SD under section 6's rule until measured. *(r24, reviewer A.)* The
+  twin's grown-unit count per generation, beside FROZEN's, is reported next to the contrast.
+
+### 13b. EQUAL-COUNT SILENCING (new read; rung 1 when it credits grown units)
+
+- **What it is.** On the FROZEN (carried) arm, after the generation's EXAM sitting and on a further discarded copy of
+  the same closed state: (i) the REUSED set = the grown units the arm's own routing record says the EXAM solve
+  used, read from that record BEFORE any score of this read is opened (N29 item 1 (ii)); (ii) silence the reused set
+  and re-sit the same EXAM problem; (iii) silence an equal-count, seeded random draw of grown units NOT in the reused
+  set and re-sit; repeat (iii) over D pre-registered draws (D is a claim number, owed after the pilot; proposed 5).
+  Silencing = the unit's output held at zero for the whole sitting; the copy is discarded and nothing returns to the
+  arm (red 13 covers it).
+- **What it guards.** That the carried lake's gain on a later problem passes THROUGH the units it grew earlier (SC-012b):
+  silencing the reused units must cost the later solve more than silencing as many units it did not use.
+- **Claims it guards.** Any sentence that credits growth or reuse of grown units: rung 1's sentence on a growth
+  stream, and the word "compounding" there. Not rung 2 or rung 3 (their contrasts do not credit growth). Such a
+  sentence is read only after this read, and, as N29 states, waits for G9's presized read.
+- **State of its input (r24, reviewers B and A, B2/A5).** The routing record that (i) reads does NOT exist on any
+  branch read on 2026-12-14. Only the silencing step exists (`silence_units`, `growth/candidate_lifecycle.py`
+  line 111). Until T6b's binding, admitted units also read zero (`instruments/engine_generation.py` lines 43-44,
+  draft PRs 40 and 44), so before T6b there are no grown units to name. The record on the posed path, with its red,
+  is a claim-freeze condition (E5.10).
+- **Reading rule.** Per seed, the silencing cost = (presentations to solve with the reused set silenced) minus (the
+  median over the D draws of presentations with a non-reused equal-count set silenced), unsolved censored at the
+  scorer's cap. One-sided, positive, across seeds, at the same look and alpha as rung 1's contrasts
+  (intersection-union, no extra alpha). If, on a seed, every grown unit is reused, or fewer grown units are unused
+  than are reused (so no equal-count unused set exists), that seed's read is NOT MEASURABLE, never a pass; if more
+  than half the seeds are NOT MEASURABLE, the read is NOT MEASURABLE and any sentence crediting reuse reads
+  INCONCLUSIVE ("reuse not separable"). If the arm grew no units at all (v1, or a stream with no growth), the read
+  is NOT MEASURABLE by construction and no sentence may credit growth or reuse.
+- **Red.** A planted fixture where the later solve provably routes through named grown units: silencing them must
+  cost more than an equal-count random set, at the design's alpha; and a planted fixture where it routes through
+  none must read no difference.
+
+### 13c. What the stream pilot does with them (no claim read)
+
+The pilot (section 8e) does not run SHUFFLED-TWIN as an arm and reads no silencing cost. It prints, per seed and
+generation of the FROZEN arm, two COUNTS only: grown units named reused by the routing record, and grown units not
+reused, so A and B can see before the claim design is sized whether an equal-count unused set exists. *(r24.)*
+Until the routing record exists (E5.10), both counts print NOT MEASURABLE, because the reused set cannot be named.
+The total of grown units per seed and generation is printed beside them. It also prices
+one SHUFFLED-TWIN generation and one silencing sitting (seconds; no score). Both controls' seed counts are set with
+the rest of the claim numbers (section 14b).
+
+## 14. Claim numbers: each a dated PRE-DATA amendment owed AFTER the pilot (r23)
+
+### 14a. The rule
+
+Every number below is OWED. None is pinned by the pilot-protocol freeze. Each is pinned by a dated amendment to this
+file, written after the stream pilot's readings exist and BEFORE any claim seed is drawn, and confirmed by A and B.
+Each amendment names the pilot reading it rests on, or says it rests on none (an authored number). No amendment may
+cite a difference between arms (the pilot computes none). The claim design freezes (a second freeze line, after the
+first) only when every row of 14b is pinned or ruled out of scope by A and B; then the claim seed block is claimed on
+the board through the coordinator, fresh and disjoint from 53000-53023 and every block in section 8. Until then no
+claim seed exists and no claim seed is spent.
+
+### 14b. The owed numbers
+
+| number | rule it fills (section) | source |
+|---|---|---|
+| B (ticks) and the scorer's presentation cap on this family | 2, rule for B | pilot E6.7 |
+| G (ticks per generation) | 2, the allowance G | pilot E6.7 |
+| `teach_ticks` | 2, tick prices | E5.12's pre-run measurement (measured once; r24) |
+| the keep margin (A/A) | 2, keep rule | pilot E6.5 |
+| KEEP problems per decision | 8a / 2 | pilot E6.5 |
+| the lock-in noise rate; the flip count; the share level; the selector's starting learning rate | 3a (ii) | pilot E6.5, then the fixture check `g10_arms.lock_in` at the pinned rate |
+| the compute guard's margins (units admitted; TRAINING CPU; SELECTION CPU) | 2, compute guard | pilot E6.8 |
+| the range of each live setting (narrowed only, never widened) | 2b (c), (d) | pilot E6.4 and E6.7 |
+| margins m (retention) and d (solved rate, no worse by) | 4 | authored, before data; may use the pilot's spread of solved rate |
+| spread w (chooser exercised) | 5 | pilot E6.9 |
+| count k, W and the trial margin (rung 3) | 3a (i), 5 | a rung 3 pilot by its own later amendment (E3); not this pilot |
+| the claimed effect, per co-primary | 6 | authored, before data; may not cite the pilot's SD (section 6) |
+| the shift: its generation on this family, the adapt gap N, the pinned before/after difference of the best fixed value | 5 | a dev read on fresh seeds by its own amendment (8c item 7 form), then A and B |
+| the claim stream's generation count | 2 ("Generations"), 8c | pilot E6.9 and the shift's adapt gap. r25: on `cap4r`, bounded at 4 (no REDRAW), or 5 with test-then-train reuse, by E4's arithmetic, unless a dated amendment gives a block rule that reuses ids across roles, or a new family version with more codes (owed row, section 10; scope, freeze-scope section) |
+| the N29 draw count D | 13b | authored (proposed 5) |
+| the seed target, the cap, the looks (count and seed numbers), the spending boundaries | 6 | `instruments/g10_design.py` on the pilot's SDs (upper 80% bound) and correlations |
+| the P = 0.5 branch (rung 3 alongside or second) | 3a (i) | pilot prices, E6.1 |
+| the claim seed block | 14a | the board, at the claim freeze |
+
+## 15. The four DATED rows that expire 2026-12-31: a proposed ruling or renewal each (r23, for A and B), and rung C's date (row E, r24)
+
+The four rows are the last four of section 10. Each needs A and B's ruling before 2026-12-31, or it lapses as owed
+with its date passed. Proposed:
+
+| row (section 10) | state found 2026-12-14 | proposal | reason |
+|---|---|---|---|
+| A. "DATED 2026-12-05, owed before the generator's dev read ... the shift's expected direction" | Discharged: 8d's pass lines, including the expected shift direction, were written and committed before the read; the read ran and is signed (r21, `g10-generator-dev-result-2026-12-05.md`). | RULING: CLOSED as DONE 2026-12-05; no renewal. | The row's own condition ("before the generator's dev read") can no longer be owed. Its successor for the pilot stream is E8 (the crossed check) and E6.2 (positive control), both now written. |
+| B. "DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical" | Not built: PR 44 has not been re-merged; it is held in the engine batch (draft PRs 35, 40, 44). | RENEW to 2027-01-31. | The red can only be built at the PR 44 re-merge, which waits on the held batch. It is a pilot start condition (E5.4), so the pilot cannot run without it whatever the date; the date only forces a status line. If the batch is still held on 2027-01-31, the row returns to A and B with the batch's state rather than being renewed silently. |
+| C. "DATED 2026-12-05, owed before any growth stream: a SECOND capacity problem the Brain's posed path accepts" | Partly answered: the capacity family contract r3 FROZEN (2026-12-06) is the generated capacity class reviewer A's route named. Still unmet: its port screen on the posed path is NOT READABLE until gate 10's fix lands (contract amendment 2, item 8), and "whether c1d solves on the posed path with the stack on" is unmeasured. | RENEW to 2027-01-31, RE-SCOPED to: "the capacity family's port screen read on the posed path after gate 10's fix, with positive control B on the real binding". | The generated class now exists on paper; what is owed is the posed-path read, which waits on gate 10 (G3's design row, draft PR 23) and T6b. It is a pilot start condition (E5.3). |
+| D. "DATED 2026-12-05, owed before beta's first use for G10: beta is read through G3's arm runner; a check on the posed path ... that the value transfers" | Not started: G3's beta has no first use for G10 yet; G3's own pre-registration is itself deferred to 2026-12-31 in `sample_size_gate.OWES_AT_FREEZE`. | RENEW to 2027-02-28. | Its condition is "before beta's first use for G10", and beta's first use is the stream pilot (E5.2), which cannot start before rows B and C. Tying it one month after them keeps the order visible; it is renewed only if G3's beta is still not delivered then. |
+| E. *(r24, reviewer A)* Rung C's (epsilon) line: "re-test under PR 46's readout code if adopted (back to reviewers if not by 2026-12-31)" (12a section 3) | Rung C is BLOCKED (12c). It is not in this file's scope. | NO RULING HERE. Rung C (epsilon) returns to A and B on 2026-12-31, and the coordinator puts it on the board. | The date is rung C's own (12c). Writing it here keeps it from lapsing unseen. It neither renews nor closes it. |
+
+## 16. FREEZE-CHECKLIST (what A and B must each confirm before the freeze line is written)
+
+The freeze line is NOT in this file. *(2026-12-14: it is now, in the status line at the top; 16a below.)* It is written in a separate commit, after both confirmations, in the form the
+sample-size gate reads (a status line that says the file is frozen and names the freeze commit's sha; the author does not write it), by the thread that holds
+this file, and recorded on the board with the pilot block's claim. Under the owner's rule of 2026-12-11 03:31 CST
+("I approve of any decision as recommended, save that as a rule too."), A and B's joint recommendation on each item
+is the decision.
+
+| # | A and B confirm | where |
+|---|---|---|
+| 1 | The two-step freeze: this freeze licenses the stream pilot only; claim numbers come by dated pre-data amendments and a second freeze. | freeze-scope section; 14a |
+| 2 | The frozen-scope table is right: 8a (as run), 8e, section 6, the rules of 2, 2b, 3, 3a, 4, 5, 7, 9, and section 13. Nothing else. | freeze-scope section |
+| 3 | The pilot's family is `cap4r` (capacity contract r3 + amendments 1-4), not v1, and its worlds 100-123 are fresh. | 8e E1 |
+| 4 | 8e copies the signed rules without changing them; for each "r23" addition in 8e (arm set, A/A pair at every LOOP decision, the fixed length G = 3 by E4's arithmetic (r24; r23's extension to 16 is struck), KEEP problems per decision made a pilot rule, the planted forgetting arm on seed 53000, the reserve's uses), keep, change or strike. | 8e |
+| 5 | The pilot block 53000-53023 (16 + 8), its world rule, and the coordinator's board check; "claimed at freeze", never a claim seed. | 8e E2; section 6's pilot P1 |
+| 6 | The N29 amendment: SHUFFLED-TWIN as a required rung 1 contrast (yoking, shuffle form); EQUAL-COUNT SILENCING as a required read for any sentence crediting growth or reuse (statistic, NOT MEASURABLE rule, the half-of-seeds line); the scope line on G9. | section 13 |
+| 7 | The crossed check's layout, statistic, null, plants and both outcomes, written before any pilot seed runs. | 8e E8 |
+| 8 | The section 12 quotations match the records they cite; rung C and selection S2 are BLOCKED, each entering only by its own later amendment; the D5 OUT row leaves the writable set unchanged. | section 12 |
+| 9 | Rung 3's pilot is out of this pilot (W, trial margin, k owed to its own amendment). | 8e E3; 14b |
+| 10 | The rulings and renewals of section 15's four rows (A closed; B and C to 2027-01-31, C re-scoped; D to 2027-02-28). Row E (r24): rung C's (epsilon) date is noted, with no ruling here. | section 15 |
+| 11 | The renumbering to T141. | header |
+| 12 | The battery on the branch head at freeze: `sample_size_gate --assert`, `null_scale_gate --assert`, `citation_guard`, `doc_command_guard --assert`, `red_reachability --assert`, `policy_manifest`, the dormancy gate, and section 11's G10 tests; the native-ratchet EXPECTED RED of section 11 resolved or ruled. | section 11 |
+| 13 | The start conditions E5.1-E5.9 and E5.11-E5.12 are the pilot's start conditions, and E5.10 is a claim-freeze condition. Freezing does not start the pilot, and each condition gets its own dated "shown" line before seed 53000 runs. Every section 6 gate of the capacity contract is either listed in E5 or marked owed at the claim freeze with its reason (E5.9). *(r23 called E5.1-E5.7 "the complete list". Reviewer A showed that it missed contract gates 1, 6, 7, 8 and 9 and amendment 3's line, and reviewer B that it missed the block rule, the table and the code pieces of E5.11.)* | 8e E5 |
+| 14 | No claim seed is spent or claimed by this freeze. | freeze-scope section; 14a |
+| 15 | *(r24, reviewer A's A1.)* Reds 1-17 (§7) and the 13a/13b reds enter Part F of PLAN-FINAL in the freeze commit. Seed 53000 does not run before they are there. | section 7; 13a; 13b; `PLAN-FINAL-2026-09-02.md` Part F |
+
+### 16a. State of each item at the freeze commit (dated 2026-12-14)
+
+The checklist above is unchanged. "Confirmed" means: lens A and lens B (the cloud finish thread's Opus subagents)
+recommended it on r24 with folds, and the folds are in r25 (section 17b); under the owner's rule that recommendation
+is the decision. [x] = satisfied at this commit; [ ] = still open, and what it waits on.
+
+| # | state |
+|---|---|
+| 1 | [x] confirmed; this commit writes the first freeze line only. The second (claim) freeze is open (section 14). |
+| 2 | [x] confirmed (with r25's scope paragraph). |
+| 3 | [x] confirmed. |
+| 4 | [x] confirmed as folded (G = 3, the 8->16 extension struck; one role per served id stays PROPOSED for E5.8 (a)). |
+| 5 | [x] confirmed; the board line is written and quoted in E2 (E5.7 shown). |
+| 6 | [x] confirmed. |
+| 7 | [x] confirmed. |
+| 8 | [x] confirmed. |
+| 9 | [x] confirmed. |
+| 10 | [x] confirmed as proposals. [ ] Rows B, C and D still need their dated status lines by their renewed dates; row E returns to A and B on 2026-12-31. |
+| 11 | [x] confirmed. |
+| 12 | [x] partly. Run on this commit's tree, 2026-12-14: `sample_size_gate --assert` OK, `null_scale_gate --assert` OK, `citation_guard` OK, `doc_command_guard --assert` OK, `red_reachability --assert` OK (reachability UNPROVEN, as it always prints), `policy_manifest` OK, the dormancy gate OK, and section 11's five G10 test files (62 passed). [ ] Open: `gates/native_ratchet.py` does not exist on this head, so section 11's EXPECTED RED could not be reproduced or resolved here; it stays for A and B to rule. The self-checks listed in section 11 were not run. |
+| 13 | [x] confirmed as the list. [ ] Open: every E5 condition except E5.7 is NOT met (8e, "State at freeze"). The pilot does not run until each is shown. |
+| 14 | [x] no claim seed is spent or claimed. |
+| 15 | [x] done in this commit: reds 1-17 and the 13a/13b reds are row G-R10 of `PLAN-FINAL-2026-09-02.md` Part F. Seed 53000 may not run before that; it is there now, and the E5 conditions still hold it. |
+
+## 17. Review response (r24 and r25, 2026-12-14)
+
+r24 folds every point of reviewer A (CONFIRM WITH FOLDS) and reviewer B (BLOCK). The author checked each claim
+against the tree, on this branch and on draft PRs 40 and 44, before folding it. Each claim held as stated, with
+the qualifications below. No fold was declined.
+
+- **B's blocker.** Confirmed. B offered two routes, fewer generations or several worlds per seed. The author took
+  FEWER GENERATIONS (E4, G = 3). Several worlds per seed breaks the signed one-world rule (8c item 5) and
+  `same_home`. Every world shares the same 44 buckets, and the witness is checked within one world only. One
+  consequence goes beyond B's note, and A and B should rule on it: the same arithmetic bounds any CLAIM stream on
+  `cap4r` at 4 (no REDRAW), or 5 with test-then-train reuse; either is far below the lag of about 50 generations
+  at 0.02 (3a (ii)), and near the lag of about 5 at 0.20. *(r25; r24 read "at 3 generations".)* Unless the block rule
+  reuses ids across roles, or a new version adds codes (14b), rung 2 on this family is expected INCONCLUSIVE ("the
+  chooser was not exercised").
+- **B8.** Partly qualified. The fixture range never reaches an engine run on a real or pilot home. It does reach
+  the engine binder's TESTS on PR 44, on throwaway homes. E10 states this precisely, instead of saying "never
+  reaches the engine path".
+- **A2, gate 9.** The contract scopes the stack-ON carried certificate to "the judged multi-problem rung". The
+  author applies it to the pilot as well (E5.9), because the pilot's carried arms grow on carried learners. If A
+  and B read the scope narrowly, it moves to the claim freeze. Amendment 3's FIXED-K arm is marked owed at the
+  claim freeze (the pilot runs no FIXED-K arm). The batch-size choice is a pilot start condition.
+- **B5.** The guard's own EXEMPT mechanism is used, with a reason (section 11). The signed record's body is not
+  edited.
+
+### 17b. r25: A+B re-review CONFIRM WITH FOLDS, folded
+
+Both reviewers confirmed r24 with folds. Every fold is taken; none was declined. The author checked each before
+folding it:
+
+- **Claim-stream bound (A).** Checked: without REDRAW, 2G + 3(G - 1) = 5G - 3, which is 17 at G = 4 and 22 at
+  G = 5, against 21. With EXAM(g) = TRAIN(g+1), (G + 1) + 3(G - 1) = 4G - 2, which is 18 at G = 5 and 22 at G = 6.
+  The lag figures (about 50 generations at 0.02, about 5 at 0.2) are section 3a (ii)'s; the fold note cited them as
+  2a(ii), and this file cites 3a (ii). Restated in E4, section 14b and the B's-blocker note above.
+- **One role per served id (B).** Marked PROPOSED, not in force; E5.8 (a) rules on it, test-then-train included.
+- **Generations (section 2).** On `cap4r` E4's arithmetic bounds G; the chooser-exercised precondition is a check.
+- **E5.8 (a) (A).** Each EXAM id's reuse parent is a taught TRAIN id, counted per world.
+- **Scope (A and B).** Rungs 2 and 3 are not run on `cap4r` v1 (freeze-scope section, E1); the pilot is a rung 1
+  shake-down; owed row in section 10.
+- **Citation guard reason.** Checked in git: blob 50cf534 is `src/snn_data_lake/instruments/g10_latency_look.py`
+  at PR 44's `bb575d60f`; PR 44's `ac47d7395` changed it (blob bfd6385), and PR 44's head has a82491f. The reason
+  text now says the record's blob, not the landed path, is the instrument. The guard's docstring headline read
+  "1 exemption"; the table holds 3, and the headline now says so.
+
+## 18. Dated amendment N30 (2026-12-14, PRE-DATA, r2, CONFIRMED by A and B): rungs 2 and 3 on `cap4d`
+
+Asked for by the coordinator (2026-12-14 23:34Z) under the owner's fast-track of 2026-12-14 20:26Z. It fills the
+freeze scope's owed row ("a new family version ... sized by E4's arithmetic to at least the lag at the pinned
+selector rate") as far as it can be filled BEFORE the stream pilot, and says what stays owed. Every number below is
+AUTHORED under 14a: arithmetic on committed construction counts or a rule, resting on no pilot reading (none
+exists). Nothing has run on a learner; no seed is claimed. It changes no frozen rule: section 4's summary window
+(the last ceil(G / 2) generations) and section 5's "adapt gap between the shift and the window's start" stand, and
+the shift and gap below are derived from them. It supersedes contract amendment 6's lag test ("a selector rate
+whose lag is at most 25 ... or 39") with 18b's rule, which is stricter.
+
+### 18a. What one `cap4d` world can serve (contract amendment 6)
+
+- Served on dev worlds 0 and 1: 195 and 198 ids (construction counts; worlds 0 and 1 are EXPOSED dev worlds, never
+  claim worlds, so every G below is illustrative; each claim world prints its own bound, 18d item 2). Under the
+  no-met-pair rule each served problem uses 4 unordered code pairs of C(44, 2) = 946, so no `cap4d` world can
+  serve more than 236.
+- One world per seed stays (8c item 5); one role per served id stays (contract amendment 5 item 3).
+- Ids per claim stream at K KEEP per decision: with REDRAW 2G + 2K(G - 1); without REDRAW 2G + K(G - 1). At
+  n = 195 (the smaller): K = 3 gives G <= 25 with REDRAW, G <= 39 without; K = 5 gives G <= 17 and G <= 28;
+  K = 8 gives G <= 11 and G <= 20.
+- **REDRAW is a pilot read only.** The claim stream runs no REDRAW: the reversal rate it serves (E6.5) is read on
+  the pilot, and 14b pins the noise rate from it. So the claim stream's bound is the "without REDRAW" column.
+
+### 18b. The shift, the adapt gap, and the selector rate the family can carry (3a (ii))
+
+- 3a (ii): the lag after a shift is about 1 / r generations at selector learning rate r (about 50 at 0.02, about
+  5 at 0.2). The rung 2 sentence needs an adapt gap N at least as long as the lag, and the pre-shift stretch at
+  least as long as the gap (3a (ii)'s finding: the greedy selector repeats its old move for about as long as its
+  earlier kept run).
+- **Shift and gap (pinned here, from sections 4 and 5).** The gap is counted as in 8c item 15, from the first
+  decision after s, where s is the last decision whose KEEP problems are pre-shift and whose forks are taught the
+  post-shift TRAIN s + 1 (8c item 15: s = 7, gap from decision 8), and ends before the summary window starts. So s + 1 + N <= G - ceil(G / 2)
+  with s >= N, and this amendment takes the largest such N: N = floor((floor(G / 2) - 1) / 2) and
+  s = floor(G / 2) - 1 - N. K = 3 (G = 39): N = 9, s = 9. K = 5 (G = 28): N = 6, s = 7. K = 8 (G = 20): N = 4,
+  s = 5.
+- **Rate rule (pinned here).** The selector's starting learning rate r = the smallest value of the grid
+  {1 / N, 0.15, 0.2} (values below 1 / N dropped) that passes BOTH halves of `g10_arms.lock_in` at that value
+  (3a (ii)). So 1 / r <= N: K = 3 gives r >= 1/9 (about 0.111); K = 5 gives r >= 1/6 (about 0.167); K = 8 gives
+  r >= 0.25, outside the grid, so K = 8 has no admissible rate on one `cap4d` world and runs only through 3a (ii)'s
+  leak fallback by its own dated amendment. Since the lag is only "about" 1 / r, r = 1 / N leaves no margin and the
+  inside-the-gap half of `lock_in` decides it.
+- **0.02 is ruled out for any single-world `cap4d` claim stream.** It needs N >= 50, so s >= 50 and at least s + 1 + N = 101
+  generations before the summary window (G - ceil(G / 2) >= 101), so G >= 202: 2(202) + 3(201) = 1,007 ids at K = 3 without REDRAW, past the 236 ceiling. The
+  same arithmetic rules it out for any family on this encoder (44 codes) under the no-met-pair rule at K >= 3:
+  1,007 ids exceed C(44, 2) = 946 even at one code pair per served id.
+- If no grid value passes both halves, 3a (ii)'s fallback (the leak toward start) enters by its own dated amendment.
+- The writable range of the selector's own learning rate (rung 3's chooser values, section 3) was OWED; this
+  amendment pins it on a `cap4d` stream as [1 / N, 0.2]. The upper end is authored here (3a (ii)'s example rate
+  0.2), not 8a's `readout.learning_rate` range.
+
+### 18c. Is that enough? Rung 2: yes, conditionally. Rung 3: open; decided by the rung 3 pilot.
+
+- **Rung 2** can be run on `cap4d` with K <= 5, no REDRAW, s and N from 18b, and r from 18b's grid, provided the
+  `cap4d` pilot (18d) shows the chooser exercised (section 5's spread w) inside N. The rung 2 sentence then reads
+  "after N generations to adapt" with N = 9 (K = 3) or 6 (K = 5). If E6.5's rule needs K = 8, rung 2 waits on the
+  leak fallback's amendment (18b).
+- **Rung 3** needs TWO-LEVEL trials: one trial at a time, a window of W generations before and after each, none
+  across the shift (3a (i)). At most floor(s / (2W)) trials fit before the shift and floor((G - s - 1) / (2W))
+  after. K = 3 (s = 9, 29 after): 0 before and 2 after at W = 5; 0 and 1 at W = 10. Whether that powers rung 3 is
+  the rung 3 pilot's question (E3), judged by section 9's rule: INCONCLUSIVE (underpowered) when `g10_design`'s
+  minimum detectable effect at the seed cap, from that pilot's SDs, is above the claimed effect. That disposition
+  is written in the claim, not worked around.
+- Not adopted (each considered): several worlds per seed (8c item 5 signed; the witness's silence check runs
+  within one world only); test-then-train (amendment 5 item 3; would let an EXAM id be taught afterwards, and
+  4G - 2 <= 236 still cannot reach 0.02's G >= 202); a larger encoder (changes the brain, not the family).
+
+### 18d. What stays OWED before any rung 2-3 claim seed (added to section 10 and 14b by this amendment)
+
+1. A `cap4d` stream block rule for long streams (amendment 5's exhaustive search does not scale past G = 3; a
+   greedy rule with the same EXAM-parent requirement, where under `cap4d` a code is taught when any holder is
+   taught), its role map in the table, and reds. Owner: this thread's successor on the G10 row (capacity family).
+2. `cap4d` stream worlds: a fresh world block (never 0, 1 or 100-123), committed with per-world proof, witness and
+   served counts, each world printing its own G bound. A world serving fewer ids than the claim stream needs does
+   not run and returns to A and B; no world is swapped. Owner: G10 row (capacity family).
+3. A `cap4d` pilot by its own dated amendment (the freeze scope's "its own pilot on that version"): the E6 reads on
+   `cap4d`, including the reversal rate at K = 3, 5, 8 (now servable), the chooser-exercised spread inside N, the
+   `lock_in` reads on 18b's grid, and the prices. Seeds by the board. Owner: G10 row (pilot), A and B sign.
+4. The shift's construction on `cap4d` (what moves at s) and its check (section 5's generator check, the pinned
+   before/after difference of the best fixed value, and 2b (d)'s live-knob gate on that stream), on fresh dev
+   seeds. Owner: G10 row (pilot).
+5. TRAIN-only ids reach positions 0-99 only (amendment 6 item 5); the long stream reaches the rest through its role
+   map, so item 1 is a precondition of every `cap4d` stream read.
+
+### 18e. Rows changed by this amendment
+
+- Section 10, row "(r25) new capacity family version (more codes) or a cross-role block rule, for rungs 2-3": now
+  "OFFERED: `cap4d` (contract amendment 6) serves G <= 39 at K = 3 without REDRAW on dev worlds 0/1 (claim worlds
+  print their own bound); shift, gap and selector rate by 18b; OWED: 18d items 1-5".
+- Section 14b, row "the claim stream's generation count": on `cap4d`, G = the largest G with 2G + K(G - 1) <= the
+  claim world's served count, K from E6.5 on the `cap4d` pilot.
+- Section 14b, row "the shift": on `cap4d` its generation and N are authored by 18b (no longer a dev read); the
+  before/after difference still needs 18d item 4.
+- Section 14b, row "the selector's starting learning rate": on `cap4d`, 18b's grid rule.
+- Section 3: the selector learning-rate range, OWED there, is [1 / N, 0.2] on `cap4d` (18b).
+- Contract amendment 6's lag test is superseded by 18b.
+
+### 18f. Review (2026-12-14)
+
+r0 reviewed by lens A (protocol) and lens B (arithmetic, against the code on claude/project-thread-47j6si-cap),
+both CONFIRM WITH FOLDS. Folded in r1: A's HIGH (r0 put the gap inside the summary window; now derived from
+sections 4 and 5), the K = 5 / K = 8 bounds (17, 20), the rate grid, section 9's disposition in place of a new one,
+the 18c heading, the supersede line, the 14b shift row and authored-numbers line, owners, items 1-5, dev-world
+wording, the range "pinned" not "narrowed" with the 0.2 source, and the two wording deletions. r1 round 2: both CONFIRM WITH FOLDS; folded A's s convention (s = the last decision
+with pre-shift KEEP, as 8c item 15), the pre-window wording of the 0.02 bullet (A, B), and B's K >= 3 scope on the
+encoder-wide rule-out. Settled as both lenses recommend under the owner's rule of 2026-12-11 09:31Z.

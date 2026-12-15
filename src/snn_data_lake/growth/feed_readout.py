@@ -993,6 +993,13 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_restore_carriers": (
         "posed readers (PR 30 2019e255 restore path): judged via posed_problem.pool_readers"
     ),
+    # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
+    # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
+    "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
+    "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
+    "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
     "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",

@@ -250,6 +250,16 @@ G_R1_EXEMPT = {
     ("reservoir.recurrent_pool", "KernelLsmPool._replay_rows"): (
         "2026-12-15 P9e (lens A/B fold 2): restore replays journaled join/leave rows"
     ),
+    # merged 2026-12-15 from origin/main bd479a81a (PR 79); owed: a reviewer reading of each
+    ("engine.brain", "_replay_record_joins"): (
+        "2026-12-15 merge: restore replays the record's own join rows (each its seed's redraw)"
+    ),
+    ("instruments.g11_cost", "measure_size.join"): (
+        "2026-12-15 merge: G11 cost instrument times a join on its own built pool; no live path"
+    ),
+    ("instruments.g9_recut_run", "planted_checks"): (
+        "2026-12-15 merge: G9 re-cut self-check plants a join on a fixture pool; no live path"
+    ),
 }
 #: Exempt live-apply sites: every reference there must come AFTER the site's trial_on_copy call
 #: (the function-wide exemption alone would pass an unrouted build; lens A fold 1).

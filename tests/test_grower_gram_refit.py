@@ -206,7 +206,9 @@ def test_gate_constant_is_inside_the_bar():
 #: 853dae324), win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is PR 23's cloud
 #: measurement; win32/AMD64 measured on Luan's machine 2026-12-11 22:00 CST at 2fb8df4a1
 #: (.venv-lake, CPython 3.14.6 free-threading, torch 2.11.0+cu128, native 918dabe93a8c).
-PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076, ("win32", "AMD64"): 3099923108}
+#: re-pinned 2026-12-15 win32 on H 5f6dd2888 (refit_seed, oracle fix row step 3):
+#: win32/AMD64 3099923108 -> 3021506259 (c_pins.txt, Luan's PC, CPython 3.15.3t); linux unchanged.
+PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076, ("win32", "AMD64"): 3021506259}
 
 
 @pytest.mark.skipif(

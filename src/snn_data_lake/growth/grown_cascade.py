@@ -470,7 +470,7 @@ def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed, *, ma
     return tuple(w), tuple(lw)
 
 
-def keep_linked(links, window, items):
+def keep_linked(links, window, items, *, tie_seed=None):
     """The KEEP link rule (G4 T2's positive control, 2026-12-14): keep the EXCITATORY links whose arrival best
     separates the taught labels, drop the rest (weight 0); a kept link keeps its start weight. `items` =
     [(y_onehot, {source: t or None})], the sources' spike times on the KEPT, frozen population (taught data
@@ -480,7 +480,22 @@ def keep_linked(links, window, items):
     score is kept (an OR of equally informative sources); an inhibitory link is always dropped (alone it never
     fires the unit, beside an excitatory one it cancels it). All zeros when no link is excitatory. Unlike
     fit_linked's random feedback, no link is moved toward a label the unit was not asked to carry (scores on
-    c1d: DESIGN-PCX-1214.md section 14)."""
+    c1d: DESIGN-PCX-1214.md section 14). `tie_seed` (r5, section 15): None keeps every tie (r4); otherwise
+    exactly one tied excitatory link is kept, picked label-blind by random.Random(tie_seed).randrange over the
+    tied links sorted by source id (independent of the order `links` come in)."""
+    scores = keep_scores(links, window, items)
+    live = [s for s in scores if s is not None]
+    top = max(live) if live else None
+    tied = [j for j, s in enumerate(scores) if s is not None and s >= top - 1e-12]
+    if tie_seed is not None and len(tied) > 1:
+        tied.sort(key=lambda j: links[j].source)
+        tied = [tied[random.Random(tie_seed).randrange(len(tied))]]
+    return tuple(float(lk.weight) if j in tied else 0.0 for j, lk in enumerate(links))
+
+
+def keep_scores(links, window, items):
+    """KEEP's per-link scores (see keep_linked): None for an inhibitory link, else the best label separation of
+    its arrival on the taught items."""
     if not links:
         raise ValueError("keep_linked needs at least one link")
     for y, _ in items:
@@ -503,12 +518,7 @@ def keep_linked(links, window, items):
             if on and off:
                 best = max(best, abs(sum(on) / len(on) - sum(off) / len(off)))
         scores.append(best)
-    live = [s for s in scores if s is not None]
-    top = max(live) if live else None
-    return tuple(
-        float(lk.weight) if s is not None and s >= top - 1e-12 else 0.0
-        for lk, s in zip(links, scores, strict=True)
-    )
+    return scores
 
 
 def _cost_population(n, k, seed):
