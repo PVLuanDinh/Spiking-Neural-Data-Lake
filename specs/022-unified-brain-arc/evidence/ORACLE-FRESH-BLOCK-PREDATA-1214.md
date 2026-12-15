@@ -47,3 +47,10 @@ against its parent, on fresh dev seeds claimed as diagnosis only (proposed 54100
 commit/prune path carries the loss, make it dormant behind a construction flag (as T4_SIGN_LIVE) and
 pre-register that candidate on its own fresh block; (3) else the revert route for c2418a746 and its
 successors on the percept path (A+B choose).
+
+## Dated lines
+- 2026-12-15 ~00:30Z, before seed 1: the landing side is **8edc656b1d65a8744f0d097e95e86f9e04755759**
+  (tree 62ee85181ce7; PR 89), main side 697c0961b (coordinator queue: pre-seed reds, then this block,
+  then win32 pin capture). Commits after 8edc656b1 that touch only tests, docs, gate declarations, or
+  code reachable only with `full_history=True` (dormant, default off) do not change the default percept
+  path this block reads; any other change to src/snn_data_lake/growth/ or the percept encoding voids it.
