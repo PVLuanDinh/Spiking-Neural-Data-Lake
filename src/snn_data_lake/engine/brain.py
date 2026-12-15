@@ -218,6 +218,10 @@ def restore_reservoir(rec, seed):
     foreign = [k for k, v in early.items() if rec.get(k) != v]
     if foreign:  # named before any pool is built or any structure checked
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
+    if "joins" in rec:  # the 2026-12-14 replay form; no brain ever joined its reservoir under it
+        raise ValueError(
+            "REFUSED: a 'joins' reservoir record (replay form, 2026-12-14) is not read"
+        )
     born, grown = rec.get("born", N), rec.get("grown")
     if type(born) is not int or born < 1 or ("born" in rec and born == N):
         raise ValueError("REFUSED: malformed reservoir born size")

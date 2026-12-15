@@ -985,11 +985,12 @@ class KernelLsmPool(LsmPool):
         Checked: every weight equals its draw (born rows the born draw, joined row j its join stream's
         row draw at size j, Dale-signed); every edge equals its draw or was moved to a LATER joined unit
         m (born row, or joined row j < m) whose sign is the entry's weight sign. NOT checked: WHICH
-        sign-matched entries the coin moved (that needs the replay); the encoder rows (caller-given,
+        sign-matched entries the coin moved, or to which later unit (that needs the replay); the encoder
+        rows (caller-given,
         as in apply_join). REFUSED, before any write: a pool that is not freshly born, a lesioned pool,
         a malformed join or array, or any check above. Returns the installed join rows."""
         n0, k = self.n0, self.pre.shape[1]
-        if self.n != n0 or self.joins:
+        if self.n != n0 or self.joins or self.count or self._kt.tick_index:
             raise ValueError("REFUSED: a grown structure installs only on a freshly born pool")
         if self.lesion_record is not None:
             raise ValueError("REFUSED: a lesioned front_end pool takes no join")
@@ -1017,8 +1018,11 @@ class KernelLsmPool(LsmPool):
                 enc.append(e)
                 rows[-1]["encoder_row"] = [float(x) for x in e]
         try:
-            pre = np.asarray(pre, dtype=np.int64).reshape(n, k)
-            w = np.asarray(w, dtype=np.float64).reshape(n, k)
+            pre, w = np.asarray(pre), np.asarray(w)
+            if pre.dtype.kind not in "iu" or w.dtype.kind != "f":
+                raise TypeError(f"edges must be ints and weights floats, got {pre.dtype}/{w.dtype}")
+            pre = pre.astype(np.int64).reshape(n, k)
+            w = w.astype(np.float64).reshape(n, k)
         except (TypeError, ValueError) as e:
             raise ValueError(f"REFUSED: the grown structure is not {n} x {k}: {e}") from e
         want_pre = np.empty((n, k), dtype=np.int64)
