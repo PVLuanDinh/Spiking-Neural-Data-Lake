@@ -15,8 +15,10 @@ GOOD = {"teaches": 240, "out_step": 2.0, "born": 0.3, "w0": 0.35}
 
 @functools.cache
 def _run(pid, **kw):
-    point = dict(GOOD, **{k: v for k, v in kw.items() if k != "credit_off"})
-    return r3.run(9991, pid, point, credit_off=kw.get("credit_off", False))
+    point = dict(GOOD, **{k: v for k, v in kw.items() if k not in ("credit_off", "seam")})
+    return r3.run(
+        9991, pid, point, credit_off=kw.get("credit_off", False), seam=kw.get("seam", "key")
+    )
 
 
 def test_the_grid_is_twelve_points_in_picking_order():
@@ -66,3 +68,20 @@ def test_w0_point_one_never_fires_early():
 def test_a_null_with_credit_off_is_not_exercised():
     rec = _run("cq.null", teaches=40, credit_off=True)
     assert rec["null"]["exercised"] is False and rec["null"]["passes"] is False
+
+
+@pytest.mark.slow
+def test_the_out_step_key_and_the_wrapper_seam_give_the_same_run():
+    """PR 98's out_step key gives the same run as lens B's wrapper seam."""
+    key, wrap = _run("cq.and", teaches=40), _run("cq.and", teaches=40, seam="wrapper")
+    assert key["bind_out_step"] == 2.0 and wrap["bind_out_step"] is None
+    for f in ("dw", "out", "answers", "trace", "checks", "credit_step"):
+        assert key[f] == wrap[f], f
+
+
+@pytest.mark.slow
+def test_the_erosion_deposit_is_the_computed_value_and_x4_fails_check_one():
+    good = _run("cq.and")
+    assert good["erosion_matches"] and good["erosion_deposit"] == pytest.approx(2 * r3.EROSION_X1)
+    assert not good["credit_step_clipped"] and good["label"] == r3.LABEL and good["head"]
+    assert _run("cq.and", out_step=4.0)["checks"]["1"] is False

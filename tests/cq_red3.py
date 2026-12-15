@@ -12,7 +12,7 @@ flight; a rerun skips every (mode, seed, point, problem) already in the file.
   screen OUT       the learner-free TSHUF screen over 9968-9990 (SEEDS.md line 165)
   pre OUT          every grid point on exposed scratch seeds 9991, 9993, 9994 (cq.and + cq.null)
   tune OUT PRE     the points surviving PRE, on TUNE; prints the pick
-  judge OUT TUNE   the picked point once on JUDGE
+  judge OUT TUNE PRE   the picked point once on JUDGE
   read OUT         a summary of a file
 """
 
@@ -30,6 +30,21 @@ EPOCH = 8  # teach pairs per epoch
 PRE_SEEDS = (9991, 9993, 9994)  # exposed (SEEDS.md line 164); 9992 fails the TSHUF screen
 BLOCK = tuple(range(9968, 9991))  # SEEDS.md line 165: TUNE and JUDGE only, never claim seeds
 CHECKS = (1, 2, 3, 4, 5, 6, 7, 8)
+LABEL = "role planted (NOT_AND), vote learned, out step tuned"
+# r3.4 check 1: one erosion deposit at x1 = the two-sided out-lead change of one wrong-answer
+# deposit while the unit spikes (GOAL up and GREET down by 0.0134 each; lens B's scratch and the
+# driver review's runs). It scales with the out step; each run checks the largest observed lead
+# change equals it (EROSION_TOL).
+EROSION_X1 = 0.026776
+EROSION_TOL = 2e-4
+
+
+def head():
+    import subprocess
+
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=os.path.dirname(__file__)
+    ).stdout.strip()
 
 
 def grid():
@@ -67,7 +82,7 @@ def screen():
 
 
 # ---- one planted-control run ---------------------------------------------------------------------
-def run(seed, problem_id, point, *, credit_off=False):
+def run(seed, problem_id, point, *, credit_off=False, seam="key"):
     """One planted-control run -> a record with a per-teach trace summary, the four arms and
     the checks."""
     import snn_data_lake.instruments.g5_part_d2 as d
@@ -93,6 +108,7 @@ def run(seed, problem_id, point, *, credit_off=False):
             ans = self.reader.learner.respond(features)
             role0 = pp.out_role(u.out, self.factory["m_out"])
             out0, w_before, kd = list(u.out), list(self.port.weights), d._keyed(self)
+            w_keyed_before = [self.port.weights[k] for k, _s, _t in kd]
             if credit_off:
                 saved = list(self.port.weights)
         r = real_eff(self, value, event_id, features, ranks, crossing, tau, afferents, delivered)
@@ -115,6 +131,11 @@ def run(seed, problem_id, point, *, credit_off=False):
                     "fired": peak >= u.threshold,
                     "role0": None if role0 is None else labels[role0],
                     "lead_change": dout.get(d.CQ_GREET, 0.0) - dout.get(d.CQ_GOAL, 0.0),
+                    "steps": [
+                        abs(self.port.weights[k] - w)
+                        for (k, _s, _t), w in zip(kd, w_keyed_before, strict=True)
+                        if self.port.weights[k] != w
+                    ],
                     "events": {
                         p: sum(
                             1
@@ -128,6 +149,10 @@ def run(seed, problem_id, point, *, credit_off=False):
         return r
 
     def god(units, li, ranks, tau, t_post_g, afferents, eligible, neuron, reward, band):
+        if seam != "wrapper":
+            return real_god(
+                units, li, ranks, tau, t_post_g, afferents, eligible, neuron, reward, band
+            )
         return real_god(
             units,
             li,
@@ -142,7 +167,12 @@ def run(seed, problem_id, point, *, credit_off=False):
         )
 
     rec = {"mode": None, "seed": seed, "problem_id": problem_id, "point": point_key(point)}
-    rec.update(point, out_step_seam="grown_out_deposit wrapper (pending T131's out_step key)")
+    rec.update(point, label=LABEL, head=head())
+    rec["out_step_seam"] = (
+        "grown_out_deposit wrapper (lens B's seam)"
+        if seam == "wrapper"
+        else "posed factory key out_step (PR 98 45629e5cd; absent at x1)"
+    )
     rec["credit_off"] = credit_off
     pp.PosedActor._effect_read_teach = eff
     pp.grown_out_deposit = god
@@ -166,6 +196,18 @@ def run(seed, problem_id, point, *, credit_off=False):
                     brain._g9_actors[p].read_held = lambda turns, *, _t=table, **kw: _t[
                         tuple(tuple(t) for t in turns)
                     ]
+                real_bpr = brain.bind_part_d_reader
+
+                def bpr(f):
+                    if (
+                        f.get("problem_id") == problem_id
+                        and seam == "key"
+                        and point["out_step"] != 1
+                    ):
+                        f = dict(f, out_step=float(point["out_step"]))
+                    return real_bpr(f)
+
+                brain.bind_part_d_reader = bpr
                 d._bind_q(
                     brain,
                     seed,
@@ -174,8 +216,10 @@ def run(seed, problem_id, point, *, credit_off=False):
                     born_out=float(point["born"]),
                     reader_teach="label_1a",
                 )
+                brain.bind_part_d_reader = real_bpr
                 q = brain._g9_actors[problem_id]
                 assert q.factory.get("reader_teach") == "label_1a"
+                rec["bind_out_step"] = q.factory.get("out_step")
                 q, _items = d.teach_q_compose(brain, seed, problem, point["teaches"])
                 rec["credit_step"] = d.teach_q_compose.last_credit_step
                 rec["role"], rec["dw"] = d.cq_role_and_dw(q, m_out)
@@ -198,6 +242,14 @@ def run(seed, problem_id, point, *, credit_off=False):
         pp.PosedActor._effect_read_teach = real_eff
         pp.grown_out_deposit = real_god
     rec["trace"] = summarise(trace, point["born"], m_out)
+    rec["erosion_deposit"] = EROSION_X1 * point["out_step"]
+    obs = rec["trace"]["largest_lead_change"]
+    rec["erosion_matches"] = obs is not None and abs(
+        obs - rec["erosion_deposit"]
+    ) <= EROSION_TOL * max(1.0, point["out_step"])
+    steps = [x for t in trace for x in t["steps"]]
+    cs = rec.get("credit_step")
+    rec["credit_step_clipped"] = bool(cs) and any(abs(x - cs) > 1e-9 for x in steps)
     if problem_id == "cq.and":
         rec["checks"] = and_checks(rec, trace)
     else:
@@ -212,11 +264,11 @@ def summarise(trace, born, m_out):
         lowest = min(lowest, lead)
     epochs = [trace[e : e + EPOCH] for e in range(0, len(trace), EPOCH)]
     right = [sum(t["ans"] == t["label"] for t in ep) for ep in epochs]
-    first8 = next((e for e in range(len(right)) if all(v == EPOCH for v in right[e:])), None)
+    first8 = next((e for e, v in enumerate(right) if v == EPOCH), None)  # the first epoch at 8/8
     deposits = [abs(t["lead_change"]) for t in trace if t["lead_change"]]
     return {
         "lowest_lead_minus_m_out": lowest - m_out,
-        "erosion_deposit": max(deposits) if deposits else None,
+        "largest_lead_change": max(deposits) if deposits else None,
         "right_per_epoch": right,
         "fires_per_epoch": [sum(t["fired"] for t in ep) for ep in epochs],
         "first_8of8_epoch": first8,
@@ -242,8 +294,8 @@ def and_checks(rec, trace):
     c[1] = (
         all(t["role0"] == CQ_GREET for t in trace)
         and rec["role"] == "NOT_AND"
-        and s["erosion_deposit"] is not None
-        and s["lowest_lead_minus_m_out"] >= 2 * s["erosion_deposit"]
+        and rec["erosion_matches"]
+        and s["lowest_lead_minus_m_out"] >= 2 * rec["erosion_deposit"]
     )
     late = trace[2 * EPOCH :]
     from_first8 = trace[first8 * EPOCH :] if first8 is not None else []
@@ -259,7 +311,11 @@ def and_checks(rec, trace):
     )
     c[3] = min(s["fires_per_epoch"]) >= 1
     c[4] = list(a["INTACT"]) == list(rec["labels"]) and s["right_per_epoch"][-2:] == [EPOCH, EPOCH]
-    c[5] = step > 0 and all(v < 0 and abs(v) >= 2 * step for v in rec["dw"].values())
+    c[5] = (
+        step > 0
+        and not rec["credit_step_clipped"]
+        and all(v < 0 and abs(v) >= 2 * step for v in rec["dw"].values())
+    )
     shifted = [cq_and(*x) for x in cq_tshuf_delivery(rec["delivered"])]
     c[6] = shifted != list(rec["labels"]) and list(a["TSHUF"]) == shifted
     c[7] = a["NEUTER"] != a["INTACT"] and a["RESET"] != a["INTACT"]
@@ -307,7 +363,12 @@ def _append(path, rec):
 
 
 def run_all(mode, out, seeds, points):
-    done = {(r["mode"], r["seed"], r["point"], r["problem_id"]) for r in _load(out)}
+    h = head()
+    done = {
+        (r["mode"], r["seed"], r["point"], r["problem_id"])
+        for r in _load(out)
+        if r.get("head") == h
+    }
     for p in points:
         for seed in seeds:
             for pid in ("cq.and", "cq.null"):
@@ -319,6 +380,14 @@ def run_all(mode, out, seeds, points):
                 print(
                     mode, seed, point_key(p), pid, rec.get("checks") or rec.get("null"), flush=True
                 )
+
+
+def complete(path, mode, seeds, points):
+    """Refuse a PRE or TUNE file that does not hold every (point, seed, problem) record."""
+    have = {(r["point"], r["seed"], r["problem_id"]) for r in _load(path) if r["mode"] == mode}
+    want = {(point_key(p), s, pid) for p in points for s in seeds for pid in ("cq.and", "cq.null")}
+    if not want <= have:
+        sys.exit(f"{path}: {mode} incomplete ({len(want - have)} records missing); finish it first")
 
 
 def survivors(path, mode, seeds):
@@ -352,6 +421,7 @@ def main(argv):
         print(json.dumps({"survivors": [point_key(p) for p in survivors(out, "pre", PRE_SEEDS)]}))
     elif mode == "tune":
         _rows, tune, _judge = screen()
+        complete(argv[2], "pre", PRE_SEEDS, grid())
         pts = survivors(argv[2], "pre", PRE_SEEDS)
         if not pts:
             sys.exit("no point survived the pre-estimate: the design returns to r3 (I or F)")
@@ -360,12 +430,14 @@ def main(argv):
         print(json.dumps({"pick": point_key(keep[0]) if keep else None}))
     elif mode == "judge":
         _rows, tune, judge = screen()
+        complete(argv[2], "tune", tune, survivors(argv[3], "pre", PRE_SEEDS))
         keep = survivors(argv[2], "tune", tune)
         if not keep:
             sys.exit("no point passed TUNE: the design returns to r3 (I or F)")
         run_all("judge", out, judge, keep[:1])
-        ok = survivors(out, "judge", judge)
-        print(json.dumps({"judge": point_key(keep[0]), "passed": bool(ok)}))
+        complete(out, "judge", judge, keep[:1])
+        ok = [point_key(p) for p in survivors(out, "judge", judge)]
+        print(json.dumps({"judge": point_key(keep[0]), "passed": point_key(keep[0]) in ok}))
     elif mode == "read":
         rows = [r for r in _load(out) if r["mode"] != "screen"]
         for r in rows:
