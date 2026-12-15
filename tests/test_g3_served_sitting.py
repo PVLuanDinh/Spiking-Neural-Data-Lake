@@ -8,6 +8,7 @@ intents, committed first. Scripted learners on tmp_path lakes; nothing measured.
 import pytest
 from test_growth_loop import VALUES, GrowthLoop, ScriptedLearner, _source
 
+from snn_data_lake.growth.grower import AdmissionRefused
 from snn_data_lake.growth.growth_loop import Ledger, LedgerError, SittingClosed
 from snn_data_lake.readout.posed_problem import PosedRefused
 
@@ -693,7 +694,7 @@ def test_a_served_examinee_refuses_an_id_already_run_on_the_home(root, monkeypat
     script = _items_script(_gen_id(), SEED, epochs=1)
     with _engine(root, "CARRIED", fresh_process=False) as e:
         e.make_learner()
-        e.brain.grower.ledger.open_problem(_gen_id(), 4)
+        e.brain.grower.ledger._write(_gen_id(), "open", budget=52.0, baseline=None, n_codes=4)
         e.finish()
         with e.exam_copy(0) as copy:
             served = {
@@ -701,7 +702,7 @@ def test_a_served_examinee_refuses_an_id_already_run_on_the_home(root, monkeypat
                 "job": JOB,
                 "pose": "test_g3_served_sitting:_served_pose",
             }
-            with pytest.raises((eg.EngineRefused, LedgerError)):
+            with pytest.raises((eg.EngineRefused, LedgerError, AdmissionRefused), match="SERVED"):
                 eg.examinee_session(
                     copy,
                     SEED,
