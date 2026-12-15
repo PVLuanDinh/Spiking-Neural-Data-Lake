@@ -52,10 +52,12 @@ def pop_opt(argv, name, default):
 
 def engine_solver(brain):
     """arc_bench's solver signature over the learning brain's grid answer (reservoir arm only; the percept
-    control is not reachable from here). A refused task (shape not supported) returns [], a fail."""
+    control is not reachable from here). A refused task (shape not supported) returns [], a fail. Each task
+    gets a fresh reader (carry=False): this score is the CLEAN arm (Luan's card 22:14:47Z); a carried arm is
+    the ladder's runner, beside it."""
 
     def solver(train, test_input, attempts=2):
-        (result,) = brain.answer_grid_task(train, [test_input], arm="reservoir")
+        (result,) = brain.answer_grid_task(train, [test_input], arm="reservoir", carry=False)
         return result.get("attempts", [])[:attempts]
 
     return solver

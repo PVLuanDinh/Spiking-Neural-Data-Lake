@@ -277,9 +277,9 @@ def test_arc_score_engine_solver_reaches_reservoir_only():
     calls = []
 
     class _Brain:
-        def answer_grid_task(self, demos, tests, arm="reservoir"):
-            calls.append(arm)
+        def answer_grid_task(self, demos, tests, arm="reservoir", carry=True):
+            calls.append((arm, carry))
             return [{"refused": "REFUSED: shape not supported"}]
 
     assert mod.engine_solver(_Brain())([([[1]], [[1]])], [[1]]) == []
-    assert calls == ["reservoir"]
+    assert calls == [("reservoir", False)]  # the CLEAN arm: nothing carried

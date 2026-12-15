@@ -1,0 +1,302 @@
+"""GD (T146) reds for the grid select / refine / keep loop.
+
+Design: grid-engine-route-DESIGN-1215.md r1 section 5.
+
+Fixtures are toy recolour tasks on 6 x 6 grids (4 demos); nothing here is an ARC task. Every
+brain is built persist=False or, for the lake reds, in a child process under a scratch NORD_HOME
+with SNDL_LIVE_HOME_GUARD=1 (E8).
+"""
+
+import copy
+import hashlib
+import json
+import os
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+SRC = str(Path(__file__).resolve().parents[1] / "src")
+BIND = {"schema": "test", "n": 256}
+
+
+@pytest.fixture(scope="module")
+def pool():
+    return make_reservoir(0)
+
+
+def _grid(rnd, h, w):
+    return [[rnd.randrange(10) for _ in range(w)] for _ in range(h)]
+
+
+def _task(rule, seed, n=4, side=6):
+    rnd = random.Random(seed)
+    demos = []
+    for _ in range(n):
+        g = _grid(rnd, side, side)
+        demos.append((g, rule(g)))
+    t = _grid(rnd, side, side)
+    return demos, t, rule(t)
+
+
+def _recolour(g):
+    return [[(v + 3) % 10 for v in row] for row in g]
+
+
+def _near(g):  # one recolour away from _recolour: colour 0 stays 0
+    return [[0 if v == 0 else (v + 3) % 10 for v in row] for row in g]
+
+
+def _run(pool, demos, t, held, binding=BIND):
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=held, binding=binding)
+    return r
+
+
+def _shas(held):
+    return [(r["index"], r["sha256"]) for r in held.readers]
+
+
+def _solved_held(pool):
+    held = ga.HeldSet()
+    demos, t, _ = _task(_recolour, 0)
+    r = _run(pool, demos, t, held)
+    assert r["start"] == "zero" and r["demo_solved"] and r["kept"] == 0
+    return held, demos, t
+
+
+def test_e1_select_answers_with_the_held_reader_and_zero_passes(pool):
+    held, demos, t = _solved_held(pool)
+    before = json.dumps(held.readers)
+    r = _run(pool, demos, t, held)  # the same demos again: reader 0 reproduces every cell
+    assert r["start"] == "selected 0" and r["passes"] == 0 and r["demo_solved"]
+    assert r["kept"] is None and json.dumps(held.readers) == before
+    assert held.uses == [
+        {
+            "task": ga.demo_digest([(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]),
+            "reader": 0,
+        }
+    ]
+
+
+def test_e2_held_bytes_never_move_and_the_check_reads_the_bytes(pool):
+    held, _, _ = _solved_held(pool)
+    first = _shas(held)
+    for seed, rule in ((1, _near), (2, _recolour)):
+        demos, t, _ = _task(rule, seed)
+        _run(pool, demos, t, held)  # refine (warm start from reader 0) and keep
+    bad = [([[1, 7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1]], [[1, 7, 1, 1, 1, 1, 1, 8, 1, 2, 1, 1]])]
+    _run(pool, bad, bad[0][0], held)  # unsolved
+    assert _shas(held)[:1] == first
+    for rec in held.readers:  # every record's bytes still hash to its recorded sha
+        assert hashlib.sha256(bytes.fromhex(rec["beta_hex"])).hexdigest() == rec["sha256"]
+    # positive control: one moved weight in the bytes is caught (by the check above and at restore)
+    moved = copy.deepcopy(held.readers[0])
+    moved["beta_hex"] = ("1" if moved["beta_hex"][0] != "1" else "2") + moved["beta_hex"][1:]
+    assert hashlib.sha256(bytes.fromhex(moved["beta_hex"])).hexdigest() != moved["sha256"]
+    with pytest.raises(ga.GridRefused, match="sha256 mismatch"):
+        ga._reader_from(moved)
+
+
+def test_e3_keep_one_record_per_solved_task_none_when_unsolved_or_refused(pool):
+    held, _, _ = _solved_held(pool)
+    demos, t, _ = _task(_near, 1)
+    r = _run(pool, demos, t, held)
+    assert r["demo_solved"] and r["kept"] == 1 and len(held.readers) == 2
+    # the bottleneck (grid-io R3): cells 1 and 7 share a frame, need different answers: unsolved
+    bad = [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])]
+    r = _run(pool, bad, bad[0][0], held)
+    assert not r["demo_solved"] and r["kept"] is None and len(held.readers) == 2
+    # every test refused (shape): nothing taught, nothing kept
+    mixed = [([[1]], [[1, 1]]), ([[2]], [[2, 2, 2]])]
+    (out,), frames = ga.answer_grid_task(
+        copy.deepcopy(pool), mixed, [[[3]]], held=held, binding=BIND
+    )
+    assert out == {"refused": "REFUSED: shape not supported"} and frames == 0
+    assert len(held.readers) == 2 and held.uses == []
+
+
+def test_e4_warm_start_from_the_best_held_reader(pool):
+    held, _, _ = _solved_held(pool)
+    demos, t, _ = _task(_near, 1)
+    zero = _run(pool, demos, t, None)
+    warm = _run(
+        pool, demos, t, copy.deepcopy(held)
+    )  # keeps its reader in the copy; held stays at 1
+    assert zero["start"] == "zero" and warm["start"] == "refined from 0"
+    # EMPIRICAL PREDICTION (design E4, labelled so): one recolour away, warm needs fewer passes
+    assert warm["passes"] < zero["passes"], (warm["passes"], zero["passes"])
+    # best = most demo cells reproduced, earliest on ties: a copy of reader 0 as reader 1 never wins
+    twin = copy.deepcopy(held.readers[0])
+    twin["index"] = 1
+    held.readers.append(twin)
+    held.next_index = 2
+    assert _run(pool, demos, t, copy.deepcopy(held))["start"] == "refined from 0"
+    # a held reader that reproduces no demo cell is not a start: zero
+    # (it always says 3; _near never outputs 3)
+    never = ga.GridReader(pool.n)
+    never.beta[:, 3] = 1.0
+    nothing = ga.HeldSet()
+    nothing.keep(never, BIND, "d", 1, "zero", None)
+    assert _run(pool, demos, t, nothing)["start"] == "zero"
+
+
+def test_e6_unbound_readers_skipped_counted_never_deleted(pool):
+    held, demos, t = _solved_held(pool)
+    before = json.dumps(held.readers)
+    other = dict(BIND, n=257)
+    r = _run(pool, demos, t, held, binding=other)
+    assert r["start"] == "zero" and r["unbound"] == 1 and r["held"] == 1
+    assert (
+        json.dumps(held.readers[:1]) == before and len(held.readers) == 2
+    )  # the new one is kept too
+
+
+def test_e6_a_changed_reservoir_unbinds_the_brains_readers():
+    from snn_data_lake.engine.brain import make_brain
+
+    brain = make_brain(seed=0, persist=False, device="cpu")
+    demos, t, _ = _task(_recolour, 0)
+    assert brain.answer_grid_task(demos, [t])[0]["kept"] == 0
+    assert brain.answer_grid_task(demos, [t])[0]["start"] == "selected 0"
+    brain.reservoir = make_reservoir(1)  # another pool: params_crc differs
+    r = brain.answer_grid_task(demos, [t])[0]
+    assert r["start"] == "zero" and r["unbound"] == 1 and len(brain._grid_held.readers) == 2
+    # carry=False is the FRESH / CLEAN read: held set untouched
+    n = json.dumps(brain._grid_held.record())
+    assert brain.answer_grid_task(demos, [t], carry=False)[0]["start"] == "zero"
+    assert json.dumps(brain._grid_held.record()) == n
+
+
+def test_e7_sham_betas_keep_the_norm_and_differ(pool):
+    real = ga.HeldSet()
+    for seed, rule in ((0, _recolour), (1, _near)):
+        demos, t, _ = _task(rule, seed)
+        _run(pool, demos, t, real)
+    sham = ga.HeldSet(sham_seed=5)
+    for rec in real.readers:  # the beta each sham record replaces
+        sham.keep(
+            ga._reader_from(rec), BIND, rec["demo_digest"], rec["passes"], rec["start"], rec["loo"]
+        )
+    assert len(sham.readers) == 2 and all(r["sham"] for r in sham.readers)
+    for a, b in zip(real.readers, sham.readers, strict=True):
+        ba, bb = ga._reader_from(a).beta, ga._reader_from(b).beta
+        assert a["sha256"] != b["sha256"]
+        assert torch.isclose(torch.linalg.norm(ba), torch.linalg.norm(bb), rtol=1e-5)
+    assert sham.readers[0]["sha256"] != sham.readers[1]["sha256"]  # seeded per index
+
+
+def test_e10_scrambled_test_outputs_leave_the_held_set_byte_identical(pool):
+    tasks = [_task(rule, s) for s, rule in ((0, _recolour), (1, _near), (2, _recolour))]
+
+    def sequence(scramble):
+        held, scores = ga.HeldSet(), []
+        for demos, t, truth in tasks:
+            if scramble:
+                truth = [[(v + 1) % 10 for v in row] for row in truth]
+            r = _run(pool, demos, t, held)
+            scores.append(
+                r["attempts"][0] == truth
+            )  # the scorer sees the truth; the loop never does
+        return json.dumps(held.record()), scores
+
+    a, b = sequence(False), sequence(True)
+    assert a[0] == b[0]
+
+
+def test_e11_a_one_cell_chance_select_is_a_select_hit_in_its_bin(pool):
+    held, _, _ = _solved_held(pool)
+    reader = ga._reader_from(held.readers[0])
+    cache = {}
+    said = ga.answer(reader, copy.deepcopy(pool), ((4,),), (1, 1), "reservoir", cache)["attempts"][
+        0
+    ][0][0]
+    r = _run(pool, [([[4]], [[said]])], [[5]], held)
+    assert r["start"] == "selected 0" and r["passes"] == 0 and r["demo_cells"] == 1
+    truth = [[(r["attempts"][0][0][0] + 1) % 10]]  # whatever it says, a chance hit can be wrong
+    assert r["attempts"][0] != truth
+
+
+def test_held_set_refuses_the_percept_arm_and_a_missing_binding(pool):
+    demos, t, _ = _task(_recolour, 0)
+    with pytest.raises(ga.GridRefused):
+        ga.answer_grid_task(None, demos, [t], arm="percept", held=ga.HeldSet(), binding=BIND)
+    with pytest.raises(ga.GridRefused):
+        ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=ga.HeldSet())
+
+
+CHILD = r"""
+import json, sys
+from snn_data_lake.engine.brain import make_brain, GRID_READERS_STATE, GRID_READERS_REFUSED_PREFIX
+from snn_data_lake.substrate.home import load_state, named_states, save_state
+mode, tasks = sys.argv[1], json.loads(sys.argv[2])
+out = {}
+if mode == "tamper":  # move one weight of reader 0 in the lake, keep its sha
+    rec = load_state(GRID_READERS_STATE)
+    h = rec["readers"][0]["beta_hex"]
+    rec["readers"][0]["beta_hex"] = ("1" if h[0] != "1" else "2") + h[1:]
+    save_state(GRID_READERS_STATE, rec)
+else:
+    b = make_brain(seed=0, persist=True, device="cpu")
+    out["note"] = b._grid_held_note
+    out["answers"] = [b.answer_grid_task(d, [t])[0] for d, t in tasks]
+    if mode == "drop":
+        b._grid_held.readers.pop()
+    b.close()
+    out["flush_failed"] = b._grid_held_flush_failed
+rec = load_state(GRID_READERS_STATE, default=None)
+out["lake"] = None if rec is None else [(r["index"], r["sha256"]) for r in rec["readers"]]
+out["kept_refused"] = [n for n, _ in named_states(GRID_READERS_REFUSED_PREFIX)]
+print("@@" + json.dumps(out))
+"""
+
+
+def _child(home, mode, tasks=()):
+    env = dict(
+        os.environ, NORD_HOME=str(home), SNDL_LIVE_HOME_GUARD="1", PYTHONPATH=SRC, PYTHONUTF8="1"
+    )
+    out = subprocess.run(  # noqa: S603 - our interpreter, our literal source
+        [sys.executable, "-c", CHILD, mode, json.dumps([[d, t] for d, t, _ in tasks])],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_e5_e9_lake_round_trip_refusal_carry_and_no_write_by_default(tmp_path):
+    a, b = _task(_recolour, 0), _task(_near, 1)
+    # E9: a default brain (nothing held or restored) writes no grid record; nor an unsolved task
+    bad = (
+        [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])],
+        [[1]],
+        None,
+    )
+    first = _child(tmp_path, "run", [bad])
+    assert first["lake"] is None and first["answers"][0]["kept"] is None
+    # E5: solve two, close; a NEW process restores both bit for bit and selects the same reader
+    wrote = _child(tmp_path, "run", [a, b])
+    assert [x["kept"] for x in wrote["answers"]] == [0, 1] and len(wrote["lake"]) == 2
+    back = _child(tmp_path, "run", [a])
+    assert back["note"] is None and back["answers"][0]["start"] == "selected 0"
+    assert back["lake"] == wrote["lake"]
+    # E9: a restored brain that lost a reader in memory refuses the shorter flush; lake keeps both
+    dropped = _child(tmp_path, "drop", [])
+    assert dropped["flush_failed"] == 1 and dropped["lake"] == wrote["lake"]
+    # E5: a tampered beta is refused at boot by name, the rest loads, and the refused record
+    # survives the flush
+    _child(tmp_path, "tamper")
+    after = _child(tmp_path, "run", [b])
+    assert after["note"] == "refused 1 reader(s)"
+    assert after["answers"][0]["start"] == "selected 1" and after["lake"] == wrote["lake"][1:]
+    assert len(after["kept_refused"]) == 1
+    again = _child(tmp_path, "run", [])
+    assert again["kept_refused"] == after["kept_refused"] and again["lake"] == after["lake"]

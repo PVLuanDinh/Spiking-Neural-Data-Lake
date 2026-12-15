@@ -26,6 +26,7 @@ so answering leaves the live brain unchanged (no trace in the lake: test-time sc
 """
 
 import hashlib
+import json
 
 import numpy as np
 import torch
@@ -157,21 +158,34 @@ def _cells(shape):
     return [(r, c) for r in range(shape[0]) for c in range(shape[1])]
 
 
-def teach(reader, pool, demos, arm, cache):
-    """Teach the demos until every demo output is reproduced, else MAX_PASSES.
-    Returns (passes run, whether every demo output is reproduced)."""
+def _demo_rows(pool, demos, arm, cache):
+    """[(features, taught colour)] for every demo output cell, row-major, demo by demo."""
     enc = GridInputMap()
-    rows = [
+    return [
         (_features(pool, arm, enc.apply(i, r, c), cache), o[r][c])
         for i, o in demos
         for r, c in _cells((len(o), len(o[0])))
     ]
+
+
+def _reproduced(reader, rows):
+    """How many of `rows` the reader answers with the taught colour (learning off)."""
+    return sum(int(torch.argmax(reader.scores(s))) == colour for s, colour in rows)
+
+
+def _teach_rows(reader, rows):
     for p in range(1, MAX_PASSES + 1):
         for s, colour in rows:
             reader.learn(s, colour)
-        if all(int(torch.argmax(reader.scores(s))) == colour for s, colour in rows):
+        if _reproduced(reader, rows) == len(rows):
             return p, True
     return MAX_PASSES, False
+
+
+def teach(reader, pool, demos, arm, cache):
+    """Teach the demos until every demo output is reproduced, else MAX_PASSES.
+    Returns (passes run, whether every demo output is reproduced)."""
+    return _teach_rows(reader, _demo_rows(pool, demos, arm, cache))
 
 
 def answer(reader, pool, test_input, shape, arm, cache):
@@ -199,22 +213,185 @@ def answer(reader, pool, test_input, shape, arm, cache):
     return {"attempts": [g1, g2], "confidence": conf}
 
 
-def answer_grid_task(pool, demos, tests, arm="reservoir"):
-    """Teach a fresh reader on `demos` [(in, out), ...] and answer each grid in `tests`.
+HELD_SCHEMA = "grid.held.v1"
+_READER_KEYS = {
+    "index",
+    "shape",
+    "beta_hex",
+    "sha256",
+    "binding",
+    "demo_digest",
+    "passes",
+    "start",
+    "loo",
+    "sham",
+}
 
-    Returns (results, frames): one dict per test input ({"attempts", "confidence", "shape", "passes",
-    "demo_solved"} or {"refused": reason}) and the number of distinct frames read. Drives `pool` (hand
-    in a copy)."""
+
+def _beta_bytes(beta):
+    return np.ascontiguousarray(beta.numpy(), dtype="<f4").tobytes()
+
+
+def demo_digest(demos):
+    """sha256 of the canonical JSON of the demo pairs (what a held reader was solved on)."""
+    canon = [[[list(row) for row in i], [list(row) for row in o]] for i, o in demos]
+    return hashlib.sha256(json.dumps(canon, separators=(",", ":")).encode()).hexdigest()
+
+
+def _reader_from(rec):
+    """The GridReader a held record carries, or GridRefused naming what is wrong (sha, shape, keys)."""
+    if type(rec) is not dict or set(rec) != _READER_KEYS or type(rec["binding"]) is not dict:
+        raise GridRefused("REFUSED: malformed held reader record")
+    w, m = rec["shape"]
+    raw = bytes.fromhex(rec["beta_hex"])
+    if m != COLOURS or len(raw) != w * m * 4:
+        raise GridRefused(f"REFUSED: held reader {rec['index']} has the wrong shape")
+    if hashlib.sha256(raw).hexdigest() != rec["sha256"]:
+        raise GridRefused(f"REFUSED: held reader {rec['index']} sha256 mismatch")
+    reader = GridReader(w)
+    reader.beta = torch.from_numpy(np.frombuffer(raw, dtype="<f4").reshape(w, m).astype(np.float32))
+    return reader
+
+
+class HeldSet:
+    """GD (T146): the readers of grid tasks the brain solved, in the order it solved them, and the use
+    records of select hits. A record is never moved: select reads it, a warm start clones it, and the
+    readers list only grows. `sham_seed` (the SHAM control arm only) replaces each kept beta by a seeded
+    random beta of the same norm."""
+
+    def __init__(self, sham_seed=None):
+        self.readers = []  # records (dicts), index order
+        self.uses = []  # {"task": demo digest, "reader": index}
+        self.next_index = 0
+        self.sham_seed = sham_seed
+
+    def record(self):
+        return {
+            "schema": HELD_SCHEMA,
+            "next_index": self.next_index,
+            "readers": self.readers,
+            "uses": self.uses,
+        }
+
+    @classmethod
+    def from_record(cls, rec):
+        """(held, refused reader records). A record that is not a held set raises GridRefused."""
+        if type(rec) is not dict or rec.get("schema") != HELD_SCHEMA:
+            raise GridRefused("REFUSED: not a held grid reader record")
+        if type(rec.get("readers")) is not list or type(rec.get("uses")) is not list:
+            raise GridRefused("REFUSED: malformed held grid reader record")
+        held, refused = cls(), []
+        for r in rec["readers"]:
+            try:
+                _reader_from(r)
+                held.readers.append(r)
+            except Exception:  # one bad reader is refused by itself; the rest of H loads
+                refused.append(r)
+        held.uses = list(rec["uses"])
+        indexes = [r["index"] for r in held.readers if type(r) is dict]
+        held.next_index = max([int(rec.get("next_index", 0))] + [i + 1 for i in indexes])
+        return held, refused
+
+    def bound(self, binding):
+        """([(index, reader)] learned on this reservoir binding, count of held readers that are not)."""
+        out = [(r["index"], _reader_from(r)) for r in self.readers if r["binding"] == binding]
+        return out, len(self.readers) - len(out)
+
+    def keep(self, reader, binding, digest, passes, start, loo):
+        index = self.next_index
+        beta = reader.beta
+        if self.sham_seed is not None:
+            rng = np.random.default_rng([int(self.sham_seed), index])
+            fake = torch.from_numpy(rng.standard_normal(tuple(beta.shape)).astype(np.float32))
+            norm = float(torch.linalg.norm(beta))
+            beta = (
+                fake * (norm / float(torch.linalg.norm(fake))) if norm else torch.zeros_like(beta)
+            )
+        raw = _beta_bytes(beta)
+        self.readers.append(
+            {
+                "index": index,
+                "shape": list(beta.shape),
+                "beta_hex": raw.hex(),
+                "sha256": hashlib.sha256(raw).hexdigest(),
+                "binding": binding,
+                "demo_digest": digest,
+                "passes": passes,
+                "start": start,
+                "loo": loo,
+                "sham": self.sham_seed is not None,
+            }
+        )
+        self.next_index += 1
+        return index
+
+
+def _leave_one_out(start_beta, demo_rows):
+    """Refit from the same start on all demos but one, read the left-out one: {"exact", "of"} or None."""
+    if len(demo_rows) < 2:
+        return None
+    exact = 0
+    for j, left in enumerate(demo_rows):
+        reader = GridReader(start_beta.shape[0])
+        reader.beta = start_beta.clone()
+        _teach_rows(reader, [row for k, rows in enumerate(demo_rows) if k != j for row in rows])
+        exact += _reproduced(reader, left) == len(left)
+    return {"exact": exact, "of": len(demo_rows)}
+
+
+def _solve(pool, demos, arm, cache, width, held, binding):
+    """GD's loop (select, refine, keep) or, with no held set, a fresh reader taught from zero.
+    Returns (reader, passes, solved, info)."""
+    demo_rows = [_demo_rows(pool, [d], arm, cache) for d in demos]
+    rows = [row for rs in demo_rows for row in rs]
+    if held is None:
+        reader = GridReader(width)
+        passes, solved = _teach_rows(reader, rows)
+        return reader, passes, solved, {"start": "zero"}
+    bound, unbound = held.bound(binding)
+    info = {"held": len(held.readers), "unbound": unbound, "kept": None}
+    digest = demo_digest(demos)
+    counts = [(_reproduced(r, rows), i, r) for i, r in bound]  # index order
+    for count, i, r in counts:  # SELECT: the earliest held reader that reproduces every demo cell
+        if count == len(rows):
+            held.uses.append({"task": digest, "reader": i})
+            return r, 0, True, dict(info, start=f"selected {i}", demo_cells=len(rows))
+    best = max(counts, key=lambda t: (t[0], -t[1]), default=None)  # REFINE: best count, earliest
+    reader = GridReader(width)
+    start = "zero"
+    if best is not None and best[0] > 0:
+        reader.beta = best[
+            2
+        ].beta.clone()  # a copy: learn moves beta in place, H's reader never moves
+        start = f"refined from {best[1]}"
+    start_beta = reader.beta.clone()
+    passes, solved = _teach_rows(reader, rows)
+    if solved:  # KEEP: only a reader that reproduces the demos, chosen by the brain's own check
+        loo = _leave_one_out(start_beta, demo_rows)
+        info["kept"] = held.keep(reader, binding, digest, passes, start, loo)
+    return reader, passes, solved, dict(info, start=start, demo_cells=len(rows))
+
+
+def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None):
+    """Answer each grid in `tests` from `demos` [(in, out), ...].
+
+    With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
+    only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
+    (design grid-engine-route-DESIGN-1215.md r1). Returns (results, frames): one dict per test input
+    ({"attempts", "confidence", "shape", "passes", "demo_solved", "start", ...} or {"refused": reason})
+    and the number of distinct frames read. Drives `pool` (hand in a copy). If every test is refused, nothing
+    is taught and nothing is kept."""
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
+    if held is not None and (arm != "reservoir" or type(binding) is not dict):
+        raise GridRefused("REFUSED: a held set needs the reservoir arm and its binding")
     if type(demos) not in (list, tuple) or not demos:
         raise GridRefused("REFUSED: at least one demo pair")
     demos = [(check_grid(i), check_grid(o)) for i, o in demos]
     tests = [check_grid(t) for t in tests]
     cache = {}
     width = WIDTH if arm == "percept" else pool.n
-    reader = GridReader(width)
-    passes = None
+    solved_by = None
     results = []
     for t in tests:
         try:
@@ -222,10 +399,11 @@ def answer_grid_task(pool, demos, tests, arm="reservoir"):
         except GridRefused as exc:
             results.append({"refused": str(exc)})
             continue
-        if passes is None:
-            passes, solved = teach(reader, pool, demos, arm, cache)
+        if solved_by is None:
+            solved_by = _solve(pool, demos, arm, cache, width, held, binding)
+        reader, passes, solved, info = solved_by
         out = answer(reader, pool, t, shape, arm, cache)
-        out.update(shape=shape, passes=passes, demo_solved=solved)
+        out.update(info, shape=shape, passes=passes, demo_solved=solved)
         results.append(out)
     return results, len(cache)
 
