@@ -13,8 +13,8 @@ from snn_data_lake.readout import problem_generator as pg
 # Golden digests of the cap4d stream worlds' served table and role map, written at the dated commit.
 GOLDEN_STREAM_TABLE = "ff8b6f36e0450797249265111e62bbd33e81349e862333ad9f89685b684a92dc"
 GOLDEN_ROLES = "98ce08283b0437d80b1e4153aca46b7cfb537a904eaa7d49cda3e7a26166dbb6"
-GOLDEN_CLAIM_TABLE = "TBD"
-GOLDEN_CLAIM_ROLES = "TBD"
+GOLDEN_CLAIM_TABLE = "2da5fcc7c7a943273ab6ecf445d2cd53a16e758ead03da861cf21870aee96e39"
+GOLDEN_CLAIM_ROLES = "4a86e4493f116ba1f27411ff2371940ff14af044b90eebdc62c2700297aaafaa"
 K = cf.STREAM_K
 WORLDS = (*range(200, 224), *range(300, 308))  # the pilot and check worlds, pinned (lens A fold 2)
 CLAIM = cf.CLAIM_WORLDS["cap4d"]
