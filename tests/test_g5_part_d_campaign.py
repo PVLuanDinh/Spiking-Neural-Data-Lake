@@ -542,3 +542,14 @@ def test_amd67_pool_pin_is_keyed_by_environment_complete_and_an_unbound_env_refu
     bad = {**full, "11410": True}  # a bool is not a crc
     monkeypatch.setattr(cp, "SOURCE_BINDING", {**cp.SOURCE_BINDING, "pool_pin_w": bad})
     assert cp.pool_pin_ok(env="win32|numpy2.5.1") is False
+
+
+def test_pin_diff_names_each_seed_whose_draws_differ(monkeypatch):
+    want = cp.SOURCE_BINDING["pool_pin"]
+    moved = {**want, "11410": want["11410"] ^ 1}
+    monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(moved))
+    assert cp.pin_diff(env="linux|numpy2.5.5") == {
+        "11410": {"want": want["11410"], "got": want["11410"] ^ 1}
+    }
+    monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(want))
+    assert cp.pin_diff(env="linux|numpy2.5.5") == {}

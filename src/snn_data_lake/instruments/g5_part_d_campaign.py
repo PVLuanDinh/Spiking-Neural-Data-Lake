@@ -300,6 +300,14 @@ def pool_pin_ok(binding=None, env=None):
     return _complete_pin(want) and pool_pin([int(s) for s in want]) == want
 
 
+def pin_diff(binding=None, env=None):
+    """The seeds whose factory draws differ from this environment's bound pin -> {seed: {want, got}}
+    (the refusal's diagnostic; AMD-6.9 follow-up). Imports the pool graph: call after isolation."""
+    want = platform_pin(binding, env) or {}
+    got = pool_pin([int(s) for s in want])
+    return {s: {"want": want[s], "got": got[s]} for s in want if got[s] != want[s]}
+
+
 def admit(cohort, reserve, lead_go=False, binding=None):
     """Refuse anything but an 8-seed cohort with a disjoint, ordered reserve and no spent seed. Fixture
     seeds run freely; a registered block needs the lead's go and a matching source binding."""
@@ -655,8 +663,10 @@ def run_campaign(
                 f"no behavioural pool pin is bound for environment {env_key()!r} (AMD-6.7): measure "
                 "pool_pin() there and bind it by a dated pre-data line first"
             )
+        want, diff = platform_pin(), pin_diff()
         raise CampaignRefused(
-            "the factory pools' draws no longer match the binding's behavioural pin"
+            "the factory pools' draws no longer match the binding's behavioural pin "
+            f"(env {env_key()!r}; {len(diff)} of {len(want)} seeds differ: {diff})"
         )
     from snn_data_lake.instruments.g5_readout_cells import (
         LiveLakeMoved,
