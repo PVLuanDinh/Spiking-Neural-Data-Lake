@@ -150,7 +150,7 @@ def check_item_units(learner, pid, world, units, ctx=None):
 
 def q_items(a, b, form):
     """[(text "ta tb", NEW label)] over the 16 item pairs."""
-    from snn_data_lake.readout import problem_generator as pg
+    from snn_data_lake.readout import problem_generator_pure as pg
 
     f = FORMS[form]
     return [

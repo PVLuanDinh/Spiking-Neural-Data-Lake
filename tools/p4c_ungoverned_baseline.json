@@ -2,7 +2,7 @@
   "_generated_by": "tools/p4c_ratchet.py --update-baseline",
   "_policy": "P4c -- every build is part of the brain",
   "_contract": "counts may only go DOWN; 'paths' is DIAGNOSTICS ONLY, never asserted on",
-  "_closed_reason": "frozen evidence drivers, run in place; moving changes pinned bytes. Hand edit 2026-12-11 (PR 23 certify, A+B confirmed 14:32Z): docs 16 -> 23 and new zone specs 6. docs/ and specs/ are CLOSED: any .py there not named in _closed_zones fails the gate, at any count. Hand edit 2026-12-15, landing batch PR 89: docs 23 -> 50. +34 frozen evidence drivers run in place beside their recorded results (PR 31 join-dose / join-pool-* / join-scale / recurrence-reach, PR 86 g10-engine-gen-evidence), named below; -7 names whose files bb36e2be0 and the phase-b retirement already removed. None is a brain build; moving or renaming one would change the paths its READMEs, RESULT and LINE notes record",
+  "_closed_reason": "frozen evidence drivers, run in place; moving changes pinned bytes. Hand edit 2026-12-11 (PR 23 certify, A+B confirmed 14:32Z): docs 16 -> 23 and new zone specs 6. docs/ and specs/ are CLOSED: any .py there not named in _closed_zones fails the gate, at any count. Hand edit 2026-12-15, landing batch PR 89: docs 23 -> 50. +34 frozen evidence drivers run in place beside their recorded results (PR 31 join-dose / join-pool-* / join-scale / recurrence-reach, PR 86 g10-engine-gen-evidence), named below; -7 names whose files bb36e2be0 and the phase-b retirement already removed. None is a brain build; moving or renaming one would change the paths its READMEs, RESULT and LINE notes record. Hand edit 2026-12-15 (fix-ulg, on the PR 89 batch head): specs 6 -> 6, a swap: +6 PR 81 G4 T2 PC-X dev drivers run in place beside their rows (g4-t2-cascade/dev, recorded in DESIGN-PCX-1214.md sections 13-14), -6 names whose files the P4c promotions and retirements (4ba7754fb, d021c8446, bb36e2be0) already removed",
   "_closed_zones": {
     "docs": [
       "docs/coverage/artifacts/ab_method.py",
@@ -57,12 +57,12 @@
       "docs/handoff/recurrence-reach/run.py"
     ],
     "specs": [
-      "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
-      "specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py",
-      "specs/022-unified-brain-arc/evidence/retention_forgetting_fixture_1205.py",
-      "specs/022-unified-brain-arc/evidence/retention_fresh_block_1205.py",
-      "specs/022-unified-brain-arc/evidence/t13_dev_block_1205.py",
-      "specs/022-unified-brain-arc/evidence/t13_smoke_9950_1205.py"
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/keep_margin.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/one_witness.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check_k.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell_r4.py"
     ]
   },
   "total": 166,
@@ -171,12 +171,12 @@
       "research/ng_snn/validate_uci.py"
     ],
     "specs": [
-      "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
-      "specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py",
-      "specs/022-unified-brain-arc/evidence/retention_forgetting_fixture_1205.py",
-      "specs/022-unified-brain-arc/evidence/retention_fresh_block_1205.py",
-      "specs/022-unified-brain-arc/evidence/t13_dev_block_1205.py",
-      "specs/022-unified-brain-arc/evidence/t13_smoke_9950_1205.py"
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/keep_margin.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/one_witness.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check_k.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell.py",
+      "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell_r4.py"
     ],
     "src/snn_data_lake/<toplevel>": [
       "src/snn_data_lake/brain_atlas.py",

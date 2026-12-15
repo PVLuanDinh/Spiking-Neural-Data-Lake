@@ -41,6 +41,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from snn_data_lake.gates.unit_label_gate import require_admissible
 from snn_data_lake.growth.grown_cascade import (
     Link,
     cascade_latencies,
@@ -67,6 +68,7 @@ from snn_data_lake.instruments.g4_part_d import (
     SEPARATES,
     SITE,
     SeedRefused,
+    _is_problem,
     density,
     planted_world,
     shuffle_positions,
@@ -287,6 +289,10 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         centre_um=CENTRE_UM,
         density_per_mm2=density(record),
         roles=("E",) * budget,
+    )
+    planted_ids = {lab["unit_id"] for lab in labels}
+    require_admissible(  # G7 admission, as g4_part_d.reach_u gates the same draw
+        grown_labels, resolve_problem=_is_problem, known_unit=planted_ids.__contains__
     )
     sources = Sources(arm, "INCAPABLE" if cell.startswith("INCAPABLE") else "WITNESS")
     if world["witness"] != (0, 1) or set(sources.units) != {0, 1}:  # PORT forces ids 0 and 1

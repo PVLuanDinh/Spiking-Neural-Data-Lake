@@ -1076,7 +1076,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
     import tempfile
 
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.instruments import capacity_family as cf
     from snn_data_lake.instruments import growth_campaign as gc
 
@@ -1089,7 +1089,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),  # G3's own test values
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=seed,
         allowed_block=block,
     )
@@ -1174,7 +1174,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
 def arm_look_rows(seed, world, pids=None):
     """Every served id of both families in the world, in index order: FLOOR-a, static PC-A (A0) on cell `a`,
     then TARGETED and SHAM. Report only: a FLOOR-a solve is reported, never a fault."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     rows = []
     for family in rpg.CAPACITY:
@@ -1349,7 +1349,7 @@ def add_extra_units(learner, pid, seed, *, hold_outputs, held_texts):
     (no diagnosis, no ledger) through the existing one-problem port, after the silence rule. The labels
     are G7's fixture admission values. With `hold_outputs` every output weight stays at zero (sham)."""
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.instruments import growth_campaign as gc
 
     arm = gc.ArmLearner(  # the fixture seed is its own one-seed block (stated in the result)
@@ -1361,7 +1361,7 @@ def add_extra_units(learner, pid, seed, *, hold_outputs, held_texts):
         admission = make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=9000,
         )  # G7's fixture values
         labels, ticket = admission(
@@ -2546,11 +2546,11 @@ def pr2_clip(learner, budget):
 
 def _admission(units, pid):
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2, seed=9000,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2, seed=9000,
     )  # G7's fixture values, as the extra-units look  # fmt: skip
     return admission(
         units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=lambda uid: False
@@ -3121,7 +3121,7 @@ def _by_text(problem, seed, records):
 def bare_fails_rows(seed, world, pca=None):
     """Every served id of both families in the world, in index order: FLOOR then PC-A. A FLOOR solve stops
     the run at once (INSTRUMENT FAULT, nothing read as data)."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     rows = []
     for family in rpg.CAPACITY:
@@ -3144,7 +3144,7 @@ def bare_fails_reading(rows, fixture=None):
     """INSTRUMENT FAULT: any FLOOR solve or any all-right FLOOR read. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
     BOTH HALVES SHOWN: every served id of both families on both fixture pairs, FLOOR unsolved and PC-A
     solved. INCOMPLETE: rows missing."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     if any(r.get("floor_fault") or r.get("floor_solved") for r in rows):
         return {"label": "INSTRUMENT FAULT", "rows": len(rows)}
@@ -3321,7 +3321,7 @@ def why_row(seed, pid):
 def run_why_look(out, seed, world):
     """The why-look command: exposed fixture pairs only, its own rows file, every served id of both families,
     a written pair never re-run, and never the bare-fails rows file."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     if "g10-capacity-bare-fails" in str(out):
         raise ValueError("the why-look never writes the bare-fails rows file")

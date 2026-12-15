@@ -9,7 +9,7 @@ from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.instruments import capacity_family as cf
 from snn_data_lake.instruments import g10_latency_look as ll
 from snn_data_lake.instruments import g10_shared_weights as sw
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 
 @pytest.fixture
