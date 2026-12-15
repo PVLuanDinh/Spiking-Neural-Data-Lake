@@ -1,4 +1,4 @@
-# F5 v1 reach read: does a grown unit's v1 feed column reach another problem's reader? (pre-registration draft r1, 2026-12-15)
+# F5 v1 reach read: does a grown unit's v1 feed column reach another problem's reader? (pre-registration draft r2, 2026-12-15)
 
 Owner: G3 (PR 102). The coordinator ordered it at 22:31Z, ahead of exam B4, after the v2 gain design was HELD
 (f5-feed-gain-v2-DESIGN-1215.md sec 7). PRE-DATA: nothing has run. r1 folds lens A (CONFIRM WITH CHANGES, 8 findings)
@@ -56,15 +56,22 @@ not end-to-end (nothing is re-grown with zero columns).
 
 ## 2. Seeds
 
-Proposed 9700-9707 (8 fresh brain seeds in G3's SEED_BLOCK; no use found in the tree), pending the coordinator's
-board check and claim. Pinned with the runner sha in the record before the first run. Excluded from any later r2
+Proposed 9640-9647 (8 fresh brain seeds in G3's SEED_BLOCK), pending the coordinator's board check and claim.
+9700-9707 (p0/r1) was refused by the board: SHOWCASE-EXP numpy label-shuffle seeds 9700+s (SEEDS.md lines 91, 153).
+Repo check of 9640-9647 (Dec 15, origin/main, PR 23, PR 89, PR 102 and claude/design-rows-docs-1205; .py/.md/.txt/.toml):
+no seed use, only decimals (0.9647) and reviewer issue numbers. Seed bases seen in those refs: 9000, 9100, 9200, 9300,
+9400, 9500, 9700, 9800 (proposed), 9900 (+offset); no 9600 base. 9600-9607 appears only as a unit-test argument
+(test_growth_campaign preflight) and 9696 as a dev seed. The board keeper's 9567-9574 sits near D4's counted 9500+r
+(n0 up to 60) and SHOWCASE init 9500+s; 9812-9819 sits on EAR-CLEAN's proposed 9800+s base; both passed over.
+Any substitute excludes BRAIN_SEED, 9001, 9002 (exposed by lens B probes, never counted) and every seed spent or
+claimed on the board. Pinned with the runner sha in the record before the first run. Excluded from any later r2
 confirmation. Each seed runs all six cells: 48 runs. A crash re-runs the SAME seed and cell, never a new seed.
 
 ## 3. Report (zero arm beside every figure)
 
 The zero arm is the reference; arm repeatability is the instrument check: both ZERO reads byte-equal, both V1 reads
-byte-equal, and R's feed equal to the bound columns after the reads. Any mismatch = INSTRUMENT FAULT for that cell.
-Per cell, with the episode count per epoch beside each (4 for ii.twin, 32 for c1d; power differs by cell):
+byte-equal, and R's feed equal to the bound columns after the reads. A mismatch at any seed faults the whole cell (INSTRUMENT FAULT); "more than one faulted cell" counts over all six cells.
+Per cell, with the episode count per epoch beside each (4 for ii.xor, 4 for ii.twin, 32 for c1d, measured at seed 9001; power differs by cell):
 - REACH = seeds where (a) differs on at least one episode; (b) and (c) seed counts beside it;
 - the median and maximum differing-line count;
 - phi: seeds with any P unit firing on R's texts; ZERO_BIRTHS seeds.
@@ -80,7 +87,9 @@ no positive control is added, so that no amplitude enters this read.
   beside every figure.
 - Otherwise: "v1 reach rare by the pre-registered bar", and a gain design r2 may be drafted carrying every fold of
   v2 r1. No figure from this read may set or bound that gain: r2 states it was drafted after this read, fixes its
-  gain from pool parameters alone before it sees any data, and is confirmed on seeds disjoint from 9700-9707.
+  gain from pool parameters alone before it sees any data, its gain formula is written before this read's per-seed
+  figures are opened, and it is evaluated and confirmed on seeds disjoint from this read's seeds.
+- Seeds where (b) moves and (a) does not, or the reverse, are listed and never rescored.
 - Either way: no benefit claim. The seen and probe-seen cells are reported and never decide.
 
 ## 5. Runner and reds (before any run)
@@ -107,3 +116,8 @@ and INCONCLUSIVE; A7 seeds pinned, excluded from r2; A8 no positive control, dis
 B2 answer = respond, chat labels, descriptive; B3 drive vector read, descriptive (Q3 resolved above); B4 `_features`
 is the test helper, posed_keys beside it; B5 one batch of 9 births; B6 episode count per cell; B7 phi/drive
 functions, drive is a ceiling; B8 cost 7-11 s; B9 R without law block, feed swap restored in finally.
+
+r1 -> r2 (A+B re-confirm on 4a8cefa82: A CONFIRM WITH CHANGES, B MATCHES WITH GAPS): ii.xor episode count (4) added;
+fault unit = whole cell, counted over six cells; r2 gain formula written before per-seed figures open, evaluated on
+disjoint seeds; substitute-seed exclusions restored; (a)/(b) disagreement seeds listed, never rescored. Seeds moved
+9700-9707 -> 9640-9647 (board refusal).
