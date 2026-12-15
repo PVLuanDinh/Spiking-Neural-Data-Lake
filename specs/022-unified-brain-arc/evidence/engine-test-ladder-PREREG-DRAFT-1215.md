@@ -1,9 +1,27 @@
-# Engine test ladder -- PRE-REGISTRATION DRAFT r0, 2026-12-15
+# Engine test ladder -- PRE-REGISTRATION DRAFT r1 (L-track gates), 2026-12-15
 
 Status: DRAFT r0, not frozen. No seed claimed, nothing run. Design: `engine-test-ladder-DESIGN-1215.md` (PR 106, r3 at
 d0911b06d; its sections 7-9 govern its earlier sections). Asked by Luan 2026-12-15 21:08:51Z ("designed the whole test
 set for the entire engine plan according to difficulty level to stress test the brain"); the coordinator assigned the
 pre-registration and runner to this thread 21:21Z.
+
+## 0a. Role after Luan's ruling (2026-12-15 21:33:40Z, "ARC as target, keep engine gates")
+
+This document now pre-registers the **L-track gates**: the engine checks that the ARC-shaped A-levels
+(`engine-test-ladder-ARC-RECUT-DESIGN-1215.md`, r2 + sections 10-11) depend on. Gate-to-A mapping (from the re-cut):
+
+| Gate (this doc) | Required before |
+|---|---|
+| L0 correction channel | A0 |
+| L1 learn a taught problem | A1 |
+| L4a never forget in sequence (committed) | A1 onward (the A-level G-a re-read is the same check on grid tasks) |
+| L2 hold a cue across a delay | reported beside A-levels (ARC tasks are not sequential); not a prerequisite |
+| L5 recall in a fresh process | A-level G-e at milestones (committed levels) |
+| L7 combine two solved answers | reported beside A3/A4 (word-problem composition gate, with exam X1) |
+| L3 growth (deferred, driver owed) | A2 (position rules need what the current weights cannot do) |
+
+A gate failing does not stop the A-track from being read; it is reported with every A-level result so a failure can
+be localised (the reason Luan's option kept the gates).
 
 ## 1. What this pre-registers, and what it does not
 
