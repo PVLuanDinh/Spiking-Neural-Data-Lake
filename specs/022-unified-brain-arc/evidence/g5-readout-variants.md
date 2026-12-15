@@ -2775,3 +2775,66 @@ cold, its posed re-attempt matched their AND; on GG this came from the reader's 
 Neutering, resetting or answer-shuffling that cross-actor return changed its answers; answer-specific (CQ.7). This
 credits connection 6 in cross-actor form on cq.and only." Wherever it is quoted, it carries the null disclosure above
 ("a Q taught non-AND labels did not produce AND"), along with the labels and limits of the RESULT block.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-CQ-CTL): four-arm control block on 9555-9566; rules frozen
+
+**Status.** Pre-data: no seed of 9555-9566 has run. The source is a research finding (Hewitt and Liang 2019, control
+tasks; relayed by the coordinator), designed in `g5-d2-DESIGN-DRAFT-1214.md` 7o-7q. Joint recommendation B+ by two
+fresh reviewers (7p). Two fresh reviewers read the build (7q), and both returned CONFIRM WITH CHANGES; the folds are
+below and built at this commit. It proceeds on the reviewers' joint recommendation under the standing rule and is
+reported after. It changes nothing in the signed D2-CQ result.
+- Instrument: `g5_part_d2.py`, file sha256 (LF-normalised)
+  76be1009dd540599963eccbf1954d8350aa536a7dcc5ea5a44768f1b6bbc7a8e. The run head is this amendment's commit on PR 95.
+  G2's problems are PR 104 (45b2812af; G2 line 2.20, docs PR 92 cf7cdc258), merged at 38d19f6e; a red pins G2's labels
+  equal to `CQ_MAPS` on every teach and future pair of the block.
+- Seeds: SEEDS.md line 169, 9555-9566. The committed per-arm label screen drops 9555, 9558 and 9560, so 9 seeds run in
+  ascending order, the first 8 READ seeds are read, and the block is not extended.
+
+**CTL.1 Arms.** cq.and (run again), cq.projx (label = ii.xor's label), cq.projt (label = ii.twin's label) and cq.nand
+(GG GREET, GR and RG GOAL). Each runs on its own throwaway Brain at the 7l pin (D2-CQ CQ.2), with G3-grown ticks4
+parts, the composite budget (CQ.3), and the four read arms INTACT, NEUTER, RESET and TSHUF.
+
+**CTL.2 Per arm (`cq_seed_met(rec, problem_id=arm)`).**
+- NOT READ causes are CQ.4's.
+- MET iff the role stays planted NOT_AND; INTACT equals the arm's own labels on all 8 pairs; TSHUF's answers equal the
+  arm's map of the shifted delivery; INTACT differs from NEUTER, RESET and TSHUF; and the per-part net dw signature
+  holds at 2 credit steps: and (-,-), projx (xor -, twin below 2 steps), projt (xor below 2 steps, twin -), nand
+  (+,+).
+- The signatures follow from each map plus red-3 check 5's 2-step bar; they were not fitted. The dev values on exposed
+  fixtures are: planted 9901 and -3/-3, projx -3/+1, projt 0/-4, nand +4/+4 steps; grown 9902 projx -3/+1 and grown
+  9903 projt 0/-4. Disclosed: the "below 2 steps" clause has one step of margin, so a seed with one extra credit event
+  on the ignored part reads NOT MET even if Q learned the map. After any block seed runs, neither the threshold nor a
+  signature is revised.
+- No LEAK rule applies to a control arm. `cq_null_signatures` is reported per control arm as a "not AND" check.
+
+**CTL.3 Block (`read_cq_ctl`).**
+- A seed is READ iff all four arms are READ.
+- VOID if ANY arm on ANY run seed errored, refused, VOIDed or is missing (an instrument red), with every reason kept.
+- NOT READ if fewer than 8 seeds are READ, or pooled (c) over the 8 seeds' cq.and part cells fails. The control arms'
+  part cells are reported, not gated.
+- CONTROL-MET iff every arm is MET on all 8 READ seeds.
+- Selectivity per seed and arm (own-label INTACT accuracy minus the mean against the other three arms' labels) is
+  reported. Given MET it equals the label constant (0.5, 0.5, 0.5, 0.833), so it is informative only for an arm that is
+  not MET and is never cited as evidence of learning.
+
+**CTL.4 Base rates (G2 2.20).** Pairs are always 4 GG, 2 GR, 2 RG and 0 RR. projx and projt are 6:2 GOAL (chance
+0.75; a Q answering AND scores 6/8), and cq.nand is cq.and's exact complement, so it tests GOAL/GREET symmetry against
+the planted role, not composition. MET never leans on accuracy above chance: a Q answering AND fails projx's equality
+on its 2 GR pairs and projt's on its 2 RG pairs, and fails each projection's signature. On a projection, INTACT 1.0
+rests on 2 pairs per seed beyond chance.
+
+**CTL.5 Readings.**
+- If CONTROL-MET: "At the 7l pin, on fixture pools at seeds [8 read seeds; screened 9555, 9558, 9560], Q's vote learned
+  each listed taught cell map (AND, projection on ii.xor, projection on ii.twin, NOT-AND) over its parts' G3-grown,
+  label-taught delivered answers, each with its own per-part weight signature." It claims no arbitrary maps, no
+  generalisation (there is no held-out split), no composition by the projection arms (a projx Q relays ii.xor's
+  answer), and nothing beyond symmetry for NOT-AND. Identical dw across seeds means replicates of one mechanism.
+- If CONTROL is NOT MET, NOT READ or VOID, no map is named in any sentence. Per-arm MET counts are reported as counts
+  only, and no subset of arms is licensed afterwards.
+- A cq.and NOT MET on any read seed is disclosed beside the signed D2-CQ sentence as a non-replication on 9555-9566.
+  The signed sentence's seeds and wording are unchanged.
+
+**CTL.6 Run.** In the cloud with the thread held open (about 4 arms x 4 min per seed). The lead's go stands under the
+standing rules, as for D2-CQ.
+`python -m snn_data_lake.instruments.g5_part_d2 --cq-ctl 9555 9566 --out CTL.json --lead-go --go-ref G --board-ref
+"SEEDS.md line 169" --expect-sha 76be1009...`
