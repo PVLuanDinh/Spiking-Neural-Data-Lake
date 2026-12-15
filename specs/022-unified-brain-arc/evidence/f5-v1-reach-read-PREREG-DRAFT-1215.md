@@ -119,3 +119,14 @@ r1 -> r2 (A+B re-confirm on 4a8cefa82: A CONFIRM WITH CHANGES, B MATCHES WITH GA
 fault unit = whole cell, counted over six cells; r2 gain formula written before per-seed figures open, evaluated on
 disjoint seeds; substitute-seed exclusions restored; (a)/(b) disagreement seeds listed, never rescored. Seeds moved
 9700-9707 -> 9640-9647 -> 9380-9387 (two board refusals; claimed line 176).
+
+## 8. Runner pin (before the first claimed seed)
+
+RUNNER-PIN: tests/f5_v1_reach_read.py sha256 64a339789b1c30d31bf870e27fc1f63054d3faccde81f74a7927fda7e60900ed. Built at 87869292c (cc18aa35...), lens A+B build review CONFIRM
+WITH CHANGES / MATCHES WITH GAPS, 7 findings folded: feed_restored compares values to a deep snapshot (red); REACH_COLUMNS
+refusal when the zero swap would miss P's columns or reader order differs (red); REACH_R2_FAULT after make_brain; the
+zero-births match is "needs a population with units"; a row with births and no instrument check is refused at read
+(red); lines_median = statistics.median; each row's sha256 is appended to OUT/ROWS.sha256 as written and the read
+refuses rows that differ from that log (red). Reds tests/test_f5_v1_reach_read.py: 12 pass; mutants (live-home check,
+feed restore, seed check, rule 1 of 3, plant) each killed. Reds run cells only at BRAIN_SEED (9900); a mutant run
+executed one cell at 9900 (already used). No claimed seed has run.

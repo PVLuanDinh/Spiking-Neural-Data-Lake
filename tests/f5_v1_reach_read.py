@@ -12,8 +12,10 @@ task labels are never read; the seen and probe-seen cells are reported and never
 import contextlib
 import copy
 import gc
+import hashlib
 import json
 import os
+import statistics
 import sys
 import time
 from pathlib import Path
@@ -74,6 +76,10 @@ def _arm(actor, ids, p_ids, kept, gain, episodes):
         actor.feed = kept
 
 
+def _p_ids(g, p):
+    return {u["unit_id"] for u in g.ledger.units() if u["problem_id"] == p}
+
+
 def _moved(a, b):
     return sum(x != y for x, y in zip(a, b, strict=True))
 
@@ -110,6 +116,8 @@ def _cell(seed, p, r, home_dir=None):
         stack.enter_context(planted())
         brain = make_brain(seed=seed, persist=True, multi_problem_port=True)
         try:
+            if brain._r2_fault is not None:  # no json: the same seed and cell re-run
+                raise ReachRefused(f"REACH_R2_FAULT: {brain._r2_fault!r}")
             if brain._g9_on_live_home():
                 raise ReachRefused("REACH_LIVE_HOME: the brain reports the live home")
             g = brain.grower
@@ -120,14 +128,14 @@ def _cell(seed, p, r, home_dir=None):
             )
             g.pose_taught(brain, problem, **kw)
             row["P_state"] = g.run(p).state
-            p_ids = {u["unit_id"] for u in g.ledger.units() if u["problem_id"] == p}
+            p_ids = _p_ids(g, p)
             row["births"] = len(p_ids)
             brain._g9_refuse_live_feed_columns()  # silent on a scratch home
             problem, kw = _args(brain, r, seed)
             try:
                 g.pose_taught(brain, problem, **kw)
             except Exception as exc:  # a unit-less join: counted, not a reach read
-                if "unit-less join" not in str(exc) or p_ids:
+                if "needs a population with units" not in str(exc) or p_ids:
                     raise
                 row.update(zero_births=True, refusal=str(exc)[:200])
                 return row
@@ -135,6 +143,8 @@ def _cell(seed, p, r, home_dir=None):
             actor = brain._g9_actors[r]
             units = sorted(actor.units, key=lambda u: u.unit_id)
             ids = [u.unit_id for u in units]
+            if not p_ids <= set(ids) or [u.unit_id for u in actor.units] != ids:
+                raise ReachRefused("REACH_COLUMNS: the zero swap would miss P's columns")
             (epoch,) = tp.PROBLEMS[r].teach_epochs(seed, 1)
             episodes = [[[t.text, t.role, None] for t in ep] for ep in epoch]  # label-free
             tau, t_post = actor.reader.learner.tau, actor.factory["t_post_g"]
@@ -148,6 +158,7 @@ def _cell(seed, p, r, home_dir=None):
             ]
             row["phi_max"], row["phi_npos"] = max(phi, default=0.0), sum(q > 0 for q in phi)
             kept = actor.feed
+            snap = copy.deepcopy(kept)
             pool = actor.reader.drive._pool
             row["drive_ceiling_max"] = max(
                 (
@@ -164,7 +175,7 @@ def _cell(seed, p, r, home_dir=None):
             row["instrument"] = {
                 "zero_repeat": z1 == z2,
                 "v1_repeat": v1 == v2,
-                "feed_restored": actor.feed is kept,
+                "feed_restored": actor.feed is kept and actor.feed == snap,
             }
             row["n_eps"] = len(episodes)
             row["feat_diff_eps"] = _moved(v1["features"], z1["features"])
@@ -201,7 +212,10 @@ def read_rows(rows):
     cells, faulted, split = {}, [], []
     for p, r in CELLS:
         mine = [row for row in rows if (row["P"], row["R"]) == (p, r)]
-        if any(not all(row.get("instrument", {"ok": True}).values()) for row in mine):
+        checks = [{"ok": True} if row["zero_births"] else row.get("instrument") for row in mine]
+        if any(c is None for c in checks):
+            raise ReachRefused(f"REACH_ROWS: a row of {p}->{r} has births and no instrument check")
+        if any(not all(c.values()) for c in checks):
             faulted.append([p, r])
         diffs = [max(row.get("lines_diff") or [0]) for row in mine]
         cells[f"{p}->{r}"] = {
@@ -209,7 +223,7 @@ def read_rows(rows):
             "reach": sum(_reach(row) for row in mine),
             "drives_moved": sum(row.get("drive_diff_eps", 0) > 0 for row in mine),
             "answers_moved": sum(row.get("ans_diff_eps", 0) > 0 for row in mine),
-            "lines_median": sorted(diffs)[len(diffs) // 2],
+            "lines_median": statistics.median(diffs),
             "lines_max": max(diffs),
             "phi_seeds": sum(row.get("phi_npos", 0) > 0 for row in mine),
             "zero_births": sum(row["zero_births"] for row in mine),
@@ -244,7 +258,13 @@ def main(argv):
     if argv[1:] == ["--read"]:
         if (out / "READ.json").exists():
             raise ReachRefused("REACH_READ_ONCE: READ.json exists")
-        rows = [json.loads(f.read_text()) for f in sorted(out.glob("9*_*.json"))]
+        files = sorted(out.glob("9*_*.json"))
+        logged = (out / "ROWS.sha256").read_text().splitlines()
+        if sorted(logged) != sorted(
+            f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}" for f in files
+        ):
+            raise ReachRefused("REACH_ROWS: rows on disk differ from the append-only sha log")
+        rows = [json.loads(f.read_text()) for f in files]
         result = read_rows(rows)
         (out / "READ.json").write_text(json.dumps(result, indent=1, sort_keys=True))
         print(json.dumps(result, indent=1, sort_keys=True))
@@ -259,7 +279,10 @@ def main(argv):
         if f.exists():
             continue
         row = run_cell(seed, p, r)
-        f.write_text(json.dumps(row, sort_keys=True))
+        text = json.dumps(row, sort_keys=True)
+        f.write_text(text)
+        with open(out / "ROWS.sha256", "a") as log:  # each row's sha, appended as it is written
+            log.write(f"{hashlib.sha256(text.encode()).hexdigest()}  {f.name}\n")
         print(seed, p, r, row.get("wall_s"), flush=True)  # counts and timing only
 
 

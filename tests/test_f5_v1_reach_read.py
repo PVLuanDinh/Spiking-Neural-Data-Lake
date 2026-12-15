@@ -119,3 +119,52 @@ def test_no_label_or_score_read_on_r_and_the_answer_is_held_outputs_own():
     for banned in (".label", "accuracy", "solved(", "score("):
         assert banned not in src.replace("REACH_V1", "").replace("label-free", ""), banned
     assert "held_output(" in src and "_features(" in src and "posed_keys(" in src
+
+
+def test_feed_restored_reads_the_values_not_only_the_binding(monkeypatch):
+    """Lens 1: an arm that corrupts the bound rows in place is caught (feed_restored False)."""
+    rr = _runner()
+    real = rr._arm
+
+    def corrupt(actor, ids, p_ids, kept, gain, episodes):
+        out = real(actor, ids, p_ids, kept, gain, episodes)
+        kept[0][0] = kept[0][0] + 1.0
+        return out
+
+    monkeypatch.setattr(rr, "_arm", corrupt)
+    row = rr._cell(BRAIN_SEED, "ii.xor", "ii.twin")
+    assert row["instrument"]["feed_restored"] is False
+
+
+def test_the_zero_swap_must_cover_p_columns_in_reader_order(monkeypatch):
+    """Lens 2: a swap keyed off P's columns is refused by name, never read as NO REACH."""
+    rr = _runner()
+    real = rr._p_ids
+    monkeypatch.setattr(rr, "_p_ids", lambda g, p: {i + 10_000 for i in real(g, p)})
+    with pytest.raises(rr.ReachRefused, match="REACH_COLUMNS"):
+        rr._cell(BRAIN_SEED, "ii.xor", "ii.twin")
+
+
+def test_a_row_with_births_and_no_instrument_check_is_refused_at_read():
+    rr = _runner()
+    rows = [
+        {"seed": s, "P": c[0], "R": c[1], "label": rr.REACH_V1, "plant": dict(rr.PLANT),
+         "zero_births": False, "phi_npos": 1, "feat_diff_eps": 1, "lines_diff": [1], "n_eps": 4}
+        for s in rr.SEEDS for c in rr.CELLS
+    ]  # fmt: skip
+    with pytest.raises(rr.ReachRefused, match="no instrument check"):
+        rr.read_rows(rows)
+
+
+def test_the_read_refuses_rows_that_differ_from_the_append_only_sha_log(tmp_path, monkeypatch):
+    """Lens 7: a row rewritten after it was logged is refused before any read."""
+    import hashlib
+
+    rr = _runner()
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    f = tmp_path / "9380_ii.xor_c1d.json"
+    f.write_text('{"a": 1}')
+    (tmp_path / "ROWS.sha256").write_text(f"{hashlib.sha256(b'{"a": 0}').hexdigest()}  {f.name}\n")
+    with pytest.raises(rr.ReachRefused, match="sha log"):
+        rr.main([str(tmp_path), "--read"])
+    assert not (tmp_path / "READ.json").exists()
