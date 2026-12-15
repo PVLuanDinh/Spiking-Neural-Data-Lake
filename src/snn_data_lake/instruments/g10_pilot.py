@@ -1,9 +1,11 @@
-r"""G10 stream pilot runner, slice 1 (design `g10-pilot-runner-DESIGN-1215.md` r2; 8e E5.11; UNCERTIFIED).
+r"""G10 stream pilot runner (design `g10-pilot-runner-DESIGN-1215.md` r2; 8e E5.11; UNCERTIFIED).
 
 Slice 1 is the RUN half: the pinned SPECs, the refusals checked before anything runs, the binder wrapper that
-reads the A/A pair and the redraw at every LOOP decision, and one seed's arms with VOID handling. The READ half
-(E6's steps in order, each with its encoded stop) is slice 2 and is not here: nothing in this module reads a
-learner across arms, and no number comparing two arms is computed.
+reads the A/A pair and the redraw at every LOOP decision, and one seed's arms with VOID handling.
+Slice 2 is the READ half (`read`): E6's nine steps in order, each with its encoded stop scope. Real rows refuse
+until E5 is shown and every instrument exists; E8 (E6.3) and LIVENESS (E6.4) are still OWED, so a fixture
+read ends at E6.3. No mean of LOOP minus FROZEN is computed: one helper returns only paired SDs and their
+correlation.
 
 Arms (E3): FROZEN, LOOP, SHAM-SELECT, SHAM-RANDOM (shadow keep, `judged=False`), each `g10_arms.run_arm` on its
 own binder. At every LOOP decision MADE, the wrapper asks `aa_read(before, g)` and then `redraw_read(before,
@@ -22,6 +24,7 @@ Bare invocation: the refusals and the wrapper's order on a fixture binder. Deter
 from __future__ import annotations
 
 import contextlib
+import math
 import sys
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
@@ -243,6 +246,365 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
                 for k in ("decisions", "forks", "sittings", "training")
             }
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Slice 2: the READ half (design sections 4, 7 and 8). E6's nine steps in order; each step returns its printed
+# lines and one status, and the status carries the step's encoded stop scope (design 7, A1).
+
+E8_BUILT = False  # E5.11: the crossed-check instrument with its plants (its own piece, next)
+LIVENESS_BUILT = False  # design 7 A4: part of the runner; E5.11 is not shown while it is OWED
+PRICE_BUILT = False  # design 7 B3: wall and CPU per generation, home copy time, home size, peak RSS
+PREREG = "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md"
+# --priced / --effect (design 8 A3): the named commit is an ancestor of HEAD and ADDS a prereg line holding this
+NEEDLE = {"priced": "affordab", "effect": "claimed effect"}
+REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
+KEEP_ROLES = (
+    "keep-before",
+    "keep-after",
+)  # the matched selection sittings; A/A and redraw are priced apart
+
+
+def named_commit(repo, sha, what):
+    """True iff `sha` is an ancestor of `repo`'s HEAD and its own diff ADDS a line to the prereg holding
+    NEEDLE[what] (design 8 A3). Anything else refuses: a named commit that is not that line stops the read."""
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+    if git("merge-base", "--is-ancestor", sha, "HEAD").returncode != 0:
+        raise PilotRefused(f"--{what} {sha}: not an ancestor of HEAD in {repo}")
+    diff = git("show", "--format=", "-U0", sha, "--", PREREG).stdout.splitlines()
+    added = [x for x in diff if x.startswith("+") and not x.startswith("+++")]
+    if not any(NEEDLE[what] in x.lower() for x in added):
+        raise PilotRefused(f"--{what} {sha}: adds no prereg line naming {NEEDLE[what]!r}")
+    return True
+
+
+def _q90(xs):
+    xs = sorted(xs)
+    return xs[math.ceil(0.9 * len(xs)) - 1]
+
+
+def _sd(xs):
+    if len(xs) < 2:
+        return None
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+
+
+def _paired_sd_corr(pairs_a, pairs_b):
+    """The ONE helper that touches co-primary arrays (design 7 A5): per seed (loop, frozen) for each
+    co-primary. Returns only the SD of each paired difference and their correlation: no difference, no mean."""
+    da = [lo - fr for lo, fr in pairs_a]
+    db = [lo - fr for lo, fr in pairs_b]
+    sa, sb_ = _sd(da), _sd(db)
+    corr = None
+    if sa and sb_:
+        ma, mb = sum(da) / len(da), sum(db) / len(db)
+        cov = sum((x - ma) * (y - mb) for x, y in zip(da, db, strict=True)) / (len(da) - 1)
+        corr = cov / (sa * sb_)
+    return sa, sb_, corr
+
+
+def _f(x):
+    return "n/a" if x is None else f"{x:.4f}"
+
+
+def _sittings(ctx, arms, roles=None):
+    for res in ctx["seeds"]:
+        for arm in arms:
+            for s in res["records"].get(arm, {}).get("sittings", ()):
+                if roles is None or s["role"] in roles:
+                    yield res, arm, s
+
+
+def step_price(ctx):
+    """E6.1. HALT until the coordinator's dated affordability line is named (--priced)."""
+    lines = []
+    for arm in ARMS:
+        cpu, fork = {}, {}
+        for _, _, s in _sittings(ctx, (arm,)):
+            cpu[s["generation"]] = cpu.get(s["generation"], 0.0) + s.get("cpu_s", 0.0)
+        for res in ctx["seeds"]:
+            for k in res["records"].get(arm, {}).get("forks", ()):
+                fork[k["kind"]] = fork.get(k["kind"], 0) + k["ticks"]
+        n = len(ctx["seeds"]) or 1
+        per = ", ".join(f"g{g} {c / n:.3f}" for g, c in sorted(cpu.items())) or "none"
+        lines.append(f"{arm}: examinee CPU s per seed by generation: {per}")
+        kinds = ", ".join(f"{k} {t / n:.1f}" for k, t in sorted(fork.items())) or "none"
+        lines.append(
+            f"{arm}: fork ticks per seed by kind (A/A, redraw, live priced apart): {kinds}"
+        )
+    for field in (
+        "wall and CPU per generation",
+        "home copy time",
+        "hashing time",
+        "home size",
+        "peak memory",
+        "CPU per tick and per replay step",
+        "13c's two prices",
+        "campaign price at the design instrument's cap",
+    ):
+        lines.append(f"{field}: NOT RECORDED (design 7 B3)")
+    if not ctx["priced"]:
+        lines.append("STOP: no dated affordability line named (--priced)")
+        return lines, HALT
+    return lines, REPORT
+
+
+def step_positive(ctx):
+    """E6.2. Pooled over arms (never per arm), KEEP and EXAM sittings; HALT below 7 of 8."""
+    roles = ("exam", *KEEP_ROLES)
+    every = list(_sittings(ctx, ARMS, roles))
+    if not every:
+        return ["no KEEP or EXAM sitting"], HALT
+    share = sum(bool(s["solved"]) for _, _, s in every) / len(every)
+    lines = [f"pooled solved share {share:.4f} over {len(every)} sittings (pass at 7 of 8)"]
+    for res in ctx["seeds"]:
+        own = [s for r, _, s in every if r is res]
+        if own:
+            got = sum(bool(s["solved"]) for s in own) / len(own)
+            lines.append(f"seed {res['seed']}: share {got:.4f} over {len(own)}")
+    if share < 7 / 8:
+        lines.append("STOP: the family returns to A and B; no SD is used")
+        return lines, HALT
+    return lines, REPORT
+
+
+def step_crossed(ctx):
+    """E6.3. On fail: SUPPRESS every EXAM-based SD and continue (on cap4d, per phase)."""
+    if not E8_BUILT:
+        return ["the E8 crossed-check instrument with its plants is not built (E5.11)"], OWED
+    raise AssertionError("E8 is wired by its own piece")
+
+
+def step_liveness(ctx):
+    """E6.4. Reports; rung 2 reads INCONCLUSIVE on no live setting; continues."""
+    if not LIVENESS_BUILT:
+        return ["the LIVENESS forks are not built (design 7 A4)"], OWED
+    raise AssertionError("LIVENESS is wired by its own piece")
+
+
+def step_aa(ctx):
+    """E6.5. The A/A margin and the reversal rate at K = 3; above 0.2 is a question, not a stop."""
+    reads = [x for res in ctx["seeds"] for x in res["loop_reads"]]
+    if not reads:
+        return ["no LOOP decision was read"], HALT
+    diffs = [x["aa"] for x in reads]
+    rev = sum(bool(x["redraw_reverses"]) for x in reads) / len(reads)
+    lines = [
+        f"A/A pairs {len(diffs)}, tied {sum(d == 0 for d in diffs)}, margin {ctx['margin']:.4f}",
+        f"keep-reversal rate under redrawn KEEP problems, K = {ctx['spec']['K']}: {rev:.4f}",
+    ]
+    if rev > 0.2:
+        lines.append("QUESTION to A and B: the KEEP count (E6.5 rider; not raised by rule)")
+    return lines, REPORT
+
+
+def _kept(d, margin):
+    return d["cost"]["before"] - d["cost"]["after"] > margin and (
+        d["solved"]["after"] >= d["solved"]["before"]
+    )
+
+
+def step_keep(ctx):
+    """E6.6. Keep rates recomputed under E6.5's margin from the logged raw costs; r11 triggers are questions."""
+    m, lines = ctx["margin"], []
+    for name, arm, kind, trigger in (
+        ("LOOP", "LOOP", "keep", None),
+        ("SHAM-SELECT", "SHAM-SELECT", "keep", 0.25),
+        ("SHAM-RANDOM shadow", "SHAM-RANDOM", "keep", 0.25),
+        ("A/A", "LOOP", "aa", 0.10),
+    ):
+        ds = [
+            d
+            for res in ctx["seeds"]
+            for d in res["records"].get(arm, {}).get("decisions", ())
+            if d["kind"] == kind
+        ]
+        if not ds:
+            lines.append(f"{name}: no decision logged")
+            continue
+        rate = sum(_kept(d, m) for d in ds) / len(ds)
+        lines.append(f"{name}: keep rate {rate:.4f} over {len(ds)}")
+        if trigger is not None and rate > trigger:
+            lines.append(f"QUESTION to A and B: {name} above {trigger} (r11)")
+        if name == "LOOP" and rate < 0.05:
+            lines.append("LOOP keep rate below 0.05 (reported, r11)")
+    return lines, REPORT
+
+
+def step_bg(ctx):
+    """E6.7. B and G 0.90 quantiles; HALT at a loose cap (rerun on the reserve only by dated amendment)."""
+    loose = ctx["spec"].get("loose")
+    if not loose:
+        return ["loose B, loose G and teach_ticks have no dated line (E5.12)"], OWED
+    ticks = [
+        s["ticks"] if s["solved"] else loose["B"] for _, _, s in _sittings(ctx, ("FROZEN", "LOOP"))
+    ]
+    gens = [
+        x
+        for res in ctx["seeds"]
+        for arm in ("FROZEN", "LOOP")
+        for x in res["records"].get(arm, {}).get("generations", ())
+    ]
+    if not ticks or not gens:
+        return ["no sitting, or no replay-asked record per generation (design 7 B3)"], OWED
+    b = _q90(ticks)
+    n_gen = ctx["spec"]["G"]
+    third = max(1, n_gen // 3)
+    early = [x["replay_asked"] for x in gens if x["generation"] < third]
+    late = [x["replay_asked"] for x in gens if x["generation"] >= n_gen - third]
+    up = bool(early and late) and sum(late) / len(late) > sum(early) / len(early)
+    g = max(x["base_ticks"] for x in gens) + _q90(late if up else [x["replay_asked"] for x in gens])
+    lines = [
+        f"B {b} ticks (loose cap {loose['B']}), {len(ticks)} sittings, teach_ticks {loose['teach_ticks']}",
+        f"G {g} ticks (loose cap {loose['G']}), replay over {'the last third' if up else 'all'} generations",
+    ]
+    if b >= loose["B"] or g >= loose["G"]:
+        lines.append(
+            "STOP: a quantile at its loose cap (rerun looser once, on the reserve, by amendment)"
+        )
+        return lines, HALT
+    return lines, REPORT
+
+
+def step_sd(ctx):
+    """E6.8. Refused without --effect. The paired SD per co-primary and their correlation; never a mean."""
+    if not ctx["effect"]:
+        return ["REFUSED: no 14b claimed-effect commit named (--effect)"], HALT
+    n_gen = ctx["spec"]["G"]
+    window = range(n_gen - math.ceil(n_gen / 2), n_gen)  # section 4's summary window
+    pres, solv, lines = [], [], []
+    for res in ctx["seeds"]:
+        per = {}
+        for arm in ("LOOP", "FROZEN"):
+            ex = [
+                s
+                for s in res["records"].get(arm, {}).get("sittings", ())
+                if s["role"] == "exam" and s["generation"] in window
+            ]
+            if not ex:
+                break
+            per[arm] = (
+                sum(s["presentations"] for s in ex) / len(ex),
+                sum(bool(s["solved"]) for s in ex) / len(ex),
+            )
+        if len(per) == 2:
+            pres.append((per["LOOP"][0], per["FROZEN"][0]))
+            solv.append((per["LOOP"][1], per["FROZEN"][1]))
+    if ctx["suppress"]:
+        lines.append("EXAM-based SDs SUPPRESSED (E6.3 failed)")
+    else:
+        sa, sb_, corr = _paired_sd_corr(pres, solv)
+        lines.append(f"paired SD LOOP vs FROZEN, presentations: {_f(sa)} over {len(pres)} seeds")
+        lines.append(
+            f"paired SD LOOP vs FROZEN, solved rate: {_f(sb_)}; their correlation {_f(corr)}"
+        )
+    for arm in ("LOOP", "FROZEN"):
+        sel = []
+        for res in ctx["seeds"]:
+            ss = res["records"].get(arm, {}).get("sittings", ())
+            sel.append(sum(s.get("cpu_s", 0.0) for s in ss if s["role"] in KEEP_ROLES))
+        lines.append(f"{arm}: seed-to-seed SD of SELECTION CPU s {_f(_sd(sel))}")
+        lines.append(f"{arm}: units admitted per sitting, TRAINING CPU: NOT RECORDED (design 7 B3)")
+    return lines, REPORT
+
+
+def step_counts(ctx):
+    """E6.9. Reported only."""
+    spec, lines = ctx["spec"], []
+    decisions = spec["w_decisions"] or tuple(range(spec["G"] - 1))
+    for res in ctx["seeds"]:
+        w = ga.weight_spread(res["arms"].get("LOOP", []), decisions)
+        lines.append(f"seed {res['seed']}: weight spread max {_f(w and w['max'])}")
+    tried, runs = set(), []
+    for res in ctx["seeds"]:
+        ids = [r["id"] for r in res["arms"].get("LOOP", []) if r["id"]]
+        tried.update(ids)
+        for i, x in enumerate(ids):
+            if i == 0 or ids[i - 1] != x:
+                runs.append(1)
+            else:
+                runs[-1] += 1
+    menu = {f"{RATE}:up", f"{RATE}:down"}
+    lines.append(
+        f"LOOP menu coverage {len(tried & menu)} of {len(menu)}; distinct candidates {len(tried)}"
+    )
+    lines.append(f"LOOP run lengths per candidate: {sorted(runs)}")
+    lines.append("13c reused / not-reused grown-unit counts: NOT MEASURABLE (E5.10)")
+    if spec["shift"] is not None:
+        lines.append("lock_in fixture reads at 1/6, 0.15, 0.2: OWED (E6'(9), not a stop)")
+    lines.append(f"VOID seeds {len(ctx['void'])}")
+    lines += [f"VOID seed {v['seed']}: {v['void']['why']}" for v in ctx["void"]]
+    return lines, REPORT
+
+
+STEPS = (
+    ("PRICE", step_price),
+    ("POSITIVE CONTROL", step_positive),
+    ("CROSSED CHECK", step_crossed),
+    ("LIVENESS", step_liveness),
+    ("A/A MARGIN, K", step_aa),
+    ("KEEP RATES", step_keep),
+    ("B and G", step_bg),
+    ("SDs", step_sd),
+    ("COUNTS", step_counts),
+)
+
+
+def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
+    """E6.1 to E6.9 in order. Returns (lines, stop): every line carries the SPEC's label; `stop` is the step
+    that ended the read (None if all nine ran). Real rows refuse until E5 is shown and every instrument exists
+    (design 7 Q2); fixture rows read up to the first OWED or HALT. VOID seeds enter no SD, quantile or price."""
+    check_spec(spec)
+    if spec["block"] != FIXTURE_BLOCK and not (
+        E5_SHOWN and E8_BUILT and LIVENESS_BUILT and PRICE_BUILT
+    ):
+        raise PilotRefused(
+            "real rows are read only once E5 is shown and every E6 instrument exists"
+        )
+    seen = set()
+    for res in results:
+        foreign = set(res["arms"]) - set(ARMS)
+        if foreign:  # the planted forgetting arm's rows live in their own file (design 7 A8)
+            raise PilotRefused(f"seed {res['seed']}: rows of {sorted(foreign)} are not pilot arms")
+        if res["seed"] not in spec["block"] or res["seed"] in seen:
+            raise PilotRefused(f"seed {res['seed']}: outside the run block, or read twice")
+        seen.add(res["seed"])
+    seeds = [r for r in results if not r["void"]]
+    diffs = [x["aa"] for r in seeds for x in r["loop_reads"]]
+    ctx = {
+        "spec": spec,
+        "seeds": seeds,
+        "void": [r for r in results if r["void"]],
+        "priced": bool(priced) and named_commit(repo, priced, "priced"),
+        "effect": bool(effect) and named_commit(repo, effect, "effect"),
+        "margin": eb_aa_margin(diffs) if diffs else None,  # first: E6.4 uses it (design 8 A2)
+        "suppress": False,
+    }
+    out, stop = [], None
+    for n, (name, fn) in enumerate(steps, 1):
+        head = f"E6.{n} {name}"
+        if stop is not None:
+            out.append(f"{head}: NOT OPENED (stop at E6.{stop})")
+            continue
+        lines, status = fn(ctx)
+        out += [f"{head}: {x}" for x in lines]
+        out.append(f"{head}: {status}")
+        if status in (HALT, OWED):
+            stop = n
+        elif status == SUPPRESS:
+            ctx["suppress"] = True
+    return [f"[{spec['label']}] {x}" for x in out], stop
+
+
+def eb_aa_margin(diffs):
+    from snn_data_lake.instruments import g10_engine_binder as eb
+
+    return eb.aa_margin(diffs)
 
 
 class FixtureLoopBinder(ga.FixtureBinder):
