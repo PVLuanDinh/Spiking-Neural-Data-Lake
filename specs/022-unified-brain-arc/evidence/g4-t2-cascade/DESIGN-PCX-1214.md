@@ -109,13 +109,17 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   INCOMPLETE. B3 = the decoy departure in section 4. B8 (link weights reach about 4 x threshold; unbounded): noted,
   as the design says, the fit is the port's own rule and it carries no bound.
 
-## 7. Amendment to freeze before the written go (draft, r4; single source of truth)
+## 7. Amendment to freeze before the written go (draft, r5; single source of truth)
 
 - Unit (r4, section 14): K = 2 kernel draws per grown unit, every input line masked, links start at
   w0 = threshold x exp(1 / tau) x (1 + 1e-6), threshold 1.0, window 12, and `LINK_RULE = "keep"`:
   `grown_cascade.keep_linked` keeps the excitatory draw(s) whose arrival best separates the TAUGHT labels (ties kept
   as an OR), drops the rest; the kept links are frozen. A grown unit is a relay of its best draw, read through the
   cascade port at depth 1. Rows carry `link_rule` and `k`; r1-r3 rows are never pooled with r4's.
+- r5 (section 15): `LINK_RULE = "keep1"`: when draws tie at the top score, ONE is kept, picked label-blind by
+  `random.Random(f"g4t2/tie:{seed}:{unit_id}").randrange` over the tied draws in source-id order (CORRECT and its
+  twins share the stream). Own red: every keep1 unit holds at most one link (`keep_holds()["one_link"]`); rows
+  report `tie_broken_units`. r4's every-tie path stays behind `LINK_RULE = "keep"`, unchanged.
 - Pool: planted units only (`GROWN_SOURCES = False`); repeated relays of the same planted unit are allowed.
 - Growth: budget 64, E = 40 epochs per admission (2,560 at censoring), stop at the first stable solved run.
 - Geometry: sigma 30 um, lambda 100 um, a 1, c 0, density 9e3 per mm^2, um_per_step 300, chosen by section 11's
@@ -386,3 +390,29 @@ Author's recommendation: (a). Everything else in section 7 stays (K = 2, 9e3, pl
 Run plan, fixed now: one dev look, all five cells on 10584-10591, report-only; r4 rows are never pooled with r5's;
 whatever r5 reads, nothing about K, geometry or the tie rule moves on its result without a new written rule; it
 never touches 10410-10417.
+
+### 15.1 Joint recommendation (lens A + lens B, 2026-12-15 ~02:50Z): (a) seeded random, CONFIRM WITH FOLDS
+
+Both lenses independently recommend (a). (b) gives geometry, the very thing CORRECT and POS-SHUFFLED differ in, a
+second cell-unequal say inside the unit; (c) hands INCAPABLE units their uninformative pair (it ties decoys at 0)
+and keys picks to the witness id convention. Folds taken:
+- Seed per unit from a STRING, `random.Random(f"g4t2/tie:{seed}:{unit_id}")` (sha512, same on every platform):
+  `crc32 ^ seed ^ uid` collides across dev seeds (10584 ^ 3 == 10587 ^ 0), lens B checked. A fresh Random per
+  unit, never a shared stream that would move on the label-derived tie history (lens A). The cell is left out of
+  the seed on purpose: paired cells get the same picks. The arm's numpy draw stream is not touched, so r5's
+  `witness_draws` must equal r4's unit for unit (checked after the run, reported, never pooled).
+- `keep_linked(..., tie_seed=None)`: None = r4 (every tie kept, tests renamed `r4_keeps_every_tie`); a seed keeps
+  one, sorted by source id inside the function (order-independent, red test); `keep_scores` split out so rows
+  can report `tie_broken_units` (if it reads 0 the rule never acted).
+- Red: every keep1 unit has AT MOST one link (an all-inhibitory draw keeps none; none here: planted signs are +1).
+- Disclosed: in CORRECT a unit drawing both witnesses now keeps one of them (r4 kept their OR); in PORT a decoy
+  tied with the forced witness at 0.5 would drop the witness half the time and fail `keep_holds` -- the claim
+  failing, not a bug.
+
+### 15.2 Stop rule, written before any r5 row (lens A fold 5)
+
+This is the third look at 10584-10591. If the r5 dev look reads, under section 7: PORT >= 7 of 8, keep_holds and
+one_link hold, CORRECT uncensored on >= 4 seeds, the contrast MET and INCAPABLE censored on every seed, the r5
+amendment is put forward for the written go on 10410-10417 (nothing moves). Otherwise the in-unit lever is used
+up: there is no r6 on these seeds, T2 stays parked, and the positive control waits on a selective readout,
+which is G5's E.S1 posed-reader work (thread "Redesign how posed problems read the reservoir"), not built here.
