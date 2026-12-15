@@ -268,13 +268,105 @@ class Ledger:
         return seen
 
     def baseline(self):
-        """median(spend of SOLVED problems with POSITIVE spend), or None before the first one (P1)."""
+        """median(spend of SOLVED problems with POSITIVE spend), or None before the first one (P1).
+        A composite (g3-composite-budget-DESIGN-1215.md r1 sec 5.7) enters ONCE, as its members' summed
+        spend, only when every member is SOLVED; its members never enter one by one."""
+        groups = self.composite_groups()
+        members = {pid for g in groups for pid in g["members"]}
         spends = []
         for pid in self.problem_ids():
             rec = self.ledger(pid)
-            if rec.state == "SOLVED" and rec.spend_units > 0:
+            if pid not in members and rec.state == "SOLVED" and rec.spend_units > 0:
                 spends.append(rec.spend_units)
+        for g in groups:
+            recs = [self.ledger(pid) for pid in g["members"]]
+            total = sum(r.spend_units for r in recs)
+            if all(r.state == "SOLVED" for r in recs) and total > 0:
+                spends.append(total)
         return statistics.median(spends) if spends else None
+
+    def _positive_solve_exists(self):
+        """Composite budget r1 sec 5.2: a SOLVED problem with positive spend exists on this ledger,
+        composite members included. On a ledger with no composite row this is `baseline() is not None`."""
+        return any(
+            rec.state == "SOLVED" and rec.spend_units > 0
+            for rec in (self.ledger(pid) for pid in self.problem_ids())
+        )
+
+    # ---- composite budget (g3-composite-budget-DESIGN-1215.md r1) --------------------------------------
+    def composite_groups(self):
+        """The composite rows, each checked against the member open rows -> [row]. LedgerError
+        COMPOSITE_TORN on a composite row missing a member's open row, or an open row naming a composite
+        that has no row or does not list it (fail closed: every later open refuses)."""
+        rows = self._store.events()
+        groups = [r for r in rows if r.get("kind") == "composite"]
+        by_id = {g["composite_id"]: g for g in groups}
+        opened = {}
+        for r in rows:
+            if r.get("kind") == "problem" and r.get("op") == "open":
+                opened.setdefault(r["problem_id"], r.get("composite"))
+        for g in groups:
+            missing = [p for p in g["members"] if opened.get(p, None) != g["composite_id"]]
+            if missing:
+                raise LedgerError(
+                    f"COMPOSITE_TORN: composite {g['composite_id']!r} lacks {missing}"
+                )
+        for pid, cid in opened.items():
+            if cid is not None and (cid not in by_id or pid not in by_id[cid]["members"]):
+                raise LedgerError(f"COMPOSITE_TORN: {pid!r} names composite {cid!r} with no row")
+        return groups
+
+    def composite(self, composite_id):
+        """The composite row whose id is `composite_id` (its Q), or None."""
+        for g in self.composite_groups():
+            if g["composite_id"] == composite_id:
+                return dict(g)
+        return None
+
+    def open_composite(self, composite_id, members):
+        """Open one composite's problems together at `first` (r1 sec 2 + 5): `members` = ordered
+        ((problem_id, n_codes), ...), the parts first, Q = `composite_id` last. Writes the composite row
+        FIRST, then one open row per member carrying `composite`. Refused, writing nothing, after any
+        positive-spend solve on this ledger, or when a member is open, there are fewer than two parts,
+        ids repeat, a member is not a registered taught problem, a composite row exists, or `first` <
+        a member's n_codes. Never stands in for beta (amendment (h) point 9). Callers: an allow-list (static red)."""
+        members = [(str(p), int(n)) for p, n in members]
+        ids = [p for p, _ in members]
+        if len(ids) < 3 or ids[-1] != composite_id:
+            raise LedgerError("a composite needs at least two parts and Q (its id) last")
+        if len(set(ids)) != len(ids):
+            raise LedgerError(f"composite members must be distinct: {ids}")
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        unknown = [p for p in ids if p not in PROBLEMS]
+        if unknown:  # the percept (standing) problem and any unregistered id
+            raise LedgerError(
+                f"composite members must be registered taught problems (never standing): {unknown}"
+            )
+        if self.composite_groups():
+            raise LedgerError("one composite per ledger until amendment (h) sets beta")
+        if self._positive_solve_exists():
+            raise LedgerError(
+                "a composite opens only before any positive-spend solve on this ledger"
+            )
+        already = [p for p in ids if p in self.problem_ids()]
+        if already:
+            raise LedgerError(f"composite member already open: {already}")
+        starved = [(p, n) for p, n in members if self.values.first < n]
+        if starved:
+            raise LedgerError(
+                f"composite member n_codes above first {self.values.first}: {starved}"
+            )
+        self._append_raw({"kind": "composite", "composite_id": composite_id, "members": ids})
+        for pid, n in members:
+            self._write(
+                pid,
+                "open",
+                budget=self.values.first,
+                baseline=None,
+                n_codes=n,
+                composite=composite_id,
+            )
 
     # ---- the API -------------------------------------------------------------------------------------
     def open_problem(self, problem_id, n_codes):
@@ -292,8 +384,19 @@ class Ledger:
             return self.ledger(problem_id).budget
         values = self.values if values is None else values
         base = self.baseline()
-        if base is None:
+        if base is None and not self._positive_solve_exists():
             budget = values.first
+        elif base is None:
+            # composite budget r1 sec 5.2: a member solved with positive spend, its composite not yet
+            # whole, so no baseline: never `first`. The unset-beta refusal comes first, by its name
+            from snn_data_lake.readout import taught_problems as tp
+
+            if values.beta is None and tp.BETA is None:
+                raise ValueError(tp.BETA_UNSET)
+            raise LedgerError(
+                f"problem {problem_id!r}: a composite member solved but the composite is not whole; "
+                "no baseline to scale beta by"
+            )
         elif values.beta is None:
             # G3 2.8: SEQUENCE alone needs the source-owned beta. Preserve G2's
             # named refusal BEFORE a new ledger row, never substitute first.
@@ -1380,6 +1483,23 @@ CONE_ADMISSION_WITHHELD = (
 )
 #: branch K r2 sec 13 (A+B 05:37Z): every cone CAPACITY kind is withheld the same way
 _CONE_CAPACITY_KINDS = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION")
+
+
+def composite_bind_check(ledger, problem_id, factory):
+    """Composite budget r1 sec 5.5: a live bind of composite actor `problem_id` on a ledger holding a
+    composite row for it must bind exactly that row's parts (in order). No ledger, no row, or no
+    `composite` in the factory: untouched. Called by the Brain's live posed door, never on replay."""
+    if ledger is None or "composite" not in factory:
+        return
+    row = ledger.composite(problem_id)
+    if row is None:
+        return
+    bound = [*factory["composite"]["parts"], problem_id]
+    if bound != row["members"]:
+        raise LedgerError(
+            f"COMPOSITE_BUDGET_MISMATCH: {problem_id!r} binds {bound}, its composite row opened "
+            f"{row['members']}"
+        )
 
 
 def _cone_kind_to_loop(diagnosis):

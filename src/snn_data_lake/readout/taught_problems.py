@@ -179,6 +179,7 @@ PASSES = 4
 STABLE = im.STABLE  # A4's stability: `solved` at each of the last 10 epoch-end reads
 SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999_999}
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
+BETA_UNSET = "BETA is unset until the dated pre-data amendment enters G3's value"
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
 
@@ -386,7 +387,7 @@ def budget(problem, solved_spends, beta=None):
         return FIRST_BUDGET
     beta = BETA if beta is None else beta
     if beta is None:
-        raise ValueError("BETA is unset until the dated pre-data amendment enters G3's value")
+        raise ValueError(BETA_UNSET)
     return beta * statistics.median(positive)
 
 

@@ -102,3 +102,20 @@ C6 plain open after a member solved raises "BETA is unset"; C7 restart folds the
 row without all opens, an open naming a missing composite) refuses every further open; C8 bind tie refused on
 mismatch, accepted on match, untouched when no composite row; C9 static caller allow-list; C10 a ledger with no
 composite rows: budget_for/baseline byte-identical to the pre-change functions on a fixture sequence.
+
+## 6. As built (2026-12-15)
+
+- `Ledger.open_composite`, `composite`, `composite_groups`, `_positive_solve_exists`; `baseline()` groups members;
+  `budget_for` uses the needs-beta test of 5.2. A positive-spend member solve with no whole composite gives a plain
+  open "BETA is unset" (beta None) or LedgerError "composite is not whole" (beta set). `taught_problems.BETA_UNSET`
+  names the existing refusal text (unchanged).
+- `growth_loop.composite_bind_check`, called by the Brain's posed door on a composite bind (beside
+  TEACH_KEY_MISMATCH). It acts only when the grower's ledger holds a composite row for Q.
+- Deviation (disclosed): r0's "no standing problem" refusal is built as "every member is a registered taught problem
+  (`taught_problems.PROBLEMS`)". The percept id is not one. This is stricter, and it keeps STANDING_PROBLEMS's
+  pinned reader census (test_one_grower_t5_commit) unchanged.
+- Reds: tests/test_g3_composite_budget.py, 19 pass. The related suites pass: growth_loop, first budget, canonical
+  adapter, g10 composite port and shared admit, one-grower t5/t6/t6b/t6c, posed trial grower, g9 posed actor,
+  grower and posed cold teach (370 pass). The one failure, test_grower::test_brain_five_arm_matches_t0, is the known
+  machine-pinned failure that fails before this change too.
+- No caller in src yet (the allow-list names instruments/g5_part_d2.py, which is G5's to wire per sec 5.8).
