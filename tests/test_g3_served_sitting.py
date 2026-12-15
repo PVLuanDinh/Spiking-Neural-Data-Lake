@@ -55,7 +55,7 @@ def _served_loop(tmp_path, learner, **kw):
 
 
 def _rows(ledger):
-    return [r for r in ledger.events() if r.get("problem_id") == PID]
+    return [r for r in ledger.rows() if r.get("problem_id") == PID]
 
 
 def test_a_served_solve_is_solved_served_never_solved(tmp_path):
@@ -109,6 +109,7 @@ def test_a_served_loop_refuses_a_trial_hook(tmp_path):
     loop.before_attempt = lambda _loop: None
     with pytest.raises(LedgerError, match="SERVED"):
         loop.run()
+    (tmp_path / "b").mkdir()
     loop, _ = _served_loop(tmp_path / "b", Served([True]))
     loop.after_attempt = lambda *a: True
     with pytest.raises(LedgerError, match="SERVED"):
