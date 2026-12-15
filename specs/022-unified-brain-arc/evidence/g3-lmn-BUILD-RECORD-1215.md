@@ -85,3 +85,51 @@ so every generated id is still refused on every path.
 - Lens A SIGNED SITE_CUSTOM at aa8c3c3c4 (lens B signed both lines in round 2): the re-pin 78bd4ca45 stands.
   A's minor (fails closed): a generated object given a registered id raised pg.Refused; now refused by name
   (is_growth_problem False, adapter ValueError, OwnedPartDReader REFUSAL_CUSTOM).
+
+## (m) scorer_v1 served sitting, BUILT (2026-12-15; text: amendments draft (m) r2 + r3 + r4)
+Commits: M1 reds fabf1c7a9 (fix 56d0c9786), build 10911da44; M2 reds 89d12bb5c, build 089ebaf30; M3 reds
+184d762aa (fix 551e05b9b), build cacd37fec; growth_evals red 78673185c, build e17c44ef3. Reds:
+tests/test_g3_served_sitting.py (42).
+- Loop (r2 1-2, r4 R6'): `GrowthLoop(served=True)` only with a served learner (and a served learner only with a
+  served loop), diagnosis OFF, epochs 1. `_run_served`: refuses a trial hook and a re-run (N9); no draw before one
+  served epoch; a served solve writes `attempt` solved False + `served_solved` True, then state SOLVED_SERVED
+  (open stays True; no on_solve, save row, solved event or sink; baseline untouched); `SittingClosed` writes
+  CLOSED_SERVED and no attempt row.
+- Adapter (r3 R2, R3, R7; r4 R2', R3'): `ServedGrowthAdapter` (a GeneratedGrowthAdapter; same identity check)
+  builds no item; `ScorerSchedule(job 64-hex, n_codes == SERVED_N_CODES[family] (cap4d 4), feed)`. One attempt =
+  one served teach epoch: each labelled teach episode is answered by the posed read (label stripped, learning
+  off) BEFORE it is taught on the committed actor (one `_r2_lock` per turn, never while waiting); solved iff every
+  answer matched its served label; the epoch ends at the first read after its teach turns (kept for the next
+  pull); reads never enter the items; the first epoch must be the complete item set (SERVED_ITEM_SET), a text
+  served with two labels refuses (SERVED_ITEM). `grown_source` now reads the items at EACH draw (behaviour of
+  the pre-frozen path unchanged: its items never change). `drain()` answers and teaches every remaining turn,
+  no growth, no judge.
+- Binding (r3 R4, R1; r4 R1'): `bind_engine`'s scorer_v1 branch needs the adapter's own schedule and an id never
+  bound on the home; journals `{"schedule": "scorer_v1", "job", "projections"}`; builds no RetentionSets.
+  `posed_problem.check_engine_binding` accepts exactly that form beside the pre-frozen one; a scorer_v1 bind's
+  teach cap is `served_teach_cap` = TEACH_CAP_V1 x the family's n_codes. `pose_taught` with a ScorerSchedule:
+  refuses `held` and an id already in the ledger (N9), takes n_codes from the schedule. No `_held` entry, so
+  no trial, commit or discard row on this path.
+- Protocol (r2 3-4, r3 R8, R9): `ServedFeed` runs `take` on a daemon worker that never touches the brain; the
+  worker charges every labelled teach turn to B before main sees it (only charges in the sitting); B refusing a
+  charge posts ("spent",) (the attempt closes; drain skips it) and take tells the scorer; one terminal
+  ("closed", end) always; ABANDON on any main-thread error ends take, and the process exits.
+- Examinee (r2 8, r4 R4'): `examinee_session(..., served={"problem_id", "job", "pose"})` (optional 8th argv JSON)
+  poses through `grower.pose_taught` with G10's pose callable, runs the loop, drains, and returns acked, ticks,
+  cpu_s, growth_evals and `served_receipt_fields`: served_job (as given), state, units_admitted (this sitting, on
+  the discarded copy: N4), port_control "C16g, stack OFF" (L9), budget_rule "flat budget (n), not beta" on a
+  marked ledger, and `examinee_reader_lr` of the actor bound in this sitting (N38 witness; condition (c): the
+  answering actor is always fresh, N9 refuses a pre-bound id). `ServedSitting` (per_epoch n_codes) is refused by
+  the driver's runner; `TaughtSitting` refuses a non-tuple schedule. Driver side: `served_job_digest(key, job)`
+  (HMAC-SHA256, key >= 32 bytes) and `check_served_job` (before counting the row).
+- End to end (fixture pose, cap4d w0 i0, seed 9900, every road to the problem's items raising): every served
+  turn read on the posed actor, none on the chat learner; 3 epochs at B 400 -> CLOSED_SERVED, 27 units admitted
+  on the copy; at B 6 the scorer's spent turns are answered by take and every turn is answered.
+- G10's, not built here: charging growth_evals (no CHARGE message exists until G10 adopts it); problem id, seed
+  and pose by argv; the driver's key handling and the receipt check call; `bound_m_r` in the pose (N37.0
+  condition (b)).
+- Disclosed: the door's shared-admit judge still reads OTHER solved actors' registered texts with their labels on
+  a copy that holds solved TRAIN problems (guard 2 unchanged, r4 R1'); not exercised (the test copy has none).
+  `TickBudget` is shared by reference with the worker; main never charges it. Wide regression: 392 pass; the 8
+  failures are the pre-existing reds below plus test_one_grower_t6c_guard's loop-construction pin
+  (growth/feed_readout.py, from main's merge before 248df83f4).
