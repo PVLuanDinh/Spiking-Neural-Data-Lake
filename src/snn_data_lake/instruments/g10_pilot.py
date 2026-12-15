@@ -388,19 +388,40 @@ def step_price(ctx):
     return lines, REPORT
 
 
+def _admitted(s):
+    """N36.3: a sitting's units_admitted, a non-negative int (not a bool); None when not recorded."""
+    if "units_admitted" not in s:
+        return None
+    v = s["units_admitted"]
+    if type(v) is not int or v < 0:
+        raise PilotRefused(f"units_admitted must be a non-negative int, got {v!r}")
+    return v
+
+
 def step_positive(ctx):
-    """E6.2. Pooled over arms (never per arm), KEEP and EXAM sittings; HALT below 7 of 8."""
+    """E6.2. Pooled over arms (never per arm), KEEP and EXAM sittings; HALT below 7 of 8.
+
+    N36.3 (prereg section 25): first NOT READABLE, never HALT, when any sitting lacks a units_admitted
+    record, or when any arm or any seed admitted no unit across its KEEP and EXAM sittings: every pilot
+    family is a capacity family, so a control on which nothing grew cannot be solved by construction."""
     roles = ("exam", *KEEP_ROLES)
     every = list(_sittings(ctx, ARMS, roles))
     if not every:
         return ["no KEEP or EXAM sitting"], HALT
-    # N36.3 (prereg section 25): every pilot family is a capacity family, proven unsolvable by any readout
-    # setting, so a control on which no unit was admitted cannot read; it is never a FAIL that sends the
-    # family back. A sitting with no units-admitted record counts as none admitted.
-    admitted = sum(int(s.get("units_admitted") or 0) for _, _, s in every)
-    if admitted == 0:
+    counts = [(res["seed"], arm, _admitted(s)) for res, arm, s in every]
+    missing = sum(c is None for _, _, c in counts)
+    if missing:
         return [
-            f"no unit admitted across {len(every)} sittings: a capacity family cannot be solved without growth"
+            f"units admitted NOT RECORDED on {missing} of {len(every)} sittings (N36.3)"
+        ], NOT_READABLE
+    zero = []
+    for key, label in ((1, "arm"), (0, "seed")):
+        for v in sorted({c[key] for c in counts}, key=str):
+            if not sum(c[2] for c in counts if c[key] == v):
+                zero.append(f"{label} {v}")
+    if zero:
+        return [
+            f"no unit admitted on {', '.join(zero)}: a capacity family cannot be solved without growth"
             " (E5.2, T6b)"
         ], NOT_READABLE
     share = sum(bool(s["solved"]) for _, _, s in every) / len(every)

@@ -528,23 +528,53 @@ def test_selection_cpu_prints_for_every_arm_with_keep_sittings(ok):
         assert f"{arm}: seed-to-seed SD of examinee-side CPU s on KEEP sittings" in text
 
 
+def _set_admitted(res, value, arm=None, seed=None):
+    for r in res:
+        if seed is not None and r["seed"] != seed:
+            continue
+        for a, rec in r["records"].items():
+            if arm is None or a == arm:
+                for s in rec["sittings"]:
+                    if value is None:
+                        s.pop("units_admitted", None)
+                    else:
+                        s["units_admitted"] = value
+
+
 def test_no_unit_admitted_reads_not_readable_and_stops(ok):
     """N36.3: a capacity-family positive control with zero admitted units cannot read."""
     res = _results()
-    for r in res:
-        for rec in r["records"].values():
-            for s in rec["sittings"]:
-                s["units_admitted"] = 0
+    _set_admitted(res, 0)
     lines, stop = _read(res)
     assert stop == 2 and any("E6.2" in x and x.endswith(gp.NOT_READABLE) for x in lines)
     assert not any("E6.3" in x and "NOT OPENED" not in x for x in lines)
 
 
-def test_a_missing_units_admitted_record_counts_as_none(ok):
+def test_one_arm_admitting_nothing_reads_not_readable_not_halt(ok):
     res = _results()
-    for r in res:
-        for rec in r["records"].values():
-            for s in rec["sittings"]:
-                s.pop("units_admitted", None)
+    _set_admitted(res, 0, arm="SHAM-RANDOM")
     lines, stop = _read(res)
-    assert stop == 2 and any("no unit admitted" in x for x in lines)
+    assert stop == 2 and any("no unit admitted on arm SHAM-RANDOM" in x for x in lines)
+    assert not any(x.endswith(gp.HALT) for x in lines)
+
+
+def test_one_seed_admitting_nothing_reads_not_readable(ok):
+    res = _results()
+    _set_admitted(res, 0, seed=res[0]["seed"])
+    lines, stop = _read(res)
+    assert stop == 2 and any(f"seed {res[0]['seed']}" in x and "no unit" in x for x in lines)
+
+
+def test_a_missing_units_admitted_record_reads_not_recorded(ok):
+    res = _results()
+    _set_admitted(res, None, arm="LOOP", seed=res[0]["seed"])
+    lines, stop = _read(res)
+    assert stop == 2 and any("units admitted NOT RECORDED" in x for x in lines)
+
+
+@pytest.mark.parametrize("bad", [0.9, -1, True, "3"])
+def test_a_malformed_units_admitted_refuses(ok, bad):
+    res = _results()
+    _set_admitted(res, bad, arm="LOOP", seed=res[0]["seed"])
+    with pytest.raises(gp.PilotRefused, match="units_admitted"):
+        _read(res)
