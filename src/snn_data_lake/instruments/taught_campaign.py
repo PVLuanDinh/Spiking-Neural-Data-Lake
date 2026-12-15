@@ -148,6 +148,9 @@ def ngsnn_expansion(problem, h, seed, *, history=False, lr=None):
 
 def make_reader(arm, problem, seed, *, h=H, lr=None, window=dc.HISTORY_WINDOW):
     """incumbent | history | presized | presized_history | ngsnn | ngsnn_history."""
+    # g2 2.19.7 item 5: Q's text is constant; a compose problem is posed only as a composite
+    if problem.kind == "compose":
+        raise ValueError(f"{problem.id}: a compose problem is never taught by the campaign")
     if arm == "incumbent":
         return Reader(learner(seed, lr=lr))
     if arm == "history":

@@ -61,6 +61,8 @@ PROBLEM_IDS = [
     "aii",
     "U",
     "U_S",
+    "cq.and",
+    "cq.null",
 ]
 # The recorded G2 constants (g2-taught-problems.md 2.18.2a): BUCKETS_C1D / BUCKETS_AC1D at 73538ada.
 BUCKETS_C1D = {

@@ -26,6 +26,8 @@ def test_registry_covers_every_registered_problem():
         "aii",
         "U",
         "U_S",
+        "cq.and",  # g2 2.19 (compose kind, 2026-12-15)
+        "cq.null",
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -158,6 +160,8 @@ def test_b9_b11_b12():
         "ii.xor": 4,
         "ii.twin": 4,
         "aii": 4,
+        "cq.and": 8,  # g2 2.19.4: the 8 teach pairs (a pacing floor only)
+        "cq.null": 8,
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 
