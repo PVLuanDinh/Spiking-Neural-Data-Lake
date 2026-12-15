@@ -311,6 +311,8 @@ def test_r_code_agree_chat_encode_equals_posed_ranks():
     assert probe.n_in == ip.N_IN == 52
     texts = set()
     for problem in PROBLEMS.values():
+        if problem.id == "hx.draw":  # G10 X1 sec 13 B-2: labelling refuses
+            continue
         (epoch,) = problem.teach_epochs(0, 1)
         texts |= {turn.text for episode in epoch for turn in episode}
     assert len(texts) >= 4
