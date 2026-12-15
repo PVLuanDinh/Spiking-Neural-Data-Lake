@@ -1261,6 +1261,10 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
             "capacity_certificate.py",
             "cascade_digest",
         ),  # PR 23 (stack-ON certificate): a read for a digest
+        # 2026-12-14 (landing merge of PR 86): the landing tree's G3 evidence tool's own-lines arm
+        # restores the idle lines' `_prev` after a deposit (a put-back write, like `put_back`)
+        ("retention_fresh_block.py", "own_lines"),
+        ("retention_fresh_block.py", "_deposit"),
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 
 

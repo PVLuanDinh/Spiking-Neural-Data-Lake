@@ -88,6 +88,13 @@ GRADIENT_CLAIM = {
         "cause, held, pending, zero rows) to a list the flip-rate report reads. It carries the learn "
         "verb 'fit' in its name only; it reads no error signal and moves no weight",
     ),
+    # 2026-12-15: declared for a271c38f4, which added refit_seed and left it UNDETERMINABLE here
+    "refit_seed": (
+        "NOT_A_RULE",
+        "the per-refit candidate seed (oracle FIX ROW step 3): a numpy SeedSequence word over the "
+        "engine seed, the batch id and the refit tick. It carries the learn verb 'fit' in its name "
+        "only; it reads no data and no error signal and moves no weight",
+    ),
 }
 
 SAFE_DISTANCE = CONTACT * 3.0  # 0.12 m -- perception-only channel, never in a reflex/danger band

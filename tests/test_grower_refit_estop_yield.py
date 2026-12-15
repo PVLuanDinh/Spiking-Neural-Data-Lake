@@ -19,6 +19,14 @@ from snn_data_lake.growth import ng_snn  # noqa: E402
 from snn_data_lake.growth.neurogenesis_engine import SLEEP_MARK_KIND  # noqa: E402
 
 REFIT = 20  # the harness refits every 20 ticks (refit_every default)
+#: The quiet refit: no pending candidate to judge (no commit writes in half 1), the refit before
+#: it pruned none in its commit (so an empty commit leaves `_commit_pruned` as it was), and a pre
+#: ask that writes no opening row (probe). DATED 2026-12-15 (a271c38f4, refit_seed keyed on the
+#: refit tick): the new candidate draw leaves 9 candidates pending at refit 140 (born at 120), so
+#: 140 commits in half 1 and stopped being quiet; 260 is the first quiet refit of the new draw (240
+#: has no pending but follows a commit that pruned one). The reds assert the premise (`_quiet`) so
+#: a later draw change fails here by name, not as a row or digest diff.
+QUIET = 260
 
 
 @pytest.fixture(autouse=True)
@@ -157,6 +165,13 @@ def _refit_tick(run):
     run.eng.tick()
 
 
+def _quiet(run):
+    assert not run.eng._pending and run.eng._commit_pruned == 0, (
+        f"refit {QUIET} is not quiet: candidates pending or a commit prune before it "
+        "(re-probe QUIET)"
+    )
+
+
 def test_Y0_unarmed_and_never_firing_checks_are_byte_identical(tmp_path):
     a, b = _Run(tmp_path, "a"), _Run(tmp_path, "b")
     b.eng.abort_check = lambda: False
@@ -169,7 +184,8 @@ def test_Y0_unarmed_and_never_firing_checks_are_byte_identical(tmp_path):
 
 def test_Y1_half_two_abort_keeps_the_model_and_writes_nothing(tmp_path, phase, capsys):
     run = _Run(tmp_path)
-    _to_refit(run, 140)  # refit 140: no commit judging, its pre ask writes no row (probe)
+    _to_refit(run, QUIET)  # the quiet refit: no commit judging, its pre ask writes no row (probe)
+    _quiet(run)
     m0, beta0 = run.eng._model, run.eng._model.beta.numpy().tobytes()
     before = _digest(run)
     chk = _Check(phase, lambda ph: ph == "-")  # the first armed solve outside the commit (in fit)
@@ -238,15 +254,18 @@ def test_Y9_a_pre_row_then_abort_then_next_refit_gives_exactly_the_unaborted_row
 
 
 def test_Y7_Y10_abandon_kill_restart_equals_the_twins(tmp_path, phase, monkeypatch):
-    """Y7 (refit 140, no pre row): the aborted run equals a twin whose refit 140 was never asked.
+    """Y7 (refit QUIET, no pre row): the aborted run equals a twin whose refit QUIET was never
+    asked.
     Y10 (refit 100, pre row): abort, restart, finish equals a twin that completed normally.
     'Equal' = the slot's ledger rows (openings + resync rows), and (Y7) every ledger row. Harness
     restart rebuilds from the ledger and the journal; the blob is compared before the kill."""
-    for tick, skip_twin in ((140, True), (100, False)):
+    for tick, skip_twin in ((QUIET, True), (100, False)):
         a = _Run(tmp_path, f"a{tick}")
         b = _Run(tmp_path, f"b{tick}")
         for r in (a, b):
             _to_refit(r, tick)
+        if skip_twin:
+            _quiet(a)
         a.eng.abort_check = _Check(phase, lambda ph: ph == "-")
         _refit_tick(a)
         assert a.eng.refit_abandoned == 1
@@ -271,13 +290,14 @@ def test_Y7_Y10_abandon_kill_restart_equals_the_twins(tmp_path, phase, monkeypat
 def test_Y7_blob_round_trip_after_the_restart_state_row(tmp_path, phase, monkeypatch):
     """Y7 as written (sec 4), re-run after the restart-state row (its design sec 12): after the
     abort, the BLOB plus the ledger restored into a fresh engine with the same journal gives a next
-    refit equal, byte for byte, to a twin whose refit 140 was never asked, with the twin cut at
+    refit equal, byte for byte, to a twin whose refit QUIET was never asked, with the twin cut at
     the kill (`_prev = None`, a session boundary)."""
     from test_grower_restart_state import _model, _restart
 
     a, b = _Run(tmp_path, "a"), _Run(tmp_path, "b")
     for r in (a, b):
-        _to_refit(r, 140)
+        _to_refit(r, QUIET)
+    _quiet(a)
     a.eng.abort_check = _Check(phase, lambda ph: ph == "-")
     _refit_tick(a)
     assert a.eng.refit_abandoned == 1
