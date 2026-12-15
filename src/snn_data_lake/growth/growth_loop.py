@@ -33,6 +33,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import statistics
 import zlib
 from dataclasses import dataclass, field
@@ -1875,6 +1876,8 @@ class CanonicalGrowthAdapter:
     reads through the durable retention_final row.
     """
 
+    served = False  # G3 (m): only ServedGrowthAdapter serves
+
     _MISSING = (
         "grown-reader/admission",
         "retention_select",
@@ -1922,6 +1925,11 @@ class CanonicalGrowthAdapter:
         problem = self._identity_check(problem)
 
         reader = Reader(learner, history=False)
+        if self.served:  # G3 (m) r3 R2: no item of the problem; the set is filled from the wire
+            self.learner, self.problem, self.seed = learner, problem, seed
+            self._reader, self._texts, self._labels, self._episodes = reader, (), (), ()
+            self.last_diagnosis = None
+            return
         epochs = list(problem.teach_epochs(seed, 1))
         if len(epochs) != 1:
             raise ValueError("one canonical construction epoch required")
@@ -1959,7 +1967,7 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
         from snn_data_lake.readout import taught_problems as tp
-        from snn_data_lake.readout.posed_problem import _need, posed_source
+        from snn_data_lake.readout.posed_problem import SCORER_V1, _need, posed_source
 
         _need(
             type(owner) is Brain and owner.brain._ixn is self.learner,
@@ -1974,20 +1982,30 @@ class CanonicalGrowthAdapter:
             factory["population_origin"] == "born",
             "growth adapter requires admitted population origin",
         )
-        _need(
-            type(teach_schedule) is tuple
-            and teach_schedule
-            and all(type(epoch) is tuple and epoch for epoch in teach_schedule),
-            "pre-frozen teaching schedule required",
-        )
-        _need(
-            all(
-                type(episode) is tuple and episode and all(type(t) is tp.Turn for t in episode)
-                for epoch in teach_schedule
-                for episode in epoch
-            ),
-            "registered teaching turns required",
-        )
+        if self.served:  # G3 (m) r3 R4: the scorer_v1 schedule this adapter was built with
+            _need(
+                teach_schedule is self._schedule,
+                "SERVED: the scorer_v1 schedule the adapter was built with",
+            )
+            _need(
+                self.problem.id not in owner._g9_actors,
+                "SERVED: scorer_v1 binds an id never bound on this home",
+            )
+        else:
+            _need(
+                type(teach_schedule) is tuple
+                and teach_schedule
+                and all(type(epoch) is tuple and epoch for epoch in teach_schedule),
+                "pre-frozen teaching schedule required",
+            )
+            _need(
+                all(
+                    type(episode) is tuple and episode and all(type(t) is tp.Turn for t in episode)
+                    for epoch in teach_schedule
+                    for episode in epoch
+                ),
+                "registered teaching turns required",
+            )
         _need(factory["arm"] != "RSTDP_BRAIN_SHUF", "shuffle schedule remains unbound")
         _need(
             type(projections) is dict
@@ -2019,13 +2037,20 @@ class CanonicalGrowthAdapter:
                 ),
                 "explicit return descriptors required",
             )
-        config = {
-            "schedule": [
-                [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
-                for epoch in teach_schedule
-            ],
-            "projections": copy.deepcopy(projections),
-        }
+        if self.served:
+            config = {
+                "schedule": SCORER_V1,
+                "job": teach_schedule.job,
+                "projections": copy.deepcopy(projections),
+            }
+        else:
+            config = {
+                "schedule": [
+                    [[[t.text, t.role, t.label] for t in episode] for episode in epoch]
+                    for epoch in teach_schedule
+                ],
+                "projections": copy.deepcopy(projections),
+            }
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -2039,11 +2064,15 @@ class CanonicalGrowthAdapter:
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
             # A14 freezes each OLD task's validation/future order before search.
-            retention = {
-                pid: RetentionSets.for_problem(tp.growth_problem(pid), actor.factory["seed"])
-                for pid, actor in owner._g9_actors.items()
-                if pid != self.problem.id
-            }
+            retention = (
+                {}  # G3 (m) r3 R1: no retention sets on a served sitting (no held guard)
+                if self.served
+                else {
+                    pid: RetentionSets.for_problem(tp.growth_problem(pid), actor.factory["seed"])
+                    for pid, actor in owner._g9_actors.items()
+                    if pid != self.problem.id
+                }
+            )
             if self.problem.id in owner._g9_actors:
                 _need(
                     owner._g9_actors[self.problem.id].factory == bound_factory,
@@ -2741,6 +2770,152 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
         if why is not None:
             raise ValueError(f"(l)-admitted generated problem required: {why}")
         return pg.problem(problem.id)  # fresh: a later change to the caller's object is never read
+
+
+@dataclass(frozen=True)
+class ScorerSchedule:
+    """G3 (m): a sealed sitting's schedule. `job` is the driver's HMAC job digest (64 hex, self-declared
+    by argv; the driver checks it); `n_codes` the served family's item count; `feed` the scorer's pull
+    side: `pull()` -> ("teach", turns) | ("read", turns) | ("closed", why), `reply(answer)`."""
+
+    job: str
+    n_codes: int
+    feed: object
+
+
+class ServedGrowthAdapter(GeneratedGrowthAdapter):
+    """G3 amendment (m) r2-r4 (A and B confirm with changes): the generated adapter on a sealed sitting.
+    Its items come ONLY from the wire (the served teach turns of this sitting); one attempt is one served
+    teach epoch, every teach episode answered by the posed read BEFORE it is taught, solved iff every
+    answer matched its served label (not G2's predicate); no draw before one full served epoch."""
+
+    served = True
+
+    def __init__(self, learner, problem, *, seed, schedule, allowed_block=SEED_BLOCK):
+        from snn_data_lake.readout import problem_generator_pure as pg
+        from snn_data_lake.readout.posed_problem import SERVED_N_CODES
+
+        if type(schedule) is not ScorerSchedule:
+            raise ValueError("SERVED: a ScorerSchedule required")
+        if type(schedule.job) is not str or re.fullmatch(r"[0-9a-f]{64}", schedule.job) is None:
+            raise ValueError("SERVED: the job digest is 64 lowercase hex")
+        if not (
+            callable(getattr(schedule.feed, "pull", None))
+            and callable(getattr(schedule.feed, "reply", None))
+        ):
+            raise ValueError("SERVED: the feed pulls and replies")
+        super().__init__(learner, problem, seed=seed, allowed_block=allowed_block)
+        family = pg.parse(self.problem.id)[0]
+        if type(schedule.n_codes) is not int or schedule.n_codes != SERVED_N_CODES.get(family):
+            raise ValueError(
+                f"SERVED: {family} serves {SERVED_N_CODES.get(family)} items per epoch"
+            )
+        self._schedule, self._pairs, self._pending, self._closed = schedule, {}, None, None
+
+    @classmethod
+    def for_brain(
+        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+    ):
+        adapter = cls(
+            owner.brain._ixn,
+            problem,
+            seed=factory["seed"],
+            schedule=teach_schedule,
+            allowed_block=allowed_block,
+        )
+        adapter.bind_engine(owner, factory, teach_schedule, projections)
+        return adapter
+
+    def has_served_epoch(self):
+        return bool(self._texts)
+
+    def grown_source(self, ledger):
+        source = super().grown_source(ledger)
+
+        def served_source(count):
+            if not self.has_served_epoch():  # r4 R3'
+                raise LedgerError("SERVED: no draw before one full served epoch")
+            return source(count)
+
+        return served_source
+
+    def _pull(self):
+        msg, self._pending = (self._pending, None) if self._pending is not None else (None, None)
+        msg = msg if msg is not None else self._schedule.feed.pull()
+        if msg[0] == "closed":
+            self._closed = msg[1]
+        return msg
+
+    def _turn(self, owner, actor, kind, turns, *, teach):
+        """Answer one served turn on the posed actor (learning off for the read); a labelled final
+        teach turn is then taught. One lock per turn, never held while waiting on the feed."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        masks = {
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_neutered": False,
+        }
+        if kind == "teach" and turns[-1].label is None:
+            return None  # as today's teach callback: only a labelled final turn is taught
+        bare = tuple(tp.Turn(t.text, t.role, None) for t in turns)
+        with owner._r2_lock:
+            answer = owner.read_part_d_episode(self.problem.id, bare, **masks)
+            if kind == "teach" and teach:
+                owner.learn_part_d_episode(self.problem.id, tuple(turns), **masks)
+        return answer
+
+    def attempt(self, epochs):
+        """One served teach epoch; ends at the first READ after its teach turns (kept for the next pull)
+        or raises SittingClosed at the scorer's spent/done."""
+        if type(epochs) is not int or epochs != 1:
+            raise LedgerError("SERVED: one attempt is one served epoch")
+        binding, actor = self._require_engine()
+        owner, feed, taught, right = binding["owner"], self._schedule.feed, [], True
+        while True:
+            msg = self._pull()
+            if msg[0] == "closed":
+                raise SittingClosed(msg[1])
+            kind, turns = msg
+            if kind == "read" and taught:
+                self._pending = msg
+                break
+            answer = self._turn(owner, actor, kind, turns, teach=True)
+            feed.reply(answer)
+            if kind == "teach" and turns[-1].label is not None:
+                taught.append(turns)
+                right = right and answer == turns[-1].label
+        self._fill(taught)
+        return right
+
+    def _fill(self, taught):
+        pairs = dict(self._pairs)
+        for turns in taught:
+            text, label = self._reader.text(turns), turns[-1].label
+            if label not in self.learner.responses or pairs.setdefault(text, label) != label:
+                raise LedgerError(f"SERVED_ITEM: {text!r} served with label {label!r}")
+        if not self._texts and (
+            len(pairs) != self._schedule.n_codes or len(taught) < self._schedule.n_codes
+        ):
+            raise LedgerError(
+                f"SERVED_ITEM_SET: the first served epoch holds {len(pairs)} distinct texts, "
+                f"{self._schedule.n_codes} required"
+            )
+        self._pairs = pairs
+        self._texts, self._labels = tuple(pairs), tuple(pairs.values())
+
+    def drain(self):
+        """After the loop returns: answer every read and teach every served teach turn (each already
+        charged), with no growth and no judge, until the scorer closes. Returns its reason."""
+        if self._closed is not None:
+            return self._closed
+        binding, actor = self._require_engine()
+        owner, feed = binding["owner"], self._schedule.feed
+        while True:
+            msg = self._pull()
+            if msg[0] == "closed":
+                return msg[1]
+            feed.reply(self._turn(owner, actor, msg[0], msg[1], teach=True))
 
 
 def main():

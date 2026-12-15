@@ -10,6 +10,7 @@ import hashlib
 import importlib
 import json
 import math
+import re
 from pathlib import Path
 
 GRADIENT_CLAIM = {
@@ -974,7 +975,12 @@ def posed_source(value):
             "teach_cap: a positive int, exactly with reader_teach label_margin_v1 or pa1_band_v1",
         )
         if "teach_cap" in f:
-            cap = teach_cap_for(f["problem_id"], f["seed"])
+            served = (f.get("engine_binding") or {}).get("schedule") == SCORER_V1
+            cap = (
+                served_teach_cap(f["problem_id"])  # G3 (m) r4 R2': never the problem's items
+                if served
+                else teach_cap_for(f["problem_id"], f["seed"])
+            )
             need(
                 f["teach_cap"] <= cap,
                 f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
@@ -984,34 +990,7 @@ def posed_source(value):
             "trace: present only as per_event (eligibility row r1)",
         )
         if "engine_binding" in f:
-            config = f["engine_binding"]
-            need(
-                type(config) is dict and set(config) == {"schedule", "projections"},
-                "complete engine binding carrier",
-            )
-            need(
-                type(config["schedule"]) is list
-                and config["schedule"]
-                and all(
-                    type(epoch) is list
-                    and epoch
-                    and all(
-                        type(episode) is list
-                        and episode
-                        and all(
-                            type(t) is list
-                            and len(t) == 3
-                            and type(t[0]) is str
-                            and t[1] in {"context", "probe"}
-                            for t in episode
-                        )
-                        for episode in epoch
-                    )
-                    for epoch in config["schedule"]
-                ),
-                "typed frozen engine schedule",
-            )
-            need(type(config["projections"]) is dict, "typed frozen projection carrier")
+            check_engine_binding(f["engine_binding"])
         need(f["problem_id"] == value["problem_id"] and type(f["seed"]) is int, "factory identity")
         from snn_data_lake.instruments.g5_part_d_cells import LABEL_ARMS, PD_H
         from snn_data_lake.readout import _IXN_INTENTS
@@ -1523,6 +1502,48 @@ def reader_d1(learner):
     return float(n.lr) * total
 
 
+def check_engine_binding(config):
+    """A bind factory's `engine_binding` carrier: the pre-frozen form {schedule: epochs of turns,
+    projections}, or G3 (m) r3 R4's served form {schedule: "scorer_v1", job: the driver's 64-hex HMAC
+    job digest, projections}, and nothing else."""
+    if type(config) is dict and config.get("schedule") == SCORER_V1:
+        _need(
+            set(config) == {"schedule", "job", "projections"}
+            and type(config["job"]) is str
+            and re.fullmatch(r"[0-9a-f]{64}", config["job"]) is not None,
+            "scorer_v1 engine binding: exactly schedule, job (64-hex HMAC) and projections",
+        )
+        _need(type(config["projections"]) is dict, "typed frozen projection carrier")
+        return
+    _need(
+        type(config) is dict and set(config) == {"schedule", "projections"},
+        "complete engine binding carrier",
+    )
+    _need(
+        type(config["schedule"]) is list
+        and config["schedule"]
+        and all(
+            type(epoch) is list
+            and epoch
+            and all(
+                type(episode) is list
+                and episode
+                and all(
+                    type(t) is list
+                    and len(t) == 3
+                    and type(t[0]) is str
+                    and t[1] in {"context", "probe"}
+                    for t in episode
+                )
+                for episode in epoch
+            )
+            for epoch in config["schedule"]
+        ),
+        "typed frozen engine schedule",
+    )
+    _need(type(config["projections"]) is dict, "typed frozen projection carrier")
+
+
 def check_reader_lr(factory):
     """G3 N37.0 (g3-n37-reader-rate-path-DESIGN-1215.md r1): `reader_lr`, when present, is a finite
     float > 0 (stamped by the Brain's door from this boot's harness rate; never a hand value)."""
@@ -1541,6 +1562,23 @@ def set_reader_rate(learner, rate):
     for n in learner.neurons:
         n.lr = learner.lr
     learner._syn_delta = None
+
+
+#: G3 (m): the served schedule kind, and each served family's item count (a family constant; a served
+#: sitting never reads the problem's items, r4 R2')
+SCORER_V1 = "scorer_v1"
+SERVED_N_CODES = {"cap4d": 4}
+
+
+def served_teach_cap(problem_id):
+    """A scorer_v1 bind's teach cap: TEACH_CAP_V1 epochs x the family's served item count."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(tp.growth_refusal(problem_id) is None, "teach_cap: an (l)-admitted generated problem")
+    family = pg.parse(problem_id)[0] if pg.is_generated(problem_id) else None
+    _need(family in SERVED_N_CODES, f"teach_cap: {problem_id!r} is of no served family")
+    return TEACH_CAP_V1 * SERVED_N_CODES[family]
 
 
 def reader_default_lr():
