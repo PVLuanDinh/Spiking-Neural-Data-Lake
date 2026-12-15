@@ -416,3 +416,23 @@ one_link hold, CORRECT uncensored on >= 4 seeds, the contrast MET and INCAPABLE 
 amendment is put forward for the written go on 10410-10417 (nothing moves). Otherwise the in-unit lever is used
 up: there is no r6 on these seeds, T2 stays parked, and the positive control waits on a selective readout,
 which is G5's E.S1 posed-reader work (thread "Redesign how posed problems read the reservoir"), not built here.
+
+### 15.3 Dev look r5 (K = 2, keep1, 9e3), 10584-10591, report-only (2026-12-15 02:37Z-04:25Z): REFUSED (uninformative)
+
+Rows: `dev/r5-keep1-dev-rows.jsonl` (40 of 40, head 0af8f2363). `reading()`: `{'keep_holds': {'holds': True,
+'units': 8, 'one_link': True}, 'port_solved': 8, 'reading': REFUSED, 'why': 'uninformative: 2/8 CORRECT'}`.
+r5's `witness_draws` equal r4's on every row's shared prefix (only the tie rule moved).
+
+| cell | solved (of 8) | kept-witness reach | tie_broken_units (of 64) |
+|---|---|---|---|
+| PORT | 8 (U = 1) | 1 on every seed | 0 |
+| CORRECT | 2 (10585 U = 18, 10587 U = 6) | 7 of 8 (6-21) | 33-41 on censored seeds |
+| POS-SHUFFLED | 0 | 1 of 8 | 32-43 |
+| INCAPABLE | 0 | red holds | 33-42 |
+| INCAPABLE-SHUFFLED | 0 | report-only | 33-43 |
+
+The tie-break acted (one link per unit everywhere; 32-43 tied units per censored row) and the red rules hold, but
+CORRECT solves on 2 of 8, the same as r3's frozen relays. So within-unit ties were not what blocked the solve; the
+readout's dilution floor is. Under the stop rule (15.2) the in-unit lever is used up: no r6 on these seeds, T2
+stays parked, and the positive control waits on a selective readout (G5's E.S1 posed-reader work, thread
+"Redesign how posed problems read the reservoir"). Nothing is deleted; 10410-10417 are untouched.
