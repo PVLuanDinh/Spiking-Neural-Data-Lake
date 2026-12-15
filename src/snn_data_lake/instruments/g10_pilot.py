@@ -406,6 +406,120 @@ def step_positive(ctx):
     return lines, REPORT
 
 
+# ---- E8: the crossed check's statistic, null and plants (prereg 8e E8; E8' per phase on cap4d) ------------------
+# The pure half: rows in, verdict out. The fresh sittings that produce the rows are the run half (owed).
+E8_DRAWS = 2000
+E8_LINE = 0.95
+E8_PLANTS = (1.25, 1.5, 2.0, 3.0)
+
+
+def e8_layout(world_base, n=16):
+    """Run seed at position i sits worlds base+i and base+((i+1) mod n): each seed two worlds, each world two
+    seeds. Returns [(position, (world_a, world_b))]."""
+    return [(i, (world_base + i, world_base + (i + 1) % n)) for i in range(n)]
+
+
+def _e8_worlds(rows):
+    """{seed: (world_a, world_b)}; a seed must sit exactly two worlds."""
+    worlds = {}
+    for seed, world, _ in rows:
+        worlds.setdefault(seed, set()).add(world)
+    bad = {s: sorted(w) for s, w in worlds.items() if len(w) != 2}
+    if bad:
+        raise PilotRefused(f"E8: every seed sits exactly two worlds, not {bad}")
+    return {s: tuple(sorted(w)) for s, w in sorted(worlds.items())}
+
+
+def e8_ss(rows):
+    """Between-world sum of squares of cost after each seed's own mean is subtracted: sum over worlds of
+    n_w x (mean residual of w)^2. `rows` = [(seed, world, cost)]."""
+    by_seed = {}
+    for seed, _, cost in rows:
+        by_seed.setdefault(seed, []).append(cost)
+    mean = {s: math.fsum(c) / len(c) for s, c in by_seed.items()}
+    by_world = {}
+    for seed, world, cost in rows:
+        by_world.setdefault(world, []).append(cost - mean[seed])
+    return math.fsum(len(r) * (math.fsum(r) / len(r)) ** 2 for r in by_world.values())
+
+
+def e8_null(rows, key):
+    """E8's null: within each seed its two world labels swapped at random, `E8_DRAWS` draws from ONE
+    `random.Random(f"g10.e8.null:{key}")`, one bit per seed in sorted seed order per draw. Sorted."""
+    import random
+
+    worlds = _e8_worlds(rows)
+    rng, out = random.Random(f"g10.e8.null:{key}"), []
+    for _ in range(E8_DRAWS):
+        swap = {s for s in worlds if rng.getrandbits(1)}
+        out.append(
+            e8_ss(
+                [
+                    (
+                        s,
+                        (worlds[s][1] if w == worlds[s][0] else worlds[s][0]) if s in swap else w,
+                        c,
+                    )
+                    for s, w, c in rows
+                ]
+            )
+        )
+    return sorted(out)
+
+
+def _e8_fails(rows, key):
+    null = e8_null(rows, key)
+    q = null[math.ceil(E8_LINE * len(null)) - 1]
+    observed = e8_ss(rows)
+    return observed > q, observed, q
+
+
+def e8_check(rows, key, cap, plant_world):
+    """One E8 read. PASS iff the observed SS is at or below the null's 0.95 quantile. Plants on the same rows,
+    on `plant_world`: every sitting set to `cap` must be caught (FAIL), else the check is VOID; the realistic
+    plants (cost x 1.25, 1.5, 2, 3, censored at the cap) report the smallest caught. Seed differences are
+    reported, never tested."""
+    rows = [(s, w, float(c)) for s, w, c in rows]
+    worlds = _e8_worlds(rows)
+    if plant_world not in {w for pair in worlds.values() for w in pair}:
+        raise PilotRefused(f"E8: plant world {plant_world} is sat by no seed")
+    fail, observed, q = _e8_fails(rows, key)
+
+    def planted(f):
+        return [(s, w, f(c) if w == plant_world else c) for s, w, c in rows]
+
+    cap_caught = _e8_fails(planted(lambda c: float(cap)), key)[0]
+    caught = [m for m in E8_PLANTS if _e8_fails(planted(lambda c, m=m: min(c * m, cap)), key)[0]]
+    by_seed = {}
+    for seed, world, cost in rows:
+        by_seed.setdefault(seed, {}).setdefault(world, []).append(cost)
+    resid = {
+        s: {w: math.fsum(c) / len(c) for w, c in ws.items()} for s, ws in sorted(by_seed.items())
+    }
+    for s, ws in resid.items():
+        m = math.fsum(ws.values()) / len(ws)
+        resid[s] = {w: v - m for w, v in ws.items()}
+    hardest = {s: max(ws, key=ws.get) for s, ws in resid.items()}  # each seed's harder world
+    sat_by = {}
+    for s, pair in worlds.items():
+        for w in pair:
+            sat_by.setdefault(w, []).append(s)
+    every_seed = sorted(w for w, ss in sat_by.items() if all(hardest[s] == w for s in ss))
+    status = "VOID" if not cap_caught else ("FAIL" if fail else "PASS")
+    return {
+        "status": status,
+        "observed": observed,
+        "q95": q,
+        "cap_plant_caught": cap_caught,
+        "smallest_plant_caught": caught[0] if caught else None,
+        "hard_for_every_seed": every_seed,
+        "seed_means": {
+            s: math.fsum(c for w in ws.values() for c in w) / sum(map(len, ws.values()))
+            for s, ws in sorted(by_seed.items())
+        },
+    }
+
+
 def step_crossed(ctx):
     """E6.3. On fail: SUPPRESS every EXAM-based SD and continue (on cap4d, per phase)."""
     if not E8_BUILT:
