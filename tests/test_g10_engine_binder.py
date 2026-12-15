@@ -15,7 +15,11 @@ from tests.test_engine_generation import TeachArm  # the engine driver's own fix
 SEED = 9900  # the exposed fixture seed the engine driver's own tests use; not a claimed seed
 NAME = "readout.learning_rate"
 INITIAL = {NAME: 0.1, "selfbuild.select_lr": 0.02, "selfbuild.step_size": 0.05}
-IDS = sorted(tp.PROBLEMS)
+# pinned to the eleven pre-compose ids (g2 2.19.7 item 7): IDS[5] must stay what TRAIN(1) teaches
+IDS = sorted(
+    ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "c1d", "ac1d", "ii.xor", "ii.twin", "aii", "U", "U_S")
+)
+assert set(IDS) <= set(tp.PROBLEMS)
 assert len(IDS) >= 7
 
 

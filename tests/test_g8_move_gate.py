@@ -333,6 +333,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
     # by import, 386.
     # 2026-12-15, PR 95 merging PR 93 f982172a, measured by import: 387.
+    # 2026-12-15, PR 95 merging G10's cq API 1de93483, measured by import: 387.
+    assert len(S._MOVED) == 387 and "claustrum" not in S._MOVED
     assert len(S._MOVED) == 387 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED

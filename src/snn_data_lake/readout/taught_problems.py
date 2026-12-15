@@ -33,6 +33,7 @@ no `tick`; it freezes plasticity, never state (context turns arrive through read
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import functools
 import json
 import random
 import statistics
@@ -175,6 +176,69 @@ def us_labels(seed, split, read_index, n):
     return [LABELS[rng.getrandbits(1)] for _ in range(n)]
 
 
+# ---- compose (2.19): cq.and and cq.null, posed ONLY as a composite over their parts (G10's alpha-route door) ----
+CQ_CUE = "rum ten"  # 2.19.7 item 1: buckets 10 and 39; in no registered text and not in pg.WORDS
+CQ_PARTS = ("ii.xor", "ii.twin")
+CQ_PAIRS = tuple(
+    (x, t) for x in im.UV for t in im.UV
+)  # the 16-pair universe, never presented whole
+
+
+def cq_cell(pair):
+    """The cell of (x, t), named by the parts' LABELS (truth, never learner answers): GG, GR, RG or RR."""
+    x, t = pair
+    return ("G" if im.label_xor(*x) == GOAL else "R") + ("G" if im.label_twin(*t) == GOAL else "R")
+
+
+@functools.cache
+def cq_teach_pairs(seed):
+    """2.19.7 item 5 / 2.19.8 item 5: the 4 GG pairs in UV-product order, then `rng.sample(GR, 2)`, then
+    `rng.sample(RG, 2)` from `random.Random(f"g2.cq-split:{seed}")`; a draw leaving a part item untaught is
+    redrawn (16 of 36 admissible). Returns (pairs, draws used)."""
+    cells = {c: [p for p in CQ_PAIRS if cq_cell(p) == c] for c in ("GG", "GR", "RG")}
+    rng = random.Random(f"g2.cq-split:{seed}")
+    for draws in range(1, 10_001):
+        pairs = (
+            tuple(cells["GG"])
+            + tuple(rng.sample(cells["GR"], 2))
+            + tuple(rng.sample(cells["RG"], 2))
+        )
+        if {x for x, _ in pairs} == {t for _, t in pairs} == set(im.UV):
+            return pairs, draws
+    raise RuntimeError("no admissible cq teach set in 10,000 draws")
+
+
+def label_cq_and(seed, pair):
+    """cq.and: GOAL iff both parts' LABELS are GOAL."""
+    return GOAL if cq_cell(pair) == "GG" else GREET
+
+
+def cq_null_labels(seed):
+    """cq.null (2.19.8 item 5): ONE `random.Random(f"g2.cq.null-label:{seed}")` over the cells GG, GR, RG; in
+    each, a fixed balanced list shuffled and dealt to the cell's pairs in `items` order, so cell and label
+    share zero information. A fresh dict each call (the deal is cached as a tuple)."""
+    return dict(_cq_null_deal(seed))
+
+
+@functools.cache
+def _cq_null_deal(seed):
+    pairs, _ = cq_teach_pairs(seed)
+    rng, labels = random.Random(f"g2.cq.null-label:{seed}"), {}
+    for cell, fixed in (
+        ("GG", [GOAL, GOAL, GREET, GREET]),
+        ("GR", [GOAL, GREET]),
+        ("RG", [GOAL, GREET]),
+    ):
+        rng.shuffle(fixed)
+        labels.update(zip([p for p in pairs if cq_cell(p) == cell], fixed, strict=True))
+    return tuple(labels.items())
+
+
+def label_cq_null(seed, pair):
+    """Defined on the 8 teach pairs only (the only pairs ever presented); KeyError elsewhere."""
+    return dict(_cq_null_deal(seed))[pair]
+
+
 Turn = namedtuple("Turn", "text role label")
 PASSES = 4
 STABLE = im.STABLE  # A4's stability: `solved` at each of the last 10 epoch-end reads
@@ -188,8 +252,11 @@ RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never
 class Problem:
     """One G2 problem. `kind` selects the generator; `cell` the labelling for (i); `family` for C1-d / A_c1d."""
 
-    def __init__(self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0):
+    def __init__(
+        self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0, parts=None
+    ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
+        self.parts = parts
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -211,6 +278,8 @@ class Problem:
             return combo_items(parts[split])
         if self.kind in ("i", "u", "us"):
             return ITEMS_I
+        if self.kind == "compose":
+            return cq_teach_pairs(seed)[0]  # every split: the 8 teach pairs (2.19.7 item 5)
         return im.UV  # (ii) and A_ii
 
     def _episode(self, item, label):
@@ -221,6 +290,8 @@ class Problem:
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
             return (Turn(combo_text(self.family, item), "probe", label),)
+        if self.kind == "compose":
+            return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
         return (Turn(texts[item], "probe", label),)
 
@@ -235,7 +306,32 @@ class Problem:
             return u_label(seed, ITEMS_I.index(item), pass_k)
         if self.kind == "aii":
             return label_aii(*item)
+        if self.kind == "compose":
+            return self.labelling(seed, item)
         return self.labelling(*item)
+
+    # ---- compose only (2.19.1, 2.19.7 item 5): how a driver pairs a Q episode with its part episodes ---------
+    def part_items(self, item):
+        """((part_1, x), (part_2, t)) for a compose item (x, t)."""
+        if self.kind != "compose":
+            raise ValueError(f"{self.id} is not a compose problem")
+        return tuple(zip(self.parts, item, strict=True))
+
+    def items_in_order(self, seed, split, epochs=None):
+        """The items in the exact order `teach_epochs(seed, epochs)` (split "teach") or `episodes(seed, split)`
+        presents them, from the same streams; every Q episode has the same text, so this is the only pairing."""
+        if self.kind != "compose":
+            raise ValueError(f"{self.id} is not a compose problem")
+        items = self.items(seed, "teach")
+        if split == "teach":
+            if epochs is None:
+                raise ValueError(f"{self.id}: items_in_order(teach) needs the epoch count")
+            rng = random.Random(seed)
+            return [it for _ in range(int(epochs)) for it in rng.sample(items, len(items))]
+        if split not in ("validation", "future"):
+            raise ValueError(f"{self.id} has no split {split!r}")
+        rng = random.Random(seed + SPLIT_OFFSETS[split])
+        return [it for _ in range(PASSES) for it in rng.sample(items, len(items))]
 
     # ---- splits -----------------------------------------------------------------------------------------
     def teach_epochs(self, seed, epochs):
@@ -299,7 +395,86 @@ PROBLEMS = {
     "aii": Problem("aii", "aii"),
     "U": Problem("U", "u", delay_turns=1),
     "U_S": Problem("U_S", "us", delay_turns=1),
+    "cq.and": Problem("cq.and", "compose", labelling=label_cq_and, parts=CQ_PARTS),
+    "cq.null": Problem("cq.null", "compose", labelling=label_cq_null, parts=CQ_PARTS),
 }
+
+
+def part_episode(part_id, item):
+    """The label-free episode of one part item, for a compose driver (2.19.7 item 5)."""
+    return PROBLEMS[part_id]._episode(item, None)
+
+
+# the dated line of 2.19.7 item 1 (g2-taught-problems.md, docs PR 92 bb85cc952), pinned here as a
+# literal: the preflight binds CQ_CUE to this copy, and test_the_cue_is_pinned binds both to the text
+CQ_CUE_LINE = "rum ten"
+
+
+def compose_preflight():
+    """2.19.7 item 1 + 2.19.8 item 1: every compose run (dev and fixture included) calls this first. It
+    refuses (PermissionError COMPOSE_PREFLIGHT) unless CQ_CUE equals the pinned dated line and every
+    composite-only guard refuses a real compose id: G3's ledger solo, over other parts and as a part
+    (probed on a scratch ledger), the posed path's `compose_bind_check` solo, over other parts and as a
+    part (PR 93), and `PosedActor.__init__` calls that check (a source check: wired, not only defined).
+    Returns the checks passed. Its callers are the compose drivers (G5's), not this module."""
+    import inspect
+    import tempfile
+    from pathlib import Path
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
+    from snn_data_lake.readout import posed_problem
+
+    missing = [] if CQ_CUE == CQ_CUE_LINE else [f"cue {CQ_CUE!r} != dated line {CQ_CUE_LINE!r}"]
+    bind = getattr(posed_problem, "compose_bind_check", None)
+    as_part = {"problem_id": "c1d", "composite": {"parts": ["cq.and", "ii.twin"]}}
+    other_parts = {"problem_id": "cq.and", "composite": {"parts": ["ii.twin", "ii.xor"]}}
+    if "compose_bind_check(" not in inspect.getsource(posed_problem.PosedActor.__init__):
+        missing.append("posed wired: PosedActor.__init__ does not call compose_bind_check")
+    with tempfile.TemporaryDirectory() as tmp:
+        ledger = Ledger(Path(tmp) / "lake.bin", BudgetValues(first=FIRST_BUDGET, beta=None))
+        probes = (
+            (
+                "g3 open_problem",
+                LedgerError,
+                "COMPOSE_SOLO",
+                lambda: ledger.open_problem("cq.and", 8),
+            ),
+            (
+                "g3 other parts",
+                LedgerError,
+                "COMPOSE_PARTS",
+                lambda: ledger.open_composite(
+                    "cq.and", [("ii.twin", 4), ("ii.xor", 4), ("cq.and", 8)]
+                ),
+            ),
+            (
+                "g3 as part",
+                LedgerError,
+                "COMPOSE_AS_PART",
+                lambda: ledger.open_composite("c1d", [("cq.and", 8), ("ii.twin", 4), ("c1d", 32)]),
+            ),
+            (
+                "posed solo",
+                ValueError,
+                "COMPOSE_COMPOSITE_ONLY",
+                lambda: bind({"problem_id": "cq.and"}),
+            ),
+            ("posed other parts", ValueError, "COMPOSE_COMPOSITE_ONLY", lambda: bind(other_parts)),
+            ("posed as part", ValueError, "COMPOSE_NOT_A_PART", lambda: bind(as_part)),
+        )
+        for name, error, code, call in probes:
+            if bind is None and name.startswith("posed"):
+                missing.append(f"{name}: posed_problem.compose_bind_check not built")
+                continue
+            try:
+                call()
+                missing.append(f"{name} accepts a compose id")
+            except error as e:
+                if code not in str(e):
+                    missing.append(f"{name} refused for another reason: {e}")
+    if missing:
+        raise PermissionError("COMPOSE_PREFLIGHT: " + "; ".join(missing))
+    return ["cue", "posed wired", *(name for name, *_ in probes)]
 
 
 def teaching_sequence(problem, seed, epochs):
