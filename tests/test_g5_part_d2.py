@@ -1,5 +1,7 @@
 """G5 Part D D2 step 1 (g5-d2-DESIGN-DRAFT-1214.md): return-path arms and PD-P2 planted reds."""
 
+import json
+
 import pytest
 
 from snn_data_lake.instruments import g5_part_d2 as d2
@@ -848,3 +850,123 @@ def test_bind_q_out_step_equals_the_red3_driver_on_exposed_9991(monkeypatch):
     assert {k: v for k, v in a.items() if k not in drop} == {
         k: v for k, v in b.items() if k not in drop
     }
+
+
+def _blk_rec(seed, verdict="MET", *, sig=(), leak=False, exercised=True, shuf=0.5):
+    cell = {"shuffled_acc": shuf, "n": d2.RELEASE_N, "shuffled_outside_share": 0.0}
+    pre = {"weights_moved": exercised}
+    return {
+        "seed": seed,
+        "and": {
+            "verdict": verdict,
+            "verdict_reasons": [] if verdict == "MET" else ["x"],
+            "part_release": {p: dict(cell) for p in d2.Q_PARTS},
+        },
+        "null": {
+            "parts_exact": True,
+            "preconditions": pre,
+            "null_signatures": list(sig),
+            "leak": leak,
+        },
+    }
+
+
+def test_read_cq_counted_block_rules():
+    """7m: 8 READ seeds in run order (reserve fills NOT READ), pooled (c), all MET; LEAK = VOID;
+    answer-specific only if MET and every exercised null shows neither signature."""
+    recs = [_blk_rec(s) for s in d2.D2_CONF]
+    r = d2.read_cq_counted(recs)
+    assert r["PD-R4"] == "MET" and r["answer_specific"] and r["pooled_shuffled"]["passed"]
+    recs2 = [_blk_rec(9528, "NOT READ")] + recs[1:] + [_blk_rec(9536), _blk_rec(9537, "NOT MET")]
+    r2 = d2.read_cq_counted(recs2)
+    assert r2["read_seeds"] == [*range(9529, 9536), 9536] and r2["PD-R4"] == "MET"
+    assert 9528 in r2["not_read"] and 9537 not in r2["per_seed"]
+    assert d2.read_cq_counted(recs[:7])["PD-R4"] == "NOT READ"
+    assert d2.read_cq_counted([*recs[:7], _blk_rec(9535, "NOT MET")])["PD-R4"] == "NOT MET"
+    assert d2.read_cq_counted([*recs[:7], _blk_rec(9535, leak=True)])["PD-R4"] == "VOID"
+    assert d2.read_cq_counted([_blk_rec(s, shuf=0.7) for s in d2.D2_CONF])["PD-R4"] == "NOT READ"
+    sig = d2.read_cq_counted([*recs[:7], _blk_rec(9535, sig=("role_sign",))])
+    assert sig["PD-R4"] == "MET" and not sig["answer_specific"]
+    unex = d2.read_cq_counted([*recs[:7], _blk_rec(9535, sig=("role_sign",), exercised=False)])
+    assert unex["answer_specific"] and not unex["nulls"][9535]["exercised"]
+    err = d2.read_cq_counted(
+        [{"seed": 9528, "met": False, "reason": "boom", "error": True}, *recs[1:]]
+    )
+    assert err["not_read"] == {9528: "boom"} and err["PD-R4"] == "NOT READ"
+
+
+def test_read_cq_pc_has_no_majority_rule():
+    good = [{"seed": s, "verdict": "MET"} for s in d2.CQ_PC_SEEDS]
+    assert d2.read_cq_pc(good)["CQ-CONTROL"]
+    bad = [*good[:7], {"seed": 50475, "verdict": "NOT MET", "verdict_reasons": ["intact_is_truth"]}]
+    r = d2.read_cq_pc(bad)
+    assert not r["CQ-CONTROL"] and r["reasons"] == {50475: ["intact_is_truth"]}
+
+
+def test_cq_gate_needs_the_pinned_sha_and_a_met_control(tmp_path):
+    here = d2._file_sha()
+    with pytest.raises(d2.D2Refused, match="expect-sha"):
+        d2._cq_gate("cq-pc", "0" * 64, None)
+    d2._cq_gate("cq-pc", here, None)
+    with pytest.raises(d2.D2Refused, match="pc-records"):
+        d2._cq_gate("cq-counted", here, None)
+    pc = {
+        "mode": "cq-pc",
+        "kind": "cq-pc",
+        "code_sha256": here,
+        "seeds": list(d2.CQ_PC_SEEDS),
+        "live_lake_untouched": True,
+        "records": [{"seed": s, "verdict": "MET"} for s in d2.CQ_PC_SEEDS],
+    }
+    f = tmp_path / "pc.json"
+    f.write_text(json.dumps(pc))
+    d2._cq_gate("cq-counted", here, str(f))
+    for change in (
+        {"code_sha256": "1" * 64},
+        {"seeds": list(d2.CQ_PC_SEEDS[:7])},
+        {"live_lake_untouched": False},
+        {"records": [{"seed": 50468, "verdict": "NOT MET"}]},
+    ):
+        f.write_text(json.dumps(dict(pc, **change)))
+        with pytest.raises(d2.D2Refused):
+            d2._cq_gate("cq-counted", here, str(f))
+
+
+def test_cq_counted_stops_spending_the_reserve_at_eight_read(monkeypatch, tmp_path):
+    """7m: the run walks 9528-9543 in order and stops once 8 seeds are READ; refusals block it."""
+    ran = []
+
+    def fake(seed):
+        ran.append(seed)
+        return _blk_rec(seed, "NOT READ" if seed in (9529, 9531) else "MET")
+
+    monkeypatch.setattr(d2, "cq_counted_seed", fake)
+    monkeypatch.setattr(d2, "_cq_gate", lambda *a: None)
+    monkeypatch.setattr(d2, "_git_state", lambda: ("h" * 40, True))
+    out = str(tmp_path / "c.json")
+    argv = [
+        "--cq-counted",
+        "9528",
+        "9543",
+        "--out",
+        out,
+        "--lead-go",
+        "--go-ref",
+        "g",
+        "--board-ref",
+        "b",
+    ]
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(tmp_path / "live"))
+    assert d2.main(argv) == 0
+    assert ran == [*range(9528, 9538)]
+    assert d2.main(["--cq-counted", "9528", "9535", "--out", out + "2", "--lead-go"]) == 2
+    assert d2.main(["--cq-pc", "50468", "50475", "--out", out + "3"]) == 2  # no lead's go
+
+
+def test_cq_pc_plants_the_parts_and_reads_met_on_a_fixture_seed():
+    """D2-PC' construction on exposed 9901: planted part answers, Q at the pin -> MET."""
+    rec = d2.cq_pc_seed(9901)
+    assert rec["planted"] and rec["part_release"] == {} and rec["parts_exact"]
+    assert rec["verdict"] == "MET", rec.get("verdict_reasons")
