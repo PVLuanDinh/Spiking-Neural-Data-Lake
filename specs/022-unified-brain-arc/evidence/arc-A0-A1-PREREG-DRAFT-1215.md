@@ -1,113 +1,103 @@
-# ARC A-track levels A0 and A1 -- PRE-REGISTRATION DRAFT r1, 2026-12-15
+# ARC A-track levels A0 and A1 -- PRE-REGISTRATION DRAFT r2, 2026-12-15
 
-Status: DRAFT r1, not frozen. Section 6 (lens A/B round-1 folds) GOVERNS where it differs from sections 1-5. No seed claimed, nothing run. Governs A0 and A1 of
-`engine-test-ladder-ARC-RECUT-DESIGN-1215.md` (sections 2, 8-14). Ruling: Luan 2026-12-15 21:33:40Z ("ARC as target,
-keep engine gates"). Interface pinned: grid thread `claude/project-thread-ajo5rg` 7c9e3b03e (draft PR 108,
-`readout/grid_answer.py`, `Brain.answer_grid_task`); re-pinned by dated line if a fold moves it. Generator:
-`arc-task-generator-DESIGN-1215.md` r2 (863b524d6), module not built yet.
+Status: DRAFT r2, not frozen. r0 and r1 were each read by lenses A (design) and B (code-as-built), all CONFIRM WITH
+CHANGES, every finding folded into the text below (log in section 7). No seed claimed, nothing run. Governs A0 and A1
+of `engine-test-ladder-ARC-RECUT-DESIGN-1215.md` (sections 2, 8-15). Ruling: Luan 2026-12-15 21:33:40Z ("ARC as
+target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (863b524d6), module not built yet.
 
-## 1. What the interface does as built (facts the reads depend on)
+## 1. Interface pin and what it does as built
 
-- `Brain.answer_grid_task(demos, tests, arm)` teaches a FRESH `GridReader` on the task's demos (stop at the first pass
-  that reproduces every demo output, else `MAX_PASSES` = 40), answers each test with learning off, two attempts.
-  It runs on a deep COPY of the brain's reservoir and writes nothing to the lake.
-- Consequence: nothing is retained between tasks. Each task is a separate few-shot read. So, in v1:
-  - G-a (re-solve cold after the level) and G-e (restart re-solve) are NOT APPLICABLE: there is no kept state to lose.
-    Reported as "not applicable: no retention as built (grid thread: solved grid readers owed, P4b)". They become
-    live, by dated line, when a kept grid reader lands.
-  - Teach tasks have no effect and are not used at A0-A1. Re-cut section 13/14 and generator section 10's leakage rule
-    still run (trivially met: the only grids learned before a read are that task's own demos).
-  - A0-A1 are "committed" in name only; the sitting brain is not changed by them.
-- Arms: `reservoir` (the engine claim: reader on the reservoir's response) and `percept` (control: reader on the
-  64-wide frame). BOTH are reported at every level; the reservoir is credited only where the reservoir arm passes.
+- Pin: grid branch `claude/project-thread-ajo5rg` head d62db105e (draft PR 108). Interface identity recorded in R3's
+  header and checked by red (f): blob sha of `readout/grid_answer.py` (6579dc232cd6, same at 7c9e3b03e) and sha256 of
+  `inspect.getsource(Brain.answer_grid_task)`. R3 runs from a worktree with the grid branch merged into the runner
+  commit (clean merge; no merge to main). A fold that moves either sha needs a dated re-pin line.
+- `Brain.answer_grid_task(demos, tests, arm)` teaches a FRESH `GridReader` per call on `copy.deepcopy(self.reservoir)`
+  (brain.py:5822), stops at the first pass that reproduces every demo cell or at `MAX_PASSES` = 40
+  (grid_answer.py:48, :166-171), answers each test with learning off, two attempts. Nothing is kept between tasks.
+- A0-A1 are STATELESS (re-cut section 15): G-a and G-e are not applicable; passes are labelled "(stateless, G-a/G-e
+  N/A)"; the tasks join the cumulative re-solve set by dated line once a kept grid reader lands (P4b, owed by the
+  grid thread). Only `brain._grid_percepts` moves (brain.py:5824, never persisted); red (h) checks the rest.
+- Teach tasks have no effect and are not used. The generator's leakage rule still runs (trivially met).
+- Arms: `reservoir` (the engine claim) and `percept` (the 64-wide frame; control). Both are reported at every level.
+- MAX_PASSES = 40 is C8's per-task compute cap for A0-A1. `passes` = 40 does not say whether the demos were solved
+  (grid_answer.py:171); R3 recomputes a demo-solved flag only if the interface exposes it (asked of the grid
+  thread), otherwise it reports passes = 40 as "cap reached, solved unknown"; passes < 40 means solved.
 
-## 2. A0 (plumbing)
+## 2. Fixed baselines and k (drawn once, before any brain read)
 
-- Tasks: 8 hand-checked fixture tasks, A1 family (injective colour map, 1x1-3x3, 3 demos, 1 test), committed as JSON
-  under `evidence/arc-a0-fixtures/` with a file sha before any read; each satisfies generator rules 1-3 (checked by
-  hand and by the generator's checker once built).
-- Pass = all of:
-  1. Planted positive control: a `GridReader` on the percept arm with weights set by hand from the task's true map
-     (cell-colour lines to the mapped colour) answers all 8 exactly on attempt 1. Else the read does not count.
-  2. Echo, constant (first demo output) and random-from-palette (2 attempts, seeded per task) score 0 of 8.
-  3. Determinism: each arm, same brain seed, run twice in fresh processes -> byte-identical attempts and confidences.
-  4. Gate L0 passed on the same sitting (else `GATE_UNMET:L0`).
-- No accuracy bar on the brain's own arms at A0; their exact counts are reported.
+- Baselines: echo, constant (first demo output), random from the demo palette (seeded per task), all at pass@2,
+  through the same runner and scorer as the brain. The demo colour map is A1's program: a CEILING, printed beside k,
+  never p0.
+- p0 draw: 200 tasks from stream `arc.gen.predrop:A1:0` (used for nothing else), after generator rules 1-3; the best
+  baseline is chosen on this same draw; p0 = its one-sided 95% Clopper-Pearson upper bound. Recorded once, committed
+  with its sha before any brain read.
+- k = max(10, the smallest k with P(X >= k | n = 20, p0) <= 0.05).
 
-## 3. A1 (one global colour map, held-out test grid)
+## 3. A0 (plumbing)
 
-- Tasks: n = 20 per brain seed from the generator's scored stream `arc.gen.scored:A1:{seed}`, 2x2-3x3, 3 demos,
-  1 test; rules 1-6 of the generator design (r2) apply.
-- Brain seeds: 4, from a board block claimed after both lenses confirm this draft; reserve 4, used only on VOID.
-- Score: pass@2 exact (pass@1 beside). Per seed and arm, pass = exact on >= k of 20, where k = the larger of the
-  one-sided binomial (alpha 0.05) bound against the best NON-ceiling baseline's pre-drop rate and the floor 10.
-  Lens finding carried: at A1 the non-ceiling baselines score near 0, so k = 10 comes from the floor. The demo
-  colour map ceiling (100% by construction) and the full-DSL `arc_solver` ceiling (`time_budget=None`) are printed
-  beside k.
-- Level pass for an arm: pass on >= 3 of 4 seeds. Gates: L0 and L1 on the same sitting (`GATE_UNMET` otherwise).
-- Reported beside: cells right vs echo's cells right, output size right, passes used, per-task exact table.
-- Pre-data expectation (grid thread dev, toy recolour: reservoir 0/20 exact, percept 17/20): the reservoir arm FAILS
-  A1 and the percept arm passes. A1 passed only by the percept arm credits the grid reader, not the reservoir.
+- Tasks: 8 hand-checked fixtures, A1 family (injective colour map), 2x2-3x3, 3 demos, 1 test; each test output
+  differs from its test input and from the first demo output; generator rules 1-3 hold (by hand, then by the checker
+  once built). Committed as JSON under `evidence/arc-a0-fixtures/` with a file sha before any read.
+- Pass = all of, per brain seed:
+  1. Percept-arm planted control: `GridReader(grid_answer.WIDTH)` with `beta[i, map[i]] = 1` on the map's domain,
+     `beta[i, i] = 1` for every other colour, all else 0, answered by
+     `grid_answer.answer(reader, None, t, answer_shape(demos, t), "percept", {})` (the pool is unused on this arm,
+     :135-136); exact on all 8 at attempt 1. Covers frame, answer, shape and scorer, not `teach()`. Exempt from red (d).
+  2. Reservoir-arm plumbing control: on the brain's path (`copy.deepcopy(brain.reservoir)`, a fresh `{}` cache,
+     `GridReader(pool.n)`), (a) a closed-form ridge fit of the 10 readout columns on reservoir features over demos
+     plus the test pair, and (b) `grid_answer.teach` with `grid_answer.MAX_PASSES` set to 2000 (restored after),
+     convergence checked by recomputing argmax on every row. Outcomes: both fit all 8 -> plumbing OK; neither fits ->
+     "reservoir cannot represent the map (FAIL-capacity)", reported, the arm reads as FAIL; (a) and (b) disagree, or a
+     crash -> that arm VOID on that seed.
+  3. Controls: scorer counts for echo, constant and random equal an independent recount from the fixture JSON;
+     random's count reported against its computed chance, no bar.
+  4. Determinism: each arm, same seed, two fresh processes -> byte-identical attempts and `repr` confidences.
+  5. Gate L0 passed on the same sitting (else `GATE_UNMET:L0`).
+- The brain's own exact counts on both arms are reported; no accuracy bar at A0.
 
-## 4. Runner and reds (this thread builds, after the generator)
+## 4. A1 (one global colour map, held-out test grid)
 
-- R3 `instruments/arc_alevel_run.py`: scratch home (`NORD_HOME` scratch, `SNDL_LIVE_HOME_GUARD=1`), calls
-  `Brain.answer_grid_task` at the pinned sha; the scorer holds test outputs and programs (G-c); fsynced JSON lines
-  with header (git head, interface sha, generator sha, fixture sha, env key).
-- Reds: (a) planted control fails if one fixture's map is corrupted; (b) an echo stub scores 0 on A0; (c) a
-  non-deterministic stub fails A0.3; (d) the examinee path cannot import the generator or read test outputs;
-  (e) a record missing the arm label is refused; (f) an interface sha other than the pinned one is refused; (g) a FAIL
-  is never replaced by a reserve seed.
+- Tasks: n = 20 per brain seed from `arc.gen.scored:A1:{seed}` (task stream seed = brain seed), 2x2-3x3, 3 demos,
+  1 test; generator rules 1-6 (r2).
+- Brain seeds: 4 from a board block claimed after this draft is confirmed; reserve 4.
+- The section 3.2 controls run per brain seed on A1's tasks too.
+- Score: pass@2 exact (pass@1 beside). Seed pass = exact on >= k of 20. Level pass for an arm = 3 of 4 seeds; the
+  pooled 80-task Wilson interval is reported beside.
+- Percept arm validity (level scope): if the percept arm FAILS A1, a reservoir-arm FAIL is reported as
+  "uninformative"; a reservoir PASS still counts. The reservoir is credited only where the reservoir arm passes.
+- Gates: L0 and L1 on the same sitting (`GATE_UNMET` otherwise).
+- Reported beside: cells right vs echo's, output size right, passes, per-task exact table, demo colour map ceiling
+  (100% by construction), full-DSL `arc_solver` ceiling (`make_solver(time_budget=None)`).
+- Pre-data expectation (grid thread dev, toy recolour: reservoir 0/20 exact, percept 17/20): the reservoir arm fails
+  A1, the percept arm passes; k = 10 is expected to come from the floor.
 
-## 5. Questions for the lenses
+## 5. VOID and reserves
 
-- Q1. Is marking G-a/G-e "not applicable" right, or should A0-A1 wait for a kept grid reader?
-- Q2. Is 3 of 4 seeds the right level rule, given each seed is 20 tasks?
-- Q3. Should A1 report the percept arm as a control only (no pass/fail), since it is not the engine claim?
+- VOID only on: a crash, an interface refusal, or a section 3.2 disagreement. Never on a low score; FAIL-capacity is
+  not VOID. Every VOID is reported with its cause.
+- At most ONE reserve substitution per level per arm; a second VOID makes the level INCONCLUSIVE. A crash or refusal
+  that repeats on the reserve seed is a finding, reported, not a second VOID.
+- A FAIL is never replaced by a reserve seed.
 
-## 6. r1 folds (lens A design, lens B code-as-built, round 1 on r0; both CONFIRM WITH CHANGES; applied)
+## 6. Runner and reds (this thread builds, after the generator)
 
-**Pin (B-1, HIGH).** The interface is pinned at grid branch head d62db105e (the fold after 7c9e3b03e; it changes
-only `tools/arc_score.py`, a test and the design). "Interface sha" = the blob shas of `readout/grid_answer.py` and of
-the `Brain.answer_grid_task` hunk, recorded in R3's header; red (f) compares those. R3 runs from a worktree of the
-grid branch merged into this branch's runner commit (no merge to main).
+- R3 `instruments/arc_alevel_run.py`: scratch home (`NORD_HOME` scratch, `SNDL_LIVE_HOME_GUARD=1`); the examinee runs
+  in a subprocess and receives stripped JSON (demos and test inputs only); the scorer runs in its own process with
+  outputs and programs (G-c); `torch.set_num_threads(1)`; fsynced JSON lines with header (git head, interface shas,
+  generator sha, fixture sha, p0 sha, env key = platform|numpy|python + shas of `tools/determinism_baseline.json` and
+  `tools/kernel_partition_baseline.json`).
+- Reds: (a) a corrupted fixture map fails the percept planted control; (b) an echo stub's counts match the recount;
+  (c) a non-deterministic stub fails A0.4; (d) across the subprocess boundary, the examinee cannot import the
+  generator or see test outputs; (e) a record missing the arm label is refused; (f) another interface sha is refused;
+  (g) a FAIL is never replaced by a reserve; (h) brain state before and after A1 identical except `_grid_percepts`:
+  the R7 tuple (`res.fingerprint()`, `res.count`, `_reservoir_ticks`, `_reservoir_fp`, test_grid_answer.py:146) plus
+  a hash of the lake tree; (i) a second VOID marks the level INCONCLUSIVE.
 
-**Stateless, checked (A-4, B-2).** A0-A1 are reclassified "stateless" by a dated line in the re-cut design
-(section 15 there), replacing "committed" for these two levels. Wording: only the brain's `_grid_percepts` counter
-moves (brain.py:5824); reservoir, fingerprint and lake are untouched (grid thread red R7). New red (h): the lake and
-the brain's state hash, minus that counter, are byte-identical before and after A1. Labels read "A1 (stateless,
-G-a/G-e N/A)". A0-A1 tasks join the cumulative re-solve set by dated line once a kept grid reader lands. Q1: proceed
-now.
+## 7. Fold log
 
-**Fixtures 2x2-3x3 (A-1, B-4, HIGH).** 1x1 contradicts generator rules 1 and 3, and lets echo or random hit. A0
-fixtures use 2x2-3x3; each test output differs from its test input and from the first demo output.
-
-**Controls through the same path (A-2, HIGH).** A0.2 is replaced: echo, constant and random run through the same
-runner and scorer as the brain; pass condition = the scorer's counts equal an independent recount from the fixture
-JSON. Random's count is reported against its computed chance, with no bar.
-
-**Planted controls, both arms (A-3, B-3, HIGH).** A0.1 becomes two controls, both required (else that arm's A0/A1
-results are VOID):
-- percept arm: `grid_answer.answer(reader, None, t, answer_shape(demos, t), "percept", {})` with
-  `reader.beta[i, map[i]] = 1` for colours i in 0..9 (the cell's own frame lines 0-9). Covers frame, answer, shape
-  and scorer; not `teach()`. Exempt from red (d) (it reads the map by construction).
-- reservoir arm: a reader taught on the reservoir arm on demos PLUS the test pair, no pass cap, through
-  `grid_answer.teach`/`answer` on the same reservoir copy and cache; must answer all 8. Covers `pool.percept`, the
-  copy and the cache.
-
-**Sealed scoring (A-5).** The examinee runs in a subprocess and receives stripped JSON (demos and test inputs only);
-the scorer runs in its own process with outputs and programs. Red (d) tests across that boundary.
-
-**Pass rule exact (A-6, Q2, Q3).** k = the smallest k with P(X >= k | n = 20, p0) <= 0.05, p0 = the best
-non-ceiling baseline's pre-drop rate measured on a 200-task draw from stream `arc.gen.predrop:A1`; k = max(that, 10).
-Task stream seed = brain seed. A seed is VOID only on a crash, a refusal by the interface, or a failed planted
-control; never on a low score. MAX_PASSES = 40 is C8's per-task compute cap for A0-A1. Level rule stays 3 of 4 seeds;
-the pooled 80-task Wilson interval is reported beside. Percept arm gets a pass/fail as a VALIDITY check: if it fails
-A1, the reservoir arm's A1 result is "uninformative", not FAIL. Reservoir credit unchanged.
-
-**Determinism (B-5).** R3 calls `torch.set_num_threads(1)`, serialises confidences with `repr`, and adds
-`tools/determinism_baseline.json`'s sha and the partition baseline sha to the env key.
-
-**Passes (B-6).** `passes` = 40 whether or not the demos were solved on pass 40 (grid_answer.py:171); R3 reports a
-separate demo-solved flag (recomputed by the scorer from the attempts on the demos is not available, so R3 asks the
-grid thread for the flag; until then "passes 40" is labelled "cap reached, solved unknown").
+r0 -> r1 (A: 1x1 contradiction, controls vacuous, reservoir planted control, stateless check, sealed process, exact
+k, percept validity; B: pin stale, `_grid_percepts`, planted control call, 1x1 baselines, determinism, passes flag).
+r1 -> r2 (A: reservoir control was a capacity test -> closed-form + teach with FAIL-capacity, reserve cap, p0 upper
+bound on a fixed draw, validity scope, stale text removed, total planted map; B: hunk sha -> getsource sha, 2000
+pass cap via the module global, map domain, R7 tuple for red (h), partition file named). Q1: proceed now. Q2: 3 of 4.
+Q3: percept arm has a level pass used as a validity check, not credit.
