@@ -14,7 +14,7 @@ from snn_data_lake.readout import problem_generator as pg
 GOLDEN_STREAM_TABLE = "ff8b6f36e0450797249265111e62bbd33e81349e862333ad9f89685b684a92dc"
 GOLDEN_ROLES = "98ce08283b0437d80b1e4153aca46b7cfb537a904eaa7d49cda3e7a26166dbb6"
 GOLDEN_CLAIM_TABLE = "2da5fcc7c7a943273ab6ecf445d2cd53a16e758ead03da861cf21870aee96e39"
-GOLDEN_CLAIM_ROLES = "4a86e4493f116ba1f27411ff2371940ff14af044b90eebdc62c2700297aaafaa"
+GOLDEN_CLAIM_ROLES = "3e1213eb071199b43b0b65df7337cb8c7481811c924291bfd1c5bdde8a559bb5"
 K = cf.STREAM_K
 WORLDS = (*range(200, 224), *range(300, 308))  # the pilot and check worlds, pinned (lens A fold 2)
 CLAIM = cf.CLAIM_WORLDS["cap4d"]
@@ -243,7 +243,8 @@ def test_red_the_shift_read_splits_at_s_plus_1():
 
 
 def test_the_claim_worlds_are_fresh_and_serve_g_27_without_redraw():
-    """N32: worlds 400-423, no REDRAW, K = CLAIM_K, the same lever and s = 6; every world >= 27."""
+    """N32 + N33: worlds 400-423, no REDRAW, K = CLAIM_K, the same lever and s = 6, EXAM(g + 1) held
+    before KEEP(g) is dealt; every one of the 24 worlds >= 27 (none dropped, none swapped)."""
     assert CLAIM == tuple(range(400, 424)) and pg.CLAIM_K == 3
     assert not set(CLAIM) & {0, 1, *cf.STREAM_WORLDS["cap4r"], *range(200, 224), *range(300, 308)}
     assert (cf.CLAIM_G, cf.CLAIM_SHIFT) == (27, cf.DENSE_SHIFT)
@@ -251,9 +252,17 @@ def test_the_claim_worlds_are_fresh_and_serve_g_27_without_redraw():
         problems, roles = _problems(world), pg.cap_roles()["cap4d"][world]
         g_max = _gens(roles)
         assert g_max >= cf.CLAIM_G, world
-        assert roles == cf.dense_roles(problems, k=pg.CLAIM_K, shift=6, redraw=False)
+        assert roles == cf.dense_roles(problems, k=pg.CLAIM_K, shift=6, redraw=False, reserve=True)
         assert len(roles) == 2 * g_max + pg.CLAIM_K * (g_max - 1), world
         assert {i % 10 for i in roles} == {0, 1, 2, 3, 9}, world  # no REDRAW slot
+
+
+def test_red_without_n33_world_401_starves_at_one_generation():
+    """The finding N33 answers: dealt greedily, KEEP(0) takes the only positions a later EXAM
+    could use."""
+    roles = cf.dense_roles(_problems(401), k=pg.CLAIM_K, shift=6, redraw=False)
+    assert _gens(roles) == 1 and roles == {0: 0, 9: 1}
+    assert pg.generations("cap4d", 401) >= cf.CLAIM_G
 
 
 def test_claim_ids_have_no_redraw_and_slot_4_refuses():
@@ -265,12 +274,16 @@ def test_claim_ids_have_no_redraw_and_slot_4_refuses():
 
 
 def test_the_k_slot_table_holds_k_up_to_8_and_a_k5_claim_map_builds():
-    """The K = 5 slot table (N32 item 3): KEEP 1-5, no REDRAW; K > 8 cannot fit the grammar."""
+    """The K = 5 slot table (N32 item 3): KEEP 1-5, no REDRAW; K > 8 cannot fit the grammar. A K = 5
+    map BUILDS on world 400; it is not servable on every claim world (N33: world 401 serves 3 at
+    K = 5), so K = 5 needs its own world check before use."""
     assert pg.claim_roles(5) == {"train": (0,), "keep": (1, 2, 3, 4, 5), "redraw": (), "exam": (9,)}
     assert pg.claim_roles(8)["keep"] == tuple(range(1, 9))
     with pytest.raises(pg.Refused, match="do not fit the id grammar"):
         pg.claim_roles(9)
-    roles = cf.dense_roles(_problems(CLAIM[0]), k=5, shift=6, redraw=False)
+    roles = cf.dense_roles(_problems(CLAIM[0]), k=5, shift=6, redraw=False, reserve=True)
     g_max = _gens(roles)
     assert g_max >= cf.CLAIM_G and {i % 10 for i in roles} == {0, 1, 2, 3, 4, 5, 9}
     assert len(roles) == 2 * g_max + 5 * (g_max - 1)
+    short = cf.dense_roles(_problems(401), k=5, shift=6, redraw=False, reserve=True)
+    assert _gens(short) == 3 < cf.CLAIM_G

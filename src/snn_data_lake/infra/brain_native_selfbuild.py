@@ -281,10 +281,11 @@ def record_setting(candidate, before, generation, source, lake_path):
 
 # THE FOLD'S CACHE (G10 prereg section 10, "REQUIRED before any long run"; pilot start condition E5.5).
 # Per archive file, in this process only, it keeps the rows read so far, the BinLog instance `_log` handed
-# out, and the last frame read (offset and bytes). The next fold reads only the frames after that one, and
-# only if `_log` hands back the SAME instance (so `BinLog.stale()` saw no change it did not make itself: an
-# outside writer, a delete and re-create, a rewrite or truncation all rebuild it) and that frame is still
-# byte-identical at its offset. Otherwise the entry is dropped and the whole file is read again. The cache
+# out, the file's inode, and the last frame read (offset and bytes). The next fold reads only the frames
+# after that one, and only if `_log` hands back the SAME instance (so `BinLog.stale()` saw no change it did
+# not make itself: an outside writer, a delete and re-create, an outside truncation all rebuild it), the
+# inode is the same (a `rewrite()` through that very instance keeps it current but publishes a temp file,
+# so a new inode), and that frame is still byte-identical at its offset. Otherwise the entry is dropped and the whole file is read again. The cache
 # trusts what the lake's own resident copy trusts, with the same residual (`BinLog.stale`, "RESIDUAL"): an
 # in-place edit of an earlier frame that keeps size, inode, mtime tick and the last frame. The file is the
 # truth; the cache is never written anywhere, and a fold with it equals a fold without it (reds).
@@ -294,8 +295,14 @@ _FOLD_CACHE = {}
 def _settings_rows(lake_path):
     log = _log(lake_path)  # the live-home guard runs here, as for load_selfbuild
     key = os.path.realpath(log.path)
+    try:
+        ino = os.stat(key).st_ino
+    except FileNotFoundError:
+        ino = None
     hit = _FOLD_CACHE.pop(key, None)
-    if hit is not None and (hit[0] is not log or log.read_at(hit[1]) != hit[2]):
+    if hit is not None and (
+        hit[0] is not log or hit[4] != ino or log.read_at(hit[1]) != hit[2]
+    ):  # a rewrite on the SAME instance is an os.replace from a temp file: a new inode
         hit = None
     start, last, rows = (hit[1], hit[2], list(hit[3])) if hit else (None, None, [])
     for off, payload in log.replay_located(start):
@@ -315,7 +322,7 @@ def _settings_rows(lake_path):
         ):
             rows.append(st)
     if last is not None:
-        _FOLD_CACHE[key] = (log, start, last, tuple(rows))
+        _FOLD_CACHE[key] = (log, start, last, tuple(rows), ino)
     return rows
 
 

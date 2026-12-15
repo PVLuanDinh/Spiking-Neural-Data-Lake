@@ -394,3 +394,21 @@ def test_red_a_lake_deleted_and_recreated_at_the_same_path_is_read_whole(tmp_pat
         home.save_selfbuild(state, lake)
         assert sb.fold_settings(lake, INITIAL)[0][NAME] == v, i
         os.remove(lake)
+
+
+def test_red_a_rewrite_through_the_same_instance_is_read_whole(tmp_path, ranges):
+    """Lens B round 2: compaction rewrites through the shared BinLog, which stays current (not
+    stale) and can keep the last frame at its offset; the cache must still read the file whole."""
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    _row(src, 0.07, 1, lake)
+    _row(src, 0.08, 2, lake)
+    home.save_selfbuild(b'{"state": 1}', lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.08
+    log = home._log(lake)
+    a, b, state = list(log.replay())
+    log.rewrite([b, a, state])  # equal-size rows swapped: the last frame stays at its offset
+    assert home._log(lake) is log and not log.stale()
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.07

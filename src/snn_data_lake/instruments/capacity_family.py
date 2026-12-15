@@ -386,7 +386,7 @@ def dense_phase_ok(problems, p, trains, before):
     return met == 0 if before else met >= 1
 
 
-def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True):
+def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True, reserve=False):
     """The cap4d long-stream block rule (G10 pre-registration amendment N30 18d items 1 and 4): {index:
     position}, built generation by generation in draw order, so a shorter stream is a prefix of a longer one
     (its last generation's KEEP and REDRAW ids are defined and never used, as `pg.ids` says). One role per
@@ -402,6 +402,9 @@ def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True)
       (`dense_phase_ok`), each problem judged on the home it meets: EXAM(g) and TRAIN(g + 1) on TRAIN 0..g,
       KEEP(g) and REDRAW(g) on the fork (TRAIN 0..g + 1). A decision's KEEP and REDRAW take their own
       generation's phase (8c item 15: decision s's KEEP problems keep the old shape).
+    `reserve` (amendment N33, the claim worlds 400-423 only): EXAM(g + 1) is drawn on the fork (TRAIN 0..g + 1,
+    phase g + 1) right after TRAIN(g + 1) and BEFORE KEEP(g) is dealt, so KEEP cannot take the only
+    positions a later EXAM could use (world 401 served G = 1 without it); no EXAM(g + 1): g is the last.
     Stops at `generations` when given, else runs to the world's own end (its printed G bound). Reads no
     learner output."""
     served = [p for p, q in enumerate(problems) if q]
@@ -421,9 +424,14 @@ def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True)
         )
 
     while True:
-        exam = next(
-            (p for p in served if ok(p, trains, g) and _taught_class(par, p, set(trains)) == 0),
-            None,
+        held = roles.get(10 * g + 9)  # N33: already drawn before the last decision was dealt
+        exam = (
+            held
+            if held is not None
+            else next(
+                (p for p in served if ok(p, trains, g) and _taught_class(par, p, set(trains)) == 0),
+                None,
+            )
         )
         if exam is None:
             del roles[10 * g]  # TRAIN(g) without its EXAM: the stream ends at g generations, and
@@ -439,14 +447,26 @@ def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True)
             return roles
         fork = [*trains, nxt]
         used.add(nxt)
+        ahead = None
+        if reserve:  # N33: the next EXAM is held before this decision's KEEP is dealt
+            ahead = next(
+                (p for p in served if ok(p, fork, g + 1) and _taught_class(par, p, set(fork)) == 0),
+                None,
+            )
+            if ahead is None:
+                used.discard(nxt)
+                return roles
+            used.add(ahead)
         picks = [p for p in served if ok(p, fork, g)][: len(order)]
         if len(picks) < len(order):
-            used.discard(nxt)
+            used.difference_update({nxt, ahead})
             return roles
         used.update(picks)
         roles |= {10 * g + s: p for s, p in zip(order, picks, strict=True)}
         roles[10 * (g + 1)] = nxt
         trains, g = fork, g + 1
+        if reserve:
+            roles[10 * g + 9] = ahead
 
 
 def role_report(problems, roles):
@@ -648,7 +668,7 @@ def stream_roles(family, world):
     (`block_roles` gives None, `dense_roles` {})."""
     problems = layout(family, world)["problems"]
     if world in CLAIM_WORLDS.get(family, ()):
-        return dense_roles(problems, k=pg.CLAIM_K, shift=CLAIM_SHIFT, redraw=False)
+        return dense_roles(problems, k=pg.CLAIM_K, shift=CLAIM_SHIFT, redraw=False, reserve=True)
     return dense_roles(problems, shift=DENSE_SHIFT) if family in pg.DENSE else block_roles(problems)
 
 
@@ -686,6 +706,7 @@ def render_table(worlds=None):
                 "keep": pg.CLAIM_K,
                 "redraw": 0,
                 "shift": CLAIM_SHIFT,
+                "exam_reserved_before_keep": "amendment N33",
             },
         },
         "table": {f: {w: layout(f, w)["problems"] for w in worlds[f]} for f in FAMILIES},
