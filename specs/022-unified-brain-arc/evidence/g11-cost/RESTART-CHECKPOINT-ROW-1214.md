@@ -1,7 +1,22 @@
-# G11 owed row: restarting a large grown reservoir (design note, 2026-12-14, NOT BUILT)
+# G11 owed row: restarting a large grown reservoir (design note, 2026-12-14)
 
-Status: design row, owed. Source: lens A finding 4 on ff703360e (resized-pool restore) and the G11
+Status: option 3's first half BUILT 2026-12-15 (`KernelLsmPool.install_grown`, `restore_reservoir`): the record
+saves the grown `pre`/`w` and the joins' {seed, sign, encoder_row}; restore checks every weight and every edge
+against the seeds in one pass and replays no join (lens A's fixture: 20 joins at n = 2,048 restore in 0.06 s,
+was 0.59 s). Still NOT checked from the seeds: which sign-matched edges the coin moved (only that each moved
+edge goes to a later joined unit of the weight's sign, not which later unit), and the encoder rows; the sampled redraw of option 3
+and option 2 stay owed. Was: design row, owed. Source: lens A finding 4 on ff703360e (resized-pool restore) and the G11
 PC run (PC-RUN-1214.md). Not a prereg; no claim rests on it.
+
+Merge into hprime-local (2026-12-15): the one-pass restore is NOT used there. That branch's record-only
+restore (PR 79 `joins` rows, lens-confirmed) redraws each join row from its seed with the row's own coin
+(a REPOINT_RULE row is coin-off), checks each row's identity keys (unit_id, pool, schema, unit_crc, model)
+and its per-row `params`, and refuses any pool with a leave. `install_grown` cannot see which entries the
+coin moved, a coin-off marker beyond its own `repoint` key, the identity keys or per-row params, and each
+of those checks costs about n*k per join. The stricter refusal is kept: the branch writes and reads the
+`joins` form, refuses a `grown` record by name, and keeps `install_grown` as a library method (hardened:
+no autapse or matched-scales pool, LIF units only, no edge moved to a coin-off unit, installed units
+cannot leave). This row stays owed for a pool grown under those rules.
 
 ## What is true now (on claude/project-thread-6o3uf8)
 

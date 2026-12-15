@@ -154,6 +154,155 @@ def test_a_tampered_resized_record_is_refused(plant):
         restore_reservoir(rec, 0)
 
 
+def test_a_grown_record_is_refused_by_name():
+    """Merge hprime-local x PR 96 (2026-12-15): PR 96's `grown` form carries no join identity
+    keys, coin marker or per-row params, which the record-only restore refuses on: not read."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    live = _grown(3, born=257)
+    rec = _roundtrip(reservoir_carrier(live, 0, 12))
+    rec.pop("joins")
+    rec["grown"] = _grown_structure(live)
+    with pytest.raises(ValueError, match="'grown' reservoir record"):
+        restore_reservoir(rec, 0)
+
+
+# -- PR 96's one-pass installer (KernelLsmPool.install_grown), a library method no restore calls --
+
+
+def _grown_structure(pool):
+    """PR 96's grown form of a live pool: {seed, sign, encoder_row} per join, the grown pre, w."""
+    return _roundtrip(
+        {
+            "joins": [
+                {"seed": int(r["seed"]), "sign": int(r["sign"]), "encoder_row": r["encoder_row"]}
+                for r in pool.joins
+            ],
+            "pre": pool.pre.ravel().tolist(),
+            "w": pool.w.ravel().tolist(),
+        }
+    )
+
+
+def _install(g, born=257):
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(0, born)
+    pool.install_grown(g["joins"], g["pre"], g["w"])
+    return pool
+
+
+def test_install_grown_makes_the_live_structure():
+    live = _grown(3, born=257)
+    back = _install(_grown_structure(live))
+    assert back.n == live.n
+    assert back.params_fingerprint() == live.params_fingerprint()
+    assert np.array_equal(back.signs, live.signs) and np.array_equal(back.w_in, live.w_in)
+    assert np.array_equal(back._model_ids, live._model_ids)
+
+
+def _moved_cell(g, n0=257):
+    """(flat index, new unit) of a born edge the join coin moved to a joined unit."""
+    n = n0 + len(g["joins"])
+    pre = np.asarray(g["pre"]).reshape(n, len(g["pre"]) // n)
+    rows, cols = np.nonzero(pre[:n0] >= n0)
+    assert rows.size, "no moved born edge in the fixture"
+    return int(rows[0]) * pre.shape[1] + int(cols[0]), int(pre[rows[0], cols[0]])
+
+
+def _plant_earlier(g):
+    i, _ = _moved_cell(g)
+    g["pre"][i] = 0  # back to a born unit that is not its draw
+
+
+def _plant_wrong_sign(g):
+    i, to = _moved_cell(g)
+    others = [
+        m for m in range(257, 260) if g["joins"][m - 257]["sign"] != g["joins"][to - 257]["sign"]
+    ]
+    g["pre"][i] = others[0]
+
+
+def _plant_coin_off(g):
+    _, to = _moved_cell(g)
+    g["joins"][to - 257]["repoint"] = "OFF"  # the unit an edge moved to claims a coin-off join
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        pytest.param(lambda g: g.update(joins=[]), id="joins-empty"),
+        pytest.param(lambda g: g["joins"].pop(), id="join-dropped"),
+        pytest.param(lambda g: g["joins"].reverse(), id="joins-reordered"),
+        pytest.param(lambda g: g["joins"][0].update(seed=1), id="join-seed"),
+        pytest.param(lambda g: g["joins"][0].update(sign=-g["joins"][0]["sign"]), id="join-sign"),
+        pytest.param(lambda g: g["joins"][0].update(unit_id="u"), id="join-extra-key"),
+        pytest.param(lambda g: g["w"].__setitem__(-1, 0.0), id="joined-weight"),
+        pytest.param(lambda g: g["w"].__setitem__(0, 0.5), id="born-weight"),
+        pytest.param(lambda g: g["pre"].__setitem__(-1, 258), id="joined-edge"),
+        pytest.param(_plant_earlier, id="moved-edge-undone"),
+        pytest.param(_plant_wrong_sign, id="moved-edge-wrong-sign"),
+        pytest.param(_plant_coin_off, id="moved-edge-to-coin-off-unit"),
+        pytest.param(lambda g: g["pre"].__setitem__(0, 0.5), id="float-edge"),
+    ],
+)
+def test_a_tampered_grown_structure_is_refused(plant):
+    g = _grown_structure(_grown(3, born=257))
+    plant(g)
+    with pytest.raises(ValueError, match="REFUSED"):
+        _install(g)
+
+
+def _to_earlier_joined(pool):
+    """A joined row's edge pointed at an EARLIER joined unit of the weight's sign."""
+    j = 259
+    c = next(c for c in range(pool.pre.shape[1]) if np.sign(pool.w[j, c]) == pool.signs[257])
+    pool.pre[j, c] = 257
+
+
+def _to_wrong_sign(pool):
+    """A born edge moved to a joined unit whose sign is not the weight's."""
+    r, c = next(
+        (r, c)
+        for r in range(257)
+        for c in range(pool.pre.shape[1])
+        if pool.pre[r, c] < 257 and np.sign(pool.w[r, c]) == -pool.signs[257]
+    )
+    pool.pre[r, c] = 257
+
+
+@pytest.mark.parametrize(
+    "edit, message",
+    [
+        (_to_earlier_joined, "not moved to a later joined unit"),
+        (_to_wrong_sign, "new unit's sign"),
+    ],
+)
+def test_a_forged_edge_is_refused_by_its_own_check(edit, message):
+    pool = _grown(3, born=257)
+    edit(pool)
+    with pytest.raises(ValueError, match=message):
+        _install(_grown_structure(pool))
+
+
+def test_a_grown_structure_installs_only_on_a_freshly_born_pool():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    g = _grown_structure(_grown(3, born=257))
+    pool = _install(g)
+    with pytest.raises(ValueError, match="freshly born"):
+        pool.install_grown(g["joins"], g["pre"], g["w"])
+    ticked = _fed(make_reservoir(0, 257), 1, 1)
+    with pytest.raises(ValueError, match="freshly born"):
+        ticked.install_grown(g["joins"], g["pre"], g["w"])
+
+
+def test_installed_units_cannot_leave():
+    pool = _install(_grown_structure(_grown(3, born=257)))
+    with pytest.raises(ValueError, match="not a joined unit that can leave"):
+        pool.plan_leave(257)
+
+
 def test_a_born_size_outside_the_factory_is_refused():
     from snn_data_lake.engine.brain import make_reservoir
 

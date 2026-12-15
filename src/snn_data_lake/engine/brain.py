@@ -475,12 +475,27 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     is not its seed's draw, a journal that disagrees with the record's join rows, a v3 record
     beside a journal leave of `pool_tag` (the record has no leave row; owed: record needs leave +
     swap rows), or a join replay that refuses. Not replayed from the record: encoder swaps (a
-    swapped pool is refused through input_crc). Nothing is installed on a refusal."""
+    swapped pool is refused through input_crc). Nothing is installed on a refusal.
+
+    Merge note (hprime-local x PR 96, 2026-12-15): PR 96 restored a grown pool in one pass from a
+    `grown` record ({seed, sign, encoder_row} per join plus the saved `pre`/`w`, checked by
+    `KernelLsmPool.install_grown`) and refused this `joins` form by name. The two designs disagree
+    and the stricter refusal is kept: the one-pass check cannot see which entries the coin moved,
+    a row's coin-off marker, its identity keys (unit_id, pool, schema, unit_crc, model) or its
+    per-row `params`, all of which the record-only replay here refuses on (each check costs about
+    n*k per join, the cost PR 96 removes). So this build writes and reads the `joins` form and
+    refuses a `grown` record by name; `install_grown` stays a library installer, used by no
+    restore (G11 RESTART-CHECKPOINT-ROW-1214 stays owed for a pool grown under these rules)."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
     if not isinstance(rec, dict):
         raise ValueError("REFUSED: malformed reservoir record")
+    if "grown" in rec:  # PR 96's one-pass form: see the merge note in the docstring
+        raise ValueError(
+            "REFUSED: a 'grown' reservoir record (PR 96 one-pass form, 2026-12-15) is not read: "
+            "it carries no join identity keys, coin marker or per-row params"
+        )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
     born, carried = rec.get("born", N), rec.get("joins", [])
