@@ -16,8 +16,9 @@ learner that is taught it; its context words are met ones (the first taught prob
           9      EXAM: sat on a copy of the home after TRAIN g; labelled = block g + 4
           The fork's mini-generation teaches slot 0 of generation g + 1.
   capacity  `cap4r`/`cap4` (below) are TRAIN only, index = 10 x served position, except on a cap4r STREAM
-          world (100-123): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-scoped: slot 3 is
-          KEEP here, REDRAW in v1), and each role id's served position is read from the committed role map
+          world (100-123; cap4d: 200-223, 300-307): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-
+          scoped: slot 3 is KEEP here, REDRAW in v1), and each role id's served position is read from the
+          committed role map
   conveyor  a block is EXAM-new in one exam, then KEEP-new for two decisions, then the fork's mini, then
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
@@ -324,8 +325,11 @@ DENSE_DRAWS = 5000  # consecutive draws meeting a met pair that end a cap4d worl
 # world an id is `i<10 x generation + slot>` with the slots below (K = 3 KEEP and 3 REDRAW per decision), and
 # the served position each role id reads is looked up in the table's GENERATED `roles` map, never computed
 # here. Every other world stays TRAIN only, index = 10 x position. Stream worlds 100-123 = the pilot block
-# 53000-53023 (8e E1: world = 100 + the seed's position in the block).
-CAP_STREAM_WORLDS = {"cap4r": range(100, 124)}
+# 53000-53023 (8e E1: world = 100 + the seed's position in the block). cap4d stream worlds 200-223 (G10
+# pre-registration amendment N30 18d items 2 and 4, dated 2026-12-14): the same slots, a long-stream role map
+# to each world's own end; world = 200 + the seed's position in the cap4d pilot's block; 300-307 the shift
+# check's dev worlds.
+CAP_STREAM_WORLDS = {"cap4r": range(100, 124), "cap4d": (*range(200, 224), *range(300, 308))}
 CAP_ROLES = {"train": (0,), "keep": (1, 2, 3), "redraw": (4, 5, 6), "exam": (9,)}
 CAP_SLOTS = frozenset(s for slots in CAP_ROLES.values() for s in slots)
 CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set

@@ -77,8 +77,9 @@ def sit(unit, pid, seed, cap=CAP, problem=None):
     return {"cost": cost, "solved": solved, "minimum": cost == n, "cost_by_label": by_label}
 
 
-def walk(make_unit, seed, world, family, rate):
-    """The rows of one seed's stream under one fixed rate: the carried arm's sittings and a fresh learner's."""
+def walk(make_unit, seed, world, family, rate, generations=None):
+    """The rows of one seed's stream under one fixed rate: the carried arm's sittings and a fresh learner's.
+    `generations`: a stream shorter than the world holds (a cap4d stream world's prefix)."""
     rows, home = [], make_unit(seed, rate)
 
     def row(arm, role, pid, g, unit):
@@ -87,7 +88,7 @@ def walk(make_unit, seed, world, family, rate):
             dict(sit(unit, pid, seed), arm=arm, role=role, id=pid, generation=g, block=block)
         )
 
-    last = pg.generations(family) - 1
+    last = (pg.generations(family, world) if generations is None else generations) - 1
     for g in range(last + 1):
         roles = pg.ids(family, world, g)
         row("carried", "train", roles["train"][0], g, home)
@@ -252,7 +253,7 @@ def sensitivity(rows, family, rate, plant):
     }
 
 
-def crossover(rows, family):
+def crossover(rows, family, shift_at=pg.SHIFT_AT, families_read=2):
     """The planted shift: the best rate (lowest mean EXAM cost of the carried arm) before and from the
     shift, and the paired difference between those two rates in each phase, in units of its standard error
     across seeds. A crossover needs different best rates and opposite differences beyond two SE in both."""
@@ -264,7 +265,7 @@ def crossover(rows, family):
             r["cost"]
             for r in exams
             if r["rate"] == rate
-            and (r["generation"] >= pg.SHIFT_AT) == late
+            and (r["generation"] >= shift_at) == late
             and seed in (None, r["seed"])
         ]
         return statistics.fmean(chosen)
@@ -277,7 +278,7 @@ def crossover(rows, family):
         "best_after": best[True],
         "t": {},
         # report only: rate pairs compared per phase, phases, and families read (two chances)
-        "comparisons": {"rate_pairs": 3, "phases": 2, "families_read": len(SHIFTS)},
+        "comparisons": {"rate_pairs": 3, "phases": 2, "families_read": families_read},
     }
     for late in (False, True):
         d = [mean_cost(best[False], late, s) - mean_cost(best[True], late, s) for s in seeds]
@@ -371,6 +372,47 @@ def run(out, seeds, make_unit=bare):
                         f.write(json.dumps(r, sort_keys=True) + "\n")
 
 
+def cap_shift_run(out, seeds):
+    """The cap4d shift check (G10 pre-registration amendment N30 18d item 4; design
+    g10-cap4d-shift-DESIGN-1214): dev seed i walks cap4d stream world 300 + i for the pilot's DENSE_G
+    generations under each fixed rate, as `run` does for v1."""
+    from snn_data_lake.instruments import capacity_family as cf
+
+    dev = [w for w in pg.CAP_STREAM_WORLDS["cap4d"] if w >= 300]
+    if len(seeds) != len(dev):
+        raise ValueError(f"{len(seeds)} seeds for {len(dev)} dev worlds: one seed per world")
+    with open(out, "x", encoding="ascii") as f:
+        for world, seed in zip(dev, seeds, strict=True):
+            for rate in RATES:
+                for r in walk(bare, seed, world, "cap4d", rate, generations=cf.DENSE_G):
+                    f.write(json.dumps(r, sort_keys=True) + "\n")
+
+
+def cap_shift_reading(rows):
+    """The written pass lines (design g10-cap4d-shift-DESIGN-1214 r1, section 4): 8d's crossover with the
+    shift at TRAIN s + 1 (generations 0..s before), one family read; 8c item 7's positive control with 8d
+    amendment item 7's rate rule; and, per phase, 8d's floor (P2, fresh arm) and late cost to lose (P3,
+    carried arm) at the control's rate, so a phase whose problems are free cannot carry a crossover."""
+    from snn_data_lake.instruments import capacity_family as cf
+
+    sat, s = ("keep", "exam"), cf.DENSE_SHIFT
+    control = positive_control(rows, "cap4d", sat)
+    phases = {
+        "before": [r for r in rows if r["generation"] <= s],
+        "after": [r for r in rows if r["generation"] > s],
+    }
+    return {
+        "shift": crossover(rows, "cap4d", shift_at=s + 1, families_read=1),
+        "positive_control": control,
+        "P2_floor_sat": {
+            k: not_free(v, "cap4d", sat, control["rate"], "fresh") for k, v in phases.items()
+        },
+        "P3_cost_to_lose": {
+            k: not_free(v, "cap4d", sat, control["rate"], "carried") for k, v in phases.items()
+        },
+    }
+
+
 def load(path):
     with open(path, encoding="ascii") as f:
         return [json.loads(line) for line in f]
@@ -398,6 +440,12 @@ def main(argv=None):
         return 0
     if argv[:1] == ["crossed"]:
         crossed_run(argv[1], int(argv[2]), range(8))
+        return 0
+    if argv[:1] == ["capshift"]:
+        cap_shift_run(argv[1], [int(s) for s in argv[2:]])
+        return 0
+    if argv[:1] == ["readcapshift"]:
+        print(json.dumps(cap_shift_reading(load(argv[1])), indent=1, sort_keys=True))
         return 0
     if argv[:1] == ["read"]:
         crossed = load(argv[2]) if len(argv) > 2 else None
