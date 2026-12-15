@@ -15,8 +15,11 @@ the forked copy; the engine driver makes it), so no sitting sees another's teach
 other choice, one shared copy in a fixed order, is cheaper by a home copy per problem.)
 
 WHAT A SITTING MEASURES TODAY, and no more: the examinee teaches the bare learner on the structure the brain
-already has, with no growth, so the units-admitted guard is vacuous in a sitting, B inside a sitting is a
-presentation cap, and the compute limit that binds is the generation's G.
+already has, with no growth, so B inside a sitting is a presentation cap and the compute limit that binds is the
+generation's G. Every sitting row still carries `units_admitted` (T6b design sec 4, piece P; G10 N36.3), counted
+by this driver from the copy's own lake after the examinee exits: today an honest 0 BY CONSTRUCTION (no grower
+in the examinee; T6b NOT SHOWN; not a growth measurement), so the pilot's positive control reads NOT READABLE.
+A capacity-family dense id (cap4d: the shift check, N31, N32) is refused while `T6B_SHOWN` is False.
 
 THE KEEP RULE (both reviewers, 2026-12-05): kept iff the mean KEEP cost falls by MORE than `margin` and no
 fewer KEEP problems are solved. The margin comes from the pilot's A/A read (`aa_read`: the same settings on
@@ -34,6 +37,7 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import json
 import math
@@ -41,6 +45,7 @@ import os
 from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
+from snn_data_lake.instruments import engine_generation as eg
 from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import problem_generator_pure as pg
@@ -51,6 +56,14 @@ SIDES = ("before", "after")
 SETTINGS_FILE = "g10_settings.bin"
 FROM_RECORD = "from_record"  # on an exam sitting's command line: fold the copy's record and compare
 HOOK = "snn_data_lake.instruments.g10_engine_binder:apply_recorded"
+#: T6b design sec 4 P5 (G10 N36): growth inside a sitting is not built (piece G, G3's lane). While False, a
+#: dense capacity id (pg.DENSE: cap4d) is refused for every role, and every units_admitted is 0 by construction.
+T6B_SHOWN = False
+LAKE = "brain_lake.bin"
+#: the label every sitting row carries while T6B_SHOWN is False (T6b design r1 sec 4 P5)
+BASIS_NOT_SHOWN = (
+    "0 BY CONSTRUCTION (no grower in the examinee); T6b NOT SHOWN; not a growth measurement"
+)
 
 
 class BinderRefused(RuntimeError):
@@ -123,6 +136,69 @@ def apply_recorded(brain, settings):
     return brain.adopt_harness_settings(values, allowed_saved_rates(home, settings))
 
 
+def _lake_rows(copy, what):
+    """(bytes, goal-view rows) of the copy's lake by explicit path; any read failure is a named refusal.
+    Cost: the whole copy lake is read, hashed and replayed, twice per sitting (fine at copy sizes)."""
+    from snn_data_lake.growth.learning_progress import GoalStore
+
+    path = Path(copy) / LAKE
+    try:
+        return path.read_bytes(), GoalStore(str(path)).events()
+    except Exception as exc:  # noqa: BLE001 -- refused by name, never read as 0
+        raise BinderRefused(f"units admitted unreadable ({what}): {exc!r}") from None
+
+
+def lake_baseline(copy):
+    """The copy's lake before a sitting: (byte length, sha256 of those bytes, rows in the goal view)."""
+    data, rows = _lake_rows(copy, "baseline")
+    return len(data), hashlib.sha256(data).hexdigest(), len(rows)
+
+
+def units_admitted(copy, problem, baseline):
+    """T6b piece P: units admitted on `copy` for `problem` since `baseline` (`lake_baseline`), read by the
+    driver from the copy's lake by explicit path after the examinee exited. GROSS by unit_id: births of this
+    problem (never the percept problem) carrying every TAUGHT_BIRTH_FIELDS, counted up to the units the
+    problem's new spend rows paid for, POOLED per problem (spend rows carry no unit or batch id): a birth no
+    spend pays for is `units_unmatched`, never counted. Retirements are recorded beside as `units_retired`,
+    never subtracted. This differs from the engine runner's `admitted` (len(segment) delta: NET of retired
+    and rolled-back units, and not scoped to one problem on a TRAIN generation); no examinee-side delta
+    exists today, and both are 0 by construction. Refuses (never 0) if the lake cannot be read, its
+    pre-sitting bytes changed, a spend row's units are not a non-negative int, or a taught_refusal not
+    rolled back is among the new rows (it voids the seed, as `_run_taught` does)."""
+    from snn_data_lake.growth.grower import PERCEPT_PROBLEM, REFUSAL_KIND, TAUGHT_BIRTH_FIELDS
+
+    n, sha, rows = baseline
+    data, events = _lake_rows(copy, problem)
+    if len(data) < n or hashlib.sha256(data[:n]).hexdigest() != sha:
+        raise BinderRefused(
+            f"units admitted refused on {problem}: the copy's pre-sitting lake changed"
+        )
+    new = events[rows:]
+    void = [r for r in new if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False]
+    if void:
+        raise BinderRefused(f"SEED VOID: taught_refusal not rolled back in a sitting: {void[0]}")
+    mine = [r for r in new if r.get("problem_id") == problem and problem != PERCEPT_PROBLEM]
+    spends = [r for r in mine if r.get("kind") == "problem" and r.get("op") == "spend"]
+    bad = [r for r in spends if type(r.get("units")) is not int or r["units"] < 0]
+    if bad:
+        raise BinderRefused(f"units admitted refused on {problem}: a malformed spend row {bad[0]}")
+    born = {
+        r["unit_id"]
+        for r in mine
+        if r.get("kind") == "unit" and all(f in r for f in TAUGHT_BIRTH_FIELDS)
+    }
+    counted = min(len(born), sum(r["units"] for r in spends))
+    retired = {r.get("unit_id") for r in mine if r.get("kind") == "unit_retire"}
+    out = {
+        "units_admitted": counted,
+        "units_unmatched": len(born) - counted,
+        "units_retired": len(retired),
+    }
+    if not T6B_SHOWN:
+        out["units_admitted_basis"] = BASIS_NOT_SHOWN
+    return out
+
+
 def aa_margin(diffs):
     """The keep margin from the pilot's A/A differences: zero if every pair ties, else their 0.90 quantile."""
     diffs = sorted(abs(d) for d in diffs)
@@ -177,6 +253,10 @@ class EngineBinder:
     def _ids(self, role, g):
         ids = list(self._problems[role](g))
         for p in ids:
+            if not T6B_SHOWN and pg.is_generated(p) and pg.parse(p)[0] in pg.DENSE:
+                raise BinderRefused(
+                    f"{p}: a dense capacity id waits on T6b (T6B_SHOWN is False, N36)"
+                )
             if self._used.setdefault(p, (role, g)) != (role, g):
                 raise BinderRefused(f"problem {p} was already used as {self._used[p]}")
         return ids
@@ -190,7 +270,13 @@ class EngineBinder:
             "cap": self.cap,
         }
         argv = self.engine.examinee_argv(copy, settings)
+        baseline = lake_baseline(
+            copy
+        )  # before the examinee starts (a KEEP copy holds the fork's growth)
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
+        grown = units_admitted(
+            copy, problem, baseline
+        )  # the examinee has exited; the copy is not gone
         closed = se.read_scores(self.store, {k: receipt[k] for k in ("rows", "head")})[-1]
         source = "record" if settings.get(FROM_RECORD) else "argument"
         row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
@@ -199,6 +285,7 @@ class EngineBinder:
         row.update(
             ticks=closed["taught"] * self.engine.teach_ticks, cpu_s=receipt["examinee_cpu_s"]
         )
+        row.update(grown)  # last: no scorer or examinee field can set it
         self.sittings.append(row)
         return row
 
@@ -233,8 +320,10 @@ class EngineBinder:
             raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
         e.settings = {FROM_RECORD: True, **values}
         ixn = e.make_learner()
+        # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
+        ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in self._ids("train", generation):
-            row = e.runner(e.bind(ixn, pg.resolve(p), e.seed), None)
+            row = e.runner(e.bind(ixn, pg.resolve(p), e.seed), ledger)
             self.training.append(dict(row, generation=generation, problem=p))
         e.finish()
         self._ran = generation

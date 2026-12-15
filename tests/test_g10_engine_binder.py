@@ -58,7 +58,13 @@ def _binder(e, root, keep, exam, **kw):
     return gb.EngineBinder(e, root / "scores", "LOOP:t", TRAIN, keep, exam, cap, INITIAL, **kw)
 
 
-def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root):
+def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root, monkeypatch):
+    read = se.read_scores  # red (T6b P): neither the scorer's row nor the receipt can set the count
+
+    def forged(*a, **k):
+        return [dict(r, units_admitted=7, units_retired=7) for r in read(*a, **k)]
+
+    monkeypatch.setattr(se, "read_scores", forged)
     with _engine(root) as e:
         b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
         assert gb.recorded(e.home(0)) == INITIAL  # the initial values are the record's first rows
@@ -101,6 +107,11 @@ def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root)
     assert [d["kind"] for d in b.decisions] == ["keep", "aa"]
     rows = se.read_scores(root / "scores")
     assert len(rows) == 10 and not se.void_sittings(rows)
+    # T6b P: each sitting row carries the driver's count; 0 BY CONSTRUCTION (no grower in a sitting)
+    for r in b.sittings:
+        got = (r["units_admitted"], r["units_retired"], r["units_unmatched"])
+        assert got == (0, 0, 0) and all(type(x) is int for x in got)
+        assert r["units_admitted_basis"] == gb.BASIS_NOT_SHOWN
 
 
 def test_the_margin_decides_a_keep(root):
@@ -219,3 +230,157 @@ def test_train_ids_resolve_through_the_generator(root, monkeypatch):
         monkeypatch.setattr(e, "runner", lambda arm, _x: {"solved": True})
         b.begin(INITIAL, 0)
     assert seen == ["gen.sep4.v1.w0.i0"] and pg.is_generated(seen[0])
+
+
+# ---- T6b piece P (g10-t6b-in-sitting-growth-DESIGN-1215.md sec 4): units_admitted ----
+PID = "gen.cap4r.v1.w100.i1"
+
+
+def _lake(root):
+    from snn_data_lake.growth.learning_progress import GoalStore
+
+    copy = root / "copy"
+    copy.mkdir()
+    store = GoalStore(str(copy / gb.LAKE))
+    store.append_event({"kind": "problem", "problem_id": "old", "seq": 0, "op": "open"})
+    return copy, store
+
+
+def _birth(uid, pid=PID, **drop):
+    from snn_data_lake.growth.grower import TAUGHT_BIRTH_FIELDS
+
+    row = {"kind": "unit", "problem_id": pid, **{f: 0 for f in TAUGHT_BIRTH_FIELDS}}
+    row["unit_id"] = uid
+    return {k: v for k, v in row.items() if k not in drop}
+
+
+def _spend(units, pid=PID):
+    return {
+        "kind": "problem",
+        "problem_id": pid,
+        "seq": 1,
+        "op": "spend",
+        "units": units,
+        "evals": 1,
+    }
+
+
+def test_units_admitted_counts_paid_births_of_the_sitting_problem_only(root):
+    from snn_data_lake.growth.grower import PERCEPT_PROBLEM
+
+    copy, store = _lake(root)
+    store.append_event(_birth(0))  # before the baseline: not this sitting's
+    store.append_event(_spend(1))
+    base = gb.lake_baseline(copy)
+    assert gb.units_admitted(copy, PID, base) == {
+        "units_admitted": 0,
+        "units_unmatched": 0,
+        "units_retired": 0,
+        "units_admitted_basis": gb.BASIS_NOT_SHOWN,
+    }
+    for row in (
+        _birth(1),
+        _birth(2),
+        _birth(2),  # the same unit_id twice is one unit
+        _birth(3, pid="other"),  # another problem's birth
+        _birth(4, pid=PERCEPT_PROBLEM),
+        _birth(5, sign=None),  # lacks a birth field
+        _spend(2),
+        _spend(5, pid="other"),  # another problem's spend pays for nothing here
+        _spend(5, pid=PERCEPT_PROBLEM),
+        {"kind": "unit_retire", "problem_id": PID, "unit_id": 1},
+    ):
+        store.append_event(row)
+    assert gb.units_admitted(copy, PID, base) == {
+        "units_admitted": 2,
+        "units_unmatched": 0,
+        "units_retired": 1,  # recorded beside, never subtracted
+        "units_admitted_basis": gb.BASIS_NOT_SHOWN,
+    }
+    assert gb.units_admitted(copy, PERCEPT_PROBLEM, base)["units_admitted"] == 0
+
+
+def test_births_beyond_the_units_paid_are_unmatched(root):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    for row in (_birth(1), _birth(2), _birth(3), _spend(2)):
+        store.append_event(row)
+    got = gb.units_admitted(copy, PID, base)
+    assert (got["units_admitted"], got["units_unmatched"]) == (2, 1)
+
+
+@pytest.mark.parametrize("units", [-1, True, 1.0])
+def test_red_a_malformed_spend_row_refuses(root, units):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    store.append_event(_birth(1))
+    store.append_event(_spend(units))
+    with pytest.raises(gb.BinderRefused, match="malformed spend row"):
+        gb.units_admitted(copy, PID, base)
+
+
+def test_red_a_taught_refusal_not_rolled_back_voids_the_sitting(root):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    store.append_event({"kind": "taught_refusal", "problem_id": PID, "rolled_back": False})
+    with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+        gb.units_admitted(copy, PID, base)
+
+
+def test_red_a_planted_birth_with_no_spend_row_is_not_counted(root):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    store.append_event(_birth(9))
+    got = gb.units_admitted(copy, PID, base)
+    assert got["units_admitted"] == 0 and got["units_unmatched"] == 1
+
+
+def test_red_a_rewritten_or_missing_lake_refuses_and_is_never_zero(root):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    path = copy / gb.LAKE
+    data = bytearray(path.read_bytes())
+    data[-1] ^= 1
+    path.write_bytes(bytes(data))
+    with pytest.raises(gb.BinderRefused, match="pre-sitting lake changed"):
+        gb.units_admitted(copy, PID, base)
+    path.unlink()
+    with pytest.raises(gb.BinderRefused, match="unreadable"):
+        gb.units_admitted(copy, PID, base)
+    with pytest.raises(gb.BinderRefused, match="unreadable"):
+        gb.lake_baseline(copy)
+
+
+def test_red_a_dense_capacity_id_refuses_while_t6b_is_not_shown(root, monkeypatch):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: ["gen.cap4d.v1.w0.i0"], None)
+        with pytest.raises(gb.BinderRefused, match="waits on T6b"):
+            b._ids("keep", 0)
+        monkeypatch.setattr(gb, "T6B_SHOWN", True)
+        assert b._ids("keep", 0) == ["gen.cap4d.v1.w0.i0"]
+
+
+def test_begin_hands_a_taught_pose_the_grower_ledger(root, monkeypatch):
+    """T6b design sec 4: begin passed ledger=None, which _run_taught refuses for a TaughtPose."""
+    seen, mine = [], object()
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        monkeypatch.setattr(e, "_bind_arg", eg.TaughtPose(lambda *a: {}))
+        monkeypatch.setattr(e, "make_ledger", lambda g: mine)
+        monkeypatch.setattr(e, "bind", lambda ixn, problem, seed: problem.id)
+        monkeypatch.setattr(e, "runner", lambda arm, ledger: seen.append(ledger) or {})
+        b.begin(INITIAL, 0)
+    assert seen == [mine]
+
+
+def test_a_forked_generation_resolves_a_generated_train_id(root, monkeypatch):
+    """T6b design sec 4: fork_generation read tp.PROBLEMS[pid]: a generated id raised KeyError."""
+    seen = []
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        b.begin(INITIAL, 0)
+        monkeypatch.setattr(eg.CarriedLakeEngine, "runner", lambda self, arm, _x: {"solved": True})
+        monkeypatch.setattr(e, "_bind_arg", lambda ixn, problem, seed: seen.append(problem.id))
+        with e.exam_copy(0) as copy:
+            e.fork_generation(copy, None, [("gen.sep4.v1.w0.i0", SEED)])
+    assert seen == ["gen.sep4.v1.w0.i0"]
