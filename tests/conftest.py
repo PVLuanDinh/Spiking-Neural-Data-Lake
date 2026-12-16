@@ -125,6 +125,19 @@ def _hermetic_module_home(tmp_path_factory):
     mp.undo()
 
 
+@pytest.fixture
+def landing_growth_live(monkeypatch):
+    """ORACLE ROUTE R3 (A+B 2026-12-16): the percept engine ships main's path (PERCEPT_MAIN_PARITY
+    on, T5_COMMIT_LIVE off). Tests of the dormant rows themselves (T5 commit, per-refit seed, the
+    full_history rescue inside the commit, their restart folds) switch them back on here, so the
+    rows stay red-tested while dormant. Engines are built after this fixture runs (read at
+    construction)."""
+    from snn_data_lake.growth import neurogenesis_engine as ne
+
+    monkeypatch.setattr(ne, "PERCEPT_MAIN_PARITY", False)
+    monkeypatch.setattr(ne, "T5_COMMIT_LIVE", True)
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_home(tmp_path, monkeypatch):
     """Every test gets its own NORD_HOME. Re-applied per test, never once.

@@ -92,7 +92,8 @@ def test_a_planted_9505_stream_after_a_constant_unit_lists_its_blocks():
 # the design (growth-stop-eps-design-1205.md 9.5) guarantees the a1 == a3 identity only on exactly
 # balanced fits; the plan's "lists none" over-claimed that window. Re-pinned EXACTLY (one block, at
 # refit 0, one unit), never as "any number of blocks"; refits 1-9 still list none.
-def test_a_balanced_5_class_stream_lists_no_block():
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the landing's tie order, switched on
+def test_a_balanced_5_class_stream_lists_one_block_on_the_landing_row():
     cr = _driver()
     _, rows = cr.twin_replay(_pairs(_percepts("bal5")), **CFG)
     s = cr.summary(rows)
@@ -204,3 +205,15 @@ def test_every_driver_row_carries_the_code_sha(tmp_path, monkeypatch):
     assert sum("refit" in r for r in more) > 2 and sum("role" in r for r in more) == 2
     for r in rows + more:
         assert len(r["code_sha"]) == 40 and isinstance(r["code_dirty"], bool)
+
+
+def test_a_balanced_5_class_stream_lists_no_block():
+    """R3 DISPOSITION (2026-12-16, ORACLE-ROUTE-R3-1216.md sec 4): under production flags (main's
+    admission order) the balanced stream lists NO block again, as before bf9ca4581."""
+    cr = _driver()
+    _, rows = cr.twin_replay(_pairs(_percepts("bal5")), **CFG)
+    s = cr.summary(rows)
+    assert s["read"] == "READ" and s["refits_by_m"] == {5: len(rows)}
+    assert s["blocked_stops"] == 0 and s["blocks"] == []
+    # not vacuous: the eps stop fires on 9 of the 10 refits under production flags (cloud, R3)
+    assert sum(bool(r["eps_stop_absolute"]) for r in rows) == 9 and len(rows) == 10

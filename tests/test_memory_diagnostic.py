@@ -703,6 +703,13 @@ def cuts(tapped):
     return md.select_cuts(tapped[0], SHORT, b=B, registered=CUTS)[0]
 
 
+@pytest.fixture
+def cuts_live(tapped, landing_growth_live):
+    """R3 (ORACLE-ROUTE-R3-1216): `cuts` is selected under production's flags (main parity, T5
+    off). The landing row's reds read the cuts its own flags select, picked with them on."""
+    return md.select_cuts(tapped[0], SHORT, b=B, registered=CUTS)[0]
+
+
 def test_the_transport_arms_are_appended_and_the_scored_arms_do_not_move():
     assert md.SCORED_ARMS == tuple(ARMS)[:8]
     assert md.SCORED_ARMS == ("a", "f64", "d", "d0", "e1", "e1-0", "e2", "e2-0")
@@ -967,6 +974,11 @@ def test_the_buffer_digest_is_one_crc_per_event_and_off_by_default(tapped):
     assert "buffer" not in replay(stream, "a")
 
 
+# R3 DISPOSITION (2026-12-16, ORACLE-ROUTE-R3-1216.md sec 4; lens A): the "downstream keys miss
+# the 16a plant" premise is a refit_seed-world fact; under production flags (main parity) the
+# downstream keys catch it again (predictions, fallbacks, fingerprint, refits moved, cloud
+# 2026-12-16). The buffer digest's teeth are tested where they are needed: on the landing row.
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_mutant_without_the_buffer_digest_the_read_only_red_misses(tapped, monkeypatch):
     """A+B Q4 teeth: judged on the downstream keys alone (the pre-fix red), the 16a plant changes
     nothing on this fixture, so the check would say no."""
@@ -1307,9 +1319,24 @@ def test_the_causality_check_refuses_cuts_that_are_not_three_distinct_integers_i
         md.check_transport_causality(stream, SHORT, b=B, cuts=cuts)
 
 
-def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtures_cuts_stay_green(
+def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_under_production_flags(
+    tapped, cuts
+):
+    # R3 DISPOSITION (2026-12-16, ORACLE-ROUTE-R3-1216.md sec 4; lens A): under main parity the
+    # mutation at 47 reaches the final W again, as on main 697c0961b (main's form of this test)
+    stream, _ = tapped
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47), registered=True)
+    assert result["verdict"] and result["numbers"]["cuts"] == [24, 32, 47]
+    assert result["numbers"]["reached"] == [True, True, True]
+    red = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)["red"]
+    assert red["leaky_tap"] == [True] * 3 and red["leaky_activity"] == [True] * 3
+
+
+# R3: the landing row's form (refit_seed world, D-1 16a), kept for the "did not reach" refusal
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
+def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_on_the_landing_row(
     tapped,
-    cuts,
+    cuts_live,
 ):
     # D-1 record section 16a (dated 2026-12-05): since c2418a74 the mutation at 47 no longer moves
     # the final W on this fixture (it did while refits replayed one candidate stream; history, not a
@@ -1322,7 +1349,7 @@ def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtu
     assert len(result["red"]["leaky_activity"]) == 2
     with pytest.raises(ValueError, match="did not reach"):  # a registered cut must reach
         md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47), registered=True)
-    red = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)["red"]
+    red = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts_live, registered=True)["red"]
     assert red["leaky_tap"] == [True] * 3  # the leaky-tap red stays exercised at the fixture's cuts
     assert red["leaky_activity"] == [True] * 3
 
@@ -1370,14 +1397,18 @@ def test_r2_a_look_ahead_honest_tap_fails_the_honest_phi_condition(tapped, monke
     assert isinstance(result["numbers"]["predictions_kept"]["pool-act"], list)  # reported
 
 
+# R3 DISPOSITION (2026-12-16; lens A): SUB_FLIP was dev-calibrated in the refit_seed world; under
+# production flags the third selected cut (39) reads phi kept, so the red runs on the landing row
+# that calibrated it. Re-calibration on production flags is owed with the refit_seed row.
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_r2b_a_sub_flip_leak_moves_phi_but_no_argmax_and_only_phi_catches_it(
-    tapped, monkeypatch, cuts
+    tapped, monkeypatch, cuts_live
 ):
     """R2b (A+B Q3): a single-feature perturbation one event early, far below any argmax flip. The
     predictions-only condition misses it; the phi condition catches it."""
     stream, _ = tapped
     _shifted_taps(monkeypatch, _sub_flip)
-    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts_live)
     assert not result["verdict"]
     assert result["numbers"]["predictions_kept"]["pool-act"] == [True] * 3
     assert result["numbers"]["phi_kept"]["pool-act"] == [False] * 3

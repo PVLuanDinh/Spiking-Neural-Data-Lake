@@ -35,15 +35,17 @@ def selected(stream):
     return md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)
 
 
-def test_cut_40_is_refused_as_vacuous_and_stepped_down_to_38(selected):
+def test_cut_40_is_refused_as_vacuous_and_stepped_down_to_39(selected):
+    # R3 DISPOSITION (2026-12-16, ORACLE-ROUTE-R3-1216.md sec 4): under production flags (main
+    # parity) 40 is vacuous and 39 is admissible (cloud). The T4-off landing reading was 38 with 39
+    # vacuous too (2026-12-12 sweep); it moved with the refit seed, not with the instrument.
     cuts, log = selected
-    assert cuts == (24, 32, 38)
-    assert [(r["registered"], r["selected"]) for r in log] == [(24, 24), (32, 32), (40, 38)]
-    steps = {s["cut"]: s["why"] for s in log[2]["steps"]}
-    assert steps[40] == "vacuous" and steps[39] == "vacuous"
+    assert cuts == (24, 32, 39)
+    assert [(r["registered"], r["selected"]) for r in log] == [(24, 24), (32, 32), (40, 39)]
+    assert {s["cut"]: s["why"] for s in log[2]["steps"]} == {40: "vacuous"}
 
 
-def test_the_leaky_activity_mutant_bites_at_38(stream, selected):
+def test_the_leaky_activity_mutant_bites_at_the_selected_cut(stream, selected):
     cuts, _log = selected
     r = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)
     assert r["verdict"], r
@@ -57,9 +59,14 @@ def test_the_precondition_reads_the_honest_run_only(stream, monkeypatch):
     monkeypatch.setattr(md, "_leaky_activity_tap", lambda: contextlib.nullcontext())
     monkeypatch.setattr(md, "_leaky_tap", lambda: contextlib.nullcontext())
     # re-pinned 2026-12-15 linux/cloud, refit_seed (oracle fix row step 3): was (24, 32, 38)
-    assert md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)[0] == (24, 32, 40)
+    # R3 DISPOSITION (2026-12-16): production flags select (24, 32, 39), the same as with the leaks
+    # planted (the 2026-12-15 (24, 32, 40) was the refit_seed world)
+    assert md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)[0] == (24, 32, 39)
 
 
+# R3 DISPOSITION (2026-12-16): under production flags 44 reaches the final W (no step), so the
+# "did not reach" refusal is exercised on the landing row whose refit seeds make it fail to reach
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_a_precondition_refusal_is_inadmissible_and_steps_down(stream):
     """A: a cut whose mutation does not reach the final W (44 here) is inadmissible like a
     vacuous one; 44's block selects 43."""
