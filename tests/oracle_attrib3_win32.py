@@ -18,7 +18,10 @@ reuses attrib2's _setup / spy / _cell shape and adds:
                   is what main 697c0961b passes (`NGSNN(..., seed=self.seed)`, pre c2418a746);
   3. per-refit mechanism logging (spy only, nothing changes): units before / after the T5 commit,
      the commit's pruned / judged counts, the refit prune's count, the refusal cause, whether the
-     model was replaced, and per-seed totals.
+     model was replaced, and per-seed totals; and (2026-12-16, report only, never read by --read's
+     decision) per T5 commit group: n_post, the window size and categories, and per eligible unit
+     cost - base, hp_dropped (heldout_prune's drop, before retention / rescue), its top-responding
+     category on the slice, top_margin, top_rows_train / top_rows_val and top_in_val.
 
 Usage (Windows, from the landing lane; X is a worktree at the named sha, see the run list):
 
@@ -43,6 +46,7 @@ Rows append to --out (resumable per (head label, seed))."""
 import argparse
 import concurrent.futures as cf
 import json
+import math
 import os
 import statistics as st
 import subprocess
@@ -63,7 +67,15 @@ KNOCKOUTS = ("none", "t5off", "oldseed")
 TIE = 1e-6  # test_real_percept_stream.TIE_TOL: a float32 residue is a tie
 LOG = []  # (NGSNN seed, units after fit, crc32 of W) per fit, as attrib2
 MECH = []  # one dict per refit (the mechanism log)
-STATE = {"knockout": "none", "cur": None, "commit_runs": 0, "commit_stubbed": 0}
+STATE = {
+    "knockout": "none",
+    "cur": None,
+    "commit_runs": 0,
+    "commit_stubbed": 0,
+    "in_commit": False,
+    "hp": None,
+    "groups": [],
+}
 
 
 def _units(eng):
@@ -162,6 +174,79 @@ def _setup(checkout, knockout="none"):
     if hasattr(gr, "commit_percept"):
         commit = gr.commit_percept
 
+        from snn_data_lake.growth import candidate_lifecycle as lc
+        from snn_data_lake.growth.ng_snn import marginal_holdout
+
+        hp, su = lc.heldout_prune, lc.select_unearned
+
+        def su_spy(base, costs, tol=0.0):  # REPORT ONLY: reads base / costs, returns su's answer
+            out = su(base, costs, tol)
+            if STATE["hp"] is not None:
+                STATE["hp"].update(base=float(base), costs=[float(c) for c in costs], drop=out[0])
+            return out
+
+        def hp_spy(S, Y, y_list, solve_beta, tol=0.0, eligible=None, signs=None):
+            # REPORT ONLY (2026-12-16, data-mining thread's ask; lens A+B folds): per commit group
+            # that reaches heldout_prune, the slice, the window and, per eligible unit, cost - base,
+            # hp_dropped (heldout_prune's own drop, BEFORE the commit's retention / rescue), its
+            # top-responding category (mean rate over the WHOLE slice, train + window rows), the
+            # margin to the second category and that category's rows in train / window. Groups the
+            # commit skips first (n_post < MIN_VERDICT_SLICE, an unseen category) never reach here.
+            # Nothing is written back; a reporting error is logged, never raised
+            if not STATE["in_commit"]:
+                return hp(S, Y, y_list, solve_beta, tol, eligible=eligible, signs=signs)
+            STATE["hp"] = {}
+            try:
+                res = hp(S, Y, y_list, solve_beta, tol, eligible=eligible, signs=signs)
+            finally:
+                rec, STATE["hp"] = STATE["hp"], None
+            try:
+                STATE["groups"].append(_group(S, y_list, eligible, rec, res.tr_idx is not None))
+            except Exception as e:  # noqa: BLE001 -- report only: the commit must not change
+                STATE["groups"].append({"spy_error": repr(e)})
+            return res
+
+        def _fin(x):
+            return x if x is not None and math.isfinite(x) else None
+
+        def _group(S, y_list, eligible, rec, judged):
+            ys = [int(v) for v in y_list]
+            n = len(ys)
+            _, va = marginal_holdout(ys, max(8, int(0.2 * n)))  # heldout_prune's own window
+            va_set = set(va)
+            va_cats = {ys[i] for i in va}
+            cats = sorted(set(ys))
+            Sd = S.detach().cpu().double()
+            units = []
+            for j in eligible or ():
+                means = {c: float(Sd[[i for i in range(n) if ys[i] == c], j].mean()) for c in cats}
+                order = sorted(cats, key=lambda c: (-means[c], c))
+                top = order[0] if order else None
+                cost = rec["costs"][j] if judged and "costs" in rec else None
+                rows = [i for i in range(n) if ys[i] == top]
+                units.append(
+                    {
+                        "col": j,
+                        "cost_minus_base": _fin(None if cost is None else cost - rec["base"]),
+                        "hp_dropped": (j in set(rec.get("drop", ()))) if judged else None,
+                        "top_cat": top,
+                        "top_margin": means[order[0]] - means[order[1]] if len(order) > 1 else None,
+                        "top_rows_train": sum(1 for i in rows if i not in va_set),
+                        "top_rows_val": sum(1 for i in rows if i in va_set),
+                        "top_in_val": top in va_cats,
+                    }
+                )
+            return {
+                "n_post": n,
+                "n_val": len(va),
+                "val_cats": sorted(va_cats),
+                "slice_cats": cats,
+                "judged": judged,
+                "units": units,
+            }
+
+        lc.heldout_prune, lc.select_unearned = hp_spy, su_spy
+
         def c_patched(engine):
             cur = STATE["cur"] if STATE["cur"] is not None else {}
             n0 = _units(engine)
@@ -170,7 +255,11 @@ def _setup(checkout, knockout="none"):
                 cur["commit"] = {"ran": False}
                 return None
             STATE["commit_runs"] += 1
-            rep = commit(engine)
+            STATE["groups"], STATE["in_commit"] = [], True
+            try:
+                rep = commit(engine)
+            finally:
+                STATE["in_commit"] = False
             cur["commit"] = {
                 "ran": True,
                 "units_before": n0,
@@ -178,6 +267,11 @@ def _setup(checkout, knockout="none"):
                 "judged": 0 if rep is None else int(rep["judged"]),
                 "pruned": 0 if rep is None else int(rep["pruned"]),
                 "pending_due": len(getattr(engine, "_pending", ())),
+                "groups": STATE["groups"],  # report only (hp_spy)
+                # report-only cross-check: eligible units, judged groups == the pre-rescue judged
+                "groups_judged_units": sum(
+                    len(g.get("units", ())) for g in STATE["groups"] if g.get("judged")
+                ),
             }
             return rep
 

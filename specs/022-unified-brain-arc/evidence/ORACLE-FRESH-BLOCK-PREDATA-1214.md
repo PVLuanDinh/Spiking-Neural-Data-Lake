@@ -123,3 +123,17 @@ successors on the percept path (A+B choose).
   landing anchors and both knockouts hold all 16 seeds. Board claim: SEEDS.md line 175 (PC,
   2026-12-15T21:25:29Z). Knockouts reproduce pre-T5 / main's seed in `_l_cell`'s configuration only
   (persist=False, full_history=False). Driver sha256 after the folds: tests/oracle_attrib3_win32.py 17a897bb3d3e3d2502c695a994b935d51df781d15603d2661787639ef847698a.
+- 2026-12-16 ~00:25Z, BEFORE seed 1 (seeds 54100-54115 still unspent; the PC run had not started),
+  REPORT-ONLY addition to tests/oracle_attrib3_win32.py (lenses A + B: CONFIRM WITH CHANGES, folds
+  applied): while grower.commit_percept runs, a spy on candidate_lifecycle.heldout_prune /
+  select_unearned logs per commit group n_post, the window (heldout_prune's own marginal_holdout
+  window) and its categories, and per eligible unit cost - base, hp_dropped (before the commit's
+  retention / rescue), top-responding category on the slice (train + window rows), its margin and its
+  train / window rows; plus groups_judged_units as a cross-check. Hypothesis it reads (another
+  thread's, from code): on short post-birth slices a rare-category candidate is pruned as "no worse".
+  Groups the commit skips first never reach the spy; a reporting error is logged, never raised.
+  `--read` and the decision rule above are UNCHANGED (the new fields are under mech[].commit and are
+  not read). Cloud smoke: growth_fingerprint seed 9001 x 600 identical with and without the spy
+  (137897836); on knockouts none and oldseed, 30 commits each, groups_judged_units == judged on all,
+  0 spy errors. Re-check of the folds: A CONFIRM WITH CHANGES (docstring + this smoke line, applied),
+  B CONFIRM. Driver sha256 17a897bb3d3e... -> d0cb5177e19a4eabf9f961b37fcc3269f9ecfcdbf43b2da083f4e3d034cbedd7.
