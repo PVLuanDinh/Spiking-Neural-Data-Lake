@@ -69,3 +69,20 @@ growth-stop-eps-design-1205.md, the known "weak form" fault).
   direct NGSNN callers.
 - CAP1 DEAD (main 10, landing 0) is untouched by the stop (CAP arms run eps 0); an untested guess is that it follows
   main's arbitrary pick sometimes admitting a useless single unit.
+
+## Dated line 2026-12-16 ~01:15Z: lens B's correction (main's draw_and_score AND select_block)
+
+Lens B: `oldtie` restored select_block only, so it still ranked the landing's float64 score. Knockout
+`maintie` (drv.py) loads 697c0961b's candidate_lifecycle.py and restores BOTH draw_and_score and
+select_block verbatim. The numbers hold:
+
+| read | oldtie (select_block only) | maintie (both verbatim) |
+|---|---|---|
+| landing + tie + old seed vs main: oracle tied / units equal | 41 / 44 of 48 | 42 / 43 of 48 |
+| tie-break alone, engine seed: first-fit dunits (fewer / more) | -0.79 (22 / 6) | -0.75 (21 / 7) |
+| tie-break alone, refit_seed: first-fit dunits (fewer / more) | -0.62 (20 / 3) | -0.65 (20 / 3) |
+| seed alone (under main's tie-break): first-fit units | 4.29 vs 4.27 | 4.31 vs 4.23 (17 fewer / 12 more) |
+| maintie-oldseed minus oldtie-oldseed | | d -0.0014, first-fit units -0.04 (1 / 1 seeds differ) |
+
+Lens A's reading taken: stop_rule="a3" is not a FIXED claim; it needs its own red and a fresh
+pre-registered block, and the tie-order fix stays.
