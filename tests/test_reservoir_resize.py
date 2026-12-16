@@ -136,11 +136,12 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
         pytest.param(lambda r: r.update(joins=[]), id="joins-empty-written"),
         pytest.param(lambda r: r.update(joins=r["joins"][:-1]), id="join-dropped"),
         pytest.param(lambda r: r["joins"].reverse(), id="joins-reordered"),
-        # 2026-12-16 (G11 design (c), one-pass rebuild): one params check at the end, so the
-        # tampered params is the last row's (an earlier row's journaled params is not recomputed;
-        # disclosed in KernelLsmPool.rebuild_joins and RESTART-CHECKPOINT-ROW-1214)
         pytest.param(
-            lambda r: r["joins"][-1].update(params=r["joins"][-1]["params"] ^ 1), id="params"
+            lambda r: r["joins"][0].update(params=r["joins"][0]["params"] ^ 1), id="params"
+        ),
+        # 2026-12-16 (G11 design (c)): the one pass checks the first and the last row's params
+        pytest.param(
+            lambda r: r["joins"][-1].update(params=r["joins"][-1]["params"] ^ 1), id="params-last"
         ),
         pytest.param(lambda r: r["joins"][0].pop("params"), id="params-missing"),
         # reviewer fold 2026-12-15 (merge d6e4d3e57): PR 96's join-seed / join-sign reds, on the
@@ -275,6 +276,8 @@ def test_the_one_pass_rebuild_equals_the_row_by_row_replay(grow):
     for name in ("pre", "w", "signs", "w_in", "_model_ids"):
         assert np.array_equal(getattr(one, name), getattr(ref, name)), name
     assert one._joined == ref._joined and one._unit_ids == ref._unit_ids
+    assert one.fingerprint() == ref.fingerprint() and one.boundary == ref.boundary
+    assert one._kt.tick_index == ref._kt.tick_index
     assert _roundtrip(one.joins) == _roundtrip(ref.joins)
     assert one.structure_root() == ref.structure_root()
     assert one.plan_leave(257) == ref.plan_leave(257)
@@ -328,6 +331,52 @@ def _to_wrong_sign(pool):
     pool.pre[r, c] = 257
 
 
+def test_a_middle_rows_params_is_checked_only_by_the_audit_route():
+    """Disclosed gap (lens A fold, P8): the one pass checks the first and the last row's journaled
+    params; a middle row's is refused by the row-by-row audit route (one_pass=False)."""
+    from snn_data_lake.engine.brain import _replay_record_joins, make_reservoir
+
+    rows = _roundtrip(_grown(3, born=257).joins)
+    rows[1]["params"] ^= 1
+    with pytest.raises(ValueError, match="other params than its journaled fingerprint"):
+        _replay_record_joins(make_reservoir(0, 257), rows, one_pass=False)
+
+
+@pytest.mark.xfail(strict=True, reason="disclosed: the one pass does not recheck a middle row")
+def test_a_middle_rows_params_is_refused_in_one_pass():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    rows = _roundtrip(_grown(3, born=257).joins)
+    rows[1]["params"] ^= 1
+    with pytest.raises(ValueError, match="REFUSED"):
+        make_reservoir(0, 257).rebuild_joins(rows)
+
+
+def test_a_fractional_or_string_value_is_refused_not_coerced():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    for plant in (
+        lambda r: _first_cell(r)["retargeted"][0].__setitem__(
+            1, 0.5 + _first_cell(r)["retargeted"][0][1]
+        ),
+        lambda r: r[-1].update(params=str(r[-1]["params"])),
+        lambda r: r[0].update(matched=float(r[0]["matched"])),
+    ):
+        rows = _roundtrip(_grown(3, born=257).joins)
+        plant(rows)
+        with pytest.raises(ValueError, match="REFUSED"):
+            make_reservoir(0, 257).rebuild_joins(rows)
+
+
+def test_a_pool_not_at_rest_is_not_eligible():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    rows = _roundtrip(_grown(3, born=257).joins)
+    pool = make_reservoir(0, 257)
+    pool._s[0] = True
+    assert pool.rebuild_ineligible(rows) == "the pool is not at rest"
+
+
 def _first_cell(rows):
     return next(r for r in rows if r["retargeted"])
 
@@ -348,6 +397,7 @@ def _first_cell(rows):
         (lambda r: r[0]["encoder_row"].__setitem__(0, 9.0), "unit digest"),
         (lambda r: r[0].update(rows_touched=[0]), "rows_touched"),
         (lambda r: r[-1].update(params=r[-1]["params"] + 1), "other params"),
+        (lambda r: r[0].update(params=r[0]["params"] + 1), "first join row makes other params"),
         (lambda r: r.reverse(), "makes unit"),
         (lambda r: r[0].update(model="izh"), "LIF row"),
         (lambda r: r[0].update(schema="join.v1"), "v2 row"),

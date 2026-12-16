@@ -1931,10 +1931,12 @@ class KernelLsmPool(LsmPool):
           * `prior` must be the working table's sources of the retargeted entries;
           * `unit_crc` must be the digest of its sign/encoder row, the encoder row N_IN finite
             values (with an encoder), `rows_touched` (when journaled) the rows it changes;
-        then one compile, one start and ONE params check: the pool's params fingerprint must equal
-        the last row's journaled `params`. The intermediate rows' `params` (and `boundary`) are
-        not recomputed: they are the journal's values, carried into `self.joins` as the per-row
-        replay would write them when it accepts the row. Eligible: a freshly born, unlesioned,
+        then one compile, one start and the params checks: the pool's params fingerprint must equal
+        the last row's journaled `params`, and the first row's (one extra compile at n0 + 1; lens A
+        fold). The rows between keep their journaled `params` (and `boundary`) unchecked: they
+        are carried into `self.joins` as the per-row replay would write them when it accepts the
+        row (disclosed; the row-by-row route, brain._replay_record_joins(one_pass=False), checks
+        every row and is the audit). Values compared exactly, ints typed (lens B fold). Eligible: a freshly born, unlesioned,
         un-matched-scales pool with no autapse self-weights, every row a v2 LIF row (no other
         `model`); `eligible(rows)` says so, and brain._replay_record_joins replays the rest row by
         row. REFUSED by name, before any write: a pool or row that is not eligible, or any check
@@ -1952,7 +1954,7 @@ class KernelLsmPool(LsmPool):
         joined, unit_ids, applied = {}, {}, []
         for j, row in enumerate(rows):
             n = n0 + j
-            if int(row["n"]) != n:
+            if row["n"] != n or type(row["n"]) is not int:
                 raise ValueError(f"REFUSED: join row {j} makes unit {row['n']}, this pool's is {n}")
             sign = _dale(row["sign"])
             signs[n] = sign
@@ -1961,7 +1963,7 @@ class KernelLsmPool(LsmPool):
             if pre_row != list(row["pre_row"]) or w_row != list(row["w_row"]):
                 raise ValueError(f"REFUSED: join row {j}'s row N is not its seed's draw")
             m = count[sign]
-            if int(row["matched"]) != m:
+            if row["matched"] != m or type(row["matched"]) is not int:
                 raise ValueError(
                     f"REFUSED: join row {j}'s matched count {row['matched']} is not the pool's {m}"
                 )
@@ -1972,10 +1974,12 @@ class KernelLsmPool(LsmPool):
                 cells = _coin_cells(rng, np.sign(w[:n]) == sign, chance)
             else:
                 cells = []
-            if [[int(i), int(c)] for i, c in row["retargeted"]] != cells:
+            if row["retargeted"] != cells or any(
+                type(v) is not int for cell in row["retargeted"] for v in cell
+            ):
                 raise ValueError(f"REFUSED: join row {j}'s re-pointed entries are not its draw")
             prior = [int(pre[i, c]) for i, c in cells]
-            if [int(p) for p in row["prior"]] != prior:
+            if row["prior"] != prior or any(type(p) is not int for p in row["prior"]):
                 raise ValueError(f"REFUSED: join row {j}'s prior sources are not the pool's")
             encoder_row = row["encoder_row"]
             if int(row["unit_crc"]) != unit_crc(sign, encoder_row, row.get("model")):
@@ -1990,7 +1994,7 @@ class KernelLsmPool(LsmPool):
                     raise ValueError(f"REFUSED: join row {j}'s encoder row is not {N_IN} values")
                 enc.append(e)
             touched = sorted({i for i, _ in cells} | {n})
-            if "rows_touched" in row and [int(r) for r in row["rows_touched"]] != touched:
+            if "rows_touched" in row and row["rows_touched"] != touched:
                 raise ValueError(
                     f"REFUSED: join row {j}'s rows_touched are not the rows it changes"
                 )
@@ -2003,9 +2007,14 @@ class KernelLsmPool(LsmPool):
             if "unit_id" in row:
                 unit_ids[n] = row["unit_id"]
             applied.append(dict(row, n=n, sign=sign, rows_touched=touched))
+            if j == 0 and J > 1:  # lens A fold: the first row's params too (one compile at n0+1)
+                first = {"pre": pre[: n + 1].copy(), "w": w[: n + 1].copy()}
+                got = self.params_fingerprint(self._compile(first["pre"], first["w"]), first)
+                if row["params"] != got or type(row["params"]) is not int:
+                    raise ValueError("REFUSED: the first join row makes other params than its own")
         syn = self._compile(pre, w)  # staged: a refusal writes nothing
         staged = self.params_fingerprint(syn, {"pre": pre, "w": w})
-        if int(rows[-1]["params"]) != staged:
+        if rows[-1]["params"] != staged or type(rows[-1]["params"]) is not int:
             raise ValueError("REFUSED: the rebuilt pool makes other params than the last row's")
         lif = np.uint8(self._spec.registry_names.index("lif"))
         self.pre, self.w, self.n, self._signs = pre, w, n_end, signs
@@ -2031,6 +2040,10 @@ class KernelLsmPool(LsmPool):
         journaled params and the keys the check reads."""
         if self.n != self.n0 or self.joins or self.count or self._kt.tick_index or self._left:
             return "the pool is not freshly born"
+        if (
+            not self._at_rest()
+        ):  # lens B fold: one pass starts the state fresh, row by row carries it
+            return "the pool is not at rest"
         if self.lesion_record is not None or self._spec.scales == "matched":
             return "a lesioned or matched-scales pool"
         if self._self_w is not None or "lif" not in self._spec.registry_names:

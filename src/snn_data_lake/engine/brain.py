@@ -365,7 +365,7 @@ def reservoir_from_joins(seed, joins=(), *, pool_tag):
     return pool
 
 
-def _replay_record_joins(pool, rows):
+def _replay_record_joins(pool, rows, *, one_pass=True):
     """PR 79 (P4b): a record's join rows replayed in order through the pool's one apply path (full
     apply, so each row is appended to `pool.joins` again). Each row must be its own join seed's
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
@@ -377,7 +377,9 @@ def _replay_record_joins(pool, rows):
     eligible (KernelLsmPool.rebuild_ineligible: a freshly born LIF pool, v2 LIF rows), the rows are
     checked against their seeds and written in one pass with one compile and one params check at
     the end (KernelLsmPool.rebuild_joins), instead of one apply_join per row; every other pool or
-    row set replays row by row as below. The route taken is appended to the pool's batch_log."""
+    row set replays row by row as below. The route taken is appended to the pool's batch_log.
+    `one_pass=False` is the audit route (lens A fold): row by row always, so every row's journaled
+    params is checked by apply_join (the one pass checks the first and the last row's only)."""
     from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
 
     for row in rows:
@@ -388,7 +390,7 @@ def _replay_record_joins(pool, rows):
                 f"REFUSED: a reservoir record's join row has schema {row.get('schema')!r}, not "
                 f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
             )
-    reason = pool.rebuild_ineligible(rows)
+    reason = pool.rebuild_ineligible(rows) if one_pass else "the audit route"
     if not reason:
         try:
             pool.rebuild_joins(rows)

@@ -24,9 +24,30 @@ That check is staged, so a refused rebuild writes nothing.
 `install_grown`, the parked `grown` form, is retired. Its unit-label debt row moves to `rebuild_joins`
 (owner T117a), and the `grown` record is still refused by name.
 
-**Not checked (disclosed):** an earlier row's journaled `params` and `boundary` are not recomputed. Only the
-last row's `params` is checked. Those journaled values are carried into `pool.joins` as the per-row
-replay would write them if it accepted the row. The `params` red now tampers with the last row.
+**Not checked (disclosed):** the journaled `params` and `boundary` of the rows between the first and the
+last are not recomputed. Lens A's fold added a check on the first row's `params`, at the cost of one extra
+compile at size n0 + 1, so the original record-tamper red on `joins[0]` stands. A separate red now covers
+`joins[-1]`.
+
+A tampered `params` on a middle row is accepted and carried into `pool.joins`. Two tests pin this:
+
+- `test_a_middle_rows_params_is_checked_only_by_the_audit_route` shows the row-by-row audit route,
+  `brain._replay_record_joins(..., one_pass=False)`, refusing it.
+- A strict xfail names the gap on the one-pass route.
+
+Values are compared exactly and ints are type-checked (lens B fold).
+
+**Debt: two routes.** The row-by-row replay remains the route for a pool or rows that the one pass cannot
+take: autapse, matched-scales, non-LIF, or not at rest. Both routes exist until autapse rows can be rebuilt
+in one pass.
+
+**Note:** after a one-pass restore, `batch_log` ends with a "row by row / not at rest" entry. It comes from
+`replay_structure(later=[])` in `restore_reservoir`, which predates this build. Read the "one pass" entry,
+not `batch_log[-1]`.
+
+Reviews: lenses A and B both returned CONFIRM WITH CHANGES on 50a4fd9d3, and all of their changes are
+folded. Lens A tried 8 mutants against the tests and all 8 were caught. Lens B probed every state array
+and found the one-pass pool equal to the row-by-row pool.
 
 Measured on the cloud box (4 cores), J = 20, one pass against row by row, same params:
 
@@ -35,6 +56,8 @@ Measured on the cloud box (4 cores), J = 20, one pass against row by row, same p
 | 2,048 | 0.012 s vs 0.120 s | 0.049 s vs 0.199 s |
 | 8,192 | 0.057 s vs 0.509 s | 0.195 s vs 0.791 s |
 | 32,768 | 0.315 s vs 2.129 s | 0.906 s vs 3.317 s |
+
+These times are for 50a4fd9d3. The fold adds the first row's compile and an at-rest copy of the pool. Re-measured while the precheck loaded the box, n = 32,768 took 0.79 s one-pass against 3.38 s row-by-row with the coin off, and 1.04 s against 2.87 s with the coin on.
 
 A coin-off row now costs O(k), so a restart costs about one compile, O(n k), plus J k. A coin-on row still
 pays its coin walk, O(n k). The live caller draws with the coin off (C+D 2026-12-11), so live joins take the
