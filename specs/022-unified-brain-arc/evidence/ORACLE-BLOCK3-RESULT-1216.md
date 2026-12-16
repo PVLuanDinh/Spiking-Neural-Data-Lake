@@ -52,3 +52,17 @@ row, red and block), nor about the landing's other rows, Linux, or a live brain.
    2027-03-31; attrib3 report-only rows for 3f3bacb35 / f83b6e397 crashed.
 5. Section 7 (1212): a comment-only dated amendment at tests/test_real_percept_stream.py's win32
    floors; the floors are kept as a guard, not deleted, and no longer carry the claim.
+
+## Dated 2026-12-16 ~16:10Z: selected battery landing-batch-r3-1216 (577f7cb1b) RED, 4 tests (A+B)
+
+1. full_history rung_c: win32 calls [True, False] (the known cross-platform finding, a1d2f9ee8) ->
+   strict xfail on win32 only; rung c still exercised on linux; win32 fixture owed with the row.
+2. incremental_compile dict-order walk: win32 backslash paths -> `.as_posix()` (test bug).
+3. memory_diagnostic rb6 grower pins: win32 reads e1 0.5551 / e1-0 0.5519 = main 697c0961b's own
+   pins -> re-pinned back to main's (history margin +0.0032 again; linux reads e1-0 0.5498 on main
+   and R3 alike, a known linux red).
+4. real_percept_stream win32 T4-off floors: 1212 section 7 completed. The per-seed floors are
+   REPLACED by this block's bound and DEAD count and the test is DELETED (not re-pinned lower, not
+   skipped): they held the landing's per-seed values, which main's own path falls below on some
+   seeds. The all-platform guard left is L-R1's mean < -0.1 fail. This supersedes disclosure 5's
+   "floors kept as a guard".

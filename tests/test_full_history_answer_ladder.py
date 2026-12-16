@@ -12,6 +12,7 @@ service when the refit itself starts; the commit's own change is measured apart.
 
 import hashlib
 import random
+import sys
 
 import pytest
 import torch
@@ -424,6 +425,14 @@ def _model_bytes(m):
     return b"".join(t.detach().cpu().numpy().tobytes() for t in (m.W, m.b, m.beta))
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    strict=True,
+    reason="CROSS-PLATFORM FINDING (2026-12-15, a1d2f9ee8; again landing-batch-r3-1216): "
+    "the natural fixture (engine seed 5, fourth refit) has no rung c on win32 (rung b keeps "
+    "every archived answer: calls [True, False]); rung c is exercised on linux. A win32 "
+    "fixture is owed with the full_history row",
+)
 @pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_rung_c_refuses_and_writes_nothing(tmp_path, monkeypatch):
     """Natural fixture (measured 2026-12-15, decision 2 as narrowed): engine seed 5 on the R-MONO
