@@ -167,9 +167,9 @@ def _def_source(text, name):
 
 
 #: grown_out_deposit's body on this lineage is the grown cascade's cascade-aware form (05536455,
-#: the PR 45 merge: one latencies() call keyed by unit_id, 6170ff99), which BUILD_BEFORE's lineage
-#: (PR 44) did not carry; the landing batch (PR 89) composes both. The feed-path build still may
-#: not touch it.
+#: PR 23's merge into the PR 45 grown cascade branch: one latencies() call keyed by unit_id,
+#: 6170ff99), which BUILD_BEFORE's lineage (PR 44) did not carry; the landing batch (PR 89)
+#: composes both. The feed-path build still may not touch it.
 CASCADE_DEPOSIT = "05536455"
 
 

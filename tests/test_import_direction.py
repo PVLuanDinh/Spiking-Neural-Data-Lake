@@ -195,7 +195,8 @@ def test_package_root_import_pins_the_package_itself(tmp_path):
 
 def test_statistic_home_imports_no_instruments_module():
     """GAP7 commit 2: infra/paired_statistic, the statistic's new home, imports NO instruments
-    module, and growth/feed_readout (its former engine-side importer) holds no such import either.
+    module, and growth/feed_readout (its former engine-side importer) holds no paired_contrast
+    import; its one instruments pair is the disclosed PD_POOL_CONFIG read (retires with commit 8).
 
     RED on base: the pair ("growth.feed_readout", "instruments.paired_contrast") is on the tree
     (module top), so the scanner finds it and this fails -- the move is exactly what removes it.
