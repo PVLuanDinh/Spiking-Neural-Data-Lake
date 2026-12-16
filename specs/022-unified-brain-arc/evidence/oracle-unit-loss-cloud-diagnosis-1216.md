@@ -1,5 +1,10 @@
 # PR 89 oracle loss: what costs the unit (cloud diagnosis, 2026-12-16)
 
+> **SUPERSEDED IN PART (dated line ~03:05Z, last section).** Every run above that line was off the real
+> data path (`unified` false). On the real path (the PC's encoder files) the tie-order fix carries
+> little of the loss and T5 carries most of it; the "Answer" and "Mechanism" sections below describe
+> the off-path stream only. Read the last section first.
+
 Thread "Find the seed-change cause of the batch's drop". DIAGNOSIS ONLY, cloud (Linux, Python 3.15t,
 off the real packs, `unified` false), T4 forced off, already-exposed seeds 54000-54047, ORACLE_PREVCAT
 cell via the trees' own `_l_cell` (driver drv.py reuses tests/oracle_attrib3_win32.py's spy). No new
@@ -106,3 +111,40 @@ first fit on about 20-28 of 48 seeds. At the landing head, restoring main's tie-
 seeds off main with T5 still on, which is T5's share here. The two readings ADD, they are not the same
 range. Not reproduced here: the bisect thread's 21 fewer / 9 more at e0478c561 (my parent-vs-commit
 pair has 37-41 of 48 tied); its baseline or arm may differ.
+
+## Dated line 2026-12-16 ~03:05Z: REAL DATA PATH re-run (supersedes the answer above for the oracle block)
+
+Method finding from the prune-step thread (PR 114): every earlier row here was `unified` false. Re-run
+with the PC's `models/eprop_nmnist.pt` + `eprop_shd.pt` copied read-only (packs' sha match the trees);
+all 48 rows `unified` true on every arm. Landing reproduces the PC block (d -0.0226, LB -0.0384,
+25/7/16; PC -0.020, LB -0.0382). Rows real-rows-1216.jsonl, table READ-real.txt.
+
+| arm (vs main 697c0961b, n 48) | d | LB | units vs main | commit pruned / prune per seed |
+|---|---|---|---|---|
+| landing f0ea04b74 | -0.0226 | -0.0384 | -0.73 (24-/7+) | 8.4 / 18.1 |
+| T5 off | -0.0093 | -0.0240 | +0.02 | 0 / 21.4 |
+| main tie-break (maintie) | -0.0208 | -0.0383 | -0.73 | 10.1 / 21.4 |
+| old seed | -0.0201 | -0.0334 | -0.82 | 7.0 / 16.4 |
+| maintie + old seed | -0.0112 | -0.0262 | -0.56 (first fit = main on 48/48) | 10.7 / 19.6 |
+| maintie + T5 off | -0.0126 | -0.0299 | +0.91 | 0 / 23.3 |
+| a3 stop | +0.0009 | -0.0100 | +1.31 (5.90 vs 4.58) | 20.5 / 40.2 |
+
+Revised reading (real path):
+- T5's commit carries the unit loss: T5 off returns units to main's (+0.02) and d from -0.0226 to
+  -0.0093 (about 59 %, as PR 114 found). With main's first fit restored (maintie + old seed) units are
+  still -0.56 and the commit prunes ~11 per seed: the shortfall is T5, not the first fit.
+- The tie-order fix alone moves almost nothing on the engine's refit_seed (landing - maintie: d -0.0019,
+  units +0.00). On the old seed it moves the first fit (-0.73 units, 22-/2+) but only d -0.0082
+  (LB -0.022) and -0.22 final units, because on real data later refits keep growing and pruning (about
+  20 prunes per seed) and wash most of the first fit out. My off-path claim that it causes the loss
+  does NOT hold on the real path; it is at most a small share.
+- The ~0.009 left after T5 off is not explained by the tie-break (maintie + T5 off reads -0.0126, no
+  better than T5 off alone): within noise of the block's se (~0.009).
+- a3 on real data: oracle at parity with main (+0.0009, LB -0.010), units 5.90 vs 4.58, and it about
+  doubles the churn (commit prunes 20.5 and refit prunes 40.2 per seed vs landing's 8.4 / 18.1). More
+  units is a3's designed direction (it keeps growing while the residual's centred share is large; the
+  held-out patience stop and the prunes still bound it), but 5.9 units are not a target and the doubled
+  churn is unmeasured cost. With PR 114's numbers (a3 + T5 off +0.0074) it is a candidate second step
+  after T5, not the fix; lens A's reading stands (own red, fresh pre-registered block).
+- The red in PR 113 (test_oracle_unit_loss_stop_red) still shows the absolute stop's weak-form fault on
+  a synthetic one-hot chain, but it is NOT the oracle block's cause and should not be credited as such.
