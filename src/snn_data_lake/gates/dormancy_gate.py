@@ -203,6 +203,12 @@ EXEMPT = {
         "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
         "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
     ),
+    "g9_arms": (
+        "permanent",
+        "G9 re-cut arms (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A0, A7, A10 and A10's transparency twin teach on the "
+        "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "

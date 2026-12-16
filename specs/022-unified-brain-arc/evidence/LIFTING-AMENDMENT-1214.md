@@ -381,3 +381,37 @@ through `learning_off` as held-out, and a clean read leaves `state_mark` unchang
 Declined: D5 (`self.return_port = None` in the reader's constructor): it widens the conflict with PR 31, whose version
 is kept at that landing. Noted (D): a scratch home must not cross branches, since every edit to `posed_problem.py`
 changes its source receipt.
+
+## Arms built, 2026-12-16 (branch `claude/project-thread-c0iryu`, stacked on PR 89's head bf01e2b4; UNCERTIFIED, pre-data)
+
+Stacked on the held batch because the real posed loop (`Grower.pose_taught`, `Grower.run`, the bound
+`CanonicalGrowthAdapter` passing `require_ready`) exists only there; on `main` the adapter still refuses
+`G9_A_UNREADY`. No seed is read; nothing here is a counted run.
+
+`src/snn_data_lake/instruments/g9_arms.py`, tests `tests/test_g9_arms.py`. `G9Arm(arm_id, pose=, sleep_ticks=)`
+supplies `run_row`'s `arm.teach` and `arm.sleep`:
+- **teach**: `brain.grower.pose_taught(...)` then `brain.grower.run(pid)` (solved, or paused at its budget). The
+  pose values (factory, schedule, projections, unit arm, k, admission, loop options) are the pre-registration's
+  (section 6 item 4) and come in as `pose(brain, problem)`; none is picked in code.
+- **sleep**: `sleep_ticks` real `Brain.tick` calls at phase 0.75 then one at 0.25 (`engine.brain._force`), after
+  one settling wake tick if the brain is asleep, so every sleep is entered. `sleep_ticks` (S) is the
+  pre-registration's. The posed actors are not touched by a sleep tick today (`consolidate_posed` is dormant).
+- **Built**: A0 (the engine as built; no transport-form switch exists on the posed path, so A0c/A0a stay
+  item 14a's), A7 (A0 posed with `unit_arm="SINGLE"`; built, NOT READ under R1.20), A10 (`gate_from(brain, False)`,
+  reused) and A10T (A10's transparency twin: the same harness passing the clock's own gate through).
+- **Reds**: A10 sleeping refuses `G9_A10_SLEPT`; A0/A10T entering no sleep refuses `G9_SLEEP_DID_NOT_RUN`
+  (positive control); A7 posed with a batch other than 1 refuses `G9_A7_NOT_SINGLE`, and a reference pose
+  already single refuses `G9_A7_SAME_AS_A0`. Every other plan arm (A0c, A0a, A1, A2, A3c, A3a, A4, A5, A6,
+  A8-imp, A8-rand, A9, A0-shuf, A11, O3 shams) refuses `G9_ARM_UNBUILT` naming what it lacks.
+- **Seed**: `run_row` now also accepts 9900, G3's fixture seed (already spent by G3 C16's build check, so never a
+  G9 campaign seed): the canonical adapter refuses seeds outside 9000-9999, so seed 0 cannot host a real arm.
+
+Findings for the pre-registration (not ruled here):
+1. A7 at batch 1 makes up to 52 attempts per budget, each teaching one schedule epoch, so its pose needs a
+   longer schedule than A0's (A0 at batch 9: about 6). Equal compute across A0 and A7 is section 2's budget B,
+   still owed; until B is registered no arm idles to B.
+2. A second problem in one order refuses on G3's unset BETA (`BETA is unset until the dated pre-data amendment
+   enters G3's value`), and the canonical adapter accepts only ii.xor and ii.twin. So E-RET over a registered
+   order of two or more problems waits on G3's beta amendment.
+3. Decision 2's trial-on-copy guard (section 7 (a)) is on only when the pose passes `held=` for the earlier
+   problems; the arms pass the pose through and choose nothing.

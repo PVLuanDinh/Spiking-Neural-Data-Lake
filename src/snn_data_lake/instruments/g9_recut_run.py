@@ -18,12 +18,13 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
   * `run_row`, the E-RET procedure (plan row G9's retention note): the registered problems are taught
     to one scratch brain in the registered order, each followed by the arm's sleep and the brain's
     save; after the last one a FRESH PROCESS answers the FIRST problem with learning OFF, no regrowth
-    and no new teaching. The arm (how a problem is taught, how it sleeps) is the caller's: G9's arms
-    are not built (prereg section 6 item 1), so no arm ships here.
+    and no new teaching. The arm (how a problem is taught, how it sleeps) is the caller's; the built
+    arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
-Seeds: no seed is read before the campaign pre-registration carries it (the retention note). The only
-seed this driver accepts is make_brain's nondeciding fixture default, 0; the freeze adds its blocks
-by a dated line, never here by hand.
+Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
+driver accepts two nondeciding fixture seeds (`SEEDS`): make_brain's default 0 and G3's spent fixture
+9900 (the real arms need a seed in G3's block); the freeze adds its blocks by a dated line, never here
+by hand.
 
 Bare invocation is the self-check: a born pool passes the width row, the same pool after one real join
 refuses by name, a planted size or params mismatch and a planted restore note are VOID, a planted
@@ -39,7 +40,12 @@ import subprocess
 import sys
 
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
-SEEDS = {0: "make_brain's nondeciding fixture default; no campaign seed before the freeze"}
+SEEDS = {
+    0: "make_brain's nondeciding fixture default; no campaign seed before the freeze",
+    9900: "G3's nondeciding fixture seed (test_one_grower_t6b, test_g9_growth_adapter), already "
+    "spent by G3 C16's build check: the real arms (instruments/g9_arms) pose on the canonical "
+    "adapter, which refuses seeds outside G3's block 9000-9999",
+}
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
 
