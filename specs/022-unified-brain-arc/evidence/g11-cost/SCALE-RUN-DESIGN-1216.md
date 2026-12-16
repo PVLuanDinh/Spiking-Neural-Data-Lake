@@ -138,7 +138,7 @@ labelled EXTRAPOLATION. New findings: NF_STRUCT miss (by kind), MACHINE_LIMIT (c
 |---|---|---|---|---|
 | R1 | the saved record's `grown` key removed (through `load_state`/`save_state`) before the next process | NF_STRUCT miss REFUSED (the `params_crc` binding refuses; fresh 256 pool) | untouched | pass |
 | R2 | one value in the saved `grown` structure changed: `grown.w[0]` where the record carries `w` (main), else `grown.joins[0].seed` | NF_STRUCT miss REFUSED (main: `install_grown`'s seed-draw check) | untouched | pass |
-| R3 | the next process runs one `brain.tick()` before its continuation read | CONTINUATION_DIFFERS | no extra tick | pass |
+| R3 | the next process runs `brain.tick()` until one wake percept has driven the restored pool (the clock may open asleep), then its continuation read | CONTINUATION_DIFFERS | no extra tick | pass |
 | R4 | a per-tick op that sums all n units (stub) through fit/findings | DENSE | sums the 64 active | not flagged |
 | R5 | a size whose build raises MemoryError (stub) | MACHINE_LIMIT, run goes on | builds | no finding |
 | R6 | `NORD_HOME` unset, or `SNDL_LIVE_HOME_GUARD` unset | driver refuses before any brain | scratch + guard | runs |

@@ -527,6 +527,7 @@ CORE = [
     "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
+    "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
     "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
