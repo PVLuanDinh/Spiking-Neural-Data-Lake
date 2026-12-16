@@ -86,3 +86,23 @@ select_block verbatim. The numbers hold:
 
 Lens A's reading taken: stop_rule="a3" is not a FIXED claim; it needs its own red and a fresh
 pre-registered block, and the tie-order fix stays.
+
+## Dated line 2026-12-16 ~01:55Z: reconciling with the bisect thread (T5 at e0478c561)
+
+History: bf9ca458 (tie-order fix, 2026-12-06 10:18Z) comes AFTER e0478c561 (T5, 2026-12-05 03:21Z)
+and is NOT in e0478c561's parent 2969b1c7 (nor in c2418a746's parent). So they are separate commit
+ranges; at e0478c561 the old float32 `score + 1e12` ranking is still in force.
+
+Cloud, 54000-54047, same driver (`batch0` = `_batch_cursor` pinned 0, one candidate stream as main):
+
+| pair | d | worse/better/tied | final units fewer/more | first-fit units |
+|---|---|---|---|---|
+| e0478c561 - 2969b1c7 (as is) | -0.008 (se 0.010) | 7/4/37 | 4/1 | identical on all 48 |
+| e0478c561 - 2969b1c7 (batch0) | -0.017 (se 0.008) | 7/0/41 | 6/0 | identical on all 48 |
+
+Reading: T5 is a real, separate, smaller cost. It never changes the first fit; it removes a unit on 4-6
+of 48 seeds through commit prunes (commit_pruned 0.38-0.44 per seed). The tie-order fix changes the
+first fit on about 20-28 of 48 seeds. At the landing head, restoring main's tie-break and seed left 6-7
+seeds off main with T5 still on, which is T5's share here. The two readings ADD, they are not the same
+range. Not reproduced here: the bisect thread's 21 fewer / 9 more at e0478c561 (my parent-vs-commit
+pair has 37-41 of 48 tied); its baseline or arm may differ.
