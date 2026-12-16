@@ -139,6 +139,15 @@ def _sweep(monkeypatch):
 #: refit is refused on win32 (linux refuses 5), and 12 abstentions move to a wrong answer there
 #: (0 on linux); see test_rung_c_refuses_and_writes_nothing.
 SWEEP_PINS = {
+    # carried 2026-12-16 to the build key 9928c813e5e4 (ORACLE ROUTE R3): the sweep runs the
+    # landing row (landing_growth_live), where the build key reads the 23899e6d3eb6 values (the
+    # d1893bdd1 re-key capture on landing flags equalled them: flag-off shas and goldens).
+    "win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2": {
+        "REFUSED": {},
+        "CORRECTED": 39,
+        "WRONG_TO_WRONG": 0,
+        "ABSTAIN_TO_WRONG": 12,
+    },
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
         "REFUSED": {5: 3, 8: 2},
         "CORRECTED": 39,  # wrong or abstaining -> correct
@@ -176,6 +185,7 @@ def _sweep_red(out):
     return red
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_r_no_archived_answer_changes_seed_sweep(monkeypatch):
     """Decision 2 as narrowed (A+B 2026-12-15): 0 correct archived answers changed, at refits and
     at T5 commits; wrong answers may be corrected (pinned) or move to another wrong one (logged)."""
@@ -200,12 +210,14 @@ def _mutant_mask(monkeypatch, mask):
     return _sweep_red({s: _sweep_one(s, monkeypatch) for s in range(1, 21)})
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_without_the_mask_fails_the_sweep(monkeypatch):
     """Every archived answer judged (the rule before the narrowing): growth stops, pins go red."""
     red = _mutant_mask(monkeypatch, lambda a, y: torch.ones_like(a, dtype=torch.bool))
     assert red, red
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_masking_the_wrong_answers_fails_the_sweep(monkeypatch):
     red = _mutant_mask(monkeypatch, lambda a, y: a != y)
     assert "a correct archived answer changed at a refit" in red, red
@@ -219,11 +231,13 @@ def _first_flip(monkeypatch):
     return None
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_check_disabled_fails_the_sweep(monkeypatch):
     monkeypatch.setattr(NE, "_answer_flips", lambda self, *a, **k: False)
     assert _first_flip(monkeypatch) is not None
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_planted_mutant_old_beta_judging_fails_the_sweep(monkeypatch):
     """The defect as found: the candidate judged under the OLD beta (prev's rows, new rows zero),
     not under the beta the full-history solve installs. Before the narrowing it let archived
@@ -352,6 +366,16 @@ def test_correct_to_abstain_is_refused():
 #: its own test id's failure.
 FLAG_OFF_CASES = [(1, False), (1, True), (2, False), (2, True), (3, False), (3, True)]
 FLAG_OFF_PINS = {
+    # re-pinned 2026-12-16 win32 build key 9928c813e5e4 on bf01e2b4f (ORACLE ROUTE R3; the
+    # flag-off path is production's, so all six move): tests/capture_win32_pins_1215.py, both lanes.
+    "win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2": {
+        (1, False): "1c8eb5cfe4f222ece42cbc5ca8cc804982eeaab408fcfe481bb690301e4d664e",
+        (1, True): "aa17b4fa9993864a90236f7f998fc94100a7435c59ad2e1a58a81c1806fe374f",
+        (2, False): "e8251bfb0ebc003144ea9de7696b77d51aa0d753b85d4697f1c3cd4b4265c1b7",
+        (2, True): "b8fd5cb5902e258270c815e0cb5faca5b9958c6ac8374d4a97691b1bdbf6f4ed",
+        (3, False): "2ddd7adf9022c75e1dcb26bd66b299ebce7c6b659f764f2f53059a8193002381",
+        (3, True): "b8faff894ce561499f6904e13449c3c93cd772675c3c354c18e1bfd900d90789",
+    },
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
         (1, False): "9d0f045995373f24eeb601d9ebe9ece533f6b08942a96c41f3a7375a60e5c0db",
         (1, True): "d26208059b76680a13c3c464e8da014eb8b9e61eb4554e32ca448adcb1f63d3c",
