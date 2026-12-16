@@ -165,6 +165,9 @@ Nothing by itself (G11 is an instrument). Never writes the live lake; never touc
 
 - **Cloud DEV (direction only):** 2,560, 1e4, 1e5 (3e5 if it fits), seed 0.
 - **PC counted run:** all five sizes; one brain seed claimed through the coordinator first. Report-only like T142.
+  *Dated 2026-12-16 05:01:29Z:* brain seed **960001** claimed by the PC keeper (SEEDS.md line 179, "G11 scale run
+  (PR 118, c73bf2029)", board sha256 af8851760a40...d076). The run is armed at driver tree c73bf2029 (lane g11-1216),
+  scratch NORD_HOME, guard on, `--parent` on D:. This line is doc-only; the driver measured is c73bf2029's.
 - **Sample size (P1), inherited from PREREG-G11-DRAFT:** a cost measurement of a deterministic build at fixed
   sizes, not an effect between arms: no looks, spending, futility or cap. One seed, one platform; a claim owes more.
 
