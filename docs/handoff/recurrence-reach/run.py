@@ -18,8 +18,17 @@ from pathlib import Path
 import numpy as np
 
 PROBLEM_IDS = (
-    "ii.xor", "ii.twin", "aii", "c1d", "ac1d",
-    "i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S",
+    "ii.xor",
+    "ii.twin",
+    "aii",
+    "c1d",
+    "ac1d",
+    "i.S0C0",
+    "i.S1C0",
+    "i.S0C1",
+    "i.S1C1",
+    "U",
+    "U_S",
 )
 ARMS = ("NEG", "ZERO", "ENC0")
 T_INS = (2, 4, 8)
@@ -47,7 +56,9 @@ def arm_pool(base, arm, *, scale=1.0, t_in=None):
         p.w = p.w * scale
     if arm in ("NEG", "ZERO") or scale != 1.0:
         if p._self_w is not None:  # an autapse is a recurrent weight too
-            p._self_w = -p._self_w if arm == "NEG" else p._self_w * (0.0 if arm == "ZERO" else scale)
+            p._self_w = (
+                -p._self_w if arm == "NEG" else p._self_w * (0.0 if arm == "ZERO" else scale)
+            )
         _recompile(p)
     if t_in is not None:
         p.t_in = int(t_in)
@@ -110,24 +121,39 @@ def bind(brain, problem):
         site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
     )
     rows, ticket = admission(
-        units, problem.id, 0, resolve_problem=lambda p: p == problem.id,
+        units,
+        problem.id,
+        0,
+        resolve_problem=lambda p: p == problem.id,
         known_unit=ledger.known_unit,
     )
     ledger.record_units(units, rows, problem.id, 0)
     ledger.record_spend(problem.id, n, 3)
     ticket.consume(rows)
     factory = {
-        "problem_id": problem.id, "labels": list(labels), "seed": 0, "arm": "RSTDP_BRAIN",
-        "population_origin": "born", "units": unit_rows(units),
-        "birth_rows": [r for k, r in ledger.birth_records().items()
-                       if k in {u.unit_id for u in units}],
+        "problem_id": problem.id,
+        "labels": list(labels),
+        "seed": 0,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": unit_rows(units),
+        "birth_rows": [
+            r for k, r in ledger.birth_records().items() if k in {u.unit_id for u in units}
+        ],
         "w_feed": [[0.0] * n for _ in range(256)],
         "t_post_g": float(max(u.window for u in units) + 3),
         "source_signs": {label: 1 for label in labels},
         "attachments": [
-            {"source": lb, "target": u.unit_id, "sign": 1, "weight": 0.2, "delay": 0,
-             "receipt": "1" * 64}
-            for lb in labels for u in units
+            {
+                "source": lb,
+                "target": u.unit_id,
+                "sign": 1,
+                "weight": 0.2,
+                "delay": 0,
+                "receipt": "1" * 64,
+            }
+            for lb in labels
+            for u in units
         ],
         "out_eligible": [[True] * len(labels) for _ in units],
     }
@@ -145,13 +171,17 @@ def problem_cells(brain, problem, seed, teach_epochs):
     for epoch in problem.teach_epochs(seed, teach_epochs):
         for ep in epoch:
             brain.learn_part_d_episode(
-                problem.id, ep,
+                problem.id,
+                ep,
                 neuron_mask=[True] * len(actor.reader.learner.neurons),
-                return_mask=[True] * len(actor.port.rows), return_neutered=False,
+                return_mask=[True] * len(actor.port.rows),
+                return_neutered=False,
             )
             taught += 1
-    read_eps = [tuple(Turn(t.text, t.role, None) for t in ep)
-                for ep in next(iter(problem.teach_epochs(seed, 1)))]
+    read_eps = [
+        tuple(Turn(t.text, t.role, None) for t in ep)
+        for ep in next(iter(problem.teach_epochs(seed, 1)))
+    ]
     labels = [ep[-1].label for ep in next(iter(problem.teach_epochs(seed, 1)))]
     base = brain.reservoir
     n = actor.reader.learner.n_in
@@ -175,8 +205,10 @@ def problem_cells(brain, problem, seed, teach_epochs):
         return answers, [seen[i * k + k - 1] for i in range(len(read_eps))]
 
     intact_ans, intact_lines = held(base)
-    c0 = {"intact_correct": sum(a == b for a, b in zip(intact_ans, labels)),
-          "probes": len(read_eps)}
+    c0 = {
+        "intact_correct": sum(a == b for a, b in zip(intact_ans, labels)),
+        "probes": len(read_eps),
+    }
     pc_intact = episode_reads(base, read_eps, reset_each=True)
     for arm in ARMS:
         p = arm_pool(base, arm)
@@ -204,9 +236,13 @@ def problem_cells(brain, problem, seed, teach_epochs):
             ),
         }
 
-    c0["JOIN1"] = {f"{seed}{'+' if sign > 0 else '-'}": join_cell(joined_pool(base, [(seed, sign)]))
-                   for seed, sign in JOIN_DRAWS}
-    c0["JOIN8"] = join_cell(joined_pool(base, [(s, 1 if s % 2 else -1) for s in range(1, JOIN_CHAIN + 1)]))
+    c0["JOIN1"] = {
+        f"{seed}{'+' if sign > 0 else '-'}": join_cell(joined_pool(base, [(seed, sign)]))
+        for seed, sign in JOIN_DRAWS
+    }
+    c0["JOIN8"] = join_cell(
+        joined_pool(base, [(s, 1 if s % 2 else -1) for s in range(1, JOIN_CHAIN + 1)])
+    )
 
     # C1 carried: one fork, no reset between episodes
     c1_intact = episode_reads(base, read_eps, reset_each=False)
@@ -226,8 +262,12 @@ def problem_cells(brain, problem, seed, teach_epochs):
     for t in T_INS:
         ref = episode_reads(arm_pool(base, None, t_in=t), read_eps, reset_each=True)
         c2[str(t)] = {
-            arm: sum(_moved(a[0][:n], b[0][:n]) for a, b in zip(
-                episode_reads(arm_pool(base, arm, t_in=t), read_eps, reset_each=True), ref))
+            arm: sum(
+                _moved(a[0][:n], b[0][:n])
+                for a, b in zip(
+                    episode_reads(arm_pool(base, arm, t_in=t), read_eps, reset_each=True), ref
+                )
+            )
             for arm in ("NEG", "ZERO")
         }
 
@@ -238,8 +278,15 @@ def problem_cells(brain, problem, seed, teach_epochs):
         pc = episode_reads(arm_pool(base, None, scale=k), read_eps, reset_each=True)
         c3[str(k)] = sum(_moved(a[0][:n], b[0][:n]) for a, b in zip(pc, zero))
 
-    return {"problem": problem.id, "turns": len(read_eps[0]), "taught_episodes": taught,
-            "C0": c0, "C1": c1, "C2_tin": c2, "C3_scale": c3}
+    return {
+        "problem": problem.id,
+        "turns": len(read_eps[0]),
+        "taught_episodes": taught,
+        "C0": c0,
+        "C1": c1,
+        "C2_tin": c2,
+        "C3_scale": c3,
+    }
 
 
 def main(argv):
@@ -252,10 +299,15 @@ def main(argv):
     import snn_data_lake
 
     tree = Path(snn_data_lake.__file__).resolve().parents[2]
-    commit = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, check=True).stdout.strip()
-    dirty = subprocess.run(["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=no"],
-                           capture_output=True, text=True, check=True).stdout.strip()
+    commit = subprocess.run(
+        ["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    dirty = subprocess.run(
+        ["git", "-C", str(tree), "status", "--porcelain", "--untracked-files=no"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     rows = []
     with home.throwaway_home():
         home.require_isolated_home()
@@ -275,9 +327,21 @@ def main(argv):
         finally:
             brain.close()
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"seed-{seed}.json").write_text(json.dumps(
-        {"seed": seed, "commit": commit, "dirty": bool(dirty), "teach_epochs": epochs,
-         "pool_config": cfg, "rows": rows}, indent=1, sort_keys=True, default=str))
+    (out / f"seed-{seed}.json").write_text(
+        json.dumps(
+            {
+                "seed": seed,
+                "commit": commit,
+                "dirty": bool(dirty),
+                "teach_epochs": epochs,
+                "pool_config": cfg,
+                "rows": rows,
+            },
+            indent=1,
+            sort_keys=True,
+            default=str,
+        )
+    )
 
 
 if __name__ == "__main__":
