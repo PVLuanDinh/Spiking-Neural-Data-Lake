@@ -6,28 +6,38 @@ then `arm.sleep(brain)`, then saves, for each problem in the registered order. T
 two calls on the real posed path:
 
   * teach: the problem is posed on the brain's own grower (`Grower.pose_taught`, the owner-binding
-    line) and its grow-attempt loop runs to SOLVED or to its pause (`Grower.run`): growth, diagnosis and
-    attempts are the loop's own. What the loop is posed with (factory, teaching schedule, projections,
-    unit arm, k, admission, loop options) is the campaign pre-registration's (section 6 item 4), so it
-    comes in as `pose(brain, problem)`; no value is picked here.
+    line) and its grow-attempt loop runs to SOLVED or to its pause (`Grower.run`): growth and attempts
+    are the loop's own. A counted pose passes diagnosis=False (gate 10: `pose_taught` refuses diagnosis
+    on unless uncounted=True). What the loop is posed with (factory, teaching schedule, projections,
+    unit arm, k, admission, loop options, `held=`) is the campaign pre-registration's (section 6 item
+    4), per arm, so it comes in as `pose(brain, problem, arm_id)`; no value is picked here. A7 needs
+    its own projections and schedule (more births and attempts at batch 1). Each taught row records
+    whether `held=` was passed (section 7: every arm runs the same guard state; rows that differ are
+    not comparable).
   * sleep: `sleep_ticks` real `Brain.tick` calls at the sleep phase, then one at the wake phase (the
-    brain is first settled awake, so the sleep is entered, never resumed). The count is the
-    pre-registration's; none is picked here.
+    brain is first settled awake, so the sleep is entered, never resumed). Every arm's sleep is forced
+    by the clock phase: no arm sleeps on its own circadian schedule, so "as built" means as built under
+    a forced sleep. The count is the pre-registration's; none is picked here. Posed growth runs in
+    `Grower.run`, never at sleep; a sleep tick's growth is the percept grower's (`_sleep_tick`).
 
 Built arms (each refuses by name when its switch did not take):
-  * A0   the engine as built. No transport-form switch exists on the posed path, so A0c / A0a are
-         not separable here (section 6 item 14a stays the integrator's).
+  * A0   the engine as built. It is neither A0c nor A0a: no transport-form switch exists on the posed
+         path, and it is not the registered reference until section 6 item 14a is ruled.
   * A7   A0 with single-neuron growth (`unit_arm="SINGLE"`) at the same budget. Built; NOT READ until a
          unit source that reads history exists (R1.20).
   * A10  sleep OFF: the same ticks with the consolidation gate answering False (`sleep_pressure.gate_from`,
          reused). Red: any sleep tick refuses `G9_A10_SLEPT`.
   * A10T A10's transparency twin: the same harness passing the clock's own gate through.
-A0 and A10T refuse `G9_SLEEP_DID_NOT_RUN` if a sleep entered nothing (the positive control).
+A0 and A10T refuse `G9_SLEEP_DID_NOT_RUN` if a sleep entered nothing (the positive control). The count
+is of tick-mode edges, which equal `_enter_sleep` calls (Brain.tick); "over the run" is the sum of the
+`slept` rows, valid because teaching never ticks the brain. A sleep-path fault swallowed by the brain
+(`_sleep_faults`) refuses `G9_SLEEP_FAULTED`. Under A10 the forced-night ticks run as wake ticks.
 
 Every other arm the plan names refuses `G9_ARM_UNBUILT` with what it lacks (`UNBUILT`).
 """
 
 import contextlib
+import os
 
 from snn_data_lake.engine.brain import _force
 from snn_data_lake.instruments.sleep_pressure import gate_from
@@ -58,7 +68,8 @@ UNBUILT = {
     "A9": "no untrained twin at the engine's final topology",
     "A0-shuf": "no weight-shuffled twin",
     "A11": "no composed whole-engine freeze",
-    "O3-sham": "no sham neuter hooks",
+    "A11-planted": "no planted-change twin (needs A11)",
+    "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
 }
 
 
@@ -87,10 +98,14 @@ class G9Arm:
         if type(sleep_ticks) is not int or sleep_ticks <= 0:
             raise G9ArmRefused(f"G9_SLEEP_TICKS: a positive int, got {sleep_ticks!r}")
         self.id, self.pose, self.sleep_ticks = arm_id, pose, sleep_ticks
-        self.taught, self.slept = [], []
+        self.taught, self.slept, self._brain = [], [], None
+
+    def _rows_for(self, brain):
+        if brain is not self._brain:  # a new run_row: the records are this row's alone
+            self.taught, self.slept, self._brain = [], [], brain
 
     def _pose(self, brain, problem):
-        kw = dict(self.pose(brain, problem))
+        kw = dict(self.pose(brain, problem, self.id))
         if self.id == "A7":
             if kw.get("unit_arm") == "SINGLE":
                 raise G9ArmRefused(
@@ -102,8 +117,10 @@ class G9Arm:
     def teach(self, brain, pid):
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
+        self._rows_for(brain)
         grower = brain.grower
-        grower.pose_taught(brain, PROBLEMS[pid], **self._pose(brain, PROBLEMS[pid]))
+        kw = self._pose(brain, PROBLEMS[pid])
+        grower.pose_taught(brain, PROBLEMS[pid], **kw)
         if self.id == "A7" and grower.posed[pid]["batch"] != 1:
             raise G9ArmRefused(f"G9_A7_NOT_SINGLE: posed batch {grower.posed[pid]['batch']}")
         rec = grower.run(pid)
@@ -112,6 +129,7 @@ class G9Arm:
                 "problem": pid,
                 "state": rec.state,
                 "spend_units": rec.spend_units,
+                "held": "held" in kw,
                 **grower.posed[pid],
             }
         )
@@ -125,12 +143,19 @@ class G9Arm:
         return contextlib.nullcontext()
 
     def sleep(self, brain):
-        was = brain._was_asleep
+        if os.environ.get("NORD_SELFMOD") == "1":  # _enter_wake could run a self-build mid-arm
+            raise G9ArmRefused("G9_SELFMOD_ON: unset NORD_SELFMOD for a G9 arm")
+        self._rows_for(brain)
+        was, faults0 = brain._was_asleep, dict(brain._sleep_faults)
         with self._gate(brain):
             modes = _force(brain, WAKE, 1) if was else []
             modes += _force(brain, SLEEP, self.sleep_ticks) + _force(brain, WAKE, 1)
         row = {"entered": _entries(was, modes), "asleep_ticks": modes.count("asleep")}
-        self.slept.append(row)
+        faults = {k: v - faults0.get(k, 0) for k, v in brain._sleep_faults.items()}
+        faults = {k: v for k, v in faults.items() if v}
+        self.slept.append({**row, "faults": faults})
+        if faults:
+            raise G9ArmRefused(f"G9_SLEEP_FAULTED: {self.id} {faults}")
         if self.id == "A10" and row["asleep_ticks"]:
             raise G9ArmRefused(f"G9_A10_SLEPT: {row}")
         if self.id != "A10" and not row["entered"]:
@@ -153,13 +178,21 @@ class _Clock:
 class _Brain:
     """A planted stand-in for `sleep`: ticks answer the clock's gate unless `leak` ignores it."""
 
-    def __init__(self, leak=False):
-        self.clock, self.leak, self._was_asleep = _Clock(), leak, False
+    def __init__(self, leak=False, asleep=False, never=False):
+        self.clock, self.leak, self._was_asleep = _Clock(), leak, asleep
+        self._sleep_faults = {}
+        if never:  # a gate that never opens
+            self.clock.consolidation_gate = lambda phase=None: False
 
     def tick(self):
         asleep = self.clock.phase >= 0.5 if self.leak else self.clock.consolidation_gate()
         self._was_asleep = asleep
         return "asleep" if asleep else "awake"
+
+
+def _entered(arm, brain):
+    arm.sleep(brain)
+    return arm.slept[-1]["entered"]
 
 
 def planted_checks():
@@ -182,6 +215,16 @@ def planted_checks():
     checks += [
         ("unknown arm refuses", True, refuses(lambda: arm("A99"), "G9_ARM_UNKNOWN")),
         ("A0 sleeps", False, refuses(lambda: arm("A0").sleep(_Brain()), "G9_SLEEP_DID_NOT_RUN")),
+        (
+            "A0 on a brain that boots asleep enters once",
+            True,
+            _entered(arm("A0"), _Brain(asleep=True)) == 1,
+        ),
+        (
+            "A0 on a gate that never opens refuses",
+            True,
+            refuses(lambda: arm("A0").sleep(_Brain(never=True)), "G9_SLEEP_DID_NOT_RUN"),
+        ),
         (
             "A10T sleeps",
             False,

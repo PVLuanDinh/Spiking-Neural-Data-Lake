@@ -16,7 +16,7 @@ SEED, S = 9900, 3  # S: a fixture sleep length, not the pre-registration's
 
 
 def _pose(units=135, epochs=None):
-    def pose(brain, problem):
+    def pose(brain, problem, arm_id):
         kw = _pose_args(brain, units)[1]
         if (
             epochs is not None
@@ -31,7 +31,7 @@ def _pose(units=135, epochs=None):
 
 def test_every_arm_the_plan_names_is_built_or_refused_by_name():
     plan = {"A0c", "A0a", "A1", "A2", "A3c", "A3a", "A4", "A5", "A6", "A7", "A8-imp", "A8-rand"}
-    plan |= {"A9", "A0-shuf", "A10", "A11", "O3-sham"}
+    plan |= {"A9", "A0-shuf", "A10", "A11", "A11-planted", "O3-sham"}
     assert not set(BUILT) & set(UNBUILT)
     assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T"}
     for arm_id in UNBUILT:
@@ -47,8 +47,8 @@ def test_a10_never_sleeps_and_the_sleeping_arms_must_sleep(monkeypatch):
         a10.sleep(brain)
         twin.sleep(brain)
         a0.sleep(brain)
-        assert a10.slept == [{"entered": 0, "asleep_ticks": 0}]
-        assert twin.slept == a0.slept == [{"entered": 1, "asleep_ticks": S}]
+        assert a10.slept == [{"entered": 0, "asleep_ticks": 0, "faults": {}}]
+        assert twin.slept == a0.slept == [{"entered": 1, "asleep_ticks": S, "faults": {}}]
         # planted: the sleep is switched off under a sleeping arm -> the positive control refuses
         with g9_arms.gate_from(brain, lambda: False):
             with pytest.raises(G9ArmRefused, match="^G9_SLEEP_DID_NOT_RUN"):
@@ -70,13 +70,16 @@ def test_a7_grows_single_neurons_and_refuses_when_it_does_not(monkeypatch):
         a7.teach(brain, "ii.xor")
         (row,) = a7.taught
         assert row["unit_arm"] == "SINGLE" and row["batch"] == 1 and row["spend_units"] >= 1
+        assert row["held"] is False
         assert row["state"] in ("SOLVED", "UNSOLVED")
-    same = G9Arm("A7", pose=lambda b, p: {"unit_arm": "SINGLE"}, sleep_ticks=S)
+    same = G9Arm("A7", pose=lambda b, p, a: {"unit_arm": "SINGLE"}, sleep_ticks=S)
     with pytest.raises(G9ArmRefused, match="^G9_A7_SAME_AS_A0"):
         same._pose(None, None)
     with home.throwaway_home(), _owner() as brain:
         a7 = G9Arm("A7", pose=_pose(), sleep_ticks=S)
-        monkeypatch.setattr(G9Arm, "_pose", lambda self, brain, problem: self.pose(brain, problem))
+        monkeypatch.setattr(
+            G9Arm, "_pose", lambda self, brain, problem: self.pose(brain, problem, "A0")
+        )
         with pytest.raises(G9ArmRefused, match="^G9_A7_NOT_SINGLE"):
             a7.teach(brain, "ii.xor")
 
@@ -93,7 +96,8 @@ def test_a_built_arm_runs_the_e_ret_row_on_the_real_posed_path(arm_id):
     (taught,) = arm.taught
     assert taught["state"] in ("SOLVED", "UNSOLVED") and taught["spend_units"] >= 9
     assert taught["batch"] == 9
-    assert arm.slept == [{"entered": int(arm_id != "A10"), "asleep_ticks": S * (arm_id != "A10")}]
+    on = arm_id != "A10"
+    assert arm.slept == [{"entered": int(on), "asleep_ticks": S * on, "faults": {}}]
     (read,) = row["reads"]
     assert read["problem"] == "ii.xor" and read["kind"] == "recall" and read["n"] > 0
 
