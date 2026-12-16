@@ -280,7 +280,7 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._placement = placement
     engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
     if mode == "pruned":  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
-        for u in units:
+        for u in units if T5_COMMIT_LIVE else ():  # dormant: no candidate, the refit prune judges
             engine._pending[u.unit_id] = {
                 "sleep": int(engine._sleep_n),
                 "mark": int(engine._appended),
@@ -297,6 +297,16 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine.last_admission = report
     return report
 
+
+#: DORMANT (oracle block 2026-12-15 outcome C, pre-data rule "T5 carries -> dormant flag"; cloud
+#: trace 2026-12-16 on real packs, seeds 54000-54047, diagnosis only): the T5 commit judged each
+#: birth group on its post-birth slice (as few as 10 rows, an 8-row window, tol 0.0) and pruned a
+#: unit whose category the slice did not hold (seed 54004: the category-1 unit pruned five times on
+#: slices of category 2 only). Off = the pre-T5 path: no candidate is pending, `commit_percept`
+#: judges nothing, the refit prune judges every unit on the refit's rows. Tests of the T5 path
+#: switch it on. DATED P3 ROW: dormant code, reason "T5 commit drops units on uncovered slices",
+#: dated 2026-12-16, expires 2026-12-31, then a fixed commit rule or deletion.
+T5_COMMIT_LIVE = False
 
 #: the smallest post-birth slice a commit verdict may be read on (record one-grower-d1-standing-renewal
 #: section 4 item 6): heldout_prune holds out max(8, 0.2 N) rows and needs at least 2 training rows, so
@@ -334,6 +344,8 @@ def commit_percept(engine):
     prepared mask row, one `sleep_save` row per candidate, the retirements (the apply), the commit row;
     then the install, through this function (the third writer of the live model). Returns the report,
     or None when nothing was judged."""
+    if not T5_COMMIT_LIVE:  # dormant (see T5_COMMIT_LIVE)
+        return None
     m = engine._model
     now = int(engine._sleep_n)
     due = [u for u, p in engine._pending.items() if p["sleep"] < now and u in engine._unit_ids]
@@ -833,7 +845,7 @@ def restore_percept(
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
-        engine._pending = pending
+        engine._pending = pending if T5_COMMIT_LIVE else {}
         engine._final_units = final
         engine._sleep_n = max(engine._sleep_n, sleep_n)
     engine.last_restore = report

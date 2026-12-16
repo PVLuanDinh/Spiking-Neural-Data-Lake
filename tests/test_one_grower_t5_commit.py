@@ -17,6 +17,18 @@ from snn_data_lake.instruments.sleep_mask_apply import mask_committed
 SEED = 9000
 
 
+SHIPPED_T5 = GR.T5_COMMIT_LIVE
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """This module tests the T5 commit path itself, which ships DORMANT (grower.T5_COMMIT_LIVE).
+    Set and restored by hand: several tests here call monkeypatch.undo()."""
+    GR.T5_COMMIT_LIVE = True
+    yield
+    GR.T5_COMMIT_LIVE = SHIPPED_T5
+
+
 @pytest.fixture
 def ledger(tmp_path):
     return Ledger(str(tmp_path / "ledger.bin"), None)
@@ -542,3 +554,53 @@ def test_a_mutant_reading_the_live_width_again_fails_the_width_red():
     mutant(eng)
     mutant(widened)
     assert widened.last_commit != eng.last_commit
+
+
+# ---- oracle block 2026-12-15 outcome C: the commit dropped units on slices missing a category ----
+@pytest.mark.xfail(
+    strict=True,
+    reason="the live T5 commit judges a candidate on a slice lacking its category (dormant since "
+    "2026-12-16); this must pass before T5_COMMIT_LIVE is switched on again",
+)
+def test_a_slice_missing_a_buffer_category_gives_no_verdict():
+    """RED for the landing's unit loss (cloud trace 2026-12-16, seed 54004, oracle cell, real packs:
+    five commits pruned the category-1 unit on post-birth slices holding only category 2; the net
+    fell from 3 units to 1). A slice that lacks a category the buffer holds cannot judge a candidate
+    carrying it: removing it costs nothing there, and tol 0.0 drops it. Required: no verdict."""
+    eng = _until_pending(_engine(None), SyntheticPerceptStream(seed=SEED))
+    assert len(set(eng._buf_y)) >= 2, "the control needs a buffer of two categories"
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    cat = eng._buf_y[-1]
+    for _ in range(15):
+        eng.observe(stream.next()[0], cat)
+        eng._awake = False
+    eng._sleep_n += 2
+    before, ids = dict(eng._pending), list(eng._unit_ids)
+    GR.commit_percept(eng)
+    assert eng.last_commit["judged"] == 0
+    assert eng._pending == before and eng._unit_ids == ids
+
+
+def test_t5_ships_dormant_and_the_engine_keeps_no_candidate(monkeypatch):
+    """The fix: with T5_COMMIT_LIVE at its shipped value no unit is ever PENDING, the commit judges
+    nothing, and the refit prune runs on every unit (eligible=None), the pre-T5 path that main's
+    oracle block measured."""
+    assert SHIPPED_T5 is False
+    GR.T5_COMMIT_LIVE = SHIPPED_T5
+    seen = []
+    real = LC.heldout_prune
+
+    def spy(S, Y, y, solve, tol=0.0, eligible=None, **kw):
+        seen.append(eligible)
+        return real(S, Y, y, solve, tol, eligible=eligible, **kw)
+
+    monkeypatch.setattr(LC, "heldout_prune", spy)
+    eng = _engine(None)
+    stream = SyntheticPerceptStream(seed=SEED)
+    for _ in range(200):
+        eng.observe(*stream.next())
+        eng.tick()
+        assert not eng._pending
+    assert eng.grown_units > 0, "the positive control grew nothing"
+    assert GR.commit_percept(eng) is None
+    assert seen and all(e is None for e in seen)
