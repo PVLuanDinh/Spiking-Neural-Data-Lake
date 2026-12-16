@@ -676,9 +676,16 @@ def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
     # level; but FINDING RB6-HISTORY-MARGIN (A+B; finding-t4-oracle-1212.md): the history margin
     # e1 - e1-0 flipped sign, +0.0032 -> -0.0243: history now COSTS the grower accuracy here (the
     # R-b6 bar is read on the readout, above, which is unchanged).
+    # R3 RE-PIN (2026-12-16, ORACLE-ROUTE-R3-1216.md; win32 selected battery landing-batch-r3-1216
+    # on 577f7cb1b read e1 0.5551, e1-0 0.5519): with the percept path back on main's (refit seed =
+    # engine seed), the grower reads main 697c0961b's pins again, the values before c2418a746. The
+    # history margin is +0.0032 again (FINDING RB6-HISTORY-MARGIN's flip does not occur on this
+    # path; it returns with the refit_seed row). The 0.6208/0.6451 landing values are history.
+    # These are win32's values and main's. Cloud linux (precheck venv, 2026-12-16) reads e1-0
+    # 0.5498 on main 697c0961b and on R3 alike: a known linux red on both, not R3's.
     assert {arm: round(row["unseen-order"]["accuracy"], 4) for arm, row in grower.items()} == {
-        "e1": 0.6208,
-        "e1-0": 0.6451,
+        "e1": 0.5551,
+        "e1-0": 0.5519,
     }
 
 

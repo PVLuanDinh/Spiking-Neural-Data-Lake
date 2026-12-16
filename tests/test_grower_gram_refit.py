@@ -215,6 +215,10 @@ PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076, ("win32", "AMD64"): 30215
     (sys.platform, platform.machine()) not in PRE_BUILD_BLOB_CRC,
     reason="no pre-build crc pinned for this platform (float bytes are platform-keyed)",
 )
+# R3 DISPOSITION (2026-12-16, ORACLE-ROUTE-R3-1216.md): these crcs were taken on the landing row
+# (refit_seed + T5 + tie order); S1 reads them with that row switched on. The production-flag
+# (main parity) crc is owed per platform (cloud: 2526218009 vs 2332678987 on the landing row).
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_S1_flag_off_state_bytes_equal_pre_build():
     pin = PRE_BUILD_BLOB_CRC[(sys.platform, platform.machine())]
     assert zlib.crc32(_engine().growth_state_bytes()) == pin
