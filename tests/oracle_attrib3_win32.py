@@ -16,6 +16,15 @@ reuses attrib2's _setup / spy / _cell shape and adds:
                   (the pre-T5 prune). No module constant gates T5 on this tree: methods are patched.
        oldseed -- neurogenesis_engine.refit_seed returns the engine seed for every refit, which
                   is what main 697c0961b passes (`NGSNN(..., seed=self.seed)`, pre c2418a746);
+       oldtie  -- (amendment 2026-12-16, before seed 1) candidate_lifecycle.select_block AND
+                  draw_and_score are main 697c0961b's verbatim (float32 Eq. 6 score + passes *
+                  1e12, torch.topk order; pre bf9ca4581, whose diff is exactly these two): the
+                  seed-change thread's cause, the tie order with the fixed stop. Not the same as
+                  that thread's drv.py oldtie (score.float() over the float64 score);
+       fix_a3  -- REPORT ONLY, never a cause and never read by the decision: NGSNN.stop_rule =
+                  "a3", the seed-change thread's candidate fix (PR 113), on the same seeds;
+       oldtie_t5off, oldtie_oldseed -- REPORT ONLY, both parts at once, read against MAIN (seeds
+                  equal to main, units gap): whether two knockouts together close the gap;
   3. per-refit mechanism logging (spy only, nothing changes): units before / after the T5 commit,
      the commit's pruned / judged counts, the refit prune's count, the refusal cause, whether the
      model was replaced, and per-seed totals; and (2026-12-16, report only, never read by --read's
@@ -34,6 +43,10 @@ Usage (Windows, from the landing lane; X is a worktree at the named sha, see the
            X = f0ea04b74                           (landing anchor, --knockout none)
            X = f0ea04b74  --knockout t5off
            X = f0ea04b74  --knockout oldseed
+           X = f0ea04b74  --knockout oldtie
+           X = f0ea04b74  --knockout fix_a3           (report only)
+           X = f0ea04b74  --knockout oldtie_t5off     (report only, read against main)
+           X = f0ea04b74  --knockout oldtie_oldseed   (report only, read against main)
            X = 697c0961b                           (main anchor)
 
     python -P tests\\oracle_attrib3_win32.py --read attrib3.jsonl [attrib2.jsonl]
@@ -63,7 +76,9 @@ POINTS = {  # commit -> first parent; attrib2's four, then this addendum's
     "3f3bacb35": "f83b6e397",
 }
 LANDING, MAIN = "f0ea04b74", "697c0961b"
-KNOCKOUTS = ("none", "t5off", "oldseed")
+KNOCKOUTS = ("none", "t5off", "oldseed", "oldtie", "fix_a3", "oldtie_t5off", "oldtie_oldseed")
+DECIDING = ("t5off", "oldseed", "oldtie")  # the rest are report only, never read by the decision
+COMBINED = ("oldtie_t5off", "oldtie_oldseed")  # report only, read against main (lens A F5)
 TIE = 1e-6  # test_real_percept_stream.TIE_TOL: a float32 residue is a tie
 LOG = []  # (NGSNN seed, units after fit, crc32 of W) per fit, as attrib2
 MECH = []  # one dict per refit (the mechanism log)
@@ -86,9 +101,69 @@ def _units(eng):
 
 def _knockout(knockout, ne, gr):
     """Apply the knockout once per process (the patched names are looked up at call time)."""
-    if knockout == "oldseed":
+    parts = set(knockout.split("_")) if knockout in COMBINED else {knockout}
+    if "oldseed" in parts:
         ne.refit_seed = lambda seed, batch, tick: seed  # main 697c0961b: NGSNN(..., seed=self.seed)
-    if knockout != "t5off":
+    if "oldtie" in parts:  # main 697c0961b's select_block, verbatim (pre bf9ca4581 tie order)
+        import torch
+
+        from snn_data_lake.growth import candidate_lifecycle as lc
+
+        def old_select(pool, delta, room, n_units, reverse=False):
+            rank = pool.score + pool.passes.float() * 1e12
+            k = min(delta, room)
+            if reverse:
+                n = int(rank.shape[0])
+                top = [n - 1 - int(j) for j in torch.topk(rank.flip(0), k).indices.tolist()]
+            else:
+                top = torch.topk(rank, k).indices.tolist()
+            keep = [
+                int(j) for j in top if pool.score[j].item() > 0.0 or bool(pool.passes[j].item())
+            ]
+            if n_units == 0 and keep:
+                zk = [j for j in keep if bool(pool.zero[j].item())]
+                if zk:
+                    keep = [j for j in keep if not bool(pool.zero[j].item())] + zk[:1]
+            return keep
+
+        def old_draw(model, d, Xsel, Esel, enorm, thresh, n_units):
+            # main's draw_and_score verbatim (lens B fold F1): without it the landing's float64
+            # ranking score reaches old_select and passing candidates never collapse to one rank
+            poolW, poolb, poolscore, poolpass, poolzero = [], [], [], [], []
+            for Lam in model.lambdas:
+                P = model.t_cand
+                Wp = ((torch.rand(P, d, generator=model.g) * 2 - 1) * Lam).to(model.device)
+                bp = ((torch.rand(P, generator=model.g) * 2 - 1) * Lam).to(model.device)
+                Sp = model._rates(Xsel, Wp, bp)
+                C, score, spn = lc.eq6(Sp, Esel, enorm, model.reg_eps)
+                passes = (C >= thresh).all(dim=1)
+                dead = spn == 0.0
+                zero_var = (Sp == Sp[0]).all(dim=0) & ~dead
+                passes = passes & ~dead
+                score = score.masked_fill(dead, 0.0)
+                if n_units > 0:
+                    passes = passes & ~zero_var
+                    score = score.masked_fill(zero_var, 0.0)
+                poolW.append(Wp)
+                poolb.append(bp)
+                poolscore.append(score)
+                poolpass.append(passes)
+                poolzero.append(zero_var)
+            cat = torch.cat
+            return lc.Pool(cat(poolW), cat(poolb), cat(poolscore), cat(poolpass), cat(poolzero))
+
+        lc.select_block, lc.draw_and_score = old_select, old_draw
+    if knockout == "fix_a3":  # REPORT ONLY: the seed-change thread's candidate fix (PR 113)
+        from snn_data_lake.growth.ng_snn import NGSNN
+
+        init = NGSNN.__init__
+
+        def a3_init(self, *a, **k):
+            init(self, *a, **k)
+            self.stop_rule = "a3"
+
+        NGSNN.__init__ = a3_init
+    if "t5off" not in parts:
         return
     admit, restore = gr.admit_percept, gr.restore_percept
 
@@ -250,7 +325,7 @@ def _setup(checkout, knockout="none"):
         def c_patched(engine):
             cur = STATE["cur"] if STATE["cur"] is not None else {}
             n0 = _units(engine)
-            if STATE["knockout"] == "t5off":
+            if "t5off" in STATE["knockout"].split("_"):
                 STATE["commit_stubbed"] += 1
                 cur["commit"] = {"ran": False}
                 return None
@@ -483,8 +558,9 @@ def read(paths):
     anchor = _compare(at, MAIN, LANDING)
     print(f"  landing - main {_line(anchor)}")
     print(f"== knockouts on {LANDING}, each against landing 'none' on the same seeds")
+    print("   (fix_a3 is a candidate fix, REPORT ONLY: it is never read by the decision)")
     rec = {}
-    for ko in KNOCKOUTS[1:]:
+    for ko in [k for k in KNOCKOUTS[1:] if k not in COMBINED]:
         lab = f"{LANDING}+{ko}"
         c = _compare(at, LANDING, lab)
         for s in SEEDS:
@@ -512,25 +588,54 @@ def read(paths):
             f"{'yes' if recovers else 'no'}; units toward main ({main_units:.2f}): "
             f"{'yes' if toward else 'no'}"
         )
+    print(f"== combined knockouts on {LANDING} against MAIN {MAIN} (REPORT ONLY, lens A F5)")
+    for ko in COMBINED:
+        lab = f"{LANDING}+{ko}"
+        c = _compare(at, MAIN, lab)
+        if c["n"] == 0:
+            print(f"  {ko}: no rows")
+            continue
+        print(
+            f"  {ko} vs main {_line(c)}; seeds equal to main {c['tied']}/{c['n']}; units gap "
+            f"{c['units_other'] - c['units_base']:+.2f}"
+        )
     complete = anchor["n"] == len(SEEDS) and all(
-        _compare(at, LANDING, f"{LANDING}+{ko}")["n"] == len(SEEDS) for ko in KNOCKOUTS[1:]
+        _compare(at, LANDING, f"{LANDING}+{ko}")["n"] == len(SEEDS) for ko in DECIDING
     )
     if not complete:  # lens A fold F2: no decision on partial data
-        print("== INCOMPLETE: anchors and both knockouts need all 16 seeds; NO DECISION")
+        print(
+            "== INCOMPLETE: anchors and the three deciding knockouts need all 16 seeds; NO DECISION"
+        )
         return
-    t5 = rec.get("t5off", (False, False))
-    seed = rec.get("oldseed", (False, False))
-    if t5[0] and t5[1] and not seed[0]:
+    # amendment 2026-12-16 ~01:10Z, before seed 1: oldtie joins; t5off also needs units toward main
+    carry = {
+        "t5off": rec["t5off"][0] and rec["t5off"][1],
+        "oldseed": rec["oldseed"][0],
+        "oldtie": rec["oldtie"][0] and rec["oldtie"][1],  # lens A F2: units toward main too
+    }
+    hits = [k for k in DECIDING if carry[k]]
+    if hits == ["t5off"]:
         verdict = "(2) the T5 commit/prune path carries the loss: dormant construction flag"
-    elif seed[0] and not t5[0]:
+    elif hits == ["oldseed"]:
         verdict = "(3) the refit seed carries the loss: the revert route (A+B choose)"
+    elif hits == ["oldtie"]:
+        verdict = (
+            "(4) the tie order with the fixed error stop carries the loss: a stop-rule fix row "
+            "(A+B design, own red, fresh block); the tie-order fix itself stays"
+        )
+    elif hits:
+        verdict = (
+            f"more than one carries the loss ({', '.join(hits)}): both lenses read the per-seed "
+            "mechanism and choose; each route then needs its own fresh block"
+        )
     else:
         verdict = (
             "not attributable at this n: step (3) per the pre-data's 'else'; both lenses re-read "
             "before acting"
         )
     print(
-        f"== DECISION (rule fixed before data, pre-data dated line 2026-12-15 ~21:30Z): {verdict}"
+        "== DECISION (rule fixed before data, pre-data dated lines 2026-12-15 ~21:30Z and "
+        f"2026-12-16 ~01:10Z): {verdict}"
     )
     print(
         "   power: SE ~0.019, MDE ~0.05 at n=16; means cannot size a 0.02 effect -- read units,"

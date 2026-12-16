@@ -137,3 +137,31 @@ successors on the percept path (A+B choose).
   (137897836); on knockouts none and oldseed, 30 commits each, groups_judged_units == judged on all,
   0 spy errors. Re-check of the folds: A CONFIRM WITH CHANGES (docstring + this smoke line, applied),
   B CONFIRM. Driver sha256 17a897bb3d3e... -> d0cb5177e19a4eabf9f961b37fcc3269f9ecfcdbf43b2da083f4e3d034cbedd7.
+- 2026-12-16 ~01:10Z, AMENDMENT BEFORE seed 1 (seeds 54100-54115 still unspent; the PC run has not
+  started). Provenance: a second candidate mechanism from the cloud seed-change thread, read on the
+  SPENT seeds 54000-54047 (exploratory, direction only, /mnt/project-files/oracle-unitloss-1216/):
+  the G3 tie-order fix bf9ca4581 with the grower's fixed error stop admits fewer first-fit units. It
+  is tested here on the disjoint unspent dev seeds. Added to tests/oracle_attrib3_win32.py: knockout
+  `oldtie` (DECIDING) = main 697c0961b's select_block AND draw_and_score verbatim (bf9ca4581's whole
+  diff; lens B F1: the landing's float64 ranking score must not reach main's float32 1e12 rank). It
+  is NOT that thread's drv.py oldtie (score.float() over the float64 score; lens B F2). REPORT ONLY,
+  never read by the decision: `fix_a3` (NGSNN.stop_rule = "a3", PR 113's candidate fix, against
+  landing none; no FIXED claim, any fix needs its own pre-registered block) and `oldtie_t5off`,
+  `oldtie_oldseed` (both parts at once, read against MAIN: seeds equal to main, units gap; lens A F5).
+  THE RULE CHANGES (lens A F1), thresholds unchanged: a deciding knockout carries the loss when it
+  "recovers" as defined above AND its mean units move toward main (now for oldtie as well as t5off,
+  lens A F2; oldseed as before, recovery only). Exactly one carrier: t5off -> (2) dormant
+  construction flag; oldseed -> (3) revert route; oldtie -> (4) a stop-rule fix row (A+B design, own
+  red, fresh block), the tie-order fix itself stays (O5 determinism). More than one -> both lenses
+  read the per-seed mechanism and choose, each route on its own fresh block (at ~21:30Z "both" was
+  not attributable). None -> not attributable (step 3 per the 'else'). A t5off that recovers without
+  units toward main no longer blocks (3). INCOMPLETE unless both anchors and t5off, oldseed, oldtie
+  hold all 16 seeds. Expected (lens A F3): on the spent seeds the cloud's oldtie moved oracle +0.014
+  and units +0.27, below the MDE (~0.05), so oldtie may well read "no"; with three deciding
+  knockouts a false "exactly one" under the null is up to ~30% (one knockout passes the 75% share
+  test ~4% of the time at 16 moved seeds, ~14% at 8): the per-seed mechanism log is read before any
+  route is taken. Cloud smoke (synthetic stream): old_draw equals landing's draw on W, b, passes,
+  zero on 82 draws (score float32 vs float64, max |diff| 1.8e-6); all knockouts run with 0 spy
+  errors; synthetic reads give (4), (3), not-attributable and INCOMPLETE as written. Lenses: A
+  CONFIRM WITH CHANGES (F1-F5 applied), B CONFIRM WITH CHANGES (F1, F2 applied). Driver sha256
+  d0cb5177... -> f34b7878ff42ef8941e1f011a64c339dc8081cb1f2893053ed8e01c52c1ad3be.
