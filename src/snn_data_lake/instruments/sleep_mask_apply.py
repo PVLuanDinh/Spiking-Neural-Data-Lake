@@ -33,8 +33,10 @@ by R2's own `check_cursor`. Not closed here, OWED to O1: a non-mask change (R2's
 through 'an absent synapse is bit 0') can still carry a witness (lens A P1c; O11 (a): no
 checkpoint mask field now); a bit-0 synapse the state never held is an effect-free witness
 carried by absence (an absent synapse is bit 0), an untested null, owed to O1 as well (enforcer
-#7763 NIT-1); and no producer writes checkpoint['cursor'] yet (Brain sets
-ixn._cursor only), so this lake order is not in force until O1 wires it.
+#7763 NIT-1). The cursor and events now come from the brain's own saved learner file and lake
+(`g6_mask_binding.r2_cursor` + `r2_events`, the latter bound by the saved prefix digest as hydrate
+binds it); still owed, as P4 wiring after the deciding read: r2.v1 carrying `applied_mask_digest`
+and the sleep path applying a mask.
 
 This module writes rows through G3's ONE lake writer (`Ledger.record_event`) and reads no active
 network: the apply itself is the masked arm's, and the structural arm runs inside R3's owned campaign
@@ -514,7 +516,7 @@ def restore_mask(rows, store, *, events=(), redo=None):
             orders.append(event_order(e.get("event_id")))
         except ValueError as refusal:
             raise ValueError(f"R2 event {j} (kind {e.get('kind')!r}): {refusal}") from refusal
-    cursor = check_cursor(tuple(cursor) if type(cursor) is list else cursor, orders)
+    cursor = check_cursor(tuple(cursor) if type(cursor) is list else cursor, orders=orders)
     past = [cursor is not None and cursor > order for order in orders]
     commits = _commits(rows)
     last_prepared = max(

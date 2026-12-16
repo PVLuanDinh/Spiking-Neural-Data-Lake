@@ -258,12 +258,15 @@ class WorkCounter:
     """Counts executed kernel evaluations at the component's own forward step: every call of
     `grown_code._psp` (the PSP kernel `_drive`, `latency` and `segment_psp` evaluate) while installed.
     A zeroed synapse that is still iterated costs nothing here only if the forward step skips it.
-    `GrownReturnPort.prune_pending`'s `_psp` calls are NOT counted: they are its bookkeeping test of
-    which carried arrivals can still be felt (PR 89, lens D ticket 2026-12-15), not a forward step,
-    and they would charge a fully silenced population work it never executes."""
+    `GrownReturnPort.prune_pending`'s `_psp` calls (PR 89, lens D ticket 2026-12-15: which carried
+    arrivals can still be felt) are counted APART, in `bookkeeping_ops`: executed per event, but not
+    a forward step, and a mask does not remove them (a masked return row stays attached at 0.0). Which
+    count a verdict judges is a dated pre-data amendment OWED to the reviewers (G6-BATTERY-OWED.md);
+    both are reported, neither is dropped."""
 
     def __init__(self):
         self.ops = 0
+        self.bookkeeping_ops = 0
 
     @contextlib.contextmanager
     def installed(self):
@@ -272,19 +275,21 @@ class WorkCounter:
         original = grown_code._psp
         port = grown_code.GrownReturnPort
         prune = port.prune_pending
-        pruning = [False]
+        pruning = [0]  # depth, so a nested prune cannot end the bookkeeping count early
 
         def counted(dt, tau):
-            if not pruning[0]:
+            if pruning[0]:
+                self.bookkeeping_ops += 1
+            else:
                 self.ops += 1
             return original(dt, tau)
 
         def uncounted_prune(actor_port, tau):
-            pruning[0] = True
+            pruning[0] += 1
             try:
                 return prune(actor_port, tau)
             finally:
-                pruning[0] = False
+                pruning[0] -= 1
 
         grown_code._psp = counted
         port.prune_pending = uncounted_prune
@@ -345,9 +350,10 @@ class BoundMaskProblem:
         self.meter = None  # the arm's Meter, bound by `run_bound_instance` before judge
         self._finals = {}
         self.evaluations = 0
-        self.unmetered_legacy = (
-            set()
-        )  # legacy paths dropped in a work read (saving not metered, A11)
+        # legacy paths dropped in a work read (saving not metered, A11)
+        self.unmetered_legacy = set()
+        # {mask: prune_pending _psp calls per tick}, reported beside work_per_tick (WorkCounter)
+        self.bookkeeping_per_tick = {}
 
     def check_reversible(self):
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
@@ -417,6 +423,9 @@ class BoundMaskProblem:
         return future_ok, kept
 
     def work_per_tick(self, mask):
+        # Disclosed (lens B 2026-12-16): `_drive` evaluates `_psp` for return arrivals at weight 0.0
+        # (grown_code._drive's afferent term), so a masked return synapse whose target stays active is
+        # still charged: real executed work, but a return-synapse mask can show no work saving.
         # A11: only the born units' kernel (`_psp`) is metered. A dropped legacy unit's saving is NOT
         # counted (no proxy): its executed-work meter is owed, and the drop is disclosed here instead.
         self.unmetered_legacy.update(
@@ -427,7 +436,10 @@ class BoundMaskProblem:
             counter = WorkCounter()
             with counter.installed():
                 self._read(fac, "validation")
-        return counter.ops / float(self.problem.presentations(self.seed, "validation"))
+        n = float(self.problem.presentations(self.seed, "validation"))
+        # reported beside the forward-step count, never folded into it (WorkCounter)
+        self.bookkeeping_per_tick[tuple(mask)] = counter.bookkeeping_ops / n
+        return counter.ops / n
 
 
 # ================================================================================================
@@ -661,6 +673,35 @@ def r2_cursor(learner_checkpoint):
         f"r2.v1 _cursor is not a (session, seq) pair of ints: {saved!r}",
     )
     return tuple(items)
+
+
+def r2_events(learner_checkpoint):
+    """`restore_mask`'s `events` from the brain's own home lake, read by the boot's verifying reader
+    (`learner_events.scan_learner_events`, strict, with a receipt) at the saved file's cursor, and bound
+    to it as `hydrate` binds them: the saved `prefix_digest` must equal the receipt's digest of the
+    eligible prefix the cursor covers (EMPTY with no cursor). Refused by name otherwise. Returns the
+    eligible events as a list (oldest first). O1's events half (lens A 2026-12-16)."""
+    import json
+
+    from snn_data_lake.substrate.learner_events import (
+        EMPTY_PREFIX_DIGEST,
+        KIND_SPECS,
+        scan_learner_events,
+    )
+
+    cursor = r2_cursor(learner_checkpoint)
+    events, _, _, receipt = scan_learner_events(
+        tuple(KIND_SPECS), strict=True, return_receipt=True, cursor=cursor
+    )
+    proof = json.loads(receipt)
+    _need(proof.get("complete"), "R2 lake prefix is incomplete or holds a refused critical event")
+    at_cursor = EMPTY_PREFIX_DIGEST if cursor is None else proof.get("cursor_prefix_digest")
+    _need(at_cursor is not None, "R2 checkpoint cursor is not in the eligible prefix")
+    _need(
+        learner_checkpoint.get("prefix_digest") == at_cursor,
+        "R2 checkpoint canonical prefix digest mismatch: the saved file does not cover this lake",
+    )
+    return list(events)
 
 
 def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):

@@ -333,21 +333,22 @@ def event_order(event_id):
     return tuple(map(int, parts))
 
 
-# ponytail: the private name stays for engine/brain.py's four import sites and replay_hydration
+# ponytail: the private name stays for engine/brain.py's import sites and replay_hydration
 # (ruling #7706 O10 (a): no brain.py import edit while D-80 serializes it); drop it once they move.
 _event_order = event_order
 
 
 # consolidates: SpikingInteractionLearner.hydrate's inline cursor shape check and
 #   instruments/sleep_mask_apply.py::restore_mask's cursor check (two copies that disagreed on a
-#   cursor past the lake, lens C m1) into ONE. Bounded boot: hydrate streams the lake, so it passes no
-#   `orders`; its prefix membership comes from the reader's receipt (cursor_prefix_digest).
+#   cursor past the lake, lens C m1) into ONE. Bounded boot: hydrate streams the lake, so it passes
+#   orders=None; its prefix membership comes from the reader's receipt (cursor_prefix_digest).
 # distinct-from: substrate/learner_events.py::prefix_digest -- digests the prefix a cursor covers;
 #   instruments/replay_hydration.py -- reads ixn._cursor for a wake instrument. Sites read.
-def check_cursor(cursor, orders=None):
+def check_cursor(cursor, *, orders):
     """The ONE check of an R2 checkpoint cursor (hydrate's and G6's restore_mask, ruling #7706 O10):
-    None, or a (session, seq) tuple of non-negative ints that, when `orders` (the eligible prefix) is
-    given, is the order of an event in it; anything else is refused by name. Returns the cursor."""
+    None, or a (session, seq) tuple of non-negative ints that, unless `orders` (the eligible prefix)
+    is None, is the order of an event in it; anything else is refused by name. Returns the cursor.
+    `orders` is required: None is passed only by hydrate, whose membership is the receipt's."""
     if cursor is None:
         return None
     if (
@@ -909,7 +910,7 @@ class SpikingInteractionLearner:
             raise ValueError("R2 incomplete or mismatched same-pass receipt")
         final = proof.get("final_cursor")
         expected = tuple(final) if final is not None else None
-        saved_cursor = check_cursor(self._cursor)
+        saved_cursor = check_cursor(self._cursor, orders=None)  # membership: the receipt's, below
         if saved_cursor is not None and proof.get("cursor") != list(saved_cursor):
             raise ValueError("R2 receipt was not taken at the checkpoint cursor")
         at_cursor = proof.get("cursor_prefix_digest")

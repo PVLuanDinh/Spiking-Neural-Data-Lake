@@ -98,3 +98,27 @@ tests/test_g6_p4.py (PR 26), tests/test_joint_mask_search.py, tests/test_sleep_p
 dormancy / gradient-claim gate tests. test_g6_legacy_adapters reads live attribute names on the brain
 (brain._ixn, neuro._model W/b/beta/_batch_beta, attractor.W, arm.learner.prototypes, _reason.codebook,
 _pc w1/w2, arm.jepa, _episode_consolidator W/_mask): a rename in the compose turns it red by design.
+
+## Carried onto the held batch (PR 89 bf01e2b4f), 2026-12-16 (branch claude/project-thread-jfwspi)
+
+PRs 26 and 24 merged onto PR 89's head (conflicts: `interaction_learning.hydrate` keeps PR 89's
+bounded-boot body, `check_cursor` is the one cursor check with `orders` keyword-required, None only in
+hydrate; dormancy EXEMPT rows from both sides). Lenses A (design) and B (code-as-built), Opus, 2026-12-16:
+A CONFIRM WITH CHANGES, B CONFIRM; changes folded:
+
+- O1 events half built: `g6_mask_binding.r2_events(saved)` reads the brain's own lake with the boot's strict
+  verifying reader at the saved cursor and refuses a saved `prefix_digest` that does not cover it. With
+  `r2_cursor` this is the restore-checkpoint producer the deciding run needs. Red on a real scratch brain
+  (`test_o1_...`: forged digest refused, cursor past the lake refused). Still P4 wiring after the deciding
+  read (unchanged): r2.v1 carrying `applied_mask_digest`, the sleep path applying a mask.
+- Work meter: PR 89's `GrownReturnPort.prune_pending` calls `_psp` per event as bookkeeping. `WorkCounter`
+  counts it APART (`bookkeeping_ops`, `BoundMaskProblem.bookkeeping_per_tick`), never dropped. OWED to the
+  reviewers before any deciding read: a dated pre-data amendment naming which count the work verdict
+  judges (forward-step `ops`, as pre-registered, is the builder's recommendation; lens A asked that it be
+  written, not assumed). Also disclosed: `_drive` charges return arrivals at weight 0.0, so a
+  return-synapse mask can show no work saving.
+- Closed-mask rule: PR 45's `SILENCING_SITES` is on the base now; G6's two sites are listed there as
+  NOT enforcing (`g6_mask_binding.py::apply_mask`, `::save_winner`), so the table fails closed for them.
+  The enforcing build (subtree masks, one red per site, flip both rows) is OWED now, before any linked
+  unit is admitted; no linked unit can be admitted today.
+- Posed-binding fixture carries `"trace": "per_event"` as every live bind does since eligibility row r1.

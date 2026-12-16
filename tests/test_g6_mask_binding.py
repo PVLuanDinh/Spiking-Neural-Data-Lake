@@ -301,46 +301,45 @@ def test_a_real_learners_saved_state_yields_the_cursor_it_was_set_to():
     assert g.r2_cursor({"schema": "r2.v1", "tree": _encode_state(ixn)}) == (2, 7)
     from snn_data_lake.readout.interaction_learning import check_cursor
 
-    assert check_cursor(g.r2_cursor({"schema": "r2.v1", "tree": _encode_state(ixn)}), [(2, 7)]) == (
+    assert check_cursor(
+        g.r2_cursor({"schema": "r2.v1", "tree": _encode_state(ixn)}), orders=[(2, 7)]
+    ) == (
         2,
         7,
     )
 
 
 @pytest.mark.pool
-def test_o1_the_brains_own_saved_learner_file_carries_the_cursor_of_its_last_lake_event():
-    """O1 end to end on a real scratch brain (PR 89's bounded-boot checkpoint): after a teach and a
-    turn, the interaction_learner.json the BRAIN wrote yields, through `r2_cursor`, the cursor the
-    learner holds, and that cursor is the order of the last R2 event in the lake, so `restore_mask`
-    orders sleep events against the brain's own checkpoint. RED: the same file with the cursor moved
-    past every lake event is refused by restore_mask by name (the lake order is enforced)."""
+def test_o1_the_brains_own_saved_learner_file_and_lake_feed_restore_mask():
+    """O1 end to end on a real scratch brain (PR 89's bounded-boot checkpoint): after a teach
+    and a turn, the interaction_learner.json the BRAIN wrote yields the learner's cursor
+    (`r2_cursor`), and `r2_events` reads the lake with the boot's verifying reader, bound by the
+    saved prefix digest; the cursor is the last event's order and restore_mask accepts the pair.
+    REDS: the same file with its prefix digest changed is refused by r2_events (content binding);
+    with the cursor moved past every lake event, restore_mask refuses it (prefix membership)."""
     from test_r2_replay_hydration import _private_brain
 
     from snn_data_lake.instruments import sleep_mask_apply as sma
     from snn_data_lake.readout.interaction_learning import event_order
     from snn_data_lake.substrate import home
-    from snn_data_lake.substrate.binlog import unpack_episode
 
     with _private_brain() as (brain, _):
         brain.brain.teach("hello private g6 o1", "GREET")
         brain.brain._ixn.learn_turn("a private g6 turn", "GREET")
         assert brain._flush_interaction_learner()
         saved = home.load_state("interaction_learner.json")
-        events = [
-            e
-            for p in home._log().replay()
-            if p[:1] == home._T_EPISODE
-            for e in [unpack_episode(p[1:])]
-            if "event_id" in e
-        ]
+        events = g.r2_events(saved)
         cursor = g.r2_cursor(saved)
-        assert cursor is not None and cursor == brain.brain._ixn._cursor
+        assert events and cursor is not None and cursor == brain.brain._ixn._cursor
         assert cursor == max(event_order(e["event_id"]) for e in events)
         factory, birth, _ = g.planted_population(SEED, dup=1)
         net = g.MaskedNetwork(factory, g.solved_domain(factory, birth, "c1d"))
         checkpoint = net.checkpoint(saved)
         restored, written = sma.restore_mask([], {"checkpoint": checkpoint}, events=events)
         assert written == [] and restored["state"] == checkpoint["state"]
+        forged = {**saved, "prefix_digest": "0" * 64}
+        with pytest.raises(g.MaskRefused, match="prefix digest mismatch"):
+            g.r2_events(forged)
         moved = copy.deepcopy(saved)
         moved["tree"]["attrs"]["_cursor"]["items"] = [cursor[0], cursor[1] + 1]
         with pytest.raises(ValueError, match="not in the eligible prefix"):
@@ -351,6 +350,12 @@ def test_the_work_meter_puts_the_kernel_and_the_return_port_back_on_exit():
     from snn_data_lake.growth import grown_code
 
     psp, prune = grown_code._psp, grown_code.GrownReturnPort.prune_pending
-    with g.WorkCounter().installed():
+    counter = g.WorkCounter()
+    with counter.installed():
         assert grown_code._psp is not psp and grown_code.GrownReturnPort.prune_pending is not prune
+        grown_code._psp(1.0, 2.0)  # a forward-step call
+        port = grown_code.GrownReturnPort.__new__(grown_code.GrownReturnPort)
+        port.clock, port.pending = 0, [(0, -100.0), (1, 0.5)]
+        port.prune_pending(2.0)  # bookkeeping: counted apart, never dropped
     assert grown_code._psp is psp and grown_code.GrownReturnPort.prune_pending is prune
+    assert counter.ops == 1 and counter.bookkeeping_ops == 1
