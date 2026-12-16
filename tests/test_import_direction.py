@@ -146,9 +146,12 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # 2026-12-10: readout.posed_problem's two pairs grow 2 -> 3 and 2 -> 4 (da17959fb's behaviour
     # probe, 7a951ce32's unit-to-answer read; reasons on the manifest rows): now 11 statements in 4
     # files across 5 pairs reaching 4 instruments modules (disclosed; they retire with commit 8).
+    # LANDING BATCH PR 89 2026-12-15 (8cd2c52a): growth.feed_readout -> instruments.g5_readout_cells
+    # (2 function-local PD_POOL_CONFIG reads, PR 31 lineage) joins: now 13 statements in 5 files
+    # across 6 pairs reaching 4 instruments modules (disclosed; it retires with commit 8).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 11
-    assert len({k[0] for k in allow}) == 4
+    assert sum(allow.values()) == 13
+    assert len({k[0] for k in allow}) == 5
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []
     # A NEW engine-to-instruments import reds: an allow-list with the entry trimmed must
@@ -199,7 +202,9 @@ def test_statistic_home_imports_no_instruments_module():
     """
     sites = import_manifest.direction_sites()
     home = sorted(k for k in sites if k[0] == "growth.feed_readout")
-    assert home == [], (home, sites)
+    # the paired_contrast pair is gone; the one pair left is the disclosed PD_POOL_CONFIG read
+    # (ENGINE_INSTRUMENTS_ALLOWLIST, landing batch PR 89 2026-12-15; retires with commit 8)
+    assert home == [("growth.feed_readout", "instruments.g5_readout_cells")], (home, sites)
     from snn_data_lake.infra import paired_statistic
 
     with open(paired_statistic.__file__, encoding="utf-8") as handle:

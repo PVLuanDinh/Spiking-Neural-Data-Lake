@@ -271,6 +271,7 @@ def test_compile_bundles_is_unchanged_by_the_shared_helpers():
 ORDER_FREE_BUNDLE_WALKS = {
     "growth/h01_ingest.py": "out-degree sums per pre, then sorted",
     "reservoir/kernel_tick.py": "compile_bundles builds by_pre from its own fresh dict",
+    "growth/feed_readout.py": "fixed_point_check concatenates every bundle, then np.sort",
 }
 
 
