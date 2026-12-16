@@ -2,6 +2,7 @@
 (SCALE-RUN-DESIGN-1216.md section 7)."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -35,6 +36,22 @@ def test_r5_memory_error_is_a_machine_limit_and_the_run_goes_on():
     assert findings[0][0] == "MACHINE_LIMIT"
 
 
+def test_r5b_rss_cap_kills_the_whole_tree():
+    assert g.red_cap() == ("MACHINE", 0)
+
+
+def test_r6_a_worker_started_unguarded_refuses_and_writes_nothing():
+    assert g.red_worker_unguarded() == "refused"
+
+
+def test_no_brain_path_rebuilds_the_reservoir_from_a_join_ledger():
+    """record OR ledger: on this base the brain never calls join_fed_unit or rebuild_joined_pool,
+    so the driver's pool joins are rebuilt from the record alone."""
+    src = (Path(g.__file__).parents[1] / "engine" / "brain.py").read_text(encoding="utf-8")
+    code = [ln for ln in src.splitlines() if not ln.lstrip().startswith(("#", '"', "'"))]
+    assert not any("join_fed_unit(" in ln or "rebuild_joined_pool(" in ln for ln in code)
+
+
 def test_r6_unguarded_or_unset_home_is_refused(tmp_path):
     assert g.red_guard({"NORD_HOME": None, "SNDL_LIVE_HOME_GUARD": "1"}) == "refused"
     assert g.red_guard({"NORD_HOME": str(tmp_path), "SNDL_LIVE_HOME_GUARD": None}) == "refused"
@@ -49,6 +66,19 @@ def test_born_n_brain_restores_its_planted_pool_and_reads_nf_pass():
     assert restart["nf"] == "PASS" and not restart["save_failed"]
 
 
+def test_a_refused_step_is_a_finding_and_stays_out_of_the_fits():
+    chains = {
+        n: [
+            {"step": 0, "wake_tick_s": 1e-6 * n},
+            {"step": 1, "nf": "REFUSED", "wake_tick_s": 99.0},
+        ]
+        for n in (2_560, 10_000)
+    }
+    out = g.read(chains)
+    assert ("NF_STRUCT", 2_560, "step 1: REFUSED") in out["findings"]
+    assert out["fits"]["wake_tick_s"]["exponent"] == pytest.approx(1.0, abs=0.01)
+
+
 def test_read_fits_reports_intervals_and_extrapolation_labelled():
     chains = {
         n: [{"step": s, "wake_tick_s": 1e-6 * n * (1 + 0.01 * s)} for s in range(4)]
@@ -59,7 +89,8 @@ def test_read_fits_reports_intervals_and_extrapolation_labelled():
     assert f["exponent"] == pytest.approx(1.0, abs=0.01)
     lo, hi = f["interval"]
     assert lo <= f["exponent"] <= hi
-    assert "1000000000" in out["EXTRAPOLATION (report-only)"]["wake_tick_s"]
+    ex = out["EXTRAPOLATION (report-only)"]["wake_tick_s"]
+    assert "1000000000" in ex["linear"] and "1000000000" in ex["power"]
 
 
 def test_scratch_homes_are_removed(tmp_path):

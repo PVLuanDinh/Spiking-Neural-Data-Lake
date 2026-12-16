@@ -59,15 +59,18 @@ on the PC the data drive; `NORD_HOME` scratch and `SNDL_LIVE_HOME_GUARD=1`, both
 
 | Group | Metric | How |
 |---|---|---|
-| construct | `seed_s`, `construct_s`, `restore_note`, `lake_bytes` | `make_brain(seed=SEED, persist=True, device="cpu")`; the lake is one append-only file (`brain_lake.bin`) replayed at each start, so its size is stated beside every construct |
+| construct | `seed_s`, `construct0_s` (step 0, unjoined record), `construct_s` (restarts), `restore_note`, `lake_bytes` | `make_brain(seed=SEED, persist=True, device="cpu")`; the lake is one append-only file (`brain_lake.bin`) replayed at each start, so its size is stated beside every construct |
 | tick | `wake_tick_s` (median, p10, p90), `sleep_tick_s` (median, entry tick excluded), `enter_sleep_tick_s`, counts | `brain.tick()` x T; the actual wake/sleep counts and the index of each sleep entry are recorded (the split depends on the seed) |
 | tick split | `percept_s`, `fingerprint_s`, `other_s` | the brain's own pool: the two calls `_drive_reservoir` makes per wake percept (brain.py:2924-2926) |
 | night flush | `night_flush_s`, `night_flush_bytes` | `_flush_reservoir` on the JOINED pool, as each night's persist block runs it (brain.py:4111) |
-| join | `join_s` (each), split into `draw_s`, `apply_s`; `join_fp_s` | `brain.reservoir.draw_join` then `apply_join` (what `join` does) at an empty delay-ring boundary, signs alternating; then `brain.reservoir.fingerprint()` (never the cached `state()` value, stale after a join). A LOWER BOUND on the brain's join: it skips `join_fed_unit`'s ledger row, feed retirement and the copy-trial of the "saved answers protected" rule (record OR ledger: the scratch lake holds no join ledger, asserted) |
-| save | `save_s`, `save_bytes` | `brain.close()`; bytes = `len(json.dumps(rec, sort_keys=True))` of the carrier; `reservoir_flush_failed == 0` asserted, else SAVE_FAILED; a record the lake skips as unchanged is noted |
+| join | `join_s` (each), split into `draw_s`, `apply_s`; `join_fp_s` | `brain.reservoir.draw_join` then `apply_join` (what `join` does) at an empty delay-ring boundary, signs alternating; then `brain.reservoir.fingerprint()` (never the cached `state()` value, stale after a join). A LOWER BOUND on the brain's join: it skips `join_fed_unit`'s ledger row, feed retirement and the copy-trial of the "saved answers protected" rule (record OR ledger: no brain path on this base calls `join_fed_unit` or `rebuild_joined_pool`, a static test) |
+| save | `save_s`, `save_bytes`, `save_written` | one more wake percept through `_drive_reservoir` after the night flush, so `brain.close()`'s flush is a real write (the lake skips an unchanged record); bytes = `len(json.dumps(rec, sort_keys=True))`; `reservoir_flush_failed == 0` and the saved fingerprint == the live one, else SAVE_FAILED |
 | memory | `rss_peak_bytes` per process | the OS peak, read by the worker itself: `peak_wset` on Windows, `VmHWM` on Linux (ci1_driver.py:462-468 pattern); taken before the continuation twin is built (a deep copy doubles the pool), and again after |
 
-Pins per cell: tree sha, host, CPU, RAM, OS, Python build, numpy, BLAS limit, device, reps. A size that fails is
+Pins per cell: tree sha, host, CPU, RAM, OS, Python build, numpy, device, reps; each worker runs with
+OPENBLAS/MKL/OMP_NUM_THREADS = 1 and reports what it actually ran with (threadpoolctl's libraries, torch threads).
+A step whose restart missed (REFUSED, or SAVE_FAILED) is a finding and stays out of the fits; a REFUSED ends the
+chain (the lake then holds a fresh 256 pool). The operator takes HEAVY-RUN.lock around the PC run. A size that fails is
 MACHINE (MemoryError, the RSS cap, the 90 min per-process wall cap) or CODE (any other exception, with its text).
 Only CODE is an engine finding. The parent enforces both caps over the whole process tree
 (`psutil.Process(child).children(recursive=True)`) and kills the tree: on Windows the venv `python.exe` is a
@@ -130,7 +133,8 @@ L4/L5) is owed when a problem path reads the every-tick reservoir (owner ruling 
 per-process values (4 per size); the exponent's interval is a bootstrap over those process repeats; a quadratic
 term is reported. `g11_cost.findings`: SUPERLINEAR above 1.5; DENSE above 0.5 for `wake_tick_s`, `fingerprint_s`,
 `percept_s`, `join_s`, `night_flush_s`, `construct_s` at fixed J. Extrapolation to 1e7 and 1e9: report-only,
-labelled EXTRAPOLATION. New findings: NF_STRUCT miss (by kind), MACHINE_LIMIT (cause), CODE_LIMIT (text).
+labelled EXTRAPOLATION, both the linear fit and the power law from the top size. `draw_med_s` and `apply_med_s`
+split the join. The quadratic term is fitted on n/1e6. New findings: NF_STRUCT miss (by kind), MACHINE_LIMIT (cause), CODE_LIMIT (text).
 
 ## 7. Reds (each through the real path, each with a clean twin)
 
@@ -141,14 +145,17 @@ labelled EXTRAPOLATION. New findings: NF_STRUCT miss (by kind), MACHINE_LIMIT (c
 | R3 | the next process runs `brain.tick()` until one wake percept has driven the restored pool (the clock may open asleep), then its continuation read | CONTINUATION_DIFFERS | no extra tick | pass |
 | R4 | a per-tick op that sums all n units (stub) through fit/findings | DENSE | sums the 64 active | not flagged |
 | R5 | a size whose build raises MemoryError (stub) | MACHINE_LIMIT, run goes on | builds | no finding |
-| R6 | `NORD_HOME` unset, or `SNDL_LIVE_HOME_GUARD` unset | driver refuses before any brain | scratch + guard | runs |
+| R5b | the parent's RSS cap set to 1 byte | MACHINE, and no process of the worker's tree left | -- | -- |
+| R6 | `NORD_HOME` unset, or `SNDL_LIVE_HOME_GUARD` unset: in `require_scratch`, and a worker started with both stripped | refused before any brain; the worker exits nonzero and writes nothing | scratch + guard | runs |
 
 **Runs on main or on PR 115.** The coordinator relayed (04:29Z) that the restart checkpoint is draft PR 115
 (on the held batch, PR 89's line; `rebuild_joins` replaces `install_grown`). The driver touches the record only in
 R1/R2, keyed on what the record carries, and otherwise uses the brain's own construct/close path, so the same
 driver measures restart cost on either base; the base sha is pinned per cell.
 
-R1-R3 run at 2,560 as tests; the driver's bare invocation runs all six as its self-check.
+R1-R3 run at 2,560 as tests; the driver's bare invocation runs all of them as its self-check (12 lines, about
+40 s). A lens B code read of the driver (CONFIRM WITH CHANGES) is folded: the save timing, the thread pins, psutil
+races, the refused-step exclusion, R5b and the run-path R6.
 
 ## 8. What it decides
 

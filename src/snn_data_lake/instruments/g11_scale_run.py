@@ -118,6 +118,29 @@ def _dir_bytes(path):
     return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(path) for f in fs)
 
 
+def _threads():
+    """What the worker actually runs with (BLAS per library, torch intra-op)."""
+    out = {}
+    try:
+        from threadpoolctl import threadpool_info
+
+        out["blas"] = sorted(
+            {(i.get("internal_api"), i.get("num_threads")) for i in threadpool_info()}
+        )
+    except Exception as e:  # noqa: BLE001 - a pin that cannot be read is stated, never guessed
+        out["blas"] = f"unread: {type(e).__name__}"
+    try:
+        import torch
+
+        out["torch"] = torch.get_num_threads()
+    except Exception as e:  # noqa: BLE001
+        out["torch"] = f"unread: {type(e).__name__}"
+    return out
+
+
+THREAD_ENV = {"OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
+
+
 def _timed(op):
     t0 = time.perf_counter()
     value = op()
@@ -163,7 +186,10 @@ def worker(n, step, base, seed, ticks, joins, plant):
     elif plant in ("drop_grown", "edit_grown"):
         plant_record(plant)
     r["lake_bytes_before"] = _dir_bytes(home)
-    brain, r["construct_s"] = _timed(lambda: make_brain(seed=seed, persist=True, device="cpu"))
+    # step 0 restores an unjoined record; steps 1.. restore J0 + step - 1 joins: kept apart (fixed J per metric)
+    brain, dt = _timed(lambda: make_brain(seed=seed, persist=True, device="cpu"))
+    r["construct0_s" if step == 0 else "construct_s"] = dt
+    r["threads"] = _threads()
     pool = brain.reservoir
     r.update(
         restore_note=brain._reservoir_restore_note,
@@ -224,20 +250,28 @@ def worker(n, step, base, seed, ticks, joins, plant):
         r.update(
             draw_s=draws,
             apply_s=applies,
+            draw_med_s=statistics.median(draws),
+            apply_med_s=statistics.median(applies),
             join_s=statistics.median(d + a for d, a in zip(draws, applies, strict=True)),
         )
         _, r["join_fp_s"] = _timed(pool.fingerprint)
-    ok, r["night_flush_s"] = _timed(brain._flush_reservoir)
+    # the night flush (brain.py:4111's call) writes the changed record; one more wake percept through the
+    # brain's own path then changes it again, so close()'s flush is a real write too (an unchanged record is
+    # skipped by the lake: home.py save_named_state), and save_s times the save it names
+    _, r["night_flush_s"] = _timed(brain._flush_reservoir)
     rec = reservoir_carrier(pool, seed, brain._reservoir_ticks)
     r["night_flush_bytes"] = len(json.dumps(rec, sort_keys=True))
+    brain._drive_reservoir(percepts(1, seed=PERCEPT_SEED + 2)[0])
     live_fp = pool.fingerprint()
+    r["save_bytes"] = len(
+        json.dumps(reservoir_carrier(pool, seed, brain._reservoir_ticks), sort_keys=True)
+    )
+    before = _dir_bytes(home)
     _, r["save_s"] = _timed(brain.close)
+    r["save_written"] = _dir_bytes(home) > before
     saved = load_state(RESERVOIR_STATE)
     r["save_failed"] = bool(
-        not ok
-        or brain._reservoir_flush_failed
-        or saved is None
-        or saved.get("fingerprint") != live_fp
+        brain._reservoir_flush_failed or saved is None or saved.get("fingerprint") != live_fp
     )
     r["lake_bytes_after"] = _dir_bytes(home)
     r["rss_before_twin"] = peak_rss()
@@ -256,6 +290,7 @@ def spawn(n, step, base, seed, ticks, joins, plant, rss_cap=RSS_CAP, wall_cap=WA
     out = os.path.join(base, f"step{step}.json")
     env = dict(
         os.environ,
+        **THREAD_ENV,
         NORD_HOME=os.path.join(base, "home"),
         SNDL_LIVE_HOME_GUARD="1",
         MUJOCO_GL="disable",
@@ -275,13 +310,17 @@ def spawn(n, step, base, seed, ticks, joins, plant, rss_cap=RSS_CAP, wall_cap=WA
         f"--out={out}",
     ]
     proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    root, t0, why = psutil.Process(proc.pid), time.monotonic(), None
+    t0, why = time.monotonic(), None
+    try:
+        root = psutil.Process(proc.pid)
+    except psutil.Error:  # the child already exited (e.g. an import error): read its out file below
+        root = None
     log = []
     import threading
 
     reader = threading.Thread(target=lambda: log.extend(proc.stdout), daemon=True)
     reader.start()
-    while proc.poll() is None:
+    while root is not None and proc.poll() is None:
         try:
             tree = [root, *root.children(recursive=True)]
             rss = sum(p.memory_info().rss for p in tree if p.is_running())
@@ -292,7 +331,11 @@ def spawn(n, step, base, seed, ticks, joins, plant, rss_cap=RSS_CAP, wall_cap=WA
         elif time.monotonic() - t0 > wall_cap:
             why = f"MACHINE: wall above cap {wall_cap} s"
         if why:
-            for p in reversed([root, *root.children(recursive=True)]):
+            try:
+                tree = [root, *root.children(recursive=True)]
+            except psutil.Error:
+                tree = [root]
+            for p in reversed(tree):
                 try:
                     p.kill()
                 except psutil.Error:
@@ -328,7 +371,7 @@ def chain(n, parent, seed, ticks=TICKS, joins0=JOINS0, restarts=RESTARTS, plants
             r = spawn(n, step, base, seed, ticks, joins0 if step == 0 else 1, plant)
             steps.append(r)
             print(f"g11_scale n={n} step={step} {json.dumps(r, sort_keys=True)}", flush=True)
-            if "limit" in r:
+            if "limit" in r or r.get("nf") == "REFUSED":  # the lake now holds a fresh 256 pool
                 break
     finally:
         if not keep:
@@ -373,6 +416,8 @@ def read(chains, dense=SCALE_DENSE):
                 out_findings.append(("NF_STRUCT", n, f"step {r['step']}: {r['nf']}"))
             if r.get("save_failed"):
                 out_findings.append(("NF_STRUCT", n, f"step {r['step']}: SAVE_FAILED"))
+            if r.get("nf") not in (None, "PASS") or r.get("save_failed"):
+                continue  # a step that lost its pool (e.g. a fresh 256 after a refusal) is not size n's cost
             for k, v in r.items():
                 if (
                     isinstance(v, (int, float))
@@ -386,15 +431,25 @@ def read(chains, dense=SCALE_DENSE):
     for k in fits:
         fits[k]["interval"] = exponent_interval(by_n[k])
         pts = metrics[k]
-        if len(pts) >= 3:  # the quadratic term, reported (numpy polyfit, highest power first)
+        if (
+            len(pts) >= 3
+        ):  # the quadratic term on n / 1e6 (raw n squared conditions badly), reported
             import numpy as np
 
-            fits[k]["quadratic"] = float(np.polyfit([p[0] for p in pts], [p[1] for p in pts], 2)[0])
+            xs = [p[0] / 1e6 for p in pts]
+            fits[k]["quadratic_per_1e6_sq"] = float(np.polyfit(xs, [p[1] for p in pts], 2)[0])
     extrap = {}
     for k in ("wake_tick_s", "join_s", "rss_peak", "night_flush_bytes", "construct_s"):
         f = fits.get(k)
         if f and f["slope"] is not None:
-            extrap[k] = {str(int(m)): f["intercept"] + f["slope"] * m for m in (1e7, 1e9)}
+            top_n, top_y = metrics[k][-1]
+            b = f["exponent"]
+            extrap[k] = {
+                "linear": {str(int(m)): f["intercept"] + f["slope"] * m for m in (1e7, 1e9)},
+                "power": None
+                if b is None or top_y <= 0
+                else {str(int(m)): top_y * (m / top_n) ** b for m in (1e7, 1e9)},
+            }
     return {
         "fits": fits,
         "findings": out_findings + [tuple(f) for f in findings(metrics, dense=dense)],
@@ -408,7 +463,11 @@ def pins():
 
     try:
         sha = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=os.path.dirname(os.path.abspath(__file__)),
         ).stdout.strip()
     except OSError:
         sha = None
@@ -421,7 +480,7 @@ def pins():
         "os": platform.platform(),
         "python": sys.version,
         "numpy": np.__version__,
-        "blas_threads": 1,
+        "thread_env": THREAD_ENV,  # what each worker actually ran with is in its own "threads"
         "device": "cpu",
     }
 
@@ -470,6 +529,50 @@ def red_dense(dense):
     return any(f[0] == "DENSE" and f[1] == "wake_tick_s" for f in read(chains)["findings"])
 
 
+def red_cap():
+    """R5b: the parent's RSS cap kills the worker's whole tree. (limit, processes of it still alive)."""
+    import psutil
+
+    base = tempfile.mkdtemp(prefix="g11_scale_cap_")
+    try:
+        os.makedirs(os.path.join(base, "home"))
+        r = spawn(RED_N, 0, base, SEED, 1, 0, "none", rss_cap=1)
+        time.sleep(0.5)
+        left = 0
+        for p in psutil.process_iter(["cmdline"]):
+            try:
+                left += any(base in str(a) for a in (p.info["cmdline"] or []))
+            except psutil.Error:
+                pass
+        return r.get("limit"), left
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def red_worker_unguarded():
+    """R6 on the run path: a worker started without NORD_HOME and the guard exits nonzero and writes nothing."""
+    base = tempfile.mkdtemp(prefix="g11_scale_r6_")
+    out = os.path.join(base, "step0.json")
+    try:
+        env = {
+            k: v for k, v in os.environ.items() if k not in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")
+        }
+        cmd = [
+            sys.executable,
+            "-m",
+            "snn_data_lake.instruments.g11_scale_run",
+            "--worker",
+            f"--n={RED_N}",
+            "--step=0",
+            f"--base={base}",
+            f"--out={out}",
+        ]
+        rc = subprocess.run(cmd, env=env, capture_output=True, check=False).returncode
+        return "refused" if rc != 0 and not os.path.exists(out) else "runs"
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def red_guard(env):
     saved = {k: os.environ.get(k) for k in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")}
     try:
@@ -507,6 +610,12 @@ def planted_checks():
             ("R4 per-tick op over all n -> DENSE", True, red_dense(True)),
             ("R4 twin, 64 active only -> not flagged", False, red_dense(False)),
             ("R5 planted MemoryError -> MACHINE", "MACHINE", r5.get("limit")),
+            ("R5b RSS cap -> MACHINE, no process of the tree left", ("MACHINE", 0), red_cap()),
+            (
+                "R6 worker started unguarded -> refused, nothing written",
+                "refused",
+                red_worker_unguarded(),
+            ),
             (
                 "R6 NORD_HOME unset -> refused",
                 "refused",
