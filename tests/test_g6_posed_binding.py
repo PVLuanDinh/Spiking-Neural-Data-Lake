@@ -58,6 +58,9 @@ def _factory(ledger, pid, ids, *, arm="RSTDP_BRAIN"):
             for u in units
         ],
         "out_eligible": [[True] * len(labels) for _ in units],
+        # eligibility row r1 (A+B 2026-12-06 21:42Z): every live bind carries the per-event trace
+        # marker (Brain._g9_trace_marker); a pre-marker return port refuses to learn (G9_RETURN_TRACE_PREFIX)
+        "trace": "per_event",
     }
 
 

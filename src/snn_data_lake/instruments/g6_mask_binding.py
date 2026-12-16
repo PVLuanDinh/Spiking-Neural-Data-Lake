@@ -257,7 +257,10 @@ def cost(domain, mask, adapters=None):
 class WorkCounter:
     """Counts executed kernel evaluations at the component's own forward step: every call of
     `grown_code._psp` (the PSP kernel `_drive`, `latency` and `segment_psp` evaluate) while installed.
-    A zeroed synapse that is still iterated costs nothing here only if the forward step skips it."""
+    A zeroed synapse that is still iterated costs nothing here only if the forward step skips it.
+    `GrownReturnPort.prune_pending`'s `_psp` calls are NOT counted: they are its bookkeeping test of
+    which carried arrivals can still be felt (PR 89, lens D ticket 2026-12-15), not a forward step,
+    and they would charge a fully silenced population work it never executes."""
 
     def __init__(self):
         self.ops = 0
@@ -267,16 +270,29 @@ class WorkCounter:
         from snn_data_lake.growth import grown_code
 
         original = grown_code._psp
+        port = grown_code.GrownReturnPort
+        prune = port.prune_pending
+        pruning = [False]
 
         def counted(dt, tau):
-            self.ops += 1
+            if not pruning[0]:
+                self.ops += 1
             return original(dt, tau)
 
+        def uncounted_prune(actor_port, tau):
+            pruning[0] = True
+            try:
+                return prune(actor_port, tau)
+            finally:
+                pruning[0] = False
+
         grown_code._psp = counted
+        port.prune_pending = uncounted_prune
         try:
             yield self
         finally:
             grown_code._psp = original
+            port.prune_pending = prune
 
 
 # ================================================================================================
