@@ -25,6 +25,9 @@ reuses attrib2's _setup / spy / _cell shape and adds:
                   "a3", the seed-change thread's candidate fix (PR 113), on the same seeds;
        oldtie_t5off, oldtie_oldseed -- REPORT ONLY, both parts at once, read against MAIN (seeds
                   equal to main, units gap): whether two knockouts together close the gap;
+       oldtie_oldseed_t5off -- REPORT ONLY (2026-12-16 ~02:10Z): all three at once, read against
+                  MAIN; the cloud bisect found it equal to main on 48/48, so a win32 row that is
+                  not equal to main on every seed says a fourth difference exists;
   3. per-refit mechanism logging (spy only, nothing changes): units before / after the T5 commit,
      the commit's pruned / judged counts, the refit prune's count, the refusal cause, whether the
      model was replaced, and per-seed totals; and (2026-12-16, report only, never read by --read's
@@ -47,6 +50,7 @@ Usage (Windows, from the landing lane; X is a worktree at the named sha, see the
            X = f0ea04b74  --knockout fix_a3           (report only)
            X = f0ea04b74  --knockout oldtie_t5off     (report only, read against main)
            X = f0ea04b74  --knockout oldtie_oldseed   (report only, read against main)
+           X = f0ea04b74  --knockout oldtie_oldseed_t5off (report only, read against main)
            X = 697c0961b                           (main anchor)
 
     python -P tests\\oracle_attrib3_win32.py --read attrib3.jsonl [attrib2.jsonl]
@@ -76,9 +80,19 @@ POINTS = {  # commit -> first parent; attrib2's four, then this addendum's
     "3f3bacb35": "f83b6e397",
 }
 LANDING, MAIN = "f0ea04b74", "697c0961b"
-KNOCKOUTS = ("none", "t5off", "oldseed", "oldtie", "fix_a3", "oldtie_t5off", "oldtie_oldseed")
+KNOCKOUTS = (
+    "none",
+    "t5off",
+    "oldseed",
+    "oldtie",
+    "fix_a3",
+    "oldtie_t5off",
+    "oldtie_oldseed",
+    "oldtie_oldseed_t5off",
+)
 DECIDING = ("t5off", "oldseed", "oldtie")  # the rest are report only, never read by the decision
-COMBINED = ("oldtie_t5off", "oldtie_oldseed")  # report only, read against main (lens A F5)
+# report only, read against main (lens A F5)
+COMBINED = ("oldtie_t5off", "oldtie_oldseed", "oldtie_oldseed_t5off")
 TIE = 1e-6  # test_real_percept_stream.TIE_TOL: a float32 residue is a tie
 LOG = []  # (NGSNN seed, units after fit, crc32 of W) per fit, as attrib2
 MECH = []  # one dict per refit (the mechanism log)

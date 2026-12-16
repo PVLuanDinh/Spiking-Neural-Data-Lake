@@ -165,3 +165,11 @@ successors on the percept path (A+B choose).
   errors; synthetic reads give (4), (3), not-attributable and INCOMPLETE as written. Lenses: A
   CONFIRM WITH CHANGES (F1-F5 applied), B CONFIRM WITH CHANGES (F1, F2 applied). Driver sha256
   d0cb5177... -> f34b7878ff42ef8941e1f011a64c339dc8081cb1f2893053ed8e01c52c1ad3be.
+- 2026-12-16 ~02:10Z, REPORT-ONLY addition before seed 1 of the attribution (decision rule and
+  deciding knockouts unchanged): row `oldtie_oldseed_t5off` (all three knockouts at once, read
+  against MAIN). The cloud bisect thread (real data path, spent seeds 54000-54047, direction only,
+  /mnt/project-files/oracle-bisect-1216/RESULT.md) found it equal to main on 48/48 and the three
+  effects non-additive (the seed matters only in combination); a win32 row not equal to main on every
+  seed would say a fourth difference exists. Non-additivity also bears on the "exactly one carrier"
+  branches: both lenses read the combined rows before any route. Driver sha256 f34b7878... ->
+  96a95027933719cafbffec8ca9e64d18390af13f7c74e2f8175df13f3b36c480.
