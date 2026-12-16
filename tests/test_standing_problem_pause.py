@@ -596,3 +596,14 @@ def test_starvation_negative_twin_the_same_refusal_with_a_retained_model_reads_n
     assert GR.starvation_reading(quiet) == (1, "NOT SEEN")
     planted = [{**hits[0], "retained": False}]  # the one field decides it
     assert GR.starvation_seen(planted) and not GR.starvation_seen([{**planted[0], "n": 179}])
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

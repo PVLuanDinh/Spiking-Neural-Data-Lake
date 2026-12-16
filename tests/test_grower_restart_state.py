@@ -472,3 +472,14 @@ def test_first_boot_on_a_legacy_lake_restores_awake_and_numbers_on(tmp_path, mon
     assert fold == max(held)
     e.tick()  # no observe
     assert e._sleep_n == fold + 1 > max(held)
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

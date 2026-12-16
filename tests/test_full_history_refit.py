@@ -448,3 +448,14 @@ def test_journal_archive_reader_streams_a_throwaway_home(tmp_path):
     read = journal_archive_reader(path, width=8, n_units=9)
     assert want and list(read(len(want))) == want
     assert list(read(3)) == want[:3]  # the first n pairs, in order
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

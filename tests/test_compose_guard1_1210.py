@@ -170,3 +170,14 @@ def test_red_an_old_reader_refuses_the_marked_home_and_closes_growth(tmp_path):
     old2 = _V1OnlyReader(refit_every=5, seed=SEED, device="cpu")
     old2.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
     assert old2.restore_growth_state(unmarked) is True and old2.growth_refused is None
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

@@ -376,3 +376,14 @@ def test_Y12_the_kept_resync_row_case(tmp_path, phase):
         r.boot()  # kill + clean restart, then finish
         r.drive(3 * REFIT)
     assert a.resyncs() == b.resyncs() and a.opens() == b.opens()
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

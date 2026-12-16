@@ -190,3 +190,14 @@ def test_a4_each_control_arm_fits_byte_identically_to_the_frozen_bare_kwargs(
         runs[label] = [_digest(e) for e in engs]
         assert all(e._pruned == 0 for e in engs)  # v6: prune OFF for every CI1 arm, in every task
     assert runs["amended"] == runs["frozen"], arm
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped

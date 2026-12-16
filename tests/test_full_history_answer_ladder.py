@@ -495,3 +495,14 @@ def test_yield_inside_the_ladder_leaves_nothing_written(monkeypatch):
     assert after == before and len(e.trajectory) == n_traj
     assert e._model.yield_check is None
     assert ng_snn.RefitAbandoned  # the abort type the refit caught
+
+
+@pytest.fixture(autouse=True)
+def _t5_live():
+    """These tests exercise the T5 commit path, which ships DORMANT (grower.T5_COMMIT_LIVE)."""
+    from snn_data_lake.growth import grower
+
+    shipped = grower.T5_COMMIT_LIVE
+    grower.T5_COMMIT_LIVE = True
+    yield
+    grower.T5_COMMIT_LIVE = shipped
