@@ -210,3 +210,16 @@ successors on the percept path (A+B choose).
   CONFIRM WITH CHANGES on the build (folded: identity basis and fields, discriminating legacy and
   wiring reds, landing-era restore red, memory_diagnostic and cut-select dispositions by dated
   lines, debts named).
+- 2026-12-16 ~04:10Z, AMENDMENT before block 3 seed 1 (no seed of 54200-54247 has run; supersedes
+  the landing code sha above): landing side is bdfe42e2a = 6cd4ee7a9 + merge of main 1791791e1
+  (5a5802f00; PR 110, ArcExpert retired from the lazy chat roster) + a tests-only strict-xfail red in
+  tests/test_one_grower_t5_commit.py (the T5 re-enable guard from PR 114 f7953b57f; T5_COMMIT_LIVE
+  stays False; no pin moves). `git diff 6cd4ee7a9 bdfe42e2a` is empty on growth/, sensorimotor/,
+  instruments/, engine/brain.py, native/, tests/test_real_percept_stream.py, the three block-3
+  drivers and tests/test_oracle_route_r3.py. PR 110's code is reached only through LiveBrain's lazy
+  reasoning bridge (first chat turn), which _l_cell, CAP1 and rb6 never call; the removed class drew
+  no RNG. Main side STAYS 697c0961b (1791791e1 also carries PR 79/96 engine/brain.py and reservoir
+  changes; not adopted as the comparator). VOID SCOPE widened from here on: a later commit on
+  engine/brain.py or native/ (besides the paths above) also voids. Before seed 1:
+  tests/test_oracle_route_r3.py green on win32 at the run head under the same build key. Lenses A
+  and B (one Opus review, both lenses): CONFIRM WITH CHANGES (this line).
