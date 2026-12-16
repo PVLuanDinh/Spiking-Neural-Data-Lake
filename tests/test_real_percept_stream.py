@@ -329,6 +329,12 @@ def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window(
 # evidence/finding-t4-oracle-1212.md). Win32 only: the pins are platform values. The floors are the
 # relayed 3-dp readings minus 0.001 (rounding); the landing lane replaces them with the driver's
 # 6-dp values (oracle_cell.py) by a dated line, never lower.
+# DATED 2026-12-16 (1212 section 7; ORACLE-BLOCK3-RESULT-1216.md): the oracle claim is block 3,
+# not these floors: win32 seeds 54200-54247, main 697c0961b vs 577f7cb1b, PERCEPT_MAIN_PARITY on,
+# T5_COMMIT_LIVE off: d = 0 on 48/48, one-sided 95% LB +0.000 > -0.03, sign p 1.0, CAP1 DEAD 6
+# (main) = 6 (landing), outcome (A). The 0.04 loss above was removed by restoring main's percept
+# path, not fixed in place; T5, tie order and refit seed each owe their own row. The floors stay
+# only as a loose win32 regression guard (never lower); the 6-dp replacement is no longer owed.
 ORACLE_WIN32_T4OFF_FLOORS = (-0.101, -0.073, -0.018, -0.043, -0.015, -0.029, -0.045, -0.134)
 
 
