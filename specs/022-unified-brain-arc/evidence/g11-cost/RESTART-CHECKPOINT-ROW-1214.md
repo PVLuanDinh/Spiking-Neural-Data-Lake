@@ -1,5 +1,45 @@
 # G11 owed row: restarting a large grown reservoir (design note, 2026-12-14)
 
+**Status 2026-12-16: design (c) BUILT** (branch claude/project-thread-6o3uf8 on PR 89 head bf01e2b4f).
+`brain._replay_record_joins` now rebuilds an eligible pool in one pass through
+`KernelLsmPool.rebuild_joins`. A pool is eligible when it is freshly born, unlesioned and not matched-scales,
+has no autapse self-weights, and every row is a v2 LIF row with journaled `params`; every other pool or
+row set is replayed row by row, as before. The route taken is appended to `batch_log`.
+
+The one-pass rebuild works on the record's own `joins` rows and keeps that record form. Per row, in join
+order, it checks the following and refuses the restore if any fails:
+
+- **Row N.** `pre_row` and `w_row` are redrawn from the row's join seed in O(k), using `draw_join`'s own
+  helper, `_draw_row`.
+- **`matched`.** Checked against a count of sign-matched weights that is kept from the weights in O(k).
+- **Coin-on rows.** The coin is fully redrawn from the same stream (`_coin_cells`, O(n k)), and
+  `retargeted` must equal that draw.
+- **Coin-off rows** (the row carries a `repoint` marker). They must list no entry.
+- **`prior`.** Must match the working table's current sources.
+- **`unit_crc`, the encoder row and `rows_touched`.** All checked.
+
+After the last row there is one compile and one params check, against the last row's journaled `params`.
+That check is staged, so a refused rebuild writes nothing.
+
+`install_grown`, the parked `grown` form, is retired. Its unit-label debt row moves to `rebuild_joins`
+(owner T117a), and the `grown` record is still refused by name.
+
+**Not checked (disclosed):** an earlier row's journaled `params` and `boundary` are not recomputed. Only the
+last row's `params` is checked. Those journaled values are carried into `pool.joins` as the per-row
+replay would write them if it accepted the row. The `params` red now tampers with the last row.
+
+Measured on the cloud box (4 cores), J = 20, one pass against row by row, same params:
+
+| n | coin off | coin on |
+|---|---|---|
+| 2,048 | 0.012 s vs 0.120 s | 0.049 s vs 0.199 s |
+| 8,192 | 0.057 s vs 0.509 s | 0.195 s vs 0.791 s |
+| 32,768 | 0.315 s vs 2.129 s | 0.906 s vs 3.317 s |
+
+A coin-off row now costs O(k), so a restart costs about one compile, O(n k), plus J k. A coin-on row still
+pays its coin walk, O(n k). The live caller draws with the coin off (C+D 2026-12-11), so live joins take the
+O(k) path.
+
 Status: option 3's first half built on main and parked on the PR 89 batch (merge 2026-12-15) (`KernelLsmPool.install_grown`, `restore_reservoir`): the record
 saves the grown `pre`/`w` and the joins' {seed, sign, encoder_row}; restore checks every weight and every edge
 against the seeds in one pass and replays no join (lens A's fixture: 20 joins at n = 2,048 restore in 0.06 s,

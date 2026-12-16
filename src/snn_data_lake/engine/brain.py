@@ -371,7 +371,13 @@ def _replay_record_joins(pool, rows):
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
     structure comes from the join stream, not the lake. A row whose `schema` is not JOIN_SCHEMA is
     refused by name first (reviewer fold 2026-12-15): apply_join runs its prior-source and unit_crc
-    checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise."""
+    checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise.
+
+    One pass (G11 RESTART-CHECKPOINT-ROW-1214 design (c), 2026-12-16): when the pool and rows are
+    eligible (KernelLsmPool.rebuild_ineligible: a freshly born LIF pool, v2 LIF rows), the rows are
+    checked against their seeds and written in one pass with one compile and one params check at
+    the end (KernelLsmPool.rebuild_joins), instead of one apply_join per row; every other pool or
+    row set replays row by row as below. The route taken is appended to the pool's batch_log."""
     from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
 
     for row in rows:
@@ -382,6 +388,16 @@ def _replay_record_joins(pool, rows):
                 f"REFUSED: a reservoir record's join row has schema {row.get('schema')!r}, not "
                 f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
             )
+    reason = pool.rebuild_ineligible(rows)
+    if not reason:
+        try:
+            pool.rebuild_joins(rows)
+        except Exception as e:
+            raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
+        pool._log_route("one pass")
+        return
+    pool._log_route("row by row", reason)
+    for row in rows:
         try:
             coin = row.get("repoint") is None
             drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"], coin=coin)
@@ -499,9 +515,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     journal path (_check_record_joins, against the journal's rows). It refuses a row whose `schema`
     is not JOIN_SCHEMA (a forged one would turn off apply_join's v2 prior/unit_crc checks); owed:
     unit_id and pool against the fed ledger once T117a binds. Its per-row cost is apply_join's
-    (about 7.4 us per unit per join, coin on or off), not only the coin's. `install_grown` stays a
-    library installer, used by no restore (G11 RESTART-CHECKPOINT-ROW-1214: design (c) is owed and
-    must land before T117a releases live joins)."""
+    (about 7.4 us per unit per join, coin on or off), not only the coin's. 2026-12-16 (G11
+    RESTART-CHECKPOINT-ROW-1214 design (c)): `install_grown` is retired; the record-only route
+    rebuilds an eligible pool from these same `joins` rows in one pass (_replay_record_joins ->
+    KernelLsmPool.rebuild_joins: each row checked against its seed, coin-on rows' coin redrawn,
+    prior/matched/unit_crc/rows_touched checked, one params check at the end), else row by row."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 

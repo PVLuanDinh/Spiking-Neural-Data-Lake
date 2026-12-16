@@ -123,7 +123,7 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
     row["prior"] = []
     pool.apply_join(row)  # the forged row applies live (apply_join checks shape and Dale only)
     rec = _roundtrip(reservoir_carrier(pool, 0, 0))
-    with pytest.raises(ValueError, match="not the draw of its join seed"):
+    with pytest.raises(ValueError, match="row N is not its seed.s draw"):
         restore_reservoir(rec, 0)
 
 
@@ -136,8 +136,11 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
         pytest.param(lambda r: r.update(joins=[]), id="joins-empty-written"),
         pytest.param(lambda r: r.update(joins=r["joins"][:-1]), id="join-dropped"),
         pytest.param(lambda r: r["joins"].reverse(), id="joins-reordered"),
+        # 2026-12-16 (G11 design (c), one-pass rebuild): one params check at the end, so the
+        # tampered params is the last row's (an earlier row's journaled params is not recomputed;
+        # disclosed in KernelLsmPool.rebuild_joins and RESTART-CHECKPOINT-ROW-1214)
         pytest.param(
-            lambda r: r["joins"][0].update(params=r["joins"][0]["params"] ^ 1), id="params"
+            lambda r: r["joins"][-1].update(params=r["joins"][-1]["params"] ^ 1), id="params"
         ),
         pytest.param(lambda r: r["joins"][0].pop("params"), id="params-missing"),
         # reviewer fold 2026-12-15 (merge d6e4d3e57): PR 96's join-seed / join-sign reds, on the
@@ -217,11 +220,8 @@ def test_a_grown_record_is_refused_by_name():
         restore_reservoir(rec, 0)
 
 
-# -- PR 96's one-pass installer (KernelLsmPool.install_grown), a library method no restore calls --
-
-
 def _grown_structure(pool):
-    """PR 96's grown form of a live pool: {seed, sign, encoder_row} per join, the grown pre, w."""
+    """PR 96's (parked) grown form of a live pool: {seed, sign, encoder_row} per join, pre, w."""
     return _roundtrip(
         {
             "joins": [
@@ -234,73 +234,80 @@ def _grown_structure(pool):
     )
 
 
-def _install(g, born=257):
+# -- the one-pass rebuild (KernelLsmPool.rebuild_joins, G11 design (c), 2026-12-16) --------------
+
+
+def _coin_off_grown(born=257):
+    """A pool grown by coin-off joins (feed_readout's REPOINT_RULE rows) and one coin-on join."""
     from snn_data_lake.engine.brain import make_reservoir
 
-    pool = make_reservoir(0, born)
-    pool.install_grown(g["joins"], g["pre"], g["w"])
+    pool = _fed(make_reservoir(0, born), 3)
+    for j, coin in enumerate((False, True, False)):
+        row = pool.draw_join(
+            1 if j % 2 == 0 else -1, 9100 + j, list(np.zeros(64) + 0.01 * j), coin=coin
+        )
+        if not coin:
+            row["repoint"] = "OFF"
+        pool.apply_join(row)
+        _fed(pool, 20 + j, 2)
     return pool
 
 
-def test_install_grown_makes_the_live_structure():
+def _row_by_row(rows, born=257):
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(0, born)
+    for row in rows:
+        pool.apply_join(row)
+    return pool
+
+
+@pytest.mark.parametrize("grow", (_grown, _coin_off_grown), ids=("coin-on", "coin-off-mix"))
+def test_the_one_pass_rebuild_equals_the_row_by_row_replay(grow):
+    from snn_data_lake.engine.brain import make_reservoir
+
+    live = grow(born=257) if grow is _coin_off_grown else grow(3, born=257)
+    rows = _roundtrip(live.joins)
+    one = make_reservoir(0, 257)
+    one.rebuild_joins(rows)
+    ref = _row_by_row(_roundtrip(live.joins))
+    assert one.params_fingerprint() == ref.params_fingerprint() == live.params_fingerprint()
+    for name in ("pre", "w", "signs", "w_in", "_model_ids"):
+        assert np.array_equal(getattr(one, name), getattr(ref, name)), name
+    assert one._joined == ref._joined and one._unit_ids == ref._unit_ids
+    assert _roundtrip(one.joins) == _roundtrip(ref.joins)
+    assert one.structure_root() == ref.structure_root()
+    assert one.plan_leave(257) == ref.plan_leave(257)
+
+
+def test_restore_takes_the_one_pass_route_and_replays_no_join(monkeypatch):
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
     live = _grown(3, born=257)
-    back = _install(_grown_structure(live))
-    assert back.n == live.n
-    assert back.params_fingerprint() == live.params_fingerprint()
-    assert np.array_equal(back.signs, live.signs) and np.array_equal(back.w_in, live.w_in)
-    assert np.array_equal(back._model_ids, live._model_ids)
+    rec = _roundtrip(reservoir_carrier(live, 0, 12))
+
+    def no(*a, **k):
+        raise AssertionError("a join was replayed")
+
+    monkeypatch.setattr(KernelLsmPool, "apply_join", no)
+    monkeypatch.setattr(KernelLsmPool, "draw_join", no)
+    back, _ = restore_reservoir(rec, 0)
+    assert {"route": "one pass", "reason": ""} in back.batch_log
+    assert back.fingerprint() == live.fingerprint()
+    assert _roundtrip(back.joins) == rec["joins"]
 
 
-def _moved_cell(g, n0=257):
-    """(flat index, new unit) of a born edge the join coin moved to a joined unit."""
-    n = n0 + len(g["joins"])
-    pre = np.asarray(g["pre"]).reshape(n, len(g["pre"]) // n)
-    rows, cols = np.nonzero(pre[:n0] >= n0)
-    assert rows.size, "no moved born edge in the fixture"
-    return int(rows[0]) * pre.shape[1] + int(cols[0]), int(pre[rows[0], cols[0]])
+def test_an_ineligible_pool_replays_row_by_row_and_says_why():
+    from snn_data_lake.engine.brain import _replay_record_joins, make_reservoir
 
-
-def _plant_earlier(g):
-    i, _ = _moved_cell(g)
-    g["pre"][i] = 0  # back to a born unit that is not its draw
-
-
-def _plant_wrong_sign(g):
-    i, to = _moved_cell(g)
-    others = [
-        m for m in range(257, 260) if g["joins"][m - 257]["sign"] != g["joins"][to - 257]["sign"]
-    ]
-    g["pre"][i] = others[0]
-
-
-def _plant_coin_off(g):
-    _, to = _moved_cell(g)
-    g["joins"][to - 257]["repoint"] = "OFF"  # the unit an edge moved to claims a coin-off join
-
-
-@pytest.mark.parametrize(
-    "plant",
-    [
-        pytest.param(lambda g: g.update(joins=[]), id="joins-empty"),
-        pytest.param(lambda g: g["joins"].pop(), id="join-dropped"),
-        pytest.param(lambda g: g["joins"].reverse(), id="joins-reordered"),
-        pytest.param(lambda g: g["joins"][0].update(seed=1), id="join-seed"),
-        pytest.param(lambda g: g["joins"][0].update(sign=-g["joins"][0]["sign"]), id="join-sign"),
-        pytest.param(lambda g: g["joins"][0].update(unit_id="u"), id="join-extra-key"),
-        pytest.param(lambda g: g["w"].__setitem__(-1, 0.0), id="joined-weight"),
-        pytest.param(lambda g: g["w"].__setitem__(0, 0.5), id="born-weight"),
-        pytest.param(lambda g: g["pre"].__setitem__(-1, 258), id="joined-edge"),
-        pytest.param(_plant_earlier, id="moved-edge-undone"),
-        pytest.param(_plant_wrong_sign, id="moved-edge-wrong-sign"),
-        pytest.param(_plant_coin_off, id="moved-edge-to-coin-off-unit"),
-        pytest.param(lambda g: g["pre"].__setitem__(0, 0.5), id="float-edge"),
-    ],
-)
-def test_a_tampered_grown_structure_is_refused(plant):
-    g = _grown_structure(_grown(3, born=257))
-    plant(g)
-    with pytest.raises(ValueError, match="REFUSED"):
-        _install(g)
+    rows = _roundtrip(_grown(3, born=257).joins)
+    ticked = _fed(make_reservoir(0, 257), 1, 1)
+    with pytest.raises(ValueError, match="freshly born"):
+        ticked.rebuild_joins(rows)
+    _replay_record_joins(ticked, rows)
+    assert ticked.batch_log[-1] == {"route": "row by row", "reason": "the pool is not freshly born"}
+    assert ticked.n == 260
 
 
 def _to_earlier_joined(pool):
@@ -321,36 +328,56 @@ def _to_wrong_sign(pool):
     pool.pre[r, c] = 257
 
 
+def _first_cell(rows):
+    return next(r for r in rows if r["retargeted"])
+
+
 @pytest.mark.parametrize(
-    "edit, message",
+    "plant, message",
     [
-        (_to_earlier_joined, "not moved to a later joined unit"),
-        (_to_wrong_sign, "new unit's sign"),
+        (lambda r: r[0].update(seed=r[0]["seed"] + 1), "row N is not its seed's draw"),
+        (lambda r: r[0].update(sign=-r[0]["sign"]), "row N is not its seed's draw|matched count"),
+        (lambda r: r[1]["w_row"].__setitem__(0, 0.0), "row N is not its seed's draw"),
+        (lambda r: r[1]["pre_row"].__setitem__(0, 0), "row N is not its seed's draw"),
+        (lambda r: r[0].update(n=r[0]["n"] + 1), "makes unit"),
+        (lambda r: r[1].update(matched=r[1]["matched"] + 1), "matched count"),
+        (lambda r: _first_cell(r)["retargeted"].pop(), "re-pointed entries are not its draw"),
+        (lambda r: _first_cell(r)["prior"].__setitem__(0, -1), "prior sources"),
+        (lambda r: _first_cell(r).update(repoint="OFF"), "re-pointed entries are not its draw"),
+        (lambda r: r[0].update(unit_crc=r[0]["unit_crc"] + 1), "unit digest"),
+        (lambda r: r[0]["encoder_row"].__setitem__(0, 9.0), "unit digest"),
+        (lambda r: r[0].update(rows_touched=[0]), "rows_touched"),
+        (lambda r: r[-1].update(params=r[-1]["params"] + 1), "other params"),
+        (lambda r: r.reverse(), "makes unit"),
+        (lambda r: r[0].update(model="izh"), "LIF row"),
+        (lambda r: r[0].update(schema="join.v1"), "v2 row"),
     ],
 )
-def test_a_forged_edge_is_refused_by_its_own_check(edit, message):
-    pool = _grown(3, born=257)
-    edit(pool)
-    with pytest.raises(ValueError, match=message):
-        _install(_grown_structure(pool))
-
-
-def test_a_grown_structure_installs_only_on_a_freshly_born_pool():
+def test_a_tampered_join_row_is_refused_in_one_pass(plant, message):
     from snn_data_lake.engine.brain import make_reservoir
 
-    g = _grown_structure(_grown(3, born=257))
-    pool = _install(g)
-    with pytest.raises(ValueError, match="freshly born"):
-        pool.install_grown(g["joins"], g["pre"], g["w"])
-    ticked = _fed(make_reservoir(0, 257), 1, 1)
-    with pytest.raises(ValueError, match="freshly born"):
-        ticked.install_grown(g["joins"], g["pre"], g["w"])
+    rows = _roundtrip(_grown(3, born=257).joins)
+    plant(rows)
+    pool = make_reservoir(0, 257)
+    before = pool.params_fingerprint()
+    with pytest.raises(ValueError, match=message):
+        pool.rebuild_joins(rows)
+    assert pool.n == 257 and pool.params_fingerprint() == before  # nothing written
 
 
-def test_installed_units_cannot_leave():
-    pool = _install(_grown_structure(_grown(3, born=257)))
-    with pytest.raises(ValueError, match="not a joined unit that can leave"):
-        pool.plan_leave(257)
+def test_a_coin_off_row_claiming_moved_entries_is_refused():
+    from snn_data_lake.engine.brain import make_reservoir
+
+    live = _grown(3, born=257)
+    rows = _roundtrip(live.joins)
+    _first_cell(rows)["repoint"] = "OFF"  # a coin-on row relabelled coin-off keeps its moved cells
+    with pytest.raises(ValueError, match="re-pointed entries are not its draw"):
+        make_reservoir(0, 257).rebuild_joins(rows)
+    rows = _roundtrip(_coin_off_grown().joins)
+    off = next(r for r in rows if r.get("repoint"))
+    off["retargeted"], off["prior"] = [[0, 0]], [0]  # a coin-off row may move nothing
+    with pytest.raises(ValueError, match="re-pointed entries are not its draw"):
+        make_reservoir(0, 257).rebuild_joins(rows)
 
 
 def test_a_born_size_outside_the_factory_is_refused():
