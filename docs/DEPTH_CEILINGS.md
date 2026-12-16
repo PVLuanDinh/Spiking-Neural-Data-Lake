@@ -73,7 +73,9 @@ there was nothing for the inducer to induce over. A working synthesis engine, bl
 Object perception (connected components with colour/bbox/size/symmetry/uniqueness attributes, reusing
 `arc_agi/rule_inducer.py`'s `parse_objects`) + a 13-primitive grid-transformation DSL + iterative-deepening
 search for the **smallest program consistent with every training pair** (MDL bias, following `gf.py`'s own
-idiom) + a cross-task library. Wired live as `ArcExpert` in `reasoning_cortex.py`.
+idiom) + a cross-task library. Wired live as `ArcExpert` in `reasoning_cortex.py` until 2026-12-15, when
+that expert was retired from the chat roster (it answered `arc:` turns as the brain's own reply without the
+engine; owner: "Do not train the brain for the benchmark"). `arc_solver` remains a benchmark harness.
 
 | split | score |
 |---|---|
