@@ -309,11 +309,11 @@ def test_a_real_learners_saved_state_yields_the_cursor_it_was_set_to():
 
 @pytest.mark.pool
 def test_o1_the_brains_own_saved_learner_file_carries_the_cursor_of_its_last_lake_event():
-    """O1 end to end on a real scratch brain (PR 89's bounded-boot checkpoint): after a teach and a turn,
-    the interaction_learner.json the BRAIN wrote yields, through `r2_cursor`, the cursor the learner holds,
-    and that cursor is the order of the last R2 event in the lake, so `restore_mask` orders sleep events
-    against the brain's own checkpoint. RED: the same file with the cursor moved past every lake event is
-    refused by restore_mask by name (the lake order is enforced, not assumed)."""
+    """O1 end to end on a real scratch brain (PR 89's bounded-boot checkpoint): after a teach and a
+    turn, the interaction_learner.json the BRAIN wrote yields, through `r2_cursor`, the cursor the
+    learner holds, and that cursor is the order of the last R2 event in the lake, so `restore_mask`
+    orders sleep events against the brain's own checkpoint. RED: the same file with the cursor moved
+    past every lake event is refused by restore_mask by name (the lake order is enforced)."""
     from test_r2_replay_hydration import _private_brain
 
     from snn_data_lake.instruments import sleep_mask_apply as sma

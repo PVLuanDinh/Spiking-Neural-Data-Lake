@@ -893,9 +893,11 @@ def choose_ll_sigma(sweep, pin=LL_TWIN_PIN):
 
 # ---- P-LL's one reopening (G6-AMENDMENTS-1205.md G, confirmed by reviewers A and B before any read) ----
 LL_G_PER_MODE = (15, 5)  # held-out items per class at the TRAINING mode mixture (12:4), 120 in all
-LL_G_GRID = LL_SIGMA_GRID + (0.60, 0.70, 0.80)  # F's ladder, extended by its last step, three levels
+# F's ladder, extended by its last step, three levels
+LL_G_GRID = LL_SIGMA_GRID + (0.60, 0.70, 0.80)
 LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY dev seed (the gate)
-LL_G_SEEDS = tuple(range(12041, 12049))  # fresh dev seeds, board claim SEEDS.md line 68 (2026-12-05)
+# fresh dev seeds, board claim SEEDS.md line 68 (2026-12-05)
+LL_G_SEEDS = tuple(range(12041, 12049))
 
 
 def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):

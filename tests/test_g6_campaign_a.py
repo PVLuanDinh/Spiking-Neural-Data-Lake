@@ -191,25 +191,28 @@ def test_arm_run_marks_removals_not_recorded_and_carries_the_pair_count():
 
 def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)
-    rows[0]["live"] = 0.98  # OFF at the ceiling, live below it: readable (not selected on OFF alone)
+    # OFF at the ceiling, live below it: readable (not selected on OFF alone)
+    rows[0]["live"] = 0.98
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert len(v.readings["R3_readable_seeds"]) == 5 and "R3_all_seeds" in v.readings
     # subset of five met, all eight (three zero ties dilute it) not met -> the halves disagree
     rows = _dp_rows([1.0] * 3 + [0.9] * 5, 0.02)
-    for row, gain in zip(rows[3:], (0.0, 0.0, 0.01, 0.01, 0.02)):
+    for row, gain in zip(rows[3:], (0.0, 0.0, 0.01, 0.01, 0.02), strict=True):
         row["live"] = row["neuter"] + gain
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert not v.readings["R3_all_seeds"].met and len(v.readings["R3_readable_seeds"]) == 5
     assert v.disposition == "INCONCLUSIVE" and "disagree" in v.words, v
 
 
-# ---- amendment G machinery. Reds seeds 12031 only: 12041-12048 are the one attempt, never read here ----
+# --- amendment G machinery. Reds seed 12031 only: 12041-12048 are the one attempt, never read ----
 def test_the_reopening_set_is_the_training_mixture_on_its_own_stream():
     from snn_data_lake.sleep import lifelong_consolidation as lc
 
     held = spc.ll_heldout(12031, 0.25, spc.LL_G_PER_MODE)
     assert [len(t) for t in held] == [40, 40, 40] and held != spc.ll_heldout(12031, 0.25)
-    assert spc.LL_G_PER_MODE[0] * lc.TRAIN_PER_MODE[1] == spc.LL_G_PER_MODE[1] * lc.TRAIN_PER_MODE[0]
+    assert (
+        spc.LL_G_PER_MODE[0] * lc.TRAIN_PER_MODE[1] == spc.LL_G_PER_MODE[1] * lc.TRAIN_PER_MODE[0]
+    )
     assert spc.LL_G_GRID[:9] == spc.LL_SIGMA_GRID and spc.LL_G_GRID[-1] == 0.80
     assert spc.LL_G_SEEDS == tuple(range(12041, 12049)) and spc.LL_G_LIVE_FLOOR == 72
 
@@ -231,10 +234,14 @@ def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gat
     assert out["level"] == 0.3 and out["outcome"] == "LEVEL PINNED"
     assert calls == [(spc.LL_G_GRID, (15, 5), True), ((0.3,), (15, 5), False)]
     live = 71
-    assert spc.ll_reopening(tmp_path / "b.json", [1, 2], sweep=sweep)["outcome"].startswith("REFUSED: the live arm")
+    assert spc.ll_reopening(tmp_path / "b.json", [1, 2], sweep=sweep)["outcome"].startswith(
+        "REFUSED: the live arm"
+    )
     calls.clear()
     blind = spc.ll_reopening(
-        tmp_path / "c.json", [1], sweep=lambda s, g, **k: calls.append(k) or {x: {1: 120} for x in g}
+        tmp_path / "c.json",
+        [1],
+        sweep=lambda s, g, **k: calls.append(k) or {x: {1: 120} for x in g},
     )
     assert blind["outcome"].startswith("REFUSED: no level") and blind["live"] is None
     assert len(calls) == 1, "the live arm is not read when no level is chosen"
