@@ -14,6 +14,9 @@ from snn_data_lake.growth.neurogenesis_engine import (
 )
 from snn_data_lake.instruments.sleep_mask_apply import mask_committed
 
+# ORACLE ROUTE R3 (2026-12-16): these rows are dormant in production; tested switched on
+pytestmark = pytest.mark.usefixtures("landing_growth_live")
+
 SEED = 9000
 
 
@@ -178,11 +181,11 @@ def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledg
     stream = SyntheticPerceptStream(seed=SEED)
     SyntheticPerceptStream(seed=SEED).drive(eng, 120)
     blob = eng.growth_state_bytes()
-    monkeypatch.setattr(GR, "commit_percept", lambda e: None)  # hold them pending for many sleeps
-    for _ in range(120):
-        eng.observe(*stream.next())
-        eng.tick()
-    monkeypatch.undo()
+    with monkeypatch.context() as m:  # R3: undo only this patch, not landing_growth_live's
+        m.setattr(GR, "commit_percept", lambda e: None)  # hold them pending for many sleeps
+        for _ in range(120):
+            eng.observe(*stream.next())
+            eng.tick()
     sleeps = {p["sleep"] for p in eng._pending.values()}
     assert len(sleeps) >= 2, "no candidate is pending across two sleeps"
     # restart state (grower-restart-state-DESIGN-1211.md sec 9.2): a birth row carries its
@@ -348,13 +351,13 @@ def test_each_birth_group_is_judged_on_its_own_post_birth_rows(ledger, monkeypat
     newer group with too few stays PENDING (one slice after the latest birth judges neither)."""
     eng = _engine(ledger)
     stream = SyntheticPerceptStream(seed=SEED)
-    monkeypatch.setattr(GR, "commit_percept", lambda e: None)  # let two birth groups form
-    for _ in range(600):
-        eng.observe(*stream.next())
-        eng.tick()
-        if len({p["sleep"] for p in eng._pending.values()}) >= 2 and eng.ticks % 20 == 0:
-            break
-    monkeypatch.undo()
+    with monkeypatch.context() as m:  # R3: undo() would also drop the fixture's flags
+        m.setattr(GR, "commit_percept", lambda e: None)  # let two birth groups form
+        for _ in range(600):
+            eng.observe(*stream.next())
+            eng.tick()
+            if len({p["sleep"] for p in eng._pending.values()}) >= 2 and eng.ticks % 20 == 0:
+                break
     births = sorted({p["sleep"] for p in eng._pending.values()})
     assert len(births) >= 2, "no second birth group formed"
     young = {u for u, p in eng._pending.items() if p["sleep"] == births[-1]}

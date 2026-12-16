@@ -1,6 +1,7 @@
 """Platform-keyed byte pins and the cross-platform trace compare (pin rule, A+B 2026-12-06 05:34Z).
 
-- `platform_key()`: OS + native module sha256 prefix + BLAS name/version. A byte pin is a value of
+- `platform_key()`: OS + native build (the build-input fingerprint native_build recorded for these
+  exact bytes, else the module's sha256 prefix) + BLAS name/version. A byte pin is a value of
   ONE key; Luan's machine is the authority; an unknown key FAILS (`keyed_pin`), never skips.
 - `compare(a, b)`: two canonical JSON traces of one fixture from two machines. Structure and every
   DISCRETE leaf (anything not a Python float: answers, ids, clocks as journaled, spike times,
@@ -21,12 +22,21 @@ def platform_key():
 
     import snn_data_lake
 
-    native = sorted(Path(snn_data_lake.__file__).parent.glob("_native*"))
+    pkg = Path(snn_data_lake.__file__).parent
+    native = sorted(p for p in pkg.glob("_native*") if p.name != "_native.build.json")
     if len(native) != 1:
         raise AssertionError(f"exactly one compiled _native module is required, found {native}")
     blas = numpy.show_config(mode="dicts")["Build Dependencies"]["blas"]
-    sha = hashlib.sha256(native[0].read_bytes()).hexdigest()[:12]
-    return f"{sys.platform}|native:{sha}|blas:{blas['name']} {blas['version']}"
+    blas = f"blas:{blas['name']} {blas['version']}"
+    full = hashlib.sha256(native[0].read_bytes()).hexdigest()
+    # 2026-12-16 (A+B): key on the build's INPUTS (infra/native_build.build_fp) when the sidecar
+    # native_build wrote names exactly these bytes; otherwise on the bytes, as before
+    side = pkg / "_native.build.json"
+    if side.exists():
+        meta = json.loads(side.read_text(encoding="utf-8"))
+        if meta.get("pyd") == native[0].name and meta.get("pyd_sha256") == full:
+            return f"{sys.platform}|build:{meta['build_fp'][:12]}|{blas}"
+    return f"{sys.platform}|native:{full[:12]}|{blas}"
 
 
 def keyed_pin(pins, name):

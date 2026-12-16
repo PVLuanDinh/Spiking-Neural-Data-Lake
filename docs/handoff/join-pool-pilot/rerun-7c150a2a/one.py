@@ -1,7 +1,10 @@
 import json, sys, time
 from pathlib import Path
 from snn_data_lake.growth import feed_readout as fr
-seed = int(sys.argv[1]); out = Path(f"/tmp/p5a2/{seed}.jsonl"); done = Path(f"/tmp/p5a2/{seed}.done")
+
+seed = int(sys.argv[1])
+out = Path(f"/tmp/p5a2/{seed}.jsonl")
+done = Path(f"/tmp/p5a2/{seed}.done")
 if done.exists():
     sys.exit(0)
 t = time.time()

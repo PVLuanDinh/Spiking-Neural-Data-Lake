@@ -571,7 +571,8 @@ def _detached(learner):
     import copy
 
     sink = getattr(learner, "event_sink", None)
-    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): None})
+    # not None: CPython 3.15's deepcopy reads a None memo value as a miss and copies the sink
+    probe = copy.deepcopy(learner, {} if sink is None else {id(sink): object()})
     probe.event_sink = (
         None  # 3.14's deepcopy returns atomic callables (plain functions) before the memo
     )

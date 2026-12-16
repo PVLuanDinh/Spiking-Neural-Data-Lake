@@ -123,3 +123,90 @@ successors on the percept path (A+B choose).
   landing anchors and both knockouts hold all 16 seeds. Board claim: SEEDS.md line 175 (PC,
   2026-12-15T21:25:29Z). Knockouts reproduce pre-T5 / main's seed in `_l_cell`'s configuration only
   (persist=False, full_history=False). Driver sha256 after the folds: tests/oracle_attrib3_win32.py 17a897bb3d3e3d2502c695a994b935d51df781d15603d2661787639ef847698a.
+- 2026-12-16 ~00:25Z, BEFORE seed 1 (seeds 54100-54115 still unspent; the PC run had not started),
+  REPORT-ONLY addition to tests/oracle_attrib3_win32.py (lenses A + B: CONFIRM WITH CHANGES, folds
+  applied): while grower.commit_percept runs, a spy on candidate_lifecycle.heldout_prune /
+  select_unearned logs per commit group n_post, the window (heldout_prune's own marginal_holdout
+  window) and its categories, and per eligible unit cost - base, hp_dropped (before the commit's
+  retention / rescue), top-responding category on the slice (train + window rows), its margin and its
+  train / window rows; plus groups_judged_units as a cross-check. Hypothesis it reads (another
+  thread's, from code): on short post-birth slices a rare-category candidate is pruned as "no worse".
+  Groups the commit skips first never reach the spy; a reporting error is logged, never raised.
+  `--read` and the decision rule above are UNCHANGED (the new fields are under mech[].commit and are
+  not read). Cloud smoke: growth_fingerprint seed 9001 x 600 identical with and without the spy
+  (137897836); on knockouts none and oldseed, 30 commits each, groups_judged_units == judged on all,
+  0 spy errors. Re-check of the folds: A CONFIRM WITH CHANGES (docstring + this smoke line, applied),
+  B CONFIRM. Driver sha256 17a897bb3d3e... -> d0cb5177e19a4eabf9f961b37fcc3269f9ecfcdbf43b2da083f4e3d034cbedd7.
+- 2026-12-16 ~01:10Z, AMENDMENT BEFORE seed 1 (seeds 54100-54115 still unspent; the PC run has not
+  started). Provenance: a second candidate mechanism from the cloud seed-change thread, read on the
+  SPENT seeds 54000-54047 (exploratory, direction only, /mnt/project-files/oracle-unitloss-1216/):
+  the G3 tie-order fix bf9ca4581 with the grower's fixed error stop admits fewer first-fit units. It
+  is tested here on the disjoint unspent dev seeds. Added to tests/oracle_attrib3_win32.py: knockout
+  `oldtie` (DECIDING) = main 697c0961b's select_block AND draw_and_score verbatim (bf9ca4581's whole
+  diff; lens B F1: the landing's float64 ranking score must not reach main's float32 1e12 rank). It
+  is NOT that thread's drv.py oldtie (score.float() over the float64 score; lens B F2). REPORT ONLY,
+  never read by the decision: `fix_a3` (NGSNN.stop_rule = "a3", PR 113's candidate fix, against
+  landing none; no FIXED claim, any fix needs its own pre-registered block) and `oldtie_t5off`,
+  `oldtie_oldseed` (both parts at once, read against MAIN: seeds equal to main, units gap; lens A F5).
+  THE RULE CHANGES (lens A F1), thresholds unchanged: a deciding knockout carries the loss when it
+  "recovers" as defined above AND its mean units move toward main (now for oldtie as well as t5off,
+  lens A F2; oldseed as before, recovery only). Exactly one carrier: t5off -> (2) dormant
+  construction flag; oldseed -> (3) revert route; oldtie -> (4) a stop-rule fix row (A+B design, own
+  red, fresh block), the tie-order fix itself stays (O5 determinism). More than one -> both lenses
+  read the per-seed mechanism and choose, each route on its own fresh block (at ~21:30Z "both" was
+  not attributable). None -> not attributable (step 3 per the 'else'). A t5off that recovers without
+  units toward main no longer blocks (3). INCOMPLETE unless both anchors and t5off, oldseed, oldtie
+  hold all 16 seeds. Expected (lens A F3): on the spent seeds the cloud's oldtie moved oracle +0.014
+  and units +0.27, below the MDE (~0.05), so oldtie may well read "no"; with three deciding
+  knockouts a false "exactly one" under the null is up to ~30% (one knockout passes the 75% share
+  test ~4% of the time at 16 moved seeds, ~14% at 8): the per-seed mechanism log is read before any
+  route is taken. Cloud smoke (synthetic stream): old_draw equals landing's draw on W, b, passes,
+  zero on 82 draws (score float32 vs float64, max |diff| 1.8e-6); all knockouts run with 0 spy
+  errors; synthetic reads give (4), (3), not-attributable and INCOMPLETE as written. Lenses: A
+  CONFIRM WITH CHANGES (F1-F5 applied), B CONFIRM WITH CHANGES (F1, F2 applied). Driver sha256
+  d0cb5177... -> f34b7878ff42ef8941e1f011a64c339dc8081cb1f2893053ed8e01c52c1ad3be.
+- 2026-12-16 ~02:10Z, REPORT-ONLY addition before seed 1 of the attribution (decision rule and
+  deciding knockouts unchanged): row `oldtie_oldseed_t5off` (all three knockouts at once, read
+  against MAIN). The cloud bisect thread (real data path, spent seeds 54000-54047, direction only,
+  /mnt/project-files/oracle-bisect-1216/RESULT.md) found it equal to main on 48/48 and the three
+  effects non-additive (the seed matters only in combination); a win32 row not equal to main on every
+  seed would say a fourth difference exists. Non-additivity also bears on the "exactly one carrier"
+  branches: both lenses read the combined rows before any route. Driver sha256 f34b7878... ->
+  96a95027933719cafbffec8ca9e64d18390af13f7c74e2f8175df13f3b36c480.
+- 2026-12-16 ~03:40Z, BEFORE block 3 seed 1 (54200-54247 unspent): ROUTE R3, flag form. The win32
+  attribution read "more than one carries" (t5off +0.0134 with units toward main, oldtie +0.0295,
+  oldseed only in combination; all three off = main 16/16 win32, 48/48 cloud); under that branch both
+  lenses chose to put all three back to main on the percept path (record ORACLE-ROUTE-R3-1216.md).
+  Landing side = code commit 6cd4ee7a9 (PR 89; R3 f0830db12 + merge of the other-reds branch
+  1f2496d0d); the PC runs the PR 89 head current at seed 1, whose src/ equals 6cd4ee7a9's and
+  whose tests/ differ from it only by the re-pins allowed below (its sha goes in the result).
+  Flags (module constants, read at construction): neurogenesis_engine.PERCEPT_MAIN_PARITY = True
+  (every refit NGSNN seed = the engine seed; NGSNN admit_order="legacy" = main's float32 Eq. 6 score
+  and `score + passes * 1e12` topk), T5_COMMIT_LIVE = False (no pending candidate; the refit prune
+  runs with eligible=None). Main side stays 697c0961b. Any later commit on growth/, sensorimotor/,
+  instruments/memory_diagnostic.py or tests/test_real_percept_stream.py that is not docs-only VOIDS
+  the block. Seeds 54200-54247 (n=48), board claim SEEDS.md line 177 (board sha256 00df06cc096f...
+  after the claim, 2026-12-16T02:12:27Z); win32, real packs, T4 off, SNDL_LIVE_HOME_GUARD=1, scratch
+  NORD_HOME. Drivers: tests/oracle_block3_win32.py sha256 a9f9cacdb88579f2e4dfdde4f23e6f06f26b9c5b25
+  a2a34fd5bdaf9cd785381b and tests/oracle_block3_rb6_read.py 4d96827e1970fa9a8c134727341cbe0886bdaa
+  27a28692ffb5ba33984d19ee6d, each = the frozen block 2 file with BLOCK = (54200, 54247) the ONLY
+  change; their usage text still names block 2 ON PURPOSE (do not copy it). Commands, each once:
+  `python -P tests\oracle_block3_win32.py --checkout <main wt> --seeds 54200-54247 --out m3.jsonl`;
+  the same with `--checkout <R3 wt> --out l3.jsonl`; `--read m3.jsonl l3.jsonl`;
+  `tests\oracle_block3_rb6_read.py m3.jsonl l3.jsonl`; `tests\oracle_block3_identity.py m3.jsonl
+  l3.jsonl`. DECISION: the frozen 1212 sections 6 and 8, unchanged (FIXED = outcome A or B, one-sided
+  95% LB > -0.03; CAP1 DEAD trigger and rb6 report-only as in block 2). IDENTITY (report-only):
+  tests/oracle_block3_identity.py sha256 b467df19313aece74a9e3c2976f8a196031d2950d98352d98238cd68c33
+  0da90, basis = the attribution's oracle equality (|d| <= 1e-6), stricter fields reported only; any
+  unequal seed voids the identity claim, never the outcome, and opens a fourth-difference
+  investigation (first suspect: NGSNN.decide's tie-to-prior, still on); no re-run, no pooling with
+  blocks 1-2. Before seed 1: tests/test_oracle_route_r3.py green on win32 at that head; the moved
+  win32 pins re-captured under the build key (native_build sidecar) and committed as a tests-only
+  dated re-pin (allowed: it changes pin values only, never _l_cell or code it calls; any other
+  edit of tests/test_real_percept_stream.py voids). DISCLOSED: refit_seed debt (strict-xfail red),
+  O5 tie order reopened on the percept path, T5 dormant (its return must fence births made while
+  off); each of T5 / tie order / refit seed returns as its OWN row, red and block. attrib3 rows for
+  3f3bacb35 / f83b6e397 crashed (report-only, unread). P3 expiry 2027-03-31. Lenses A and B:
+  CONFIRM WITH CHANGES on the build (folded: identity basis and fields, discriminating legacy and
+  wiring reds, landing-era restore red, memory_diagnostic and cut-select dispositions by dated
+  lines, debts named).

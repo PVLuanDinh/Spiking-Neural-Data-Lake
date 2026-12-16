@@ -198,6 +198,7 @@ def test_Y1_half_two_abort_keeps_the_model_and_writes_nothing(tmp_path, phase, c
     assert run.eng._model.yield_check is None
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_Y2_half_one_abort_in_the_commit_judging_writes_no_commit_row(tmp_path, phase):
     run = _Run(tmp_path)
     _to_refit(run, 60)  # refit 60: the commit judges pending candidates with solves (probe)

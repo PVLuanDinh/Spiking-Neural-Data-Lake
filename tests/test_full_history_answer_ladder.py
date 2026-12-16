@@ -245,6 +245,7 @@ def test_planted_mutant_old_beta_judging_fails_the_sweep(monkeypatch):
     assert "corrected count differs from the pin" in red, red
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_a_pair_corrected_at_refit_k_stays_correct_at_k1_and_k2(monkeypatch):
     """Multi-refit persistence: once a refit answers an archived pair correctly, the next two refits
     (and the commits between them) keep it correct."""
@@ -399,6 +400,7 @@ def _model_bytes(m):
     return b"".join(t.detach().cpu().numpy().tobytes() for t in (m.W, m.b, m.beta))
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_rung_c_refuses_and_writes_nothing(tmp_path, monkeypatch):
     """Natural fixture (measured 2026-12-15, decision 2 as narrowed): engine seed 5 on the R-MONO
     stream, its fourth refit (third [2, 3] chunk). Every candidate (rung a pruned, rung b every
