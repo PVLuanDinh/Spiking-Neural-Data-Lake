@@ -173,3 +173,40 @@ successors on the percept path (A+B choose).
   seed would say a fourth difference exists. Non-additivity also bears on the "exactly one carrier"
   branches: both lenses read the combined rows before any route. Driver sha256 f34b7878... ->
   96a95027933719cafbffec8ca9e64d18390af13f7c74e2f8175df13f3b36c480.
+- 2026-12-16 ~03:40Z, BEFORE block 3 seed 1 (54200-54247 unspent): ROUTE R3, flag form. The win32
+  attribution read "more than one carries" (t5off +0.0134 with units toward main, oldtie +0.0295,
+  oldseed only in combination; all three off = main 16/16 win32, 48/48 cloud); under that branch both
+  lenses chose to put all three back to main on the percept path (record ORACLE-ROUTE-R3-1216.md).
+  Landing side = code commit 6cd4ee7a9 (PR 89; R3 f0830db12 + merge of the other-reds branch
+  1f2496d0d); the PC runs the PR 89 head current at seed 1, whose src/ equals 6cd4ee7a9's and
+  whose tests/ differ from it only by the re-pins allowed below (its sha goes in the result).
+  Flags (module constants, read at construction): neurogenesis_engine.PERCEPT_MAIN_PARITY = True
+  (every refit NGSNN seed = the engine seed; NGSNN admit_order="legacy" = main's float32 Eq. 6 score
+  and `score + passes * 1e12` topk), T5_COMMIT_LIVE = False (no pending candidate; the refit prune
+  runs with eligible=None). Main side stays 697c0961b. Any later commit on growth/, sensorimotor/,
+  instruments/memory_diagnostic.py or tests/test_real_percept_stream.py that is not docs-only VOIDS
+  the block. Seeds 54200-54247 (n=48), board claim SEEDS.md line 177 (board sha256 00df06cc096f...
+  after the claim, 2026-12-16T02:12:27Z); win32, real packs, T4 off, SNDL_LIVE_HOME_GUARD=1, scratch
+  NORD_HOME. Drivers: tests/oracle_block3_win32.py sha256 a9f9cacdb88579f2e4dfdde4f23e6f06f26b9c5b25
+  a2a34fd5bdaf9cd785381b and tests/oracle_block3_rb6_read.py 4d96827e1970fa9a8c134727341cbe0886bdaa
+  27a28692ffb5ba33984d19ee6d, each = the frozen block 2 file with BLOCK = (54200, 54247) the ONLY
+  change; their usage text still names block 2 ON PURPOSE (do not copy it). Commands, each once:
+  `python -P tests\oracle_block3_win32.py --checkout <main wt> --seeds 54200-54247 --out m3.jsonl`;
+  the same with `--checkout <R3 wt> --out l3.jsonl`; `--read m3.jsonl l3.jsonl`;
+  `tests\oracle_block3_rb6_read.py m3.jsonl l3.jsonl`; `tests\oracle_block3_identity.py m3.jsonl
+  l3.jsonl`. DECISION: the frozen 1212 sections 6 and 8, unchanged (FIXED = outcome A or B, one-sided
+  95% LB > -0.03; CAP1 DEAD trigger and rb6 report-only as in block 2). IDENTITY (report-only):
+  tests/oracle_block3_identity.py sha256 b467df19313aece74a9e3c2976f8a196031d2950d98352d98238cd68c33
+  0da90, basis = the attribution's oracle equality (|d| <= 1e-6), stricter fields reported only; any
+  unequal seed voids the identity claim, never the outcome, and opens a fourth-difference
+  investigation (first suspect: NGSNN.decide's tie-to-prior, still on); no re-run, no pooling with
+  blocks 1-2. Before seed 1: tests/test_oracle_route_r3.py green on win32 at that head; the moved
+  win32 pins re-captured under the build key (native_build sidecar) and committed as a tests-only
+  dated re-pin (allowed: it changes pin values only, never _l_cell or code it calls; any other
+  edit of tests/test_real_percept_stream.py voids). DISCLOSED: refit_seed debt (strict-xfail red),
+  O5 tie order reopened on the percept path, T5 dormant (its return must fence births made while
+  off); each of T5 / tie order / refit seed returns as its OWN row, red and block. attrib3 rows for
+  3f3bacb35 / f83b6e397 crashed (report-only, unread). P3 expiry 2027-03-31. Lenses A and B:
+  CONFIRM WITH CHANGES on the build (folded: identity basis and fields, discriminating legacy and
+  wiring reds, landing-era restore red, memory_diagnostic and cut-select dispositions by dated
+  lines, debts named).
