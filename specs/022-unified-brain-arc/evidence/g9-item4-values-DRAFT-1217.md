@@ -1,86 +1,110 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r1 (DRAFT, pre-data; UNCERTIFIED)
 
-**Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D;
-nothing here is ruled until both confirm. It fills the values `instruments/g9_arms.py` takes from the
-pre-registration (`g9-campaign-prereg-DRAFT.md` section 6 item 4, R1.11) for the arms built so far (A0, A7, A10,
-A10T). Values for unbuilt arms are not set here.
+**Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
+r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
+of them (section "Review" below) and goes back to C and D. Nothing here is ruled until both confirm. It fills the
+values `instruments/g9_arms.py` takes from the pre-registration (`g9-campaign-prereg-DRAFT.md` section 6 item 4,
+R1.11) for the arms built so far (A0, A7, A10, A10T). Unbuilt arms get no values here.
 
 **Feasibility read (not a result).** On fixture seed 9900 (`growth_campaign.RED_SEEDS`), A0 posed with
-`unit_arm="COL"` ran end to end on ii.twin and on c1d (pose, loop to pause, S = 10 sleep, no fault). Only that it
-ran is recorded; no score was read or kept.
+`unit_arm="COL"` ran end to end on ii.twin and on c1d (pose, loop to pause, 10 sleep ticks, no fault) at a fixture
+schedule (1 epoch per attempt). Only that it ran is recorded; no score was read or kept. It does not vouch for the
+cost at the registered epochs (V3).
 
-## V1. Problems and order
+## V1. Problems, order and splits
 
 - **Usable today.** The canonical adapter accepts ii.xor, ii.twin and c1d (`growth_loop.CANONICAL_PROBLEMS`).
-  ii.xor is C16-REFUSED (unread in G3), so it is not used. That leaves **ii.twin and c1d**.
-- **Order (proposed): (c1d, ii.twin).** E-RET's headline is the FIRST problem, and "held-out as the headline"
-  holds only where real held-out items exist (c1d, ac1d; lifting amendment section 5). c1d first makes the headline
-  a held-out read (`future`); ii.twin second reads recall.
-- **Blocked:** the second problem's budget needs G3's BETA once c1d has solved with positive spend
-  (`BETA_UNSET`). Until G3's dated beta amendment lands, a two-problem order runs only if c1d does not solve with
-  positive spend, which no arm may count on. So **the order is registered now and runs after BETA**.
-- **R1.22 (unchanged):** c1d and ii.twin are one-turn problems. No reservoir-crediting leg reads on them; E-RET's
-  rows under A0/A7/A10 read grown units, readout weights and lake records (lifting amendment section 5), not
-  recurrence. i.S0C1 (R1.22's candidate) is not a canonical problem, so it cannot be posed on the real loop yet:
-  admitting it is G3's row, owed before any REACHES-ANSWERS leg.
+  ii.xor is C16-REFUSED (unread in G3): not used. That leaves **c1d and ii.twin**. i.S0C1 (R1.22's candidate) is
+  not canonical, so it cannot be posed on the real loop; admitting it is G3's row.
+- **Order (proposed): (c1d, ii.twin).** E-RET's headline is the first problem, and the headline is held-out only
+  where real held-out items exist (c1d; lifting amendment section 5). c1d reads `future` (held-out); ii.twin reads
+  recall.
+- **ii.twin is E-RET recall only.** It has no TEST split apart from its taught and validation items, so it is
+  outside E1, G-a and R1.11's seed-SOLVED definition. c1d's splits are G2's 8/2/3/3 (`delayed_cue.SPLIT_SIZES`):
+  teach, validation (the loop's stop), `future` (E1's TEST and E-RET's held-out read, each once, neither teaching),
+  `future_d` (G6(d)).
+- **Blocked on BETA.** With diagnosis off growth always precedes the first attempt, so any c1d solve has positive
+  spend, and posing ii.twin after it refuses `BETA_UNSET`. A two-problem row runs only when c1d does not solve.
+  Under current code a two-problem E-RET row cannot be both run and counted until G3's dated beta amendment.
+- **R1.22 (unchanged).** Both are one-turn problems: no reservoir-crediting leg reads on them.
 
-## V2. S, the sleep after each problem
+## V2. `sleep_ticks` (S_sleep), the sleep after each problem
 
-- **Proposed: S = 10 sleep ticks**, the same for every arm, entered from wake, followed by one wake tick.
-- Why 10: it is the G10 carried-lake driver's `sleep_ticks` default (`engine_generation.CarriedLakeEngine`), so G9
-  and G10 sleep in the same unit; the sleep work that matters here (percept grower tick, prune, save hooks) runs
-  per tick and the posed actors are not touched by a sleep tick (`consolidate_posed` dormant), so S changes no posed
-  weight. Losing position: S = 1 (minimum that enters a sleep): rejected, one tick leaves percept growth no room and
-  makes A10 vs A10T a one-tick contrast.
-- P8 re-test axis: 10x S = 100 is runnable.
+- Named `sleep_ticks` here, never "S" (S is the seed count, PLAN row G9 and RC section 4.2).
+- **Proposed: 10**, every arm, entered from wake, then one wake tick (one more settling wake tick if the brain is
+  asleep at entry), so a problem's sleep is 11 or 12 brain ticks. 10 is the G10 carried-lake driver's default
+  (`engine_generation.CarriedLakeEngine`), so G9 and G10 sleep in one unit. Losing position: 1 tick. 10x = 100 is
+  runnable (P8 axis).
+- **A10 vs A0 on posed answers is a structural null today**, and is registered as such (R1.17-style): with joins
+  off and `consolidate_posed` dormant, a sleep cannot move a posed learner. The arms now check it, not assume it:
+  every `arm.sleep` compares each posed reader's `state_mark` before and after and refuses `G9_SLEEP_MOVED_POSED`.
+  So A10's contrast is **NOT READ on posed E1/E-RET**; it reads the percept side only (the percept grower's
+  sleep growth, the chat learner and rewirer under `_r2_sleep_learning`, the attractor prune).
 
 ## V3. Budget B
 
-R1.11: B per problem = max of (a) three fresh pause budgets converted once and statically to ticks and teaching
-exchanges, and (b) twice the engine arm's largest ticks-to-solve and exchanges over a DEV block.
+R1.11: B per problem = max of (a) three fresh pause budgets converted once and statically, and (b) twice the engine
+arm's largest ticks-to-solve and exchanges over a DEV block.
 
-- **(a), computed statically (A0, COL, k = 8, batch 9, diagnosis off).** Budget 52 admits floor(52/9) = 5 batches;
-  with diagnosis off every iteration grows, so one budget = 5 attempts of 1 epoch. Exchanges per epoch = the
-  problem's teaching episodes (ii.twin 4, c1d 32, at seed 9900; `n_teach_codes` follows the seed, so B is read
-  per seed from it). Three budgets: **15 attempts = 60 exchanges (ii.twin), 480 (c1d)**, plus **S = 10 ticks** per
-  problem (teaching never ticks the brain). A fresh budget is drawn only by new teaching (`Ledger.new_teaching`),
-  so a single `Grower.run` spends one budget; the other two are reached by two re-teach + re-run steps per problem,
-  which the arm does not do today. **Owed (build): the arm's re-teach loop up to k_max = 3 budgets, or a C+D
-  ruling that one budget per problem is the registered B(a).**
-- **(b) needs a DEV block.** Owed: a dev block claimed on the seed board inside R1.9 C4's carve (9000-9999, outside
-  9100-9107 and RED_SEEDS 9900-9999), never reused as pilot or campaign seeds. Size proposed: 8 seeds (as G3's
-  C16 port control). B = max((a), (b)) is fixed after it, before any pilot.
-- **Idle to B:** the arms do not idle to B yet (section 2's equal-compute rule). With teaching the only exchanges
-  and S fixed, an arm that solves early simply teaches fewer exchanges; "idle" means reporting compute used beside
-  E1, which `taught` rows already carry (spend_units, state). Owed: the exchanges count per row.
+- **Epochs per attempt: 400**, G3's frozen attempt length (`growth_campaign.EPOCHS`, D-G2-7; `GrowthLoop`'s
+  default). r0's 1 was a fixture value. The arms refuse a pose that names no `epochs` (`G9_EPOCHS_UNREGISTERED`).
+- **(a) at A0 (COL, k = 8, batch 9, diagnosis off).** A budget of 52 admits batches at spend 0, 9, 18, 27, 36 (the
+  next, 45 + 9 > 52, pauses): **at most 5 attempts per budget**. The arm draws the next budget by
+  `Ledger.new_teaching` before re-running (built 2026-12-17; a re-run on a spent budget would add a no-growth retry
+  instead), up to k_max = 3: **at most 15 attempts x 400 epochs = 6,000 epochs**. Teaching episodes per epoch are
+  fixed by `SPLIT_SIZES` (c1d 32, ii.twin 4), so B(a) = **192,000 exchanges (c1d), 24,000 (ii.twin)**, plus the
+  problem's 11-12 sleep ticks (teaching never ticks the brain). The teaching schedule is frozen at bind, so the pose
+  registers E = 6,000 epochs and cannot extend it later.
+- **Upper bounds, counted as they happen.** Under `held=` a refused trial writes no attempt row, two refusals in a
+  row end the run with budget left, and a dry source pauses early. Each taught row records per budget its state,
+  spend and attempts; exchanges are counted per loop iteration (a discarded trial still taught on the copy).
+- **(b) needs a DEV block**, claimed on the seed board inside R1.9 C4's carve (9000-9999), outside 9100-9107,
+  G3's pilot 9040-9047 and RED_SEEDS 9900-9999, never reused as pilot or campaign seeds; 8 seeds proposed.
+  `run_row` admits it only by a dated SEEDS line. B = max((a), (b)) is fixed after it, before any pilot.
+- **Cost.** At 400 epochs a c1d A0 row is about 192,000 exchanges, far above the feasibility read; the dev block
+  measures it before the pilot is sized.
 
 ## V4. Per-arm pose settings
 
-Common to every built arm (from G3's frozen loop and gate 10):
-- `diagnosis=False` (gate 10: a counted canonical run with diagnosis on is refused), `epochs=1` per attempt,
-  `k=8` (`column_batch.K_PRIMARY`).
-- Factory: `population_origin="born"`, `arm="RSTDP_BRAIN"`, `w_feed` 256 empty columns (born-256 pool, joins off,
-  lifting amendment section 4), `t_post_g=15.0` (G3's `T_POST_G`), `source_signs` all +1, no attachments.
-- Projections: one entry per lifetime ordinal, `feed` 256 zeros (no wake-tick feed for grown units, R1.14),
-  `return` one row per label at weight 0.2, sign +1, delay 0 (G3's fixture shape). Owed: C+D to confirm 0.2 or name
-  G5's registered return weight.
-- Admission: `make_admission(site=(0.5/14, 1.5/4), centre_um=(0,0), density_per_mm2=DENSITY_FIXTURE_PER_MM2,
-  seed=<campaign seed>)` (G7's fixture site; density stays the fixture value until G4 Part B records one).
-- Teaching schedule: the problem's own `teach_epochs(seed, E)` with E = the attempts B(a) allows (15 at COL).
-- `held=`: per lifting amendment section 7 (a), the second problem is posed holding the first. Owed: C+D confirm
-  (a) for every arm.
+Common to every built arm:
+- `diagnosis=False` (gate 10), `epochs=400`, `k=8` (`column_batch.K_PRIMARY`).
+- Factory: `population_origin="born"`, `arm="RSTDP_BRAIN"`, `w_feed` 256 empty columns (born 256, joins off),
+  **`t_post_g=13.0`** (G3's `growth_campaign.T_POST_G`; r0's 15.0 was a fixture value), `source_signs` all +1, no
+  attachments.
+- Projections: one entry per lifetime ordinal, `feed` 256 zeros (R1.14), `return` one row per label, sign +1,
+  delay 0, **weight 0.2 registered as a G9 author value from a test fixture** (no src constant, no G5
+  registration). Known risk: at 0.2 the warm carried bound starved unscoped shared admissions
+  (`g3-unit-source-recut-INTENTS-1207.md`), so under `held=` held-silence refusals are counted per row and read as
+  STARVATION, never as retention.
+- Admission: `make_admission(site=(0.5/14, 1.5/4), centre_um=(0, 0), density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+  seed=<campaign seed>)` (G7's fixture site; fixture density until G4 Part B records one).
+- `held=`: the second problem is posed holding the first, with `report=` (required by `pose_arm`) and the held
+  entry from the first problem's `learner.as_held()`. This is G3's grow-time trial, not decision 2's sleep trial;
+  a claimed pose refuses a held problem with no solve snapshot (an UNSOLVED first problem), so a counted
+  two-problem row needs the first solved, which in turn needs BETA (V1).
 
 Per arm:
-- **A0: `unit_arm="COL"`** (column batches, G3's engine unit; plan 2.1's A7 contrasts columns with single
-  neurons). The fixture tests' BATCH9 is not A0's value.
-- **A7: `unit_arm="SINGLE"`**, same unit budget: batch 1 admits up to 52 per budget, so its projection table is
-  3 x 52 = 156 ordinals and its schedule E = 52 x 3 attempts. Equal-unit cap with A0: A0 admits at most 45 per
-  budget (5 x 9), A7 at most 52. Proposed: cap A7 at 45 units per budget (the loop's budget stays 52; the arm
-  refuses a pose whose unit cap differs from A0's). Owed: build the cap, or C+D rule the 45 vs 52 difference is
-  disclosed, not matched. A7 stays NOT READ (R1.20).
+- **A0: `unit_arm="COL"` at gamma 0.** The posed source makes 8 E + 1 I uncoupled and never calls `coupling`, so
+  posed COL is BATCH9: A0 credits the 8E+1I batch size, not column coupling.
+- **A7: `unit_arm="SINGLE"`, disclosed, not matched.** A unit-matched cap would need a new stop object for an arm
+  that is NOT READ (R1.20). Its claim sentence carries: up to 52 units and 52 attempts per budget against A0's 45
+  and 5 (about 10x A0's compute); every single unit is inhibitory (a one-unit draw is its own last unit,
+  `growth_loop.grown_source`); G3's T1-size granularity guard (median U_SINGLE >= 80) is not met at one budget.
+  Projection table 156 ordinals; schedule 3 x 52 x 400 epochs.
 - **A10, A10T:** A0's pose exactly; only the sleep differs.
 
-## What this does not lift
+## Still missing (owed before freeze)
 
-R1.21 and R1.22, the lifting amendment's confirmation, item 12 (seed blocks), item 14a (transport form), A5 and
-C-COST, G3's BETA. A counted run needs all of them.
+- G-R9 (v)'s regression bound, which E-RET's score reads against (PLAN row G9, "the bound (v) names").
+- The dev block (V3) and its run; B fixed after it.
+- G3's BETA; i.S0C1 admitted as canonical (R1.22).
+- What this does not lift: R1.21, R1.22, item 12, item 14a, A5, C-COST.
+
+## Review
+
+r0, 2026-12-17: C CHALLENGE, D CONFIRM WITH FOLDS. Folded in r1: epochs 400 (C1, D3), t_post_g 13.0 (C2), COL at
+gamma 0 (C3, D4), order wording + ii.twin recall-only + splits (C4, C9), `sleep_ticks` name, tick count and A10
+structural null with the `G9_SLEEP_MOVED_POSED` red (C5; lifting amendment Q4), B(a) via the built re-teach loop,
+SPLIT_SIZES, dev block exclusions (C6, D2, D5, D15), A7 disclosed not matched (C7, D13, D14), return weight as an
+author value with STARVATION reading (C8), counts as upper bounds (D1), retry rule (D2), held= needs report= and a
+solved first problem (D6, D7, D8). Declined: none.
