@@ -42,7 +42,7 @@ def test_a_teaching_read_refuses_and_the_posed_read_path_does_not_teach():
         read = brain.read_part_d_episode
 
         def teaching_read(problem_id, episode, **masks):
-            from snn_data_lake.instruments.taught_problems import Turn
+            from snn_data_lake.readout.taught_problems import Turn
 
             taught = tuple(Turn(t.text, t.role, "GREET") for t in episode)
             brain.learn_part_d_episode(problem_id, taught, **masks)
@@ -128,7 +128,7 @@ def test_run_row_refuses_a_join_at_sleep():
 def test_combo_eret_split_is_future_and_refuses_a_partition_that_leaks(monkeypatch):
     from snn_data_lake.instruments import delayed_cue as dc
     from snn_data_lake.instruments.g9_recut_run import G9RunRefused, eret_split
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     assert eret_split(PROBLEMS["c1d"], 0) == ("future", "held-out")
     assert eret_split(PROBLEMS["ac1d"], 0) == ("future", "held-out")
@@ -152,7 +152,7 @@ def test_state_mark_moves_on_teaching_and_on_the_return_port_only():
         _teach(brain, actor)
         taught = actor.reader.state_mark()
         assert taught != before
-        from snn_data_lake.instruments.taught_problems import Turn
+        from snn_data_lake.readout.taught_problems import Turn
 
         brain.read_part_d_episode(
             actor.factory["problem_id"],
@@ -168,7 +168,7 @@ def test_state_mark_moves_on_teaching_and_on_the_return_port_only():
 
 def test_a_clean_combo_read_is_held_out_through_learning_off():
     from snn_data_lake.instruments.g9_recut_run import eret_read
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     with _private_brain() as (brain, _):
         labels = list(brain.brain._ixn.responses)

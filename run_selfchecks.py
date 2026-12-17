@@ -165,7 +165,6 @@ CORE = [
     "growth.hodgkin_huxley",
     "growth.alif_neuron",
     "faculties.divisive_normalization",
-    "instruments.neuronal_avalanches",
     "reservoir.cortical_microcircuit",
     "growth.cortical_prior",  # H01 human reference data: every entry carries its four attributes
     "growth.h01_ingest",  # T062: the c3 synapse graph -- 8 gates, each with its red, offline
@@ -180,8 +179,10 @@ CORE = [
     "growth.capacity_certificate",  # G3 P1: XOR fires with an exact witness, twin separable, doubled-multiplier red
     "growth.column_batch",  # G3 P4a: BATCH9 == COL at gamma 0, COL coupling changes an E latency, column assembly refusals
     "growth.grown_code",  # G3 P1: C1 widening red, C17 sign-violating restore red, version on silencing
+    "growth.grown_cascade",  # grown cascade (2026-12-05 option A): link fires target, neutered link does not, silencing a read unit refused
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
+    "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
@@ -193,20 +194,33 @@ CORE = [
     "instruments.carried_state_report",  # G1(c) driver part 2c: provenance refusals, digests, the golden check deterministic and moved by a one-ulp leak
     "instruments.carried_state_driver",  # G1(c) campaign driver: preflight, stage chain, the later stages' refusals, REPAIR.txt, the half-moved rule
     "instruments.inseparable_mapping",  # G2(ii)'s generator + G-R2's construction check: A1-A5, every construction and stream red, a smoke A3/A4 on one development seed
+    "instruments.generation_twin",  # G10 rung 1: carried vs fresh-start twin on a planted repeat (carried gets cheaper, amnesic does not), determinism, unknown mode refused
+    "instruments.engine_generation",  # G10: carried-lake generation driver; bare check = tick budget B refusal, unit keys, no-bind refusal (no Brain)
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
     "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
+    "instruments.g10_engine_binder",  # G10 prereg section 3: engine binder refusals (AMNESIC engine, score store under the engine root) and the A/A margin rule; no Brain
+    "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
     "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
     "instruments.problem_generator",  # G10 generator contract r2: bucket count derived (39 used, 5 free), 44 generated words, conveyor rules, no text under two ids, B1 and the per-world witness on every id of worlds 0 and 1, 12 reds; no Brain
+    "instruments.capacity_family",  # G10 capacity family r3: served/refused counts per world printed, per-id proof + selective witness re-read, draw and text rules; construction only, no learner taught, no Brain
     "instruments.g10_generator_dev",  # G10 prereg 8d: the dev read's readings on a rote fixture learner; floor red on a free level, planted non-exchangeable block caught, no crossover without a rate; no dev seed, no Brain
     "instruments.g10_shared_weights",  # G10 shared-weights testbed (plan r2): the planted swap loses items on a fixture world; one-seed margin is zero; no dev seed, no Brain
+    "instruments.g10_latency_look",  # G10 capacity latency why-look (criteria r1): flatten + label table on planted reads; no seed, no Brain
+    "instruments.g10_why_not_learned",  # G10 capacity why-not-learned N-A (criteria r2): margin class + hypothesis table; no seed, no Brain
+    "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
+    "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
+    "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
-    "instruments.taught_problems",  # G2 P2: the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
+    "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
-    "instruments.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3: the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
+    "readout.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3 (GAP7 c7: moved from instruments): the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
     "instruments.g5_part_d_cells",  # T113 (G5) Part D D.1-D.5: the cell runner's halts, determinism, PRODNEUTER == NOTUNE and the seed-block refusal (fixture RNG seeds only)
+    "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
+    "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
+    "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -229,8 +243,11 @@ CORE = [
     "faculties.vsa_reasoning",
     "faculties.prefrontal_executive",
     "engine.live_brain",
+    "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
     "readout.interaction_learning",
+    "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
+    "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
     "faculties.access_consciousness",
@@ -425,6 +442,7 @@ CORE = [
     # substrate â€” the spiking data-lake, telemetry, and infra (not a brain region)
     "infra._mathutils",
     "instruments.paired_contrast",  # T077 2.10: the seed-paired t + exact FPR, lifted from the T063 harness
+    "infra.paired_statistic",  # GAP7 c2: the statistic moved out of paired_contrast; NO __main__ -- import smoke only; the instrument's self-check above and tests/test_paired_contrast.py pin it
     "instruments.representational_drift",  # D-R0 2.1/2.2: stability_index + aa / dose / mov_vs_mov / agreement, each green with its constructed red; synthetic, ~10 s, no data
     "instruments.d_r0_part_a",
     "sensorimotor.allen_drift",  # final project: records == pins, FROZEN copies AST-identical, R-SIGN, R-C (no network)
@@ -542,7 +560,7 @@ CORE = [
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
     "instruments.sleep_pressure",  # G6 T114 (c): rescheduling budget, C12, A6 shuffle, A7 C23/C24, carrier
-    "instruments.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
+    "engine.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
     "instruments.replay_hydration",  # R2 T103: verdict rules + every-seed reds + INVALID-seed refusal on planted records, no brain
     "instruments.sleep_mask_apply",  # G6 T114 P4: sleep_mask_prepared producer + commit + the applied_mask check's four O_mask reds
     # G6 (owner answer #1038): the STATIC all-eligible-circuit census. Bare invocation is its own source-only self-check -- AST over the three driver classes, eight in-src P8 criteria, no Brain, no home, no lake
@@ -633,6 +651,12 @@ TORCH_GATED = [
     "sensorimotor.eprop_shd",  # PROMOTED 2026-08-13 (specs/013 C3): SHD e-prop audio perception encoder, the auditory twin
     "plasticity.eprop_kernel",  # NEW 2026-08-13 (specs/013 C4): the ONE e-prop engine both encoders import; two demonstrated reds
     "reasoning.schema_induction",
+    "instruments.gap4_cap_printer",  # GAP4 step 7: planted check, then the cap 28 via pool_selection (imports torch)
+    "instruments.growth_stop_copy_read",  # promoted 2026-12-10: planted twin replay (engine -> torch)
+    "instruments.g3_learnability_classify",  # promoted 2026-12-10: its three reds (learner -> torch)
+    "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
+    "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
+    "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to
 # Nengo (sim + NengoLoihi deploy target); it imports `nengo` (optional). Run only where nengo is

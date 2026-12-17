@@ -88,6 +88,19 @@ TABLE = {
         CANNOT,
         "cross-modal binding telemetry (state() mean); read by nothing that learns",
     ),
+    ("grower", "_unit_ids"): (
+        CANNOT,
+        "PERSISTED and RESTORED (compose 2026-12-10, A+B): each active row's unit id, written in the growth "
+        "blob (unit_ids) and checked at restore against the journal's live births, unique per lake (guard 2, "
+        "grower.check_active: the one-grower R-KEY-UNIQUE); identities, no sample. Red: "
+        "test_ci1_store_audit::test_unit_ids_persist_restore_and_a_duplicate_is_refused",
+    ),
+    ("grower", "refit_records"): (
+        CANNOT,
+        "EPHEMERAL (compose 2026-12-10, A+B): GAP4's per-refit diagnostics (counts, causes, timings), never "
+        "written to the lake and never read by restore or replay; read only by reports (starvation_reading, "
+        "the T4 bench). Red: test_ci1_store_audit::test_refit_records_are_ephemeral_and_restore_never_reads_them",
+    ),
     ("learner", "prototypes"): (
         CANNOT,
         "the arm learner's prototypes give the unit id; under CI1 the grower target is the CLASS label (brain.py _wake_tick: target = self._grower_target)",

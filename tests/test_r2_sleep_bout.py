@@ -19,7 +19,7 @@ STAGES = [
 
 
 def _pending_bout(brain):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
 
     _teach_a(brain)
     _teach_b(brain)
@@ -57,7 +57,7 @@ def test_bout_checkpoints_are_not_redone_on_restart():
 
 
 def test_append_precedes_live_effect_and_rem_never_enters_lake_ring_or_labels(monkeypatch):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (brain, _):
@@ -123,7 +123,7 @@ def test_tampered_bout_refuses_by_name_without_installing_a_partial_prefix(field
 def test_uncertain_bout_append_rolls_back_latches_and_restarts_from_real_prefix(
     monkeypatch, landed
 ):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (twin, _):
@@ -155,7 +155,7 @@ def test_uncertain_bout_append_rolls_back_latches_and_restarts_from_real_prefix(
 
 
 def test_persistent_callbacks_refuse_instead_of_inventing_redo_decisions():
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (brain, _):

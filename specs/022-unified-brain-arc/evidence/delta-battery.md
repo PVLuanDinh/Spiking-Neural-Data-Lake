@@ -74,7 +74,8 @@ left `test_real_percept_stream.py`. Modifying or deleting that module selects th
    that differ from `--delta-from`, or a junit report changed since, and records the hashes.
 5. The result file says `mode delta`. Every file in `<dir>/carried.txt` goes to the miss log as deselected, with the
    base battery's verdict and its result sha; a file marked `partial` ran only its RED ids.
-6. The record's `selected_since_full` counts selected AND delta batteries since the last full one; `chain` tells them
+6. A delta battery never promotes selection data: it runs no testmon collection (reviewer A, PR 121 review).
+7. The record's `selected_since_full` counts selected AND delta batteries since the last full one; `chain` tells them
    apart.
 
 ## Named blind spots

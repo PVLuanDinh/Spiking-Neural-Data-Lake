@@ -6,13 +6,18 @@
   ],
   "note": "dispositions per T050's expressibility categories; UNDISPOSITIONED is the honest day-one state for unadjudicated LOCAL rules -- the WAVE (T051c-wave) fills rows; regen_rule_census enforces per-row monotonicity through the sanctioned edit path, rule_composer 1e polices membership vs the live census, and the ADVANCE direction (whether a disposition's text is honest) is review-grade, said plainly",
   "ratchet_baseline": {
-   "rows": 110,
-   "undispositioned": 57
+   "rows": 115,
+   "undispositioned": 58
   },
   "source": "gradient_claim_gate.census() via rule_composer.regen_rule_census -- regeneration is the only edit path for rows; new adjudications join _CENSUS_ADJUDICATED there; the regen refuses disposition retractions and dead entries",
   "task": "specs/022 T051c"
  },
  "rules": {
+  "engine/brain.py::Brain.consolidate_posed": {
+   "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
+   "governed": true,
+   "kind": "DIRECT_SOLVE"
+  },
   "faculties/acetylcholine.py::RecurrentStore.encode": {
    "disposition": "UNDISPOSITIONED",
    "governed": true,
@@ -193,6 +198,21 @@
    "governed": true,
    "kind": "LOCAL"
   },
+  "growth/feed_readout.py::e1_fit": {
+   "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
+   "governed": true,
+   "kind": "DIRECT_SOLVE"
+  },
+  "growth/feed_readout.py::e1_fit_recent": {
+   "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
+   "governed": true,
+   "kind": "DIRECT_SOLVE"
+  },
+  "growth/grown_cascade.py::fit_linked": {
+   "disposition": "UNDISPOSITIONED",
+   "governed": true,
+   "kind": "LOCAL"
+  },
   "growth/grown_code.py::GrownReturnPort.apply": {
    "disposition": "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py decay_eligibility, accumulate_causal, accumulate_anticausal and reward_deltas on local afferent traces and scalar reward; gates deposits by the full G6 mask and preserves Dale sign; no independent replacement learning rule",
    "governed": true,
@@ -203,7 +223,7 @@
    "governed": true,
    "kind": "LOCAL"
   },
-  "growth/neurogenesis_engine.py::NeurogenesisSelfImprove._refit": {
+  "growth/neurogenesis_engine.py::NeurogenesisSelfImprove._refit_once": {
    "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
    "governed": true,
    "kind": "DIRECT_SOLVE"
@@ -263,10 +283,10 @@
    "governed": true,
    "kind": "APPROXIMATES_GRADIENT"
   },
-  "instruments/g5_part_d_adaptors.py::DeltaAdaptor.learn": {
-   "disposition": "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::OnlineReadout.learn, the existing single-sample output-local delta rule; no independent arithmetic, hidden error or forward-weight transport",
+  "instruments/g10_shared_weights.py::_move_halfway": {
+   "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
    "governed": true,
-   "kind": "LOCAL"
+   "kind": "DIRECT_SOLVE"
   },
   "instruments/prior_drift_harness.py::fit_readout": {
    "disposition": "direct-solve -- no dw stream to compose (T050 census category)",
@@ -403,6 +423,11 @@
    "governed": true,
    "kind": "LOCAL"
   },
+  "readout/g5_part_d_adaptors.py::DeltaAdaptor.learn": {
+   "disposition": "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::OnlineReadout.learn, the existing single-sample output-local delta rule; no independent arithmetic, hidden error or forward-weight transport",
+   "governed": true,
+   "kind": "LOCAL"
+  },
   "readout/growable_readout.py::GrowableReadout.train_step": {
    "disposition": "not-expressible -- the gradient/eprop tensor family (scalar-only evaluate; T050 census)",
    "governed": true,
@@ -439,7 +464,7 @@
    "kind": "LOCAL"
   },
   "readout/posed_problem.py::chat_grown_deposit": {
-   "disposition": "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py accumulate_causal and reward_deltas on each active eligible grown output's own pre/post trace and scalar reward, then clips to its Dale sign; no hidden error or forward-weight transport",
+   "disposition": "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py accumulate_causal and reward_deltas on each active eligible grown output's own pre/post trace and scalar reward, then clips to its Dale sign (and, with the population's out_band ON, ratchet-clips to the label band, grown output band DESIGN 2026-12-06); no hidden error or forward-weight transport",
    "governed": true,
    "kind": "LOCAL"
   },

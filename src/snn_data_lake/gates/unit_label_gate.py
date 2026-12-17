@@ -37,7 +37,12 @@ from collections.abc import Mapping
 from snn_data_lake.gates import ast_cache
 from snn_data_lake.growth.arealization import NEUROMERES, REGION_COORDS, ZONES
 from snn_data_lake.growth.growth_program import GROWABLE
-from snn_data_lake.growth.placement import DEPTH_BANDS, LAYER_NAMES, label_of
+from snn_data_lake.growth.placement import (
+    DENSITY_ASSUMED_PER_MM2,
+    DEPTH_BANDS,
+    LAYER_NAMES,
+    label_of,
+)
 
 #: The fixed check order; a verdict names the FIRST failing field (per-field attribution, R2).
 FIELD_ORDER = ("unit_id", "batch_id", "position", "layer", "sign", "region", "problem_id", "origin")
@@ -399,45 +404,78 @@ def require_labeled_targets(target_ids, records, *, resolve_problem):
 GROWN_SEGMENTS = {
     "neurogenesis_engine": (
         "snn_data_lake/growth/ng_snn.py",
-        "NGSNN.W rows, grown by NeurogenesisSelfImprove._refit (the one live percept grower)",
+        "NGSNN.W rows, adopted by NeurogenesisSelfImprove._refit through the one grower's admission",
         "G3/T111",
         (
-            "snn_data_lake/growth/ng_snn.py::NGSNN.fit",
-            "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._refit",
+            "snn_data_lake/growth/grower.py::label_percept",
+            "snn_data_lake/growth/grower.py::migrate_legacy_percept",
         ),
+        # one-grower T3: the percept admission spends its ticket first, then journals and installs
+        "snn_data_lake/growth/grower.py::admit_percept",
+    ),
+    "grown_code": (
+        "snn_data_lake/growth/grown_code.py",
+        "the taught problem's grown segment (GrownUnit rows), admitted by admit_rows",
+        "G3/T111",
+        (),
         "snn_data_lake/growth/grown_code.py::admit_rows",  # G3's single append (the ticket is consumed there)
     ),
 }
 
 #: Shrink-only debt: label-creating functions that do not call the gate -> (owner, what retires it).
+#: (one-grower T3 retired NeurogenesisSelfImprove._refit's row: the refit now labels and gates through
+#: growth/grower.label_percept.)
 KNOWN_UNGATED_CREATION_SITES = {
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._refit": (
+    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._restore_growth_state": (
         "G3/T111",
-        "the clock-driven refit admits units with no problem, region or map position; "
-        "retired when the one grower admits through G3's problem-keyed loop and a ticket",
-    ),
-    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove.restore_growth_state": (
-        "G3/T111",
-        "re-derives placement on restore; retired when its rows are classified by "
-        "classify_restored from G3's journal (G7's stacked neurogenesis_engine commit)",
+        "re-derives placement for a blob that predates placement (no ledger, or migrated legacy "
+        "units, whose birth placement is absent by rule); a ledger-bound restore of born units takes "
+        "each placement from its birth row (one-grower T2)",
     ),
 }
 
 #: Shrink-only debt: functions that grow weight rows with no ticket -> (owner, what retires it).
+#: Empty since one-grower T3 (NGSNN.fit is the ONE named candidate-computation exemption below and
+#: the novelty control is the module self-check's harness, out of scope) until PR 96's install_grown
+#: (merged into hprime-local 2026-12-15; a library installer no restore calls there).
 KNOWN_UNGATED_ROW_GROWTH = {
-    "snn_data_lake/growth/ng_snn.py::NGSNN.fit": (
-        "G3/T111",
-        "the live grower's rows (W, b); retired when its append takes an AdmissionTicket",
-    ),
-    "snn_data_lake/growth/ng_snn.py::_novelty_control": (
-        "G3/T111",
-        "the self-check's novelty control grows rows the same way; retired with NGSNN.fit",
-    ),
     "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown": (
         "T117a",
-        "a restart re-installs the reservoir's joined units (encoder rows, one per join) with no ticket, as "
-        "their live join (apply_join) made them; retired when T117a's fed-unit join takes an AdmissionTicket "
-        "and the restart classifies the joined units from that journal (added 2026-12-15, PR 96)",
+        "library installer, no restore calls it (it installs joined units' encoder rows, one per join, "
+        "with no ticket); retired when T117a's fed-unit join takes an AdmissionTicket and a restart "
+        "classifies the joined units from that journal (added 2026-12-15, PR 96; reworded 2026-12-15, "
+        "reviewer fold: no restart calls it on this build)",
+    ),
+}
+
+#: THE ONE NAMED CANDIDATE-COMPUTATION EXEMPTION (record one-grower-t2t3-admission-1205.md, guard 5):
+#: rows computed on a SCRATCH instance are not births ("grown = entered the active network"); only
+#: the rows the engine adopts are admitted, by grower.admit_percept, which refuses the live instance
+#: (guard 1). A row here that stops growing rows reds as stale, like debt.
+CANDIDATE_COMPUTATION = {
+    "snn_data_lake/growth/ng_snn.py::NGSNN.fit": (
+        "the greedy block growth on a scratch NGSNN; its candidates are counted (candidates_drawn, "
+        "guard 4) and only the adopted survivors are labelled, ticketed and journaled"
+    ),
+}
+
+#: Dated, shrink-only debt (record r2/r3): owner, what it is, the date past which the gate reds.
+KNOWN_PROVISIONAL = {
+    "snn_data_lake/growth/grower.py::label_percept": (
+        "G4 Part B",
+        "percept units are placed at the G7 D6 FIXTURE site at the ADOPTED density (2026-12-05, "
+        "placement.DENSITY_ASSUMED_PER_MM2, assumed, not measured; G4 Part B ended REFUSED), marked "
+        "in every birth row; still provisional: the site and centre, and no reader of their map "
+        "position or region is allowed until the owner's yes to a live read. The density trigger "
+        "of the 2026-12-05 dated line FIRED, so no runtime growth stop applies; on this date the "
+        "battery reds until the site's source is settled or the row is re-dated",
+        "2027-01-31",
+    ),
+    "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
+        "one-grower T2",
+        "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "
+        "removed once the operator's lake has migrated",
+        "2026-12-31",
     ),
 }
 
@@ -448,6 +486,7 @@ KNOWN_UNGATED_ROW_GROWTH = {
 OUT_OF_SCOPE_ROW_GROWTH = {
     "snn_data_lake/readout/growable_readout.py::GrowableReadout._grow_one": "a growable readout's rows (readout layer, not the engine's growth path)",
     "snn_data_lake/readout/laminar_local_readout.py::LaminarLocalReadout.grow": "a laminar readout's hidden rows (readout layer, not the engine's growth path)",
+    "snn_data_lake/growth/ng_snn.py::_novelty_control": "ng_snn's self-check novelty control (a harness arm on a scratch model, never adopted; one-grower T3)",
 }
 
 #: Reviewed FALSE POSITIVES of the row-growth scan (Codex cp3 #4 widened its forms; these hits grow no
@@ -455,7 +494,15 @@ OUT_OF_SCOPE_ROW_GROWTH = {
 SCAN_FALSE_POSITIVES = {
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention._goal_gain": "np.resize of a 1-D gain vector to the attention width -- an input reshape, no unit rows",
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention.attend": "np.resize of a 1-D input vector to the attention width -- an input reshape, no unit rows",
+    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool._all_edges": "np.concatenate of 1-D synapse edge lists (pre, post, weight, delay) appending one self-edge per nonzero self-weight -- edges of a fixed unit count, no unit rows (Phase B autapse, 1b2c1c32; moved from _compile by the incremental compile library, PR 31 2490c3d8)",
     "snn_data_lake/reservoir/recurrent_pool.py::swapped_encoder": "np.concatenate of the n0 x 64 born block with the pool's own joined rows n0..n -- rebuilds the same n x 64 encoder, adds no unit (n is unchanged and asserted by _encoder_shaped)",
+}
+
+#: Reviewed FALSE POSITIVES of the label-creation scan: a function that calls placement.place /
+#: place_labeled but builds NO unit label (no unit id, no record that reaches an admission). Not debt
+#: (nothing to retire): printed every run; a row whose function stops calling placement reds as stale.
+CREATION_SCAN_FALSE_POSITIVES = {
+    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._final_signs": "A+B 2026-12-15: A -- calls place(n_new, seed=label_percept's seed, region='cortex') and keeps ONLY the sign of each (depth, layer, sign) draw for the answer ladder's solve; no unit id, no record, no cursor or engine RNG touched. B -- the admitted signs still come from label_percept's gated admission and _full_history_solve raises if they differ from these, so no unit enters unlabeled and no map position or region is read (lock 3 untouched)",
 }
 
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
@@ -666,7 +713,11 @@ def _root(src_root):
 
 def label_creation_findings(src_root=None, known=None):
     """Ungated label-creation sites; the tree is re-read on every call (see row_growth_findings)."""
-    known = KNOWN_UNGATED_CREATION_SITES if known is None else known
+    known = (
+        {**KNOWN_UNGATED_CREATION_SITES, **CREATION_SCAN_FALSE_POSITIVES}
+        if known is None
+        else known
+    )
     return sorted(
         k
         for k, gated in _creation_functions(_root(src_root)).items()
@@ -690,7 +741,7 @@ def row_growth_findings(src_root=None, known=None, out_of_scope=None, segments=N
     when the source changes under it (Codex REQUEST 1 finding 1, MAJOR)."""
     known = KNOWN_UNGATED_ROW_GROWTH if known is None else known
     oos = (
-        {**OUT_OF_SCOPE_ROW_GROWTH, **SCAN_FALSE_POSITIVES}
+        {**OUT_OF_SCOPE_ROW_GROWTH, **SCAN_FALSE_POSITIVES, **CANDIDATE_COMPUTATION}
         if out_of_scope is None
         else out_of_scope
     )
@@ -736,10 +787,14 @@ def stale_known(src_root=None, known_creation=None, known_rows=None, out_of_scop
     only shrink by retiring a row, never by quietly outliving its site). The tree is re-read on every
     call (see row_growth_findings)."""
     root = _root(src_root)
-    kc = KNOWN_UNGATED_CREATION_SITES if known_creation is None else known_creation
+    kc = (
+        {**KNOWN_UNGATED_CREATION_SITES, **CREATION_SCAN_FALSE_POSITIVES}
+        if known_creation is None
+        else known_creation
+    )
     kr = KNOWN_UNGATED_ROW_GROWTH if known_rows is None else known_rows
     oos = (
-        {**OUT_OF_SCOPE_ROW_GROWTH, **SCAN_FALSE_POSITIVES}
+        {**OUT_OF_SCOPE_ROW_GROWTH, **SCAN_FALSE_POSITIVES, **CANDIDATE_COMPUTATION}
         if out_of_scope is None
         else out_of_scope
     )
@@ -749,7 +804,9 @@ def stale_known(src_root=None, known_creation=None, known_rows=None, out_of_scop
 
 
 def open_debt_segments():
-    debt = set(KNOWN_UNGATED_CREATION_SITES) | set(KNOWN_UNGATED_ROW_GROWTH)
+    debt = (
+        set(KNOWN_UNGATED_CREATION_SITES) | set(KNOWN_UNGATED_ROW_GROWTH) | set(KNOWN_PROVISIONAL)
+    )
     return {name for name, seg in GROWN_SEGMENTS.items() if debt & set(seg[3])}
 
 
@@ -771,13 +828,224 @@ def census(segments, journal, open_debt=None):
 
 
 def engine_rows(engine):
-    """The live percept grower's rows as census rows: today's (depth, layer, sign) tuples carry no
-    unit_id, so every row is legacy; rows beyond the placement (a drifted list) are bare and legacy."""
+    """The live percept grower's rows as census rows (one-grower T3): an admitted unit's row is its
+    label record (classified "born" against the journal); a migrated pre-ledger unit, or a row with no
+    label (a bare engine restored from an old blob), is a bare row and counts as legacy."""
     model = getattr(engine, "_model", None)
     n = int(model.W.shape[0]) if model is not None and model.W is not None else 0
-    placed = list(engine.placement)
-    rows = [{"place_depth": d, "place_layer": lay, "place_sign": s} for d, lay, s in placed[:n]]
+    ids = list(getattr(engine, "_unit_ids", []))
+    labels = getattr(engine, "_unit_labels", {})
+    rows = [dict(labels[u]) if u in labels else {} for u in ids[:n]]
     return rows + [{} for _ in range(n - len(rows))]
+
+
+#: the one writer of the percept engine's live model (record guard 1); the static rule below
+_MODEL_WRITERS = frozenset(
+    {
+        "snn_data_lake/growth/grower.py::admit_percept",
+        "snn_data_lake/growth/grower.py::restore_percept",
+        "snn_data_lake/growth/grower.py::commit_percept",  # T5: the sleep commit drops pruned rows
+    }
+)
+#: reviewed writes outside the admission, each with why; listed, never silent, stale-checked by its test
+REVIEWED_MODEL_WRITES = {
+    "snn_data_lake/instruments/readout_staleness.py::_plant_once": (
+        "L1b-STALE's PLANTED positive control rotates a throwaway engine's W once, on purpose. Guard 2 "
+        "now refuses that engine's NEXT adoption (a row changed after its ticket), so a re-run of the "
+        "PLANTED arm fails closed at its next refit; disclosed for the owner, not worked around"
+    ),
+}
+_ENGINE_STATE = frozenset({"_model", "_unit_ids"})
+_ENGINE_FILE = "snn_data_lake/growth/neurogenesis_engine.py"
+
+
+def model_writer_findings(src_root=None, writers=None):
+    """GUARD 1, static (record one-grower-t2t3-admission-1205.md): the engine's live model and its unit
+    ids are written only by the named admission functions. Findings: (a) in the engine module, any
+    write of `self._model` / `self._unit_ids` outside `__init__`; (b) anywhere in src, a write of
+    `<obj>._model` / `<obj>._unit_ids` with obj not `self`, or of `<...>._model.W` / `.b` /
+    `<...>.grown_model.W` / `.b`, outside the writers; (c) a call of migrate_legacy_percept outside
+    restore_percept. BLIND SPOTS, disclosed: setattr(), aliasing the engine under a name and writing
+    `self._model` on it inside another class, and in-place tensor writes (W[i] = ...)."""
+    root = _root(src_root)
+    writers = (_MODEL_WRITERS | set(REVIEWED_MODEL_WRITES)) if writers is None else writers
+    out = []
+    for py in sorted(root.rglob("*.py")):
+        rel = py.relative_to(root).as_posix()
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        funcs = None
+        for node in ast.walk(tree):
+            targets = []
+            if isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            hit = None
+            for t in targets:
+                if not isinstance(t, ast.Attribute):
+                    continue
+                base = t.value
+                if t.attr in _ENGINE_STATE:
+                    is_self = isinstance(base, ast.Name) and base.id == "self"
+                    if is_self and rel != _ENGINE_FILE:
+                        continue  # another class's own _model (not the engine)
+                    hit = t
+                elif t.attr in ("W", "b") and isinstance(base, ast.Attribute):
+                    if base.attr in ("_model", "grown_model"):
+                        hit = t
+            if isinstance(node, ast.Call):
+                fn = node.func
+                name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", None)
+                if name == "migrate_legacy_percept":
+                    hit = node
+            if hit is None:
+                continue
+            funcs = funcs if funcs is not None else _qualnames(tree)
+            enc = _enclosing(funcs, node.lineno)
+            key = f"{rel}::{enc[0] if enc else '<module>'}"
+            if isinstance(hit, ast.Call):
+                if key != "snn_data_lake/growth/grower.py::restore_percept":
+                    out.append(f"{key} [legacy migration called outside restore_percept]")
+            elif key in writers:
+                continue
+            elif rel == _ENGINE_FILE and key.endswith(".__init__") and hit.attr in _ENGINE_STATE:
+                continue
+            else:
+                out.append(f"{key} [writes {hit.attr} outside the one admission]")
+    return sorted(set(out))
+
+
+#: LOCK 3 of the provisional placement (record r2 section 6): no code may read a percept unit's map
+#: position, site, region or membership while its placement is provisional. Statically: every src
+#: function that reads one of these label keys (a constant subscript or .get) is listed here with why it
+#: is not a reader of a provisional percept placement; any NEW reader reds until reviewed. Shrink-only,
+#: stale-checked. BLIND SPOTS, disclosed: a key held in a variable (labels_by(records, key)), getattr,
+#: and a position unpacked by index from a row fetched elsewhere.
+PLACEMENT_LABEL_KEYS = frozenset(
+    {"position", "site", "region", "x_um", "y_um", "membership", "placement_inputs"}
+)
+KNOWN_LABEL_READERS = {
+    "snn_data_lake/gates/unit_label_gate.py::_check_position": "the admission check itself",
+    "snn_data_lake/gates/unit_label_gate.py::_check_region": "the admission check itself",
+    "snn_data_lake/gates/unit_label_gate.py::_depth": "laminar depth (position[4]), not the map site",
+    "snn_data_lake/gates/unit_label_gate.py::_self_check": "the gate's constructed reds",
+    "snn_data_lake/growth/grower.py::admit_percept": "laminar depth only (position[4])",
+    "snn_data_lake/growth/grower.py::restore_percept": "laminar depth only (position[4])",
+    "snn_data_lake/growth/growth_loop.py::Ledger._birth_row": "copies the label into the birth row",
+    "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
+    "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
+    "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
+    "snn_data_lake/instruments/g4_part_d.py::distance_shuffle": "G4 Part D generator: map cell of fixture/G3-runner units for the shuffle; never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
+    "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
+    "snn_data_lake/instruments/g10_shared_weights.py::attribution_reading": "A+B 2026-12-15: A -- reads r['position'] of attribution_row's result rows, the sitting index i of stream_ids(...)[i], not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::cumulative_reading": "A+B 2026-12-15: A -- reads r['position'] of cumulative_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::protected_reading": "A+B 2026-12-15: A -- reads r['position'] of protected_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::row3_reading": "A+B 2026-12-15: A -- reads r['position'] of row3_row/cumulative_row result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::step_reading": "A+B 2026-12-15: A -- reads r['position'] of step_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/infra/brain_geometry.py::main": "module geometry self-check; no unit labels",
+    "snn_data_lake/instruments/h01_distance_kernel.py::_gather": "H01 connectome records, not grown units",
+    "snn_data_lake/instruments/h01_distance_kernel.py::calibrate_bands": "H01 connectome records",
+    "snn_data_lake/instruments/h01_distance_kernel.py::read_t3": "H01 connectome records",
+    "snn_data_lake/instruments/h01_distance_kernel.py::score_h01": "H01 connectome records",
+    "snn_data_lake/instruments/h01_partb_tangential.py::calibrate_bands": "H01 Part B records",
+    "snn_data_lake/instruments/h01_partb_tangential.py::states": "H01 Part B records",
+}
+
+
+def _label_readers(root):
+    out = set()
+    for py in sorted(root.rglob("*.py")):
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        funcs = None
+        for node in ast.walk(tree):
+            key = None
+            if (
+                isinstance(node, ast.Subscript)
+                and isinstance(node.ctx, ast.Load)
+                and isinstance(node.slice, ast.Constant)
+            ):
+                key = node.slice.value
+            elif (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            ):
+                key = node.args[0].value
+            if not isinstance(key, str) or key not in PLACEMENT_LABEL_KEYS:
+                continue
+            funcs = funcs if funcs is not None else _qualnames(tree)
+            enc = _enclosing(funcs, node.lineno)
+            out.add(f"{py.relative_to(root).as_posix()}::{enc[0] if enc else '<module>'}")
+    return out
+
+
+def label_reader_findings(src_root=None, known=None):
+    """New readers of a placement label key (lock 3) and stale KNOWN_LABEL_READERS rows."""
+    known = KNOWN_LABEL_READERS if known is None else known
+    found = _label_readers(_root(src_root))
+    return sorted(f"{k} [unreviewed placement-label reader]" for k in found - set(known)) + sorted(
+        f"{k} [stale reader row]" for k in set(known) - found
+    )
+
+
+def _today():
+    import datetime
+
+    return datetime.date.today().isoformat()
+
+
+def provisional_findings(today=None, src_root=None, table=None):
+    """KNOWN_PROVISIONAL rows past their date (a battery past it stays red until the owner extends it
+    or the debt retires) or naming a function that no longer exists (stale)."""
+    table = KNOWN_PROVISIONAL if table is None else table
+    today = today or _today()
+    root = _root(src_root)
+    out = []
+    for key, (_owner, _why, expires) in sorted(table.items()):
+        if today > expires:
+            out.append(f"{key} [expired {expires}]")
+        rel, _, qual = key.partition("::")
+        path = root / rel
+        names = (
+            dict(_qualnames(ast.parse(path.read_text(encoding="utf-8")))) if path.is_file() else {}
+        )
+        if qual not in names:
+            out.append(f"{key} [stale: no such function]")
+    return out
+
+
+# distinct-from: gates/move_gate.py, gates/gradient_claim_gate.py -- AST scans of other questions (a
+#   live-home write, a transposed operand); this reads one keyword's argument. Sites read.
+def density_literal_findings(src_root=None):
+    """GAP4 r21 6.4 (code condition C5, r8 R3): in src no numeric literal is passed as
+    `density_per_mm2`; every call passes placement.DENSITY_ASSUMED_PER_MM2 or a record reference. A
+    STATIC check, because the fixture and a production 2.7e4 are the same float. Any spelling is
+    refused (2.7e4, 27000.0, 2.7e+4, 27_000, -x, a literal expression). Returns ["rel:line"]."""
+    root = _root(src_root)
+    out = []
+    for py in sorted(root.rglob("*.py")):
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            for kw in node.keywords:
+                if kw.arg != "density_per_mm2":
+                    continue
+                names = [n for n in ast.walk(kw.value) if isinstance(n, (ast.Name, ast.Attribute))]
+                if not names:  # built from literals only
+                    out.append(f"{py.relative_to(root).as_posix()}:{kw.value.lineno}")
+    return out
 
 
 def report():
@@ -798,7 +1066,26 @@ def report():
         f"  reviewed scan false positives (no unit rows grown): {len(SCAN_FALSE_POSITIVES)} row(s)"
     )
     lines += [f"    {k}  {why}" for k, why in sorted(SCAN_FALSE_POSITIVES.items())]
+    lines.append(
+        "  reviewed creation-scan false positives (no unit label built): "
+        f"{len(CREATION_SCAN_FALSE_POSITIVES)} row(s)"
+    )
+    lines += [f"    {k}  {why}" for k, why in sorted(CREATION_SCAN_FALSE_POSITIVES.items())]
     lines.append(f"  findings: creation {creation}  rows {rows}  stale {stale}")
+    lines.append(f"  density literals in src (GAP4 r21 6.4): {density_literal_findings()}")
+    lines.append(f"  candidate computation (one named exemption): {sorted(CANDIDATE_COMPUTATION)}")
+    lines.append(f"  one-writer rule (guard 1): {model_writer_findings()}")
+    lines.append(
+        f"  placement-label readers (lock 3; {len(KNOWN_LABEL_READERS)} reviewed): "
+        f"{label_reader_findings()}"
+    )
+    lines.append(
+        f"  provisional debt ({len(KNOWN_PROVISIONAL)} dated rows): {provisional_findings()}"
+    )
+    lines += [
+        f"    {k}  [{owner}, expires {exp}] {why}"
+        for k, (owner, why, exp) in sorted(KNOWN_PROVISIONAL.items())
+    ]
     if KNOWN_UNGATED_CREATION_SITES or KNOWN_UNGATED_ROW_GROWTH:
         lines.append(
             '  the sentence "no unlabeled grown unit is admitted" is FALSE while either debt '
@@ -833,7 +1120,7 @@ def _self_check():
         batch_id=0,
         seed=13015,
         centre_um=(0.0, 0.0),
-        density_per_mm2=2.7e4,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         roles=("E",) * 8 + ("I",),
     )
     good = recs[0]
@@ -907,7 +1194,15 @@ def main(argv=None):
     if "--assert" not in argv:
         _self_check()
     print(report())
-    bad = label_creation_findings() + row_growth_findings() + stale_known()
+    bad = (
+        label_creation_findings()
+        + row_growth_findings()
+        + stale_known()
+        + density_literal_findings()
+        + model_writer_findings()
+        + provisional_findings()
+        + label_reader_findings()
+    )
     if "--assert" in argv and bad:
         print(f"UNIT_LABEL_GATE ASSERT FAILED: {bad}")
         return 1

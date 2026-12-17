@@ -102,6 +102,19 @@ def grow_rows(mat, new_rows, ncols=None, fill=0.0):
     return [list(r) for r in mat] + [[fill] * w for _ in range(new_rows - cur)]
 
 
+def grow_array(a, new_len, fill=0):
+    """`grow_rows` / `grow_vector` for a numpy array, without the list round trip (incremental
+    compile r1 (e), measured ~40x cheaper at 10^5 rows): append `fill` along axis 0 to `new_len`,
+    dtype kept, every existing entry unchanged. Monotone like them."""
+    import numpy as np
+
+    a = np.asarray(a)
+    if new_len < len(a):
+        raise ValueError(f"growth is monotone: cannot drop rows {len(a)} -> {new_len}")
+    tail = np.full((new_len - len(a), *a.shape[1:]), fill, dtype=a.dtype)
+    return np.concatenate([a, tail])
+
+
 def grow_cols(mat, new_cols, fill=0.0):
     """Append zero COLUMNS to every row -- i.e. widen each unit's fan-in / input width. A zero weight
     on a new input multiplies that input by 0, so the output is unchanged FOR ANY value of the new

@@ -1,0 +1,10 @@
+preflight {'q_shared': True, 'units': [0, 1, 10, 11, 40], 'i.S0C0': "refused: multi-problem port: unit(s) [50] fire on composite c1d's held items (composite_refused_not_silent_session_only = {'c1d': 1})", 'i.S0C1': 'bound', 'ok': True}
+50166 i.S0C0 RETAINED ['population held_digest moved (detector, not a verdict)']
+50166 i.S0C1 RETAINED ['population held_digest moved (detector, not a verdict)']
+50167 i.S0C0 held by refusing P (T1 pressure all refused) None
+50167 i.S0C1 RETAINED ['population held_digest moved (detector, not a verdict)']
+50168 i.S0C0 held by refusing P (T1 pressure all refused) None
+50168 i.S0C1 held by refusing P (T1 pressure all refused) None
+50169 i.S0C0 held by refusing P (T1 pressure all refused) None
+50169 i.S0C1 RETAINED ['population held_digest moved (detector, not a verdict)']
+50170 i.S0C0 RETAINED ['population held_digest moved (detector, not a verdict)']

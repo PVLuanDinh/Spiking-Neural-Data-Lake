@@ -513,7 +513,7 @@ def _f5_record(arm, seed=16140, a_ok=4, b_ok=6):
 
 
 def test_f5_design_constants_and_adapter():
-    from snn_data_lake.instruments import staged_sleep_bout as g6
+    from snn_data_lake.engine import staged_sleep_bout as g6
 
     assert m.g6_run_bout is g6.run_bout  # the one runner, used as landed (P2)
     assert all(sum(n for _, n in v) == m.F5_P == 320 for v in m.F5_STAGES.values())
