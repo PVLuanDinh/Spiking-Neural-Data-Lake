@@ -214,6 +214,14 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
+    # substrate/learner_events.py -- 1 statement, function-local, inside the module __getattr__:
+    # Ruling 33 / D21 re-exports G6's ONE `check_applied_mask` (never copied) and resolves it on first
+    # use so this stdlib-only module does not import sleep_mask_apply's torch chain. The list GROWS by
+    # this pair, against "the list may only shrink": disclosed 2026-12-17, combined engine landing
+    # (PR 116 G6 harness, merge 297af00df; found by `policy_manifest --certify` on the PC battery
+    # engine-combined-1217, e555de9be). It retires with commit 9, when the mask transaction moves
+    # governed-side (as the growth.grower -> sleep_mask_apply row above).
+    ("substrate.learner_events", "instruments.sleep_mask_apply"): 1,  # commit 9
 }
 
 

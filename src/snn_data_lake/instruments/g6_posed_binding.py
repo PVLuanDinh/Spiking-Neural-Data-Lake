@@ -370,3 +370,107 @@ def eligible_judged_bound(brain, problem_id, birth_records, *, today=None):
         "left_out": {p: len(a.elements()) for p, a in sorted(watch.items())},
     }
     return bound
+
+
+def _planted_registry(lake):
+    """Self-check fixture (the test module's registry): two born PosedActors, ii.xor (units 0, 1) and
+    ii.twin (units 2, 3), on one ledger lake, read through the brain's own reservoir factory. The
+    population is NOT taught to solve its problem: mechanics only."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout.posed_problem import PosedActor, unit_rows
+
+    ledger = Ledger(lake, BudgetValues(52, None))
+    labels = tuple(_IXN_INTENTS)
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    )
+    factories = {}
+    for pid, ids in (("ii.xor", (0, 1)), ("ii.twin", (2, 3))):
+        units = tuple(GrownUnit(i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in ids)
+        ledger.open_problem(pid, tp.PROBLEMS[pid].n_teach_codes(0))
+        rows, ticket = admission(
+            units, pid, 0, resolve_problem=lambda p, pid=pid: p == pid, known_unit=ledger.known_unit
+        )
+        ledger.record_units(units, rows, pid, 0)
+        ledger.record_spend(pid, len(units), 3)
+        ticket.consume(rows)
+        w_feed = [[0.0] * len(units) for _ in range(256)]
+        for j in range(len(units)):
+            w_feed[j][j], w_feed[j + 7][j] = 0.3, 0.2
+        factories[pid] = {
+            "problem_id": pid,
+            "labels": list(labels),
+            "seed": 0,
+            "arm": "RSTDP_BRAIN",
+            "population_origin": "born",
+            "units": unit_rows(units),
+            "birth_rows": [r for r in ledger.birth_records().values() if r["problem_id"] == pid],
+            "w_feed": w_feed,
+            "t_post_g": 15.0,
+            "source_signs": {label: 1 for label in labels},
+            "attachments": [
+                {"source": s, "target": u.unit_id, "sign": 1, "weight": 0.2, "delay": 0}
+                | {"receipt": "1" * 64}
+                for s in labels[:2]
+                for u in units
+            ],
+            "out_eligible": [[True] * len(labels) for _ in units],
+            "trace": "per_event",
+        }
+    births = ledger.birth_records()
+    pool = make_reservoir(12101)
+    actors = {pid: PosedActor(f, births, lambda: pool) for pid, f in factories.items()}
+    return actors, births
+
+
+def main():
+    """Self-check on the planted registry: (1) a registry with no old problem is REFUSED; (2) the
+    domain is the problem's own units only; (3) the refit teaches a STAGED copy and the live actors'
+    state is unchanged, with a planted red (teaching a live actor) showing that comparison can fail."""
+    import os
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as d:
+        os.environ.setdefault("NORD_HOME", str(Path(d) / "home"))
+        actors, births = _planted_registry(Path(d) / "lake.bin")
+        try:
+            posed_bound({"ii.xor": actors["ii.xor"]}, "ii.xor", births)
+            raise AssertionError("a registry with no old problem must be refused")
+        except g.MaskRefused as e:
+            assert "no old posed problem" in str(e)
+        before = {pid: copy.deepcopy(a.state_dict()) for pid, a in actors.items()}
+        bound = posed_bound(actors, "ii.xor", births)
+        assert {e[1] for e in bound.domain} == {0, 1}, "the other problem's units are outside"
+        full = jms._full(bound.n)
+        staged = bound.reader.refit(g.apply_mask(bound.factory, bound.domain, full), bound._teach)
+        assert staged["ii.xor"] is not actors["ii.xor"]
+        assert staged["ii.xor"].teaches == sum(len(epoch) for epoch in bound._teach) > 0
+        assert staged["ii.twin"].teaches == 0, "an old problem is restored and masked, never taught"
+        bound.evaluate(full)
+        assert {pid: a.state_dict() for pid, a in actors.items()} == before, "live actors untouched"
+        # planted red: the same teaching applied to a LIVE actor moves its state
+        planted = copy.deepcopy(actors["ii.xor"])
+        before_p = copy.deepcopy(planted.state_dict())
+        episode = bound._teach[0][0]
+        planted._effect(
+            {
+                "op": "teach",
+                "problem_id": "ii.xor",
+                "turns": [[t.text, t.role, t.label] for t in episode],
+                "shifted_label": None,
+                "neuron_mask": [True] * len(planted.reader.learner.neurons),
+                "return_mask": [True] * len(planted.port.weights),
+                "return_neutered": False,
+            },
+            event_id=f"{_EVENT_EPOCH}-selfcheck-planted",
+        )
+        assert planted.state_dict() != before_p, "planted red: teaching a live actor is visible"
+    print("g6_posed_binding self-check: refusal, own-units domain, staged refit, planted red: OK")
+
+
+if __name__ == "__main__":
+    main()
