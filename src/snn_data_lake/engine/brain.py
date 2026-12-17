@@ -6593,6 +6593,12 @@ class Brain:
                     population=population,
                 )
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
+                # T131 reader_code: a saved marked carrier on the live home is refused alone (kept),
+                # as a marked bind row is at replay and at apply (precheck 2026-12-15 found the gap)
+                _need(
+                    "reader_code" not in actor.factory or not self._g9_on_live_home(),
+                    "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
@@ -6840,6 +6846,13 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
+            # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
+            # (a copied journal, another build) is refused at boot as at apply; before any join
+            # write (the whole boot refuses, unlike a carrier, which is refused alone)
+            _need(
+                "reader_code" not in value["factory"] or not self._g9_on_live_home(),
+                "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
+            )
             if self._g9_port_mode and (
                 actors or self._g9_population is not None or self._g9_refused
             ):
@@ -7419,8 +7432,12 @@ class Brain:
         (each episode of its first teach epoch at its seed, part i read on its own first teach epoch's
         episode at the same index, modulo its length), with `copies` (staged part actors) in place of
         the live ones. Answers, not correctness: any change counts. No event, no journal row."""
+        from snn_data_lake.readout.posed_problem import _need, is_compose
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
+        # G2 2.19.8 item 7: index-modulo pairing is wrong for a compose Q (each part's future has 16
+        # episodes, Q's 32); refused until a compose-aware pairing lands (posed-path owner)
+        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: composite probe of a compose Q")
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         parts = q.factory["composite"]["parts"]
@@ -7449,9 +7466,18 @@ class Brain:
         at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
         with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
         admit's staged read): a registry in place of the live one."""
-        from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
+        from snn_data_lake.readout.posed_problem import (
+            HELD_OUT_V,
+            _need,
+            held_out_digest,
+            is_compose,
+            platform_key,
+        )
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
+        # G2 2.19.8 item 7: the same index-modulo pairing as `_g9_composite_probe`; refused for a
+        # compose Q until a compose-aware pairing lands
+        _need(not is_compose(problem_id), "COMPOSE_PAIRING_REFUSED: held record of a compose Q")
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
         if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
@@ -7685,6 +7711,19 @@ class Brain:
                 not self._g9_on_live_home(),
                 "COLD_TEACH_LIVE: teach_key cold_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
+            )
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and "reader_code" in value["factory"]
+        ):
+            # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
+            _need(
+                not self._g9_on_live_home(),
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4) has no live caller "
+                "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)

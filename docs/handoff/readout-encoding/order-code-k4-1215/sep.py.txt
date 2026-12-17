@@ -1,0 +1,21 @@
+import sys, json, itertools
+import numpy as np
+from snn_data_lake.instruments import g5_readout_cells as rc
+from snn_data_lake.instruments import inseparable_mapping as im
+from snn_data_lake.reservoir.recurrent_pool import N_IN, drive
+from snn_data_lake.readout import taught_problems as tp
+seed=int(sys.argv[1]); pool=rc.pd_pool(seed,"reset")
+def ticks(text,K):
+    x=np.zeros(N_IN); c=im.code(text); x[:len(c)]=c
+    u=drive(pool.w_in,x); pool.reset_carriers()
+    return [(np.asarray(pool.step(u))>0).astype(int) for _ in range(K)]
+for pid in ("ii.xor","ii.twin"):
+    texts=sorted({ep[-1].text for ep in tp.PROBLEMS[pid].episodes(seed,"future")})
+    T={t:ticks(t,8) for t in texts}
+    out={}
+    for K in (1,2,3,4,6,8):
+        V={t:np.concatenate(T[t][:K]) for t in texts}
+        out[K]=min(int(np.sum(V[a]!=V[b])) for a,b in itertools.combinations(texts,2))
+    pertick=[min(int(np.sum(T[a][k]!=T[b][k])) for a,b in itertools.combinations(texts,2)) for k in range(8)]
+    act=[float(np.mean([T[t][k].sum() for t in texts])) for k in range(8)]
+    print(json.dumps({"seed":seed,"part":pid,"n_texts":len(texts),"min_ham_catK":out,"min_ham_per_tick":pertick,"active_per_tick":act}),flush=True)

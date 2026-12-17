@@ -1,0 +1,52 @@
+"""Order-code dev probe (exposed fixture seeds only): what K-tick pool reads keep word order.
+Pool: g5_readout_cells.pd_pool(seed, "reset") (the brain's factory reservoir), input = pool_features' x.
+Codes: M1 (tick-1 fired mask = E.S1 today), CAT_K (K per-tick masks concatenated), ANY_K (fired at any of K ticks).
+Reader: EventCodeLearner, label-taught (ungated, upper bound), 60 epochs; held = the problem's future split."""
+import sys, json, collections
+import numpy as np
+from snn_data_lake.instruments import g5_readout_cells as rc
+from snn_data_lake.instruments import inseparable_mapping as im
+from snn_data_lake.reservoir.recurrent_pool import N_IN
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.event_code import EventCodeLearner, ZeroSpikePercept
+
+seed, out = int(sys.argv[1]), sys.argv[2]
+pool = rc.pd_pool(seed, "reset")
+cache = {}
+def ticks(text, K):
+    key = (text, K)
+    if key not in cache:
+        x = np.zeros(N_IN); c = im.code(text); x[:len(c)] = c
+        from snn_data_lake.reservoir.recurrent_pool import drive
+        u = drive(pool.w_in, x)
+        pool.reset_carriers()
+        cache[key] = [np.asarray(pool.step(u), dtype=float) for _ in range(K)]
+    return cache[key]
+def feat(text, code, K):
+    t = ticks(text, K)
+    if code == "M1": v = t[0]
+    elif code == "CAT": v = np.concatenate(t)
+    elif code == "ANY": v = (np.sum(t, axis=0) > 0).astype(float)
+    return [1.0 if a > 0 else 0.0 for a in v]
+rows = []
+for pid in ("ii.xor", "ii.twin"):
+    prob = tp.PROBLEMS[pid]
+    teach = [ep for epoch in prob.teach_epochs(seed, 60) for ep in epoch]
+    held = list(prob.episodes(seed, "future"))
+    for code, K in (("M1", 1), ("CAT", 2), ("CAT", 4), ("CAT", 8), ("ANY", 4), ("ANY", 8)):
+        H = [feat(ep[-1].text, code, K) for ep in held]
+        labs = ["GREET", "GOAL"]
+        lr = EventCodeLearner(labs, len(H[0]), seed=seed)
+        for ep in teach:
+            try: lr.interact(feat(ep[-1].text, code, K), ep[-1].label, _record=False)
+            except ZeroSpikePercept: pass
+        ans = []
+        for x in H:
+            try: ans.append(lr.respond(x))
+            except ZeroSpikePercept: ans.append(None)
+        y = [ep[-1].label for ep in held]
+        r = {"seed": seed, "problem": pid, "code": code, "K": K, "distinct_percepts": len({tuple(h) for h in H}),
+             "n": len(H), "acc": sum(a == b for a, b in zip(ans, y)) / len(y), "answers": dict(collections.Counter(ans)),
+             "active_mean": sum(map(sum, H)) / len(H)}
+        rows.append(r); print(json.dumps(r), flush=True)
+json.dump(rows, open(out, "w"))

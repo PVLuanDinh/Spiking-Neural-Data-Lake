@@ -212,7 +212,12 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
     # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
     # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED; lenses C+D read 15c889d60, disclosed
+    # like the 3 above): +1, _reader_learner (the one learner factory for the incumbent and the event
+    # codes). It cannot take `cells` from its callers: the pinned counted drivers (order-code-k4-1215
+    # exp4) call it as (labels, seed, code). Retires with commit 8; the 2026-12-31 fallback above now
+    # covers 4 imports of this pair, not 3.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
 

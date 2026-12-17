@@ -623,6 +623,8 @@ REGIONS = {
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
         "inseparable_problem",
+        # T131 (2026-12-15): the E.S1 event-code posed reader, selected by a posed bind's reader_code marker (dormant on the live home)
+        "event_code",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick

@@ -1,0 +1,43 @@
+import sys, gc, collections, json
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.substrate import home
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.posed_problem import unit_rows
+from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.readout.event_code import EventCodeLearner
+sys.path.insert(0, "/tmp/gap"); import g5_part_d2_pr95 as d
+seed=int(sys.argv[1]); E=int(sys.argv[2]); p=sys.argv[3]; code="event.v1/raw"
+enc = EventCodeLearner.encode; log=[]
+def spy(self, x, *a, **k):
+    log.append(tuple(i for i,v in enumerate(x) if v==1.0)); return enc(self, x, *a, **k)
+EventCodeLearner.encode = spy
+with home.throwaway_home():
+    home.require_isolated_home()
+    brain = make_brain(seed=seed, persist=True)
+    try:
+        labels=list(brain.brain._ixn.responses); print("labels", labels)
+        uid=900
+        unit=GrownUnit(uid,(0.0,)*52,0.5,12,1,(0.0,)*len(labels))
+        f={"problem_id":p,"labels":labels,"seed":seed,"arm":"RSTDP_BRAIN","population_origin":"constructed","units":unit_rows((unit,)),"birth_rows":[],"w_feed":[[0.0] for _ in range(256)],"t_post_g":15.0,"source_signs":dict.fromkeys(labels,1),"attachments":[{"source":l,"target":uid,"sign":1,"weight":0.0,"delay":0,"receipt":"3"*64} for l in labels],"out_eligible":[[True]*len(labels)],"reader_code":code}
+        brain.bind_part_d_reader(f); a=brain._g9_actors[p]
+        print("n_in", a.reader.learner.n_in, "neurons", len(a.reader.learner.neurons), "arm", a.reader.arm, "producer", a.reader.producer)
+        if E == 0: raise SystemExit
+        teach=collections.defaultdict(list)
+        for e, eps in enumerate(tp.PROBLEMS[p].teach_epochs(seed, E)):
+            for ep in eps:
+                log.clear()
+                brain.learn_part_d_episode(p, ep, neuron_mask=[True]*len(a.reader.learner.neurons), return_mask=[True]*len(a.port.rows), return_neutered=False)
+                a=brain._g9_actors[p]
+                if e == E-1: teach[ep[-1].label].append((len(log), [len(s) for s in log]))
+        print("teach encodes per episode (last epoch):", {k: v[:3] for k,v in teach.items()})
+        log.clear()
+        ans,lab,m=d._part_held(brain,seed,p)
+        held=list(log)
+        print("answers", collections.Counter(ans), "labels", collections.Counter(lab), "acc", sum(x==y for x,y in zip(ans,lab))/len(lab))
+        print("held percept sizes", [len(s) for s in held][:20], "distinct percepts", len(set(held)), "of", len(held))
+        L=a.reader.learner
+        for n,r in zip(L.neurons, L.responses):
+            w=n.w; print(r, "w min/max/mean", min(w), max(w), sum(w)/len(w))
+        json.dump({"held":[list(s) for s in held],"ans":ans,"lab":lab}, open(f"/tmp/gap/held_{p}_{seed}_{E}.json","w"))
+    finally:
+        brain.close(); del brain; gc.collect()
