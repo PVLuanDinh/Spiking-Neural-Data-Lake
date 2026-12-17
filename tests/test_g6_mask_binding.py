@@ -375,3 +375,61 @@ def test_amendment_j_a_dead_bookkeeping_meter_refuses(ledger):
     bound.bookkeeping_per_tick = type("Dead", (dict,), {"__setitem__": lambda *a: None})()
     with pytest.raises(g.MaskRefused, match="amendment J"):
         g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
+
+
+# closed-mask rule (reviewers C+D, 2026-12-05): one red per G6 silencing site
+def _linked(factory, reader, source, *, active=True):
+    for row in factory["units"]:
+        if row["unit_id"] == reader:
+            row["pre"], row["active"] = [{"source": source}], active
+
+
+def test_closed_mask_rule_apply_mask_refuses_a_root_off_with_its_active_reader_on():
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES
+
+    assert SILENCING_SITES["instruments/g6_mask_binding.py::apply_mask"]
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    a, b = [e[1] for e in dom if e[0] == "unit"][:2]
+    _linked(factory, b, a)
+    bit = {e: 1 for e in dom}
+    with pytest.raises(g.MaskRefused, match=f"closed-mask rule: unit {a} is off"):
+        g.apply_mask(factory, dom, tuple(0 if e == ("unit", a) else 1 for e in dom))
+    both = tuple(0 if e in (("unit", a), ("unit", b)) else bit[e] for e in dom)
+    assert g.check_closed(factory, dom, both) == {
+        a: 2,
+        b: 1,
+    }  # the subtree size each result carries
+    g.apply_mask(factory, dom, both)
+    _linked(
+        factory, b, a, active=False
+    )  # a silenced reader is no descendant: the root may go alone
+    assert g.check_closed(factory, dom, tuple(0 if e == ("unit", a) else 1 for e in dom)) == {a: 1}
+
+
+def test_closed_mask_rule_a_reader_outside_the_domain_keeps_its_root_on():
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    a = next(e[1] for e in dom if e[0] == "unit")
+    outside = max(r["unit_id"] for r in factory["units"]) + 1
+    factory["units"].append({"unit_id": outside, "active": True, "pre": [{"source": a}]})
+    with pytest.raises(g.MaskRefused, match=rf"descendants \[{outside}\]"):
+        g.check_closed(factory, dom, tuple(0 if e == ("unit", a) else 1 for e in dom))
+
+
+def test_closed_mask_rule_save_winner_refuses_an_open_winner_before_any_row(ledger):
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES
+
+    assert SILENCING_SITES["instruments/g6_mask_binding.py::save_winner"]
+    bound, _ = g.planted_bound(SEED)
+    res = g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
+    row = next(r for r in res["_prepared"].values() if r["pruned"])
+    factory = copy.deepcopy(bound.factory)
+    root = next(e[1] for e in bound.domain if e[0] == "unit" and str(e[1]) == row["pruned"][0])
+    outside = max(r["unit_id"] for r in factory["units"]) + 1
+    factory["units"].append({"unit_id": outside, "active": True, "pre": [{"source": root}]})
+    n = len(ledger.events())
+    store = {"checkpoint": g.MaskedNetwork(bound.factory, bound.domain).checkpoint()}
+    with pytest.raises(g.MaskRefused, match="closed-mask rule"):
+        g.save_winner(ledger, factory, bound.domain, row, store=store)
+    assert len(ledger.events()) == n, "an open winner writes no row"

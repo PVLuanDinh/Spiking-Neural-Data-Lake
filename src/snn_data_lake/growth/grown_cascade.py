@@ -174,8 +174,9 @@ SILENCING_SITES = {
     "instruments/growth_campaign.py::MASKED": False,  # needs the subtree form (mask with every active reader)
     "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
     # G6 harness (PR 24, carried onto PR 89 2026-12-16): the search's apply on copies and the durable save
-    "instruments/g6_mask_binding.py::apply_mask": False,
-    "instruments/g6_mask_binding.py::save_winner": False,
+    # both enforce the closed-mask rule via check_closed (reds: test_closed_mask_rule_* in test_g6_mask_binding.py)
+    "instruments/g6_mask_binding.py::apply_mask": True,
+    "instruments/g6_mask_binding.py::save_winner": True,
     # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
     "growth/grower.py::percept unit_retire": True,
     # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the

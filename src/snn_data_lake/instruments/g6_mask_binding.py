@@ -185,11 +185,55 @@ def _active(domain, mask):
     return on, units_on
 
 
+def _readers(factory):
+    """{source unit id: ids of the ACTIVE units whose links read it} from the saved rows' "pre" field.
+    Links are same-segment (reviewer D, 2026-12-05), so every reader of a unit is in its own factory."""
+    out = {}
+    for row in factory["units"]:
+        if row.get("active", True):
+            for lk in row.get("pre", ()):
+                out.setdefault(lk["source"], set()).add(row["unit_id"])
+    return out
+
+
+def subtree(factory, unit_id):
+    """The unit and all of its active descendants (readers, their readers, and so on)."""
+    readers, seen, todo = _readers(factory), {unit_id}, [unit_id]
+    while todo:
+        for r in readers.get(todo.pop(), ()):
+            if r not in seen:
+                seen.add(r)
+                todo.append(r)
+    return seen
+
+
+def check_closed(factory, domain, mask):
+    """The closed-mask rule (reviewers C+D, 2026-12-05, GROWN-CASCADE-DESIGN-1205 section 7): a unit may be
+    silenced only together with all of its active descendants, each of them in the domain and off. Refused
+    by name otherwise (a subtree result never licenses silencing the root alone). Returns {root: subtree
+    size} for every off domain unit, the size its result is attributed to and reported with."""
+    _, units_on = _active(domain, mask)
+    in_domain = {e[1] for e in domain if e[0] == "unit"}
+    sizes = {}
+    for uid in sorted(in_domain - units_on):
+        tree = subtree(factory, uid)
+        open_ = sorted(tree - (in_domain - units_on))
+        _need(
+            not open_,
+            f"closed-mask rule: unit {uid} is off but its active descendants {open_} are not",
+        )
+        sizes[uid] = len(tree)
+    return sizes
+
+
 def apply_mask(factory, domain, mask):
     """The masked population as a NEW carrier; `factory` is never mutated (reversible by construction).
     An off unit is silenced (`active` False) and all its synapses read inactive; an off feed synapse is
     zeroed; an off readout is made ineligible and its output weight zeroed; an off return attachment is
-    zeroed (GrownReturnPort requires every target attached, so it is kept at weight 0.0)."""
+    zeroed (GrownReturnPort requires every target attached, so it is kept at weight 0.0). Only a CLOSED
+    mask is applied (`check_closed`): the copy is built in one step, so no state has a root off and a
+    reader on."""
+    check_closed(factory, domain, mask)
     on, units_on = _active(domain, mask)
     out = copy.deepcopy(factory)
     col = _columns(out)
@@ -732,6 +776,9 @@ def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
         judged,
         f"mask {prepared['mask_digest']} was never judged by (b); (d) saves only (b)'s winner",
     )
+    # a saved mask is a closed set, checked before the transaction opens (no row is written for an open
+    # one); `MaskedNetwork.apply_mask` applies it as one carrier swap, so leaf-first holds by construction
+    check_closed(factory, domain, mask_from_prepared(domain, prepared))
     net = MaskedNetwork(factory, domain)
     commit = sma.apply_transaction(
         ledger, net, prepared, verdict_rows(prepared), store=store, crash_at=crash_at
