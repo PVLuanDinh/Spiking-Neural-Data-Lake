@@ -264,7 +264,7 @@ standalone consolidator drifting from how the brain trains its own (same constru
 amendment F's sweep; unchanged); a pinned level that the campaign's P-LL read never uses (owed log: the
 campaign read is wired to the level only on LEVEL PINNED, with its own red).
 
-## I. The landing-head pin for G6's dev runs (DATED PRE-DATA AMENDMENT, 2026-12-17; r3 after reviewers A+B rounds 1-2; NOTHING READ)
+## I. The landing-head pin for G6's dev runs (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3; NOTHING READ)
 
 The held engine batch (PR 89) landed on main at **55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3** (2026-12-17,
 selected battery GREEN on 090dd55cd). That is the "final landing head" E's fresh P-DP dev read and amendment
@@ -283,12 +283,18 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
     `_event_order` alias kept; `check_cursor`, the one cursor check, same refusals), `substrate/learner_events.py`
     (a lazy module `__getattr__` re-export), `growth/grown_cascade.py` (two SILENCING_SITES rows, read only by
     `check_wiring` for linked units, none admitted), `gates/dormancy_gate.py` (EXEMPT rows), `__init__.py`
-    (REGIONS rows). Any other content in them refuses. Evidence they are neutral (reviewer B, 2026-12-17): the
+    (REGIONS rows), `gates/unit_label_gate.py` (one KNOWN_LABEL_READERS row; a gate, read by no run). Any other content in them refuses. Evidence they are neutral (reviewer B, 2026-12-17): the
     same census module over src at 55c5cf4a6 and at PR 116's head, seed 99001 (outside G6's block), 150 ticks:
     identical ArmRun digest, work, nights and refits. Supporting, not a proof.
-  - The native extension (git-ignored) must hash to its sidecar's `pyd_sha256`; a missing sidecar refuses.
+  - The native extension (git-ignored) must hash to its sidecar's `pyd_sha256`, be the only `_native*` extension
+    in the package, and be the file this interpreter imports (`importlib` origin); otherwise it refuses.
+  - Git name listings use `-z`; `instrument_digest` folds CRLF to LF so a Windows checkout digests the same.
+  - **Out of scope, stated:** bytecode caches (`__pycache__`) and interpreter-wide hooks (`sitecustomize`,
+    `.pth` files) are not pinned; the PC runs from its own venv outside the tree, as for every battery.
 - **The freeze (before data).** Before (1a), the PC runs `--write-freeze FREEZE` on the run tree and the freeze
-  file is committed beside this section as a dated line. It holds `pin`, `instrument_digest`, `build_fp`,
+  file is committed beside this section as a dated line. `--write-freeze` recomputes the build fingerprint from
+  the PC's toolchain (`native_build.build_fp`, run as a separate process so the dormancy gate's `native_build` row stays true) and refuses unless it equals the sidecar's; the freeze is
+  per-machine (the PC's). It holds `pin`, `instrument_digest`, `build_fp`,
   `pyd_sha256` (and records `head`, which is not compared: result commits move HEAD). Every dev read runs
   `--pinned FREEZE` (or `--ll-reopening FREEZE`); the CLI refuses before any seed is admitted if the tree fails
   the pin or differs from the freeze in any of those four. Each result carries the `landing_pin` record (pin,
@@ -306,14 +312,14 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   (3) amendment G's ONE P-LL attempt, seeds 12041-12048, `--ll-reopening FREEZE`. E's P-LL dev re-read is
   replaced by this attempt; there is no other P-LL dev read. The record is the committed path
   `docs/handoff/g6-dev-calibration-1205/ll_reopening.json`; the CLI refuses if it exists on disk or in any
-  commit (after `git fetch --all` on the PC, run first), and `ll_reopening` writes a started-marker there before
+  commit (the CLI runs `git fetch origin` first and refuses if it fails), and `ll_reopening` writes a started-marker there before
   its first read, so a crash mid-attempt spends the attempt (red built). The marker is committed and pushed
-  with the result.
+  before the first read is looked at, and again with the result.
 - **Where:** Luan's PC through the coordinator (dev and counted runs never in the cloud), scratch NORD_HOME +
   SNDL_LIVE_HOME_GUARD=1 per run.
 - **Disclosed:** the provisional P-DP dev read of 2026-12-05 (scratch merge at 469c7678) carries over no number.
 
-## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r3 after reviewers A+B rounds 1-2)
+## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
 drop arrivals no later read can feel. Part (b)'s `WorkCounter` counts those calls APART (`bookkeeping_ops`).
@@ -327,7 +333,9 @@ drop arrivals no later read can feel. Part (b)'s `WorkCounter` counts those call
   answer that sends the return packet: posed_problem `_pose`, grown_code `apply` appends `pending` only for
   the matching source), so every seed row flags `bookkeeping_differs` per arm against no_prune (None when
   either side is unmeasured, never read as "same"). `run_bound_instance` refuses a G6 binding whose meter
-  recorded no bookkeeping for an arm's mask.
+  recorded no bookkeeping for an arm's mask. That refusal fires after the instance's judgment rows are
+  written, so it voids the whole instance (its judged rows count toward nothing); it is a meter fault, not a
+  verdict.
 - **Also disclosed, pre-data:** `grown_code._drive`'s afferent term (line 83) evaluates `_psp` for return
   arrivals at weight 0.0 (the base term at line 80 skips zero weights), through pending arrivals on a
   non-neutered read and delivered rows, whenever the target unit is active. That is executed work and stays
@@ -341,3 +349,14 @@ drop arrivals no later read can feel. Part (b)'s `WorkCounter` counts those call
   `test_amendment_j_a_dead_bookkeeping_meter_refuses`;
   `test_amendment_j_bookkeeping_is_reported_in_the_row_and_never_judged`;
   `test_seed_row_maps_a_run_instance_result_to_decide_b_s_row` (`bookkeeping_differs` None when unmeasured).
+
+### Ruling on I and J (2026-12-17, reviewers A+B, three rounds)
+
+Round 3: reviewer A, I CONFIRM WITH CHANGES (refuse a second extension or check the imported one; recompute
+build_fp at freeze; marker pushed before the first read), J CONFIRM (note the dead-meter refusal voids the
+instance). Reviewer B, I CONFIRM WITH CHANGES (build_fp at freeze; imported extension is the sidecar's;
+CRLF in the digest; `-z`; pycache/sitecustomize scope; fetch inside the one attempt), J CONFIRM. All folded
+in r4 as written above, with reds (`second_ext`, `loaded_elsewhere`, `space_name`,
+`test_the_freeze_recomputes_build_fp_and_refuses_a_stale_sidecar`,
+`test_red_amendment_g_refuses_when_it_cannot_fetch`). Under Luan's standing rule (2026-12-05 08:39Z) both
+amendments stand as recommended; nothing is read until the PC writes the freeze.
