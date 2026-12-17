@@ -342,7 +342,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-17 (combined engine landing: PR 115 + PR 116 + PR 117 + PR 118 on main 55c5cf4a6):
     # measured by import on the merged tree: 393 = 388 + G6 g6_mask_binding, g6_legacy_adapters,
     # g6_posed_binding + g9_arms + g11_scale_run.
-    assert len(S._MOVED) == 393 and "claustrum" not in S._MOVED
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
+    # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
+    # 2026-12-17 (engine combined landing on the tools landing b4480db3): measured by import on
+    # the merged tree: 395 = 390 + the five engine rows above (three G6, g9_arms, g11_scale_run).
+    assert len(S._MOVED) == 395 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
