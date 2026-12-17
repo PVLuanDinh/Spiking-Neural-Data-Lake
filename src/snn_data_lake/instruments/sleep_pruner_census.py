@@ -900,6 +900,154 @@ LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY d
 LL_G_SEEDS = tuple(range(12041, 12049))
 
 
+# ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
+#: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
+LANDING_PIN = "55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3"
+#: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
+PIN_EXEMPT = (
+    "src/snn_data_lake/instruments/sleep_pruner_census.py",
+    "src/snn_data_lake/instruments/g6_*.py",
+    "src/snn_data_lake/instruments/sleep_mask_apply.py",
+    "src/snn_data_lake/instruments/joint_mask_search.py",
+    "src/snn_data_lake/instruments/sleep_plasticity_ab.py",
+)
+#: PR 116's disclosed behaviour-neutral brain-side edits (amendment I), pinned to their git blob at the
+#: reviewed PR 116 head: they differ from the pin, but only in exactly this content
+PIN_BLOBS = {
+    "src/snn_data_lake/readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
+    "src/snn_data_lake/substrate/learner_events.py": "ce173017f04b96b63fc9cc8fc4091087f854a9dd",
+    "src/snn_data_lake/growth/grown_cascade.py": "560eaeed45065f25543f37d64a7f22fe055291d2",
+    "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
+    "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
+}
+#: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
+#: native kernel's source and toolchain (the built extension is checked against its sidecar)
+PIN_PATHS = (
+    "src",
+    "tools/determinism_baseline.json",
+    "native/sndl-core",
+    "native/sndl-python",
+    "native/Cargo.toml",
+    "native/Cargo.lock",
+    "rust-toolchain.toml",
+)
+#: what the freeze file holds; a pinned read under any other value refuses (HEAD is recorded only)
+FREEZE_KEYS = ("pin", "instrument_digest", "build_fp", "pyd_sha256")
+#: amendment G's one-attempt record, at its committed path (never a caller's relative path)
+LL_G_RECORD = "docs/handoff/g6-dev-calibration-1205/ll_reopening.json"
+
+
+class PinRefused(RuntimeError):
+    """A G6 dev run refused before any seed is read: its tree is not amendment I's pin."""
+
+
+def _git(repo, *args):
+    import subprocess
+
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+        )
+    except OSError as exc:
+        raise PinRefused(f"amendment I: git is not runnable here ({exc})") from exc
+
+
+def _repo_root():
+    from pathlib import Path
+
+    return Path(__file__).resolve().parents[3]
+
+
+def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, blobs=None):
+    """Amendment I's check, run before any seed: the working tree (staged, unstaged, untracked and
+    ignored source files included) equals `pin` in every pinned path, except the instrument allowlist
+    (`exempt`, which floats and is digested) and the `blobs` files, which must hold exactly their
+    reviewed blob. The built native extension must match its sidecar. Refuses by name otherwise.
+    Returns the record every pinned result carries."""
+    import platform
+    from pathlib import Path
+
+    repo = Path(repo) if repo else _repo_root()
+    blobs = PIN_BLOBS if blobs is None else blobs
+    if _git(repo, "cat-file", "-e", f"{pin}^{{commit}}").returncode:
+        raise PinRefused(f"amendment I: pin {pin} is not a commit of {repo} (fetch it)")
+    skip = [*(f":(exclude,glob){e}" for e in exempt), *(f":(exclude){f}" for f in blobs)]
+    spec = [*paths, *skip]
+    diff = _git(repo, "diff", "--name-only", pin, "--", *spec)
+    if diff.returncode:
+        raise PinRefused(f"amendment I: git diff failed: {diff.stderr.strip()}")
+    # untracked files, ignored ones included, except build products the pin cannot hold (the native
+    # extension is checked against its sidecar below; __pycache__ and cargo target are not source)
+    extra = [
+        f
+        for f in _git(repo, "ls-files", "--others", "--", *spec).stdout.split()
+        if "__pycache__" not in f
+        and not f.startswith("native/target/")
+        and not (
+            f.startswith("src/snn_data_lake/_native.") and f.endswith((".so", ".pyd", ".json"))
+        )
+        and not f.endswith(".egg-info")
+        and ".egg-info/" not in f
+    ]
+    hidden = [
+        line[2:]
+        for line in _git(repo, "ls-files", "-v", "--", *paths).stdout.splitlines()
+        if line[:1].islower() or line[:1] == "S"
+    ]
+    if hidden:
+        raise PinRefused(f"amendment I: assume-unchanged/skip-worktree hides {sorted(hidden)}")
+    moved = sorted({*diff.stdout.split(), *extra})
+    if moved:
+        raise PinRefused(f"amendment I: the tree differs from pin {pin[:9]} in {moved}")
+    for rel, want in sorted(blobs.items()):
+        got = _git(repo, "hash-object", "--", rel).stdout.strip()
+        if got != want:
+            raise PinRefused(f"amendment I: {rel} is not its reviewed blob {want[:9]} ({got[:9]})")
+    h = hashlib.sha256()
+    for e in exempt:  # on disk, tracked or not, so an untracked instrument file is digested too
+        for f in sorted(repo.glob(e)):
+            h.update(str(f.relative_to(repo)).encode() + b"\0" + f.read_bytes() + b"\0")
+    side = repo / "src/snn_data_lake/_native.build.json"
+    if not side.exists():
+        raise PinRefused("amendment I: no native build sidecar (_native.build.json)")
+    native = json.loads(side.read_text())
+    pyd = repo / "src/snn_data_lake" / native.get("pyd", "")
+    if not pyd.is_file() or hashlib.sha256(pyd.read_bytes()).hexdigest() != native.get(
+        "pyd_sha256"
+    ):
+        raise PinRefused("amendment I: the native extension does not match its sidecar")
+    try:
+        import torch
+
+        torch_v = torch.__version__
+    except ImportError:
+        torch_v = None
+    return {
+        "pin": pin,
+        "head": _git(repo, "rev-parse", "HEAD").stdout.strip(),
+        "instrument_digest": h.hexdigest(),
+        "build_fp": native.get("build_fp"),
+        "pyd_sha256": native.get("pyd_sha256"),
+        "python": sys.version,
+        "torch": torch_v,
+        "machine": platform.platform(),
+    }
+
+
+def check_freeze(record, freeze):
+    """A pinned read runs only under the freeze file's values (amendment I); HEAD is not compared."""
+    bad = [k for k in FREEZE_KEYS if record.get(k) != freeze.get(k)]
+    if bad:
+        raise PinRefused(f"amendment I: the run differs from the freeze in {bad}")
+    return record
+
+
+def _ll_record_unused(repo, record):
+    """Amendment G is ONE attempt: refuse if its record exists on disk or in any commit of the repo."""
+    if (repo / record).exists() or _git(repo, "log", "--all", "--format=%H", "--", record).stdout:
+        raise PinRefused(f"amendment G allows ONE attempt and {record} already records one")
+
+
 def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
     """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
     it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
@@ -908,6 +1056,9 @@ def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
     a prune that keeps the rarer prototype; it is not a capability result."""
     if os.path.exists(record):
         raise RuntimeError(f"amendment G allows ONE attempt and {record} already records it")
+    # the attempt is spent before the first read: a crash mid-sweep leaves this marker, never a retry
+    with open(record, "x", encoding="utf-8") as fh:
+        json.dump({"started": True, "seeds": list(seeds), "outcome": None}, fh, sort_keys=True)
     twin = sweep(seeds, LL_G_GRID, per_mode=LL_G_PER_MODE)
     level = choose_ll_sigma(twin)
     out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None}
@@ -919,7 +1070,7 @@ def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
         out["outcome"] = (
             "LEVEL PINNED" if ok else "REFUSED: the live arm is under the floor at the level"
         )
-    with open(record, "x", encoding="utf-8") as fh:
+    with open(record, "w", encoding="utf-8") as fh:
         json.dump(out, fh, sort_keys=True, indent=1)
     return out
 
@@ -1521,8 +1672,34 @@ def _cli(argv):
     p.add_argument("--out")
     p.add_argument("--ticks", type=int, default=TICKS)
     p.add_argument("--seed", type=int, default=12001)
+    p.add_argument("--pinned", metavar="FREEZE", help="amendment I: run only on the pin + freeze")
+    p.add_argument("--write-freeze", metavar="FREEZE", help="amendment I: write the freeze file")
+    p.add_argument("--unpinned-dev", action="store_true", help="a read amendment I voids")
+    p.add_argument("--ll-reopening", metavar="FREEZE", help="amendment G's one attempt (pinned)")
     a = p.parse_args(argv)
+    if a.write_freeze:
+        rec = landing_pin()
+        with open(a.write_freeze, "x", encoding="utf-8") as fh:
+            json.dump({**{k: rec[k] for k in FREEZE_KEYS}, "head": rec["head"]}, fh, indent=1)
+        return 0
+    frozen = a.pinned or a.ll_reopening
+    pin = None
+    if frozen:  # before any seed is admitted
+        with open(frozen, encoding="utf-8") as fh:
+            pin = check_freeze(landing_pin(), json.load(fh))
+    if a.ll_reopening:
+        repo = _repo_root()
+        _ll_record_unused(repo, LL_G_RECORD)
+        out = ll_reopening(str(repo / LL_G_RECORD))
+        print(json.dumps({**out, "landing_pin": pin}, sort_keys=True))
+        return 0
     admit_seed(a.arm[0] if a.arm else a.seed)
+    if (a.arm or a.census) and pin is None and not a.unpinned_dev:
+        raise PinRefused(
+            "amendment I: a G6-block seed runs only --pinned FREEZE (or --unpinned-dev, voided)"
+        )
+    if pin is None:
+        pin = "UNPINNED"
     if a.census:
         with throwaway_home():
             require_isolated_home()
@@ -1552,7 +1729,9 @@ def _cli(argv):
         sched = json.load(open(a.schedule)) if a.schedule else None
         with throwaway_home():
             run = run_arm(int(a.arm[0]), a.arm[1], ticks=a.ticks, schedule=sched)
-        text = json.dumps(asdict(run), sort_keys=True)
+        rec = asdict(run)
+        rec["landing_pin"] = pin  # beside the run's fields; the run digest is unchanged
+        text = json.dumps(rec, sort_keys=True)
         if out:
             with open(out, "w", encoding="utf-8") as fh:
                 fh.write(text)

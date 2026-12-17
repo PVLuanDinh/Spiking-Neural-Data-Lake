@@ -538,8 +538,21 @@ def run_bound_instance(bound, seed, log, *, tick=0):
         durable = jms.Meter(_DurableProblem(bound, log, seed, arm, prepared[arm]))
         durable.freeze(mask)
         fut, ret = durable.judge(mask)
+        work = bound.work_per_tick(mask)
+        bookkeeping = getattr(bound, "bookkeeping_per_tick", {}).get(tuple(mask))
+        _need(  # amendment J: a G6 binding always measures it; a missing value is a dead meter
+            bookkeeping is not None or not isinstance(bound, BoundMaskProblem),
+            f"{arm}: the work meter recorded no bookkeeping for its mask (amendment J)",
+        )
         out[arm] = jms.ArmResult(
-            arm, mask, bound.cost(mask), meter.spent, fut, ret, bound.work_per_tick(mask)
+            arm,
+            mask,
+            bound.cost(mask),
+            meter.spent,
+            fut,
+            ret,
+            work,
+            bookkeeping,
         )
     bound.check_reversible()
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze

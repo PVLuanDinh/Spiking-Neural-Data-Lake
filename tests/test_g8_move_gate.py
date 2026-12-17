@@ -337,6 +337,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # PR 28 G10 rows both histories hold).
     # 2026-12-16 (G9 arms thread): instruments.g9_arms, one more REGIONS-only row: 389.
     # 2026-12-17 (G11 scale run thread, PR 118 merging main): instruments.g11_scale_run: 389.
+    # 2026-12-17 (PR 116, G6 harness on main 55c5cf4a6): instruments.g6_mask_binding,
+    # g6_legacy_adapters, g6_posed_binding (REGIONS rows): 391, measured by import on the branch.
     # 2026-12-17 (combined engine landing: PR 115 + PR 116 + PR 117 + PR 118 on main 55c5cf4a6):
     # measured by import on the merged tree: 393 = 388 + G6 g6_mask_binding, g6_legacy_adapters,
     # g6_posed_binding + g9_arms + g11_scale_run.

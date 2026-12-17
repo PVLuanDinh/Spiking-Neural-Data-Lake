@@ -242,14 +242,26 @@ class _Cover:
 
 def test_seed_row_maps_a_run_instance_result_to_decide_b_s_row():
     """R3's disclosed gap: ONE producer from run_instance to a decide_b seed row. Every competitor
-    present is keyed with decide_b's four fields (net = net_savings); keys that start with `_` are
+    present is keyed with decide_b's four fields (net = net_savings) and the reported-only
+    bookkeeping_per_tick (amendment J); keys that start with `_` are
     skipped; a refused arm is absent so decide_b reads it as REFUSED."""
     res = jms.run_instance(_Cover(), 12001)
     kw = {"horizon": 10, "eval_cost": 1.0, "restart_cost": 2.0}
     row = jms.seed_row(res, **kw)
     assert set(row) == set(jms.COMPETITORS)
     for a, r in row.items():
-        assert set(r) == {"cost", "future_ok", "retention_ok", "net"}
+        assert set(r) == {
+            "cost",
+            "future_ok",
+            "retention_ok",
+            "net",
+            "bookkeeping_per_tick",
+            "bookkeeping_differs",
+        }
+        assert (
+            r["bookkeeping_differs"] is None
+        )  # the planted cover has no meter: unmeasured, not "same"
+        assert r["bookkeeping_per_tick"] == res[a].bookkeeping_per_tick
         assert r["net"] == jms.net_savings(res[a], res["no_prune"], **kw)
         assert r["cost"] == res[a].cost
     small = type("One", (_Cover,), {"n": 1})
@@ -279,3 +291,14 @@ def test_a_nan_full_mask_score_is_refused_not_silently_kept():
 
     with pytest.raises(ValueError, match="finite"):
         jms._one_pass(jms.Meter(Nan()), (1, 1))
+
+
+def test_amendment_j_bookkeeping_is_reported_in_the_row_and_never_judged():
+    seeds = jms.constructed_seeds()
+    base = jms.decide_b(seeds, instrument_gates_fired=True)
+    for k, row in enumerate(seeds):
+        for a in row:
+            if not a.startswith("_"):
+                row[a]["bookkeeping_per_tick"] = 1000.0 * (k + 1)
+    doubled = jms.decide_b(seeds, instrument_gates_fired=True)
+    assert (doubled.outcome, doubled.words) == (base.outcome, base.words)

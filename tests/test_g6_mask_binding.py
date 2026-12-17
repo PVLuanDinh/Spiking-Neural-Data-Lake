@@ -359,3 +359,19 @@ def test_the_work_meter_puts_the_kernel_and_the_return_port_back_on_exit():
         port.prune_pending(2.0)  # bookkeeping: counted apart, never dropped
     assert grown_code._psp is psp and grown_code.GrownReturnPort.prune_pending is prune
     assert counter.ops == 1 and counter.bookkeeping_ops == 1
+
+
+def test_amendment_j_every_arm_row_carries_its_bookkeeping_beside_its_work(ledger):
+    bound, _ = g.planted_bound(SEED)
+    res = g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))
+    arms = [a for a in (*jms.COMPETITORS, "no_prune") if a in res]
+    assert arms and all(tuple(res[a].mask) in bound.bookkeeping_per_tick for a in arms)
+    for a in arms:
+        assert res[a].bookkeeping_per_tick == bound.bookkeeping_per_tick[tuple(res[a].mask)]
+
+
+def test_amendment_j_a_dead_bookkeeping_meter_refuses(ledger):
+    bound, _ = g.planted_bound(SEED)
+    bound.bookkeeping_per_tick = type("Dead", (dict,), {"__setitem__": lambda *a: None})()
+    with pytest.raises(g.MaskRefused, match="amendment J"):
+        g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))

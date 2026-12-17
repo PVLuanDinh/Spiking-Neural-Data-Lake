@@ -263,3 +263,81 @@ Other failure paths named and where they are held: a landing head that changes
 standalone consolidator drifting from how the brain trains its own (same constructor and task order as
 amendment F's sweep; unchanged); a pinned level that the campaign's P-LL read never uses (owed log: the
 campaign read is wired to the level only on LEVEL PINNED, with its own red).
+
+## I. The landing-head pin for G6's dev runs (DATED PRE-DATA AMENDMENT, 2026-12-17; r3 after reviewers A+B rounds 1-2; NOTHING READ)
+
+The held engine batch (PR 89) landed on main at **55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3** (2026-12-17,
+selected battery GREEN on 090dd55cd). That is the "final landing head" E's fresh P-DP dev read and amendment
+G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a6 + the G6 work).
+
+- **The pin is the whole tree, enforced in code** (`sleep_pruner_census.landing_pin`, reds in
+  tests/test_g6_campaign_a.py). Pinned paths: `src/`, `tools/determinism_baseline.json`, `native/sndl-core`,
+  `native/sndl-python`, `native/Cargo.toml`, `native/Cargo.lock`, `rust-toolchain.toml`. The working tree must
+  equal 55c5cf4a6 there: staged, unstaged, deleted, renamed, untracked and git-ignored source files all count,
+  and an assume-unchanged or skip-worktree entry refuses. Two kinds of file differ from the pin, and only these:
+  - **Floating, then frozen:** the G6 instrument allowlist (`instruments/sleep_pruner_census.py`,
+    `instruments/g6_*.py`, `instruments/sleep_mask_apply.py`, `instruments/joint_mask_search.py`,
+    `instruments/sleep_plasticity_ab.py`), digested from disk (untracked files included) as `instrument_digest`.
+  - **Pinned to their reviewed blob** (`PIN_BLOBS`, git blob at PR 116's reviewed head): PR 116's
+    behaviour-neutral brain-side edits, `readout/interaction_learning.py` (`event_order` public with the
+    `_event_order` alias kept; `check_cursor`, the one cursor check, same refusals), `substrate/learner_events.py`
+    (a lazy module `__getattr__` re-export), `growth/grown_cascade.py` (two SILENCING_SITES rows, read only by
+    `check_wiring` for linked units, none admitted), `gates/dormancy_gate.py` (EXEMPT rows), `__init__.py`
+    (REGIONS rows). Any other content in them refuses. Evidence they are neutral (reviewer B, 2026-12-17): the
+    same census module over src at 55c5cf4a6 and at PR 116's head, seed 99001 (outside G6's block), 150 ticks:
+    identical ArmRun digest, work, nights and refits. Supporting, not a proof.
+  - The native extension (git-ignored) must hash to its sidecar's `pyd_sha256`; a missing sidecar refuses.
+- **The freeze (before data).** Before (1a), the PC runs `--write-freeze FREEZE` on the run tree and the freeze
+  file is committed beside this section as a dated line. It holds `pin`, `instrument_digest`, `build_fp`,
+  `pyd_sha256` (and records `head`, which is not compared: result commits move HEAD). Every dev read runs
+  `--pinned FREEZE` (or `--ll-reopening FREEZE`); the CLI refuses before any seed is admitted if the tree fails
+  the pin or differs from the freeze in any of those four. Each result carries the `landing_pin` record (pin,
+  head, digest, build, Python, torch, machine). A G6-block seed without `--pinned` refuses unless
+  `--unpinned-dev` is given, and such a record carries `"landing_pin": "UNPINNED"`: **any (1a)-(3) record without
+  a pinned `landing_pin` is void.** A read is void, never re-pointed, if its record differs from the freeze.
+- **Order (E said P-DP first):**
+  (1a) E's fresh P-DP dev read: live + dp_floor decoy, seeds 12001-12008, 900 ticks. Disclosed addition to E: the
+  sabotage twin is read beside them (R2 needs it), nothing else;
+  (1b) part (a) recalibration on the same freeze: P-EY T_ref, windows, R0;
+  (2) H's open option, the P-DP difficulty line: proposed or declined in writing after (1), the level read on the
+  OFF arm alone, on fresh dev seeds claimed on the board before the read, never on 12001-12008 and never on
+  live. If adopted, its code lands and ONE second dated freeze line is written before (2)'s read; (3) runs under
+  that second freeze. No other re-freeze is allowed;
+  (3) amendment G's ONE P-LL attempt, seeds 12041-12048, `--ll-reopening FREEZE`. E's P-LL dev re-read is
+  replaced by this attempt; there is no other P-LL dev read. The record is the committed path
+  `docs/handoff/g6-dev-calibration-1205/ll_reopening.json`; the CLI refuses if it exists on disk or in any
+  commit (after `git fetch --all` on the PC, run first), and `ll_reopening` writes a started-marker there before
+  its first read, so a crash mid-attempt spends the attempt (red built). The marker is committed and pushed
+  with the result.
+- **Where:** Luan's PC through the coordinator (dev and counted runs never in the cloud), scratch NORD_HOME +
+  SNDL_LIVE_HOME_GUARD=1 per run.
+- **Disclosed:** the provisional P-DP dev read of 2026-12-05 (scratch merge at 469c7678) carries over no number.
+
+## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r3 after reviewers A+B rounds 1-2)
+
+PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
+drop arrivals no later read can feel. Part (b)'s `WorkCounter` counts those calls APART (`bookkeeping_ops`).
+
+- **Ruling text:** 2.4's net savings ("per-tick compute saved x H - (search + restart compute)") is read on
+  **forward-step `ops` only**. This extends A11's forward-step definition (registered for part (a)'s E) to
+  2.4's "per-tick compute", which 2.4 does not itself define: a choice made here, pre-data. `bookkeeping_ops`
+  is not counted in 2.4's search + restart cost either.
+- **Reported, never judged (built):** every arm's `ArmResult.bookkeeping_per_tick` and every `seed_row` entry
+  carry it beside `work_per_tick`; `decide_b` never reads it. Bookkeeping CAN differ by mask (it follows the
+  answer that sends the return packet: posed_problem `_pose`, grown_code `apply` appends `pending` only for
+  the matching source), so every seed row flags `bookkeeping_differs` per arm against no_prune (None when
+  either side is unmeasured, never read as "same"). `run_bound_instance` refuses a G6 binding whose meter
+  recorded no bookkeeping for an arm's mask.
+- **Also disclosed, pre-data:** `grown_code._drive`'s afferent term (line 83) evaluates `_psp` for return
+  arrivals at weight 0.0 (the base term at line 80 skips zero weights), through pending arrivals on a
+  non-neutered read and delivered rows, whenever the target unit is active. That is executed work and stays
+  in `ops`; so a mask over return synapses alone can show no work saving on this implementation.
+- **Losing form, recorded:** judge `ops + bookkeeping_ops`. Strongest case: bookkeeping runs every event, is a
+  real cost at scale, and does vary with the mask. Why it loses: it is not a forward step, 2.4 and A11 name
+  forward compute, and a mask changes it only through the answer, not through the units it removes.
+- **Reds:** `test_the_work_meter_puts_the_kernel_and_the_return_port_back_on_exit`;
+  `test_reads_are_repeatable_and_silencing_every_unit_removes_all_kernel_work`;
+  `test_amendment_j_every_arm_row_carries_its_bookkeeping_beside_its_work`;
+  `test_amendment_j_a_dead_bookkeeping_meter_refuses`;
+  `test_amendment_j_bookkeeping_is_reported_in_the_row_and_never_judged`;
+  `test_seed_row_maps_a_run_instance_result_to_decide_b_s_row` (`bookkeeping_differs` None when unmeasured).
