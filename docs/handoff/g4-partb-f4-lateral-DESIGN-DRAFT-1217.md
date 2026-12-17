@@ -1,0 +1,174 @@
+# DRAFT r0, pre-data -- G4 Part B-L: a measured lateral kernel and sheet density over H01 (frame F4)
+
+Thread "Build a measured G4 wiring instrument", 2026-12-17. Base: main b4480db3. Status: DESIGN ONLY, nothing built,
+no seed claimed, no H01 edge read. For reviewers A and B (through the coordinator).
+
+Goal: an instrument that can see an effect, so that ONE measured placement source can be proposed for
+`grown_cascade.MEASURED_PLACEMENT_SOURCES` and G4 T2 proper can run on a measured kernel instead of the planted one.
+
+## 0. Exposure (exactly what this draft looked at)
+
+- The pinned artifact `h01_c3_graph.npz` in the project files folder, sha256 a1d0491a...0549 (= `tools/h01_c3_graph_pin.json`).
+- Read: `xyz_nm` (positions) and `layer` (band labels) of the 14,215 somata. Counted pairs of somata by band pair and
+  lateral distance (positions only).
+- NOT read: no edge statistic was computed for output. Disclosure: one unused line at the end of the scratch script
+  computed the edges' displacement vectors in memory; nothing from it was printed, saved or looked at.
+- No seed was drawn. Every number below is deterministic geometry. Scripts: `/mnt/project-files/g4-partb-f4/`.
+
+## 1. Why the Dec 5 instrument was blind (each cause checked on positions)
+
+1. **The frame check could not test what it claimed to test.** H01's band labels are not observations with noise.
+   They are a deterministic function of position through `placement.layer_of`, which reads three non-concentric
+   circle pairs. Checked: `layer_of(x, y)` equals the artifact's `layer` on 14,215 of 14,215 somata. So:
+   - with one centre (the white-matter circle) the violation fraction is **0.1973**, which reproduces the 0.197 of
+     RECORD-partb-first-look-1205 exactly. That number measures how far apart the three circle centres are. It says
+     nothing about H01's biology;
+   - a depth coordinate built from the same circles (section 3) gives **0.000** violations by construction;
+   - F2's "model noise floor 0.094" was a degree-2 polynomial failing to represent three circles. It was not
+     label noise.
+   No smooth one-centre frame could pass the 5 % bar, and a frame built from the circles passes it trivially.
+   Either way the check is not a validity test. The real question is whether the circle fit matches the true
+   laminar boundaries. These labels cannot answer it, because they ARE the circle fit, and the fit's own error is
+   not quantified upstream (cortical_prior.LAYER_CIRCLES `accuracy_bound`). That has to be disclosed, not gated.
+2. **F3 (3-D Euclidean) hid every short cross-band pair.** That was structural (RECORD-partb-f3-planted-1205).
+3. **The gate was coupled to the hardest question.** The record was written only if all six planted rows held,
+   including pathway-specific widths (pooling). T2 does not read pathway widths. It needs the global kernel
+   (`a`, `sigma_um`, `c`, `lambda_um`), the pathway amplitudes, `density_per_mm2` and `um_per_step`
+   (`g4_t2_cascade.planted_record`, `wiring_prior._check`). The pooling question blocked the record T2 needs.
+4. **F3's region block 0 failure** (-155k to -336k nats on 2 of 8 seeds) looks like the held-out kernel being
+   extrapolated outside the distance range the training blocks saw. This was not diagnosed on Dec 5 and is not
+   re-run here. Section 4 removes the cause by construction.
+
+## 2. Scope (simplicity first)
+
+Part B-L measures ONE thing that is needed: a lateral (tangential) distance kernel with pathway amplitudes, plus the
+tangential soma density, on H01 as released. Pathway-specific widths (arm P) are **report-only**. They never gate
+the record. Part B2 (beta) is out of scope. Nothing here touches G3's files, the brainstem files or the live home.
+
+## 3. Frame F4: boundary-interpolated laminar depth
+
+- Signed distance to boundary k: s_k(p) = |p - c_k| - r_k (x-y in um, circles from `cortical_prior.LAYER_CIRCLES`).
+- Band b(p) = the first k with s_k <= 0 (6 = Layer 1), which is `layer_of`'s rule.
+- Depth u(p): for 1 <= b <= 5, u = (b - 1) + s_{b-1} / (s_{b-1} - s_b), a fraction across the band. White matter:
+  u = s_0 / 300. Layer 1: u = 6 + s_5 / 300.
+- Normal n(p) = grad u / |grad u| in x-y (central difference, h = 1 um, pinned). z is tangential.
+- Per pair: n = the normalised mean of the two endpoint normals. d_rad = |dxy . n|,
+  d_lat = sqrt(|d|^2 - d_rad^2) (3-D, z included).
+
+Positions-only facts (section 0 scripts):
+
+| fact | value |
+|---|---|
+| boundaries nested at every soma (boundary k inside k+1) | yes, 0 exceptions for all 5 pairs |
+| u range over somata | -2.46 to 7.69 |
+| angle between F4 normal and one-centre normal | median 3.1 deg, p90 9.6 deg, max 27.8 deg |
+| slab extent (um) | x 638-3,810, y 340-2,290, z 0-168 |
+| pairs with d_lat < 60 / 160 / 250 um (1/4 of somata as pre) | 1.45 M / 7.20 M / 12.0 M of 50.5 M |
+| same-band pairs, same bins | 0.33 M / 1.59 M / 2.63 M |
+| cross-band example, bands 5<->3 (L2/L4 in deep-to-superficial index) | 77.6 k / 386.7 k / 648.1 k (5->3) |
+
+Unlike F3, short cross-band pairs come back, so pathway amplitudes (and P, report-only) can be seen.
+
+**F4 validity checks (each one can fail):**
+- V1 nesting: every soma has s_k <= 0 implying s_{k+1} <= 0 (a crossing makes u undefined). Currently 0 exceptions.
+- V2 curvature: a pair whose endpoint normals differ by more than 10 deg is excluded. The count is recorded and
+  D_CURV is the largest d_lat with fewer than 10 % excluded.
+- V3 frame sensitivity (planted row R5, section 5): F4 must recover a kernel planted in the one-centre frame. This
+  bounds the error of a frame mistake as large as the one we can measure (median 3 deg, max 28 deg).
+- Disclosed, not gated: agreement with true lamination is untestable from these labels.
+
+## 4. Model and scoring
+
+- Binomial over all eligible ordered soma pairs (T3's eligibility, 2.2), binned at 1 um in d_lat and 25 um in d_rad:
+  log p = log A_cell + log K(d_lat; theta) + log R(d_rad).
+  - A_cell: pathway amplitude per (pre band x sign, post band x sign), as Part B's G arm.
+  - K: T3's adopted form (the mixture: a, sigma, c, lambda), refit in d_lat. If the lateral form comparison picks
+    another form, that is disclosed and the record carries the lateral pick (Part B amendment item 2, unchanged).
+  - R: a free step function over d_rad bins (a nuisance factor). It soaks up laminar fall-off, so radial structure
+    cannot pass as lateral width.
+- Arms: **G** (above). **F** = lateral-flat twin (K = 1, same A and R). **P** = log-widths pooled by pathway,
+  REPORT-ONLY.
+- Scoring domain: d_lat <= D_MAX. D_MAX = min(D_CURV, the largest d_lat that every polar-angle region block holds
+  in its training folds), pinned from positions before any edge is read. No held-out score is extrapolated beyond
+  the training support (cause 4).
+- Inference: unchanged from T3/Part B. Neuron folds decide (T_BAR 1.895), polar-angle region blocks must agree,
+  the A4 degeneracy rule applies, and the null band is calibrated on planted-flat seeds (2.14 A5). The scoring
+  code is reused from `h01_distance_kernel` and nothing is rewritten.
+- Reading (first row that applies): REFUSED_FRAME (V1 fails) / REFUSED (the planted stage does not hold) /
+  RED_LATERAL_FLAT (G does not beat F; the kernel factor goes out of the rule, the owner is told) / PASS (record
+  written).
+
+## 5. Positive control and sensitivity, run FIRST (positions, bands, signs and degree marginals only)
+
+Every planted world has 70,001 edges (H01's count), A_cell drawn from `CONN_PROB`, and a planted radial factor
+R*(d_rad) = exp(-d_rad / 200 um), so every row has strong radial structure the instrument must not mistake for
+lateral width. 8 seeds a row.
+
+| row | planted lateral kernel | must read | why |
+|---|---|---|---|
+| C | flat (calibration, 16 seeds) | (bands) | null band, locked by hash |
+| R1 | flat lateral, R* only | RED_LATERAL_FLAT on >= 7/8 | radial leakage would be a false positive |
+| R2a/b/c | Gaussian sigma 30 / 60 / 100 um | PASS, sigma within 10 % on >= 7/8 | recovery across the T2-relevant range |
+| R3 | T3's mixture (sigma 42.8, lambda 104.3) | PASS, form = mixture, both widths within 10 % | the form T2 will read |
+| R4 | Gaussian 60 vs 80 um (paired seeds) | fitted 95 % intervals disjoint on >= 7/8 | resolution: it can see a 33 % change |
+| R5 | Gaussian 60 um planted in the ONE-CENTRE frame | PASS, sigma within 15 % | robust to a frame error as large as the measured one |
+
+The stage HOLDS only if every row holds. If it does not, Part B-L ends REFUSED with no retuning on these seeds.
+
+**Constructed reds (each mutant must make the planted stage FAIL, otherwise the build halts):** (a) units trap (nm
+not divided by 1000); (b) normal rotated 90 deg (lateral and radial swapped): R2 must fail; (c) a held-out fold
+seen by the fit (2.11 (d) disjointness assertion); (d) the score domain set past D_MAX: the training-support guard
+refuses; (e) a record without `um_per_step`, or with an assumed density, is refused by `wiring_prior._check` and by
+`grown_cascade.check_wiring`.
+
+## 6. Density (written beside the kernel, from the same positions)
+
+Tangential soma density per mm^2 of sheet, pooled and per band. Strip estimator: arc coordinate = integral of the
+tangent along the u = 3 (mid-depth) iso-line. Count = somata (all depths, all z) in a 200 um arc strip. Area =
+200 um x z extent (167.6 um). Only interior strips are used, and the strip width is pinned. Disclosed beside it:
+Dec 5's projection of 2.7e4 per mm^2, and the adopted ASSUMED 1.1e5 per mm^2 (`placement.DENSITY_ASSUMED_PER_MM2`).
+If the measured value differs from 1.1e5, the record states the distance scale factor sqrt(1.1e5 / measured). The
+adopted assumed constant is not changed by this row. That would be a separate reviewed change.
+
+## 7. The blocker this design cannot solve alone: `um_per_step`
+
+The Dec 5 rule (grown_cascade.py, A+B 23:20Z) says a measured source "must state its density AND its um_per_step
+from the same measurement". **No static EM connectome measures conduction speed**, so H01 can never satisfy that
+sentence, and neither can any other volume EM dataset. Options for A+B:
+
+- **(a) recommended:** amend the rule so a measured source states its density and kernel from the measurement and
+  `um_per_step` as a separately cited constant, tagged `um_per_step_source: "assumed: <citation>"`. The record must
+  also state that delays rest on it. A research round picks the value (unmyelinated intracortical axons, roughly
+  0.1-0.5 m/s; the planted record's 300 um/step = 0.3 m/s at 1 ms/step is in range).
+- (b) keep the rule. Then no measured source can ever exist, and T2 proper stays blocked for good.
+- (c) a delay-free measured source (every link delay 0). This changes T2's design, and is not recommended.
+
+## 8. Seeds, runs and where they happen
+
+- New planted block: 80 seeds (16 calibration + 8 x 8 rows), claimed through the coordinator on the board. The G4
+  block 10000-10999 is nearly used up and 10900-10947 is exposed.
+- The ONE H01 read: Part B's confirmatory partitions 10350-10357 are still unread and unspent. They were reserved
+  for a single H01 read under exactly one frame, and no frame has read them. Proposed: F4 is that one frame. A+B to
+  confirm.
+- Everything runs in the cloud. The pinned H01 file is already in the project files (sha verified). Part B's planted
+  stage took 93 min on 4 workers, so this one should take about the same. The H01 read takes minutes. **Nothing is
+  needed from Luan's PC** apart from the seed board claim.
+
+## 9. Build plan (after A+B confirm this design)
+
+1. `instruments/h01_partb_lateral.py`: the F4 frame (u, n, d_lat, d_rad, V1, V2, D_MAX), the R factor, and the
+   planted rows. It reuses `h01_distance_kernel`'s fit and scoring. Tests with the reds of section 5 first.
+2. Planted stage on the claimed seeds, then A+B read the planted record.
+3. Only if it HOLDS: the one H01 read on 10350-10357 gives `tools/g4_partb_lateral_campaign.json`.
+4. Only on PASS and after the section 7 ruling: a reviewed change adds `"part_b_lateral"` to
+   `MEASURED_PLACEMENT_SOURCES` with its reds. For a live home that also needs Luan's yes (standing rule:
+   approved as recommended).
+
+## 10. Questions for A and B
+
+1. Do you accept cause 1, that the soma-order check is not a validity test for circle-derived labels, and V1-V3
+   as its replacement?
+2. Should the record be decoupled from pathway pooling (P report-only)?
+3. Section 7: option (a)?
+4. Should 10350-10357 be the one F4 H01 read?
+5. Are the R4 resolution bar (60 vs 80 um) and the R5 15 % tolerance right?
