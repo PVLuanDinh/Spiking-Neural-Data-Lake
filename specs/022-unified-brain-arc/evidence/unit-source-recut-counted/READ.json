@@ -1,0 +1,392 @@
+{
+ "missing": [],
+ "inconsistent": {},
+ "void_resume": [],
+ "invalid": [],
+ "faults": {},
+ "voided_runs": [],
+ "excluded_seeds": [],
+ "counted_seeds": 8,
+ "per_arm": {
+  "GROWTH": {
+   "counted_solve": 8,
+   "raw_installs": 8,
+   "cone_moved_installs": 0,
+   "learned_only": 0,
+   "per_seed": {
+    "50190": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      86.2
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50191": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 2,
+     "harm_admits_minus_kstar": 1,
+     "draws": 2,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      109.016
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50192": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      81.431
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50193": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      83.604
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50194": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 2,
+     "harm_admits_minus_kstar": 1,
+     "draws": 2,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      86.913
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50195": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      96.788
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50196": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      82.116
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50197": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      82.28
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    }
+   }
+  },
+  "SHAM": {
+   "counted_solve": 5,
+   "raw_installs": 1,
+   "cone_moved_installs": 0,
+   "learned_only": 4,
+   "per_seed": {
+    "50190": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "INSTALLED",
+     "install_night": 1,
+     "cone_moved": false,
+     "admits": 4,
+     "harm_admits_minus_kstar": 3,
+     "draws": 4,
+     "night_stop": "installed: later nights are no-ops",
+     "install_seconds": [
+      115.909
+     ],
+     "ablation": "CAPACITY_IN_BAND"
+    },
+    "50191": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 4,
+     "harm_admits_minus_kstar": 3,
+     "draws": 4,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50192": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "LEARNED",
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 3,
+     "harm_admits_minus_kstar": 2,
+     "draws": 3,
+     "night_stop": null,
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50193": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "LEARNED",
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": null,
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50194": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 2,
+     "harm_admits_minus_kstar": 1,
+     "draws": 2,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50195": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "LEARNED",
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": null,
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50196": {
+     "tier": "SOLVED-HELD",
+     "counted": true,
+     "provenance": "LEARNED",
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 1,
+     "harm_admits_minus_kstar": 0,
+     "draws": 1,
+     "night_stop": null,
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50197": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 4,
+     "harm_admits_minus_kstar": 3,
+     "draws": 4,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    }
+   }
+  },
+  "BARE": {
+   "counted_solve": 0,
+   "raw_installs": 0,
+   "cone_moved_installs": 0,
+   "learned_only": 0,
+   "per_seed": {
+    "50190": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50191": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50192": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50193": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50194": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50195": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50196": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    },
+    "50197": {
+     "tier": "NOT SOLVED",
+     "counted": false,
+     "provenance": null,
+     "install_night": "none",
+     "cone_moved": false,
+     "admits": 0,
+     "harm_admits_minus_kstar": -1,
+     "draws": 0,
+     "night_stop": "early stop: no draw and the state digest equals night 1's",
+     "install_seconds": [],
+     "ablation": null
+    }
+   }
+  }
+ },
+ "headline_cone_moved_solves": {
+  "GROWTH": 0,
+  "SHAM": 0,
+  "BARE": 0
+ },
+ "bar": 6,
+ "paired": {
+  "SHAM": {
+   "verdict": "INCONCLUSIVE",
+   "favour": 3,
+   "against": 0
+  },
+  "BARE": {
+   "verdict": "GROWTH BEATS",
+   "favour": 8,
+   "against": 0
+  }
+ },
+ "sham_bound": 2,
+ "sham_counted_solves": 5,
+ "sham_raw_installs": 1,
+ "sham_at_most_2_of_8": false,
+ "reading": "INCONCLUSIVE",
+ "comparative_claim": false,
+ "bare_cone_moved_rate": 0.0,
+ "guard_label": "fixture plants by live identity: the solved set's ii.xor answers are planted on its live learner and reach c1d as a part answer, so GUARD_OTHERS proves byte-equality of ii.xor's and c1d's held_out against planted answers; ii.twin's is a learned answer"
+}

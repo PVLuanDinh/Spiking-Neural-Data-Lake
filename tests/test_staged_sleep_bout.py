@@ -7,7 +7,7 @@ The brain-backed case builds one short scratch brain under throwaway_home (never
 
 import pytest
 
-from snn_data_lake.instruments import staged_sleep_bout as ssb
+from snn_data_lake.engine import staged_sleep_bout as ssb
 
 STAGES = [
     ("nrem", {"presentations": 8, "structural_candidates": None}),

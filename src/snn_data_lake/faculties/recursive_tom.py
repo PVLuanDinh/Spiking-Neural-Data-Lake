@@ -45,7 +45,7 @@ from pathlib import Path
 
 from snn_data_lake.faculties.vsa_reasoning import bind, bundle, coincidence, hv
 from snn_data_lake.growth.lif_neuron import LIFNeuron
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.sensorimotor.population_encoding import PopulationEncoder
 
 # spiking winner-take-all readout constants (shared with theory_of_mind.BeliefPopulation)
@@ -1054,7 +1054,7 @@ def run_t082_dry_run(out_path=T082_DRY_RUN_OUT, seed=0):
 #   run_t080_campaign and faculties/agency_monitor.py::run_t079_campaign -- the PATTERN this follows
 #   (record, read, contrast, pin ONCE) over a different instrument, different arms and a different
 #   pin. Each row's campaign is its own instrument's; a shared runner would be a fifth mechanism,
-#   not one. Read; nothing is shared beyond `instruments/paired_contrast`.
+#   not one. Read; nothing is shared beyond `infra/paired_statistic`.
 def run_t082_campaign(seeds=T082_SEEDS, pin=T082_PIN, n_ep=T082_N_EPISODES):
     """The campaign (2.2-2.3): record, read, contrast, pin ONCE. Returns an exit code.
 
@@ -1232,7 +1232,7 @@ def _t082_s2(entry):
 
 
 def t082_contrasts(per_seed, score=None, ctrl=None, bar=T082_BAR):
-    """2.3's conjuncts over the per-seed readings, through `instruments.paired_contrast.contrast`.
+    """2.3's conjuncts over the per-seed readings, through `infra/paired_statistic.contrast`.
 
     (g0) the script IS a false-believing agent; (s1) the licensed sentence, a paired one-sided t
     against the bar; (s2) the dissociation input, an exact per-seed count. The verdict is 2.3's:

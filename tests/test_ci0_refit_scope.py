@@ -32,8 +32,19 @@ def _refit(eng):
 
 
 def _two_tasks(scoped, past=(5, 6), current=(1, 2)):
+    # AMENDMENT-CI0v3-CI1v6-1210 A3 (read before this edit): R-6b's planted fault is "an UNSCOPED
+    # refit moves past columns", not "an unpruned fit admitted", so the planted arm is RE-PLANTED
+    # through control_no_prune (E_REFIT's declared mode, the CI1 arm it stands for); the claim arm
+    # keeps scoped_refit's own bare prune=False.
+    from snn_data_lake.instruments.ci1_arms import ControlNoPrune
+
     eng = NeurogenesisSelfImprove(
-        refit_every=5, seed=SEED, device="cpu", task_scope=1, scoped_refit=scoped, prune=False
+        refit_every=5,
+        seed=SEED,
+        device="cpu",
+        task_scope=1,
+        scoped_refit=scoped,
+        prune=False if scoped else ControlNoPrune("E_REFIT"),
     )
     _feed(eng, list(past), 150, SEED)
     _refit(eng)
