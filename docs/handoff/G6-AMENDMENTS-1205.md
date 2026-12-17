@@ -386,3 +386,13 @@ Choice record: `docs/handoff/G6-CLOSED-SEARCH-CHOICE-1217.md`. Both reviewers pi
    module self-checks print the same numbers as before; red: identity problems report zero changes and no-ops).
    This amendment precedes any run on a linked population. `SILENCING_SITES["...joint_mask_search.py::_masked"]`
    is flipped to True: `_masked` refuses an open mask (red).
+
+**K, reviewer B's ruling on pinned units (2026-12-17): PIN ON, as built, with conditions (all built).** The
+pinned set is computed ONCE per search (`BoundMaskProblem._plan`), recorded and digested with the run
+(`run_bound_instance(...)["_pinned"]` = units + `canonical_digest`); pinned elements are outside the search
+(excluded from every proposed/projected size and change count, so random's effective keep-rate denominator is
+`free_elements`); a later call whose reader structure differs REFUSES ("reader set changed"), never re-pins.
+Red: the pinned set equals exactly the domain units whose active subtree reaches outside the domain. Disclosed
+refinement of B's wording ("units with an active reader outside the domain"): their active ANCESTORS in the
+domain are pinned too, because switching an ancestor off would force the pinned unit off (`closure` now refuses
+such a caller-supplied pinned set instead of switching a pinned unit off).

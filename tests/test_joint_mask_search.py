@@ -354,6 +354,7 @@ def test_amendment_k_every_arm_proposes_judges_and_reports_only_closed_masks():
             "noops",
             "mean_raw_size",
             "mean_projected_size",
+            "free_elements",
         }
     assert res["random"].projection["changed_share"] > 0  # random draws are projected, and it shows
     assert res["SA"].projection["noops"] > 0  # flips back under an off root are charged no-ops

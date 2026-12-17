@@ -148,11 +148,16 @@ def closure(mask, children, pinned=()):
     closed mask that switches off everything the proposal does, bar pinned units. Deterministic, idempotent;
     it never turns an unpinned unit on (re-enabling a root instead is not a projection the search uses)."""
     m = [1 if b else 0 for b in mask]
+    pinned = set(pinned)
     for i in pinned:
         m[i] = 1
     todo = [i for i in children if m[i] == 0]
     while todo:
         for c in children[todo.pop()]:
+            if (
+                c in pinned
+            ):  # an off parent of a pinned unit: the caller's pinned set is not closed upward
+                raise ValueError(f"closure: element {c} is pinned but a parent of it is not")
             if m[c]:
                 m[c] = 0
                 todo.append(c)
@@ -178,7 +183,15 @@ class Meter:
         raw = tuple(raw)
         close = getattr(self.p, "close", None)
         proj = raw if close is None else tuple(close(raw))
-        self.proposals.append((sum(raw), sum(proj), sum(a != b for a, b in zip(raw, proj))))
+        # pinned elements are outside the search (reviewer B): out of every size and change count
+        free = [i for i in range(len(raw)) if i not in set(getattr(self.p, "pinned", ()))]
+        self.proposals.append(
+            (
+                sum(raw[i] for i in free),
+                sum(proj[i] for i in free),
+                sum(raw[i] != proj[i] for i in free),
+            )
+        )
         return proj
 
     def noop(self):
@@ -198,6 +211,9 @@ class Meter:
             "noops": self.noops,
             "mean_raw_size": sum(r for r, _, _ in self.proposals) / k if k else None,
             "mean_projected_size": sum(p for _, p, _ in self.proposals) / k if k else None,
+            "free_elements": None
+            if not hasattr(self.p, "n")
+            else self.p.n - len(getattr(self.p, "pinned", ())),
         }
 
     def _charge(self):

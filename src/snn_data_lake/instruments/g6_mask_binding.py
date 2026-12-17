@@ -399,14 +399,38 @@ class BoundMaskProblem:
         # {mask: prune_pending _psp calls per tick}, reported beside work_per_tick (WorkCounter)
         self.bookkeeping_per_tick = {}
 
+    def _plan(self):
+        """Amendment K's closure plan, computed ONCE per search (reviewer B, 2026-12-17): children by
+        element and the pinned set = domain units whose active descendants leave the domain (a unit with an
+        active reader outside it, and its active ancestors in it, which could otherwise never be closed).
+        A later call whose reader structure differs refuses rather than re-pinning silently."""
+        readers = {k: sorted(v) for k, v in sorted(_readers(self.factory).items())}
+        plan = getattr(self, "_k_plan", None)
+        if plan is not None:
+            _need(
+                plan["readers"] == readers, "amendment K: the reader set changed during the search"
+            )
+            return plan
+        at = {e[1]: i for i, e in enumerate(self.domain) if e[0] == "unit"}
+        units = sorted(u for u, i in at.items() if subtree(self.factory, u) - set(at))
+        self._k_plan = {
+            "readers": readers,
+            "children": {i: {at[r] for r in readers.get(u, ()) if r in at} for u, i in at.items()},
+            "pinned_units": units,
+            "pinned": tuple(sorted(at[u] for u in units)),
+            "pinned_digest": canonical_digest(units),
+        }
+        return self._k_plan
+
+    @property
+    def pinned(self):
+        return self._plan()["pinned"]
+
     def close(self, mask):
         """Amendment K's projection (`joint_mask_search.closure`) over this domain's unit elements: an off
-        unit's active readers go off; a unit with an active descendant outside the domain is pinned on."""
-        at = {e[1]: i for i, e in enumerate(self.domain) if e[0] == "unit"}
-        readers = _readers(self.factory)
-        children = {i: {at[r] for r in readers.get(u, ()) if r in at} for u, i in at.items()}
-        pinned = [i for u, i in at.items() if subtree(self.factory, u) - set(at)]
-        return jms.closure(mask, children, pinned)
+        unit's active readers go off; the pinned set (`_plan`) stays on."""
+        plan = self._plan()
+        return jms.closure(mask, plan["children"], plan["pinned"])
 
     def check_reversible(self):
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
@@ -611,6 +635,9 @@ def run_bound_instance(bound, seed, log, *, tick=0):
     bound.check_reversible()
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze
     out["_prepared"] = prepared
+    if isinstance(bound, BoundMaskProblem):  # amendment K: the pinned set is recorded with the run
+        plan = bound._plan()
+        out["_pinned"] = {"units": plan["pinned_units"], "digest": plan["pinned_digest"]}
     return out
 
 
