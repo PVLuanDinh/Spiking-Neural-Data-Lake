@@ -61,6 +61,11 @@ class GrownUnit:
     sign: int  # Dale sign from the unit's label (+1 E, -1 I); write-once per unit_id
     out: tuple  # one output synapse per label neuron (the only weights that learn after admission)
     active: bool = True
+    pre: tuple = ()  # grown_cascade.Link tuple, fixed at admission, never rewritten (option A, 2026-12-05)
+    depth: int = 0  # stored at admission: 0 without links, else 1 + the deepest source's depth
+    chain: int = (
+        0  # stored at admission: 0 without links, else the earliest step its deepest chain can act
+    )
 
     def silenced(self):
         return replace(self, active=False)
@@ -78,8 +83,15 @@ def _drive(unit, ranks, tau, t, *, afferents=None):
     return base + sum(w * _psp(t - arrival, tau) for arrival, w in afferents.get(unit.unit_id, ()))
 
 
-def latency(unit, ranks, tau, *, afferents=None):
-    """The unit's first-spike step: the first t in 1..window where the PSP-weighted frozen input reaches threshold."""
+def latency(unit, ranks, tau, *, afferents=None, _cascade=False):
+    """The unit's first-spike step: the first t in 1..window where the PSP-weighted frozen input reaches threshold.
+    A linked unit (non-empty `pre`) is REFUSED, whatever `afferents` holds, unless the cascade evaluator itself is
+    the caller (`_cascade`, set only by grown_cascade._node_latency; reviewers C + D, 2026-12-05). `_cascade` is a
+    MARKER, not a guard: any caller could pass it, so no caller but the cascade may."""
+    if unit.pre and not _cascade:
+        raise ValueError(
+            f"unit {unit.unit_id}: a unit with links is evaluated by grown_cascade, not alone"
+        )
     for t in range(1, unit.window + 1):
         if _drive(unit, ranks, tau, t, afferents=afferents) >= unit.threshold:
             return t
@@ -96,6 +108,8 @@ def column_latencies(units, ranks, tau, gamma, *, afferents=None):
     units = sorted(
         units, key=lambda u: u.unit_id
     )  # unit_id order, never the caller's (bytes, not just ==)
+    if any(u.pre for u in units):
+        raise ValueError("a column with links is one node of grown_cascade.cascade_latencies")
     inhibitory = [u for u in units if u.sign < 0]
     if len(inhibitory) != 1:
         raise ValueError(f"a column has exactly one inhibitory unit, got {len(inhibitory)}")
@@ -126,6 +140,13 @@ def column_latencies(units, ranks, tau, gamma, *, afferents=None):
 
 def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
     """Each unit's PSP onto the label neurons, in unit_id order; silenced or non-spiking units give 0.0."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [
+            _psp(t_post_g - times[k], tau) if times[k] is not None else 0.0 for k in sorted(times)
+        ]
     out = []
     for u in sorted(units, key=lambda u: u.unit_id):
         t = latency(u, ranks, tau, afferents=afferents) if u.active else None
@@ -135,6 +156,11 @@ def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):
 
 def latencies(units, ranks, tau, *, afferents=None):
     """Each unit's latency (None = no spike), in unit_id order: the grown part of the certificate's lift."""
+    if any(u.pre for u in units):
+        from snn_data_lake.growth.grown_cascade import cascade_latencies
+
+        times = cascade_latencies(units, ranks, tau, afferents=afferents)
+        return [times[k] for k in sorted(times)]
     return [
         latency(u, ranks, tau, afferents=afferents) if u.active else None
         for u in sorted(units, key=lambda u: u.unit_id)
@@ -147,6 +173,13 @@ def grown_version(units):
     for u in sorted(units, key=lambda u: u.unit_id):
         blob = struct.pack("<qdqb?", u.unit_id, u.threshold, u.window, u.sign, u.active)
         blob += struct.pack(f"<{len(u.w_in)}d", *u.w_in) + struct.pack(f"<{len(u.out)}d", *u.out)
+        if u.pre:  # packed only when non-empty: every unlinked segment's crc is unchanged
+            blob += struct.pack("<qq", u.depth, u.chain)
+            for lk in u.pre:
+                blob += struct.pack(
+                    "<qbqdd", lk.source, lk.sign, lk.delay, lk.weight, lk.distance_um
+                )
+                blob += struct.pack("<d", lk.um_per_step)
         crc = zlib.crc32(blob, crc)
     return crc
 
@@ -162,13 +195,31 @@ def _require_finite(uid, what, values):
         raise ValueError(f"unit {uid}: {what} synapse {bad[0]} is not finite ({values[bad[0]]!r})")
 
 
-def clip_to_sign(w, sign, uid=None):
+def clip_to_sign(w, sign, uid=None, *, band=None, prior=None):
     """Dale's sign at a deposit: an E unit's output synapses stay >= 0, an I unit's <= 0. A sign other
     than exactly +-1 or a non-finite synapse is REFUSED, never clipped (cp1 #17: NaN passes both
-    comparisons and would survive a clip)."""
+    comparisons and would survive a clip).
+
+    `band` (grown output band, DESIGN grown-output-band-DESIGN-1206.md 2.1; None = today's rule byte
+    for byte): the RATCHET clip. Each synapse's magnitude is capped at max(band, |prior|), `prior`
+    being its value before the deposit: inside the band it stays inside, above it it never grows."""
     _require_sign(uid, sign)
     _require_finite(uid, "output", w)
-    return [max(x, 0.0) if sign > 0 else min(x, 0.0) for x in w]
+    out = [max(x, 0.0) if sign > 0 else min(x, 0.0) for x in w]
+    if band is None:
+        return out
+    _require_finite(uid, "prior output", prior)
+    caps = [max(float(band), abs(p)) for p in prior]
+    return [math.copysign(min(abs(x), c), x) if x else x for x, c in zip(out, caps, strict=True)]
+
+
+def label_band(learner):
+    """The label-weight band in force on `learner` (grown output band DESIGN 2.2): its stack
+    consolidation's w_max, or None (no stack, or a stack with no consolidation: NO BAND). The one place
+    the deposit side and band_margin read the band; capacity_certificate.stack_basis's log["w_max"]
+    is pinned equal by a red."""
+    cons = getattr(getattr(learner, "stack", None), "_cons", None)
+    return None if cons is None else float(cons._w_max)
 
 
 def _check_unit(u, out):
@@ -194,6 +245,10 @@ def apply_unit_row(units, row):
         if u.unit_id in by_id:
             raise ValueError(f"unit {u.unit_id}: unit_id already admitted (ids are never reused)")
         _check_unit(u, u.out)
+        if u.pre or u.depth or u.chain:
+            from snn_data_lake.growth.grown_cascade import check_links
+
+            check_links(u, by_id)
         by_id[u.unit_id] = u
     elif op == "out":
         u = by_id[row["unit_id"]]
@@ -201,6 +256,11 @@ def apply_unit_row(units, row):
         _check_unit(u, out)
         by_id[u.unit_id] = replace(u, out=out)
     elif op == "silence":
+        from snn_data_lake.growth.grown_cascade import check_silence
+
+        check_silence(
+            units, row["unit_id"]
+        )  # ABSOLUTE: an active reader refuses it (2026-12-05 condition 7)
         by_id[row["unit_id"]] = by_id[row["unit_id"]].silenced()
     else:
         raise ValueError(f"unknown unit-row op {op!r}")
@@ -233,10 +293,96 @@ def _return_need(value, reason):
         raise ValueError("G9 return refused: " + reason)
 
 
+#: the return carrier's keys in the pre-split order (step 2a keeps the saved tree byte-identical)
+PORT_LEARNED_KEYS = ("factory", "rows", "weights")
+PORT_EPISODE_KEYS = (
+    "eligibility",
+    "pre",
+    "post",
+    "pending",
+    "clock",
+    "last_event_id",
+    "reset_count",
+)
+PORT_STATE_KEYS = PORT_LEARNED_KEYS + PORT_EPISODE_KEYS
+
+
+class SparseRows:
+    """A per-row episode vector that stores only rows with activity (port step 2d-i, A+B 21:56Z):
+    a dict keyed by row index; a missing row reads as `default` (0.0 for eligibility, None for spike
+    times). A value equal to the default is not stored (a negative zero IS stored, so the dense form
+    is byte-identical). Length is the row count; iteration is the dense form in row order. Memory
+    is bounded by the rows that received activity this episode, not by the population; cleared at
+    reset."""
+
+    __slots__ = ("n", "default", "items")
+
+    def __init__(self, n, default, items=None):
+        self.n, self.default, self.items = n, default, {} if items is None else items
+
+    @classmethod
+    def from_dense(cls, values, default):
+        out = cls(len(values), default)
+        for k, v in enumerate(values):
+            out[k] = v
+        return out
+
+    def _resting(self, v):
+        if self.default is None:
+            return v is None
+        return type(v) is float and v == 0.0 and math.copysign(1.0, v) > 0
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, k):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        return self.items.get(k, self.default)
+
+    def __setitem__(self, k, v):
+        if not 0 <= k < self.n:
+            raise IndexError(k)
+        if self._resting(v):
+            self.items.pop(k, None)
+        else:
+            self.items[k] = v
+
+    def __iter__(self):
+        return (self.items.get(k, self.default) for k in range(self.n))
+
+    def dense(self):
+        return list(self)
+
+    def clear(self):
+        self.items.clear()
+
+    def __eq__(self, other):
+        return list(self) == list(other)
+
+    __hash__ = None
+
+
+class ReturnLearned:
+    """The LEARNED half of a return port (multi-problem port step 2a): factory (provenance and
+    wiring record), rows and weights. It persists with the population; episode views share it."""
+
+    def __init__(self, factory, rows, weights):
+        self.factory, self.rows, self.weights = factory, rows, weights
+
+
 class GrownReturnPort:
     """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
 
-    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule):
+    def __init__(self, units, birth_rows, source_ids, source_signs, attachments, rule, wiring=None):
+        """`wiring` (multi-problem port design r2 item 2, PR 30 b86631ef): None = today's rule (any
+        attached source to any target). Else a pure function `(source_id, unit) -> bool`, consulted
+        ONCE per attachment here, when the return row is created, never at a read. Its identity
+        (module:qualname) and the rows it refused are recorded in `factory`, so a restore with a
+        different predicate is refused (`load_state_dict` compares factories). Only a plain
+        module-level function is accepted, so the name identifies it; a changed body needs a new
+        name. The None path adds
+        no key: its state is byte-identical to the port before the hook."""
         units = tuple(sorted(units, key=lambda u: u.unit_id))
         ids = tuple(u.unit_id for u in units)
         _return_need(units and len(ids) == len(set(ids)), "actual unique targets required")
@@ -313,8 +459,33 @@ class GrownReturnPort:
             )
             rows.append(dict(row))
             seen.add(key)
+        refused = []
+        if wiring is not None:
+            import sys
+            import types
+
+            # a recorded name must identify the predicate (A, 2026-12-05): only a plain module-level
+            # function with no bound parameters (no lambda, partial, closure, nested or default)
+            mod = sys.modules.get(getattr(wiring, "__module__", None))
+            _return_need(
+                type(wiring) is types.FunctionType
+                and wiring.__qualname__ == wiring.__name__ != "<lambda>"
+                and wiring.__closure__ is None
+                and wiring.__defaults__ is None
+                and wiring.__kwdefaults__ is None
+                and getattr(mod, wiring.__name__, None) is wiring,
+                "wiring must be a plain module-level function with no bound parameters",
+            )
+            by_id = {u.unit_id: u for u in units}
+            kept = []
+            for row in rows:
+                (kept if wiring(row["source"], by_id[row["target"]]) is True else refused).append(
+                    row
+                )
+            _return_need(kept, "wiring refused every return row: no return projection")
+            rows = kept
         _return_need(set(r["target"] for r in rows) == set(ids), "every target must be attached")
-        self.factory = {
+        factory = {
             "sources": list(source_ids),
             "signs": dict(source_signs),
             "targets": list(ids),
@@ -322,11 +493,23 @@ class GrownReturnPort:
             "attachments": copy.deepcopy(rows),
             "rule": dict(rule),
         }
-        self.rows = rows
-        self.weights = [r["weight"] for r in rows]
-        self.eligibility = [0.0] * len(rows)
-        self.pre = [None] * len(rows)
-        self.post = [None] * len(rows)
+        if wiring is not None:
+            factory["wiring"] = f"{wiring.__module__}:{wiring.__qualname__}"
+            factory["wiring_refused"] = [[r["source"], r["target"]] for r in refused]
+        self._learned = ReturnLearned(factory, rows, [r["weight"] for r in rows])
+        self._episode_init()
+
+    # port build step 2a (A+B 2026-12-05 21:22Z): the LEARNED half lives in `_learned` (persists
+    # with the population); this object is the actor's EPISODE view and holds no learned value.
+    factory = property(lambda self: self._learned.factory)
+    rows = property(lambda self: self._learned.rows)
+    weights = property(lambda self: self._learned.weights)
+
+    def _episode_init(self):
+        n = len(self._learned.rows)
+        self.eligibility = SparseRows(n, 0.0)
+        self.pre = SparseRows(n, None)
+        self.post = SparseRows(n, None)
         self.pending = []
         self.clock = 0.0
         self.last_event_id = None
@@ -350,8 +533,30 @@ class GrownReturnPort:
             )
         return by_id
 
-    def context(self, units, start, *, neutered=False):
-        """Relative arrivals feed the SAME grown-code PSP/latency functions."""
+    def _delivered_rows(self, delivered):
+        """G10 alpha route (DESIGN g10-composition-alpha-route-DESIGN-1206.md r1 section 1): each
+        delivered (source, offset) names a source this port knows and a positive int offset RELATIVE
+        to the event start. Returns [(row index, offset)] for every row of a delivered source."""
+        _return_need(
+            type(delivered) in (list, tuple)
+            and all(
+                type(d) in (list, tuple)
+                and len(d) == 2
+                and d[0] in self.factory["sources"]
+                and type(d[1]) is int
+                and d[1] >= 1
+                for d in delivered
+            )
+            and len({d[0] for d in delivered}) == len(delivered),
+            "delivered packets: known distinct sources at positive int relative offsets",
+        )
+        offset = {d[0]: d[1] for d in delivered}
+        return [(k, offset[r["source"]]) for k, r in enumerate(self.rows) if r["source"] in offset]
+
+    def context(self, units, start, *, neutered=False, delivered=()):
+        """Relative arrivals feed the SAME grown-code PSP/latency functions. `delivered` (alpha
+        route): buffered packets of this event, added at their relative offset exactly (never as
+        start + offset, which rounds at large clocks), whatever `neutered` says about the queue."""
         by_id = self.validate_population(units)
         _return_need(
             type(start) is float and math.isfinite(start) and start >= self.clock,
@@ -363,6 +568,10 @@ class GrownReturnPort:
                 row = self.rows[row_index]
                 if by_id[row["target"]].active:
                     result[row["target"]].append((arrival - start, self.weights[row_index]))
+        for row_index, offset in self._delivered_rows(delivered):
+            row = self.rows[row_index]
+            if by_id[row["target"]].active:
+                result[row["target"]].append((float(offset), self.weights[row_index]))
         return result
 
     def apply(
@@ -378,8 +587,21 @@ class GrownReturnPort:
         learn,
         eligible,
         neutered=False,
+        delivered=(),
+        per_event=False,
+        unit_credit=None,
     ):
         """Called ONLY by the actual owner after one common R2 row admission.
+
+        `per_event` (eligibility row r1, A+B 2026-12-06 21:42Z): True when the owning actor's bind
+        factory carries `"trace": "per_event"`; False = the pre-marker rule, byte-equal.
+        `unit_credit` (alpha row (b) r1, A+B 2026-12-06 22:15Z; None = the read-RPE rule on every row):
+        {"rows": keyed row indices, "units": {unit_id: (should, peak, t_peak, theta)}, "m": margin,
+        "band": w_max or None}. On those rows the third factor is the TARGET UNIT's own error, never
+        `reward`: depress (-1) when it fired (peak > theta - m) and should not, on this event's causal
+        eligibility (or, with no crossing, the pre trace at t_peak); potentiate (+1) when it should
+        fire and peak < theta + m, on the pre trace at t_peak = start + the earliest peak-drive step;
+        no change when correct. A row with no pre in this event has e = 0. Requires `per_event`.
 
         packet comes from the real readout's selected neuron post_spike. Target
         post times come from its real context-aware GrownUnit first crossings.
@@ -442,13 +664,25 @@ class GrownReturnPort:
         )
         try:
             rule = self.factory["rule"]
-            decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            if per_event:
+                # eligibility row r1 (A+B 2026-12-06 21:42Z): one trace per event, no decay; tau_e is
+                # UNUSED here. A pairing forms only from times inside this event (Q1).
+                self.eligibility.clear()
+            else:
+                decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            for k, offset in self._delivered_rows(delivered):  # alpha route: pre before this
+                self.pre[k] = start + offset  # event's post, so a later crossing pairs causally
             source, spike = packet
             for k, row in enumerate(self.rows):
                 t = target_latencies[row["target"]]
                 if t is not None and by_id[row["target"]].active:
                     self.post[k] = start + t
-                    if self.pre[k] is not None and learn and eligible[k]:
+                    if (
+                        self.pre[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.pre[k] >= start)
+                    ):
                         accumulate_causal(
                             self.eligibility,
                             ((k, self.post[k] - self.pre[k]),),
@@ -459,7 +693,12 @@ class GrownReturnPort:
                     arrival = spike + row["delay"]
                     self.pending.append((k, arrival))
                     self.pre[k] = arrival
-                    if self.post[k] is not None and learn and eligible[k]:
+                    if (
+                        self.post[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.post[k] >= start)
+                    ):
                         accumulate_anticausal(
                             self.eligibility,
                             ((k, self.post[k] - arrival),),
@@ -467,41 +706,89 @@ class GrownReturnPort:
                             rule["tau_minus"],
                         )
             if learn and not neutered:
+                credited = frozenset() if unit_credit is None else frozenset(unit_credit["rows"])
+                _return_need(not credited or per_event, "unit credit needs the per-event trace")
                 deltas = reward_deltas(self.eligibility, reward, rule["lr"])
                 for k, row in enumerate(self.rows):
                     if eligible[k] and by_id[row["target"]].active:
+                        if k in credited:
+                            self.weights[k] = self._credited(
+                                k, row, unit_credit, start, target_latencies, rule
+                            )
+                            continue
                         self.weights[k] = clip_to_sign(
                             [self.weights[k] + deltas[k]], row["sign"], row["target"]
                         )[0]
+            if per_event:  # consumed once by this event's teach; nothing survives the event
+                self.eligibility.clear()
             self.clock, self.last_event_id = end, event_id
             self._validate_state()
         except BaseException:
+            # the learned weights are restored IN PLACE on the learned half (step 2a: `weights` is
+            # a read-only view of it, shared with the population)
+            weights, *episode = local
+            self._learned.weights[:] = weights
             (
-                self.weights,
                 self.eligibility,
                 self.pre,
                 self.post,
                 self.pending,
                 self.clock,
                 self.last_event_id,
-            ) = local
+            ) = episode
             raise
+
+    def _credited(self, k, row, credit, start, target_latencies, rule):
+        """Alpha row (b): row k's new weight under its target unit's own error (see `apply`)."""
+        should, peak, t_peak, theta = credit["units"][row["target"]]
+        if should is None:  # unit-to-answer path r1: no role (B1, tie rule) -> no credit
+            return self.weights[k]
+        m, pre = credit["m"], self.pre[k]
+        t_ref = start + t_peak
+        if pre is None or pre < start or t_ref <= pre:
+            e_ref = 0.0  # no arrival in this event before the reference step: nothing pairs
+        else:
+            e_ref = rule["a_plus"] * math.exp(-(t_ref - pre) / rule["tau_plus"])
+        if should and peak < theta + m:
+            err, e = 1.0, e_ref
+        elif not should and peak > theta - m:
+            err = -1.0
+            e = self.eligibility[k] if target_latencies[row["target"]] is not None else e_ref
+        else:
+            return self.weights[k]
+        prior = self.weights[k]
+        band = credit["band"]
+        return clip_to_sign(
+            [prior + rule["lr"] * err * e],
+            row["sign"],
+            row["target"],
+            band=band,
+            prior=None if band is None else [prior],
+        )[0]
 
     def _validate_state(self):
         n = len(self.rows)
         _return_need(
-            all(
-                type(v) is list and len(v) == n
-                for v in (self.weights, self.eligibility, self.pre, self.post)
+            type(self.weights) is list
+            and len(self.weights) == n
+            and all(
+                type(v) is SparseRows and len(v) == n
+                for v in (self.eligibility, self.pre, self.post)
             ),
             "return state shape changed",
         )
         _return_need(
-            all(type(v) is float and math.isfinite(v) for v in self.weights + self.eligibility),
+            all(
+                type(v) is float and math.isfinite(v)
+                for v in [*self.weights, *self.eligibility.items.values()]
+            ),
             "nonfinite return state",
         )
         _return_need(
-            all(t is None or type(t) is float and math.isfinite(t) for t in self.pre + self.post),
+            all(
+                type(t) is float and math.isfinite(t)
+                for t in [*self.pre.items.values(), *self.post.items.values()]
+            ),
             "invalid spike history",
         )
         _return_need(
@@ -534,11 +821,23 @@ class GrownReturnPort:
             "invalid return event identity",
         )
 
+    def _flat(self):
+        """The one-object form of the carrier (learned + episode, in the pre-split key order), so
+        the saved tree is byte-identical to the port before step 2a."""
+        flat = object.__new__(type(self))
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_STATE_KEYS)
+            }
+        )
+        return flat
+
     def state_dict(self):
         from snn_data_lake.readout.interaction_learning import _encode_state
 
         self._validate_state()
-        return {"schema": "g9.return.v1", "tree": _encode_state(self)}
+        return {"schema": "g9.return.v1", "tree": _encode_state(self._flat())}
 
     def load_state_dict(self, carrier):
         from snn_data_lake.readout.interaction_learning import _merge_state
@@ -549,15 +848,94 @@ class GrownReturnPort:
             and carrier["schema"] == "g9.return.v1",
             "return carrier schema",
         )
-        staged = copy.deepcopy(self)
-        _merge_state(staged, carrier["tree"])
+        flat = self._flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
         _return_need(
-            staged.factory == self.factory and staged.rows == self.rows,
+            saved["factory"] == self.factory and saved["rows"] == self.rows,
             "carrier factory/source/target/attachment provenance changed",
         )
+        staged = copy.deepcopy(self)
+        staged._learned.weights[:] = saved["weights"]
+        _return_need(
+            all(type(saved[k]) is list for k in ("eligibility", "pre", "post")),
+            "return state shape changed",
+        )
+        for k in PORT_EPISODE_KEYS:
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
         staged._validate_state()
-        self.__dict__.clear()
-        self.__dict__.update(staged.__dict__)
+        self._learned.weights[:] = staged._learned.weights
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
+    def _episode_flat(self):
+        flat = object.__new__(type(self))
+        flat.__dict__.update(
+            {
+                k: v.dense() if type(v) is SparseRows else copy.deepcopy(v)
+                for k, v in ((k, getattr(self, k)) for k in PORT_EPISODE_KEYS)
+            }
+        )
+        return flat
+
+    def episode_state(self):
+        """The EPISODE half alone (port step 2d-i P1: an actor carrier on a shared population; the
+        learned half rides once, in the population carrier). Dense on save, over every row."""
+        from snn_data_lake.readout.interaction_learning import _encode_state
+
+        self._validate_state()
+        return {"schema": "g9.return.episode.v1", "tree": _encode_state(self._episode_flat())}
+
+    def load_episode_state(self, carrier):
+        """Restore the episode half only; the learned half is never written. Refuses a carrier
+        whose entries name a row this population lacks (or omit one it holds)."""
+        from snn_data_lake.readout.interaction_learning import _merge_state
+
+        _return_need(
+            type(carrier) is dict
+            and set(carrier) == {"schema", "tree"}
+            and carrier["schema"] == "g9.return.episode.v1",
+            "return episode carrier schema",
+        )
+        flat = self._episode_flat()
+        _merge_state(flat, carrier["tree"])
+        saved = flat.__dict__
+        n = len(self.rows)
+        _return_need(
+            all(
+                type(saved[k]) is list and len(saved[k]) == n
+                for k in ("eligibility", "pre", "post")
+            ),
+            "episode carrier names a row the population lacks",
+        )  # a pending entry naming an absent row is refused by _validate_state below
+        staged = object.__new__(type(self))
+        staged._learned = self._learned
+        for k in PORT_EPISODE_KEYS:
+            v = saved[k]
+            if k in ("eligibility", "pre", "post"):
+                v = SparseRows.from_dense(v, 0.0 if k == "eligibility" else None)
+            setattr(staged, k, v)
+        staged._validate_state()
+        for k in PORT_EPISODE_KEYS:
+            setattr(self, k, getattr(staged, k))
+
+    def view(self):
+        """A second EPISODE view on the same learned half, with fresh episode state."""
+        other = object.__new__(type(self))
+        other._learned = self._learned
+        other._episode_init()
+        return other
+
+    def view_on(self, learned):
+        """An episode view of this port's kind on another learned half (port step 2d-i: the
+        population's), with fresh episode state sized to that half's rows."""
+        other = object.__new__(type(self))
+        other._learned = learned
+        other._episode_init()
+        return other
 
     def eligible_circuits(self):
         """Explicit G6-facing source-owned identities, not a whole-Brain census."""
@@ -572,13 +950,58 @@ class GrownReturnPort:
             for k, r in enumerate(self.rows)
         )
 
+    def prune_pending(self, tau):
+        """Drop the carried arrivals no later read can feel (lens D ticket 2026-12-15: `pending` grew
+        one entry per row per event on a long-lived actor). Every reader of `context` starts at or
+        after `clock` and evaluates steps t >= 1 through `_psp`, which only falls with dt, so an
+        arrival `a` with exp(-(clock + 1 - a) / tau) == 0.0 adds exactly zero to every later drive:
+        dropping it leaves every latency and drive byte-equal. Arrivals after `clock` are kept.
+        `tau` is the reading learner's PSP constant (PosedActor passes its reader's; the chat learner
+        that reads the published context must share it, checked at publish)."""
+        _return_need(type(tau) is float and math.isfinite(tau) and tau > 0, "positive finite tau")
+        self.pending[:] = [
+            (k, a)
+            for k, a in self.pending
+            if a > self.clock or _psp(1.0 - (a - self.clock), tau) != 0.0  # the read's own form
+        ]
+
     def reset_context(self):
         """Journaled explicit context reset; learned weights remain, counted honestly."""
-        self.eligibility[:] = [0.0] * len(self.rows)
-        self.pre[:] = [None] * len(self.rows)
-        self.post[:] = [None] * len(self.rows)
+        for v in (self.eligibility, self.pre, self.post):
+            v.clear()
         self.pending.clear()
         self.reset_count += 1
+
+
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant (phase 3): the return source -- the grown units' drives back to the brain."""
+    from snn_data_lake.engine.wiring_manifest import Port
+    from snn_data_lake.readout import _IXN_INTENTS
+
+    # Owner drawing connection 6 (return): GrownReturnPort -- plastic afferents on ACTUAL born
+    # targets -- read back as one drive per chat intent: the (9,) dense surface the CONSUMER
+    # reads (posed_problem's chat_grown_drives); the per-unit afferent payload is EVENT-grade
+    # detail the dense shape does not carry (DESIGN-E5.md 3.6's disclosure). The consumer
+    # (interaction_learning.declare_ports) declares the sink and THE edge. Shape DERIVED from the
+    # intents table, never retyped. Region "cortex" is this module's GROWN_NEURON_ANNEX label
+    # (brain_atlas, owner D-543): the grown units' cortical placement is what the label records.
+    manifest.declare_port(
+        "grown_code",
+        Port(
+            name="return_out",
+            region="cortex",
+            shape=(len(_IXN_INTENTS),),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="grown_code",
+            delivery_policy="all-or-none",
+        ),
+    )
 
 
 def main():

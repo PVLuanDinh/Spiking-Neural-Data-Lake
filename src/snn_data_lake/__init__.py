@@ -84,14 +84,14 @@ def require_free_threaded(where="import", strict=False):
     if build_ok and not runtime_gil:
         return
     msg = (
-        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp314t) "
+        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp315t) "
         "with the GIL genuinely OFF.\n"
         f"  running: {sys.version.splitlines()[0]}\n"
         f"  Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')!r} "
         "(1 = free-threaded build, 0/None = GIL build)\n"
         f"  sys._is_gil_enabled()={runtime_gil!r} (False = genuinely off; PYTHON_GIL=1 or an "
         "extension without free-threading support re-enables it at runtime)\n"
-        "  install:  uv python install 3.14+freethreaded\n"
+        "  install:  uv python install 3.15+freethreaded\n"
         "            <that python> -m venv .venv-lake && .venv-lake/Scripts/pip install -e '.[dev]'\n"
         "  A GIL'd interpreter imports and passes every self-check with the parallelism silently\n"
         "  absent, which is why this refuses instead of warning. Set NORD_ALLOW_GIL=1 to downgrade\n"
@@ -228,6 +228,8 @@ REGIONS = {
         "move_gate",  # G8 G-R8: the gate census, its diff against a declared delta, and its reds
         # specs/008 Gate Zero / 022 S6: the Amdahl ceiling of a delivery-path conversion
         "amdahl_gate",
+        # one content-keyed ast.parse shared by the static gates (battery speed, 2026-12-13); bare == planted-edit red + mutant
+        "ast_cache",
         # specs/022 T024: every connectome node id named by its region or dated-EXEMPT; bare == census + probe reds
         "atlas_node_gate",
         # specs/022 X1 (T088): a capability claim carries its protocol and provenance
@@ -238,6 +240,8 @@ REGIONS = {
         "determinism_gate",
         # word ceilings on the standing documents: prose growth stays visible
         "doc_budget_gate",
+        # delta battery (owner 2026-12-17): re-run a selected battery's head after test-only fixes; bare == refusals + 1216b selection red
+        "delta_battery",
         "docs_only_battery",
         # Policy 3: the no-silent-dormancy CI gate (reachable-or-EXEMPT over REGIONS)
         "dormancy_gate",
@@ -279,13 +283,14 @@ REGIONS = {
         # plan section 10 R0.2: the Rust half of P3 (export / module / learning-verb liveness) dormancy_gate and method_dormancy_gate call
         "native_dormancy",
         # plan section 10 R0.3: the C/C++ -> Rust migration meter (src importers per library / package may only fall)
-        "native_ratchet",
         # THE five approval-gated brainstem files, one definition + a SECURITY.md agreement check
         "safety_envelope",
         # P1 amendment: every pre-registration carries its Sample size (P1) section; closed grandfather list; bare == assert
         "sample_size_gate",
         # battery carry-forward: closure-hash-verified PASS carries; bare == dependency/poison/envelope/FAIL reds
         "selfcheck_cache",
+        # owner 2026-12-17 ("Close all the gaps"): the under-5-minute check before a battery is queued
+        "smoke_check",
         # specs/022 G7 (T115): P4d's provenance check (red G-R7) -- unlabeled grown units refused; bare == R6 + ten reds
         "unit_label_gate",
     ],
@@ -316,14 +321,57 @@ REGIONS = {
         "episode_driver",
         # specs/022 Phase 4 C0: the L12 audit's 20-item everyday battery as a GOVERNED SCORER -- the frozen answer key, 2.3's ordered classifier (abstention decided by route AND preamble before any key is tested) and the five-seed campaign on scratch brains; never the live lake
         "everyday_battery",
+        # G10 pre-registration DRAFT section 3: the part (b) arm runners (RSI and its twins) over a binder; here only a FIXTURE binder, no Brain; the engine binder is the generation runner's
+        "g10_arms",
+        # G10 pre-registration DRAFT section 3: the ENGINE binder for the arm runners -- keep and cost by sealed sittings on discarded copies of a throwaway arm home, one fresh copy per problem; never the live home
+        "g10_engine_binder",
+        # G10 pre-registration DRAFT section 8a: STAGE 0 of the pilot -- one generation per seed on a throwaway home; price, A/A difference, readout-rate liveness; pins nothing, never the live home
+        "g10_stage0",
+        # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
+        "g10_design",
+        # G10 generator contract r2: generated taught problems by id (separable class, v1), the conveyor of new codes, the same-home refusals; no Brain, no lake
+        "problem_generator",
+        # G10 capacity family contract r3 (+ dated amendment 1): cap4r / cap4 XOR problems by id, CONSTRUCTION ONLY (per-id CAPACITY proof + selective witness); out of the registered set, no learner taught, no Brain
+        "capacity_family",
+        # G10 prereg 8d: the generator's dev read on the bare incumbent (positive control, floor, late cost, exchangeability with a planted block, shift crossover); fixture self-check, no dev seed
+        "g10_generator_dev",
+        "g10_shared_weights",
+        # G10 capacity family latency why-look (criteria r1): replays the 3 arm-path solves on the spent tree, records only
+        "g10_latency_look",
+        # G10 capacity why-not-learned look N-A (criteria r2): hands the 48 run-end states to the carried certificate, records only
+        "g10_why_not_learned",
+        # G10 rung C composition family (criteria r3): item-unit witness + proofs 1-4, 6 with the in-band proof 2; construction only
+        "composition_family",
+        # G10 selection-learning row S0 (criteria r1): logging replay of the 64 spent N-B runs, records only
+        "g10_selection_s0",
+        # G10 selection-learning row S1 (A+B 21:49Z): dev read of arms 1-0/1a/1b, band ON, on the spent N-B ids
+        "g10_selection_s1",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
-        # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
-        "g5_part_d_adaptors",
         # specs/022 T113 (G5) Part D D1: the cell runner (feature path, D.2 arms, cert; D.1, D.5) -- fills the reader's records; bare invocation is its self-check, arguments run the fixture smoke
         "g5_part_d_cells",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
+        "g4_part_d",
+        # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
+        "g4_t2_cascade",
+        # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
+        "gap4_cap_printer",
+        # GAP4 build step 11 (r21-FROZEN 3.3a item 12): the read-only refusal count of the percept transition fold on a COPY of a lake; promoted 2026-12-10 from specs/022 evidence (P4c); bare invocation is its self-check
+        "gap4_refusal_count",
+        # promoted 2026-12-10 from specs/022 evidence and docs/handoff (P4c, A+B compose ruling): evidence
+        # drivers and readers run on a copy, a fixture or a log, never on the live tick; bare invocation is
+        # each one's self-check
+        "growth_stop_copy_read",
+        "g3_learnability_classify",
+        "retention_fresh_block",
+        "widening_runs",
+        "g3_births_power_sim",
+        # G10 rung 1 (DRAFT amendment 2026-12-05): the generation stream and its fresh-start (AMNESIC) twin over G3's arm adapter; scaffolding, no campaign calls it yet
+        "generation_twin",
+        # G10 (DRAFT): the carried-lake engine generation driver (real brain, persisted home, restart, tick budget B); scaffolding, no campaign calls it yet
+        "engine_generation",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,
@@ -343,7 +391,6 @@ REGIONS = {
         "nef_compute",
         "neuro_chip",
         "neuro_chip_stream",
-        "neuronal_avalanches",
         # the plan's seed-paired t + exact sign-flip FPR (lifted from the T063 harness, T077 2.10)
         "paired_contrast",
         # specs/022 D-R0: the Marks & Goard stability index (RDI) and its four synthetic criteria; offline, never a tick
@@ -354,6 +401,38 @@ REGIONS = {
         "unit_organization",
         # G1(b) pool-selection campaign: section 2's steps, ordering and taxonomy
         "pool_selection",
+        # G1C-NEW (PREREG-NEW.md section 4): POOL-IR delay-line controls and the 0.02 / 80% trace rule; offline, never a tick
+        "pool_ir",
+        # G1C-NEW v26 (sections 0a, 4, 6): the Carried / Settled / NoRec arms, POOL-IR and ENCODER-IR on the brain's own pool; offline
+        "g1c_real_pool",
+        # CI1 v6 (0b items 1, 4, 8b): the class-incremental task stream, seed blocks and the in-stream PROJ fit; offline
+        "ci1_stream",
+        # CI1 v6 (s4, 0b 8c): the arm table, CI1 arm names -> CI0 grower_kwargs and make_brain kwargs; offline
+        "ci1_arms",
+        # CI1 v6 (s3.5 K2): the ONE eval path, S_sum over bins, pool stepped, no observe or journal; offline
+        "ci1_eval",
+        # CI1 v6 (s3.3): the origin-tagged ledger at input, refit and buffer, R-L1..R-L4; offline
+        "ci1_ledger",
+        # CI1 v6 (s3.3 R-L5): the AST census of past-episode store readers per (function, attribute); offline
+        "ci1_census",
+        # CI1 v6 (s3.8): the runtime store-audit census of sequence-holding attributes; offline
+        "ci1_store_audit",
+        # CI1 v6 (s3, s4, 0b 8c): the per-task driver (reopen, feed order, R replay, refit, eval last); offline
+        "ci1_driver",
+        # CI1 v6 (CALIBRATION-EXPECTED s2): the pre-seed case table over planted tests, anchored OK/FAIL/OWED lines; offline
+        "ci1_preseed",
+        # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
+        "g11_cost",
+        # G9 re-cut (LIFTING-AMENDMENT-1214 s3, s5): pilot-row pool-width check, E-RET reds and its fresh-process read; offline
+        "g9_recut_run",
+        # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
+        "p9e_ab",
+        # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
+        "ci_in_readout",
+        # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline
+        "g1c_sequential",
+        # G1C-NEW (PREREG-NEW.md section 9): the NULL / RETEST / RUN / GATE2-DRAW record-line writers in the null_scale_gate's literal form; offline
+        "g1c_records",
         # specs/022 T021: pinned-payload neuter + margin surveillance + replay-twice A/B; bare == both controls
         "port_charge_probe",
         # specs/022 T102 (R1): the bounded-recall audit's generator-side oracle, workload generator, I2/I3-I7 probes; brain-free core only
@@ -366,6 +445,8 @@ REGIONS = {
         "report_order_probe",
         # specs/022 E1b: the RPE-harm harness (neuter arms, tier pin, replay, compare); bound to evidence/e1b-rpe-harm.md; bare == brain-free self-check
         "rpe_charge",
+        # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
+        "sealed_exam",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
@@ -377,10 +458,6 @@ REGIONS = {
         "snn_mnist_stdp_genn",
         # G2 / T110 P3: the taught campaign -- the canonical incumbent through G0's channel, the presized and NGSNN front-ends, the explicit-history control, B3-B8, the G-R2 reading and the driver (evidence g2-taught-problems.md 2.4, 2.5, 2.8, 2.9, 2.15)
         "taught_campaign",
-        # G2 / T110 P2: the Problem contract G3/G5/G6/G9 import -- splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF (evidence g2-taught-problems.md 2.6, 2.7, 2.15)
-        "taught_problems",
-        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard
-        "staged_sleep_bout",
         # specs/022 R2 (T103): the typed-replay-hydration campaign instrument -- K0-K4 twins, base-head I_K1/I_K2, the 2.4 reds, FAILWRITE (evidence r2-typed-replay-hydration.md 2.2 + the 2026-10-15 amendment)
         "replay_hydration",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
@@ -447,6 +524,8 @@ REGIONS = {
         "drift_monitor",
         "nengo_bridge",
         "nir_export",
+        # GAP7 commit 2: the plan's seed-paired t + exact sign-flip FPR + contrast, moved here from instruments/paired_contrast so engine code never imports an instrument
+        "paired_statistic",
         # the always-on daemon's faculty-wiring registry -> charge_all + honest coverage report
         "region_wiring",
         # Promoted from reasoning/ 2026-08-04. Both belong in basal_ganglia because both LEARN FROM
@@ -480,6 +559,8 @@ REGIONS = {
         "basic_components",
         # Brian2 LIF authority + differentiable Torch bridge
         "brian2_backend",
+        # its torch-free child: the Brian2 reference run each reference call spawns (PR 74)
+        "brian2_reference",
         # specs/022 T111 (G3) P1: the growth trigger -- contradiction count + exact lift certificate
         "capacity_certificate",
         # H01 HUMAN cortex reference data: value + units + provenance + bound
@@ -487,6 +568,8 @@ REGIONS = {
         "dendritic_neuron",
         "feed_readout",  # G3: reservoir/direct/random latency plumbing; teaching still open.
         "function_preserving_growth",
+        # G9LIVE step 6: the owner-lent, path-free goal handle (2 doors, 6 kinds); caller at step 8
+        "goal_handle",
         "growable",
         "growing_learner",
         # specs/022 T042: one-shared-program locality + scaffold refusal (P8 #7)
@@ -501,6 +584,7 @@ REGIONS = {
         "grower",
         # specs/022 T111 (G3) P1: the taught learner's grown latency segment (frozen code never re-ranked)
         "grown_code",
+        "grown_cascade",
         # specs/022 T111 (G3) P5: the grown units' projection into the G1 reservoir (connection 2)
         "grown_feed",
         # specs/022 T062: the H01 c3 SYNAPSE graph, 8 gates, a seeded population
@@ -537,8 +621,14 @@ REGIONS = {
         "spontaneous_activity",
     ],
     "readout": [
+        # DRAFT BRANCH ONLY (PR 33, 2026-12-05): readout widening law's block-rank and placement learners; dormant, dated EXEMPT row
+        "block_rank",
+        # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
+        "g5_part_d_adaptors",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy
         "growable_readout",
+        # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
+        "inseparable_problem",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
@@ -555,6 +645,10 @@ REGIONS = {
         # Reached from sensorimotor/recognizer_bank.py. Its blocker was an UNRESTORED process-global
         # `random.seed(0)`, fixed with infra/brain_bundle.py's snapshot-seed-restore pattern.
         "snn_moe_classifier",
+        # GAP7 commit 6 (owner D-654): G2 / T110 P2, the Problem contract G3/G5/G6/G9 import (splits as episodes, the future_d guard, the solved predicate, the budget fields, learning OFF; evidence g2-taught-problems.md 2.6, 2.7, 2.15), with the problem vocabulary and Reader, moved here from instruments/taught_problems so engine code never imports that instrument
+        "taught_problems",
+        # G10 generator, the pure half (moved engine-side from instruments/problem_generator, PR 86 9ccdb2e7b; renamed from readout/problem_generator 2026-12-15 because the live tables key modules by bare name): generated taught problems by id, read by taught_problems
+        "problem_generator_pure",
         "tempotron",
     ],
     "sleep": [
@@ -582,6 +676,8 @@ REGIONS = {
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",
+        # specs/022 G6 (T114) part (e): the staged sleep-bout runner (R3's run_bout), participation census, fabrication guard; MOVED here from instruments 2026-11-19 (GAP7 commit 4: Brain and the learner replay read it)
+        "staged_sleep_bout",
         # specs/022 T011: ONE-writer multicast ring + lake journaller; bare == replay A/B + overrun red
         "signal_ring",
         # specs/022 T018: TypedPort + WiringManifest (declared anatomy); bare == five checks + five reds + NIR round-trip

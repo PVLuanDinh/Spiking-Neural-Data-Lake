@@ -41,6 +41,7 @@ from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
 from snn_data_lake.infra.self_mod_harness import _repo_root
+from snn_data_lake.substrate.binlog import lock_one
 from snn_data_lake.substrate.chat_memory import DurableChatMemory
 
 # PROMOTED into the governed package 2026-08-04 under P4c (the daemon is the brain's DRIVE, not a
@@ -277,25 +278,6 @@ def _shutdown(b, mem):
 _LOCK_FH = None  # keeps the single-instance lock handle alive for the whole process lifetime
 
 
-def _lock_one(path):
-    """Take an OS-level exclusive lock on `path`, or return None. The OS releases it on exit OR crash,
-    so there are no stale PID files to reap."""
-    fh = open(path, "a+")
-    try:
-        if os.name == "nt":
-            import msvcrt
-
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        fh.close()
-        return None
-    return fh
-
-
 def _acquire_singleton():
     """ONE daemon per MACHINE. Returns True if this process may run.
 
@@ -321,7 +303,7 @@ def _acquire_singleton():
     machine_lock = os.path.join(tempfile.gettempdir(), f"sndl_learn_daemon.{instance}.lock")
     held = []
     for path in (machine_lock, os.path.join(home(), "learn_daemon.lock")):
-        fh = _lock_one(path)
+        fh = lock_one(path)
         if fh is None:
             for open_fh in held:
                 open_fh.close()
@@ -331,6 +313,32 @@ def _acquire_singleton():
     return True
 
 
+def _pump_cockpit(b, turns, acts):
+    """One tick's cockpit drain, one entry each. A queued E-STOP is pumped BEFORE the chat turn
+    (design r1.1, P2): `respond()` can take seconds and can route a motion, so a stop behind it
+    would wait. With no stop queued the order is the historical one, chat then arm.
+
+    r1.2: `acts.observe` runs FIRST, right after `b.tick()`, so a stop the tick set is seen before
+    the chat turn can clear it in the same tick (a human chat HOME); the arm pump then sees the
+    clear and drops what was queued across the stop."""
+    acts.observe(b)
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        turns.pump(b, budget=1)
+    else:
+        turns.pump(b, budget=1)
+        acts.pump(b, budget=1)
+
+
+def _estop_before_respond(b, acts):
+    """P3: chat ingest calls this before each `respond()`, so a stop queued during ingest is
+    applied first. Returns True when it pumped one."""
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        return True
+    return False
+
+
 def main():
     # FR-006 (specs/022 T016), FIRST -- before the watermark, before the brain: a GIL-enabled
     # interpreter must refuse at boot with a message the launcher log keeps, not die somewhere
@@ -338,7 +346,12 @@ def main():
     # 38e9145b incident), so the refusal happens where the log line is unmissable. Strict tier:
     # the daemon IS the brain's drive, so the import-time NORD_ALLOW_GIL escape does not apply.
     require_free_threaded("learn-daemon boot", strict=True)
-    from snn_data_lake.substrate.home import knowledge_path
+    from snn_data_lake.substrate.home import home, knowledge_path
+
+    # 2026-12-11 default-deny: resolve the home FIRST, before the singleton lock, the chdir and the
+    # brain. Without the launcher opt-in (SNDL_LIVE_HOME_OK, set in learn_daemon.bat) this raises
+    # LiveHomeRefused here, loudly, and nothing falls back to a scratch home.
+    home()
 
     # The three former module-scope side effects, now scoped to the daemon process (see the header).
     os.chdir(_repo_root())
@@ -376,11 +389,13 @@ def main():
     # construct a brain (Policy 4) -- it is a window onto the one above. Loopback-only by design; it is
     # observability for a local process, not a network service.
     tele_port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
-    turns = Turns()  # chat typed into the cockpit; drained BELOW, on this thread. See pump() note.
     # OWNER-AUTHORISED ACTUATION (2026-08-03): the cockpit may queue an allow-listed arm command.
     # Drained on THIS thread beside the chat queue, for the reason Acts' docstring gives -- mj_forward
     # from an HTTP thread while this one runs mj_step on the same mjData is undefined behaviour.
     acts = Acts()
+    # chat typed into the cockpit; drained BELOW, on this thread. See pump() note. It reads the arm
+    # queue's stop epoch, so arm intents typed while stopped are refused after the clear (r1.2).
+    turns = Turns(acts)
     try:
         serve(b, port=tele_port, turns=turns, acts=acts, block=False)
     except (
@@ -432,11 +447,10 @@ def main():
             except Exception:  # a picture must never be able to stop the brain
                 pass
             try:
-                turns.pump(b, budget=1)
                 # bounded: one queued command per TICK. (This said "per cycle" and was wrong by
                 # TICKS_PER_CYCLE=20 -- both pumps sit inside the tick loop, which is the whole
-                # point of the paragraph above.)
-                acts.pump(b, budget=1)
+                # point of the paragraph above.) A queued E-STOP goes before the chat turn.
+                _pump_cockpit(b, turns, acts)
             except Exception as e:  # a bad turn must never stop the loop
                 print(f"[learn-daemon] chat err: {type(e).__name__}: {e}", flush=True)
         try:  # record one snapshot per cycle -- the replayable trace a renderer reads later
@@ -460,6 +474,7 @@ def main():
                 role, text = pend.pop(0)
                 try:
                     if mem.remember(role, text):  # durable + noise-filtered (real memory only)
+                        _estop_before_respond(b, acts)  # a queued stop never waits on respond()
                         b.respond(
                             text[:2000]
                         )  # learn from the real turn; human=False: ingested text NEVER actuates the arm (T037a made this comment true -- it was not)

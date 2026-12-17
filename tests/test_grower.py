@@ -16,7 +16,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from test_candidate_lifecycle import ONLINE, STREAM, TRAJ  # noqa: E402
+from test_candidate_lifecycle import ONLINE, STREAM, _stream, current  # noqa: E402
 
 from snn_data_lake.growth import candidate_lifecycle  # noqa: E402
 from snn_data_lake.growth.grower import Grower, PerceptProblem  # noqa: E402
@@ -43,16 +43,34 @@ def _drive(seed, ticks):
     return g
 
 
+# DATED 2026-12-06 (pin rule; coordinator relay 09:21Z): the identity claim is RELATIVE -- the
+# grower's engine equals the bare engine on this machine, byte for byte (no pin). The platform-keyed
+# current pins (test_candidate_lifecycle.PINS, Windows recorded at d07ff07b) are the tripwire.
+
+
+def _seen(eng, *, online=False):
+    if online:
+        return (growth_fingerprint(eng), _traj(eng), int(eng.grown_units))
+    return (growth_fingerprint(eng), int(eng.grown_units), _traj(eng))
+
+
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_via_grower_is_byte_identical(seed, ticks):
     eng = _drive(seed, ticks).percept.engine
-    assert (growth_fingerprint(eng), int(eng.grown_units)) == STREAM[(seed, ticks)]
-    assert _traj(eng) == TRAJ[(seed, ticks)]
+    assert _seen(eng) == _seen(_stream(seed, ticks))  # relative: grower == bare engine
+    assert (growth_fingerprint(eng), int(eng.grown_units)) == current("STREAM", (seed, ticks))
+    assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_engines_via_grower_are_byte_identical(seed, name):
-    from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout, _chain, _feed
+    from snn_data_lake.readout.online_readout import (
+        ClosingGate,
+        OnlineReadout,
+        _chain,
+        _feed,
+        _run,
+    )
 
     torch.set_num_threads(1)
     readout = None if name == "batch" else OnlineReadout("delta")
@@ -66,13 +84,40 @@ def test_online_engines_via_grower_are_byte_identical(seed, name):
     )
     _feed(g, _chain(seed, 600, flip_every=100))
     eng = g.percept.engine
-    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == ONLINE[(seed, name)]
+    bare = _run(seed, readout and OnlineReadout("delta"), gate and ClosingGate(3))
+    assert _seen(eng, online=True) == _seen(bare, online=True)  # relative: grower == bare engine
+    assert _seen(eng, online=True) == current("ONLINE", (seed, name))
 
 
 _ROOT = Path(__file__).resolve().parents[1]
 _T0_JSON = _ROOT / "specs/022-unified-brain-arc/evidence/g3-t0-baseline.json"
 _CENSUS = ("total", "reachable", "exempt", "dormant")
+# View keys added after T0's capture -> the commit that added them. Each is admitted only when
+# T0's view lacks it and the new value is 0, so a fault counter that FIRES still reds.
+_ADDED_KEYS = {
+    "snap.cognition.episode_write_faults": "e7353fd0",
+    "state.episode_write_faults": "e7353fd0",
+    "snap.cognition.sleep_faults": "34e87b75",
+    "state.sleep_faults": "34e87b75",
+}
+# Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
+# gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
+_RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
 _KEY = "snap.derived.coverage_{}"
+
+
+def _admitted(k, old_view, new_view):
+    return k in _ADDED_KEYS and k not in old_view and new_view.get(k) == 0
+
+
+def test_added_view_key_admitted_only_absent_from_t0_and_zero():
+    k = "state.sleep_faults"
+    assert _admitted(k, {}, {k: 0})
+    assert not _admitted(k, {}, {k: 1})  # a fault that fired
+    assert not _admitted(k, {k: 0}, {k: 0})  # T0 already had it: plain drift rules
+    assert not _admitted("state.undeclared", {}, {"state.undeclared": 0})
+
+
 _needs_t0 = pytest.mark.skipif(
     not _T0_JSON.exists(),
     reason="R2 needs g3-t0's committed g3-t0-baseline.json (thread G3-T0B); absent in this tree",
@@ -172,11 +217,78 @@ def test_t0_anchor_is_the_last_capture_commit_and_refuses_a_shallow_clone(tmp_pa
         _t0_base(shallow, rel)
 
 
+# Declared reclassifications of OLD modules (a module present at T0 whose disposition a later
+# commit changed on purpose). Each row is {module basename: reason}; the delta below applies it only
+# while the live classification still shows the declared state, so a stale row derives nothing.
+_RECLASSIFIED_REACHABLE_TO_EXEMPT_BEFORE_1206 = {
+    "paired_contrast": (
+        "GAP7 commit 2 (2026-11-19): the seed-paired statistic moved to infra.paired_statistic, "
+        "which the live faculties import; instruments.paired_contrast keeps only the Monte-Carlo "
+        "FPR mode and the g9 constructed-record fixture logic, has no live importer, and carries a "
+        "permanent EXEMPT row (it was reachable at T0 only by holding the statistic)"
+    ),
+    "report_order_probe": (
+        "GAP7 commit 3 (2026-11-19): `_t081_top_margin` moved to engine.report_channel, which "
+        "Brain.state imports; the probe (reachable at T0 only through that one Brain.state "
+        "import) has no live importer left and takes a permanent EXEMPT row again (its "
+        "pre-2026-09-16 state)"
+    ),
+    "hodgkin_huxley": (
+        "Phase B zoo retirement 9afeab67 (2026-12-05, C+D confirmed): the zoo HH cell and 'hh' "
+        "kind are retired, so neuron_zoo no longer imports growth.hodgkin_huxley; the module "
+        "stays as the D4 section 3 equation owner under a permanent EXEMPT row (declared here "
+        "2026-12-06, G3 thread, after Luan's Windows run at d07ff07b read the same drift as "
+        "the cloud). "
+        "PROCESS MISS (dated 2026-12-06, B): 9afeab67 moved the module to exempt without "
+        "declaring it here, so the T0 census went red on every platform for a day; a change "
+        "that adds or retires an EXEMPT row for an old module declares it in this table"
+    ),
+}
+
+
+# Declared reclassifications the other way: an OLD module EXEMPT at T0 that a later commit wired
+# into the live path on purpose, retiring its EXEMPT row under that row's own retire condition.
+_RECLASSIFIED_EXEMPT_TO_REACHABLE_BEFORE_1206 = {
+    "sleep_mask_apply": (
+        "one-grower T5 (2026-12-05): growth/grower.commit_percept writes the A12 prepared and "
+        "commit rows from the percept refit, so the mask rows reach the live sleep path (the "
+        "EXEMPT row's retire condition)"
+    ),
+    "column_batch": (
+        "one-grower T6b (2026-12-05): growth/grower.unit_batch is the one read of "
+        "column_batch.batch_size, so the module is reachable and the dormancy gate's Policy 3 "
+        "refuses its stale EXEMPT row (no live caller poses a taught problem yet: dated item in "
+        "one-grower-t6-fold-1205.md section 8, expiry 2026-12-31)"
+    ),
+}
+
+
+# Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
+# module and deleted since). {dotted name: reason}; applied only while the name is really gone from
+# the live brain-module set, so a stale row derives nothing and a resurrected file reds.
+_DELETED_REACHABLE_BEFORE_1206 = {
+    "snn_data_lake.instruments.neuronal_avalanches": (
+        "GAP7 commit 10 (2026-11-19): merged into reservoir.criticality_regulator (Branching"
+        "Network and its statistics), its only live importer; the file and its REGIONS row are gone"
+    ),
+}
+
+
+# DATED 2026-12-06 (G3 thread): ABSORBED by the in-place Windows T0 re-capture at d7448c3a (A+B
+# option 1, g3-t0-baseline.md "FOURTH RE-CAPTURE"). The rows above were declared against the
+# replaced capture; the new capture already holds their effect (its census equals the live one,
+# 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
+# record; the active declarations start empty from the new capture.
+_RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
+_RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {}
+_DELETED_REACHABLE: dict[str, str] = {}
+
+
 def _census_delta(base):
     """How far the module census ("structural census of modules on disk") must move from T0's
     capture: each brain module ADDED since `base` (git), classified as live_coverage() classifies
-    it. Derived, never a literal. A deleted module or a reclassified old one is not derived, so it
-    reds the comparison."""
+    it, plus each DECLARED reclassification above. Derived, never a literal. A deleted module or an
+    undeclared reclassified old one is not derived, so it reds the comparison."""
     import subprocess
 
     from snn_data_lake.gates import dormancy_gate as dg
@@ -191,11 +303,43 @@ def _census_delta(base):
     added = {dg._mpath(str(_ROOT / p)) for p in out} & dg.BRAIN_MODULES
     reach = dg.reachable()
     exempt = {dg._CANON[m] for m in dg.EXEMPT if m in dg._CANON}
+    flipped = {
+        dg._CANON[m]
+        for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
+        if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
+    } - added
+    wired = {
+        dg._CANON[m]
+        for m in _RECLASSIFIED_EXEMPT_TO_REACHABLE
+        if m in dg._CANON and dg._CANON[m] in reach and dg._CANON[m] not in exempt
+    } - added
+    gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
+    deleted = {
+        p[len("src/") : -len(".py")].replace("/", ".")
+        for p in subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=D", base, "--", "src/snn_data_lake"],
+            cwd=_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        if p.endswith(".py")
+    } - set(_DELETED_REACHABLE)  # a declared merge-and-delete is counted once, above
+    # A module deleted since `base` is not on disk to classify, so its class AT BASE is named here;
+    # an undeclared deletion still reds (the assert), never silently moves the census.
+    assert deleted <= set(_RETIRED), (
+        f"brain module deleted since T0 with no _RETIRED row: {deleted - set(_RETIRED)}"
+    )
+    retired = {k: sum(k in _RETIRED[m] for m in deleted) for k in _CENSUS}
     return {
-        "total": len(added),
-        "reachable": len(added & reach),
-        "exempt": len(added & exempt),
-        "dormant": len(added - reach - exempt),
+        "total": len(added) - len(gone) - retired["total"],
+        "reachable": len(added & reach)
+        - len(flipped)
+        + len(wired)
+        - len(gone)
+        - retired["reachable"],
+        "exempt": len(added & exempt) + len(flipped) - len(wired) - retired["exempt"],
+        "dormant": len(added - reach - exempt) - retired["dormant"],
     }
 
 
@@ -262,7 +406,11 @@ def test_brain_five_arm_matches_t0(tmp_path):
     for o, n in zip(old["arms"], new["arms"], strict=True):
         assert (o["seed"], o["arm"]) == (n["seed"], n["arm"])
         assert not _census_drift(_census_of(o["view"]), _census_of(n["view"]), delta)
-        drift = [k for k in t0._diff(n["view"], o["view"], t0.WALL_CLOCK) if k not in census]
+        drift = [
+            k
+            for k in t0._diff(n["view"], o["view"], t0.WALL_CLOCK)
+            if k not in census and not _admitted(k, o["view"], n["view"])
+        ]
         rest = {k: (o[k], n[k]) for k in o if k not in ("view", "wall_s") and o[k] != n[k]}
         if drift or rest:
             bad[(o["seed"], o["arm"])] = (drift, rest)
@@ -282,7 +430,7 @@ def test_reversed_admission_tie_break_changes_grower_fingerprint(monkeypatch):
     changed = [
         s
         for s in (9000, 9001, 9002, 9003)
-        if growth_fingerprint(_drive(s, 200).percept.engine) != STREAM[(s, 200)][0]
+        if growth_fingerprint(_drive(s, 200).percept.engine) != current("STREAM", (s, 200))[0]
     ]
     assert changed, "the Grower's fingerprint did not move: admission is severed from the wrapper"
 

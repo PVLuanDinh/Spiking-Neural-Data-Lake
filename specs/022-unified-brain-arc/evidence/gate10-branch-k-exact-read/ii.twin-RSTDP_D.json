@@ -1,0 +1,22 @@
+{
+ "pid": "ii.twin",
+ "arm": "RSTDP_D",
+ "kind": "WITNESS_IN_BAND",
+ "seconds": 1.3,
+ "pivots": 78,
+ "T": 0.21124869985126793,
+ "w_max": 4.0,
+ "why": null,
+ "step1": "optimal",
+ "start1": "verified",
+ "start_band": "dual_simplex",
+ "band": "optimal",
+ "m_cone": 1.0,
+ "m_cone_exact": "1",
+ "m_band": 0.5079315743798453,
+ "m_band_exact": "81167069477894227338967934076989809855704103996275934431/159799220154790468438597328671839549408258156620217843712",
+ "max_abs_w": 4.0,
+ "support": null,
+ "real_read_right": true,
+ "kind_after_real_read": "SEPARABLE_IN_CONE"
+}

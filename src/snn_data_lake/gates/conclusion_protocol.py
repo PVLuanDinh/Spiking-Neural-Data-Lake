@@ -51,7 +51,7 @@ import re
 import sys
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 REPO = Path(__file__).resolve().parents[3]
 SELF = Path(__file__).resolve()
@@ -224,7 +224,7 @@ _MIN_SENTENCE = 40  # a licensed sentence shorter than this is a label (CHOSEN, 
 
 def _registry_from_source(path: Path = SELF) -> dict[str, tuple]:
     """Parse CONCLUSION out of the FILE (never import it): the GRADIENT_CLAIM pattern."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = ast_cache.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign):
             targets = node.targets
@@ -331,7 +331,7 @@ def aggregate_findings(root: Path | None = None) -> list[str]:
         if "__pycache__" in path.parts or path.name == "conclusion_protocol.py":
             continue
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:
             continue
         native = refs.get(rust_facts._module_of(path, src), set())
@@ -357,7 +357,7 @@ def aggregate_findings(root: Path | None = None) -> list[str]:
 # The hook matches the fixture text below on instrument words; none of these sites is a gate rule:
 # distinct-from: instruments/integration_measure.py -- computes the integration reading (LZ76/gzip); this block measures nothing.
 # distinct-from: instruments/binding_instrument.py -- scores the binding campaign (`_t080_score`); no score is produced here.
-# distinct-from: instruments/staged_sleep_bout.py -- runs a sleep bout and reads a validate() score; nothing runs here.
+# distinct-from: engine/staged_sleep_bout.py -- runs a sleep bout and reads a validate() score; nothing runs here.
 # distinct-from: faculties/agency_monitor.py -- the agency channel status; this block only names the word in a fixture.
 # distinct-from: infra/brain_native_selfbuild.py -- a three-factor learner over gate outcomes; this block learns nothing.
 #: Printed beside the Rust verdict, after `rust_facts.BLIND_SPOTS`.
