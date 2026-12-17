@@ -300,7 +300,7 @@ def test_no_consumer_walks_a_table_in_dict_order():
             )
             name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", None)
             if name == "bundles":
-                found.add(str(path.relative_to(SRC)))
+                found.add(path.relative_to(SRC).as_posix())  # "/" on win32 too
     assert found <= set(ORDER_FREE_BUNDLE_WALKS), found - set(ORDER_FREE_BUNDLE_WALKS)
 
 
