@@ -1072,6 +1072,29 @@ def fresh_baseline(ledger_path):
     return None if out == "None" else float(out)
 
 
+class HRunnerRefused(RuntimeError):
+    pass
+
+
+def h_ledger_refusal(ledger):
+    """Amendment (h) point 10 + amendment (n): every runner of (h)'s setting or check half calls this first.
+    Refused (HRunnerRefused, nothing run, no row): a ledger holding a composite row (a composite's summed
+    baseline entry is never (h)'s m) or the flat_first marker (no baseline is read there). The setting half
+    has no runner yet; when it is built it calls this first too."""
+    from snn_data_lake.growth.growth_loop import LedgerError
+
+    try:
+        composite, flat = ledger.composite_groups(), ledger.flat_first()
+    except LedgerError as exc:  # torn composite / late marker: fail closed, by the runner's name
+        raise HRunnerRefused(f"H10_CORRUPT_LEDGER: {exc}") from exc
+    if composite:
+        raise HRunnerRefused(
+            "H10_COMPOSITE_LEDGER: an (h) runner refuses a ledger with a composite row"
+        )
+    if flat:
+        raise HRunnerRefused("H_FLAT_FIRST_LEDGER: an (h) runner refuses a flat_first ledger")
+
+
 def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     """One (seed, arm) SEQUENCE reading on its OWN ledger chain (never the primary family's home):
     TARGETED on (ii), then, if (ii) solved with positive spend s_B, TARGETED on (i) S0C1, whose budget at
@@ -1090,6 +1113,7 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     second `ArmLearner` on a learner whose first problem solved WITH grown units is refused at its
     construction; the carried reading stays blocked on the multi-problem port (amendment (h) line 5)."""
     first_id, second_id = SEQUENCE
+    h_ledger_refusal(make_ledger())  # (h) point 10 + (n): before any arm or row
     first_arm = make_arm(first_id, None)
     first = run_arm("TARGETED", first_arm, make_ledger(), **run)
     s_b = make_ledger().ledger(first_id).spend_units
@@ -1511,6 +1535,178 @@ def c16_campaign(out_path, *, problems=tuple(C16_PROBLEMS), seeds=C16_SEEDS):
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
     return c16_verdict(rows)
+
+
+# ---- C16g: the cap4d port control (G3 amendment (l), 2026-12-15; A+B, draft (l) L1-L5, L11, L12) ---------------
+# C16's row carried to a generated capacity family. Each of 8 served cap4d ids (worlds 0 and 1, the committed
+# table's exposed dev worlds) is paired with ONE fixture seed (id i on 9900 + i). The witness is recomputed on
+# that seed's own canonical learner (stack OFF) against every other served id of its world, checked AS BUILT
+# (planted outputs), then installed as built (GrownUnits, window 12) with its outputs ZEROED and learned.
+# PASS = WITNESS solves on 8 of 8 and every red (MASKED, INCAPABLE, NONE) is unsolved on 8 of 8, each INCAPABLE
+# certified CAPACITY. Acceptance is not solvability; for gen ids the splits reuse the 4 taught texts (no
+# generalisation is read).
+C16G_FAMILY = "cap4d"
+C16G_WORLDS = (0, 1)
+C16G_N = 8
+C16G_CELLS = ("WITNESS", "MASKED", "INCAPABLE", "NONE")
+C16G_REDS = ("MASKED", "INCAPABLE", "NONE")
+
+
+def c16g_pairs():
+    """((id, seed), ...): the pinned sample, a string-keyed draw of C16G_N served ids from C16G_WORLDS."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    table = pg.cap_table()[C16G_FAMILY]
+    ids = sorted(
+        f"gen.{C16G_FAMILY}.{pg.VERSION}.w{w}.i{10 * p}"
+        for w in C16G_WORLDS
+        for p, quad in enumerate(table[w])
+        if quad is not None and 10 * p <= pg.MAX_INDEX  # an id must parse (index at most 999)
+    )
+    picked = random.Random(f"g3.c16g.{C16G_FAMILY}.v1").sample(ids, C16G_N)
+    return tuple((pid, C16_SEEDS[i]) for i, pid in enumerate(picked))
+
+
+def _c16g_check(pid, seed):
+    if (pid, seed) not in c16g_pairs():
+        raise PermissionError(f"C16g runs only its pinned pairs; ({pid}, {seed}) is not one")
+
+
+def _c16g_learner(seed):
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None  # Fold 2 as C16: the verdict binds to the stack-OFF configuration
+    return learner
+
+
+def c16g_units(pid, seed, cell):
+    """The planted segment of one C16g cell, or a str naming why the cell is REFUSED."""
+    from dataclasses import replace
+
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    _c16g_check(pid, seed)
+    if cell not in C16G_CELLS:
+        raise ValueError(f"unknown C16g cell {cell!r}")
+    quad = pg.cap_quad(pid)
+    world = pg.parse(pid)[1]
+    items = cf.quad_items(quad)
+    others = [
+        t
+        for q in pg.cap_table()[C16G_FAMILY][world]
+        if q is not None and tuple(q) != tuple(quad)
+        for t, _ in cf.quad_items(q)
+    ]
+    learner = _c16g_learner(seed)
+    units, report = cf.witness(learner, items, others)
+    if units is None:
+        return f"no witness: {report}"
+    if not units:  # L11: nothing to plant
+        return "the fixture learner already reads every item right"
+    if not cf.check_witness(learner, items, units, others):  # L12: as built, planted outputs
+        return "the witness fails its exact read on this seed"
+    # L2: every cell, NONE too, first refuses without a checked witness on its seed
+    if cell == "NONE":
+        return ()
+    zero = (0.0,) * len(units[0].out)
+    if cell == "INCAPABLE":  # L4: one of the id's own word buckets per unit, the witness's norm
+        planted = []
+        for i, unit in enumerate(units):
+            w = [0.0] * len(unit.w_in)
+            w[quad[i % len(quad)]] = sum(x * x for x in unit.w_in) ** 0.5
+            planted.append(replace(unit, w_in=tuple(w), out=zero))
+        return tuple(planted)
+    learned = tuple(
+        replace(u, out=zero) for u in units
+    )  # L2: outputs start at zero and are learned
+    return tuple(u.silenced() for u in learned) if cell == "MASKED" else learned
+
+
+def c16g_cell(pid, seed, cell, *, epochs=EPOCHS):
+    """One C16g cell: the bare stack-OFF learner reads the planted units through the port and is taught one
+    attempt of `epochs`. INCAPABLE's certificate is read BEFORE teaching; MASKED is measured (L3)."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    _c16g_check(pid, seed)
+    if cell not in C16G_CELLS:
+        raise ValueError(f"unknown C16g cell {cell!r}")
+    row = {"problem": pid, "seed": seed, "cell": cell, "epochs_asked": int(epochs)}
+    units = c16g_units(pid, seed, cell)
+    if isinstance(units, str):
+        return {**row, "state": "REFUSED", "why": units}
+    learner = _c16g_learner(seed)
+    arm = ArmLearner(learner, pg.problem(pid), seed)
+    arm._install(units)
+    # Fold 4: the installed segment IS the planted units (the checked witness, outputs zeroed), every field
+    from dataclasses import fields
+
+    if cell in ("WITNESS", "MASKED"):
+
+        def shape(us):
+            return [  # every GrownUnit field (lens A round 3), sequences as tuples
+                tuple(
+                    tuple(v) if isinstance(v, list | tuple) else v
+                    for v in (getattr(u, f.name) for f in fields(u))
+                )
+                for u in us
+            ]
+
+        installed = sorted(arm.segment, key=lambda u: u.unit_id)
+        planted = sorted(units, key=lambda u: u.unit_id)
+        if shape(installed) != shape(planted):
+            raise AssertionError(f"FOLD4: {pid} seed {seed} {cell} install moved a unit")
+        row["fold4"] = True
+    if cell == "NONE":
+        learner._g9_context = None  # the port None: the incumbent itself
+    else:
+        row["diagnosis"] = arm.diagnose()
+    solved = arm.attempt(epochs)
+    return {
+        **row,
+        "state": "SOLVED" if solved else "UNSOLVED",
+        "epochs": arm.attempts[-1]["epochs"],
+    }
+
+
+def c16g_verdict(rows):
+    """PASS iff WITNESS solves on every pinned pair, every red cell is UNSOLVED on every pair and every
+    INCAPABLE certificate read CAPACITY; REFUSED iff any WITNESS cell was refused; INCOMPLETE on a missing
+    cell; else RED. Every cell, never 7 of 8 (L1)."""
+    got = {(r["problem"], r["seed"], r["cell"]): r for r in rows}
+    pairs = c16g_pairs()
+    if any(
+        (p, s, c) not in got for p, s in pairs for c in C16G_CELLS if c in ("WITNESS", *C16G_REDS)
+    ):
+        return "INCOMPLETE"
+    if any(got[p, s, "WITNESS"]["state"] == "REFUSED" for p, s in pairs):
+        return "REFUSED"
+    ok = all(got[p, s, "WITNESS"]["state"] == "SOLVED" for p, s in pairs)
+    ok = ok and all(got[p, s, c]["state"] == "UNSOLVED" for p, s in pairs for c in C16G_REDS)
+    ok = ok and all(got[p, s, "INCAPABLE"].get("diagnosis") == "CAPACITY" for p, s in pairs)
+    return "PASS" if ok else "RED"
+
+
+def c16g_campaign(out_path, *, red_epochs):
+    """Every pinned (id, seed) x cell, one JSON row each appended to `out_path`; the reds are also taught to
+    `red_epochs` (Fold 3: the horizon a sitting can teach, owed from G10's N36.2 cost line, so no default).
+    Returns the verdict with the table digest, the red horizon and the stack-OFF binding it holds for."""
+    if type(red_epochs) is not int or red_epochs < EPOCHS:
+        raise ValueError(
+            f"red_epochs: an int horizon of at least EPOCHS ({EPOCHS}), got {red_epochs!r}"
+        )
+    rows = []
+    with open(out_path, "a", encoding="utf-8") as fh:
+        for (pid, seed), cell in itertools.product(c16g_pairs(), C16G_CELLS):
+            epochs = EPOCHS if cell == "WITNESS" else red_epochs
+            rows.append(c16g_cell(pid, seed, cell, epochs=epochs))
+            fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
+            fh.flush()
+    return {
+        "verdict": c16g_verdict(rows),
+        "table": tp.capacity_table_digest(),
+        "red_epochs": red_epochs,
+        "stack": "OFF",
+    }
 
 
 def harness_sha():

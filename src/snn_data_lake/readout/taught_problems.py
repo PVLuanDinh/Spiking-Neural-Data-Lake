@@ -33,6 +33,7 @@ no `tick`; it freezes plasticity, never state (context turns arrive through read
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import functools
 import json
 import random
 import statistics
@@ -182,6 +183,9 @@ SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
 BETA_UNSET = "BETA is unset until the dated pre-data amendment enters G3's value"
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
+#: (h) draft r3 sec 13 (G3 (h) 11): the dated record of the check on the Brain's posed path, before BETA is
+#: used there; a static red refuses a source that sets BETA while this is None
+POSED_PATH_CHECK = None
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
 
 
@@ -300,6 +304,100 @@ PROBLEMS = {
     "U": Problem("U", "u", delay_turns=1),
     "U_S": Problem("U_S", "us", delay_turns=1),
 }
+
+# ---- G3 amendment (l), 2026-12-15 (A+B): generated capacity ids posed for growth ------------------------------
+#: the generated families whose served ids may be posed for growth: a CLOSED list beside growth_loop's
+#: CANONICAL_PROBLEMS (unchanged); never "any Problem"
+GENERATED_GROWTH_FAMILIES = ("cap4d",)
+#: family -> {"table": sha256 of the committed capacity table, "record": the C16g record} -- written ONLY by the
+#: dated line that records the family's C16g PASS on every cell (amendment (l) 4, L1, L5); empty until then
+C16G_PASSED = {}
+
+
+@functools.cache
+def capacity_table_digest():
+    """sha256 of the committed capacity table's bytes, CRLF read as LF (a checkout's line endings move
+    nothing, as pg._blob_sha); once per process (amendment (l) L5: a regenerated table re-runs C16g)."""
+    import hashlib
+
+    data = (pg._PKG / pg.CAP_TABLE_PATH).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
+def growth_refusal(pid):
+    """None if `pid` may be posed for growth, else why not: a registered problem, or a generated id of an (l)
+    family that is served in the committed table, scoreable (CAP_IN_SET, G2's own line), and whose family's
+    C16g PASS names this table's digest. An id is a plain `str` (no subclass: its `__eq__`/`__hash__` would
+    answer the membership tests)."""
+    if type(pid) is not str:
+        return f"a problem id is a plain str, got {type(pid).__name__}"
+    if pid in PROBLEMS:
+        return None
+    if not pg.is_generated(pid):
+        return f"{pid!r} is neither registered nor generated"
+    try:
+        family = pg.parse(pid)[0]
+    except pg.Refused as exc:
+        return str(exc)
+    if family not in GENERATED_GROWTH_FAMILIES:
+        return f"{pid!r}: family {family} is not in GENERATED_GROWTH_FAMILIES {GENERATED_GROWTH_FAMILIES}"
+    try:
+        pg.cap_quad(pid)
+        pg.scoreable(pid)
+    except pg.Refused as exc:
+        return str(exc)
+    passed = C16G_PASSED.get(family)
+    if passed is None:
+        return f"{pid!r}: no C16g PASS is recorded for {family} (amendment (l) 4)"
+    if passed.get("table") != capacity_table_digest():
+        return (
+            f"{pid!r}: the C16g PASS names another capacity table (amendment (l) L5: re-run C16g)"
+        )
+    return None
+
+
+def growth_problem(pid):
+    """The Problem a growth or posed site reads for `pid`: the registered object, or an (l)-admitted generated
+    one. Raises KeyError naming the refusal otherwise (the sites' old `PROBLEMS[pid]`)."""
+    why = growth_refusal(pid)
+    if why is not None:
+        raise KeyError(why)
+    return PROBLEMS[pid] if pid in PROBLEMS else pg.problem(pid)
+
+
+def is_growth_problem(problem):
+    """A registered problem by IDENTITY, or a generated one admitted by id (amendment (l) L6: `pg.problem`
+    builds a new object per call, so a generated problem is compared by id, kind and every field, type-exact,
+    against a fresh `pg.problem(id)`: an edited field, an always-equal subclass or an instance-level method
+    override is refused; users of an admitted generated problem keep a fresh one, never the caller's)."""
+    if (
+        type(problem.id) is not str or type(problem.kind) is not str
+    ):  # plain ids only (lens A round 4)
+        return False
+    if PROBLEMS.get(problem.id) is problem:
+        return True
+    if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
+        return False
+    if (
+        type(problem) is not Problem
+        or problem.kind != "gen"
+        or growth_refusal(problem.id) is not None
+    ):
+        return False
+    return _same(
+        vars(problem), vars(pg.problem(problem.id))
+    )  # a doctored object is a custom factory
+
+
+def _same(a, b):
+    """Exact equality: same type at every level (no subclass, so no `__eq__` of the caller's)."""
+    if type(a) is not type(b):
+        return False
+    if type(a) is dict:
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if type(a) in (tuple, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
 
 
 def teaching_sequence(problem, seed, epochs):

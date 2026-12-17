@@ -1,0 +1,74 @@
+{
+ "cells": {
+  "c1d->ii.twin": {
+   "answers_moved": 0,
+   "deciding": false,
+   "drives_moved": 5,
+   "lines_max": 3,
+   "lines_median": 1.0,
+   "n_eps": 4,
+   "phi_seeds": 8,
+   "reach": 5,
+   "zero_births": 0
+  },
+  "c1d->ii.xor": {
+   "answers_moved": 0,
+   "deciding": true,
+   "drives_moved": 5,
+   "lines_max": 3,
+   "lines_median": 1.0,
+   "n_eps": 4,
+   "phi_seeds": 8,
+   "reach": 5,
+   "zero_births": 0
+  },
+  "ii.twin->c1d": {
+   "answers_moved": 1,
+   "deciding": false,
+   "drives_moved": 8,
+   "lines_max": 4,
+   "lines_median": 2.0,
+   "n_eps": 32,
+   "phi_seeds": 8,
+   "reach": 8,
+   "zero_births": 0
+  },
+  "ii.twin->ii.xor": {
+   "answers_moved": 0,
+   "deciding": true,
+   "drives_moved": 3,
+   "lines_max": 2,
+   "lines_median": 0.0,
+   "n_eps": 4,
+   "phi_seeds": 8,
+   "reach": 3,
+   "zero_births": 0
+  },
+  "ii.xor->c1d": {
+   "answers_moved": 1,
+   "deciding": true,
+   "drives_moved": 8,
+   "lines_max": 4,
+   "lines_median": 2.0,
+   "n_eps": 32,
+   "phi_seeds": 8,
+   "reach": 8,
+   "zero_births": 0
+  },
+  "ii.xor->ii.twin": {
+   "answers_moved": 0,
+   "deciding": false,
+   "drives_moved": 4,
+   "lines_max": 2,
+   "lines_median": 0.5,
+   "n_eps": 4,
+   "phi_seeds": 8,
+   "reach": 4,
+   "zero_births": 0
+  }
+ },
+ "faulted": [],
+ "label": "REACH-V1: on fixed planted births, columns swapped at read time, no labels. Feature or drive movement vs the zero arm. Not carry benefit or harm, not retention (P is not re-read), not end-to-end (nothing is re-grown with zero columns).",
+ "outcome": "v1 reach not rare by the pre-registered bar",
+ "split": []
+}

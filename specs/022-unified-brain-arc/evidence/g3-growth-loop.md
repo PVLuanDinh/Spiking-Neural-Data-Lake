@@ -1612,6 +1612,23 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     (g3-composite-budget-DESIGN-1215.md sec 5.7 and 7). Any runner of this amendment's setting half or check half
     must refuse a ledger that holds a composite row (`Ledger.composite_groups()` non-empty). A composite's summed
     baseline entry is never this amendment's m. The condition is not built, because (h)'s read has no runner yet.
+11. **Dated line 2026-12-15 (G3, pre-data; A+B lens review pending): point 10 BUILT for the check half.**
+    `growth_campaign.h_ledger_refusal(ledger)` refuses (HRunnerRefused, before any arm or row) a ledger with a
+    composite row (H10_COMPOSITE_LEDGER) or amendment (n)'s flat_first marker (H_FLAT_FIRST_LEDGER);
+    `sequence_outcome` (the check-half runner, draft r3 sec 6/13) calls it first. The setting half has no runner
+    yet; when built it calls the same check. Status of the other runner pieces: `held=` is wired in the check
+    runner (7e668ab7c, run_held_arm C1, by construction); the carried check stays BLOCKED on the arm path's
+    one-problem port (point 5: a second ArmLearner on a learner whose first problem grew units is refused). The
+    posed-path check (draft r3 sec 13) is NOT built as a code guard: every posed red that plants BETA = 4
+    (`planted`) would meet it; proposed instead, the record that enters BETA must name that check's result first
+    (procedural, for A+B). Reds tests/test_g3_h_runner.py (4).
+    Lens folds (A CONFIRM WITH CHANGES / B MATCHES WITH GAPS): this narrows point 9's open item: since 7e668ab7c (an
+    ancestor of 5f6dd2888) the sequence runner passes `held=` by construction when the second arm carries the
+    learner; solo `run_arm` holds nothing by design. Point 8 is closed for wiring only; the carried check stays
+    BLOCKED by point 5. A torn or mis-marked ledger refuses as H10_CORRUPT_LEDGER. The posed-path check now has a
+    STATIC guard that planted reds cannot meet: `taught_problems.POSED_PATH_CHECK = None` (the dated record of the
+    sec 13 check) and a red that parses taught_problems.py and fails if its source sets BETA to anything but None
+    while POSED_PATH_CHECK is None there (monkeypatching never changes the source).
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
@@ -1791,3 +1808,41 @@ inert under eligibility r1.
 - **Unchanged.** The red, the 10-episode window, the "leaves zero" bar and the fallback value stay as signed.
 - **Supersedes** one sentence in the previous dated line: "On a plain actor it reads as a real (d2) RED, never as
   'targets silent'". That sentence was written before the posed path ruled.
+
+## Amendment (l), 2026-12-15 (dated, PRE-DATA): generated cap4d problems may be posed for growth (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, two rounds, 2026-12-15). Text: `g3-generated-growth-AMENDMENTS-DRAFT-
+1215.md` sections (l), (l) r1 L1-L8 and r2 L9-L12, entered here by reference at this commit (the file's (l) parts
+are frozen from it). It CHANGES the CANONICAL_PROBLEMS pin's "never ... generated" for one scope: a second
+closed list `GENERATED_GROWTH_FAMILIES = ("cap4d",)`, admitted by id (served in the committed table, scoreable
+with `CAP_IN_SET` True by G2's own dated line, family's C16g PASSED on every cell, stack OFF, recorded by the
+table digest). CANONICAL_PROBLEMS, its identity check, the item-set check and `seed_block` are unchanged. One
+resolver `admitted_problem` at every registered-id site. Acceptance is not solvability; for gen ids the solved
+predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_IN_SET line, the C16g run.
+
+## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
+
+Confirmed by lenses A and B (two rounds, 2026-12-15). Text: the same file's (n), (n) r1 N1-N5 and r2 N6-N9, entered
+by reference at this commit. **(n) loosens (h) point 1, and sets aside (h) point 9's "no part-, run- or dated
+value" and "pre-opening is never counted", within its scope only.** Scope: a ledger whose `budget_rule`
+`flat_first_gen_v1` marker precedes every non-standing problem row and pose row, written only by the G10 engine
+path on a throwaway home. There, every (l)-admitted problem's budget is `first` (52); beta never enters. Walls,
+each a red: marker writer guard; unmarked ledger still BETA_UNSET; composite and accept_values refuse on a marked
+ledger; baseline and `_positive_solve_exists` never read there; readiness agrees. A marked ledger is never a G3
+read of any kind and is labelled "flat budget (n), not beta". (h)'s runners refusing the marker is owed with (h)
+point 10. BETA stays None.
+
+## Amendment (m), 2026-12-15 (dated, PRE-DATA): a scorer-fed attempt epoch in a sealed G10 sitting (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, four rounds 2026-12-15; B rejected r0 and r1, r2 was confirmed with
+changes, r3 and r4 confirmed with changes, nothing blocking). Text: `g3-generated-growth-AMENDMENTS-DRAFT-1215.md`
+"(m) r2" as amended by "(m) r3" and "(m) r4", entered by reference at this commit (r0 and r1 are superseded).
+It CHANGES the adapter's pre-frozen schedule rule for one scope: schedule kind `scorer_v1`, only inside
+`engine_generation.examinee_session`, only for an (l)-admitted id never bound on the home, on an (n)-marked ledger.
+In short: the scorer owns item order and labels (labels from the wire only); one attempt = one scorer teach epoch;
+diagnosis OFF; a served solve folds to SOLVED_SERVED and a scorer close to CLOSED_SERVED, never SOLVED or
+UNSOLVED; no trial and no retention guard inside a sitting (retention stays judged in TRAIN on the carried home);
+every served turn is charged by the worker and taught; the pre-frozen path stays byte-identical. G10 values it
+moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
+the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
+retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.

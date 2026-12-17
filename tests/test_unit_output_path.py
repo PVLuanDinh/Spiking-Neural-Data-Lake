@@ -109,9 +109,13 @@ def test_r_y_from_licence(kind, source):
 
 # ---- 6. R-COLUMN-ONE-SOURCE / 15. R-PROJECTIONS-TEST-ONLY ----------------------------------------
 def test_r_projections_test_only():
-    from snn_data_lake.growth.growth_loop import PROJECTIONS_TEST_ONLY
+    """RE-DATED 2026-12-15 (F5 lift, A+B route c; re-dated, not deleted): 11.7's test-only clause is
+    retired; non-zero columns are drawn by join_law_ordinal.v1 and recomputed at bind
+    (tests/test_g3_f5_feed_law.py), and the live home refuses them at bind and boot."""
+    from snn_data_lake.growth import growth_loop
 
-    assert PROJECTIONS_TEST_ONLY is True
+    assert growth_loop.FEED_COLUMNS_LIVE_REFUSED is True
+    assert not hasattr(growth_loop, "PROJECTIONS_TEST_ONLY")
 
 
 # ---- 7/14. R-COLUMN-BIRTH-ROW / R-COLUMN-OLD-BUILD -----------------------------------------------

@@ -1498,3 +1498,6 @@ Reds: tests/test_posed_trial_grower.py (`test_ticket_rule_d_holds_one_exact_tick
 (`test_an_adapter_that_holds_no_ticket_and_ignores_it_is_still_caught`). The crash case is covered by
 `test_a_crash_between_the_close_and_the_row_is_recovered_at_the_next_pose` only for the committed case;
 the held-ticket crash before any close rests on `_finish_trials` (arm-path reds) and `known_unit`.
+
+
+DATED 2026-12-15 (A+B joint, G3 thread): "first Brain use" of the multi-problem port in this document means its first use on a live home (Luan's yes; the live home refuses the port). Port Brains on test, scratch and instrument homes are not it. Items owed before the first Brain use stay owed; G10 served sittings that admit on a port Brain without them run on discarded exam copies only, and the G10 write-up says so.
