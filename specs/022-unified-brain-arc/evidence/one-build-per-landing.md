@@ -24,6 +24,17 @@ LANDING". This file holds the why and how it is checked.
   ("Push every finished work so far in to main").
 
 ## How it is checked
-Review enforced for now: the reviewer of a landing names the stack depth in the review. A mechanical check (count the
-pull requests between `main` and the head before the battery is queued) belongs in the PC runner's enqueue step and is
-owed to its owner; until it exists this rule has no gate and says so.
+Review enforced until the gate exists, and the rule says so (P8; reviewer A, 2026-12-17: CONFIRM WITH CHANGES).
+
+- **Owed gate:** the PC selected-battery runner's enqueue step counts the unlanded builds between `main` and the head
+  and refuses a depth above 2 unless the enqueue names an owner order. Owner: the PC battery runner thread ("Track
+  battery-owed list"). Due: 2026-12-31.
+- **Its planned red:** a planted head with three stacked builds is refused before it is queued, and the same head with
+  a named owner order is accepted.
+- **Until then:** every landing record states its stack depth, and the landing's reviewer checks it.
+- **A combined landing's record** quotes the owner's order word for word with its time, and reports its reds per
+  build, not as one total.
+
+## The held batch
+The held engine landing batch (PR 89, about 25 builds) was composed before this rule. It lands only when the owner
+names its push to `main` (the owner's practice all week), or after it is split into stacks of two or fewer.

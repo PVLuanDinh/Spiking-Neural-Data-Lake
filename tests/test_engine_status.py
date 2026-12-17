@@ -1,8 +1,8 @@
 """docs/ENGINE_STATUS.json agrees with tasks.md.
 
 Added 2026-12-17 (Luan: "Close all the gaps"). One machine-readable row per plan row G0-G11. Its
-'done' must equal the task checkboxes in tasks.md, so the status file cannot claim a row the plan
-has not closed. Each failure says how to fix it."""
+'tasks_checked' must equal the task checkboxes in tasks.md, so the status file cannot claim a row
+the plan has not closed. Each failure says how to fix it."""
 
 import json
 import re
@@ -25,10 +25,13 @@ def status_problems(status, tasks_text, exists):
                 out.append(f"{r['row']}: task {t} has no checkbox in tasks.md: fix the task id")
             elif boxes[t][1] != r["row"]:
                 out.append(f"{r['row']}: tasks.md files {t} under {boxes[t][1]}: move the task id")
-        done = all(boxes.get(t, (False,))[0] for t in r["tasks"])
-        if r["done"] != done:
-            out.append(f"{r['row']}: done={r['done']} but tasks.md says {done}: set done to {done}")
-        if not r["done"] and not r["blocker"]:
+        checked = all(boxes.get(t, (False,))[0] for t in r["tasks"])
+        if r["tasks_checked"] != checked:
+            out.append(
+                f"{r['row']}: tasks_checked={r['tasks_checked']} but tasks.md says {checked}: "
+                f"set tasks_checked to {checked}"
+            )
+        if not r["tasks_checked"] and not r["blocker"]:
             out.append(f"{r['row']}: an open row needs a blocker: say what it waits on")
         if not r["evidence"]:
             out.append(f"{r['row']}: no evidence: name at least one evidence file")
@@ -45,13 +48,17 @@ def test_status_matches_tasks():
 
 def test_status_red_wrong_done_missing_blocker_bad_path():
     tasks = "- [x] T1 [G0] a\n- [ ] T2 [G1] b\n"
-    rows = [{"row": "G0", "tasks": ["T1"], "done": False, "blocker": "x", "evidence": ["e"]}]
-    rows.append({"row": "G1", "tasks": ["T2"], "done": False, "blocker": "", "evidence": ["gone"]})
-    rest = {"tasks": [], "done": True, "blocker": "", "evidence": ["e"]}
+    rows = [
+        {"row": "G0", "tasks": ["T1"], "tasks_checked": False, "blocker": "x", "evidence": ["e"]}
+    ]
+    rows.append(
+        {"row": "G1", "tasks": ["T2"], "tasks_checked": False, "blocker": "", "evidence": ["gone"]}
+    )
+    rest = {"tasks": [], "tasks_checked": True, "blocker": "", "evidence": ["e"]}
     rows += [{"row": f"G{i}", **rest} for i in range(2, 12)]
     got = status_problems({"rows": rows}, tasks, lambda p: p == "e")
     assert got == [
-        "G0: done=False but tasks.md says True: set done to True",
+        "G0: tasks_checked=False but tasks.md says True: set tasks_checked to True",
         "G1: an open row needs a blocker: say what it waits on",
         "G1: evidence gone does not exist: fix the path",
     ]

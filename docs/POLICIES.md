@@ -1311,9 +1311,14 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   **AMENDED 2026-12-17, owner: ONE BUILD PER LANDING** (Luan: "Close all the gaps", 2026-12-17, on the workflow
   research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
   two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
-  combined landing of more builds runs only when the owner orders it by name. Why: small batches fail small. The held
-  batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute. Review
-  enforced for now (the reviewer of a landing checks the stack depth): `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
+  D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
+  The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
+  composed before this rule, PR 89 is an owner-ordered combined landing: it lands when the owner names its push, or
+  split into stacks of two or fewer. Every landing
+  record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
+  build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is

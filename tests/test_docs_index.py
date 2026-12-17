@@ -1,7 +1,9 @@
 """docs/INDEX.md names every file in docs/ and nothing that is not there.
 
 Added 2026-12-17 (Luan: "Close all the gaps"). A fresh agent finds the docs through this map, so a
-stale map hides files. Each failure says how to fix it."""
+stale map hides files. Each failure says how to fix it. It lists docs/ (os.scandir), which the
+docs-only battery's runtime map records (its os.listdir/os.scandir audit events), so a docs-only
+push that adds a file still selects this test."""
 
 import re
 from pathlib import Path
