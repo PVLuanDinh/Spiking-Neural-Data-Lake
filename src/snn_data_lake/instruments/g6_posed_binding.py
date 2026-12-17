@@ -384,9 +384,7 @@ def _planted_registry(lake):
 
     ledger = Ledger(lake, BudgetValues(52, None))
     labels = tuple(_IXN_INTENTS)
-    admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
-    )
+    admission = make_admission(**g._SITE, seed=9000)  # g6_mask_binding's planted site
     factories = {}
     for pid, ids in (("ii.xor", (0, 1)), ("ii.twin", (2, 3))):
         units = tuple(GrownUnit(i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in ids)
@@ -430,12 +428,12 @@ def main():
     """Self-check on the planted registry: (1) a registry with no old problem is REFUSED; (2) the
     domain is the problem's own units only; (3) the refit teaches a STAGED copy and the live actors'
     state is unchanged, with a planted red (teaching a live actor) showing that comparison can fail."""
-    import os
-    import tempfile
     from pathlib import Path
 
-    with tempfile.TemporaryDirectory() as d:
-        os.environ.setdefault("NORD_HOME", str(Path(d) / "home"))
+    from snn_data_lake.substrate.home import require_isolated_home, throwaway_home
+
+    with throwaway_home() as d:
+        require_isolated_home()
         actors, births = _planted_registry(Path(d) / "lake.bin")
         try:
             posed_bound({"ii.xor": actors["ii.xor"]}, "ii.xor", births)
