@@ -1,0 +1,14 @@
+seeds finished 66, in-order prefix 66
+look 1/4 n 33 boundary 5.076 | d_rm mean +0.0311 t(d+0.10) 2.720 naive LB -0.0671 | d_const mean +1.7440 t(d+0.10) 11.479 naive LB +1.4168 -> continue
+look 2/4 n 66 boundary 3.054 | d_rm mean +0.0483 t(d+0.10) 4.514 naive LB -0.0173 | d_const mean +1.8156 t(d+0.10) 16.999 naive LB +1.5905 -> PASS
+-- report only (in-order prefix) --
+method - its rate-matched: mean -0.0443 sd 0.2798 (n 66)
+method - 1.0: mean +1.5148 sd 0.9131 (n 66)
+twin - method: mean +0.3008 sd 0.2626 (n 66)
+twin - rate-matched, 2,400 prefix: mean +0.0295 sd 0.2286 (n 66)
+method - its rate-matched, 2,400 prefix: mean -0.0505 sd 0.2270 (n 66)
+arm broken: mean rate 0.1948, gain-1 mean drive 0.7236
+arm ratematched: mean rate 0.1946, gain-1 mean drive 0.7236
+arm adapt: mean rate 0.1632, gain-1 mean drive 0.7234
+arm ratematched_adapt: mean rate 0.1629, gain-1 mean drive 0.7235
+arm const: mean rate 0.1785, gain-1 mean drive 0.7245

@@ -1,0 +1,12 @@
+family (A reads, 8 seeds): sigma min-max | max upper bound | min pairs
+witness-k32w1g8(red-super)   1.058-1.069 | 1.080 | 423
+climb                        0.563-0.667 | 0.801 | 148
+hub                          0.271-0.662 | 0.833 | 118
+random                       0.155-0.602 | 0.735 | 83
+smallworld                   0.330-0.558 | 0.661 | 109
+sign-aligned                 0.305-0.466 | 0.606 | 120
+ladder                       0.098-0.437 | 0.592 | 88
+modular                      0.198-0.424 | 0.525 | 95
+self-loop(red-sub)           0.090-0.168 | 0.246 | 84
+kick set B re-reads: 8 max sigma 0.536 masks ['climb(best)']
+hashes {'recurrent_pool': '7ab6619ba555', 'probe_basis': 'd559a0a25f22', 'd2_sweep': '245dab3010e8'}

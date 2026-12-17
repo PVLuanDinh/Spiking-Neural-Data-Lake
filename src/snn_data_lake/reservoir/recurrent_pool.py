@@ -1235,6 +1235,15 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
+    def _set_thr(self, ext_q, charge_q):
+        """The one point a threshold rule acts on, before each tick: `ext_q` this tick's external
+        drive, `charge_q` the recurrent charge in flight (quanta). The live pool has no threshold
+        rule (constant host); reservoir/d3_per_tick.py's off-live-path subclasses override this
+        (D3's two rules, P8 records)."""
+
+    def _thr_rule_on(self):
+        return False
+
     def _masked(self, u):
         """`u` as float64 with the external drive of every unit that left set to 0 (percept_fed's
         feed included); every step, the twins' too, passes its drive through here."""
@@ -1246,7 +1255,10 @@ class KernelLsmPool(LsmPool):
 
     def step(self, u):
         u = self._masked(u)
-        fired = self._kt.tick(self._quantize_drive(self.g * u))
+        ext_q = self._quantize_drive(self.g * u)
+        if self._thr_rule_on():  # acc is read before the tick: _propagate zeroes it
+            self._set_thr(ext_q, self.acc)
+        fired = self._kt.tick(ext_q)
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
         self._s = s
@@ -2400,9 +2412,14 @@ class _FloatTwin(KernelLsmPool):
         width = terms.shape[1]
         order = _unseeded_permutation(width) if self.ORDER == "unseeded" else np.arange(width)
         delivered = np.cumsum(terms[:, order], axis=1, dtype=np.float32)[:, -1]
-        injected = self._quantize_drive(self.g * u) / float(2**self.frac_bits) + delivered
+        ext_q = self._quantize_drive(self.g * u)
+        injected = ext_q / float(2**self.frac_bits) + delivered
+        thr = self.THR
+        if self._thr_rule_on():  # D3: the host's rule on the twin's integer drive
+            self._set_thr(ext_q, np.rint(delivered * 2**self.frac_bits).astype(np.int64))
+            thr = self._kt.state.arrays["thr"]
         v = (self.v * self.lam + injected).astype(np.float32)  # the host's dtype path
-        fired = v >= self.THR
+        fired = v >= thr
         self.v = np.where(fired, np.float32(self.V_RESET), v)
         self._s = fired
         self._kt.tick_index += 1
