@@ -847,3 +847,19 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
      - So `9fb506c17fb5` is accepted as a fifth main blob, **only if what lands is exactly that blob**. If it lands, the branch pin moves to it by a dated line with the merge commit, and the identity test must pass on that merge before any read. Any other blob VOIDs as before.
   5. **Board (PC keeper, read-only, 2026-12-17 23:41Z).** SEEDS.md lines 89 (8004-8007) and 90 (8100-8129) stand unchanged. No later line (184 now) amends, spends, moves or re-claims them, and no repo file uses them as seeds. The keeper's disclosure: line 331's "exposed, development only" for 8000-8007 is a label, and runs made off the repo cannot be seen, so a dev use of 8004-8007 elsewhere cannot be excluded. 8100-8129 shows no sign of use. Stage A's 8004-8007 are dev seeds, uncounted (section 4), so this moves no claim.
 - **Still owed before freeze:** the selected battery on the PC at this branch's head (item 3); then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (deadline 2026-12-31). A and B's ACK of these folds is recorded by the coordinator relay of 2026-12-17 23:40Z, on the condition that items 1-3 are done. They are done at `745062a51`.
+
+- **Fold 19, the stage-A runner (2026-12-17, PRE-DATA; needs A+B review before the freeze).** O-3 and Folds 9/11/12/15 require a runner, and none existed. It is built in `aii_stage_a.py` at `1cb239004` (git-blob **`fb7bc8f7e4c6`**; the diff against `6dab821b6754` adds the code below and changes no existing line). Run with `python -m snn_data_lake.instruments.aii_stage_a read OUT.jsonl`; bare invocation stays the self-check. `read_stage_a`, in order:
+  1. Refuses an existing OUT, because stage A is read once. Refuses any seed set other than 8000-8007.
+  2. `assert_pins(REGISTERED_PINS)`, with the full sha256 of Fold 19's branch pins `b142de508231`, `947b8ef99112` and `5422d455fec6`.
+  3. Fetches origin/main and hashes the three pinned files there. It VOIDs unless each is in `MAIN_BLOBS`, which holds Folds 15/17/19's accepted blobs: the stack files `e9b2b5929747` / `1e07811ca1df`, and interaction_learning `f75fd677ca89`, `2ed213cb1310`, `36fa5ef447da`, `5422d455fec6` and `9fb506c17fb5`. The one exception is a main that equals the branch pins (Fold 15's own-landing exception).
+  4. Runs `selfcheck()`, so RA-2 and the fixture reds fire before any brain run.
+  5. Per seed:
+     - the full run (capture, tail, RA-1, zero rows);
+     - the seven other subsets for V(S) = 1 - R_single(S), with the empty set as the three-off stack (Fold 13) and the full set as the incumbent's own stack (RA-4);
+     - the bare learner, descriptively (`v_bare`);
+     - RA-3, the uninstrumented `plain_run`, whose final weights must equal the instrumented full run's.
+     A subset whose raw sum is <= 0 makes V undefined. The runner then REFUSES to the integrator: it adds no rule and picks nothing.
+  6. Writes one JSON line per seed, then `{"selection": ...}`: `VOID (RA-3)` if RA-3 failed on any seed, otherwise `select()` unchanged. It prints only the selection.
+  - Reds (`tests/test_aii_stage_a.py`): the main VOID rule (accepted blobs, the fifth blob, the own landing, a moved stack file VOIDs); the registered pins hold on this tree; the read refuses a second read and other seeds; and a synthetic runner (no brain) wires V, Shapley and the selection inputs through to K-EI.
+  - Disclosed smoke: exposed dev seed 8000, 60 epochs, `seed_summary` and `plain_run`. Printed: the row's key names, and RA-3 True. No share, V, pick or coordinate was printed. Seeds 8001-8007 and 8100-8129 are untouched.
+  - **The confirmatory runner (stage B) is still not built.** It depends on stage A's pick (one r2 patch), and Folds 9/11/12 already list what it must assert: file pins plus the r2 patch hash, and the main VOID fetch. It is built after stage A's selection, under its own review, before any confirmatory seed.
