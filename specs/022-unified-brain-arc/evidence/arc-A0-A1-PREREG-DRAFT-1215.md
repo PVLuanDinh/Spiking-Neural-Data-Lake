@@ -139,3 +139,10 @@ result key `"start": "zero"`, which R3 records. `carry=True` (the CARRIED arm) a
 NOT read under this draft: A0/A1 stay stateless here. A0/A1 become committed, with CLEAN/CARRIED/SHAM arms and gates
 G-a/G-e, only by a later dated amendment with both lens reads, per section 9 and re-cut section 18. New result keys
 (`held`, `unbound`, `kept`, `demo_cells`, per-record `loo`) are recorded, not scored.
+
+## 11. Dated note 2026-12-17 ~16:05Z: grid branch merged main
+
+Grid branch head is now c8697d1d (main merged); `readout/grid_answer.py` blob is unchanged (06547927), so the
+section 10 pin stands; R3 records the head it runs from. Main's reservoir record schema is now `d14.reservoir.v3`,
+and a held reader's binding includes it: readers kept under a v2 binding read as unbound (none exist outside tests).
+Not read here (A0/A1 read `carry=False` only); it matters for the later committed amendment.
