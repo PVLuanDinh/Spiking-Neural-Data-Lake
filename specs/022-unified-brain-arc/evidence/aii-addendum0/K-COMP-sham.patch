@@ -1,0 +1,12 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index c5d6125e..9e088aa1 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -317,6 +317,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+     # -- POST: base sandwich, then E/I trim, then Benna-Fusi consolidation --------------------------
+     def stabilize(self, neuron_id, weights, activity):
+         i = int(neuron_id)
++        # identity sham: K-COMP's code shape with the ORIGINAL order (A_ii repair Addendum 0)
+         w = super().stabilize(i, weights, activity)  # base: bounded + rate-homeostatic
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._ei is not None:

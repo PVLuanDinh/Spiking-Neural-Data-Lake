@@ -236,6 +236,12 @@ class HomeostaticPlasticityStack:
         """POST: run the stabilizers (homeostatic scaling, then intrinsic plasticity) in fixed order on
         the just-updated synapses of `neuron_id`. `activity` is the per-synapse drive (PSP, >=0); the
         membrane drive y = sum(weights*activity) is the readout. Returns the stabilized weights."""
+        return self._post_ctx(neuron_id, weights, activity)["weights"]
+
+    def _post_ctx(self, neuron_id, weights, activity):
+        """The POST stabilizers as one call returning their whole ctx (drive, rate): stabilize() returns its
+        weights; a subclass composing on top reads drive/rate from here instead of re-running the stabilizers
+        (A_ii repair fold 6, O-16). Same adapters, same order, so stabilize() is unchanged."""
         ctx = {
             "neuron_id": int(neuron_id),
             "weights": list(weights),
@@ -246,7 +252,7 @@ class HomeostaticPlasticityStack:
         }
         for a in self._post:
             ctx = a.stabilize(ctx)
-        return ctx["weights"]
+        return ctx
 
     # -- full sandwich, for the self-check: threads a real R-STDP update between PRE and POST --------
     def learning_step(self, neuron_id, weights, activity, rstdp_update):

@@ -159,6 +159,27 @@ def _fut_counts(looks, p1, conf):
     return [max([x for x in range(n + 1) if cp_upper(x, n, conf) < p1], default=-1) for n in looks]
 
 
+def mde_at(n, p0, alpha, power=0.8):
+    """The minimum detectable rate of a fixed n-seed one-sided exact binomial test of p0 at `alpha` with `power`
+    (bisection on p; 1.0 when no count is significant at n)."""
+    c = next((c for c in range(n + 2) if tail_ge(n, p0, c) <= alpha), n + 1)
+    if c > n:
+        return 1.0
+    lo, hi = p0, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if tail_ge(n, mid, c) >= power else (mid, hi)
+    return hi
+
+
+def _p1_amendment_fut(looks, fut, p0, p1, alpha, power):
+    """P1 amendment item 2 (docs/POLICIES.md): a futility stop is allowed only at a look whose pre-registered mde
+    (at the design alpha) is at or below the claimed effect p1; before such a look the campaign continues.
+    An interim look that fails it gets count -1 (never stops). Returns (fut, per-look mde)."""
+    mde = [mde_at(n, p0, alpha, power) for n in looks]
+    return [f if m <= p1 else -1 for f, m in zip(fut, mde, strict=True)], mde
+
+
 def _rd_counts(looks, p0, p1, per_look):
     rd4 = [min(t for t in range(n + 2) if tail_ge(n, p0, t) <= per_look) for n in looks]
     rd5 = [max(lo for lo in range(n + 1) if 1 - tail_ge(n, p1, lo) <= per_look) for n in looks]
@@ -189,11 +210,13 @@ def _fixed_sample(p0, p1, alpha, power, n_max=400):
     )
 
 
-def _design(looks, alpha, p0, p1, conf, void_err):
+def _design(looks, alpha, p0, p1, conf, void_err, power=0.8):
     cap = looks[-1]
     spend = [spend_at(n / cap, alpha) for n in looks]
     eff = _eff_counts(looks, spend, p0)
-    fut = _fut_counts(looks, p1, conf)
+    fut_raw = _fut_counts(looks, p1, conf)
+    # the cap is filtered too: an underpowered cap must read INCONCLUSIVE, never "NOT MET, powered"
+    fut, mde = _p1_amendment_fut(looks, fut_raw, p0, p1, alpha, power)
     rd4, rd5 = _rd_counts(looks, p0, p1, void_err / len(looks))
     d = {
         "alpha": alpha,
@@ -206,6 +229,10 @@ def _design(looks, alpha, p0, p1, conf, void_err):
         "eff": eff,
         "fut": fut[:-1],
         "fut_cap": fut[-1],
+        "fut_uncapped": fut_raw[
+            :-1
+        ],  # the exact-bound counts before the P1 item-2 filter (disclosed)
+        "mde": mde,
         "rd4": rd4,
         "rd5": rd5,
         "void_err": void_err,
@@ -238,7 +265,7 @@ def derive(
     if looks is None:
         for cap in range(n, cap_max or 3 * n):
             lk = [math.ceil(cap / 3), round(2 * cap / 3), cap]
-            d = _design(lk, alpha, p0, p1, conf, void_err)
+            d = _design(lk, alpha, p0, p1, conf, void_err, power)
             if (
                 joint(d, p1, p0, p1)["met"] >= power
             ):  # VOID counted, worst case the measured counts allow
@@ -252,7 +279,7 @@ def derive(
             raise ValueError(
                 f"looks must be strictly increasing positive counts, got {list(looks)}"
             )
-        d = _design(list(looks), alpha, p0, p1, conf, void_err)
+        d = _design(list(looks), alpha, p0, p1, conf, void_err, power)
     d.update(
         power=power,
         n_fixed=n,
@@ -354,8 +381,12 @@ def report(d, reps=REPS, seed=SEED):
     print(
         "futility upper bounds "
         + ", ".join(
-            f"{cp_upper(x, n, d['conf']):.3f}" for x, n in zip(d["fut"], d["looks"], strict=False)
+            (f"{cp_upper(x, n, d['conf']):.3f}" if x >= 0 else "none (P1 item 2)")
+            for x, n in zip(d["fut"], d["looks"], strict=False)
         )
+    )
+    print(
+        f"per-look mde at alpha {d['alpha']:.4f}: {f(d['mde'])}  (interim futility only where mde <= p1)"
     )
     print(
         f"power at cap: futility ignored {d['power_cap_ignored']:.4f}, obeyed {d['power_cap_obeyed']:.4f}"
@@ -382,7 +413,7 @@ def report(d, reps=REPS, seed=SEED):
     for lab, pc in (("p0", p0), ("0.35", 0.35), ("p1", p1), ("0.6", 0.6), ("0.9", 0.9)):
         j = joint(d, pc, p0, p1)
         print(
-            f"  cand {lab:>4}: P(MET) {j['met']:.4f}  P(VOID) {j['void']:.4f}  INCONCLUSIVE {j['inconclusive']:.4f}"
+            f"  cand {lab:>4}: P(MET) {j['met']:.4f}  P(VOID) {j['void']:.4f}  INCONCLUSIVE {j['inconclusive']:.4f}  E[n] {j['en']:.1f}"
         )
     print("drift row (original's true rate drifted to q, candidate = original, bare 1; guard on):")
     for lab, q in (("p0", p0), ("0.25", 0.25), ("0.30", 0.30), ("0.35", 0.35)):

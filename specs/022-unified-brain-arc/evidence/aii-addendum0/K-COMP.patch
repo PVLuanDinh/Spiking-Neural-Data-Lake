@@ -1,0 +1,23 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index c5d6125e..1ee009ac 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -317,12 +317,15 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+     # -- POST: base sandwich, then E/I trim, then Benna-Fusi consolidation --------------------------
+     def stabilize(self, neuron_id, weights, activity):
+         i = int(neuron_id)
+-        w = super().stabilize(i, weights, activity)  # base: bounded + rate-homeostatic
++        # K-COMP (A_ii repair Addendum 0): Benna-Fusi consolidates the deposited row FIRST, then the base
++        # sandwich, then E/I. No stage's math is changed; only the order.
++        w = list(weights)
++        if self._cons is not None:
++            w = self._cons.consolidate(i, w)  # deep-anchored effective weights
++        w = super().stabilize(i, w, activity)  # base: bounded + rate-homeostatic
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._ei is not None:
+             w, _ = self._ei.apply(i, w, drive)
+-        if self._cons is not None:
+-            w = self._cons.consolidate(i, w)  # deep-anchored effective weights
+         if self._meta is not None:
+             self._meta.observe(i, drive)  # slide theta for the NEXT pre_gain
+         return w
