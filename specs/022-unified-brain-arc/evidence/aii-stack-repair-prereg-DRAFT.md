@@ -885,3 +885,4 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
      - A mechanism with a negative Shapley value gets share 0, so its sequential share alone cannot pick it, and it falls to K-COMP.
      - Reds cover the tie, the sign flip (a constructed game where E/I's phi < 0 and BF takes share 1), and the RA-3 VOID.
 - **Still owed before freeze:** A's re-read of the crash rule in item 2; the selected freeze battery on the PC at this branch's head (the item 3 battery amendment above); then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (deadline 2026-12-31).
+- **Fold 19, crash rule re-read (2026-12-17 23:47Z).** A CONFIRMS item 2, so A and B have both signed the runner. A's stated expectation is recorded: after a crash, the committed partial rows are never read for selection; they are only disclosed.
