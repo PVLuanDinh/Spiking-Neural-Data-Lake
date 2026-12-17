@@ -7,13 +7,14 @@ two calls on the real posed path:
 
   * teach: the problem is posed on the brain's own grower (`Grower.pose_taught`, the owner-binding
     line) and its grow-attempt loop runs to SOLVED or to its pause (`Grower.run`): growth and attempts
-    are the loop's own. A counted pose passes diagnosis=False (gate 10: `pose_taught` refuses diagnosis
+    are the loop's own; an UNSOLVED (paused) problem draws its next budget by `Ledger.new_teaching`
+    and runs again, up to k_max budgets (R1.11 B(a)). A counted pose passes diagnosis=False (gate 10: `pose_taught` refuses diagnosis
     on unless uncounted=True). What the loop is posed with (factory, teaching schedule, projections,
     unit arm, k, admission, loop options, `held=`) is the campaign pre-registration's (section 6 item
     4), per arm, so it comes in as `pose(brain, problem, arm_id)`; no value is picked here. A7 needs
     its own projections and schedule (more births and attempts at batch 1). Each taught row records
-    whether `held=` was passed (section 7: every arm runs the same guard state; rows that differ are
-    not comparable).
+    whether `held=` was passed (G3's grow-time trial, not decision 2's sleep trial; rows that differ
+    are not comparable).
   * sleep: `sleep_ticks` real `Brain.tick` calls at the sleep phase, then one at the wake phase (the
     brain is first settled awake, so the sleep is entered, never resumed). Every arm's sleep is forced
     by the clock phase: no arm sleeps on its own circadian schedule, so "as built" means as built under
@@ -77,6 +78,12 @@ class G9ArmRefused(ValueError):
     """A G9 arm refused by name (the message starts with the name)."""
 
 
+def _posed_marks(brain):
+    """Every posed reader's `state_mark` (learner, solved stamp, return port): what a sleep must not move."""
+    actors = getattr(brain, "_g9_actors", None) or {}
+    return {pid: repr(a.reader.state_mark()) for pid, a in sorted(actors.items())}
+
+
 def _entries(was_asleep, modes):
     """Sleep entries in a run of tick modes that started from `was_asleep`."""
     n, prev = 0, was_asleep
@@ -120,15 +127,30 @@ class G9Arm:
         self._rows_for(brain)
         grower = brain.grower
         kw = self._pose(brain, PROBLEMS[pid])
+        if type(kw.get("epochs")) is not int or kw["epochs"] <= 0:
+            raise G9ArmRefused("G9_EPOCHS_UNREGISTERED: the pose names its epochs per attempt")
         grower.pose_taught(brain, PROBLEMS[pid], **kw)
         if self.id == "A7" and grower.posed[pid]["batch"] != 1:
             raise G9ArmRefused(f"G9_A7_NOT_SINGLE: posed batch {grower.posed[pid]['batch']}")
+        # R1.11 B(a): up to k_max fresh budgets, each drawn by new teaching before its re-run (a
+        # re-run on a spent budget would add one no-growth retry attempt instead)
+        budgets = []
         rec = grower.run(pid)
+        budgets.append({"state": rec.state, "spend": rec.spend_since_teach, "runs": rec.attempts})
+        while rec.state == "UNSOLVED" and rec.budgets_drawn < grower.ledger.values.k_max:
+            grower.ledger.new_teaching(pid)
+            rec = grower.run(pid)
+            budgets.append(
+                {"state": rec.state, "spend": rec.spend_since_teach, "runs": rec.attempts}
+            )
         self.taught.append(
             {
                 "problem": pid,
                 "state": rec.state,
                 "spend_units": rec.spend_units,
+                "attempts": rec.attempts,
+                "epochs": kw["epochs"],
+                "budgets": budgets,
                 "held": "held" in kw,
                 **grower.posed[pid],
             }
@@ -147,6 +169,7 @@ class G9Arm:
             raise G9ArmRefused("G9_SELFMOD_ON: unset NORD_SELFMOD for a G9 arm")
         self._rows_for(brain)
         was, faults0 = brain._was_asleep, dict(brain._sleep_faults)
+        posed0 = _posed_marks(brain)
         with self._gate(brain):
             modes = _force(brain, WAKE, 1) if was else []
             modes += _force(brain, SLEEP, self.sleep_ticks) + _force(brain, WAKE, 1)
@@ -156,6 +179,10 @@ class G9Arm:
         self.slept.append({**row, "faults": faults})
         if faults:
             raise G9ArmRefused(f"G9_SLEEP_FAULTED: {self.id} {faults}")
+        if (
+            _posed_marks(brain) != posed0
+        ):  # joins off, consolidate_posed dormant: checked, not assumed
+            raise G9ArmRefused(f"G9_SLEEP_MOVED_POSED: {self.id} a sleep moved a posed learner")
         if self.id == "A10" and row["asleep_ticks"]:
             raise G9ArmRefused(f"G9_A10_SLEPT: {row}")
         if self.id != "A10" and not row["entered"]:

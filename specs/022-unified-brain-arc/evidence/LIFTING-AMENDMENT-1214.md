@@ -450,3 +450,38 @@ C3 gate 10, C4 forced sleep and edge count, RC:134-136, C5 A0 not the reference,
 C6 RED_SEEDS cited, C7 blocker list, C8 `held` recorded; D1 move-gate pin, D2 the pose takes the arm id,
 D3 `G9_SLEEP_FAULTED`, D4 records reset per brain, D5 two planted self-check cases, D6 `G9_SELFMOD_ON`,
 D7 stale seed comment. Declined: none.
+
+## C+D confirmation round, 2026-12-17 (pre-data; lenses run as Opus subagents at 18667807a)
+
+**Verdict on the amendment as a whole: C CONFIRM WITH FOLDS; D CHALLENGE on stale code lines only.** Per question:
+Q1 CONFIRM; Q2, Q3, Q4, Q5 CONFIRM WITH FOLDS; the 12-14 and 12-16 built sections CONFIRM. The folds below
+supersede the earlier lines they name; earlier text is kept as written.
+
+- **Stale since PR 89 landed (main 55c5cf4a).** OD14 is on `main` (PLAN:2268-2314, 52bb4a5f1): the "not on main"
+  citations in the header, section 1 and section 6 now read "on main". "The held batch is not on main" and "on
+  main the adapter refuses G9_A_UNREADY" (Arms built, 12-16) are withdrawn: PR 117 is now based on `main`.
+- **`state_mark`'s solved slot** is no longer None: it carries `reader.solved` (`posed_problem.py:508-517`,
+  `LINE_SET_OPS = ("solved",)`). Section 8's "PR 31" attributions for `state_mark`, `read_held`,
+  `join_in_transaction` and `JOIN_GROWTH_LIMIT` read "on main".
+- **Line numbers.** RC lines cited as 370/514/559/817 have moved (514 -> 516, 559 -> 561, 817 -> 819); cite R1.x
+  anchors. RC now carries the T117a line; PLAN:2163's "still owed on the G9 owner's copy" is satisfied by it.
+- **Q2, RC:134-136.** Posed growth runs in `Grower.run` and is not sleep-gated, so limit (1) binds the percept
+  grower only.
+- **Q3, tie rule.** E-RET's interval is two-sided 90% (matching TOST at .05 per side). C-COST needs a registered
+  metric and direction before "does not favour A0" can be read. If L2 is shown equivalent but E-RET or C-COST
+  favours A0, it is not a tie: L2 reads NOT MET if powered, and the owner is told. A5 cannot run yet (the loop
+  pauses unattempted when growth is off).
+- **Q4 / section 7, decision 2.** `trial_on_copy` is on main but wired for join and leave only (sleep plasticity,
+  prune, consolidate and re-teach are unwired, `feed_readout.py:546-556`). The grower's `held=` trial is G3's
+  grow-time guard, not decision 2's; the Arms-built finding 3 conflated them and is corrected here. Under joins
+  off with `consolidate_posed` dormant, a sleep cannot move a posed answer: now a red, not an assertion
+  (`G9_SLEEP_MOVED_POSED`, every `arm.sleep`). Guard state (a) for the sleeps' other effects (chat learner,
+  rewirer, attractor prune) cannot be met today; they do not touch posed answers, which E-RET reads.
+- **Q5.** The REACHES label lifts no leg today (joins off; RESET; the in-pool A8 leg NOT READ under R1.20; A1, A2,
+  A3c credit the projection only) and i.S0C1 is not canonical (`CANONICAL_PROBLEMS`).
+- **12-14 owed-closed section.** `future` is also read by E1 (TEST at the end of B): E1, A14's final judge and
+  E-RET each read it once and none teaches.
+
+Item 4 values for the built arms: `g9-item4-values-DRAFT-1217.md` (r1). Built with this round (12-17): the arm draws
+up to k_max budgets by `new_teaching` before each re-run, records per-budget state, spend and attempts, refuses a
+pose with no registered `epochs`, and refuses a sleep that moves a posed learner.
