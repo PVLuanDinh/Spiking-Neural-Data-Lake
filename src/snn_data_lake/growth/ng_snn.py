@@ -403,7 +403,14 @@ class NGSNN:
         seed=0,
         stop_rule="absolute",
         gram_refit=False,
+        admit_order="lex",
     ):
+        if admit_order not in ("lex", "legacy"):
+            raise ValueError(f"admit_order must be 'lex' or 'legacy', got {admit_order!r}")
+        # R3 (ORACLE route, A+B 2026-12-16): "legacy" = main 697c0961b's float32 score and 1e12-bonus
+        # topk admission (pre bf9ca4581, O5 reopened); only the percept engine passes it, under
+        # neurogenesis_engine.PERCEPT_MAIN_PARITY. Default "lex" = the tie-order fix.
+        self.admit_order = admit_order
         if stop_rule not in ("absolute", "a3"):
             raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
         # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
@@ -818,12 +825,13 @@ class NGSNN:
             # stream (s2 v2) before constant candidates were excluded once any unit exists, and the first
             # form admitted a DEAD unit whose all-zero readout answered class 0 (accuracy 0.0 against a
             # majority floor of 0.3-0.7); both tests are exact equalities on the scoring rows (P1).
-            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]))
+            legacy = {"legacy": True} if self.admit_order == "legacy" else {}
+            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]), **legacy)
             self.candidates_drawn += int(
                 pool.W.shape[0]
             )  # T3 guard 4: candidates computed, reported
             allW, allb = pool.W, pool.b
-            keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]))
+            keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]), **legacy)
             if not keep:  # nothing contributes -> saturate
                 break
             newW = allW[keep]

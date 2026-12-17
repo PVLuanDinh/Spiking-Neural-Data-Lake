@@ -48,4 +48,28 @@ def test_an_unknown_platform_key_fails_and_names_the_key():
         keyed_pin({"other|native:0|blas:x": {"GOLDEN": "0"}}, "GOLDEN")
     key = platform_key()
     assert keyed_pin({key: {"GOLDEN": "abc"}}, "GOLDEN") == "abc"
-    assert key.count("|") == 2 and "|native:" in key and "|blas:" in key
+    assert key.count("|") == 2 and ("|native:" in key or "|build:" in key) and "|blas:" in key
+
+
+def test_the_build_key_holds_only_for_the_bytes_its_sidecar_names(tmp_path, monkeypatch):
+    """2026-12-16 (A+B): the key is the build-input fingerprint when native_build's sidecar names
+    exactly the present bytes; a copied, rebuilt or edited module falls back to its byte hash."""
+    import hashlib
+    import json
+
+    import snn_data_lake
+
+    pyd = tmp_path / "_native.cp315t-win_amd64.pyd"
+    pyd.write_bytes(b"module bytes")
+    (tmp_path / "__init__.py").write_text("")
+    monkeypatch.setattr(snn_data_lake, "__file__", str(tmp_path / "__init__.py"))
+    byte_key = platform_key()
+    assert "|native:" + hashlib.sha256(b"module bytes").hexdigest()[:12] + "|" in byte_key
+    side = tmp_path / "_native.build.json"
+    meta = {"build_fp": "f" * 64, "pyd": pyd.name}
+    side.write_text(json.dumps({**meta, "pyd_sha256": hashlib.sha256(b"module bytes").hexdigest()}))
+    assert "|build:" + "f" * 12 + "|" in platform_key()  # the sidecar is not a second module
+    pyd.write_bytes(b"rebuilt bytes")  # same sidecar, other bytes: the byte key again
+    assert "|native:" in platform_key()
+    side.write_text(json.dumps({**meta, "pyd": "_native.other.pyd", "pyd_sha256": "0"}))
+    assert "|native:" in platform_key()

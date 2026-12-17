@@ -337,8 +337,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # on the merged tree, not summed: 388 (main's g11_cost, g9_recut_run, p9e_ab beyond the six
     # PR 28 G10 rows both histories hold).
     # 2026-12-15 (G10 thread): joining PR 86 (e863d27cb, the cap4d flip) into the T6b (m) stack
-    # (PR 103) adds instruments.g10_pilot (E5.11 runner): measured by import on the merged tree, 389.
-    assert len(S._MOVED) == 389 and "claustrum" not in S._MOVED
+    # (PR 103) adds instruments.g10_pilot (E5.11 runner).
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121): gates.smoke_check
+    # (PR 121) + gates.delta_battery (PR 119). PR 103 merging G3's base with both: measured by
+    # import on the merged tree, 391.
+    assert len(S._MOVED) == 391 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

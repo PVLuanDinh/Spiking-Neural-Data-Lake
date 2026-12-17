@@ -39,7 +39,7 @@ def eq6(Sp, E, enorm, reg_eps):
     return C, score, spn
 
 
-def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
+def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units, legacy=False):
     """Draw the whole multi-scale candidate POOL on the model's CPU generator, evaluate it in one vectorized LIF
     pass over the scoring rows, and score it against the residual Esel. RNG consumption is unchanged from the
     pre-factoring `NGSNN.fit` (one rand(P, d) and one rand(P) per scale, in scale order)."""
@@ -56,7 +56,8 @@ def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
         # float64 on the same rates. In float32 two candidates 9e-8 apart (rel 5e-9) read in either
         # order depending on the platform's rounding (cloud vs Windows decision trace, 2026-12-06);
         # the consistency test (passes) stays as it was.
-        score = eq6(Sp.double(), Esel.double(), enorm.double(), model.reg_eps)[1]
+        if not legacy:  # legacy (R3, 2026-12-16): main 697c0961b's float32 Eq. 6 score
+            score = eq6(Sp.double(), Esel.double(), enorm.double(), model.reg_eps)[1]
         # L3 (specs/022, 2026-09-05): a DEAD candidate (rate exactly 0 on every scoring row) is excluded always;
         # a CONSTANT-response candidate (exact equality across the scoring rows, not a variance epsilon -- P1)
         # carries nothing once any unit exists. The full measurement record stays in NGSNN.fit's comments.
@@ -81,7 +82,7 @@ def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
     )
 
 
-def select_block(pool, delta, room, n_units, reverse=False):
+def select_block(pool, delta, room, n_units, reverse=False, legacy=False):
     """The admitted block: the top-`min(delta, room)` candidates ranked LEXICOGRAPHICALLY by (passes, score
     in float64, position in the pool order) -- no additive bonus (DESIGN topk-tie-order-DESIGN-1206.md r1,
     A+B 09:39Z: the old float32 `score + passes * 1e12` made every passing candidate one rank, and the pick
@@ -89,10 +90,19 @@ def select_block(pool, delta, room, n_units, reverse=False):
     most one zero-variance unit, only as the first unit (L3). `reverse=True` reverses the pool order before
     ranking, so the position key reads the reversed order (C6's red only)."""
     n, k = int(pool.score.shape[0]), min(delta, room)
-    order = list(range(n - 1, -1, -1)) if reverse else list(range(n))
-    passes, score = pool.passes.tolist(), pool.score.double().tolist()
-    top = sorted(range(n), key=lambda i: (-passes[order[i]], -score[order[i]], i))[:k]
-    top = [order[i] for i in top]
+    if (
+        legacy
+    ):  # R3 (2026-12-16): main 697c0961b's float32 1e12-bonus rank and torch.topk order, verbatim
+        rank = pool.score + pool.passes.float() * 1e12
+        if reverse:
+            top = [n - 1 - int(j) for j in torch.topk(rank.flip(0), k).indices.tolist()]
+        else:
+            top = torch.topk(rank, k).indices.tolist()
+    else:
+        order = list(range(n - 1, -1, -1)) if reverse else list(range(n))
+        passes, score = pool.passes.tolist(), pool.score.double().tolist()
+        top = sorted(range(n), key=lambda i: (-passes[order[i]], -score[order[i]], i))[:k]
+        top = [order[i] for i in top]
     keep = [int(j) for j in top if pool.score[j].item() > 0.0 or bool(pool.passes[j].item())]
     if n_units == 0 and keep:  # L3: at most one zero-variance unit, and only as the first
         zk = [j for j in keep if bool(pool.zero[j].item())]

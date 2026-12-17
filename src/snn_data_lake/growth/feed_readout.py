@@ -267,6 +267,88 @@ def feed_column_record(column, seed, unit_id, pool):
     }
 
 
+JOIN_LAW_ORDINAL = "join_law_ordinal.v1"
+FEED_LAW_LABEL = (
+    "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind; scratch/instrument/"
+    "exam-copy home; not data-chosen; the unit key crc32('feed:<problem>:<ordinal>') is chosen, "
+    "not derived; SUB-THRESHOLD at this amplitude on the fixture: carry NULL, F5-NULL-CARRY)"
+)
+_FEED_LAW_KEYS = frozenset({"name", "seed", "problem_id", "batch", "pool_fingerprint"})
+
+
+def ordinal_unit_key(problem_id, ordinal):
+    """F5 lift (route c): the join law's stream key for a problem's birth ordinal (not the
+    lake-unique unit id, which depends on other problems' births)."""
+    return zlib.crc32(f"feed:{problem_id}:{int(ordinal)}".encode("ascii"))
+
+
+def ordinal_sign(ordinal, batch):
+    """Dale by ordinal, fixed before data: every lifetime batch's LAST unit is inhibitory
+    (pilot_unit_sign's rule at the problem's lifetime batch)."""
+    return -1 if int(ordinal) % int(batch) == int(batch) - 1 else 1
+
+
+def ordinal_law_column(pool, seed, problem_id, ordinal, batch):
+    """join_law_ordinal.v1: the column the law gives `problem_id`'s birth `ordinal`."""
+    col = join_law_feed_column(
+        pool, seed, ordinal_unit_key(problem_id, ordinal), ordinal_sign(ordinal, batch)
+    )
+    return [float(w) for w in col]
+
+
+def feed_law_block(pool, seed, problem_id, batch):
+    """The law block a non-zero table carries in the hashed binding."""
+    return {
+        "name": JOIN_LAW_ORDINAL,
+        "seed": int(seed),
+        "problem_id": problem_id,
+        "batch": int(batch),
+        "pool_fingerprint": [int(pool.n), int(pool.params_fingerprint())],
+    }
+
+
+def apply_feed_law(pool, seed, problem_id, batch, projections):
+    """(projections with every ordinal's feed drawn by the law, the law block). Return rows kept."""
+    out = {
+        k: {**v, "feed": ordinal_law_column(pool, seed, problem_id, int(k), batch)}
+        for k, v in projections.items()
+    }
+    return out, feed_law_block(pool, seed, problem_id, batch)
+
+
+def check_feed_law(law, projections, pool, problem_id, seed):
+    """F5 lift: bind's check. No law block -> every column zero (FEED_LAW_MISSING otherwise). A law
+    block -> exactly the law's keys, name, problem, seed (the factory's) and this pool's structure
+    (FEED_LAW_POOL), and EVERY entry recomputed equal (FEED_LAW_MISMATCH)."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    if law is None:
+        _need(
+            not any(any(e["feed"]) for e in projections.values()),
+            "FEED_LAW_MISSING: a non-zero feed table carries a join_law_ordinal.v1 law block",
+        )
+        return
+    _need(
+        type(law) is dict
+        and set(law) == _FEED_LAW_KEYS
+        and law["name"] == JOIN_LAW_ORDINAL
+        and law["problem_id"] == problem_id
+        and type(law["seed"]) is int
+        and law["seed"] == seed
+        and type(law["batch"]) is int
+        and law["batch"] > 0,
+        f"FEED_LAW_MISMATCH: law block {law!r} (name, problem, seed or batch)",
+    )
+    _need(
+        law["pool_fingerprint"] == [int(pool.n), int(pool.params_fingerprint())],
+        f"FEED_LAW_POOL: drawn on pool {law['pool_fingerprint']}, binding on "
+        f"{[int(pool.n), int(pool.params_fingerprint())]}",
+    )
+    for k, entry in sorted(projections.items(), key=lambda kv: int(kv[0])):
+        want = ordinal_law_column(pool, seed, problem_id, int(k), law["batch"])
+        _need(entry["feed"] == want, f"FEED_LAW_MISMATCH: ordinal {k} is off the law")
+
+
 def check_feed_record(record, pool):
     """Admission's structure check (A2 condition 5, reviewer D): REFUSED unless `record` was drawn
     on this pool's size and parameter fingerprint. The adapter fixes projections at bind time, so a
@@ -1325,12 +1407,18 @@ def zero_return_rows(labels):
 def run_feed_pilot_seed(
     seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None
 ):
-    """The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
+    """DORMANT since the F5 lift (2026-12-15, f5-feed-column-lift-DESIGN-1215.md condition 6): its
+    columns are keyed by lake unit id, not by join_law_ordinal.v1, so bind_engine refuses them
+    (FEED_LAW_MISSING) on every home; revival = a dated amendment moving it to the ordinal law.
+    Readings taken with it before then: "pytest only, before the F5 lift".
+    The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
     that unit's pool.n feed weights (the B2 law, A2: feed_readout.join_law_feed_column);
     `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
     floor guard fails on the bound pool."""
     from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
+    from snn_data_lake.growth.column_batch import K_PRIMARY
+    from snn_data_lake.growth.grower import Grower
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home
 
@@ -1363,12 +1451,15 @@ def run_feed_pilot_seed(
                 for uid, col in columns.items()
             }
             adapter = _pilot_bind(owner, problem_a, seed, projections, epochs * PILOT_ATTEMPTS)
-            loop = GrowthLoop(
+            # one-grower T6b/T6c: the loop is built by THE grower's one constructor (pose_arm), never
+            # here; over_ledger is the percept-less grower G3's arm runners use on a throwaway lake.
+            # BATCH9 at K_PRIMARY is PILOT_BATCH (8 E + 1 I)
+            loop = Grower.over_ledger(ledger).pose_arm(
                 adapter,
                 problem_a.id,
-                ledger,
                 adapter.grown_source(ledger),
-                PILOT_BATCH,
+                unit_arm="BATCH9",
+                k=K_PRIMARY,
                 epochs=epochs,
                 n_codes=problem_a.n_teach_codes(seed),
                 admission=make_admission(seed=seed, **site),

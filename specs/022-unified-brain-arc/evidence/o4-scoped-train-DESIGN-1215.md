@@ -122,3 +122,44 @@ never binds is harmless for P4b, because it is not solved. The counters are sess
   GrowthLoop/grower path, not `_scoped_value`. Fallbacks are not needed (not BLOCKED). If F5 cannot be lifted,
   O4 is still sound, but no option measures carry: A stays on O1 and B stays on O3b under O3c, as in the
   amendment design.
+
+## 7. As built (2026-12-15; reds c204182bb, build + lens folds fa3133eb6)
+
+Built: items 1-4 and the adapter-side served pin (item 5). A+B as-built lenses: A SOUND (P4b holds by structure;
+door check in `_g9_door` reaches live, trial and bracket admits before held_silence and any write; replay never
+re-judges; scopes rebuilt from birth rows on reopen), B BUILD MATCHES THE DESIGN WITH GAPS. Folded before push:
+R-O4-5 narrowed to the backstop's own row (skip-all mutant now killed), R-O4-2 stamp shrink after a solve,
+earlier rows byte-unchanged, scopes + feed equal on reopen (no-solved-filter mutant now killed). Fixture fix after
+the intents commit: the test columns are signed by the batch rule (last unit inhibitory), as check_feed requires.
+
+OWED BEFORE G10 USES O4 (lens R3-R6): a behavioural served-pin red (refused when the served id was not declared;
+B3 reds non-vacuous when it was), and the door's `_g9_port_join` does not enforce the pin (adapter only);
+`backstop_scope_skips` is in memory only (put it on the commit report or ledger) and the receipt field
+`scoped_units` (item 5) is NOT built; R-O4-10 (a later solve of an in-scope member freezes a cold-firing unit, next
+admit judged on it); R-O4-7 tripwire re-aimed onto the adapter path; R-O4-2 exam-copy rebuild. Low: the door does
+not check a birth's scope is within the declared binding scope, `check_engine_binding` accepts any dict scope on
+re-check, the door accepts a scope on the live home (only bind refuses it). F5 still gates any carry claim.
+
+### 7.1 Owed items, as built (2026-12-15; reds c98c27bed + 0f3e8a409, build 74a6a9fd8, lens folds next commit)
+
+Closed: behavioural served pin (undeclared served id refused at the sitting before any birth of it; declared id
+sits, the TRAIN units are in every served grown read and fire; pin-off mutant fails); `backstop_scope_skips`
+persisted ROW-ONLY on `taught_commit` rows (never in the close body; recovery strips it like `max_abs_out`).
+Meaning, stated on the code: skips since this pose in this process, refused trials included; LAST ROW WINS, never
+sum rows; a pose ending without a commit writes none; a restart starts at zero. Receipt field `scoped_units` =
+{count: the served actor's population's scoped units, declared_served: union of the other actors' binding-declared
+served lists}; a real scoped pose's declaration is read by a red (not only the stub). R-O4-7: the planted leak on
+the real adapter + grower path raises `G9_SCOPE_LEAK: ii.xor`, units born but none admitted, ii.xor unchanged.
+R-O4-10: freeze half on the grower path (cold-firing c1d units in ii.twin's freeze set, stamp drops ii.twin); the
+"next admit judged on X" half on the door path (after c1d solves, an unscoped loud ii.twin unit is refused
+GATE10 naming c1d; scoped ['ii.twin'] is admitted; c1d's held_out.v1 unchanged). R-O4-2: the exam copy rebuilds
+the same scopes from birth rows. Lenses: A CONFIRM WITH CHANGES, B MATCHES WITH GAPS; folded: R-O4-10's vacuous
+second half replaced by the door red, the refusal red asserts no served birth, the real-declaration red, the
+skip-count meaning.
+
+Still owed (not built, disclosed): the door `_g9_port_join` does not enforce the served pin (adapter only), and
+the pin is checked at the served bind only (no TRAIN runs on a copy today); the door accepts a scope on the live
+home (bind refuses it); the door does not check a birth's scope is within the binding's declared scope (P4b holds:
+solved members are refused; a "carry to declared ids" label must not be read wider); `check_engine_binding`
+accepts any dict scope on re-check (a scope without "served" would raise KeyError in `scoped_units_field`, fail
+closed, unnamed); R-O4-11 counters in the N40 report; F5 still gates every carry claim (columns pytest-only).

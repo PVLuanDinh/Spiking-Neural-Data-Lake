@@ -203,9 +203,11 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     ]
     assert receipt["multi_problem_port"] is True
     assert receipt["judge_skipped"] == ["ii.xor"]
+    assert receipt["not_retention"] == ["ii.xor"]  # F5 lift: R-F5-EXAM label
     assert receipt["units_admitted"] > 0  # the served id grew on the shared population
     # N40 rate lever: the return port's (founder's) rate is recorded beside examinee_reader_lr
     assert receipt["port_rule_lr"] == train_port_lr  # the founder's (TRAIN's) port rate
+    assert receipt["scoped_units"] == {"count": 0, "declared_served": []}  # O4 item 5: unscoped
 
 
 def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fire(
@@ -339,3 +341,114 @@ def test_a_non_served_join_still_runs_the_silence_loop(monkeypatch):
     with _port_brain() as (brain, _):
         _two(brain)
     assert seen
+
+
+# ---- O4 served pin, behavioural (o4-scoped-train-DESIGN-1215.md sec 7 owed item 1) ---------------
+
+
+def _train_scoped(brain, scope, monkeypatch):
+    """_train with every TRAIN birth row stamped `scope` (as an O4 scoped TRAIN pose writes it)."""
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    real = Ledger.record_units
+    with monkeypatch.context() as m:
+        m.setattr(
+            Ledger,
+            "record_units",
+            lambda self, units, *a, **k: real(
+                self, units, *a, extra={u.unit_id: {"scope": scope} for u in units}, **k
+            ),
+        )
+        units = _train(brain)
+    assert dict(brain._g9_actors["ii.xor"].population.scopes) == {u: tuple(scope) for u in units}
+    return units
+
+
+def test_o4_served_pin_refuses_a_sitting_whose_train_units_exclude_the_served_id(root, monkeypatch):
+    """TRAIN units scoped ['ii.xor'] (served id undeclared): the served bind on the exam copy is
+    refused by O4_SERVED_EXCLUDED and the copy's served id grows nothing."""
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    born, real = [], Ledger.record_units
+
+    def spy(self, units, rows, pid, *a, **k):
+        born.append(pid)
+        return real(self, units, rows, pid, *a, **k)
+
+    with _engine(root) as e:
+        e.make_learner()
+        _train_scoped(e.brain, ["ii.xor"], monkeypatch)
+        e.finish()
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(Ledger, "record_units", spy)
+            with pytest.raises(Exception, match="O4_SERVED_EXCLUDED") as info:
+                _sitting(copy, script)
+    assert _gen_id() in str(info.value)
+    assert _gen_id() not in born  # lens A3: refused before any birth of the served id
+
+
+def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_units(
+    root, monkeypatch
+):
+    """The same TRAIN units scoped ['ii.xor', served id]: the sitting runs, the TRAIN units are in
+    every served grown read and fire (the B3 carry reds are non-vacuous under a declared scope)."""
+    import snn_data_lake.growth.grown_code as gcode
+    from snn_data_lake.engine.brain import Brain
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    seen, real = [], gcode.latencies
+
+    def spy(units, *r, **k):
+        out = real(units, *r, **k)
+        seen.append(([u.unit_id for u in sorted(units, key=lambda u: u.unit_id)], out))
+        return out
+
+    scopes_seen, real_close = [], Brain.close
+
+    def close(self, *a, **k):  # R-O4-2: the exam copy rebuilds the same scopes from birth rows
+        if self._g9_population is not None:
+            scopes_seen.append(dict(self._g9_population.scopes))
+        return real_close(self, *a, **k)
+
+    with _engine(root) as e:
+        e.make_learner()
+        train = set(_train_scoped(e.brain, sorted(["ii.xor", _gen_id()]), monkeypatch))
+        e.finish()
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(Brain, "close", close)
+            receipt, out = _sitting(copy, script)
+    assert len(out) == len(script) and receipt["units_admitted"] > 0
+    # O4 item 5; the scopes here are PLANTED on the birth rows (no binding declares them), so
+    # declared_served is [] on this red; the real-declaration red is test_g3_o4_scoped_train's
+    assert receipt["scoped_units"] == {"count": len(train), "declared_served": []}
+    assert seen and all(train <= set(ids) for ids, _ in seen)
+    want = tuple(sorted(["ii.xor", _gen_id()]))
+    assert scopes_seen and all(scopes_seen[-1].get(u) == want for u in train)
+    fired = [t for ids, o in seen for i, t in zip(ids, o, strict=True) if i in train]
+    assert any(t is not None for t in fired)
+
+
+def test_o4_scoped_units_field_counts_scoped_units_and_unions_the_declared_served_lists():
+    """O4 item 5: `scoped_units` = the served actor's population's scoped-unit count plus the
+    union of every other actor's binding-declared served list (sorted); no scope adds none."""
+    from types import SimpleNamespace as N
+
+    pop = N(scopes={3: ("a", "g"), 4: ("a", "g")})
+
+    def actor(binding):
+        return N(population=pop, factory={"engine_binding": binding})
+
+    actors = {
+        "g": actor({"schedule": "scorer_v1"}),
+        "a": actor({"scope": {"train": ["a"], "served": ["g", "h"]}}),
+        "b": actor({"scope": {"train": ["b"], "served": ["g"]}}),
+        "c": actor({}),
+        "d": N(population=pop, factory={}),
+    }
+    assert eg.scoped_units_field(actors, "g") == {"count": 2, "declared_served": ["g", "h"]}

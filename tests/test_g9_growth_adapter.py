@@ -54,7 +54,7 @@ def _factory(brain, pid):
     }
 
 
-def _bind(brain, pid="ii.xor", factory=None, projections=None):
+def _bind(brain, pid="ii.xor", factory=None, projections=None, feed_law=None):
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
@@ -78,6 +78,7 @@ def _bind(brain, pid="ii.xor", factory=None, projections=None):
         factory=_factory(brain, pid) if factory is None else factory,
         teach_schedule=schedule,
         projections=projections,
+        feed_law=feed_law,
     )
 
 
@@ -563,16 +564,22 @@ def test_unregistered_problem_bind_refusal_is_not_an_immortal_event():
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 def test_sign_violating_projection_admit_refusal_is_not_an_immortal_event():
     with _owner() as (brain, private):
+        from snn_data_lake.growth import feed_readout as fr
+
         labels = list(brain.brain._ixn.responses)
         bad = {
             "0": {
-                "feed": [-0.1] * 256,
+                "feed": [0.0] * 256,
                 "return": [
                     {"source": label, "sign": 1, "weight": 0.2, "delay": 0} for label in labels
                 ],
             }
         }
-        adapter = _bind(brain, projections=bad)
+        # F5 lift (lens B1): a non-zero table needs its law block; batch 1 makes EVERY ordinal's
+        # law column inhibitory, so the excitatory unit still meets the admit-time sign refusal
+        bad, law = fr.apply_feed_law(brain.reservoir, SEED, "ii.xor", 1, bad)
+        assert all(w <= 0 for w in bad["0"]["feed"]) and any(bad["0"]["feed"])
+        adapter = _bind(brain, projections=bad, feed_law=law)
         _, units, rows, ticket = _batch(brain, adapter)
         seq = brain._r2_seq
         with pytest.raises(ValueError, match="sign"):

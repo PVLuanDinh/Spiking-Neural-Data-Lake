@@ -280,7 +280,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._placement = placement
     engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
     if mode == "pruned":  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
-        for u in units:
+        # R3 (2026-12-16): T5_COMMIT_LIVE off = the pre-T5 path, no unit is a candidate
+        for u in units if engine._t5_live else ():
             engine._pending[u.unit_id] = {
                 "sleep": int(engine._sleep_n),
                 "mark": int(engine._appended),
@@ -833,7 +834,7 @@ def restore_percept(
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
-        engine._pending = pending
+        engine._pending = pending if engine._t5_live else {}  # R3: no candidate while T5 is off
         engine._final_units = final
         engine._sleep_n = max(engine._sleep_n, sleep_n)
     engine.last_restore = report
@@ -1174,6 +1175,7 @@ VALUES_KIND = "taught_values_change"
 #: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
 REFUSAL_KIND = "taught_refusal"
 TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
+_ROW_ONLY = ("max_abs_out", "backstop_scope_skips")  # on the commit row, never in the close body
 COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
 BLOCKED_KIND = "taught_blocked"  # the end-of-run disposition "blocked by retention" (amendment (i))
 HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems: their baselines
@@ -1622,6 +1624,8 @@ class Grower:
         unit_arm,
         k,
         allowed_block=None,
+        scope=None,
+        feed_law=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1692,6 +1696,18 @@ class Grower:
                 f"lifetime (k_max {values.k_max} x batch {batch} x floor(budget {budget} / {batch})); "
                 f"the table lacks ordinals {short[:3]}{'...' if len(short) > 3 else ''}"
             )
+        # F5 lift (route c, condition 4): Dale by ordinal is fixed by the LIFETIME batch, so a law block
+        # naming another batch or problem is refused here, before the binding and any birth
+        if feed_law is not None and (
+            type(feed_law) is not dict
+            or feed_law.get("batch") != batch
+            or feed_law.get("problem_id") != problem.id
+        ):
+            raise AdmissionRefused(
+                f"FEED_LAW_BATCH: problem {problem.id!r} grows in batches of {batch}; the law block "
+                f"names {feed_law.get('problem_id') if type(feed_law) is dict else feed_law!r} "
+                f"batch {feed_law.get('batch') if type(feed_law) is dict else None}"
+            )
         # G3 amendment (l): a generated id binds through the generated adapter (its own identity check)
         kind = (
             ServedGrowthAdapter
@@ -1707,6 +1723,8 @@ class Grower:
             teach_schedule=teach_schedule,
             projections=projections,
             allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
+            **({} if scope is None else {"scope": scope}),
+            **({} if feed_law is None else {"feed_law": feed_law}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
@@ -1785,9 +1803,16 @@ class Grower:
         against EVERY held text, by the learner's one `crosses` test (the source wrapper calls the
         same one). A fire means a source let a crossing unit through: one durable row names the unit
         and the admission is refused before any ticket or birth row."""
+        hook = getattr(learner, "birth_extra", None)  # G3 O4: the scope this batch is stamped with
+        stamp = hook(units) if hook is not None else None
         for other, held in self._held[pid]["held"].items():
             for k, text in enumerate(held.texts if held.assert_silent else ()):
                 for unit in units:
+                    if stamp is not None and other not in stamp[unit.unit_id]["scope"]:
+                        # the unit's feed cannot reach `other` (scoped_feed); counted, never silent
+                        n = self._held[pid].get("backstop_scope_skips", 0)
+                        self._held[pid]["backstop_scope_skips"] = n + 1
+                        continue
                     if learner.crosses(unit, text):
                         self.ledger.record_event(
                             {
@@ -1976,6 +2001,12 @@ class Grower:
             }
             # report only, on the row and not in the close body (the door pins its fields)
             out = _max_abs_out(learner)
+            row = {"max_abs_out": out}
+            # G3 O4 (lens R5): persisted, row-only. Meaning: skips counted since THIS pose in THIS
+            # process (the trials refused before this commit included); last row wins, never sum
+            # rows; a pose that ends without a commit writes none, and a restart starts at zero
+            if "backstop_scope_skips" in held:
+                row["backstop_scope_skips"] = held["backstop_scope_skips"]
             if getattr(learner, "TRIAL_CLOSE_FIRST", False):
                 # POSED order (dated t6 amendment 2026-12-06): the bracket close carries this body
                 # and goes in first; the row follows. A failed bracket leaves the state out and the
@@ -2000,9 +2031,9 @@ class Grower:
                             False,
                             "taught commit",
                         )
-                    self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                    self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
             else:
-                self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
                 try:
                     learner.trial_commit()
                 except Exception as exc:  # the row says committed and the state is not in: VOID
@@ -2082,7 +2113,7 @@ class Grower:
         have = [
             # row-only fields stripped: a recovered row matches its body (written once, never
             # again); a recovered row carries no max_abs_out (the state at the close is not kept)
-            {k: v for k, v in r.items() if k not in ("kind", "recovered", "max_abs_out")}
+            {k: v for k, v in r.items() if k not in ("kind", "recovered", *_ROW_ONLY)}
             for r in self.ledger.events()
             if r.get("kind") == COMMIT_KIND and r.get("problem_id") == problem_id
         ]

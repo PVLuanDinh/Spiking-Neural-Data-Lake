@@ -369,10 +369,19 @@ def _replay_record_joins(pool, rows):
     """PR 79 (P4b): a record's join rows replayed in order through the pool's one apply path (full
     apply, so each row is appended to `pool.joins` again). Each row must be its own join seed's
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
-    structure comes from the join stream, not the lake. REFUSED by name otherwise."""
+    structure comes from the join stream, not the lake. A row whose `schema` is not JOIN_SCHEMA is
+    refused by name first (reviewer fold 2026-12-15): apply_join runs its prior-source and unit_crc
+    checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise."""
+    from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
+
     for row in rows:
         if not (isinstance(row, dict) and row.get("params") is not None):
             raise ValueError("REFUSED: a reservoir join row has no journaled params")
+        if row.get("schema") != JOIN_SCHEMA:
+            raise ValueError(
+                f"REFUSED: a reservoir record's join row has schema {row.get('schema')!r}, not "
+                f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
+            )
         try:
             coin = row.get("repoint") is None
             drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"], coin=coin)
@@ -475,12 +484,34 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     is not its seed's draw, a journal that disagrees with the record's join rows, a v3 record
     beside a journal leave of `pool_tag` (the record has no leave row; owed: record needs leave +
     swap rows), or a join replay that refuses. Not replayed from the record: encoder swaps (a
-    swapped pool is refused through input_crc). Nothing is installed on a refusal."""
+    swapped pool is refused through input_crc). Nothing is installed on a refusal.
+
+    Merge note (hprime-local x PR 96, 2026-12-15; reviewer fold the same day corrects it): PR 96
+    restored a grown pool in one pass from a `grown` record ({seed, sign, encoder_row} per join plus
+    the saved `pre`/`w`, checked by `KernelLsmPool.install_grown`) and refused this `joins` form by
+    name. Here the `grown` form is PARKED: this build writes and reads the `joins` form and refuses
+    a `grown` record by name, because (1) the coin: on coin-on rows the one-pass check cannot see
+    which sign-matched entries the coin moved, or to which later unit, and the replay here redraws
+    each row with its own coin; (2) no final params check is wired on the one-pass route (here each
+    row's journaled `params` is checked by apply_join); (3) the join seam is dormant (T117a), so no
+    live brain has written a `grown` record. The record-only replay does NOT check the identity keys
+    (unit_id, pool, unit_crc, model) against anything outside the row: they are checked only on the
+    journal path (_check_record_joins, against the journal's rows). It refuses a row whose `schema`
+    is not JOIN_SCHEMA (a forged one would turn off apply_join's v2 prior/unit_crc checks); owed:
+    unit_id and pool against the fed ledger once T117a binds. Its per-row cost is apply_join's
+    (about 7.4 us per unit per join, coin on or off), not only the coin's. `install_grown` stays a
+    library installer, used by no restore (G11 RESTART-CHECKPOINT-ROW-1214: design (c) is owed and
+    must land before T117a releases live joins)."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
     if not isinstance(rec, dict):
         raise ValueError("REFUSED: malformed reservoir record")
+    if "grown" in rec:  # PR 96's one-pass form: see the merge note in the docstring
+        raise ValueError(
+            "REFUSED: a 'grown' reservoir record (PR 96 one-pass form, 2026-12-15) is not read: "
+            "it carries no join identity keys, coin marker or per-row params"
+        )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
     born, carried = rec.get("born", N), rec.get("joins", [])
@@ -970,6 +1001,7 @@ class Brain:
                 # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
                 self.reservoir = make_reservoir(self._seed)
                 self._r2_boot()
+                self._g9_refuse_live_feed_columns()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
         # The brain tracks its OWN signals over time and describes itself FRESHLY (no fixed template).
@@ -7492,6 +7524,29 @@ class Brain:
         born = self._g9_birth_records()
         return {p: a.retired_onto(value, born, population) for p, a in actors.items()}, population
 
+    def _g9_check_new_scope(self, pid, unit_id, scope):
+        """G3 O4 (o4-scoped-train-DESIGN-1215.md r0 item 3): a new birth's scope is a non-empty sorted
+        unique list of str ids naming the admitting owner, on a port Brain, with no member solved NOW
+        (O4_SCOPE_NAMES_SOLVED, as SOLVED_SCOPE_FROZEN). Earlier rows are not re-judged."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        _need(
+            self._g9_port_mode
+            and type(scope) is list
+            and scope
+            and all(type(x) is str and x for x in scope)
+            and scope == sorted(set(scope))
+            and pid in scope,
+            f"O4_SCOPE_MALFORMED: unit {unit_id}'s scope {scope!r} (sorted unique str ids naming "
+            f"{pid!r}, on a port Brain)",
+        )
+        solved = [
+            p
+            for p in scope
+            if p in self._g9_actors and self._g9_actors[p].reader.solved is not None
+        ]
+        _need(not solved, f"O4_SCOPE_NAMES_SOLVED: unit {unit_id}'s scope names solved {solved}")
+
     def _g9_population_admit(self, actors, value, born):
         """Shared-admit row (y) r1: (staged actors, staged population) for an admit onto the shared
         population: the admitting actor is built on its own new segment, its new units are appended
@@ -7831,6 +7886,16 @@ class Brain:
                 full = units_from_rows(value["units"], len(self.brain._ixn.responses))
                 old_ids = {u.unit_id for u in old.units}
                 new = tuple(u for u in full if u.unit_id not in old_ids)
+                # F5 lift fold (lens A4/B6): the door takes caller columns, so the live fence sits
+                # here too (bind is not the only way in): a NEW non-zero column on the live home is
+                # refused by name, fail-closed, before any write
+                fresh = [k for k, u in enumerate(full) if u.unit_id not in old_ids]
+                _need(
+                    not any(row[k] for row in value["w_feed"] for k in fresh)
+                    or not self._g9_on_live_home(),
+                    "FEED_COLUMN_LIVE: a non-zero feed column admitted through the door; non-zero "
+                    "columns are for scratch, instrument and exam-copy homes only",
+                )
                 shared_admit = self._g9_port_mode and self._g9_population is not None
                 if shared_admit:  # shared-admit row (y): a solved actor's learner is frozen
                     _need(
@@ -7849,6 +7914,10 @@ class Brain:
                 # decided. Refused before the append, counted for the session.
                 from snn_data_lake.readout.posed_problem import held_silence
 
+                new_ids = {u.unit_id for u in new}
+                for r in value["birth_rows"]:  # G3 O4: a NEW birth's declared scope, validated
+                    if r["unit_id"] in new_ids and "scope" in r:
+                        self._g9_check_new_scope(pid, r["unit_id"], r["scope"])
                 judged = (  # G10 N39 B3: a served owner is judged on the served id only
                     {pid: old} if posed_problem.is_served(old.factory) else self._g9_actors
                 )
@@ -8474,6 +8543,29 @@ class Brain:
         return os.path.isfile(os.path.join(self._boot_home, ".exam_copy")) and not (
             self._g9_on_live_home()
         )
+
+    def _g9_refuse_live_feed_columns(self):
+        """F5 lift condition 5 (A+B 2026-12-15): a lake whose bound actors hold a non-zero feed table
+        (a join_law_ordinal.v1 block or any non-zero column), booted as the LIVE home, is refused by
+        name (mirrors MULTI_PROBLEM_PORT_LIVE; replay does not pass through bind_engine). The latch
+        is closed before the raise."""
+        if not self._g9_on_live_home():
+            return
+        for pid, actor in sorted((self._g9_actors or {}).items()):
+            binding = actor.factory.get("engine_binding")
+            binding = binding if type(binding) is dict else {}
+            if (
+                "feed_law" in binding
+                or any(any(e["feed"]) for e in binding.get("projections", {}).values())
+                # lens A4: a column admitted through the door, off any binding table
+                or any(any(row) for row in actor.feed)
+            ):
+                exc = RuntimeError(
+                    f"FEED_COLUMN_LIVE: problem {pid!r} is bound with non-zero feed columns; they are "
+                    "for scratch, instrument and exam-copy homes only; live is Luan's own yes"
+                )
+                self._r2_close("feed_column_live", exc)
+                raise exc
 
     def _g9_on_live_home(self):
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the
@@ -9602,6 +9694,14 @@ class Brain:
             if wm is not None:
                 wm.close(remove=True)
         except Exception:
+            pass
+        try:  # the nightly skills' SCRATCH index (<home>/skills.spkl through LakeMemory -> StreamingHub):
+            # its append handle stays open until closed, so on win32 a fork copy's rmtree(ignore_errors)
+            # left the copy behind (g10 binder / engine_generation keep-fork reds, 2026-12-15).
+            # NightlySkills.close is idempotent; its durable state is the lake's skills/*.npz records
+            if self._skills is not None:
+                self._skills.close()
+        except Exception:  # noqa: BLE001 - teardown must not raise
             pass
         try:  # the reasoning bridge's LakeChat: close its temp lake now and drop its atexit hook, whose
             # closure (lc.brain is the LiveBrain) otherwise kept this closed brain alive until exit
