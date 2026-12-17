@@ -399,6 +399,15 @@ class BoundMaskProblem:
         # {mask: prune_pending _psp calls per tick}, reported beside work_per_tick (WorkCounter)
         self.bookkeeping_per_tick = {}
 
+    def close(self, mask):
+        """Amendment K's projection (`joint_mask_search.closure`) over this domain's unit elements: an off
+        unit's active readers go off; a unit with an active descendant outside the domain is pinned on."""
+        at = {e[1]: i for i, e in enumerate(self.domain) if e[0] == "unit"}
+        readers = _readers(self.factory)
+        children = {i: {at[r] for r in readers.get(u, ()) if r in at} for u, i in at.items()}
+        pinned = [i for u, i in at.items() if subtree(self.factory, u) - set(at)]
+        return jms.closure(mask, children, pinned)
+
     def check_reversible(self):
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
         now = {p: a.digest() for p, a in self.adapters.items()}
@@ -597,6 +606,7 @@ def run_bound_instance(bound, seed, log, *, tick=0):
             ret,
             work,
             bookkeeping,
+            meter.projection_report(),
         )
     bound.check_reversible()
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze

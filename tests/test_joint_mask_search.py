@@ -302,3 +302,84 @@ def test_amendment_j_bookkeeping_is_reported_in_the_row_and_never_judged():
                 row[a]["bookkeeping_per_tick"] = 1000.0 * (k + 1)
     doubled = jms.decide_b(seeds, instrument_gates_fired=True)
     assert (doubled.outcome, doubled.words) == (base.outcome, base.words)
+
+
+# ---- amendment K (reviewers A+B, 2026-12-17): every proposal is projected to a closed mask ----
+import itertools  # noqa: E402
+
+# a chain 0 <- 1 <- 2 (1 reads 0, 2 reads 1), and unit 3 whose reader is outside the domain (pinned)
+_CHILDREN, _PINNED = {0: {1}, 1: {2}, 2: set(), 3: set()}, (3,)
+
+
+def _closed(m):
+    return m[3] == 1 and all(
+        not (m[i] == 0 and m[c] == 1) for i, cs in _CHILDREN.items() for c in cs
+    )
+
+
+def test_amendment_k_the_closure_is_closed_idempotent_and_the_largest_below_the_proposal():
+    every = list(itertools.product((0, 1), repeat=5))  # element 4 is a synapse, never touched
+    closed = [m for m in every if _closed(m)]
+    for raw in every:
+        got = jms.closure(raw, _CHILDREN, _PINNED)
+        assert _closed(got) and jms.closure(got, _CHILDREN, _PINNED) == got and got[4] == raw[4]
+        below = [  # closed masks that switch off everything the proposal does (pinned unit 3 aside)
+            c for c in closed if all(c[i] <= raw[i] for i in (0, 1, 2)) and c[4] == raw[4]
+        ]
+        assert got in below and all(all(x <= y for x, y in zip(c, got, strict=True)) for c in below)
+
+
+class _ChainCover(jms.CoverFixture):
+    """The cover fixture with unit i+1 reading unit i inside each duplicated block."""
+
+    def close(self, mask):
+        children = {i: set() for i in range(self.n)}
+        for i in range(self.n - 2):
+            if self.blk[i] == self.blk[i + 1]:
+                children[i].add(i + 1)
+        return jms.closure(mask, children)
+
+
+def test_amendment_k_every_arm_proposes_judges_and_reports_only_closed_masks():
+    p = _ChainCover(k=3, dup=3)
+    res = jms.run_instance(p, 5)
+    for arm in ("greedy", "incumbent", "random", "SA", "no_prune"):
+        r = res[arm]
+        assert p.close(r.mask) == r.mask, f"{arm} judged an open mask"
+        rep = r.projection
+        assert set(rep) == {
+            "proposals",
+            "changed_share",
+            "mean_change",
+            "noops",
+            "mean_raw_size",
+            "mean_projected_size",
+        }
+    assert res["random"].projection["changed_share"] > 0  # random draws are projected, and it shows
+    assert res["SA"].projection["noops"] > 0  # flips back under an off root are charged no-ops
+    assert res["SA"].evaluations <= res["_B"]
+
+
+def test_amendment_k_the_search_s_silencer_refuses_an_open_mask():
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES, Link
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    assert SILENCING_SITES["instruments/joint_mask_search.py::_masked"]
+    root = GrownUnit(1, (1.0,), 0.5, 4, 1, (0.0,))
+    reader = GrownUnit(
+        2, (1.0,), 0.5, 4, 1, (0.0,), pre=(Link(1, 1, 0.2, 1, 10.0, 10.0),), depth=1, chain=1
+    )
+    actor = SimpleNamespace(units=(root, reader))
+    with pytest.raises(ValueError, match=r"closed-mask rule: units \[2\]"):
+        jms.SolvedMaskProblem._masked(None, actor, [False, True])
+    jms.SolvedMaskProblem._masked(None, actor, [False, False])
+    assert not any(u.active for u in actor.units)
+
+
+def test_amendment_k_identity_problems_are_unchanged():
+    p = jms.CoverFixture(k=3, dup=3)
+    res = jms.run_instance(p, 5)
+    assert all(res[a].projection["changed_share"] == 0 for a in ("greedy", "random", "SA"))
+    assert all(res[a].projection["noops"] == 0 for a in ("greedy", "random", "SA"))

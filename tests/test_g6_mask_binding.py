@@ -433,3 +433,19 @@ def test_closed_mask_rule_save_winner_refuses_an_open_winner_before_any_row(ledg
     with pytest.raises(g.MaskRefused, match="closed-mask rule"):
         g.save_winner(ledger, factory, bound.domain, row, store=store)
     assert len(ledger.events()) == n, "an open winner writes no row"
+
+
+def test_amendment_k_the_bound_problem_projects_to_closed_and_pins_outside_readers():
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    a, b, c = [e[1] for e in dom if e[0] == "unit"][:3]
+    _linked(factory, b, a)
+    outside = max(r["unit_id"] for r in factory["units"]) + 1
+    factory["units"].append({"unit_id": outside, "active": True, "pre": [{"source": c}]})
+    bound = g.BoundMaskProblem.__new__(g.BoundMaskProblem)
+    bound.factory, bound.domain = factory, dom
+    raw = tuple(0 if e in (("unit", a), ("unit", c)) else 1 for e in dom)
+    got = bound.close(raw)
+    assert got[dom.index(("unit", b))] == 0 and got[dom.index(("unit", c))] == 1
+    g.check_closed(factory, dom, got)
+    assert bound.close(got) == got

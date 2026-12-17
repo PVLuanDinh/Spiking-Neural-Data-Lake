@@ -174,7 +174,9 @@ SILENCING_SITES = {
     "growth/candidate_lifecycle.py::silence_units": True,
     # every planted unit, through silence_units (red: test_masked_cell_goes_through_the_closed_silencer)
     "instruments/growth_campaign.py::MASKED": True,
-    "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
+    # G6 amendment K: every proposal is projected by `closure`; `_masked` refuses an open mask
+    # (reds: test_amendment_k_* in test_joint_mask_search.py)
+    "instruments/joint_mask_search.py::_masked": True,
     # G6 harness (PR 24, carried onto PR 89 2026-12-16): the search's apply on copies and the durable save
     # both enforce the closed-mask rule via check_closed (reds: test_closed_mask_rule_* in test_g6_mask_binding.py)
     "instruments/g6_mask_binding.py::apply_mask": True,

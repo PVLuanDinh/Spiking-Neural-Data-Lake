@@ -360,3 +360,29 @@ in r4 as written above, with reds (`second_ext`, `loaded_elsewhere`, `space_name
 `test_the_freeze_recomputes_build_fp_and_refuses_a_stale_sidecar`,
 `test_red_amendment_g_refuses_when_it_cannot_fetch`). Under Luan's standing rule (2026-12-05 08:39Z) both
 amendments stand as recommended; nothing is read until the PC writes the freeze.
+
+## K. The search proposes only closed masks (DATED PRE-DATA AMENDMENT to A13, 2026-12-17; reviewers A+B chose P)
+
+Choice record: `docs/handoff/G6-CLOSED-SEARCH-CHOICE-1217.md`. Both reviewers picked P (projection) over R
+(reject open proposals), with seven conditions, each built:
+
+1. ONE deterministic projection, `joint_mask_search.closure`, used by every arm (greedy, incumbent, random,
+   SA; no_prune is the full mask, already closed) through `Meter.propose`. It is the DOWNWARD closure: the
+   proposal's off decisions are kept, an off unit's active readers (and theirs) go off, and a unit whose
+   active descendants leave the domain is pinned on (no closed mask can switch it off). It never turns an
+   unpinned unit on. Reds: idempotent, always closed, and the largest closed mask switching off everything the
+   proposal does (brute force over a 5-element fixture).
+2. Every proposal logs its raw size beside its projected size and the bits changed (`Meter.proposals`); each
+   arm reports `projection` = proposals, share changed, mean change, no-ops, mean raw and projected size.
+3. Only the projected mask is costed, evaluated, judged, digested and saved; the raw proposal is report-only.
+4. Greedy: removing a unit removes its subtree (bits changed + 1 = subtree size, logged per step); equal-cost
+   ties keep `select_unearned`'s order, lowest element index first. A pinned unit's removal projects back to
+   the current mask: a charged no-op, scored infeasible.
+5. SA accepts or rejects on the projected mask's cost; a move that projects back to the current mask is a
+   no-op charged to B (not evaluated), counted in `noops`; the schedule still cools.
+6. Random's effective keep-rate = mean projected size / n, reported per run. Arms are compared at EQUAL
+   EVALUATIONS (B), not at equal nominal keep-rate q.
+7. No current result changes: no linked unit is admitted, so every projection is the identity today (the
+   module self-checks print the same numbers as before; red: identity problems report zero changes and no-ops).
+   This amendment precedes any run on a linked population. `SILENCING_SITES["...joint_mask_search.py::_masked"]`
+   is flipped to True: `_masked` refuses an open mask (red).
