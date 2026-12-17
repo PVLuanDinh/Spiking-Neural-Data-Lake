@@ -117,9 +117,11 @@ run, so data collected by selected runs answers the same as data written by a fu
   the runner changes.
 - **Cloud A/B, 2026-12-17 (4 cores, 15 GB).** First try (`-m "pool and not timing"`, ca837e8): the 4 process-pool
   tests failed under `-n 3` on their own runtime guard, so `procpool` was added. Second try (c68a99f,
-  `not procpool`): 206 tests, serial 1,990 s (210 tests with the 4) vs 3 workers 696 s; identical pass/fail/skip
-  sets (202 pass, 2 skip, 1 fail on both: test_growing_learner_restart, its packs are not in the cloud). One extra
-  fail in the 3-worker run came from a copy of the tree without `.git`; it passes under `-n 3` in a git worktree.
+  `not procpool`): 206 tests, serial 1,990 s (210 tests with the 4) vs 3 workers 696 s. Serial: 203 pass, 2 skip,
+  1 fail (test_growing_learner_restart, its packs are not in the cloud). 3 workers: 202 pass, 2 skip, 2 fail; the
+  same fail plus test_pool_selection::test_the_call_kind_runs_in_a_child_and_a_refused_target_fails_there, which
+  failed only because that run used a copy of the tree without `.git` (git exit 128; it fails serially in that copy
+  too) and passes under `-n 3` in a git worktree. Corrected for that, the sets are identical.
   Byte pins: each pool pin test asserts a fixed expected value (digests, restart-identical payloads), so passing in
   both runs means both produced the pinned bytes; every such test passed in both (e.g. the 11 test_r2_checkpoint_prefix,
   test_r2_sleep_bout and test_r3_structural_hydration digest/identity cases). The binding check stays the PC A/B.
