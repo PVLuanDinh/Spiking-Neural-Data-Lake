@@ -10,6 +10,7 @@ that cannot fail is caught. Fixtures only: no Brain, no lake, no seeds.
 
 import itertools
 import math
+import random
 
 import pytest
 
@@ -334,3 +335,49 @@ def test_fit_crossing_step_reads_the_summed_links():
     )
     step_pair, step_one = abs(pair[0] - w), abs(one[0] - w)
     assert step_pair == pytest.approx(step_one * PSP1 / math.exp(-(12 - 2) / TAU))
+
+
+def _random_column_cascade(seed):
+    # 4 roots (depth 0); a column of 2 E + 1 I members (depth 1), each linking to a random
+    # subset of roots; one depth-2 reader linking to a member and a root. Weights and
+    # input drawn from random.Random(seed).
+    rng = random.Random(seed)
+    roots = [
+        GrownUnit(i, tuple(rng.uniform(0.0, 1.2) for _ in range(3)), 1.0, 12, 1, (0.1,))
+        for i in range(4)
+    ]
+    members = []
+    for uid, sign in ((4, 1), (5, 1), (6, -1)):
+        srcs = sorted(rng.sample(range(4), rng.randint(1, 3)))
+        links = tuple(
+            _link(s, 1, rng.uniform(0.2, 1.5), rng.choice((0.0, 5.0, 15.0))) for s in srcs
+        )
+        chain = max(1 + lk.delay + 1 for lk in links)
+        w_in = tuple(rng.uniform(0.0, 0.6) for _ in range(3))
+        members.append(
+            GrownUnit(uid, w_in, 1.0, 12, sign, (0.1 * sign,), pre=links, depth=1, chain=chain)
+        )
+    m = rng.choice((4, 5))
+    links = (_link(m, 1, rng.uniform(0.3, 1.5)), _link(rng.randrange(4), 1, rng.uniform(0.3, 1.5)))
+    top = GrownUnit(
+        7,
+        (0.0, 0.0, 0.0),
+        1.0,
+        12,
+        1,
+        (0.1,),
+        pre=links,
+        depth=2,
+        chain=max(gc.stored_chain(members[m - 4]) + 1, 2),
+    )
+    ranks = tuple(rng.randrange(0, 6) for _ in range(3))
+    return _seg(*roots, *members, top), [((4, 5, 6), rng.choice((0.0, 0.5, 1.0)))], ranks
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_every_requested_unit_matches_the_full_evaluation(seed):
+    seg, cols, ranks = _random_column_cascade(seed)
+    full = gc.cascade_latencies(seg, ranks, TAU, columns=cols)
+    for u in full:
+        part = gc.cascade_latencies(seg, ranks, TAU, columns=cols, requested={u})
+        assert {k: full[k] for k in part} == part, u
