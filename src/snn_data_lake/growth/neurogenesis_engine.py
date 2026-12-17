@@ -1524,6 +1524,7 @@ class NeurogenesisSelfImprove:
                 else refit_seed(self.seed, self._batch_cursor(), self.ticks)
             ),
             gram_refit=self.gram_refit,
+            stop_rule="a3",  # growth-stop-eps-design-1205.md r3; oracle unit loss (red: test_oracle_unit_loss_stop_red)
             admit_order="legacy" if self._main_parity else "lex",
         )
         if self._yield_snap is not None:  # half 2: fit and prune are abortable
