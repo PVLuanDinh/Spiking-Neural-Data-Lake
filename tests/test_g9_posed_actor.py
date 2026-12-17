@@ -1768,6 +1768,10 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # RED_SEEDS block) are accepted before the freeze (SEEDS), so it reads no G9 campaign
         # numbers across the restart today.
         s + "instruments/g9_recut_run.py": ("true", NO_CAMPAIGN),
+        # PR 118 G11 scale run (combined landing 2026-12-17): worker() make_brain(persist=True)
+        # in a chain of fresh processes on one scratch home (require_scratch refuses an unset
+        # NORD_HOME or a live home); reads only its own reservoir record, no G9 campaign numbers.
+        s + "instruments/g11_scale_run.py": ("true", NO_CAMPAIGN),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
