@@ -923,7 +923,9 @@ def run_tools_gates(gates=None, emit=print):
     return failed
 
 
-CARRIED = []  # every module a --battery --carry run carried, both halves (the record's count)
+# Run state, not a roster (an annotated assign, so selfcheck_cache's splitter keeps it in the hash):
+# every module a --battery --carry run carried, both halves (the record's count).
+CARRIED: list[str] = []
 
 
 def _carry_env_key():
