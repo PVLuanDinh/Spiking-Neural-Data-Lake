@@ -47,3 +47,42 @@ against them; a deselected test that fails there is a MISS, reported to the owne
 - 3.15t: the first selection data is written by the full record pass that carries this amendment (owner-ordered,
   selwrite=1; its record says so). No selected battery runs on 3.15t before that data exists; if it is red, nothing
   lands by selection until the owner orders another full run.
+
+## 2026-12-17 amendment: green selected batteries refresh the data (owner: "Do all those changes")
+
+Source: the ranked list in `TEST-SELECTION-SPEED-1217.md` (project files, research round of 2026-12-17) and the PC
+keeper's read of the live runner (`engine-1024/battery_mapped.sh`, selected run r3-1216c, 2 h 54 m: self-checks 35 min,
+parallel pytest 60 min with 9,055 of 9,316 tests selected, pool 50 min serial, always-run 23 min, the rest ~6 min).
+
+Why the parallel stage barely shrank: selection read the 2026-12-13 full battery's data and 73,000 lines had changed
+since. testmon keeps one fingerprint per test (checksums of the code blocks it ran) and forgets nothing on a partial
+run, so data collected by selected runs answers the same as data written by a full run. What changes:
+
+- **Selection data (item 1).** The selected pytest stage drops `--testmon-nocollect` on its throwaway copy. On GREEN
+  the runner promotes the copy and writes its STAMP with the battery's head; on RED it discards the copy. The ancestor
+  check stays. Cost: collection runs about 1.7x per test that runs (121 vs 72 min measured 2026-12-09); it pays when a
+  battery runs under about half of the suite, which fresh data should give for most landings. The first three
+  promoted batteries report the stage time beside the previous one; if they are slower, the runner goes back to
+  `--testmon-nocollect` and the owner is told.
+- **Self-check carry (item 4).** `run_selfchecks.py --battery --carry --carry-store=<dir>` carries a PASS whose
+  carry-cache key (gates/selfcheck_cache.py, envelope v3) is unchanged since a green run of the same form; the
+  in-process and subprocess halves keep separate store files, and the runner's per-run temp NORD_HOME is left out of
+  the key (it would flip every key). Tree scanners (81 at the cache's landing) re-run on any change. Full batteries
+  never pass `--carry`. A carried run that goes red is re-run without `--carry`; that run decides.
+- **Pool stage on 3 workers (item 3).** `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing"`;
+  pool tests beside plain tests, or pool tests also marked timing beside workers, stay refused. The pool-and-timing
+  tests run serially after it. Measured 2026-12-10: 45 min serial, 13.4-13.9 min on 3 workers.
+- **Child-spawning tests stay always-run (item 2, not adopted).** Measured 2026-12-17 on pytest-testmon 2.4.2: its
+  `--testmon-singleprocess` option exists but the collector never sets up subprocess coverage, so an edit reached only
+  in a child (`subprocess` or a `spawn` pool) is not selected. A static carry keyed like the self-check cache was
+  built and measured: 47 of 112 always-run files are keyable, but every file whose closure reaches `engine.brain`
+  carries the tree surface, so one edit anywhere re-ran all but 6. Not adopted (no saving for its complexity).
+- **Coverage (item 5).** Selected runs already pass `--no-cov` (keeper, 2026-12-17). No change.
+- **Fail fast (item 6).** The runner stops at the first red stage, cheapest stages first (ruff, child_scan, gates,
+  always-run safety files, then the parallel stage, self-checks, pool). testmon already orders the selected tests
+  shortest first. A red battery's verdict is unchanged: red, no record.
+- **Smoke check before queueing (owner: "Close all the gaps").** `python tools/smoke.py [base]`: ruff on the changed
+  .py files, then the changed tests, the brainstem / home-guard / E-STOP / boot safety files and the direct importers
+  of changed src modules, 270 s budget (exit 3 when the budget ends first). Advisory; the battery decides.
+
+Unchanged: only the owner orders a full battery; no automatic full run; the miss log; the closing record's fields.
