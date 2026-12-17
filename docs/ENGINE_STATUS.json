@@ -1,0 +1,149 @@
+{
+  "about": "Where each engine plan row stands (PLAN-FINAL rows G0-G11, tasks in specs/022-unified-brain-arc/tasks.md). 'done' must equal the task checkboxes in tasks.md (tests/test_engine_status.py checks it). 'state' and 'blocker' are short and dated; whoever changes a row's state updates its line in the same commit. Evidence paths are repo-relative and must exist.",
+  "plan": "specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md",
+  "tasks": "specs/022-unified-brain-arc/tasks.md",
+  "as_of": "2026-12-17",
+  "rows": [
+    {
+      "row": "G0",
+      "name": "chat channel",
+      "tasks": ["T108"],
+      "done": true,
+      "state": "on main",
+      "blocker": "",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g0a-chat-correction.md",
+        "specs/022-unified-brain-arc/evidence/g0b-reply-consumes-route.md",
+        "specs/022-unified-brain-arc/evidence/g0c-learner-persists.md"
+      ]
+    },
+    {
+      "row": "G1",
+      "name": "reservoir selection",
+      "tasks": ["T109"],
+      "done": true,
+      "state": "on main; step 3 re-cut (T129) paused until reservoir widening",
+      "blocker": "",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g1b-pool-selection.md",
+        "specs/022-unified-brain-arc/evidence/g1c-carried-state.md"
+      ]
+    },
+    {
+      "row": "G2",
+      "name": "inseparable problems",
+      "tasks": ["T110"],
+      "done": false,
+      "state": "A_ii stack-repair prereg frozen for battery (draft PR 19, 2026-12-06)",
+      "blocker": "seed claim 8100-8129, freeze marker and end battery owed; stacked on the held landing batch (PR 89)",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g2-taught-problems.md",
+        "specs/022-unified-brain-arc/evidence/aii-stack-repair-prereg-DRAFT.md"
+      ]
+    },
+    {
+      "row": "G3",
+      "name": "growth",
+      "tasks": ["T111", "T111a"],
+      "done": false,
+      "state": "held landing batch (PR 89): oracle fix row, route R3 block 3 (2026-12-16)",
+      "blocker": "oracle fix row must pass on a fresh block before the batch lands; loop, feed and T1 arms after it",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g3-growth-loop.md",
+        "specs/022-unified-brain-arc/evidence/g3-t0-baseline.md"
+      ]
+    },
+    {
+      "row": "G4",
+      "name": "wiring prior",
+      "tasks": ["T112"],
+      "done": true,
+      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14)",
+      "blocker": "",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md"
+      ]
+    },
+    {
+      "row": "G5",
+      "name": "readout",
+      "tasks": ["T113"],
+      "done": false,
+      "state": "D2-CQ counted MET 8/8 (2026-12-15); four-arm block and D1 dev run queued",
+      "blocker": "D1 counted run; reader rule rows",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g5-readout-variants.md"
+      ]
+    },
+    {
+      "row": "G6",
+      "name": "sleep",
+      "tasks": ["T114"],
+      "done": false,
+      "state": "harness on the held batch; checkpoint and control being built (2026-12-16)",
+      "blocker": "deciding read needs a solved posed population from G3",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md"
+      ]
+    },
+    {
+      "row": "G7",
+      "name": "organizing unit",
+      "tasks": ["T115"],
+      "done": true,
+      "state": "on main",
+      "blocker": "",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g7-organizing-unit.md",
+        "specs/022-unified-brain-arc/evidence/g7-unit-label-gate.md"
+      ]
+    },
+    {
+      "row": "G8",
+      "name": "repo reorganization",
+      "tasks": ["T116"],
+      "done": true,
+      "state": "on main",
+      "blocker": "",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g8-reorganization.md"
+      ]
+    },
+    {
+      "row": "G9",
+      "name": "engine end to end",
+      "tasks": ["T117", "T117a"],
+      "done": false,
+      "state": "re-cut and lifting amendment on main (2026-12-15); teach and sleep arms on draft PR 117",
+      "blocker": "first counted run needs G3 (PR 89) and the join live caller (T117a)",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md",
+        "specs/022-unified-brain-arc/evidence/LIFTING-AMENDMENT-1214.md"
+      ]
+    },
+    {
+      "row": "G10",
+      "name": "recursive self-improvement",
+      "tasks": ["T141"],
+      "done": false,
+      "state": "pre-registration draft on main; not frozen",
+      "blocker": "freeze needs its seed block on the board; rung C waits on routing",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md",
+        "specs/022-unified-brain-arc/evidence/g10-INDEX-after-r22-2026-12-10.md"
+      ]
+    },
+    {
+      "row": "G11",
+      "name": "cost",
+      "tasks": ["T142"],
+      "done": false,
+      "state": "cost instrument on main (2026-12-15); million-neuron scale run on draft PR 118",
+      "blocker": "restart checkpoint row; scale run results",
+      "evidence": [
+        "specs/022-unified-brain-arc/evidence/g11-cost/PREREG-G11-DRAFT.md",
+        "specs/022-unified-brain-arc/evidence/g11-cost/RESTART-CHECKPOINT-ROW-1214.md"
+      ]
+    }
+  ]
+}

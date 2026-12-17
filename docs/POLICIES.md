@@ -1308,6 +1308,12 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   cannot serve a head (missing, or written under another interpreter or package set) the runner refuses selection and
   the landing waits for the owner; it never falls back to a full run by itself. Runner, refusals, miss log, counts:
   `specs/022-unified-brain-arc/evidence/selected-battery.md`.
+  **AMENDED 2026-12-17, owner: ONE BUILD PER LANDING** (Luan: "Close all the gaps", 2026-12-17, on the workflow
+  research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
+  two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
+  combined landing of more builds runs only when the owner orders it by name. Why: small batches fail small. The held
+  batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute. Review
+  enforced for now (the reviewer of a landing checks the stack depth): `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is
