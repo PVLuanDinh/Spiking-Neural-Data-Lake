@@ -287,9 +287,13 @@ def _pin_repo(tmp_path):
     return pin, {"src/snn_data_lake/neutral.py": blob}
 
 
-def _pin(tmp_path, pin, blobs):
+def _pin(tmp_path, pin, blobs, loaded=None):
     return spc.landing_pin(
-        tmp_path, pin, exempt=("src/snn_data_lake/instruments/g6_*.py",), blobs=blobs
+        tmp_path,
+        pin,
+        exempt=("src/snn_data_lake/instruments/g6_*.py",),
+        blobs=blobs,
+        loaded=loaded or tmp_path / "src/snn_data_lake/_native.so",
     )
 
 
@@ -307,7 +311,19 @@ def test_the_pin_passes_on_its_own_tree_and_records_the_instrument(tmp_path):
 
 @pytest.mark.parametrize(
     "change",
-    ["edit", "untracked", "ignored_py", "baseline", "neutral_file", "native", "sidecar", "hidden"],
+    [
+        "edit",
+        "untracked",
+        "ignored_py",
+        "baseline",
+        "neutral_file",
+        "native",
+        "sidecar",
+        "hidden",
+        "second_ext",
+        "loaded_elsewhere",
+        "space_name",
+    ],
 )
 def test_red_any_brain_side_change_refuses_before_any_seed(tmp_path, change):
     pin, blobs = _pin_repo(tmp_path)
@@ -326,6 +342,14 @@ def test_red_any_brain_side_change_refuses_before_any_seed(tmp_path, change):
         (pkg / "_native.so").write_bytes(b"other kernel")
     elif change == "sidecar":
         (pkg / "_native.build.json").unlink()
+    elif change == "second_ext":
+        (pkg / "_native.cpython-315t-x86_64-linux-gnu.so").write_bytes(b"stale kernel")
+    elif change == "loaded_elsewhere":
+        with pytest.raises(spc.PinRefused, match="imports"):
+            _pin(tmp_path, pin, blobs, loaded=tmp_path / "elsewhere/_native.so")
+        return
+    elif change == "space_name":
+        (pkg / "a b.py").write_text("x = 1\n")  # a name git would quote without -z
     else:
         _git(tmp_path, "update-index", "--assume-unchanged", "src/snn_data_lake/engine.py")
         (pkg / "engine.py").write_text("brain = 3\n")
@@ -361,6 +385,26 @@ def test_red_the_cli_pins_before_admitting_a_seed_and_refuses_unpinned_dev_runs(
     for argv in (["--arm", "12001", "live"], ["--census", "--seed", "12001"]):
         with pytest.raises(spc.PinRefused, match="--pinned"):
             spc._cli(argv)
+
+
+def test_the_freeze_recomputes_build_fp_and_refuses_a_stale_sidecar(tmp_path, monkeypatch):
+    import json
+
+    rec = {"pin": "p", "instrument_digest": "d", "build_fp": "b", "pyd_sha256": "s", "head": "h"}
+    monkeypatch.setattr(spc, "landing_pin", lambda: rec)
+    monkeypatch.setattr(spc, "_build_fp_now", lambda: "other")
+    with pytest.raises(spc.PinRefused, match="build_fp"):
+        spc._cli(["--write-freeze", str(tmp_path / "stale.json")])
+    assert not (tmp_path / "stale.json").exists()
+    monkeypatch.setattr(spc, "_build_fp_now", lambda: "b")
+    spc._cli(["--write-freeze", str(tmp_path / "f.json")])
+    assert json.loads((tmp_path / "f.json").read_text())["build_fp"] == "b"
+
+
+def test_red_amendment_g_refuses_when_it_cannot_fetch(tmp_path):
+    _pin_repo(tmp_path)  # no origin remote: the fetch fails, so another machine's attempt is unseen
+    with pytest.raises(spc.PinRefused, match="fetch"):
+        spc._fetched(tmp_path)
 
 
 def test_red_amendment_g_record_in_any_commit_refuses_a_second_attempt(tmp_path):

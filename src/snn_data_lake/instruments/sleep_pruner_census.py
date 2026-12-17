@@ -919,6 +919,7 @@ PIN_BLOBS = {
     "src/snn_data_lake/growth/grown_cascade.py": "560eaeed45065f25543f37d64a7f22fe055291d2",
     "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
     "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
+    "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
 }
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)
@@ -958,12 +959,16 @@ def _repo_root():
     return Path(__file__).resolve().parents[3]
 
 
-def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, blobs=None):
+def landing_pin(
+    repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, blobs=None, loaded=None
+):
     """Amendment I's check, run before any seed: the working tree (staged, unstaged, untracked and
     ignored source files included) equals `pin` in every pinned path, except the instrument allowlist
     (`exempt`, which floats and is digested) and the `blobs` files, which must hold exactly their
-    reviewed blob. The built native extension must match its sidecar. Refuses by name otherwise.
-    Returns the record every pinned result carries."""
+    reviewed blob. The built native extension must match its sidecar, be the only one in the
+    package, and be the file this interpreter imports (`loaded`, found by import machinery when
+    None). Refuses by name otherwise. Returns the record every pinned result carries. Out of scope,
+    stated in the amendment: bytecode caches and interpreter-wide hooks (sitecustomize, .pth)."""
     import platform
     from pathlib import Path
 
@@ -973,15 +978,16 @@ def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, 
         raise PinRefused(f"amendment I: pin {pin} is not a commit of {repo} (fetch it)")
     skip = [*(f":(exclude,glob){e}" for e in exempt), *(f":(exclude){f}" for f in blobs)]
     spec = [*paths, *skip]
-    diff = _git(repo, "diff", "--name-only", pin, "--", *spec)
+    diff = _git(repo, "diff", "-z", "--name-only", pin, "--", *spec)
     if diff.returncode:
         raise PinRefused(f"amendment I: git diff failed: {diff.stderr.strip()}")
     # untracked files, ignored ones included, except build products the pin cannot hold (the native
     # extension is checked against its sidecar below; __pycache__ and cargo target are not source)
     extra = [
         f
-        for f in _git(repo, "ls-files", "--others", "--", *spec).stdout.split()
-        if "__pycache__" not in f
+        for f in _git(repo, "ls-files", "-z", "--others", "--", *spec).stdout.split("\0")
+        if f
+        and "__pycache__" not in f
         and not f.startswith("native/target/")
         and not (
             f.startswith("src/snn_data_lake/_native.") and f.endswith((".so", ".pyd", ".json"))
@@ -991,12 +997,12 @@ def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, 
     ]
     hidden = [
         line[2:]
-        for line in _git(repo, "ls-files", "-v", "--", *paths).stdout.splitlines()
+        for line in _git(repo, "ls-files", "-z", "-v", "--", *paths).stdout.split("\0")
         if line[:1].islower() or line[:1] == "S"
     ]
     if hidden:
         raise PinRefused(f"amendment I: assume-unchanged/skip-worktree hides {sorted(hidden)}")
-    moved = sorted({*diff.stdout.split(), *extra})
+    moved = sorted({*filter(None, diff.stdout.split("\0")), *extra})
     if moved:
         raise PinRefused(f"amendment I: the tree differs from pin {pin[:9]} in {moved}")
     for rel, want in sorted(blobs.items()):
@@ -1006,7 +1012,8 @@ def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, 
     h = hashlib.sha256()
     for e in exempt:  # on disk, tracked or not, so an untracked instrument file is digested too
         for f in sorted(repo.glob(e)):
-            h.update(str(f.relative_to(repo)).encode() + b"\0" + f.read_bytes() + b"\0")
+            body = f.read_bytes().replace(b"\r\n", b"\n")  # same digest on a CRLF checkout
+            h.update(f.relative_to(repo).as_posix().encode() + b"\0" + body + b"\0")
     side = repo / "src/snn_data_lake/_native.build.json"
     if not side.exists():
         raise PinRefused("amendment I: no native build sidecar (_native.build.json)")
@@ -1016,6 +1023,20 @@ def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, 
         "pyd_sha256"
     ):
         raise PinRefused("amendment I: the native extension does not match its sidecar")
+    exts = [
+        f
+        for f in (repo / "src/snn_data_lake").glob("_native*")
+        if f.is_file() and f.suffix in (".so", ".pyd")
+    ]
+    if len(exts) != 1:
+        raise PinRefused(f"amendment I: {len(exts)} native extensions in the package, not one")
+    if loaded is None:
+        import importlib.util
+
+        spec_ = importlib.util.find_spec("snn_data_lake._native")
+        loaded = spec_.origin if spec_ else None
+    if not loaded or Path(loaded).resolve() != pyd.resolve():
+        raise PinRefused(f"amendment I: this interpreter imports {loaded}, not the sidecar's pyd")
     try:
         import torch
 
@@ -1032,6 +1053,38 @@ def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, 
         "torch": torch_v,
         "machine": platform.platform(),
     }
+
+
+def _build_fp_now():
+    """Amendment I: the build fingerprint recomputed from this machine's toolchain at freeze time."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    maturin = shutil.which("maturin") or shutil.which(
+        "maturin", path=str(Path(sys.executable).parent)
+    )
+    if not maturin:
+        raise PinRefused("amendment I: maturin not found; the freeze cannot recompute build_fp")
+    # run as the build tool it is (a separate process), so no brain-reachable module imports it
+    code = "import sys; from snn_data_lake.infra.native_build import build_fp as f; print(f(*sys.argv[1:]))"
+    got = subprocess.run(
+        [sys.executable, "-c", code, sys.executable, maturin], capture_output=True, text=True
+    )
+    if got.returncode:
+        raise PinRefused(
+            f"amendment I: build_fp could not be recomputed: {got.stderr.strip()[-300:]}"
+        )
+    return got.stdout.strip()
+
+
+def _fetched(repo):
+    """Amendment G's guard sees other machines' attempts only after a fetch; a failed fetch refuses."""
+    got = _git(repo, "fetch", "--quiet", "origin")
+    if got.returncode:
+        raise PinRefused(
+            f"amendment G: git fetch failed, so a pushed attempt could be missed: {got.stderr.strip()}"
+        )
 
 
 def check_freeze(record, freeze):
@@ -1679,6 +1732,8 @@ def _cli(argv):
     a = p.parse_args(argv)
     if a.write_freeze:
         rec = landing_pin()
+        if _build_fp_now() != rec["build_fp"]:
+            raise PinRefused("amendment I: the sidecar's build_fp is not this toolchain's; rebuild")
         with open(a.write_freeze, "x", encoding="utf-8") as fh:
             json.dump({**{k: rec[k] for k in FREEZE_KEYS}, "head": rec["head"]}, fh, indent=1)
         return 0
@@ -1689,6 +1744,7 @@ def _cli(argv):
             pin = check_freeze(landing_pin(), json.load(fh))
     if a.ll_reopening:
         repo = _repo_root()
+        _fetched(repo)
         _ll_record_unused(repo, LL_G_RECORD)
         out = ll_reopening(str(repo / LL_G_RECORD))
         print(json.dumps({**out, "landing_pin": pin}, sort_keys=True))
