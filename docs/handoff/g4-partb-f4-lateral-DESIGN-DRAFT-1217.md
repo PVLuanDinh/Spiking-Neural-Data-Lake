@@ -271,3 +271,38 @@ that by 80. The changes below keep the model's meaning and fit in about 1 GB per
    D_MAX. D_MAX is written into the record with its derivation (D_CURV and the block-support value).
 5. Unchanged and agreed by both: shared R, 100 um radial bins, 2 um lateral bins, the R-less sham as report-only,
    about 1 GB per worker. R1 stays gated.
+
+## 14. r4 (2026-12-18 ~00:1xZ): V2 as written cuts at 316 um; replaced by a laminar shell and a frame-ambiguity rule (positions only, no seed, no edge). Where r4 differs, r4 wins.
+
+While pinning D_MAX from positions (scripts `dmax*.py.txt` in the evidence folder, sha256 in git), I found:
+
+| measurement (all ordered soma pairs, positions only) | result |
+|---|---|
+| V2 as written (endpoint normals > 10 deg apart): largest D with < 10 % excluded | **316 um** (5 deg: 0; 15: 528; 20: 740; 30: 1,216) |
+| same-band pairs only, 10 deg: share excluded below 600 / 1,000 um | 0.37 / 0.57 |
+| frame ambiguity, \|d_lat(n_i) - d_lat(n_j)\| > max(5 um, 10 % d_lat), all pairs, below 300 um | 0.63 |
+| the same, pairs with d_rad <= 100 / 200 / 300 / 500 um, below 1,000 um | 0.000 / 0.056 / 0.235 / 0.449 |
+| pairs with d_rad <= 200 um and d_lat < 1,000 um | 37.7 M ordered pairs |
+
+Reading: the 10 deg rule measures the sheet's own curvature (normals turn about d / r, so 600 um on a 1.5 mm
+circle is 23 deg). That is not a frame fault, and with D_MAX/3 as the degenerate bar it would make the T3 lambda
+(104 um) degenerate. The quantity that matters is how much d_lat changes between the two endpoint normals. That
+change is small for pairs close in depth and large for pairs far apart in depth, whatever their lateral distance.
+This is the same geometry that blinded F3.
+
+Changes:
+1. **Laminar shell:** only pairs with d_rad <= **200 um** enter the fit, the planted draw's scoring and the
+   record. The claim label becomes "a lateral kernel in the circle-fit laminar frame, within a 200 um laminar
+   shell". Pathway amplitudes exist only for cells with shell pairs. Cells with none take the pooled amplitude,
+   as now.
+2. **V2 is replaced by frame ambiguity:** a pair with \|d_lat(n_i) - d_lat(n_j)\| > max(5 um, 0.10 d_lat) is
+   excluded, and the count is recorded. D_AMB = the largest D with < 10 % of shell pairs excluded (positions:
+   3,000 um+, 5.6 % below 1,000 um). The 10 deg endpoint-normal angle is reported, not gated.
+3. **D_MAX = min(D_AMB, block support, 1,000 um).** Positions give 1,000 um (block support 1,836 um; 1,000 is the
+   memory cap of section 12). The DEGENERATE bar is D_MAX / 3 = 333 um.
+4. **Radial bins:** 25 um over 0-200 um (8 bins, no overflow: the shell has none). This is finer than r2's 100 um,
+   which answers B's point that coarse bins leave R* variation inside a bin. Lateral bins stay at 2 um.
+   Sizing: 25 x 196 x 8 x 500 x int64 = 157 MB per fold array, about 0.75 GB per worker.
+5. **Planted rows unchanged.** Every planted world still draws edges over all pairs at H01's count. Only shell
+   pairs are scored. R6's 300 um radial cells are then seen only out to 200 um. R6 keeps its bar.
+6. Red added: a fit fed one pair with d_rad > 200 um refuses.

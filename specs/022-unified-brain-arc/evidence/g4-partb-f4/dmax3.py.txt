@@ -1,0 +1,17 @@
+import sys, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+z=np.load('/mnt/project-files/h01_c3_graph.npz'); xyz=t3.xyz_um(z['xyz_nm'])
+fr=pb.f4_frame(xyz); N=len(xyz); nrm=fr[2]
+nb=1500; tot=np.zeros(nb); bad={0.05:np.zeros(nb),0.10:np.zeros(nb)}
+def lat_with(d,n):
+    dr=np.abs((d[:,:2]*n).sum(1)); return np.sqrt(np.maximum((d**2).sum(1)-dr**2,0))
+for s in range(0,N,512):
+    e=min(s+512,N); i=np.repeat(np.arange(s,e),N); j=np.tile(np.arange(N),e-s); m=i!=j; i,j=i[m],j[m]
+    d=xyz[j]-xyz[i]; lat,_=pb.f4_lat_rad(fr,i,j); amb=np.abs(lat_with(d,nrm[i])-lat_with(d,nrm[j]))
+    b=np.minimum((lat/2).astype(int),nb-1); tot+=np.bincount(b,minlength=nb)
+    for f in bad: bad[f]+=np.bincount(b[amb>np.maximum(5.0,f*lat)],minlength=nb)
+for f in bad:
+    cf=np.cumsum(bad[f])/np.maximum(np.cumsum(tot),1); ok=np.flatnonzero(cf<0.10)
+    print('tol',f,'D_AMB',(ok.max()+1)*2 if len(ok) else 0,'cum at 300/600/1000/2000',[round(cf[k],3) for k in (149,299,499,999)])
