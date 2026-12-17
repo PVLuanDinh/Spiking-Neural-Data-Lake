@@ -166,18 +166,25 @@ def _def_source(text, name):
     return m.group(0)
 
 
+#: grown_out_deposit's body on this lineage is the grown cascade's cascade-aware form (05536455,
+#: PR 23's merge into the PR 45 grown cascade branch: one latencies() call keyed by unit_id,
+#: 6170ff99), which BUILD_BEFORE's lineage (PR 44) did not carry; the landing batch (PR 89)
+#: composes both. The feed-path build still may not touch it.
+CASCADE_DEPOSIT = "05536455"
+
+
 @pytest.mark.parametrize(
-    "path,name",
+    "path,name,ref",
     [
-        ("src/snn_data_lake/growth/grown_code.py", "label_band"),
-        ("src/snn_data_lake/readout/posed_problem.py", "canonical_out_w_max"),
-        ("src/snn_data_lake/readout/posed_problem.py", "grown_out_deposit"),
-        ("src/snn_data_lake/readout/posed_problem.py", "out_arm_d"),
+        ("src/snn_data_lake/growth/grown_code.py", "label_band", BUILD_BEFORE),
+        ("src/snn_data_lake/readout/posed_problem.py", "canonical_out_w_max", BUILD_BEFORE),
+        ("src/snn_data_lake/readout/posed_problem.py", "grown_out_deposit", CASCADE_DEPOSIT),
+        ("src/snn_data_lake/readout/posed_problem.py", "out_arm_d", BUILD_BEFORE),
     ],
 )
-def test_r_band_out_unchanged_sources_equal_the_previous_build(path, name):
+def test_r_band_out_unchanged_sources_equal_the_previous_build(path, name, ref):
     old = subprocess.run(
-        ["git", "show", f"{BUILD_BEFORE}:{path}"],
+        ["git", "show", f"{ref}:{path}"],
         cwd=ROOT,
         capture_output=True,
         text=True,

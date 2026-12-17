@@ -435,13 +435,16 @@ def _eligibility_rows(learner, k, codes):
 
 
 _SINKS = ("event_sink", "teach_sink", "delta_sink")
+#: the memo's stand-in for a left-out sink: CPython 3.15's deepcopy reads a None memo value as a miss
+#: (3.14 used a private sentinel), so None would copy the bound method and its lock again
+_LEFT_OUT = object()
 
 
 def _detached_copy(learner):
     """A deep copy of the learner with every sink left out and set to None on the copy (a Brain-bound
     learner's event sink is a bound Brain method holding a lock; a plain function sink is atomic to
     `deepcopy` and would be SHARED by the copy, so the memo alone is not enough)."""
-    memo = {id(s): None for s in (getattr(learner, n, None) for n in _SINKS) if s is not None}
+    memo = {id(s): _LEFT_OUT for s in (getattr(learner, n, None) for n in _SINKS) if s is not None}
     probe = copy.deepcopy(learner, memo)
     for name in _SINKS:
         if hasattr(probe, name):

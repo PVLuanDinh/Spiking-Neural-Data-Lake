@@ -377,6 +377,7 @@ def test_planted_allowance_refuses_the_whole_first_batch(tmp_path):
     assert causes["budget"] >= 1 and eng._model is None
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant T5 row, switched on
 def test_d1_r6_a_pruned_candidate_refunds_no_spend(tmp_path):
     led = Ledger(str(tmp_path / "l.bin"), None)
     eng, prob = _gated(ledger=led)

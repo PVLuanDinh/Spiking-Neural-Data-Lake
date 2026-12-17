@@ -814,6 +814,9 @@ ROOT_WRITERS = {
     "reservoir/recurrent_pool.py::replace_encoder": "rewrites every w_in row: restarts the sums",
     "reservoir/recurrent_pool.py::apply_swap": "a journaled swap rewrites w_in rows: restarts the sums",
     "reservoir/recurrent_pool.py::lesion": "zeroes every w: restarts the sums",
+    "reservoir/recurrent_pool.py::install_grown": (
+        "PR 96's one-pass install on a freshly born pool rewrites pre/w/w_in: restarts the sums"
+    ),
     "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
     "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
 }
@@ -1897,6 +1900,114 @@ class KernelLsmPool(LsmPool):
                 f"{applied} structure rows for pool {pool_tag!r}"
             )
         return rest, last
+
+    def install_grown(self, joins, pre, w):
+        """A restart's one-pass rebuild of a grown pool (G11 RESTART-CHECKPOINT-ROW-1214, option 3):
+        on this freshly born pool, install the saved grown structure (`pre`, `w`: n x k, flat or 2-D)
+        for the `joins` ({seed, sign, encoder_row}, in join order) after checking it against the seeds
+        in O(n*k + J*k), with no join replayed (a replay costs ~J*n*k: the A4 coin walks every entry).
+        Checked: every weight equals its draw (born rows the born draw, joined row j its join stream's
+        row draw at size j, Dale-signed); every edge equals its draw or was moved to a LATER joined unit
+        m (born row, or joined row j < m) whose sign is the entry's weight sign. NOT checked: WHICH
+        sign-matched entries the coin moved, or to which later unit (that needs the replay); the encoder
+        rows (caller-given,
+        as in apply_join). REFUSED, before any write: a pool that is not freshly born, a lesioned pool,
+        a malformed join or array, or any check above. Returns the installed join rows.
+
+        Merge with hprime-local (2026-12-15; corrected by the reviewer fold the same day): no
+        restore calls this. `restore_reservoir` reads the record's full join rows and replays each,
+        redrawn from its seed with its own coin, so it sees what this check cannot: which entries
+        the coin moved (coin-on rows) and each row's journaled params (apply_join's check). It does
+        NOT check the identity keys (unit_id, pool, unit_crc, model) on that record-only route: they
+        are checked against the journal only on the journal path (brain._check_record_joins). Also
+        REFUSED here, on that branch's pool: an autapse or matched-scales pool (their
+        self-weights and band are made by apply_join only), a spec without "lif" (each installed
+        unit is a LIF unit), and an edge moved to a unit whose join row carries a `repoint` marker
+        (drawn coin-off: no entry ever points at it). The installed units carry no prior-source map
+        and no unit id, so none of them can leave (plan_leave refuses)."""
+        n0, k = self.n0, self.pre.shape[1]
+        if self.n != n0 or self.joins or self.count or self._kt.tick_index or self._left:
+            raise ValueError("REFUSED: a grown structure installs only on a freshly born pool")
+        if self.lesion_record is not None:
+            raise ValueError("REFUSED: a lesioned front_end pool takes no join")
+        if self._self_w is not None or self._spec.scales == "matched":
+            raise ValueError(
+                "REFUSED: an autapse or matched-scales pool restores its joins row by row only"
+            )
+        if "lif" not in self._spec.registry_names:
+            raise ValueError("REFUSED: a grown structure installs LIF units; the spec has no lif")
+        bound = self.config.get("w")
+        if bound is None or not joins or type(joins) is not list:
+            raise ValueError("REFUSED: a grown structure names its joins and the pool's bound w")
+        n = n0 + len(joins)
+        signs = np.zeros(n, dtype=np.int8)
+        rows, enc, coin_off = [], [], []
+        for j, row in enumerate(joins, start=n0):
+            if not isinstance(row, dict) or not (
+                {"seed", "sign", "encoder_row"}
+                <= set(row)
+                <= {"seed", "sign", "encoder_row", "repoint"}
+            ):
+                raise ValueError(f"REFUSED: join {j} is not a {{seed, sign, encoder_row}} row")
+            if type(row["seed"]) is not int:
+                raise ValueError(f"REFUSED: join {j}'s seed is not an int")
+            signs[j] = _dale(row["sign"])
+            rows.append({"seed": row["seed"], "sign": int(signs[j]), "encoder_row": None})
+            if row.get("repoint") is not None:
+                coin_off.append(j)
+                rows[-1]["repoint"] = row["repoint"]
+            if (row["encoder_row"] is None) != (self.w_in is None):
+                raise ValueError(
+                    "REFUSED: an encoder row joins a pool with an encoder, and only one"
+                )
+            if row["encoder_row"] is not None:
+                e = np.asarray(row["encoder_row"], dtype=np.float64)
+                if e.shape != (N_IN,) or not np.all(np.isfinite(e)):
+                    raise ValueError(f"REFUSED: join {j}'s encoder row is not {N_IN} finite values")
+                enc.append(e)
+                rows[-1]["encoder_row"] = [float(x) for x in e]
+        try:
+            pre, w = np.asarray(pre), np.asarray(w)
+            if pre.dtype.kind not in "iu" or w.dtype.kind != "f":
+                raise TypeError(f"edges must be ints and weights floats, got {pre.dtype}/{w.dtype}")
+            pre = pre.astype(np.int64).reshape(n, k)
+            w = w.astype(np.float64).reshape(n, k)
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"REFUSED: the grown structure is not {n} x {k}: {e}") from e
+        want_pre = np.empty((n, k), dtype=np.int64)
+        want_w = np.empty((n, k), dtype=np.float64)
+        want_pre[:n0], want_w[:n0] = self.pre, self.w
+        for j in range(n0, n):  # draw_join's row-N loop, the stream's first 2k draws only
+            rng = join_stream(rows[j - n0]["seed"], j)
+            for c in range(k):
+                p, u = rng.randrange(j + 1), rng.uniform(-float(bound), float(bound))
+                want_pre[j, c], want_w[j, c] = p, (u if signs[p] == 0 else int(signs[p]) * abs(u))
+        if not np.array_equal(w, want_w):
+            bad = np.argwhere(w != want_w)[0]
+            raise ValueError(f"REFUSED: weight {tuple(int(x) for x in bad)} is not its seed's draw")
+        moved = pre != want_pre
+        row_of = np.broadcast_to(np.arange(n)[:, None], (n, k))[moved]
+        to = pre[moved]
+        if np.any(to < n0) or np.any(to >= n) or np.any(to <= row_of):
+            raise ValueError(
+                "REFUSED: an edge differs from its draw and is not moved to a later joined unit"
+            )
+        if np.any(signs[to] != np.sign(w[moved])):
+            raise ValueError("REFUSED: a moved edge's weight is not its new unit's sign (C17)")
+        if coin_off and np.any(np.isin(to, coin_off)):
+            raise ValueError("REFUSED: an edge moved to a unit whose join was drawn coin-off")
+        lif = np.uint8(self._spec.registry_names.index("lif"))
+        self.pre, self.w, self.n, self._signs = pre, w, n, signs
+        self._model_ids = np.append(self._model_ids, np.full(n - n0, lif, dtype=np.uint8))
+        if self.w_in is not None:
+            self.w_in = np.concatenate([self.w_in, np.array(enc).reshape(-1, N_IN)])
+        self._syn = self._compile()
+        self._start()
+        self._restart_root()
+        if self.boundary is not None:
+            self.boundary = self.params_fingerprint()
+        self.joins = copy.deepcopy(rows)
+        return copy.deepcopy(rows)
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the

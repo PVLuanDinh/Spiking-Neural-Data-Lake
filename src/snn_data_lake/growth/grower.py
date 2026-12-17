@@ -280,7 +280,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._placement = placement
     engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
     if mode == "pruned":  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
-        for u in units:
+        # R3 (2026-12-16): T5_COMMIT_LIVE off = the pre-T5 path, no unit is a candidate
+        for u in units if engine._t5_live else ():
             engine._pending[u.unit_id] = {
                 "sleep": int(engine._sleep_n),
                 "mark": int(engine._appended),
@@ -833,7 +834,7 @@ def restore_percept(
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
-        engine._pending = pending
+        engine._pending = pending if engine._t5_live else {}  # R3: no candidate while T5 is off
         engine._final_units = final
         engine._sleep_n = max(engine._sleep_n, sleep_n)
     engine.last_restore = report
