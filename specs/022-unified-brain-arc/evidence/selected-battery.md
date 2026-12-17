@@ -120,6 +120,9 @@ run, so data collected by selected runs answers the same as data written by a fu
   `not procpool`): 206 tests, serial 1,990 s (210 tests with the 4) vs 3 workers 696 s; identical pass/fail/skip
   sets (202 pass, 2 skip, 1 fail on both: test_growing_learner_restart, its packs are not in the cloud). One extra
   fail in the 3-worker run came from a copy of the tree without `.git`; it passes under `-n 3` in a git worktree.
+  Byte pins: each pool pin test asserts a fixed expected value (digests, restart-identical payloads), so passing in
+  both runs means both produced the pinned bytes; every such test passed in both (e.g. the 11 test_r2_checkpoint_prefix,
+  test_r2_sleep_bout and test_r3_structural_hydration digest/identity cases). The binding check stays the PC A/B.
 
 ### Not adopted, unchanged
 - **Child-spawning tests stay always-run (item 2).** Measured 2026-12-17 on pytest-testmon 2.4.2: its
