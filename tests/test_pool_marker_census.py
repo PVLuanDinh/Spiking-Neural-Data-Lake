@@ -127,8 +127,9 @@ def test_no_test_that_reaches_a_process_pool_lacks_the_pool_marker():
             found[path.name] = tests
         if bad:
             unmarked[path.name] = bad
-    # 5 since 7086fc90a added the win32 T4-off floors test, pool-marked like the other four
-    assert len(found.get("test_real_percept_stream.py", [])) == 5, found
+    # 5 since 7086fc90a added the win32 T4-off floors test; 4 again since 3f7ddd5be deleted it
+    # (1212 section 7, block 3 replaces the floors; ORACLE-BLOCK3-RESULT-1216.md)
+    assert len(found.get("test_real_percept_stream.py", [])) == 4, found
     assert not unmarked, f"tests reach a process pool without @pytest.mark.pool: {unmarked}"
 
 
@@ -139,5 +140,5 @@ def test_removing_one_pool_marker_from_the_real_module_is_caught():
     first = src.index("@pytest.mark.pool")
     mutant = src[:first] + src[first:].replace("@pytest.mark.pool", "", 1)
     tests, bad = pool_census(mutant)
-    assert len(tests) == 5
+    assert len(tests) == 4  # the floors test was deleted at 3f7ddd5be
     assert bad == ["test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window"]
