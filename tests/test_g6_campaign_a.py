@@ -248,75 +248,141 @@ def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gat
 
 
 # --- amendment I: the landing-head pin refuses before any seed is read ---
-def _pin_repo(tmp_path):
+def _git(repo, *a):
     import subprocess
 
-    def git(*a):
-        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+    return subprocess.run(
+        ["git", "-C", str(repo), *a], check=True, capture_output=True, text=True
+    ).stdout.strip()
 
-    git("init", "-q")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    (tmp_path / "src/snn_data_lake/instruments").mkdir(parents=True)
+
+def _pin_repo(tmp_path):
+    import hashlib
+    import json
+
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "t@t")
+    _git(tmp_path, "config", "user.name", "t")
+    pkg = tmp_path / "src/snn_data_lake"
+    (pkg / "instruments").mkdir(parents=True)
     (tmp_path / "tools").mkdir()
-    (tmp_path / "src/snn_data_lake/engine.py").write_text("brain = 1\n")
-    (tmp_path / "src/snn_data_lake/instruments/g6_x.py").write_text("inst = 1\n")
+    (pkg / "engine.py").write_text("brain = 1\n")
+    (pkg / "neutral.py").write_text("x = 1\n")
+    (pkg / "instruments/g6_x.py").write_text("inst = 1\n")
     (tmp_path / "tools/determinism_baseline.json").write_text("{}\n")
-    git("add", "-A")
-    git("commit", "-qm", "pin")
-    head = subprocess.run(
-        ["git", "-C", str(tmp_path), "rev-parse", "HEAD"], capture_output=True, text=True
+    (tmp_path / ".gitignore").write_text("src/snn_data_lake/_native.*\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "pin")
+    pin = _git(tmp_path, "rev-parse", "HEAD")
+    (pkg / "neutral.py").write_text("x = 1  # reviewed neutral edit\n")
+    blob = _git(tmp_path, "hash-object", "src/snn_data_lake/neutral.py")
+    pyd = pkg / "_native.so"
+    pyd.write_bytes(b"kernel")
+    side = {
+        "build_fp": "fp",
+        "pyd": "_native.so",
+        "pyd_sha256": hashlib.sha256(b"kernel").hexdigest(),
+    }
+    (pkg / "_native.build.json").write_text(json.dumps(side))
+    return pin, {"src/snn_data_lake/neutral.py": blob}
+
+
+def _pin(tmp_path, pin, blobs):
+    return spc.landing_pin(
+        tmp_path, pin, exempt=("src/snn_data_lake/instruments/g6_*.py",), blobs=blobs
     )
-    return head.stdout.strip()
 
 
 def test_the_pin_passes_on_its_own_tree_and_records_the_instrument(tmp_path):
-    pin = _pin_repo(tmp_path)
-    rec = spc.landing_pin(tmp_path, pin)
+    pin, blobs = _pin_repo(tmp_path)
+    rec = _pin(tmp_path, pin, blobs)
     assert rec["pin"] == rec["head"] == pin and len(rec["instrument_digest"]) == 64
+    assert (rec["build_fp"], rec["pyd_sha256"]) == ("fp", spc.hashlib.sha256(b"kernel").hexdigest())
     (tmp_path / "src/snn_data_lake/instruments/g6_x.py").write_text("inst = 2\n")
-    moved = spc.landing_pin(tmp_path, pin)  # an exempt instrument may differ; its digest says so
+    moved = _pin(tmp_path, pin, blobs)  # an allowlisted instrument floats; its digest says so
     assert moved["instrument_digest"] != rec["instrument_digest"]
+    (tmp_path / "src/snn_data_lake/instruments/g6_new.py").write_text("y = 1\n")
+    assert _pin(tmp_path, pin, blobs)["instrument_digest"] != moved["instrument_digest"]
 
 
 @pytest.mark.parametrize(
     "change",
-    ["edit", "untracked", "baseline"],
+    ["edit", "untracked", "ignored_py", "baseline", "neutral_file", "native", "sidecar", "hidden"],
 )
-def test_red_a_one_byte_brain_side_change_refuses_before_any_seed(tmp_path, change, monkeypatch):
-    pin = _pin_repo(tmp_path)
+def test_red_any_brain_side_change_refuses_before_any_seed(tmp_path, change):
+    pin, blobs = _pin_repo(tmp_path)
+    pkg = tmp_path / "src/snn_data_lake"
     if change == "edit":
-        (tmp_path / "src/snn_data_lake/engine.py").write_text("brain = 2\n")
+        (pkg / "engine.py").write_text("brain = 2\n")
     elif change == "untracked":
-        (tmp_path / "src/snn_data_lake/new.py").write_text("x = 1\n")
-    else:
+        (pkg / "new.py").write_text("x = 1\n")
+    elif change == "ignored_py":
+        (pkg / "_native.py").write_text("x = 1\n")  # ignored by .gitignore, still source
+    elif change == "baseline":
         (tmp_path / "tools/determinism_baseline.json").write_text("{} \n")
-    with pytest.raises(spc.PinRefused, match="differs from pin"):
-        spc.landing_pin(tmp_path, pin)
+    elif change == "neutral_file":
+        (pkg / "neutral.py").write_text("x = 2\n")  # the blob-pinned file may not float
+    elif change == "native":
+        (pkg / "_native.so").write_bytes(b"other kernel")
+    elif change == "sidecar":
+        (pkg / "_native.build.json").unlink()
+    else:
+        _git(tmp_path, "update-index", "--assume-unchanged", "src/snn_data_lake/engine.py")
+        (pkg / "engine.py").write_text("brain = 3\n")
+    with pytest.raises(spc.PinRefused, match="amendment I"):
+        _pin(tmp_path, pin, blobs)
 
 
-def test_red_the_cli_pins_before_admitting_a_seed(monkeypatch):
+def test_red_a_run_under_another_freeze_refuses_and_head_is_not_compared():
+    rec = {"pin": "p", "instrument_digest": "d", "build_fp": "b", "pyd_sha256": "s", "head": "h1"}
+    assert spc.check_freeze(rec, {**rec, "head": "h2"}) is rec
+    for k in spc.FREEZE_KEYS:
+        with pytest.raises(spc.PinRefused, match=k):
+            spc.check_freeze(rec, {**rec, k: "other"})
+
+
+def test_red_the_cli_pins_before_admitting_a_seed_and_refuses_unpinned_dev_runs(
+    tmp_path, monkeypatch
+):
+    import json
+
     calls = []
-    monkeypatch.setattr(spc, "landing_pin", lambda: (_ for _ in ()).throw(spc.PinRefused("x")))
     monkeypatch.setattr(spc, "admit_seed", lambda s: calls.append(s))
-    with pytest.raises(spc.PinRefused):
-        spc._cli(["--pinned", "--arm", "12001", "live"])
-    with pytest.raises(spc.PinRefused):
-        spc._cli(["--ll-reopening"])
+    monkeypatch.setattr(spc, "landing_pin", lambda: (_ for _ in ()).throw(spc.PinRefused("x")))
+    freeze = tmp_path / "freeze.json"
+    freeze.write_text(json.dumps({}))
+    for argv in (
+        ["--pinned", str(freeze), "--arm", "12001", "live"],
+        ["--ll-reopening", str(freeze)],
+    ):
+        with pytest.raises(spc.PinRefused):
+            spc._cli(argv)
     assert calls == [], "a refused pin must stop before any seed is admitted"
+    for argv in (["--arm", "12001", "live"], ["--census", "--seed", "12001"]):
+        with pytest.raises(spc.PinRefused, match="--pinned"):
+            spc._cli(argv)
 
 
 def test_red_amendment_g_record_in_any_commit_refuses_a_second_attempt(tmp_path):
-    import subprocess
-
     _pin_repo(tmp_path)
     rec = tmp_path / spc.LL_G_RECORD
     spc._ll_record_unused(tmp_path, spc.LL_G_RECORD)  # unused: passes
     rec.parent.mkdir(parents=True)
     rec.write_text("{}")
-    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
-    subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "g"], check=True)
-    subprocess.run(["git", "-C", str(tmp_path), "rm", "-q", spc.LL_G_RECORD], check=True)
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "g")
+    _git(tmp_path, "rm", "-q", spc.LL_G_RECORD)
     assert not rec.exists()
     with pytest.raises(spc.PinRefused, match="ONE attempt"):
         spc._ll_record_unused(tmp_path, spc.LL_G_RECORD)
+
+
+def test_red_a_crash_mid_attempt_leaves_the_attempt_spent(tmp_path):
+    def crash(*a, **k):
+        raise MemoryError("killed mid-sweep")
+
+    with pytest.raises(MemoryError):
+        spc.ll_reopening(tmp_path / "g.json", [1], sweep=crash)
+    assert spc.json.loads((tmp_path / "g.json").read_text())["started"] is True
+    with pytest.raises(RuntimeError, match="ONE attempt"):
+        spc.ll_reopening(tmp_path / "g.json", [1], sweep=crash)

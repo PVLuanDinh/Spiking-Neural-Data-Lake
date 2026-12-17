@@ -368,3 +368,10 @@ def test_amendment_j_every_arm_row_carries_its_bookkeeping_beside_its_work(ledge
     assert arms and all(tuple(res[a].mask) in bound.bookkeeping_per_tick for a in arms)
     for a in arms:
         assert res[a].bookkeeping_per_tick == bound.bookkeeping_per_tick[tuple(res[a].mask)]
+
+
+def test_amendment_j_a_dead_bookkeeping_meter_refuses(ledger):
+    bound, _ = g.planted_bound(SEED)
+    bound.bookkeeping_per_tick = type("Dead", (dict,), {"__setitem__": lambda *a: None})()
+    with pytest.raises(g.MaskRefused, match="amendment J"):
+        g.run_bound_instance(bound, SEED, g.FinalJudgmentLog(ledger))

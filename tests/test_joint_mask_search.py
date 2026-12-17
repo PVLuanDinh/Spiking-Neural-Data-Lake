@@ -258,7 +258,9 @@ def test_seed_row_maps_a_run_instance_result_to_decide_b_s_row():
             "bookkeeping_per_tick",
             "bookkeeping_differs",
         }
-        assert r["bookkeeping_differs"] is False  # the planted cover has no return port
+        assert (
+            r["bookkeeping_differs"] is None
+        )  # the planted cover has no meter: unmeasured, not "same"
         assert r["bookkeeping_per_tick"] == res[a].bookkeeping_per_tick
         assert r["net"] == jms.net_savings(res[a], res["no_prune"], **kw)
         assert r["cost"] == res[a].cost
