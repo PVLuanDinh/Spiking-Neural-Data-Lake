@@ -212,6 +212,7 @@ CORE = [
     "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
     "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
+    "instruments.arc_task_gen",  # GC (T145): seeded synthetic ARC tasks A1-A2, scorer-side; determinism, rules 1-3 re-checked, A1 ceiling never drops, A2 round-robin, flip_v identity refused; no Brain
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)

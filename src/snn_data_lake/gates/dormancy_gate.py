@@ -1375,6 +1375,13 @@ EXEMPT = {
         "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
         "runners import it (then this entry is replaced by reachability or by the runner's own row)",
     ),
+    "arc_task_gen": (
+        "permanent",
+        "GC / T145 (evidence arc-task-generator-DESIGN-1215.md r2): the seeded synthetic ARC task generator for the "
+        "A-track levels A1-A2. A governed measurement instrument used scorer-side by the A-level runner, never on the "
+        "live tick (P3); the examinee never imports it. RETIRE CONDITION: the A-track pre-registrations are withdrawn, "
+        "or the A-level runner imports it (then this entry is replaced by reachability or by the runner's own row)",
+    ),
     "aii_o6_design": (
         "permanent",
         "O-6 of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md section 4 + Fold 2/3): "

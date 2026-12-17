@@ -2245,6 +2245,68 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   Status: read by reviewers C and D on 2026-12-11. Its pre-registration goes to them and is owed before any seed or
   run.
 
+*DATED 2026-12-15 (Owner, 2026-12-15 21:33:40Z, decision card "Recentre the brain's tests on ARC-AGI how far?", option
+chosen verbatim: "ARC as target, keep engine gates", whose stated consequence read: "ARC-shaped levels (3x3 grids up
+to real ARC) become the yardstick; the engine checks stay as gates; three new plan rows for grid in, grid out and the
+ARC task format."):* three rows are ADDED. No existing row, frozen pre-registration or goal line is reworded; this
+plan (G0-G11, with design d2.8 as its register) stays the ultimate goal. Details beyond the three rows (C2, C4-C9)
+follow the design's recommendations under the owner's rule of 2026-12-11 (its section 11). The yardstick and its levels are `evidence/engine-test-ladder-ARC-RECUT-DESIGN-1215.md`
+(r2 + dated sections 10-11, PR 106); the engine gates are drafted in `evidence/engine-test-ladder-PREREG-DRAFT-1215.md`
+(not frozen); both on branch `claude/project-thread-mvbyuh`, none on `main`, so nothing in these rows is claimable yet
+(POLICIES P4c's amendment). Real ARC-AGI (the A-track's top) will be scored with the learning path's own number as
+the yardstick; engine alone, symbolic alone and both together are reported (C7); the symbolic `arc_solver` number
+(19/400 on the evaluation split via `tools/arc_score.py`, 2026-09-02, 4f20a7e8) is never credited to these rows. Not yet pre-registered.
+
+- **GA / T143: the brain reads a grid.** An ARC grid (any HxW from 1x1 to 30x30, colours 0-9; anything else refused)
+  enters the brain's reservoir through the generic `input_map` hook shape (`apply()` / `reset()` / `record()`) at the
+  reservoir's input width (P2: no second input-map form; the copy-sweep is a separate read path, not a second live input), with a NEW schema (planned `grid.cell5.v1`: one percept per
+  cell, the cell and its 4 neighbours, one-hot; not the SHD `EncoderInput` encoder). Grid cells are NOT fed through
+  `percept_source` or the wake tick: the wake path discards the reservoir state the reader needs and would count grid
+  cells as wake percepts. The grid sweep runs on a copy of the brain's own reservoir (the pool's `count`/adaptation window and carriers
+  advance on every percept), and a red (owed) checks that the live brain is left byte-for-byte unchanged. *(Wording settled 2026-12-15 ~21:40Z with the grid thread's design r1
+  (`evidence/grid-io-DESIGN-1215.md`, to land with these rows), before these rows reached `main`; the earlier draft said "through the existing
+  `percept_source` hook".)* It sits under G3's encoding contract (added features get their own mapping; the word
+  code is not changed). Reds: lossless encode (a decoder recovers every cell), determinism, refusal of out-of-range
+  input, and a bottleneck red: a planted grid whose answer needs information outside the cell and its 4 neighbours must fail
+  the percept arm, and where the 64-wide reservoir input limit bites (wider neighbourhood, position) is named. Build owner: thread "Make the brain read
+  and produce grids" (branch `claude/project-thread-ajo5rg`).
+- **GB / T144: the brain answers with a grid.** A per-cell 10-colour reader of its own class (not a posed reader: the
+  posed-reader path refuses label sets other than the 9 intents), trained by an existing readout rule, returning a
+  full grid, per-cell confidence and two attempts (attempt 2 by a rule fixed before data). Output shape v1 = input
+  shape if every demo keeps it, else the one shared demo output shape, else refused; size change by rule is owed at A5. Both arms are always
+  reported: reading the reservoir, and reading the percept directly (control), so a pass credits the reservoir only
+  where the reservoir arm passes. Learning is off on test inputs. A dated G5 amendment records the new reader beside
+  the frozen G5 record. Build owner: as GA.
+- **GC / T145: the ARC task format.** A dated amendment to the G2 contract adds a kind `arcgrid` (G2's freeze is
+  recorded incomplete at its 2.18; the amendment says so): demo pairs are the teach split, presented for a per-task
+  compute cap fixed per level in advance; each test input is read ONCE, learning off, two attempts, scored by
+  `reasoning/arc_bench.py`'s exact-match semantics inside the sealed scorer (`instruments/sealed_exam.py`, which holds
+  the test outputs). This CHANGES the scorer: today it repeats teach epochs, judges by `solves_stably` over text turns
+  and keeps teaching during the sitting (its limit 5, open), and it is itself a draft with no consumer. Synthetic tasks come from a seeded generator on the repo's DSL primitives (new build; the program
+  is held by the scorer only); real tasks come from frozen, hashed lists. Fixed baselines (echo, constant, demo colour
+  map, most-common-colour fill, random from the demo palette) are part of every read, and a planted readout that
+  must score 100% runs at A0 and at each level's pre-registration. Owner: this plan's ladder thread, with G2's owner for the amendment.
+- **GD / T146: grid tasks through the engine (select, refine, keep).** *DATED 2026-12-15 (Owner, decision card on
+  the grid thread 22:22Z, chose verbatim: "Yes, design it next"; that choice is for the design; the build needs the
+  owner's own yes, asked separately).* To build: today `Brain.answer_grid_task` (`readout/grid_answer.py`) teaches a
+  fresh reader per task on a reservoir copy and keeps nothing. The row: the brain answers a grid task first with a
+  reader it already holds that reproduces every demo cell (select), else refines a copy of its best held reader on
+  the task's own demos (refine), and keeps every reader that reproduces the demos, on a persisted brain written to the
+  one lake (`save_state("grid_readers.json")` beside the reservoir; in memory only when persist is off), never moved
+  or deleted (keep, P4b); kept on the demos it was fitted on, a disclosed departure from P4d's held-out "solved", with
+  a leave-one-demo-out result recorded. What is kept is chosen only by the brain's own demo check, never by the
+  scorer, and only from tasks that were themselves scored reads (re-cut N-5 (a)-(b), under the owner's direction
+  2026-12-15 21:58:55Z, verbatim: "Do not train the brain for the benchmark but rather refine a solution using the
+  engine to help it solve problems dynamically"). Read CARRIED vs FRESH vs SHAM on held-out exact and demos solved
+  within budget (passes secondary; select hits and refine passes reported apart); every real-ARC headline is the
+  CLEAN arm, a brain carrying nothing from ARC-shaped tasks, with the carried number beside it (owner's decision card
+  22:14:47Z, chose verbatim: "Clean score first, practice beside"). Carry is through readout weights only, and a held
+  reader is used only while its recorded binding (`_reservoir_binding(pool, seed)` plus `pool.n`) matches the
+  brain's reservoir; otherwise it is held, unbound, never deleted (red E6, to build). Owed before live use:
+  re-binding across a reservoir change, sleep prune, P4d budget. Design: `evidence/grid-engine-route-DESIGN-1215.md`
+  (grid thread, PR 108, branch `claude/project-thread-ajo5rg`, not on this branch). Build owner: as GA. The first
+  grid record in the live brain's lake is the owner's separate yes.
+
 **Saved answers are protected, as an outcome rule (review decision 2).** *DATED 2026-12-11 (Owner, 2026-12-11 03:31
 CST, in the project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."):* decision
 2 of the engine design review asked: "May a saved problem's answer be disturbed by what comes later?" Reviewers C
