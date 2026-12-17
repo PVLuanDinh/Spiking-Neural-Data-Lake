@@ -37,4 +37,4 @@ Review enforced until the gate exists, and the rule says so (P8; reviewer A, 202
 
 ## The held batch
 The held engine landing batch (PR 89, about 25 builds) was composed before this rule. It lands only when the owner
-names its push to `main` (the owner's practice all week), or after it is split into stacks of two or fewer.
+names its push to `main` in a fresh order (the 2026-12-13 order does not count; the PC pushes PR 89 only on the owner's own freshly typed words), or after it is split into stacks of two or fewer.

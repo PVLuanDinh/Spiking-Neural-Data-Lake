@@ -1314,7 +1314,7 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
   D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
   The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
-  composed before this rule, PR 89 is an owner-ordered combined landing: it lands when the owner names its push, or
+  composed before this rule, PR 89 is an owner-ordered combined landing: it lands on a fresh owner order naming its push (the 2026-12-13 order does not count), or
   split into stacks of two or fewer. Every landing
   record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
   build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
