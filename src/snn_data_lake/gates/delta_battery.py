@@ -319,6 +319,7 @@ def check(chain: list[Path], root: Path = ROOT) -> tuple[list[dict], list[tuple[
     for p in chain:
         r = parse_result(p.read_text(encoding="utf-8"))
         r["sha"] = hashlib.sha256(p.read_bytes()).hexdigest()
+        r["path"] = str(p.resolve())
         results.append(r)
     check_chain(results, env_key(root))
     heads = [r.get("head", "") for r in results] + [_git("rev-parse", "HEAD", root=root).strip()]
@@ -403,13 +404,21 @@ def main(argv: list[str] | None = None) -> int:
         print(env_key())
         return 0
     if args.verify:
-        red = (args.verify[0] / "red.txt").read_text(encoding="utf-8").split()
+        # reviewer B: the RED ids come from the chain's result files themselves (re-read, re-hashed),
+        # not from red.txt, so an emptied list cannot pass; certify matches the shas to --delta-from.
+        links = json.loads((args.verify[0] / "chain.json").read_text(encoding="utf-8"))
+        shas, red = [], set()
+        for link in links:
+            rp = Path(link["path"])
+            shas.append(_sha(rp))
+            red |= set(parse_result(rp.read_text(encoding="utf-8"))["red"])
+        red = sorted(red)
         bad = verify_red(red, args.verify[1:])
         (args.verify[0] / "verified.json").write_text(
             json.dumps(
                 {
                     "passed": not bad,
-                    "red_sha": _sha(args.verify[0] / "red.txt"),
+                    "chain_shas": shas,
                     "junit": {str(j): _sha(j) for j in args.verify[1:]},
                 },
                 indent=2,

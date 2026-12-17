@@ -67,10 +67,11 @@ left `test_real_percept_stream.py`. Modifying or deleting that module selects th
    selection and writing `--junitxml`.
 4. `delta_battery --verify <dir> <junit.xml ...>`: every chain RED id must be collected and PASS; a fail, error, skip,
    xfail or missing id makes the delta RED. A file-level RED (a collection error) passes only when its file collects at
-   least one case and every case passes. It writes `<dir>/verified.json` (the verdict, the sha256 of `red.txt` and of
-   each junit report). Only then certify: `policy_manifest --certify --battery delta --selection-key <R's key>
-   --delta-from ... --delta-verified <dir>/verified.json`, which refuses a missing or failing verification or any file
-   changed since it, and records the hashes.
+   least one case and every case passes. The RED ids come from the chain's result files themselves (paths in
+   `<dir>/chain.json`, re-read and re-hashed; `red.txt` is informational). It writes `<dir>/verified.json` (the
+   verdict, each result file's sha256, each junit report's sha256). Only then certify: `policy_manifest --certify --battery delta --selection-key <R's key>
+   --delta-from ... --delta-verified <dir>/verified.json`, which refuses a missing or failing verification, result shas
+   that differ from `--delta-from`, or a junit report changed since, and records the hashes.
 5. The result file says `mode delta`. Every file in `<dir>/carried.txt` goes to the miss log as deselected, with the
    base battery's verdict and its result sha; a file marked `partial` ran only its RED ids.
 6. The record's `selected_since_full` counts selected AND delta batteries since the last full one; `chain` tells them

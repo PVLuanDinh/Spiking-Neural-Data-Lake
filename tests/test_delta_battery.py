@@ -287,3 +287,20 @@ def test_an_unrelated_edit_cannot_re_roll_a_red(tmp_path):
     assert "tests/test_other.py" in run
     red = ["tests/test_local.py::test_a"]  # reached through its helper's import walk
     db.select(root, [("M", "tests/_helper.py")], red, [], (red, [("M", "tests/_helper.py")]))
+
+
+def test_verify_takes_red_ids_from_the_chain_results_not_red_txt(tmp_path):
+    """Reviewer B: an emptied red.txt cannot pass; verified.json carries the result files' shas."""
+    res = tmp_path / "r.result.txt"
+    res.write_text("label r\nmode selected\nhead h\nfailing ids:\nFAILED tests/test_a.py::test_x\n")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "chain.json").write_text(db.json.dumps([{"path": str(res)}]))
+    (out / "red.txt").write_text("\n")
+    j = tmp_path / "j.xml"
+    j.write_text('<testsuites><testcase classname="tests.test_a" name="test_y"/></testsuites>')
+    assert db.main(["--verify", str(out), str(j)]) == 2
+    v = db.json.loads((out / "verified.json").read_text())
+    assert v["passed"] is False and v["chain_shas"] == [db._sha(res)]
+    j.write_text('<testsuites><testcase classname="tests.test_a" name="test_x"/></testsuites>')
+    assert db.main(["--verify", str(out), str(j)]) == 0

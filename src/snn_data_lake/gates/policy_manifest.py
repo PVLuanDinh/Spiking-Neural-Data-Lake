@@ -641,7 +641,8 @@ MAX_DELTAS = (
 
 def delta_verified(path: str | Path) -> dict:
     """A delta battery certifies only after `delta_battery --verify` passed (reviewer B, 2026-12-17):
-    verified.json must say passed, and red.txt and every junit report must still hash as verified."""
+    verified.json must say passed, name the chain's result-file shas, and every junit report must
+    still hash as verified. The shas are matched to --delta-from in battery_line."""
     path = Path(path)
     try:
         v = json.loads(path.read_text(encoding="utf-8"))
@@ -655,11 +656,11 @@ def delta_verified(path: str | Path) -> dict:
         raise ValueError(
             "delta_battery --verify did not pass: a chain RED was not re-measured green"
         )
-    if v.get("red_sha") != sha(path.parent / "red.txt") or not v.get("junit"):
-        raise ValueError("delta verification does not match red.txt or names no junit report")
+    if not v.get("chain_shas") or not v.get("junit"):
+        raise ValueError("delta verification names no chain result or no junit report")
     if any(sha(Path(j)) != h for j, h in v["junit"].items()):
         raise ValueError("a junit report changed since delta_battery --verify")
-    return {"red_sha": v["red_sha"], "junit": sorted(v["junit"].values())}
+    return {"chain_shas": v["chain_shas"], "junit": sorted(v["junit"].values())}
 
 
 def battery_line(
@@ -705,6 +706,8 @@ def battery_line(
             raise ValueError(
                 "a delta battery certifies only after a passing delta_battery --verify"
             )
+        if verified.get("chain_shas") != [c["sha"] for c in chain]:
+            raise ValueError("the verified chain's result shas differ from --delta-from")
         line["chain"] = chain
         line["verified"] = verified
     return line

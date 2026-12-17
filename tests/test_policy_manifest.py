@@ -424,15 +424,18 @@ def test_battery_line_counts_selected_landings_since_the_last_full_run():
 def test_a_delta_battery_names_its_chain_and_a_fourth_delta_is_refused():
     """Delta battery (owner 2026-12-17): the record names the selected battery it re-runs and each
     earlier delta on it; delta 4 on one selected battery is refused; no chain, no delta."""
-    ok = {"red_sha": "r", "junit": ["j"]}
+    ok = {"chain_shas": ["f00"], "junit": ["j"]}
     sel = pm.battery_line("selected", "k", {"battery": {"selected_since_full": 2}})
     one = pm.battery_line("delta", "k", {"battery": sel}, ["r3,abc,f00"], ok)
     assert one["chain"] == [{"label": "r3", "head": "abc", "sha": "f00"}]
     assert one["selected_since_full"] == 4 and one["verified"] == ok
     links = ["r3,abc,f00", "d1,abd,f01", "d2,abe,f02"]
-    assert len(pm.battery_line("delta", "k", None, links, ok)["chain"]) == 3
+    ok3 = {**ok, "chain_shas": ["f00", "f01", "f02"]}
+    assert len(pm.battery_line("delta", "k", None, links, ok3)["chain"]) == 3
+    with pytest.raises(ValueError, match="differ from --delta-from"):
+        pm.battery_line("delta", "k", None, links, ok)
     with pytest.raises(ValueError, match="delta 4"):
-        pm.battery_line("delta", "k", None, [*links, "d3,abf,f03"], ok)
+        pm.battery_line("delta", "k", None, [*links, "d3,abf,f03"], ok3)
     with pytest.raises(ValueError, match="needs it"):
         pm.battery_line("delta", "k", None, None, ok)
     with pytest.raises(ValueError, match="goes with a delta"):
@@ -457,9 +460,12 @@ def test_a_delta_battery_certifies_only_after_a_passing_verify(tmp_path):
 
         return hashlib.sha256(p.read_bytes()).hexdigest()
 
-    v = {"passed": True, "red_sha": sha(red), "junit": {str(junit): sha(junit)}}
+    v = {"passed": True, "chain_shas": [sha(red)], "junit": {str(junit): sha(junit)}}
     (tmp_path / "verified.json").write_text(pm.json.dumps(v))
-    assert pm.delta_verified(tmp_path / "verified.json")["red_sha"] == sha(red)
+    assert pm.delta_verified(tmp_path / "verified.json")["chain_shas"] == [sha(red)]
+    (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "chain_shas": []}))
+    with pytest.raises(ValueError, match="no chain result"):
+        pm.delta_verified(tmp_path / "verified.json")
     (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "passed": False}))
     with pytest.raises(ValueError, match="did not pass"):
         pm.delta_verified(tmp_path / "verified.json")
