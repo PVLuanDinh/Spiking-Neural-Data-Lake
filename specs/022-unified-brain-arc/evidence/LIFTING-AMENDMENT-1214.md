@@ -381,3 +381,72 @@ through `learning_off` as held-out, and a clean read leaves `state_mark` unchang
 Declined: D5 (`self.return_port = None` in the reader's constructor): it widens the conflict with PR 31, whose version
 is kept at that landing. Noted (D): a scratch home must not cross branches, since every edit to `posed_problem.py`
 changes its source receipt.
+
+## Arms built, 2026-12-16 (branch `claude/project-thread-c0iryu`, stacked on PR 89's head bf01e2b4; UNCERTIFIED, pre-data)
+
+Stacked on the held batch because the real posed loop (`Grower.pose_taught`, `Grower.run`, the bound
+`CanonicalGrowthAdapter` passing `require_ready`) exists only there; on `main` the adapter still refuses
+`G9_A_UNREADY`. No seed is read; nothing here is a counted run.
+
+`src/snn_data_lake/instruments/g9_arms.py`, tests `tests/test_g9_arms.py`. `G9Arm(arm_id, pose=, sleep_ticks=)`
+supplies `run_row`'s `arm.teach` and `arm.sleep`:
+- **teach**: `brain.grower.pose_taught(...)` then `brain.grower.run(pid)` (solved, or paused at its budget).
+  Growth and attempts are the loop's own; a counted pose passes diagnosis=False (gate 10). The pose values
+  (factory, schedule, projections, unit arm, k, admission, loop options, `held=`) are the pre-registration's
+  (section 6 item 4), per arm, and come in as `pose(brain, problem, arm_id)`; none is picked in code. Each
+  taught row records the posed unit arm, k, batch, budget values and whether `held=` was passed.
+- **sleep**: `sleep_ticks` real `Brain.tick` calls at phase 0.75 then one at 0.25 (`engine.brain._force`), after
+  one settling wake tick if the brain is asleep, so every sleep is entered. Every arm's sleep is forced by the
+  clock phase: no arm sleeps on its own circadian schedule, and "A0 as built" means as built under a forced
+  sleep. `sleep_ticks` (S) is the pre-registration's. A sleep-path fault the brain swallows (`_sleep_faults`)
+  refuses `G9_SLEEP_FAULTED`; `NORD_SELFMOD=1` refuses `G9_SELFMOD_ON`.
+- **RC:134-136 answered for the built G3.** Posed growth runs in `Grower.run`, never at sleep; the posed actors
+  are not touched by a sleep tick (`consolidate_posed` is dormant). So A10 stops only the percept grower's
+  growth in `_sleep_tick`, not posed growth. Under A10 the forced-night ticks run as wake ticks.
+- **Built**: A0 (the engine as built; it is neither A0c nor A0a, since no transport-form switch exists on the
+  posed path, and it is not the registered reference until item 14a is ruled), A7 (A0 posed with
+  `unit_arm="SINGLE"`; built, NOT READ under R1.20), A10 (`gate_from(brain, False)`, reused) and A10T (A10's
+  transparency twin: the same harness passing the clock's own gate through; A0 and A10T differ only by the
+  harness).
+- **Reds**: A10 sleeping refuses `G9_A10_SLEPT`; A0/A10T entering no sleep refuses `G9_SLEEP_DID_NOT_RUN`
+  (positive control). The count is of tick-mode edges, which equal `_enter_sleep` calls (`Brain.tick`); "over
+  the run" is the sum of the `slept` rows, valid because teaching never ticks the brain. A7 posed with a batch
+  other than 1 refuses `G9_A7_NOT_SINGLE`; a reference pose already single refuses `G9_A7_SAME_AS_A0`. Every
+  other plan arm (A0c, A0a, A1, A2, A3c, A3a, A4, A5, A6, A8-imp, A8-rand, A9, A0-shuf, A11, A11's planted
+  twin, the O3 shams) refuses `G9_ARM_UNBUILT` naming what it lacks.
+- **Seed**: `run_row` now also accepts 9900, the first of `growth_campaign.RED_SEEDS` (9900-9999, "constructed
+  reds and fixtures", never confirmatory), inside R1.9 C4's 9000-9999: the canonical adapter refuses seeds
+  outside that block, so seed 0 cannot host a real arm.
+
+Findings for the pre-registration (not ruled here):
+1. **A7's pose differs from A0's.** At batch 1 the lifetime births are 3 x 1 x 52 = 156 units, against A0's
+   3 x 9 x floor(52/9) = 135 at batch 9, so A0's projection table refuses under A7
+   (`G9_PROJECTION_TABLE_SHORT`); and A7 makes up to 52 attempts per budget, each teaching one schedule epoch,
+   so it needs a longer schedule. Plan 2.1 asks for A7 "at the same unit budget": an equal-unit cap is owed
+   with B (section 2), still unregistered; until B is registered no arm idles to B.
+2. **A second problem in one order.** Once the first problem has solved with positive spend, the next one's
+   budget is scaled by beta and refuses on G3's unset BETA. The adapter accepts ii.xor, ii.twin and c1d
+   (`CANONICAL_PROBLEMS`); ii.xor is C16-REFUSED, unread in G3. So E-RET over an order of two or more problems
+   waits on G3's beta amendment.
+3. **Guard state.** Decision 2's trial-on-copy guard (section 7 (a)) is on only when the pose passes `held=`
+   for the earlier problems. The arms pass it through and record it; a row whose arms differ in it is not
+   comparable.
+
+**What still blocks the first counted G9 run** (none is lifted by this build):
+- This amendment is unconfirmed by C and D as a whole; the R1.21 (reader adoption) and R1.22 (REACHES ANSWERS)
+  holds stand.
+- Item 4's values are unregistered: B, S, the per-arm pose values, the problem order, the splits.
+- Item 12's seed blocks are unclaimed on the board.
+- Section 7's guard state, (a) or (b), is unregistered.
+- A5 is unbuilt, so E-RET's A0 minus A5 reading and L2 cannot run; C-COST is unbuilt; most other arms are
+  unbuilt (list above); item 14a (transport form) is unruled.
+- G3's BETA is unset (finding 2), and ii.xor is C16-REFUSED.
+- The held batch (PR 89, bf01e2b4) is not on `main`, and this branch is stacked on it.
+
+Review, 2026-12-16: lens C (design) CONFIRM WITH FOLDS; lens D (code as built) CHALLENGE on one red
+(`tests/test_g8_move_gate.py` pinned 388 REGIONS-only rows; g9_arms is the 389th). All folds applied:
+C1 finding 2 corrected (beta fires on a positive solve; c1d accepted; ii.xor C16-REFUSED), C2 unit budget,
+C3 gate 10, C4 forced sleep and edge count, RC:134-136, C5 A0 not the reference, A11-planted, O3 per path,
+C6 RED_SEEDS cited, C7 blocker list, C8 `held` recorded; D1 move-gate pin, D2 the pose takes the arm id,
+D3 `G9_SLEEP_FAULTED`, D4 records reset per brain, D5 two planted self-check cases, D6 `G9_SELFMOD_ON`,
+D7 stale seed comment. Declined: none.
