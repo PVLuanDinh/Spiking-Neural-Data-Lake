@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import random
+import statistics
 from dataclasses import dataclass, field
 
 from snn_data_lake.growth.candidate_lifecycle import select_unearned
@@ -243,13 +244,12 @@ class SolvedMaskProblem:
 
         return run
 
-    def _effect(self, actor, op, turns, bits):
-        """One transient (unjournaled) teach/read effect under the mask; one call is one event."""
+    def _pose(self, actor, turns, bits):
+        """The pose fields of one transient (unjournaled) effect under the mask (no "op")."""
         by_id = {u.unit_id: bit for u, bit in zip(actor.units, bits, strict=True)}
         rows = [] if actor.port is None else actor.port.rows
         self._events += 1
-        value = {
-            "op": op,
+        return {
             "problem_id": self.adapter.problem.id,
             "turns": [[t.text, t.role, t.label] for t in turns],
             "shifted_label": None,
@@ -257,7 +257,19 @@ class SolvedMaskProblem:
             "return_mask": [bool(by_id[r["target"]]) for r in rows],
             "return_neutered": False,
         }
-        return actor._effect(value, event_id=f"g6.carrier:{self._events}")
+
+    def _teach(self, actor, turns, bits):
+        """One masked teach: carried by design (return arrivals continue into the next episode)."""
+        pose = self._pose(actor, turns, bits)
+        return actor._effect({"op": "teach", **pose}, event_id=f"g6.carrier:{self._events}")
+
+    def _judged_read(self, actor, turns, bits):
+        """One masked JUDGED read (validation chooses the mask; future judges it): a COLD read,
+        read_v 2 (ruling H, A+B 2026-12-06; ruling X, G6 binding note 2026-12-06)."""
+        pose = self._pose(actor, turns, bits)
+        return actor._effect(
+            {"op": "read", "read_v": 2, **pose}, event_id=f"g6.carrier:{self._events}"
+        )
 
     def _old_tasks(self):
         """Every OLD task whose A14 sets this search guards (the binding's own frozen keys)."""
@@ -298,12 +310,12 @@ class SolvedMaskProblem:
                 self._masked(actor, bits)
                 for epoch in binding["schedule"]:
                     for episode in epoch:
-                        self._effect(actor, "teach", episode, bits)
+                        self._teach(actor, episode, bits)
                 reads = tp.read_split(
                     self.adapter.problem,
                     self.adapter.seed,
                     "validation",
-                    lambda turns: self._effect(actor, "read", turns, bits),
+                    lambda turns: self._judged_read(actor, turns, bits),
                 )
                 solved = tp.solved(self.adapter.problem, self.adapter.seed, "validation", reads)
                 kept = all(
@@ -344,7 +356,7 @@ class SolvedMaskProblem:
                     self.adapter.problem,
                     self.adapter.seed,
                     "future",
-                    lambda turns: self._effect(actor, "read", turns, bits),
+                    lambda turns: self._judged_read(actor, turns, bits),
                 )
                 future_ok = tp.solved(self.adapter.problem, self.adapter.seed, "future", reads)
             finally:
@@ -467,8 +479,9 @@ def arm_sa(meter, n, rng, feasibility=True):
                 cur, cur_c = prop, pc
                 if pc < best_c:
                     best, best_c = prop, pc
-        deltas.sort()
-        temp = (deltas[len(deltas) // 2] if deltas else 1.0) / math.log(2.0)
+        # A13's registered median, arithmetic (the mean of the two middle values on an even sweep);
+        # resolved per the 2026-10-15 amendment A4 (b), which flagged the sorted upper-middle pick
+        temp = (statistics.median(deltas) if deltas else 1.0) / math.log(2.0)
         alpha = (1.0 / B) ** (
             1.0 / max(1, B - meter.spent)
         )  # T0 -> T0 / B over the remaining proposals
@@ -495,6 +508,8 @@ class ArmResult:
     future_ok: bool = False
     retention_ok: bool = False
     work_per_tick: float = 0.0
+    # G6 amendment J: prune_pending bookkeeping per tick, REPORTED beside work_per_tick, never judged
+    bookkeeping_per_tick: float | None = None
 
 
 # distinct-from: gates/amdahl_gate.py -- it proves a patch installs and counts its calls over an untimed run;
@@ -568,6 +583,11 @@ def seed_row(res, *, horizon, eval_cost, restart_cost):
             "future_ok": res[a].future_ok,
             "retention_ok": res[a].retention_ok,
             "net": net_savings(res[a], res["no_prune"], **kw),
+            "bookkeeping_per_tick": res[a].bookkeeping_per_tick,  # reported only (amendment J)
+            # flagged in every seed row (J); None = unmeasured, never read as "same"
+            "bookkeeping_differs": None
+            if None in (res[a].bookkeeping_per_tick, res["no_prune"].bookkeeping_per_tick)
+            else res[a].bookkeeping_per_tick != res["no_prune"].bookkeeping_per_tick,
         }
         for a in COMPETITORS
         if a in res

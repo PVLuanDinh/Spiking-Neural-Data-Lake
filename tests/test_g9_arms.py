@@ -1,0 +1,153 @@
+"""G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop, sleep through Brain.tick.
+
+Throwaway homes and G3's spent fixture seed 9900 only; no campaign seed is read.
+"""
+
+import pytest
+import test_module_home_isolation
+from test_one_grower_t6b import _owner, _pose_args
+
+from snn_data_lake.instruments import g9_arms
+from snn_data_lake.instruments.g9_arms import BUILT, UNBUILT, G9Arm, G9ArmRefused
+
+_post_test_homes = test_module_home_isolation.post_test_homes
+
+SEED, S = 9900, 3  # S: a fixture sleep length, not the pre-registration's
+
+
+def _pose(units=135, epochs=15):  # 15 = k_max 3 x 5 attempts per budget at batch 9
+    def pose(brain, problem, arm_id):
+        kw = _pose_args(brain, units)[1]
+        if (
+            epochs is not None
+        ):  # one attempt epoch per batch: a single-neuron arm attempts more often
+            kw["teach_schedule"] = tuple(
+                tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(SEED, epochs)
+            )
+        return kw
+
+    return pose
+
+
+def test_every_arm_the_plan_names_is_built_or_refused_by_name():
+    plan = {"A0c", "A0a", "A1", "A2", "A3c", "A3a", "A4", "A5", "A6", "A7", "A8-imp", "A8-rand"}
+    plan |= {"A9", "A0-shuf", "A10", "A11", "A11-planted", "O3-sham"}
+    assert not set(BUILT) & set(UNBUILT)
+    assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T"}
+    for arm_id in UNBUILT:
+        with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
+            G9Arm(arm_id, pose=_pose(), sleep_ticks=S)
+
+
+def test_a10_never_sleeps_and_the_sleeping_arms_must_sleep(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a10, twin, a0 = (G9Arm(a, pose=_pose(), sleep_ticks=S) for a in ("A10", "A10T", "A0"))
+        a10.sleep(brain)
+        twin.sleep(brain)
+        a0.sleep(brain)
+        assert a10.slept == [{"entered": 0, "asleep_ticks": 0, "faults": {}}]
+        assert twin.slept == a0.slept == [{"entered": 1, "asleep_ticks": S, "faults": {}}]
+        # planted: the sleep is switched off under a sleeping arm -> the positive control refuses
+        with g9_arms.gate_from(brain, lambda: False):
+            with pytest.raises(G9ArmRefused, match="^G9_SLEEP_DID_NOT_RUN"):
+                a0.sleep(brain)
+        # planted: A10's gate override does not take -> A10 refuses
+        monkeypatch.setattr(
+            g9_arms, "gate_from", lambda brain, decide: g9_arms.contextlib.nullcontext()
+        )
+        with pytest.raises(G9ArmRefused, match="^G9_A10_SLEPT"):
+            a10.sleep(brain)
+
+
+def test_a7_grows_single_neurons_and_refuses_when_it_does_not(monkeypatch):
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        # 156 = k_max 3 x batch 1 x 52 lifetime births; 156 attempts fit k_max budgets at batch 1
+        a7 = G9Arm("A7", pose=_pose(156, 156), sleep_ticks=S)
+        a7.teach(brain, "ii.xor")
+        (row,) = a7.taught
+        assert row["unit_arm"] == "SINGLE" and row["batch"] == 1 and row["spend_units"] >= 1
+        assert row["held"] is False
+        assert row["state"] in ("SOLVED", "UNSOLVED")
+    same = G9Arm("A7", pose=lambda b, p, a: {"unit_arm": "SINGLE"}, sleep_ticks=S)
+    with pytest.raises(G9ArmRefused, match="^G9_A7_SAME_AS_A0"):
+        same._pose(None, None)
+    with home.throwaway_home(), _owner() as brain:
+        a7 = G9Arm("A7", pose=_pose(), sleep_ticks=S)
+        monkeypatch.setattr(
+            G9Arm, "_pose", lambda self, brain, problem: self.pose(brain, problem, "A0")
+        )
+        with pytest.raises(G9ArmRefused, match="^G9_A7_NOT_SINGLE"):
+            a7.teach(brain, "ii.xor")
+
+
+@pytest.mark.pool  # spawns a brain child python
+@pytest.mark.parametrize("arm_id", ["A0", "A10"])
+def test_a_built_arm_runs_the_e_ret_row_on_the_real_posed_path(arm_id):
+    from snn_data_lake.instruments.g9_recut_run import run_row
+
+    arm = G9Arm(arm_id, pose=_pose(), sleep_ticks=S)
+    row = run_row(("ii.xor",), arm, seed=SEED)
+    assert row["void"] is None, row["void"]
+    assert row["widths"] == [{"n": 256, "n0": 256, "joins": 0}] * 2
+    (taught,) = arm.taught
+    assert taught["state"] in ("SOLVED", "UNSOLVED") and taught["spend_units"] >= 9
+    assert taught["batch"] == 9
+    on = arm_id != "A10"
+    assert arm.slept == [{"entered": int(on), "asleep_ticks": S * on, "faults": {}}]
+    (read,) = row["reads"]
+    assert read["problem"] == "ii.xor" and read["kind"] == "recall" and read["n"] > 0
+
+
+def test_the_arms_fixture_seed_is_registered_and_others_still_refuse():
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, _check_seed
+
+    _check_seed(SEED)
+    with pytest.raises(G9RunRefused, match="^G9_SEED_UNREGISTERED"):
+        _check_seed(9901)
+
+
+def test_an_unsolved_problem_draws_k_max_budgets_by_new_teaching():
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        (row,) = a0.taught
+        rec = brain.grower.ledger.ledger("ii.xor")
+        if row["state"] == "UNSOLVED":
+            assert len(row["budgets"]) == 3 == rec.budgets_drawn
+        else:
+            assert row["state"] == "SOLVED" and 1 <= len(row["budgets"]) <= 3
+        assert all(b["spend"] <= 52 for b in row["budgets"]) and row["epochs"] == 1
+
+
+def test_a_pose_without_epochs_refuses_and_a_sleep_that_moves_a_posed_learner_refuses(
+    monkeypatch,
+):
+    from snn_data_lake.substrate import home
+
+    def no_epochs(brain, problem, arm_id):
+        kw = _pose()(brain, problem, arm_id)
+        del kw["epochs"]
+        return kw
+
+    with home.throwaway_home(), _owner() as brain:
+        with pytest.raises(G9ArmRefused, match="^G9_EPOCHS_UNREGISTERED"):
+            G9Arm("A0", pose=no_epochs, sleep_ticks=S).teach(brain, "ii.xor")
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        a0.sleep(brain)  # clean: a sleep moves no posed learner
+        real = g9_arms._force
+
+        def moving(brain, phase, n):  # planted: a sleep tick that moves a posed return port
+            if phase == g9_arms.SLEEP:
+                brain._g9_actors["ii.xor"].port.weights[0] += 1.0
+            return real(brain, phase, n)
+
+        monkeypatch.setattr(g9_arms, "_force", moving)
+        with pytest.raises(G9ArmRefused, match="^G9_SLEEP_MOVED_POSED"):
+            a0.sleep(brain)

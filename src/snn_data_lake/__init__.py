@@ -240,6 +240,8 @@ REGIONS = {
         "determinism_gate",
         # word ceilings on the standing documents: prose growth stays visible
         "doc_budget_gate",
+        # delta battery (owner 2026-12-17): re-run a selected battery's head after test-only fixes; bare == refusals + 1216b selection red
+        "delta_battery",
         "docs_only_battery",
         # Policy 3: the no-silent-dormancy CI gate (reachable-or-EXEMPT over REGIONS)
         "dormancy_gate",
@@ -287,6 +289,8 @@ REGIONS = {
         "sample_size_gate",
         # battery carry-forward: closure-hash-verified PASS carries; bare == dependency/poison/envelope/FAIL reds
         "selfcheck_cache",
+        # owner 2026-12-17 ("Close all the gaps"): the under-5-minute check before a battery is queued
+        "smoke_check",
         # specs/022 G7 (T115): P4d's provenance check (red G-R7) -- unlabeled grown units refused; bare == R6 + ten reds
         "unit_label_gate",
     ],
@@ -346,6 +350,12 @@ REGIONS = {
         "g5_part_d_cells",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # specs/022 G6 (T114) part (b) deciding integration (2026-10-15 amendment A4 (b)): real mask domains over born units + feed/readout/return synapses, reversible apply, measured work, durable once-only judgment, campaign_b
+        "g6_mask_binding",
+        # specs/022 G6 (T114) A6 legacy reversible adapters (Luan's Dec 5 ruling: whole units, reversible overlay): one in-place zero-and-restore overlay per census REQUIRED_UNMAPPED population
+        "g6_legacy_adapters",
+        # specs/022 G6 (T114) part (b): the real reader/refit binding to the posed actors (Luan's Dec 5 ruling: one teaching pass, the brain's own rule), staged copies only
+        "g6_posed_binding",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
@@ -417,8 +427,12 @@ REGIONS = {
         "ci1_preseed",
         # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
         "g11_cost",
+        # G11 scale run (SCALE-RUN-DESIGN-1216.md): a scratch brain with a born-n reservoir, ticks, joins, saves, fresh-process restarts; offline
+        "g11_scale_run",
         # G9 re-cut (LIFTING-AMENDMENT-1214 s3, s5): pilot-row pool-width check, E-RET reds and its fresh-process read; offline
         "g9_recut_run",
+        # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
+        "g9_arms",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline

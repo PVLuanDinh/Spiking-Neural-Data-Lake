@@ -87,7 +87,7 @@
   "source_blob": {
    "growth/capacity_certificate.py": "915ef667c947416459bda7622be68fcea0a789fe",
    "instruments/capacity_family.py": "17297405bb5e0978a095e49120a96c3156f1b785",
-   "readout/interaction_learning.py": "ce53e8d2e1570d6c287323440098e26c0779a3f5",
+   "readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
    "readout/problem_generator_pure.py": "081f1281bb23a393c6e0638cab935fb2629e5907"
   },
   "text_features_probe": "bfe786d6023c3345d1234e9d351f9f01c5c1d670daf707310d8a687130c16f34"
