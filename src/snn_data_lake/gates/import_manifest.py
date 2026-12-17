@@ -212,7 +212,11 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
     # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
     # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    # 2026-12-17 (PR 102, G3 N37 reader-rate helpers reader_default_lr / bound_m_r): +1 statement,
+    # 3 -> 4, through the one helper _pd_reader_learner (both helpers share it). Same retire (commit
+    # 8) and the same 2026-12-31 fallback and owner as above; lens A+B disposition named in PR 102's
+    # gate record.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
 

@@ -54,6 +54,15 @@ from snn_data_lake.readout.posed_problem import (
 )
 from snn_data_lake.substrate import home as home_mod
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "_c16g_learner": (
+        "NOT_A_RULE",
+        "Builds G3's canonical incumbent learner for one C16g cell and switches its plasticity stack "
+        "off (C16's stack-OFF binding). No weight update happens here; caught on the learner build",
+    ),
+}
+
 DEV_SEEDS = tuple(
     range(9000, 9100)
 )  # exposed: design measurements, smoke runs (9040-9047 the T1 pilot)

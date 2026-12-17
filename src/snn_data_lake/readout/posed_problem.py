@@ -1610,19 +1610,23 @@ def served_teach_cap(problem_id):
     return TEACH_CAP_V1 * SERVED_N_CODES[family]
 
 
-def reader_default_lr():
-    """The rate a posed reader learner is built with (its constructor's)."""
+def _pd_reader_learner(labels, seed):
+    """A posed reader learner as its constructor builds it (G5 Part D, width PD_H): the ONE import
+    of g5_part_d_cells for the N37 rate helpers below (import allow-list count)."""
     from snn_data_lake.instruments import g5_part_d_cells as cells
 
-    return float(cells._learner(["A", "B"], cells.PD_H, 0).neurons[0].lr)
+    return cells._learner(list(labels), cells.PD_H, seed)
+
+
+def reader_default_lr():
+    """The rate a posed reader learner is built with (its constructor's)."""
+    return float(_pd_reader_learner(["A", "B"], 0).neurons[0].lr)
 
 
 def bound_m_r(labels, seed, reader_lr):
     """G3 N37.0 F7: the m_r a label_margin_v1 / pa1_band_v1 bind must carry when its reader is bound at
     `reader_lr` (the Brain's `posed_reader_lr()`; None = the constructor's rate): reader_d1 at that rate."""
-    from snn_data_lake.instruments import g5_part_d_cells as cells
-
-    learner = cells._learner(list(labels), cells.PD_H, seed)
+    learner = _pd_reader_learner(labels, seed)
     if reader_lr is not None:
         set_reader_rate(learner, reader_lr)
     return reader_d1(learner)
