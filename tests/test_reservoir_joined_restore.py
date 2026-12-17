@@ -62,8 +62,13 @@ def test_a_joined_pool_restores_from_its_record_and_join_rows():
 
 
 def test_without_its_join_rows_a_joined_record_is_still_refused():
+    """Dated 2026-12-15 (merge of origin/main bd479a81a, PR 79): a record now carries its pool's
+    join rows, so the record alone restores; stripped of them (and with no journal rows) it is
+    still refused."""
     live, _ = _grown()
     rec = B.reservoir_carrier(live, SEED, 12)
+    assert B.restore_reservoir(rec, SEED)[0].fingerprint() == live.fingerprint()
+    rec.pop("joins")
     with pytest.raises(ValueError, match="REFUSED"):
         B.restore_reservoir(rec, SEED)
 
@@ -159,3 +164,123 @@ def test_an_encoder_swap_row_is_refused_by_name_until_its_replay_is_built():
     swap = {"kind": "reservoir_encoder_swap", "swap": "fresh", "n0": rp.N, "n": live.n}
     with pytest.raises(ValueError, match="REFUSED: a 'reservoir_encoder_swap' row"):
         B.reservoir_from_joins(SEED, [*rows, swap], pool_tag=TAG)
+
+
+# ---- lens A folds on the PR 79 record path (2026-12-15, H' merge of origin/main bd479a81a) ----
+
+
+def test_a_record_write_refuses_a_pool_with_a_leave_by_name():
+    """brain._recordable_joins: the record has no leave row, so a pool with a leave is refused at
+    the record write, with its whole join history (PR 79) and, since A-4 (2026-12-15), with a
+    partial one too (never written as a joinless record)."""
+    live, _ = _grown()
+    _leave(live, rp.N)
+    with pytest.raises(ValueError, match="REFUSED: a reservoir with a leave cannot carry"):
+        B.reservoir_carrier(live, SEED, 12)
+    live.joins = live.joins[1:]  # a partial history (as a batched replay leaves it)
+    with pytest.raises(ValueError, match="REFUSED: a reservoir with a leave cannot carry"):
+        B.reservoir_carrier(live, SEED, 12)
+
+
+def _journal_case():
+    """A record that carries its join rows beside journal rows that rebuild the structure."""
+    live, rows = _grown()
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    assert len(rec["joins"]) == len(rows) == 2
+    return live, rows, rec
+
+
+def test_on_the_journal_path_the_record_rows_become_the_pool_history_only_when_exact():
+    """brain._check_record_joins (lens A fold): control first, then a forged `retargeted` (a drawn
+    key the old (n, sign, seed, params) prefix check never read) and a dropped join (the old check
+    took any prefix) are each refused by name, nothing installed."""
+    live, rows, rec = _journal_case()
+    pool, _ = B.restore_reservoir(rec, SEED, joins=rows, pool_tag=TAG)
+    assert pool.fingerprint() == live.fingerprint() and pool.joins == rec["joins"]
+
+    forged = json.loads(json.dumps(rec))
+    forged["joins"][1]["retargeted"] = [*forged["joins"][1]["retargeted"], [0, 0]]
+    want = r"disagrees with the record's join row \(\['retargeted'\]"
+    with pytest.raises(ValueError, match=want):
+        B.restore_reservoir(forged, SEED, joins=rows, pool_tag=TAG)
+
+    # 2026-12-15 lens A re-check fold: the row's identity keys too (a forged unit_id was adopted)
+    for key, value in (
+        ("pre_row", [0] * len(rows[0]["pre_row"])),
+        ("repoint", "planted"),
+        ("unit_id", 999),
+        ("schema", "x"),
+    ):
+        forged = json.loads(json.dumps(rec))
+        forged["joins"][0][key] = value
+        want = rf"disagrees with the record's join row \(\['{key}'\]"
+        with pytest.raises(ValueError, match=want):
+            B.restore_reservoir(forged, SEED, joins=rows, pool_tag=TAG)
+
+    dropped = json.loads(json.dumps(rec))
+    dropped["joins"] = dropped["joins"][:1]
+    with pytest.raises(ValueError, match="holds 2 join rows of pool .* up to the record point"):
+        B.restore_reservoir(dropped, SEED, joins=rows, pool_tag=TAG)
+
+
+def test_a_join_after_the_record_point_is_not_counted_against_the_record():
+    """The exact length is the journal's join rows UP TO the record point: a later join row (a kill
+    before the next flush) is replayed after the record and is not one of the record's rows."""
+    live = B.make_reservoir(SEED)
+    _feed(live, 4, 1)
+    rows = [_join(live, 1, 41)]
+    _feed(live, 3, 2)
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))
+    rows.append(_join(live, -1, 42))
+    assert len(rec["joins"]) == 1
+    pool, _ = B.restore_reservoir(rec, SEED, joins=rows, pool_tag=TAG)
+    assert pool.fingerprint() == live.fingerprint()
+    extra = json.loads(json.dumps(rec))
+    extra["joins"] = [*extra["joins"], rows[1]]  # the later row claimed by the record
+    with pytest.raises(ValueError, match="REFUSED"):
+        B.restore_reservoir(extra, SEED, joins=rows, pool_tag=TAG)
+
+
+def _coin_off_join(pool, sign, join_seed):
+    """A join as the live caller draws it (join_in_transaction, coin off): the row carries
+    feed_readout's REPOINT_RULE."""
+    from snn_data_lake.growth.feed_readout import REPOINT_RULE
+
+    encoder_row = rp.w_in(B.reservoir_recording_seed(SEED), pool.n + 1)[pool.n]
+    row = pool.draw_join(sign, join_seed, encoder_row, coin=False)
+    row = dict(row, unit_id=join_seed, pool=TAG, repoint=REPOINT_RULE)
+    row["params"] = pool.apply_join(row, dry=True)
+    pool.apply_join(row)
+
+
+def test_the_record_redraw_takes_each_rows_own_coin():
+    """brain._replay_record_joins (lens A fold): a coin-off row (REPOINT_RULE) restores from the
+    record alone; the same row with its marker stripped is redrawn coin-on and refused, and a
+    coin-on row with the marker wrongly added is redrawn coin-off and refused."""
+    from snn_data_lake.growth.feed_readout import REPOINT_RULE
+
+    live = B.make_reservoir(SEED)
+    _feed(live, 4, 1)
+    _coin_off_join(live, 1, 41)
+    _feed(live, 3, 2)
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))
+    (row,) = rec["joins"]
+    assert row["repoint"] == REPOINT_RULE and row["retargeted"] == []
+    pool, _ = B.restore_reservoir(rec, SEED)
+    assert pool.fingerprint() == live.fingerprint()
+    # control: the coin-on draw of the same seed does re-point, so the redraw tells them apart
+    assert B.make_reservoir(SEED).draw_join(1, 41, row["encoder_row"])["retargeted"] != []
+
+    stripped = json.loads(json.dumps(rec))
+    stripped["joins"][0].pop("repoint")
+    with pytest.raises(ValueError, match="REFUSED: reservoir join row: .*not the draw of its join"):
+        B.restore_reservoir(stripped, SEED)
+
+    live, _ = _grown()  # coin-on rows
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 12)))
+    assert rec["joins"][0]["retargeted"] != []
+    assert B.restore_reservoir(rec, SEED)[0].fingerprint() == live.fingerprint()
+    added = json.loads(json.dumps(rec))
+    added["joins"][0]["repoint"] = REPOINT_RULE
+    with pytest.raises(ValueError, match="REFUSED: reservoir join row: .*not the draw of its join"):
+        B.restore_reservoir(added, SEED)

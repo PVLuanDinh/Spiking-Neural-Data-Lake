@@ -112,7 +112,7 @@ def test_the_engine_and_the_staleness_instrument_read_the_one_floor():
     from snn_data_lake.instruments import readout_staleness
 
     assert neurogenesis_engine.REFIT_MIN_HOLDOUT is ng_snn.REFIT_MIN_HOLDOUT
-    refit = neurogenesis_engine.NeurogenesisSelfImprove._refit
+    refit = neurogenesis_engine.NeurogenesisSelfImprove._refit_once  # the body since 59967b1fc
     assert "REFIT_MIN_HOLDOUT" in inspect.getsource(refit)
     assert "holdout < 3" not in inspect.getsource(readout_staleness)
 
@@ -125,7 +125,7 @@ def test_no_refit_floor_comparison_is_a_bare_literal_again():
     from snn_data_lake.instruments import readout_staleness
 
     bare = re.compile(r"<\s*3\b")
-    refit_src = inspect.getsource(neurogenesis_engine.NeurogenesisSelfImprove._refit)
+    refit_src = inspect.getsource(neurogenesis_engine.NeurogenesisSelfImprove._refit_once)
     stale_src = inspect.getsource(readout_staleness)
     assert not bare.search(refit_src)
     assert not bare.search(stale_src)

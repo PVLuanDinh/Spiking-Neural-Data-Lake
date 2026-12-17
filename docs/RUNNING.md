@@ -4,7 +4,7 @@ Run everything on one machine.
 
 - Windows paths use `.venv\Scripts\python`; macOS/Linux use `.venv/bin/python`. Pick yours.
 - **`pip install -e .` is required — there is no zero-install path.** `torch`, `numpy` and
-  `mujoco==3.11.0` are UNCONDITIONAL core dependencies (`pyproject.toml` `dependencies`), and the
+  `mujoco==3.13.0` are UNCONDITIONAL core dependencies (`pyproject.toml` `dependencies`), and the
   `NORD_TORCH=0` off-switch was removed on 2026-07-29. The lakehouse / real-data / GPU tiers need
   further extras on top, each in its own throwaway venv so they don't collide.
   *(Corrected 2026-08-04 under P7: this page said "the pure-Python core needs **nothing** but
@@ -60,15 +60,16 @@ Run everything on one machine.
 ```bash
 git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake.git
 cd Spiking-Neural-Data-Lake
-python --version          # need 3.12+  (pyproject requires-python, raised from 3.11 on 2026-08-05)
-pip install -e .          # editable install (core = torch + numpy + mujoco==3.11.0)
+python --version          # need 3.15t (pyproject requires-python >=3.15, free-threaded; 3.15 since 2026-12-13)
+pip install -e .          # editable install (core = torch + numpy + mujoco==3.13.0)
 ```
 
 **The version check above is not advisory — pip enforces it and refuses.** Measured 2026-08-05 on a
 3.11.15 interpreter against a package declaring `Requires-Python: >=3.12`:
 `ERROR: Package '...' requires a different Python: 3.11.15 not in '>=3.12'`, exit 1. Note the
 `mujoco==3.11.0` on the next line is a *package* version and has nothing to do with the interpreter
-floor; the two 3.11s on this page mean different things.
+floor; the two 3.11s on this page meant different things. *(2026-12-13: the pin is now `mujoco==3.13.0`
+and the floor is 3.15t; the 2026-08-05 measurement above is history.)*
 
 **Known open item, stated here because this page is where a contributor sets up their env:** the
 repo's own CPU gate venv `.venv-lake` is **Python 3.11.15** and therefore no longer satisfies this

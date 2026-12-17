@@ -17,12 +17,66 @@ import zlib
 
 import numpy as np
 
-from snn_data_lake.growth.growable import grow_rows
+import snn_data_lake.reservoir.recurrent_pool as rp
+from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
-from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+#: 2026-12-15, landing batch PR 89: declared for PR 80 / PR 31, which added these seven and left
+#: e1_fit / e1_fit_recent MISSING_DECLARATION and the other five UNDETERMINABLE here.
+GRADIENT_CLAIM = {
+    "e1_fit": (
+        "DIRECT_SOLVE",
+        "D3 E1's ridge readout (e1_capacity's training half alone): per (channel, delay) a "
+        "closed-form numpy.linalg.solve of the regularised normal equations over a recorded "
+        "raster, frozen for e1_score. No error is propagated, nothing is iterated and no pool "
+        "weight is touched -- the instrument's readout is solved, not trained (the same "
+        "disposition as instruments/prior_drift_harness::fit_readout). Its x_tr.T is the "
+        "normal-equation transpose of a data matrix, not a transported weight",
+    ),
+    "e1_fit_recent": (
+        "DIRECT_SOLVE",
+        "e1_fit on the last round(f * half) rows of the training half (the replay-coverage "
+        "recency baseline); the same closed-form ridge solve over a recorded raster, so the same "
+        "disposition as e1_fit. f = 1 is e1_fit exactly",
+    ),
+    "pool_arm": (
+        "NOT_A_RULE",
+        "builds one throwaway pool per arm of rung 5a (BASE / JOIN / ISOLATED / BORN_LARGE / "
+        "ZERO_REC) by construction, with optional dose plants that zero or scale chosen entries. "
+        "The weight writes are a fixed arm construction keyed on a seed, not an update driven by "
+        "any error or activity signal; the brain's own pool is never an arm",
+    ),
+    "refit_voids": (
+        "NOT_A_RULE",
+        "the refit-recovery void check: compares the NOCOIN arm's refit capacities to the born "
+        "cells' and returns the seeds that void. It carries the learn verb 'fit' in its name only; "
+        "it reads recorded numbers and moves no weight",
+    ),
+    "refit_reading": (
+        "NOT_A_RULE",
+        "the refit-recovery reading: paired COIN - NOCOIN differences labelled by dose_label, the "
+        "recovered fractions and the plant checks over already-recorded cells. It carries the "
+        "learn verb 'fit' in its name only; it computes a report and moves no weight",
+    ),
+    "attr_arm_pool": (
+        "NOT_A_RULE",
+        "the attribution read's diagnostic copy of a snapshot pool per arm (UNSIGNED / "
+        "ENC_MATCHED / ROW_MATCHED / BOTH): a fixed re-draw or norm-matched rescale of the "
+        "snapshot's arrays into a fresh KernelLsmPool, never through apply_join. A construction "
+        "keyed on the arm, not an update driven by any error or activity signal",
+    ),
+    "force_arm_pool": (
+        "NOT_A_RULE",
+        "the forcing read's fresh KernelLsmPool over force_arm_arrays' arrays, with the x3 or "
+        "shift plant applied by construction; never apply_join. A fixed arm construction, not an "
+        "update driven by any error or activity signal",
+    ),
+}
 
 #: DATED 2026-12-05, named widening (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 8, reviewer D's
 #: blocker): the joined-vs-feed-only contrast's claimed deciding block, its only admitted use
@@ -133,9 +187,10 @@ def _feed_column(pool, w_feed, units, unit_id):
 
 def _retire_column(pool, w, fed, j):
     """The handover after unit fed[j] became pool unit N: its column leaves the live feed, every
-    other column keeps its entries bit for bit and gains a zero row for N (growable.grow_rows)."""
+    other column keeps its entries bit for bit and gains a zero row for N (growable.grow_array:
+    grow_rows' entries without the list round trip, which cost O(N x columns) in Python per join)."""
     kept = np.delete(w, j, axis=1)
-    grown = np.array(grow_rows(kept.tolist(), pool.n, ncols=kept.shape[1]), dtype=np.float64)
+    grown = grow_array(kept.astype(np.float64), pool.n, fill=0.0)
     return grown, tuple(fed[:j] + fed[j + 1 :])
 
 
@@ -294,7 +349,7 @@ def join_fed_unit(
     retired feed column and the params fingerprint the dry apply staged, the re-boundary a restart
     checks against), then applied. The unit's
     feed column leaves the live network; every other column keeps its entries bit for bit and gains
-    a zero row for N (growable.grow_rows). `judged` (join_in_transaction only): {"judged": readers,
+    a zero row for N (growable.grow_array). `judged` (join_in_transaction only): {"judged": readers,
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
     left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is
@@ -356,13 +411,18 @@ REACH_CENSUS = {
 
 def posed_read_conditions():
     """The posed read's conditions as built: the pool's read length (PD_POOL_CONFIG T_in) and
-    whether PosedActor._effect resets the fork's carriers per event."""
+    whether PosedActor._effect resets the fork's carriers per event (on the H ruling's tree the
+    teach/read body is PosedActor._pose, which _effect calls around its cold-read restore)."""
     import inspect
 
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.readout.posed_problem import PosedActor
 
-    effect = inspect.getsource(PosedActor._effect)
+    effect = "".join(
+        inspect.getsource(getattr(PosedActor, name))
+        for name in ("_effect", "_pose")
+        if hasattr(PosedActor, name)
+    )
     return {
         "T_in": int(PD_POOL_CONFIG["T_in"]),
         "reset_per_event": "pool.reset_carriers()" in effect and "pool.count = 0" in effect,
@@ -473,6 +533,155 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
     return row
 
 
+#: Decision 2 (PLAN-FINAL "Saved answers are protected", 2026-12-11): every change that could move a
+#: saved answer is tried on a copy at sleep first. Kind -> the live site that runs it through the
+#: trial, or None = UNWIRED (no live caller passes it through `trial_on_copy` yet). The first live
+#: use of any kind needs its row wired (plan "First live uses": the guard wired, not dormant);
+#: `guard_unwired()` names the rest. P9e design r1 sections 1.3 and 8 A3.
+#: Join and leave are `trial_on_copy`'s zero-scope callers (design J-G3/B2/B4; 2026-12-15 closes the
+#: 12-14 fold-A2 deviation): rows and effects byte-identical to the direct build (red G-R3,
+#: tests/test_trial_on_copy_join_leave.py golden), plus one `trial_cost` row per trial. Dated line
+#: 2026-12-15 (lens A fold 6): on HOLD the cost row follows the hold row; on APPLY the guard writes
+#: no verdict row, so the cost row comes first and the caller's join / leave row follows it.
+#: `read_s` is wall clock: no digest or lake-equality check may read a trial_cost row.
+GUARDED_SITES = {
+    "join": "growth.feed_readout.join_in_transaction",
+    "leave": "growth.feed_readout.leave_joined_unit",
+    "feeding": None,
+    "sleep_plasticity": None,
+    "prune": None,
+    "re_teach": None,
+    "rule_step": None,
+    "consolidate": None,
+    "widen": None,
+}
+
+
+def guard_unwired():
+    """The change kinds no live site yet runs through the trial (sorted)."""
+    return sorted(k for k, site in GUARDED_SITES.items() if site is None)
+
+
+def _iter_or_refuse(v):
+    try:
+        return list(v)
+    except TypeError:
+        raise ValueError(f"REFUSED: scope value {v!r} is not iterable") from None
+
+
+def trial_on_copy(
+    kind,
+    target,
+    stage,
+    ledger,
+    *,
+    change_key,
+    pool_tag,
+    read_held,
+    readers,
+    params,
+    scope,
+    n,
+    read_held_out=None,
+):
+    """Decision 2's guard (P9e design r1 section 1 + 8): `_transaction_read` with a DECLARED SCOPE.
+    `target` is every carrier the change mutates (a pool, a learner, or a tuple of them; deep-copied
+    as one object so shared references stay shared); `stage(copy)` applies the change to the copy
+    only and returns the left units (or ()); `read_held(copy, left)` reads every reader's held items.
+    `scope` maps problem_id -> item indices the change may move (re-teach: its item; rule step: the
+    corrected items; every other kind: {}). A loss = an item right before and wrong after, OUTSIDE the
+    scope. Returns ("APPLY", judged, before) -- the caller then applies the live change; `before` is
+    the before-read {problem_id: answers}, for the caller's held_read counts -- or the `<kind>_hold`
+    row (verdict HOLD+VOID as `_hold` writes it; the retry key is (kind, pool_tag, change_key, digest)).
+    Either way a separate `trial_cost` row follows (option (c), the owed measurement: refusals and
+    their cost), so the verdict rows stay as join and leave wrote them. The live `target` is never
+    touched. `params`: an int (the pool's staged params fingerprint, as join and leave pass it) goes
+    into the retry key and the hold row as is; anything else is hashed as canonical JSON (sets
+    sorted) to an int first. `read_held_out(copy, left)` (optional; design section 2, J-G1): the
+    never-taught probes, read on the same two copies and journaled in the cost row as
+    `held_out_moved` (right before, wrong after); never protected, never in the verdict (red G-R4)."""
+    import copy
+    import hashlib
+    import json
+    import time
+
+    if kind not in GUARDED_SITES:
+        raise ValueError(f"REFUSED: {kind!r} is not a guarded change kind")
+    if type(scope) is not dict:
+        raise ValueError(
+            "REFUSED: scope is a dict problem_id -> item indices (empty for most kinds)"
+        )
+    for p, v in scope.items():
+        if isinstance(v, (str, bytes)) or not all(type(i) is int for i in _iter_or_refuse(v)):
+            raise ValueError(f"REFUSED: scope[{p!r}] is not an iterable of int item indices")
+    if isinstance(params, int | np.integer) and not isinstance(params, bool):
+        pint = int(params)  # a numpy int would not serialise into the hold row
+    else:
+        canon = json.dumps(params, sort_keys=True, default=sorted)
+        pint = int(hashlib.sha256(canon.encode()).hexdigest()[:15], 16)
+    t0 = time.perf_counter()
+    ho = []
+
+    def read(copy_, left):
+        got = read_held(copy_, left)  # the protected read first, on the trial's copy
+        if read_held_out is not None:  # held-out on its own copy: it can never move the verdict
+            ho.append(read_held_out(copy.deepcopy(copy_), left))
+        return got
+
+    before, judged, lost, digest = _transaction_read(
+        kind,
+        target,
+        change_key,
+        ledger,
+        pool_tag=pool_tag,
+        read_held=read,
+        readers=readers,
+        stage=stage,
+        params=pint,
+    )
+    stray = sorted(str(p) for p in scope if p not in judged)
+    if stray:
+        raise ValueError(f"REFUSED: scope names problems the read did not judge: {stray}")
+    out = {p: [i for i in v if i not in set(scope.get(p, ()))] for p, v in lost.items()}
+    out = {p: v for p, v in out.items() if v}
+    cost_ho = {}
+    if read_held_out is not None:  # checked and computed before any write
+        ho_b, ho_a = ho
+        if set(ho_b) != set(ho_a) or any(len(ho_b[p]) != len(ho_a[p]) for p in ho_b):
+            raise ValueError("REFUSED: the before and after held-out reads cover different items")
+        moved = {
+            str(p): [i for i, (b, a) in enumerate(zip(v, ho_a[p], strict=True)) if b and not a]
+            for p, v in sorted(ho_b.items(), key=lambda kv: str(kv[0]))
+        }
+        cost_ho = {"held_out_moved": {p: v for p, v in moved.items() if v}}
+    result = (
+        _hold(kind, ledger, change_key, pool_tag, pint, judged, digest, out, n)
+        if out
+        else ("APPLY", judged, before)
+    )
+    ledger.record_event(
+        {
+            "kind": "trial_cost",
+            "of": kind,
+            "change_key": change_key,
+            "pool": pool_tag,
+            "verdict": "APPLY" if not out else "HOLD+VOID",
+            "scope": {
+                str(p): sorted(v) for p, v in sorted(scope.items(), key=lambda kv: str(kv[0]))
+            },
+            "in_scope_moved": {
+                str(p): [i for i in v if i in set(scope.get(p, ()))]
+                for p, v in lost.items()
+                if set(v) & set(scope.get(p, ()))
+            },
+            "read_items": 2 * sum(len(v) for v in before.values()),
+            "read_s": round(time.perf_counter() - t0, 6),
+            **cost_ho,
+        }
+    )
+    return result
+
+
 #: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
 #: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
 #: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn
@@ -532,6 +741,8 @@ def join_in_transaction(
             f"REFUSED: the coin on the live path needs a full-coverage refit ({COIN_LIVE_RULE}); "
             f"refit_coverage is {refit_coverage!r}"
         )
+    if type(pool) is not KernelLsmPool:  # before the trial writes its cost row (lens B fold 5)
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     if pool.n + 1 > JOIN_GROWTH_LIMIT:
@@ -553,19 +764,22 @@ def join_in_transaction(
         trial.apply_join(record)
         return ()
 
-    before, judged, lost, digest = _transaction_read(
+    got = trial_on_copy(
         "join",
         pool,
-        unit_id,
+        stage,
         ledger,
+        change_key=unit_id,
         pool_tag=pool_tag,
         read_held=read_held,
         readers=readers,
-        stage=stage,
         params=params,
+        scope={},
+        n=pool.n,
     )
-    if lost:
-        return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost, pool.n)
+    if type(got) is dict:
+        return got
+    _, judged, before = got
     counts = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
     return join_fed_unit(
         pool,
@@ -673,21 +887,22 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         trial.apply_leave(record)
         return (unit_id,)
 
-    before, judged, lost, digest = _transaction_read(
+    got = trial_on_copy(
         "leave",
         pool,
-        unit_id,
+        stage,
         ledger,
+        change_key=unit_id,
         pool_tag=pool_tag,
         read_held=read_held,
         readers=readers,
-        stage=stage,
         params=record["params"],
+        scope={},
+        n=pool.n,
     )
-    if lost:
-        return _hold(
-            "leave", ledger, unit_id, pool_tag, record["params"], judged, digest, lost, pool.n
-        )
+    if type(got) is dict:
+        return got
+    _, judged, before = got
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
     record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
@@ -748,11 +963,43 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
-    "engine/brain.py::Brain._g9_apply_source": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._g9_door": (
+        "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
+        "judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_port_join": (
+        "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
+        "via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_population_admit": (
+        "posed readers (shared admit): hands the accessor to a staged PosedActor; judged via "
+        "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_copy_slice": (
+        "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
+        "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_pool_structure": (
+        "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
+    ),
+    "instruments/ci1_driver.py::brain_header": "CI1 experiment driver: header pins; not live",
+    "instruments/ci1_driver.py::front_end_provenance": "CI1 experiment driver: W_in crc; not live",
+    "instruments/ci1_driver.py::pool_digest": "CI1 experiment driver: end-state digest; not live",
+    "instruments/ci1_driver.py::run_task": (
+        "CI1 experiment driver on the caller's per-seed home: drives the wake ticks; no held items; "
+        "not live"
+    ),
     "engine/brain.py::Brain._g9_replay_event": "posed readers: judged via posed_problem.pool_readers",
     "engine/brain.py::Brain._g9_restore_carriers": (
         "posed readers (PR 30 2019e255 restore path): judged via posed_problem.pool_readers"
     ),
+    # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
+    # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
+    "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
+    "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
+    "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
+    "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
     "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
@@ -782,11 +1029,13 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag, batch=True):
     params differ from the journaled ones (#7299 MINOR-1). That check covers LsmPool.params()
     ({pre, w}) and the compiled table only, NOT w_in or the unit signs: a restart over a born encoder
     drawn from another seed passes it (enforcer #7333 NIT).
+    Encoder swap rows (`journal_swap`) replay in the same lake order, each block resolved by its
+    sha256 from an earlier block row; a swap counts only if its sleep committed.
     Batched (scale note r0, C+D 19:22Z): on a pool at rest the compile and params fingerprint are
     deferred to the end and checked against the last pool row's params; every per-row refusal
-    (feed column, sign, apply_join/apply_leave's own) still runs in order; any refusal or mismatch
-    restores the start and replays row by row (`batch=False` is that path, the final battery's
-    named audit). Returns (pool, w_feed, the units left)."""
+    (feed column, sign, apply_join/apply_leave's own, apply_swap's own) still runs in order; any
+    refusal or mismatch restores the start and replays row by row (`batch=False` is that path, the
+    final battery's named audit). Returns (pool, w_feed, the units left)."""
     snap = pool._begin_deferral() if batch else None
     if snap is not None:
         start = (np.array(w_feed, dtype=np.float64), tuple(units))
@@ -803,7 +1052,16 @@ def rebuild_joined_pool(pool, w_feed, units, ledger, *, pool_tag, batch=True):
 
 def _rebuild_rows(pool, w_feed, units, ledger, pool_tag):
     last = None
-    for row in ledger.events():
+    blocks, rows = {}, ledger.events()
+    commits = rp.committed_sleeps(rows)  # a swap counts only if its sleep committed
+    for row in rows:
+        if row.get("kind") == rp.BLOCK_ROW:
+            blocks[row["sha256"]] = rp.block_from_row(row)
+            continue
+        if row.get("kind") == rp.SWAP_ROW:
+            if str(row.get("sleep_id")) in commits:  # uncommitted: rolled back
+                rp.apply_swap(pool, row, blocks)
+            continue
         if row.get("kind") not in ("join", "leave"):
             continue
         if "pool" not in row:  # an untagged row can never be told apart from another pool's
@@ -895,6 +1153,55 @@ def join_contrast_reading(scores, *, margin, bar):
         verdict, reason = "INCONCLUSIVE", "JOIN_PERM miss unpowered for 0.05"
     reading["verdict"], reading["reason"] = verdict, reason
     return reading
+
+
+def _refuse_live_home_swap(ledger):
+    """THE one guard keyed on the live home (encoder-swap note r2.2, reviewer D's form pending C):
+    no control or neuter swap there, ever; a transported swap there only after the journal is built,
+    G9 keeps the copy form, and Luan approves the first live run. Today it refuses every swap there."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    if getattr(ledger, "_path", None) is None:  # an in-memory view: no lake to journal into
+        raise ValueError(
+            "REFUSED: an encoder swap journals into a lake-backed ledger; this has none"
+        )
+    try:
+        assert_not_live_home(str(ledger._path))
+    except Exception as e:
+        raise ValueError(f"REFUSED: no encoder swap on the live home ({e})") from e
+
+
+def journal_swap(pool, ledger, swap, *, sleep_id, pool_tag, block=None, recording_seed=None):
+    """An encoder swap on a brain's reservoir (encoder-swap-joined-rows-DESIGN-DRAFT.md r2): drawn,
+    checked by a dry apply, journaled write-ahead on the ONE grower's Ledger (the base block once as
+    an IMMORTAL row keyed by sha256, then the swap row citing it), then applied. Joined rows are
+    kept. REFUSED: the live home, a swap outside a sleep (`sleep_id` None), a second swap in one
+    sleep, an untagged pool. A failed journal write leaves the encoder unswapped."""
+    if type(pool) is not KernelLsmPool:
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
+    _refuse_live_home_swap(ledger)
+    if sleep_id is None:
+        raise ValueError("REFUSED: an encoder swap runs inside a sleep")
+    if not pool_tag:
+        raise ValueError("REFUSED: a swap row carries its pool's tag")
+    rows = ledger.events()
+    if any(
+        r.get("kind") == rp.SWAP_ROW and r.get("pool") == pool_tag and r.get("sleep_id") == sleep_id
+        for r in rows
+    ):
+        raise ValueError(f"REFUSED: sleep {sleep_id!r} already swapped the encoder once")
+    row, base = rp.draw_swap(
+        pool, swap, block=block, recording_seed=recording_seed, sleep_id=sleep_id
+    )
+    row["pool"] = pool_tag
+    blocks = {row["block_sha256"]: base} if swap == "block" else {}
+    rp.apply_swap(pool, row, blocks, dry=True)
+    if swap == "block" and not any(
+        r.get("kind") == rp.BLOCK_ROW and r.get("sha256") == row["block_sha256"] for r in rows
+    ):
+        ledger.record_event(rp.encoder_block_row(base))
+    ledger.record_event(row)
+    return rp.apply_swap(pool, row, blocks)
 
 
 def feed_u_contrasts(fed, direct, random):
@@ -1023,7 +1330,9 @@ def run_feed_pilot_seed(
     `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
     floor guard fails on the bound pool."""
     from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
+    from snn_data_lake.growth.column_batch import K_PRIMARY
+    from snn_data_lake.growth.grower import Grower
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home
 
@@ -1032,7 +1341,7 @@ def run_feed_pilot_seed(
     site = site or {
         "site": (0.5 / 14, 1.5 / 4),
         "centre_um": (0.0, 0.0),
-        "density_per_mm2": DENSITY_FIXTURE_PER_MM2,
+        "density_per_mm2": DENSITY_ASSUMED_PER_MM2,
     }
     with home.throwaway_home():
         owner = make_brain(seed=seed, persist=True)
@@ -1056,12 +1365,15 @@ def run_feed_pilot_seed(
                 for uid, col in columns.items()
             }
             adapter = _pilot_bind(owner, problem_a, seed, projections, epochs * PILOT_ATTEMPTS)
-            loop = GrowthLoop(
+            # one-grower T6b/T6c: the loop is built by THE grower's one constructor (pose_arm), never
+            # here; over_ledger is the percept-less grower G3's arm runners use on a throwaway lake.
+            # BATCH9 at K_PRIMARY is PILOT_BATCH (8 E + 1 I)
+            loop = Grower.over_ledger(ledger).pose_arm(
                 adapter,
                 problem_a.id,
-                ledger,
                 adapter.grown_source(ledger),
-                PILOT_BATCH,
+                unit_arm="BATCH9",
+                k=K_PRIMARY,
                 epochs=epochs,
                 n_codes=problem_a.n_teach_codes(seed),
                 admission=make_admission(seed=seed, **site),

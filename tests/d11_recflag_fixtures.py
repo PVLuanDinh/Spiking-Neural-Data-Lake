@@ -140,12 +140,16 @@ def drive_hand(pool):
 
 # ---- (g) the engine path: one posed-problem reader
 def posed_reader(seed):
-    from snn_data_lake.instruments import inseparable_mapping as im
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import OwnedPartDReader
 
+    # Since 760d40c80 (F32) a reader needs THE reservoir's provider; the brain's own seed-`seed`
+    # reservoir stands in for Brain.reservoir (the retired factory pool had the same config).
     problem = tp.PROBLEMS["U"]
-    reader = OwnedPartDReader(problem, tuple(im._IXN_INTENTS), seed, "RSTDP_D")
+    live = make_reservoir(seed)
+    reader = OwnedPartDReader(problem, tuple(_IXN_INTENTS), seed, "RSTDP_D", lambda: live)
     first = [ep for epoch in problem.teach_epochs(seed, 1) for ep in epoch][0]
     return reader, first
 
@@ -157,7 +161,9 @@ def canonical_state_sha(reader):
     canon = dict(sd)
     canon.pop("source_receipt")
     pool = dict(canon["pool"])
-    pool["kernel_members_sha"] = npz_members_sha(bytes.fromhex(pool.pop("kernel_hex")))
+    # the pre-F32 reader saved its own pool; a fork-per-episode reader does not
+    if "kernel_hex" in pool:
+        pool["kernel_members_sha"] = npz_members_sha(bytes.fromhex(pool.pop("kernel_hex")))
     canon["pool"] = pool
     return sha(json.dumps(canon, sort_keys=True).encode())
 

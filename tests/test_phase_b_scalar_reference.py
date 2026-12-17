@@ -3,6 +3,38 @@
 The record (fixtures/phase_b_scalar_reference.json, commit 14824630) is never regenerated after
 delegation. Every owner runs through its SoA plug-in on one unit, at float64 and at float32 (the
 kernel's precision), A23.4 (a)-(d).
+
+STORED SINE INPUTS, DATED 2026-12-11 (C+D signed 16:40Z; reds' intents committed before the build).
+Cause: on win32 (lane a8c087135, numpy 2.5.1) resonate/sine5's INPUT differs at sample 17 by 1 ulp
+(the generator's `math.sin` is the platform libm); the state update matched until step 372.
+Fix (C's step 2a, D withdrew the platform pin): record schema v2 stores each resonate sine drive's
+exact f64 inputs (`input_hex`, with the generating host and sha), and the free run reads them.
+Scope: the stored inputs serve THIS reference test only; nothing in the engine reads input_hex.
+Reds:
+- V1-EQUAL: v2 with its additions removed and schema v1 re-serialises to v1's exact bytes.
+- STORED-DRIVES: the three sine drives come from input_hex, 2,000 samples each.
+- GENERATOR (D's form; C's report-only form is the losing position): regenerated sine inputs are
+  EXACT on the record's own platform and libm; elsewhere <= 1 ulp per sample, generator only, and
+  the largest gap is always reported. A platform truly 2 ulp off gets a dated note with its
+  measured gap; the bound is never widened silently.
+- TEETH: (a) a planted 1-ulp input at sine5 sample 17 changes the final state (the free-run
+  comparison fails); (b) a planted 2-ulp generator change fails the generator red; (c) a planted
+  +5% amplitude on one sample before the first spike moves the spike list.
+  AMENDED AT BUILD (dated 2026-12-11): (a) and (c) as written had no teeth (measured: no single
+  1-ulp sample in the first 400 moves the final state; +5% up to 2x on 1-5 samples before the
+  first spike moves no spike). Planted forms now: (a) every sample +1 ulp; (c) the whole drive
+  at +5%. (b) unchanged. Record line (C+D 16:46Z, stored_inputs.limits): the final-state check
+  does not detect an isolated 1-ulp change at any single sample in the first 400 (rounding absorbs
+  it); it guards systematic input changes, not single-sample noise.
+- EXCEPTION ENTRIES, DATED 2026-12-11 (C+D 16:46Z; win32 lane 778d0c7c3: generator 2 ulp off on
+  62/71/55 samples of sine5/10/15, fixed CRT sin values; the free run on stored inputs passed).
+  Reds (intents, committed before the build): an exact per-host exception list in
+  fixtures/phase_b_sine_exceptions.json keyed to sys_platform + CRT (ucrtbase version, read at test
+  time) / libc + Python build + numpy, citing the lane sha, with its sha256 and the full sequence
+  sha256; on a matching key the observed deviation list must EQUAL the stored list; elsewhere exact
+  on the record platform, <= 1 ulp otherwise, largest gap always printed; entries checked complete
+  and self-consistent; teeth under the entry: (b) +2 ulp at sine5 sample 17 fails, (C) one extra
+  1-ulp change at an unlisted sample fails. A CRT or numpy change falls off the key and fails.
 """
 
 from __future__ import annotations
@@ -17,8 +49,10 @@ import numpy as np
 import pytest
 
 FIX = pathlib.Path(__file__).resolve().parent / "fixtures"
-REF = json.loads((FIX / "phase_b_scalar_reference.json").read_text())
+REF_V1_PATH = FIX / "phase_b_scalar_reference.json"
+REF = json.loads((FIX / "phase_b_scalar_reference_v2.json").read_text())
 ONE = slice(0, 1)
+SINE_LABELS = ("sine5", "sine10", "sine15")
 
 
 def _gen():
@@ -31,7 +65,22 @@ def _gen():
 
 
 GEN = _gen()
-DRIVES = GEN.drives()
+GENERATED = GEN.drives()  # this platform's generator output (the generator red reads it)
+
+
+def _stored(label):
+    return [float.fromhex(x) for x in REF["owners"]["resonate"]["drives"][label]["input_hex"]]
+
+
+#: the drives every free run uses: the generator's, except the resonate sine drives, which come from
+#: the record's stored inputs (2026-12-11, C+D) so every platform runs the same f64 inputs
+DRIVES = {
+    name: {
+        lab: (_stored(lab) if name == "resonate" and lab in SINE_LABELS else d)
+        for lab, d in by.items()
+    }
+    for name, by in GENERATED.items()
+}
 
 
 class Owner:
@@ -143,7 +192,237 @@ def _tol(ref, before, offset, dtype):
 
 def test_record_names_its_unchanged_generator():
     sha = hashlib.sha256((FIX / "make_phase_b_scalar_reference.py").read_bytes()).hexdigest()[:12]
-    assert REF["generator_sha12"] == sha and REF["schema"] == "d4.a23.scalar_reference.v1"
+    assert REF["generator_sha12"] == sha and REF["schema"] == "d4.a23.scalar_reference.v2"
+
+
+def test_v2_minus_its_additions_is_v1_byte_for_byte():
+    """V1-EQUAL: the v2 record adds input_hex and stored_inputs only."""
+    import copy
+
+    v1 = copy.deepcopy(REF)
+    v1["schema"] = "d4.a23.scalar_reference.v1"
+    del v1["stored_inputs"]
+    for lab in SINE_LABELS:
+        del v1["owners"]["resonate"]["drives"][lab]["input_hex"]
+    assert (json.dumps(v1, indent=1) + "\n").encode() == REF_V1_PATH.read_bytes()
+
+
+def test_the_sine_drives_are_the_stored_inputs():
+    """STORED-DRIVES; scope: nothing in the engine reads input_hex (this test's fixture only)."""
+    meta = REF["stored_inputs"]
+    assert meta["labels"] == [f"resonate/{lab}" for lab in SINE_LABELS]
+    assert set(meta["host"]) >= {"sys_platform", "os", "libc", "python", "numpy"}
+    assert meta["generated_on_commit"] and "nothing in the engine" in meta["scope"]
+    assert meta["limits"].startswith("the final-state check does not detect an isolated 1-ulp")
+    for lab in SINE_LABELS:
+        assert DRIVES["resonate"][lab] == _stored(lab) and len(_stored(lab)) == REF["steps"]
+
+
+def _ordered(x):
+    """IEEE-754 double -> an integer that orders like the value (adjacent doubles differ by 1)."""
+    import struct
+
+    i = struct.unpack("<q", struct.pack("<d", float(x)))[0]
+    return i if i >= 0 else -(i & 0x7FFFFFFFFFFFFFFF)
+
+
+def _ulp_delta(generated, stored):
+    """Signed distance in ulp steps from the stored value to the generated one (exact integer)."""
+    return _ordered(generated) - _ordered(stored)
+
+
+def _deviations(generated):
+    """Sorted [label, sample, signed ulp delta] for each generated sine sample != the stored."""
+    return sorted(
+        [lab, i, _ulp_delta(g, s)]
+        for lab in SINE_LABELS
+        for i, (g, s) in enumerate(zip(generated[lab], _stored(lab), strict=True))
+        if g != s
+    )
+
+
+def _sha(obj):
+    return hashlib.sha256(json.dumps(obj, separators=(",", ":")).encode()).hexdigest()
+
+
+def _ucrt_version():
+    """ucrtbase.dll's file version on win32 (the CRT that supplies math.sin); else None."""
+    import sys
+
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        k32, ver = ctypes.windll.kernel32, ctypes.windll.version
+        k32.GetModuleHandleW.restype = ctypes.c_void_p
+        k32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        k32.GetModuleFileNameW.argtypes = [ctypes.c_void_p, wintypes.LPWSTR, wintypes.DWORD]
+        ver.GetFileVersionInfoSizeW.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p]
+        ver.GetFileVersionInfoW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+        ]
+        ver.VerQueryValueW.argtypes = [
+            ctypes.c_void_p,
+            wintypes.LPCWSTR,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.UINT),
+        ]
+        buf = ctypes.create_unicode_buffer(1024)
+        k32.GetModuleFileNameW(k32.GetModuleHandleW("ucrtbase.dll"), buf, 1024)
+        size = ver.GetFileVersionInfoSizeW(buf.value, None)
+        data = ctypes.create_string_buffer(size)
+        ver.GetFileVersionInfoW(buf.value, 0, size, data)
+        ptr, n = ctypes.c_void_p(), wintypes.UINT()
+        ver.VerQueryValueW(data, "\\", ctypes.byref(ptr), ctypes.byref(n))
+        ms = ctypes.c_uint32.from_address(ptr.value + 8).value
+        ls = ctypes.c_uint32.from_address(ptr.value + 12).value
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except Exception as exc:  # an unreadable CRT version keys nothing: the entry cannot match
+        return f"unreadable: {type(exc).__name__}"
+
+
+def _host_key():
+    """What an exception entry is keyed to: platform, CRT/libc, Python build, numpy."""
+    import platform
+    import sys
+
+    gil = getattr(sys, "_is_gil_enabled", lambda: True)()
+    return {
+        "sys_platform": sys.platform,
+        "crt": _ucrt_version() if sys.platform == "win32" else list(platform.libc_ver()),
+        "python": platform.python_version() + ("" if gil else " free-threaded"),
+        "numpy": np.__version__,
+    }
+
+
+EXCEPTIONS = json.loads((FIX / "phase_b_sine_exceptions.json").read_text())
+
+
+def _record_host():
+    import platform
+    import sys
+
+    h = REF["stored_inputs"]["host"]
+    return h["sys_platform"] == sys.platform and list(platform.libc_ver()) == h["libc"]
+
+
+def _generator_red(generated, exact, entry=None):
+    """GENERATOR (C+D): with a dated exception ENTRY for this host, the observed deviations must
+    equal the stored list EXACTLY (and its sha); else exact on the record's own platform and libm,
+    else <= 1 ulp per sample (generator only). Returns the largest |delta|; raises on a breach.
+    A host truly further off gets a dated entry, never a wider bound."""
+    dev = _deviations(generated)
+    worst = max((abs(d) for _l, _i, d in dev), default=0)
+    if entry is not None:
+        assert dev == entry["deviations"], ("deviations differ from the dated entry", dev)
+        assert _sha(dev) == entry["deviations_sha256"]
+    elif exact:
+        assert dev == [], dev[:10]
+    else:
+        assert worst <= 1, ("> 1 ulp with no dated entry for this host", dev[:10])
+    return worst
+
+
+def _entry_for(key):
+    return next((e for e in EXCEPTIONS["entries"] if e["key"] == key), None)
+
+
+def test_the_generator_matches_the_stored_inputs():
+    key = _host_key()
+    entry, exact = _entry_for(key), _record_host()
+    worst = _generator_red(GENERATED["resonate"], exact, entry)
+    print(
+        f"sine generator vs stored inputs: largest gap {worst} ulp; exact required: {exact}; "
+        f"dated entry: {entry['dated'] if entry else None}; key {key}"
+    )
+
+
+def test_every_exception_entry_is_complete_and_self_consistent():
+    for e in EXCEPTIONS["entries"]:
+        assert {"dated", "cites", "cause", "key", "deviations", "deviations_sha256"} <= set(e)
+        assert set(e["key"]) == {"sys_platform", "crt", "python", "numpy"}
+        assert (
+            e["deviations"] == sorted(e["deviations"])
+            and _sha(e["deviations"]) == e["deviations_sha256"]
+        )
+        assert all(d != 0 and lab in SINE_LABELS for lab, _i, d in e["deviations"])
+
+
+def _entry_under_test():
+    """The matching real entry on its host; elsewhere a synthetic one built from this host's
+    generator (so the teeth run on every platform)."""
+    key = _host_key()
+    entry = _entry_for(key)
+    if entry is None:
+        dev = _deviations(GENERATED["resonate"])
+        entry = {"deviations": dev, "deviations_sha256": _sha(dev)}
+    return entry
+
+
+def _planted(label, index, steps):
+    out = {lab: list(GENERATED["resonate"][lab]) for lab in SINE_LABELS}
+    x = out[label][index]
+    for _ in range(abs(steps)):
+        x = float(np.nextafter(x, np.inf if steps > 0 else -np.inf))
+    out[label][index] = x
+    return out
+
+
+def test_teeth_a_one_ulp_inputs_move_the_final_state():
+    """Amended at build (dated 2026-12-11, measured before the commit, disclosed to C+D): a 1-ulp
+    change at ONE sample (17, or any of the first 400) never moves sine5's final state -- the
+    rounding absorbs it -- so the planted form is every sample +1 ulp, the shape of a platform
+    whose libm differs throughout."""
+    owner = _owners()["resonate"]
+    drive = [float(np.nextafter(x, np.inf)) for x in DRIVES["resonate"]["sine5"]]
+    _, final = _free_run(owner, drive, np.float64)
+    want = [float.fromhex(x) for x in REF["owners"]["resonate"]["drives"]["sine5"]["final"]]
+    assert final != tuple(want)
+
+
+def test_teeth_b_a_two_ulp_generator_change_fails_the_generator_red():
+    """(b) under the entry: +2 ulp at sample 17 fails; with no entry, the <= 1 ulp rule fails it."""
+    planted = _planted("sine5", 17, 2)
+    with pytest.raises(AssertionError):
+        _generator_red(planted, exact=False, entry=_entry_under_test())
+    with pytest.raises(AssertionError):
+        _generator_red(
+            {lab: _stored(lab) for lab in SINE_LABELS} | {"sine5": _planted_stored(17, 2)}, False
+        )
+    _generator_red({lab: _stored(lab) for lab in SINE_LABELS}, exact=False)  # unplanted passes
+
+
+def _planted_stored(index, steps):
+    x = list(_stored("sine5"))
+    for _ in range(steps):
+        x[index] = float(np.nextafter(x[index], np.inf))
+    return x
+
+
+def test_teeth_c_prime_one_extra_ulp_at_an_unlisted_sample_fails_the_entry():
+    """C's tooth (2026-12-11): under the entry, one more 1-ulp change at a sample the entry does
+    not list fails."""
+    entry = _entry_under_test()
+    listed = {(lab, i) for lab, i, _d in entry["deviations"]}
+    idx = next(i for i in range(REF["steps"]) if ("sine10", i) not in listed)
+    with pytest.raises(AssertionError):
+        _generator_red(_planted("sine10", idx, 1), exact=False, entry=entry)
+    _generator_red(GENERATED["resonate"], exact=False, entry=entry)  # unplanted passes
+
+
+def test_teeth_c_a_spike_moving_perturbation_moves_the_spikes():
+    """Amended at build (dated 2026-12-11, measured, disclosed): +5% on ONE sample before the first
+    spike (also 1.5x / 2x on the sample 1, 2 or 5 before it) moves no spike, so the planted form is
+    the whole drive at +5% amplitude (spikes 43, 69, 203 -> 42, 67, 202)."""
+    owner = _owners()["resonate"]
+    drive = [x * 1.05 for x in DRIVES["resonate"]["sine5"]]
+    spikes, _ = _free_run(owner, drive, np.float64)
+    assert spikes != _ref_spikes("resonate", "sine5")
 
 
 @pytest.mark.parametrize("name", list(REF["owners"]))

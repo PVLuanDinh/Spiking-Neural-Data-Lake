@@ -179,6 +179,7 @@ CORE = [
     "growth.capacity_certificate",  # G3 P1: XOR fires with an exact witness, twin separable, doubled-multiplier red
     "growth.column_batch",  # G3 P4a: BATCH9 == COL at gamma 0, COL coupling changes an E latency, column assembly refusals
     "growth.grown_code",  # G3 P1: C1 widening red, C17 sign-violating restore red, version on silencing
+    "growth.grown_cascade",  # grown cascade (2026-12-05 option A): link fires target, neutered link does not, silencing a read unit refused
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
@@ -193,14 +194,33 @@ CORE = [
     "instruments.carried_state_report",  # G1(c) driver part 2c: provenance refusals, digests, the golden check deterministic and moved by a one-ulp leak
     "instruments.carried_state_driver",  # G1(c) campaign driver: preflight, stage chain, the later stages' refusals, REPAIR.txt, the half-moved rule
     "instruments.inseparable_mapping",  # G2(ii)'s generator + G-R2's construction check: A1-A5, every construction and stream red, a smoke A3/A4 on one development seed
+    "instruments.generation_twin",  # G10 rung 1: carried vs fresh-start twin on a planted repeat (carried gets cheaper, amnesic does not), determinism, unknown mode refused
+    "instruments.engine_generation",  # G10: carried-lake generation driver; bare check = tick budget B refusal, unit keys, no-bind refusal (no Brain)
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
+    "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
+    "instruments.g10_engine_binder",  # G10 prereg section 3: engine binder refusals (AMNESIC engine, score store under the engine root) and the A/A margin rule; no Brain
+    "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
+    "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
+    "instruments.problem_generator",  # G10 generator contract r2: bucket count derived (39 used, 5 free), 44 generated words, conveyor rules, no text under two ids, B1 and the per-world witness on every id of worlds 0 and 1, 12 reds; no Brain
+    "instruments.capacity_family",  # G10 capacity family r3: served/refused counts per world printed, per-id proof + selective witness re-read, draw and text rules; construction only, no learner taught, no Brain
+    "instruments.g10_generator_dev",  # G10 prereg 8d: the dev read's readings on a rote fixture learner; floor red on a free level, planted non-exchangeable block caught, no crossover without a rate; no dev seed, no Brain
+    "instruments.g10_shared_weights",  # G10 shared-weights testbed (plan r2): the planted swap loses items on a fixture world; one-seed margin is zero; no dev seed, no Brain
+    "instruments.g10_latency_look",  # G10 capacity latency why-look (criteria r1): flatten + label table on planted reads; no seed, no Brain
+    "instruments.g10_why_not_learned",  # G10 capacity why-not-learned N-A (criteria r2): margin class + hypothesis table; no seed, no Brain
+    "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
+    "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
+    "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
+    "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
     "readout.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3 (GAP7 c7: moved from instruments): the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
     "instruments.g5_part_d_cells",  # T113 (G5) Part D D.1-D.5: the cell runner's halts, determinism, PRODNEUTER == NOTUNE and the seed-block refusal (fixture RNG seeds only)
+    "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
+    "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
+    "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -225,7 +245,9 @@ CORE = [
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
     "readout.interaction_learning",
+    "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
+    "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
     "faculties.access_consciousness",
@@ -456,6 +478,7 @@ CORE = [
     "substrate.signal_calibrator",
     "infra.device",
     "growth.brian2_backend",  # Brian2 reference dynamics == differentiable Torch bridge
+    "growth.brian2_reference",  # its torch-free child (PR 74): one neuron == the hand LIF recurrence
     # PROMOTED from RESEARCH 2026-08-04. Infra, not a brain region: subprocesses + tree copies +
     # crc32, no weight anywhere. Owns _PROTECTED (the 9-file firewall) and the anchored _repo_root().
     "infra.self_mod_harness",
@@ -482,15 +505,17 @@ CORE = [
     "gates.p5b_gate",  # P5b: bare == --assert (native modules cite a six-criterion pre-registration); its --self-check runs in the lint CI job
     "gates.eprop_transport_gate",  # e-prop invariant: assert no governed module transposes a weight into a weight update
     "gates.doc_budget_gate",  # word ceilings on the standing docs: a document may not grow unnoticed
+    "gates.smoke_check",  # pre-battery smoke: picker order, safety set present, no repeats
+    "gates.delta_battery",  # delta battery: allowlist / 4th-delta / runtime-key refusals and the 1216b lister selection red
     "gates.docs_only_battery",  # docs-only battery: R1/R2 refusals, reader selection, the audit hook's +/- and spawn-injection controls
     "gates.gradient_claim_gate",  # e-prop SCOPE: assert every governed learning rule is classified as owing a cosine or not
     "gates.policy_manifest",
     "gates.capability_bar",  # X1: 4 constructed reds + the REFUSED arm + the surface check
     "gates.immortal_retention",  # L5: label reds, the reclaimer scan, the cross-process round trip
     "gates.unit_label_gate",  # G7 T115 (G-R7): R6 positive control + ten constructed reds, both scans vs their debt tables
+    "gates.ast_cache",  # shared content-keyed ast.parse: planted-edit red + filename-keyed mutant
     "gates.rust_facts",  # R0.2: the shared Rust reader -- fixture + edge controls, export map, unparseable-Rust red (needs cargo)
     "gates.native_dormancy",  # R0.2: Rust half of P3 -- D1/D2/M1 RED arm 3, GREEN twin 0, fail-closed (needs cargo)
-    "gates.native_ratchet",  # R0.3: C/C++-library src importers may only fall; bare == self-check + assert
     "gates.conclusion_protocol",  # C5: row reds, the verdict/aggregate refusals, the prose control  # POLICIES.md manifest: derivation reconciles, committed copy in sync, drift never worsens
     "gates.perf_baseline",  # 022 T001 wiring check: baseline parses + scorer discriminates (cheap; never measures)
     "gates.amdahl_gate",  # specs/008 Gate Zero / 022 S6: the three reds, then the neuter-and-measure ceiling reading
@@ -516,6 +541,22 @@ CORE = [
     "sensorimotor.afferent_boundary",  # 022 T036: sentinel->MISSING + 014-normalizer reuse + proprio neuter A/B
     "sensorimotor.efferent_boundary",  # 022 T037: passage counting + paired copy-cut charge + missing-body honesty
     "instruments.port_charge_probe",  # 022 T021: sensitivity flip + specificity hold + margin varied-vs-frozen separation
+    "instruments.pool_ir",  # G1C-NEW POOL-IR: l_ir, the 80% rule, the 0.02 cut, floor-half-up counts, three-element seeds; controls pinned by tests
+    "instruments.g1c_real_pool",  # G1C-NEW v26 real pool: pin refusal, red (i) identical arms, red (ii) Settled derivation, no-impulse twin, leak-only zero drive
+    "instruments.ci1_driver",  # CI1 v6 driver: R schedule at E's count, replay store M per class deterministic
+    "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
+    "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
+    "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
+    "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
+    "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
+    "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
+    "instruments.ci1_ledger",  # CI1 v6 ledger: past-class items red at all 3 sites, R replay exempt, replay outside R red
+    "instruments.ci1_eval",  # CI1 v6 eval: an unfitted grower yields None, never a default class
+    "instruments.ci1_arms",  # CI1 v6 arms: six arms, one body, fixed-size arms need L_peak, refusals
+    "instruments.ci1_stream",  # CI1 v6 stream: 10 disjoint tasks over 20 classes, seed blocks inside the cap, learner-only recordings
+    "instruments.ci_in_readout",  # G1C-NEW readout: category, rounded argmax, SD = 0 rule, control recurrence, fresh ridge; known answers pinned by tests
+    "instruments.g1c_sequential",  # G1C-NEW design: registered boundaries, the cap null rule, the pilot cut and its one output field, futility mdes
+    "instruments.g1c_records",  # G1C-NEW records: bare gate-literal lines, bad sha/units/disposition refused; every line also run through the real gate parsers by its tests
     "instruments.rpe_charge",  # E1b: planted-learning/harm/null controls, MET/VOID status, 3 fixtures, exact mde, neuter scope; no brain
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
@@ -612,6 +653,11 @@ TORCH_GATED = [
     "plasticity.eprop_kernel",  # NEW 2026-08-13 (specs/013 C4): the ONE e-prop engine both encoders import; two demonstrated reds
     "reasoning.schema_induction",
     "instruments.gap4_cap_printer",  # GAP4 step 7: planted check, then the cap 28 via pool_selection (imports torch)
+    "instruments.growth_stop_copy_read",  # promoted 2026-12-10: planted twin replay (engine -> torch)
+    "instruments.g3_learnability_classify",  # promoted 2026-12-10: its three reds (learner -> torch)
+    "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
+    "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
+    "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to
 # Nengo (sim + NengoLoihi deploy target); it imports `nengo` (optional). Run only where nengo is
@@ -878,8 +924,75 @@ def run_tools_gates(gates=None, emit=print):
     return failed
 
 
-def run_all(carry=False, modules=None):
-    """Every module in `modules` (default MODULES) as an isolated subprocess, then the tools gates."""
+# Run state, not a roster (an annotated assign, so selfcheck_cache's splitter keeps it in the hash):
+# every module a --battery --carry run carried, both halves (the record's count).
+CARRIED: list[str] = []
+
+
+def _carry_env_key():
+    """The store sub-directory for --battery --carry: interpreter build, Py_GIL_DISABLED, every
+    installed distribution and version, the native extension's bytes and the BLAS/OpenMP thread
+    variables. The cache key itself holds the interpreter tag and (for its readers) the extension,
+    but not the installed packages (its blind spot 3); keying the store closes that for batteries:
+    any change starts an empty store, so nothing carries across it. Same parts as PR 119's env_key."""
+    import hashlib
+    import importlib.machinery
+    import platform
+    import sysconfig
+    from importlib import metadata
+
+    dists = sorted(f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions())
+    pkg = os.path.join(_ROOT, "src", "snn_data_lake")
+    native = []
+    for name in sorted(os.listdir(pkg)):
+        if name.startswith("_native") and name.endswith(
+            tuple(importlib.machinery.EXTENSION_SUFFIXES)
+        ):
+            with open(os.path.join(pkg, name), "rb") as fh:
+                native.append(f"{name}:{hashlib.sha256(fh.read()).hexdigest()}")
+    threads = [f"{v}={os.environ.get(v, '')}" for v in _THREAD_VARS]
+    parts = [sys.version, sys.platform, platform.machine()]
+    parts += [f"Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')}", *dists]
+    parts += [*(native or ["native:none"]), *threads]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def _under_live_home(path):
+    """True when `path` is, or is inside, the live home by EITHER spelling substrate/home.py's guard
+    uses (expanduser, and the OS-resolved profile, which a decoy HOME/USERPROFILE cannot move); an
+    unreadable OS profile counts as live (fail-closed). `path` need not exist yet."""
+    from snn_data_lake.substrate import home as h
+
+    p = h._resolve(path)
+    try:
+        lives = [h._default_live_home(), os.path.join(h.os_profile_dir(), ".snn_data_lake")]
+    except Exception:
+        return True
+    for live in lives:
+        try:
+            h._refuse_if_live(p, h._resolve(live), contains=False)
+        except h.LiveHomeRefused:
+            return True
+    return False
+
+
+def _battery_carry_cache(store):
+    """The carry cache for `--battery --carry`. NORD_HOME is left out of its key: --battery sets it
+    to this runner's fresh temp home (and every check runs under its own), so keeping it in the
+    global NORD_* envelope would flip every key every run and nothing would ever carry. Every
+    other NORD_* variable stays global."""
+    from snn_data_lake.gates.selfcheck_cache import SelfcheckCache
+
+    env = {k: v for k, v in os.environ.items() if k != "NORD_HOME"}
+    return SelfcheckCache(store_path=store, env=env)
+
+
+def run_all(carry=False, modules=None, store=None):
+    """Every module in `modules` (default MODULES) as an isolated subprocess, then the tools gates.
+    `store` is the carry cache file (None: the cache's default path)."""
     mods = MODULES if modules is None else modules
     if not _TORCH:
         # torch is a CORE dependency, so this is a BROKEN INSTALL, not a supported configuration.
@@ -908,7 +1021,7 @@ def run_all(carry=False, modules=None):
     if carry:
         from snn_data_lake.gates.selfcheck_cache import SelfcheckCache
 
-        cache = SelfcheckCache()
+        cache = SelfcheckCache() if store is None else _battery_carry_cache(store)
         print(cache.banner())
     # T037a hygiene: a self-check that E-STOPs its So101Arm and exits leaves the DURABLE latch
     # sidecar in this run's SHARED isolated home; the next subprocess (a different pid) would
@@ -953,6 +1066,7 @@ def run_all(carry=False, modules=None):
                     f"CARRY {m}  (inputs unchanged; passed {hit['when']}, {saved:.1f}s not re-spent)"
                 )
                 carried.append(saved)
+                CARRIED.append(m)
                 continue
             # the miss is attributed, so a battery log says WHY each module re-ran
             print(f"RERUN {m}  ({cache.why(m)})")
@@ -1067,7 +1181,7 @@ def _rearm_guard():
     os.environ["NORD_HOME"] = _HOME
 
 
-def run_all_in_process(emit=print, modules=None):
+def run_all_in_process(emit=print, modules=None, store=None):
     """Every CORE (+ TORCH_GATED when torch imports) module's self-check, in-process, each in its own
     temp working directory (so a check's ./data writes never land in the checkout). True iff all
     passed. See run_one_in_process. Owner 2026-10-19 (option A): this is the battery's ONE self-check
@@ -1080,6 +1194,9 @@ def run_all_in_process(emit=print, modules=None):
     unattributed. The WHOLE loop runs inside one _gate_home() span, so inter-check windows
     and threads outliving a single check still resolve the isolated home; atexit handlers
     fire after this function returns, which is the --in-process dispatch's process-scope set.
+    `store` (selected batteries only, `--battery --carry`) carries a PASS from the SAME in-process
+    form when the module's cache key is unchanged (gates/selfcheck_cache.py); its own file, so a
+    subprocess PASS never carries here.
     If the arm stack cannot import (a frozen bundle without MuJoCo -- the case this runner
     exists for), the sweep is disabled LOUDLY and the checks still run: so101_arm is the only
     latch writer, so no in-process check can write one either in that configuration."""
@@ -1096,7 +1213,15 @@ def run_all_in_process(emit=print, modules=None):
     import tempfile
 
     mods = CORE + (TORCH_GATED if _TORCH else []) if modules is None else list(modules)
-    failed = []
+    failed, carried = [], []
+    cache = None
+    if store is not None:
+        cache = _battery_carry_cache(store)
+        emit(cache.banner())
+        emit(
+            "IN-PROCESS CARRY: a carried check does not run in this interpreter, so a leak into or "
+            "out of it through process state is not exercised (sequence coupling, as above)"
+        )
     # home()'s live-lake tripwire, armed for the whole in-process run (Codex re-review MAJOR 2): a check
     # that pops NORD_HOME and calls home() is REFUSED instead of falling back to ~/.snn_data_lake --
     # the guard the retired pytest copy had through PYTEST_CURRENT_TEST.
@@ -1116,6 +1241,14 @@ def run_all_in_process(emit=print, modules=None):
                 # runs. Between checks (and for stragglers) NORD_HOME still points at the shared _HOME
                 # span, and its stale E-STOP latch is pre-cleared there. Cross-module PROCESS-global
                 # leaks (env, RNG, singletons) stay visible: every check shares this interpreter.
+                if cache is not None:
+                    hit = cache.consult(m)
+                    if hit is not None:
+                        emit(f"CARRY {m}  (inputs unchanged; passed {hit['when']})")
+                        carried.append(m)
+                        CARRIED.append(m)
+                        continue
+                    emit(f"RERUN {m}  ({cache.why(m)})")
                 _rearm_guard()
                 scratch = tempfile.mkdtemp(prefix="selfcheck-")
                 home = os.path.join(scratch, "home")
@@ -1141,6 +1274,10 @@ def run_all_in_process(emit=print, modules=None):
                 if not ok:
                     failed.append(m)
                     emit(out[-8000:])
+                elif cache is not None:  # back in the repo cwd, after the scratch is gone
+                    import datetime
+
+                    cache.record(m, datetime.datetime.now().isoformat(timespec="seconds"), w1 - w0)
     finally:
         if prev_guard is None:
             os.environ.pop("SNDL_LIVE_HOME_GUARD", None)
@@ -1149,8 +1286,11 @@ def run_all_in_process(emit=print, modules=None):
     emit("=" * 56)
     emit(
         f"{len(mods) - len(failed)}/{len(mods)} core self-checks passed (in-process)"
+        + (f", {len(carried)} CARRIED on hash-verified unchanged inputs" if carried else "")
         + (f"   FAILED: {', '.join(failed)}" if failed else "")
     )
+    if failed and carried:
+        emit("CARRY-RUN FAIL PROTOCOL: rerun this battery WITHOUT --carry before diagnosing")
     for line in _latch_report_lines(latch_left, latch_stray):
         emit(line)
     return not failed
@@ -1193,10 +1333,19 @@ def main(argv=None):
     # ONE mode per run, and --defer-timing only beside --battery: a one-token typo in the battery
     # script must refuse, never run a narrower set and exit 0 (closing review m2)
     modes = [f for f in ("--battery", "--in-process", "--timing-only", "--carry") if f in argv]
-    if len(modes) > 1 or ("--defer-timing" in argv and modes != ["--battery"]):
+    # --carry beside --battery: SELECTED batteries only (owner 2026-12-17, "Do all those changes";
+    # POLICIES, the selected-battery amendment), and only with --carry-store=<dir> OUTSIDE the
+    # live home, so a battery never writes the cache's default ~/.snn_data_lake path
+    store = next((a.split("=", 1)[1] for a in argv if a.startswith("--carry-store=")), None)
+    battery_carry = sorted(modes) == ["--battery", "--carry"]
+    if (
+        (len(modes) > 1 and not battery_carry)
+        or ("--defer-timing" in argv and "--battery" not in modes)
+        or (battery_carry != bool(store))
+    ):
         sys.stderr.write(
-            f"run_selfchecks: incompatible flags {modes}; use one of --battery [--defer-timing], "
-            "--in-process, --timing-only, --carry" + chr(10)
+            f"run_selfchecks: incompatible flags {modes}; use one of --battery [--defer-timing] "
+            "[--carry --carry-store=<dir>], --in-process, --timing-only, --carry" + chr(10)
         )
         return 2
     if "--timing-only" in argv:
@@ -1218,6 +1367,19 @@ def main(argv=None):
         # TIMING_DEFERRED out; `--timing-only` is the rest, so the two runs together are --battery.
         os.environ["NORD_HOME"] = _HOME
         in_proc, rest = battery_partition(defer_timing="--defer-timing" in argv)
+        if battery_carry:
+            if _under_live_home(store):
+                sys.stderr.write(f"run_selfchecks: --carry-store {store} is in the live home\n")
+                return 2
+            # the in-process loop changes cwd per check; one sub-directory per runtime key
+            store = os.path.join(os.path.abspath(store), _carry_env_key())
+            os.makedirs(store, exist_ok=True)
+            CARRIED.clear()  # a second main() in one process counts only its own carries (B)
+            ok_in = run_all_in_process(modules=in_proc, store=os.path.join(store, "inproc.json"))
+            ok_rest = run_all(carry=True, modules=rest, store=os.path.join(store, "subproc.json"))
+            # the closing record's count: policy_manifest --certify --selfchecks-carried N
+            print(f"SELFCHECKS CARRIED {len(CARRIED)}")
+            return 0 if ok_in and ok_rest else 1
         ok_in = run_all_in_process(modules=in_proc)
         ok_rest = run_all(modules=rest)
         return 0 if ok_in and ok_rest else 1

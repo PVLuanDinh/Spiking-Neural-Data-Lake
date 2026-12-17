@@ -49,6 +49,16 @@ TRIAGE = "specs/022-unified-brain-arc/evidence/null-scale-triage.md"
 # Addendum 3: both files quote or list delete-on-null wording without making a statement. R-UNRECORDED skips
 # exactly these two BY NAME; R-FIELD and the record checks still read them. Printed on every --assert run.
 UNRECORDED_EXCLUDED = (PREREG, TRIAGE)
+# R-UNRECORDED skips these ONE-LINE restatements of P8 inside FROZEN pre-registrations, keyed on
+# (path, line number, line_key of the line): a moved or edited line lapses its skip and reds again.
+# Dated 2026-12-10, A+B ruling on the G3 compose with the owner's yes. Printed on every --assert run.
+FROZEN_RESTATEMENTS: dict[tuple[str, int, str], str] = {
+    (
+        "specs/022-unified-brain-arc/evidence/g3-newborn-window-DESIGN-1208.md",
+        112,
+        "a0e46459e1d5",
+    ): ("frozen r2 prereg restates P8; edit reverted 5cbeade10"),
+}
 DORMANCY_GATE = "src/snn_data_lake/gates/dormancy_gate.py"
 CERT = "tools/policy_certification.json"  # the battery's execution record: a commit that modifies it closes an arc
 # Owner answer 1, verbatim: "Scale factor: 10x minimum on the scaling axis."
@@ -590,11 +600,28 @@ def statements(scan: _Scan) -> list[Line]:
     ]
 
 
+# distinct-from: substrate/stream_sketch_panel.py -- that checks an int-set form; this matches evidence lines to a skip key
+def _frozen_restatement(scan: _Scan, st) -> bool:
+    """True when every line of the paragraph that itself matches the statement wording is a
+    FROZEN_RESTATEMENTS key. Fail-closed: wording wrapped across two lines matches no line."""
+    hits = []
+    for ln in scan.lines[st.path]:
+        if ln.no < st.no:
+            continue
+        if not ln.text.strip() or ln.text.strip() not in st.text:
+            break
+        if STATEMENT_RE.search(EMPHASIS_RE.sub("", ln.text)):
+            hits.append((st.path, ln.no, line_key(ln.text)))
+    return bool(hits) and all(hit in FROZEN_RESTATEMENTS for hit in hits)
+
+
 def _check_unrecorded(scan: _Scan, grandfathered) -> list[Red]:
     reds = []
     used = set()  # one grandfather key exempts ONE statement: a verbatim copy elsewhere is checked as new (review #4483/#4484)
     for st in statements(scan):
         if st.path in UNRECORDED_EXCLUDED:
+            continue
+        if _frozen_restatement(scan, st):
             continue
         key = (st.path, line_key(st.text))
         if key in grandfathered and key not in used:
@@ -780,6 +807,8 @@ def render(report: Report) -> str:
     ]
     out += [f"  {name}: {n}" for name, n in report.counts.items()]
     out.append(f"  R-UNRECORDED skips by name: {', '.join(UNRECORDED_EXCLUDED)}")
+    for (path, no, key), why in FROZEN_RESTATEMENTS.items():
+        out.append(f"  R-UNRECORDED skips one frozen line: {path}:{no} ({key}): {why}")
     out += [f"  STRUCTURAL (printed for review): {s}" for s in report.structural]
     out += [f"  HARM (printed for review): {s}" for s in report.harm]
     out.append(

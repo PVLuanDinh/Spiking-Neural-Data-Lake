@@ -42,7 +42,7 @@ import ast
 import os
 
 from snn_data_lake import REGIONS, TORCH_TIER, TRAIN_TIER, module_path
-from snn_data_lake.gates import conclusion_protocol, null_scale_gate
+from snn_data_lake.gates import ast_cache, conclusion_protocol, null_scale_gate
 
 _PKG = "snn_data_lake"
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../snn_data_lake
@@ -156,6 +156,136 @@ EXEMPT = {
         "disposition deleted the `_plan_w` rule it measured (T125), not this harness. Retire this row when no E1b/E1c/E1d record "
         "still needs a replay on its pinned base (the records are closed, or T126's replacement row supersedes them).",
     ),
+    "pool_ir": (
+        "permanent",
+        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 555fe10d...20e8 (v26)): a governed "
+        "measurement instrument, not a mechanism. It builds two feed-forward banks on a harness-built Synapses (delays 8..40 ticks, "
+        "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
+        "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
+        "tests/test_pool_ir.py, run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness "
+        "(the production POOL-IR measurement on KernelLsmPool: NOT BUILT yet, it is built in the following commits and does not exist at the commit that adds this row). This row is an instrument "
+        "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
+        "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
+    ),
+    "g1c_real_pool": (
+        "permanent",
+        "G1C-NEW's measurement on the brain's own pool (PREREG-NEW v26, frozen sha256 555fe10d...20e8, sections 0a, 4, 6): the "
+        "Carried / Settled / NoRec arms driven by the CI-IN input map, the real-pool POOL-IR (zero-start and warmed, zero-drive and "
+        "driven) and ENCODER-IR. A governed measurement instrument, not a mechanism: it builds pools through make_reservoir / "
+        "make_pool and adds no learning rule and no tick path, and is never reached from a live root. Consumers: "
+        "tests/test_g1c_real_pool.py, run_selfchecks (its synthetic-drive self-check) and the G1C-NEW campaign run (T129). "
+        "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
+        "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
+    ),
+    "ci1_driver": (
+        "permanent",
+        "CI1's per-task driver (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3, s4, 0b 8c): builds one task's brain from "
+        "the arm table, feeds recordings with break_chain then set_class_target, interleaves arm R's replay, waits for a "
+        "refit and evaluates last. A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_ci1_driver.py, run_selfchecks and the CI1 campaign (T130). Retire with CI1's terminal record.",
+    ),
+    "ci1_preseed": (
+        "permanent",
+        "CI1's pre-seed case harness (CALIBRATION-EXPECTED s1-s2): maps each pre-seed case and red tag to its planted test "
+        "and prints anchored OK/FAIL/OWED lines plus one summary. A governed measurement instrument, not a mechanism, never "
+        "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
+        "Retire with CI1's terminal record.",
+    ),
+    "g11_cost": (
+        "permanent",
+        "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
+        "save/restore at each pool size in a scratch home and fits per-unit slopes and exponents. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_cost.py and run_selfchecks.",
+    ),
+    "g9_recut_run": (
+        "permanent",
+        "G9 re-cut run driver (evidence/LIFTING-AMENDMENT-1214.md s3, s5): the pilot-row G9_POOL_WIDTH_CHANGED check, "
+        "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
+    ),
+    "p9e_ab": (
+        "permanent",
+        "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
+        "the arm runners write, applies the stage 1 bars and stage 2 contrasts and refuses on the draft's reds. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_p9e_ab.py and "
+        "run_selfchecks.",
+    ),
+    "ci1_store_audit": (
+        "permanent",
+        "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
+        "attributes on a ticking CI1 brain against a disposition table; OWED rows block data until adjudicated. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_store_audit.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_census": (
+        "permanent",
+        "CI1's R-L5 census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): an AST walk counting readers of the "
+        "four past-episode stores per (enclosing function, attribute), pinned. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_ci1_census.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_ledger": (
+        "permanent",
+        "CI1's origin-tagged ledger (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): taps the grower's observe and "
+        "refit and reads CI0's buffered_pairs to check every item's class against the current task (R's replay exempt). "
+        "A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_ci1_ledger.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_eval": (
+        "permanent",
+        "CI1's one eval path (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.5 K2): per-bin pool step through "
+        "Brain._drive_reservoir and grower scores summed over a recording, never observe, never a journal write. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_eval.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_arms": (
+        "permanent",
+        "CI1's arm table (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s4, 0b 8c): maps the six arm names to CI0's "
+        "grower_kwargs and the shared make_brain kwargs. A governed measurement instrument, not a mechanism: no learning rule, "
+        "no tick path, never reached from a live root. Consumers: tests/test_ci1_arms.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed and no replay needs it.",
+    ),
+    "ci1_stream": (
+        "permanent",
+        "CI1's class-incremental task stream (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, 0b items 1, 4, 8b): the class "
+        "order, task recordings, seed blocks and the in-stream PROJ front-end fit. A governed measurement instrument, not a "
+        "mechanism: pure functions over SHD indices, no learning rule, no tick path, never reached from a live root. "
+        "Consumers: tests/test_ci1_stream.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal "
+        "record is closed and no replay needs the stream.",
+    ),
+    "ci_in_readout": (
+        "permanent",
+        "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
+        "sections 1b, 3 and 5, frozen sha256 555fe10d...20e8 (v26)): a governed measurement instrument, not a mechanism. It reuses "
+        "memory_diagnostic.ReferenceReadout (G1B 2.2's online ridge) with the registered rounded argmax and reads category sequences only (never the pool), so the "
+        "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
+        "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
+        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads: NOT BUILT yet, built in the following commits). An instrument row "
+        "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
+    ),
+    "g1c_sequential": (
+        "permanent",
+        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 555fe10d...20e8 (v26)): "
+        "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
+        "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
+        "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
+        "(its brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not exist at the commit that adds this row). An instrument row like "
+        "pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when the "
+        "G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the rule.",
+    ),
+    "g1c_records": (
+        "permanent",
+        "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 555fe10d...20e8 (v26)): the NULL-RECORD (retest=PENDING "
+        "since the arc's base commit), NULL-DETAIL, the 10 x N unit RETEST-RECORD, the PENDING-to-REF rewrite, RUN-RECORD and "
+        "GATE2-DRAW lines in the null_scale_gate's literal form (every line is run through the real gate parsers in its tests, and every "
+        "free-text field refuses text that could smuggle a second record); it adds no learning "
+        "rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_records.py, run_selfchecks (its "
+        "brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not "
+        "exist at the commit that adds this row). An instrument "
+        "row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the writers.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
@@ -238,6 +368,10 @@ EXEMPT = {
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
+    ),
+    "brian2_reference": (
+        "permanent",
+        "brian2_backend's torch-free child (PR 74, owner option 2 of 2026-12-12): every Brian2 reference call spawns it as `python -m snn_data_lake.growth.brian2_reference` (brian2_backend.REFERENCE_CHILD), so it is reached through a child process, which this static import walk does not follow; same standing as brian2_backend (CPU parity oracle, owner decision 2)",
     ),
     # so101_arm's "wire" exemption is GONE, as its own text predicted it should be: the gate is
     # on the live tick now (autonomous_loop, serial_arm's mirror, live_arm, cpg_oscillator,
@@ -663,6 +797,18 @@ EXEMPT = {
         "(CHANGELOG, specs/, docs/coverage/, vendored papers) where growth is CORRECT, nor "
         "CLAUDE.md, which is untracked and would report MISSING in every clone",
     ),
+    "smoke_check": (
+        "permanent",
+        "the under-5-minute smoke RUNNER a build agent runs before it queues a battery (owner "
+        "2026-12-17), invoked from the command line -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
+    ),
+    "delta_battery": (
+        "permanent",
+        "a battery RUNNER for re-running a selected battery's head after test-only fixes (owner "
+        "2026-12-17), invoked by the operator's watcher -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
+    ),
     "docs_only_battery": (
         "permanent",
         "a battery RUNNER for docs-only pushes (owner 2026-10-02), invoked from the command line by the "
@@ -694,13 +840,6 @@ EXEMPT = {
         "a tick -- the policy_manifest disposition. RETIRES when a tick faculty reads the "
         "register, which nothing should: a claim is about the brain, not an input to it",
     ),
-    "native_ratchet": (
-        "permanent",
-        "plan section 10 R0.3: the C/C++ -> Rust migration meter -- distinct src/ importers per "
-        "C/C++-backed library, per package and as a union, may only fall. A CI/run_selfchecks "
-        "instrument, never on a tick -- the policy_manifest / capability_bar disposition. RETIRES "
-        "with the migration (every count at zero and the libraries gone), never by a tick reading it",
-    ),
     "sample_size_gate": (
         "permanent",
         "POLICIES P1 amendment: every pre-registration carries its Sample size (P1) section (planted-missing "
@@ -711,7 +850,7 @@ EXEMPT = {
         "permanent",
         "POLICIES P5b: every native Rust module cites a pre-registration recording all six criteria with "
         "their numbers (planted-missing red, closed GRANDFATHERED table). A CI/run_selfchecks instrument, "
-        "never on a tick -- the native_ratchet / policy_manifest disposition. RETIRES only with P5b "
+        "never on a tick -- the policy_manifest disposition. RETIRES only with P5b "
         "itself (the PROVISIONAL marker already retired), never by a tick reading it",
     ),
     "native_build": (
@@ -1104,17 +1243,137 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
-    "column_batch": (
-        "wire",
-        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
-        "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
-        "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
+    "engine_generation": (
+        "permanent",
+        "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
+        "persisted throwaway home, restarted and re-read in a fresh process between generations, with the tick "
+        "budget B counted by the driver. A governed measurement instrument run by a campaign driver, never on the "
+        "live tick (P3); claims no capability. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "generation_twin": (
+        "permanent",
+        "G10 rung 1 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md on PR 28, D1): the generation stream and "
+        "its fresh-start (AMNESIC) twin over G3's arm adapter. A governed measurement instrument run by a campaign "
+        "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
+        "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
+    ),
+    "g4_t2_cascade": (
+        "permanent",
+        "specs/022 T112 (G4) T2: a governed measurement instrument (DRAFT design "
+        "g4-t2-cascade/DESIGN-PCX-1214.md): T2's positive control on the grown cascade; consumers: "
+        "run_selfchecks (bare self-check, planted record) and tests/test_g4_t2_cascade.py; never on a tick",
     ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
         "isolation), reached by its own CLI and its arm runners, which launch subprocess arms and must never "
         "sit on the live tick",
+    ),
+    "g10_arms": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the part (b) arm runners over a binder. "
+        "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
+        "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_engine_binder": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
+        "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
+        "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
+        "(prereg 2b): that method and the Brain._harness_settings field have no live consumer (P3), dated "
+        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "CONDITION: the G10 pre-registration is withdrawn",
+    ),
+    "g10_stage0": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8a): stage 0 of the pilot, a governed "
+        "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
+        "stream pilot replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "problem_generator": (
+        "permanent",
+        "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
+        "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
+        "through readout/problem_generator_pure.py (read by readout/taught_problems.py); this half is a governed "
+        "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
+        "the generator contract is withdrawn",
+    ),
+    "capacity_family": (
+        "permanent",
+        "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
+        "only, out of the registered set, NO CONSUMER until the growth rung's gates open (G2 stack repair, T6b in the "
+        "binder, G2 author's dated line on PR 19); run only by run_selfchecks and the tests, never on the live tick "
+        "(P3). Dated no-consumer line: EXPIRES 2026-12-31 unless a gate opens. RETIRE CONDITION: the contract is "
+        "withdrawn or the expiry passes with no consumer",
+    ),
+    "g10_generator_dev": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "
+        "hand on the claimed dev block and by run_selfchecks on a fixture learner; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
+        "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_shared_weights": (
+        "permanent",
+        "G10 shared-weights testbed (evidence g10-shared-weights-testbed-PLAN-2026-12-05.md, r2): run once by hand "
+        "on the claimed dev block and by run_selfchecks on a fixture world; a governed measuring instrument, never "
+        "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
+        "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_latency_look": (
+        "permanent",
+        "G10 capacity family latency why-look (evidence g10-capacity-latency-why-look-CRITERIA-2026-12-06.md, r1): "
+        "replays the 3 arm-path solves once on the spent tree; a governed measuring instrument, never on the live "
+        "tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the why-look's result note is signed",
+    ),
+    "g10_why_not_learned": (
+        "permanent",
+        "G10 capacity family why-not-learned look N-A (evidence g10-capacity-why-not-learned-NA-CRITERIA-2026-12-06.md, "
+        "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
+        "note is signed",
+    ),
+    "g10_selection_s0": (
+        "permanent",
+        "G10 selection-learning row S0 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, r1): replays the 64 "
+        "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
+        "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
+    ),
+    "g10_selection_s1": (
+        "permanent",
+        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
+        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
+    ),
+    "composition_family": (
+        "permanent",
+        "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
+        "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
+        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+    ),
+    "g10_design": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
+        "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
+        "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
+        "recorded (then this entry cites the freeze)",
+    ),
+    "sealed_exam": (
+        "permanent",
+        "G10 design rule 5 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md section 2): the exam scorer, a separate "
+        "process over a sealed hash-chained store that sends the examinee label-free turns. A governed measurement "
+        "instrument launched by a campaign driver, never on the live tick (P3). Scaffolding under P0's guard: no "
+        "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "runners import it (then this entry is replaced by reachability or by the runner's own row)",
     ),
     "aii_o6_design": (
         "permanent",
@@ -1137,18 +1396,42 @@ EXEMPT = {
         "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
         "its reds",
     ),
+    "growth_stop_copy_read": (
+        "permanent",
+        "the growth-stop COPY READ (growth-stop-copy-read-PLAN-DRAFT-1205.md r1): a twin replay of a COPY of a home's percept pairs, read-only (`python -m snn_data_lake.instruments.growth_stop_copy_read COPY OUT --seed S --seed-source ...`; bare invocation is its planted self-check; reds in tests/test_growth_stop_copy_read.py). RETIRE CONDITION: the growth-stop eps rule is decided (adopted or withdrawn) and its read is recorded; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "g3_learnability_classify": (
+        "permanent",
+        "the G3 learnability look's classifier (g3-learnability-look-1208.md, plan r3): classifies a replay log's stuck teaching codes C1/C2/C4/MOVING (`python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl`; bare invocation runs its three reds). RETIRE CONDITION: the filtered-births row (g3-filtered-births-DESIGN-1208.md) is closed; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "retention_fresh_block": (
+        "permanent",
+        "the retention fresh-block plan's driver (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, A+B): refuses the block 9440-9447 without the written go (growth_campaign.preflight); smoke on 9900-9999 only. Bare invocation is its self-check; reds in tests/test_one_grower_retention.py. RETIRE CONDITION: the block's rows are read and recorded, or the plan is withdrawn; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "widening_runs": (
+        "permanent",
+        "the runner for docs/handoff/phase-b/widening/PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md (frozen text; RESULT-1205.md records its runs, copy pinned at f517a617fbc7): fixture seeds only, never opens a lake. Bare invocation is its self-check. RETIRE CONDITION: the widening row is closed in PLAN-FINAL; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "g3_births_power_sim": (
+        "permanent",
+        "the pre-claim power simulations that sized the G3 births rows in force (g3-filtered-births-DESIGN-1208.md r2: rule B n = 24, fallback rule A n = 20, and the r1 >= 6 bar's 0.53); stdlib only (`python -m snn_data_lake.instruments.g3_births_power_sim table`; bare invocation asserts the 19 recorded cells at seed 1208 within 0.0055 and the FILTERED guard row's 20/24 floor as an exact binomial). RETIRE CONDITION: the filtered-births rows (POOL and the FILTERED guard row) are closed and read; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling, round 3); an evidence tool, never on the live tick (P3).",
+    ),
+    "gap4_refusal_count": (
+        "permanent",
+        "GAP4 build step 11 (r21-FROZEN 3.3a item 12, reviewers A and B 2026-12-05): the READ-ONLY count "
+        "of what the percept transition fold refuses on a COPY of a real lake (D-1 record section 18, rule "
+        "3a). An operator tool run on a lake copy "
+        "(`python -m snn_data_lake.instruments.gap4_refusal_count COPY.bin`; bare invocation is its "
+        "planted self-check; the fold is pinned by tests/test_gap4_fold_count.py), never on the live "
+        "tick (P3). Promoted 2026-12-10 from specs/022 evidence under P4c. RETIRE CONDITION: the boot's "
+        "own strict scan reports the same refusals by reason, or GAP4 step 11 is withdrawn; then the "
+        "module is deleted with its reds",
+    ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
-    "sleep_mask_apply": (
-        "wire",
-        "specs/022 G6 (T114) P4, evidence g6-sleep-durable-memory.md 2.16 A12 + the dated pre-data "
-        "amendment 2026-10-03 item 3 + DEPENDENCIES ruling 33: the transactional mask application -- "
-        "the `sleep_mask_prepared` producer (A12 step 1), the `sleep_mask_commit` row (step 5) and "
-        "`check_applied_mask`, whose four O_mask refusals give R2's `applied_mask_digest` sentinel "
-        "its live input. Retires when R2's learner_events imports the check (R2 is held per the 2026-10-09 "
-        "wave-1 launch #311) and the mask rows reach the live sleep path; lake-free apart from rows "
-        "written through G3's one Ledger.record_event",
-    ),
+    # 2026-12-05 one-grower T5: sleep_mask_apply's EXEMPT row is retired under its own condition -- the
+    # mask rows reach the live sleep path (growth/grower.commit_percept writes the prepared and commit
+    # rows from the percept refit). R2's learner_events import of check_applied_mask is still owed.
 }
 
 
@@ -1192,7 +1475,7 @@ def _resolve(dotted, names):
 
 def _imports(pyfile):
     try:
-        tree = ast.parse(open(pyfile, encoding="utf-8").read())
+        tree = ast_cache.parse(open(pyfile, encoding="utf-8").read())
     except (OSError, SyntaxError):
         return set()
     cur_pkg = ".".join(_mpath(pyfile).split(".")[:-1])
@@ -1305,7 +1588,7 @@ def conditional_import_count():
             if not f.endswith(".py"):
                 continue
             try:
-                tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
+                tree = ast_cache.parse(open(os.path.join(dp, f), encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
             for node in ast.walk(tree):

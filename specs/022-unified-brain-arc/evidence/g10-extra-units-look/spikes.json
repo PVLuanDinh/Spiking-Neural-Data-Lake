@@ -1,0 +1,60 @@
+{
+ "per_seed": {
+  "7": {
+   "admitted": 3,
+   "moved_units": 1,
+   "out_dtype": [
+    "float"
+   ],
+   "per_unit": [
+    {
+     "out_change": 0.0,
+     "spikes_on": 0,
+     "unit_id": 20
+    },
+    {
+     "out_change": 0.0,
+     "spikes_on": 0,
+     "unit_id": 24
+    },
+    {
+     "out_change": 0.7725467276380467,
+     "spikes_on": 2,
+     "unit_id": 31
+    }
+   ],
+   "seed": 7,
+   "sham_outs_zero": true,
+   "spiking_units": 1,
+   "teach_texts": 4,
+   "world": 0
+  },
+  "8900": {
+   "admitted": 1,
+   "moved_units": 0,
+   "out_dtype": [
+    "float"
+   ],
+   "per_unit": [
+    {
+     "out_change": 0.0,
+     "spikes_on": 0,
+     "unit_id": 4
+    }
+   ],
+   "seed": 8900,
+   "sham_outs_zero": true,
+   "spiking_units": 0,
+   "teach_texts": 4,
+   "world": 1
+  }
+ },
+ "reading": {
+  "outcome": "iv",
+  "per_seed": {
+   "7": "iii",
+   "8900": "i"
+  },
+  "record": "NOT RESOLVED"
+ }
+}

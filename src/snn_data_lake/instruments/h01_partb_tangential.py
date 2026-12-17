@@ -79,6 +79,28 @@ GRADIENT_CLAIM = {
         "it LOCAL would claim a locality no synaptic update here has, and naming it DIRECT_SOLVE "
         "would claim a closed form a 31-point grid search is not",
     ),
+    # Declared 2026-12-05 23:45Z by the PR 23 owner (G4 thread closed; file arrived with PR 36 1c1a0ef5)
+    "fit_depth": (
+        "NOT_A_RULE",
+        "Part B's F2 anatomical depth ESTIMATOR, not a learning rule: a cumulative-logit model of "
+        "each soma's layer band on degree-2 features of its (x, y, z) position, fitted once by "
+        "scipy L-BFGS-B (finite-difference gradients inside scipy, over 9 + bands-1 model "
+        "parameters) on recorded soma positions. It touches no synapse, no learner and no weight; "
+        "the returned {beta, cuts, mu, sd} only map positions to a depth coordinate for the F2 "
+        "frame-validity read and pair angles in an evidence record",
+    ),
+    "cross_fitted_depth": (
+        "NOT_A_RULE",
+        "Held-out form of fit_depth (each theta block's depth from the fit on the other blocks): "
+        "calls fit_depth and depth only, returns one depth per soma, mutates nothing; an "
+        "anatomical coordinate for the F2 read, not a learning rule",
+    ),
+    "_poly2_grad": (
+        "NOT_A_RULE",
+        "The SPATIAL gradient d(depth)/d(x, y, z) of the fitted depth field, in closed form from "
+        "beta: geometry for the F2 frame check (|grad depth| near somata) and pair angles. No loss "
+        "is differentiated, no gradient is transported to any weight, nothing is mutated",
+    ),
 }
 
 
@@ -111,6 +133,13 @@ PLAN = (
     ),
     _row("pathway_flat", {"form": "gauss", "width": 100.0}, 10340, "red_pool"),
 )
+FRAMES = ("tangential", "euclid")
+#: F3's planted rows: the same truths and order on 10900-10947 (frame redesign 7 item 7, 7.1 item 3), F3's identity
+PLAN_F3 = tuple(PlanRow(r.name, r.truth, tuple(x + 600 for x in r.seeds), r.expect) for r in PLAN)
+
+
+def plan_for(kind):
+    return PLAN_F3 if kind == "euclid" else PLAN
 
 
 # ---- the frame ---------------------------------------------------------------------------------
@@ -121,6 +150,9 @@ def frame(xyz):
 
 
 def d_tan(fr, i, j):
+    if len(fr) == 1:  # F3 (frame redesign 4 item 4, 7 item 7): 3-D Euclidean, NOT tangential
+        (xyz,) = fr
+        return np.linalg.norm(xyz[i] - xyz[j], axis=-1)
     r, th, z = fr
     dth = (th[i] - th[j] + math.pi) % (
         2.0 * math.pi
@@ -153,6 +185,207 @@ def frame_order_refused(layer, r):
     return any(a < b for a, b in zip(med, med[1:], strict=False))
 
 
+# ---- F2, the local laminar-depth frame (docs/handoff/g4-partb-frame-redesign-DRAFT-1205.md sections 3-7.1) --------
+# Positions and bands only; never an edge. The validity check runs before any planted row (7.1 item 3).
+F2_BLOCKS = 5  # 7 item 3: equal-count polar-angle blocks for the cross-fitted check
+F2_GRAD_MIN = (
+    0.05  # 7 item 4: |grad depth| below this x its median near a soma -> REFUSED_FRAME (F2)
+)
+F2_GRID_UM, F2_NEAR_UM = 20.0, 50.0  # 7.1 item 1
+F2_ANGLE_DEG = 30.0  # 7 item 5: pairs whose endpoint normals differ by more are excluded
+F2_EXCL_MAX = (
+    0.10  # 7.1 item 2: D_MAX = lower edge of the first distance bin excluding >= 10 % of pairs
+)
+F2_REPORT_BIN_UM = (
+    25.0  # bins of the excluded-share report (pinned; the kernel's own bins stay BIN)
+)
+F2_NOISE_DRAWS = 20  # 7 item 6
+F2_SHUFFLE_GAP = 0.10  # 7 item 6 (b)
+
+
+def _poly2(xyz, mu, sd):
+    """Degree-2 features of standardised positions, no constant (the cut-points carry it): 9 columns."""
+    u = (np.asarray(xyz, float) - mu) / sd
+    x, y, z = u[:, 0], u[:, 1], u[:, 2]
+    return np.stack([x, y, z, x * x, y * y, z * z, x * y, x * z, y * z], axis=1)
+
+
+def _poly2_grad(xyz, beta, mu, sd):
+    """d(eta)/d(xyz) in um^-1 for eta = poly2(xyz) . beta."""
+    u = (np.asarray(xyz, float) - mu) / sd
+    x, y, z = u[:, 0], u[:, 1], u[:, 2]
+    b = beta
+    gx = b[0] + 2 * b[3] * x + b[6] * y + b[7] * z
+    gy = b[1] + 2 * b[4] * y + b[6] * x + b[8] * z
+    gz = b[2] + 2 * b[5] * z + b[7] * x + b[8] * y
+    return np.stack([gx / sd[0], gy / sd[1], gz / sd[2]], axis=1)
+
+
+def fit_depth(xyz, band):
+    """The pinned F2 estimator: a cumulative-logit model of band on degree-2 position features. Returns
+    {beta, cuts, mu, sd, bands}; depth = poly2 . beta rises with band index (band 0 outermost)."""
+    from scipy.optimize import minimize
+    from scipy.special import expit
+
+    xyz, band = np.asarray(xyz, float), np.asarray(band)
+    bands = np.unique(band)
+    k = np.searchsorted(bands, band)
+    mu, sd = xyz.mean(0), xyz.std(0)
+    sd = np.where(sd > 0, sd, 1.0)
+    f = _poly2(xyz, mu, sd)
+    nc = len(bands) - 1
+
+    def unpack(p):
+        return p[:9], np.cumsum(np.concatenate([[p[9]], np.exp(p[10 : 9 + nc])]))
+
+    def nll(p):
+        beta, cuts = unpack(p)
+        eta = f @ beta
+        c = np.concatenate([[-np.inf], cuts, [np.inf]])
+        hi, lo = expit(c[k + 1] - eta), expit(c[k] - eta)
+        return -np.log(np.clip(hi - lo, 1e-300, None)).sum()
+
+    p0 = np.concatenate([np.zeros(9), [-(nc - 1) / 2.0], np.zeros(nc - 1)])
+    res = minimize(nll, p0, method="L-BFGS-B", options={"maxiter": 5000})
+    beta, cuts = unpack(res.x)
+    return {
+        "beta": beta,
+        "cuts": cuts,
+        "mu": mu,
+        "sd": sd,
+        "bands": bands,
+        "converged": bool(res.success),
+    }
+
+
+def depth(model, xyz):
+    return _poly2(xyz, model["mu"], model["sd"]) @ model["beta"]
+
+
+def theta_blocks(xyz, n=F2_BLOCKS):
+    """Equal-count blocks of the polar angle about the white-matter centre (7 item 3)."""
+    th = frame(np.asarray(xyz, float))[1]
+    edges = np.quantile(th, np.linspace(0, 1, n + 1))
+    return np.clip(np.searchsorted(edges, th, side="right") - 1, 0, n - 1)
+
+
+def cross_fitted_depth(xyz, band, n=F2_BLOCKS):
+    """Each soma's depth from the fit on the other n-1 theta blocks."""
+    blk = theta_blocks(xyz, n)
+    out = np.empty(len(band))
+    for b in range(n):
+        m = fit_depth(np.asarray(xyz)[blk != b], np.asarray(band)[blk != b])
+        out[blk == b] = depth(m, np.asarray(xyz)[blk == b])
+    return out
+
+
+def _grid_near(xyz, spacing=F2_GRID_UM, near=F2_NEAR_UM):
+    from scipy.spatial import cKDTree
+
+    lo, hi = xyz.min(0) - near, xyz.max(0) + near
+    axes = [np.arange(a, b + spacing, spacing) for a, b in zip(lo, hi, strict=True)]
+    g = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
+    d, _ = cKDTree(xyz).query(g, k=1, distance_upper_bound=near)
+    return g[np.isfinite(d)], g
+
+
+def pair_angles(xyz, model, d_bins=F2_REPORT_BIN_UM, chunk=1500):
+    """7 item 5 + 7.1 item 2 on ALL soma pairs (never edges): per tangential-distance bin, pairs and pairs whose
+    endpoint normals differ by more than F2_ANGLE_DEG; d_tan uses the normal at the pair's midpoint."""
+    xyz = np.asarray(xyz, float)
+    g = _poly2_grad(xyz, model["beta"], model["mu"], model["sd"])
+    nrm = g / np.linalg.norm(g, axis=1, keepdims=True)
+    cos_max = math.cos(math.radians(F2_ANGLE_DEG))
+    n = len(xyz)
+    tot, exc = {}, {}
+    for a in range(0, n, chunk):
+        i = np.arange(a, min(a + chunk, n))
+        for bstart in range(a, n, chunk):
+            j = np.arange(bstart, min(bstart + chunk, n))
+            ii, jj = np.meshgrid(i, j, indexing="ij")
+            keep = ii < jj
+            ii, jj = ii[keep], jj[keep]
+            if not len(ii):
+                continue
+            dv = xyz[ii] - xyz[jj]
+            mid = 0.5 * (xyz[ii] + xyz[jj])
+            gm = _poly2_grad(mid, model["beta"], model["mu"], model["sd"])
+            gm /= np.linalg.norm(gm, axis=1, keepdims=True)
+            rad = (dv * gm).sum(1)
+            dt = np.linalg.norm(dv - rad[:, None] * gm, axis=1)
+            bad = (nrm[ii] * nrm[jj]).sum(1) < cos_max
+            bins = (dt // d_bins).astype(np.int64)
+            for arr, store in ((np.ones_like(bad), tot), (bad, exc)):
+                cnt = np.bincount(bins, weights=arr.astype(float))
+                for b, c in enumerate(cnt):
+                    if c:
+                        store[b] = store.get(b, 0.0) + c
+    rows = [(b * d_bins, int(tot[b]), int(exc.get(b, 0))) for b in sorted(tot)]
+    d_max = None
+    for lo_um, t, e in rows:
+        if t and e / t >= F2_EXCL_MAX:
+            d_max = lo_um
+            break
+    return {"bins": rows, "d_max_um": d_max if d_max is not None else rows[-1][0] + d_bins}
+
+
+def f2_validity(xyz, band, seed=0, pairs=True):
+    """The F2 validity check, positions and bands only (7, 7.1): cross-fitted soma statistic (the bar), in-sample
+    beside it, whole-band order on depth, vanishing normal near somata (the full-hull minimum as a note), the
+    30-degree pair report with D_MAX, and both noise references (never a bar)."""
+    import random
+
+    from scipy.special import expit
+
+    xyz, band = np.asarray(xyz, float), np.asarray(band)
+    full = fit_depth(xyz, band)
+    d_in, d_cf = depth(full, xyz), cross_fitted_depth(xyz, band)
+    cf_frac, cf_count = frame_violation(band, -d_cf)
+    in_frac, _ = frame_violation(band, -d_in)
+    order_bad = frame_order_refused(band, -d_cf)
+    near, hull = _grid_near(xyz)
+    gn = np.linalg.norm(_poly2_grad(near, full["beta"], full["mu"], full["sd"]), axis=1)
+    gh = np.linalg.norm(_poly2_grad(hull, full["beta"], full["mu"], full["sd"]), axis=1)
+    vanishing = bool((gn < F2_GRAD_MIN * np.median(gn)).any())
+    rng = random.Random(f"f2-noise:{seed}")
+    nprng = np.random.default_rng(rng.randrange(2**32))
+    cuts, bands = full["cuts"], full["bands"]
+    c = np.concatenate([[-np.inf], cuts, [np.inf]])
+    cdf = expit(c[None, :] - d_cf[:, None])
+    probs = np.diff(cdf, axis=1)
+    floor = []
+    for _ in range(F2_NOISE_DRAWS):
+        u = nprng.random(len(band))[:, None]
+        drawn = bands[(probs.cumsum(1) < u).sum(1).clip(0, len(bands) - 1)]
+        floor.append(frame_violation(drawn, -d_cf)[0])
+    k = np.searchsorted(bands, band)
+    gap = np.diff(cuts).mean() if len(cuts) > 1 else 1.0
+    near_cut = np.min(np.abs(d_cf[:, None] - cuts[None, :]), axis=1) < F2_SHUFFLE_GAP * gap
+    shuf = []
+    for _ in range(F2_NOISE_DRAWS):
+        kk = k.copy()
+        step = nprng.choice([-1, 1], size=int(near_cut.sum()))
+        kk[near_cut] = np.clip(kk[near_cut] + step, 0, len(bands) - 1)
+        shuf.append(frame_violation(bands[kk], -d_cf)[0])
+    out = {
+        "cross_fitted_fraction": cf_frac,
+        "cross_fitted_count": cf_count,
+        "in_sample_fraction": in_frac,
+        "order_refused": bool(order_bad),
+        "vanishing_normal": vanishing,
+        "grad_min_near_over_median": float(gn.min() / np.median(gn)),
+        "grad_min_hull_over_median_note": float(gh.min() / np.median(gn)),
+        "noise_floor_median": float(np.median(floor)),
+        "boundary_shuffle_median": float(np.median(shuf)),
+        "fit_converged": full["converged"],
+    }
+    if pairs:
+        out["pairs"] = pair_angles(xyz, full)
+    ok = cf_frac <= FRAME_VIOLATION_MAX and not order_bad and not vanishing
+    out["reading"] = "VALID" if ok else "REFUSED_FRAME (F2)"
+    return out
+
+
 def unit_class(layer, sign):
     return np.asarray(layer, dtype=np.int64) * 2 + (np.asarray(sign) > 0)
 
@@ -166,14 +399,22 @@ class Pop:
     cls: np.ndarray
     fr: tuple
     nb: int
+    kind: str = "tangential"  # "euclid" = F3, the labelled fallback (frame redesign 7 item 7)
 
 
-def make_pop(xyz, layer, sign):
+def make_pop(xyz, layer, sign, kind="tangential"):
     xyz = np.asarray(xyz, dtype=np.float64)
     diag = float(np.sqrt(((xyz.max(0) - xyz.min(0)) ** 2).sum()))
     if diag > t3.MAX_EXTENT_UM:  # the unit trap (check (a)): nm fed as um
         raise t3.ArtifactRefused(
             f"units: extent diagonal {diag:.4g} um > {t3.MAX_EXTENT_UM} um (nm?)"
+        )
+    if kind not in FRAMES:
+        raise ValueError(f"unknown frame {kind!r}")
+    if kind == "euclid":
+        nb = int(math.ceil(diag / BIN)) + 2
+        return Pop(
+            xyz, np.asarray(layer), np.asarray(sign), unit_class(layer, sign), (xyz,), nb, kind
         )
     fr = frame(xyz)
     r, th, z = fr
@@ -182,9 +423,9 @@ def make_pop(xyz, layer, sign):
     return Pop(xyz, np.asarray(layer), np.asarray(sign), unit_class(layer, sign), fr, nb)
 
 
-def load_pop(path, pin=None):
+def load_pop(path, pin=None, kind="tangential"):
     z, _ = t3._verified(path, pin)
-    return make_pop(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+    return make_pop(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"], kind)
 
 
 def fingerprint(pop):
@@ -709,7 +950,7 @@ def _file_sha(rel):
     ).hexdigest()
 
 
-def identity():
+def identity(kind="tangential"):
     """What a planted record is valid FOR (safety S3): the frozen configuration, the frame's centre, the planted
     amplitudes' fingerprint and the hashes of the instrument's source. A record drawn by other code or settings
     cannot authorise this instrument's H01 read."""
@@ -729,13 +970,13 @@ def identity():
             "amplitude_sha256": hashlib.sha256(cell_amplitude().tobytes()).hexdigest(),
         },
         "impl_sha256": {f: _file_sha(f) for f in IMPLEMENTATION},
-    }
+    } | ({} if kind == "tangential" else {"frame": kind})  # the tangential identity is unchanged
 
 
-def _refuse_drift(start):
+def _refuse_drift(start, kind="tangential"):
     """The identity captured BEFORE the draws must still be the identity AFTER them: results drawn under one
     source or configuration are never stamped with, or accepted under, another (amendment (f) F8)."""
-    if identity() != start:
+    if identity(kind) != start:
         raise ExposureRefused(
             "the instrument's source or configuration changed during the campaign"
         )
@@ -750,9 +991,11 @@ def _plan_json(plan_like):
     return json.loads(json.dumps(plan_like))
 
 
-def run_planted(pop, plan=PLAN, n_edges=t3.N_EDGES, log=None, workers=1):
-    """Positions + layer/sign only. Calibration -> bands (locked by hash) -> every other row."""
-    start = identity()  # before any draw
+def run_planted(pop, plan=None, n_edges=t3.N_EDGES, log=None, workers=1):
+    """Positions + layer/sign only. Calibration -> bands (locked by hash) -> every other row. The plan and
+    identity follow the population's frame (F3's rows on 10900-10947 carry F3's identity)."""
+    plan = plan_for(pop.kind) if plan is None else plan
+    start = identity(pop.kind)  # before any draw
     n_all = _all_pairs_n(pop)
     rows, bands = {}, None
     for row in plan:
@@ -767,7 +1010,7 @@ def run_planted(pop, plan=PLAN, n_edges=t3.N_EDGES, log=None, workers=1):
             rows[row.name]["holds"] = _holds(row, units, bands, pop)
         if log:
             log(row.name, rows[row.name].get("reading"))
-    _refuse_drift(start)
+    _refuse_drift(start, pop.kind)
     return {
         "plan": plan_dicts(plan),
         "population_sha256": fingerprint(pop),
@@ -781,9 +1024,10 @@ def run_planted(pop, plan=PLAN, n_edges=t3.N_EDGES, log=None, workers=1):
     }
 
 
-def validate_planted(record, pop, plan=PLAN, n_edges=t3.N_EDGES):
+def validate_planted(record, pop, plan=None, n_edges=t3.N_EDGES):
     """Recomputed from the record, never a stored verdict (T3's 2.15 rule): plan, population, seeds, bands and
     every row's reading. An honest-record gate, not an anti-forgery one."""
+    plan = plan_for(pop.kind) if plan is None else plan
     if not record:
         raise ExposureRefused("no planted record: H01's edges are not read")
     if (
@@ -791,7 +1035,7 @@ def validate_planted(record, pop, plan=PLAN, n_edges=t3.N_EDGES):
         or record.get("n_edges_target") != n_edges
     ):
         raise ExposureRefused("the planted record was drawn on a different population or density")
-    if _plan_json(record.get("identity")) != _plan_json(identity()):
+    if _plan_json(record.get("identity")) != _plan_json(identity(pop.kind)):
         raise ExposureRefused(
             "the planted record was drawn by other code or settings (identity differs)"
         )
@@ -828,24 +1072,28 @@ def _score_seeds(pop, edges, seeds, workers=1):
     return [u for u, _ in pairs], pairs[0][1]
 
 
-def score_h01(path, planted_record, seeds=SEEDS, pin=None, t3_ref=None, workers=1):
-    """The only edge read. Refuses unless the planted record validates (and the seeds are the registered 8)."""
+def score_h01(
+    path, planted_record, seeds=SEEDS, pin=None, t3_ref=None, workers=1, kind="tangential"
+):
+    """The only edge read. Refuses unless the planted record validates (and the seeds are the registered 8).
+    kind="euclid" is F3 (no frame, so no frame check; its planted record must carry F3's identity)."""
     verify_t3_ref(t3_ref)
     z, sha = t3._verified(path, pin)
-    pop = make_pop(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+    pop = make_pop(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"], kind)
     if tuple(seeds) != SEEDS:
         raise ExposureRefused("H01's edges are read on the registered confirmatory seeds only")
     bands = validate_planted(planted_record, pop)
-    if frame_violation(pop.layer, pop.fr[0])[0] > FRAME_VIOLATION_MAX or frame_order_refused(
-        pop.layer, pop.fr[0]
+    if kind == "tangential" and (
+        frame_violation(pop.layer, pop.fr[0])[0] > FRAME_VIOLATION_MAX
+        or frame_order_refused(pop.layer, pop.fr[0])
     ):
         return {"reading": "REFUSED_FRAME", "artifact_sha256": sha}
-    start = identity()
+    start = identity(kind)
     edges = (np.asarray(z["pre_idx"]), np.asarray(z["post_idx"]))
     units, first = _score_seeds(pop, edges, seeds, workers)
-    _refuse_drift(start)
+    _refuse_drift(start, kind)
     st = states(units, bands)
-    sighted = pooling_sighted(PLAN, planted_record["rows"], bands, pop)
+    sighted = pooling_sighted(plan_for(kind), planted_record["rows"], bands, pop)
     verdict, keep = read_partb(st, pooling_sighted=sighted)
     out = {
         "reading": verdict,
@@ -903,7 +1151,7 @@ def build_record(pop, h, units, verdict, keep, edges, sha, t3_ref=None, bands=No
     amp, _ = _profile(n, k, shape(d[None, :] * np.exp(-delta)[:, None], th, kind))
     rec = {
         "source": "part_b",
-        "frame": "tangential",
+        "frame": "tangential" if pop.kind == "tangential" else "euclidean, not tangential",
         "reading": verdict,
         "keep": keep,
         "form": kind,
@@ -918,11 +1166,18 @@ def build_record(pop, h, units, verdict, keep, edges, sha, t3_ref=None, bands=No
         "beta": 0.0,
         "beta_fallback": True,
         "dbar": dbar(pop.layer, edges[0], edges[1]),
-        "density_per_mm2": tangential_density(pop),
-        "frame_violation": dict(zip(("fraction", "count"), frame_violation(pop.layer, pop.fr[0]))),
         "artifact_sha256": sha,
         "t3_record": t3_ref,
     }
+    if pop.kind == "tangential":
+        rec["density_per_mm2"] = tangential_density(pop)
+        rec["frame_violation"] = dict(
+            zip(("fraction", "count"), frame_violation(pop.layer, pop.fr[0]))
+        )
+    else:  # F3 (frame redesign 7 item 7): no sheet area, so no density_per_mm2 a sheet reader could take
+        rec["density_per_mm3_lower_bound"] = volume_density(pop)
+        rec["chord_margin"] = chord_margin(pop)
+        rec["claim_lines"] = list(F3_BIAS)
     if keep == "pooled":
         rec["penalty"] = pen
         rec["pathway_widths"] = {
@@ -964,6 +1219,54 @@ def tangential_density(pop):
         m = np.ones(len(r), bool) if b is None else pop.layer == b
         area = float(r[m].mean() * (th[m].max() - th[m].min()) * (z[m].max() - z[m].min())) / 1e6
         out["pooled" if b is None else int(b)] = float(m.sum()) / area
+    return out
+
+
+#: F3's claim lines (frame redesign 7 item 7 + A+B's fold of 2026-12-05 20:26Z), written into every F3 record
+F3_BIAS = (
+    "Euclidean, not tangential: radial offsets enter the distance, so the short-range kernel is flattened up to "
+    "roughly the radial gap between the two bands.",
+    "Pathway (cell-to-cell) contrasts are attenuated by band-label noise at about the 9 % level (the fitted depth "
+    "model's own noise floor, 0.094), so they are LOWER BOUNDS on the true contrast.",
+    "Euclidean distance is not smaller than tangential except by the chord-vs-arc shortfall 1 - sin(t/2)/(t/2), "
+    "t = arc / radius, which grows with distance and with smaller radius; the record lists it per distance bin at "
+    "the smallest band median radius (`chord_margin`), so the kernel length is an UPPER BOUND only up to that "
+    "margin. The radius borrows the REFUSED single-centre geometry, as a rough scale only.",
+    "Density is per VOLUME and a LOWER BOUND: the convex hull of a curved slab includes non-tissue on the inner "
+    "side, so the volume is too large (pooled and per band alike); not per sheet area.",
+    "F3 cites no frame validity of any kind.",
+    "The 5 % soma bar was unreachable for the whole smooth-frame family on these labels: a finding about the bar, "
+    "not a pass for any frame.",
+)
+
+
+def chord_margin(pop):
+    """F3's upper-bound margin (A's fold, 21:01Z): the chord-vs-arc shortfall 1 - sin(t/2)/(t/2), t = d / r, per
+    distance-bin centre d, at the smallest band median radius r about the refused single centre (rough scale only)."""
+    r = frame(pop.xyz)[0]
+    r_min = min(float(np.median(r[pop.layer == b])) for b in np.unique(pop.layer))
+    half = (np.arange(pop.nb) + 0.5) * BIN / r_min / 2.0
+    short = 1.0 - np.sinc(half / np.pi)
+    return {
+        "r_min_um": r_min,
+        "by_bin": [float(x) for x in short],
+        "at_largest_bin": float(short[-1]),
+    }
+
+
+def volume_density(pop):
+    """Somata per mm^3, pooled and per band: N / the convex-hull volume of those somata, um^3 -> mm^3 (F3). A LOWER
+    BOUND: a curved slab's hull includes non-tissue, so the volume is too large."""
+    from scipy.spatial import ConvexHull
+
+    out = {}
+    for b in [None, *np.unique(pop.layer).tolist()]:
+        m = np.ones(len(pop.xyz), bool) if b is None else pop.layer == b
+        if m.sum() < 4:
+            continue  # no hull
+        out["pooled" if b is None else int(b)] = float(m.sum()) / (
+            ConvexHull(pop.xyz[m]).volume / 1e9
+        )
     return out
 
 
@@ -1134,6 +1437,12 @@ def main(argv=None):
     h = sub.add_parser("h01", help="the H01 edge read; refuses without a valid planted record")
     for q in (p, h):
         q.add_argument("--artifact", required=True)
+        q.add_argument(
+            "--frame",
+            choices=FRAMES,
+            default="tangential",
+            help="euclid = F3, the labelled fallback",
+        )
         q.add_argument("--out", required=True)
         q.add_argument(
             "--workers", type=int, default=1, help="unit threads (peak RAM ~ workers x 0.83 GB)"
@@ -1149,7 +1458,9 @@ def main(argv=None):
     t0 = time.time()
     if a.cmd == "planted":
         out = run_planted(
-            load_pop(a.artifact), log=lambda n, r: print(n, r, flush=True), workers=a.workers
+            load_pop(a.artifact, kind=a.frame),
+            log=lambda n, r: print(n, r, flush=True),
+            workers=a.workers,
         )
     else:
         out = score_h01(
@@ -1157,6 +1468,7 @@ def main(argv=None):
             json.loads(Path(a.planted).read_text(encoding="utf-8")),
             t3_ref=check_t3_record(a.t3),
             workers=a.workers,
+            kind=a.frame,
         )
         print("Part B reads:", out["reading"], out.get("keep"))
     out.update(provenance())

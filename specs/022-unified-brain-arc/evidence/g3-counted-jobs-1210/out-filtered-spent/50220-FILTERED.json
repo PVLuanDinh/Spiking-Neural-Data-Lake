@@ -1,0 +1,163 @@
+{
+ "seed": 50220,
+ "arm": "FILTERED",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1",
+ "tier": "SOLVED-HELD",
+ "solved_at": 50,
+ "stop_read": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.21131960944949668,
+  "all_right": true,
+  "floors": true
+ },
+ "held_read": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.21131960944949668,
+  "all_right": true,
+  "floors": true
+ },
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    6,
+    -0.19597097089013626,
+    1.6455881286154856
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.19597097089013626,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10065058717167832,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     5,
+     6
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 1,
+     "uid": 51,
+     "stuck": [
+      0,
+      4
+     ],
+     "trivial": false,
+     "births": [
+      {
+       "j": 0,
+       "clause1": true,
+       "clause2": true,
+       "held_silence_refused": [],
+       "measure_seconds": 0.05525260000285925,
+       "fires_on": [
+        "pen",
+        "box",
+        "jar"
+       ],
+       "stuck_dphi": 0.6390733158555489
+      },
+      {
+       "j": 1,
+       "clause1": false,
+       "clause2": true,
+       "held_silence_refused": [],
+       "measure_seconds": 0.057718099997146055,
+       "fires_on": [
+        "pen",
+        "box",
+        "oak owl",
+        "jar",
+        "elm fox",
+        "elm owl"
+       ],
+       "stuck_dphi": 0.12453217284102745
+      },
+      {
+       "j": 2,
+       "clause1": false,
+       "clause2": true,
+       "held_silence_refused": [],
+       "measure_seconds": 0.05630300000484567,
+       "fires_on": [
+        "box",
+        "jar"
+       ],
+       "stuck_dphi": 0.16928448105080013
+      },
+      {
+       "j": 3,
+       "clause1": false,
+       "clause2": true,
+       "held_silence_refused": [],
+       "measure_seconds": 0.06646460000047227,
+       "fires_on": [],
+       "stuck_dphi": 0.05960136214821872
+      }
+     ],
+     "tried": [
+      {
+       "j": 0,
+       "outcome": "admitted"
+      }
+     ],
+     "admitted": 0,
+     "best_rejected": null,
+     "judged": {
+      "lift": true,
+      "column": "lift",
+      "y_fails": false
+     },
+     "jitter": {
+      "label": "enumerated",
+      "texts": [
+       "oak fox",
+       "oak owl",
+       "elm owl"
+      ],
+      "distinct_key_sets": 1,
+      "reading": "robust"
+     }
+    }
+   ]
+  }
+ ],
+ "nights": [],
+ "install_night": "none",
+ "night_stop": null,
+ "provenance": "LEARNED",
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": true,
+ "loop": {
+  "epoch": 90,
+  "draws": 1,
+  "admitted": 1,
+  "offers_licensed": 0,
+  "ordinal": 1,
+  "stopped": "judged lift"
+ },
+ "held_moved": [],
+ "max_abs_w": 1.8573873852357885,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": null,
+ "guard_label": "fixture plants by live identity"
+}

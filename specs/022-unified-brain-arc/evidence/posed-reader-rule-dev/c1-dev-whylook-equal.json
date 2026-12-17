@@ -1,0 +1,10 @@
+[
+ {
+  "pid": "ii.xor",
+  "equal": true
+ },
+ {
+  "pid": "ii.twin",
+  "equal": true
+ }
+]

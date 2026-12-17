@@ -8,16 +8,31 @@ of X (the guard refuses both).
 import contextlib
 import os
 
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
 GUARD_VARS = ("PYTEST_CURRENT_TEST", "SNDL_LIVE_HOME_GUARD")
+
+
+#: main's default-deny (7618fd387, 2026-12-11): an unarmed process reaches the live home only with
+#: the launcher's opt-in. These tests stand in for the live daemon on the DECLARED live home X, so
+#: the unarmed region carries the opt-in too (tests/ is outside the launcher-setter grep, R5).
+LIVE_HOME_OK = "SNDL_LIVE_HOME_OK"
 
 
 @contextlib.contextmanager
 def unarmed():
-    """Disarm the guard for one call: pop both arming variables, restore both in finally."""
+    """Disarm the guard for one call: pop both arming variables and set the live daemon's opt-in,
+    restore all three in finally (compose of the G3 landing onto main, 2026-12-14)."""
     saved = {k: os.environ.pop(k) for k in GUARD_VARS if k in os.environ}
+    ok = os.environ.get(LIVE_HOME_OK)
+    os.environ[LIVE_HOME_OK] = "1"
     try:
         yield
     finally:
+        if ok is None:
+            os.environ.pop(LIVE_HOME_OK, None)
+        else:
+            os.environ[LIVE_HOME_OK] = ok
         os.environ.update(saved)
 
 
@@ -71,7 +86,10 @@ def _journal_rows(tmp_path, *, spend):
     ledger.open_problem("fx", 4)
     units = [GrownUnit(0, (0.0,) * 52, 1.0, 12, 1, (0.0,))]
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9900
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9900,
     )
     labels, _ = admission(
         units, "fx", 0, resolve_problem=lambda _: True, known_unit=lambda _: False

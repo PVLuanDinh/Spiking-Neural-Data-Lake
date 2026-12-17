@@ -120,15 +120,17 @@ def test_f3_two_boots_form_distinct_episodes_and_the_window_mirrors_the_lake(H):
 
 
 def test_f3_no_boot_session_means_no_autobiographical_write(H, monkeypatch):
-    # R2's condition on F3: next_session failing leaves Brain._session None; the tick must SKIP the
-    # durable write -- a session-less record is invisible to home.next_session, so the next boot
-    # could reuse a session number
+    # R2's condition on F3: a failed boot session read leaves Brain._session None; the
+    # tick must SKIP the durable write -- a session-less record is invisible to the session
+    # count, so the next boot could reuse a session number. Since bounded boot (piece 1) the
+    # session comes from the boot's one strict scan, not home.next_session: planted there.
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import learner_events
 
     def broken(*a, **k):
         raise OSError("planted session read failure")
 
-    monkeypatch.setattr(H, "next_session", broken)
+    monkeypatch.setattr(learner_events, "scan_learner_events", broken)
     b = make_brain(seed=0, persist=True)
     try:
         for _ in range(30):
@@ -190,11 +192,13 @@ def test_m1_a_refused_boot_counts_the_durable_writes_it_skips(H, monkeypatch):
     # F3 refuses a durable write without a boot session (unchanged); the skip must be VISIBLE in
     # state(), beside the other fault counters, not a silent loss of every autobiographical episode
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import learner_events
 
     def broken(*a, **k):
         raise OSError("planted session read failure")
 
-    monkeypatch.setattr(H, "next_session", broken)  # the R2 boot refuses: _session stays None
+    # the R2 boot refuses: _session stays None (the boot's one scan supplies the session, piece 1)
+    monkeypatch.setattr(learner_events, "scan_learner_events", broken)
     b = make_brain(seed=0, persist=True)
     try:
         assert b.state()["episode_writes_skipped"] == 0

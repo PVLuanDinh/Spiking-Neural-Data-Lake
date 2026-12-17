@@ -443,7 +443,7 @@ def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
     assert row["judged"] == ["a", "b"]
     assert live.params_fingerprint() == before and rp.N not in live._left
     assert not [r for r in ledger.events() if r["kind"] == "leave"]
-    assert [r["kind"] for r in ledger.events()][-1] == "leave_hold"
+    assert [r["kind"] for r in ledger.events()][-2:] == ["leave_hold", "trial_cost"]
     assert reader.marked == [] and (40, "live") in reader.line_map
     with pytest.raises(ValueError, match="no reader changed since its hold"):  # retry rule
         leave_joined_unit(
@@ -681,7 +681,9 @@ def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
         pool.percept(x)
     fork = pp.reservoir_fork(pool)
     assert not np.any(fork._kt.state.arrays["v"]) and not np.any(fork._s) and fork.count == 0
-    effect = inspect.getsource(pp.PosedActor._effect)
+    # the H ruling split the teach/read body out of _effect into _pose (called by _effect)
+    assert "self._pose(" in inspect.getsource(pp.PosedActor._effect)
+    effect = inspect.getsource(pp.PosedActor._pose)
     assert "pool.reset_carriers()" in effect and "pool.count = 0" in effect
 
 
@@ -935,6 +937,15 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
 
     root = pathlib.Path(fr.__file__).resolve().parents[1]
     allowed = {"join_fed_unit", "join_in_transaction", *fr.COIN_DEV_SITES}
+    # 2026-12-15, merging origin/main bd479a81a (PR 79), dated and named, not added to the
+    # COIN_DEV_SITES ruling: G11's cost instrument times one join on its own built pool
+    # (measure_size and its nested `join`; no live path), and the reservoir restore REDRAWS each
+    # record join row with the row's own coin to check it is its seed's draw
+    # (_replay_record_joins; it applies the journaled row, never a fresh coin). Owed: a reviewer
+    # ruling on both. Lens A fold (2026-12-15): a nested function is named by its qualified name
+    # (outer.inner), so the nested `join` is allowed as measure_size.join only, never as any
+    # function called `join` anywhere under src/.
+    allowed |= {"measure_size", "measure_size.join", "_replay_record_joins"}
     found, live_coin = set(), []
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -942,8 +953,23 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
         for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
             for item in cls.body:
                 owner[item] = cls.name
+        for outer in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            for inner in ast.walk(outer):
+                # breadth-first: the innermost enclosing function is the last one to set it
+                if inner is not outer and isinstance(inner, ast.FunctionDef):
+                    if not isinstance(owner.get(inner), str):
+                        owner[inner] = outer
+        qualified = {}
+
+        def qualname(fn, qualified=qualified, owner=owner):
+            if fn not in qualified:
+                up = owner.get(fn)
+                prefix = up if isinstance(up, str) else qualname(up) if up is not None else None
+                qualified[fn] = fn.name if prefix is None else f"{prefix}.{fn.name}"
+            return qualified[fn]
+
         for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
-            name = f"{owner[fn]}.{fn.name}" if fn in owner else fn.name
+            name = qualname(fn)
             for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
                 callee = getattr(call.func, "attr", getattr(call.func, "id", None))
                 coin = next((k.value for k in call.keywords if k.arg == "coin"), None)
