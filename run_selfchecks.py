@@ -934,9 +934,22 @@ _THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
 
 def _under_live_home(path):
-    live = os.path.realpath(os.path.join(os.path.expanduser("~"), ".snn_data_lake"))
-    real = os.path.realpath(path)
-    return real == live or real.startswith(live + os.sep)
+    """True when `path` is, or is inside, the live home by EITHER spelling substrate/home.py's guard
+    uses (expanduser, and the OS-resolved profile, which a decoy HOME/USERPROFILE cannot move); an
+    unreadable OS profile counts as live (fail-closed). `path` need not exist yet."""
+    from snn_data_lake.substrate import home as h
+
+    p = h._resolve(path)
+    try:
+        lives = [h._default_live_home(), os.path.join(h.os_profile_dir(), ".snn_data_lake")]
+    except Exception:
+        return True
+    for live in lives:
+        try:
+            h._refuse_if_live(p, h._resolve(live), contains=False)
+        except h.LiveHomeRefused:
+            return True
+    return False
 
 
 def _battery_carry_cache(store):

@@ -65,7 +65,7 @@ run, so data collected by selected runs answers the same as data written by a fu
 - **Kept sets, ancestor rule (A, must-fix 1).** A battery runs on a PR head; a squash, rebase or abandoned branch would
   leave a lone stamp that is no ancestor of later heads and strand every landing. So the runner keeps the last five
   promoted sets and selects from the newest whose STAMP head is an ancestor of HEAD; a non-ancestor set is skipped,
-  not refused. Selection is refused (landing waits for the owner) only when no kept set qualifies. Landings keep the
+  not refused. When no kept set qualifies the runner reports "no ancestor data" and the landing waits for the owner (A). Landings keep the
   battery head as an ancestor of `main` (fast-forward or merge, never squash).
 - **Blind spots that fresh data widens (B, medium 1).** testmon selects on Python code only: a changed data file
   (JSON pins, `tools/` artifacts, `models/`) selects nobody unless a changed .py block reads it, and module state
@@ -93,6 +93,14 @@ run, so data collected by selected runs answers the same as data written by a fu
   run prints `SELFCHECKS CARRIED <n>`; the runner passes it to `policy_manifest --certify --selfchecks-carried <n>`,
   which records it and refuses a full battery with a count above zero (red in tests/test_policy_manifest.py).
 - A carried run that goes red is re-run without `--carry`; that run decides.
+- The live-home refusal uses substrate/home.py's two spellings (expanduser and the OS-resolved profile, which a decoy
+  HOME cannot move; an unreadable profile counts as live) (B, low 2).
+- Not yet required (B, low 1): `--selfchecks-carried` stays optional until the runner passes it on every battery,
+  because the runner in use today does not, and requiring it would refuse this landing's own record. The keeper spec
+  makes the runner pass it always (0 on full batteries); the next change after that makes it required with a red.
+- PRs 119, 120 and 121 raise the same POLICIES budget line, and 119 and 121 both extend `battery_line` (B, low 3): the
+  later landing re-measures the budget, keeps both arguments, and adds a red that a delta line also carries
+  `selfchecks_carried`.
 
 ### Pool stage on 3 workers (item 3)
 - `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing"`; pool tests beside plain tests, or pool

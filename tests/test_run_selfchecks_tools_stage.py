@@ -627,3 +627,14 @@ def test_carry_env_key_moves_with_packages_and_thread_vars(monkeypatch):
     real = metadata.distributions
     monkeypatch.setattr(metadata, "distributions", lambda: [*real(), _D()])
     assert rs._carry_env_key() != k1, "an installed-package change kept the store"
+
+
+def test_live_home_check_uses_the_os_profile_spelling_too(monkeypatch, tmp_path):
+    # reviewer B low 2: a decoy HOME must not hide the real profile's lake
+    from snn_data_lake.substrate import home as h
+
+    monkeypatch.setenv("HOME", str(tmp_path / "decoy"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "decoy"))
+    real = os.path.join(h.os_profile_dir(), ".snn_data_lake", "carry")
+    assert rs._under_live_home(real)
+    assert not rs._under_live_home(str(tmp_path / "elsewhere"))
