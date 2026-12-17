@@ -144,9 +144,10 @@ def _refuse_a_wrong_parallel_run(config):
       fixtures rebuild on several workers and collide (4 failed + 31 errors; 122 passed under
       loadgroup);
     * a `pool` or `timing` test beside the workers (pyproject markers: serial only).
-    A POOL-ONLY run (`-n 3 --dist loadgroup -m "pool and not timing"`) is allowed: pool tests
-    beside each other, no plain or timed test beside them (owner 2026-12-17, "Do all those
-    changes"; 45 -> ~14 min measured 2026-12-10 on 3 workers)."""
+    A POOL-ONLY run (`-n 3 --dist loadgroup -m "pool and not timing and not procpool"`) is
+    allowed: brain-child pool tests beside each other, no plain, timed or process-pool test beside
+    them (owner 2026-12-17, "Do all those changes"; 45 -> ~14 min measured 2026-12-10 on 3
+    workers). `procpool` tests start their own 4-process pool and stay serial (D-33)."""
     from _pytest.mark.expression import Expression
 
     if config.getoption("dist") != "loadgroup":
@@ -160,7 +161,8 @@ def _refuse_a_wrong_parallel_run(config):
 
     beside = [m for m in ("pool", "timing") if selects(m)]
     if beside == ["pool"] and not selects() and not selects("pool", "timing"):
-        beside = []  # pool tests only, none also marked timing: no plain or timed test beside them
+        # pool tests only, none also marked timing: no plain or timed test beside them
+        beside = ["procpool"] if selects("pool", "procpool") else []
     if beside:
         raise pytest.UsageError(
             f"-n would run {'/'.join(beside)} tests beside workers; {_XDIST_HOW}"

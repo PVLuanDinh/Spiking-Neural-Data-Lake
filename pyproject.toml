@@ -341,6 +341,7 @@ markers = [
     "slow: spawns subprocesses and drives many ticks (minutes, not seconds)",
     "timing: asserts wall-clock REPEATABILITY -- the battery runs these serially, after the parallel pass",
     "pool: spawns a multiprocessing pool (about 3 GB of commit per child) or a brain child python (1.5-4.8 GB, measured D-176) -- the battery and CI run these serially, after the parallel pass, never beside xdist workers (delegate D-33)",
+    "procpool: a `pool` test that starts a process pool (4 x ~3 GB commit); stays serial even when the pool stage runs on 3 workers (2026-12-17)",
 ]
 
 [tool.coverage.run]

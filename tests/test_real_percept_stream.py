@@ -265,7 +265,7 @@ def _run_arms(arms, perms=None):
     if _os.environ.get("PYTEST_XDIST_WORKER"):
         pytest.fail(
             "a `pool` test ran beside xdist workers: "
-            "select it in the serial stage (-m 'timing or pool')",
+            "select it in the serial stage (-m 'pool and (timing or procpool)')",
             pytrace=False,
         )
     jobs = [(s, a, (perms or {}).get(s)) for a in arms for s in L_SEEDS]
@@ -285,6 +285,7 @@ def _require_the_live_packs(res):
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 @pytest.mark.xfail(
     strict=True,
@@ -320,6 +321,7 @@ def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window(
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more():
     """L-R4 (plan Part F): a constant input carries nothing to discriminate rows, so the grower
@@ -370,6 +372,7 @@ def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more(
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_the_online_readout_beats_the_stale_one_on_the_wake_stream():
     """L1c-R1 (evidence/l1c-online-readout.md section 2.0c): paired (live_acc_L1C - live_acc_LIVE)
@@ -403,6 +406,7 @@ def test_the_online_readout_beats_the_stale_one_on_the_wake_stream():
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_width_buys_next_category_accuracy_and_the_shuffled_grid_does_not():
     """SC-012a (spec.md:183; plan Phase 2, ratified under OD-5): with admission capped exogenously
