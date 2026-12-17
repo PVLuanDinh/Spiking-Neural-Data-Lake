@@ -779,6 +779,12 @@ EXEMPT = {
         "(CHANGELOG, specs/, docs/coverage/, vendored papers) where growth is CORRECT, nor "
         "CLAUDE.md, which is untracked and would report MISSING in every clone",
     ),
+    "smoke_check": (
+        "permanent",
+        "the under-5-minute smoke RUNNER a build agent runs before it queues a battery (owner "
+        "2026-12-17), invoked from the command line -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
+    ),
     "docs_only_battery": (
         "permanent",
         "a battery RUNNER for docs-only pushes (owner 2026-10-02), invoked from the command line by the "

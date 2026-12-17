@@ -4,7 +4,8 @@ Owner 2026-12-17 ("Close all the gaps"; AI-DEV-WORKFLOWS-1217 gap 1: a fast loca
 slow one, as Stripe and Anthropic run theirs). Advisory: the battery decides. It catches the cheap
 reds (lint, format, a broken changed test, a broken safety test) in minutes instead of hours.
 
-    python tools/smoke.py [base-ref]     (default origin/main; NORD_HOME scratch + guard set here)
+    python -m snn_data_lake.gates.smoke_check --run [base-ref]   (default origin/main; scratch NORD_HOME)
+    python -m snn_data_lake.gates.smoke_check                     (its self-check)
 
 Stages: ruff check and ruff format --check on the changed .py files; then pytest (-n, loadgroup,
 "not timing and not pool") on the changed test files, the safety set, and the test files that
@@ -18,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 BUDGET_S = 270  # pytest's share of the 5 minutes; lint and selection take seconds
 # the brainstem files' tests, the live-home guards, E-STOP and boot (17 s on 4 cloud cores)
 SAFETY = [
@@ -44,6 +45,8 @@ def pick(changed, texts):
         if not (f.startswith("src/snn_data_lake/") and f.endswith(".py")):
             continue
         mod = f[len("src/") : -3].replace("/", ".").removesuffix(".__init__")
+        if mod == "snn_data_lake":
+            continue  # every test imports the root package: that change is the battery's to cover
         pkg, _, leaf = mod.rpartition(".")
         pat = re.compile(
             rf"\b{re.escape(mod)}\b|from\s+{re.escape(pkg)}\s+import\s+[^\n]*\b{re.escape(leaf)}\b"
@@ -63,9 +66,28 @@ def _git(*args):
     ).stdout.split()
 
 
+def self_check():
+    """pick(): changed tests first, the safety set next, direct importers last; no repeats; a
+    deleted or non-test path never picked; every safety file present in the tree."""
+    texts = {t: "" for t in SAFETY}
+    texts["test_a.py"] = "from snn_data_lake.engine import brain\n"
+    texts["test_c.py"] = "import snn_data_lake.engine.other\n"
+    texts["test_home_guard.py"] = "from snn_data_lake.engine import brain\n"
+    got = pick(
+        ["tests/test_c.py", "src/snn_data_lake/engine/brain.py", "tests/test_gone.py"], texts
+    )
+    assert got == ["test_c.py", *SAFETY, "test_a.py"], got
+    missing = [t for t in SAFETY if not os.path.isfile(os.path.join(ROOT, "tests", t))]
+    assert not missing, f"safety set names files that do not exist: {missing}"
+    print("smoke_check self-check OK")
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    base = argv[0] if argv else "origin/main"
+    if not argv or argv[0] != "--run":
+        return self_check()
+    base = argv[1] if len(argv) > 1 else "origin/main"
     mb = _git("merge-base", base, "HEAD")[0]
     changed = sorted(
         set(_git("diff", "--name-only", mb))

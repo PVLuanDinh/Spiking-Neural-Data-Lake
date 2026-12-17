@@ -487,6 +487,7 @@ CORE = [
     "gates.p5b_gate",  # P5b: bare == --assert (native modules cite a six-criterion pre-registration); its --self-check runs in the lint CI job
     "gates.eprop_transport_gate",  # e-prop invariant: assert no governed module transposes a weight into a weight update
     "gates.doc_budget_gate",  # word ceilings on the standing docs: a document may not grow unnoticed
+    "gates.smoke_check",  # pre-battery smoke: picker order, safety set present, no repeats
     "gates.docs_only_battery",  # docs-only battery: R1/R2 refusals, reader selection, the audit hook's +/- and spawn-injection controls
     "gates.gradient_claim_gate",  # e-prop SCOPE: assert every governed learning rule is classified as owing a cosine or not
     "gates.policy_manifest",

@@ -287,6 +287,8 @@ REGIONS = {
         "sample_size_gate",
         # battery carry-forward: closure-hash-verified PASS carries; bare == dependency/poison/envelope/FAIL reds
         "selfcheck_cache",
+        # owner 2026-12-17 ("Close all the gaps"): the under-5-minute check before a battery is queued
+        "smoke_check",
         # specs/022 G7 (T115): P4d's provenance check (red G-R7) -- unlabeled grown units refused; bare == R6 + ten reds
         "unit_label_gate",
     ],

@@ -81,7 +81,7 @@ run, so data collected by selected runs answers the same as data written by a fu
 - **Fail fast (item 6).** The runner stops at the first red stage, cheapest stages first (ruff, child_scan, gates,
   always-run safety files, then the parallel stage, self-checks, pool). testmon already orders the selected tests
   shortest first. A red battery's verdict is unchanged: red, no record.
-- **Smoke check before queueing (owner: "Close all the gaps").** `python tools/smoke.py [base]`: ruff on the changed
+- **Smoke check before queueing (owner: "Close all the gaps").** `python -m snn_data_lake.gates.smoke_check --run [base]`: ruff on the changed
   .py files, then the changed tests, the brainstem / home-guard / E-STOP / boot safety files and the direct importers
   of changed src modules, 270 s budget (exit 3 when the budget ends first). Advisory; the battery decides.
 

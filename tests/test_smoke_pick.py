@@ -1,14 +1,9 @@
-"""tools/smoke.py's picker (owner 2026-12-17, gap 1): changed tests first, then the safety set,
+"""gates/smoke_check.py picker (owner 2026-12-17, gap 1): changed tests first, then the safety set,
 then direct importers of a changed src module; nothing twice, nothing that is not a test file."""
 
-import importlib.util
 import pathlib
 
-_SPEC = importlib.util.spec_from_file_location(
-    "smoke", pathlib.Path(__file__).resolve().parents[1] / "tools" / "smoke.py"
-)
-smoke = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(smoke)
+from snn_data_lake.gates import smoke_check as smoke
 
 
 def test_pick_orders_changed_safety_importers_without_repeats():
