@@ -172,3 +172,57 @@ sentence, and neither can any other volume EM dataset. Options for A+B:
 3. Section 7: option (a)?
 4. Should 10350-10357 be the one F4 H01 read?
 5. Are the R4 resolution bar (60 vs 80 um) and the R5 15 % tolerance right?
+
+## 11. r1 (2026-12-17 ~23:45Z): folds of reviewers A and B (both CONFIRM WITH CHANGES on r0 e3c02e72). Where r1 differs from sections 0-10, r1 wins.
+
+1. **Claim label (A, B).** Every record and claim calls the result "a lateral kernel in the circle-fit laminar frame".
+   The record states that F4 is built from the same circles as the band labels, so its agreement with the labels
+   is by construction, and its agreement with true lamination is untested.
+2. **What V3 bounds (A).** R5 bounds a frame error only as large as the gap between the one-centre normal and the
+   F4 normal (median 3.1 deg, max 27.8 deg). It does not bound the circle fit's own error, which is unknown. The
+   record says so.
+3. **No P fields in the record T2 reads (A, B).** P stays report-only and goes in a separate report block. Red:
+   any pathway-width field reaching `wiring_prior._check` or `grown_cascade.check_wiring` from a Part B-L record
+   is refused.
+4. **um_per_step, option (a) (A, B).**
+   - A dated amendment of the Dec 5 rule in grown_cascade.py goes in, with its research round, BEFORE any H01 edge
+     is read. A measured source states its density and kernel from the measurement. `um_per_step` comes from a
+     cited constant.
+   - The record carries `um_per_step_source: "assumed: <citation>"` and the sentence "delays rest on an assumed
+     speed". `check_wiring` requires that tag on any measured source, with a red. No text may call such a source
+     "fully measured".
+   - Red (e) is replaced. An assumed DENSITY is still refused. An assumed `um_per_step` passes only with its tag,
+     and is refused without it.
+   - Sensitivity line, pre-written into T2 proper's read: T2 is reported at 100 and 500 um/step (1 ms/step) beside
+     the chosen value. If the reading flips inside that range, it is labelled "delay-dependent".
+   - **Research round 1 (this thread, 23:4xZ):** Olah et al., "Accelerated signal propagation speed in human
+     neocortical dendrites", eLife 2024;13:RP93781. In human L2/3 pyramidal axons (paired soma and axon-bleb
+     recordings, n = 9, preprint v2), AP propagation was 0.851 +/- 0.387 m/s, with rat 0.848 +/- 0.291 m/s,
+     P = 0.28. A reviewer showed that the v2 calculation overestimates speed, because the AP starts at the AIS. The
+     authors' corrected formula (AIS at 35 um) is in the revised text. Classic short unmyelinated cortical axons
+     are often given as about 0.3 m/s. **Value: open until round 2** reads the corrected figure from the version of
+     record. The recommended default stays 300 um/step (0.3 m/s at 1 ms/step), which is inside 100-500, unless the
+     corrected human figure falls outside that range. A and B sign the value before any edge read.
+5. **10350-10357 (A, B).** Used only if the keeper confirms they are unread and unexposed, including by the Dec 5
+   first look. They are single-use: if F4 ends REFUSED_FRAME, or REFUSED at the planted stage, they stay unread,
+   and no later frame gets them. The record never calls the read independent confirmation. H01's edges were
+   already fit by T3 in 3-D, and R3 plants T3's widths, so this is a re-analysis of an exposed dataset under a new
+   frame.
+6. **Why 33 % resolution (A).** T2 compares the kernel against its position-shuffled twin, a much larger change
+   than 33 %. The finer change T2 is sensitive to is the density scale: distances scale with sqrt(density ratio).
+   **Density gap, named up front as a T2 sensitivity (B):** Dec 5's projection of 2.7e4 per mm^2 against the
+   adopted 1.1e5 per mm^2 is a factor of about 2 in distance (sqrt 4.1 = 2.02). A 33 % resolution sees a change
+   one third of that size, so the instrument can tell which side of that gap the H01 kernel lies on.
+7. **Density (A).** The record discloses edge effects from the 168 um z slab: z is fully counted in the strip and
+   no z interior exists at a 200 um scale. Densities near the x ends of the arc and in band-edge strips are
+   reported beside the pooled value.
+8. **Scratch scripts (A, B).** The scripts are committed as run, with their sha256, in
+   `specs/022-unified-brain-arc/evidence/g4-partb-f4/`. That includes `geo3.asrun.py.txt`, the as-run file with the
+   unused edge-displacement lines. `geo3.cleaned.py.txt` drops those lines and is the only copy kept as working
+   code (the project files copy is the cleaned one). The as-run tail defined `pre`/`post` and computed the
+   displacement array; nothing was printed or saved.
+   - geo.py.txt 07b36894...3548, geo2.py.txt 56d6e434...19ea, geo3.asrun.py.txt d6190292...898d,
+     geo3.cleaned.py.txt 52a1131b...bd299, geo4.py.txt a81ed70a...b170a.
+9. **Seeds (A).** 80 planted seeds are claimed on the board before any run. Ask: one contiguous unclaimed block of
+   80 (candidate 56000-56079, which the keeper checks). Layout: calibration +0..+15, R1 +16..+23, R2a/b/c
+   +24..+47, R3 +48..+55, R4 (60 and 80 um share seeds) +56..+63, R5 +64..+71, spare +72..+79.

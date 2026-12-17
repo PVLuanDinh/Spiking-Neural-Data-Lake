@@ -1,0 +1,26 @@
+import numpy as np
+z=np.load('/mnt/project-files/h01_c3_graph.npz'); f=np.load('/home/user/scratch/frame.npz')
+xyz=z['xyz_nm']/1000.0; n=f['n']; band=f['band']; N=len(xyz)
+
+bins=[60,160,250]
+cnt={}; ecnt={}
+def lat(i, J):
+    d=xyz[J]-xyz[i]; nm=n[J]+n[i]; nm/=np.linalg.norm(nm,axis=1,keepdims=True)
+    dr=np.abs((d[:,:2]*nm).sum(1)); dl=np.sqrt(np.maximum((d**2).sum(1)-dr**2,0)); return dl,dr
+# pair counts by band pair, sampled every 4th pre soma for speed
+for i in range(0,N,4):
+    J=np.arange(N); J=J[J!=i]
+    dl,dr=lat(i,J)
+    for bb in np.unique(band[J]):
+        m=band[J]==bb; key=(band[i],bb)
+        c=cnt.setdefault(key,np.zeros(4,int)); c[0]+=m.sum()
+        for k,t in enumerate(bins): c[k+1]+=(dl[m]<t).sum()
+tot=np.zeros(4,int)
+same=np.zeros(4,int)
+for k,v in cnt.items():
+    tot+=v
+    if k[0]==k[1]: same+=v
+print('sampled 1/4 pre: all pairs, <60,<160,<250 lat:', tot)
+print('same-band:', same)
+for key in [(5,3),(3,5),(4,2),(2,4),(4,3)]:
+    print('band pair',key, cnt.get(key))
