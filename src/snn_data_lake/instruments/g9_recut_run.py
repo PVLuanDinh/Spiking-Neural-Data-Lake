@@ -18,11 +18,12 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
   * `run_row`, the E-RET procedure (plan row G9's retention note): the registered problems are taught
     to one scratch brain in the registered order, each followed by the arm's sleep and the brain's
     save; after the last one a FRESH PROCESS answers the FIRST problem with learning OFF, no regrowth
-    and no new teaching. The arm (how a problem is taught, how it sleeps) is the caller's: G9's arms
-    are not built (prereg section 6 item 1), so no arm ships here.
+    and no new teaching. The arm (how a problem is taught, how it sleeps) is the caller's; the built
+    arms are `instruments/g9_arms.py` (prereg section 6 item 1, partly).
 
-Seeds: no seed is read before the campaign pre-registration carries it (the retention note). The only
-seed this driver accepts is make_brain's nondeciding fixture default, 0; the freeze adds its blocks
+Seeds: no seed is read before the campaign pre-registration carries it (the retention note). This
+driver accepts two nondeciding fixture seeds (`SEEDS`): make_brain's default 0 and 9900 from
+`growth_campaign.RED_SEEDS` (the real arms need a seed in G3's block); the freeze adds its blocks
 by a dated line, never here by hand.
 
 Bare invocation is the self-check: a born pool passes the width row, the same pool after one real join
@@ -37,9 +38,15 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
-SEEDS = {0: "make_brain's nondeciding fixture default; no campaign seed before the freeze"}
+SEEDS = {
+    0: "make_brain's nondeciding fixture default; no campaign seed before the freeze",
+    9900: "first of growth_campaign.RED_SEEDS (9900-9999, constructed reds and fixtures, never "
+    "confirmatory), inside R1.9 C4's 9000-9999: the real arms (instruments/g9_arms) pose on the "
+    "canonical adapter, which refuses seeds outside G3's block",
+}
 ROW_PREFIX = "G9 ERET "
 MODULE = "snn_data_lake.instruments.g9_recut_run"
 
@@ -155,11 +162,25 @@ def eret_read(brain, problem_id, seed):
             return_neutered=False,
         )
 
-    reads = learning_off(
-        lambda: learning_digest(brain), lambda: tp.read_split(problem, seed, split, route)
-    )
+    spent = []
+
+    def read():  # C-COST's per-answer leg (cpu_s / n): the read alone, not the digests around it
+        cpu0 = time.process_time()
+        out = tp.read_split(problem, seed, split, route)
+        spent.append(time.process_time() - cpu0)
+        return out
+
+    reads = learning_off(lambda: learning_digest(brain), read)
+    (cpu_s,) = spent
     right = sum(answer == label for answer, label in reads)
-    return {"problem": problem_id, "split": split, "kind": kind, "right": right, "n": len(reads)}
+    return {
+        "problem": problem_id,
+        "split": split,
+        "kind": kind,
+        "right": right,
+        "n": len(reads),
+        "cpu_s": cpu_s,
+    }
 
 
 def _check_seed(seed):

@@ -1408,18 +1408,22 @@ class Grower:
             "batch": unit_batch(unit_arm, k),
             "values": self._values_in_force(),
         }
+        if loop.get("presize") is not None:  # G9 arm A5: recorded, so a re-pose must name it again
+            entry["presize"] = loop["presize"]
+        want = {**entry, "presize": loop.get("presize")}
         rows, was = (
             [],
             None,
         )  # this problem's pose row, with the values in force after any dated change
         for r in ledger.events():
             if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id:
-                rows, was = [r], {f: r.get(f) for f in entry}
+                rows, was = [r], {f: r.get(f) for f in want}
             elif r.get("kind") == VALUES_KIND and rows:
                 was["values"] = r["to"]
-        if rows and was != entry:
+        if rows and was != want:
             raise AdmissionRefused(
-                f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values"
+                f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
+                "(and presize)"
             )
 
         closed = self.taught_closed(problem_id)
@@ -1652,11 +1656,19 @@ class Grower:
         # refuses loudly at the admit (G9_PROJECTION_REQUIRED). The hash-derived projection that
         # retires this table is an owed design row (before any live Brain use of the fork).
         values, batch = taught_values(), unit_batch(unit_arm, k)
+        presize = loop.get("presize")
         for r in ledger.events():  # a problem's lifetime runs at its FIRST pose's batch; a re-pose
             if r.get("kind") == POSE_KIND and r.get("problem_id") == problem.id:  # naming another
                 batch = r["batch"]  # arm or k is refused by pose_arm with its own reason
         budget = ledger.budget_for(problem.id, loop["n_codes"], values)
         bound = values.k_max * batch * int(budget // batch)
+        if presize is not None and (
+            type(presize) is not int or presize <= 0 or presize % batch or presize > bound
+        ):  # before the owner binding (reviewer D 2026-12-17): a bad presize binds nothing
+            raise AdmissionRefused(
+                f"G9_PRESIZE_INVALID: presize {presize!r} must be a positive whole number of batches "
+                f"of {batch}, at most the lifetime bound {bound}"
+            )
         short = [i for i in range(bound) if str(i) not in projections]
         if short:
             raise AdmissionRefused(
