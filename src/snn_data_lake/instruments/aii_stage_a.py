@@ -543,26 +543,68 @@ def seed_summary(seed, epochs=400, runner=None):
     )
 
 
-def read_stage_a(out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=400):
-    """The pre-registered stage-A read, once: pins, the main VOID rule, the fixture reds, then every seed; writes
-    one JSON line per seed and the selection to `out` (refuses an existing path). Returns the selection."""
+STAGE_A_EPOCHS = 400  # section 2.3: E 400
+
+
+def _git(repo, *args):
+    import subprocess
+
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def run_header(repo, blobs, epochs):
+    """Line 1 of a read (Fold 19, A and B): what the read ran on -- this file's blob, the pins, the fetched
+    origin/main sha and its three blobs, the branch head and tree, the epochs and the run environment."""
+    import platform
+    import sys
+
+    return dict(
+        code_blob=hashlib.sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+        pins=REGISTERED_PINS,
+        main_sha=_git(repo, "rev-parse", "origin/main"),
+        main_blobs=blobs,
+        head=_git(repo, "rev-parse", "HEAD"),
+        tree=_git(repo, "rev-parse", "HEAD^{tree}"),
+        dirty=bool(_git(repo, "status", "--porcelain", "--untracked-files=no")),
+        epochs=epochs,
+        env=dict(
+            python=sys.version,
+            gil_enabled=getattr(sys, "_is_gil_enabled", lambda: True)(),
+            platform=platform.platform(),
+        ),
+    )
+
+
+def read_stage_a(out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=STAGE_A_EPOCHS, summarize=None, plain=None):
+    """The pre-registered stage-A read, once: pins, the main VOID rule, the fixture reds, then every seed.
+    Line 1 of `out` is `run_header`; then one JSON line per seed; then the selection. Crash rule (Fold 19, B's
+    form of A's VOID option): an existing `out` -- finished or partial -- is refused; a partial file is kept and
+    committed, and any re-run goes back to reviewers A and B. Returns the selection."""
     import json
 
+    summarize, plain = summarize or seed_summary, plain or plain_run
     out = Path(out)
     if out.exists():
-        raise RuntimeError(f"REFUSED: {out} exists (stage A is read once)")
+        raise RuntimeError(f"REFUSED: {out} exists (stage A is read once; a partial read goes back to A and B)")
     if tuple(seeds) != STAGE_A_SEEDS:
         raise RuntimeError(f"REFUSED: stage A reads exactly {STAGE_A_SEEDS[0]}-{STAGE_A_SEEDS[-1]}")
+    if epochs != STAGE_A_EPOCHS:
+        raise RuntimeError(f"REFUSED: stage A reads E = {STAGE_A_EPOCHS} only, got {epochs!r}")
     assert_pins(REGISTERED_PINS)
-    why = main_void(main_blobs(repo or Path(__file__).resolve().parents[3]))
+    repo = repo or Path(__file__).resolve().parents[3]
+    blobs = main_blobs(repo)
+    why = main_void(blobs)
     if why:
         raise RuntimeError(why)
+    header = run_header(repo, blobs, epochs)
     selfcheck()  # RA-2 and the fixture reds fire before any brain run
     rows = []
     with out.open("x") as fh:
+        fh.write(json.dumps(header, sort_keys=True) + "\n")
+        fh.flush()
         for seed in seeds:
-            row = seed_summary(seed, epochs)
-            row["ra3"] = plain_run(seed, epochs) == row.pop("final_weights")
+            row = summarize(seed, epochs)
+            row["ra3"] = plain(seed, epochs) == row.pop("final_weights")
             rows.append(row)
             fh.write(json.dumps(row, sort_keys=True, default=str) + "\n")
             fh.flush()

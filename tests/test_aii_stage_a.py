@@ -142,15 +142,70 @@ def test_registered_pins_hold_on_this_tree():
     A.assert_pins(A.REGISTERED_PINS)
 
 
-def test_stage_a_read_refuses_a_second_read_and_other_seeds(tmp_path):
+def test_stage_a_read_refuses_an_existing_file_other_seeds_and_other_epochs(tmp_path):
     import pytest
 
     out = tmp_path / "a.jsonl"
-    out.write_text("")
-    with pytest.raises(RuntimeError, match="read once"):
+    out.write_text('{"partial": true}\n')  # a crashed read: kept, never resumed (Fold 19 crash rule)
+    with pytest.raises(RuntimeError, match="goes back to A and B"):
         A.read_stage_a(out)
     with pytest.raises(RuntimeError, match="exactly"):
         A.read_stage_a(tmp_path / "b.jsonl", seeds=(8100,))
+    with pytest.raises(RuntimeError, match="E = 400 only"):
+        A.read_stage_a(tmp_path / "c.jsonl", epochs=40)
+    assert not (tmp_path / "b.jsonl").exists() and not (tmp_path / "c.jsonl").exists()
+
+
+def test_stage_a_read_writes_the_header_first_and_a_crash_leaves_the_partial_file(tmp_path, monkeypatch):
+    """No brain: synthetic seed summaries; the main blobs are the registered ones (no fetch)."""
+    import json
+    from pathlib import Path
+
+    import pytest
+
+    monkeypatch.setattr(A, "main_blobs", lambda repo: {f: A.MAIN_BLOBS[f][-1] for f in A.PINNED_FILES})
+    row = dict(v_full=4.0, raw_sum=1.0, n_cs=200, ra1_max=0.0, loss={"ei": 3.6, "bf": 0.4, "scaling": 0.0,
+               "intrinsic": 0.0}, shap={"ei": 0.8, "bf": 0.2, "scaling": 0.0}, final_weights=[[0.0]])
+    repo = Path(A.__file__).resolve().parents[3]
+    out = tmp_path / "ok.jsonl"
+    pick = A.read_stage_a(out, repo=repo, summarize=lambda s, e: dict(row, seed=s), plain=lambda s, e: [[0.0]])
+    lines = [json.loads(x) for x in out.read_text().splitlines()]
+    head = lines[0]
+    assert pick == "K-EI" and lines[-1] == {"selection": "K-EI"} and len(lines) == 10
+    assert head["pins"] == A.REGISTERED_PINS and head["epochs"] == 400 and len(head["main_sha"]) == 40
+    assert set(head) >= {"code_blob", "main_blobs", "head", "tree", "env"}
+    # RA-3 failing on one seed VOIDs the selection
+    flip = iter([[[1.0]]] + [[[0.0]]] * 7)
+    out2 = tmp_path / "ra3.jsonl"
+    assert A.read_stage_a(out2, repo=repo, summarize=lambda s, e: dict(row, seed=s),
+                          plain=lambda s, e: next(flip)) == "VOID (RA-3)"
+    # a crash mid-read leaves the header and the finished rows; the same command then refuses
+    def boom(s, e):
+        if s == 8003:
+            raise KeyboardInterrupt
+        return dict(row, seed=s)
+
+    out3 = tmp_path / "crash.jsonl"
+    with pytest.raises(KeyboardInterrupt):
+        A.read_stage_a(out3, repo=repo, summarize=boom, plain=lambda s, e: [[0.0]])
+    assert len(out3.read_text().splitlines()) == 4  # header + 8000-8002
+    with pytest.raises(RuntimeError, match="goes back to A and B"):
+        A.read_stage_a(out3, repo=repo, summarize=boom, plain=lambda s, e: [[0.0]])
+
+
+def test_select_tie_and_shapley_sign_flip_fall_to_k_comp():
+    """A's low: a pick needs BOTH shares > 0.5 on every seed (strict, so no two mechanisms can tie); an exact
+    0.5/0.5 split and a mechanism whose Shapley value is negative (share 0) both fall to K-COMP."""
+    base = dict(v_full=4.0, raw_sum=1.0, n_cs=200, ra1_max=0.0)
+    tie = dict(base, loss={"ei": 2.0, "bf": 2.0, "scaling": 0.0, "intrinsic": 0.0},
+               shap={"ei": 0.5, "bf": 0.5, "scaling": 0.0})
+    assert A.select([tie] * 8) == "K-COMP"
+    phi, share = A.shapley({frozenset(s): v for s, v in {
+        (): 0.0, ("ei",): -1.0, ("bf",): 3.0, ("scaling",): 0.0, ("ei", "bf"): 2.0, ("ei", "scaling"): -1.0,
+        ("bf", "scaling"): 3.0, ("ei", "bf", "scaling"): 2.0}.items()})
+    assert phi["ei"] < 0 and share["ei"] == 0.0 and abs(share["bf"] - 1.0) < 1e-12
+    flip = dict(base, loss={"ei": 3.6, "bf": 0.4, "scaling": 0.0, "intrinsic": 0.0}, shap=share)
+    assert A.select([flip] * 8) == "K-COMP"  # sequential says E/I, Shapley says not: no pick
 
 
 def test_seed_summary_wires_v_shapley_and_selection_inputs():
