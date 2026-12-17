@@ -473,6 +473,26 @@ def test_amendment_k_the_pinned_set_is_exactly_the_units_reaching_outside_and_is
     m = jms.Meter(bound)
     m.propose(tuple(0 if e == ("unit", d) else 1 for e in dom))
     assert m.proposals[-1] == (bound.n - 3, bound.n - 3, 0)  # sizes count free elements only
+    rec = g.pinned_record(bound)
+    n_units = len(in_dom)
+    assert (rec["count"], rec["domain_units"], rec["near_trivial"]) == (
+        2,
+        n_units,
+        2 / n_units > 0.5,
+    )
     factory["units"][-1]["active"] = True  # a reader set moving mid-search refuses, never re-pins
     with pytest.raises(g.MaskRefused, match="reader set changed"):
         bound.close(jms._full(bound.n))
+
+
+def test_amendment_k_a_mostly_pinned_domain_is_recorded_as_near_trivial():
+    factory, birth, _ = g.planted_population(SEED, dup=1)
+    dom = g.solved_domain(factory, birth, "c1d")
+    units = [e[1] for e in dom if e[0] == "unit"]
+    top = max(r["unit_id"] for r in factory["units"])
+    for k, u in enumerate(units[: len(units) // 2 + 1]):
+        factory["units"].append({"unit_id": top + 1 + k, "active": True, "pre": [{"source": u}]})
+    bound = g.BoundMaskProblem.__new__(g.BoundMaskProblem)
+    bound.factory, bound.domain, bound.n = factory, dom, len(dom)
+    rec = g.pinned_record(bound)
+    assert rec["count"] == len(units) // 2 + 1 and rec["near_trivial"]

@@ -584,6 +584,27 @@ class _DurableProblem:
         return self._log.consume(self._seed, self._arm, self._prepared, mask, self._b.judge)
 
 
+#: reviewer B (2026-12-17): above this pinned share of the domain's units the search is close to trivial
+PINNED_NEAR_TRIVIAL = 0.5
+
+
+def pinned_record(bound):
+    """Amendment K's per-instance pinned record: units, digest, count beside the domain's unit count, and
+    `near_trivial` when more than PINNED_NEAR_TRIVIAL of the units are pinned (then the record reads the
+    search as close to trivial, not as a full search)."""
+    plan = bound._plan()
+    n_units = sum(1 for e in bound.domain if e[0] == "unit")
+    share = len(plan["pinned_units"]) / n_units if n_units else 0.0
+    return {
+        "units": plan["pinned_units"],
+        "digest": plan["pinned_digest"],
+        "count": len(plan["pinned_units"]),
+        "domain_units": n_units,
+        "share": share,
+        "near_trivial": share > PINNED_NEAR_TRIVIAL,
+    }
+
+
 def run_bound_instance(bound, seed, log, *, tick=0):
     """`joint_mask_search.run_instance`'s protocol on a bound problem, with every arm's Meter bound before
     its judgment and every judgment consumed durably once under its winner's prepared row (sleep_id
@@ -636,8 +657,7 @@ def run_bound_instance(bound, seed, log, *, tick=0):
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze
     out["_prepared"] = prepared
     if isinstance(bound, BoundMaskProblem):  # amendment K: the pinned set is recorded with the run
-        plan = bound._plan()
-        out["_pinned"] = {"units": plan["pinned_units"], "digest": plan["pinned_digest"]}
+        out["_pinned"] = pinned_record(bound)
     return out
 
 

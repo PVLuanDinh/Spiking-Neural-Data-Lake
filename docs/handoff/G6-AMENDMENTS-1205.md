@@ -396,3 +396,7 @@ Red: the pinned set equals exactly the domain units whose active subtree reaches
 refinement of B's wording ("units with an active reader outside the domain"): their active ANCESTORS in the
 domain are pinned too, because switching an ancestor off would force the pinned unit off (`closure` now refuses
 such a caller-supplied pinned set instead of switching a pinned unit off).
+B confirmed the wider set (2026-12-17 23:48Z) and added: every instance records the pinned count beside the
+domain's unit count (`pinned_record`: count, domain_units, share), and when more than half the units are
+pinned (`PINNED_NEAR_TRIVIAL` 0.5) the record carries `near_trivial: true`, read as a close-to-trivial search,
+not a full one. Built, with reds.
