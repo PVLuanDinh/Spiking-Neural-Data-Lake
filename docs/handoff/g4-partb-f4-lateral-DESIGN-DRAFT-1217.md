@@ -250,3 +250,24 @@ that by 80. The changes below keep the model's meaning and fit in about 1 GB per
 6. **Red added:** a planted world with R* only and no lateral kernel (R1) must also read RED_LATERAL_FLAT when R is
    REMOVED from the fit, OR show the leak. This is reported, not gated. It shows what the nuisance factor buys
    (a sham of the fix).
+
+## 13. r3 (2026-12-17 ~23:45Z): folds of A (CONFIRM WITH CHANGES) and B (CONFIRM WITH ONE ADDITION) on section 12. Where r3 differs, r3 wins.
+
+1. **New gated planted row R6 (A, B): radial fall-off that differs by pathway.** Gaussian lateral kernel at 60 um.
+   Planted R* = exp(-d_rad / L_cell), with L_cell = 100 um in half the cells and 300 um in the other half. The
+   halves are split by band pair (cells sorted by pre band, then post band, split at the pair-count median, so each
+   half holds about half the pairs). Bar: PASS with sigma within **10 %** on >= 7/8 seeds. That is B's tolerance,
+   the stricter of the two (A asked for 15 %). The planted spread, 100 vs 300 um, is B's, and it is wider than A's
+   150 vs 300, so passing this row also covers A's reading. If R6 fails, the shared R is disclosed as a limit and
+   the planted stage does NOT hold. Seeds: the spare block, 56072-56079 (layout 11.9: +72..+79). The spare is now
+   used up.
+2. **Convergence (A).** An alternating sweep converges when the relative change in total log-likelihood is
+   < 1e-9. A fit that hits the cap of 50 sweeps first is REFUSED and never scored: it reads REFUSED (no
+   convergence), and the seed is reported. Red: a planted case run with the cap forced to 1 sweep must read
+   REFUSED, not a score.
+3. **Degenerate width (A), numbered before any data:** a fitted sigma or lambda above **D_MAX / 3** reads
+   DEGENERATE. This replaces r2's "within 10 % of D_MAX".
+4. **Pinned bin edges (A):** radial edges 0, 100, ..., 1,000 um plus overflow. Lateral edges 0, 2, 4, ... um up to
+   D_MAX. D_MAX is written into the record with its derivation (D_CURV and the block-support value).
+5. Unchanged and agreed by both: shared R, 100 um radial bins, 2 um lateral bins, the R-less sham as report-only,
+   about 1 GB per worker. R1 stays gated.
