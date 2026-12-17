@@ -176,7 +176,7 @@ def brain_kwargs(arm, t, *, input_map, percept_source, l_peak=None):
 def main() -> int:
     """Self-check: the arm table, the same-body rule and the refusals (no brain is built)."""
     assert grower_kwargs("E_SCOPED", 3) == {"task_scope": 3, "scoped_refit": True, "prune": False}
-    assert grower_kwargs("P_NAIVE", 3, 40) == grower_kwargs("R", 3, 40)
+    assert frozen_kwargs("P_NAIVE", 3, 40) == frozen_kwargs("R", 3, 40)
     assert grower_kwargs("P_SCOPED", 1, 40)["l_max"] == 40
     a = brain_kwargs("E_SCOPED", 1, input_map="m", percept_source="s")
     b = brain_kwargs("P_NAIVE", 1, input_map="m", percept_source="s", l_peak=7)
@@ -188,7 +188,7 @@ def main() -> int:
             raise AssertionError(f"{bad} accepted")
         except ValueError:
             pass
-    assert grower_kwargs("P_DEFAULT", 4, 9) == {"prune": False, "presize": 9, "l_max": 9}
+    assert frozen_kwargs("P_DEFAULT", 4, 9) == {"prune": False, "presize": 9, "l_max": 9}
     assert (
         grower_kwargs("F", 1) == grower_kwargs("E_SCOPED", 1)
         and grower_kwargs("F", 2, 5)["l_max"] == 5

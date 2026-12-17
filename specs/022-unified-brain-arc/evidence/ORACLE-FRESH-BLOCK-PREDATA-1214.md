@@ -223,3 +223,20 @@ successors on the percept path (A+B choose).
   engine/brain.py or native/ (besides the paths above) also voids. Before seed 1:
   tests/test_oracle_route_r3.py green on win32 at the run head under the same build key. Lenses A
   and B (one Opus review, both lenses): CONFIRM WITH CHANGES (this line).
+
+## Sample size (P1)
+
+Added 2026-12-17, AFTER blocks 2 and 3 ran (selected battery R-NO-SECTION on landing-batch-r3-1216b/c).
+It restates the sizing both blocks inherited, word for word in substance, and changes nothing: no
+seed count, margin or read rule moves. The sizing is ORACLE-BLOCK-PREDATA-1212.md section 4, which
+this note adopted with the frozen 1212 read ("sections 3, 6 and 8, unchanged") and the same n.
+
+- One-shot: each block is a single fixed-count paired read with one look, no interim read and
+  no pooling across blocks (sections "Read" and "If C again" above).
+- Measured SD: planning SD of the paired difference d = 0.07 (1212 sec 4: the landing diffs spread
+  about 0.04, doubled for the unknown main pairing). Block 2's read implies SD about 0.075 (mean
+  -0.0200, lower bound -0.0382, n 48), inside the 0.08 the target covers. Block 3 had d = 0 on 48/48.
+- Effect: the non-inferiority margin 0.03 (FIXED = one-sided 95% lower bound of mean d > -0.03),
+  one-sided alpha 0.05, power 0.80 at a true difference of 0.
+- Target: n = ((1.645 + 0.842) x 0.07 / 0.03)^2 = 33.7, about 36 with the t correction; n = 48
+  seeds per block (54000-54047, then 54200-54247), which covers SD up to 0.08 at that power.

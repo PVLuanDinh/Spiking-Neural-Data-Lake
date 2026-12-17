@@ -2,7 +2,7 @@
 
 VERDICT: THE BROAD RULE IS DEAD, THE NARROW ONE IS ADOPTED AND NOW ASSERTS.
 
-  STRICT (cited as a runnable reproduction path):    0 violations + 3 exemptions <- ASSERTING GATE
+  STRICT (cited as a runnable reproduction path):    0 violations + 2 exemptions <- ASSERTING GATE
   BROAD  (cited anywhere in a tracked file)      : ALLOWLIST-SIZED; RUN IT       <- report only
 
 The BROAD figure is a DATED OBSERVATION, not an invariant -- it moves with every changelog entry and
@@ -155,14 +155,9 @@ EXEMPT = {
         "resolver where it would blind the gate to a whole class. Verified by hand: "
         "`git ls-files | grep sensor_reading` returns the integrations/ path."
     ),
-    "specs/022-unified-brain-arc/evidence/g10-capacity-latency-why-look-RESULT-2026-12-06.md:9": (
-        "SIGNED RECORD (A+B, 2026-12-06 05:21Z); its body is not edited. The line records how the run was "
-        "made: `instruments/g10_latency_look.py` overlaid as an untracked file in a scratch worktree, named "
-        "by its blob 50cf5340810c4545eb9006b281f4d64dccac7096. blob 50cf534 = PR 44 bb575d60f; PR 44 has "
-        "since changed it (ac47d7395); the record's blob, not the landed path, is the instrument. PR 44 is "
-        "draft branch claude/g10-engine-binder-1205, not landed. Retire this entry when PR 44 lands and the "
-        "path resolves. Added 2026-12-14 (G10 prereg r24, reviewer B's B5); reason restated r25."
-    ),
+    # RETIRED 2026-12-17, on the terms the entry set for itself ("retire this entry when PR 44 lands and
+    # the path resolves"): the landing batch (PR 89) carries PR 44/86, so instruments/g10_latency_look.py
+    # is tracked and the signed G10 latency why-look record's line 9 resolves on its own.
 }
 
 # Prefixes that are not repo paths at all (upstream URLs, site-packages, other checkouts).

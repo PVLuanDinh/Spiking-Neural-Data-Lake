@@ -129,11 +129,16 @@ def planted_world(record, *, seed, inside=0):
     if n_in >= n:
         raise Infeasible(f"{n_in} cluster units do not fit a sheet of {n}")
     ids_in = list(range(n_in))  # 0 and 1 are the witnesses (G7 unit_ids are non-negative ints)
-    common = dict(
-        region="cortex", site=SITE, problem_id=PROBLEM, centre_um=CENTRE_UM, density_per_mm2=rho
-    )
+    # region stays a literal at each call so the growth coverage census can attribute the site
+    common = dict(site=SITE, problem_id=PROBLEM, centre_um=CENTRE_UM, density_per_mm2=rho)
     cluster = place_labeled(
-        n_in, unit_ids=ids_in, batch_id=0, seed=seed, roles=("E",) * n_in, **common
+        n_in,
+        unit_ids=ids_in,
+        batch_id=0,
+        seed=seed,
+        roles=("E",) * n_in,
+        region="cortex",
+        **common,
     )
     sheet = place_labeled(
         n - n_in,
@@ -141,6 +146,7 @@ def planted_world(record, *, seed, inside=0):
         batch_id=1,
         seed=seed ^ zlib.crc32(b"g4d/sheet"),
         roles=("E",) * (n - n_in),
+        region="cortex",
         **common,
     )
     lw = witness_layer()
