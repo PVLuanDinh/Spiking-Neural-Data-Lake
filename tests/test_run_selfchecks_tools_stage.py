@@ -506,3 +506,94 @@ def test_cli_timing_flags_run_exactly_the_battery(monkeypatch):
     ):
         assert rs.main(["run_selfchecks.py", *bad]) == 2, bad
     assert calls == [], "a refused flag combination still ran checks"
+
+
+def test_cli_battery_carry_needs_a_store_and_splits_it_by_half(monkeypatch, tmp_path):
+    # 2026-12-17 (owner: "Do all those changes"): a SELECTED battery may carry self-check PASSes,
+    # only with --carry-store=<dir> so it never writes the cache's default path in the live home;
+    # the in-process and subprocess halves keep their own files (a PASS carries only in its form).
+    monkeypatch.setenv("NORD_HOME", rs._HOME)
+    calls = []
+    monkeypatch.setattr(
+        rs,
+        "run_all_in_process",
+        lambda emit=print, modules=None, store=None: (
+            calls.append(("in", store, list(modules))) or True
+        ),
+    )
+    monkeypatch.setattr(
+        rs,
+        "run_all",
+        lambda carry=False, modules=None, store=None: calls.append(("sub", carry, store)) or True,
+    )
+    for bad in (
+        ("--battery", "--carry"),
+        (f"--carry-store={tmp_path}",),
+        ("--battery", f"--carry-store={tmp_path}"),
+        ("--in-process", f"--carry-store={tmp_path}"),
+        ("--timing-only", "--carry", f"--carry-store={tmp_path}"),
+        ("--carry", f"--carry-store={tmp_path}"),
+    ):
+        assert rs.main(["run_selfchecks.py", *bad]) == 2, bad
+    assert calls == [], "a refused flag combination still ran checks"
+    store = tmp_path / "carry"
+    assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={store}"]) == 0
+    assert calls[0][:2] == ("in", str(store / "inproc.json"))
+    assert calls[1] == ("sub", True, str(store / "subproc.json"))
+    assert store.is_dir()
+    calls.clear()
+    argv = ["--battery", "--defer-timing", "--carry", f"--carry-store={store}"]
+    assert rs.main(["run_selfchecks.py", *argv]) == 0
+    assert "gates.amdahl_gate" not in calls[0][2]
+
+
+def test_battery_carry_cache_keys_without_the_runner_temp_home(monkeypatch, tmp_path):
+    # --battery points NORD_HOME at a fresh temp dir per run; keyed, it would flip every carry key
+    import snn_data_lake.gates.selfcheck_cache as sc
+
+    seen = {}
+    monkeypatch.setattr(sc, "SelfcheckCache", lambda **kw: seen.update(kw) or "cache")
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("NORD_GPU", "0")
+    assert rs._battery_carry_cache(str(tmp_path / "s.json")) == "cache"
+    assert seen["store_path"] == str(tmp_path / "s.json")
+    assert "NORD_HOME" not in seen["env"] and seen["env"]["NORD_GPU"] == "0"
+
+
+class _FakeCache:
+    def __init__(self, carry):
+        self.carry, self.recorded = set(carry), []
+
+    def banner(self):
+        return "CARRY-FORWARD ON (fake)"
+
+    def consult(self, mod):
+        return {"when": "earlier", "secs": 1.0} if mod in self.carry else None
+
+    def why(self, mod):
+        return "closure"
+
+    def record(self, mod, when, secs=0.0):
+        self.recorded.append(mod)
+
+
+def test_in_process_carry_skips_carried_records_passes_never_fails(monkeypatch, tmp_path):
+    fake = _FakeCache(carry=["m.carried"])
+    monkeypatch.setattr(rs, "_battery_carry_cache", lambda store: fake)
+    ran = []
+
+    def one(mod, home=None):
+        ran.append(mod)
+        return mod != "m.red", ""
+
+    monkeypatch.setattr(rs, "run_one_in_process", one)
+    lines = []
+    ok = rs.run_all_in_process(
+        emit=lines.append, modules=["m.carried", "m.green", "m.red"], store=str(tmp_path / "s")
+    )
+    assert not ok
+    assert ran == ["m.green", "m.red"], "a carried check ran, or a live one was skipped"
+    assert fake.recorded == ["m.green"], "a FAIL was recorded, or a PASS was not"
+    assert any(line.startswith("CARRY m.carried") for line in lines), lines
+    assert any("1 CARRIED" in line for line in lines), lines
+    assert any("CARRY-RUN FAIL PROTOCOL" in line for line in lines), lines
