@@ -428,3 +428,57 @@ def test_battery_line_records_carried_selfchecks_and_refuses_a_carrying_full_bat
     assert "selfchecks_carried" not in pm.battery_line("selected", "k", None)
     with pytest.raises(ValueError, match="full battery runs every self-check"):
         pm.battery_line("full", "k", None, carried=1)
+
+
+def test_a_delta_battery_names_its_chain_and_a_fourth_delta_is_refused():
+    """Delta battery (owner 2026-12-17): the record names the selected battery it re-runs and each
+    earlier delta on it; delta 4 on one selected battery is refused; no chain, no delta."""
+    ok = {"chain_shas": ["f00"], "junit": ["j"]}
+    sel = pm.battery_line("selected", "k", {"battery": {"selected_since_full": 2}})
+    one = pm.battery_line("delta", "k", {"battery": sel}, ["r3,abc,f00"], ok)
+    assert one["chain"] == [{"label": "r3", "head": "abc", "sha": "f00"}]
+    assert one["selected_since_full"] == 4 and one["verified"] == ok
+    links = ["r3,abc,f00", "d1,abd,f01", "d2,abe,f02"]
+    ok3 = {**ok, "chain_shas": ["f00", "f01", "f02"]}
+    assert len(pm.battery_line("delta", "k", None, links, ok3)["chain"]) == 3
+    with pytest.raises(ValueError, match="differ from --delta-from"):
+        pm.battery_line("delta", "k", None, links, ok)
+    with pytest.raises(ValueError, match="delta 4"):
+        pm.battery_line("delta", "k", None, [*links, "d3,abf,f03"], ok3)
+    with pytest.raises(ValueError, match="needs it"):
+        pm.battery_line("delta", "k", None, None, ok)
+    with pytest.raises(ValueError, match="goes with a delta"):
+        pm.battery_line("selected", "k", None, ["r3,abc,f00"])
+    with pytest.raises(ValueError, match="label,head,sha"):
+        pm.battery_line("delta", "k", None, ["r3,abc"], ok)
+
+
+def test_a_delta_battery_certifies_only_after_a_passing_verify(tmp_path):
+    """Reviewer B: certify --battery delta refuses with no verify pass, a failing one, or a report
+    changed after it."""
+    with pytest.raises(ValueError, match="only after"):
+        pm.battery_line("delta", "k", None, ["r3,abc,f00"], None)
+    with pytest.raises(ValueError, match="no readable"):
+        pm.delta_verified(tmp_path / "verified.json")
+    red, junit = tmp_path / "red.txt", tmp_path / "j.xml"
+    red.write_text("tests/test_a.py::test_a\n")
+    junit.write_text("<testsuites/>")
+
+    def sha(p):
+        import hashlib
+
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    v = {"passed": True, "chain_shas": [sha(red)], "junit": {str(junit): sha(junit)}}
+    (tmp_path / "verified.json").write_text(pm.json.dumps(v))
+    assert pm.delta_verified(tmp_path / "verified.json")["chain_shas"] == [sha(red)]
+    (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "chain_shas": []}))
+    with pytest.raises(ValueError, match="no chain result"):
+        pm.delta_verified(tmp_path / "verified.json")
+    (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "passed": False}))
+    with pytest.raises(ValueError, match="did not pass"):
+        pm.delta_verified(tmp_path / "verified.json")
+    (tmp_path / "verified.json").write_text(pm.json.dumps(v))
+    junit.write_text("<testsuites><testsuite/></testsuites>")
+    with pytest.raises(ValueError, match="changed since"):
+        pm.delta_verified(tmp_path / "verified.json")

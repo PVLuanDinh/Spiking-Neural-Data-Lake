@@ -506,6 +506,7 @@ CORE = [
     "gates.eprop_transport_gate",  # e-prop invariant: assert no governed module transposes a weight into a weight update
     "gates.doc_budget_gate",  # word ceilings on the standing docs: a document may not grow unnoticed
     "gates.smoke_check",  # pre-battery smoke: picker order, safety set present, no repeats
+    "gates.delta_battery",  # delta battery: allowlist / 4th-delta / runtime-key refusals and the 1216b lister selection red
     "gates.docs_only_battery",  # docs-only battery: R1/R2 refusals, reader selection, the audit hook's +/- and spawn-injection controls
     "gates.gradient_claim_gate",  # e-prop SCOPE: assert every governed learning rule is classified as owing a cosine or not
     "gates.policy_manifest",
@@ -1373,6 +1374,7 @@ def main(argv=None):
             # the in-process loop changes cwd per check; one sub-directory per runtime key
             store = os.path.join(os.path.abspath(store), _carry_env_key())
             os.makedirs(store, exist_ok=True)
+            CARRIED.clear()  # a second main() in one process counts only its own carries (B)
             ok_in = run_all_in_process(modules=in_proc, store=os.path.join(store, "inproc.json"))
             ok_rest = run_all(carry=True, modules=rest, store=os.path.join(store, "subproc.json"))
             # the closing record's count: policy_manifest --certify --selfchecks-carried N

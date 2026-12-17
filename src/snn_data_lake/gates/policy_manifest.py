@@ -25,6 +25,7 @@ PASS that can never fail.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -633,23 +634,62 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
+MAX_DELTAS = (
+    3  # delta batteries on one selected battery (reviewers A+B, 2026-12-17); a 4th is refused
+)
+
+
+def delta_verified(path: str | Path) -> dict:
+    """A delta battery certifies only after `delta_battery --verify` passed (reviewer B, 2026-12-17):
+    verified.json must say passed, name the chain's result-file shas, and every junit report must
+    still hash as verified. The shas are matched to --delta-from in battery_line."""
+    path = Path(path)
+    try:
+        v = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"no readable delta verification at {path} ({e})") from None
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else ""
+
+    if v.get("passed") is not True:
+        raise ValueError(
+            "delta_battery --verify did not pass: a chain RED was not re-measured green"
+        )
+    if not v.get("chain_shas") or not v.get("junit"):
+        raise ValueError("delta verification names no chain result or no junit report")
+    if any(sha(Path(j)) != h for j, h in v["junit"].items()):
+        raise ValueError("a junit report changed since delta_battery --verify")
+    return {"chain_shas": v["chain_shas"], "junit": sorted(v["junit"].values())}
+
+
 def battery_line(
-    mode: str | None, key: str | None, prev: dict | None, carried: int | None = None
+    mode: str | None,
+    key: str | None,
+    prev: dict | None,
+    delta_from: list[str] | None = None,
+    verified: dict | None = None,
+    carried: int | None = None,
 ) -> dict | None:
     """What closed the landing (reviewers A+B, 2026-12-13, owner rule "a selected battery closes a
     landing; only the owner orders a full one"): the battery mode, the selection-data key, and how many
     selected landings ran since the last full battery, counted on from the previous record. None when
     no mode is given (records before this line); a count the previous record cannot carry is None.
+    A delta battery (owner 2026-12-17) also names its chain: the selected battery it re-runs, then each
+    earlier delta on it, as `label,head,sha` from `delta_battery --check` (sha: the result file's
+    sha256, recorded here and never re-checked). `selected_since_full` counts selected and delta.
     `carried` (owner 2026-12-17, reviewer B): self-check PASSes the battery carried instead of running;
     recorded when given, and a FULL battery that carried any is refused."""
     if mode is None:
         return None
-    if mode not in {"full", "selected"}:
-        raise ValueError(f"battery mode must be full or selected, got {mode!r}")
-    if mode == "selected" and not key:
-        raise ValueError("a selected battery must name its selection-data key")
+    if mode not in {"full", "selected", "delta"}:
+        raise ValueError(f"battery mode must be full, selected or delta, got {mode!r}")
+    if mode != "full" and not key:
+        raise ValueError(f"a {mode} battery must name its selection-data key")
+    if (mode == "delta") != bool(delta_from):
+        raise ValueError("--delta-from goes with a delta battery, and a delta battery needs it")
     n = 0
-    if mode == "selected":
+    if mode != "full":
         before = (prev or {}).get("battery") or {}
         last = before.get("selected_since_full")
         n = None if last is None else int(last) + 1
@@ -658,6 +698,25 @@ def battery_line(
         if mode == "full" and int(carried) > 0:
             raise ValueError(f"a full battery runs every self-check; it carried {carried}")
         line["selfchecks_carried"] = int(carried)
+    if mode == "delta":
+        chain = []
+        for link in delta_from:
+            parts = link.split(",")
+            if len(parts) != 3 or not all(parts):
+                raise ValueError(f"--delta-from must be label,head,sha, got {link!r}")
+            chain.append(dict(zip(("label", "head", "sha"), parts, strict=True)))
+        if len(chain) > MAX_DELTAS:
+            raise ValueError(
+                f"this would be delta {len(chain)} on one selected battery (max {MAX_DELTAS})"
+            )
+        if verified is None:
+            raise ValueError(
+                "a delta battery certifies only after a passing delta_battery --verify"
+            )
+        if verified.get("chain_shas") != [c["sha"] for c in chain]:
+            raise ValueError("the verified chain's result shas differ from --delta-from")
+        line["chain"] = chain
+        line["verified"] = verified
     return line
 
 
@@ -667,12 +726,17 @@ def certify(
     battery: str | None = None,
     selection_key: str | None = None,
     selfchecks_carried: int | None = None,
+    delta_from: list[str] | None = None,
+    delta_verified_path: str | None = None,
 ) -> int:
     try:
         prev = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    line = battery_line(battery, selection_key, prev, selfchecks_carried)
+    verified = delta_verified(delta_verified_path) if delta_verified_path else None
+    line = battery_line(
+        battery, selection_key, prev, delta_from, verified, carried=selfchecks_carried
+    )
     drift = census(policies)
     results, commands_run = run_audit(policies)
     if full:
@@ -894,9 +958,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--certify", action="store_true")
     ap.add_argument("--full", action="store_true")
-    ap.add_argument("--battery", choices=("full", "selected"))
+    ap.add_argument("--battery", choices=("full", "selected", "delta"))
     ap.add_argument("--selection-key", dest="selection_key")
     ap.add_argument("--selfchecks-carried", dest="selfchecks_carried", type=int)
+    ap.add_argument("--delta-from", dest="delta_from", action="append")
+    ap.add_argument("--delta-verified", dest="delta_verified")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
@@ -938,6 +1004,8 @@ def main(argv: list[str] | None = None) -> int:
                 battery=args.battery,
                 selection_key=args.selection_key,
                 selfchecks_carried=args.selfchecks_carried,
+                delta_from=args.delta_from,
+                delta_verified_path=args.delta_verified,
             )
         drift = census(policies)
         results, _ = run_audit(policies)

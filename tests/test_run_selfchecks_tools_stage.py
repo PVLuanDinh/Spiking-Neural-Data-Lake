@@ -538,7 +538,9 @@ def test_cli_battery_carry_needs_a_store_and_splits_it_by_half(monkeypatch, tmp_
     assert calls == [], "a refused flag combination still ran checks"
     monkeypatch.setattr(rs, "_carry_env_key", lambda: "envk")
     store = tmp_path / "carry"
+    monkeypatch.setattr(rs, "CARRIED", ["left.from.an.earlier.main"])
     assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={store}"]) == 0
+    assert rs.CARRIED == [], "a second main() in one process kept the first run's carried count"
     assert calls[0][:2] == ("in", str(store / "envk" / "inproc.json"))
     assert calls[1] == ("sub", True, str(store / "envk" / "subproc.json"))
     assert (store / "envk").is_dir()
@@ -638,3 +640,14 @@ def test_live_home_check_uses_the_os_profile_spelling_too(monkeypatch, tmp_path)
     real = os.path.join(h.os_profile_dir(), ".snn_data_lake", "carry")
     assert rs._under_live_home(real)
     assert not rs._under_live_home(str(tmp_path / "elsewhere"))
+
+
+def test_an_unannotated_module_list_still_counts_as_a_roster():
+    # reviewer A, 2026-12-17: CARRIED left the roster census by being annotated; a plain `X = []`
+    # (or a str list) at module level must still count, so a new runner roster cannot slip past
+    # the pinned tuple, while the annotated run-state list stays out.
+    from snn_data_lake.gates.selfcheck_cache import split_rosters
+
+    src = 'X = []\nCORE = ["a.b"]\nCARRIED: list[str] = []\n'
+    assert split_rosters(src)[2] == ("X", "CORE")
+    assert "CARRIED" not in split_rosters(open(rs.__file__, encoding="utf-8").read())[2]

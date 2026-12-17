@@ -1338,6 +1338,13 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
   build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
   `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
+  test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
+  tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a
+  test file (not `conftest.py`, `fixtures/`, `instruments/`), Markdown or `specs/**/evidence/*.json`, and the runtime key
+  matches, `gates/delta_battery.py` replaces that battery's pytest with the chain's RED ids and the tests the change can
+  reach; every other stage runs in full. At most three deltas per selected battery. Its map is STATIC, which the owner
+  passed over for the docs-only battery on 2026-10-02: `specs/022-unified-brain-arc/evidence/delta-battery.md`.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is
