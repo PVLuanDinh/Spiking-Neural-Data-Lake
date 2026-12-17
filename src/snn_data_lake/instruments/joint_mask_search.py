@@ -14,8 +14,9 @@ THE CONTRACT. A mask problem exposes `n` mask elements and four reads:
                          allowed ONCE per arm and ONLY after the winner is frozen (C26 refuses earlier).
   work_per_tick(mask) -> per-tick compute of the masked network (net savings, 2.4)
 The arms never see more than this, so a planted fixture and G3's grown populations run through the same
-code. This module builds NO brain and touches no lake; the deciding run supplies a problem built from
-G3's solved `ProblemRecord` (waits: 2.10).
+code. This module builds NO brain; its fixtures touch no lake -- the deciding carrier (SolvedMaskProblem, landed with
+this module's E2c/E2d extension) touches the one lake only THROUGH the adapter's durable final-read consumption row
+(piece 4, D-545), never here itself. The deciding run supplies a problem built from G3's solved `ProblemRecord` (waits: 2.10).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.joint_mask_search   (self-check)
 """
@@ -27,7 +28,7 @@ import random
 from dataclasses import dataclass, field
 
 from snn_data_lake.growth.candidate_lifecycle import select_unearned
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.instruments.sleep_pruner_census import N_SEEDS
 
 # distinct-from: faculties/theory_of_mind.py::believed_location -- a spiking WTA readout of a belief.
@@ -172,7 +173,205 @@ class Meter:
         if self.judged:
             raise SelectionLeak("judge() read twice: the untouched sets are read once")
         self.judged += 1
+        # The deciding carrier strictly routes THIS meter (with the winner its search
+        # froze) through; it must never mint its own or accept another mask (E2c r2).
+        if isinstance(self.p, SolvedMaskProblem):
+            return self.p.judge(tuple(mask), meter=self)
         return self.p.judge(tuple(mask))
+
+
+# ================================================================================================
+# SolvedMaskProblem -- the deciding run's problem over G3's REAL admitted population (T114)
+# ================================================================================================
+class SolvedMaskProblem:
+    """The G6 mask problem built from a solved record over a canonical adapter's real segment."""
+
+    def __init__(self, adapter, record):
+        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+        if not isinstance(adapter, CanonicalGrowthAdapter) or not hasattr(
+            adapter, "_engine_binding"
+        ):
+            raise ValueError("the mask carrier needs a bound canonical adapter")
+        if getattr(record, "problem_id", None) != adapter.problem.id:
+            raise ValueError("the record must name the adapter's own problem")
+        # The record is PROVENANCE (which problem/population the search ranges over); every
+        # feasibility call re-derives the solved predicate itself, never trusting the record.
+        self.adapter, self.record = adapter, record
+        self._events, self._judged, self._retention_before = 0, False, None
+
+    @property
+    def n(self):
+        """The mask elements are the grown units (T114): one element per admitted unit."""
+        return len(self.adapter.segment)
+
+    def _engine(self):
+        """The adapter's own validated binding and actor (the A14 read path's private guard)."""
+        return self.adapter._require_engine()
+
+    def _bits(self, mask):
+        """Validate a mask against the admitted segment and normalize it to bools."""
+        bits = [bool(b) for b in mask]
+        units = tuple(self.adapter.segment)
+        if len(bits) != len(units):
+            raise ValueError(f"mask of {len(bits)} values for {len(units)} grown units")
+        return bits, units
+
+    def _returns(self, actor, units):
+        """{unit_id: the unit's return rows} from the actor's port (target-keyed attachments)."""
+        rows = [] if actor.port is None else actor.port.rows
+        counts = {u.unit_id: 0 for u in units}
+        for row in rows:
+            counts[row["target"]] += 1
+        return counts
+
+    def _masked(self, actor, bits):
+        """Silence masked units in place: the active flag is grown_code's physical skip (C25)."""
+        actor.units = tuple(
+            u if b else u.silenced() for u, b in zip(actor.units, bits, strict=True)
+        )
+
+    def _closing(self, owner, fn):
+        """A restore failure closes the same R2 latch and propagates (the A14 discipline)."""
+
+        def run(*args):
+            try:
+                return fn(*args)
+            except BaseException as exc:
+                owner._r2_close("g6_carrier_snapshot_restore", exc)
+                raise
+
+        return run
+
+    def _effect(self, actor, op, turns, bits):
+        """One transient (unjournaled) teach/read effect under the mask; one call is one event."""
+        by_id = {u.unit_id: bit for u, bit in zip(actor.units, bits, strict=True)}
+        rows = [] if actor.port is None else actor.port.rows
+        self._events += 1
+        value = {
+            "op": op,
+            "problem_id": self.adapter.problem.id,
+            "turns": [[t.text, t.role, t.label] for t in turns],
+            "shifted_label": None,
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [bool(by_id[r["target"]]) for r in rows],
+            "return_neutered": False,
+        }
+        return actor._effect(value, event_id=f"g6.carrier:{self._events}")
+
+    def _old_tasks(self):
+        """Every OLD task whose A14 sets this search guards (the binding's own frozen keys)."""
+        binding, _ = self._engine()
+        return sorted(binding["retention"])
+
+    def _baseline(self, pid):
+        """The old task's factual correct count this carrier holds (4.7's open seam, read once)."""
+        if self._retention_before is None:
+            self._retention_before = {
+                pid: sum(a == l for a, l in self.adapter.read_retention(pid))
+                for pid in self._old_tasks()
+            }
+        return self._retention_before[pid]
+
+    def cost(self, mask):
+        """C: per active unit 1 + its w_in + out + its feed column + its return rows."""
+        bits, units = self._bits(mask)
+        _, actor = self._engine()
+        returns = self._returns(actor, units)
+        return sum(
+            1 + len(u.w_in) + len(u.out) + len(actor.feed) + returns[u.unit_id]
+            for u, bit in zip(units, bits, strict=True)
+            if bit
+        )
+
+    def evaluate(self, mask):
+        """One evaluation (A13): a masked refit, then the validation and retention verdicts."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        bits, _ = self._bits(mask)
+        binding, actor = self._engine()
+        owner = binding["owner"]
+        with owner._r2_lock:
+            binding, actor = self._engine()
+            state = self._closing(owner, actor.snapshot)()
+            try:
+                self._masked(actor, bits)
+                for epoch in binding["schedule"]:
+                    for episode in epoch:
+                        self._effect(actor, "teach", episode, bits)
+                reads = tp.read_split(
+                    self.adapter.problem,
+                    self.adapter.seed,
+                    "validation",
+                    lambda turns: self._effect(actor, "read", turns, bits),
+                )
+                solved = tp.solved(self.adapter.problem, self.adapter.seed, "validation", reads)
+                kept = all(
+                    self.adapter.retention_feasible(pid, before=self._baseline(pid))
+                    for pid in self._old_tasks()
+                )
+                return bool(solved and kept), sum(answer == label for answer, label in reads)
+            finally:
+                self._closing(owner, actor.rollback)(state)
+
+    def judge(self, mask, *, meter):
+        """The winner's ONE judgment, routed through the search's own frozen Meter."""
+        from snn_data_lake.growth.growth_loop import retention_ok
+        from snn_data_lake.readout import taught_problems as tp
+
+        # `meter` is the meter the search froze (run_instance freezes each arm's winner
+        # into its own Meter before judging); the asked mask must BE that meter's frozen
+        # winner and the meter's problem this problem. Piece 4 keys the durable
+        # consumption record on the same frozen winner (meter.winner).
+        if self._judged:
+            raise SelectionLeak("judge read twice: the untouched sets are read once")
+        if type(meter) is not Meter or not meter.frozen:
+            raise SelectionLeak("judge needs its search's meter, frozen to the winner")
+        if meter.p is not self:
+            raise ValueError("judge's meter was frozen for a different problem")
+        if tuple(mask) != tuple(meter.winner):
+            raise SelectionLeak("judge was asked about a mask that is not the frozen winner")
+        self._judged = True  # a partial judgment cannot become a fresh read (A14)
+        bits, _ = self._bits(mask)
+        binding, actor = self._engine()
+        owner = binding["owner"]
+        with owner._r2_lock:
+            binding, actor = self._engine()
+            state = self._closing(owner, actor.snapshot)()
+            try:
+                self._masked(actor, bits)
+                reads = tp.read_split(
+                    self.adapter.problem,
+                    self.adapter.seed,
+                    "future",
+                    lambda turns: self._effect(actor, "read", turns, bits),
+                )
+                future_ok = tp.solved(self.adapter.problem, self.adapter.seed, "future", reads)
+            finally:
+                self._closing(owner, actor.rollback)(state)
+        old_ok = True
+        for pid in self._old_tasks():
+            # Piece 4 (built, D-545, dated amendment 2026-11-17 to G3 A2): the adapter's
+            # metered read writes its durable retention_final row FIRST and then reads; the
+            # record keys on THE winner the search froze (meter.winner), never a mask this
+            # carrier minted for itself.
+            pairs = self.adapter.read_retention(pid, meter=meter)
+            after = sum(answer == label for answer, label in pairs)
+            old_ok = old_ok and retention_ok(self._baseline(pid), after, 0)
+        return future_ok, bool(old_ok)
+
+    def work_per_tick(self, mask):
+        """Per stimulus: each active unit's first-crossing search plus its out/return rows."""
+        bits, units = self._bits(mask)
+        _, actor = self._engine()
+        returns = self._returns(actor, units)
+        return float(
+            sum(
+                u.window * len(u.w_in) + len(u.out) + returns[u.unit_id]
+                for u, bit in zip(units, bits, strict=True)
+                if bit
+            )
+        )
 
 
 # ================================================================================================

@@ -40,7 +40,7 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../src/snn_data_lake
 
@@ -97,6 +97,14 @@ NOT_PRUNERS_AT = {
         "consolidate",
     ): "SkillRegistry.register -> `self.lake.consolidate(sig_exemplars, payloads=...)`, the lake a "
     "substrate/proximity_replay.LakeMemory (sleep/nightly_skills.py:536) -- an insert, never a removal",
+}
+# Vocabulary hits whose receiver no rule types but which ARE a registered pruner, classified by
+# (module, method) after reading the site (the NOT_PRUNERS_AT twin; never a wider match).
+PRUNERS_AT = {
+    # full-history answer ladder (167ca4a11): `cand = self._candidate(model)` is a shallow
+    # copy.copy of the fitted NGSNN, so `cand.prune_unearned(...)` is NGSNN.prune_unearned -- P-EY
+    # run on one ladder rung's trial copy (the class-level P-EY wrappers count it too)
+    ("growth.neurogenesis_engine", "prune_unearned"): "P-EY",
 }
 EXPECTED = ("P-SR", "P-DP", "P-EY", "P-LL", "P-LAKE")  # section 1 item 1's table
 AB_SCOPE = (
@@ -404,6 +412,10 @@ def census_static(runtime_types=None, sources=None, max_depth=6):
                     )
                     if (mod, m) in NOT_PRUNERS_AT:
                         sites.append(site.__class__(**{**asdict(site), "pruner": "not-a-pruner"}))
+                    elif (mod, m) in PRUNERS_AT:
+                        sites.append(
+                            site.__class__(**{**asdict(site), "pruner": PRUNERS_AT[(mod, m)]})
+                        )
                     else:
                         unresolved_vocab.append(site)
                 continue

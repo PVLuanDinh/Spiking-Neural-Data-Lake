@@ -407,7 +407,7 @@ the tool that produced the wrong answer was a shell grep whose output was being 
 - `faculties/cpg_oscillator.py` -- Matsuoka CPG; the only rhythm generator with a path into the
   action-preference vector.
 - `reservoir/criticality_regulator.py` -- the only closed-loop branching-ratio regulator (reuses
-  `instruments/neuronal_avalanches` for the measurement).
+  `BranchingNetwork`, merged in from instruments/neuronal_avalanches by GAP7 commit 10, for the measurement).
 - `faculties/homeostatic_drives.py` + `faculties/interoceptive_arousal.py` -- the two homeostasis
   signals with proven or measured paths into selection.
 - `plasticity/plasticity_rule_stack.py` (over `homeostatic_plasticity_stack.py`) -- composes seven

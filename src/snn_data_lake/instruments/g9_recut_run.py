@@ -138,7 +138,7 @@ def eret_split(problem, seed):
 def eret_read(brain, problem_id, seed):
     """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
     journals a durable `posed_problem` read event in the scratch home; it moves no weight."""
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     problem = tp.PROBLEMS[problem_id]
     actor = brain._g9_actors[problem_id]

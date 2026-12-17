@@ -230,6 +230,8 @@ PROVENANCE = {
         "0.26 at K = 8), about half of those reports contradicting the classifiers -- never the within-window "
         "rate the pin measured"
     ),
+    # The string below is recorded state (the T0 baseline pins it byte for byte): the module path in
+    # it names the measure's ORIGIN; `_t081_top_margin` now lives in engine/report_channel (GAP7 c3).
     "report_order_margin": (
         "MEASURED (T081, 2026-09-16, evidence/t081-report-order.md 2.6 and section 3, pin "
         "tools/t081_report_order.json, head f5cf8b8): the LIVE charge margin of the arm's global "
