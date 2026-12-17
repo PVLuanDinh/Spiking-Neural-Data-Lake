@@ -99,7 +99,7 @@ class ReadCapture:
         self.unit, self.active, self.splits, self.state_checks = unit, None, [], 0
 
     def __enter__(self):
-        from snn_data_lake.instruments import taught_problems as tp
+        from snn_data_lake.readout import taught_problems as tp
 
         cls, cap = type(self.unit), self
         encode, route, split = cls.encode, cls.route_text, tp.read_split
@@ -244,7 +244,7 @@ def stage_dbs(entry, ids, b):
 def make_reader(seed, subset):
     """The A_ii incumbent with the stack restricted to `subset` of MECHS; 'full' keeps the incumbent's own stack."""
     from snn_data_lake.instruments import taught_campaign as tc
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
 
     reader = tc.make_reader("incumbent", tp.PROBLEMS["aii"], seed)
     if subset == "bare":  # no stack at all: read beside the empty subset, descriptively (Fold 12)
@@ -268,7 +268,7 @@ def make_reader(seed, subset):
 def run(seed, subset="full", epochs=400, plant=None):
     """Teach A_ii for `epochs` with the capture on; return per-deposit records and the last-50 summary."""
     from snn_data_lake.instruments import taught_campaign as tc
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate.home import throwaway_home
 
     with throwaway_home():
