@@ -29,19 +29,28 @@ cannot move under the allowlist, so the walk does not reuse `dormancy_gate.impor
 - The first result is not a `mode selected` battery, or a later link is not `mode delta`, or a head in the chain does
   not descend from the one before it.
 - This would be delta 4 on one selected battery (also refused by `policy_manifest --certify --delta-from`).
-- The base result has no `envkey` line, or the runtime key differs (interpreter build, installed packages, native
-  extension bytes: `delta_battery --env-key`).
+- The base result has no `envkey` line, or the runtime key differs (interpreter build, `sys.platform`,
+  `platform.machine()`, `Py_GIL_DISABLED`, installed packages, native extension bytes: `delta_battery --env-key`). An `envkey` line is never
+  added to an old result file by hand. Not the boot run-env key (`engine.brain.run_env`): that one imports the
+  engine and names thread variables, not packages.
+- Nothing changed since the previous link's head (reviewer B: no re-rolls of the same code to fish a flaky RED green).
+- A chain RED id whose file or test the fix deleted or renamed (reviewer B: a RED must pass, not disappear; its
+  removal needs both reviewers named in the record, outside this tool).
+- The import walk reaches any `conftest.py` (its collection hooks are out of reach).
 - The diff from the base head is empty, or any path in it is off the allowlist: `tests/**/*.py` except `conftest.py`,
   `fixtures/` and `instruments/`; `*.md`; `specs/**/evidence/*.json`.
 
 ## Selection (`--select`)
-The chain's RED pytest ids (a RED id in a selected file runs as the file); changed and added test files; every
-`tests/` file that imports a changed, added or deleted `tests/` module, to a fixpoint (any import spelling,
+The chain's RED pytest ids, `FAILED` and `ERROR` lines both (a RED id in a selected file runs as the file); changed and added test files; every
+`tests/` file that imports a changed, added or deleted `tests/` module, or a `tests/` helper that names a changed data file's basename, to a fixpoint (any import spelling,
 function-local, `import x as y`, relative, or a string constant naming the file or its dotted name, which covers
-importlib by path; only `test_*` files run); every test file that lists the tests tree (`__file__` or the string
-`tests` together with glob/rglob/iterdir/listdir/scandir/walk), whenever a `.py` under `tests/` changed; every test file
+importlib by path; only `test_*` files run); every test file that lists a tree (glob/rglob/iterdir/listdir/scandir/walk together with `__file__`,
+`ROOT` or a string under `tests/`, `docs/` or `specs/`), on any change (reviewer A: a new evidence JSON must reach a
+test that globs its directory; the count is printed); every test file
 whose source names a changed data file's basename; the always-run set. Ruff, `run_selfchecks.py`, every gate and
-`policy_manifest --assert`/`--certify` run in full.
+`policy_manifest --assert`/`--certify` run in full. Every
+pytest stage (the parallel stage, `-m pool` and `-m timing`) takes `selected.txt` with its own marker; no pytest stage
+runs unselected.
 
 The 1216b red: battery landing-batch-r3-1216b went red only in `test_pool_marker_census.py` after a pool-marked test
 left `test_real_percept_stream.py`. Modifying or deleting that module selects the census on the real tree.
@@ -50,16 +59,26 @@ left `test_real_percept_stream.py`. Modifying or deleting that module selects th
 1. Every selected battery writes `envkey <delta_battery --env-key>` into its result file. A battery run before this
    line exists cannot be a delta base.
 2. A delta run: `python -m snn_data_lake.gates.delta_battery --select R.result.txt [D1.result.txt ...]
-   --always-run <always_run.txt> --out <dir>`. It prints the `--delta-from` arguments.
-3. Run the selected battery's stages with pytest given `<dir>/selected.txt` instead of the testmon selection; certify
-   with `policy_manifest --certify --battery delta --selection-key <R's key> --delta-from ...` (one per chain link).
-4. The result file says `mode delta`. Every file in `<dir>/carried.txt` goes to the miss log as deselected.
+   --always-run <always_run.txt> --out <dir>`. It prints the `--delta-from` arguments; each `sha` is the full sha256
+   of that result file's bytes as written. `policy_manifest` records the chain and never re-checks the sha.
+3. Run the selected battery's stages with every pytest stage given `<dir>/selected.txt` instead of the testmon
+   selection and writing `--junitxml`; certify with `policy_manifest --certify --battery delta --selection-key <R's
+   key> --delta-from ...` (one per chain link).
+4. `delta_battery --verify <dir> <junit.xml ...>`: every chain RED id must be collected and PASS; a fail, error, skip,
+   xfail or missing id makes the delta RED.
+5. The result file says `mode delta`. Every file in `<dir>/carried.txt` goes to the miss log as deselected, with the
+   base battery's verdict and its result sha; a file marked `partial` ran only its RED ids.
+6. The record's `selected_since_full` counts selected AND delta batteries since the last full one; `chain` tells them
+   apart.
 
 ## Named blind spots
 - A test that reads a data file through a computed path that never spells the file's basename.
 - Coupling through module state between test files that do not import each other (order under xdist).
 - A test that names another test by a node id string built at runtime.
 - A non-Python child reading a changed test file.
+- `conftest.py` collection hooks (e.g. `pytest_collection_modifyitems`) see test files added or removed; the delta
+  does not re-run what they influence.
+- The run-time check that every RED id passed relies on the junit reports the runner writes.
 
 ## Counts
 None yet. The first delta waits for A+B sign-off, its own selected battery on the owner's machine, and a base battery

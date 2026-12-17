@@ -73,7 +73,7 @@ def test_the_chain_refusals():
 def test_the_result_file_is_parsed_with_its_red_ids():
     text = (
         "\ufefflabel landing-batch-r3-1216b\nmode selected\nhead 3f7d\nverdict RED\nenvkey abc\n"
-        "failing ids:\nFAILED for: nmnist\n"
+        "failing ids:\nFAILED for: nmnist\nERROR tests/test_setup.py::test_s - fixture boom\n"
         "FAILED tests/test_pool_marker_census.py::test_a - AssertionError: 4 == 5\n"
         "NEXT: not green; nothing committed\n"
     )
@@ -84,21 +84,22 @@ def test_the_result_file_is_parsed_with_its_red_ids():
         "3f7d",
         "abc",
     )
-    assert r["red"] == ["tests/test_pool_marker_census.py::test_a"]
+    assert r["red"] == ["tests/test_setup.py::test_s", "tests/test_pool_marker_census.py::test_a"]
 
 
 def _tree(tmp_path):
     t = tmp_path / "tests"
-    (t / "pin").mkdir(parents=True)
+    (t / "pin").mkdir(parents=True, exist_ok=True)
     files = {
         "_helper.py": "X = 1\n",
         "_mid.py": "import tests._helper as h\n",
         "test_local.py": "def test_a():\n    from tests._helper import X\n",
-        "test_alias.py": "import _mid as m\n",
+        "test_alias.py": "import _mid as m\n\n\ndef test_z():\n    pass\n",
         "test_byname.py": "import importlib.util as u\nS = u.spec_from_file_location(\n"
         "    'h', '_helper.py')\n",
         "test_lister.py": "import os\nL = os.listdir('tests')\n",
         "test_doc.py": "P = 'docs/NOTES.md'\n",
+        "test_evidence.py": "import glob\nE = glob.glob('specs/*/evidence/*.json')\n",
         "test_always.py": "",
         "test_other.py": "def test_o():\n    pass\n",
         "pin/test_pin.py": "",
@@ -109,7 +110,7 @@ def _tree(tmp_path):
 
 
 def test_a_helper_change_selects_every_importer_transitively(tmp_path):
-    run, carried = db.select(_tree(tmp_path), [("M", "tests/_helper.py")], [], [])
+    run, carried, _ = db.select(_tree(tmp_path), [("M", "tests/_helper.py")], [], [])
     for f in ("test_local", "test_alias", "test_byname", "test_lister"):
         assert f"tests/{f}.py" in run
     assert "tests/test_other.py" in carried and "tests/test_doc.py" in carried
@@ -118,15 +119,22 @@ def test_a_helper_change_selects_every_importer_transitively(tmp_path):
 def test_changed_added_red_data_and_always_run_are_selected(tmp_path):
     root = _tree(tmp_path)
     changes = [("M", "tests/pin/test_pin.py"), ("A", "tests/test_other.py"), ("M", "docs/NOTES.md")]
-    run, _ = db.select(root, changes, ["tests/test_alias.py::test_z"], ["tests/test_always.py"])
+    run, _, _ = db.select(root, changes, ["tests/test_alias.py::test_z"], ["tests/test_always.py"])
     for f in ("pin/test_pin", "test_other", "test_doc", "test_always", "test_lister"):
         assert f"tests/{f}.py" in run
     assert "tests/test_alias.py::test_z" in run
     assert "tests/test_local.py" not in run
 
 
+def test_a_new_evidence_json_selects_a_test_that_globs_that_directory(tmp_path):
+    """Reviewer A: a data-only change still reaches a test that LISTS the directory it lands in."""
+    run, _, _ = db.select(_tree(tmp_path), [("A", "specs/022-x/evidence/new.json")], [], [])
+    assert "tests/test_evidence.py" in run and "tests/test_lister.py" in run
+    assert "tests/test_other.py" not in run
+
+
 def test_a_red_id_in_a_selected_file_runs_as_the_file(tmp_path):
-    run, _ = db.select(
+    run, _, _ = db.select(
         _tree(tmp_path), [("M", "tests/test_other.py")], ["tests/test_other.py::test_o"], []
     )
     assert "tests/test_other.py" in run and "tests/test_other.py::test_o" not in run
@@ -137,7 +145,7 @@ def test_1216b_dropping_a_pool_marked_test_selects_the_pool_marker_census(status
     """battery 1216b: a pool-marked test left test_real_percept_stream.py and only the census, which
     lists tests/ and counts the module's pool tests, saw it. Modifying or deleting that module must
     select the census on the real tree."""
-    run, _ = db.select(ROOT, [(status, "tests/test_real_percept_stream.py")], [], [])
+    run, _, _ = db.select(ROOT, [(status, "tests/test_real_percept_stream.py")], [], [])
     assert "tests/test_pool_marker_census.py" in run
 
 
@@ -177,3 +185,74 @@ def test_check_refuses_a_src_change_on_a_real_git_chain(tmp_path):
     (tmp_path / "tests" / "test_a.py").write_text("dirty\n")
     with pytest.raises(db.Refused, match="dirty"):
         db.check([res], tmp_path)
+    git("checkout", "-q", "tests/test_a.py")
+    git("reset", "-q", "--hard", "HEAD~1")
+    d1 = tmp_path.parent / f"{tmp_path.name}.d1.txt"
+    head = git("rev-parse", "HEAD").strip()
+    d1.write_text(f"label d1\nmode delta\nhead {head}\nverdict RED\n")
+    with pytest.raises(db.Refused, match="re-roll"):  # reviewer B HIGH 1: no flaky re-rolls
+        db.check([res, d1], tmp_path)
+
+
+def test_a_red_id_the_fix_removed_refuses_the_delta(tmp_path):
+    """Reviewer B HIGH 2: a RED must pass, not disappear."""
+    with pytest.raises(db.Refused, match="gone from the head"):
+        db.select(
+            _tree(tmp_path), [("M", "tests/test_other.py")], ["tests/test_other.py::test_x"], []
+        )
+    with pytest.raises(db.Refused, match="gone from the head"):
+        db.select(
+            _tree(tmp_path), [("D", "tests/test_gone.py")], ["tests/test_gone.py::test_g"], []
+        )
+    run, _, _ = db.select(
+        _tree(tmp_path), [("M", "docs/NOTES.md")], ["tests/test_other.py::test_o[1]"], []
+    )
+    assert "tests/test_other.py::test_o[1]" in run
+
+
+def test_a_red_id_running_alone_marks_its_file_partial(tmp_path):
+    red = ["tests/test_other.py::test_o"]
+    _, carried, _ = db.select(_tree(tmp_path), [("M", "docs/NOTES.md")], red, [])
+    assert "tests/test_other.py partial" in carried
+
+
+def test_a_change_reaching_a_conftest_refuses_the_delta(tmp_path):
+    """Reviewer B MEDIUM (a): a conftest importing a changed helper has unreachable hooks."""
+    root = _tree(tmp_path)
+    (root / "tests" / "conftest.py").write_text("pytest_plugins = ['tests._helper']\n")
+    with pytest.raises(db.Refused, match="conftest"):
+        db.select(root, [("M", "tests/_helper.py")], [], [])
+
+
+def test_a_helper_naming_a_changed_data_file_seeds_the_walk(tmp_path):
+    """Reviewer B MEDIUM (b): a data file read through a helper reaches the helper's importers."""
+    root = _tree(tmp_path)
+    (root / "tests" / "_helper.py").write_text("P = 'specs/x/evidence/rows.json'\n")
+    run, _, _ = db.select(root, [("M", "specs/x/evidence/rows.json")], [], [])
+    assert "tests/test_local.py" in run and "tests/test_alias.py" in run
+
+
+def test_every_red_id_must_pass_in_the_junit_reports(tmp_path):
+    """Reviewer B HIGH 2: fail, error, skip, xfail or not collected all refuse the delta."""
+    j = tmp_path / "j.xml"
+    j.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="tests.test_a" name="test_ok"/>'
+        '<testcase classname="tests.test_a.TestK" name="test_p[1]"/>'
+        '<testcase classname="tests.test_a" name="test_f"><failure/></testcase>'
+        '<testcase classname="tests.test_a" name="test_s"><skipped/></testcase>'
+        "</testsuite></testsuites>"
+    )
+    red = [
+        "tests/test_a.py::test_ok",
+        "tests/test_a.py::TestK::test_p[1]",
+        "tests/test_a.py::test_f",
+        "tests/test_a.py::test_s",
+        "tests/test_a.py::test_missing",
+    ]
+    bad = db.verify_red(red, [j])
+    assert bad == [
+        "tests/test_a.py::test_f: did not pass",
+        "tests/test_a.py::test_s: did not pass",
+        "tests/test_a.py::test_missing: not collected",
+    ]

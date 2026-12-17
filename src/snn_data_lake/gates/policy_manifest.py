@@ -646,7 +646,8 @@ def battery_line(
     selected landings ran since the last full battery, counted on from the previous record. None when
     no mode is given (records before this line); a count the previous record cannot carry is None.
     A delta battery (owner 2026-12-17) also names its chain: the selected battery it re-runs, then each
-    earlier delta on it, as `label,head,sha` from `delta_battery --check`."""
+    earlier delta on it, as `label,head,sha` from `delta_battery --check` (sha: the result file's
+    sha256, recorded here and never re-checked). `selected_since_full` counts selected and delta."""
     if mode is None:
         return None
     if mode not in {"full", "selected", "delta"}:

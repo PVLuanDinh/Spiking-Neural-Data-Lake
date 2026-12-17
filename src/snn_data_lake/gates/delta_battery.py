@@ -18,13 +18,17 @@ spots are named in specs/022-unified-brain-arc/evidence/delta-battery.md.
                    and each later one a `mode delta` battery on a descendant head; this would be at
                    most delta number MAX_DELTAS; every path in R..HEAD is on the allowlist; and the
                    runtime key equals R's. Prints the `--delta-from` arguments for policy_manifest.
-  --select CHAIN   --check, then write OUT/selected.txt (pytest arguments) and OUT/carried.txt (test
-                   files not re-run: the miss log records them as deselected).
+  --select CHAIN   --check, then write OUT/selected.txt (pytest arguments), OUT/carried.txt (test
+                   files not re-run, "partial" where only a RED id ran: the miss log records them as
+                   deselected) and OUT/red.txt. Refuses a RED id gone from the head and a change whose
+                   import walk reaches a conftest.py.
+  --verify OUT JUNIT...  every RED id in OUT/red.txt must be collected and PASS in the delta's junit
+                   reports (fail, error, skip or xfail refuses the delta).
 
 Selected: the chain's RED pytest ids; changed and added test files; every test file that imports a
 changed, added or deleted tests/ module, transitively (any import spelling, function-local, `as`,
-importlib by a string naming the file); every test file that lists tests/ (`__file__` or "tests"
-with a listing call); every test file naming a changed data file's basename; the always-run set.
+importlib by a string naming the file); every test file that lists a tree (a listing call with
+`__file__`, `ROOT` or a string under tests/, docs/ or specs/); every test file naming a changed data file's basename; the always-run set.
 Bare runs the self-check (constructed refusals and the 1216b selection case) with no side effects.
 """
 
@@ -35,8 +39,10 @@ import ast
 import hashlib
 import importlib.machinery
 import json
+import platform
 import subprocess
 import sys
+import sysconfig
 import tempfile
 from pathlib import Path
 
@@ -84,7 +90,15 @@ def env_key(root: Path = ROOT) -> str:
     for p in sorted((root / "src" / "snn_data_lake").glob("_native*")):
         if any(p.name.endswith(s) for s in importlib.machinery.EXTENSION_SUFFIXES):
             native.append(f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}")
-    parts = [sys.version, *dists, *(native or ["native:none"])]
+    gil = sysconfig.get_config_var("Py_GIL_DISABLED")
+    parts = [
+        sys.version,
+        sys.platform,
+        platform.machine(),
+        f"Py_GIL_DISABLED={gil}",
+        *dists,
+        *(native or ["native:none"]),
+    ]
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
@@ -92,12 +106,13 @@ def env_key(root: Path = ROOT) -> str:
 
 
 def parse_result(text: str) -> dict:
-    """A watcher result file: `key value` lines, then `failing ids:` and one `FAILED <id>` per line."""
+    """A watcher result file: `key value` lines, then `failing ids:` and one `FAILED <id>` or
+    `ERROR <id>` (a setup or collection error) per line."""
     out: dict = {"red": []}
     for line in text.lstrip("\ufeff").splitlines():
-        if line.startswith("FAILED tests/"):
+        if line.startswith(("FAILED tests/", "ERROR tests/")):
             out["red"].append(line.split(None, 1)[1].split(" - ", 1)[0].strip())
-        elif " " in line and not line.startswith(("FAILED", "NEXT")):
+        elif " " in line and not line.startswith(("FAILED", "ERROR", "NEXT")):
             k, v = line.split(" ", 1)
             out.setdefault(k, v.strip())
     return out
@@ -141,7 +156,7 @@ def _names(rel: str) -> set[str]:
 
 
 def _facts(rel: str, src: str) -> tuple[set[str], set[str], bool]:
-    """(imported dotted names, string constants, lists the tests tree) for one tests/ file."""
+    """(imported dotted names, string constants, lists a tree) for one tests/ file."""
     tree = ast.parse(src)
     pkg = rel.split("/")[:-1]
     imports, strings, lists, names = set(), set(), False, set()
@@ -159,9 +174,8 @@ def _facts(rel: str, src: str) -> tuple[set[str], set[str], bool]:
             names.add(node.id)
         elif isinstance(node, ast.Attribute):
             names.add(node.attr)
-    if names & LISTING_CALLS and (
-        "__file__" in names or any(s.rstrip("/") == "tests" for s in strings)
-    ):
+    named = any(s.replace("\\", "/").split("/")[0] in ("tests", "docs", "specs") for s in strings)
+    if names & LISTING_CALLS and ("__file__" in names or "ROOT" in names or named):
         lists = True
     return imports, strings, lists
 
@@ -174,10 +188,19 @@ def _depends(imports: set[str], strings: set[str], rel: str) -> bool:
     return any(s == base or s.endswith("/" + base) or s in names for s in strings)
 
 
+def _defined(src: str) -> set[str]:
+    return {
+        n.name
+        for n in ast.walk(ast.parse(src))
+        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+    }
+
+
 def select(
     root: Path, changes: list[tuple[str, str]], red: list[str], always: list[str]
-) -> tuple[list[str], list[str]]:
-    """(pytest arguments to run, test files carried). `changes` are git A/M/D on the head tree."""
+) -> tuple[list[str], list[str], int]:
+    """(pytest arguments to run, carried.txt lines, listers selected). `changes` are git A/M/D on
+    the head tree. Refuses when a RED id is gone from the head or the import walk reaches a conftest."""
     files = {
         p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
         for p in sorted((root / "tests").rglob("*.py"))
@@ -186,8 +209,14 @@ def select(
     facts = {rel: _facts(rel, src) for rel, src in files.items()}
     tests = {rel for rel in files if rel.rsplit("/", 1)[-1].startswith("test_")}
     picked = {p for s, p in changes if s in ("A", "M") and p in tests}
-    changed_py = {p for _, p in changes if p.startswith("tests/") and p.endswith(".py")}
-    frontier, seen = set(changed_py), set(changed_py)
+    for i in red:  # reviewer B: a RED must PASS in the delta, so it may not vanish from the head
+        path, *parts = i.split("::")
+        if path not in files or not {p.split("[")[0] for p in parts} <= _defined(files[path]):
+            raise Refused(f"RED id {i} is gone from the head -- its removal needs both reviewers")
+    data = {p.rsplit("/", 1)[-1] for _, p in changes if not p.endswith(".py")}
+    seeds = {p for _, p in changes if p.startswith("tests/") and p.endswith(".py")}
+    seeds |= {rel for rel in files if rel not in tests and any(b in files[rel] for b in data)}
+    frontier, seen = set(seeds), set(seeds)
     while frontier:  # importers of a changed module, then their importers, to a fixpoint
         nxt = {
             rel
@@ -196,14 +225,39 @@ def select(
         }
         seen |= nxt
         frontier = nxt
+    hooks = sorted(rel for rel in seen if rel.rsplit("/", 1)[-1] == "conftest.py")
+    if hooks:
+        raise Refused(f"the change reaches {hooks} -- its collection hooks are out of reach")
     picked |= seen & tests
-    if changed_py:
-        picked |= {rel for rel in tests if facts[rel][2]}
-    data = {p.rsplit("/", 1)[-1] for _, p in changes if not p.endswith(".py")}
+    listers = {rel for rel in tests if facts[rel][2]}  # a lister sees any add, edit or delete
+    picked |= listers
     picked |= {rel for rel in tests if any(b in files[rel] for b in data)}
     picked |= {a for a in always if a in tests}
     ids = sorted(i for i in set(red) if i.split("::", 1)[0] not in picked)
-    return sorted(picked) + ids, sorted(tests - picked)
+    partial = {i.split("::", 1)[0] for i in ids}
+    carried = [f"{t} partial" if t in partial else t for t in sorted(tests - picked)]
+    return sorted(picked) + ids, carried, len(listers)
+
+
+def verify_red(red: list[str], junit: list[Path]) -> list[str]:
+    """Every chain RED id must be collected and PASS (not fail, error, skip or xfail) in the delta."""
+    import xml.etree.ElementTree as ET  # noqa: PLC0415
+
+    seen: dict[tuple[str, str], bool] = {}
+    for j in junit:
+        for tc in ET.parse(j).getroot().iter("testcase"):
+            ok = not any(c.tag in ("failure", "error", "skipped") for c in tc)
+            key = (tc.get("classname", ""), tc.get("name", ""))
+            seen[key] = seen.get(key, True) and ok
+    bad = []
+    for i in red:
+        path, *parts = i.split("::")
+        key = (".".join([path[:-3].replace("/", "."), *parts[:-1]]), parts[-1] if parts else "")
+        if key not in seen:
+            bad.append(f"{i}: not collected")
+        elif not seen[key]:
+            bad.append(f"{i}: did not pass")
+    return bad
 
 
 # --- git and the command line -----------------------------------------------------------------------
@@ -225,12 +279,16 @@ def check(chain: list[Path], root: Path = ROOT) -> tuple[list[dict], list[tuple[
     results = []
     for p in chain:
         r = parse_result(p.read_text(encoding="utf-8"))
-        r["sha"] = hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+        r["sha"] = hashlib.sha256(p.read_bytes()).hexdigest()
         results.append(r)
     check_chain(results, env_key(root))
     heads = [r.get("head", "") for r in results] + [_git("rev-parse", "HEAD", root=root).strip()]
     if not all(_is_ancestor(a, b, root) for a, b in zip(heads, heads[1:], strict=False)):
         raise Refused("each head in the chain must descend from the one before it")
+    if not _git("diff", "--name-only", heads[-2], "HEAD", root=root).strip():
+        raise Refused(
+            "nothing changed since the last link -- a re-roll of the same code is refused"
+        )
     changes = []
     for line in _git(
         "diff", "--name-status", "--no-renames", heads[0], "HEAD", root=root
@@ -275,12 +333,18 @@ def self_check() -> int:
         (t / "_helper.py").write_text("X = 1\n")
         (t / "test_user.py").write_text("def test_u():\n    from tests._helper import X\n")
         (t / "test_other.py").write_text("def test_o():\n    pass\n")
-        run, carried = select(Path(d), [("D", "tests/test_gone.py")], [], [])
+        run, carried, _ = select(Path(d), [("D", "tests/test_gone.py")], [], [])
         if "tests/test_census.py" not in run:
             failures.append("1216b: deleting a test did not select the tests/ lister")
-        run, _ = select(Path(d), [("M", "tests/_helper.py")], ["tests/test_other.py::test_o"], [])
+        run, _, _ = select(
+            Path(d), [("M", "tests/_helper.py")], ["tests/test_other.py::test_o"], []
+        )
         if "tests/test_user.py" not in run or "tests/test_other.py::test_o" not in run:
             failures.append("a helper's function-local importer or a RED id was not selected")
+        if not refuses(
+            select, Path(d), [("M", "tests/test_other.py")], ["tests/test_other.py::test_gone"], []
+        ):
+            failures.append("a RED id removed by the fix was not refused")
         if "tests/test_other.py" not in carried:
             failures.append("an unreached test file was not carried")
     for f in failures:
@@ -298,10 +362,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--select", nargs="+", type=Path, metavar="RESULT")
     ap.add_argument("--always-run", type=Path)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--verify", nargs="+", type=Path, metavar="OUT_THEN_JUNIT")
     args = ap.parse_args(argv)
     if args.env_key:
         print(env_key())
         return 0
+    if args.verify:
+        red = (args.verify[0] / "red.txt").read_text(encoding="utf-8").split()
+        bad = verify_red(red, args.verify[1:])
+        for b in bad:
+            print(f"RED NOT RE-MEASURED {b}")
+        print(f"{len(red) - len(bad)} of {len(red)} RED id(s) passed")
+        return 2 if bad else 0
     chain = args.check or args.select
     if not chain:
         return self_check()
@@ -316,12 +388,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.select:
         always = args.always_run.read_text(encoding="utf-8").split()
         red = sorted({i for r in results for i in r["red"]})
-        run, carried = select(ROOT, changes, red, always)
+        try:
+            run, carried, listers = select(ROOT, changes, red, always)
+        except Refused as e:
+            print(f"REFUSED {e}")
+            return 2
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "selected.txt").write_text("\n".join(run) + "\n", encoding="utf-8")
         (args.out / "carried.txt").write_text("\n".join(carried) + "\n", encoding="utf-8")
+        (args.out / "red.txt").write_text("\n".join(red) + "\n", encoding="utf-8")
         (args.out / "chain.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-        print(f"selected {len(run)}, carried {len(carried)} test file(s) -> {args.out}")
+        print(f"selected {len(run)} ({listers} tree listers), carried {len(carried)} -> {args.out}")
     return 0
 
 
