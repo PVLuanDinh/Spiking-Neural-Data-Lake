@@ -305,12 +305,6 @@ def cascade_latencies(units, ranks, tau, *, requested=None, columns=(), afferent
     `column_latencies`; its members share one depth. `afferents` are external arrivals (the return port's),
     merged with the links' arrivals t_src + delay."""
     by_id = {u.unit_id: u for u in units}
-    need, stack = set(), list(by_id if requested is None else requested)
-    while stack:
-        uid = stack.pop()
-        if uid not in need:
-            need.add(uid)
-            stack.extend(lk.source for lk in by_id[uid].pre)
     col_of = {}
     for members, gamma in columns:
         depths = {by_id[m].depth for m in members}
@@ -320,9 +314,15 @@ def cascade_latencies(units, ranks, tau, *, requested=None, columns=(), afferent
             )
         for m in members:
             col_of[m] = (tuple(members), gamma)
-    for uid in list(need):  # a column is evaluated whole
-        if uid in col_of:
-            need.update(col_of[uid][0])
+    # a column is evaluated whole, so every member's ancestors are needed too (not only the requested member's)
+    need, stack = set(), list(by_id if requested is None else requested)
+    while stack:
+        uid = stack.pop()
+        if uid not in need:
+            need.add(uid)
+            stack.extend(lk.source for lk in by_id[uid].pre)
+            if uid in col_of:
+                stack.extend(col_of[uid][0])
     spiked = {}
     for d in sorted({by_id[u].depth for u in need}):
         level = sorted(u for u in need if by_id[u].depth == d)
