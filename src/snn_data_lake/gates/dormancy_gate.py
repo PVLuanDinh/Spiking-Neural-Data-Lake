@@ -191,6 +191,13 @@ EXEMPT = {
         "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
         "Retire with CI1's terminal record.",
     ),
+    "g11_scale_run": (
+        "permanent",
+        "G11 scale run (evidence/g11-cost/SCALE-RUN-DESIGN-1216.md): a scratch brain whose reservoir is planted at n units "
+        "through the brain's own restore path, timed through ticks, joins, saves and fresh-process restarts. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_scale_run.py "
+        "and run_selfchecks.",
+    ),
     "g11_cost": (
         "permanent",
         "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
