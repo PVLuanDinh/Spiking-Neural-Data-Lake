@@ -485,3 +485,9 @@ supersede the earlier lines they name; earlier text is kept as written.
 Item 4 values for the built arms: `g9-item4-values-DRAFT-1217.md` (r1). Built with this round (12-17): the arm draws
 up to k_max budgets by `new_teaching` before each re-run, records per-budget state, spend and attempts, refuses a
 pose with no registered `epochs`, and refuses a sleep that moves a posed learner.
+
+**A5 and C-COST built, 2026-12-17 (dated line; C+D CONFIRM WITH FOLDS, folded).** A5 = `GrowthLoop(presize=N)` +
+arm `A5` in `g9_arms.py` (N = A0's kept units on the same seed and problem; values draft V4). C-COST is now
+COLLECTED on every row (values draft V5), superseding section 6's "cannot be built"; it is still not READ until
+its metric and direction (proposed in V5) are confirmed, so the HELD tie rule above stands. Unbuilt: A5's SC-012b
+silencing control; no route for R1.11's descriptive 4B A5 run.

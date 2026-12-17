@@ -24,6 +24,15 @@ two calls on the real posed path:
 Built arms (each refuses by name when its switch did not take):
   * A0   the engine as built. It is neither A0c nor A0a: no transport-form switch exists on the posed
          path, and it is not the registered reference until section 6 item 14a is ruled.
+  * A5   growth OFF at A0's final size (presized; lifting amendment section 6, leg L2): A0's pose
+         plus `presize=N`, N = len(A0's `unit_ids`) on that seed and problem (A0 runs first), never
+         with `held=` (`G9_A5_HELD`). The units come from the same grown source A0 draws from, so L2
+         isolates growth interleaved with attempts, not which units growth picks. The loop's first run
+         admits N units by whole batches before any attempt, then never grows; each budget gets the
+         attempts a growing budget could make (`GrowthLoop._run_presized`). Red: a unit admitted after
+         the presize refuses `G9_A5_GREW`; fewer than N refuses `G9_A5_SHORT` (a partial presize already
+         refuses `G9_A5_PRESIZE_PARTIAL` at the loop's next run). Its
+         control (SC-012b's equal-count silencing) is a read-side check, not built here.
   * A7   A0 with single-neuron growth (`unit_arm="SINGLE"`) at the same budget. Built; NOT READ until a
          unit source that reads history exists (R1.20).
   * A10  sleep OFF: the same ticks with the consolidation gate answering False (`sleep_pressure.gate_from`,
@@ -34,11 +43,18 @@ is of tick-mode edges, which equal `_enter_sleep` calls (Brain.tick); "over the 
 `slept` rows, valid because teaching never ticks the brain. A sleep-path fault swallowed by the brain
 (`_sleep_faults`) refuses `G9_SLEEP_FAULTED`. Under A10 the forced-night ticks run as wake ticks.
 
+Leg C-COST (lifting amendment section 6) is collected, never read here: each taught row carries
+`cost` (process CPU, all threads, and wall seconds of the pose and its runs; per unit = cpu_s /
+len(unit_ids)) and
+each fresh read carries `cpu_s` (per answer = cpu_s / n; `g9_recut_run.eret_read`). Its metric and
+direction are the pre-registration's (values draft, item C-COST); same machine only.
+
 Every other arm the plan names refuses `G9_ARM_UNBUILT` with what it lacks (`UNBUILT`).
 """
 
 import contextlib
 import os
+import time
 
 from snn_data_lake.engine.brain import _force
 from snn_data_lake.instruments.sleep_pressure import gate_from
@@ -62,7 +78,6 @@ UNBUILT = {
     "A3c": "no encoder swap on THE reservoir (R1.15)",
     "A3a": "no time-shuffled brain drive",
     "A4": "the bound adapter's attempt fixes return_neutered=False; no time-shuffled return control",
-    "A5": "no presized admission before the loop, and the loop pauses unattempted when growth is off",
     "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
     "A8-imp": "no imposed-column wiring arm",
     "A8-rand": "no random-attachment wiring arm",
@@ -94,6 +109,31 @@ def _entries(was_asleep, modes):
     return n
 
 
+def _kept(ledger, pid):
+    """The problem's born units with no `unit_retire` row: A0's final N is their count (A5's presize
+    reads it from A0's row on the same seed and problem); SC-012b's silencing reads their ids."""
+    gone = {
+        r["unit_id"]
+        for r in ledger.events()
+        if r.get("kind") == "unit_retire" and r.get("problem_id") == pid
+    }
+    return sorted(
+        r["unit_id"] for r in ledger.units() if r["problem_id"] == pid and r["unit_id"] not in gone
+    )
+
+
+def _check_presized(ledger, pid, n):
+    """A5's red: every unit was admitted presized, before the first attempt, and they number `n`."""
+    rows = [r for r in ledger.rows() if r.get("kind") == "problem" and r.get("problem_id") == pid]
+    spent = [(i, r) for i, r in enumerate(rows) if r["op"] == "spend" and r.get("units")]
+    first = next((i for i, r in enumerate(rows) if r["op"] == "attempt"), len(rows))
+    if any(not r.get("presized") or i > first for i, r in spent):
+        raise G9ArmRefused(f"G9_A5_GREW: {pid}: a unit was admitted after the presize")
+    got = sum(r["units"] for _, r in spent)
+    if got != n:
+        raise G9ArmRefused(f"G9_A5_SHORT: {pid}: {got} units admitted, presize {n}")
+
+
 class G9Arm:
     """One built arm: `teach(brain, pid)` and `sleep(brain)` for `run_row`, with a record per call."""
 
@@ -119,6 +159,13 @@ class G9Arm:
                     "G9_A7_SAME_AS_A0: the reference pose already grows single neurons"
                 )
             kw["unit_arm"] = "SINGLE"
+        if self.id == "A5":
+            if type(kw.get("presize")) is not int or kw["presize"] <= 0:
+                raise G9ArmRefused("G9_A5_UNSIZED: A5's pose names its presize (A0's final N)")
+            if "held" in kw:  # one trial would hold all N presized units (reviewer D 2026-12-17)
+                raise G9ArmRefused("G9_A5_HELD: A5 is posed without held=")
+        elif "presize" in kw:
+            raise G9ArmRefused(f"G9_PRESIZE_NOT_A5: only A5 is presized, not {self.id}")
         return kw
 
     def teach(self, brain, pid):
@@ -129,6 +176,7 @@ class G9Arm:
         kw = self._pose(brain, PROBLEMS[pid])
         if type(kw.get("epochs")) is not int or kw["epochs"] <= 0:
             raise G9ArmRefused("G9_EPOCHS_UNREGISTERED: the pose names its epochs per attempt")
+        cpu0, wall0 = time.process_time(), time.perf_counter()  # C-COST: pose + every run
         grower.pose_taught(brain, PROBLEMS[pid], **kw)
         if self.id == "A7" and grower.posed[pid]["batch"] != 1:
             raise G9ArmRefused(f"G9_A7_NOT_SINGLE: posed batch {grower.posed[pid]['batch']}")
@@ -143,6 +191,9 @@ class G9Arm:
             budgets.append(
                 {"state": rec.state, "spend": rec.spend_since_teach, "runs": rec.attempts}
             )
+        cost = {"cpu_s": time.process_time() - cpu0, "wall_s": time.perf_counter() - wall0}
+        if self.id == "A5":
+            _check_presized(grower.ledger, pid, kw["presize"])
         self.taught.append(
             {
                 "problem": pid,
@@ -152,6 +203,9 @@ class G9Arm:
                 "epochs": kw["epochs"],
                 "budgets": budgets,
                 "held": "held" in kw,
+                "cost": cost,
+                "unit_ids": _kept(grower.ledger, pid),
+                **({"presize": kw["presize"]} if "presize" in kw else {}),
                 **grower.posed[pid],
             }
         )
@@ -189,7 +243,7 @@ class G9Arm:
             raise G9ArmRefused(f"G9_SLEEP_DID_NOT_RUN: {self.id} {row}")
 
 
-BUILT = ("A0", "A7", "A10", "A10T")
+BUILT = ("A0", "A5", "A7", "A10", "A10T")
 
 
 # ---- self-check -----------------------------------------------------------------------------------
@@ -264,6 +318,26 @@ def planted_checks():
             refuses(lambda: arm("A10").sleep(_Brain(leak=True)), "G9_A10_SLEPT"),
         ),
     ]
+
+    def ledger(*ops):
+        rows = [{"kind": "problem", "problem_id": "p", "op": op, **f} for op, f in ops]
+        return type("_L", (), {"rows": lambda self: rows})()
+
+    pre, att = ("spend", {"units": 9, "presized": True}), ("attempt", {})
+    checks += [
+        (
+            f"A5 {name}",
+            want,
+            refuses(lambda led=led: _check_presized(led, "p", 18), want or "G9_A5_"),
+        )
+        for name, want, led in (
+            ("presized then attempts", False, ledger(pre, pre, att, att)),
+            ("grows after an attempt", "G9_A5_GREW", ledger(pre, att, pre)),
+            ("grows untagged", "G9_A5_GREW", ledger(pre, ("spend", {"units": 9}), att)),
+            ("short of its presize", "G9_A5_SHORT", ledger(pre, att)),
+        )
+    ]
+    checks = [(n, bool(w), g) for n, w, g in checks]
     return checks
 
 

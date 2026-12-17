@@ -38,6 +38,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {
@@ -161,11 +162,25 @@ def eret_read(brain, problem_id, seed):
             return_neutered=False,
         )
 
-    reads = learning_off(
-        lambda: learning_digest(brain), lambda: tp.read_split(problem, seed, split, route)
-    )
+    spent = []
+
+    def read():  # C-COST's per-answer leg (cpu_s / n): the read alone, not the digests around it
+        cpu0 = time.process_time()
+        out = tp.read_split(problem, seed, split, route)
+        spent.append(time.process_time() - cpu0)
+        return out
+
+    reads = learning_off(lambda: learning_digest(brain), read)
+    (cpu_s,) = spent
     right = sum(answer == label for answer, label in reads)
-    return {"problem": problem_id, "split": split, "kind": kind, "right": right, "n": len(reads)}
+    return {
+        "problem": problem_id,
+        "split": split,
+        "kind": kind,
+        "right": right,
+        "n": len(reads),
+        "cpu_s": cpu_s,
+    }
 
 
 def _check_seed(seed):

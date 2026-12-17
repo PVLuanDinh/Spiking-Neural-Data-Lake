@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r1 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r2 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -92,13 +92,38 @@ Per arm:
   `growth_loop.grown_source`); G3's T1-size granularity guard (median U_SINGLE >= 80) is not met at one budget.
   Projection table 156 ordinals; schedule 3 x 52 x 400 epochs.
 - **A10, A10T:** A0's pose exactly; only the sleep differs.
+- **A5 (built 2026-12-17, r2): A0's pose plus `presize` = len(A0's `unit_ids`)** on the same seed and problem:
+  A0's kept units at the end of B (born minus `unit_retire`), never `spend_units` (under `held=` they differ). A0
+  runs before A5 on every seed. A5 is posed without `held=` (`G9_A5_HELD`) and with diagnosis off. The loop's
+  first run admits the N units from the same grown source A0 draws from, by whole batches before any attempt
+  (spend rows tagged `presized`), then never grows; every budget gets floor(budget / batch) = 5 attempts, so
+  A5's cap is A0's B(a) (15 x 400 epochs), not A0's actual count (which would let A0's outcome set A5's
+  compute). **Claim sentence for L2:** "growth interleaved with attempts beats the same units admitted up
+  front", not "growth picks better units". Disclosed: budget 1's spend exceeds its budget when N > 52, so
+  `budget_unspent` on that budget's pause rows reads negative for A5 only. A partial presize refuses
+  `G9_A5_PRESIZE_PARTIAL`, a bad N refuses `G9_PRESIZE_INVALID` before binding, a re-pose must name the same N.
+
+## V5. C-COST (collected 2026-12-17, r2; reading still HELD)
+
+- **Collected on every row.** Each taught row carries `cost` (process CPU seconds, all threads, and wall seconds
+  of the pose and all its runs); each fresh read carries `cpu_s` for the read alone (not the learning-off
+  digests around it). `process_time` stands in for G11's T142 slope method, which is a scan over constructed
+  sizes and carries no A0-vs-A5 signal at equal N; this substitution is registered here, not implied.
+- **Metric (proposed, C 2026-12-17).** Per (seed, problem) d = ln(cost.cpu_s[A5] / cost.cpu_s[A0]); the per-seed
+  value is the mean of d over problems; A0 and A5 interleaved on one machine. **Direction:** C-COST "favours A0"
+  when the two-sided 90% interval for mean d lies wholly above ln(1.10) (A0 credibly more than 10% cheaper; 90%
+  matches E-RET and TOST). Per-answer cost (`cpu_s / n`) and per-unit cost (`cpu_s / len(unit_ids)`) are
+  descriptive, never the tie decider.
+- **Still held.** The lifting amendment's "C-COST cannot be built or read yet" (G11 PARKED, D2.8 P16) now reads
+  "collected, not read" until this metric is confirmed; no tie reads before that.
 
 ## Still missing (owed before freeze)
 
 - G-R9 (v)'s regression bound, which E-RET's score reads against (PLAN row G9, "the bound (v) names").
 - The dev block (V3) and its run; B fixed after it.
 - G3's BETA; i.S0C1 admitted as canonical (R1.22).
-- What this does not lift: R1.21, R1.22, item 12, item 14a, A5, C-COST.
+- What this does not lift: R1.21, R1.22, item 12, item 14a; A5's control (SC-012b's equal-count silencing, a read
+  over `unit_ids`) is unbuilt; R1.11's descriptive 4B run of A5 has no route (`new_teaching` caps at k_max = 3).
 
 ## Review
 
@@ -108,3 +133,9 @@ structural null with the `G9_SLEEP_MOVED_POSED` red (C5; lifting amendment Q4), 
 SPLIT_SIZES, dev block exclusions (C6, D2, D5, D15), A7 disclosed not matched (C7, D13, D14), return weight as an
 author value with STARVATION reading (C8), counts as upper bounds (D1), retry rule (D2), held= needs report= and a
 solved first problem (D6, D7, D8). Declined: none.
+
+r2, 2026-12-17 (A5 and C-COST built): C CONFIRM WITH FOLDS (claim sentence, N by field + run order, budget
+disclosure, diagnosis refused, presized ids on the row, exact-attempt red; C-COST metric + direction), D CONFIRM
+WITH FOLDS (partial presize red, presize on the pose row, held= refused, budget rows disclosed, read-only cost
+span, `>= 0` on CPU, presize checked before binding, stop rule per attempt). All folded. Declined: none. The
+re-pose red (D2) is in code (grower pose row) without its own restart test.

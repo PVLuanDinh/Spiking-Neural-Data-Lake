@@ -7,6 +7,7 @@ import pytest
 import test_module_home_isolation
 from test_one_grower_t6b import _owner, _pose_args
 
+from snn_data_lake.growth.grower import AdmissionRefused
 from snn_data_lake.instruments import g9_arms
 from snn_data_lake.instruments.g9_arms import BUILT, UNBUILT, G9Arm, G9ArmRefused
 
@@ -100,6 +101,8 @@ def test_a_built_arm_runs_the_e_ret_row_on_the_real_posed_path(arm_id):
     assert arm.slept == [{"entered": int(on), "asleep_ticks": S * on, "faults": {}}]
     (read,) = row["reads"]
     assert read["problem"] == "ii.xor" and read["kind"] == "recall" and read["n"] > 0
+    # C-COST is collected on every row (lifting amendment section 6): teach cost and read cost
+    assert taught["cost"]["cpu_s"] > 0 and taught["cost"]["wall_s"] > 0 and read["cpu_s"] >= 0
 
 
 def test_the_arms_fixture_seed_is_registered_and_others_still_refuse():
@@ -151,3 +154,65 @@ def test_a_pose_without_epochs_refuses_and_a_sleep_that_moves_a_posed_learner_re
         monkeypatch.setattr(g9_arms, "_force", moving)
         with pytest.raises(G9ArmRefused, match="^G9_SLEEP_MOVED_POSED"):
             a0.sleep(brain)
+
+
+def test_a5_is_presized_then_never_grows_and_refuses_when_unsized():
+    from snn_data_lake.substrate import home
+
+    def sized(n):
+        def pose(brain, problem, arm_id):
+            return {**_pose()(brain, problem, arm_id), "presize": n}
+
+        return pose
+
+    with home.throwaway_home(), _owner() as brain:
+        with pytest.raises(G9ArmRefused, match="^G9_A5_UNSIZED"):
+            G9Arm("A5", pose=_pose(), sleep_ticks=S).teach(brain, "ii.xor")
+        with pytest.raises(G9ArmRefused, match="^G9_PRESIZE_NOT_A5"):
+            G9Arm("A0", pose=sized(18), sleep_ticks=S).teach(brain, "ii.xor")
+        for bad in (10, 144):  # not whole batches; past the lifetime bound 3 x 9 x 5 = 135
+            with pytest.raises(AdmissionRefused, match="^G9_PRESIZE_INVALID"):
+                G9Arm("A5", pose=sized(bad), sleep_ticks=S).teach(brain, "ii.xor")
+        assert "ii.xor" not in brain.grower.problems  # refused before the owner binding
+        with pytest.raises(G9ArmRefused, match="^G9_A5_HELD"):
+            G9Arm("A5", pose=lambda *a: {**sized(18)(*a), "held": ()}, sleep_ticks=S).teach(
+                brain, "ii.xor"
+            )
+    with home.throwaway_home(), _owner() as brain:
+        a5 = G9Arm(
+            "A5", pose=sized(63), sleep_ticks=S
+        )  # 63 > one budget of 52: N is A0's lifetime N
+        a5.teach(brain, "ii.xor")
+        (row,) = a5.taught
+        assert row["presize"] == 63 == row["spend_units"] == len(row["unit_ids"])
+        assert row["batch"] == 9
+        # an unsolved budget makes exactly the attempts a growing one could: floor(52 / 9) = 5
+        runs = [0] + [b["runs"] for b in row["budgets"]]
+        for i, b in enumerate(row["budgets"]):
+            assert (
+                (runs[i + 1] - runs[i] == 5) if b["state"] == "UNSOLVED" else b["state"] == "SOLVED"
+            )
+        assert all(b["spend"] == 0 for b in row["budgets"][1:])
+
+
+def test_a_partial_presize_refuses_at_the_next_run():
+    from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        grower = brain.grower
+        kw = {**_pose()(brain, PROBLEMS["ii.xor"], "A5"), "presize": 18}
+        grower.pose_taught(brain, PROBLEMS["ii.xor"], **kw)
+        loop, calls = grower.problems["ii.xor"], []
+        real = loop.source
+
+        def dries(n):  # planted: the source gives one batch, then none (a dry source mid-presize)
+            calls.append(n)
+            return real(n) if len(calls) == 1 else []
+
+        loop.source = dries
+        assert grower.run("ii.xor").state == "UNSOLVED"
+        grower.ledger.new_teaching("ii.xor")
+        with pytest.raises(LedgerError, match="G9_A5_PRESIZE_PARTIAL"):
+            grower.run("ii.xor")
