@@ -54,6 +54,8 @@ from snn_data_lake.gates.policy_manifest import MAX_DELTAS
 #   battery's head. Also read: gates/selfcheck_cache.py (carries self-check verdicts by import
 #   closure over src/; nothing here is carried as a verdict, and self-checks always run in full).
 ROOT = Path(__file__).resolve().parents[3]
+# the selected battery's pytest stages, as its result file's `stages` line names them (PR 121 owner)
+PYTEST_STAGES = ("always_run", "parallel", "timing", "pool")
 LISTING_CALLS = frozenset({"glob", "rglob", "iterdir", "listdir", "scandir", "walk"})
 
 
@@ -129,6 +131,12 @@ def check_chain(results: list[dict], env: str) -> None:
     if len(results) > MAX_DELTAS:
         raise Refused(
             f"this would be delta {len(results)} on one selected battery (max {MAX_DELTAS})"
+        )
+    stages = dict(kv.partition("=")[::2] for kv in results[0].get("stages", "").split(",") if kv)
+    if set(stages) != set(PYTEST_STAGES) or any(v != "done" for v in stages.values()):
+        # reviewer B (PR 121 review): a base stopped at its first red never measured later stages
+        raise Refused(
+            f"the base battery's pytest stages did not all finish: {stages or 'no stages line'}"
         )
     if not results[0].get("envkey"):
         raise Refused("the base result carries no envkey line -- run a selected battery")
@@ -349,7 +357,8 @@ def self_check() -> int:
             return True
         return False
 
-    sel = {"mode": "selected", "envkey": "k"}
+    done = ",".join(f"{s}=done" for s in PYTEST_STAGES)
+    sel = {"mode": "selected", "envkey": "k", "stages": done}
     if not refuses(check_changes, [("M", "src/snn_data_lake/engine/brain.py")]):
         failures.append("a src/ change was not refused")
     if not refuses(check_changes, [("M", "tests/conftest.py")]):
@@ -360,6 +369,10 @@ def self_check() -> int:
         failures.append(f"delta {MAX_DELTAS + 1} was not refused")
     if not refuses(check_chain, [sel], "other"):
         failures.append("a runtime key mismatch was not refused")
+    if refuses(check_chain, [sel], "k") or not refuses(
+        check_chain, [{**sel, "stages": done.replace("pool=done", "pool=stopped")}], "k"
+    ):
+        failures.append("the stages line did not gate the base battery")
     with tempfile.TemporaryDirectory() as d:
         t = Path(d) / "tests"
         t.mkdir()

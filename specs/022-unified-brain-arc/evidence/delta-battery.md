@@ -29,6 +29,9 @@ cannot move under the allowlist, so the walk does not reuse `dormancy_gate.impor
 - The first result is not a `mode selected` battery, or a later link is not `mode delta`, or a head in the chain does
   not descend from the one before it.
 - This would be delta 4 on one selected battery (also refused by `policy_manifest --certify --delta-from`).
+- The base result has no `stages always_run=<v>,parallel=<v>,timing=<v>,pool=<v>` line, or any value is not `done`
+  (`stopped`, `not_run`): a battery stopped at its first red never measured the later stages (reviewer B, PR 121
+  review; line format by the PR 121 owner; `pool=done` only when both pool halves finished).
 - The base result has no `envkey` line, or the runtime key differs (interpreter build, `sys.platform`,
   `platform.machine()`, `Py_GIL_DISABLED`, installed packages, native extension bytes: `delta_battery --env-key`, a sha256 truncated to 16 hex). An `envkey` line is never
   added to an old result file by hand. Not the boot run-env key (`engine.brain.run_env`): that one imports the
@@ -58,7 +61,7 @@ The 1216b red: battery landing-batch-r3-1216b went red only in `test_pool_marker
 left `test_real_percept_stream.py`. Modifying or deleting that module selects the census on the real tree.
 
 ## Runner recipe (the PC keeper's watcher)
-1. Every selected battery writes `envkey <delta_battery --env-key>` into its result file. A battery run before this
+1. Every selected battery writes `envkey <delta_battery --env-key>` and its `stages` line into its result file. A battery run before this
    line exists cannot be a delta base.
 2. A delta run: `python -m snn_data_lake.gates.delta_battery --select R.result.txt [D1.result.txt ...]
    --always-run <always_run.txt> --out <dir>`. It prints the `--delta-from` arguments; each `sha` is the full sha256

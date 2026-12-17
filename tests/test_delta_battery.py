@@ -13,7 +13,8 @@ import pytest
 from snn_data_lake.gates import delta_battery as db
 
 ROOT = Path(__file__).resolve().parents[1]
-SEL = {"mode": "selected", "envkey": "k"}
+DONE = "always_run=done,parallel=done,timing=done,pool=done"
+SEL = {"mode": "selected", "envkey": "k", "stages": DONE}
 
 
 @pytest.mark.parametrize(
@@ -61,11 +62,11 @@ def test_the_chain_refusals():
     with pytest.raises(db.Refused, match="delta 4"):
         db.check_chain([SEL, *[{"mode": "delta"}] * 3], "k")
     with pytest.raises(db.Refused, match="not selected"):
-        db.check_chain([{"mode": "full", "envkey": "k"}], "k")
+        db.check_chain([{"mode": "full", "envkey": "k", "stages": DONE}], "k")
     with pytest.raises(db.Refused, match="later link"):
         db.check_chain([SEL, {"mode": "selected"}], "k")
     with pytest.raises(db.Refused, match="no envkey"):
-        db.check_chain([{"mode": "selected"}], "k")
+        db.check_chain([{"mode": "selected", "stages": DONE}], "k")
     with pytest.raises(db.Refused, match="runtime key"):
         db.check_chain([SEL], "other")
 
@@ -170,6 +171,7 @@ def test_check_refuses_a_src_change_on_a_real_git_chain(tmp_path):
     res = tmp_path.parent / f"{tmp_path.name}.result.txt"
     res.write_text(
         f"label r\nmode selected\nhead {base}\nverdict RED\nenvkey {db.env_key(tmp_path)}\n"
+        f"stages {DONE}\n"
     )
     (tmp_path / "tests" / "test_a.py").write_text("x = 1\n")
     git("commit", "-qam", "fix")
@@ -304,3 +306,19 @@ def test_verify_takes_red_ids_from_the_chain_results_not_red_txt(tmp_path):
     assert v["passed"] is False and v["chain_shas"] == [db._sha(res)]
     j.write_text('<testsuites><testcase classname="tests.test_a" name="test_x"/></testsuites>')
     assert db.main(["--verify", str(out), str(j)]) == 0
+
+
+@pytest.mark.parametrize(
+    "stages",
+    [
+        None,
+        "always_run=done,parallel=done,timing=done",
+        "always_run=done,parallel=stopped,timing=not_run,pool=not_run",
+        "always_run=done,parallel=done,timing=done,pool=not_run",
+    ],
+)
+def test_a_base_whose_pytest_stages_did_not_all_finish_is_refused(stages):
+    """Reviewer B (PR 121): a battery stopped at its first red never measured later stages."""
+    base = {"mode": "selected", "envkey": "k", **({"stages": stages} if stages else {})}
+    with pytest.raises(db.Refused, match="did not all finish"):
+        db.check_chain([base], "k")
