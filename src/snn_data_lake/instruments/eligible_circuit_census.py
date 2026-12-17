@@ -996,6 +996,11 @@ EXCLUDED: tuple[Excluded, ...] = (
     Excluded("Brain._time_cells_restore", "Reads get() from a settings dict; a flag."),
     Excluded("Brain._persist", "Reads get() from environment; a configuration flag."),
     Excluded(
+        "Brain._boot_home",
+        "Reads get() from environment (NORD_HOME): the home path this boot was pointed at, read by "
+        "adopt_harness_settings' guard (9a3c7d2c8); a configuration value, not learned state.",
+    ),
+    Excluded(
         "Brain._r2_lock",
         "2026-10-13 Round 4: RLock is a synchronization primitive, not a neuron population; "
         "NON_POPULATION, no learned state or mask domain.",
@@ -1045,6 +1050,19 @@ EXCLUDED: tuple[Excluded, ...] = (
         "A close() result for the lake chat session; writer "
         "plumbing, and the census owns no writer.",
     ),
+    # G9LIVE (int3 compose, landing 2026-12-03): the owner-mode goal store and its lock plumbing.
+    Excluded(
+        "Brain._g9_store",
+        "The owner-mode GoalStore over the one lake (G9LIVE); a ledger writer, not learned "
+        "weights, and the census owns no writer.",
+    ),
+    Excluded("Brain._g9_lock_path", "owner_lock_path(): the owner lock sidecar's path string."),
+    Excluded(
+        "Brain._g9_handle",
+        "GoalHandle: two append doors and one read over the owner-mode ledger view; "
+        "writer plumbing, not a population.",
+    ),
+    Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
 )
 
 #: Method-call handles. A CALL-kind site (`self.X = obj.method(...)`) MIGHT construct an

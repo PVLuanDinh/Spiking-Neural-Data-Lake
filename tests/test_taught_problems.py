@@ -1,4 +1,4 @@
-"""G2 / T110's problem contract (instruments/taught_problems.py, P2): the Problem record, its
+"""G2 / T110's problem contract (readout/taught_problems.py, P2): the Problem record, its
 splits as episodes (orders, presentation counts, the C1-d disjointness, the future_d guard), the
 U / U_S fixtures read through a stateless reader, the predicate (B9), the budget (B11) and
 learning OFF (B12), with every P2 red. No Brain is built; seeds are the dev block 8000-8003 and
@@ -8,7 +8,7 @@ import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import inseparable_mapping as im
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 DEV = (8000, 8001, 8002, 8003)
 

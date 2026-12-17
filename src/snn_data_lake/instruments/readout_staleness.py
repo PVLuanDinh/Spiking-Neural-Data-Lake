@@ -16,7 +16,8 @@ distinct-from: plasticity/oja_pca.py -- one neuron's principal component, not a 
   omits `_batch_beta`; `substrate_hash` covers W, b, beta and `_batch_beta`. faculties/generalizing_novelty.py::
   _spearman -- Spearman is NOT built here (secondary reading, owed to infra/_mathutils per A0c F3).
   graph-exists on the shadow / drift / angular-step / null-split vocabulary: NO LEXICAL MATCH (sites read).
-reuses: instruments/paired_contrast (contrast, FPR exact and MC), instruments/rpe_charge.seq_boundaries (lazy).
+reuses: infra/paired_statistic (the paired statistic: paired_t, exact FPR, MITM_MAX_N -- GAP7 commit 2),
+  instruments/paired_contrast (only the Monte-Carlo FPR mode: permutation_fpr_mc, mc_label), instruments/rpe_charge.seq_boundaries (lazy).
 """
 
 import json
@@ -27,6 +28,7 @@ import zlib
 
 import numpy as np
 
+from snn_data_lake.infra.paired_statistic import MITM_MAX_N, paired_t, permutation_fpr
 from snn_data_lake.instruments import paired_contrast as pc
 
 TIE = 1e-6  # |d| at or below this counts as a tie (L1b's)
@@ -157,7 +159,7 @@ def instrument_engine(engine, as_input=None, split_fn=None, shadow=True):
     orig = engine._refit
 
     def _inputs():
-        from snn_data_lake.growth.ng_snn import refit_holdout
+        from snn_data_lake.growth.ng_snn import REFIT_MIN_HOLDOUT, refit_holdout
 
         global_split = split_fn
         if global_split is None:
@@ -172,10 +174,10 @@ def instrument_engine(engine, as_input=None, split_fn=None, shadow=True):
         n = len(engine._buf_x)
         holdout = refit_holdout(n)
         n_cat = len(set(engine._buf_y))
-        if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
+        if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return None
         tr, va = global_split(engine._buf_y, holdout)
-        if len(va) < 3 or len(tr) < n_cat:
+        if len(va) < REFIT_MIN_HOLDOUT or len(tr) < n_cat:
             return None
         X, Y = np.asarray(engine._buf_x, dtype=np.float32), np.asarray(engine._buf_y, dtype=int)
         return conv(X[tr]), Y[tr], conv(X[va]), Y[va]
@@ -317,9 +319,9 @@ def look_reading(diffs, look, looks, row="P1", alpha=0.05):
 
     ds = [0.0 if abs(d) <= TIE else float(d) for d in diffs]
     bound = seq_boundaries(tuple(looks), alpha)[looks.index(len(ds))]["t"]
-    t = pc.paired_t(ds)
-    if len(ds) <= pc.MITM_MAX_N:
-        fpr_txt = f"exact {pc.permutation_fpr(ds, bound):.4f}"
+    t = paired_t(ds)
+    if len(ds) <= MITM_MAX_N:
+        fpr_txt = f"exact {permutation_fpr(ds, bound):.4f}"
     else:
         fpr_txt = pc.mc_label(*pc.permutation_fpr_mc(ds, bound, row=row, look=look))
     return {"t": t, "bound": bound, "crossed": t > bound, "fpr": fpr_txt}
