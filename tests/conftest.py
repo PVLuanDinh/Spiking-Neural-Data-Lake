@@ -143,17 +143,24 @@ def _refuse_a_wrong_parallel_run(config):
     * a bare `-n N` defaults to --dist load, which ignores every xdist_group: carried_state's module
       fixtures rebuild on several workers and collide (4 failed + 31 errors; 122 passed under
       loadgroup);
-    * a `pool` or `timing` test beside the workers (pyproject markers: serial only)."""
+    * a `pool` or `timing` test beside the workers (pyproject markers: serial only).
+    A POOL-ONLY run (`-n 3 --dist loadgroup -m "pool and not timing"`) is allowed: pool tests
+    beside each other, no plain or timed test beside them (owner 2026-12-17, "Do all those
+    changes"; 45 -> ~14 min measured 2026-12-10 on 3 workers)."""
     from _pytest.mark.expression import Expression
 
     if config.getoption("dist") != "loadgroup":
         raise pytest.UsageError(f"-n needs --dist loadgroup; {_XDIST_HOW}")
     markexpr = config.getoption("markexpr")  # no -m selects all; an empty Expression reads False
-    beside = [
-        m
-        for m in ("pool", "timing")
-        if not markexpr or Expression.compile(markexpr).evaluate(lambda name, _m=m, **_: name == _m)
-    ]
+
+    def selects(*marks):
+        if not markexpr:
+            return True
+        return Expression.compile(markexpr).evaluate(lambda name, **_: name in marks)
+
+    beside = [m for m in ("pool", "timing") if selects(m)]
+    if beside == ["pool"] and not selects() and not selects("pool", "timing"):
+        beside = []  # pool tests only, none also marked timing: no plain or timed test beside them
     if beside:
         raise pytest.UsageError(
             f"-n would run {'/'.join(beside)} tests beside workers; {_XDIST_HOW}"
