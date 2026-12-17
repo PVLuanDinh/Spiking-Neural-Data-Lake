@@ -233,6 +233,8 @@ def _l_cell(args):
             "abstentions": eng.state().get("decide_abstentions"),
             "unanswerable": eng.state().get("decide_unanswerable"),
             "heldout_n": eng.state().get("decide_heldout_n"),
+            # T4 (a), 2026-12-12: of the abstentions, fired rows whose scores all tied
+            "tied": eng.state().get("decide_tied"),
         }
         b.close()
     return out
@@ -320,6 +322,28 @@ def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window(
     )
 
 
+# DATED 2026-12-12 (reviewers A+B, FINDING T4-ORACLE amendment): per-seed REGRESSION FLOORS for the
+# L-R1 oracle (acc - persistence) at the win32 values read with T4 off on PR 23 866e2e9d2 (identical
+# on the landing tree d01624ad7). A guard against falling FURTHER only: these values are 0.04 below
+# main's (mean -0.056 vs -0.018) and that loss is an OPEN finding (cause UNVERIFIED, not T4; record
+# evidence/finding-t4-oracle-1212.md). Win32 only: the pins are platform values. The floors are the
+# relayed 3-dp readings minus 0.001 (rounding); the landing lane replaces them with the driver's
+# 6-dp values (oracle_cell.py) by a dated line, never lower.
+# DATED 2026-12-16 (1212 section 7; ORACLE-BLOCK3-RESULT-1216.md): the oracle claim is block 3,
+# not these floors: win32 seeds 54200-54247, main 697c0961b vs 577f7cb1b, PERCEPT_MAIN_PARITY on,
+# T5_COMMIT_LIVE off: d = 0 on 48/48, one-sided 95% LB +0.000 > -0.03, sign p 1.0, CAP1 DEAD 6
+# (main) = 6 (landing), outcome (A). The 0.04 loss above was removed by restoring main's percept
+# path, not fixed in place; T5, tie order and refit seed each owe their own row. The floors stay
+# only as a loose win32 regression guard (never lower); the 6-dp replacement is no longer owed.
+# DATED 2026-12-16 (1212 section 7 amendment, A+B; landing-batch-r3-1216 on 577f7cb1b): the per-seed
+# floors are REPLACED by block 3's bound and DEAD count (ORACLE-BLOCK3-RESULT-1216.md: one-sided 95%
+# LB +0.000 > -0.03, d = 0 on 48/48, CAP1 DEAD 6 = 6) and their test is DELETED, not re-pinned or
+# skipped. Under R3 the oracle runs main 697c0961b's path; the floors held the landing's per-seed
+# T4-off values (mean -0.056, 0.04 below main's), so main's own values fall below them on some
+# seeds. A red with no reading of the claim is deleted, not weakened (P8). The all-platform guard
+# that stays is L-R1's mean < -0.1 fail above. A future percept-path change re-runs the block.
+
+
 @pytest.mark.pool
 @pytest.mark.procpool
 @pytest.mark.slow
@@ -353,12 +377,35 @@ def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more(
     # rows this refit answered from the prior, and `decide_unanswerable` counts those it could not
     # answer even from the prior. A unit that FIRES answers some rows itself; a dead one abstains
     # on every row. That is the aliveness question asked directly instead of inferred.
+    #
+    # DATED T4 RE-PIN, 2026-12-12 (reviewers A+B, option (a) on the landing red; one-grower T4
+    # 10bd17fc0 signs every unit by its placement draw). OLD VALUE (5b8054859): no seed may abstain
+    # on every held-out row. Under T4 a lone unit drawn I (-1) gets an all-zero readout row, so it
+    # FIRES and every score ties; `decide` now answers those rows from the prior and counts them in
+    # `tied` (before (a) they answered column 0 by layout). Such a seed is reported as
+    # "DEAD (readout-dead: I-signed lone unit)", stays in every denominator, and does not fail this
+    # pin; a NO-SPIKE dead seed (abstained on every row with no tie) still fails it. The owed design
+    # row (sign by function, or Dale at the population level) is what would make it read again.
     abst = [res[(s, "NEUTER_PERCEPT")]["abstentions"] for s in L_SEEDS]
+    tied = [res[(s, "NEUTER_PERCEPT")]["tied"] for s in L_SEEDS]
     n_te = [res[(s, "NEUTER_PERCEPT")]["heldout_n"] for s in L_SEEDS]
-    dead = [s for s, a, n in zip(L_SEEDS, abst, n_te, strict=True) if n and a >= n]
+    accs = [round(res[(s, "NEUTER_PERCEPT")]["acc"], 3) for s in L_SEEDS]
+    labels = {
+        s: (
+            "DEAD (readout-dead: I-signed lone unit)"
+            if n and a >= n and t > 0
+            else "DEAD (no spike)"
+            if n and a >= n
+            else "alive"
+        )
+        for s, a, t, n in zip(L_SEEDS, abst, tied, n_te, strict=True)
+    }
+    report = [(s, accs[i], abst[i], tied[i], n_te[i], labels[s]) for i, s in enumerate(L_SEEDS)]
+    print(f"constant arm per seed (seed, acc, abstentions, tied, heldout_n, label): {report}")
+    dead = [s for s in L_SEEDS if labels[s] == "DEAD (no spike)"]
     assert not dead, (
-        f"the constant arm's one unit is DEAD at seeds {dead}: it abstained on every held-out row "
-        f"(abstentions {abst} of {n_te}), so its accuracy is the prior's, not the unit's"
+        f"the constant arm's one unit is DEAD (no spike) at seeds {dead}: it abstained on every "
+        f"held-out row without a tie, so its accuracy is the prior's, not the unit's ({report})"
     )
     unans = [res[(s, "NEUTER_PERCEPT")]["unanswerable"] for s in L_SEEDS]
     assert all(u == 0 for u in unans), (
@@ -493,10 +540,34 @@ def test_width_buys_next_category_accuracy_and_the_shuffled_grid_does_not():
             pytrace=False,
         )
 
+    # T4 (a) DISCLOSURE, 2026-12-12 (reviewer A): a CAP1 seed whose readout answered the prior on
+    # EVERY held-out row of its last refit is labelled DEAD and counted (readout-dead when any of
+    # those rows tied, no-spike otherwise). It stays in every denominator: its acc(1) is the
+    # prior's, which is the baseline (a) and (c) subtract, so the label changes no conjunct.
+    cap1_dead = {
+        s: (
+            "DEAD (readout-dead: I-signed lone unit)"
+            if real[(s, "CAP1")]["tied"]
+            else "DEAD (no spike)"
+        )
+        for s in L_SEEDS
+        if real[(s, "CAP1")]["heldout_n"]
+        and real[(s, "CAP1")]["abstentions"] >= real[(s, "CAP1")]["heldout_n"]
+    }
+    cap1 = [
+        (s, round(r["acc"], 3), r["abstentions"], r["tied"], r["heldout_n"])
+        for s, r in ((s, real[(s, "CAP1")]) for s in L_SEEDS)
+    ]
+    print(
+        f"CAP1 per seed (seed, acc, abstentions, tied, heldout_n): {cap1}; "
+        f"DEAD {len(cap1_dead)} of {len(L_SEEDS)}: {cap1_dead}"
+    )
+
     # --- the criterion: (a) AND (b) AND NOT (c) -- reached only once the baseline is real -------
     assert ca and cb and not cc, (
         f"(a) acc(16)-acc(1) t={ta:.3f} p={pa:.4f} diffs {[round(x, 3) for x in d_a]}; "
         f"(b) acc(16)-majority t={tb:.3f} p={pb:.4f}; "
         f"(c) the SHUFFLED grid t={tc:.3f} p={pc:.4f} -- it must NOT clear, and if it does the "
-        f"rise is the instrument's whatever (a) and (b) read"
+        f"rise is the instrument's whatever (a) and (b) read; CAP1 DEAD {len(cap1_dead)} of "
+        f"{len(L_SEEDS)}: {cap1_dead}"
     )

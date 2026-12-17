@@ -648,6 +648,11 @@ def _repo(tmp_path, crate_name="sndl-core"):
     (tmp_path / "tools" / "p4c_ungoverned_baseline.json").write_text(
         '{"total": 0, "zones": {}, "paths": {}}\n', encoding="utf-8"
     )
+    # the named-evidence list reds --assert when a named file is gone (306013bfa): the fixture
+    # carries an empty stand-in for each, which the gate excludes by name, so no zone count moves
+    for rel in p4c.EVIDENCE_KEPT:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("", encoding="utf-8")
     return crate
 
 

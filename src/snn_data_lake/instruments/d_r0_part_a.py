@@ -40,8 +40,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.instruments import representational_drift as rd
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
 from snn_data_lake.instruments.representational_drift import (
     MOV_CAP,
     MOV_FLOOR,

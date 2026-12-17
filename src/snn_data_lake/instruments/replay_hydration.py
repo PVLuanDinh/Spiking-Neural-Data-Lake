@@ -487,8 +487,8 @@ def _bout_check(brain, probe, effect_applied):
 def _bout(brain, seed, result=None, out=None, point="B"):
     """The staged bout. `point` Bpre kills the process after the event is appended and before the
     effect runs (the preview learner's own `_run_bout` call is never the kill)."""
-    import snn_data_lake.instruments.staged_sleep_bout as staged
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    import snn_data_lake.engine.staged_sleep_bout as staged
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
 
     probe = _bout_probe(brain)
     if point == "Bpre":

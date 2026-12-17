@@ -15,7 +15,7 @@ from test_r2_sleep_bout import STAGES
 
 
 def _completed(brain):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
 
     _teach_a(brain)
     _teach_b(brain)

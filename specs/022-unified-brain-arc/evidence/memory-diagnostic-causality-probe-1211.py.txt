@@ -1,0 +1,35 @@
+import sys
+sys.path[:0]=["/home/claude/sndl/src"]
+from snn_data_lake.instruments import memory_diagnostic as md
+fixture = md._synthetic_stream()
+spec = {"candidate": "lsm", "config": md.rp.R_B5_PERSISTENCE_WITNESS, "form": "carried", "window": 16}
+b = 16
+honest = md.replay(fixture, "a", tap=b)
+with md._leaky_tap():
+    leaky_tap = md.replay(fixture, "a", tap=b)["tap"]
+base = {arm: md.replay(fixture, arm, pool=spec, side=honest["tap"]) for arm in ("pool-copy","pool-act")}
+leaked = md.replay(fixture, "pool-copy", pool=spec, side=leaky_tap)
+for cut in ():
+    ch = md.mutate_suffix(fixture, cut, fixture["seed"] + cut)
+    tap = md.replay(ch, "a", tap=b)["tap"]
+    out = {}
+    for arm in base:
+        o = md.replay(ch, arm, pool=spec, side=tap)
+        out[arm] = (base[arm]["phi"][:cut] == o["phi"][:cut], base[arm]["predictions"][:cut] == o["predictions"][:cut],
+                    base[arm]["readout"]["predictions"][:cut] == o["readout"]["predictions"][:cut] if o["readout"] else None)
+    with md._leaky_tap():
+        lt = md.replay(ch, "a", tap=b)["tap"]
+    o = md.replay(ch, "pool-copy", pool=spec, side=lt)
+    diffphi = [i for i in range(cut) if leaked["phi"][i] != o["phi"][i]]
+    diffpred = [i for i in range(cut) if leaked["predictions"][i] != o["predictions"][i]]
+    rd = o["readout"] and [i for i in range(cut) if leaked["readout"]["predictions"][i] != o["readout"]["predictions"][i]]
+    print(cut, "honest (phi,pred,readout) equal:", out, "| leak differs phi at", diffphi[:10], "pred at", diffpred, "readout at", rd)
+print("---")
+for cut in (24,):
+    ch = md.mutate_suffix(fixture, cut, fixture["seed"] + cut)
+    print("first mutated event index", next(i for i,(a,c) in enumerate(zip(fixture["events"], ch["events"])) if a != c))
+    tap = md.replay(ch, "a", tap=b)["tap"]
+    o = md.replay(ch, "pool-copy", pool=spec, side=tap)
+    print("honest phi differs at", [i for i in range(len(o["phi"])) if base["pool-copy"]["phi"][i] != o["phi"][i]][:12])
+    print("tap activity equal [:cut]", honest["tap"]["activity"][:cut] == tap["activity"][:cut], "w_at_b equal", honest["tap"]["w_at_b"] == tap["w_at_b"])
+    print("activity diff idx", [i for i in range(cut) if honest["tap"]["activity"][i] != tap["activity"][i]])

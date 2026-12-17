@@ -49,6 +49,68 @@ import warnings
 
 import pytest
 
+REAL_HOME = os.path.join(os.path.expanduser("~"), ".snn_data_lake")
+
+
+def _real_home_stamp():
+    """(size, mtime_ns) per file under the REAL home. Read-only and a stat only: any append changes
+    both (no tail hash, no full-lake digest; the multi-GB lake took about 6 s per digest). A
+    same-size rewrite with the mtime put back is not seen: this is a tripwire, not a proof."""
+    stamp = {}
+    for root, _dirs, files in os.walk(REAL_HOME):
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                st = os.stat(path)
+                stamp[path] = (st.st_size, st.st_mtime_ns)
+            except OSError:
+                stamp[path] = None
+    return stamp
+
+
+@pytest.fixture(scope="session")
+def real_home_stamp():
+    """SESSION-scoped stamp of the real home, taken on first request. Returns a function listing
+    the files whose size or mtime changed since. It cannot tell WHO changed them: an empty list
+    proves nothing changed; a non-empty list is a test write unless a daemon is running, which
+    the caller must establish positively."""
+    before = _real_home_stamp()
+
+    def changed():
+        after = _real_home_stamp()
+        return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+
+    return changed
+
+
+@pytest.fixture
+def live_x(tmp_path, monkeypatch):
+    """G9LIVE: X, a LEAF temp dir declared the live home through the guard's own input
+    (substrate.home._default_live_home); NORD_HOME pinned to X OUTSIDE monkeypatch and restored
+    in finally. Build isolated lakes in a SIBLING of X, never in tmp_path itself (it contains X)."""
+    from g9live_support import unarmed
+
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.home import LiveHomeRefused, assert_not_live_home
+
+    x = tmp_path / "declared_live_home"
+    x.mkdir()
+    monkeypatch.setattr(home, "_default_live_home", lambda: str(x))
+    prev = os.environ.get("NORD_HOME")
+    os.environ["NORD_HOME"] = str(x)
+    try:
+        assert home._guard_armed()
+        with pytest.raises(LiveHomeRefused, match="equal"):
+            assert_not_live_home(str(x))
+        with unarmed():
+            assert not home._guard_armed()
+        yield str(x)
+    finally:
+        if prev is None:
+            os.environ.pop("NORD_HOME", None)
+        else:
+            os.environ["NORD_HOME"] = prev
+
 
 @pytest.fixture(scope="module", autouse=True)
 def _hermetic_module_home(tmp_path_factory):
@@ -61,6 +123,19 @@ def _hermetic_module_home(tmp_path_factory):
     mp.setenv("NORD_HOME", str(tmp_path_factory.mktemp("module_home") / "nord_home"))
     yield
     mp.undo()
+
+
+@pytest.fixture
+def landing_growth_live(monkeypatch):
+    """ORACLE ROUTE R3 (A+B 2026-12-16): the percept engine ships main's path (PERCEPT_MAIN_PARITY
+    on, T5_COMMIT_LIVE off). Tests of the dormant rows themselves (T5 commit, per-refit seed, the
+    full_history rescue inside the commit, their restart folds) switch them back on here, so the
+    rows stay red-tested while dormant. Engines are built after this fixture runs (read at
+    construction)."""
+    from snn_data_lake.growth import neurogenesis_engine as ne
+
+    monkeypatch.setattr(ne, "PERCEPT_MAIN_PARITY", False)
+    monkeypatch.setattr(ne, "T5_COMMIT_LIVE", True)
 
 
 @pytest.fixture(autouse=True)
@@ -195,3 +270,25 @@ def pytest_collection_modifyitems(items):
             for name, fd in defs.items()
         ):
             item.add_marker(pytest.mark.xdist_group(item.module.__name__))
+
+
+@pytest.fixture(autouse=True)
+def _no_unplanned_unbound_posed_save(request):
+    """A posed carrier saved UNBOUND means its behaviour probe raised. Counted, not read off
+    stderr: only a test named for it may cause one."""
+    import sys
+
+    yield
+    mod = sys.modules.get("snn_data_lake.readout.posed_problem")
+    if mod is not None and mod.UNBOUND_SAVES:
+        seen, mod.UNBOUND_SAVES[:] = list(mod.UNBOUND_SAVES), []
+        assert "unbound" in request.node.name, seen
+
+
+def pytest_report_header(config):
+    """Base-comparison guard (A+B 2026-12-06): the compiled native module is gitignored, so a
+    scratch worktree lacks it unless copied in; results there do not count. Each run says which."""
+    import importlib.util
+
+    spec = importlib.util.find_spec("snn_data_lake._native")
+    return f"snn_data_lake._native: {'present ' + spec.origin if spec else 'ABSENT'}"

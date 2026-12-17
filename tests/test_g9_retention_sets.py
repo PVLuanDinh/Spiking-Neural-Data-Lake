@@ -2,14 +2,14 @@
 
 import pytest
 
-from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.instruments.joint_mask_search import (
     CoverFixture,
     Meter,
     RetentionSets,
     SelectionLeak,
 )
-from snn_data_lake.instruments.taught_campaign import Reader
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.taught_problems import Reader
 
 
 def test_registered_problem_splits_and_real_incumbent_learning_off():

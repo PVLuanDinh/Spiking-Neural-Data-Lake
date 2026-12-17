@@ -1919,7 +1919,7 @@ def self_check():
     assert power_s(0.0436, 0.03)["S"] == 15 and power_s(0.08, 0.03)["S"] == 46
     assert power_s(0.0436, 0.01)["capped"]
     # G1(c) 2.3's S = 31 bar is the fourth-place round-UP of the 30 d.f. quantile S = 31 implies
-    from snn_data_lake.instruments.paired_contrast import T_BAR_S31
+    from snn_data_lake.infra.paired_statistic import T_BAR_S31
 
     assert t_quantile(0.95, 30) <= T_BAR_S31 < t_quantile(0.95, 30) + 1e-4
     assert math.ceil(t_quantile(0.95, 30) * 1e4) / 1e4 == T_BAR_S31

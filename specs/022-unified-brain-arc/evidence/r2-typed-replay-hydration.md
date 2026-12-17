@@ -108,8 +108,10 @@ Every number in this file that is not marked MEASURED is a PROJECTION.
   only ELIGIBLE events and a refusal tally by reason:
   - not a learner kind (every autobiographical who/what/where/when/affect episode, never returned);
   - a required slot missing (refused, never padded);
-  - an unknown `schema` or `encoder` (refused; the upcaster maps `g0c.v1` teach events, whose slot set is already
-    complete, to `r2.v1`);
+  - an unknown `schema` or `encoder` (refused; the upcaster maps `g0c.v1` teach events to `r2.v1`; their slot set is
+    complete EXCEPT `split`, which the legacy writer (read at e1b3ae3c) did not write and the upcaster defaults to "train" (owner decision
+    D-650, 2026-11-24; pinned by tests/test_r2_upcast_supplies_only_split.py); every other missing or blank slot is
+    refused) (CORRECTED 2026-11-24: this line said the slot set was already complete.);
   - `valid != "1"` or `split == "heldout"` (refused);
   - a repeated `event_id` (the first wins; the repeat is refused: idempotence on identity, not on bytes);
   - a `(session, seq)` regression within the lake order (refused and counted; the lake order is authoritative);

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+from snn_data_lake.infra.paired_statistic import contrast
 from snn_data_lake.instruments.binding_instrument import (
     T080_BAND_FW,
     T080_N_DRAWS,
@@ -24,7 +25,6 @@ from snn_data_lake.instruments.binding_instrument import (
     T080_PIN,
     _t080_order_stat,
 )
-from snn_data_lake.instruments.paired_contrast import contrast
 
 REREAD_DRAWS = 200_000
 NULL_SEEDS = 200
