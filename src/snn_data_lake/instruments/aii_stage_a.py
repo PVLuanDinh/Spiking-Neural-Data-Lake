@@ -241,12 +241,20 @@ def stage_dbs(entry, ids, b):
 # ---- one teaching run (a brain run: NOT called by the self-check) ---------------------------------------------------
 
 
+def check_plain_reader(unit):
+    """Fold 19 (reviewer B): the block reads the learner with none of main's posed-reader paths on -- the band is
+    None and neither the out_v1 posed path nor the held_out.v1 capture seam is set on the instance."""
+    if unit._g9_reader_band is not None or {"_g9_posed_out", "_g9_capture"} & set(vars(unit)):
+        raise RuntimeError("VOID: the A_ii reader carries a posed-reader band, posed_out or capture (Fold 19)")
+
+
 def make_reader(seed, subset):
     """The A_ii incumbent with the stack restricted to `subset` of MECHS; 'full' keeps the incumbent's own stack."""
     from snn_data_lake.instruments import taught_campaign as tc
     from snn_data_lake.readout import taught_problems as tp
 
     reader = tc.make_reader("incumbent", tp.PROBLEMS["aii"], seed)
+    check_plain_reader(reader.unit)
     if subset == "bare":  # no stack at all: read beside the empty subset, descriptively (Fold 12)
         reader.unit.stack = None
     elif subset != "full":

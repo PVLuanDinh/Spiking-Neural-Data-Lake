@@ -110,3 +110,19 @@ def test_pins_are_the_git_blob_content_hash():
             return  # no git checkout (e.g. an installed wheel): nothing to compare
         if (root / rel).read_bytes().replace(b"\r\n", b"\n") == blob:
             assert pins[rel] == hashlib.sha256(blob).hexdigest()
+
+
+def test_fold19_reader_with_a_posed_path_on_is_refused():
+    """Fold 19 (B): make_reader refuses a learner with the posed-reader band, posed_out or capture seam set."""
+    import pytest
+
+    from snn_data_lake.instruments import taught_campaign as tc
+    from snn_data_lake.readout import taught_problems as tp
+
+    unit = tc.make_reader("incumbent", tp.PROBLEMS["aii"], 8000).unit
+    A.check_plain_reader(unit)  # the default learner passes
+    for attr, value in (("_g9_reader_band", 0.5), ("_g9_posed_out", ()), ("_g9_capture", [])):
+        fresh = tc.make_reader("incumbent", tp.PROBLEMS["aii"], 8000).unit
+        setattr(fresh, attr, value)
+        with pytest.raises(RuntimeError, match="VOID"):
+            A.check_plain_reader(fresh)
