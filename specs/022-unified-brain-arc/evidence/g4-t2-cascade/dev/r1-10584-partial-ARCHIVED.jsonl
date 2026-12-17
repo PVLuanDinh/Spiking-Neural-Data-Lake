@@ -1,0 +1,4 @@
+{"seed": 10584, "cell": "CORRECT", "t": 36, "solved": false, "u_reach": 14, "wall_s": 495.7}
+{"seed": 10584, "cell": "INCAPABLE", "t": 36, "solved": false, "u_reach": 14, "wall_s": 497.5}
+{"seed": 10584, "cell": "PORT", "t": 36, "solved": false, "u_reach": 2, "wall_s": 509.5}
+{"seed": 10584, "cell": "POS-SHUFFLED", "t": 37, "solved": false, "u_reach": null, "wall_s": 501.4}

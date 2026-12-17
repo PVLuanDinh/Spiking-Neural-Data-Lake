@@ -19,6 +19,7 @@ from snn_data_lake.growth.grown_code import (
     latency,
     segment_psp,
 )
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, text_features
 
 TAU = 8.0
@@ -195,7 +196,7 @@ def _labeled_batch(ids, signs=None, seed=13010):
         seed=seed,
         roles=roles,
         centre_um=(0.0, 0.0),
-        density_per_mm2=2.7e4,
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
     )
     units = [GrownUnit(i, (0.0,) * 52, 1.0, 12, s, (0.0,)) for i, s in zip(ids, signs, strict=True)]
     return units, labels

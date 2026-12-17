@@ -238,12 +238,8 @@ _OFF_CALL_SITES = {
     ("snn_data_lake/growth/h01_ingest.py", "ingest", "ThreadPoolExecutor"): (
         "offline ingest driver, not a Brain"
     ),
-    (
-        "snn_data_lake/growth/neuron_zoo.py",
-        "_PopulationGate.next_candidate",
-        "ThreadPoolExecutor",
-    ): ("compute"),
-    ("snn_data_lake/growth/neuron_zoo.py", "main", "ThreadPoolExecutor"): "self-check",
+    # neuron_zoo's two pools (_PopulationGate.next_candidate, main) are gone on the G3 landing
+    # (9afeab677 retired the zoo Population machinery); dropped at the compose onto main 2026-12-14
     ("snn_data_lake/infra/brain_telemetry.py", "Recorder._start_compaction", "Thread"): (
         "telemetry files of a Recorder; only the daemon (persist=True) and instruments build one"
     ),
@@ -274,7 +270,8 @@ _OFF_CALL_SITES = {
     ("snn_data_lake/readout/interaction_learning.py", "g0c_campaign", "ThreadPoolExecutor"): (
         "campaign driver: each worker's brains scope their own calls"
     ),
-    ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick.tick", "ThreadPoolExecutor"): (
+    # the landing's phase-b kernel moved tick()'s pools into _tick_phases (compose 2026-12-14)
+    ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick._tick_phases", "ThreadPoolExecutor"): (
         "compute; pool created per call inside the calling Brain method"
     ),
     ("snn_data_lake/substrate/binlog.py", "main", "Thread"): "self-check",

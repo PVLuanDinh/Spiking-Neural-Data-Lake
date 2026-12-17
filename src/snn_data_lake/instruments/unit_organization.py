@@ -5,10 +5,10 @@ Pre-registration: specs/022-unified-brain-arc/evidence/g7-unit-label-gate.md, 2.
 (frozen 854de0e7, amended da4bcfb7). This module DECIDES; it runs nothing confirmatory: G3's runner executes
 T1's arms on G3's seeds and G4 runs T4's wiring half on this row's seeds, each handing their numbers here.
 
-VERDICTS (judge): Part F's paired one-sided t > 1.895 through instruments/paired_contrast (one statistic,
+VERDICTS (judge): Part F's paired one-sided t > 1.895 through infra/paired_statistic (one statistic,
 P2), with this row's degenerate rule -- a zero-variance SUPERIORITY sample reads NOT MET (ruling 9), a
 zero-variance NON-INFERIORITY sample reads by its common value (ruling 9a). Beside every verdict: the EXACT
-sign-flip rate over all 2^S flips judged by THAT rule (Codex b3 #21), and paired_contrast's own rate,
+sign-flip rate over all 2^S flips judged by THAT rule (Codex b3 #21), and paired_statistic's own rate,
 labelled as the reference.
 
 T1 (2.6, 2.6a): the size and retention differences, the strictly positive retention margin delta_NI (in
@@ -41,7 +41,7 @@ import numpy as np
 
 from snn_data_lake.gates.growth_coverage_gate import nmi  # the ONE partition-agreement home (P2)
 from snn_data_lake.growth.wiring_prior import layer_term_sym
-from snn_data_lake.instruments.paired_contrast import T_BAR, paired_t, permutation_fpr
+from snn_data_lake.infra.paired_statistic import T_BAR, paired_t, permutation_fpr
 
 #: Louvain restart seeds (estimator seeds, not recordings; pre-registration 2.10).
 LOUVAIN_SEEDS = tuple(range(13900, 13910))

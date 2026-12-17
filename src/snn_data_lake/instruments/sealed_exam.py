@@ -52,8 +52,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from snn_data_lake.instruments import problem_generator as pg
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import problem_generator_pure as pg
+from snn_data_lake.readout import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -246,19 +246,29 @@ def take(inp, out, route, teach=None, ticks=None, stop=()):
         out.flush()
 
 
-def _spawn(argv):
+def _spawn(argv, stderr=None):
     return subprocess.Popen(
-        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="ascii"
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=stderr,
+        text=True,
+        encoding="ascii",
     )
 
 
-def administer(store, home, job, examinee_argv, *, transcript=None):
-    """The driver: spawn the scorer and the examinee, relay between them. `transcript` collects every line the
-    examinee was sent. Returns (taught presentations acked, receipt)."""
+def administer(store, home, job, examinee_argv, *, transcript=None, raw=None):
+    """The driver: spawn the scorer and the examinee, relay between them. `transcript` collects every line
+    the examinee was sent. Returns (taught presentations acked, receipt). Given a dict `raw`, the
+    examinee's stderr goes to a temporary file (not a pipe, which could fill and stall the relay) and
+    `raw` receives {"returncode", "stderr"} after the examinee exits. 2026-12-15: `raw` added for the
+    engine's `keep`, whose `sit` must return the examinee's raw (returncode, stdout, stderr) since
+    e99b80a6f (C+D)."""
     check_sealed(store, home)
     homes = [home] if isinstance(home, (str, Path)) else list(home)
     scorer = _spawn([sys.executable, "-m", __spec__.name, "serve", str(store), *map(str, homes)])
-    examinee = _spawn(list(examinee_argv))
+    err = None if raw is None else tempfile.TemporaryFile("w+", encoding="ascii", errors="replace")
+    examinee = _spawn(list(examinee_argv), stderr=err)
     with scorer, examinee:
         scorer.stdin.write(json.dumps(job) + "\n")
         scorer.stdin.flush()
@@ -294,6 +304,10 @@ def administer(store, home, job, examinee_argv, *, transcript=None):
                 pass
         if scorer.wait() != 0:
             raise Unsealed(f"scorer exited {scorer.returncode}")
+    if err is not None:
+        with err:
+            err.seek(0)
+            raw.update(returncode=examinee.returncode, stderr=err.read())
     return acked, dict(
         receipt(store), examinee_cpu_s=cpu, examinee_boot_cpu_s=boot, examinee_children=kids
     )

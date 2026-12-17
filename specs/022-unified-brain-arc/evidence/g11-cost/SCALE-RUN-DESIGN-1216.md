@@ -153,6 +153,10 @@ split the join. The quadratic term is fitted on n/1e6. New findings: NF_STRUCT m
 R1/R2, keyed on what the record carries, and otherwise uses the brain's own construct/close path, so the same
 driver measures restart cost on either base; the base sha is pinned per cell.
 
+*Dated 2026-12-17:* main now carries the PR 89 batch, whose v3 record keeps the join rows at top level
+(`joins`), not under `grown`. R1 drops and R2 edits those rows on that form (the driver picks by what the record
+carries); the counted PC run (c73bf2029, seed 960001) was on the pre-batch form and is unaffected.
+
 R1-R3 run at 2,560 as tests; the driver's bare invocation runs all of them as its self-check (12 lines, about
 40 s). A lens B code read of the driver (CONFIRM WITH CHANGES) is folded: the save timing, the thread pins, psutil
 races, the refused-step exclusion, R5b and the run-path R6.

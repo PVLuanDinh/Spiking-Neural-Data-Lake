@@ -1,0 +1,139 @@
+{
+ "a1": {
+  "buckets": {
+   "cat": 28,
+   "dog": 41,
+   "sky": 51,
+   "sun": 31
+  },
+  "conditions": {
+   "distinct_buckets": true,
+   "outside_buckets_0_1": true,
+   "plans_buckets": true,
+   "texts_are_the_words_once": true,
+   "words_hold_ranks_0_3": true
+  },
+  "ok": true
+ },
+ "a2": {
+  "conditions": {
+   "code_additive": true,
+   "codes_distinct": true,
+   "ranks_additive": true
+  },
+  "max_code_deviation": 1.1102230246251565e-16,
+  "max_rank_deviation": 0,
+  "ok": true
+ },
+ "a3": {
+  "conditions": {
+   "never_4_of_4": true,
+   "no_random_setting_4_of_4": true
+  },
+  "max_correct": 2,
+  "max_correct_by_seed": {
+   "7100": 2,
+   "7101": 2,
+   "7102": 2,
+   "7103": 2
+  },
+  "ok": true,
+  "presentations": 6400,
+  "random_4_of_4": 0,
+  "random_settings": 2000
+ },
+ "a4": {
+  "by_seed": {
+   "7100": {
+    "bystanders": 0,
+    "first_step_4of4": 129,
+    "stable": true,
+    "tail": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ]
+   },
+   "7101": {
+    "bystanders": 0,
+    "first_step_4of4": 106,
+    "stable": true,
+    "tail": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ]
+   },
+   "7102": {
+    "bystanders": 0,
+    "first_step_4of4": 112,
+    "stable": true,
+    "tail": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ]
+   },
+   "7103": {
+    "bystanders": 0,
+    "first_step_4of4": 84,
+    "stable": true,
+    "tail": [
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4,
+     4
+    ]
+   }
+  },
+  "conditions": {
+   "no_bystander_in_the_tail": true,
+   "stable_on_every_seed": true,
+   "witness_2_of_4_on_xor": true,
+   "witness_4_of_4": true
+  },
+  "ok": true,
+  "witness_on_slot": 4,
+  "witness_on_xor": 2
+ },
+ "a5": {
+  "min_margin": 0.03213625669963678,
+  "ok": true,
+  "right": 4
+ },
+ "epochs": 400,
+ "seeds": [
+  7100,
+  7101,
+  7102,
+  7103
+ ],
+ "verdict": true
+}

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 PID, SEED, SPLIT = "i.S0C1", 9900, "validation"
 EPOCH = len(tp.PROBLEMS[PID].items(SEED, "teach"))

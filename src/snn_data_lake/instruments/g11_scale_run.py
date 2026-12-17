@@ -153,12 +153,17 @@ def plant_record(plant):
     from snn_data_lake.substrate.home import load_state, save_state
 
     rec = load_state(RESERVOIR_STATE)
-    if plant == "drop_grown":
-        rec.pop("grown")
-    elif "w" in rec["grown"]:  # main: the whole grown structure is saved
-        rec["grown"]["w"][0] = float(rec["grown"]["w"][0]) + 0.5
-    else:  # a record that carries only join rows (PR 115's rebuild_joins form)
-        rec["grown"]["joins"][0]["seed"] = int(rec["grown"]["joins"][0]["seed"]) + 1
+    if "grown" in rec:  # 2026-12-15 form (main before the PR 89 batch): the whole grown structure
+        if plant == "drop_grown":
+            rec.pop("grown")
+        elif "w" in rec["grown"]:
+            rec["grown"]["w"][0] = float(rec["grown"]["w"][0]) + 0.5
+        else:
+            rec["grown"]["joins"][0]["seed"] = int(rec["grown"]["joins"][0]["seed"]) + 1
+    elif plant == "drop_grown":  # v3 form (PR 79/89): the record's own join rows, top level
+        rec.pop("joins")
+    else:
+        rec["joins"][0]["seed"] = int(rec["joins"][0]["seed"]) + 1
     save_state(RESERVOIR_STATE, rec)
 
 

@@ -23,7 +23,7 @@ import sys
 
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import taught_campaign as tc
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
