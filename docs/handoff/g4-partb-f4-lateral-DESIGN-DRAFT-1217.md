@@ -226,3 +226,27 @@ sentence, and neither can any other volume EM dataset. Options for A+B:
 9. **Seeds (A).** 80 planted seeds are claimed on the board before any run. Ask: one contiguous unclaimed block of
    80 (candidate 56000-56079, which the keeper checks). Layout: calibration +0..+15, R1 +16..+23, R2a/b/c
    +24..+47, R3 +48..+55, R4 (60 and 80 um share seeds) +56..+63, R5 +64..+71, spare +72..+79.
+
+## 12. r2 (2026-12-17, build sizing found while starting the build; pre-data, no seed, no edge). Where r2 differs, r2 wins.
+
+The r1 model as written (a free radial step at 25 um per pathway cell, 1 um lateral bins over the whole sheet) does
+not fit in memory. The Part B histograms are [group, group, cell, bin] with 196 cells and about 4,500 one-micron
+bins. They already take about 176 MB per fold array. A per-cell radial step at 25 um (about 80 bins) would multiply
+that by 80. The changes below keep the model's meaning and fit in about 1 GB per worker (cloud box: 4 cores, 15 GB):
+
+1. **R is shared across cells, not one per cell:** log p = log A_cell + log R(d_rad) + log K(d_lat). A_cell keeps
+   per-pathway amplitude. R carries the laminar fall-off common to all pathways. Fit: alternating closed-form
+   profiles (A given R and K, then R given A and K) inside the same Nelder-Mead over K's parameters, stopped at a
+   relative change of 1e-9 in log-likelihood, and capped at 50 sweeps with a red if the cap is reached.
+2. **Radial bins:** 100 um wide over 0-1,000 um, plus one overflow bin (11 bins).
+3. **Lateral bins:** 2 um wide up to D_MAX. D_MAX is pinned from positions (V2 and block support) and is expected
+   to be 500-1,000 um. The width grid's top (3,162 um) is clipped to D_MAX. A fitted width within 10 % of D_MAX
+   reads "degenerate" under the A4 rule.
+4. **Sizing:** [25 fold pairs x 196 cells x 11 radial bins x up to 500 lateral bins] x int64 = about 216 MB per fold
+   array, and 6 arrays (n and k for folds, blocks and interior) = about 1.0 GB per worker. The planted stage runs on
+   4 workers in the cloud.
+5. **R1's planted R*** (exp(-d_rad / 200 um)) is then a shape the shared R can represent up to bin width. R5 and R2
+   are unchanged.
+6. **Red added:** a planted world with R* only and no lateral kernel (R1) must also read RED_LATERAL_FLAT when R is
+   REMOVED from the fit, OR show the leak. This is reported, not gated. It shows what the nuisance factor buys
+   (a sham of the fix).
