@@ -31,7 +31,7 @@ DISTINCTNESS (kuramoto_sync / neuronal_avalanches / delay_learning / polychroniz
   parameter r rising through a coupling threshold (a coherence phase transition of coupled phases).
   THIS propagates a synchronous SPIKE PACKET FORWARD through a feedforward chain of pools; its signature
   is survival-vs-extinction plus jitter SHARPENING across layers -- not an order parameter, no coupling.
-- `neuronal_avalanches.py` is a STOCHASTIC branching cascade whose signature is a scale-free POWER-LAW
+- `reservoir/criticality_regulator.BranchingNetwork` (formerly `neuronal_avalanches.py`) is a STOCHASTIC branching cascade whose signature is a scale-free POWER-LAW
   size distribution. A synfire volley is the OPPOSITE: a stable, near-deterministic packet locked to an
   attractor, not a scale-free cascade.
 - `faculties/polychronization.py` (PROMOTED out of research/ 2026-08-04; this line still said

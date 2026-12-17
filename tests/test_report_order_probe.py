@@ -56,6 +56,7 @@ scratch brain, seeds 0-7, 600 ticks) is NOT here -- the pin is written once by `
 
 import pytest
 
+from snn_data_lake.engine.report_channel import _t081_top_margin
 from snn_data_lake.faculties.global_workspace import GlobalWorkspace
 from snn_data_lake.instruments import report_order_probe as rop
 
@@ -369,7 +370,7 @@ def test_the_live_report_order_margin_reaches_state_with_both_c5_sentences_besid
         # the number on the state is the INSTRUMENT's, not a second body computing the same thing
         ws = b.workspace
         if ws is not None:
-            assert margin == round(rop._t081_top_margin(ws), 4)
+            assert margin == round(_t081_top_margin(ws), 4)
 
 
 def test_the_charged_reading_is_re_derived_from_the_pin(tmp_path):

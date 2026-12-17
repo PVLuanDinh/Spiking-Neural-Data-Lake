@@ -1,0 +1,297 @@
+"""label_margin_v2 dev gate G1 (design r1 sec 9; report-only, dev seed 0 staged state, epochs 51-400).
+Variant dev patches of PosedActor._reader_label_1a:
+  a = DECAY ONLY (v1's steps x s_t), b = RUNNER-UP ONLY (two-sided, s = 1), c = BOTH.
+Usage: PYTHONPATH=src:tests python l2_v2dev.py CUT_ROWS OUT.json VARIANT [T0]"""
+
+import json
+import math
+import sys
+
+import posed_reader_rule_run as rr
+import unit_source_recut as R
+
+from snn_data_lake.growth import capacity_certificate as cc
+from snn_data_lake.readout import posed_problem as pp
+
+BAND, TOL = 4.0, 1e-12
+VARIANT = sys.argv[3]
+T0 = float(sys.argv[4]) if len(sys.argv) > 4 else 256.0
+BUILT = len(sys.argv) > 5 and sys.argv[5] == "builtcold"  # cold teach sec 5 re-test
+FRESH = len(sys.argv) > 5 and sys.argv[5] in ("fresh", "builtcold")
+HELD_ONLY = len(sys.argv) > 5 and sys.argv[5] in ("heldonly", "coldkeys")
+COLD = len(sys.argv) > 5 and sys.argv[5] == "coldkeys"
+OUT = {
+    "variant": VARIANT,
+    "t0": T0,
+    "fresh": FRESH,
+    "held_only": HELD_ONLY,
+    "cold": COLD,
+    "built_cold": BUILT,
+}
+
+
+class Done(Exception):
+    pass
+
+
+def make_step(variant, t0):
+    def step(self, value, event_id, features, answer, label):
+        learner = self.reader.learner
+        code = learner.encode(features)
+        z = [learner._drive(n, code) for n in learner.neurons]
+        tgt = learner.responses.index(label)
+        r = max((k for k in range(len(z)) if k != tgt), key=lambda k: (z[k], -k))
+        if z[tgt] - z[r] >= self.factory["m_r"]:
+            return
+        t = self.__dict__.get("_v2_t", 0)
+        s = 1.0 if variant == "b" else 1.0 / math.sqrt(1.0 + t / t0)
+        old = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner._remember(features, label, value["turns"][-1][0], event_id)  # as v1's interact
+            learner._deposit(tgt, code, +s)
+            if variant == "a":
+                pred = learner.responses.index(answer)
+                if pred != tgt:
+                    learner._deposit(pred, code, -s)
+            else:
+                learner._deposit(r, code, -s)
+        finally:
+            learner._g9_neuron_mask = old
+        self.__dict__["_v2_t"] = t + 1
+
+    return step
+
+
+def make_pa1(w_max=4.0):
+    """PA-I projected onto the band (design posed-reader-pa1-DESIGN-1207.md r0 sec 2), dev patch:
+    loss = max(0, D1 - (z_y - z_r)); tau = min(C, loss / (2 |phi|^2)); +tau phi on y, -tau phi on r
+    through _deposit (d = tau / lr; e = phi); the band ratchet at the end of _deposit projects."""
+
+    def step(self, value, event_id, features, answer, label):
+        learner = self.reader.learner
+        code = learner.encode(features)
+        phi = [learner._psp(learner.t_post - t) for t in code]
+        phi2 = sum(x * x for x in phi)
+        z = [learner._drive(n, code) for n in learner.neurons]
+        tgt = learner.responses.index(label)
+        r = max((k for k in range(len(z)) if k != tgt), key=lambda k: (z[k], -k))
+        loss = max(0.0, self.factory["m_r"] - (z[tgt] - z[r]))
+        if loss == 0.0:
+            return
+        C = w_max / math.sqrt(phi2)  # every code has the same |phi| (rank code permutation)
+        tau = min(C, loss / (2.0 * phi2))
+        lr = learner.neurons[tgt].lr
+        old = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner._remember(features, label, value["turns"][-1][0], event_id)
+            learner._deposit(tgt, code, +tau / lr)
+            learner._deposit(r, code, -tau / lr)
+        finally:
+            learner._g9_neuron_mask = old
+        self.__dict__["_v2_t"] = self.__dict__.get("_v2_t", 0) + 1
+        self.__dict__["_pa_capped"] = self.__dict__.get("_pa_capped", 0) + (tau == C)
+
+    return step
+
+
+def hook(brain, seed):
+    a = brain._g9_actors[R.P]
+    d1 = a.factory["m_r"]
+    _, episodes, labels = R._episodes(seed)
+    r = a.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        a.reader.learner,
+        r["keys"],
+        r["turns"],
+        tuple(labels),
+        units=tuple(a.units),
+        digests=r["digests"],
+        arm=a.reader.arm,
+        teach_mask=[True] * len(a.reader.learner.neurons),
+    )
+    sep = d.separator
+    w = sep.weights if hasattr(sep, "weights") else sep[0]
+    star = [[max(-BAND, min(BAND, float(v))) for v in row] for row in w]
+    learner = a.reader.learner
+    OUT.update({"kind": d.kind, "margin": (d.log or {}).get("margin"), "d1": d1})
+
+    def geo():
+        W = [list(n.w) for n in learner.neurons]
+        dist = math.sqrt(sum((x - y) ** 2 for p, q in zip(W, star) for x, y in zip(p, q)))
+        dot = sum(x * y for p, q in zip(W, star) for x, y in zip(p, q))
+        nw = math.sqrt(sum(x * x for p in W for x in p))
+        ns = math.sqrt(sum(x * x for p in star for x in p))
+        stuck = sum(
+            abs(abs(x) - BAND) <= TOL and abs(s) > 1e-9 and (x > 0) != (s > 0)
+            for p, q in zip(W, star)
+            for x, s in zip(p, q)
+        )
+        return {
+            "dist": dist,
+            "cos": dot / (nw * ns),
+            "stuck": stuck,
+            "on_band": sum(abs(abs(x) - BAND) <= TOL for p in W for x in p),
+            "max_abs": max(abs(x) for p in W for x in p),
+        }
+
+    real = pp.PosedActor._reader_label_1a
+    if VARIANT == "centred":
+        import unit_source_preclaim_checks as pc
+
+        pp.PosedActor._reader_label_1a = pc.centred_label_1a()[1]
+    elif VARIANT == "pa1":
+        pp.PosedActor._reader_label_1a = make_pa1()
+    elif VARIANT == "pa1built":  # the BUILT rule (PR 23 0c3392f5): marker on the bind-time factory
+        assert learner._g9_reader_band == BAND, learner._g9_reader_band
+        a.factory["reader_teach"] = pp.READER_TEACH_PA1
+        a.reader.rule = pp.READER_TEACH_PA1
+        assert a.factory["m_r"] == pp.reader_d1(learner) and "teach_cap" in a.factory
+        real_pa1 = pp.PosedActor._pa1_step
+        OUT["pa1_patched_from"] = "built"
+
+        def counted(self, value, event_id, features, label, _real=real_pa1):  # report-only spy
+            ln = self.reader.learner
+            code = ln.encode(features)
+            z = [ln._drive(n, code) for n in ln.neurons]
+            y = ln.responses.index(label)
+            r = max((k for k in range(len(z)) if k != y), key=lambda k: (z[k], -k))
+            loss = max(0.0, self.factory["m_r"] - (z[y] - z[r]))
+            if loss > 0.0:
+                phi2 = self.factory["m_r"] / ln.neurons[0].lr
+                self.__dict__["_v2_t"] = self.__dict__.get("_v2_t", 0) + 1
+                if loss / (2.0 * phi2) > ln._g9_reader_band / math.sqrt(phi2):
+                    self.__dict__["_pa_capped"] = self.__dict__.get("_pa_capped", 0) + 1
+            out = _real(self, value, event_id, features, label)
+            if loss > 0.0:  # B 21:13Z: after the step, does some label sit within D1 of y?
+                z2 = [ln._drive(n, code) for n in ln.neurons]
+                if z2[y] - max(v for k, v in enumerate(z2) if k != y) < self.factory["m_r"]:
+                    self.__dict__["_pa_short"] = self.__dict__.get("_pa_short", 0) + 1
+            return out
+
+        pp.PosedActor._pa1_step = counted
+    elif VARIANT != "v1":
+        pp.PosedActor._reader_label_1a = make_step(VARIANT, T0)
+    if BUILT and VARIANT != "pa1built":  # the built path's warm-pass guard wraps the rule body
+        body = pp.PosedActor._reader_label_1a
+
+        def guarded(self, value, event_id, features, answer, label, _body=body):
+            if self._teach_pass == "warm":
+                return None
+            return _body(self, value, event_id, features, answer, label)
+
+        pp.PosedActor._reader_label_1a = guarded
+    if COLD:  # check 2b: every teach deposits on the held item's COLD read key (posed_keys)
+        cold = {}
+        for ep, k in zip(episodes, r["keys"], strict=True):
+            cold[tuple(t[0] for t in ep)] = list(k)
+        inner = pp.PosedActor._reader_label_1a
+
+        def cold_step(self, value, event_id, features, answer, label):
+            key = cold[tuple(t[0] for t in value["turns"])]
+            lr_ = self.reader.learner
+            lr_.encode = lambda f, _k=key: list(_k)
+            try:
+                return inner(self, value, event_id, features, answer, label)
+            finally:
+                del lr_.encode
+
+        pp.PosedActor._reader_label_1a = cold_step
+        OUT["cold_map_n"] = len(cold)
+    rows, epoch, solved_at, seen_w = [], 50, None, {}
+    if FRESH:  # B's report-only fresh reader: bind-time weights, units kept, teach count reset
+        from snn_data_lake.instruments import g5_part_d_cells as cells
+
+        twin = cells._learner(a.reader.labels, cells.PD_H, a.reader.seed)
+        for n, m in zip(learner.neurons, twin.neurons, strict=True):
+            n.w = list(m.w)
+        a.teaches, epoch = 0, 0
+        OUT["fresh_start"] = geo()
+    if BUILT:  # disclosed: the marker set on the bind-time factory = a re-bind with teach_key
+        a.factory["teach_key"] = pp.TEACH_KEY_COLD
+        held_keys = {tuple(int(x) for x in k) for k in r["keys"]}
+        OUT.update({"cold_teach_rows": 0, "cold_key_not_held": 0, "warm_key_not_held": 0})
+    try:
+        while epoch < 400:
+            t_before = a.__dict__.get("_v2_t", 0)
+            if BUILT:
+                cap = []
+                a.reader.learner.__dict__["_g9_key_capture"] = cap
+            try:
+                rr._teach(brain, a, R.P, seed, 1, start=0 if HELD_ONLY else epoch)
+            finally:
+                if BUILT:
+                    brain._g9_actors[R.P].reader.learner.__dict__.pop("_g9_key_capture", None)
+            if BUILT:
+                a = brain._g9_actors[R.P]
+                cap = [c for c in cap if c["pass"] is not None]  # teach passes (not reads)
+                passes = [c["pass"] for c in cap]
+                assert passes and passes == ["warm", "cold"] * (len(passes) // 2), passes[:6]
+                for c in cap:
+                    if c["pass"] == "cold":
+                        OUT["cold_teach_rows"] += 1
+                        OUT["cold_key_not_held"] += c["code"] not in held_keys
+                    else:
+                        OUT["warm_key_not_held"] += c["code"] not in held_keys
+            epoch += 1
+            now = R._read_p(brain, seed, d1)
+            _, its = rr._read(brain, R.P, seed)
+            ahead = sum(i["got"] == i["want"] and i["lead"] >= d1 for i in its)
+            wsig = hash(tuple(w for n in a.reader.learner.neurons for w in n.w))
+            cycle = wsig in seen_w and seen_w[wsig] != epoch - 1  # a weight state seen before
+            seen_w.setdefault(wsig, epoch)
+            rows.append(
+                {
+                    "epoch": epoch,
+                    "steps": a.__dict__.get("_v2_t", 0) - t_before,
+                    "right": now["right"],
+                    "ahead_d1": ahead,
+                    "min_lead": now["min_lead"],
+                    "floors": now["floors"],
+                    "teaches": a.teaches,
+                    "leads": [i["lead"] for i in its],
+                    "cycle": cycle,
+                    "capped_total": a.__dict__.get("_pa_capped", 0),
+                    "short_total": a.__dict__.get("_pa_short", 0),
+                    **geo(),
+                }
+            )
+            if solved_at is None and epoch <= 360 and now["all_right"] and now["floors"]:
+                solved_at = epoch
+            if epoch % 25 == 0:
+                print(epoch, {k: rows[-1][k] for k in ("steps", "right", "min_lead", "dist")},
+                      flush=True)
+    except Exception as exc:  # e.g. the teach cap
+        OUT["stopped"] = f"{type(exc).__name__}: {exc}"[:300]
+    finally:
+        pp.PosedActor._reader_label_1a = real
+        if VARIANT == "pa1built":
+            pp.PosedActor._pa1_step = real_pa1
+    last = rows[-1] if rows else {}
+    held = solved_at is not None and last.get("epoch") == 400 and last.get("right") == 8
+    OUT.update(
+        {
+            "solved_at": solved_at,
+            "right_400": last.get("right"),
+            "floors_400": last.get("floors"),
+            "verdict": "SOLVED-HELD"
+            if held
+            else "SOLVED-THIN"
+            if solved_at is not None
+            else "NOT SOLVED",
+            "t_end": a.__dict__.get("_v2_t", 0),
+            "pa_capped": a.__dict__.get("_pa_capped"),
+            "pa_short_after_step": a.__dict__.get("_pa_short"),
+            "rows": rows,
+        }
+    )
+    json.dump(OUT, open(sys.argv[2], "w"), indent=1, default=str)
+    raise Done
+
+
+if __name__ == "__main__":
+    try:
+        R.run(0, "GROWTH", sys.argv[1], hooks={"certificate": hook})
+    except Done:
+        print("DONE", OUT.get("verdict"), OUT.get("solved_at"))

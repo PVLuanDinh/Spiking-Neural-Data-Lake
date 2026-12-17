@@ -756,11 +756,12 @@ _CENSUS_ADJUDICATED = (
         "chat_grown_deposit",
         "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py "
         "accumulate_causal and reward_deltas on each active eligible grown output's "
-        "own pre/post trace and scalar reward, then clips to its Dale sign; "
-        "no hidden error or forward-weight transport",
+        "own pre/post trace and scalar reward, then clips to its Dale sign (and, with "
+        "the population's out_band ON, ratchet-clips to the label band, grown output "
+        "band DESIGN 2026-12-06); no hidden error or forward-weight transport",
     ),
     (
-        "instruments/g5_part_d_adaptors.py",
+        "readout/g5_part_d_adaptors.py",
         "DeltaAdaptor.learn",
         "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::"
         "OnlineReadout.learn, the existing single-sample output-local delta rule; "

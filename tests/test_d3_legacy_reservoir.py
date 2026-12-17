@@ -31,4 +31,10 @@ def test_the_frozen_record_is_what_this_code_writes():
     pool = B.make_reservoir(0)
     for x in np.random.default_rng(31).uniform(0, 1, (16, 64)):
         pool.percept(x)
-    assert json.loads(json.dumps(B.reservoir_carrier(pool, 0, 16))) == frozen["record"]
+    written = json.loads(json.dumps(B.reservoir_carrier(pool, 0, 16)))
+    # Phase B (A22.4) bumped the writer to v3 with "models"; the frozen v2 record reads as pure LIF,
+    # so everything else this code writes must still equal it byte for byte
+    from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+    expect = dict(frozen["record"], schema=B.RESERVOIR_SCHEMA, models=PURE_LIF.record(pool.lam))
+    assert written == json.loads(json.dumps(expect))

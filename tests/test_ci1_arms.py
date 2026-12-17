@@ -32,19 +32,23 @@ def _source():
 
 
 def test_the_table_matches_the_frozen_arms():
-    assert ca.grower_kwargs("E_REFIT", 2) == {
+    # the FROZEN table (v6 text); grower_kwargs declares the unscoped arms' control_no_prune mode on
+    # top of it (AMENDMENT-CI0v3-CI1v6-1210 A1; tests/test_amendment_control_no_prune_1210.py)
+    assert ca.frozen_kwargs("E_REFIT", 2) == {
         "task_scope": 2,
         "scoped_refit": False,
         "prune": False,
     }
-    assert ca.grower_kwargs("R", 4, 33) == {
+    assert ca.frozen_kwargs("R", 4, 33) == {
         "task_scope": 4,
         "scoped_refit": False,
         "prune": False,
         "presize": 33,
         "l_max": 33,
     }
-    assert ca.grower_kwargs("E_DEFAULT", 9) == {"prune": False}
+    assert ca.frozen_kwargs("E_DEFAULT", 9) == {"prune": False}
+    assert ca.grower_kwargs("E_DEFAULT", 9)["prune"].mode == "control_no_prune"
+    assert ca.grower_kwargs("E_SCOPED", 9)["prune"] is False
     with pytest.raises(ValueError, match="REFUSED"):
         ca.grower_kwargs("P_SCOPED", 1)
 
@@ -64,6 +68,10 @@ def test_each_arm_builds_a_ci1_brain_that_ticks_on_raw_counts(lake_home, arm, l_
             b.tick()
         st = b.state()
         assert st["reservoir_refusals"] == 0 and b._class_vocab == 20
-        assert b._grower_kwargs == ca.grower_kwargs(arm, 1, l_peak)
+        got = {k: (False if k == "prune" else v) for k, v in b._grower_kwargs.items()}
+        assert got == ca.frozen_kwargs(arm, 1, l_peak)
+        from snn_data_lake.growth.grower import _control_sealed  # the brain built the engine sealed
+
+        assert _control_sealed(b.neuro) is (arm in ca.CONTROL_NO_PRUNE_ARMS)
     finally:
         b.close()
