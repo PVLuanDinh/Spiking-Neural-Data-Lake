@@ -263,7 +263,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-14 (G9 re-cut run thread): instruments.g9_recut_run: 363.
     # 2026-12-14 (P9e driver thread): instruments.p9e_ab, one more REGIONS-only row: 363.
     # 2026-12-14 (combined branch, both rows): 364.
-    assert len(S._MOVED) == 364 and "claustrum" not in S._MOVED
+    # 2026-12-17: gates.delta_battery (delta battery runner): 365.
+    assert len(S._MOVED) == 365 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
