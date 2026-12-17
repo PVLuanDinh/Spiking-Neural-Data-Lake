@@ -126,3 +126,48 @@ def test_fold19_reader_with_a_posed_path_on_is_refused():
         setattr(fresh, attr, value)
         with pytest.raises(RuntimeError, match="VOID"):
             A.check_plain_reader(fresh)
+
+
+def test_main_void_rule_accepts_registered_blobs_and_the_own_landing():
+    ok = {f: A.MAIN_BLOBS[f][0] for f in A.PINNED_FILES}
+    assert A.main_void(ok) is None
+    assert A.main_void(dict(ok, **{"readout/interaction_learning.py": "9fb506c17fb5"})) is None
+    landing = {f: A.REGISTERED_PINS[f][:12] for f in A.PINNED_FILES}
+    assert A.main_void(landing) is None  # main carries exactly this branch's landing (Fold 15)
+    bad = dict(ok, **{"plasticity/plasticity_rule_stack.py": "000000000000"})
+    assert A.main_void(bad).startswith("VOID")
+
+
+def test_registered_pins_hold_on_this_tree():
+    A.assert_pins(A.REGISTERED_PINS)
+
+
+def test_stage_a_read_refuses_a_second_read_and_other_seeds(tmp_path):
+    import pytest
+
+    out = tmp_path / "a.jsonl"
+    out.write_text("")
+    with pytest.raises(RuntimeError, match="read once"):
+        A.read_stage_a(out)
+    with pytest.raises(RuntimeError, match="exactly"):
+        A.read_stage_a(tmp_path / "b.jsonl", seeds=(8100,))
+
+
+def test_seed_summary_wires_v_shapley_and_selection_inputs():
+    """A synthetic runner (no brain): each mechanism present removes its own share of the raw contrast."""
+    own = {"ei": 2.0, "bf": 1.0, "scaling": 0.0}
+
+    def fake(seed, subset, epochs):
+        mechs = set(A.MECHS) if subset == "full" else set() if subset == "bare" else set(subset)
+        net = 1.0 - sum(own[m] for m in mechs)  # R = net/raw with raw 1 per deposit -> V = sum of own
+        tail = [
+            dict(call=k, turn="correct_single", raw_db=1.0, net_db=net,
+                 stage={"ei": -own["ei"], "bf": -own["bf"], "scaling": 0.0, "intrinsic": 0.0})
+            for k in range(10)
+        ]
+        return dict(tail=tail, ra1_max=0.0, zero_rows=0, final_weights=[[0.0]])
+
+    row = A.seed_summary(8000, runner=fake)
+    assert abs(row["v_full"] - 3.0) < 1e-12 and row["v"]["three_off"] == 0.0
+    assert abs(row["shap"]["ei"] - 2 / 3) < 1e-12 and row["n_cs"] == 10
+    assert A.select([row] * 8) == "K-EI"

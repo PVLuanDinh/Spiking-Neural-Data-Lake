@@ -449,6 +449,128 @@ def select(per_seed):
     return "K-COMP"
 
 
+# ---- the stage-A read (a brain run: NOT called by the self-check) ---------------------------------------------------
+
+#: Fold 19: the branch pins a read asserts (sha256 of the git-blob content). A later accepted main blob of
+#: interaction_learning.py replaces its value only by a dated line in the pre-registration, before any read.
+REGISTERED_PINS = {
+    "plasticity/plasticity_rule_stack.py": "b142de508231168445c9c243022f765d7c04151eb8c939b6ef490c470027774f",
+    "plasticity/homeostatic_plasticity_stack.py": "947b8ef99112f64a8fc6285ef5c345e2a366684251f95f856fd5f0611fa9af73",
+    "readout/interaction_learning.py": "5422d455fec64582d5092c0bd1c40555551b99db86f4ea46116d3e914b283381",
+}
+#: Folds 15, 17 and 19: the origin/main blobs (first 12 of sha256 of the git-blob content) that do not VOID the block
+MAIN_BLOBS = {
+    "plasticity/plasticity_rule_stack.py": ("e9b2b5929747",),
+    "plasticity/homeostatic_plasticity_stack.py": ("1e07811ca1df",),
+    "readout/interaction_learning.py": (
+        "f75fd677ca89",
+        "2ed213cb1310",
+        "36fa5ef447da",
+        "5422d455fec6",
+        "9fb506c17fb5",
+    ),
+}
+STAGE_A_SEEDS = tuple(range(8000, 8008))  # section 2.3: dev 8000-8003 (exposed) + 8004-8007 (board line 89)
+
+
+def main_blobs(repo):
+    """Fold 15's VOID rule: fetch origin/main and hash the three pinned files there (git-blob content, first 12)."""
+    import subprocess
+
+    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=repo, check=True)
+    out = {}
+    for f in PINNED_FILES:
+        blob = subprocess.run(
+            ["git", "show", f"origin/main:src/snn_data_lake/{f}"], cwd=repo, check=True, capture_output=True
+        ).stdout
+        out[f] = hashlib.sha256(blob.replace(b"\r\n", b"\n")).hexdigest()[:12]
+    return out
+
+
+def main_void(blobs):
+    """None if origin/main holds accepted blobs, or exactly this branch's landing (Fold 15's exception); else why."""
+    if all(blobs[f] == REGISTERED_PINS[f][:12] for f in PINNED_FILES):
+        return None
+    bad = {f: h for f, h in blobs.items() if h not in MAIN_BLOBS[f]}
+    return f"VOID (main moved a pinned file: {bad})" if bad else None
+
+
+def plain_run(seed, epochs=400):
+    """The uninstrumented original (RA-3's reference): the full incumbent taught with no capture and no patch."""
+    from snn_data_lake.instruments import taught_campaign as tc
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        reader = make_reader(seed, "full")
+        tc.attempt(tp.PROBLEMS["aii"], reader, seed, epochs)
+        return reader.unit.weights()
+
+
+SUBSETS = tuple(frozenset(s) for k in range(len(MECHS) + 1) for s in itertools.combinations(MECHS, k))
+
+
+def seed_summary(seed, epochs=400, runner=None):
+    """One stage-A seed: the full stack's tail (loss, raw sum, RA-1), V(S) over the 8 subsets (the full set is the
+    incumbent's own stack, the empty set the three-off stack, Fold 13), RA-3, and the bare learner descriptively."""
+    runner = runner or run
+    full = runner(seed, "full", epochs)
+    v, r_desc = {}, {}
+    for s in SUBSETS:
+        rec = full if s == frozenset(MECHS) else runner(seed, tuple(m for m in MECHS if m in s), epochs)
+        r, raw = r_single(rec["tail"])
+        if r is None:
+            raise RuntimeError(f"REFUSED: V undefined for subset {sorted(s)} on seed {seed} (raw sum {raw} <= 0)")
+        v[s] = 1.0 - r
+    bare = runner(seed, "bare", epochs)
+    _, raw_sum = r_single(full["tail"])
+    loss, _ = sequential_shares(full["tail"])
+    n_cs = sum(1 for d in full["tail"] if d.get("turn") == "correct_single")
+    phi, shap = shapley(v)
+    return dict(
+        seed=seed,
+        v_full=v[frozenset(MECHS)],
+        raw_sum=raw_sum,
+        n_cs=n_cs,
+        ra1_max=full["ra1_max"],
+        zero_rows=full["zero_rows"],
+        loss=loss,
+        phi=phi,
+        shap=shap,
+        v={"+".join(sorted(s)) or "three_off": x for s, x in v.items()},
+        v_bare=(lambda r: None if r[0] is None else 1.0 - r[0])(r_single(bare["tail"])),
+        final_weights=full["final_weights"],
+    )
+
+
+def read_stage_a(out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=400):
+    """The pre-registered stage-A read, once: pins, the main VOID rule, the fixture reds, then every seed; writes
+    one JSON line per seed and the selection to `out` (refuses an existing path). Returns the selection."""
+    import json
+
+    out = Path(out)
+    if out.exists():
+        raise RuntimeError(f"REFUSED: {out} exists (stage A is read once)")
+    if tuple(seeds) != STAGE_A_SEEDS:
+        raise RuntimeError(f"REFUSED: stage A reads exactly {STAGE_A_SEEDS[0]}-{STAGE_A_SEEDS[-1]}")
+    assert_pins(REGISTERED_PINS)
+    why = main_void(main_blobs(repo or Path(__file__).resolve().parents[3]))
+    if why:
+        raise RuntimeError(why)
+    selfcheck()  # RA-2 and the fixture reds fire before any brain run
+    rows = []
+    with out.open("x") as fh:
+        for seed in seeds:
+            row = seed_summary(seed, epochs)
+            row["ra3"] = plain_run(seed, epochs) == row.pop("final_weights")
+            rows.append(row)
+            fh.write(json.dumps(row, sort_keys=True, default=str) + "\n")
+            fh.flush()
+        pick = "VOID (RA-3)" if not all(r["ra3"] for r in rows) else select(rows)
+        fh.write(json.dumps({"selection": pick}) + "\n")
+    return pick
+
+
 # ---- self-check: fixture only, no brain ----------------------------------------------------------------------------
 
 
@@ -611,4 +733,9 @@ def selfcheck():
 
 
 if __name__ == "__main__":
-    selfcheck()
+    import sys
+
+    if sys.argv[1:2] == ["read"]:  # the stage-A read: python -m snn_data_lake.instruments.aii_stage_a read OUT.jsonl
+        print("stage A selection:", read_stage_a(sys.argv[2]))
+    else:
+        selfcheck()
