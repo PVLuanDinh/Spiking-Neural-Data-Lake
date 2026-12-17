@@ -1,0 +1,18 @@
+distinct inputs after the front end: min 21575 of 22400 ticks
+input non-stationarity: max block-to-block mean change median 0.0709
+N 256 drift: TUNED median 0.0022  W1-TUNED median -0.0001 (line 0.02)
+N 256 trend: TUNED median 0.0011  W1-TUNED median -0.0000 (line 0.02)
+N 256 sat14: TUNED median 0.0000  W1-TUNED median +0.0000 (line 0.05)
+N 256 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 256 TUNED's own drift above 0.02 on seeds []
+VERDICT N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM (long wake, 22,400 ticks; source 1a, SHD test-split pack)
+N 2048 drift: TUNED median 0.0021  W1-TUNED median -0.0001 (line 0.02)
+N 2048 trend: TUNED median 0.0010  W1-TUNED median -0.0000 (line 0.02)
+N 2048 sat14: TUNED median 0.0000  W1-TUNED median +0.0000 (line 0.05)
+N 2048 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 TUNED's own drift above 0.02 on seeds []
+VERDICT N 2048: W1 USABLE AT 2048 ON THIS RECORDED STREAM (long wake, 22,400 ticks; source 1a, SHD test-split pack)

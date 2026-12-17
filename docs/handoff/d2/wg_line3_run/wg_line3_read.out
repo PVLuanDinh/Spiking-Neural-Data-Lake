@@ -1,0 +1,52 @@
+commit 6826615edef6a9027d90c90758d6da149791c1a2
+native_diffstat []
+worker exit=0
+worker exit=0
+worker exit=0
+worker exit=0
+stream: 22400 ticks, distinct 15418, repeat first at tick 7160 (period 256), input map None, heavy share at 1: 0.120
+code that recorded: {"snn_data_lake": "<local>/d3-src-f37d\\src\\snn_data_lake\\__init__.py", "git_commit": "f37dd1bf2081191170876d7bf447956bb0616224", "native": "snn_data_lake\\_native.cp314t-win_amd64.pyd", "native_sha256": "4e4763cb616e850aac4b65b74f27f9cb9d61314f7ca63af9baff1060683c2f77", "git_dirty": false, "python": "3.14.6", "python_impl": "CPython", "gil_disabled": true, "numpy": "2.5.1", "corpus_caches_sha256": {"sndl_corpus.txt": "b8c93b2315b7951640727b60f44a667d7f033d23daec30b1a6b681f188d084cf", "sndl_cmudict.dict": "286782f036cd341701058943e0615475c8d543ff1ead5b9ddaafd095a352d66a"}}
+pool code native: {"native": "snn_data_lake\\_native.cp314t-win_amd64.pyd", "native_sha256": "4e4763cb616e850aac4b65b74f27f9cb9d61314f7ca63af9baff1060683c2f77"}
+== drive live
+distinct inputs after the front end: min 15418 of 22400 ticks
+input non-stationarity: max block-to-block mean change median 0.0082
+N 256 drift: TUNED median 0.0117  W1-TUNED median +0.0005 (line 0.02)
+N 256 trend: TUNED median 0.0137  W1-TUNED median +0.0003 (line 0.02)
+N 256 sat14: TUNED median 0.0195  W1-TUNED median +0.0000 (line 0.05)
+N 256 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 256 TUNED's own drift above 0.02 on seeds [49988, 49990, 49994, 50001, 50002, 50008, 50009, 50012, 50015, 50016, 50017, 50018, 50022, 50023, 50029, 50035, 50039, 50043, 50044, 50045, 50048]
+VERDICT N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM (long wake, 22,400 ticks; recorded live mix, live drive)
+N 2048 drift: TUNED median 0.0124  W1-TUNED median -0.0014 (line 0.02)
+N 2048 trend: TUNED median 0.0137  W1-TUNED median -0.0009 (line 0.02)
+N 2048 sat14: TUNED median 0.0186  W1-TUNED median +0.0020 (line 0.05)
+N 2048 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 TUNED's own drift above 0.02 on seeds [49988, 50002, 50003, 50008, 50014, 50019, 50035, 50048]
+VERDICT N 2048: W1 USABLE AT 2048 ON THIS RECORDED STREAM (long wake, 22,400 ticks; recorded live mix, live drive)
+== drive heavy
+distinct inputs after the front end: min 15418 of 22400 ticks
+input non-stationarity: max block-to-block mean change median 0.0082
+N 256 drift: TUNED median 0.0113  W1-TUNED median -0.0021 (line 0.02)
+N 256 trend: TUNED median 0.0131  W1-TUNED median -0.0042 (line 0.02)
+N 256 sat14: TUNED median 0.1367  W1-TUNED median +0.0000 (line 0.05)
+N 256 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 256 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 256 TUNED's own drift above 0.02 on seeds [49989, 49992, 50000, 50005, 50012, 50016, 50017, 50022, 50035, 50044, 50048]
+VERDICT N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM (long wake, 22,400 ticks; recorded live mix, heavy drive)
+N 2048 drift: TUNED median 0.0113  W1-TUNED median -0.0013 (line 0.02)
+N 2048 trend: TUNED median 0.0130  W1-TUNED median -0.0016 (line 0.02)
+N 2048 sat14: TUNED median 0.1392  W1-TUNED median -0.0024 (line 0.05)
+N 2048 probe after block 1: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 7: W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 probe after block 14 (reported apart): W1 runaway on 0 seeds, TUNED itself on 0
+N 2048 TUNED's own drift above 0.02 on seeds [49988, 50002, 50011, 50017, 50019, 50021, 50028, 50032, 50033]
+VERDICT N 2048: W1 USABLE AT 2048 ON THIS RECORDED STREAM (long wake, 22,400 ticks; recorded live mix, heavy drive)
+busiest block 0 (report only, seed 49988): tuned N 256 rate 0.2215 probe {'rate_last': 0.0, 'first_below_1pct': 2}
+busiest block 0 (report only, seed 49988): w1 N 256 rate 0.2276 probe {'rate_last': 0.0, 'first_below_1pct': 4}
+busiest block 0 (report only, seed 49988): tuned N 2048 rate 0.2354 probe {'rate_last': 0.0, 'first_below_1pct': 2}
+busiest block 0 (report only, seed 49988): w1 N 2048 rate 0.2490 probe {'rate_last': 0.0, 'first_below_1pct': 4}
+reader exit=0
