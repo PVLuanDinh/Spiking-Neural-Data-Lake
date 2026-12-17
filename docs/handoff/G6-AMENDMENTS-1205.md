@@ -263,3 +263,65 @@ Other failure paths named and where they are held: a landing head that changes
 standalone consolidator drifting from how the brain trains its own (same constructor and task order as
 amendment F's sweep; unchanged); a pinned level that the campaign's P-LL read never uses (owed log: the
 campaign read is wired to the level only on LEVEL PINNED, with its own red).
+
+## I. The landing-head pin for G6's dev runs (DATED PRE-DATA AMENDMENT DRAFT, 2026-12-17; NOT YET CONFIRMED, NOTHING READ)
+
+The held engine batch (PR 89) landed on main at **55c5cf4a6** (2026-12-17, selected battery GREEN on 090dd55cd).
+That is the "final landing head" amendment G's condition (i) and E's fresh P-DP dev read wait on. G6's own
+instrument code is not on main yet: it is PR 116 (head **00656ae04** = main 55c5cf4a6 merged with the G6 work, no
+conflicts), whose selected battery is queued on the PC.
+
+- **The pin.** Every G6 dev read below runs on the tree that lands PR 116 on main, provided that tree's brain-side
+  files are byte-equal to main 55c5cf4a6. Brain-side files and their sha256 (first 16 hex) at 55c5cf4a6, checked
+  by the run script before any seed is read; any mismatch stops the run before a read and needs a new dated pin:
+
+  | file (src/snn_data_lake/) | sha256[:16] at 55c5cf4a6 |
+  |---|---|
+  | engine/brain.py | 94fc7f6df7ab9fe8 |
+  | growth/neurogenesis_engine.py | 82a5868b5f864fa6 |
+  | growth/ng_snn.py | a43c1304a6e86039 |
+  | growth/grown_code.py | 3aee4931d48dae18 |
+  | readout/posed_problem.py | e7f35f855fe68b19 |
+  | sleep/__init__.py | 2708e1bd9965fe9a |
+  | sleep/lifelong_consolidation.py | 2857059ba9c79d49 |
+  | sleep/sleep_replay.py (AttractorNet) | f64ecfa63e97ba3c |
+  | sleep/developmental_pruning.py | a775b15f5b7bfd48 |
+  | sleep/sleep_consolidation.py | 7e8cb88214c7e8d4 |
+  | infra/paired_statistic.py | a944246d656459d5 |
+
+  The G6 instrument files (instruments/sleep_pruner_census.py and the G6 modules) are pinned by the landing
+  commit's own sha, recorded in the result row. PR 116 changes no file in the table (checked: `git diff
+  55c5cf4a6 00656ae04 -- <file>` is empty for each).
+- **Order, unchanged from E and G, on the pinned tree:** (1) dev calibration re-run of part (a) (P-EY T_ref
+  check, windows, R0) and E's fresh P-DP dev read (live + dp_floor decoy + sabotage twin, seeds 12001-12008,
+  900 ticks); (2) the P-DP difficulty line (H's open option) is proposed or declined in writing AFTER (1),
+  read on the OFF arm alone, never on live; (3) the ONE P-LL attempt of amendment G (seeds 12041-12048,
+  record `g6-dev-calibration-1205/ll_reopening.json`).
+- **Where:** Luan's PC through the coordinator (counted runs never in the cloud), scratch NORD_HOME +
+  SNDL_LIVE_HOME_GUARD=1 per run.
+- **Disclosed:** the provisional P-DP dev read of 2026-12-05 was on a scratch merge at 469c7678; nothing from
+  it carries over as a number. If main moves a table file before (1) starts, this pin is void, not
+  re-pointed silently.
+
+## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT DRAFT, 2026-12-17; NOT YET CONFIRMED)
+
+PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` once per carried arrival per
+event to drop arrivals no later read can feel. It runs on every posed event, and a mask does not remove it
+(a masked return row stays attached at weight 0.0). Part (b)'s `WorkCounter` now counts those calls APART
+(`bookkeeping_ops`; `BoundMaskProblem.bookkeeping_per_tick`) instead of in `ops`.
+
+- **Proposed (builder's recommendation):** the work verdict (the search's `work_per_tick`, and any "saves
+  work" sentence for a mask) judges **forward-step `ops` only**, as A11 registered it ("counted at the
+  component's own forward step"). `bookkeeping_ops` per tick is reported beside it in every result row,
+  never tested, never folded in, and never dropped from the report.
+- **Also disclosed, pre-data:** `grown_code._drive`'s afferent term evaluates `_psp` for return arrivals at
+  weight 0.0, so a masked return synapse whose target unit stays active is still charged. That is real
+  executed work, so it stays in `ops`; consequence: a mask over return synapses alone can show no work
+  saving on this implementation (like P-DP's dense step in H).
+- **Losing form, recorded:** judge `ops + bookkeeping_ops`. Strongest case: bookkeeping is executed per event
+  and a real cost at scale. Why it loses: it is not a forward step, a mask cannot change it, so it only
+  adds the same constant to every arm, and A11 named the forward step.
+- **Red (built 2026-12-16):** `test_the_work_meter_puts_the_kernel_and_the_return_port_back_on_exit`
+  (one forward call -> `ops` 1, one prune call -> `bookkeeping_ops` 1) and
+  `test_reads_are_repeatable_and_silencing_every_unit_removes_all_kernel_work` (silenced population ->
+  `ops` 0).
