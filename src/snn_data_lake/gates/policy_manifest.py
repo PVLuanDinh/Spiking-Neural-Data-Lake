@@ -633,11 +633,15 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
-def battery_line(mode: str | None, key: str | None, prev: dict | None) -> dict | None:
+def battery_line(
+    mode: str | None, key: str | None, prev: dict | None, carried: int | None = None
+) -> dict | None:
     """What closed the landing (reviewers A+B, 2026-12-13, owner rule "a selected battery closes a
     landing; only the owner orders a full one"): the battery mode, the selection-data key, and how many
     selected landings ran since the last full battery, counted on from the previous record. None when
-    no mode is given (records before this line); a count the previous record cannot carry is None."""
+    no mode is given (records before this line); a count the previous record cannot carry is None.
+    `carried` (owner 2026-12-17, reviewer B): self-check PASSes the battery carried instead of running;
+    recorded when given, and a FULL battery that carried any is refused."""
     if mode is None:
         return None
     if mode not in {"full", "selected"}:
@@ -649,17 +653,26 @@ def battery_line(mode: str | None, key: str | None, prev: dict | None) -> dict |
         before = (prev or {}).get("battery") or {}
         last = before.get("selected_since_full")
         n = None if last is None else int(last) + 1
-    return {"mode": mode, "selection_key": key, "selected_since_full": n}
+    line = {"mode": mode, "selection_key": key, "selected_since_full": n}
+    if carried is not None:
+        if mode == "full" and int(carried) > 0:
+            raise ValueError(f"a full battery runs every self-check; it carried {carried}")
+        line["selfchecks_carried"] = int(carried)
+    return line
 
 
 def certify(
-    policies: list[Policy], full: bool, battery: str | None = None, selection_key: str | None = None
+    policies: list[Policy],
+    full: bool,
+    battery: str | None = None,
+    selection_key: str | None = None,
+    selfchecks_carried: int | None = None,
 ) -> int:
     try:
         prev = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    line = battery_line(battery, selection_key, prev)
+    line = battery_line(battery, selection_key, prev, selfchecks_carried)
     drift = census(policies)
     results, commands_run = run_audit(policies)
     if full:
@@ -883,6 +896,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--battery", choices=("full", "selected"))
     ap.add_argument("--selection-key", dest="selection_key")
+    ap.add_argument("--selfchecks-carried", dest="selfchecks_carried", type=int)
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
@@ -919,7 +933,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.certify:
             return certify(
-                policies, full=args.full, battery=args.battery, selection_key=args.selection_key
+                policies,
+                full=args.full,
+                battery=args.battery,
+                selection_key=args.selection_key,
+                selfchecks_carried=args.selfchecks_carried,
             )
         drift = census(policies)
         results, _ = run_audit(policies)

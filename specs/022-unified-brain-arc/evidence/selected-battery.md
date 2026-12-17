@@ -53,36 +53,78 @@ against them; a deselected test that fails there is a MISS, reported to the owne
 Source: the ranked list in `TEST-SELECTION-SPEED-1217.md` (project files, research round of 2026-12-17) and the PC
 keeper's read of the live runner (`engine-1024/battery_mapped.sh`, selected run r3-1216c, 2 h 54 m: self-checks 35 min,
 parallel pytest 60 min with 9,055 of 9,316 tests selected, pool 50 min serial, always-run 23 min, the rest ~6 min).
+Reviewers A and B: CONFIRM WITH CHANGES on ca837e8; this text and the head after it carry their changes.
 
 Why the parallel stage barely shrank: selection read the 2026-12-13 full battery's data and 73,000 lines had changed
 since. testmon keeps one fingerprint per test (checksums of the code blocks it ran) and forgets nothing on a partial
-run, so data collected by selected runs answers the same as data written by a full run. What changes:
+run, so data collected by selected runs answers the same as data written by a full run, for what testmon sees.
 
-- **Selection data (item 1).** The selected pytest stage drops `--testmon-nocollect` on its throwaway copy. On GREEN
-  the runner promotes the copy and writes its STAMP with the battery's head; on RED it discards the copy. The ancestor
-  check stays. Cost: collection runs about 1.7x per test that runs (121 vs 72 min measured 2026-12-09); it pays when a
-  battery runs under about half of the suite, which fresh data should give for most landings. The first three
-  promoted batteries report the stage time beside the previous one; if they are slower, the runner goes back to
-  `--testmon-nocollect` and the owner is told.
-- **Self-check carry (item 4).** `run_selfchecks.py --battery --carry --carry-store=<dir>` carries a PASS whose
-  carry-cache key (gates/selfcheck_cache.py, envelope v3) is unchanged since a green run of the same form; the
-  in-process and subprocess halves keep separate store files, and the runner's per-run temp NORD_HOME is left out of
-  the key (it would flip every key). Tree scanners (81 at the cache's landing) re-run on any change. Full batteries
-  never pass `--carry`. A carried run that goes red is re-run without `--carry`; that run decides.
-- **Pool stage on 3 workers (item 3).** `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing"`;
-  pool tests beside plain tests, or pool tests also marked timing beside workers, stay refused. The pool-and-timing
-  tests run serially after it. Measured 2026-12-10: 45 min serial, 13.4-13.9 min on 3 workers.
-- **Child-spawning tests stay always-run (item 2, not adopted).** Measured 2026-12-17 on pytest-testmon 2.4.2: its
+### Selection data (item 1)
+- The selected pytest stage drops `--testmon-nocollect` on its throwaway copy. Only a GREEN battery of mode `selected`
+  promotes the copy (a delta re-run, PR 119, runs no collection and never promotes); RED discards it.
+- **Kept sets, ancestor rule (A, must-fix 1).** A battery runs on a PR head; a squash, rebase or abandoned branch would
+  leave a lone stamp that is no ancestor of later heads and strand every landing. So the runner keeps the last five
+  promoted sets and selects from the newest whose STAMP head is an ancestor of HEAD; a non-ancestor set is skipped,
+  not refused. Selection is refused (landing waits for the owner) only when no kept set qualifies. Landings keep the
+  battery head as an ancestor of `main` (fast-forward or merge, never squash).
+- **Blind spots that fresh data widens (B, medium 1).** testmon selects on Python code only: a changed data file
+  (JSON pins, `tools/` artifacts, `models/`) selects nobody unless a changed .py block reads it, and module state
+  coupling between tests is invisible. Stale data used to over-select and hide this. Two answers: the always-run set
+  is unchanged, and each selected battery runs a canary, a 2% sample of its deselected tests drawn with
+  `random.Random(<head sha>)`; a canary failure is a MISS (logged and reported to the owner like a full-run miss) and
+  turns the battery red.
+- **Cost check (A).** Collection costs about 1.7x per test that runs (121 vs 72 min, 2026-12-09). The first three
+  promoted batteries report the selected-test count and the stage time beside r3-1216c (9,055 tests, 60 min); if a
+  battery is slower at a comparable count, the runner goes back to `--testmon-nocollect` and the owner is told.
+
+### Self-check carry (item 4)
+- `run_selfchecks.py --battery --carry --carry-store=<dir>` carries a PASS whose carry-cache key (gates/
+  selfcheck_cache.py, envelope v3) is unchanged since a green run of the same form; the in-process and subprocess
+  halves keep separate store files, and the runner's per-run temp NORD_HOME is left out of the key (it would flip every
+  key). Tree scanners (81 at the cache's landing) re-run on any change.
+- **What the key holds (A, B).** The envelope holds the interpreter version and free-threaded tag, the runner and root
+  `__init__` logic, the brainstem files, POLICIES.md and every NORD_* variable; a module whose closure loads the
+  extension carries the native sources and the loaded extension's bytes. It does NOT hold installed package versions
+  (the cache's blind spot 3) or BLAS/OpenMP thread variables. The battery store therefore sits under a runtime key
+  (`_carry_env_key`: interpreter version, platform, Py_GIL_DISABLED, every installed distribution and version, the
+  extension's bytes, OMP/OPENBLAS/MKL_NUM_THREADS; the same parts as PR 119's `env_key` plus the thread variables): any
+  change opens an empty store, so nothing carries across it. Reds: `test_carry_env_key_moves_with_packages_and_thread_vars`.
+- A store inside the live home is refused in code (red `test_battery_carry_refuses_a_store_in_the_live_home`). The
+  run prints `SELFCHECKS CARRIED <n>`; the runner passes it to `policy_manifest --certify --selfchecks-carried <n>`,
+  which records it and refuses a full battery with a count above zero (red in tests/test_policy_manifest.py).
+- A carried run that goes red is re-run without `--carry`; that run decides.
+
+### Pool stage on 3 workers (item 3)
+- `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing"`; pool tests beside plain tests, or pool
+  tests also marked timing beside workers, stay refused. Pool-and-timing tests run serially after it.
+- **Why pool tests were serial (B, medium 3).** Memory, not correctness: each pool test starts a multiprocessing pool
+  (about 3 GB of commit per child) or a brain child Python (1.5-4.8 GB, D-176), so beside five plain workers they ran
+  the PC out of commit. Three pool-only workers peak at about 15 GB on a 31.8 GB machine, and loadgroup keeps each
+  module-fixture group on one worker as in the parallel stage. Timing tests stay serial because their own wall-clock
+  asserts noise-refuse under load.
+- **Equivalence before adoption (A must-fix 3, B).** On one head, the serial and 3-worker runs must give the same
+  pass/fail/skip sets and the pool byte-pin tests the same values. Cloud A/B on this branch: see the result line below
+  (4 cores, 15 GB); the binding A/B is the keeper's, on the PC, before the runner changes.
+
+### Not adopted, unchanged
+- **Child-spawning tests stay always-run (item 2).** Measured 2026-12-17 on pytest-testmon 2.4.2: its
   `--testmon-singleprocess` option exists but the collector never sets up subprocess coverage, so an edit reached only
   in a child (`subprocess` or a `spawn` pool) is not selected. A static carry keyed like the self-check cache was
   built and measured: 47 of 112 always-run files are keyable, but every file whose closure reaches `engine.brain`
   carries the tree surface, so one edit anywhere re-ran all but 6. Not adopted (no saving for its complexity).
-- **Coverage (item 5).** Selected runs already pass `--no-cov` (keeper, 2026-12-17). No change.
-- **Fail fast (item 6).** The runner stops at the first red stage, cheapest stages first (ruff, child_scan, gates,
-  always-run safety files, then the parallel stage, self-checks, pool). testmon already orders the selected tests
-  shortest first. A red battery's verdict is unchanged: red, no record.
-- **Smoke check before queueing (owner: "Close all the gaps").** `python -m snn_data_lake.gates.smoke_check --run [base]`: ruff on the changed
-  .py files, then the changed tests, the brainstem / home-guard / E-STOP / boot safety files and the direct importers
-  of changed src modules, 270 s budget (exit 3 when the budget ends first). Advisory; the battery decides.
+- **Coverage (item 5).** Selected runs already pass `--no-cov` (keeper, 2026-12-17).
 
-Unchanged: only the owner orders a full battery; no automatic full run; the miss log; the closing record's fields.
+### Fail fast (item 6)
+The runner stops at the first red stage, cheapest stages first (ruff, child_scan, gates, always-run, parallel
+selected + timing, self-checks, pool). The RED verdict lists every later stage as NOT RUN, never passed; the miss log
+is not written for a stopped battery; and the result file carries `stages <name>=done|stopped,...` (format agreed with
+PR 119), so a delta re-run refuses a base whose pytest stages were not all `done` (B, high). A green battery runs every
+stage. testmon already orders the selected tests shortest first.
+
+### Smoke check before queueing (owner: "Close all the gaps")
+`python -m snn_data_lake.gates.smoke_check --run [base]`: ruff on the changed .py files, then the changed tests, the
+brainstem / home-guard / E-STOP / boot safety files and the direct importers of changed src modules, 270 s budget (exit
+3 when the budget ends first). Advisory only: its pick never feeds a battery's selection.
+
+Unchanged: only the owner orders a full battery; no automatic full run; the miss log; the closing record's fields
+(plus `selfchecks_carried` when given).

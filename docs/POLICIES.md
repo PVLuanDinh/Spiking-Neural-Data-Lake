@@ -1310,12 +1310,16 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   `specs/022-unified-brain-arc/evidence/selected-battery.md`.
   **AMENDED 2026-12-17, owner: A GREEN SELECTED BATTERY REFRESHES THE SELECTION DATA** (Luan: "Do all those
   changes", 2026-12-17). The selected pytest stage collects on a copy of the data, so every test it runs gets a fresh
-  fingerprint; a GREEN battery promotes the copy, stamped with its head, and a red one discards it. Selection then reads
-  the last green battery's data on an ancestor, full or selected; this replaces "the last full battery's data" above.
-  A package or interpreter change still empties the data, and the landing waits for the owner. A selected battery may
-  carry a self-check PASS on an unchanged carry-cache key (`run_selfchecks.py --battery --carry --carry-store=<dir>`,
-  outside the live home); a carried run that goes red re-runs without `--carry` before it counts. Child-spawning test
-  files stay always-run. Evidence: the same record.
+  fingerprint; a GREEN selected battery promotes the copy, stamped with its head, and a red one, or a delta re-run,
+  never does. The last five promoted sets are kept, and selection reads the newest whose stamped head is an ancestor
+  of the head under test; this replaces "the last full battery's data" above. A landing therefore keeps its battery's
+  head as an ancestor of `main` (fast-forward or merge, never squash). Each selected battery also runs a seeded 2%
+  sample of the tests it deselected; a failure there is a MISS. A package or interpreter change still empties the
+  data, and the landing waits for the owner. A selected battery may carry a self-check PASS on an unchanged
+  carry-cache key under the same runtime key (`run_selfchecks.py --battery --carry --carry-store=<dir>`, refused in
+  the live home); the record names the carried count and refuses one above zero on a full battery, and a carried run
+  that goes red re-runs without `--carry` before it counts. A battery stops at its first red stage and lists the rest
+  NOT RUN. Child-spawning test files stay always-run. Evidence: the same record.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is

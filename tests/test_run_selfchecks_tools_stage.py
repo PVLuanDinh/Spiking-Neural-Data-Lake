@@ -536,11 +536,12 @@ def test_cli_battery_carry_needs_a_store_and_splits_it_by_half(monkeypatch, tmp_
     ):
         assert rs.main(["run_selfchecks.py", *bad]) == 2, bad
     assert calls == [], "a refused flag combination still ran checks"
+    monkeypatch.setattr(rs, "_carry_env_key", lambda: "envk")
     store = tmp_path / "carry"
     assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={store}"]) == 0
-    assert calls[0][:2] == ("in", str(store / "inproc.json"))
-    assert calls[1] == ("sub", True, str(store / "subproc.json"))
-    assert store.is_dir()
+    assert calls[0][:2] == ("in", str(store / "envk" / "inproc.json"))
+    assert calls[1] == ("sub", True, str(store / "envk" / "subproc.json"))
+    assert (store / "envk").is_dir()
     calls.clear()
     argv = ["--battery", "--defer-timing", "--carry", f"--carry-store={store}"]
     assert rs.main(["run_selfchecks.py", *argv]) == 0
@@ -597,3 +598,32 @@ def test_in_process_carry_skips_carried_records_passes_never_fails(monkeypatch, 
     assert any(line.startswith("CARRY m.carried") for line in lines), lines
     assert any("1 CARRIED" in line for line in lines), lines
     assert any("CARRY-RUN FAIL PROTOCOL" in line for line in lines), lines
+
+
+def test_battery_carry_refuses_a_store_in_the_live_home(monkeypatch, tmp_path):
+    # reviewer B: the cache's own default lives in the live home; a battery store there is refused
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    ran = []
+    monkeypatch.setattr(rs, "run_all_in_process", lambda **kw: ran.append(kw) or True)
+    monkeypatch.setattr(rs, "run_all", lambda **kw: ran.append(kw) or True)
+    live = tmp_path / ".snn_data_lake" / "carry"
+    assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={live}"]) == 2
+    assert ran == [] and not live.exists()
+
+
+def test_carry_env_key_moves_with_packages_and_thread_vars(monkeypatch):
+    from importlib import metadata
+
+    k0 = rs._carry_env_key()
+    monkeypatch.setenv("OMP_NUM_THREADS", "7")
+    k1 = rs._carry_env_key()
+    assert k1 != k0, "a thread-count change kept the store"
+
+    class _D:
+        metadata = {"Name": "planted-pkg"}
+        version = "9.9"
+
+    real = metadata.distributions
+    monkeypatch.setattr(metadata, "distributions", lambda: [*real(), _D()])
+    assert rs._carry_env_key() != k1, "an installed-package change kept the store"

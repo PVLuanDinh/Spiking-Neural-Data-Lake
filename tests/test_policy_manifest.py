@@ -419,3 +419,12 @@ def test_battery_line_counts_selected_landings_since_the_last_full_run():
         pm.battery_line("selected", None, None)
     with pytest.raises(ValueError):
         pm.battery_line("partial", "k", None)
+
+
+def test_battery_line_records_carried_selfchecks_and_refuses_a_carrying_full_battery():
+    # owner 2026-12-17 + reviewer B: the carried count rides on the record; a full battery runs all
+    assert pm.battery_line("selected", "k", None, carried=12)["selfchecks_carried"] == 12
+    assert pm.battery_line("full", "k", None, carried=0)["selfchecks_carried"] == 0
+    assert "selfchecks_carried" not in pm.battery_line("selected", "k", None)
+    with pytest.raises(ValueError, match="full battery runs every self-check"):
+        pm.battery_line("full", "k", None, carried=1)

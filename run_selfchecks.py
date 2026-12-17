@@ -899,6 +899,46 @@ def run_tools_gates(gates=None, emit=print):
     return failed
 
 
+CARRIED = []  # every module a --battery --carry run carried, both halves (the record's count)
+
+
+def _carry_env_key():
+    """The store sub-directory for --battery --carry: interpreter build, Py_GIL_DISABLED, every
+    installed distribution and version, the native extension's bytes and the BLAS/OpenMP thread
+    variables. The cache key itself holds the interpreter tag and (for its readers) the extension,
+    but not the installed packages (its blind spot 3); keying the store closes that for batteries:
+    any change starts an empty store, so nothing carries across it. Same parts as PR 119's env_key."""
+    import hashlib
+    import importlib.machinery
+    import platform
+    import sysconfig
+    from importlib import metadata
+
+    dists = sorted(f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions())
+    pkg = os.path.join(_ROOT, "src", "snn_data_lake")
+    native = []
+    for name in sorted(os.listdir(pkg)):
+        if name.startswith("_native") and name.endswith(
+            tuple(importlib.machinery.EXTENSION_SUFFIXES)
+        ):
+            with open(os.path.join(pkg, name), "rb") as fh:
+                native.append(f"{name}:{hashlib.sha256(fh.read()).hexdigest()}")
+    threads = [f"{v}={os.environ.get(v, '')}" for v in _THREAD_VARS]
+    parts = [sys.version, sys.platform, platform.machine()]
+    parts += [f"Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')}", *dists]
+    parts += [*(native or ["native:none"]), *threads]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def _under_live_home(path):
+    live = os.path.realpath(os.path.join(os.path.expanduser("~"), ".snn_data_lake"))
+    real = os.path.realpath(path)
+    return real == live or real.startswith(live + os.sep)
+
+
 def _battery_carry_cache(store):
     """The carry cache for `--battery --carry`. NORD_HOME is left out of its key: --battery sets it
     to this runner's fresh temp home (and every check runs under its own), so keeping it in the
@@ -986,6 +1026,7 @@ def run_all(carry=False, modules=None, store=None):
                     f"CARRY {m}  (inputs unchanged; passed {hit['when']}, {saved:.1f}s not re-spent)"
                 )
                 carried.append(saved)
+                CARRIED.append(m)
                 continue
             # the miss is attributed, so a battery log says WHY each module re-ran
             print(f"RERUN {m}  ({cache.why(m)})")
@@ -1165,6 +1206,7 @@ def run_all_in_process(emit=print, modules=None, store=None):
                     if hit is not None:
                         emit(f"CARRY {m}  (inputs unchanged; passed {hit['when']})")
                         carried.append(m)
+                        CARRIED.append(m)
                         continue
                     emit(f"RERUN {m}  ({cache.why(m)})")
                 _rearm_guard()
@@ -1286,10 +1328,16 @@ def main(argv=None):
         os.environ["NORD_HOME"] = _HOME
         in_proc, rest = battery_partition(defer_timing="--defer-timing" in argv)
         if battery_carry:
-            store = os.path.abspath(store)  # the in-process loop changes cwd per check
+            if _under_live_home(store):
+                sys.stderr.write(f"run_selfchecks: --carry-store {store} is in the live home\n")
+                return 2
+            # the in-process loop changes cwd per check; one sub-directory per runtime key
+            store = os.path.join(os.path.abspath(store), _carry_env_key())
             os.makedirs(store, exist_ok=True)
             ok_in = run_all_in_process(modules=in_proc, store=os.path.join(store, "inproc.json"))
             ok_rest = run_all(carry=True, modules=rest, store=os.path.join(store, "subproc.json"))
+            # the closing record's count: policy_manifest --certify --selfchecks-carried N
+            print(f"SELFCHECKS CARRIED {len(CARRIED)}")
             return 0 if ok_in and ok_rest else 1
         ok_in = run_all_in_process(modules=in_proc)
         ok_rest = run_all(modules=rest)
