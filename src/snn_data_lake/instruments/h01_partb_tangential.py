@@ -386,6 +386,91 @@ def f2_validity(xyz, band, seed=0, pairs=True):
     return out
 
 
+# ---- F4: boundary-interpolated laminar frame (Part B-L, docs/handoff/g4-partb-f4-lateral-DESIGN-DRAFT-1217.md 3) --
+#: H01's band labels ARE layer_of over these circles (14,215 / 14,215), so F4 is built from the same circles: its
+#: agreement with the labels is by construction and its agreement with true lamination is untested (r1 item 1).
+F4_CLAIM = "a lateral kernel in the circle-fit laminar frame"
+F4_EDGE_UM = 300.0  # u's scale outside the outermost bands (white matter, Layer 1)
+F4_GRAD_H_UM = 1.0  # central-difference step for the normal (pinned)
+F4_CURV_DEG = 10.0  # V2: a pair whose endpoint normals differ by more than this is excluded
+F4_CURV_FRAC = (
+    0.10  # V2: D_CURV = the largest d_lat bin edge below which < 10 % of pairs are excluded
+)
+
+
+def _f4_circles():
+    from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+
+    v = LAYER_CIRCLES["value"]
+    return np.array([c for c, _ in v], dtype=np.float64), np.array(
+        [r for _, r in v], dtype=np.float64
+    )
+
+
+def f4_signed(xy):
+    """s_k = |p - c_k| - r_k for the six boundary circles, shape (n, 6); negative inside."""
+    c, r = _f4_circles()
+    return np.linalg.norm(xy[:, None, :] - c[None], axis=2) - r[None]
+
+
+def f4_depth(xy):
+    """(u, band): band = first k with s_k <= 0 (6 = Layer 1), layer_of's rule, deep -> superficial; u = (b - 1) +
+    s_{b-1} / (s_{b-1} - s_b) inside bands 1..5, scaled outside."""
+    s = f4_signed(np.asarray(xy, dtype=np.float64))
+    inside = s <= 0
+    b = np.where(inside.any(1), inside.argmax(1), 6)
+    u = np.empty(len(s))
+    m = b == 0
+    u[m] = s[m, 0] / F4_EDGE_UM
+    m = b == 6
+    u[m] = 6.0 + s[m, 5] / F4_EDGE_UM
+    for k in range(1, 6):
+        m = b == k
+        a, c = s[m, k - 1], s[m, k]
+        u[m] = (k - 1) + a / (a - c)
+    return u, b
+
+
+def f4_nested(xy):
+    """V1: the count of somata inside boundary k but outside boundary k + 1 (any k); 0 = u is defined."""
+    s = f4_signed(np.asarray(xy, dtype=np.float64))
+    return int(sum(((s[:, k] <= 0) & (s[:, k + 1] > 0)).sum() for k in range(5)))
+
+
+def f4_normals(xy):
+    """Unit normal = grad u / |grad u| in x-y by central difference (h pinned)."""
+    xy = np.asarray(xy, dtype=np.float64)
+    h = F4_GRAD_H_UM
+    gx = (f4_depth(xy + [h, 0.0])[0] - f4_depth(xy - [h, 0.0])[0]) / (2 * h)
+    gy = (f4_depth(xy + [0.0, h])[0] - f4_depth(xy - [0.0, h])[0]) / (2 * h)
+    g = np.stack([gx, gy], 1)
+    return g / np.linalg.norm(g, axis=1, keepdims=True)
+
+
+def f4_frame(xyz):
+    """F4's frame tuple: ("f4", xyz, normals)."""
+    xyz = np.asarray(xyz, dtype=np.float64)
+    return ("f4", xyz, f4_normals(xyz[:, :2]))
+
+
+def f4_lat_rad(fr, i, j):
+    """(d_lat, d_rad) per pair: n = normalised mean of the endpoint normals, d_rad = |dxy . n|, d_lat =
+    sqrt(|d|^2 - d_rad^2) (z included in |d|)."""
+    _, xyz, nrm = fr
+    d = xyz[j] - xyz[i]
+    n = nrm[i] + nrm[j]
+    n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+    dr = np.abs((d[..., :2] * n).sum(-1))
+    return np.sqrt(np.maximum((d**2).sum(-1) - dr**2, 0.0)), dr
+
+
+def f4_curved(fr, i, j):
+    """V2: True where the endpoint normals differ by more than F4_CURV_DEG."""
+    _, _, nrm = fr
+    cos = np.clip((nrm[i] * nrm[j]).sum(-1), -1.0, 1.0)
+    return np.degrees(np.arccos(cos)) > F4_CURV_DEG
+
+
 def unit_class(layer, sign):
     return np.asarray(layer, dtype=np.int64) * 2 + (np.asarray(sign) > 0)
 

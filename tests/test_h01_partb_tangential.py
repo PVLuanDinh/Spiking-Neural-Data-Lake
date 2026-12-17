@@ -1078,3 +1078,63 @@ def test_f3_skips_the_frame_check_and_its_record_is_marked(pop, monkeypatch):
     assert (
         dens["pooled"] > 0 and "Euclidean, not tangential" in pb.F3_BIAS[0] and len(pb.F3_BIAS) == 6
     )
+
+
+# ---- F4 (Part B-L design section 3) ----------------------------------------------
+def _f4_points():
+    rng = np.random.default_rng(1217)
+    xy = np.column_stack([rng.uniform(640, 3800, 4000), rng.uniform(340, 2290, 4000)])
+    return xy
+
+
+def test_f4_band_is_layer_of():
+    from snn_data_lake.growth.placement import LAYER_NAMES, WHITE_MATTER, layer_of
+
+    xy = _f4_points()
+    _, b = pb.f4_depth(xy)
+    names = ["White matter"] + [f"Layer {6 - k}" for k in range(5)] + ["Layer 1"]
+    assert WHITE_MATTER == "White matter" and "Layer 1" in LAYER_NAMES
+    assert [names[k] for k in b] == [layer_of(x, y) for x, y in xy]
+
+
+def test_f4_depth_is_monotone_in_band():
+    u, b = pb.f4_depth(_f4_points())
+    o = np.argsort(u)
+    assert (np.diff(b[o]) >= 0).all()  # by construction: no soma-order violation at all
+
+
+def test_f4_v1_nested_on_the_slab():
+    assert pb.f4_nested(_f4_points()) == 0
+
+
+def test_f4_lateral_pair_along_an_iso_depth_line_is_lateral():
+    # two points on the same boundary circle, 50 um apart along it: d_rad ~ 0, d_lat ~ chord
+    c, r = pb._f4_circles()
+    th0 = np.arctan2(1500 - c[3, 1], 2000 - c[3, 0])
+    dth = 50.0 / r[3]
+    xy = np.array(
+        [c[3] + r[3] * np.array([np.cos(t), np.sin(t)]) * 0.999 for t in (th0, th0 + dth)]
+    )
+    fr = pb.f4_frame(np.column_stack([xy, [0.0, 0.0]]))
+    lat, rad = pb.f4_lat_rad(fr, np.array([0]), np.array([1]))
+    assert rad[0] < 2.0 and abs(lat[0] - 50.0) < 1.0
+
+
+def test_f4_red_rotated_normal_swaps_lateral_and_radial():
+    # constructed red (b): a frame whose normal is rotated 90 deg reads the same pair as radial
+    c, r = pb._f4_circles()
+    th0 = np.arctan2(1500 - c[3, 1], 2000 - c[3, 0])
+    xy = np.array(
+        [c[3] + r[3] * 0.999 * np.array([np.cos(t), np.sin(t)]) for t in (th0, th0 + 50.0 / r[3])]
+    )
+    tag, xyz, n = pb.f4_frame(np.column_stack([xy, [0.0, 0.0]]))
+    rot = np.column_stack([-n[:, 1], n[:, 0]])
+    lat, rad = pb.f4_lat_rad((tag, xyz, rot), np.array([0]), np.array([1]))
+    assert rad[0] > 45.0 and lat[0] < 5.0
+
+
+def test_f4_curvature_flag():
+    xy = _f4_points()[:200]
+    fr = pb.f4_frame(np.column_stack([xy, np.zeros(len(xy))]))
+    i, j = np.array([0, 1]), np.array([0, 2])
+    assert not pb.f4_curved(fr, i[:1], j[:1])[0]  # a soma with itself
