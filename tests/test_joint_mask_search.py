@@ -250,7 +250,15 @@ def test_seed_row_maps_a_run_instance_result_to_decide_b_s_row():
     row = jms.seed_row(res, **kw)
     assert set(row) == set(jms.COMPETITORS)
     for a, r in row.items():
-        assert set(r) == {"cost", "future_ok", "retention_ok", "net", "bookkeeping_per_tick"}
+        assert set(r) == {
+            "cost",
+            "future_ok",
+            "retention_ok",
+            "net",
+            "bookkeeping_per_tick",
+            "bookkeeping_differs",
+        }
+        assert r["bookkeeping_differs"] is False  # the planted cover has no return port
         assert r["bookkeeping_per_tick"] == res[a].bookkeeping_per_tick
         assert r["net"] == jms.net_savings(res[a], res["no_prune"], **kw)
         assert r["cost"] == res[a].cost

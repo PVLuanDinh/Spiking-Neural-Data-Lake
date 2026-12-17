@@ -584,6 +584,8 @@ def seed_row(res, *, horizon, eval_cost, restart_cost):
             "retention_ok": res[a].retention_ok,
             "net": net_savings(res[a], res["no_prune"], **kw),
             "bookkeeping_per_tick": res[a].bookkeeping_per_tick,  # reported only (amendment J)
+            "bookkeeping_differs": res[a].bookkeeping_per_tick
+            != res["no_prune"].bookkeeping_per_tick,  # flagged beside the verdict (J)
         }
         for a in COMPETITORS
         if a in res
