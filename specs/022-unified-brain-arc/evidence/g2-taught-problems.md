@@ -736,3 +736,329 @@ Changes to 2.18 only (nothing above 2.18 edited): (1) heading and scope paragrap
 ##### 2.18 fold 2 (2026-10-29; policy-enforcer #6461, static, no run, no bar changed)
 
 Changes to 2.18 only: (1) M1: 2.18.2a interval corrected from "about 34 h" to 58.4 h to `a1f4cebf` and 45.5 h to `b137606a`, each named. (2) D-67 ruling recorded under the OWED line in 2.18.2a. (3) m2: 2.18.2a moved after the X2/F4 rows so the six owed gaps render as one table.
+
+#### 2.19 Dated PRE-DATA amendment, 2026-12-15 (DRAFT r0, for lens A and lens B): the `compose` kind, `cq.and` and `cq.null`
+
+Append-only; nothing above is edited. Asked through the coordinator for G5 D2's return read (PD-R4). The design is G10's
+`g10-composite-answer-label-DESIGN-1215.md` r2 (docs PR 92 `ddb04a37`, lenses A and B, two rounds). This amendment
+registers only what the contract (2.6) must carry. It changes no existing problem, label, split or budget, and so
+respects ruling 12's "counts only go up" (a constraint here, not the authority; r1, lens A).
+
+**2.19.1 The kind.** `Problem(pid, "compose", parts=("ii.xor", "ii.twin"), labelling=...)`. A compose problem is
+posed ONLY as a composite over its parts (G10's alpha-route door). Its own text never carries its label.
+- **Items.** An item is a pair (x, t) with x an item of the first part and t of the second, both in
+  `inseparable_problem.UV` (16 pairs).
+- **Episode.** One probe turn: the constant cue `CQ_CUE`, with the label on the probe only. `delay_turns` = 0.
+- **The cue.** Two words in buckets that no G2 family uses: the first fit over the free buckets {10, 12, 36, 39, 46}
+  (none of the families' buckets, and the generator's words are word-disjoint). The words are fixed in code at the
+  build commit and recorded here by a dated line before any seed. Red: B1 (distinct buckets >= 8, firewall `reject`)
+  passes on the cue.
+- **Part items.** `part_items(item)` -> ((part_1, x), (part_2, t)). `items_in_order(seed, split)` returns the items in
+  the exact order `teach_epochs` / `episodes` present them, from the same streams. This is the only way a driver
+  pairs a Q episode with its part episodes, because every Q episode has the same text. Red: for every split and
+  epoch, `items_in_order` and the episodes are aligned one to one.
+
+**2.19.2 The two problems.**
+- `cq.and`: label GOAL iff `label_xor(x) == GOAL` and `label_twin(t) == GOAL`. These are labels (truth), never
+  learner answers.
+- `cq.null`: the same items, cue and splits. On the teach pairs the label is drawn by shuffling a fixed balanced list
+  inside each answer cell (GG [GOAL, GOAL, GREET, GREET], GR [GOAL, GREET], RG [GOAL, GREET]) with
+  `random.Random(f"g2.cq.null-label:{seed}")`, so that cell and label share zero information. Red: mutual
+  information 0, and 4 of 8 GOAL.
+
+**2.19.3 Splits (pinned by cell).** The cells are named by the parts' labels: GG, GR, RG, RR.
+- `teach` = all 4 GG pairs + 2 GR + 2 RG + 0 RR. The GR and RG pairs are drawn from
+  `random.Random(f"g2.cq-split:{seed}")`, rejecting draws that leave a part item untaught. Exactly 16 draws are
+  admissible.
+- Teach epochs follow 2.6: E epochs, the 8 pairs once each in `random.Random(seed).sample` order.
+- `validation` and `future`: 4 passes over the same 8 pairs, with the offsets of 2.6. Held-out means never-taught
+  presentations, as for (ii). There is no novel-pair split and no `future_d`; a read is a memory read of 8 pairs.
+- Red: on teach, flipping either part's label changes `cq.and`'s label on at least one pair.
+
+**2.19.4 Solved and budget.**
+- `solved` holds iff all 32 presentations are right, as 2.6 states it.
+- `n_teach_codes` = 8 (the teach pairs; the lookup-bound floor of 2.7, a pacing floor only). `n_union_codes` = 8.
+- G3: a compose problem is never in `CANONICAL_PROBLEMS`. Its units are born by the instrument through the admission
+  door. It opens only through `open_composite` as Q, on its own ledger; `cq.and` and `cq.null` never share one (G3
+  runners thread, 2026-12-15 04:36Z).
+
+**2.19.5 What this licenses.** A compose problem is a vehicle for the cross-actor return read. A solve of `cq.and`
+claims at most that Q learned a function of the delivered answers on the three cells taught. It claims no
+generalisation, and nothing about c1d or rung C composition.
+
+**2.19.6 Reds owed at the build commit.** The B1 cue check; `items_in_order` alignment; the split cells and
+coverage; the flip red; the null's zero mutual information; `n_teach_codes` 8; that no existing problem's items,
+labels or splits change (byte check of every other id's episodes for seeds 8000-8003); and every registry-wide red
+re-run with the new ids (`check_b11`, the taught-text and construction reds).
+
+##### 2.19.7 r1: lens A and lens B round 1 (both CONFIRM WITH CHANGES), folded (2026-12-15)
+
+Where r1 and 2.19.1-2.19.6 differ, r1 governs.
+
+1. **The cue is fixed now (A1 HIGH; X1 is not repeated).** `CQ_CUE = "rum ten"`. "rum" is in bucket 10 and "ten" in
+   bucket 39. Neither word is used by any registered problem or by `problem_generator_pure.WORDS`.
+   - Lens B ran `delayed_cue.check_b1` with the other families' buckets forbidden and the pair passed, firewall
+     `reject`. That run had `mujoco` stubbed, so the firewall check is owed again on the real environment at the
+     build.
+   - Disclosed (B1): the generator vocabulary covers every bucket from 8 to 51. Its words in these buckets are "ash"
+     (10) and "bet" (39), so the cue is word-disjoint from the generator but shares its buckets.
+   - Preflight red: any compose run, dev and fixture included, refuses unless `CQ_CUE` equals this line.
+2. **Budget and beta (A2 HIGH).**
+   - A compose problem's spend never enters 2.7's baseline.
+   - A compose ledger is never an (h) or beta seed (G3, 04:36Z; F8 stays open, untouched).
+   - E (2.7) and the retry rule K do not apply: a compose problem has no G3 attempt, and its teach length is the
+     caller's pinned value (G5's `Q_TEACHES`).
+3. **Who enforces "composite only" (A3 HIGH, B d/6).** Nothing enforces it today: `pose_taught` refuses only by the
+   accident of `CANONICAL_PROBLEMS`. Each guard below has a reachable red, built with the registration:
+   - **Posed path** (beside `posed_problem.py:2266` at `4aaac10f`; posed-path / G10 owner): a compose id binds only
+     with a `composite` factory whose parts equal `problem.parts`. A solo bind raises.
+   - **G3** (`growth_loop.py`, PR 23 `1c769d9b`):
+     - `open_composite` accepts a compose id only as Q, with parts equal to its `parts`, and refuses a compose id as
+       a part.
+     - `open_problem` refuses a compose id outside a composite.
+   - The G3 guards are G3's to build. They are asked of the G3 runners thread, not edited here.
+4. **P1 and the parked parts (A4).** The parts are (ii), parked since 2026-10-13, and (ii) owes a P1 section (D-67).
+   A compose read depends on the parts only through the release precondition: every part item is read exact before
+   Q's first teach and at Q's read, else NOT READ (design r1 item 2). So this amendment makes no claim about (ii).
+   - The P1 Sample size section and the seed block belong to the consumer's dated amendment (G5 D2, block
+     9528-9543).
+   - 2.19 itself names no seed.
+5. **Contract fields (A5, B3-B5).** All of the following apply to compose only; 2.6's split rule is replaced for
+   compose, as 2.15.1 did for C1-d.
+   - **Items.** `items(seed, split)` = the 8 teach pairs for every split. The 16 pairs are the universe, never
+     presented whole.
+   - **Splits.** Validation and future are 4 passes over the same 8 pairs. The effective n is 8, and accuracies are
+     reported over 8. 2.6's stateless-reader disclosure applies.
+   - **The draw.** Fixed in full so that it is byte-reproducible:
+     - The GR and RG lists are built in `UV`-product order, x then t.
+     - Each draw is `rng.sample(GR, 2)` then `rng.sample(RG, 2)`, with `rng = random.Random(f"g2.cq-split:{seed}")`.
+     - A draw that leaves a part item untaught is rejected and redrawn, at most 10,000 times (as `combo_partition`).
+     - 16 of the 36 teach sets are admissible.
+   - **Alignment.** `items_in_order(seed, split, epochs=None)` takes the epoch count for teach, because one
+     `Random(seed)` stream runs across all epochs.
+   - **Code.** `Problem.__init__` gains `parts`. `_items`, `_episode` and `label` get explicit compose branches, and
+     a red refuses the fallthrough to `im.UV`/`im.TEXTS`.
+   - **Public episode builder.** A public `part_episode(part_id, item)` gives drivers the label-free episode of a
+     part item.
+   - **`check_b3_stream` and the taught campaign** bar compose ids: Q's text is constant.
+   - **Disclosed:** 8 codes over-counts Q's distinct inputs (three cells). This is harmless because 2.7's floor is
+     pacing-only.
+6. **A reachable red on the null (A6, P8).** `cq.null` is balanced inside every cell, so a Q that sees no text
+   (`w_in = 0`) and reads only the cell caps at 4/8. A `cq.null` accuracy above 4/8, or a solve, is registered as a
+   LEAK red (text or state reaching Q), never as a result.
+7. **Byte checks (A7, B c).**
+   - **What must stay unchanged:** the generator-only episodes of every pre-amendment id are byte-compared with the
+     pre-amendment commit, for seeds 8000-8003 and 5.1's 8200-8207. So are the outputs of every `PROBLEMS` iterator
+     (`check_b11` floors, `taught_problems.py:416`, `sealed_exam.py:388`).
+   - **Tests that change with the two new ids, each moved deliberately in the build commit:**
+     - `tests/test_problem_generator.py:47` (`len(PROBLEMS) == 11` becomes 13);
+     - `:28` `REGISTERED_CONTENT`, whose hash is restricted to the old eleven ids;
+     - `tests/test_taught_problems_home.py:179` (`PROBLEM_IDS`).
+   - **`tests/test_g10_engine_binder.py:18,23`** (`IDS = sorted(PROBLEMS)`) is pinned to the old eleven ids, since
+     `IDS[5]` would otherwise shift to `cq.and` and silently change what TRAIN(1) teaches.
+   - The cue gets no bucket table, so `registered_buckets` and `REGISTERED_BUCKETS` stay unchanged.
+8. **What this licenses (A8).** Everything in 2.19.5 still holds, plus:
+   - a solve is read only under the release precondition;
+   - Q's units are born-constructed, not grown, and the task is memorising 8 pairs;
+   - AND and XNOR agree on the three cells read;
+   - "answer-specific" needs `cq.null` to show neither signature (design r2 item 4);
+   - nothing is claimed about D.6's own-actor return, and "next answer" is NOT APPLICABLE.
+9. **Ruling (A10).** A new kind and new ids are an integrator decision. Under the owner's 2026-12-11 rule they
+   proceed on both lenses' recommendation, reported after. That recommendation is recorded here once round 2
+   confirms.
+10. **Consumer note (B).** `g5_part_d2.py:758-812` pairs parts with Q by index modulo length, which is wrong for
+    compose: each part's future has 16 episodes, Q's has 32. G5's driver switches to `items_in_order` and
+    `part_episode`. That is G5's change.
+
+##### 2.19.8 r2: lens A and lens B round 2 (both CONFIRM WITH FOLDS), folded; 2.19 CONFIRMED (2026-12-15)
+
+1. **Build order (A).** A preflight red: any compose run (dev and fixture included) refuses until all of the
+   composite-only guards exist and their reds pass:
+   - the posed-path bind guard;
+   - a posed-side refusal of a compose id as a composite part (`posed_problem.py:2376` today accepts any registered
+     id; B);
+   - G3's `open_composite` and `open_problem` guards.
+2. **Null red scope (A).** The 4/8 cap is exact only for a stateless reader with learning off (2.6), where a read is a
+   pure function of the cell. The LEAK red applies to those reads. A stateful or learning Q's `cq.null` accuracy is
+   reported, never a red, unless a later amendment pre-registers a threshold.
+3. **Release red (A).** 2.19.6 adds: a planted part answering one item wrong makes the seed NOT READ.
+4. **Cue reds (B).** 2.19.6 adds a build red that the cue's words appear in no registered problem's text and not in
+   `problem_generator_pure.WORDS`. Disclosed: "ten" appears in a non-G2 text (`g5_readout_cells.py:595`,
+   `PD_CLASS_TEXTS`). `free == [10, 12, 36, 39, 46]` (`test_problem_generator.py:53`, `problem_generator.py:205`) stays
+   true of the registered tables, since the cue has no bucket table. The two buckets are now the cue's, and that
+   test's docstring says so at the build.
+5. **Byte-exact orders (B).**
+   - `items(seed, split)` returns the 8 pairs in this order: the 4 GG pairs in `UV`-product order (x, then t), then
+     the 2 GR pairs as `rng.sample` returned them, then the 2 RG pairs as returned.
+   - `cq.null` uses ONE `random.Random(f"g2.cq.null-label:{seed}")` across the cells, in the order GG, GR, RG. Within
+     each cell, the cell's pairs are taken in `items` order and a fixed list is shuffled with `rng.shuffle`: GG
+     [GOAL, GOAL, GREET, GREET], GR [GOAL, GREET], RG [GOAL, GREET]. Label i goes to pair i.
+6. **Byte-check scope (B).**
+   - Every pre-amendment id's teach, validation and future episodes (seeds 8000-8003 and 8200-8207), plus the
+     `check_b11` floors (`taught_problems.py:424`).
+   - The `sealed_exam.py:388` citation is withdrawn: it reads the fixed id i.S0C1.
+   - Also named, as tests that newly iterate the compose ids and must still pass: `test_posed_reader_rule.py:629`,
+     `test_multi_problem_port_2b.py:271`, `test_unit_source_row.py:313`, `taught_problems.py:556`.
+7. **Engine pairing (B).** `brain.py:7261` (`_g9_composite_probe`) and `:7295` (`held_output_record`) pair parts with Q
+   by index modulo length: the same defect as r1 item 10, on the shared-admit, R-PART-CHANGE and held-digest paths.
+   Until a compose-aware pairing lands there, those paths refuse a compose Q (a red at the build). The pairing itself
+   is the posed-path owner's.
+8. **Note (A).** r1 item 9's ruling-12 wording edited r0's text in place (line 745). Recorded here; nothing else above
+   2.19.7 was edited.
+
+**CONFIRMED.** Lens A and lens B confirmed 2.19 over two rounds (2026-12-15), with every fold above made. Under the
+owner's rule of 2026-12-11 it proceeds on their recommendation and is reported after. It is pre-data; no seed is named.
+Owed at the build: every red in 2.19.6, 2.19.7 and 2.19.8, and the firewall check on the real environment.
+
+##### 2.19.9 Dated line (2026-12-15): the interim pairing refusal is superseded
+
+2.19.8 item 7's interim refusal (`COMPOSE_PAIRING_REFUSED` in `Brain._g9_composite_probe` and
+`Brain.held_output_record`) is superseded by the compose-aware pairing at PR 98 `717fa8f53` (branch
+`claude/compose-pairing-1215`, base PR 97 `1de934838`; note `docs/handoff/readout-encoding/COMPOSE-PAIRING-1215.md`).
+For a compose Q, each part is read through `items_in_order(seed, "teach", 1)[i]`, then `part_items`, then
+`part_episode`. A length or order mismatch refuses (`COMPOSE_PAIRING`). Every other composite keeps the
+index-modulo pairing byte for byte. The pairing relies on 2.19's alignment red
+(`test_items_in_order_is_aligned_one_to_one_with_the_episodes`).
+
+#### 2.20 Dated PRE-DATA amendment, 2026-12-15: G5's control block, `cq.projx`, `cq.projt`, `cq.nand`
+
+Asked by G5 (via the coordinator, 14:33Z): three compose problems beside `cq.and`, with the same parts, pairs, split
+and streams, and only the label function changed. Code: branch `claude/project-thread-47j6si-cqctl` into G5's
+`claude/g5-d2-es1-1215` (see the PR for the sha). Lens A and lens B both CONFIRM WITH FOLDS (round 1). The code
+folds are made, and the rest are disclosed below.
+
+1. **Labels** (cells as in 2.19.3, from the parts' labels):
+   - `cq.projx` = ii.xor's label: GOAL on GG and GR, GREET on RG and RR.
+   - `cq.projt` = ii.twin's label: GOAL on GG and RG, GREET on GR and RR.
+   - `cq.nand`: GREET on GG, GOAL otherwise.
+2. **Shared everything else.** Items, the split (`g2.cq-split:{seed}`), the teach, validation and future orders, the
+   cue and the episodes are byte-equal to `cq.and`'s except for the stamped label. None of them reads the problem id.
+   A red pins this, including teach-epoch labels against `p.label` over `items_in_order`.
+3. **Guards.** Every guard keys on `kind == "compose"`, so the three ids are refused solo by G3 `open_problem` and by
+   posed `bind`, exactly like `cq.and`. `compose_preflight` now probes every compose id other than `cq.and`. That
+   includes `cq.null`, which was not asked for, so the recorded `rec["preflight"]` list grows for later runs. No
+   CAPACITY, scoreable or signed-instrument loop iterates `PROBLEMS`.
+4. **Base rates (lens B HIGH, disclosed).** Every split is drawn from the 8 teach pairs: 4 GG, 2 GR, 2 RG, and RR
+   never appears.
+
+   | Problem | GOAL : GREET (teach) | GOAL : GREET (held-out) |
+   |---|---|---|
+   | `cq.projx` | 6 : 2 | 24 : 8 |
+   | `cq.projt` | 6 : 2 | 24 : 8 |
+   | `cq.nand` | 4 : 4 | 16 : 16 |
+   | `cq.and` | 4 : 4 | 16 : 16 |
+
+   - A constant-GOAL reader, or a reader that answers `cq.and`, scores 6 of 8 on `cq.projx` and on `cq.projt`.
+   - Any criterion for these two that is not an exact match must use 0.75 as its chance line, not 0.5.
+5. **What `cq.nand` tests.** `cq.nand` is the exact complement of `cq.and` on all 8 pairs. It tests the readout's
+   GOAL/GREET symmetry, its role bias, and not composition. Its name is a label rule, and is unrelated to the
+   weight-direction role `CQ_ROLES["NOT_AND"]`.
+6. **Registered and posable only.** G5's driver (`g5_part_d2.py`) still refuses these three. The places are
+   `CQ_PROBLEMS`, `compose_dev`, `cq_and`, `cq_tshuf_screen`, `cq_seed_met`, `CQ_ROLES`/`planted_role` and the counted
+   pair. If an id is only appended to `CQ_PROBLEMS`, the `else` branch would treat it as `cq.null` and fire LEAK on any
+   working control. Running them needs G5's own dated driver change, which defines each control's truth function,
+   TSHUF screen and expected role sign. 2.20 names no seed.
+
+#### 2.21 Dated PRE-DATA amendment, 2026-12-15 (DRAFT r0, for lens A and lens B): varied-filler delayed cue and the C1-d lead-in
+
+Append-only; nothing above is edited. Asked through the coordinator for G5 D1's follow-up rows (PR 25
+`g5-d1-followups-DESIGN-1215.md` sec 5.3-5.4, ask 2). Purpose (G5's measurement, sec 5.1): with a constant filler,
+threshold-reset phase holds the cue in a no-recurrence pool. With fillers that vary per episode and do not depend
+on the cue, that phase code fades by 8-64 fillers, while a recurrent pool keeps it.
+
+**2.21.1 The filler vocabulary.** `FILLERS_V = ("box", "ash", "axe", "fun")`, with buckets 38, 10, 12 and 36.
+- "box" is (i)'s own filler. The three new words take buckets that no G2 family uses (the free buckets in 8..51
+  are 10, 12, 36, 39 and 46).
+- Every word is firewall kind `reject`.
+- They join (i)'s family for B1, so every other family's buckets stay disjoint from them.
+
+**2.21.2 The problems.** Six ids: `i.S1C0.f{F}` and `i.S1C1.f{F}`, F in {4, 16, 64}, of a new kind `if`.
+- Items are ITEMS_I and labels are `label_i(cell, item)`, as in (i).
+- An episode is F + 2 turns: `CUE[c]` (context), then F filler turns (context, one word each), then the probe
+  `P[p] Q[q]`. The label rides on the probe only.
+- The S0 cells are not registered: G5 did not ask for them.
+
+**2.21.3 How fillers are drawn.**
+- Within one stream (each teach epoch, each split's read), let j count earlier episodes of the same item
+  (c, p, q).
+- The j-th episode of item (c, p, q) gets
+  `random.Random(f"g2.if:{F}:{seed}:{stream}:{p}{q}:{j}")`, which draws F words uniformly with replacement from
+  FILLERS_V.
+- The key has no c. So the j-th episode of (0, p, q) and the j-th of (1, p, q) get the same filler sequence.
+  Every filler sequence then appears equally often with each cue in every stream. Cue-independence is EXACT, not
+  in distribution.
+- `stream` is `teach:{k}` for epoch k, and `validation` or `future` for the reads.
+- The fillers vary across episodes, epochs and seeds.
+
+**2.21.4 HISTORY_WINDOW ruling (for the `if` kind).**
+- The explicit-history control's input is the cue turn and the probe turn joined: `CUE[c] P[p] Q[q]`, three
+  words. The fillers are left out.
+- Why: a window of F + 2 turns would exceed T_POST (6 words) for every F >= 4, so it breaks B1's horizon. Any
+  shorter trailing window holds no cue.
+- This keeps 2.4's purpose, "adds exactly the cue and no capacity". It is the same text as (i)'s window-3
+  history with the filler dropped.
+- `HISTORY_WINDOW = 3` for (i) is unchanged.
+- B6's constant-cue red uses the same form, with `CUE[0]` in place of the cue.
+
+**2.21.5 The C1-d lead-in form (G5's B1).** One id, `c1d.lead`, of kind `combo`, family c1d, with
+`lead_in = "egg"` (bucket 46, firewall `reject`, in no family).
+- An episode is two turns: `egg` (context, label-free), then the C1-d probe text.
+- Splits, items, labels and future_d are exactly c1d's: the same partition and the same refusals.
+- The lead-in is fixed. It carries no label and no item information, so any carry-mode difference on it comes
+  only from the pool's state across turns.
+
+**2.21.6 Construction checks per F (B1-B3).**
+- **B1.** Every word of FILLERS_V and the lead-in passes `check_b1` (distinct buckets >= 8, disjoint from every
+  other family, ranks by position, firewall `reject`). Every turn text is within T_POST.
+- **B2.** The probe code is cue-free (unchanged). On the cue+probe history text, the S1C1 history code is
+  additive, and the witness reads S1C0 8 of 8 and S1C1 at most 6 of 8.
+- **B3.** The filler sequences are exactly cue-balanced in every stream (2.21.3's pairing, asserted). The fillers
+  never include a cue, P or Q word. Episode length is F + 2.
+- **c1d.lead.** Its probe texts and labels equal c1d's, episode by episode.
+
+**2.21.7 What this licenses.** Registered and posable problems only.
+- The new ids enter no existing reading.
+- D1's signed records are untouched: no D1 bound source is edited, and the existing ids are byte-identical.
+- G5 builds the cells, arms and certificates under its own dated change. 2.21 names no seed.
+
+##### 2.21.8 r1: lens A and lens B round 1 (both CONFIRM WITH FOLDS), folded (2026-12-15)
+
+Where r1 and 2.21.1-2.21.7 differ, r1 governs.
+1. **Verified by probe (B).**
+   - The free buckets are exactly {10, 12, 36, 39, 46}. box, ash, axe, fun and egg map to 38, 10, 12, 36 and 46,
+     each `reject`.
+   - The cue+probe history passes `check_b2`: ranks and code additive (deviation 0), codes distinct, S1C0 8/8,
+     S1C1 4/8.
+   - S1C1's float LP is infeasible and S1C0's is feasible. Bucket 39 stays in reserve.
+2. **Disclosures (A).**
+   - Keying the fillers on (p, q) leaks only what the probe already shows, so S1 cells get no label information
+     from them.
+   - Each teach epoch has 4 distinct filler sequences: j = 0, one per (p, q), shared by both cues.
+   - The reads run 4 passes, j = 0..3. Every validation read of a seed repeats the same fillers.
+   - G5's 5.1 measurement drew fillers independently. G5 must re-screen its mechanism claim on this registered
+     generator and the 4-word vocabulary before any dev block.
+3. **Families.** ash, axe and fun join (i)'s bucket set, and egg joins c1d's, in `_family_buckets`. Every other
+   family's forbidden set then picks them up, and no later family can take 10, 12, 36 or 46.
+4. **Fields.** `delay_turns = F` for the `if` ids and 0 for `c1d.lead` (G5 writes `memory_span` from it).
+5. **Dispatch.** The `if` kind is registered in `_items` (ITEMS_I), `label` (`label_i`), `_episode`,
+   `stimulus_texts` and history.
+   - `_episode` takes the filler sequence explicitly. `teach_epochs` and `_episodes` compute it from (seed,
+     stream, j).
+   - The history control is a SELECTOR: the first turn plus the last turn, never a `[-window:]` slice.
+     - On a one-turn prefix it is the turn alone.
+     - On the probe it is `CUE[c] P[p] Q[q]`.
+   - B6's red for `if` is `CUE[0] P[p] Q[q]`.
+6. **Byte pins (B).** delayed_cue, taught_problems and taught_campaign are not D1 bound sources, so a red pins
+   these byte-identical for every existing id, before and after the build:
+   - `teaching_sequence`;
+   - `episodes` (all splits);
+   - `history_text`;
+   - `stimulus_texts`.
+7. **G5's cells.** `g5_part_d_cells.py` is a D1 bound source. The new PD cells, arms and certificates (including
+   a `cert_for` branch for c1d.lead) go in a module that is not bound (as in G5 5.5), or every D1 record expires.
+   That is G5's work.
+8. **P1.** 2.21 names no seed and licenses no reading, so the Sample-size section is G5's to write. 2.18.2's open
+   P1 ruling stays open.
+
+2.21 r1 is CONFIRMED for build (lenses A and B, 2026-12-15). Under the owner's rule of 2026-12-11 it proceeds on
+their recommendation. It is PRE-DATA.

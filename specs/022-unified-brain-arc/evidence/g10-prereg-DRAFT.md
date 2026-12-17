@@ -343,6 +343,7 @@ runtime. Checked in code: `plasticity/r_stdp.py` reads `self.lr` and never assig
 interaction learner's; a static red lists every file that assigns a rate. BUILT for (a) on draft PR 44
 (`engine/brain.py`: the field, `adopt_harness_settings`, one conditional key in `state()`); wiring the saved
 rate found into the generation driver's receipts is OWED on draft PR 40.
+*(Dated reading 2026-12-15: the posed reader is a second read site, and two sentences above gain dated exceptions; see N38.5, section 27.)*
 
 **(a) `readout.learning_rate`.** The record is the only source. After restore the hook sets the rate on the
 learner and on every label neuron and rebuilds the deposit quantum (it is built from the rate). Before
@@ -1157,7 +1158,7 @@ is also one of its start conditions (8e E5); none of these rows blocks the pilot
 | the engine binder for `g10_arms` over draft PR 40's `keep`, `exam_copy` and `examinee_argv` (built there at `faf53c1d` against a fake `take`); a real-take integration test when the two stacks meet | this thread, once the stacks compose (PR 40 waits on one-grower T6 for its real bind) |
 | DONE 2026-12-05: the driver reads the examinee's CPU seconds at the end of each sitting (`sealed_exam.administer`, through psutil, so it works on the owner's Windows machine; the examinee's own child processes are not counted). OWED: units admitted per sitting, and both margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
-| a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
+| a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run. BUILT 2026-12-15 on PR 86's branch (`6fc33cda`): in memory only, the file stays the truth; it resumes after the last frame folded when `_log` hands back the same instance, on the same inode, with that frame byte-identical; 6 reds (equals a whole read, incremental, truncation, outside writer, delete and re-create, rewrite through the same instance). Shown for E5.5 only on the composed head | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | this thread (G10's own; G2's text neither contains nor owes a generator, corrected 2026-12-05 by G2's author; contract first, section 8b) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
@@ -1596,3 +1597,1199 @@ the 18c heading, the supersede line, the 14b shift row and authored-numbers line
 wording, the range "pinned" not "narrowed" with the 0.2 source, and the two wording deletions. r1 round 2: both CONFIRM WITH FOLDS; folded A's s convention (s = the last decision
 with pre-shift KEEP, as 8c item 15), the pre-window wording of the 0.02 bullet (A, B), and B's K >= 3 scope on the
 encoder-wide rule-out. Settled as both lenses recommend under the owner's rule of 2026-12-11 09:31Z.
+
+## 19. Dated amendment N31 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with folds): the `cap4d` stream pilot
+
+Asked for by the coordinator (2026-12-15 01:20Z), under the owner's fast-track. This is N30 18d item 3: the
+freeze scope's "its own pilot on that version". It mirrors 8e E1-E9 item by item. Where an item is not named
+below, it applies as written, with `cap4d` in place of `cap4r` and these worlds and seeds in place of E1 and E2's.
+The construction it rests on is design `g10-cap4d-shift-DESIGN-1214.md` r2. A and B confirmed that design over
+two rounds. The code is PR 86 at `9076b1ab`.
+
+Every number here is AUTHORED (14a) or a construction count. Nothing is read from a learner, and no seed is
+claimed here. The `cap4r` pilot (8e) is unchanged and stays rung 1's shake-down. This pilot exists to size rungs
+2 and 3.
+
+- **E1'. Family and worlds.**
+  - The family is `cap4d`: contract amendment 6, plus the long-stream rule and the L-MET shift of the design r2.
+  - Worlds: world = 200 + the seed's position in the block. Worlds 200-215 run; 216-223 are the reserve.
+  - Every world is committed in the table at `9076b1ab` and serves 24 to 26 generations under the rule (the
+    construction counts printed in the design). The pilot needs 20.
+  - After the pilot, these worlds and seeds are EXPOSED for G10, as in E1.
+- **E2'. Seed block.**
+  - 24 seeds from the board, claimed through the coordinator: run 16, reserve 8. They are never claim seeds, and
+    the block is outside 53000-53023 and outside the shift check's 8 dev seeds.
+  - The board line is quoted here by a dated line: E5.7's "shown". The reserve rules are E2's.
+- **E3'. Arms.** E3 as written: FROZEN; LOOP; SHAM-SELECT; SHAM-RANDOM with keep, never applied; and one A/A fork
+  pair at every LOOP decision. The margin stays provisional (0, strict "lower") until E6.5.
+- **E4'. Generations.** G = 20 on every seed and every arm, with no extension.
+  - K = 3 KEEP and 3 REDRAW per decision. That is 2(20) + 6(19) = 154 ids per world.
+  - The shift comes after generation s = 6: TRAIN 7 is the first post-shift problem. Decision 6's KEEP problems
+    keep the old shape (8c item 15).
+  - These are construction numbers (design section 5), not 18b's claim numbers. At this pilot's gap (3
+    generations before its last 10), 18b's rate grid is empty. The pilot therefore pins no selector rate. It
+    reports `lock_in` at 1/6, 0.15 and 0.2, descriptively (1/6 is N32's claim grid point).
+- **E5'. Start conditions.** E5.1-E5.5 and E5.9-E5.11 apply as written. E5.6, E5.7, E5.8 and E5.12 are
+  replaced by E5.6', E5.7', E5.8' and E5.12'. E5.13' is added.
+  - **E5.6'** runs the planted forgetting arm on the first seed of E2's block, not 53000.
+  - **E5.7'** is that block's board line.
+  - The `cap4r` E5.7 and E5.8 shown lines do not carry over.
+  - **E5.8' (a):** the rule is `dense_roles` (design section 1). It is one role per id, and EXAM's context codes
+    are taught (REQUIRED), with counts printed per world.
+  - **E5.8' (b):** the dated table commit for worlds 200-223 at `9076b1ab`. Its module self-check print (per-world
+    proof and witness re-read, served and refused counts, G bound) is OWED. It is hours long, so it goes to the
+    PC battery.
+  - **E5.8' (c):** the parser serves slots 0-6 and 9 on these worlds, with its red (`test_capacity_dense_stream`).
+  - **E5.8' (d):** E4' checked against every world's map (each world's G >= 20, red).
+  - **E5.12'** measures `teach_ticks` on one `cap4d` TRAIN sitting on exposed world 0 or 1.
+  - **E5.13'** (new): the shift check (design section 4) has read once on its 8 dev seeds, and A and B have signed
+    it. The seeds are 54048-54055 (SEEDS.md line 161), on worlds 300-307. They are EXPOSED and are never claim or
+    pilot seeds. A PASS makes the two best rates a candidate. On a FAIL the pilot does not start. Either the stream
+    is rebuilt once (new lever named before the re-run, fresh seeds and fresh worlds), or, by a dated amendment A
+    and B confirm, the pilot runs labelled "no shift": TUNED-FIXED reads INCONCLUSIVE and its SDs size no rung 2
+    contrast. A positive-control fail returns the stream to A and B.
+  - **State at N31 (dated 2026-12-15):** no E5' item is shown. E5.8' (b)'s self-check print is OWED.
+  - **Dated 2026-12-15 (code PR 86 `6fc33cda`, after lens A and B, two rounds).** E6'(9): the spread
+    instrument `g10_arms.weight_spread` is BUILT (w = max minus min of the selector's weights after each
+    decision; decisions 7-12 on `cap4d`). Not read. E5.13': the shift run is pinned to worlds 300-307
+    (`CHECK_WORLDS`, red), so it never walks a claim world. E5.5: the settings fold's cache is BUILT (below,
+    section 10); E5.5 is shown only on E5.1's composed head with the read site and the runner's range/start red,
+    both OWED (runner design `g10-pilot-runner-DESIGN-1215.md` r2). Worlds 200-223 and 300-307 are
+    byte-identical to `9076b1ab` (their goldens pass unchanged). No E5' item is shown.
+- **E6'. Order of reading.** E6 as written, with these changes:
+  - **(4)** LIVENESS also serves as the shift check's repeat (design section 4). It reads the best fixed
+    `readout.learning_rate` before and after generation 7 at the candidate's two rates. The phases are those of 8c
+    item 15: decisions 0-6 are pre-shift, and 7 on are post-shift. It agrees when the best rate in each phase equals
+    the candidate's; any other result disagrees, and TUNED-FIXED then reads INCONCLUSIVE.
+  - **(5)** The reversal rate is read at K = 3 only. The id grammar holds 2K <= 8 slots, so K is at most 4 with
+    REDRAW (design section 5). E6.5's rider stands: above 0.2, the KEEP count goes back to A and B.
+  - **(9)** adds the descriptive `lock_in` reads of E4', and the spread w over decisions 7-12 (the claim gap, N32).
+  - The SDs are labelled "`cap4d`, G = 20, s = 6, pilot; rung 2 sizing at the claim stream's G by N32". Rung 3's
+    P = 0.5 rule (3a) is read on this pilot's prices.
+- **E7'.** E7 as written.
+- **E8'. The crossed check.** E8 as written, with worlds 200 + i and 200 + ((i + 1) mod 16).
+  - E8's limit stands: fresh sittings only.
+  - Added: E8 is computed separately on pre- and post-shift problems, each with E8's null, plants and 0.95 line.
+    E6.3's stop applies if either phase fails.
+- **Price.** 20 generations against `cap4r`'s 3 (154 ids against 18, and 19 decisions against 2) makes this pilot
+  roughly 7 to 10 times dearer per seed. E6.1's stop
+  (the coordinator rules affordability before any later reading) is where that is decided. It is not decided
+  here.
+
+## 20. Dated amendment N32 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with folds): the claim stream on `cap4d`, restating 18b at s = 6
+
+N30 18b sized the claim stream by s = floor(G / 2) - 1 - N. Under the L-MET lever that form is not servable at
+its own numbers: s = 9 starves on half the measured worlds without REDRAW, and s = 8 starves on one (design
+section 3, construction counts). The design fixes the claim stream's shift at s = 6. The shift check's result
+carries to the claim stream only with the same lever and the same s (design section 4). This amendment restates
+18b's rows at s = 6. It changes no frozen rule: section 4's window, section 5's gap and 18b's rate rule stand.
+
+- **Fixing s.** The rule stays s + 1 + N <= floor(G / 2) with s >= N. With s fixed at 6, N <= 6. The largest
+  gap N = 6 needs floor(G / 2) = 13, so G is 26 or 27; this amendment takes G = 27, the larger G with
+  floor(G / 2) = 13. The summary window is its last 14 generations
+  (13-26), the gap is decisions 7-12, and the shift's last pre-shift generation is 6. G is set by this formula,
+  not by a world's reach.
+- **K.**
+  - K = 3: 2(27) + 3(26) = 132 ids, no REDRAW.
+  - K = 5: 2(27) + 5(26) = 184 ids. L-MET reaches 28-29 generations at K = 5 on the design's measured
+    worlds (28-30 on 200-223), so it is servable by count. But
+    `CAP_ROLES` has 3 KEEP slots, so K = 5 needs a built and red-tested slot table first (owed, item 3 below).
+  - K = 8: 2(27) + 8(26) = 262 ids, over the 236 ceiling. Not servable.
+  - K comes from the `cap4d` pilot's E6.5' (K = 3 only, by the grammar). So K = 3 unless that amendment rules
+    otherwise.
+- **The selector rate.** 18b's grid at N = 6 is {1/6, 0.2}: 0.15 is below 1/6, so it is dropped. r is the
+  smallest value that passes both halves of `lock_in`. If neither passes, the leak fallback comes by its own
+  dated amendment. The writable range on a `cap4d` claim stream is [1/6, 0.2]. 0.02 stays ruled out (18b).
+- **Rung 2's sentence** reads "after 6 generations to adapt".
+- **Rung 3.** At most floor(6 / (2W)) trials fit before the shift and floor(20 / (2W)) after (G = 27): 0 and 2 at
+  W = 5, 0 and 1 at W = 10, 1 and 3 at W = 3. Power is the rung 3 pilot's question, under section 9's INCONCLUSIVE (underpowered) rule, as
+  18c says.
+- **Claim worlds (owed, item 1).** A fresh block: never 0, 1, 100-123, 200-223 or 300-307.
+  - Each claim world gets a dated table commit with a role map WITHOUT REDRAW at s = 6, its proof and witness,
+    and its own G bound >= 27 under L-MET. A world short of 27 does not run and goes back to A and B. No world is
+    swapped.
+  - The map differs from the pilot's and the check's (no REDRAW). The carry rests on the lever and s only, as the
+    design says.
+- **Rows superseded.**
+  - 18b's K = 3 row (G = 39, s = 9, N = 9, r >= 1/9), its K = 5 row (G = 28, s = 7, N = 6) and its K = 8 row
+    (no admissible rate) are replaced by the lines above.
+  - 18c's "N = 9 (K = 3) or 6 (K = 5)" becomes N = 6.
+  - 18c's rung 3 counts become those above.
+  - 18e's 14b rows are restated:
+    - the claim stream's generation count: G = 27 at s = 6;
+    - the shift: s = 6 authored, lever L-MET, the before/after difference by the shift check and its pilot repeat;
+    - the selector's starting rate: the {1/6, 0.2} grid rule.
+  - 18e's section 10 row ("G <= 39 at K = 3") is restated to G = 27 at s = 6.
+  - 18e's section 3 range is restated to [1/6, 0.2].
+  - 18b's derivation of s from G is superseded on `cap4d` by s = 6.
+  - 18c's K = 8 leak-fallback sentence lapses: K = 8 is now unservable by count.
+  - 18d item 3 is edited to K = 3 only (the dated edit the design proposed).
+- **OWED before any rung 2-3 claim seed (added to section 10).**
+  1. The claim worlds and their no-REDRAW map.
+  2. The shift check signed, and the pilot's repeat agreeing.
+  3. A K = 5 slot table, if E6.5' asks for K = 5.
+  4. The `lock_in` read on the {1/6, 0.2} grid.
+  5. The co-primary after s as the design (section 4) states it, restated beside rung 2's sentence.
+  6. 18c's condition: the spread w shown inside decisions 7-12 on the `cap4d` pilot.
+
+Review (2026-12-15): lens A and lens B both CONFIRM WITH FOLDS on r0. All folds are in r1: A's 1-7 and B's 1-3.
+The decision was settled as both recommend, under the owner's rule of 2026-12-11. Lens B recomputed the reach on
+200-223 without REDRAW at s = 6: 39-41 generations at K = 3, 28-30 at K = 5, 7-21 at K = 8. It also found that
+s = 9 starves on 17 of 24 worlds and s = 8 on 2.
+
+N32 status (dated 2026-12-15, code PR 86 `6fc33cda`, lens A and B two rounds, CONFIRM WITH FOLDS, folded):
+- Item 1 BUILT: claim worlds 400-423 (`CAP_CLAIM_WORLDS`), `CLAIM_K` = 3, no REDRAW, s = 6, under amendment N33
+  below. Every world's G: 39-41 (24 of 24 >= 27; the module self-check asserts it). The table for 400-423 is
+  committed with its own goldens. OWED: the module self-check print (proof, witness, served and refused counts,
+  G per world) on the PC battery.
+- Item 3: the slot table `claim_roles(k)` BUILT and red-tested for k = 1..8. K = 8 fits the grammar only and stays
+  unservable by count. K = 5 is NOT servable on every claim world: measured under N33, world 401 serves 3 and
+  the other 23 serve 28-29 (lens A: N32's "K = 5 servable by count" was measured on 200-223, not here). A K = 5
+  serve needs its own world ruling first.
+- Item 6: the instrument is built; the read on the pilot stays OWED. Items 2, 4 and 5 OWED.
+
+## 21. Dated amendment N33 (2026-12-15, PRE-DATA, CONFIRMED by A and B): the claim worlds hold the next EXAM before dealing KEEP
+
+The route is N32's "a world short of 27 goes back to A and B". On the committed table, claim world 401 served
+G = 1 under N32's map (lens A and lens B both verified it): TRAIN(0) = position 0, EXAM(0) = 1, TRAIN(1) = 2, and
+KEEP(0) took the smallest unused positions 3, 4, 5. At g = 1 the only positions whose context codes are taught
+by TRAIN {0, 2} are 1-4, all used, so the stream ended and decision 0 was popped. With REDRAW, 401 and 419 also
+gave 1 and 416 gave 7. Running 23 worlds was rejected: world = 400 + seed position would leave one seed without a
+world, a swap or a drop by another name.
+
+**Rule.** On the `cap4d` claim worlds 400-423 only, `dense_roles` without REDRAW draws EXAM(g + 1) on the fork
+(TRAIN 0..g + 1, phase g + 1) right after TRAIN(g + 1) and BEFORE KEEP(g). KEEP(g) then takes the smallest unused
+qualifying positions. With no EXAM(g + 1), generation g is the last. The lever L-MET and s = 6 are unchanged, so
+the carry rule (design r2) holds. It reads no learner output and was fixed before any claim data.
+
+**Re-check on all 24 at K = 3:** G 39-41, world 401 serves 40, every map has 2G + 3(G - 1) ids and slots
+{0, 1, 2, 3, 9}. World = 400 + seed position stands. No world is swapped. Worlds 200-223 and 300-307 are
+untouched (their goldens unchanged). The old greedy stays reachable (`reserve=False`) with a red that it gives
+world 401 G = 1. Code: PR 86 `6fc33cda` (`capacity_family.dense_roles(..., reserve=True)`, provenance
+`exam_reserved_before_keep`).
+
+Review (2026-12-15): lens A and lens B (round 2) proposed this rule and its wording; both CONFIRM WITH FOLDS on
+the code, folded. Settled as both recommend, under the owner's rule of 2026-12-11.
+
+## 22. Dated amendment N34 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with changes): the pilots' fixed chooser values
+
+Found by lens B on the pilot runner design (`g10-pilot-runner-DESIGN-1215.md` r2, section 8, B2). LOOP's
+behaviour depends on three numbers besides `readout.learning_rate`: the selector's learning rate
+(`selfbuild.select_lr`), the settings source's step size (`selfbuild.step_size`; a step is step size x the
+range, 0.18) and the step factor (it moves the step size; only TWO-LEVEL, rung 3, uses it). E3 says LOOP's
+chooser values are "fixed at generation 0", but no line gave them for either pilot. These are AUTHORED numbers
+(14a). They are the pilots' OPERATING values, not 14b's row: 14b's "selector's starting learning rate" is the
+claim's rate, chosen by N32's grid rule through the fixture `lock_in` check, and no 14b number is chosen by
+comparing LOOP rows across rates.
+
+**Pinned (both pilots, `cap4r` 8e and `cap4d` N31):**
+- **`selfbuild.select_lr` = 1/6 exactly** (N32's grid, its first point; lag about 6 generations). On `cap4r` the
+  rate cannot change any choice (after decision 0 any positive rate gives the same order of the two weights), so
+  one value keeps both pilots' prints comparable. N32 item 6's spread w is read at 1/6; weight moves scale with
+  the rate, so 0.2 can only spread faster and the 1/6 read is the conservative one for the grid {1/6, 0.2}. The
+  descriptive `lock_in` reads of N31 E4' (1/6, 0.15, 0.2) stay fixture reads.
+- **`selfbuild.step_size` = 0.1:** one step moves `readout.learning_rate` by 0.018. From 0.06 the legal walk is
+  2 steps down (0.024) and 7 up (0.186); the next step (0.006 or 0.204) is out of range and is dropped from the
+  menu (logged, never proposed), so neither range end is reachable. On `cap4d` 12 decisions (7-18) follow the
+  shift. 0.05 was rejected: 4 down and 15 up, and on the fixture (G = 20, shift at 7) it cannot cross the range
+  after the shift (best 0.02 -> 0.20 ends at 0.096 against 0.168 at 0.1). The shift check's rates (0.02, 0.06,
+  0.20) mostly lie off LOOP's grid; this matters for the claim against TUNED-FIXED and is stated here.
+- **factor = 2.0:** recorded only because `run_arm` takes it. It is inert: inside the runner's pin only
+  `readout.learning_rate` has a range, so LOOP's ids are `readout.learning_rate:up` and `:down` only.
+- **The chooser values' writable ranges stay OWED (pilot only).** The None range is the code's guard that no
+  chooser candidate is emitted. N32 already pins the claim range [1/6, 0.2] for rung 2's starting rate.
+
+**Edge, ruled now.** At 0.024 (or 0.186) the menu has one legal move. A post-shift move forced by the menu is
+not the selector's choice, so a decision with a one-entry legal menu is flagged per row, and `lock_in`'s lag is
+reported both with and without those decisions (the runner's read half).
+
+**Reds.** (1) Every pilot row's `step` is 0.1 and its `select_lr` and `step_size` values are N34's. (2) The SPECs'
+chooser values equal N34's (`g10_pilot.check_spec`). (3) Inside the runner's pin the chooser names' ranges are
+None and LOOP proposes no `selfbuild.*` id. (4) The one-entry-menu flag (read half, owed with it).
+
+Review (2026-12-15): lenses A and B, CONFIRM WITH CHANGES on r0 (Q1 one rate, Q2 step 0.1, Q3 ranges stay OWED
+for the pilot); every change folded in r1. Settled as both recommend, under the owner's rule of 2026-12-11.
+
+
+## 23. The runner's two named-commit lines (2026-12-15, PROPOSED for A and B; runner design section 9)
+
+The pilot runner opens E6.2 onward only with `--priced SHA`, and E6.8 only with `--effect SHA`. Each SHA must be
+an ancestor of HEAD, and its own diff against its parent must ADD a line to this file that begins:
+
+- `AFFORDABILITY RULING (dated YYYY-MM-DD): AFFORDABLE`. A "not affordable" ruling opens nothing; the scope is cut
+  by amendment, and that amendment adds its own AFFORDABLE line (lens A round 2);
+- both 14b rows, one per co-primary, added by the same commit: `| 14b CLAIMED EFFECT, presentations (dated
+  YYYY-MM-DD) |` and `| 14b CLAIMED EFFECT, solved rate (dated YYYY-MM-DD) |`.
+
+A root or merge commit refuses. Lens A and B confirmed these forms in round 2 (2026-12-15, code `7ce85358`).
+
+Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
+such line exists yet.
+
+## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r2, CONFIRMED by A and B in round 3, wording folds): E8 and E8' crossed-check layout, null, plants and outcomes
+
+Where E8 (including its FAIL sentence "one re-check on the reserve worlds is allowed by dated amendment"), E8', E2's
+reserve sentence, section 2's killed-sitting rule (for E8 sittings only, N35.7) or r22's "each seed sits two worlds"
+differ from this section, N35 rules. Nothing above is edited. *(r1 folds lens A's nine and lens B's seven round-1
+findings; r2 folds round 2: A six, B nine, both CONFIRM WITH CHANGES.)* Figures marked (scratch) come from the
+lenses' untracked simulations, the same status as the 11/80.
+
+**Why (found while building the instrument on fixture rows).** The two-world ring cannot catch a one-world plant.
+- Only the two seeds that sit the planted world carry the plant. Under the within-seed swap null, the plant's
+  leading term is kept whenever neither or both of those seeds flip (1/4 + 1/4 = 1/2 of draws), and a two-sided
+  statistic cannot tell "this world is hard" from "this world is easy". So the noiseless null p of a single-world
+  cap plant is 1/2, and the cap plant is never caught at the 0.95 line.
+- On noisy fixture rows it is caught on some worlds by chance. Tracked evidence: the red
+  `test_finding_the_two_world_ring_cannot_catch_a_single_world_plant` at commit 8a6757dcc (cap plant VOID on world
+  105; its commit message's "null p ~0.15-0.4" is for those noisy rows). Lens B's round-0 scratch simulation (not
+  tracked) caught it on 11 of 80 plant worlds. Either way the cap plant must be caught or the check is VOID, so E8
+  as written is VOID most of the time: unusable.
+- With k worlds per seed and a uniform permutation null, the single-world floor is k^-k: 0.037 at k = 3, 0.0039 at
+  k = 4 (lens B, scratch: 0.002-0.0085 per world at k = 4, caught on 16 of 16).
+- No pilot seed has run, 53000-53023 are not drawn, and E8 has never been read. The `cap4d` shift check
+  (E5.13', worlds 300-307) yields no E8 rows. The choice below comes from synthetic fixture rows only.
+
+**N35.1 Layout.** k = 4.
+- The run seed at position i (seeds ascending) sits worlds base + ((i + j) mod 16) for j = 0..3: base 100 on
+  `cap4r`, base 200 on `cap4d`. Each seed sits 4 worlds and each world is sat by 4 seeds. Each world appears once
+  at each position j (slot balance). The 4 seeds that sit a world share only that world, so no within-seed
+  permutation can move all of a world's cells together (lens B: no residual symmetry).
+- A **sitting** is one (seed, world, problem): one fresh home, at the rate's start value, on one of that world's KEEP
+  or EXAM problems, the problems in the same slot order for every seed. 8c item 5 (one world per seed's arms) and
+  `same_home` are therefore not engaged; this was implicit at k = 2 and is now written.
+- r22's "each seed sits two worlds, each world is sat by two seeds" is superseded for E8 only. Its intent stands:
+  crossed, balanced, statistic and line fixed, both outcomes stated (precedent: 8d P4b, one seed on all 8 worlds
+  with a label-permutation null).
+
+**N35.2 Statistic and cost.** The statistic is unchanged: the between-world sum of squares of cost after each seed's
+own mean is subtracted. Cost is presentations until solved (section 4's co-primary 1 count), an unsolved sitting
+censored at the cap (N35.5). A world's cost for a seed is the mean over that world's sittings.
+
+**N35.3 Null.** 2,000 draws from ONE `random.Random(f"g10.e8.null:{key}")`.
+- In each draw the seeds are taken in ascending order; each seed's sorted world list is copied and shuffled with
+  `rng.shuffle`, and sorted[j] is relabelled as shuffled[j]: a uniform permutation of the seed's 4 world labels.
+- Keys: `cap4r`, `cap4r:reserve`, `cap4d:pre`, `cap4d:post`, `cap4d:reserve:pre`, `cap4d:reserve:post`.
+- A red pins the first draw. Golden values (lens B, key `cap4r`, worlds 100-115, 16 seeds): position 0's
+  [100, 101, 102, 103] maps to [100, 102, 101, 103]; position 1's [101, 102, 103, 104] maps to
+  [104, 103, 102, 101].
+- Size at k = 4 (lens B, scratch, lognormal cost, seed sd 0.3, censored at 320, 1,500 reps per cell): 0.046-0.054 on
+  `cap4r`, 0.046-0.055 on the reserve, 0.043-0.046 on `cap4d:pre`, 0.048-0.064 on `cap4d:post`: 7 of 8 cells inside
+  the Monte Carlo band of 0.05, one (0.064) at 2.5 SE. The test is exact by within-seed exchangeability.
+
+**N35.4 PASS line.** Unchanged: observed at or below the null's 0.95 quantile (index ceil(0.95 x 2000) - 1 = 1899 of
+the sorted null, 0-based).
+
+**N35.5 Plants, on every world in turn, on the same rows** (E8 named no plant world; this closes the choice).
+- **The cap (unit: presentations).** "The cap" is the scorer's fixed presentation cap in force for the pilot's
+  sittings (section 2's Budget bullet; section 4). B is in ticks and is a different number unless one tick is
+  spent per taught episode (as at Stage 0, cap 320 = B 320). E5.12's pre-run line (E5.12' on `cap4d`) gains one
+  field: the scorer's loose presentation cap for the pilot's sittings, beside loose B, set by the rule loose B /
+  `teach_ticks`, rounded down. That loose value is E8's cap, not the family cap E6.7 later sets (section 16 table).
+  An E8 sitting stopped by B (ticks) before the presentation cap is censored at the presentation cap too.
+- **The cap plant.** Every sitting of the world is set to the cap. It must be caught on all 16 worlds (all 8 on a
+  reserve), or the check is VOID.
+- **The realistic plants.** Cost x 1.25, 1.5, 2 and 3, censored at the cap. Report-only: the smallest multiplier
+  caught on every world, and the per-world catch fractions for each multiplier.
+- **Always printed beside the outcome:** the censored fraction (unsolved sittings / all sittings) per key, and the
+  per-world null p of the cap plant.
+
+**N35.6 "Hard for every seed" (descriptive).** A world whose mean cost is above its seed's own mean on all 4 seeds
+that sit it. At k = 2 this equals r22's "hardest on both". With no world effect about one world is flagged by
+chance per check (lens B, scratch: mean 1.01, P(at least one) 0.68), so it is printed always and read only beside a FAIL,
+as r22's starting point for finding the cause.
+
+**N35.7 Outcomes.**
+- **Order of reading.** REFUSED first (a fault or a missing cell leaves the statistic incomplete). Then FAIL:
+  observed above the line is FAIL, whatever the plants show. Then VOID, then PASS.
+- **PASS**: E8's as written.
+- **FAIL**: E8's as written, whatever its cause. E6.3's stop (no EXAM-based SD from this pilot) and r22's "no EXAM
+  reading rides the conveyor on this family" apply on any FAIL. Disclosed, descriptive only: the k seeds that sit
+  a world sit the same ids, so a world effect includes the difficulty of that world's served problems; the cause
+  analysis (per-problem residuals across the k seeds, N35.6) changes nothing about the outcome. Lens B (scratch) measured a
+  FAIL rate of 0.08-0.47 from per-problem difficulty alone (log-sd 0.1-0.3).
+- **VOID** (cap plant not caught on every world): not PASS. E6.3's stop applies as for FAIL. VOID means "no headroom
+  at this censored fraction"; lens B (scratch): at m = 9 sittings per (seed, world) cell (36 per world) the cap plant is caught on all 16 worlds in every
+  run up to an unsolved fraction of 0.22, in 0.73-0.83 of runs at 0.25-0.32, and in 0.24 at 0.48. On `cap4d`
+  pre-shift (m = 28 per cell) it holds at 0.95-1.00 up to 0.47 unsolved; post-shift (m = 49) was simulated only up
+  to 0.32.
+- **Missing sittings.** E8 sittings are a separate instrument; section 2's rule (a killed arm sitting makes the seed
+  VOID, never retaken) covers arm sittings only. An E8 sitting with no result row because the machine stopped
+  (crash, container restart) is rerun once from the start on a fresh home with the same seed, world and problem,
+  and its row is the rerun's; a second miss refuses. This is free of selection only because a sitting is
+  deterministic: a red shows the same (seed, world, problem) on a fresh home gives an identical row. No operator or
+  wall-clock kill is allowed; a B (tick) stop is censored at the cap, never rerun. The rerun count is printed.
+- **REFUSED.** A sitting that ends in a fault is not rerun. The check reads REFUSED with the fault named: not PASS,
+  E6.3's stop applies, and it does NOT trigger the reserve (a broken instrument is not a lack of headroom). Every
+  seed sits exactly k worlds and every world's full problem list, or the check reads REFUSED.
+
+**N35.8 Reserve re-check. This section is the dated amendment E2 requires; no later line is needed.**
+- **Layout.** `cap4r`: reserve seeds 53016-53023 on reserve worlds 116-123, cyclic mod 8 (seed at reserve position i
+  sits 116 + ((i + j) mod 8), j = 0..3), key `cap4r:reserve`. `cap4d`: the 8 reserve seeds of N31's 24-seed block
+  on worlds 216-223, cyclic mod 8, keys `cap4d:reserve:pre` and `cap4d:reserve:post`. Same statistic, null, line,
+  plants (all 8 worlds) and outcome rules.
+- **Trigger.** VOID on the main check only. A FAIL or REFUSED does not trigger it. This changes E8, whose FAIL
+  sentence allowed a re-check.
+- **Timing.** The re-check runs only after E6.7 is read (the priority below needs E6.7's quantile). Disclosed: a VOID
+  from censoring is the same condition that puts E6.7's B quantile at its loose cap, so the reserve will usually go
+  to E6.7 and the E8 VOID will usually be final. The censored fraction (N35.5) is the predictor.
+- **Consequence.** The re-check's own outcome (PASS, FAIL or VOID) is E8's outcome for this pilot, labelled
+  "reserve worlds 116-123" (216-223), and licenses exchangeability on those worlds only. It does NOT lift E6.3's stop
+  for this pilot (the pilot's EXAM SD comes from the main worlds); a reserve PASS is what a later stream on those
+  worlds cites under r22. A FAIL on the main check stands: no reserve reading overturns it.
+- **Priority against E6.7.** The reserve is spent once. If E6.7's B (or G) quantile is at its loose cap, E6.7's
+  looser rerun takes the reserve, and E8 stays as read on the main worlds (a VOID there is then final for this
+  pilot, with E6.3's stop). Otherwise a main-check VOID takes the reserve. The order is fixed now; neither is
+  chosen after both are read.
+
+**N35.9 E8'.** k = 4 on worlds 200 + ((i + j) mod 16), computed separately on pre-shift and post-shift problems,
+each with this null, the plants on all 16 worlds, the 0.95 line and N35.7's outcomes; the cap is the field N35.5 adds
+to the line E5.12' prints. E6.3's stop applies if either phase reads FAIL, VOID or REFUSED. Disclosed: two phases at 0.95
+each give a false-stop rate of at most 0.10 under the null (Bonferroni; about 0.0975 if the phases were
+independent, which they are not: they share seeds and worlds); kept, since the error is a stop, not a pass. The reserve
+re-check (N35.8) runs both phases if either main phase is VOID and neither is FAIL or REFUSED; the reserve's two
+phases then replace both main phases, a main PASS included, and E8' is PASS only if both reserve phases PASS. E6.3's stop for this pilot stands (N35.8). E8's
+limit (fresh sittings only) stands.
+
+**N35.10 Price (E6.1, N31's Price paragraph).** Fresh sittings at k = 4, checked against the role map at the build.
+- `cap4r`: 9 sittings per world (6 KEEP + 3 EXAM); 4 seeds per world x 16 worlds x 9 = 576; reserve 4 x 8 x 9 = 288.
+- `cap4d`: the stream is truncated at DENSE_G = 20 generations (the role map itself serves G 24-26 per world, N31 E1').
+  77 sittings per world (20 EXAM + 57 KEEP; pre-shift, generations 0-6: 7 EXAM + decisions 0-6's 21 KEEP = 28;
+  post-shift 49); 4 x 16 x 77 = 4,928; reserve 4 x 8 x 77 = 2,464.
+- No fallback layout is pre-written. If the coordinator rules E8's price unaffordable at E6.1, the cut is a dated
+  amendment written before any E8 sitting runs (E6.1's rule); a smaller k must come with its own size and floor.
+
+**N35.11 Not changed.** E5.11's wording (its shown line cites the amended instrument). Section 16 row 7 stays
+satisfied: this amendment comes before any pilot seed.
+
+**N35.12 Owed by this amendment (before E8_BUILT is set).**
+- Code (`instruments/g10_pilot.py` at 8a6757dcc): `e8_layout` to k = 4 (and mod 8 on a reserve); `_e8_worlds` to
+  exactly k worlds per seed; `e8_null` to the N35.3 permutation; `e8_check` to plant every world in a loop and
+  report per-world catches, censored fraction and N35.6 descriptively; FAIL read before VOID; REFUSED on a fault
+  or a missing cell; the sitting-determinism red; the rerun count; the golden
+  first-draw red; the FINDING red kept as a k = 2 record and a new red that k = 4 catches the cap plant on 16 of 16
+  noiseless worlds.
+- The runner design's E6.3 row (`g10-pilot-runner-DESIGN-1215`): VOID and REFUSED = not PASS, the reserve trigger
+  (VOID only, after E6.7), and E5.12's new presentation-cap field.
+- Section 16a's state for row 7: a dated line citing N35.
+
+## 25. Dated amendment N36 (2026-12-15, r2, A and B round 2 CONFIRM WITH FOLDS, folded): the cap4d shift check cannot read on a bare learner; the cap4d stream waits on in-sitting growth
+
+Where E5.13', N31 or the shift design's section 4 differ from this section, N36 rules. Nothing above is edited.
+*(r1 folds lens A and B round 1: r0's arm-path re-run is withdrawn. r2 folds round 2: A F1-F7, B 1-6.)*
+
+**What happened.** The shift check ran once (seeds 54048-54055, worlds 300-307, PR 86 c26786d2c): all 7,392
+sittings unsolved at cost 320. It walked the bare readout, and every cap4d id is proven CAPACITY (no readout setting
+solves it). Record: `g10-cap4d-shift-check-1215/RESULT.md`. Label: positive control NOT READABLE (no growth was possible;
+the design as written would have read FAIL), shift NOT READABLE, check count 1. Seeds and worlds are SPENT and EXPOSED.
+
+**N36.1 Neither E5.13' FAIL branch is taken.** "No shift" is not taken (the shift was never tested). The one
+"rebuilt once" allowance is not spent (no new lever is warranted). The lever (L-MET, s = 6, DENSE_G 20) stands.
+
+**N36.2 No re-run until a learner can grow inside a sitting AND carry that growth across problems.** Why the arm
+path (r0's choice) is withdrawn (lens round 1):
+- `growth_campaign.ArmLearner` refuses a port that holds another problem's units ("the port holds one problem"),
+  and the cross-problem carry was removed (A+B, Dec 6). The walk's carried arm sits a different id at every step,
+  so on the arm path either every carried sitting refuses or growth is dropped per sitting and the carry tests
+  nothing.
+- The arm path has no presentation cost against the scorer's cap; P2, P3 and the crossover would need new
+  definitions.
+- Prior evidence predicts a control fail: the arm-path look solved 3 of 64 (TARGETED, cap4r/cap4,
+  `g10-capacity-arm-path-look-RESULT-2026-12-06.md`); one TARGETED sitting on spent 54048 / `w300.i0` admitted 27
+  units in 3 batches and ended unsolved (LEARNING_RULE_DEFICIT) after 397 s in the cloud, about 100 CPU-hours per
+  seed for the full walk.
+- A PASS could not be repeated anyway: the repeat is the pilot's E6.4 on the engine path, which cannot grow until
+  T6b.
+So the shift check, the cap4d pilot (N31) and the claim stream on cap4d (N32) are BLOCKED ON T6b (growth inside a
+sitting on the engine path, carried by the home). When T6b is shown, the check re-runs once with the same lever on
+the engine path. Before any sitting runs, one dated line names, together: the feasibility bar; the cost line; the
+check worlds (new, outside 200-223, 300-307 and 400-423); and the seeds. The seed that `make_admission` checks
+(the admission stream seed) must lie in a block `growth_loop.seed_block` accepts: a fresh sub-range of G3's
+9000-9999 claimed on the board as unused by G3 and G9, or a new block added by a dated, reviewed code change to
+that allowlist (a prereg line alone is refused by the code). The run seeds are fresh board seeds. Preconditions:
+every sitting row records `units_admitted` (N36.3), and the shift-check reader carries the N36.3 guard with its
+red. Check count then 2.
+
+**Terminal rule for run 2.** If its positive control reads NOT READABLE again, the stream stays BLOCKED; a third
+run needs a new dated amendment confirmed by A and B. A control FAIL with units admitted, or a shift FAIL, routes
+to E5.13' as written.
+
+**N36.3 A fail-closed guard.** The field contract: every KEEP and EXAM sitting row carries `units_admitted`, a
+non-negative int (not a bool); any other value refuses. A capacity-family positive control reads NOT READABLE,
+never a FAIL or a HALT that sends the family back, when any sitting lacks the record ("NOT RECORDED"), or when any
+arm or any seed admitted zero across its KEEP and EXAM sittings. Units admitted and still unsolved stays a real
+control fail (HALT, "returns to A and B"). Sites, a red each:
+1. E6.2, `g10_pilot.step_positive`: BUILT (PR 86 c95bb6659 + 817804670; reds per arm, per seed, missing,
+   malformed).
+2. E8's run half: OWED. `E8_BUILT` (and so E5.11) may not be set True until the run half reads NOT READABLE on
+   zero or missing `units_admitted`, with its own red.
+3. The cap4d shift-check reader (`readcapshift`): OWED before run 2 (N36.2 precondition).
+T6b's shown line must include its producer writing `units_admitted` on every sitting row, with a red; otherwise
+every read stays NOT READABLE.
+
+**N36.4 The cap4r pilot.** Its E6.2 has the same flaw today: the engine binder teaches the bare learner with no
+growth. Today it is held by `g10_pilot.read`'s refusals (E5_SHOWN, E8_BUILT, LIVENESS_BUILT, PRICE_BUILT all False).
+E5.2 (T6b) is the real precondition; N36.3 makes its absence fail closed in code.
+
+## 26. Dated amendment N37 (2026-12-15, r2, PRE-DATA, A and B round 2 CONFIRM WITH FOLDS, folded): the in-sitting growth values G10 adopts (N36.2's cost line, values half)
+
+Where N36, N31, N32 or E5 differ from this section, N37 rules for every `cap4d` sitting run on the engine path
+(the shift check's run 2, the N31 pilot, the N32 claim stream). Nothing above is edited. Source: G3 amendments
+(l), (m) r4 and (n) (PR 23 929c90b3d, `g3-generated-growth-AMENDMENTS-DRAFT-1215.md`), whose (m) point 8 / R11
+lists six values as G10's to decide. **N37 amends N36.2's "together":** these values are fixed here, ahead of and
+apart from the dated run-2 line, which still names the feasibility bar, cost line, worlds and seeds together.
+*(r1 folds lens round 1: A's REJECT (B1) and F1-F8; B's F1-F6. r2 folds round 2: A N1-N4, B's N37 folds.)*
+
+**N37.0 The chooser's setting must reach the examinee (A B1).** The writable setting (2b: `readout.learning_rate`,
+via `adopt_harness_settings`) sets the CHAT learner's rate. Under N37.1 the examinee is the posed actor, whose
+reader learner is pinned by its factory (`m_r == reader_d1(learner)`, which depends on the rate). Until a path
+from every 2b setting to the posed actor's reader learner exists, with a red and reconciled with the `m_r` pin (a
+G3 row; owed, asked of G3 with this amendment), the `cap4d` stream is **BLOCKED**: `T6B_SHOWN` does not flip
+(N37.8), no `cap4d` sitting runs, and no seed or world is drawn for it. This covers every `cap4d` read, those
+whose lever is a setting (the shift check, a best-rate crossover; LIVENESS E6.4; TUNED-FIXED; rung 2) and rung 1
+alike, since none can run. Reads are never run to produce a pre-declared INCONCLUSIVE. If G3 finds the path
+impossible, a new dated amendment, confirmed by A and B, decides what (if anything) the `cap4d` campaign may read. `teach_ticks` (E5.12') is re-measured on the posed-actor examinee before any sitting.
+`growth.batch_size` stays OFF the menu (2b: "no range until T6b binds it"); bringing it on is a new amendment.
+
+**N37.1 What the examinee is.** Under schedule `scorer_v1` a sitting's examinee answers every read turn AND is
+taught every labelled teach turn through the POSED actor bound to the sitting's id, not the chat learner ((m) 8
+(i), R11 (iv)). Every arm, sham and control sits with the same examinee. Section 4's co-primaries keep their
+definitions: presentations until solved (served by the scorer), and solved rate within B; the scorer's closed
+row stays the verdict. Section 2's "what a sitting measures today" (no growth) is replaced on `cap4d` sittings
+only once `T6B_SHOWN` is set.
+
+**N37.2 What the examinee is told ((m) 8 (ii), R5).** By argv: the problem id, an admission seed, and the scorer
+job's HMAC. Admission seed, pinned: `lo + int.from_bytes(hmac_sha256(K, pid.encode("ascii"))[:8], "big") %
+(hi - lo)`, where K is 32 bytes from `secrets.token_bytes`, drawn by the driver once per RUN SEED, shared by every
+arm, both KEEP sides and the A/A forks of that seed (common random numbers), never given to the examinee.
+`sha256(K)` is written to the run log BEFORE the first sitting (K cannot be re-chosen); K itself is written to the
+driver's store after the run, for replay. The scorer job's HMAC (R5) uses its own key, never K or anything
+derived from K. hi - lo >= 1. Modulo bias at most (hi - lo) / 2^64, disclosed. [lo, hi) is a fresh sub-range of G3's SEED_BLOCK claimed on the board, its own
+per run (run 2, N31, N32), its size named in that run's dated line. Collisions between ids are allowed. Golden
+red on the formula: K = 32 zero bytes, a fixed pid and range, the expected value pinned at build. Disclosed: A/A pairs and KEEP sides share admission noise, so the A/A margin does not see it;
+admission noise reaches the keep rule only through E6.5's REDRAW reversal rate (a new id, a new seed).
+
+**N37.3 What is charged to B (A F1, B F1).** B is section 2's hard tick budget. Each served teach turn is charged
+`teach_ticks` before it is taught, as today. Any presentation to the brain inside growth is charged
+`teach_ticks` to B before it runs (G3 (m) point 3) and reported as `replay_presentations`; per (m) r1 none exists
+today (`trace_train` is offline, never presented: this reconciles T6b design G-a/A4). Co-primary 1 counts only
+presentations the scorer served. `growth_evals` (offline trace_train work, known before each draw) is NOT
+converted to ticks: no per-eval price exists and one would be a new hand value. Bounds: units admitted are at
+most 52 x k_max per problem under (n); `growth_evals` per unit is set by G3's trace_train (no fixed G10 bound) and
+is reported, never assumed. A sitting stopped by B before the presentation cap is censored at the cap (N35.5);
+E8, E8' and E6.2 print B-stops and cap-stops apart, per arm and per key.
+
+**N37.3a Growth compute is guarded, not pooled (A F2, B F2).** `growth_evals` is a sitting-row field (non-negative
+int; missing refuses, as N36.3's contract). EXAM-sitting growth is neither training nor selection: it is its own
+guarded reading per sitting (units admitted, examinee CPU, `growth_evals`), read for both arms of every contrast.
+E6.8 gains two margins, set from the pilot's spread like its others: per-EXAM-sitting examinee CPU and
+per-EXAM-sitting `growth_evals` (its units-admitted margin already exists). KEEP-sitting growth is selection compute; TRAIN growth is training compute.
+A co-primary win with a breach of that guard reads **INCONCLUSIVE ("bought with compute")**. LIVENESS (E6.4) is
+re-run with growth on. "Within the same compute budget" in the rung 1 and 2 sentences means TICKS only, with
+growth compute reported and guarded beside it. Red: the G10 path never sends CHARGE(n) (G3 R8).
+
+**N37.4 Stop rule ((m) R11 (v)).** Sitting growth stops at the first served solve (SOLVED_SERVED), even if the
+scorer's later read is wrong; the sitting continues to its end with no growth (drain), and the scorer's row is
+read as is. Report-only, per arm and generation (B F4): sittings with SOLVED_SERVED but scorer-unsolved at that
+point, and how many of those solved later or were censored.
+
+**N37.5 No retention guard inside a sitting ((m) R11 (vi), R1').** Retention is judged on the carried home in
+TRAIN (pre-frozen schedule, guard on), never on a discarded sitting copy. `units_admitted` on a sitting row counts
+that sitting's growth on its copy only (T6b piece P); carried growth is reported per home, never summed with it.
+
+**N37.6 Equal pins for every arm (T6b design G-d; G3 (n) N2).** Every home a `cap4d` sitting or generation runs
+on is booted with `multi_problem_port=True` and carries the (n) marker `flat_first_gen_v1` before any problem row,
+written by `engine_generation` only: every arm's carried home at generation 0; AMNESIC's fresh home at EVERY
+fresh start; E8 and E8' homes; positive-control and LIVENESS homes; TUNED-FIXED and TUNED-PER-GENERATION search
+homes; CHOOSER-SHAM and TRANSPLANT homes. Forks and sitting copies inherit both. Every report labels the budget
+"flat budget (n), not beta" and the port control "C16g, stack OFF" ((l) L9) unless C16g was read at the sitting's
+own stack configuration. Disclosed: every arm, shams and FROZEN included, grows in TRAIN under the same budget;
+"FROZEN" means frozen settings, not frozen structure, and no rung sentence may imply growth is LOOP's effect.
+
+**N37.7 Ids (A F6, B F6).** A KEEP or EXAM sitting is refused on an id already run on the home ((n) N9). G10's
+role maps give KEEP/EXAM ids never taught as TRAIN and the binder uses a fresh copy per sitting, so a refusal is
+a fault: for an arm sitting the seed is VOID for every arm, counted, never rerun (section 2); for an E8 sitting
+the read is REFUSED (N35.7). (l) admits `cap4d` only.
+
+**N37.8 What still blocks.** `T6B_SHOWN` (PR 100) flips only by a dated line once: G3's (l), (m), (n) are BUILT and
+confirmed; the N37.0 setting path exists with its red; C16g has PASSED on the worlds the run uses; G2's line (PR 19
+section 8, as merged after its table fold) is in; and a carry red shows a later id's sitting read units admitted
+for an earlier id. N36.2's run-2 line then names the feasibility bar, cost line, worlds and seeds.
+
+**N37.9 Owner notice (A).** Two lines go to Luan as notice (not a gate), worded by A and B: the `cap4d` exam
+now examines a per-problem posed actor, not the brain's chat learner; and "same compute budget" becomes ticks
+only, with growth compute reported and guarded beside it; and "FROZEN" now means frozen settings, not frozen
+structure (every arm grows in TRAIN). Until N37.0's path exists, the `cap4d` stream does not run (N37.0).
+
+## 27. Dated amendment N38 (2026-12-15, r2, PRE-DATA, A and B round 2 CONFIRM WITH FOLDS, folded): what the rate setting means on the posed actor, its witness, and 2b's dated line
+
+Source: G3's N37.0 rate-path design r1 with its dated F2 correction (`g3-n37-reader-rate-path-DESIGN-1215.md`,
+commit 7d56602d2 on branch g3-lmn-build, copy read at /mnt/project-files/g3/; pins `tests/test_g3_n37_reader_rate.py`).
+Nothing above is edited except one pointer line added to 2b. Where N37 differs, N38 rules for every `cap4d` sitting.
+*(r1 folds lens round 1: A CONFIRM WITH FOLDS 1-11; B REJECT 1-7, the witness read the driver's receipt; G3's F2
+correction. r2 folds round 2: A and B both CONFIRM WITH FOLDS; A 1-7, B 1-8.)*
+
+**N38.1 The G3 facts this rests on (design r1 + F2 correction; (i) and the `m_r` pin re-checked by lens B in the
+code on PR 100's tree).** (i) Under `pa1_band_v1` (`_pa1_step`) the reader's deposit is `tau / lr` through a step
+scaled by `lr`, so `lr` CANCELS; the rate acts only through the margin floor `m_r = D1 = lr x |phi|^2`, and the step
+`tau = min(C, loss / (2|phi|^2))` saturates at the band cap `C = w_max / |phi|` (w_max = the reader band,
+`label_band`). Under `label_margin_v1` (`_reader_label_1a`) a wrong or thin answer runs `learner.interact`, the
+learner's own lr-scaled step: there the rate scales the step AND sets the floor. (ii) On ungated readers and on
+`out_v1` grown-unit out deposits, `lr` scales the step directly. (iii) The (m) examinee writes `examinee_reader_lr`
+(its bound rate; None when no rate is set) on every sitting receipt it writes. (iv) A posed bind under any harness
+setting other than `readout.learning_rate` (`selfbuild.*` excepted) is refused (`SETTING_UNREACHED`). (v) The bind
+factory carries `reader_lr`, stamped by the Brain's door from this boot's harness rate, set in `PosedActor.__init__`
+before the `m_r` pin (`factory["m_r"] == reader_d1(learner)`, built), journaled, restored with a READER_LR_RESTORE
+refusal on disagreement; a bound actor is never re-rated (one-way per actor). (iii)-(v) are G3's design, BUILT
+only when G3's build commit is recorded here (N38.7).
+
+**N38.2 What a `cap4d` read says the rate is.** The run-2 line (N36.2) names the posed reader rule the run binds.
+Under `pa1_band_v1` the rate is reported as TWO levers: "the posed reader's margin floor `m_r`" and "the grown
+units' out-deposit step". Under `label_margin_v1` it is THREE: "the reader's step size, its margin floor, and the
+grown units' out-deposit step". No sentence may attribute an effect of the rate to one lever alone (no arm
+separates them). The rate numbers registered so far for `readout.learning_rate` (the pilot's walk from 0.06 in
+0.018 steps, N34; the shift check's 0.02, 0.06, 0.20; LIVENESS E6.4) were set for the chat learner's meaning; on
+`cap4d` they carry no evidence until N38.3 holds. E10's fixture range (0.01-0.41) is not a `cap4d` read and is
+outside this rule. Disclosed (G3 Q3): actors bound on a carried home in TRAIN keep their bind rate; reads that
+re-teach them after a rate change are labelled "carried actors at bind rate", and no sentence credits carried
+TRAIN growth to "the setting in force".
+
+**N38.3 Saturation (only under `pa1_band_v1`), fixed before it is computed.** Order: (1) the run's worlds are named,
+or drawn by a rule fixed beforehand, and the rates each read registers are fixed; no value of this formula, or of `reader_d1`, `label_band` or W, is
+computed on any candidate world, by script or by hand, before (1) is committed, and a world-drawing rule may not
+refer to them; (2) the formula below and the
+script computing it are committed with a golden red on one hand-worked event; (3) the script runs once; (4) its
+values and commit go into the run-2 line before any seed is named. Neither worlds nor registered rates may be
+redrawn, moved or narrowed after (3) except by a new dated amendment confirmed by A and B, written before any
+seed is named. **Formula.** Per world, from the reader's constants with no teach and no serve: `phi2 = D1 / lr`
+(`reader_d1`; refused if it varies by item or by world), `C = w_max / sqrt(phi2)` (`label_band`; the script refuses
+if w_max varies across seeds 0-7, the exposed fixture seeds, and the binder refuses at bind any run seed whose
+`label_band` or `reader_d1 / lr` differs from the script's value), and a learner-free lead bound
+`L = 2 x W x ||phi||_1`. Here phi is the reader's PSP drive vector, `||phi||_1 = sum over k with t_post - k > 0 of
+exp(-(t_post - k) / tau)` (a reader constant, since `rank_code` is a permutation; not derived from phi2), and
+`phi2 = |phi|^2` holds because `a_plus == 1`, which the script asserts. `W = max(w_max, |w0| + 0.05)` with w0 the
+posed reader's own initial weight (`RSTDPNeuron`), named in the script by symbol and pinned by the golden red; the
+bound assumes every reader weight stays in [-W, W] (the band ratchet, all writers through the banded deposit), with
+a red that the clip enforces it, and the script refuses a bound reader whose max |w| exceeds W at bind (a home
+bound by an older unbanded build). A teach
+event saturates when `lr x phi2 - lead >= 2 x w_max x sqrt(phi2)`, so `r_hi = (L + 2 w_max sqrt(phi2)) / phi2`
+(every event saturates) and `r_lo = max(0, (-L + 2 w_max sqrt(phi2)) / phi2)` (some event can); the run takes the
+minimum of each over its worlds. **Rule**, for each read whose lever is the rate (shift check, best-rate crossover,
+LIVENESS E6.4, TUNED-FIXED, rung 2): if any rate it registers, or any point of LOOP's legal walk (points, not the
+step; N34's absolute 0.018 step never re-scales), is `>= r_hi`, the read is **BLOCKED, not run**; if any lies in
+`[r_lo, r_hi)`, the read runs and every sentence from it carries "reader lever partly saturated". Report-only: per
+world and registered rate, the fraction of teach events that saturated. Disclosed: L is a worst case and loose
+(W is about 4), so BLOCKED fires only past a worst-case bound, `r_lo` will likely clamp to 0 so every registered
+rate carries the "partly saturated" label, and the per-event fraction is the informative read. A BLOCKED shift check leaves N31 and N32
+BLOCKED, and N36.2's run 2 is not spent. Under `label_margin_v1` no saturation rule applies (its ratchet clip is
+per synapse and never flattens the whole step); N38.2's three-lever wording does. Rung 1 (no rate lever) is not
+blocked by this point alone; N37.0 still holds.
+
+**N38.4 The witness (fact (iii)); built on PR 100 at 841d0ad1a, round-2 folds 0298979cc.** `EngineBinder._sit` always captures the examinee's
+stderr and, on exit 0, reads the EXAMINEE's own receipt line (`examinee_result`; the driver's receipt is a
+different dict); a VOID exit or a non-zero crash is classified where it always was. On the exam path this is new: the examinee's
+stderr is captured (no longer passed to the console), and exit 0 without a parseable receipt (no line, bad JSON,
+not a dict) is now a SEED VOID. `check_reader_rate` then requires: with
+`readout.learning_rate` in force, the witness equals it exactly (a float64 through JSON and argv; an int, a bool,
+a non-number, NaN or another value refuses; G3's (m) examinee must write the value it was given, never a recomputed
+one, its red owed with (m)); with no rate in force, the witness is None, or absent only before any witness was seen; a `cap4d` sitting must
+carry a non-None rate and the witness; on other ids a missing witness refuses once any earlier sitting of this
+binder carried one (no mixed examinees). A refusal is "SEED VOID", durable for that seed's binder: `begin` (the
+same generation included), `keep`, `aa_read` and `cost` refuse from then on; a restarted driver after a SEED VOID
+is itself a fault (red owed). The scorer's row already in the store for that sitting is excluded by the VOID (the
+analysis reader's exclusion red is owed with the flip, N38.7) (arm sitting: VOID for every arm, N37.7; E8 sitting:
+REFUSED).
+
+**N38.5 2b's dated line (2026-12-15; pointer added in 2b).** The posed reader is a SECOND read site of
+`readout.learning_rate`, following 2b's mechanism: it reads the harness rate through the door's stamp, else keeps
+its constructor's rate, and is byte-identical with no harness rate set (G3 F10), with its own red (R0). The static
+rate red's site list gains `posed_problem.py` pinned to one site: one helper under `reader_lr`, with two callers
+(G3's build 7b5b31280; its two callers named at that commit). G3's test change, labelled pending this line, is
+adopted by it. Two of 2b's sentences gain dated exceptions: "never
+saved": the FIELD is still never saved, but the bound rate is journaled with each posed bind factory and restored
+(READER_LR_RESTORE refuses disagreement); `m_r`, which depends on the rate, is pinned at bind (built). "Nothing
+adapts a label neuron's rate at runtime": a posed reader's neurons are set once, at bind, and never re-rated.
+`examinee_reader_lr` is a receipt field, not brain state.
+
+**N38.6 The menu on `cap4d` (fact (iv)).** A `cap4d` sitting carries only `readout.learning_rate` and the
+`selfbuild.*` chooser values; any other refuses at bind (`SETTING_UNREACHED`), recorded as an N37.7 fault. G10's
+own check runs in `_sit` BEFORE the examinee starts (`check_cap4d_menu`, PR 100 6794e25fe), so a sitting that binds
+nothing under an off-menu setting is refused too (G3 ruling condition (d)); it also refuses a rate that is not a
+float, since the posed door turns a bool into a float (G3 ruling LOW).
+
+**N38.6a Carried actors (G3 ruling condition (c)).** A carried posed actor bound at an older rate, or bound before
+the boot adopted its settings, VOIDs the seed by design (its bound rate disagrees with the rate in force: the door
+refuses a re-pose at another rate, G3 F6, and the N38.4 witness refuses the receipt). So carried `cap4d` sittings
+cannot run after a rate change; G10's sittings bind fresh ids on fresh copies (N37.7), and a VOID from a carried
+actor is a fault, counted, never rerun.
+
+**N38.7 N37.8 gains.** `T6B_SHOWN` also waits on: G3's N37.0 path BUILT and confirmed (reds 3f93a2c8e, build
+7b5b31280, record 80c01aa27, branch g3-lmn-build; A and B ruled it meets N37.0 WITH CONDITIONS, (c) and (d) folded
+here as N38.6a and N38.6), its build commit recorded here, facts (iii)-(v) re-checked at that commit; a ruling by A and B, at that commit, that the path (door stamp,
+`bound_m_r`, READER_LR_RESTORE, one-way per actor) meets N37.0 and the `m_r` reconciliation; N38.4's witness at its
+commit; after the flip and before any seed, an end-to-end `_sit` red on a `cap4d` id for a missing and for a wrong
+witness, and the N38.6 red. For the run-2 line (not the flip): N38.3 steps (1)-(4).
+
+**N38.8 Owner notice (adds to N37.9).** "On `cap4d`, `readout.learning_rate` sets the posed reader's margin floor
+(and, under one reader rule, its step) together with the grown units' deposit step. Under one reader rule, above a
+computed rate it no longer moves the reader's step, and reads that would cross that rate are blocked."
+
+**N38.9 G3's (m) served sitting, adopted by the binder (2026-12-15; branch claude/project-thread-47j6si-t6bm at f3be92cfd on
+G3's PR 102; lens A+B CONFIRM WITH FOLDS, folded).** A dense id sits SERVED: the binder appends
+`{"problem_id", "job": HMAC(K_job, job), "pose"}` to the examinee's argv (K_job: 32 random bytes per binder, never
+on argv) and, before any field is read, checks `served_job` (`check_served_job`); then N38.4's witness; then
+`growth_evals` and `units_admitted` non-negative ints, `port_control` = "C16g, stack OFF", `budget_rule` = the (n)
+label, state CLOSED_SERVED or SOLVED_SERVED; the examinee's `units_admitted` must equal piece P's paid plus unpaid
+births on the same copy. Any failure is a durable SEED VOID. `growth_evals` is never charged (no CHARGE message;
+static red): it is a row field, tallied as selection compute on KEEP sittings and as EXAM compute on EXAM
+sittings (N37.3a). **Dated reading of N38.4:** "a VOID exit or a crash is classified where it always was" holds
+for non-served sittings only; a served sitting's non-zero exit (crossing VOID included) is a SEED VOID in `_sit`.
+**Owed before `T6B_SHOWN` flips:** (a) N37.2's admission seed: G3's served dict accepts only
+{problem_id, job, pose} and hands the pose the boot seed, so G3 must accept a `seed` the pose uses, and G10 builds
+K, the sha256(K) log line and the formula's golden red; (b) the real G10 pose (its factory, unit arm, k,
+admission, reader rule) is a dated pre-data amendment with A and B; it takes `factory["m_r"]` from
+`g10_engine_binder.pose_m_r` (N37.0 condition (b)), the binder refuses any other `served_pose`, and an end-to-end
+red reads the bound actor's `m_r` equal across arms at one rate; (c) a served KEEP sitting through `_compare`
+(rc 0 and EXIT_VOID) as an end-to-end red.
+
+## 28. Dated amendment N39 (2026-12-15, r2, PRE-DATA, A and B CONFIRM WITH FOLDS in 2 rounds, folded; B2 and B3 ruled jointly in round 2): the G10 pose for `cap4d` served sittings
+
+Owed by N38.9 (b). Code read at f3be92cfd (branch claude/project-thread-47j6si-t6bm, on G3's PR 102). Nothing is
+built or run under this text. No value here was chosen by looking at any outcome (no sitting, check or dev read
+was opened for it). Where N36-N38 differ, they rule. UNCERTIFIED.
+
+**N39.0 Scope.** The served pose is one function, `g10_engine_binder:served_pose(brain, problem, seed)`. The examinee calls it in
+`engine_generation._served_sitting` (engine_generation.py:548-575), and it returns the keywords for
+`Grower.pose_taught(owner, problem, *, factory, teach_schedule, projections, unit_arm, k, **loop)` (grower.py:1614).
+It never names `teach_schedule`, `diagnosis`, `epochs` or `served` (refused, engine_generation.py:565). It applies
+to every `cap4d` KEEP, EXAM, A/A and redraw sitting, for every arm, sham and control, under N37.6's equal pins.
+`EngineBinder` refuses any other `served_pose` string (N38.9 (b)). **The TRAIN pose (`TaughtPose` on the carried
+home) uses N39.1 items 1, 4, 6 and 7 unchanged; only its schedule and admission seed are a later amendment** (A9).
+If fixing a blocker (N39.3) changes any N39.1 value or the pose signature, that is a new dated amendment with A and B. The fixture `_served_pose` (tests/test_g3_served_sitting.py:574) is G3's test value and
+is not adopted by reference. Each value below is restated with its own source.
+
+**N39.1 The values.**
+1. **Reader rule: `reader_teach` = `label_margin_v1` with `reader_band` {form `ratchet_v1`, w_max =
+   `canonical_out_w_max(len(labels), seed)`}. CHOICE (rulings point one way).** Options: `label_margin_v1` or
+   `pa1_band_v1`. Neither is refused for generated or served ids (posed_problem.py:924-944). Reasons for
+   label_margin_v1: (a) it is THE posed-reader rule, "the one answer-learning rule for EVERY posed problem"
+   (posed_problem.py:1424-1429; posed-reader-rule-DESIGN-1207.md, A+B 09:07Z); (b) the only live-home bind form
+   is `label_margin_v1` plus `ratchet_v1` (brain.py:8390-8401, READER_RULE_LIVE / READER_BAND_LIVE; the B6
+   dated line of 2026-12-15, posed_problem.py:1692-1696, S1M_BAND); (c) the P9e incumbent (PREREG-P9E-DRAFT J1); (d) it is the only rule in CONE_STRUCT_TEACH
+   (capacity_certificate.py:1124), so the sitting runs the carried home's rule (B5). **label_margin_v1 is fixed for every
+   `cap4d` sitting and every TRAIN pose; moving to pa1_band_v1 is a new amendment before any seed is named.**
+   `pa1_band_v1` is "a separate dormant teach" (P9E P9-R2) and needs `teach_key` cold_v1 and trace per_event
+   (posed_problem.py:933-950). Consequence: N38.2 gives THREE levers (step, floor, out step), and the N38.3
+   saturation rule does not apply. The band's w_max must equal the accessor's value (posed_problem.py:2302-2308).
+   `teach_key`, `composite`, `answer`, `out_band` and `credit` are omitted. `reader_lr` is omitted: the door
+   stamps it (brain.py:8403-8420, READER_LR_SOURCE).
+2. **`factory["m_r"]` = `g10_engine_binder.pose_m_r(brain, labels, seed)`. SETTLED** (N37.0 (b), N38.9 (b);
+   g10_engine_binder.py:172 = `bound_m_r(labels, seed, brain.posed_reader_lr())`, posed_problem.py:1592). The
+   actor rechecks it against `reader_d1` at bind (posed_problem.py:2309-2315).
+   **`teach_cap` = `served_teach_cap(pid)` = 400 x 4 = 1600. CHOICE:** set to the door's maximum so the door's cap
+   never stops a sitting before the scorer's own cap does (R4 enforces it); the maximum the door accepts for a scorer_v1 bind (posed_problem.py:976-990, 1574-1582). At the cap, POSED_TEACH_CAP refuses
+   teaching (brain.py:7795). In a served sitting that refusal ABANDONs, which is a SEED VOID (N38.9). So a red
+   must show the scorer's presentation cap (320 at Stage 0, 8a; E5.12' may reset it) is at most 1600.
+3. **Admission seed = N37.2's HMAC value. SETTLED in form, BLOCKED in transport.** The formula is
+   `lo + int.from_bytes(hmac_sha256(K, pid)[:8], "big") % (hi - lo)`, with [lo, hi) a fresh, board-claimed
+   sub-range of SEED_BLOCK [9000, 10000) (growth_loop.py:1283, 1296-1322). JOIN_CONTRAST_BLOCK is unreachable:
+   `pose_taught` passes no `allowed_block` (grower.py:1691). Today the pose receives only the boot seed
+   (N38.9 (a)), and K must never reach the examinee. So G3 must deliver the admission seed by argv AS WELL AS the
+   boot seed, never in place of it: the factory seed must stay the learner's seed (item 5).
+4. **`unit_arm` = "BATCH9", `k` = 8 (batch 9). CHOICE:** the G3 campaign default, chosen without any arm-path outcome
+   (the arm path was withdrawn by N36.2). BATCH9 at K_PRIMARY is G3's campaign default
+   (growth_campaign.py:893, `run_arm`; one-grower-t6-fold-1205.md:104 and 171) and the G10 arm-path look's
+   value (g10-capacity-arm-path-look-CRITERIA-2026-12-06.md:35). COL is not used: its gamma is PENDING Q-COL
+   (column_batch.py:6-7). `growth.batch_size` stays off the menu (N37.0). Equal for every arm.
+   **Projection table = ordinals "0" to "134" (135 entries). SETTLED (arithmetic):** k_max 3
+   (growth_loop.py:106, O2) x batch 9 (column_batch.py:46) x floor(52 / 9) = 5, with budget = FIRST_BUDGET =
+   52 under (n) (taught_problems.py:183; growth_loop.py:512-529). The pose computes the size the way `pose_taught`
+   does (`ledger.budget_for` at the served n_codes, `taught_values()`, `unit_batch`; grower.py:1670-1682), never from a
+   typed 52; a red pins 135 and shows 134 refused (G9_PROJECTION_TABLE_SHORT). 135 is the code's own bound (A4, B1). Each entry's
+   `feed` = [0.0] x 256. Outside tests a non-zero feed is refused (PROJECTIONS_TEST_ONLY, growth_loop.py:2031).
+   **Return rows: CHOICE.** The options are weight 0.0 ("return rows start at zero", A2 item 4,
+   feed_readout.py:1319-1322) or the fixture's 0.2. Chosen: 0.0, with one row per label {sign +1, delay 0}. 0.2 has no ruling behind it and would
+   add the same drive to every label, growing with units admitted, before anything is learned (B6).
+5. **`labels` = list(`_IXN_INTENTS`); `seed` = the pose's `seed` argument (the boot seed). SETTLED by code.** The
+   labels must equal `_IXN_INTENTS` in order (posed_problem.py:1000-1004, 2296). The factory seed must equal
+   `learner.seed` AND lie in SEED_BLOCK (growth_loop.py:1903-1915, 1978). **BLOCKER:** run seeds lie in the G10
+   block (B2); the binder boots the examinee with the run seed (g10_engine_binder.py:357).
+6. **Fresh-actor fields. SETTLED by code and precedent.**
+   - arm "RSTDP_D". A **CHOICE** between the two PRODUCTION_ARMS. Under the gated rule the producer is never called
+     and the two arms act alike (B7); RSTDP_BRAIN builds an unused BrainProducer (posed_problem.py:473-474) and
+     RSTDP_D is structured by its arm whatever the rule. **RSTDP_D and return weight 0.0 are equal for every arm,
+     sham and control** (A2).
+   - population_origin "born" (growth_loop.py:1981).
+   - units [], birth_rows [], attachments [], out_eligible [].
+   - w_feed `[[] for _ in range(256)]` (PD_H, the G9_POOL256 width; never `[[]] * 256`, B9).
+   - t_post_g 15.0. This is above the trace_train window of 12 (growth_loop.py:2424) and is the port's
+     step-0c pin (brain.py:7729).
+   - source_signs: +1 for every label (posed_problem.py:1043-1048; feed_readout.py:1291).
+7. **Admission: site `grower.PERCEPT_SITE` (0.5/14, 1.5/4), centre `PERCEPT_CENTRE_UM` (0, 0), density
+   `DENSITY_ASSUMED_PER_MM2` (1.1e5). SETTLED.** No G4 row is owed. Part B ended REFUSED, and A+B adopted the
+   assumed constant as THE ONE density on 2026-12-05 (placement.py:444-455). `DENSITY_FIXTURE_PER_MM2` is
+   tests-only (placement.py:459-462). The site is G3's provisional fixture cell, used by every caller (grower.py:57).
+
+**N39.2 Reds owed (before `T6B_SHOWN`).** R1: the binder refuses any `served_pose` other than N39's. R2: m_r parity
+read from the bound actor end to end, arms at one rate equal. R3: golden on the pose dict (every value above; 135
+entries; 134 refused; no forbidden key). R4: the scorer's presentation cap <= the bound `teach_cap`, else the run
+refuses before any sitting. R5: admission-seed golden (N37.2); the examinee's admission seed equals the driver's
+recomputation; the factory seed stays the boot seed. R6: `reader_band.w_max` == `canonical_out_w_max`; no
+`reader_lr` in the pose. R7: every batch's placement seed lies in the claimed range and the admission stream is
+equal across two arms whose ledgers differ (B4). R8: the factory seed equals the boot seed and lies in the
+G10 block; a run seed outside it refuses; a G3 default caller given a G10 seed refuses; the admission seed lies in
+SEED_BLOCK (B2). R9: on a port-on home a served sitting for a later id reads units admitted in TRAIN for an earlier
+id (N37.8's carry red); the judge never reads other problems' texts or labels; a port-off examinee boot of a
+port-on home refuses (B3). R10: K on no
+argv or receipt; the examinee receives the admission seed beside the boot seed (B1). R11: pose dicts equal across
+arms, shams and controls apart from seed-derived fields (N37.6).
+
+**N39.3 Blockers (preconditions of the `T6B_SHOWN` flip; N37.8 and N38.7 gain B1-B4 and R1-R11).**
+- B1 (G3 code, G10 argv): G3's served dict accepts a fourth key `admission_seed` (an int checked against the claimed
+  range; K never on argv) and calls the pose as `served_pose(brain, problem, seed, admission_seed)`; `seed` stays
+  the boot seed (engine_generation.py:559, 567). The binder computes N37.2's value and sends it beside the job.
+- B4 (G3 code): `make_admission`'s batch stream is `lo + (seed - lo + batch_id) % (hi - lo)` with a ledger-global
+  `batch_id` (growth_loop.py:1334, 686-689), so it leaves any claimed sub-range and DIFFERS across arms (their
+  ledgers differ), breaking N37.2's common random numbers. Fix: offset by the problem's own batch ordinal, so a
+  claim of [a, a + 15) (at most 135 / 9 batches) holds every batch, equal across arms.
+- B2 (G3 code, RULED round 2: A's route): G3 registers one named G10 block, dated and board-claimed, in
+  `seed_block`'s allowlist, accepted only when `pose_taught` passes it as `allowed_block` to `for_brain`
+  (growth_loop.py:1296-1300, 1954-1957; grower.py:1691; JOIN_CONTRAST precedent). Fresh run seeds are claimed inside
+  it. The admission seed stays in a claimed sub-range of SEED_BLOCK (item 3) through `make_admission`'s default.
+  G3's own callers still refuse the G10 block. (9100-9899 was rejected: G3's 9100-9107, F32's 9100-9105, T1's
+  9300-9307 and about 100 test files use 9xxx seeds, and the run seed boots every learner, arm and home.)
+- B3 (G3 code, RULED round 2: A's route): with the port off nothing carries between problems (each actor builds
+  its own `GrownPopulation`, posed_problem.py:2266; brain.py:7939-7940); only `_g9_port_join` shares a population
+  (brain.py:7933-7935, 6929-6933), so a port-off stream cannot test N36.2's carry. N37.6's port pin stands. G3
+  amends `bind_engine` (growth_loop.py:1994-1997) to admit a served sitting on a port-on copy, joining via
+  `_g9_port_join`, with the shared-admit judge limited to the served id; the examinee boots with the home's port
+  setting (engine_generation.py:383; replay refuses a mismatch, brain.py:6755-6763). Until built, the `cap4d` stream
+  is BLOCKED (N36.2's terminal rule).
+
+**N39.4 Dated line (2026-12-15, PRE-DATA; the build's lens A and lens B round 2, both CONFIRM WITH FOLDS, folded).**
+Build: PR 103 (branch claude/project-thread-47j6si-t6bm), on G3's PR 102 B1, B2 and B4. Nothing is run under it.
+1. **Board claim and HMAC range.** A run's admission board claim is [a, b), with 9000 <= a, b <= 10000 and
+   b - a >= 15. N37.2's HMAC range is [lo, hi) = [a, b - 14). An admission seed s places its batch ordinals 0-14
+   at s .. s + 14 (G3 B4, `per_problem_ledger`). N39.1 item 4 bounds a problem at 135 / 9 = 15 batches, so
+   every batch seed lies in the board claim. This supersedes N39.3 B4's "[a, a + 15)" and N37.2's "[lo, hi) is
+   the claimed sub-range". The binder takes the board claim and refuses any other shape (R7,
+   `check_admission_claim`). Its golden: K = 32 zero bytes, `gen.cap4d.v1.w0.i0`, board claim (9500, 9614),
+   giving 9521.
+2. **Order of the receipt checks.** The order is job HMAC, then the admission-seed echo (R5 transport), then the
+   witness, then the served receipt fields. The pose's own use of the seed is shown by a `make_admission` spy on
+   the real 4-argument pose (R5).
+3. **K is owed by the run driver** (not built). The driver must:
+   - draw K with `secrets.token_bytes(32)` once per run seed;
+   - pass the same K and board claim to every arm's, sham's and control's binder, both KEEP sides, the A/A forks
+     and the redraws;
+   - write sha256(K) to the run log before the first sitting, and refuse a sitting without that line;
+   - write K to its store only after the run;
+   - claim [a, b) fresh per run on the board.
+
+   Reds owed with it: two binders given the same K and claim give equal admission seeds; K appears in no argv,
+   receipt, row or `verdicts.jsonl` (R10's other half).
+4. **A3: refused-actor VOIDs.** A served sitting refused because of a refused actor (G3 D7': `_g9_refused`
+   non-empty at boot or in the sitting) is a SEED VOID of that run seed for EVERY arm, sham and control.
+   - It is counted once per run seed, and reported per arm with the arm and sitting (KEEP, EXAM, A/A, redraw)
+     where it first fired.
+   - No arm's rows from that seed enter any contrast.
+   - Each arm's VOID count is reported beside its solved count and `judge_skipped`.
+   - The seed is not redrawn under the same K; its replacement is a new run seed under N37.2.
+   - No VOID-rate bound exists in N36-N38, so a difference in VOID rates between arms is reported and never
+     scored as an effect.
+5. **Disclosed.**
+   - A batch refused before any birth row is written does not advance `problem_batches`, so the next batch reuses
+     that ordinal's placement seed. Arms with different refusal histories can therefore leave common random numbers
+     from that batch on.
+   - `served_pose=None` on a run with `cap4d` ids refuses at the first dense sitting, not at construction:
+     the binder's problem lists are per-generation callables.
+   - R4's unit check (one scorer presentation = one actor teach) is owed with the served KEEP end-to-end red.
+
+**N39.5 Dated line (2026-12-15, PRE-DATA): the K driver is built; lens A and lens B CONFIRM WITH FOLDS, folded.**
+`g10_engine_binder.RunAdmission` (PR 103) meets N39.4 item 3 as follows. Each item below is enforced in code
+unless it says otherwise.
+1. **Drawing K.** K is drawn with `secrets.token_bytes(32)`, once per run seed. The claim is checked first, so a
+   refused claim logs nothing. The run log then gets one line, appended and fsynced:
+   `N37.2 admission key sha256 <hex> run_seed <s> claim <a> <b>`.
+   A second draw for a run seed that already has a line in that log is refused.
+2. **Refusing without the line.** Every served sitting refuses before the examinee unless the binder's run log
+   holds K's line for its claim and no stored line for K. A missing log, an unreadable log or a non-ascii log
+   counts as no line.
+3. **After the run.** `store(dir)` writes `admission_key.<run_seed>.json` (run_seed, claim, key hex, sha256),
+   once, with O_EXCL. It then logs `N37.2 admission key stored ...`. After that, every binder holding K refuses
+   its sittings, and `binder_kw` refuses too.
+4. **Replay.** `RunAdmission.replay(store, run_seed, run_log)` accepts the stored K only when it matches its own
+   sha256 and the logged line.
+5. **Convention, not code (disclosed).**
+   - The same K reaches every arm, sham, control, KEEP side, A/A fork and redraw only because callers use one
+     `RunAdmission.binder_kw()` per run seed. `EngineBinder` still takes any key whose line is in the log it is
+     given.
+   - Whether [a, b) is fresh on the board is not checked by code. It is claimed through the coordinator before
+     the run, and its line is named in the run's dated line.
+6. **Owed.** R10's other half: a red that K is absent from the receipt, `verdicts.jsonl` and the scores store
+   in a real served KEEP. That red waits on the (c) end-to-end red, which is blocked on G2's cap4d line.
+7. **Choices without a ruling (recorded here).** The log-line format, the store file name and its schema, and
+   matching the line by K and claim rather than by run seed. These are formats only, and no reading depends on
+   them.
+
+**N39.6 Dated line (2026-12-15, PRE-DATA): B3 is in, with G3's conditions. R2, R9 and R11 are built.**
+G3's B3 r3 is at PR 102 995ff8849 and was merged into PR 103. Under it, a served (unit-less) actor joins the
+port population on its declared return spec and reads it through `GrownReturnPort.episode_view`. Its admissions
+are judged on the served id only. The receipts carry `multi_problem_port` and `judge_skipped`.
+1. **G3's conditions, adopted as pre-registered rules.**
+   - (i) The join compares the reader rule, rate included. Every sitting's reader rate equals TRAIN's: one rate
+     per run seed under N37.6's pins. A join refusal is a FAILED sitting (SEED VOID, N39.4 item 4), never
+     "no carry".
+   - (ii) TRAIN binds with units first. A unit-less founder on an empty port home, followed by a refused TRAIN
+     bind, is a protocol failure (SEED VOID), never a result.
+   - (iii) The F5 read-time check runs on every join, restore included. It is harmless only while the
+     t_post_g 15.0 pin (N39.1 item 6) holds; moving that pin is a new amendment.
+2. **Port P3 conditions** (A+B, multi-problem-port-P3-RECOMMENDATION-1215.md).
+   - Every cap4d result comes from port-on DISCARDED exam copies, never the live brain.
+   - Each served row reports `judge_skipped` and `multi_problem_port`.
+   - If the carry red shows no effect, the port lapses (P3) and the cap4d stream reads BLOCKED (N36.2).
+3. **Reds built** (PR 103, tests/test_g10_served_pose.py).
+   - **R2:** two arms at one rate bind actors with equal m_r. The value is read from the bound actors and
+     equals `bound_m_r` at that rate.
+   - **R11:** the two arms' pose dicts are equal; the per-problem ledger objects differ, and the admission
+     arguments are otherwise equal.
+   - **R9:** N39's real pose on a port-on copy (G10 boot seed) joins the one population. The fixture TRAIN
+     units are in it at close, `judge_skipped == ["ii.xor"]`, and units are admitted.
+   - Disclosed: these use G3's fixture TRAIN units (`_train`), not a TRAIN pose under N39.1. The TRAIN pose's
+     schedule and admission seed remain a later amendment (N39.0, A9).
+4. **Still owed before `T6B_SHOWN`.**
+   - The (c) served KEEP end-to-end red, with R4's units check and R10's receipt, verdict and store half. These
+     are blocked on G2's cap4d line (PR 101), its flip, and the join of the PR 86 and PR 103 stacks.
+   - R8 at the binder level. G3's reds cover it at the pose.
+   - The TRAIN pose amendment.
+
+**N39.6a Folds (2026-12-15; lens A and lens B, both CONFIRM WITH FOLDS). Where these differ from N39.6, they govern.**
+1. **R2/R11 rescoped.** The built reds run two identical CARRIED sittings at rate None, so they show that the
+   bound m_r equals `bound_m_r(None)` and that two sittings give equal pose dicts. The following are still OWED:
+   - parity across distinct arm modes, shams and controls;
+   - the same at a set harness rate equal to TRAIN's (condition (i));
+   - a seed-derived field that differs.
+2. **R9 rescoped.**
+   - G10's R9 shows the carry half: the fixture TRAIN units are in the served actor's population at close.
+   - It now also runs G3's judge spies, and they show no other problem id judged and no trial, retire or
+     consolidate.
+   - The port-off-boot half is shown by G3's red (test_g3_n39_served_port.py, R-B3c) at G3's fixture pose.
+   - `judge_skipped == ["ii.xor"]` lists the other actors. It is not proof that the judge was limited.
+   - G3's "R9 rescoped" in 995ff8849 refers to G3's own red, not to this one.
+3. **Added to the owed list.**
+   - (a) N39.0 and N39.1 item 6 give the TRAIN pose `units []`. Under condition (ii), a unit-less TRAIN pose on
+     an empty port home founds it, and F8 then refuses the next bind. The TRAIN pose amendment must settle
+     this (TRAIN binds with units first) before any seed.
+   - (b) N37.8's read-level carry red: a served sitting READS units admitted in TRAIN. Membership is not
+     enough. The P3 lapse rule depends on that red.
+   - (c) The P3 recommendation's other conditions:
+     - the port flag's expiry (2026-12-31), re-dated to Luan's answer;
+     - the "first Brain use" ruling, owed before the first real sitting;
+     - the Brain's own refusal of a live port.
+
+## 29. Dated amendment N40 (2026-12-15, r0 DRAFT, PRE-DATA, for lens A and lens B): the G10 TRAIN pose for `cap4d`
+
+Owed by N39.0 (A9) and N39.6a item 3(a). Code read at PR 103 5d69d6f80 (G3 PR 102 995ff8849 merged). Nothing is
+built or run under this text. No value was chosen by looking at an outcome. UNCERTIFIED.
+
+**N40.0 Scope.**
+- The TRAIN pose is one function, `g10_engine_binder.train_pose(run_admission)`. It returns the
+  `pose(brain, problem, seed)` that `engine_generation.TaughtPose` calls when a generation teaches its TRAIN
+  ids on the carried home (engine_generation.py:666-682). That `pose` returns `Grower.pose_taught`'s
+  keywords.
+- It applies to every `cap4d` TRAIN id of every arm, sham and control, under N37.6's equal pins.
+- TRAIN runs in the driver's own process on the arm's carried home, never in a sealed examinee. So K (N37.2) may
+  be held by the pose's closure: it reaches no argv, receipt or row (R10 applies unchanged).
+
+**N40.1 Values.**
+1. **The same as N39.1.** The following are taken unchanged, each with its N39.1 source:
+   - item 1: reader rule `label_margin_v1` plus band `ratchet_v1`, w_max = `canonical_out_w_max`;
+   - item 4: BATCH9, k 8; projection table sized the way `pose_taught` sizes it; return rows weight 0.0;
+   - item 5: labels `_IXN_INTENTS`; factory seed = the boot seed, in the G10 run block (B2), passed with
+     `allowed_block = G10_RUN_BLOCK`;
+   - item 6: the fresh-actor fields (RSTDP_D, born, `units []`, w_feed, t_post_g 15.0, signs +1);
+   - item 7: site, centre and density.
+
+   `m_r` = `pose_m_r(brain, labels, seed)`. Under N39.6 (i), the rate it is stamped at is the one rate of
+   the run seed, equal to every sitting's. A re-pose after a restart takes the factory as restored
+   (`brain._g9_actors[pid].factory`, deep-copied) and is otherwise identical.
+2. **`teach_cap` = `teach_cap_for(pid, seed)`. CHOICE**, for the same reason as N39.1 item 2: the door's maximum
+   for a non-served bind is 400 epochs x the problem's items (posed_problem.py:1463).
+3. **`teach_schedule` = `problem.teach_epochs(seed, 400)` frozen as tuples. CHOICE.** Its length equals
+   TEACH_CAP_V1, so the schedule and the door cap end together. The tick budget B (section 2) and the loop's own
+   stop end TRAIN earlier in practice. `epochs` = 1 per attempt; `diagnosis` False (gate 10).
+4. **Admission seed = `admission_seed(K, pid, claim)` (N37.2 and N39.4 item 1), with the run seed's
+   `RunAdmission`.**
+   - It is the same formula and the same board claim as the served sittings.
+   - TRAIN and served ids differ, so their seeds differ except by collision. N37.2 allows collisions.
+   - `make_admission(..., per_problem_ledger = brain.grower.ledger)` (B4).
+
+**N40.2 Units first on a port home (N39.6 (ii), N39.6a 3(a)).** A TRAIN pose binds unit-less, and B3's F8 lets
+a unit-less actor join only a population that already has a learned half.
+- So on a port-on arm home the FIRST TRAIN bind founds the population.
+- No later bind, TRAIN or served, may happen until the founder's growth has given the population a learned
+  half.
+- Generation 0 poses its TRAIN ids in their seeded order, one at a time.
+- If a later bind is refused for want of a learned half, the run seed is a SEED VOID (protocol failure,
+  N39.4 item 4), never a result.
+
+**N40.3 Blocker B5 (G3 code fact owed).** Does the founder's first admitted batch install the population's
+learned half, so that a later unit-less bind joins?
+- G3's r3 record says "after a unit-less founder a later TRAIN bind is refused".
+- If that holds even after the founder has admitted units, TRAIN growth under the port carries nothing between
+  TRAIN ids, and the `cap4d` stream stays BLOCKED (N36.2) until G3 builds a fix with A and B.
+- Red owed with B5: on a port home, founder TRAIN admits a batch, then a second TRAIN id binds unit-less and
+  reads the founder's units.
+
+**N40.4 Reds owed (before `T6B_SHOWN`).**
+- T1: a golden on the TRAIN pose dict (every value above), both on the first pose and on a re-pose.
+- T2: no TRAIN pose holds K in any row, argv, receipt or ledger row.
+- T3: a TRAIN pose with another rate than the sittings' refuses at the join (N39.6 (i)).
+- T4: the B5 red above.
+- T5: the read-level carry red (N37.8; N39.6a 3(b)) on a REAL TRAIN pose, not fixture units.
+
+**N40.5 r1: lens A and lens B round 1 (both CONFIRM WITH CHANGES), folded (2026-12-15). Where r0 differs, r1 governs.**
+1. **B5 is settled by reading the code (A1, B4).**
+   - A founder's bind leaves `_g9_population` None (brain.py:7957-7962). Its first admit goes through
+     `expanded` and sets `population.learned` (posed_problem.py:2406).
+   - A later unit-less bind therefore passes F8 (posed_problem.py:2585). G3's r3 refusal is only for a founder
+     that has admitted NOTHING.
+   - T4 confirms this on cap4d, with a restart case: the founder admits, the home restarts, then the second
+     bind joins and reads the founder's units.
+2. **N40.2 retitled: "A carry substrate before any later bind".** One cap4d world holds ONE TRAIN id per
+   generation (problem_generator_pure.py:196-210), so no TRAIN order is needed. The founder is the first TRAIN
+   id on each port home. That is generation 0 on a carried arm, and EVERY generation on AMNESIC, which founds
+   afresh each generation.
+   - If the founder has admitted no unit when a later bind (TRAIN or served) is due, that bind is refused (F8).
+   - This outcome depends on learning and on the arm. It is never silently a VOID that drops the seed. Its
+     handling is Q1 below.
+3. **Forks are covered (A4).** Every KEEP, A/A and redraw fork TaughtPoses g+1's TRAIN id with this pose
+   (engine_generation.py:1153-1184), and so do the AMNESIC fresh homes. Fork growth is selection compute
+   (N37.3a). A fork bind refused under F8 follows Q1's rule.
+4. **Seeds and pins.**
+   - Each TRAIN pair's seed is the engine's boot seed `e.seed` (growth_loop.py:1967).
+   - The engine is built with the flat-first budget rule (engine_generation.py:746-754, 873-878), so every
+     TRAIN id runs at FIRST_BUDGET 52. A pin red is owed: without the rule, a second positive-spend id raises
+     BETA_UNSET.
+   - A TRAIN pose on a home whose `multi_problem_port` is False refuses (N37.6), and a red is owed for it.
+5. **K in process (A7).**
+   - The pose refuses unless K's log line is live and K is not stored (N39.5 items 2-3).
+   - sha256(K) is logged before generation 0's first TRAIN admission.
+   - A driver crash mid-run makes the run seed VOID: K is stored only after the run.
+   - Reds owed: T6 refuses on no line or a stored K; T7 is the crash VOID.
+6. **Item 4 labelled CHOICE, with disclosures.**
+   - Using N37.2's formula and claim for TRAIN ids is a CHOICE. The HMAC is per pid and K is fresh per run seed,
+     so common random numbers hold.
+   - Disclosed: in an HMAC range of width b - 14 - a, TRAIN and served windows s..s+14 often overlap. Placement
+     depends only on the seed (placement.py:535-545), so overlapping ids share depth and layer labels. Unit
+     draws are keyed by pid (growth_loop.py:1322), which is believed inert but is not verified (an owed check).
+7. **Item 3 wording.**
+   - B and the loop's stop "may" end TRAIN earlier; this was not measured.
+   - Disclosed: the sleep install (CONSOLIDATE) needs `teaches >= teach_cap` (posed_problem.py:2998), so it can
+     fire only after the full 400 epochs.
+8. **G2's bias line.** Dated 2026-12-15 (A+B, relayed from G3):
+   > G2's bias-line row (BATTERY-OWED-f32.md:37) is open. Served sittings on port-on copies may run. Every carry
+   > read (N37.8) is labelled 'filler/tie-line route not separated (G2 bias row open)' and not reported as
+   > transfer beyond that route. No sitting adopts an admission or readout-side rule. The label stays until the
+   > row is run, expired or not.
+
+   The reason: grown units read the same 52-rank code with no filler-line admission rule, and the G10 testbed has
+   already found filler-line carry that is not separated from transfer. The read-level carry probe is G3's
+   `test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fire` (PR 102 cf7cdd8b0). It is
+   fixture evidence; T5 reruns it on a real TRAIN pose.
+
+**Questions for round 2:**
+- **Q1 (A2, B5): a founder with no units when the next bind is due.** Recommended: (a) that generation's cap4d
+  sittings for that arm read "NO CARRY SUBSTRATE". This is a pre-registered outcome, counted per arm and per
+  generation, and reported beside solved counts. It is never a VOID and never a cost, and the generation's KEEP
+  decision for that arm is "not kept". Also a seed-level stop: if 2 of the first 4 run seeds show it on any arm,
+  the stream is BLOCKED and returns to A and B before more seeds are used. The alternatives are (b) a SEED VOID
+  with VOID rates reported per arm, or (c) forcing the founder to grow one batch, which is refused because it
+  is a fixture inside a measurement.
+- **Q2 (A3): the retention guard.** `held` is unset, so `after_attempt` is None (grower.py:1578), which
+  contradicts N37.5's "TRAIN guard on". Recommended: `held` = the home's earlier SOLVED TRAIN ids (the grower's
+  own solved set) at each pose. The alternative is to rule that the port's shared-admit judge is the guard.
+- **Q3 (A8): the rate lever against the join.** N38 makes `readout.learning_rate` a cap4d lever. B3's join
+  compares the reader rule, `lr` included, so after a kept rate change the next generation's TRAIN or served
+  join refuses. Recommended: on the port stream the rate lever is frozen at the run seed's starting rate, and
+  N38.2's other levers (step, floor, out step) remain. The alternative (G3 code) is a join that compares the rule
+  apart from `lr`, plus an A+B ruling that a rate change is not a new rule.
+
+**N40.6 r2: lens A and lens B round 2 (both CONFIRM WITH FOLDS), folded; N40 CONFIRMED for build, with blocker B7 open (2026-12-15). Where r0 or r1 differ, r2 governs.**
+1. **Corrections.**
+   - AMNESIC is struck from N40.5 items 2 and 3. The binder refuses any engine that is not CARRIED
+     (g10_engine_binder.py:529-530), and `budget_rule` refuses AMNESIC (engine_generation.py:753-754).
+   - The fact that there is one TRAIN id per generation comes from problem_generator_pure.py:194-210 and
+     `CAP_ROLES` (:329).
+   - The TRAIN `seed` passed to `pose` is the engine's `e.seed` (g10_engine_binder.py:701), and it is equal
+     across arms. It is not the admission seed of N40.1 item 4.
+   - "Admitted" in N40.5 item 1 means COMMITTED. An admit inside a discarded trial leaves `learned` None.
+2. **Q1 ruled: NO CARRY SUBSTRATE is a SEED-LEVEL outcome, decided by the driver (B's form; it meets A's
+   conditions).**
+   - On a CARRIED home only generation 0 founds. Under N37.6's equal pins, generation 0 is identical across arms,
+     shams and controls, so the event comes before any treatment.
+   - After generation 0's TRAIN, and before any later bind, the driver reads the carried home. If
+     `population.learned` is None or the committed units are 0, the run seed reads NO CARRY SUBSTRATE.
+   - That seed is excluded from every keep contrast, without bias. It is reported with its denominator and
+     never scored as "not kept".
+   - It counts toward the seed-level stop: if it occurs on 2 of the first 4 run seeds, the stream is BLOCKED
+     and returns to A and B.
+   - Owed red: generation-0 population digests are equal across arms.
+   - Any F8 refusal that still reaches a TRAIN bind or an examinee is a SEED VOID (a protocol disagreement).
+     N39.6 (i) and (ii) are unchanged, so no override is needed. Under r1, an F8 on the TRAIN side would escape
+     run_stream as a ValueError (engine_generation.py:679, 1004); the driver's check runs first.
+3. **Q2 is NOT settled; it becomes BLOCKER B7 (G3 and A+B).**
+   - Both lenses agree that `held` = the home's earlier SOLVED TRAIN ids is the intended guard (N37.5).
+   - B found that `as_held` sets `assert_silent=True` (growth_loop.py:2290). `_backstop` (grower.py:1783-1805)
+     then refuses any new unit that fires on an earlier TRAIN id's texts, and on cap4d every id shares the 52-rank
+     code. The guard is therefore an anti-carry filter, and its refusal closes the problem as REFUSED.
+   - Recommended: a held mode that reads retention (the earlier solved ids' answers unchanged) without the
+     silence assertion. This needs G3 code and an A+B ruling, and the dated "refused on a Brain" line in the
+     Held docstring must be reconciled.
+   - Until B7 lands, the TRAIN pose passes no `held`, and every cap4d result is labelled "retention guard OFF
+     (B7)". That label is not N37.5's guard.
+   - Disclosed cost when B7 lands: `Held` is rebuilt every generation for g-1 ids, about linear in g per attempt.
+   - Owed reds: `report=` is passed (grower.py:1542); a solve snapshot exists for each held id (1478);
+     `after_attempt` is not None for a TRAIN pose with a solved predecessor; a held run on a port TRAIN pose.
+4. **Q3 ruled: the rate lever is FROZEN on the port stream.**
+   - `_return_rule` includes `lr` (posed_problem.py:2419-2433), and `_join` compares the whole rule (:2608). A
+     kept rate change would refuse the next join, including a fork's (engine_generation.py:1153).
+   - N38.2's "step, floor, out step" are ways the one `lr` acts, not separate levers. Freezing the rate freezes
+     all of them. Under N34 the rate is LOOP's ONLY cap4d lever, so on the cap4d port stream LOOP has no lever.
+   - BLOCKED, not run, on that stream: every rate-lever read, namely N32's claim, LOOP against FIXED,
+     TUNED-FIXED, rung 2, the best-rate crossover and E6.4. Only rung 1 survives.
+   - `check_cap4d_menu` must refuse, on the port stream, any rate other than the run seed's starting rate, with
+     a red. T3 gains a fork case.
+   - The way to unblock is G3 code (a join that compares the rule apart from `lr`) plus an A+B ruling that a rate
+     change is not a new rule.
+5. **N40 is CONFIRMED for build.** Lenses A and B confirmed it over two rounds (2026-12-15), with every fold
+   above made. Under the owner's rule of 2026-12-11, it proceeds on their recommendation and is reported after.
+   It is pre-data and names no seed.
+   - Build now: `train_pose`, the driver's NO CARRY SUBSTRATE check, the frozen-rate refusal, and reds T1, T2,
+     T3 (with forks), T4 (with restart), T6 and T7.
+   - Waiting: T5, until the flip and join; and the held guard, until B7.
+
+**N40.7 Build record and dated lines (2026-12-15, lens A and lens B CONFIRM WITH FOLDS on the build, folded).**
+1. **Built** on the T6b (m) branch (draft PR 103): `train_pose`, NO CARRY SUBSTRATE, the frozen-rate refusal,
+   reds T1 (whole-dict golden, cloud 3.15t), T2, T4, T6, T7, and the refusals below. Pre-data; no seed is spent.
+2. **NO CARRY SUBSTRATE is a seed outcome, never a VOID.**
+   - The binder keeps it in `outcome`, not `void`. Its exception does not subclass `BinderRefused`, so no
+     `except BinderRefused` can score it as a SEED VOID. It fires before generation 0's EXAM.
+   - Owed driver code, each with a red: the 2-of-4 stop; dropping the seed from every keep contrast; equal
+     generation-0 population digests across a seed's arms.
+3. **The frozen rate is checked before anything runs.** That covers `begin` before TRAIN binds, the comparison
+   before any fork, and the sitting as a backstop. A change is a SEED VOID. A served binder must start at a float
+   rate. Generation 0 founds with ONE TRAIN id, and a dense TRAIN id binds only under `train_pose`.
+4. **T3 is held, and so is the frozen-rate ruling.** G3 built the rate lever (PR 102 431010e21):
+   - The join compares the reader rule apart from `lr` when the joiner stamps its `reader_lr`.
+   - The population rule is never rewritten.
+   - The shared return port deposits at the founder's (generation 0) rate. The receipt carries `port_rule_lr`.
+   - Wording, replacing N38.2's "the one lr" for the port: "a rate change is not a new rule; the rate lever is
+     the reader's rate; the return port's rate is fixed."
+   - The rate-lever BLOCKED labels (N40.6 item 4) stay until three things are done, and A+B then rule on lifting
+     the freeze:
+     - (a) The driver refuses a receipt whose `examinee_reader_lr` differs from the rate that generation's TRAIN
+       ran under, or whose `port_rule_lr` differs from generation 0's recorded one. This is condition (i), and
+       it is the driver's job: the copy holds every generation's TRAIN actors.
+     - (b) T3 is rebuilt on that join, including a fork after a rate change.
+5. **Gate 10 limits T4 and carry (G3, 2026-12-15).**
+   - T4 shows carry from an UNSOLVED founder only. Once an earlier TRAIN id is SOLVED, gate 10 (`held_silence`)
+     refuses every new unit that may fire on its texts. On cap4d every id shares the 52-rank code, so TRAIN poses
+     on the port carry nothing across TRAIN ids by construction.
+   - NO CARRY SUBSTRATE can pass while that carry is blocked.
+   - Every carry read on the cap4d stream is BLOCKED until a gate-10 amendment is ruled. G3's design O4 hides new
+     units from finished problems; a pre-set-up unfinished problem may use them. If O4 fails, the choice goes to
+     the owner.
+   - What is still readable: whether generation 0's pre-solve units help later sittings. The cap4d claim reads
+     "growth starved" until the amendment.
+6. **B7.** The binding retention guard stays, so held is not what blocks carry. Every cap4d result still carries
+   "retention guard OFF (B7)" until a held mode is ruled.
+7. **Still owed:** T5; the flat-first pin red (BETA_UNSET without the rule, N40.5 item 4); and the pid-keyed
+   unit-draw check (N40.5 item 6).
+8. **F5 (G3, 2026-12-15) applies to every N40 and N39 carry claim.**
+   - Outside pytest, `bind_engine` refuses any non-zero caller feed column, and the witness column is not wired
+     into the bound admit. So on a real N40 home every TRAIN unit's feed column is zero, and no reader takes
+     weight from TRAIN units.
+   - Earlier N39 and N40 rows, T4 included, are labelled "units fire; read with zero feed weight".
+   - No carry row is run or frozen until G3's lift is built. Route (c) of design f5119a035: non-zero feed
+     columns by `join_law_ordinal.v1`, fixed pre-data at bind, on scratch, instrument and exam-copy homes only;
+     the live home refuses them.
+   - New rows are then labelled "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind)". Every
+     carry figure has a zero-column null arm beside it.
+   - Other actors' reads on an exam copy are labelled not_retention.
+9. **O4 (G3 design 67d0a56f2, being built; gate 10 unchanged) is owed into the TRAIN pose.**
+   - `train_pose` passes `scope=` (the declared TRAIN ids plus the served ids). The served ids are declared before
+     the first TRAIN birth.
+   - Each birth is scoped to its owner plus the declared ids still unsolved. Scopes never widen.
+   - A served join is refused if any scoped unit excludes the served id.
+   - Refusal counters are per admission and session-only, so they are read before close. The grower's
+     taught_backstop ledger rows are counted beside them.
+
+**N40.8 r1 (2026-12-15, PRE-DATA; lens A and lens B round 1 CONFIRM WITH FOLDS, folded): the O4 scope on the
+TRAIN pose.** G3 built O4 on PR 102 b094cf824 (record o4-scoped-train-DESIGN-1215.md sec 7). Gate 10 is
+unchanged.
+1. **The declaration.** Each run seed fixes it before generation 0's first TRAIN birth, and it is equal across
+   that seed's arms, shams and controls (N37.6).
+   - `train`: the TRAIN ids of generations 0 to G_last.
+   - `served`: every KEEP, REDRAW and EXAM id of those generations.
+   - Both come from `pg.ids(family, world, g)`, which skips ids that fail to draw and gives no REDRAW on claim
+     worlds 400-423. They are never taken from data.
+   - G_last is the stream's served generation count, fixed pre-data in the stream's own amendment.
+   - Each list is passed sorted and unique; bind refuses anything else as malformed. The stream order may be
+     logged beside it.
+   - The declaration and its sha256 are written to the run log beside K's line before the first bind.
+   - The generation-0 digest red (N40.7 item 2) covers it.
+2. **Each TRAIN pose passes `scope=`.** The scope is the declaration minus the ids solved on that home at that
+   bind. The owner is unsolved at its first bind, so it stays in `train`. The adapter stamps every birth with
+   the owner plus the declared ids still unsolved. Scopes only shrink, never widen.
+   - A unit born under generation g's TRAIN id can be read by every declared id still unsolved at its birth:
+     later TRAIN ids, earlier TRAIN ids not yet solved, and the served ids.
+   - Forks run g+1's TRAIN through the same `train_pose` closure, so they use the same declaration.
+   - The scope is part of the binding config. A re-pose after a restart passes the scope frozen in the restored
+     factory, or it refuses (`G9_ENGINE_CONFIG_DRIFT`). T1's golden is re-cut with the scope.
+   - Disclosed, from the design's sec 5:
+     - There is no carry to an id that solved before a unit's birth, and none to a bind left out of the
+       declaration.
+     - Later TRAIN ids get narrower scopes.
+     - Gate 10 still leaves some reads unprotected: paraphrase and near-miss texts; return rows that learn after
+       the admit onto units that are not frozen; and unsolved actors.
+     - A declared id that never binds is harmless.
+3. **Refusals.**
+   - `O4_SERVED_EXCLUDED` can only come from an undeclared served id, which is a protocol fault and makes the
+     seed a SEED VOID. It comes from inside the examinee, so the examinee must exit with `EXIT_VOID` and its
+     marker; otherwise `keep` refuses the run instead of voiding the seed (a red is owed).
+   - `O4_SCOPE_REFUSED` on a TRAIN or fork bind is also a SEED VOID. (Wording fold 2026-12-15, no change of
+     meaning: G3 emits one code for both cases, and its text names which one, "O4_SCOPE_REFUSED: malformed
+     scope ..." or "O4_SCOPE_REFUSED: declared ids already solved [...]" (growth_loop.py `_check_o4_scope`,
+     pinned by R-O4-1). The names `O4_SCOPE_MALFORMED` and `O4_SCOPE_NAMES_SOLVED` that r1 used do not exist
+     in code. The binder voids on the `O4_SCOPE_` prefix, so no split is needed; FEED_LAW_* stays a crash.)
+   - Void rates are reported per arm.
+4. **Labels carried forward.**
+   - The O4 label from G3's design, sec 4.
+   - "Units fire; read with zero feed weight" until the F5 lift. After it: "feed columns non-zero by
+     join_law_ordinal.v1 (pre-data, fixed at bind)", with a zero-column null arm beside every carry figure.
+   - The G2 bias line (N40.5 item 8), "retention guard OFF (B7)" and not_retention.
+   - Only rung 1 is readable. The rate-lever reads stay BLOCKED (N40.7 item 4).
+   - While B7 is open no `held` is passed, so the backstop does not run. `backstop_scope_skips` and the
+     taught_backstop rows will read zero; they are reported and never counted as evidence.
+5. **Not used yet.** No scope is passed, and no row runs under it, until all of these are done:
+   - G3's owed items (sec 7):
+     - the behavioural served-pin red, and the pin enforced at the door's port join;
+     - `backstop_scope_skips` on the commit report or ledger;
+     - the `scoped_units` receipt field;
+     - R-O4-10;
+     - the tripwire on the adapter path;
+     - the exam-copy rebuild of scopes.
+   - Sec 7's low items, built or disclosed:
+     - the door checks a birth's scope against the declared binding scope;
+     - the re-check refuses any dict scope;
+     - the door refuses a scope on the live home.
+   - The F5 lift is built, and it is confirmed to allow non-zero columns on the arm's carried scratch home, where
+     TRAIN binds. If it does not, O4 carries nothing.
+   - A and B rule on the as-built code and lift N40.7 item 5.
+
+   Until then, N40.7 item 5 stands: no carry across TRAIN ids.
+6. **Reds owed with the build.**
+   - The declaration is logged before the first bind and is equal across arms; a changed declaration refuses.
+   - Each pose's scope is the declaration minus the solved ids, and a re-pose takes the frozen scope.
+   - A served id missing from the declaration voids the seed, through EXIT_VOID.
+   - The refusal counters (per admission, session-only) and the taught_backstop rows are read before close.
