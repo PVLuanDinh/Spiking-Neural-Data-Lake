@@ -170,8 +170,10 @@ MEASURED_PLACEMENT_SOURCES = frozenset()
 #: Measurement masks follow the signed wording in GROWN-CASCADE-DESIGN-1205.md section 7 (closed subtrees).
 SILENCING_SITES = {
     "growth/grown_code.py::apply_unit_row": True,
-    "growth/candidate_lifecycle.py::silence_units": False,  # exempt only with a red: its copies are never saved
-    "instruments/growth_campaign.py::MASKED": False,  # needs the subtree form (mask with every active reader)
+    # closed sets only, on a copy (reds: test_closed_mask_rule_silence_units_* in test_candidate_lifecycle.py)
+    "growth/candidate_lifecycle.py::silence_units": True,
+    # every planted unit, through silence_units (red: test_masked_cell_goes_through_the_closed_silencer)
+    "instruments/growth_campaign.py::MASKED": True,
     "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
     # G6 harness (PR 24, carried onto PR 89 2026-12-16): the search's apply on copies and the durable save
     # both enforce the closed-mask rule via check_closed (reds: test_closed_mask_rule_* in test_g6_mask_binding.py)

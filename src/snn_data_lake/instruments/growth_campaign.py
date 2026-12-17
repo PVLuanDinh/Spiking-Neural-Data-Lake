@@ -1418,7 +1418,13 @@ def c16_units(arm, cell, witness_name):
     else:
         planted = witness
     units = tuple(c16_embed(arm, i, u.w, u.fires) for i, u in enumerate(planted))
-    return tuple(u.silenced() for u in units) if cell == "MASKED" else units
+    if cell != "MASKED":
+        return units
+    from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+    return silence_units(
+        units, [u.unit_id for u in units]
+    )  # the shared, closed-mask-checked silencer
 
 
 def c16_agreement(problem_id, seed):
