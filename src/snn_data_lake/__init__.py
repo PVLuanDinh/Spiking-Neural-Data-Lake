@@ -423,6 +423,8 @@ REGIONS = {
         "ci1_preseed",
         # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
         "g11_cost",
+        # G11 scale run (SCALE-RUN-DESIGN-1216.md): a scratch brain with a born-n reservoir, ticks, joins, saves, fresh-process restarts; offline
+        "g11_scale_run",
         # G9 re-cut (LIFTING-AMENDMENT-1214 s3, s5): pilot-row pool-width check, E-RET reds and its fresh-process read; offline
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
