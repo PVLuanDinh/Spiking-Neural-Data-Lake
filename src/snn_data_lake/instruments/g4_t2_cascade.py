@@ -267,9 +267,234 @@ def check_seed(seed, go):
         raise SeedRefused(f"registered seed {seed} (10400-10499) needs the written go")
 
 
-def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False, log=None):
+# ---- r6: the selective grown readout arm (SELECTIVE-GROWN-READOUT r2, 2026-12-17) ----
+#: Every O2 row carries this label (lens A 8.2, lens B 9.3).
+O2_LABEL = "PC-X readout arm (O2 r2 credit gate, stack OFF): positive-control dev look, not O2's measurement"
+#: the pinned O2 text (docs/handoff/g4-o2-credit-gate-DRAFT-1205.md at 66d16c293)
+O2_TEXT_SHA256 = "a577f8d2a24ac5fcd99061756df32c796259e0f783d1356204bc8f0ce173d241"
+READOUTS = (None, "o2", "o2_sham", "o2_permsham")  # None = today's bytes
+O2_T = 64  # trace time constant = n_min (O2 5.2)
+O2_W = 64  # a probation window = 64 of the unit's spiking taught turns (O2 6.2)
+O2_WINDOWS = 3  # first window + at most two extension rounds (O2 7.6)
+#: r6 build finding (design "Null result"): ebar starts at 0 on PC-X's fresh learner, and a cold ebar holds a
+#: fully informative unit's trace at window close near 0.26 < theta (16/200 earn on the XOR fixture; 192/200
+#: once ebar is warm). Label-free warm-up: a spike enters a trace only after the gate has seen this many
+#: taught turns (ebar 98 % converged), and again after every review that adopts a unit (an adoption moves
+#: pred, so ebar lags: on the fixture 14/200 decoys earned in the extension round without the restart).
+#: An extended unit's trace restarts at 0. The null starts ebar cold too, so theta stays conservative.
+O2_WARM = 4 * O2_T
+#: theta from the committed null (section 12; evidence/g4-t2-cascade/o2-null-1217, N = 400,000 per config)
+O2_THETA = 0.2875
+#: the sparse-unit epoch cap per window (O2 7.3; fixture measurement, section 10 (e)); None = not frozen
+O2_CAP_EPOCHS = None
+
+
+class O2Refused(ValueError):
+    """The O2 arm met a learner or a setting it must not run on (R-SEL-3, unfrozen values)."""
+
+
+class O2Gate:
+    """O2 r4's earned credit gate on PC-X's grown units, instrument-only (section 10): it acts through PC-X's
+    own out_eligible rows and reads (target, pred, spikes) from a wrapper on the arm's Reader.teach (the
+    reader, not the learner: a learner attribute would enter its checkpoint).
+    State is dev state only: never journaled, never in a carrier, never on a lake (R-SEL-6).
+
+    mode "o2": the real trace. "o2_sham" (counted, lens B, section 12 (c)): the unchanged error vector of
+    taught turn i paired with each unit's spike on turn (i + lag) mod n of the same epoch. "o2_permsham"
+    (uncounted, lens A): the target of turn (i + lag) mod n, pred and spikes unchanged. The shams buffer an
+    epoch's n taught turns and run the trace in turn order when the epoch is complete."""
+
+    def __init__(self, reader, first_grown, mode, seed, *, theta, cap_epochs, turns_per_epoch):
+        learner = reader.unit
+        if mode not in READOUTS[1:]:
+            raise O2Refused(f"unknown O2 readout {mode!r}")
+        if learner.stack is not None or getattr(learner, "naca", None) is not None:
+            raise O2Refused("R-SEL-3: the O2 arm runs on a stack-OFF, naca-OFF learner only")
+        if not (
+            isinstance(theta, float) and theta > 0 and type(cap_epochs) is int and cap_epochs > 0
+        ):
+            raise O2Refused("O2: theta and the epoch cap must be frozen values")
+        self.reader, self.first, self.mode = reader, first_grown, mode
+        self.theta, self.cap_epochs = theta, cap_epochs
+        self.n_labels = len(learner.responses)
+        self.n_turns = turns_per_epoch
+        self.lag = 1 + zlib.crc32(f"g4t2/o2lag:{seed}".encode()) % (turns_per_epoch - 1)
+        self.ebar = [0.0] * self.n_labels
+        self.seen = 0  # taught turns traced so far (ebar's age)
+        self.units = {}  # unit_id -> dict(r, n, crossed, window, start_epoch, state, earned)
+        self.buffer = []  # the shams: (spikes by unit id, target, pred) of this epoch's taught turns
+        self.epoch = 0
+        self.reviews = []
+        self._orig = reader.teach
+        reader.teach = self._teach  # this reader's instance attribute: no process-wide switch
+
+    def admit(self, unit_id):
+        self.units[unit_id] = {
+            "r": [0.0] * self.n_labels,
+            "n": 0,
+            "crossed": [False] * self.n_labels,
+            "window": 1,
+            "start_epoch": self.epoch,
+            "state": "probation",
+            "earned": [],
+        }
+
+    def mask(self, unit_ids):
+        """out_eligible rows in unit_id order: planted rows False, a grown unit True on its earned labels."""
+        rows = []
+        for uid in unit_ids:
+            u = self.units.get(uid)
+            ok = set(u["earned"]) if u is not None and u["state"] == "adopted" else set()
+            rows.append([k in ok for k in range(self.n_labels)])
+        return rows
+
+    def probation(self):
+        return [uid for uid, u in self.units.items() if u["state"] == "probation"]
+
+    def _spikes(self, learner, code):
+        from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.readout.posed_problem import _chat_context
+
+        if (
+            learner._g9_context is None
+        ):  # no grown context: no grown unit spikes (as chat_grown_drives)
+            return {}
+        _, units, aff = _chat_context(learner)
+        times = latencies(units, code, learner.tau, afferents=aff)
+        ids = sorted(u.unit_id for u in units)
+        return {uid: t is not None for uid, t in zip(ids, times, strict=True) if uid >= self.first}
+
+    def _teach(self, turns, label):
+        """Reader.teach's own path (learn_turn -> interact): the same stimulus, code and pre-deposit pred."""
+        from snn_data_lake.readout.interaction_learning import text_features
+
+        learner = self.reader.unit
+        code = learner.encode(text_features(self.reader.text(turns), learner.n_in))
+        pred = learner._argmax_label(code)
+        self.turn(self._spikes(learner, code), learner.responses.index(label), pred)
+        return self._orig(turns, label)
+
+    def turn(self, spikes, target, pred):
+        """One taught turn's (spikes by grown unit id, target, the learner's pre-deposit pred)."""
+        if self.mode == "o2":
+            self._trace(spikes, target, pred)
+            return
+        self.buffer.append((spikes, target, pred))
+        if len(self.buffer) < self.n_turns:
+            return
+        turns, self.buffer, n = self.buffer, [], self.n_turns
+        for i, (sp, tg, pr) in enumerate(turns):
+            j = (i + self.lag) % n
+            if self.mode == "o2_sham":
+                self._trace(turns[j][0], tg, pr)
+            else:
+                self._trace(sp, turns[j][1], pr)
+
+    def _signal(self, target, pred):
+        """O2 5.1: the label error e_k = 1[k = target] - 1[k = pred], and its centred value e_k - ebar_k."""
+        e = [(k == target) - (k == pred) for k in range(self.n_labels)]
+        return e, [x - b for x, b in zip(e, self.ebar, strict=True)]
+
+    def _trace(self, spikes, target, pred):
+        e, centred = self._signal(target, pred)
+        for uid, u in self.units.items():
+            if (
+                u["state"] != "probation"
+                or self.seen < O2_WARM  # ebar warm-up (O2_WARM)
+                or u["n"] >= O2_W * u["window"]  # the window's W spiking turns are in: trace stops
+                or not spikes.get(uid, False)
+            ):
+                continue
+            u["n"] += 1
+            for k in range(self.n_labels):
+                u["r"][k] = (1 - 1 / O2_T) * u["r"][k] + centred[k] / O2_T
+                if u["n"] >= O2_T and u["r"][k] >= self.theta:  # E units: sign +1 (O2 6.1)
+                    u["crossed"][k] = True
+        self.ebar = [(1 - 1 / O2_T) * b + x / O2_T for b, x in zip(self.ebar, e, strict=True)]
+        self.seen += 1
+
+    def end_epoch(self):
+        self.epoch += 1
+
+    def review(self):
+        """At an attempt's end (section 10 (a)): a unit whose window closed (W spiking turns, or the epoch
+        cap) is ADOPTED on its crossed labels, else extended (only if this review adopted a unit, up to
+        O2_WINDOWS) or PRUNED. Returns this review's record."""
+        closed = []
+        for uid, u in self.units.items():
+            if u["state"] != "probation":
+                continue
+            if (
+                u["n"] >= O2_W * u["window"]
+                or self.epoch - u["start_epoch"] >= self.cap_epochs * u["window"]
+            ):
+                closed.append(uid)
+        adopted = [uid for uid in closed if any(self.units[uid]["crossed"])]
+        for uid in adopted:
+            u = self.units[uid]
+            u["state"], u["earned"] = "adopted", [k for k, c in enumerate(u["crossed"]) if c]
+        extended, pruned = [], []
+        for uid in closed:
+            u = self.units[uid]
+            if u["state"] != "probation":
+                continue
+            if adopted and u["window"] < O2_WINDOWS:
+                u["window"] += 1
+                u["r"] = [0.0] * self.n_labels  # the new window is judged on its own spikes
+                extended.append(uid)
+            else:
+                u["state"] = "pruned"
+                pruned.append(uid)
+        if (
+            adopted
+        ):  # an adoption changes pred, so ebar's regime: the warm-up restarts (r6 build finding)
+            self.seen = 0
+        rec = {"epoch": self.epoch, "adopted": adopted, "extended": extended, "pruned": pruned}
+        self.reviews.append(rec)
+        return rec
+
+    def summary(self):
+        units = self.units.values()
+        by_label = [0] * self.n_labels
+        for u in units:
+            for k in u["earned"]:
+                by_label[k] += 1
+        return {
+            "o2_label": O2_LABEL,
+            "o2_text_sha256": O2_TEXT_SHA256,
+            "readout": self.mode,
+            "theta": self.theta,
+            "cap_epochs": self.cap_epochs,
+            "lag": self.lag,
+            "warm": O2_WARM,
+            "admitted": len(self.units),
+            "adopted": sum(u["state"] == "adopted" for u in units),
+            "pruned": sum(u["state"] == "pruned" for u in units),
+            "on_probation": sum(u["state"] == "probation" for u in units),
+            "earned_by_label": by_label,
+            "earned": {uid: u["earned"] for uid, u in self.units.items() if u["earned"]},
+            "reviews": self.reviews,
+        }
+
+
+def run_cell(
+    seed,
+    cell,
+    record,
+    *,
+    k=K,
+    budget=BUDGET,
+    epochs=EPOCHS,
+    go=False,
+    log=None,
+    readout=None,
+    o2_theta=None,
+    o2_cap_epochs=None,
+):
     """One PC-X cell on one seed (see the module doc). Returns a JSON-ready row. `log(t, row)` is called
-    after each admission (progress only)."""
+    after each admission (progress only). `readout` (r6, SELECTIVE-GROWN-READOUT r2): None = today's bytes;
+    "o2" / "o2_sham" / "o2_permsham" = the O2Gate arm, a per-call parameter (never an env var or a flag).
+    `o2_theta` / `o2_cap_epochs` default to the frozen O2_THETA / O2_CAP_EPOCHS (fixtures may pass their own)."""
     from snn_data_lake.instruments import growth_campaign as gc
     from snn_data_lake.instruments.g4_part_d import draw_afferents
     from snn_data_lake.readout import taught_problems as tp
@@ -279,6 +504,8 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         raise ValueError(f"unknown PC-X cell {cell!r}")
     if LINK_RULE not in ("frozen", "fit", "keep", "keep1"):
         raise ValueError(f"unknown link rule {LINK_RULE!r}")
+    if readout not in READOUTS:
+        raise O2Refused(f"unknown readout {readout!r}")
     learner = tp.canonical_incumbent(seed)
     learner.stack = None
     arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)
@@ -309,6 +536,18 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
     by_label = {lab["unit_id"]: lab for lab in labels}
     rng = np.random.default_rng(seed)
     pool, planted, grown = list(labels), {}, []
+    gate = None
+    if readout is not None:
+        per_epoch = len(next(iter(tp.PROBLEMS[PROBLEM].teach_epochs(seed, 1))))
+        gate = O2Gate(
+            arm.reader,
+            first,
+            readout,
+            seed,
+            theta=O2_THETA if o2_theta is None else o2_theta,
+            cap_epochs=O2_CAP_EPOCHS if o2_cap_epochs is None else o2_cap_epochs,
+            turns_per_epoch=per_epoch,
+        )
     row = {
         "seed": seed,
         "cell": cell,
@@ -318,6 +557,7 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         "link_rule": LINK_RULE,
     }
     drawn_witness, kept_witness, stats = [], [], {"tied": 0}
+    attempts = [0, 0]  # O2 rows: attempts run, attempts run with no admission (a unit on probation)
     reach, reach_any, reach_any_drawn = None, None, None
 
     def done(**more):
@@ -334,6 +574,11 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             ],  # r5: units whose draws tied (keep1 keeps one of them)
             "links": [len(u.pre) for u in grown],
             "sources": [[lk.source for lk in u.pre] for u in grown],
+            **(
+                {"o2": gate.summary(), "attempts": attempts[0], "blocked_attempts": attempts[1]}
+                if gate
+                else {}
+            ),
             **more,
         }
 
@@ -369,12 +614,39 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         if GROWN_SOURCES:
             pool.append(g)
         _install(arm, planted.values(), grown, first)
-        solved = arm.attempt(epochs)
+        if gate is None:
+            solved = arm.attempt(epochs)
+        else:
+            gate.epoch = arm.epochs_taught
+            gate.admit(g["unit_id"])
+            solved = _o2_attempts(arm, gate, epochs, attempts, budget)
         if log is not None:
             log(t, {"seed": seed, "cell": cell, "t": t + 1, "solved": solved, "u_reach": reach})
         if solved:
             return done(u=t + 1, censored=False, future_solved=arm.future_solved(), state="SOLVED")
+        if gate is not None and attempts[0] >= budget * O2_WINDOWS:
+            return done(u=t + 1, censored=True, state="CENSORED")
     return done(u=budget + BATCH, censored=True, state="CENSORED")
+
+
+def _o2_mask(arm, gate):
+    ids = sorted(u.unit_id for u in arm.segment)
+    arm.learner._g9_context["out_eligible"] = gate.mask(ids)
+
+
+def _o2_attempts(arm, gate, epochs, attempts, budget):
+    """One admission's attempts under O2 (section 10 (b)): attempt, review at its end; while a unit stays on
+    probation the next attempt runs with NO admission. Returns whether an attempt solved."""
+    while True:
+        _o2_mask(arm, gate)
+        solved = arm.attempt(epochs)
+        attempts[0] += 1
+        gate.epoch = arm.epochs_taught
+        gate.review()
+        _o2_mask(arm, gate)
+        if solved or not gate.probation() or attempts[0] >= budget * O2_WINDOWS:
+            return solved
+        attempts[1] += 1
 
 
 def keep_holds(rows):
