@@ -36,6 +36,7 @@ import contextlib
 import hashlib
 import json
 import os
+import random
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -126,6 +127,11 @@ DELTA = {
     "P-EY": 1.0
     / 1111.0,  # 1/T_ref; T_ref = 1111, the largest dev pooled total (12006), amendment 2026-10-04
 }
+# P-DP benefit half (pre-data line (b), 2026-12-05): the least number of seeds with OFF below the
+# ceiling for R3 to be read, and the paired one-sided t bar (alpha 0.05) at n - 1 d.f., each rounded
+# UP at the third place as T_BAR is (2.1318, 2.0150, 1.9432, 1.8946)
+DP_BENEFIT_MIN = 5
+T_BAR_BY_N = {5: 2.132, 6: 2.016, 7: 1.944, 8: T_BAR}
 FLOOR_DP = 1.0 / 3.0  # the harness-alive control's pin (C4)
 
 ARMS = (
@@ -655,6 +661,14 @@ class ArmRun:
     sabotage_shortfall: int = (
         0  # a sabotage call that could not remove its scheduled count (disclosed)
     )
+    floor_calls: int = 0  # dp_floor: calls that reached its decoy attractor.store (C4 liveness)
+    # pruners whose OWN site this arm replaces, so the recorder saw no call: their removals here are
+    # NOT RECORDED (absent from `removals`), never a measured zero (pre-data line (c), 2026-12-05)
+    removals_not_recorded: list = field(default_factory=list)
+    # non-zero off-diagonal attractor pairs at the run's end. Reported beside the P-DP work meter as the
+    # POTENTIAL saving under a sparse recurrent step; NOT realised (the step is dense: every (i, k) pair
+    # is visited) and read by no decision (pre-data line (a), 2026-12-05)
+    dp_nonzero_pairs: int = 0
     digest: str = ""
 
     def finish(self):
@@ -702,6 +716,17 @@ def _work_patches(run):
 
 
 # ---- neuters, sabotage twins and the floor control (2.3; each surgical, each disclosed) ----
+def _dp_decoy(brain, seed):
+    """A seeded assembly of the stored patterns' size that is none of the brain's recalled patterns."""
+    from snn_data_lake.sleep import sleep_replay as sr
+
+    rng = random.Random(f"g6.dp_decoy:{seed}")
+    while True:
+        decoy = frozenset(rng.sample(range(sr.N), sr.K))
+        if all(decoy != frozenset(p) for p in brain._patterns):
+            return decoy
+
+
 def _scheduled(run, schedule, i):
     """The live arm's removal count for call i. A call the schedule never had (a truncated or missing
     schedule) is a MISMATCH counted in `sabotage_shortfall`, never a silent zero-removal twin."""
@@ -807,14 +832,319 @@ def _ll_top_utility(self):
     self._utility.reindex(keep)
 
 
+# ---- P-LL's harder held-out set (G6-AMENDMENTS-1205.md F; the rule was written before any read) ----
+LL_SIGMA_GRID = (0.06, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50)  # easiest first
+LL_TWIN_PIN = 108  # of 120: the sabotage twin must fall to this or lower on EVERY dev seed
+# The choosing read (dev seeds 12001-12008, 2026-12-05, G6-DEV-CALIBRATION-1205.md "P-LL harder set"):
+# no grid value met the pin (at 0.50 the twin reads 96-110; three seeds stay above 108). By F's rule
+# P-LL is REFUSED as blind and no further value is tried. None = no pinned sigma.
+LL_SIGMA = None
+
+
+def ll_heldout(seed, sigma, per_mode=None):
+    """[task: [(x, class)]]: the benchmark's own prototypes and modes, 10 items per mode per class (40
+    per task), drawn with sample noise `sigma` on the instrument's own stream. Training is untouched.
+    `per_mode` (amendment G) replaces the even 10/10 split per class and draws on its own stream."""
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    tag = "" if per_mode is None else f":{tuple(per_mode)}"
+    per_mode = lc.TEST_PER_MODE if per_mode is None else per_mode
+    rng = random.Random(f"g6.ll_heldout:{seed}:{sigma}{tag}")
+    tasks = []
+    for t in range(lc.T):
+        test = []
+        for g in (t * lc.KPT + k for k in range(lc.KPT)):
+            for mode in range(lc.MODES):
+                p = lc._proto(g, mode)
+                for _ in range(per_mode[mode]):
+                    test.append(
+                        ([lc._clip01(p[i] + rng.gauss(0.0, sigma)) for i in range(lc.D)], g)
+                    )
+        tasks.append(test)
+    return tasks
+
+
+def ll_twin_sweep(seeds, grid=LL_SIGMA_GRID, *, per_mode=None, twin=True):
+    """F's choosing read: ONLY the highest-utility-first twin, on a standalone consolidator trained as
+    the brain trains it (three tasks in order, the brain's seed). -> {sigma: {seed: correct of 120}}.
+    `twin=False` reads the unpatched (live) pruner instead: amendment G's gate, after the level is fixed."""
+    from snn_data_lake.sleep import lifelong_consolidation as lc
+
+    out = {sigma: {} for sigma in grid}
+    for seed in seeds:
+        con = lc.LifelongConsolidator(dim=lc.D, budget=lc.BUDGET, seed=seed)
+        if twin:
+            con._prune_to_budget = _ll_top_utility.__get__(con)
+        for t, task in enumerate(lc._make_tasks(seed=seed)):
+            con.learn_task(t, task["train"])
+        for sigma in grid:
+            held = ll_heldout(seed, sigma, per_mode)
+            out[sigma][seed] = sum(1 for test in held for x, y in test if con.classify(x) == y)
+    return out
+
+
+def choose_ll_sigma(sweep, pin=LL_TWIN_PIN):
+    """The easiest sigma at which the twin is at or under the pin on every seed, else None (blind)."""
+    for sigma in sorted(sweep):
+        if sweep[sigma] and all(c <= pin for c in sweep[sigma].values()):
+            return sigma
+    return None
+
+
+# ---- P-LL's one reopening (G6-AMENDMENTS-1205.md G, confirmed by reviewers A and B before any read) ----
+LL_G_PER_MODE = (15, 5)  # held-out items per class at the TRAINING mode mixture (12:4), 120 in all
+# F's ladder, extended by its last step, three levels
+LL_G_GRID = LL_SIGMA_GRID + (0.60, 0.70, 0.80)
+LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY dev seed (the gate)
+# fresh dev seeds, board claim SEEDS.md line 68 (2026-12-05)
+LL_G_SEEDS = tuple(range(12041, 12049))
+
+
+# ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
+#: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
+LANDING_PIN = "55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3"
+#: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
+PIN_EXEMPT = (
+    "src/snn_data_lake/instruments/sleep_pruner_census.py",
+    "src/snn_data_lake/instruments/g6_*.py",
+    "src/snn_data_lake/instruments/sleep_mask_apply.py",
+    "src/snn_data_lake/instruments/joint_mask_search.py",
+    "src/snn_data_lake/instruments/sleep_plasticity_ab.py",
+)
+#: PR 116's disclosed behaviour-neutral brain-side edits (amendment I), pinned to their git blob at the
+#: reviewed PR 116 head: they differ from the pin, but only in exactly this content
+PIN_BLOBS = {
+    "src/snn_data_lake/readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
+    "src/snn_data_lake/substrate/learner_events.py": "ce173017f04b96b63fc9cc8fc4091087f854a9dd",
+    "src/snn_data_lake/growth/grown_cascade.py": "560eaeed45065f25543f37d64a7f22fe055291d2",
+    "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
+    "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
+    "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
+}
+#: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
+#: native kernel's source and toolchain (the built extension is checked against its sidecar)
+PIN_PATHS = (
+    "src",
+    "tools/determinism_baseline.json",
+    "native/sndl-core",
+    "native/sndl-python",
+    "native/Cargo.toml",
+    "native/Cargo.lock",
+    "rust-toolchain.toml",
+)
+#: what the freeze file holds; a pinned read under any other value refuses (HEAD is recorded only)
+FREEZE_KEYS = ("pin", "instrument_digest", "build_fp", "pyd_sha256")
+#: amendment G's one-attempt record, at its committed path (never a caller's relative path)
+LL_G_RECORD = "docs/handoff/g6-dev-calibration-1205/ll_reopening.json"
+
+
+class PinRefused(RuntimeError):
+    """A G6 dev run refused before any seed is read: its tree is not amendment I's pin."""
+
+
+def _git(repo, *args):
+    import subprocess
+
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+        )
+    except OSError as exc:
+        raise PinRefused(f"amendment I: git is not runnable here ({exc})") from exc
+
+
+def _repo_root():
+    from pathlib import Path
+
+    return Path(__file__).resolve().parents[3]
+
+
+def landing_pin(
+    repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS, blobs=None, loaded=None
+):
+    """Amendment I's check, run before any seed: the working tree (staged, unstaged, untracked and
+    ignored source files included) equals `pin` in every pinned path, except the instrument allowlist
+    (`exempt`, which floats and is digested) and the `blobs` files, which must hold exactly their
+    reviewed blob. The built native extension must match its sidecar, be the only one in the
+    package, and be the file this interpreter imports (`loaded`, found by import machinery when
+    None). Refuses by name otherwise. Returns the record every pinned result carries. Out of scope,
+    stated in the amendment: bytecode caches and interpreter-wide hooks (sitecustomize, .pth)."""
+    import platform
+    from pathlib import Path
+
+    repo = Path(repo) if repo else _repo_root()
+    blobs = PIN_BLOBS if blobs is None else blobs
+    if _git(repo, "cat-file", "-e", f"{pin}^{{commit}}").returncode:
+        raise PinRefused(f"amendment I: pin {pin} is not a commit of {repo} (fetch it)")
+    skip = [*(f":(exclude,glob){e}" for e in exempt), *(f":(exclude){f}" for f in blobs)]
+    spec = [*paths, *skip]
+    diff = _git(repo, "diff", "-z", "--name-only", pin, "--", *spec)
+    if diff.returncode:
+        raise PinRefused(f"amendment I: git diff failed: {diff.stderr.strip()}")
+    # untracked files, ignored ones included, except build products the pin cannot hold (the native
+    # extension is checked against its sidecar below; __pycache__ and cargo target are not source)
+    extra = [
+        f
+        for f in _git(repo, "ls-files", "-z", "--others", "--", *spec).stdout.split("\0")
+        if f
+        and "__pycache__" not in f
+        and not f.startswith("native/target/")
+        and not (
+            f.startswith("src/snn_data_lake/_native.") and f.endswith((".so", ".pyd", ".json"))
+        )
+        and not f.endswith(".egg-info")
+        and ".egg-info/" not in f
+    ]
+    hidden = [
+        line[2:]
+        for line in _git(repo, "ls-files", "-z", "-v", "--", *paths).stdout.split("\0")
+        if line[:1].islower() or line[:1] == "S"
+    ]
+    if hidden:
+        raise PinRefused(f"amendment I: assume-unchanged/skip-worktree hides {sorted(hidden)}")
+    moved = sorted({*filter(None, diff.stdout.split("\0")), *extra})
+    if moved:
+        raise PinRefused(f"amendment I: the tree differs from pin {pin[:9]} in {moved}")
+    for rel, want in sorted(blobs.items()):
+        got = _git(repo, "hash-object", "--", rel).stdout.strip()
+        if got != want:
+            raise PinRefused(f"amendment I: {rel} is not its reviewed blob {want[:9]} ({got[:9]})")
+    h = hashlib.sha256()
+    for e in exempt:  # on disk, tracked or not, so an untracked instrument file is digested too
+        for f in sorted(repo.glob(e)):
+            body = f.read_bytes().replace(b"\r\n", b"\n")  # same digest on a CRLF checkout
+            h.update(f.relative_to(repo).as_posix().encode() + b"\0" + body + b"\0")
+    side = repo / "src/snn_data_lake/_native.build.json"
+    if not side.exists():
+        raise PinRefused("amendment I: no native build sidecar (_native.build.json)")
+    native = json.loads(side.read_text())
+    pyd = repo / "src/snn_data_lake" / native.get("pyd", "")
+    if not pyd.is_file() or hashlib.sha256(pyd.read_bytes()).hexdigest() != native.get(
+        "pyd_sha256"
+    ):
+        raise PinRefused("amendment I: the native extension does not match its sidecar")
+    exts = [
+        f
+        for f in (repo / "src/snn_data_lake").glob("_native*")
+        if f.is_file() and f.suffix in (".so", ".pyd")
+    ]
+    if len(exts) != 1:
+        raise PinRefused(f"amendment I: {len(exts)} native extensions in the package, not one")
+    if loaded is None:
+        import importlib.util
+
+        spec_ = importlib.util.find_spec("snn_data_lake._native")
+        loaded = spec_.origin if spec_ else None
+    if not loaded or Path(loaded).resolve() != pyd.resolve():
+        raise PinRefused(f"amendment I: this interpreter imports {loaded}, not the sidecar's pyd")
+    try:
+        import torch
+
+        torch_v = torch.__version__
+    except ImportError:
+        torch_v = None
+    return {
+        "pin": pin,
+        "head": _git(repo, "rev-parse", "HEAD").stdout.strip(),
+        "instrument_digest": h.hexdigest(),
+        "build_fp": native.get("build_fp"),
+        "pyd_sha256": native.get("pyd_sha256"),
+        "python": sys.version,
+        "torch": torch_v,
+        "machine": platform.platform(),
+    }
+
+
+def _build_fp_now():
+    """Amendment I: the build fingerprint recomputed from this machine's toolchain at freeze time."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    maturin = shutil.which("maturin") or shutil.which(
+        "maturin", path=str(Path(sys.executable).parent)
+    )
+    if not maturin:
+        raise PinRefused("amendment I: maturin not found; the freeze cannot recompute build_fp")
+    # run as the build tool it is (a separate process), so no brain-reachable module imports it
+    code = "import sys; from snn_data_lake.infra.native_build import build_fp as f; print(f(*sys.argv[1:]))"
+    got = subprocess.run(
+        [sys.executable, "-c", code, sys.executable, maturin], capture_output=True, text=True
+    )
+    if got.returncode:
+        raise PinRefused(
+            f"amendment I: build_fp could not be recomputed: {got.stderr.strip()[-300:]}"
+        )
+    return got.stdout.strip()
+
+
+def _fetched(repo):
+    """Amendment G's guard sees other machines' attempts only after a fetch; a failed fetch refuses."""
+    got = _git(repo, "fetch", "--quiet", "origin")
+    if got.returncode:
+        raise PinRefused(
+            f"amendment G: git fetch failed, so a pushed attempt could be missed: {got.stderr.strip()}"
+        )
+
+
+def check_freeze(record, freeze):
+    """A pinned read runs only under the freeze file's values (amendment I); HEAD is not compared."""
+    bad = [k for k in FREEZE_KEYS if record.get(k) != freeze.get(k)]
+    if bad:
+        raise PinRefused(f"amendment I: the run differs from the freeze in {bad}")
+    return record
+
+
+def _ll_record_unused(repo, record):
+    """Amendment G is ONE attempt: refuse if its record exists on disk or in any commit of the repo."""
+    if (repo / record).exists() or _git(repo, "log", "--all", "--format=%H", "--", record).stdout:
+        raise PinRefused(f"amendment G allows ONE attempt and {record} already records one")
+
+
+def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
+    """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
+    it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
+    as a gate (at or above LL_G_LIVE_FLOOR on every seed). ONE attempt: the result is written to
+    `record` (a path) and an existing record refuses a second run before anything is read. A pass shows only that the instrument can see
+    a prune that keeps the rarer prototype; it is not a capability result."""
+    if os.path.exists(record):
+        raise RuntimeError(f"amendment G allows ONE attempt and {record} already records it")
+    # the attempt is spent before the first read: a crash mid-sweep leaves this marker, never a retry
+    with open(record, "x", encoding="utf-8") as fh:
+        json.dump({"started": True, "seeds": list(seeds), "outcome": None}, fh, sort_keys=True)
+    twin = sweep(seeds, LL_G_GRID, per_mode=LL_G_PER_MODE)
+    level = choose_ll_sigma(twin)
+    out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None}
+    if level is None:
+        out["outcome"] = "REFUSED: no level puts the twin at or under the cut on every seed"
+    else:
+        out["live"] = sweep(seeds, (level,), per_mode=LL_G_PER_MODE, twin=False)[level]
+        ok = all(c >= LL_G_LIVE_FLOOR for c in out["live"].values())
+        out["outcome"] = (
+            "LEVEL PINNED" if ok else "REFUSED: the live arm is under the floor at the level"
+        )
+    with open(record, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, sort_keys=True, indent=1)
+    return out
+
+
 def _arm_patches(brain, arm, run, schedule):
     from snn_data_lake.growth.ng_snn import NGSNN
 
     if arm in ("live", "dp_floor"):
-        if (
-            arm == "dp_floor"
-        ):  # C4: no offline replay learning at all -- the instrument must read the floor
-            return [(brain.attractor, "sleep", lambda *a, **k: None)]
+        if arm == "dp_floor":
+            # C4, re-specified 2026-12-05 (reviewers C and D, pre-data; G6-AMENDMENTS-1205.md C): the
+            # sensitive control acts on the LIVE write, `attractor.store` at wake. Every store call
+            # writes a seeded DECOY assembly instead (same size K, none of the brain's three recalled
+            # patterns), so `_stored_any` stays true and recall reads a network that never learned
+            # them. Calls are counted: a control whose target is never called is not a control.
+            real, decoy = brain.attractor.store, _dp_decoy(brain, run.seed)
+
+            def store(pattern, reps):
+                run.floor_calls += 1
+                return real(decoy, reps)
+
+            return [(brain.attractor, "store", store)]
         return []
     if arm == "dp_neuter":
         return [
@@ -879,6 +1209,16 @@ def _outcome_patches(brain, run):
     return [(brain, "_enter_wake", wake), (NeurogenesisSelfImprove, "_refit", refit)]
 
 
+# the pruner whose own site an arm replaces (its removals in that arm are not recorded)
+ARM_PRUNER = {
+    "dp_neuter": "P-DP",
+    "dp_sabotage": "P-DP",
+    "ey_neuter": "P-EY",
+    "ey_sabotage": "P-EY",
+    "ll_neuter": "P-LL",
+    "ll_sabotage": "P-LL",
+}
+
 G6_SEEDS = range(12001, 13000)  # G6's registered block (SEEDS.md); 12000 and 12345 are excluded
 
 
@@ -921,6 +1261,11 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
         test = brain._ll_tasks[t]["test"]
         run.ll.append([t, sum(1 for x, y in test if brain._ll.classify(x) == y), len(test)])
     run.removals = {pid: [list(r) for r in rows] for pid, rows in sorted(rec.rows.items())}
+    run.removals_not_recorded = [p for p in (ARM_PRUNER.get(arm),) if p and p not in rec.rows]
+    W = brain.attractor.W
+    run.dp_nonzero_pairs = sum(
+        1 for i in range(len(W)) for k in range(len(W)) if i != k and W[i][k] != 0.0
+    )
     return run.finish()
 
 
@@ -969,14 +1314,14 @@ def _acc(run, pid):
 @dataclass
 class Verdict:
     pruner: str
-    disposition: str  # KEEP | RETIRE-OR-EXEMPT | INERT | REFUSED
+    disposition: str  # KEEP | RETIRE-OR-EXEMPT | INCONCLUSIVE (P-DP benefit half) | INERT | REFUSED
     words: str
     readings: dict
 
 
-def superiority(name, diffs):
+def superiority(name, diffs, bar=T_BAR):
     """A9 / ruling 9: a degenerate superiority contrast reads NOT MET (stricter than `contrast`)."""
-    c = contrast(name, diffs)
+    c = contrast(name, diffs, bar)
     return c._replace(met=False) if c.degenerate else c
 
 
@@ -1012,11 +1357,17 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     if not r2.met:
         return Verdict(pid, "REFUSED", "R2: blind outcome (the sabotage twin did not lose)", r)
     if pid == "P-DP":
-        pinned = all(abs(s["floor"] - FLOOR_DP) < 1e-12 for s in seeds)
+        # C4 as re-specified 2026-12-05: live recall off chance (1/3) on EVERY seed, and live beats
+        # the decoy-store control at the plan's bar; else the P-DP read is blind.
         off = all(abs(s["live"] - FLOOR_DP) >= 1e-12 for s in seeds)
-        r["C4_floor_pinned"], r["C4_live_off_floor"] = pinned, off
-        if not (pinned and off):
-            return Verdict(pid, "REFUSED", "C4: harness-alive control failed", r)
+        c4 = superiority(
+            f"{pid} C4 live > decoy-store control", [s["live"] - s["floor"] for s in seeds]
+        )
+        r["C4_live_off_floor"], r["C4"] = off, c4
+        if not (off and c4.met):
+            return Verdict(
+                pid, "REFUSED", "C4: blind read (live at chance or not above the control)", r
+            )
     if pid == "P-LL":  # ruling 31: BOTH twins (highest-utility-first above, random here) must lose
         if not all("random" in s for s in seeds):
             return Verdict(pid, "REFUSED", "R2: the P-LL random twin is missing on some seed", r)
@@ -1026,6 +1377,32 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
             return Verdict(pid, "REFUSED", "R2: blind outcome (the random twin did not lose)", r)
     d = [s["live"] - s["neuter"] for s in seeds]
     r3 = superiority(f"{pid} R3 benefit", d)
+    benefit_read, benefit_why = True, ""
+    if pid == "P-DP":
+        # amendment H (b) as merged by reviewers A and B, 2026-12-05: a seed is READABLE for the
+        # benefit half if EITHER arm is below the ceiling (symmetric: selecting on OFF alone would
+        # favour live). Primary read = the readable subset at the bar of ITS degrees of freedom; the
+        # all-eight read at T_BAR is reported beside it. Fewer than DP_BENEFIT_MIN readable seeds, or
+        # the two reads disagreeing, leaves the benefit half INCONCLUSIVE (P8 item 4: not a null).
+        # R2, C4, R4 and E are read on all eight seeds as before.
+        ceil = 1.0 - 1e-12
+        sub = [s for s in seeds if s["neuter"] < ceil or s["live"] < ceil]
+        r["R3_readable_seeds"], r["R3_all_seeds"] = [s["seed"] for s in sub], r3
+        if len(sub) < DP_BENEFIT_MIN:
+            benefit_read = False
+            benefit_why = f"{len(sub)} readable seeds, {DP_BENEFIT_MIN} needed"
+        else:
+            primary = superiority(
+                f"{pid} R3 benefit (readable seeds, n = {len(sub)})",
+                [s["live"] - s["neuter"] for s in sub],
+                T_BAR_BY_N[len(sub)],
+            )
+            if primary.met != r3.met:
+                benefit_read = False
+                benefit_why = "the readable-subset read and the all-eight read disagree"
+            r3 = primary
+        if not benefit_read:
+            r3 = r3._replace(met=False)
     r4 = non_inferiority(f"{pid} R4 non-inferiority (delta {delta:.6g})", d, delta)
     e = superiority(
         f"{pid} E executed work saved", [s["work_neuter"] - s["work_live"] for s in seeds]
@@ -1034,6 +1411,14 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     if r4.met and (r3.met or e.met):
         words = " + ".join(w for w, ok in (("beneficial", r3.met), ("efficient", e.met)) if ok)
         return Verdict(pid, "KEEP", f"KEEP ({words})", r)
+    if r4.met and not benefit_read:
+        return Verdict(
+            pid,
+            "INCONCLUSIVE",
+            f"R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE "
+            f"({benefit_why}). Not a null (P8 item 4); counts toward nothing; a dated owed row follows",
+            r,
+        )
     why = (
         "R4 not met"
         if not r4.met
@@ -1086,6 +1471,99 @@ def surgical_ok(live, neutered, pid):
         if a != b:
             return False, other
     return True, None
+
+
+# ================================================================================================
+# campaign_a: the deciding integration's order (2026-10-15 amendment A4 (a)): constructed controls
+# first, R0 on the dev seeds, every arm with the live arm's exact sabotage schedule, C5 and the floor's
+# liveness per seed, then one `decide_pruner` per pruner in AB_SCOPE
+# ================================================================================================
+SABOTAGE_OF = {"dp_sabotage": "P-DP", "ey_sabotage": "P-EY", "ll_sabotage": "P-LL"}
+NEUTER_OF = {"P-DP": "dp_neuter", "P-EY": "ey_neuter", "P-LL": "ll_neuter"}
+
+
+def controls_a():
+    """C1/C2/C3-decision branches/A9/C25 on their constructed inputs (the brain-free self-check)."""
+    try:
+        main()
+    except AssertionError as exc:
+        return False, str(exc)
+    return True, ""
+
+
+def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=controls_a):
+    """-> ({pid: Verdict}, {seed: {arm: ArmRun}}). A failed control halts before any seed runs (A5);
+    R0 runs the live arm twice on each dev seed; each seed runs the live arm FIRST so every sabotage
+    twin receives its exact per-call schedule (A4 (a)); a C5 cross-pruner change or a dp_floor whose
+    neutered target was never called (A2: the automatic AttractorNet.sleep is retired, so the stock
+    floor no longer establishes its contrast) REFUSES that pruner rather than reading it."""
+    ok, why = controls()
+    if not ok:
+        return {
+            p: Verdict(p, "REFUSED", f"constructed controls failed: {why}", {}) for p in AB_SCOPE
+        }, {}
+    repeat_ok = len(dev_seeds) >= 2 and all(  # 2.13: R0 on two dev seeds
+        runner(d, "live", ticks=ticks).digest == runner(d, "live", ticks=ticks).digest
+        for d in dev_seeds
+    )
+    runs = {}
+    for seed in seeds:
+        live = runner(seed, "live", ticks=ticks)
+        by_arm = {"live": live}
+        for arm in ARMS[1:]:
+            sched = schedule_of(live, SABOTAGE_OF[arm]) if arm in SABOTAGE_OF else None
+            by_arm[arm] = runner(seed, arm, ticks=ticks, schedule=sched)
+        runs[seed] = by_arm
+    verdicts = {}
+    for pid in AB_SCOPE:
+        rows = []
+        for seed, by_arm in runs.items():
+            row = seed_readings(pid, by_arm)
+            clean, other = surgical_ok(by_arm["live"], by_arm[NEUTER_OF[pid]], pid)
+            if not clean:
+                row["refused"].append(f"C5: neutering {pid} changed {other} on seed {seed}")
+            if pid == "P-LL" and LL_SIGMA is None:
+                row["refused"].append(
+                    "F (2026-12-05): no harder held-out set separates the sabotage twin on the dev "
+                    "seeds; P-LL is blind"
+                )
+            if pid == "P-DP" and by_arm["dp_floor"].floor_calls == 0:
+                row["refused"].append(
+                    f"C4: dp_floor's decoy attractor.store was never called on seed {seed}: "
+                    "the control did not act"
+                )
+            rows.append(row)
+        verdicts[pid] = decide_pruner(pid, rows, repeat_ok=repeat_ok)
+    return verdicts, runs
+
+
+def dev_calibration(live, *, floor=None, repeats=None):
+    """A2 (2026-10-15): "validate [the old dev calibration] on permitted dev data without quietly moving a
+    fixed margin/window". Reads live-arm runs on the dev seeds ({seed: ArmRun}) and reports, never moves:
+    each pruner's window completeness, P-EY's pooled held-out totals against the FROZEN T_ref (DELTA's
+    1/1111: the largest dev total must equal it, else the margin no longer matches the workload and a
+    further pre-data amendment is owed), R0 digest equality on `repeats` ({seed: second live ArmRun}) and
+    dp_floor liveness ({seed: ArmRun}: calls reaching the decoy attractor.store) and the live arm's
+    pooled P-DP recall per seed (a seed at exactly 1/3 is a blind read)."""
+    t_ref = round(1.0 / DELTA["P-EY"])
+    out = {"seeds": sorted(live), "windows": {}, "p_ey_totals": {}, "removals": {}}
+    for seed, run in sorted(live.items()):
+        out["windows"][seed] = {pid: outcome(run, pid)[2] for pid in AB_SCOPE}
+        c, t, _ = outcome(run, "P-EY")
+        out["p_ey_totals"][seed] = t
+        out["removals"][seed] = {p_: sum(n for _, n in rows) for p_, rows in run.removals.items()}
+    totals = [t for t in out["p_ey_totals"].values() if t is not None]
+    out["t_ref_frozen"] = t_ref
+    out["t_ref_measured"] = max(totals) if totals else None
+    out["t_ref_holds"] = out["t_ref_measured"] == t_ref
+    out["complete"] = all(why is None for w in out["windows"].values() for why in w.values())
+    out["r0"] = {s_: live[s_].digest == r.digest for s_, r in (repeats or {}).items()}
+    out["floor_calls"] = {s_: r.floor_calls for s_, r in (floor or {}).items()}
+    out["p_dp_live"] = {s_: list(outcome(r, "P-DP")[:2]) for s_, r in sorted(live.items())}
+    out["p_dp_blind_seeds"] = [
+        s_ for s_, (c, t) in out["p_dp_live"].items() if c is not None and 3 * c == t
+    ]
+    return out
 
 
 # ================================================================================================
@@ -1179,8 +1657,19 @@ def main():
     assert idle.disposition == "RETIRE-OR-EXEMPT", idle
     worse = _decide("P-LL", _constructed("P-LL", 0.7, 0.9, 0.5, w_live=5, w_neuter=10))
     assert worse.disposition == "RETIRE-OR-EXEMPT" and not worse.readings["R4"].met, worse
-    dead = _decide("P-DP", _constructed("P-DP", 0.5, 0.4, 0.3, floor=0.4))
+    # C4 (re-specified 2026-12-05): an IDENTITY patch (control == live on every seed) must not
+    # separate; a seed whose live recall sits at chance is a blind read; a real decoy control passes C4.
+    identity = _constructed("P-DP", 0.5, 0.4, 0.3, floor=0.0)
+    for s in identity:
+        s["floor"] = s["live"]
+    dead = _decide("P-DP", identity)
     assert dead.disposition == "REFUSED" and "C4" in dead.words, dead
+    chance = _constructed("P-DP", 0.5, 0.4, 0.3, floor=FLOOR_DP)
+    chance[3]["live"] = FLOOR_DP
+    at_chance = _decide("P-DP", chance)
+    assert at_chance.disposition == "REFUSED" and "C4" in at_chance.words, at_chance
+    alive = _decide("P-DP", _constructed("P-DP", 0.5, 0.4, 0.3, floor=FLOOR_DP))
+    assert "C4" not in alive.words and alive.readings["C4"].met, alive
     nomargin = _decide("P-EY", _constructed("P-EY", 0.9, 0.8, 0.5), delta=None)
     assert nomargin.disposition == "REFUSED" and "T_ref" in nomargin.words, nomargin
     # A9: a degenerate superiority contrast is NOT MET; a degenerate R4 reads by its common value
@@ -1236,8 +1725,37 @@ def _cli(argv):
     p.add_argument("--out")
     p.add_argument("--ticks", type=int, default=TICKS)
     p.add_argument("--seed", type=int, default=12001)
+    p.add_argument("--pinned", metavar="FREEZE", help="amendment I: run only on the pin + freeze")
+    p.add_argument("--write-freeze", metavar="FREEZE", help="amendment I: write the freeze file")
+    p.add_argument("--unpinned-dev", action="store_true", help="a read amendment I voids")
+    p.add_argument("--ll-reopening", metavar="FREEZE", help="amendment G's one attempt (pinned)")
     a = p.parse_args(argv)
+    if a.write_freeze:
+        rec = landing_pin()
+        if _build_fp_now() != rec["build_fp"]:
+            raise PinRefused("amendment I: the sidecar's build_fp is not this toolchain's; rebuild")
+        with open(a.write_freeze, "x", encoding="utf-8") as fh:
+            json.dump({**{k: rec[k] for k in FREEZE_KEYS}, "head": rec["head"]}, fh, indent=1)
+        return 0
+    frozen = a.pinned or a.ll_reopening
+    pin = None
+    if frozen:  # before any seed is admitted
+        with open(frozen, encoding="utf-8") as fh:
+            pin = check_freeze(landing_pin(), json.load(fh))
+    if a.ll_reopening:
+        repo = _repo_root()
+        _fetched(repo)
+        _ll_record_unused(repo, LL_G_RECORD)
+        out = ll_reopening(str(repo / LL_G_RECORD))
+        print(json.dumps({**out, "landing_pin": pin}, sort_keys=True))
+        return 0
     admit_seed(a.arm[0] if a.arm else a.seed)
+    if (a.arm or a.census) and pin is None and not a.unpinned_dev:
+        raise PinRefused(
+            "amendment I: a G6-block seed runs only --pinned FREEZE (or --unpinned-dev, voided)"
+        )
+    if pin is None:
+        pin = "UNPINNED"
     if a.census:
         with throwaway_home():
             require_isolated_home()
@@ -1267,7 +1785,9 @@ def _cli(argv):
         sched = json.load(open(a.schedule)) if a.schedule else None
         with throwaway_home():
             run = run_arm(int(a.arm[0]), a.arm[1], ticks=a.ticks, schedule=sched)
-        text = json.dumps(asdict(run), sort_keys=True)
+        rec = asdict(run)
+        rec["landing_pin"] = pin  # beside the run's fields; the run digest is unchanged
+        text = json.dumps(rec, sort_keys=True)
         if out:
             with open(out, "w", encoding="utf-8") as fh:
                 fh.write(text)

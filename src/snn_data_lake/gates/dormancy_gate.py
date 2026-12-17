@@ -320,10 +320,6 @@ EXEMPT = {
         "permanent",
         "G1(c)'s campaign driver (a governed benchmark; evidence g1c-carried-state.md 2.13); it recorded G1(c)'s RED (g1c 3.2) and stays as that record's re-runnable benchmark; consumers: its CLI and tests/test_carried_state_driver.py",
     ),
-    "sleep_plasticity_ab": (
-        "permanent",
-        "R3 / T104's sleep-plasticity campaign (a governed benchmark on scratch-home brains, never the live tick; its record is evidence/r3-replay-growth-composition.md section 5); consumers: its CLI and tests/test_sleep_plasticity_ab.py",
-    ),
     "h01_distance_kernel": (
         "permanent",
         "specs/022 T112 (G4) T3, DATED 2026-10-04: the pre-registered H01 distance-kernel instrument "
@@ -1246,6 +1242,29 @@ EXEMPT = {
         "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
         "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "g6_mask_binding": (
+        "wire",
+        "specs/022 G6 (T114) part (b), evidence g6-sleep-durable-memory.md 2.4/2.16 A3/A13/A14 and the "
+        "2026-10-15 pre-data amendment A4 (b): the deciding-integration HARNESS (real mask domains over "
+        "born units and their feed/readout/return synapses, reversible apply, measured work, durable "
+        "once-only final judgment, campaign_b). Pre-data: run_selfchecks and tests/test_g6_mask_binding.py "
+        "only. Retires at G6's P4: the adopted pruner is ported into the sleep path after the deciding "
+        "read, or the search is deleted on its null and this harness with it",
+    ),
+    "g6_legacy_adapters": (
+        "wire",
+        "specs/022 G6 (T114), 2026-10-15 pre-data amendment A6 (legacy reversible adapters) and Luan's "
+        "Dec 5 ruling (whole units, reversible overlay): masks the census's REQUIRED_UNMAPPED legacy "
+        "populations for g6_mask_binding's eligible domain. Pre-data: run_selfchecks and "
+        "tests/test_g6_legacy_adapters.py only. Retires with g6_mask_binding at G6's P4",
+    ),
+    "g6_posed_binding": (
+        "wire",
+        "specs/022 G6 (T114) part (b), 2026-10-15 pre-data amendment A4 (b) and Luan's Dec 5 ruling (one "
+        "teaching pass with the brain's own rule): binds g6_mask_binding's reader contract to staged "
+        "copies of the posed actors. Pre-data: tests/test_g6_posed_binding.py only; the deciding read "
+        "waits on a solved population. Retires with g6_mask_binding at G6's P4",
     ),
     "g4_part_d": (
         "permanent",
