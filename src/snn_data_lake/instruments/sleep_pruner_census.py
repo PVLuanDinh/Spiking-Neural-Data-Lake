@@ -900,6 +900,89 @@ LL_G_LIVE_FLOOR = 72  # of 120: the live arm must be at or above this on EVERY d
 LL_G_SEEDS = tuple(range(12041, 12049))
 
 
+# ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
+#: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
+LANDING_PIN = "55c5cf4a6778e9bfeae929f4bb16ec649b83e2b3"
+#: what a dev-run tree may differ from the pin in: the G6 instrument allowlist, and PR 116's disclosed
+#: behaviour-neutral brain-side edits (check_cursor/event_order, the lazy re-export, EXEMPT and
+#: SILENCING rows, REGIONS); amendment I names each and its evidence
+PIN_EXEMPT = (
+    "src/snn_data_lake/instruments/sleep_pruner_census.py",
+    "src/snn_data_lake/instruments/g6_*.py",
+    "src/snn_data_lake/instruments/sleep_mask_apply.py",
+    "src/snn_data_lake/instruments/joint_mask_search.py",
+    "src/snn_data_lake/instruments/sleep_plasticity_ab.py",
+    "src/snn_data_lake/readout/interaction_learning.py",
+    "src/snn_data_lake/substrate/learner_events.py",
+    "src/snn_data_lake/growth/grown_cascade.py",
+    "src/snn_data_lake/gates/dormancy_gate.py",
+    "src/snn_data_lake/__init__.py",
+)
+#: the pinned paths: the whole package and the determinism baseline a run refuses to boot without
+PIN_PATHS = ("src", "tools/determinism_baseline.json")
+#: amendment G's one-attempt record, at its committed path (never a caller's relative path)
+LL_G_RECORD = "docs/handoff/g6-dev-calibration-1205/ll_reopening.json"
+
+
+class PinRefused(RuntimeError):
+    """A G6 dev run refused before any seed is read: its tree is not amendment I's pin."""
+
+
+def _git(repo, *args):
+    import subprocess
+
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
+
+
+def landing_pin(repo=None, pin=LANDING_PIN, exempt=PIN_EXEMPT, paths=PIN_PATHS):
+    """Amendment I's check, run before any seed: the working tree (committed or not, untracked files
+    included) equals `pin` in every pinned path outside `exempt`. Refuses by name otherwise. Returns
+    the record every result carries: pin, tree head, a digest of the exempt instrument files as they
+    are, the native build sidecar, and the interpreter and torch versions."""
+    import platform
+    from pathlib import Path
+
+    repo = Path(repo) if repo else Path(__file__).resolve().parents[3]
+    spec = [*paths, *(f":(exclude,glob){e}" for e in exempt)]
+    if _git(repo, "cat-file", "-e", f"{pin}^{{commit}}").returncode:
+        raise PinRefused(f"amendment I: pin {pin} is not a commit of {repo}")
+    diff = _git(repo, "diff", "--name-only", pin, "--", *spec)
+    if diff.returncode:
+        raise PinRefused(f"amendment I: git diff failed: {diff.stderr.strip()}")
+    extra = _git(repo, "ls-files", "--others", "--exclude-standard", "--", *spec)
+    moved = sorted({*diff.stdout.split(), *extra.stdout.split()})
+    if moved:
+        raise PinRefused(f"amendment I: the tree differs from pin {pin[:9]} in {moved}")
+    h = hashlib.sha256()
+    listed = _git(repo, "ls-files", "--", *(f":(glob){e}" for e in exempt)).stdout.split()
+    for rel in sorted(listed):
+        h.update(rel.encode() + b"\0" + (repo / rel).read_bytes() + b"\0")
+    side = repo / "src/snn_data_lake/_native.build.json"
+    try:
+        import torch
+
+        torch_v = torch.__version__
+    except ImportError:
+        torch_v = None
+    return {
+        "pin": pin,
+        "head": _git(repo, "rev-parse", "HEAD").stdout.strip(),
+        "instrument_digest": h.hexdigest(),
+        "native": json.loads(side.read_text()) if side.exists() else None,
+        "python": sys.version,
+        "torch": torch_v,
+        "machine": platform.platform(),
+    }
+
+
+def _ll_record_unused(repo, record):
+    """Amendment G is ONE attempt: refuse if its record exists on disk or in any commit of the repo."""
+    if (repo / record).exists() or _git(repo, "log", "--all", "--format=%H", "--", record).stdout:
+        raise PinRefused(f"amendment G allows ONE attempt and {record} already records one")
+
+
 def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
     """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
     it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
@@ -1521,7 +1604,20 @@ def _cli(argv):
     p.add_argument("--out")
     p.add_argument("--ticks", type=int, default=TICKS)
     p.add_argument("--seed", type=int, default=12001)
+    p.add_argument(
+        "--pinned", action="store_true", help="amendment I: refuse unless the tree is the pin"
+    )
+    p.add_argument("--ll-reopening", action="store_true", help="amendment G's one attempt (pinned)")
     a = p.parse_args(argv)
+    pin = landing_pin() if a.pinned or a.ll_reopening else None  # before any seed is admitted
+    if a.ll_reopening:
+        from pathlib import Path
+
+        repo = Path(__file__).resolve().parents[3]
+        _ll_record_unused(repo, LL_G_RECORD)
+        out = ll_reopening(str(repo / LL_G_RECORD))
+        print(json.dumps({**out, "landing_pin": pin}, sort_keys=True))
+        return 0
     admit_seed(a.arm[0] if a.arm else a.seed)
     if a.census:
         with throwaway_home():
@@ -1552,7 +1648,10 @@ def _cli(argv):
         sched = json.load(open(a.schedule)) if a.schedule else None
         with throwaway_home():
             run = run_arm(int(a.arm[0]), a.arm[1], ticks=a.ticks, schedule=sched)
-        text = json.dumps(asdict(run), sort_keys=True)
+        rec = asdict(run)
+        if pin is not None:
+            rec["landing_pin"] = pin  # beside the run's fields; the run digest is unchanged
+        text = json.dumps(rec, sort_keys=True)
         if out:
             with open(out, "w", encoding="utf-8") as fh:
                 fh.write(text)

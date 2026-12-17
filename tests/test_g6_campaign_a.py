@@ -245,3 +245,78 @@ def test_the_reopening_reads_the_twin_alone_first_and_the_live_arm_only_as_a_gat
     )
     assert blind["outcome"].startswith("REFUSED: no level") and blind["live"] is None
     assert len(calls) == 1, "the live arm is not read when no level is chosen"
+
+
+# --- amendment I: the landing-head pin refuses before any seed is read ---
+def _pin_repo(tmp_path):
+    import subprocess
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    (tmp_path / "src/snn_data_lake/instruments").mkdir(parents=True)
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "src/snn_data_lake/engine.py").write_text("brain = 1\n")
+    (tmp_path / "src/snn_data_lake/instruments/g6_x.py").write_text("inst = 1\n")
+    (tmp_path / "tools/determinism_baseline.json").write_text("{}\n")
+    git("add", "-A")
+    git("commit", "-qm", "pin")
+    head = subprocess.run(
+        ["git", "-C", str(tmp_path), "rev-parse", "HEAD"], capture_output=True, text=True
+    )
+    return head.stdout.strip()
+
+
+def test_the_pin_passes_on_its_own_tree_and_records_the_instrument(tmp_path):
+    pin = _pin_repo(tmp_path)
+    rec = spc.landing_pin(tmp_path, pin)
+    assert rec["pin"] == rec["head"] == pin and len(rec["instrument_digest"]) == 64
+    (tmp_path / "src/snn_data_lake/instruments/g6_x.py").write_text("inst = 2\n")
+    moved = spc.landing_pin(tmp_path, pin)  # an exempt instrument may differ; its digest says so
+    assert moved["instrument_digest"] != rec["instrument_digest"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["edit", "untracked", "baseline"],
+)
+def test_red_a_one_byte_brain_side_change_refuses_before_any_seed(tmp_path, change, monkeypatch):
+    pin = _pin_repo(tmp_path)
+    if change == "edit":
+        (tmp_path / "src/snn_data_lake/engine.py").write_text("brain = 2\n")
+    elif change == "untracked":
+        (tmp_path / "src/snn_data_lake/new.py").write_text("x = 1\n")
+    else:
+        (tmp_path / "tools/determinism_baseline.json").write_text("{} \n")
+    with pytest.raises(spc.PinRefused, match="differs from pin"):
+        spc.landing_pin(tmp_path, pin)
+
+
+def test_red_the_cli_pins_before_admitting_a_seed(monkeypatch):
+    calls = []
+    monkeypatch.setattr(spc, "landing_pin", lambda: (_ for _ in ()).throw(spc.PinRefused("x")))
+    monkeypatch.setattr(spc, "admit_seed", lambda s: calls.append(s))
+    with pytest.raises(spc.PinRefused):
+        spc._cli(["--pinned", "--arm", "12001", "live"])
+    with pytest.raises(spc.PinRefused):
+        spc._cli(["--ll-reopening"])
+    assert calls == [], "a refused pin must stop before any seed is admitted"
+
+
+def test_red_amendment_g_record_in_any_commit_refuses_a_second_attempt(tmp_path):
+    import subprocess
+
+    _pin_repo(tmp_path)
+    rec = tmp_path / spc.LL_G_RECORD
+    spc._ll_record_unused(tmp_path, spc.LL_G_RECORD)  # unused: passes
+    rec.parent.mkdir(parents=True)
+    rec.write_text("{}")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "g"], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "rm", "-q", spc.LL_G_RECORD], check=True)
+    assert not rec.exists()
+    with pytest.raises(spc.PinRefused, match="ONE attempt"):
+        spc._ll_record_unused(tmp_path, spc.LL_G_RECORD)

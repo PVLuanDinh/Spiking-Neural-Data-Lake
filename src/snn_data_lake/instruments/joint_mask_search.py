@@ -508,6 +508,8 @@ class ArmResult:
     future_ok: bool = False
     retention_ok: bool = False
     work_per_tick: float = 0.0
+    # G6 amendment J: prune_pending bookkeeping per tick, REPORTED beside work_per_tick, never judged
+    bookkeeping_per_tick: float | None = None
 
 
 # distinct-from: gates/amdahl_gate.py -- it proves a patch installs and counts its calls over an untimed run;
@@ -581,6 +583,7 @@ def seed_row(res, *, horizon, eval_cost, restart_cost):
             "future_ok": res[a].future_ok,
             "retention_ok": res[a].retention_ok,
             "net": net_savings(res[a], res["no_prune"], **kw),
+            "bookkeeping_per_tick": res[a].bookkeeping_per_tick,  # reported only (amendment J)
         }
         for a in COMPETITORS
         if a in res
