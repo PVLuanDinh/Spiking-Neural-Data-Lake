@@ -863,3 +863,25 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Reds (`tests/test_aii_stage_a.py`): the main VOID rule (accepted blobs, the fifth blob, the own landing, a moved stack file VOIDs); the registered pins hold on this tree; the read refuses a second read and other seeds; and a synthetic runner (no brain) wires V, Shapley and the selection inputs through to K-EI.
   - Disclosed smoke: exposed dev seed 8000, 60 epochs, `seed_summary` and `plain_run`. Printed: the row's key names, and RA-3 True. No share, V, pick or coordinate was printed. Seeds 8001-8007 and 8100-8129 are untouched.
   - **The confirmatory runner (stage B) is still not built.** It depends on stage A's pick (one r2 patch), and Folds 9/11/12 already list what it must assert: file pins plus the r2 patch hash, and the main VOID fetch. It is built after stage A's selection, under its own review, before any confirmatory seed.
+
+- **Fold 19, runner review folds (2026-12-17, reviewers A and B at `60ae567aa`, PRE-DATA).** Both reviewers: CONFIRM WITH CHANGES. Items (1)-(3) above are confirmed. The fifth blob `9fb506c17fb5` is accepted only if exactly that blob lands, and only once the 15-arm table is re-run on the landed head. `check_plain_reader` is accepted. The runner changes are at `c42df904e` (`aii_stage_a.py` git-blob **`bf21fd4d214f`**):
+  1. **(B) The epochs value is refused like the seed list.** `STAGE_A_EPOCHS = 400` (section 2.3). Any other value is REFUSED before any file is written.
+  2. **(A, B) Crash rule.** A offered two forms: resume under the same digest, or VOID with a replacement block. B's rule is stricter and fits inside A's VOID option, so it is written here in B's form. Unless A objects on this re-read:
+     - An existing output file, finished or partial, is REFUSED by the same command. A partial file is kept and committed as evidence.
+     - Any re-run goes back to reviewers A and B. There is no resume path in the code.
+     - Seeds 8004-8007 are uncounted dev seeds (section 4), so a crash spends no confirmatory seed.
+     - Red: a crash after seed 8002 leaves exactly the header plus three rows, and the re-run is refused.
+  3. **(A, B) The first line of the output is the run header.** It holds:
+     - the code blob of `aii_stage_a.py` (git-blob form, full sha256);
+     - the three registered pins;
+     - the fetched origin/main sha and the three blobs the VOID rule read there;
+     - the branch head sha, the tree sha, and whether the work tree is dirty;
+     - the epochs;
+     - the run environment: the Python version string, whether the GIL is enabled, and the platform.
+     Red: the header is line 1 and carries those keys.
+  4. **(A, low) Tie rule.**
+     - `select()` picks a mechanism only when BOTH its sequential and its Shapley share are > 0.5 on every seed. Section 2.3 already says this: "a strict majority, so two mechanisms can never tie". Each share set sums to at most 1, so no two mechanisms can both pass.
+     - An exact 0.5/0.5 split falls to K-COMP.
+     - A mechanism with a negative Shapley value gets share 0, so its sequential share alone cannot pick it, and it falls to K-COMP.
+     - Reds cover the tie, the sign flip (a constructed game where E/I's phi < 0 and BF takes share 1), and the RA-3 VOID.
+- **Still owed before freeze:** A's re-read of the crash rule in item 2; the selected freeze battery on the PC at this branch's head (the item 3 battery amendment above); then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (deadline 2026-12-31).
