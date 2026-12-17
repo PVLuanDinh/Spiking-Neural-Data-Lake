@@ -1231,6 +1231,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "g5_part_d2": (
+        "permanent",
+        "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
+        "measurement instrument (the return path's INTACT / NEUTER / ZERO / TSHUF arms and PD-P2's planted "
+        "reds) on a private throwaway Brain; consumers: run_selfchecks (bare self-check, no Brain) and "
+        "tests/test_g5_part_d2.py; never on a tick",
+    ),
     "engine_generation": (
         "permanent",
         "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "

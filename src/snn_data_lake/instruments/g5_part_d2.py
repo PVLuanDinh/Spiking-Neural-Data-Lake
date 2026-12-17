@@ -1,0 +1,1449 @@
+"""G5 / T113 Part D D2: the return path (PD-R4) instrument, step 1 = PD-P2's planted reds on a real Brain.
+
+Frozen plan: specs/022-unified-brain-arc/evidence/g5-readout-variants.md D.6 (D2 waits on G3's port) and D.5
+(PD-P2 planted 11464-11471, NARROWED by amendment D2-PD-P2 to the chat-channel neuter red). Design draft:
+specs/022-unified-brain-arc/evidence/g5-d2-DESIGN-DRAFT-1214.md (pre-data; nothing here is a D2 claim).
+
+WHAT THIS BUILDS (G3's port is on the compose tree, PR 89):
+  * the arms of the return path on ONE trained posed actor, read through the brain's own chat answer (the
+    "next answer"); the posed re-attempt (the "next attempt") is read INTACT vs NEUTER and REPORTED only:
+      INTACT   the learned return, as published by `_g9_publish_context`
+      NEUTER   `actor.return_neutered = True` and republished (the port drops its pending arrivals)
+      ZERO     the same arrivals with zero weight (the untrained return)
+      LATE     the same learned arrivals delivered after the unit's window closes (`late_delivery`). Review
+               fold (r1): a late arrival adds exactly 0 at every step the unit integrates, so LATE is a
+               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6. The
+               time-shuffled return (A2's per-event packet replay, circularly shifted, to a same-taught twin,
+               with a materiality floor) is OWED and is not built here
+  * PD-P2, the planted positive control: a CONSTRUCTED population (the construction of
+    tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer..., one rank coordinate
+    whose learned return flips the chat answer to a planted target) on a private throwaway Brain per seed.
+    PD-P2 MET on a seed iff INTACT gives the target and NEUTER, ZERO and LATE all give the baseline answer.
+    It shows the instrument can see a return; it claims nothing about the brain's own population.
+  * `strict_targets`: note (f) item 3's strict problem target at projection build (KeyError = REFUSAL).
+
+WHAT IT DOES NOT BUILD (named in the design draft, each owed before a counted D2 read): the feed-neuter arm
+needs a runtime switch the effect schema does not have (bind-time w_feed = 0 is the only lever); the
+lineage-inclusive secondary needs G3's reuse record (absent); counted D2 (11430-11455) needs a labeled
+population GROWN by G3's loop for the problem, not a constructed one. The posed reader is the incumbent R, so
+every D2 record carries AMD-5's instrument limit.
+
+  python -m snn_data_lake.instruments.g5_part_d2                     # self-check (constructed reds, no Brain)
+  python -m snn_data_lake.instruments.g5_part_d2 --planted A B --out F [--lead-go --go-ref R --board-ref R]
+"""
+
+import copy
+import json
+import sys
+
+PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
+FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
+ARMS = ("INTACT", "NEUTER", "ZERO", "LATE")
+QUERY = "hello unseen return receiver"
+INSTRUMENT_LIMIT = (
+    "AMD-5 (P8): the posed reader is the incumbent rank-coded learner on binary pool features; D2's "
+    "contrasts compare one reader with itself, but absolute numbers are this instrument's"
+)
+
+
+class D2Refused(RuntimeError):
+    """The D2 instrument may not run or read: no record is produced."""
+
+
+def late_delivery(context):
+    """-> a deep copy of a published chat context whose arrivals are delivered after their unit's window:
+    per unit, t' = window + 1 + (t - min t), so the first lands at window + 1 and the spacing is kept. Same
+    units, same weights, same arrival count, wrong time. Refuses a context with no arrival at all (a vacuous
+    shuffle is never a control)."""
+    out = copy.deepcopy(context)
+    windows = {u["unit_id"]: int(u["window"]) for u in out["units"]}
+    moved = 0
+    afferents = []
+    for uid, pairs in out["afferents"]:
+        first = min((float(t) for t, _ in pairs), default=0.0)
+        afferents.append([uid, [[windows[uid] + 1 + float(t) - first, w] for t, w in pairs]])
+        moved += len(pairs)
+    if moved == 0:
+        raise D2Refused("LATE: the context carries no arrival, so the transform would be vacuous")
+    out["afferents"] = afferents
+    return out
+
+
+TSHUF_FLOOR = 0.20  # design sec 5 item 1: at least this share of event slots must change content
+TIE_TOL = 1e-6  # two packets whose weights agree within this are the same packet
+TSHUF_M = 0.10  # r4 (A+B 2026-12-15): effect materiality, max |delta drive| >= max(m * theta, 1e-6)
+EFFECT_FLOOR = (
+    1e-6  # absolute floor: a 1e-15 drive difference on a 5e-18 threshold unit is not material
+)
+
+
+def _max_drive_change(context, shuffled, tau):
+    """-> {unit_id: (max_t |delta drive|, its bar)} over active units whose arrival TIMES the shuffle
+    leaves as they were (so only which weights sit at those times moves). The frozen code's base drive is
+    the same in both contexts, so only the afferent PSP sum differs."""
+    from snn_data_lake.growth.grown_code import _psp
+
+    before = {uid: pairs for uid, pairs in context["afferents"]}
+    after = {uid: pairs for uid, pairs in shuffled["afferents"]}
+    out = {}
+    for u in context["units"]:
+        uid = u["unit_id"]
+        if not u.get("active", True) or uid not in before:
+            continue
+        # birth staging is not content (r3 fold): a unit whose arrival times the shuffle changes only
+        # because it was born later is skipped; its weights/timing content is not what TSHUF tests
+        if sorted(a for a, _ in before[uid]) != sorted(a for a, _ in after[uid]):
+            continue
+        best = 0.0
+        for t in range(1, int(u["window"]) + 1):
+            d = sum(w * _psp(t - a, tau) for a, w in after[uid]) - sum(
+                w * _psp(t - a, tau) for a, w in before[uid]
+            )
+            best = max(best, abs(d))
+        out[uid] = (best, max(TSHUF_M * float(u["threshold"]), EFFECT_FLOOR))
+    return out
+
+
+def _packets(context):
+    """-> (sorted event slots, {slot: {unit_id: sorted weights}}). An event slot is one distinct arrival
+    time in the published context: every arrival of one teach event shares its time."""
+    packets = {}
+    for uid, pairs in context["afferents"]:
+        for t, w in pairs:
+            packets.setdefault(float(t), {}).setdefault(uid, []).append(float(w))
+    for packet in packets.values():
+        for ws in packet.values():
+            ws.sort()
+    return sorted(packets), packets
+
+
+def _weights_differ(a, b):
+    """Two packets differ in CONTENT iff some unit present in both carries different weights (count, or a
+    value beyond TIE_TOL). A unit present in one slot only is not counted: on a grown population that is
+    which units were born by then, not learned content (r3 review fold)."""
+    return any(
+        len(a[u]) != len(b[u]) or any(abs(x - y) > TIE_TOL for x, y in zip(a[u], b[u], strict=True))
+        for u in set(a) & set(b)
+    )
+
+
+def time_shuffle(context, delays=None, tau=None):
+    """-> (context, receipt): a time-shuffled return on the CHAT channel (instrument-side: the published
+    context is rearranged at read time; no twin is taught). Each event's packet (the arrivals it left, by
+    unit and weight) is moved to the time slot of the event floor(n/2) further on, circularly.
+
+    ASSUMPTION, checked: an event slot is one distinct arrival time, which holds only when every return row
+    has the same delay (`delays`, the port rows' delays; more than one value refuses). Refuses with fewer
+    than two slots. MATERIALITY (r4, both reviewers): with `tau` given, the shuffle is material iff some
+    active unit's drive changes by at least max(TSHUF_M * theta, EFFECT_FLOOR) at some step of its window
+    (effect rule; the slot share is reported, not gated, since with slots ~257 steps apart and tau 8 only
+    the newest slot can carry an effect). Without `tau` (constructed reds only) the slot share
+    `_weights_differ` >= TSHUF_FLOOR gates. The
+    receipt re-reads the output: every slot holds exactly its source packet, the set of times and the
+    arrival count are unchanged."""
+    if delays is not None and len(set(delays)) > 1:
+        raise D2Refused(
+            f"TSHUF: return rows have {len(set(delays))} delays; a slot is not one event"
+        )
+    slots, packets = _packets(context)
+    n = len(slots)
+    if n < 2:
+        raise D2Refused(f"TSHUF: {n} event slot(s); a shuffle needs at least two")
+    k = n // 2
+    moved = {slots[i]: packets[slots[(i + k) % n]] for i in range(n)}
+    changed = sum(_weights_differ(moved[t], packets[t]) for t in slots)
+    f_material = changed / n
+    if tau is None and f_material < TSHUF_FLOOR:
+        raise D2Refused(
+            f"TSHUF: only {changed} of {n} event slots change content (f_material {f_material:.3f} "
+            f"< {TSHUF_FLOOR}); the shuffle is immaterial"
+        )
+    out = copy.deepcopy(context)
+    by_unit = {uid: [] for uid, _ in out["afferents"]}
+    for t in slots:
+        for uid, ws in moved[t].items():
+            by_unit[uid].extend([t, w] for w in ws)
+    out["afferents"] = [[uid, sorted(by_unit[uid])] for uid, _ in out["afferents"]]
+    got_slots, got = _packets(out)
+    count = sum(len(p) for _, p in context["afferents"])
+    if (
+        got_slots != slots
+        or any(got[t] != moved[t] for t in slots)
+        or sum(len(p) for _, p in out["afferents"]) != count
+    ):
+        raise D2Refused("TSHUF: the delivered packets are not the expected shifted packets")
+    receipt = {"slots": n, "shift": k, "changed": changed, "f_material": f_material}
+    if tau is not None:
+        effect = _max_drive_change(context, out, float(tau))
+        hit = sorted(uid for uid, (d, bar) in effect.items() if d >= bar)
+        receipt.update(tau=float(tau), m=TSHUF_M, units_material=len(hit), units_read=len(effect))
+        receipt["max_rel_effect"] = max((d / bar for d, bar in effect.values()), default=0.0)
+        if not hit:
+            raise D2Refused(
+                f"TSHUF: no active unit's drive changes by max({TSHUF_M} x theta, {EFFECT_FLOOR}) "
+                f"(largest {receipt['max_rel_effect']:.3g} of its bar); the shuffle is immaterial"
+            )
+    return out, receipt
+
+
+def zero_return(context):
+    if not any(pairs for _, pairs in context["afferents"]):
+        raise D2Refused("ZERO: the context carries no arrival, so the transform would be vacuous")
+    out = copy.deepcopy(context)
+    out["afferents"] = [[uid, [[t, 0.0] for t, _ in pairs]] for uid, pairs in out["afferents"]]
+    return out
+
+
+def strict_targets(records, problem_id, target_ids, resolve_problem):
+    """Note (f) item 3: the projection's targets are labels_by(records, 'problem_id')[P], checked through
+    require_labeled_targets at projection build; a KeyError (no unit labelled for P) is a REFUSAL."""
+    from snn_data_lake.gates.unit_label_gate import require_labeled_targets
+    from snn_data_lake.growth.placement import labels_by
+
+    try:
+        want = {int(u) for u in labels_by(records, "problem_id")[problem_id]}
+    except KeyError as exc:
+        raise D2Refused(f"no unit is labelled for problem {problem_id!r}: REFUSED") from exc
+    if any(isinstance(t, bool) or int(t) != t for t in target_ids):
+        raise D2Refused(f"projection targets must be integer unit ids: {list(target_ids)}")
+    ids = [int(t) for t in target_ids]
+    if set(ids) != want:
+        raise D2Refused(
+            f"projection targets {sorted(ids)} are not P's labelled units {sorted(want)}"
+        )
+    require_labeled_targets(ids, records, resolve_problem=resolve_problem)
+    return ids
+
+
+def _planted(brain, seed):
+    """The constructed population of the return-path software positive, drawn from this seed's episode."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.instruments import inseparable_mapping as im
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    labels = tuple(brain.brain._ixn.responses)
+    baseline = brain.brain._ixn.route_text(QUERY)
+    target = next(label for label in labels if label != baseline)
+    episode = next(iter(PROBLEMS["ii.xor"].teach_epochs(seed, 1)))[0]
+    ranks, future = im.ranks(episode[-1].text), im.ranks(QUERY)
+    index = next((i for i, (a, b) in enumerate(zip(ranks, future, strict=True)) if a < b), None)
+    if index is None:
+        raise D2Refused(f"seed {seed}: no rank coordinate separates the teach text from the query")
+    w = tuple(1e-17 if i == index else 0.0 for i in range(52))
+    window = ranks[index] + 1
+    out = tuple(10000.0 if label == target else 0.0 for label in labels)
+    units = (
+        GrownUnit(0, w, 5e-18, window, 1, out),
+        GrownUnit(1, w, 5e-18, window, -1, (0.0,) * len(out)),
+    )
+    routing = [
+        {"source": label, "target": uid, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3" * 64}
+        for label in labels
+        for uid in (0, 1)
+    ]
+    return baseline, target, episode, units, routing
+
+
+def _bind_planted(brain, units, routing, seed):
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.readout.posed_problem import unit_rows
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    problem = PROBLEMS["ii.xor"]
+    labels = tuple(brain.brain._ixn.responses)
+    ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+    ledger.open_problem(problem.id, problem.n_teach_codes(seed))
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=_fixture_density(),
+        seed=9000,
+    )
+    rows, ticket = admission(
+        units,
+        problem.id,
+        0,
+        resolve_problem=lambda p: p == problem.id,
+        known_unit=ledger.known_unit,
+    )
+    ledger.record_units(units, rows, problem.id, 0)
+    ledger.record_spend(problem.id, len(units), 3)
+    ticket.consume(rows)
+    births = list(ledger.birth_records().values())
+    strict_targets(births, problem.id, [r["target"] for r in routing], lambda p: p == problem.id)
+    factory = {
+        "problem_id": problem.id,
+        "labels": list(labels),
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": unit_rows(units),
+        "birth_rows": births,
+        "w_feed": [[0.0 for _ in units] for _ in range(256)],
+        "t_post_g": float(max(u.window for u in units) + 3),
+        "source_signs": {label: 1 for label in labels},
+        "attachments": routing,
+        "out_eligible": [[True] * len(labels) for _ in units],
+    }
+    brain.bind_part_d_reader(factory)
+    if brain._r2_fault is not None:
+        raise D2Refused(f"seed {seed}: bind left the brain faulted: {brain._r2_fault}")
+    return brain._g9_actors[problem.id]
+
+
+def _no_fault(brain, seed, phase):
+    if brain._r2_fault is not None:
+        raise D2Refused(f"seed {seed}: {phase} left the brain faulted: {brain._r2_fault}")
+
+
+def _fixture_density():
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    return DENSITY_FIXTURE_PER_MM2
+
+
+def arm_answers(brain, actor):
+    """The brain's own next chat answer under each arm, from ONE trained actor; restores INTACT after."""
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    ixn = brain.brain._ixn
+    out = {"INTACT": ixn.route_text(QUERY)}
+    actor.return_neutered = True
+    brain._g9_publish_context(actor)
+    out["NEUTER"] = ixn.route_text(QUERY)
+    actor.return_neutered = False
+    brain._g9_publish_context(actor)
+    learned = copy.deepcopy(brain._g9_actor_context(actor, actor_context))  # the published form
+    out["_n_arrivals"] = sum(len(p) for _, p in learned["afferents"])
+    ixn._g9_context = zero_return(learned)
+    out["ZERO"] = ixn.route_text(QUERY)
+    ixn._g9_context = late_delivery(learned)
+    out["LATE"] = ixn.route_text(QUERY)
+    try:  # REPORTED only: never part of PD-P2's frozen MET rule (amendment D2-PD-P2 P2.1)
+        shuffled, receipt = time_shuffle(
+            learned, [r["delay"] for r in actor.port.rows], tau=ixn.tau
+        )
+        ixn._g9_context = shuffled
+        out["_tshuf"] = {"answer": ixn.route_text(QUERY), **receipt}
+    except Exception as exc:  # reported only: a TSHUF failure never touches the seed's MET record
+        out["_tshuf"] = {"answer": None, "refused": f"{type(exc).__name__}: {exc}"}
+    brain._g9_publish_context(actor)
+    if ixn.route_text(QUERY) != out["INTACT"]:
+        raise D2Refused("republishing the learned context did not restore the INTACT answer")
+    return out
+
+
+def posed_reattempt(brain, actor, seed, neutered):
+    """The posed re-attempt on P's future split, learning OFF, return intact or neutered -> accuracy."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, read_split
+
+    pid = actor.factory["problem_id"]
+
+    def route(turns):
+        return brain.read_part_d_episode(
+            pid,
+            turns,
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * len(actor.port.rows),
+            return_neutered=neutered,
+        )
+
+    reads = read_split(PROBLEMS[pid], seed, "future", route)
+    return sum(a == b for a, b in reads) / len(reads) if reads else None
+
+
+def planted_seed(seed):
+    """One PD-P2 planted seed on a private throwaway Brain -> its record. A seed the construction cannot
+    plant is recorded NOT MET with its reason, never dropped and never fatal to the block."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    rec = {"seed": seed, "met": False, "reason": None}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            try:
+                baseline, target, episode, units, routing = _planted(brain, seed)
+                actor = _bind_planted(brain, units, routing, seed)
+            except D2Refused as exc:
+                rec["reason"] = str(exc)
+                return rec
+            rec.update(baseline=baseline, target=target)
+            before = brain.brain._ixn.route_text(QUERY)
+            # teach this seed's first epoch, episode by episode, until a genuine wrong-answer scalar moves a
+            # return weight (the test's rule: no reward is assigned); bounded by the epoch
+            taught = 0
+            for ep in [episode, *next(iter(PROBLEMS["ii.xor"].teach_epochs(seed, 1)))[1:]]:
+                brain.learn_part_d_episode(
+                    actor.factory["problem_id"],
+                    ep,
+                    neuron_mask=[True] * len(actor.reader.learner.neurons),
+                    return_mask=[True] * len(actor.port.rows),
+                    return_neutered=False,
+                )
+                taught += 1
+                _no_fault(brain, seed, "teach")
+                if max(actor.port.weights) > 0.0:
+                    break
+            moved = max(actor.port.weights) > 0.0
+            answers = arm_answers(brain, actor) if moved else None
+            reattempt = (
+                {
+                    "INTACT": posed_reattempt(brain, actor, seed, False),
+                    "NEUTER": posed_reattempt(brain, actor, seed, True),
+                }
+                if moved
+                else None
+            )
+            _no_fault(brain, seed, "read")
+            rec.update(
+                before_teach=before,
+                return_learned=moved,
+                episodes_taught=taught,
+                max_return_weight=max(actor.port.weights),
+                n_arrivals=answers.pop("_n_arrivals") if answers else 0,
+                tshuf_reported=answers.pop("_tshuf") if answers else None,
+                answers=answers,
+                posed_reattempt_reported=reattempt,
+            )
+            rec["met"], rec["reason"] = met_rule(rec)
+        except (
+            Exception
+        ) as exc:  # review fold (code H1): a seed never kills the block or its records
+            rec["met"], rec["reason"] = False, f"{type(exc).__name__}: {exc}"
+            rec["error"] = True
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    return rec
+
+
+# G3 ruling 2026-12-15 00:24Z (both lenses; option (b) with c1d): counted D2 reads PD-R4 on c1d inside G3's
+# SEED_BLOCK. PROPOSED sub-block, pending the coordinator's board claim and G3's dated naming line; 11430-11455
+# are released as never run (design sec 5c). Nothing runs here until the counted D2 amendment is frozen.
+D2_PROBLEM = "c1d"
+D2_DEV, D2_CONF, D2_RESERVE = (
+    tuple(range(9520, 9528)),
+    tuple(range(9528, 9536)),
+    tuple(range(9536, 9544)),
+)
+GROW_DEV_SEEDS = (
+    9900,
+)  # exposed, G3 namespace: G3's fixture brain seed (tests/test_one_grower_t6b.py)
+
+
+def counted_d2_blockers(problem_id, seeds):
+    """-> the reasons G3's taught path cannot grow `problem_id` on `seeds` today (empty = none). Design
+    sec 5 item 5: the canonical adapter accepts only CANONICAL_PROBLEMS and, by default, seeds inside
+    SEED_BLOCK (the join contrast's block is accepted only from that contrast's own caller), so counted D2 (i.S0C1 on 11430-11455) needs G3's amendment first."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    why = []
+    if problem_id not in gl.CANONICAL_PROBLEMS:
+        why.append(f"{problem_id!r} is not in G3's CANONICAL_PROBLEMS {gl.CANONICAL_PROBLEMS}")
+    lo, hi = gl.SEED_BLOCK
+    off = [s for s in seeds if not lo <= s < hi]
+    if off:
+        why.append(f"seeds {off[0]}..{off[-1]} lie outside G3's SEED_BLOCK [{lo}, {hi})")
+    return why
+
+
+def shuffle_schedule_labels(schedule, seed):
+    """The shuffled-label control's teaching (release check (c)): every labelled turn's label permuted
+    across the WHOLE schedule by a seeded draw; texts, roles and order unchanged."""
+    import random
+
+    labels = [t[2] for epoch in schedule for ep in epoch for t in ep if t[2] is not None]
+    random.Random(seed ^ 0x5EED).shuffle(labels)
+    it = iter(labels)
+    return tuple(
+        tuple(
+            tuple(t if t[2] is None else type(t)(t[0], t[1], next(it)) for t in ep) for ep in epoch
+        )
+        for epoch in schedule
+    )
+
+
+def _pose_part(brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False):
+    """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
+    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
+    `shuffle_labels`: teach the shuffled-label control's schedule (release check (c))."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import taught_problems as tp
+
+    labels = list(brain.brain._ixn.responses)
+    problem = tp.PROBLEMS[problem_id]
+    factory = {
+        "problem_id": problem_id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [],
+        "out_eligible": [],
+    }
+    ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
+    projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
+    schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
+    if shuffle_labels:
+        schedule = shuffle_schedule_labels(schedule, seed)
+    brain.grower.pose_taught(
+        brain,
+        problem,
+        factory=factory,
+        teach_schedule=schedule,
+        projections=projections,
+        unit_arm="BATCH9",
+        k=8,
+        diagnosis=False,
+        epochs=epochs,
+        admission=gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=_fixture_density(),
+            seed=seed,
+        ),
+    )
+    return brain.grower.run(problem_id)
+
+
+def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
+    """Design sec 5 item 5, DEV ONLY: grow a labelled population for `problem_id` through G3's own taught
+    path (Grower.pose_taught -> GrowthLoop -> CanonicalGrowthAdapter) on a private throwaway Brain, then
+    read the strict target set and the return arms on it. -> a record with wall times. Reported only:
+    no D2 claim; refuses when counted_d2_blockers names a reason."""
+    import gc
+    import time
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    why = counted_d2_blockers(problem_id, (seed,))
+    if why:
+        raise D2Refused("; ".join(why))
+    rec = {"seed": seed, "problem_id": problem_id, "kind": "grow-dev"}
+    t0 = time.monotonic()
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            state = _pose_part(brain, problem_id, seed, units=units, epochs=epochs)
+            rec["grow_s"] = round(time.monotonic() - t0, 1)
+            g = brain.grower
+            actor = brain._g9_actors[problem_id]
+            births = [r for r in g.ledger.units() if r["problem_id"] == problem_id]
+            rec.update(state=state.state, units=len(actor.units), births=len(births))
+            try:
+                rec["targets"] = len(
+                    strict_targets(
+                        births,
+                        problem_id,
+                        actor.port.factory["targets"],
+                        lambda p: p == problem_id,
+                    )
+                )
+            except D2Refused as exc:
+                rec["targets_refused"] = str(exc)
+            t1 = time.monotonic()
+            answers = arm_answers(brain, actor)
+            rec["n_arrivals"] = answers.pop("_n_arrivals")
+            rec["tshuf"] = answers.pop("_tshuf")
+            rec["answers"] = answers
+            rec["posed_reattempt"] = {
+                "INTACT": posed_reattempt(brain, actor, seed, False),
+                "NEUTER": posed_reattempt(brain, actor, seed, True),
+            }
+            rec["read_s"] = round(time.monotonic() - t1, 1)
+        except D2Refused as exc:
+            rec["refused"] = str(exc)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    rec["wall_s"] = round(time.monotonic() - t0, 1)
+    return rec
+
+
+# ---- composite D2 driver (design sec 7 r0 -> 7a r1, both readers; DEV ONLY until the counted amendment) ----
+# Q = c1d over the parts ii.xor and ii.twin, both GROWN by G3's taught path; Q's units are BORN through the
+# admission door; the cross-actor return = the parts' answers delivered to Q at the pinned offsets. The
+# posed re-attempt is the only channel (a composite is never published to chat). Every value below is a
+# DEV value: the counted D2 amendment freezes w0, m_out, the parts' epochs and the teach count before 9520.
+Q_PARTS = ("ii.xor", "ii.twin")
+Q_ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF")
+Q_W0 = (
+    0.3  # reader B's probe: Q learns only from a nonzero start (|dw| 0.053 at 0.3 over 40 teaches)
+)
+Q_M_OUT = 0.05  # the tests' fixture value
+Q_TEACHES = 40
+Q_UNITS = 1
+GATE_FLOOR = 1e-6  # the gate's weight-move floor (7a)
+
+
+def _label_free(ep):
+    from snn_data_lake.readout.taught_problems import Turn
+
+    return tuple(Turn(t.text, t.role, None) for t in ep)
+
+
+def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
+    """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
+    (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
+    attached to every unit at weight `w0` -> the actor."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    problem = PROBLEMS[D2_PROBLEM]
+    labels = list(brain.brain._ixn.responses)
+    ledger = brain.grower.ledger
+    ledger.open_problem(problem.id, problem.n_teach_codes(0))
+    first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
+    units = tuple(
+        GrownUnit(first + i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
+    )
+    admission = gl.make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=_fixture_density(),
+        seed=seed,
+    )
+    rows, ticket = admission(
+        units,
+        problem.id,
+        0,
+        resolve_problem=lambda p: p == problem.id,
+        known_unit=ledger.known_unit,
+    )
+    ledger.record_units(units, rows, problem.id, 0)
+    ledger.record_spend(
+        problem.id, n_units, 3
+    )  # evals=3: the fixture value of tests/test_g9_posed_actor
+    ticket.consume(rows)
+    ids = {u.unit_id for u in units}
+    births = [r for r in ledger.units() if r["unit_id"] in ids]
+    keyed = pp.composite_sources(list(Q_PARTS), labels)
+    factory = {
+        "problem_id": problem.id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": pp.unit_rows(units),
+        "birth_rows": births,
+        "w_feed": [[0.0] * n_units for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys((*labels, *keyed), 1),
+        "attachments": [
+            {
+                "source": s,
+                "target": u.unit_id,
+                "sign": 1,
+                "weight": float(w0),
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for s in keyed
+            for u in units
+        ],
+        "out_eligible": [[True] * len(labels) for _ in units],
+        "composite": {"parts": list(Q_PARTS), "offsets": list(pp.COMPOSITE_OFFSETS)},
+        "answer": pp.COMPOSITE_ANSWER,
+        "m_out": float(m_out),
+        "out_rule": "1a",
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, "bind Q")
+    return brain._g9_actors[problem.id]
+
+
+def _keyed(actor):
+    """-> [(row index, source, target)] of Q's keyed (cross-actor) return rows."""
+    from snn_data_lake.readout.posed_problem import SOURCE_SEP
+
+    return [
+        (k, r["source"], r["target"])
+        for k, r in enumerate(actor.port.rows)
+        if SOURCE_SEP in r["source"]
+    ]
+
+
+def teach_q(brain, seed, n=Q_TEACHES):
+    """Teach Q `n` episodes of c1d's first teach epoch, each with the parts' label-free teach episodes
+    paired by index (the door fills `delivered` from the parts' cold held reads)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (qe,) = PROBLEMS[D2_PROBLEM].teach_epochs(seed, 1)
+    parts = [next(iter(PROBLEMS[p].teach_epochs(seed, 1))) for p in Q_PARTS]
+    for i in range(n):
+        q = brain._g9_actors[D2_PROBLEM]
+        brain.learn_part_d_episode(
+            D2_PROBLEM,
+            qe[i % len(qe)],
+            neuron_mask=[True] * len(q.reader.learner.neurons),
+            return_mask=[True] * len(q.port.rows),
+            return_neutered=False,
+            part_turns=[_label_free(ep[i % len(ep)]) for ep in parts],
+        )
+        _no_fault(brain, seed, "teach Q")
+    return brain._g9_actors[D2_PROBLEM]
+
+
+def _part_answers(brain, seed, n_q):
+    """-> for each of Q's `n_q` future episodes, the parts' cold held answers on their own future episode
+    of the same index (the pinned pairing), and the episode count of each part's future split."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    futures = [list(PROBLEMS[p].episodes(seed, "future")) for p in Q_PARTS]
+    return [
+        [
+            brain._g9_actors[p].read_held([tuple(t) for t in _label_free(f[j % len(f)])])
+            for p, f in zip(Q_PARTS, futures, strict=True)
+        ]
+        for j in range(n_q)
+    ]
+
+
+def q_reattempt(brain, actor, seed, answers, *, weights=None):
+    """Q's posed re-attempt on c1d's future split, learning OFF, by cold held reads (no event, rolled
+    back): episode j is read with the parts' answers `answers[j]` delivered. `weights` (NEUTER, RESET)
+    overrides Q's keyed return weights on a rolled-back copy for the read. -> (accuracy, answers)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
+
+    snap = actor.snapshot()
+    try:
+        if weights is not None:
+            for k, _s, _t in _keyed(actor):
+                actor.port.weights[k] = float(weights)
+        got = []
+        for j, episode in enumerate(PROBLEMS[D2_PROBLEM].episodes(seed, "future")):
+            seen = []
+            for turn in episode:
+                seen.append(Turn(turn.text, turn.role, None))
+                if turn.role == "probe":
+                    got.append(
+                        (actor.read_held([tuple(t) for t in seen], parts=answers[j]), turn.label)
+                    )
+    finally:
+        actor.rollback(snap)
+    return (sum(a == b for a, b in got) / len(got) if got else None), [a for a, _ in got]
+
+
+def shuffled_delivery(answers):
+    """TSHUF on a composite, "answer-shuffled delivery" (7a): the parts' answers circularly shifted by
+    floor(n/2) across Q's events. It permutes WHICH answer is delivered at the fixed pinned offsets; a
+    composite refuses other offsets, so D.6's time-shuffle has no timing form here."""
+    n = len(answers)
+    return [answers[(j + n // 2) % n] for j in range(n)]
+
+
+def delivery_effect(actor, intact, shuffled, tau):
+    """Effect materiality of a shuffled delivery, the r4 rule as `_max_drive_change` builds it (code-lens
+    fold): per event and ACTIVE unit, max over t in 1..window of |sum_parts (w[part:a] - w[part:a']) *
+    psp(t - offset_part, tau)|, each unit against its OWN bar max(TSHUF_M * theta_u, EFFECT_FLOOR);
+    material iff some unit reaches its bar. Reads the keyed weights as they stand (call it before the
+    arms). The share of events whose delivered pair changes is reported."""
+    from snn_data_lake.growth.grown_code import _psp
+    from snn_data_lake.readout.posed_problem import COMPOSITE_OFFSETS, SOURCE_SEP
+
+    w = {(s, t): actor.port.weights[k] for k, s, t in _keyed(actor)}
+    worst, units_material = 0.0, 0
+    for u in actor.units:
+        if not getattr(u, "active", True):
+            continue
+        best = 0.0
+        for a, b in zip(intact, shuffled, strict=True):
+            dw = [
+                w[(f"{p}{SOURCE_SEP}{x}", u.unit_id)] - w[(f"{p}{SOURCE_SEP}{y}", u.unit_id)]
+                for p, x, y in zip(Q_PARTS, a, b, strict=True)
+            ]
+            for t in range(1, int(u.window) + 1):
+                d = sum(x * _psp(t - o, tau) for x, o in zip(dw, COMPOSITE_OFFSETS, strict=True))
+                best = max(best, abs(d))
+        worst = max(worst, best)
+        units_material += best >= max(TSHUF_M * float(u.threshold), EFFECT_FLOOR)
+    share = (
+        sum(a != b for a, b in zip(intact, shuffled, strict=True)) / len(intact) if intact else 0.0
+    )
+    return {
+        "max_drive_change": worst,
+        "units_material": units_material,
+        "material": units_material > 0,
+        "slot_share": share,
+    }
+
+
+RELEASE_N = 16  # held events per part (T131 posed-reader ruling r1, 2026-12-15)
+RELEASE_ABOVE = 0.25  # accuracy >= chance + 0.25 (12/16 at chance 0.5, exact binomial p 0.038)
+RELEASE_SHUF = 0.125  # the shuffled-label twin's accuracy <= chance + 0.125
+RELEASE_MARGIN = 0.05  # median top-two drive margin over the held events
+
+
+def part_release(answers, labels, margins, shuffled_acc):
+    """The stricter release check (T131 posed-reader ruling r1, both lenses, 2026-12-15), one part over its
+    held events: -> {clause: bool, ..., "passed": bool, "accuracy", "chance", "median_margin"}. Fails
+    closed: a missing measure (None) fails its clause."""
+    import statistics
+
+    n = len(labels)
+    chance = 1.0 / len(set(labels)) if labels else 1.0
+    acc = sum(a == y for a, y in zip(answers, labels, strict=True)) / n if n else 0.0
+    med = statistics.median(margins) if margins else None
+    out = {
+        "n_events": n >= RELEASE_N,
+        "distinct": len(set(answers)) >= 2,
+        "accuracy": acc >= chance + RELEASE_ABOVE,
+        "shuffled_control": shuffled_acc is not None and shuffled_acc <= chance + RELEASE_SHUF,
+        "margin": med is not None and med >= RELEASE_MARGIN,
+    }
+    return {
+        **out,
+        "passed": all(out.values()),
+        "acc": acc,
+        "chance": chance,
+        "shuffled_acc": shuffled_acc,
+        "median_margin": med,
+    }
+
+
+def _part_held(brain, seed, problem_id):
+    """One part's cold held reads over its own future split's probes (label-free prefixes) -> (answers,
+    labels, top-two drive margins). Drives come from the learner's capture seam, set per read (the
+    reader's rollback clears it)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
+
+    part = brain._g9_actors[problem_id]
+    answers, labels, margins = [], [], []
+    for ep in PROBLEMS[problem_id].episodes(seed, "future"):
+        seen = []
+        for t in ep:
+            seen.append(Turn(t.text, t.role, None))
+            if t.role != "probe":
+                continue
+            cap = []
+            part.reader.learner.__dict__["_g9_capture"] = cap
+            try:
+                answers.append(part.read_held([tuple(x) for x in seen]))
+            finally:
+                part.reader.learner.__dict__.pop("_g9_capture", None)
+            labels.append(t.label)
+            if not cap:  # review fold: a read without drives fails closed, never a shorter median
+                raise D2Refused(f"seed {seed}: {problem_id} held read left no drive capture")
+            drives = cap[-1]
+            best = max(range(len(drives)), key=lambda k: drives[k])
+            if part.reader.learner.responses[best] != answers[-1]:
+                raise D2Refused(f"seed {seed}: {problem_id} captured drives do not give the answer")
+            top = sorted(drives)
+            margins.append(top[-1] - top[-2])
+    return answers, labels, margins
+
+
+def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
+    """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
+    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels)."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            _pose_part(brain, problem_id, seed, units=units, epochs=epochs, shuffle_labels=True)
+            answers, labels, _m = _part_held(brain, seed, problem_id)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    if not labels:
+        return None, None
+    acc = sum(a == y for a, y in zip(answers, labels, strict=True)) / len(labels)
+    # REPORTED (review fold): a twin answering outside the task's labels scores 0 and passes (c) trivially
+    outside = sum(a not in set(labels) for a in answers) / len(labels)
+    return acc, outside
+
+
+def q_gate(rec):
+    """7a's dev gate (+ the plan lens's parts_informative clause, 7c, and T131's stricter per-part release
+    check `part_release`, r1 2026-12-15): -> (passed, [failed clause names]).
+    Each part gives at least two distinct answers over Q's read events and passes part_release on its own
+    held events, Q's keyed weights moved past GATE_FLOOR from
+    w0, some unit's out is above 0, TSHUF is material by the effect rule, and on the posed re-attempt the
+    INTACT answers differ from NEUTER's and from RESET's."""
+    ans = rec["answers"]
+    clauses = {
+        "parts_informative": all(n >= 2 for n in rec["part_answers_distinct"].values()),
+        "parts_release": set(rec.get("part_release", {})) == set(Q_PARTS)
+        and all(r["passed"] for r in rec["part_release"].values()),
+        "weights_moved": rec["max_dw"] > GATE_FLOOR,
+        "out_positive": rec["max_out"] > 0.0,
+        "tshuf_material": rec["tshuf_effect"]["material"],
+        "intact_ne_neuter": ans["INTACT"] != ans["NEUTER"],
+        "intact_ne_reset": ans["INTACT"] != ans["RESET"],
+    }
+    failed = [k for k, ok in clauses.items() if not ok]
+    return not failed, failed
+
+
+def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_units=Q_UNITS):
+    """DEV ONLY (7a r1): grow the parts through G3's taught path, bind Q with born units at w0, teach Q
+    through `part_turns`, then read the four arms on the posed re-attempt -> a record with the gate's
+    verdict and wall times. Refuses when G3's adapter refuses the seed. No D2 claim."""
+    import gc
+    import time
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
+    if why:
+        raise D2Refused("; ".join(why))
+    rec = {
+        "seed": seed,
+        "problem_id": D2_PROBLEM,
+        "kind": "composite-dev",
+        "w0": w0,
+        "teaches": teaches,
+        "q_units": n_units,
+        "part_epochs": epochs,
+    }
+    t0 = time.monotonic()
+    # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, run before this
+    # seed's own home opens (throwaway homes are never nested)
+    twins = {p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs) for p in Q_PARTS}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            rec["parts"] = {}
+            for p in Q_PARTS:
+                state = _pose_part(brain, p, seed, units=units, epochs=epochs)
+                a = brain._g9_actors[p]
+                rec["parts"][p] = {
+                    "state": state.state,
+                    "units": len(a.units),
+                    "solved": a.reader.solved is not None,
+                }
+            rec["part_release"] = {}
+            for p in Q_PARTS:
+                answers, labels, margins = _part_held(brain, seed, p)
+                rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
+                rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
+            rec["grow_s"] = round(time.monotonic() - t0, 1)
+            q = _bind_q(brain, seed, w0=w0, n_units=n_units)
+            w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            q = teach_q(brain, seed, teaches)
+            rec["teach_s"] = round(time.monotonic() - t0 - rec["grow_s"], 1)
+            rec["max_dw"] = max(
+                abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
+            )
+            rec["max_out"] = max(max(u.out) for u in q.units)
+            n_q = len(list(PROBLEMS[D2_PROBLEM].episodes(seed, "future")))
+            intact = _part_answers(brain, seed, n_q)
+            shuffled = shuffled_delivery(intact)
+            rec["part_answers_distinct"] = {
+                p: len({a[i] for a in intact}) for i, p in enumerate(Q_PARTS)
+            }
+            rec["tshuf_effect"] = delivery_effect(q, intact, shuffled, q.reader.learner.tau)
+            taught = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            acc, ans = {}, {}
+            arms = (
+                ("INTACT", intact, None),
+                ("NEUTER", intact, 0.0),
+                ("RESET", intact, w0),
+                ("TSHUF", shuffled, None),
+            )
+            rec["arm_weights"] = {arm: weights for arm, _a, weights in arms}
+            for arm, answers, weights in arms:
+                acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
+            _no_fault(brain, seed, "read Q")
+            rec["restored"] = [q.port.weights[k] for k, _s, _t in _keyed(q)] == taught
+            rec["q_birth_origins"] = sorted(
+                {r["origin"] for r in brain.grower.ledger.units() if r["problem_id"] == D2_PROBLEM}
+            )
+            rec["accuracy"], rec["answers"] = acc, ans
+            rec["gate"], rec["gate_failed"] = q_gate(rec)
+        except D2Refused as exc:
+            rec["refused"] = str(exc)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    rec["wall_s"] = round(time.monotonic() - t0, 1)
+    return rec
+
+
+# ---- posed-channel positive control (design 7e, settled in 7d; block 11526-11533, SEEDS.md line 158) ----
+# A CONSTRUCTED population end to end: plain constructed parts (bound only so the composite has parts; their own
+# answers are never read) and a constructed Q with one unit per label, out one-hot on that label, every keyed
+# source part:label attached to its label's unit. The parts' answers are PLANTED: each Q read event is delivered
+# its own probe label from both parts (the oracle). It shows only that this instrument sees a cross-actor return
+# on Q's posed re-attempt (P2.4's reach for PD-P2); it credits nothing to D.6, PD-R4 or connection 6. No teaching.
+PC_SEEDS = tuple(range(11526, 11534))
+PC_OUT = 4.0  # planted out of each label unit on its own label: the canonical out band (out_w_max 4.0); 1.0 failed fixture 261102 (reader margin)
+PC_W = 1.0  # planted keyed weight (two packets at offset 2 cross the 0.5 threshold)
+PC_ARMS = ("INTACT", "NEUTER", "TSHUF")
+# D2-PC's pin (b41d7088): the block runs only from a file that hashes to this; any later head refuses it
+D2_PC_PIN = "89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f"
+
+
+def _bind_stub_part(brain, problem_id, seed, unit_id):
+    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind; nothing reads its answer."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    labels = list(brain.brain._ixn.responses)
+    unit = GrownUnit(unit_id, (0.0,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+    factory = {
+        "problem_id": problem_id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": unit_rows((unit,)),
+        "birth_rows": [],
+        "w_feed": [[0.0] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [
+            {
+                "source": lab,
+                "target": unit_id,
+                "sign": 1,
+                "weight": 0.0,
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for lab in labels
+        ],
+        "out_eligible": [[True] * len(labels)],
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, f"bind stub part {problem_id}")
+
+
+def _bind_planted_q(brain, seed, *, out=PC_OUT, w=PC_W):
+    """Q (c1d) with one constructed unit per label: out one-hot `out` on its label, keyed source part:label
+    attached to it at `w` -> the actor."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+
+    labels = list(brain.brain._ixn.responses)
+    first = 1000
+    units = tuple(
+        GrownUnit(
+            first + i,
+            (0.0,) * 52,
+            0.5,
+            12,
+            1,
+            tuple(out if k == i else 0.0 for k in range(len(labels))),
+        )
+        for i in range(len(labels))
+    )
+    factory = {
+        "problem_id": D2_PROBLEM,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": pp.unit_rows(units),
+        "birth_rows": [],
+        "w_feed": [[0.0] * len(units) for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys((*labels, *pp.composite_sources(list(Q_PARTS), labels)), 1),
+        "attachments": [
+            {
+                "source": f"{p}{pp.SOURCE_SEP}{lab}",
+                "target": first + i,
+                "sign": 1,
+                "weight": float(w),
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for p in Q_PARTS
+            for i, lab in enumerate(labels)
+        ],
+        "out_eligible": [[True] * len(labels) for _ in units],
+        "composite": {"parts": list(Q_PARTS), "offsets": list(pp.COMPOSITE_OFFSETS)},
+        "answer": pp.COMPOSITE_ANSWER,
+        "m_out": Q_M_OUT,
+        "out_rule": "1a",
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, "bind planted Q")
+    return brain._g9_actors[D2_PROBLEM]
+
+
+def pc_met_rule(rec):
+    """The posed-channel control's MET rule (pre-data, design 7e, amendment D2-PC; frozen by its amendment before any block
+    seed): -> (met, [failed clause names]). INTACT answers the delivered label on every event, TSHUF answers
+    the SHIFTED delivered label on every event (the answer follows the delivery), TSHUF differs from INTACT,
+    and NEUTER differs from INTACT (without the return the answers are the reader's own)."""
+    ans, delivered = rec["answers"], rec["delivered"]
+    shifted = [a[0] for a in shuffled_delivery([[x] for x in delivered])]
+    clauses = {
+        "intact_follows_delivery": ans["INTACT"] == delivered,
+        "tshuf_follows_delivery": ans["TSHUF"] == shifted,
+        "tshuf_ne_intact": ans["TSHUF"] != ans["INTACT"],
+        "neuter_ne_intact": ans["NEUTER"] != ans["INTACT"],
+    }
+    failed = [k for k, ok in clauses.items() if not ok]
+    return not failed, failed
+
+
+def posed_control_seed(seed):
+    """One posed-channel control seed on a private throwaway Brain -> its record. A seed that cannot be
+    built is recorded NOT MET with its reason, never dropped."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    rec = {
+        "seed": seed,
+        "kind": "posed-channel-control",
+        "met": False,
+        "failed": None,
+        "out": PC_OUT,
+        "w": PC_W,
+    }
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            for i, p in enumerate(Q_PARTS):
+                _bind_stub_part(brain, p, seed, 900 + i)
+            q = _bind_planted_q(brain, seed)
+            labels = [
+                t.label
+                for ep in PROBLEMS[D2_PROBLEM].episodes(seed, "future")
+                for t in ep
+                if t.role == "probe"
+            ]
+            oracle = [[y] * len(Q_PARTS) for y in labels]
+            rec["delivered"] = labels
+            acc, ans = {}, {}
+            for arm, answers, weights in (
+                ("INTACT", oracle, None),
+                ("NEUTER", oracle, 0.0),
+                ("TSHUF", shuffled_delivery(oracle), None),
+            ):
+                acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
+            _no_fault(brain, seed, "read")
+            rec["accuracy"], rec["answers"] = acc, ans
+            rec["neuter_flipped_events"] = sum(
+                a != b for a, b in zip(ans["NEUTER"], ans["INTACT"], strict=True)
+            )
+            shifted = [a[0] for a in shuffled_delivery(oracle)]
+            rec["shift_share"] = sum(a != b for a, b in zip(shifted, labels, strict=True)) / len(
+                labels
+            )
+            rec["met"], rec["failed"] = pc_met_rule(rec)
+        except Exception as exc:  # a seed never kills the block or its records
+            rec["met"], rec["failed"] = False, [f"{type(exc).__name__}: {exc}"]
+            rec["error"] = True
+        finally:
+            try:
+                brain.close()
+            except (
+                Exception
+            ) as exc:  # code-lens fold: a close fault never replaces the built record
+                rec["close_error"] = f"{type(exc).__name__}: {exc}"
+            del brain
+            gc.collect()
+    return rec
+
+
+def met_rule(rec):
+    """PD-P2's frozen MET rule for one seed (D2-PD-P2 amendment 2026-12-14): -> (met, reason or None).
+    baseline = the chat answer to QUERY before bind; target = the first response label that differs from
+    it. MET iff the return learned, the answer before teaching is the baseline, INTACT gives the target and
+    NEUTER, ZERO and LATE all give the baseline."""
+    if not rec.get("return_learned"):
+        return False, "return did not learn"
+    if rec["before_teach"] != rec["baseline"]:
+        return False, "the answer before teaching was not the baseline"
+    a = rec["answers"]
+    if a["INTACT"] != rec["target"]:
+        return False, "INTACT did not give the planted target"
+    off = [arm for arm in ("NEUTER", "ZERO", "LATE") if a[arm] != rec["baseline"]]
+    if off:
+        return False, f"{', '.join(off)} did not give the baseline"
+    return True, None
+
+
+def read_pd_p2(records):
+    """PD-P2 MET iff every seed is MET (a positive control has no majority rule); a seed whose return did
+    not learn is NOT MET with its reason, never dropped."""
+    if not records:
+        raise D2Refused("no PD-P2 record to read")
+    rows = {r["seed"]: r["met"] for r in records}
+    return {
+        "PD-P2": all(rows.values()),
+        "per_seed": rows,
+        "reasons": {r["seed"]: r.get("reason") for r in records if not r["met"]},
+        "instrument_limit": INSTRUMENT_LIMIT,
+        "note": "the chat channel only; the posed re-attempt is reported, it has no positive control yet",
+    }
+
+
+def read_pc(records):
+    """The posed-channel control MET iff every seed is MET (a positive control has no majority rule)."""
+    if not records:
+        raise D2Refused("no posed-channel control record to read")
+    rows = {r["seed"]: r["met"] for r in records}
+    return {
+        "POSED-CONTROL": all(rows.values()),
+        "per_seed": rows,
+        "failed": {r["seed"]: r.get("failed") for r in records if not r["met"]},
+        "instrument_limit": INSTRUMENT_LIMIT,
+        "note": "a constructed population with planted part answers; it credits nothing to D.6, PD-R4 "
+        "or connection 6 (design 7d)",
+    }
+
+
+def admit(seeds, lead_go=False, block=PD_P2_SEEDS, kind="planted"):
+    """`block`/`kind`: the registered block this mode may spend (PD-P2 or the posed-channel control)."""
+    seeds = tuple(seeds)
+    if not seeds:
+        raise D2Refused("an empty seed range runs nothing")
+    if set(seeds) <= set(FIXTURE_SEEDS):
+        return "fixture"
+    name = {"planted": "PD-P2 planted"}.get(kind, kind)
+    if seeds != block:
+        raise D2Refused(
+            f"only fixture seeds or the WHOLE {name} block {block[0]}-{block[-1]} run here"
+        )
+    if not lead_go:
+        raise D2Refused(f"the {name} block needs the lead's written go")
+    return kind
+
+
+def self_check():
+    """Constructed reds, no Brain: the shuffle moves every arrival past its window and keeps the rest; an
+    empty context refuses; the zero return keeps times; a strict target with no labelled unit refuses."""
+    ctx = {
+        "units": [{"unit_id": 0, "window": 3}, {"unit_id": 1, "window": 5}],
+        "afferents": [[0, [[-1.0, 0.5]]], [1, [[-2.0, 0.25], [0.0, 0.1]]]],
+    }
+    sh = late_delivery(ctx)
+    assert sh["afferents"] == [[0, [[4.0, 0.5]]], [1, [[6.0, 0.25], [8.0, 0.1]]]]
+    try:
+        zero_return({"units": ctx["units"], "afferents": [[0, []]]})
+        raise AssertionError("an empty context must refuse ZERO too")
+    except D2Refused:
+        pass
+    assert ctx["afferents"][0][1][0][0] == -1.0  # the input is not mutated
+    assert zero_return(ctx)["afferents"] == [[0, [[-1.0, 0.0]]], [1, [[-2.0, 0.0], [0.0, 0.0]]]]
+    try:
+        late_delivery({"units": ctx["units"], "afferents": [[0, []], [1, []]]})
+        raise AssertionError("an empty context must refuse")
+    except D2Refused:
+        pass
+    try:
+        strict_targets([], "ii.xor", [0], lambda p: True)
+        raise AssertionError("no labelled unit must refuse")
+    except D2Refused:
+        pass
+    assert read_pd_p2([{"seed": 1, "met": True}, {"seed": 2, "met": False}])["PD-P2"] is False
+    good = {
+        "return_learned": True,
+        "baseline": "b",
+        "target": "t",
+        "before_teach": "b",
+        "answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "b"},
+    }
+    assert met_rule(good) == (True, None)
+    try:
+        admit(PD_P2_SEEDS)
+        raise AssertionError("the planted block needs the lead's go")
+    except D2Refused:
+        pass
+    print(
+        "g5_part_d2 self-check OK: LATE delivers every arrival after its window and refuses an empty context; "
+        "ZERO keeps times; a strict target with no labelled unit refuses; PD-P2 has no majority rule; the "
+        "planted block needs the lead's go"
+    )
+    return 0
+
+
+def _arg(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def _snap_digest(snap):
+    import hashlib
+
+    return hashlib.sha256(json.dumps(sorted(snap.items()), default=list).encode()).hexdigest()
+
+
+def _git_state():
+    """-> (HEAD sha, clean) of the tree this module runs from; (None, False) when git cannot say."""
+    import os
+    import subprocess
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # src/
+    try:
+        head = subprocess.run(
+            ["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "-C", root, "status", "--porcelain", "--", "."],  # untracked files count
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None, False
+    return head, not dirty
+
+
+def _reserve(path):
+    """Review fold (code H2): the out file and its per-seed log are created BEFORE any seed runs; an
+    existing file or an unwritable directory refuses while nothing is spent."""
+    try:
+        return open(path, "x", encoding="utf-8")
+    except OSError as exc:
+        raise D2Refused(f"cannot reserve {path}: {exc}") from exc
+
+
+def main(argv=None):
+    import datetime
+    import hashlib
+    import os
+
+    argv = sys.argv[1:] if argv is None else argv
+    modes = {  # flag -> (registered block, kind, one seed, the block's read)
+        "--planted": (PD_P2_SEEDS, "planted", planted_seed, read_pd_p2),
+        "--posed-control": (PC_SEEDS, "posed-control", posed_control_seed, read_pc),
+    }
+    flags = [a for a in argv[:1] if a in modes]  # the mode is the FIRST argument, never a value
+    if any(m in argv[1:] for m in modes):
+        print("REFUSED: one mode per run, given first")
+        return 2
+    if not flags:
+        return self_check()
+    block, block_kind, run_seed, read = modes[flags[0]]
+    i = argv.index(flags[0])
+    seeds = tuple(range(int(argv[i + 1]), int(argv[i + 2]) + 1))
+    out = _arg(argv, "--out")
+    go_ref, board_ref = _arg(argv, "--go-ref"), _arg(argv, "--board-ref")
+    head, clean = _git_state()
+    try:
+        kind = admit(seeds, "--lead-go" in argv, block, block_kind)
+        if out is None:
+            raise D2Refused("--out F is required: every run persists its records before the read")
+        if kind == "posed-control":
+            with open(__file__, "rb") as f:
+                here = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+            if here != D2_PC_PIN:
+                raise D2Refused(
+                    f"the posed-control block runs only from b41d7088 (file sha {D2_PC_PIN[:8]}); "
+                    f"this file hashes to {here[:8]}"
+                )
+        if kind != "fixture":
+            if not (go_ref and board_ref):
+                raise D2Refused(f"the {kind} block needs --go-ref and --board-ref in its record")
+            if head is None or not clean:
+                raise D2Refused(f"the {kind} block runs only from a clean git tree at a known HEAD")
+        log_f = _reserve(out + ".seeds.jsonl")
+        try:
+            out_f = _reserve(out)
+        except D2Refused:
+            log_f.close()
+            os.remove(out + ".seeds.jsonl")
+            raise
+    except D2Refused as exc:
+        print(f"REFUSED: {exc}")
+        return 2
+    from snn_data_lake.substrate import home
+
+    live = home._default_live_home()
+    before = home.lake_snapshot(live)
+    with open(__file__, "rb") as f:
+        code = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+    started = datetime.datetime.now(datetime.UTC).isoformat()
+    header = {
+        "header": True,
+        "mode": block_kind,
+        "argv": list(argv),
+        "code_sha256": code,
+        "git_head": head,
+        "git_clean": clean,
+        "go_ref": go_ref,
+        "board_ref": board_ref,
+        "module_path": os.path.abspath(__file__),
+        "started_utc": started,
+    }
+    records = []
+    with log_f:
+        log_f.write(json.dumps(header, sort_keys=True) + "\n")
+        for s in seeds:
+            try:
+                rec = run_seed(s)
+            except Exception as exc:  # make_brain itself failed: still a record, never a lost block
+                rec = {
+                    "seed": s,
+                    "met": False,
+                    "reason": f"{type(exc).__name__}: {exc}",
+                    "error": True,
+                }
+            records.append(rec)
+            log_f.write(json.dumps(rec, sort_keys=True) + "\n")
+            log_f.flush()
+            os.fsync(log_f.fileno())
+    ok, changed = home.live_lake_untouched(live, before)
+    payload = {
+        "kind": kind,
+        "mode": block_kind,
+        "seeds": list(seeds),
+        "argv": list(argv),
+        "records": records,
+        "code_sha256": code,
+        "git_head": head,
+        "git_clean": clean,
+        "go_ref": go_ref,
+        "board_ref": board_ref,
+        "started_utc": started,
+        "finished_utc": datetime.datetime.now(datetime.UTC).isoformat(),
+        "module_path": os.path.abspath(__file__),
+        "live_home": os.path.abspath(live),
+        "live_lake_before_sha256": _snap_digest(before),
+        # a separate snapshot taken right after the check (the check snapshots internally)
+        "live_lake_after_sha256": _snap_digest(home.lake_snapshot(live)),
+        "live_lake_untouched": ok,
+        "live_lake_changed": changed[:20],
+    }
+    blob = json.dumps(payload, indent=1, sort_keys=True)
+    with out_f:
+        out_f.write(blob)
+    with open(out, encoding="utf-8") as f:
+        back = json.loads(f.read())
+    if back != json.loads(blob):
+        raise D2Refused("the persisted records do not re-read as written")
+    print(f"records {out} sha256 {hashlib.sha256(blob.encode()).hexdigest()}")
+    if not ok:  # review fold (code M1): records are kept, the READ is refused
+        print(f"REFUSED READ: the live home changed during the run: {changed[:3]}")
+        return 3
+    print(json.dumps(read(back["records"]), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,620 @@
+"""G5 Part D D2 step 1 (g5-d2-DESIGN-DRAFT-1214.md): return-path arms and PD-P2 planted reds."""
+
+import pytest
+
+from snn_data_lake.instruments import g5_part_d2 as d2
+
+
+def test_self_check_passes():
+    assert d2.self_check() == 0
+
+
+def test_late_lands_every_arrival_where_the_psp_is_zero_inside_the_window():
+    from snn_data_lake.growth.grown_code import _psp
+
+    ctx = {
+        "units": [{"unit_id": 7, "window": 4}],
+        "afferents": [[7, [[-3.0, 0.4], [-1.0, 0.2]]]],
+    }
+    sh = d2.late_delivery(ctx)
+    for t_arr, _w in sh["afferents"][0][1]:
+        assert all(_psp(t - t_arr, 8.0) == 0.0 for t in range(1, 5))
+    assert [w for _, w in sh["afferents"][0][1]] == [0.4, 0.2]  # weights and count unchanged
+
+
+def test_the_planted_block_and_unknown_seeds_are_refused():
+    with pytest.raises(d2.D2Refused, match="lead"):
+        d2.admit(d2.PD_P2_SEEDS)
+    with pytest.raises(d2.D2Refused, match="only fixture"):
+        d2.admit((11430,), lead_go=True)
+    with pytest.raises(d2.D2Refused, match="WHOLE"):  # a part of the planted block is refused
+        d2.admit(d2.PD_P2_SEEDS[:4], lead_go=True)
+    assert d2.admit(d2.PD_P2_SEEDS, lead_go=True) == "planted"
+    assert d2.admit(d2.FIXTURE_SEEDS) == "fixture"
+
+
+@pytest.mark.pool
+def test_pd_p2_chat_channel_is_inert_after_p11b():
+    """Dated 2026-12-15 (PR 89 33711a2d = main bd479a81 P11b): an input that names no problem is answered by
+    G0's learned route alone, so a planted return no longer reaches the chat answer. PD-P2's MET stands at
+    its own head 6b722b36 (seeds 11464-11471 spent); the chat channel is NOT APPLICABLE from here on."""
+    rec = d2.planted_seed(d2.FIXTURE_SEEDS[1])
+    assert rec["return_learned"] and rec["before_teach"] == rec["baseline"]
+    a = rec["answers"]
+    assert a["INTACT"] == a["NEUTER"] == a["ZERO"] == a["LATE"] == rec["baseline"]
+    assert not rec["met"] and d2.read_pd_p2([rec])["PD-P2"] is False
+
+
+def _births():
+    from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS
+
+    def row(uid, pid):
+        r = {f: None for f in LABEL_FIELDS}
+        r.update(unit_id=uid, problem_id=pid)
+        return r
+
+    return [row(0, "ii.xor"), row(1, "ii.xor"), row(2, "ii.twin")]
+
+
+def test_strict_targets_refuse_another_problems_unit_a_subset_and_a_non_integer(monkeypatch):
+    # review fold (code lens M): the set-equality guard is the only one against a target admitted
+    # for another problem, so it gets its own red; require_labeled_targets is stubbed to isolate it
+    from snn_data_lake.gates import unit_label_gate
+
+    monkeypatch.setattr(unit_label_gate, "require_labeled_targets", lambda *a, **k: None)
+    births = _births()
+    assert d2.strict_targets(births, "ii.xor", [0, 1, 1, 0], lambda p: True) == [0, 1, 1, 0]
+    for bad in ([0, 2], [0], [0, True], [0, 1.5]):
+        with pytest.raises(d2.D2Refused):
+            d2.strict_targets(births, "ii.xor", bad, lambda p: True)
+    with pytest.raises(d2.D2Refused, match="no unit is labelled"):
+        d2.strict_targets(births, "c1d", [0], lambda p: True)
+
+
+def _rec(**over):
+    rec = {
+        "return_learned": True,
+        "baseline": "b",
+        "target": "t",
+        "before_teach": "b",
+        "answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "b"},
+    }
+    rec.update(over)
+    return rec
+
+
+@pytest.mark.parametrize(
+    "over, reason",
+    [
+        ({"return_learned": False}, "return did not learn"),
+        ({"before_teach": "t"}, "before teaching"),
+        ({"answers": {"INTACT": "b", "NEUTER": "b", "ZERO": "b", "LATE": "b"}}, "INTACT"),
+        ({"answers": {"INTACT": "t", "NEUTER": "t", "ZERO": "b", "LATE": "b"}}, "NEUTER"),
+        ({"answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "t", "LATE": "b"}}, "ZERO"),
+        ({"answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "t"}}, "LATE"),
+    ],
+)
+def test_met_rule_fails_on_each_clause_with_its_reason(over, reason):
+    # review fold (code M2): each clause of the frozen MET rule has its own red
+    assert d2.met_rule(_rec()) == (True, None)
+    met, why = d2.met_rule(_rec(**over))
+    assert met is False and reason in why
+
+
+def test_a_crashing_seed_is_recorded_and_the_block_keeps_its_records(tmp_path, monkeypatch):
+    # review folds (code H1/H2/M1): a crash is a NOT MET record, every seed is logged as it ends,
+    # and an existing out file refuses before any seed runs
+    calls = []
+
+    def fake(seed):
+        calls.append(seed)
+        if seed == d2.FIXTURE_SEEDS[1]:
+            raise RuntimeError("boom")
+        return {"seed": seed, "met": True, "reason": None}
+
+    monkeypatch.setattr(d2, "planted_seed", fake)
+    out = tmp_path / "r.json"
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[2]
+    assert d2.main(["--planted", str(a), str(b), "--out", str(out)]) == 0
+    import json
+
+    payload = json.loads(out.read_text())
+    assert [r["seed"] for r in payload["records"]] == [a, a + 1, b]
+    assert payload["records"][1]["met"] is False and "boom" in payload["records"][1]["reason"]
+    lines = [json.loads(x) for x in (tmp_path / "r.json.seeds.jsonl").read_text().splitlines()]
+    assert lines[0]["header"] and lines[0]["git_head"] == payload["git_head"]
+    assert [r["seed"] for r in lines[1:]] == [a, a + 1, b]
+    assert payload["git_head"] and "live_lake_before_sha256" in payload
+    n = len(calls)
+    assert d2.main(["--planted", str(a), str(b), "--out", str(out)]) == 2  # exists: refused
+    assert len(calls) == n  # nothing ran
+
+
+def test_the_planted_block_needs_its_go_and_board_references(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("no seed may run"))
+    lo, hi = str(d2.PD_P2_SEEDS[0]), str(d2.PD_P2_SEEDS[-1])
+    out = str(tmp_path / "p.json")
+    assert d2.main(["--planted", lo, hi, "--out", out, "--lead-go"]) == 2
+    assert not (tmp_path / "p.json").exists()
+
+
+def test_a_lake_change_keeps_the_records_and_refuses_the_read(tmp_path, monkeypatch):
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(d2, "planted_seed", lambda s: {"seed": s, "met": True, "reason": None})
+    monkeypatch.setattr(home, "live_lake_untouched", lambda live, before: (False, ["x.bin"]))
+    out = tmp_path / "r.json"
+    s = str(d2.FIXTURE_SEEDS[0])
+    assert d2.main(["--planted", s, s, "--out", str(out)]) == 3
+    import json
+
+    payload = json.loads(out.read_text())
+    assert payload["live_lake_untouched"] is False and payload["live_lake_changed"] == ["x.bin"]
+    assert len(payload["records"]) == 1
+
+
+def test_a_failed_out_reservation_leaves_no_file_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("no seed may run"))
+    out = tmp_path / "r.json"
+    out.write_text("")
+    s = str(d2.FIXTURE_SEEDS[0])
+    assert d2.main(["--planted", s, s, "--out", str(out)]) == 2
+    assert not (tmp_path / "r.json.seeds.jsonl").exists()
+
+
+@pytest.mark.pool
+def test_a_seed_that_raises_inside_its_brain_is_a_not_met_record(monkeypatch):
+    def boom(brain, seed):
+        raise RuntimeError("planted step broke")
+
+    monkeypatch.setattr(d2, "_planted", boom)
+    rec = d2.planted_seed(d2.FIXTURE_SEEDS[0])
+    assert rec["met"] is False and rec["error"] is True
+    assert rec["reason"] == "RuntimeError: planted step broke"
+
+
+def _ctx():
+    # two teach events: event A (t=-1) left unit 0 a strong arrival, event B (t=-40) left unit 1 one
+    # (both units arrive in both events; only weights differ: material by content)
+    return {
+        "units": [{"unit_id": 0, "window": 4}, {"unit_id": 1, "window": 4}],
+        "afferents": [[0, [[-40.0, 0.0], [-1.0, 1.0]]], [1, [[-40.0, 1.0], [-1.0, 0.0]]]],
+    }
+
+
+def test_time_shuffle_moves_packets_between_event_slots_and_keeps_each_units_weights():
+    out, receipt = d2.time_shuffle(_ctx())
+    assert out["afferents"] == [[0, [[-40.0, 1.0], [-1.0, 0.0]]], [1, [[-40.0, 0.0], [-1.0, 1.0]]]]
+    assert receipt == {"slots": 2, "shift": 1, "changed": 2, "f_material": 1.0}
+    assert _ctx()["afferents"][0][1] == [[-40.0, 0.0], [-1.0, 1.0]]  # input untouched
+
+
+def test_presence_only_changes_and_mixed_delays_do_not_make_a_shuffle():
+    # r3 folds: a unit present in one slot only (born later) is not content; two delays refuse
+    staged = {"units": [], "afferents": [[0, [[-40.0, 0.2], [-1.0, 0.2]]], [1, [[-1.0, 0.2]]]]}
+    with pytest.raises(d2.D2Refused, match="immaterial"):
+        d2.time_shuffle(staged)
+    with pytest.raises(d2.D2Refused, match="delays"):
+        d2.time_shuffle(_ctx(), delays=[0, 0, 2])
+    assert d2.time_shuffle(_ctx(), delays=[0, 0])[1]["changed"] == 2
+
+
+def test_an_immaterial_or_single_event_shuffle_refuses():
+    same = {
+        "units": [{"unit_id": 0, "window": 4}],
+        "afferents": [[0, [[-500.0, 0.3], [-250.0, 0.3], [-1.0, 0.3]]]],  # the planted seed's shape
+    }
+    with pytest.raises(d2.D2Refused, match="immaterial"):
+        d2.time_shuffle(same)
+    with pytest.raises(d2.D2Refused, match="at least two"):
+        d2.time_shuffle({"units": [], "afferents": [[0, [[-1.0, 0.3]]]]})
+
+
+def test_tshuf_is_not_a_disguised_neuter_on_the_grown_code_latency():
+    # design sec 5 item 1's constructed case: INTACT fires unit 0 only, TSHUF unit 1 only, NEUTER
+    # fires neither, so TSHUF differs from both (the Brain-level planted case is block 11488-11495)
+    from snn_data_lake.growth.grown_code import GrownUnit, latency
+
+    units = [GrownUnit(u, (0.0,) * 52, 0.5, 4, 1, (0.0,)) for u in (0, 1)]
+    ranks, tau = (0,) * 52, 8.0
+
+    def fired(ctx):
+        aff = {uid: [tuple(p) for p in pairs] for uid, pairs in ctx["afferents"]} if ctx else {}
+        return {u.unit_id: latency(u, ranks, tau, afferents=aff) is not None for u in units}
+
+    intact, (shuf, _), neuter = _ctx(), d2.time_shuffle(_ctx()), None
+    assert fired(intact) == {0: True, 1: False}
+    assert fired(shuf) == {0: False, 1: True}
+    assert fired(neuter) == {0: False, 1: False}
+
+
+def test_counted_d2_is_blocked_on_g3s_registered_problems_and_seed_block():
+    why = d2.counted_d2_blockers("i.S0C1", tuple(range(11430, 11456)))
+    assert len(why) == 2 and "CANONICAL_PROBLEMS" in why[0] and "SEED_BLOCK" in why[1]
+    assert d2.counted_d2_blockers("ii.xor", d2.GROW_DEV_SEEDS) == []
+    with pytest.raises(d2.D2Refused, match="CANONICAL_PROBLEMS"):
+        d2.grow_dev(9900, "i.S0C1")
+
+
+@pytest.mark.pool
+def test_grow_dev_grows_through_g3s_taught_path_and_reads_the_arms():
+    rec = d2.grow_dev(d2.GROW_DEV_SEEDS[0])
+    assert "refused" not in rec and rec["units"] == rec["births"] == rec["targets"] > 0
+    assert set(rec["answers"]) == {"INTACT", "NEUTER", "ZERO", "LATE"}
+    # dev seed 9900: every return weight is still 0.2; slots differ only in which units were born
+    assert rec["tshuf"]["answer"] is None and "immaterial" in rec["tshuf"]["refused"]
+
+
+def test_counted_d2_on_c1d_is_clear_of_g3s_gates_and_families_and_s0c1_stays_refused():
+    # G3 ruling 2026-12-15 (option (b) with c1d), conditions 3: no G3 test is edited
+    from snn_data_lake.growth import candidate_lifecycle, feed_readout
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    block = d2.D2_DEV + d2.D2_CONF + d2.D2_RESERVE
+    assert block == tuple(range(9520, 9544)) and len(set(block)) == 24
+    assert d2.counted_d2_blockers(d2.D2_PROBLEM, block) == []
+    families = {
+        n: tuple(getattr(gc, n))
+        for n in dir(gc)
+        if n.endswith("SEEDS") and isinstance(getattr(gc, n), tuple)
+    }
+    families["candidate_lifecycle.DEV_SEEDS"] = candidate_lifecycle.DEV_SEEDS
+    families["feed_readout.SCREEN_SEEDS"] = feed_readout.SCREEN_SEEDS
+    assert len(families) > 5
+    for name, seeds in families.items():
+        assert not set(seeds) & set(block), name
+    assert not set(d2.GROW_DEV_SEEDS) & set(block)
+    assert d2.counted_d2_blockers("i.S0C1", block)  # i.S0C1 stays refused by G3's adapter
+
+
+def test_effect_materiality_reads_the_drive_change_against_each_units_threshold():
+    # r4 (A+B 2026-12-15): with tau, materiality is the drive effect, not the slot share
+    ctx = _ctx()
+    for u in ctx["units"]:
+        u.update(threshold=0.5, active=True)
+    out, receipt = d2.time_shuffle(ctx, tau=8.0)
+    assert receipt["units_material"] == 2 and receipt["max_rel_effect"] > 1.0
+    old = {  # only OLD slots differ (the newest is the same): no effect inside the window
+        "units": [{"unit_id": 0, "window": 4, "threshold": 0.5, "active": True}],
+        "afferents": [[0, [[-900.0, 0.0], [-600.0, 0.3], [-300.0, 1.0], [-1.0, 0.3]]]],
+    }
+    with pytest.raises(d2.D2Refused, match="drive changes"):
+        d2.time_shuffle(old, tau=8.0)
+    tiny = {  # a 1e-15 difference on a 5e-18 threshold unit is under the absolute floor
+        "units": [{"unit_id": 0, "window": 4, "threshold": 5e-18, "active": True}],
+        "afferents": [[0, [[-2.0, 1e-15], [-1.0, 0.0]]]],
+    }
+    with pytest.raises(d2.D2Refused, match="drive changes"):
+        d2.time_shuffle(tiny, tau=8.0)
+
+
+# ---- composite D2 driver (design 7a r1) ----
+
+
+def test_shuffled_delivery_shifts_which_answer_is_delivered_by_half():
+    ans = [["A", "a"], ["B", "b"], ["C", "c"], ["D", "d"]]
+    assert d2.shuffled_delivery(ans) == [["C", "c"], ["D", "d"], ["A", "a"], ["B", "b"]]
+    assert d2.shuffled_delivery([["A", "a"]]) == [["A", "a"]]  # one event: nothing to permute
+
+
+class _Port:
+    def __init__(self, rows, weights):
+        self.rows, self.weights = rows, weights
+
+
+class _Unit:
+    def __init__(self, uid, threshold=0.5, window=12, active=True):
+        self.unit_id, self.threshold, self.window, self.active = uid, threshold, window, active
+
+
+class _Actor:
+    def __init__(self, w):
+        rows = [{"source": f"{p}:{lab}", "target": 7} for p in d2.Q_PARTS for lab in ("X", "Y")] + [
+            {"source": "X", "target": 7}
+        ]
+        self.port = _Port(rows, list(w) + [9.0])
+        self.units = [_Unit(7)]
+
+
+def test_delivery_effect_reads_the_psp_scaled_keyed_change_per_unit_not_the_slot_share():
+    import math
+
+    a = _Actor([0.3, 0.0, 0.3, 0.3])  # xor:X 0.3, xor:Y 0.0, twin:X 0.3, twin:Y 0.3
+    intact = [["X", "X"], ["Y", "X"]]
+    eff = d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)
+    # peak one step after the pinned offset 2: 0.3 * psp(1)
+    assert abs(eff["max_drive_change"] - 0.3 * math.exp(-1 / 8)) < 1e-12
+    assert eff["slot_share"] == 1.0 and eff["material"] and eff["units_material"] == 1
+    a.units[0].threshold = 6.0  # its own bar 0.6 > 0.265: not material
+    assert not d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)["material"]
+    a.units[0].threshold, a.units[0].active = 0.5, False  # an inactive unit is skipped
+    assert not d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)["material"]
+    a.units[0].active = True
+    same = [["X", "X"], ["X", "X"]]  # constant part answers: nothing moves
+    eff = d2.delivery_effect(a, same, d2.shuffled_delivery(same), 8.0)
+    assert eff["max_drive_change"] == 0.0 and not eff["material"] and eff["slot_share"] == 0.0
+    flat = _Actor([0.3, 0.3, 0.3, 0.3])  # every pair changes, but equal weights: no effect
+    eff = d2.delivery_effect(flat, intact, d2.shuffled_delivery(intact), 8.0)
+    assert eff["slot_share"] == 1.0 and not eff["material"]
+
+
+class _HeldActor(_Actor):
+    """read_held answers the summed keyed weight it reads; snapshot/rollback copy the weights."""
+
+    def snapshot(self):
+        return list(self.port.weights)
+
+    def rollback(self, snap):
+        self.port.weights[:] = snap
+
+    def read_held(self, turns, parts):
+        return repr(round(sum(self.port.weights[k] for k, _s, _t in d2._keyed(self)), 6))
+
+
+def test_q_reattempt_reads_the_override_on_a_copy_and_restores():
+    a = _HeldActor([0.3, 0.0, 0.3, 0.3])
+    answers = [["X", "X"]] * 200
+    _acc, intact = d2.q_reattempt(None, a, 9901, answers)
+    _acc, neuter = d2.q_reattempt(None, a, 9901, answers, weights=0.0)
+    _acc, reset = d2.q_reattempt(None, a, 9901, answers, weights=0.3)
+    assert set(intact) == {"0.9"} and set(neuter) == {"0.0"} and set(reset) == {"1.2"}
+    assert a.port.weights == [0.3, 0.0, 0.3, 0.3, 9.0]  # restored after every arm
+
+
+def test_part_answers_pair_q_event_j_with_each_parts_future_episode_j():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    class _Part:
+        def read_held(self, turns):
+            assert all(t[2] is None for t in turns)  # label-free
+            return turns[0][0]
+
+    class _Brain:
+        _g9_actors = {p: _Part() for p in d2.Q_PARTS}
+
+    got = d2._part_answers(_Brain(), 9901, 5)
+    futures = [list(PROBLEMS[p].episodes(9901, "future")) for p in d2.Q_PARTS]
+    assert got == [[f[j % len(f)][0].text for f in futures] for j in range(5)]
+    assert len({tuple(g) for g in got}) > 1  # the pairing is visible: episodes differ
+
+
+def test_q_gate_names_every_failed_clause():
+    ok = {
+        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 3},
+        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": True}},
+        "max_dw": 0.05,
+        "max_out": 0.1,
+        "tshuf_effect": {"material": True},
+        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(ok) == (True, [])
+    bad = {
+        "part_answers_distinct": {"ii.xor": 1, "ii.twin": 4},  # one constant part is enough to fail
+        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": False}},
+        "max_dw": d2.GATE_FLOOR,  # at the floor is not past it
+        "max_out": 0.0,
+        "tshuf_effect": {"material": False},
+        "answers": {"INTACT": ["A"], "NEUTER": ["A"], "RESET": ["A"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(bad) == (
+        False,
+        [
+            "parts_informative",
+            "parts_release",
+            "weights_moved",
+            "out_positive",
+            "tshuf_material",
+            "intact_ne_neuter",
+            "intact_ne_reset",
+        ],
+    )
+
+
+def test_composite_dev_refuses_a_seed_g3s_adapter_refuses():
+    with pytest.raises(d2.D2Refused, match="SEED_BLOCK"):
+        d2.composite_dev(11430)
+
+
+@pytest.mark.pool
+def test_composite_dev_runs_on_born_q_and_restores_the_taught_weights():
+    rec = d2.composite_dev(9901)
+    assert "refused" not in rec, rec.get("refused")
+    assert set(rec["parts"]) == set(d2.Q_PARTS) and all(
+        p["units"] > 0 for p in rec["parts"].values()
+    )
+    assert rec["q_birth_origins"] == ["born"]
+    assert rec["restored"]  # NEUTER / RESET read on a rolled-back copy
+    assert set(rec["answers"]) == set(d2.Q_ARMS) and set(rec["accuracy"]) == set(d2.Q_ARMS)
+    assert rec["max_dw"] > d2.GATE_FLOOR  # the cross-actor return is taught
+    assert rec["arm_weights"] == {"INTACT": None, "NEUTER": 0.0, "RESET": d2.Q_W0, "TSHUF": None}
+    assert set(rec["part_answers_distinct"]) == set(d2.Q_PARTS)
+    assert isinstance(rec["gate"], bool)
+
+
+# ---- posed-channel positive control (design 7d) ----
+
+
+def _pc_rec(**ans):
+    delivered = ["A", "B", "A", "C"]
+    base = {
+        "INTACT": list(delivered),
+        "NEUTER": ["Z"] * 4,
+        "TSHUF": [x[0] for x in d2.shuffled_delivery([[x] for x in delivered])],
+    }
+    return {"delivered": delivered, "answers": {**base, **ans}}
+
+
+def test_pc_met_rule_names_every_failed_clause():
+    assert d2.pc_met_rule(_pc_rec()) == (True, [])
+    assert d2.pc_met_rule(_pc_rec(INTACT=["A", "B", "A", "Z"]))[1] == ["intact_follows_delivery"]
+    assert d2.pc_met_rule(_pc_rec(NEUTER=["A", "B", "A", "C"]))[1] == ["neuter_ne_intact"]
+    assert d2.pc_met_rule(_pc_rec(TSHUF=["A", "B", "A", "C"]))[1] == [
+        "tshuf_follows_delivery",
+        "tshuf_ne_intact",
+    ]
+
+
+def test_pc_admits_only_fixtures_or_the_whole_registered_block_with_a_go():
+    assert d2.PC_SEEDS == tuple(range(11526, 11534))
+    assert d2.admit(d2.FIXTURE_SEEDS, False, d2.PC_SEEDS, "posed-control") == "fixture"
+    with pytest.raises(d2.D2Refused, match="needs the lead"):
+        d2.admit(d2.PC_SEEDS, False, d2.PC_SEEDS, "posed-control")
+    with pytest.raises(d2.D2Refused, match="WHOLE posed-control block 11526-11533"):
+        d2.admit(d2.PC_SEEDS[:3], True, d2.PC_SEEDS, "posed-control")
+    with pytest.raises(d2.D2Refused):  # the PD-P2 block is not this mode's block
+        d2.admit(d2.PD_P2_SEEDS, True, d2.PC_SEEDS, "posed-control")
+    assert d2.admit(d2.PC_SEEDS, True, d2.PC_SEEDS, "posed-control") == "posed-control"
+
+
+def test_main_runs_one_mode_and_reads_the_posed_control(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: {"seed": s, "met": True, "failed": []})
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("the wrong mode ran"))
+    out = str(tmp_path / "pc.json")
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[1]
+    assert d2.main(["--posed-control", str(a), str(b), "--out", out]) == 0
+    import json
+
+    back = json.loads(open(out, encoding="utf-8").read())
+    assert back["kind"] == "fixture" and [r["seed"] for r in back["records"]] == [a, b]
+    assert d2.read_pc(back["records"])["POSED-CONTROL"] is True
+    assert d2.main(["--posed-control", "1", "2", "--planted", "1", "2", "--out", out + "x"]) == 2
+
+
+@pytest.mark.pool
+def test_posed_control_is_met_on_a_fixture_seed():
+    rec = d2.posed_control_seed(d2.FIXTURE_SEEDS[2])  # 261102: failed at PC_OUT 1.0 (design 7e)
+    assert rec["met"], rec["failed"]
+    assert rec["accuracy"]["INTACT"] == 1.0 and rec["accuracy"]["NEUTER"] < 1.0
+
+
+def test_read_pc_needs_every_seed_met():
+    rows = [{"seed": 1, "met": True, "failed": []}, {"seed": 2, "met": False, "failed": ["x"]}]
+    got = d2.read_pc(rows)
+    assert got["POSED-CONTROL"] is False and got["failed"] == {2: ["x"]}
+    with pytest.raises(d2.D2Refused):
+        d2.read_pc([])
+
+
+def test_main_posed_control_mode_spends_only_its_own_block_and_prints_its_own_read(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: pytest.fail("no seed may run"))
+    lo, hi = str(d2.PD_P2_SEEDS[0]), str(d2.PD_P2_SEEDS[-1])
+    out = str(tmp_path / "x.json")
+    assert d2.main(["--posed-control", lo, hi, "--out", out, "--lead-go"]) == 2
+    assert d2.main(["--posed-control", "5", "4", "--out", out]) == 2  # empty range
+    assert d2.main(["--out", "--posed-control", "--planted", "1", "2"]) == 2  # flag not first
+    monkeypatch.setattr(
+        d2, "posed_control_seed", lambda s: {"seed": s, "met": s % 2 == 0, "failed": []}
+    )
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[1]
+    capsys.readouterr()
+    assert d2.main(["--posed-control", str(a), str(b), "--out", out]) == 0
+    printed = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert printed["POSED-CONTROL"] is False and "PD-P2" not in printed
+    assert json.loads(open(out, encoding="utf-8").read())["mode"] == "posed-control"
+
+
+# ---- T131's stricter release check (r1, 2026-12-15) ----
+
+
+def test_part_release_needs_every_clause_and_fails_closed():
+    labels = ["A", "B"] * 8  # 16 events, chance 0.5
+    good = list(labels)
+    good[0] = "B"  # 15/16 right, 2 distinct
+    r = d2.part_release(good, labels, [0.2] * 16, 0.5)
+    assert r["passed"] and r["chance"] == 0.5
+    assert not d2.part_release(good[:15], labels[:15], [0.2] * 15, 0.5)["n_events"]
+    assert not d2.part_release(["A"] * 16, labels, [0.2] * 16, 0.5)["distinct"]
+    eleven = list(labels)
+    for k in range(5):
+        eleven[k] = "B" if labels[k] == "A" else "A"  # 11/16 < 12/16
+    assert not d2.part_release(eleven, labels, [0.2] * 16, 0.5)["accuracy"]
+    twelve = list(labels)
+    for k in range(4):
+        twelve[k] = "B" if labels[k] == "A" else "A"  # exactly 12/16 passes
+    assert d2.part_release(twelve, labels, [0.2] * 16, 0.5)["accuracy"]
+    assert not d2.part_release(good, labels, [0.2] * 16, 0.626)["shuffled_control"]
+    assert d2.part_release(good, labels, [0.2] * 16, 0.625)["shuffled_control"]
+    assert not d2.part_release(good, labels, [0.2] * 16, None)["passed"]  # control not measured
+    assert not d2.part_release(good, labels, [0.04] * 16, 0.5)["margin"]
+    assert not d2.part_release(good, labels, [], 0.5)["passed"]  # margins not measured
+
+
+def test_shuffle_schedule_labels_permutes_labels_only_and_is_seeded():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    sched = tuple(
+        tuple(tuple(tuple(e) for e in ep) for ep in [epoch])[0]
+        for epoch in PROBLEMS["ii.xor"].teach_epochs(9901, 2)
+    )
+    a = d2.shuffle_schedule_labels(sched, 9901)
+    flat = lambda s: [t for epoch in s for ep in epoch for t in ep]  # noqa: E731
+    assert [(t[0], t[1]) for t in flat(a)] == [(t[0], t[1]) for t in flat(sched)]
+    lab = lambda s: [t[2] for t in flat(s) if t[2] is not None]  # noqa: E731
+    assert sorted(lab(a)) == sorted(lab(sched)) and lab(a) != lab(sched)
+    assert a == d2.shuffle_schedule_labels(sched, 9901)
+
+
+@pytest.mark.pool
+def test_composite_dev_records_the_release_check_per_part():
+    rec = d2.composite_dev(9901)
+    assert set(rec["part_release"]) == set(d2.Q_PARTS)
+    for r in rec["part_release"].values():
+        assert r["shuffled_acc"] is not None and r["median_margin"] is not None
+        assert set(r) >= {
+            "n_events",
+            "distinct",
+            "accuracy",
+            "shuffled_control",
+            "margin",
+            "passed",
+        }
+
+
+def test_part_release_chance_comes_from_the_true_labels_not_the_answers():
+    labels = ["A", "B"] * 8
+    answers = ["A", "B"] * 6 + ["C", "C", "C", "C"]  # 12/16 right, three distinct answers
+    r = d2.part_release(answers, labels, [0.2] * 16, 0.5)
+    assert r["chance"] == 0.5 and r["accuracy"] and r["passed"]
+
+
+def test_q_gate_fails_closed_on_a_missing_part_release():
+    rec = {
+        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 2},
+        "part_release": {},
+        "max_dw": 0.05,
+        "max_out": 0.1,
+        "tshuf_effect": {"material": True},
+        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(rec) == (False, ["parts_release"])
+    del rec["part_release"]
+    assert d2.q_gate(rec) == (False, ["parts_release"])
+
+
+def test_shuffled_twin_is_grown_from_the_shuffled_schedule(monkeypatch):
+    seen = {}
+
+    def fake_pose(brain, problem_id, seed, **kw):
+        seen.update(kw)
+        raise RuntimeError("stop after the pose call")
+
+    monkeypatch.setattr(d2, "_pose_part", fake_pose)
+    with pytest.raises(RuntimeError, match="stop after"):
+        d2.shuffled_twin_accuracy(9901, "ii.xor", units=7, epochs=2)
+    assert seen == {"units": 7, "epochs": 2, "shuffle_labels": True}
+
+
+def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkeypatch):
+    import hashlib
+
+    here = hashlib.sha256(open(d2.__file__, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+    assert here != d2.D2_PC_PIN  # this file is past b41d7088
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: pytest.fail("no seed may run"))
+    monkeypatch.setattr(d2, "_git_state", lambda: ("x" * 40, True))
+    out = str(tmp_path / "pc.json")
+    argv = ["--posed-control", "11526", "11533", "--out", out, "--lead-go"]
+    assert d2.main(argv + ["--go-ref", "g", "--board-ref", "b"]) == 2
