@@ -56,6 +56,11 @@ TABLE = {
         CANNOT,
         "0b 2b: restored pool state, plus the eval pool drive; phi is not consumed in v1",
     ),
+    ("brain", "grid_readers.json"): (
+        CANNOT,
+        "GD (T146): held grid readers, written and read only by answer_grid_task (readout weights over a reservoir "
+        "copy); CI1 answers no grid task, and nothing the grower or the arm learner reads",
+    ),
     ("brain", "_cf_prev"): (
         CANNOT,
         "counterfactual forward model's last latent (_cfsim.learn); trains its own model, never grower.observe's args",
