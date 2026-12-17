@@ -79,7 +79,9 @@ _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behavio
 def _state_attrs(obj):
     """Checkpoint fields, excluding only declared wiring and lake-derived caches."""
     excluded = set()
-    if type(obj).__name__ == "SpikingInteractionLearner":
+    # R2 live widening r1: the block form (readout/block_rank.py) is the same learner and the same
+    # fields, plus its `born` width, which IS state (the carrier's line set rebuilds it)
+    if type(obj).__name__ in ("SpikingInteractionLearner", "BlockRankLearner"):
         excluded = {
             "_authority",
             "teach_sink",
@@ -1054,7 +1056,12 @@ def widen_lines(learner, k):
     stimulus value below the 0.0 pad (rank_code would rank the pad above it and move old latencies).
     The pad value must be at or below every feature: a reader fed negative features is not widened.
     Dated line 2026-12-14 (review fold A6): design B9 says extend `_syn_delta` and an attached stack;
-    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier)."""
+    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier).
+    Dated line 2026-12-17 (R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B): WITHDRAWN FOR LIVE
+    USE. It keeps rank_code, so it is not neutral once the joined line fires (100 of 100 old drives
+    move; tests/test_r2_widen_neutrality.py, strict xfail). Live widening uses the block rule
+    (readout/block_rank.py, through the posed reader's widen_for_join). Folding the two into one
+    operation stays OWED to the GF-W owner."""
     if type(k) is not int or k < 1:
         raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
     if any(v < 0.0 for x, _fb, _key in learner._replay for v in x):

@@ -750,12 +750,17 @@ def join_in_transaction(
             f"REFUSED: a join would grow pool {pool_tag!r} past {JOIN_GROWTH_LIMIT} units before the "
             "sign-forcing drift has a ruling (C+D 2026-12-11)"
         )
-    open_readers = sorted((r.problem_id for r in readers if not r.solved), key=str)
-    if open_readers:
+    from snn_data_lake.readout.posed_problem import R2_LIVE
+
+    open_readers = [r for r in readers if not r.solved]
+    if open_readers and not R2_LIVE:
         raise JoinWaits(
-            f"REFUSED: open posed learners are bound to pool {pool_tag!r} ({open_readers}); a join "
-            "makes them refuse G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
+            f"REFUSED: open posed learners are bound to pool {pool_tag!r} "
+            f"({sorted((r.problem_id for r in open_readers), key=str)}); a join makes them refuse "
+            "G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
         )
+    if any(not callable(getattr(r, "widen_for_join", None)) for r in open_readers):
+        raise ValueError("REFUSED: an open reader bound to the pool has no widen_for_join (R2)")
     _, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
@@ -781,7 +786,7 @@ def join_in_transaction(
         return got
     _, judged, before = got
     counts = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
-    return join_fed_unit(
+    out = join_fed_unit(
         pool,
         w_feed,
         units,
@@ -793,6 +798,15 @@ def join_in_transaction(
         coin=coin,
         order=order,
     )
+    # R2 live widening r1 (held while R2_LIVE is False, so open_readers is empty here): each open
+    # reader takes one block-form line after the commit. The trial read the unwidened learners on
+    # the wider copy; by W-R5 a widened block learner drives old rows byte-identically, so that
+    # read is the widened one. A held join widens nothing.
+    if open_readers:
+        owner = next(r["problem_id"] for r in ledger.units() if r["unit_id"] == unit_id)
+        for r in open_readers:
+            r.widen_for_join(int(unit_id), owner)
+    return out
 
 
 def join_sleep_batch(pool, w_feed, units, joins, ledger, *, pool_tag, read_held, readers):

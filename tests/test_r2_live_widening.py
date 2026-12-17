@@ -1,0 +1,210 @@
+"""R2 live widening r1 (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md, lenses A+B 12-17): an
+open posed reader takes one block-form line per join, behind R2_LIVE (held, False). The reds here
+run the held path as built and the live path under a monkeypatched R2_LIVE = True."""
+
+import copy
+import inspect
+
+import pytest
+from test_g9_posed_actor import _bind, _episode, _teach
+from test_join_leave import _admitted, _born, _feed, _Reader, _row
+from test_r1_solved_line_set import _read, _reset, _solve
+from test_r2_replay_hydration import _private_brain
+
+import snn_data_lake.readout.posed_problem as pp
+from snn_data_lake.growth import feed_readout as fr
+from snn_data_lake.readout.block_rank import BlockRankLearner, adopt_block_rank
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+
+def _join_unit(brain, unit_id):
+    pool = brain.reservoir
+    record = dict(pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False), unit_id=unit_id)
+    return pool.apply_join(record)
+
+
+def _live(monkeypatch):
+    monkeypatch.setattr(pp, "R2_LIVE", True)
+
+
+def test_r2_is_held_as_built():
+    assert pp.R2_LIVE is False
+    assert pp.BLOCK_RULE != pp.RANK_RULE and pp.OWNER_SCHEMA_V5 != "g9.part_d.owner.v4"
+
+
+def test_held_reader_refuses_to_widen_and_join_still_waits(tmp_path):
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        with pytest.raises(pp.PosedRefused, match="R2_HELD"):
+            actor.reader.widen_for_join(900, "other")
+        assert actor.reader.joined == [] and type(actor.reader.learner) is SpikingInteractionLearner
+    ledger, batch = _admitted(tmp_path)
+    with pytest.raises(fr.JoinWaits):
+        fr.join_in_transaction(
+            _born(),
+            _feed(256, batch),
+            batch,
+            41,
+            _row(_born()),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: {},
+            readers=(_Reader("open", (), solved=False),),
+        )
+
+
+def test_widen_site_reaches_only_the_block_form():
+    """Lens A Q2 / lens B Q2: GF-W's incumbent-rank widen_lines is withdrawn for live use; the one
+    live widening is the block form, reached through the reader's hook from the join site."""
+    hook = inspect.getsource(pp.OwnedPartDReader.widen_for_join)
+    assert "adopt_block_rank" in hook and "widen_lines" not in hook
+    assert "widen_lines" not in inspect.getsource(fr) and "widen_lines" not in inspect.getsource(pp)
+    assert "widen_for_join" in inspect.getsource(fr.join_in_transaction)
+    assert fr.GUARDED_SITES["widen"] is None  # rides the join trial; no site of its own (held)
+
+
+def test_k0_block_form_saves_and_restores_as_the_incumbent_byte_for_byte():
+    """Lens B Q3: adopting the block form with no joined line changes nothing."""
+    import random
+
+    rng = random.Random(4)
+    inc = SpikingInteractionLearner(["a", "b"], 16, seed=2)
+    for _ in range(60):
+        x = [float(rng.random() < 0.3) for _ in range(16)]
+        inc.interact(x, "a" if x[1] else "b")
+    blk = adopt_block_rank(copy.deepcopy(inc))
+    assert type(blk) is BlockRankLearner and blk.born == 16
+    # the snapshots differ only in the class name the codec records
+    snap = copy.deepcopy(blk._snapshot())
+    snap["state"]["tree"]["__cls__"] = inc._snapshot()["state"]["tree"]["__cls__"]
+    born = snap["state"]["tree"]["attrs"].pop("born")
+    assert born == 16 and snap == inc._snapshot()
+    fresh = adopt_block_rank(SpikingInteractionLearner(["a", "b"], 16, seed=2))
+    fresh._restore_snapshot(blk._snapshot())
+    probe = [[float(rng.random() < 0.3) for _ in range(16)] for _ in range(20)]
+    assert [[fresh._drive(n, fresh.encode(p)) for n in fresh.neurons] for p in probe] == [
+        [blk._drive(n, blk.encode(p)) for n in blk.neurons] for p in probe
+    ]
+
+
+def test_open_reader_widens_old_answers_hold_and_owner_is_masked(monkeypatch):
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        reader = actor.reader
+        answer = _read(brain, actor)
+        # R3: the problem's own unit takes no line
+        assert reader.widen_for_join(900, reader.problem_id) is False and reader.joined == []
+        _join_unit(brain, 901)
+        assert reader.widen_for_join(901, "other") is True
+        assert reader.joined == [[901, "live"]] and reader.learner.n_in == 257
+        assert type(reader.learner) is BlockRankLearner and reader.learner.born == 256
+        with pytest.raises(pp.PosedRefused, match="already holds a line"):
+            reader.widen_for_join(901, "other")
+        _reset(brain)  # a fresh fork of the wider pool
+        assert _read(brain, actor) == answer  # W-R5 at the actor: the old answer holds
+        _teach(brain, actor)  # an open widened learner still learns on the wider pool
+        stamp = reader.line_stamp()
+        assert stamp["rule"] == pp.BLOCK_RULE and stamp["joined"] == [[901, "live"]]
+        _solve(brain)
+        assert reader.line_map[-1] == (901, "live") and len(reader.line_map) == 257
+        assert reader.widen_for_join(902, "other") is False  # R1: solved keeps its set
+
+
+def test_two_open_readers_on_one_join_each_with_its_owner_mask(tmp_path, monkeypatch):
+    _live(monkeypatch)
+
+    class Hooked(_Reader):
+        def __init__(self, pid):
+            super().__init__(pid, (), solved=False)
+            self.widened = []
+
+        def widen_for_join(self, unit_id, owner):
+            self.widened.append((unit_id, owner))
+            return owner != self.problem_id
+
+    ledger, batch = _admitted(tmp_path)  # units 40-42 born to problem "p"
+    pool = _born()
+    readers = (Hooked("p"), Hooked("q"))
+    fr.join_in_transaction(
+        pool,
+        _feed(256, batch),
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"p": (), "q": ()},
+        readers=readers,
+    )
+    assert [r.widened for r in readers] == [[(41, "p")], [(41, "p")]]
+    with pytest.raises(ValueError, match="no widen_for_join"):
+        fr.join_in_transaction(
+            pool,
+            _feed(257, batch),
+            batch,
+            42,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: {},
+            readers=(_Reader("open", (), solved=False),),
+        )
+
+
+def test_v5_carrier_round_trips_and_an_older_build_refuses_it(monkeypatch):
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        saved = actor.state_dict()
+        r = saved["reader"]
+        assert r["schema"] == pp.OWNER_SCHEMA_V5
+        assert r["lines"] == {"born": 256, "joined": [[901, "live"]]}
+        kept = pp.PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+        assert kept.reader.joined == [[901, "live"]] and kept.reader.learner.n_in == 257
+        assert kept.reader.learner._snapshot() == actor.reader.learner._snapshot()
+        # the one-way door: an older build accepts v4 only and knows no "lines" key
+        old = copy.deepcopy(saved)
+        old["reader"]["schema"] = "g9.part_d.owner.v4"
+        with pytest.raises(pp.PosedRefused, match="malformed posed carrier"):
+            pp.PosedActor.restore(old, brain._g9_birth_records(), brain._reservoir_of)
+
+
+def test_restore_widens_over_a_join_a_leave_and_a_second_join_in_pool_order(monkeypatch):
+    """W-R2: an open carrier saved at 256 restores onto a pool that took joins after the save."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        saved = actor.state_dict()
+        assert saved["reader"]["schema"] == "g9.part_d.owner.v4"
+        pool = brain.reservoir
+        _join_unit(brain, 901)
+        pool.apply_leave(pool.plan_leave(256))
+        _join_unit(brain, 902)
+        assert pool.n == 258 and 256 in pool._left
+        kept = pp.PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+        assert kept.reader.joined == [[901, "left"], [902, "live"]]
+        assert kept.reader.learner.n_in == 258 and kept.reader.learner.born == 256
+        # the held path refuses the same carrier by name, as before
+        monkeypatch.setattr(pp, "R2_LIVE", False)
+        with pytest.raises(pp.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+            pp.PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+
+
+def test_the_behaviour_probe_follows_the_block_form(monkeypatch):
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        before = pp.behaviour_digest(actor.reader)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        after = pp.behaviour_digest(actor.reader)  # does not raise on a 257-line learner
+        assert type(after) is str and after != before
+        assert actor.state_dict(bind=True)["reader"]["behaviour"] is not None
+    _ = _episode
