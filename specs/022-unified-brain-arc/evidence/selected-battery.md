@@ -103,16 +103,23 @@ run, so data collected by selected runs answers the same as data written by a fu
   `selfchecks_carried`.
 
 ### Pool stage on 3 workers (item 3)
-- `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing"`; pool tests beside plain tests, or pool
-  tests also marked timing beside workers, stay refused. Pool-and-timing tests run serially after it.
+- `tests/conftest.py` allows `-n 3 --dist loadgroup -m "pool and not timing and not procpool"`; pool tests beside
+  plain tests, timed or `procpool` tests beside workers stay refused. `-m "pool and (timing or procpool)"` runs
+  serially after it. `procpool` marks the tests that start their own 4-process pool (the 4 in
+  test_real_percept_stream, D-33); the pool census requires it on every test that reaches a process pool.
 - **Why pool tests were serial (B, medium 3).** Memory, not correctness: each pool test starts a multiprocessing pool
   (about 3 GB of commit per child) or a brain child Python (1.5-4.8 GB, D-176), so beside five plain workers they ran
   the PC out of commit. Three pool-only workers peak at about 15 GB on a 31.8 GB machine, and loadgroup keeps each
   module-fixture group on one worker as in the parallel stage. Timing tests stay serial because their own wall-clock
   asserts noise-refuse under load.
 - **Equivalence before adoption (A must-fix 3, B).** On one head, the serial and 3-worker runs must give the same
-  pass/fail/skip sets and the pool byte-pin tests the same values. Cloud A/B on this branch: see the result line below
-  (4 cores, 15 GB); the binding A/B is the keeper's, on the PC, before the runner changes.
+  pass/fail/skip sets and the pool byte-pin tests the same values. The binding A/B is the keeper's, on the PC, before
+  the runner changes.
+- **Cloud A/B, 2026-12-17 (4 cores, 15 GB).** First try (`-m "pool and not timing"`, ca837e8): the 4 process-pool
+  tests failed under `-n 3` on their own runtime guard, so `procpool` was added. Second try (c68a99f,
+  `not procpool`): 206 tests, serial 1,990 s (210 tests with the 4) vs 3 workers 696 s; identical pass/fail/skip
+  sets (202 pass, 2 skip, 1 fail on both: test_growing_learner_restart, its packs are not in the cloud). One extra
+  fail in the 3-worker run came from a copy of the tree without `.git`; it passes under `-n 3` in a git worktree.
 
 ### Not adopted, unchanged
 - **Child-spawning tests stay always-run (item 2).** Measured 2026-12-17 on pytest-testmon 2.4.2: its
