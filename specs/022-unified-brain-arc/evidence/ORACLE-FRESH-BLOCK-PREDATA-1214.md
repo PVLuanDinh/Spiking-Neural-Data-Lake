@@ -227,15 +227,20 @@ successors on the percept path (A+B choose).
 ## Sample size (P1)
 
 Added 2026-12-17, AFTER blocks 2 and 3 ran (selected battery R-NO-SECTION on landing-batch-r3-1216b/c).
-It restates the sizing both blocks inherited, word for word in substance, and changes nothing: no
-seed count, margin or read rule moves. The sizing is ORACLE-BLOCK-PREDATA-1212.md section 4, which
-this note adopted with the frozen 1212 read ("sections 3, 6 and 8, unchanged") and the same n.
+DISCLOSED P1 OMISSION: the sample-size gate's R2 has matched this file since ae603096f (2026-12-14,
+the word "pre-register" in "If C again"), before block 2's seed 1, so this section was owed at freeze
+and was missing. Writing it now does not cure that omission; it records the sizing the blocks
+actually used and changes nothing: no seed count, margin or read rule moves. This note adopted the
+1212 read (sections 3, 6 and 8) and the same n = 48 but did not cite 1212 section 4; section 4 is
+where that n comes from, restated below.
 
 - One-shot: each block is a single fixed-count paired read with one look, no interim read and
   no pooling across blocks (sections "Read" and "If C again" above).
 - Measured SD: planning SD of the paired difference d = 0.07 (1212 sec 4: the landing diffs spread
-  about 0.04, doubled for the unknown main pairing). Block 2's read implies SD about 0.075 (mean
-  -0.0200, lower bound -0.0382, n 48), inside the 0.08 the target covers. Block 3 had d = 0 on 48/48.
+  about 0.04, doubled for the unknown main pairing). POST-HOC CHECK (result data, not part of the
+  sizing): block 2's PC read (read1.txt of the 2026-12-15 win32 run, outside the tree) gave sd
+  0.07485 (mean -0.02003, lower bound -0.03816, n 48), inside the 0.08 the target covers; block 3
+  had d = 0 on 48/48 (ORACLE-BLOCK3-RESULT-1216.md).
 - Effect: the non-inferiority margin 0.03 (FIXED = one-sided 95% lower bound of mean d > -0.03),
   one-sided alpha 0.05, power 0.80 at a true difference of 0.
 - Target: n = ((1.645 + 0.842) x 0.07 / 0.03)^2 = 33.7, about 36 with the t correction; n = 48

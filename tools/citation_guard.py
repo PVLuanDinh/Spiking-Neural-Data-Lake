@@ -157,7 +157,9 @@ EXEMPT = {
     ),
     # RETIRED 2026-12-17, on the terms the entry set for itself ("retire this entry when PR 44 lands and
     # the path resolves"): the landing batch (PR 89) carries PR 44/86, so instruments/g10_latency_look.py
-    # is tracked and the signed G10 latency why-look record's line 9 resolves on its own.
+    # is tracked and the signed G10 latency why-look record's line 9 resolves on its own. It resolves to a
+    # LATER version of that file (PR 44 changed it in ac47d7395 and 03be7dfef): the record's instrument
+    # stays blob 50cf5340810c4545eb9006b281f4d64dccac7096, as its own text says.
 }
 
 # Prefixes that are not repo paths at all (upstream URLs, site-packages, other checkouts).

@@ -177,6 +177,11 @@ def main() -> int:
     """Self-check: the arm table, the same-body rule and the refusals (no brain is built)."""
     assert grower_kwargs("E_SCOPED", 3) == {"task_scope": 3, "scoped_refit": True, "prune": False}
     assert frozen_kwargs("P_NAIVE", 3, 40) == frozen_kwargs("R", 3, 40)
+    g, p = grower_kwargs("R", 3, 40), grower_kwargs("P_NAIVE", 3, 40)
+    assert {**g, "prune": False} == {**p, "prune": False}  # A1 tokens name their arm
+    for arm, kw in (("R", g), ("P_DEFAULT", grower_kwargs("P_DEFAULT", 4, 9))):
+        tok = kw["prune"]
+        assert type(tok) is ControlNoPrune and not tok and tok.arm == arm
     assert grower_kwargs("P_SCOPED", 1, 40)["l_max"] == 40
     a = brain_kwargs("E_SCOPED", 1, input_map="m", percept_source="s")
     b = brain_kwargs("P_NAIVE", 1, input_map="m", percept_source="s", l_peak=7)
