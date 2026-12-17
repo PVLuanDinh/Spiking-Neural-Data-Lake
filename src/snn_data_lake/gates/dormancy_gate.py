@@ -779,6 +779,12 @@ EXEMPT = {
         "(CHANGELOG, specs/, docs/coverage/, vendored papers) where growth is CORRECT, nor "
         "CLAUDE.md, which is untracked and would report MISSING in every clone",
     ),
+    "delta_battery": (
+        "permanent",
+        "a battery RUNNER for re-running a selected battery's head after test-only fixes (owner "
+        "2026-12-17), invoked by the operator's watcher -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
+    ),
     "docs_only_battery": (
         "permanent",
         "a battery RUNNER for docs-only pushes (owner 2026-10-02), invoked from the command line by the "

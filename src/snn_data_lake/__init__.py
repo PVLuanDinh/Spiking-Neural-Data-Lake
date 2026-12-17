@@ -240,6 +240,8 @@ REGIONS = {
         "determinism_gate",
         # word ceilings on the standing documents: prose growth stays visible
         "doc_budget_gate",
+        # delta battery (owner 2026-12-17): re-run a selected battery's head after test-only fixes; bare == refusals + 1216b selection red
+        "delta_battery",
         "docs_only_battery",
         # Policy 3: the no-silent-dormancy CI gate (reachable-or-EXEMPT over REGIONS)
         "dormancy_gate",

@@ -633,33 +633,61 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
-def battery_line(mode: str | None, key: str | None, prev: dict | None) -> dict | None:
+MAX_DELTAS = (
+    3  # delta batteries on one selected battery (reviewers A+B, 2026-12-17); a 4th is refused
+)
+
+
+def battery_line(
+    mode: str | None, key: str | None, prev: dict | None, delta_from: list[str] | None = None
+) -> dict | None:
     """What closed the landing (reviewers A+B, 2026-12-13, owner rule "a selected battery closes a
     landing; only the owner orders a full one"): the battery mode, the selection-data key, and how many
     selected landings ran since the last full battery, counted on from the previous record. None when
-    no mode is given (records before this line); a count the previous record cannot carry is None."""
+    no mode is given (records before this line); a count the previous record cannot carry is None.
+    A delta battery (owner 2026-12-17) also names its chain: the selected battery it re-runs, then each
+    earlier delta on it, as `label,head,sha` from `delta_battery --check`."""
     if mode is None:
         return None
-    if mode not in {"full", "selected"}:
-        raise ValueError(f"battery mode must be full or selected, got {mode!r}")
-    if mode == "selected" and not key:
-        raise ValueError("a selected battery must name its selection-data key")
+    if mode not in {"full", "selected", "delta"}:
+        raise ValueError(f"battery mode must be full, selected or delta, got {mode!r}")
+    if mode != "full" and not key:
+        raise ValueError(f"a {mode} battery must name its selection-data key")
+    if (mode == "delta") != bool(delta_from):
+        raise ValueError("--delta-from goes with a delta battery, and a delta battery needs it")
     n = 0
-    if mode == "selected":
+    if mode != "full":
         before = (prev or {}).get("battery") or {}
         last = before.get("selected_since_full")
         n = None if last is None else int(last) + 1
-    return {"mode": mode, "selection_key": key, "selected_since_full": n}
+    line = {"mode": mode, "selection_key": key, "selected_since_full": n}
+    if mode == "delta":
+        chain = []
+        for link in delta_from:
+            parts = link.split(",")
+            if len(parts) != 3 or not all(parts):
+                raise ValueError(f"--delta-from must be label,head,sha, got {link!r}")
+            chain.append(dict(zip(("label", "head", "sha"), parts, strict=True)))
+        if len(chain) > MAX_DELTAS:
+            raise ValueError(
+                f"this would be delta {len(chain)} on one selected battery (max {MAX_DELTAS})"
+            )
+        line["chain"] = chain
+    return line
 
 
 def certify(
-    policies: list[Policy], full: bool, battery: str | None = None, selection_key: str | None = None
+    policies: list[Policy],
+    full: bool,
+    battery: str | None = None,
+    selection_key: str | None = None,
+    delta_from: list[str] | None = None,
 ) -> int:
     try:
         prev = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    line = battery_line(battery, selection_key, prev)
+    line = battery_line(battery, selection_key, prev, delta_from)
     drift = census(policies)
     results, commands_run = run_audit(policies)
     if full:
@@ -881,8 +909,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--certify", action="store_true")
     ap.add_argument("--full", action="store_true")
-    ap.add_argument("--battery", choices=("full", "selected"))
+    ap.add_argument("--battery", choices=("full", "selected", "delta"))
     ap.add_argument("--selection-key", dest="selection_key")
+    ap.add_argument("--delta-from", dest="delta_from", action="append")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
@@ -919,7 +948,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         if args.certify:
             return certify(
-                policies, full=args.full, battery=args.battery, selection_key=args.selection_key
+                policies,
+                full=args.full,
+                battery=args.battery,
+                selection_key=args.selection_key,
+                delta_from=args.delta_from,
             )
         drift = census(policies)
         results, _ = run_audit(policies)
