@@ -1315,6 +1315,36 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   cannot serve a head (missing, or written under another interpreter or package set) the runner refuses selection and
   the landing waits for the owner; it never falls back to a full run by itself. Runner, refusals, miss log, counts:
   `specs/022-unified-brain-arc/evidence/selected-battery.md`.
+  **AMENDED 2026-12-17, owner: A GREEN SELECTED BATTERY REFRESHES THE SELECTION DATA** (Luan: "Do all those
+  changes", 2026-12-17). The selected pytest stage collects on a copy of the data, so every test it runs gets a fresh
+  fingerprint; a GREEN selected battery promotes the copy, stamped with its head, and a red one, or a delta re-run,
+  never does. The last five promoted sets are kept, and selection reads the newest whose stamped head is an ancestor
+  of the head under test; this replaces "the last full battery's data" above. A landing therefore keeps its battery's
+  head as an ancestor of `main` (fast-forward or merge, never squash). Each selected battery also runs a seeded 2%
+  sample of the tests it deselected; a failure there is a MISS. A package or interpreter change still empties the
+  data, and the landing waits for the owner. A selected battery may carry a self-check PASS on an unchanged
+  carry-cache key under the same runtime key (`run_selfchecks.py --battery --carry --carry-store=<dir>`, refused in
+  the live home); the record names the carried count and refuses one above zero on a full battery, and a carried run
+  that goes red re-runs without `--carry` before it counts. A battery stops at its first red stage and lists the rest
+  NOT RUN. Child-spawning test files stay always-run. Evidence: the same record.
+  **AMENDED 2026-12-17, owner: ONE BUILD PER LANDING** (Luan: "Close all the gaps", 2026-12-17, on the workflow
+  research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
+  two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
+  combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
+  D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
+  The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
+  composed before this rule, PR 89 is an owner-ordered combined landing: it lands on a fresh owner order naming its push (the 2026-12-13 order does not count), or
+  split into stacks of two or fewer. Every landing
+  record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
+  build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
+  test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
+  tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a
+  test file (not `conftest.py`, `fixtures/`, `instruments/`), Markdown or `specs/**/evidence/*.json`, and the runtime key
+  matches, `gates/delta_battery.py` replaces that battery's pytest with the chain's RED ids and the tests the change can
+  reach; every other stage runs in full. At most three deltas per selected battery. Its map is STATIC, which the owner
+  passed over for the docs-only battery on 2026-10-02: `specs/022-unified-brain-arc/evidence/delta-battery.md`.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is
