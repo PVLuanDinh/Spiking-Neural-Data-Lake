@@ -1,0 +1,501 @@
+{
+ "seed": 50221,
+ "arm": "GROWTH",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1",
+ "tier": "NOT SOLVED",
+ "solved_at": null,
+ "stop_read": {
+  "right": 7,
+  "n": 8,
+  "min_lead": -0.17314090608878985,
+  "all_right": false,
+  "floors": false
+ },
+ "held_read": null,
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    4,
+    -0.4256923586810988,
+    1.4817681633762596
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.4256923586810988,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10027687785218264,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     2,
+     3,
+     5,
+     6
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 1,
+     "uid": 51,
+     "item": 3,
+     "fires_on_support": [
+      false,
+      true,
+      true,
+      false
+     ],
+     "column_seconds": 16.898079800012056,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "SEPARABLE_IN_CONE",
+      "why": null,
+      "margin": 0.2893624772669406,
+      "T": 0.21124869985126793,
+      "split": {
+       "SEPARABLE_IN_CONE": 14
+      },
+      "support": []
+     },
+     "judged": {
+      "lift": true,
+      "column": "lift",
+      "y_fails": false
+     },
+     "jitter": {
+      "label": "enumerated",
+      "texts": [
+       "elm owl",
+       "oak fox",
+       "oak owl"
+      ],
+      "distinct_key_sets": 2,
+      "reading": "robust"
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 50,
+   "teach": [
+    7,
+    -0.19125210925624003,
+    2.170115747392244
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.19125210925624003,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28932511583663817,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 75,
+   "teach": [
+    7,
+    -0.18157590212190833,
+    2.8584633314082284
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.18157590212190833,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28931193205570455,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 100,
+   "teach": [
+    7,
+    -0.20683882958819488,
+    2.911413145563304
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.20683882958819488,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2893069989478151,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 125,
+   "teach": [
+    7,
+    -0.20278918208648378,
+    2.911413145563304
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.20278918208648378,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28930699894781237,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 150,
+   "teach": [
+    7,
+    -0.17847940425759923,
+    2.96436295971838
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.17847940425759923,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2893069989478118,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 175,
+   "teach": [
+    7,
+    -0.1946026601542954,
+    3.0173127738734555
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.1946026601542954,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2893069989478114,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 200,
+   "teach": [
+    7,
+    -0.1715839431002948,
+    2.96436295971838
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.1715839431002948,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28930699894781264,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 225,
+   "teach": [
+    7,
+    -0.16774743494077704,
+    2.96436295971838
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.16774743494077704,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2893069989478102,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 250,
+   "teach": [
+    7,
+    -0.1828799963335488,
+    3.0173127738734555
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.1828799963335488,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28930699894781176,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 275,
+   "teach": [
+    7,
+    -0.16710449128006566,
+    3.123212402183607
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.16710449128006566,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2892961597483006,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 300,
+   "teach": [
+    7,
+    -0.16776702722298964,
+    3.1761622163386827
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.16776702722298964,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28929615974830064,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 325,
+   "teach": [
+    7,
+    -0.15879205693444653,
+    3.123212402183607
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.15879205693444653,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28929615974830014,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 350,
+   "teach": [
+    7,
+    -0.15902831419297847,
+    3.1761622163386827
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.15902831419297847,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2892961597482996,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 375,
+   "teach": [
+    7,
+    -0.11369954572870533,
+    3.282061844648834
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.11369954572870533,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.2892912266404097,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 400,
+   "teach": [
+    7,
+    -0.17314090608878985,
+    3.4409112871140612
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.17314090608878985,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 0.28928394895109394,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  }
+ ],
+ "nights": [],
+ "install_night": "none",
+ "night_stop": "all 0 nights run",
+ "provenance": null,
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": false,
+ "loop": {
+  "epoch": 400,
+  "draws": 1,
+  "admitted": 1,
+  "offers_licensed": 0,
+  "ordinal": 1,
+  "stopped": "judged lift"
+ },
+ "held_moved": [],
+ "max_abs_w": 3.4409112871140612,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": null,
+ "guard_label": "fixture plants by live identity"
+}

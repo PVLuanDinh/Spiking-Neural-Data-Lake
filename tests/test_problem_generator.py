@@ -11,7 +11,7 @@ import pytest
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 IDS = pg.all_ids("sep4", 0)
 # sha256 over the five registered bucket dictionaries, and over every episode of the eleven
@@ -122,7 +122,10 @@ def test_golden_digest_v1_is_rebuildable():
 
 def test_a_changed_label_moves_the_digest(monkeypatch):
     before = pg.set_digest(IDS[:1], (0,))
-    monkeypatch.setattr(pg, "label", lambda item: dc.LABELS[1 - item[2]])
+    # taught_problems reads it there
+    from snn_data_lake.readout import problem_generator_pure as pure
+
+    monkeypatch.setattr(pure, "label", lambda item: dc.LABELS[1 - item[2]])
     assert pg.set_digest(IDS[:1], (0,)) != before
 
 
@@ -271,3 +274,12 @@ def test_new4_is_not_one_of_the_conveyor_families_and_v1s_golden_list_does_not_h
 
 def test_golden_digest_new4_is_rebuildable():
     assert pg.set_digest(pg.all_ids("new4", 3), (0, 1)) == GOLDEN_NEW4
+
+
+def test_the_engine_side_constants_are_pinned_to_the_registered_problems_own():
+    """Stack owner's note (2026-12-05): the pure half carries its own literals; pinned here,
+    not only inside the instruments self-check."""
+    from snn_data_lake.readout import problem_generator_pure as pure
+
+    assert pure.MIN_BUCKET == dc.MIN_BUCKET == 8 and pure.N_IN == dc.N_IN
+    assert pure.LABELS == tp.LABELS == dc.LABELS and pure.bucket is dc.bucket

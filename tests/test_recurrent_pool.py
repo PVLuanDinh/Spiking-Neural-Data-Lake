@@ -929,7 +929,10 @@ def test_params_fingerprint_chains_the_live_bundles_and_a_live_write_moves_it():
     stored = rp._crc_arrays(pool.params())
     assert base != stored  # the chain adds the live (post, pre, q) triples
     key = sorted(pool._syn.bundles)[0]
-    pool._syn.bundles[key][1][0] += 1  # one live weight, the stored lists untouched
+    posts, q = pool._syn.bundles[key]  # read-only arrays (C+D (i)): rebind a re-weighted copy
+    q = q.copy()
+    q[0] += 1
+    pool._syn.bundles[key] = (posts, q)  # one live weight, the stored lists untouched
     assert pool.params_fingerprint() != base and rp._crc_arrays(pool.params()) == stored
     assert sorted(pool.params()) == ["pre", "w"]  # the stored lists' parameter keys
 
@@ -1005,12 +1008,18 @@ def test_kernel_state_and_tick_cannot_be_deep_copied_so_the_pool_rebuilds_its_co
     assert twin._kt is not pool._kt and twin._syn is not pool._syn and twin._kt.syn is twin._syn
     for name, array in pool._kt.state.arrays.items():
         assert not np.shares_memory(twin._kt.state.arrays[name], array), name
+    # CHANGED ON PURPOSE 2026-12-05 (C+D, incremental compile (i)): this red asserted the copy's
+    # bundle arrays share no memory with the original's. The copy now SHARES them (the table copy
+    # dominated a transaction's cost: docs/handoff/join-scale/tx-cost-1205.jsonl), and every bundle
+    # array is read-only, so an in-place write raises instead of reaching the original.
+    assert twin._syn.bundles is not pool._syn.bundles and twin._syn.by_pre is not pool._syn.by_pre
     for key, (posts, qs) in pool._syn.bundles.items():
         t_posts, t_qs = twin._syn.bundles[key]
-        assert not np.shares_memory(posts, t_posts) and not np.shares_memory(qs, t_qs)
-    # writes to the copy's live bundle, membranes and charge leave the original untouched
+        assert t_posts is posts and t_qs is qs and not posts.flags.writeable
+    with pytest.raises(ValueError, match="read-only"):
+        twin._syn.bundles[next(iter(twin._syn.bundles))][1][0] += 1
+    # writes to the copy's membranes and charge leave the original untouched
     before = pool.fingerprint()
-    twin._syn.bundles[next(iter(twin._syn.bundles))][1][0] += 1
     twin.v = np.ones(twin.n)
     twin.acc = np.ones(twin.n, dtype=np.int64)
     assert pool.fingerprint() == before
@@ -1415,10 +1424,24 @@ def test_join_keeps_fan_in_k_every_row(n):
 
 
 class _BiasedCoin(rp.KernelLsmPool):
-    """The red, not a method: a retarget coin at twice the ruled 2/(N+1)."""
+    """The red, not a method: a retarget coin at twice the ruled p."""
 
-    def _retarget_p(self):
-        return 4 / (self.n + 1)
+    def _retarget_p(self, matched):
+        return 2 * super()._retarget_p(matched)
+
+
+class _OldCoin(rp.KernelLsmPool):
+    """The control: A4's coin as built before the 2026-12-11 rescale, 2/(N+1) whatever M is."""
+
+    def _retarget_p(self, matched):
+        return 2 / (self.n + 1)
+
+
+class _MiscountedM(rp.KernelLsmPool):
+    """The planted mutant: M counted over the born rows only, skipping the joined rows."""
+
+    def _matched(self, sign):
+        return int(np.count_nonzero(np.sign(self.w[: rp.N]) == sign))
 
 
 def _new_unit_out_degree(cls, seeds):
@@ -1578,7 +1601,13 @@ def _spectrum(pool):
     return float(np.max(np.abs(np.linalg.eigvals(_dense(pool))))), float(abs(np.mean(pool.w)))
 
 
-@pytest.mark.parametrize("n", JOIN_N)
+# C+D 2026-12-11 (connection-picking checks, PR 31 c919c183): measured past the first
+# doubling, a FINDING at every size (at 2,048 the coin's re-pointing crosses the outlier line and
+# AMENDMENT 1's sign forcing the drift line; both owed rulings, neither a failure here).
+SPECTRUM_N = (*JOIN_N, 1024, 2048, 4096)
+
+
+@pytest.mark.parametrize("n", SPECTRUM_N)
 def test_the_spectrum_at_each_join_point_is_measured(n, record_property):
     """D-89: measure and record |<J>| and the top eigenvalue at N under COL's E/I mix. Crossing a
     threshold is a FINDING for the growth arc, never a failure and never a reason to drop Dale."""
@@ -1595,3 +1624,134 @@ def test_the_spectrum_at_each_join_point_is_measured(n, record_property):
     line = f"D-89 N={n} |<J>|={mean:.5f} top={top:.5f} bulk={BULK:.5f} finding={finding}"
     record_property("d89", line)
     print(line)
+
+
+# -- COIN RESCALE amendment (C+D signed 2026-12-11; JOIN-COIN-RESCALE-AMENDMENT-1211.md)
+
+RESCALE_N = (512, 1024, 2048)
+LAW_SEEDS = range(JOIN_SEED, JOIN_SEED + 256)  # a 1.0 deviation fails at power 0.951
+
+
+@pytest.fixture(scope="module")
+def _grown():
+    """One pool per class grown to each RESCALE_N - 1, each from the last."""
+    out = {}
+    for cls in (rp.KernelLsmPool, _OldCoin, _BiasedCoin, _MiscountedM):
+        pool = _born(cls)
+        for n in RESCALE_N:
+            pool, _ = _join_to(pool, n - 1)
+            out[cls, n] = copy.deepcopy(pool)
+    return out
+
+
+def _m_test(pool, sign):
+    """M counted here, independently of the code: entries whose stored weight has sign s."""
+    return sum(1 for x in pool.w.ravel() if (x > 0 if sign > 0 else x < 0))
+
+
+@pytest.mark.parametrize("n", RESCALE_N)
+def test_r_exact_the_coins_expected_count_is_the_drawing_laws(n, _grown):
+    """R-EXACT: M counted by the test x p read from the code is N k/(N+1) within 0.05, for a + and
+    a - join, and the journaled matched is the test's M. Reds: the old coin (2/(N+1)) and a mutant
+    that miscounts M (born rows only) both fail."""
+    k = TUNED["k"]
+
+    def gap(cls, sign):
+        pool = _grown[cls, n]
+        m = _m_test(pool, sign)
+        record = pool.draw_join(sign, 7, rp.w_in(rp.DEV_SEED, n)[n - 1])
+        return m, record, abs(m * record["coin_p"] - (n - 1) * k / n)
+
+    for sign in (1, -1):
+        m, record, off = gap(rp.KernelLsmPool, sign)
+        assert off < 0.05 and record["matched"] == m and record["n"] == n - 1
+        assert gap(_MiscountedM, sign)[2] > 0.05  # the planted miscount
+    assert gap(_OldCoin, 1)[2] > 0.05  # the old coin drifts (0.87 at 511, 2.45 at 1,023)
+    if n > 512:
+        assert gap(_OldCoin, 1)[2] > 1.0
+
+
+@pytest.mark.parametrize("n", RESCALE_N)
+def test_r_sampled_the_coin_keeps_the_law_over_256_seeds(n, _grown):
+    """R-SAMPLED: the mean count of old entries re-pointed at the new unit over 256 join seeds is
+    within 4 sqrt(m/256) of m = N k/(N+1) (0.707 at m = 8). Controls on the same seeds: fresh draws
+    at N + 1 pass; the doubled coin fails; the old coin fails past 512."""
+    k = TUNED["k"]
+    m = (n - 1) * k / n
+    tol = 4 * np.sqrt(m / len(LAW_SEEDS))
+
+    def mean_out(cls):
+        pool = _grown[cls, n]
+        row = rp.w_in(rp.DEV_SEED, n)[n - 1]
+        return statistics.fmean(len(pool.draw_join(1, s, row)["retargeted"]) for s in LAW_SEEDS)
+
+    fresh = statistics.fmean(
+        np.count_nonzero(rp._lsm_draw(s, n, k, TUNED["w"])[1][: n - 1] == n - 1) for s in LAW_SEEDS
+    )
+    assert abs(fresh - m) < tol
+    assert abs(mean_out(rp.KernelLsmPool) - m) < tol
+    assert abs(mean_out(_BiasedCoin) - m) > tol
+    if n > 512:
+        assert abs(mean_out(_OldCoin) - m) > tol
+
+
+def test_r_replay_a_row_with_another_matched_count_is_refused_and_rows_rebuild_bytewise():
+    """R-REPLAY: apply_join refuses a row whose journaled matched is off by one; the journaled rows
+    rebuild the grown pool byte for byte."""
+    pool, records = _join_to(_born(), rp.N + 20)
+    assert all(r["matched"] > 0 and r["coin_p"] <= 1 for r in records)
+    rebuilt = _born()
+    for r in records:
+        rebuilt.apply_join(r)
+    assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
+    row = pool.draw_join(1, 3, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n])
+    with pytest.raises(ValueError, match="matched count"):
+        copy.deepcopy(pool).apply_join(dict(row, matched=row["matched"] + 1))
+
+
+def test_a_zero_match_join_is_named_not_law_met_and_replays_bytewise():
+    """C+D 2026-12-11 (M = 0, fixture-only): a join with no sign-matched entry tosses no coin, is
+    journaled coin_p 0 with reason no_matched_entries and law_met False, and its row replays byte
+    for byte; a matched join is law_met True with no reason."""
+    born = _born()
+    born.w = np.abs(born.w)  # every entry +, so a - join matches none
+    pool = copy.deepcopy(born)
+    row = pool.join(-1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    assert row["matched"] == 0 and row["coin_p"] == 0.0 and row["retargeted"] == []
+    assert row["law_met"] is False and row["coin_reason"] == "no_matched_entries"
+    rebuilt = copy.deepcopy(born)
+    rebuilt.apply_join(row)
+    assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
+    assert rebuilt.params_fingerprint() == pool.params_fingerprint()
+    matched = _born().draw_join(1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    assert matched["law_met"] is True and "coin_reason" not in matched
+
+
+# -- Drift ruling past 1,024 (C+D 2026-12-11 ~06:03Z), item (a): coin-off spectrum = the born bulk
+
+
+def _join_to_nocoin(pool, n, seed=JOIN_SEED):
+    encoder = rp.w_in(rp.DEV_SEED, n)
+    for j in range(pool.n, n):
+        pool.apply_join(pool.draw_join(_col_sign(j - rp.N), seed + j, encoder[j], coin=False))
+    return pool
+
+
+@pytest.mark.parametrize("n", (1024, 2048))
+def test_coin_off_top_eigenvalue_is_the_born_pools_and_why(n):
+    """Coin off, J is block lower-triangular: born rows never point at a joiner (nothing re-pointed)
+    and joiner j's row draws pre from 0..j only (draw_join's randrange(N + 1)). Its eigenvalues are
+    the born block's plus the joiners' diagonal (their self-entries), so the top eigenvalue is the
+    born pool's unless a self-weight passes it. Asserted: the triangular structure, every joiner
+    diagonal (summed self-entries) below the born top eigenvalue, and the measured top equal to
+    it."""
+    born = _born()
+    born_top, _ = _spectrum(born)
+    pool = _join_to_nocoin(_born(), n)
+    assert np.all(pool.pre[: rp.N] < rp.N)  # no born entry points at a joiner
+    rows = np.arange(rp.N, n)[:, None]
+    assert np.all(pool.pre[rp.N :] <= rows)  # joiner j hears only units 0..j
+    diag = np.diag(_dense(pool))[rp.N :]
+    assert np.max(np.abs(diag)) < born_top, np.max(np.abs(diag))  # self-weights stay under the bulk
+    top, _ = _spectrum(pool)
+    assert np.isclose(top, born_top, rtol=1e-9, atol=0), (top, born_top)

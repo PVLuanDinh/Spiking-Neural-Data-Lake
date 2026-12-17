@@ -26,7 +26,7 @@ def test_the_replay_gate_resumes_the_hosted_pool_byte_identically_and_its_reds_f
 
 def test_a_failing_pool_arm_turns_each_gate_assert_red(monkeypatch):
     monkeypatch.setattr(
-        determinism_gate, "thread_sweep", lambda bits, threads=None: (True, 0.0, 0.0, "stub")
+        determinism_gate, "thread_sweep", lambda bits, threads=None, **_: (True, 0.0, 0.0, "stub")
     )
     monkeypatch.setattr(
         determinism_gate,

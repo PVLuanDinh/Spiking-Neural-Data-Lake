@@ -1,0 +1,8 @@
+10584 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (23, np.float64(0.25)), (19, np.float64(0.25)), (48, np.float64(0.25)), (49, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10585 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (12, np.float64(0.25)), (28, np.float64(0.25)), (63, np.float64(0.25)), (109, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10586 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (61, np.float64(0.25)), (88, np.float64(0.25)), (101, np.float64(0.25)), (151, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10587 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (55, np.float64(0.25)), (67, np.float64(0.25)), (190, np.float64(0.25)), (25, np.float64(0.125))] decoy median 0.0 fire rate decoys 0.5
+10588 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (3, np.float64(0.25)), (12, np.float64(0.25)), (26, np.float64(0.25)), (104, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10589 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (3, np.float64(0.25)), (70, np.float64(0.25)), (96, np.float64(0.25)), (123, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10590 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (17, np.float64(0.25)), (35, np.float64(0.25)), (50, np.float64(0.25)), (67, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5
+10591 w0 0.5 w1 0.5 rank 0 1 decoy top5 [(0, np.float64(0.5)), (1, np.float64(0.5)), (28, np.float64(0.25)), (49, np.float64(0.25)), (181, np.float64(0.25)), (176, np.float64(0.25))] decoy median 0.0 fire rate decoys 0.5

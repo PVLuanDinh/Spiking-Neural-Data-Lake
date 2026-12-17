@@ -13,7 +13,7 @@ record classes born in the new engine (snapshot/delta/goal/proposal, T010+) regi
 the same commit that introduces them, per the tasks.md standing clause.
 
 Bare invocation (run_selfchecks): constructed multi-tag lake -> migrate -> per-tag digests
-equal + the unknown-tag red fires. `--verify-backup <src>` runs the full-scale identity proof
+equal + the unknown-tag red fires + the per-kind learner-event dispositions hold (T103). `--verify-backup <src>` runs the full-scale identity proof
 against a quiesced copy (never the running home).
 """
 
@@ -153,6 +153,80 @@ def _verdict(report: dict) -> bool:
     return all(r["equal"] for r in report.values()) and bool(report)
 
 
+def kind_disposition_problems(
+    kind_specs: dict | None = None,
+    *,
+    retention: dict | None = None,
+    tag_dispositions: dict | None = None,
+    upcasters: dict | None = None,
+    learner_kinds: frozenset | set | None = None,
+) -> list[str]:
+    """Refuse a learner-event kind whose migration row is missing, empty or inconsistent (specs/022 T103).
+
+    No second table: a kind's retention and migration class are the ones of its record TAG (every
+    learner event is an `_T_EPISODE` row), read from lake_engine.RETENTION and TAG_DISPOSITIONS; the
+    only declared facts are KIND_SPECS' `upcaster` and `disposition` fields, checked against the
+    UPCASTERS registry the reader itself uses. Each problem is `"<kind>: <code>: <detail>"`; an empty
+    list is a pass. The keyword parameters take planted substitutes (the tests); None is the real one.
+    The text must START with `read-as-is:` (upcaster "none") or `upcast <name>:`; the upcaster must be
+    for this very kind. Modelling limit: a kind names ONE upcaster, so a second legacy schema for the same
+    kind could not be listed and would be reported as unlisted_legacy_schema until the field becomes a list.
+    """
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate import learner_events as le
+    from snn_data_lake.substrate.lake_engine import RETENTION
+
+    specs = le.KIND_SPECS if kind_specs is None else kind_specs
+    ret = RETENTION if retention is None else retention
+    tags = TAG_DISPOSITIONS if tag_dispositions is None else tag_dispositions
+    ups = le.UPCASTERS if upcasters is None else upcasters
+    known = home.LEARNER_EVENT_KINDS if learner_kinds is None else learner_kinds
+    tag = home._T_EPISODE[0]
+    problems: list[str] = []
+    for kind, row in specs.items():
+        if kind not in known:
+            problems.append(
+                f"{kind}: not_a_learner_event_kind: absent from home.LEARNER_EVENT_KINDS"
+            )
+        label = ret.get(tag, ("<no retention row>",))[0]
+        if label != "IMMORTAL":
+            problems.append(
+                f"{kind}: retention_not_immortal: tag {tag:#04x} is {label}, the reader assumes IMMORTAL"
+            )
+        if tag not in tags:
+            problems.append(
+                f"{kind}: tag_has_no_disposition: tag {tag:#04x} not in TAG_DISPOSITIONS"
+            )
+        elif tags[tag][0] != "read-as-is":
+            problems.append(f"{kind}: tag_not_read_as_is: tag {tag:#04x} is {tags[tag][0]}")
+        text, up = row.get("disposition"), row.get("upcaster")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(f"{kind}: no_disposition: missing or empty disposition text")
+        if not isinstance(up, str) or not up.strip():
+            problems.append(f"{kind}: no_upcaster_field: name an UPCASTERS entry or 'none'")
+            continue
+        if up != "none" and up not in ups:
+            problems.append(f"{kind}: unknown_upcaster: {up!r} is not in UPCASTERS")
+        if up in ups and ups[up][1] != kind:
+            problems.append(
+                f"{kind}: upcaster_for_other_kind: {up} upcasts {ups[up][1]} rows, not {kind}"
+            )
+        prefix = "read-as-is:" if up == "none" else f"upcast {up}:"
+        if isinstance(text, str) and text.strip() and not text.startswith(prefix):
+            problems.append(f"{kind}: disposition_text_disagrees: text must start with {prefix!r}")
+    for name, (schema, kind, _fn) in ups.items():
+        if kind not in specs:
+            problems.append(
+                f"{kind}: upcaster_for_unknown_kind: {name} is not for a KIND_SPECS kind"
+            )
+        elif specs[kind].get("upcaster") != name:
+            problems.append(
+                f"{kind}: unlisted_legacy_schema: the reader accepts {schema} via {name}, "
+                f"the table says {specs[kind].get('upcaster')!r}"
+            )
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "--verify-backup":
@@ -182,6 +256,20 @@ def main(argv: list[str] | None = None) -> int:
         if not _verdict(report) or sorted(report) != [0x01, 0x03, 0x04, 0x05]:
             print(f"lake_migrate self-check FAILED: identity did not hold ({report})")
             return 1
+        # Per-kind dispositions (T103): the real seven pass; a planted undeclared kind is named.
+        from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+        real = kind_disposition_problems()
+        planted = kind_disposition_problems(
+            {**KIND_SPECS, "planted_kind": {"slots": (), "encoders": frozenset()}},
+            learner_kinds=set(KIND_SPECS) | {"planted_kind"},
+        )
+        if real or not any(p.startswith("planted_kind: no_disposition") for p in planted):
+            print(
+                f"lake_migrate self-check FAILED: kind dispositions (real={real}, planted={planted})"
+            )
+            return 1
+        print(f"lake_migrate kind dispositions OK: {len(KIND_SPECS)} kinds, planted kind named")
         # THE RED: an undecided tag must refuse BEFORE anything is written.
         BinLog(str(src / "brain_lake.bin"), dedup=False).append(b"\x7fundecided-class")
         try:

@@ -100,6 +100,8 @@ lost ID accounted, and either (a) adoption with the P2 disposition and the retir
 
 Expected: on a gap, the message describes the surviving mechanism (no "(<=3 steps)" claim if depth
 is variable; unchanged wording if the feature was nulled and retired).
+*(2026-12-15: `ArcExpert` is retired from `build_default_cortex`, so this command now returns the cortex's
+honest gap with no `arc-grid` expert; `tools/arc_baseline.py` calls `arc_solver.synthesize` directly.)*
 
 ## Scenario 8 -- the gates, last (FR-013)
 

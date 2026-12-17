@@ -1,0 +1,32 @@
+{"seed": 9960, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.4}
+{"seed": 9961, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.6}
+{"seed": 9962, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.7}
+{"seed": 9963, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.0}
+{"seed": 9964, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 4.0}
+{"seed": 9965, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.6}
+{"seed": 9966, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.2}
+{"seed": 9967, "problem": "ac1d", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.2}
+{"seed": 9960, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.7}
+{"seed": 9961, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.3}
+{"seed": 9962, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.5}
+{"seed": 9963, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.4}
+{"seed": 9964, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.3}
+{"seed": 9965, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.4}
+{"seed": 9966, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.3}
+{"seed": 9967, "problem": "aii", "lift_witness": false, "witness_path": null, "kind": "SEPARABLE", "wall_s": 3.2}
+{"seed": 9960, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 5.1}
+{"seed": 9961, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 5.3}
+{"seed": 9962, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 4.8}
+{"seed": 9963, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 5.0}
+{"seed": 9964, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 3.8}
+{"seed": 9965, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 3.9}
+{"seed": 9966, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 3.6}
+{"seed": 9967, "problem": "c1d", "lift_witness": true, "witness_path": "rational", "kind": "CAPACITY", "wall_s": 4.0}
+{"seed": 9960, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.4}
+{"seed": 9961, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.6}
+{"seed": 9962, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.3}
+{"seed": 9963, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.7}
+{"seed": 9964, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.9}
+{"seed": 9965, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.7}
+{"seed": 9966, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 4.1}
+{"seed": 9967, "problem": "i.S0C1", "lift_witness": false, "witness_path": null, "kind": "INELIGIBLE", "reason": "the adapter's item checks fail", "wall_s": 3.4}
