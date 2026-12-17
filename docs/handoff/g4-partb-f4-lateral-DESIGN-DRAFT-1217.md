@@ -306,3 +306,27 @@ Changes:
 5. **Planted rows unchanged.** Every planted world still draws edges over all pairs at H01's count. Only shell
    pairs are scored. R6's 300 um radial cells are then seen only out to 200 um. R6 keeps its bar.
 6. Red added: a fit fed one pair with d_rad > 200 um refuses.
+
+## 15. r5 (2026-12-18): folds of A and B (both CONFIRM WITH CHANGES) on section 14. Where r5 differs, r5 wins.
+
+Positions-only counts (`cellcount.py.txt`, `shell-counts.json` in the evidence folder, under r4's rules):
+35,468,942 ordered shell pairs are kept and 5.98 % of shell pairs are excluded as ambiguous. 73 of 196 cells have
+any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
+
+1. **Measured vs not measured, per cell (A 1, B 1).** Minimum = **10,000 kept shell pairs**, fixed now, before any
+   edge read. A cell at or above it has a MEASURED amplitude (the record gives the count). A cell below it reads
+   NOT MEASURED. In the record such a cell carries its planted value, tagged `"assumed: CONN_PROB"` (A's wording).
+   The pooled amplitude the fit gives it is internal to the fit and is never exported. This reconciles B's
+   "pooled": pooled is how the fit treats it, and CONN_PROB is what the record and T2 carry. T2's read lists which
+   amplitudes it used as measured and which as assumed.
+2. **Depth extrapolation (B 2).** The kernel is measured within 200 um of depth only. The record says so. If T2
+   wires units farther apart in depth than that, T2's record says the kernel is extrapolated there, or T2
+   restricts its claim to the shell.
+3. **Same restriction for the planted stage (A 2, B 3).** R1-R6 run through the same code path (`f4_bins`: shell,
+   D_MAX, ambiguity) as the H01 read. Every R2-R6 bar is read on shell pairs only. Each planted record reports
+   the shell-pair count (35,468,942 kept, the same for every world because it depends on positions only), the
+   shell edges drawn per seed, and the excluded share per d_lat bin.
+4. **D_MAX (A 3)** = min(1,000 um, the section 4 region-block training-support limit, D_AMB). The support guard
+   still sits on top. Positions give 1,000 um.
+5. **R4's interval (pinned here, used by the build):** over the five neuron-fold training fits,
+   mean +/- t(0.975, 4) x sd / sqrt(5), with t = 2.776.

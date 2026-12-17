@@ -824,15 +824,15 @@ def form_gap(u, single):
     return u["forms"]["mix"] - u["forms"][single]
 
 
-def calibrate_bands(units):
+def calibrate_bands(units, contrasts=CONTRASTS):
     return {
         # one band per comparison selection makes (mixture over the chosen single form; amendment (f) F4)
         "form_gap_gauss": max(abs(form_gap(u, "gauss")) for u in units),
         "form_gap_exp": max(abs(form_gap(u, "exp")) for u in units),
-        "neuron": {c: max(abs(u["neuron"][c]) for u in units) for c in CONTRASTS},
-        "interior": {c: max(abs(u["interior"][c]) for u in units) for c in CONTRASTS},
+        "neuron": {c: max(abs(u["neuron"][c]) for u in units) for c in contrasts},
+        "interior": {c: max(abs(u["interior"][c]) for u in units) for c in contrasts},
         "region": [
-            {c: max(abs(u["region"][r][c]) for u in units) for c in CONTRASTS}
+            {c: max(abs(u["region"][r][c]) for u in units) for c in contrasts}
             for r in range(NB_REG)
         ],
     }
@@ -847,10 +847,10 @@ def _state(vals, band):
     return -1 if (not dn.degenerate and dn.met and -mean > band) else 0
 
 
-def states(units, bands):
+def states(units, bands, contrasts=CONTRASTS):
     out = {"neuron": {}, "interior": {}, "region_blocks": [], "region_aggregate": {}}
     for sc in ("neuron", "interior"):
-        for c in CONTRASTS:
+        for c in contrasts:
             out[sc][c] = _state([u[sc][c] for u in units], bands[sc][c])
     for r in range(NB_REG):
         out["region_blocks"].append(
@@ -858,10 +858,10 @@ def states(units, bands):
                 c: t3.value_state(
                     math.fsum(u["region"][r][c] for u in units) / len(units), bands["region"][r][c]
                 )
-                for c in CONTRASTS
+                for c in contrasts
             }
         )
-    for c in CONTRASTS:
+    for c in contrasts:
         tot = math.fsum(
             math.fsum(u["region"][r][c] for u in units) / len(units) for r in range(NB_REG)
         )
@@ -896,6 +896,511 @@ def read_partb(st, frame_ok=True, planted_ok=True, pooling_sighted=True):
     if sn["P-G"] != 1:
         return "RED_POOL", "global"  # the global width alone is kept
     return "PASS", "pooled"
+
+
+# ---- F4 model, fit and planted rows (Part B-L design sections 4, 5, 12-14) ----------------------
+F4_SHELL_UM = 200.0  # r4 item 1: only pairs with d_rad <= this enter
+F4_RAD_BIN_UM = 25.0  # r4 item 4: 8 radial bins over the shell
+F4_NR = int(F4_SHELL_UM / F4_RAD_BIN_UM)
+F4_LAT_BIN_UM = 2.0  # r2 item 3
+F4_DMAX_CAP_UM = 1000.0  # r4 item 3: the memory cap
+F4_AMB_ABS_UM, F4_AMB_REL = 5.0, 0.10  # r4 item 2: frame ambiguity
+F4_LL_TOL = 1e-9  # r3 item 2: relative change in total log-likelihood
+F4_SWEEPS = 50  # r3 item 2: the sweep cap; hitting it reads REFUSED
+F4_RSTAR_UM = 200.0  # section 5: every planted world's radial factor
+F4_MIX_RHO = 0.352  # T3's record: c / a = exp(-4.181) / exp(-3.138)
+F4_CELL_MIN_PAIRS = (
+    10_000  # r5 item 1: below it a cell's amplitude is NOT MEASURED ("assumed: CONN_PROB")
+)
+
+
+class F4NotConverged(RuntimeError):
+    """The alternating A / R profile hit F4_SWEEPS before converging: the read is REFUSED, never scored."""
+
+
+def f4_ambiguous(fr, i, j):
+    """r4 item 2: True where d_lat under endpoint normal i and under endpoint normal j differ by more than
+    max(5 um, 10 % of the pair's d_lat)."""
+    _, xyz, nrm = fr
+    d = xyz[j] - xyz[i]
+    sq = (d**2).sum(-1)
+
+    def lat(n):
+        return np.sqrt(np.maximum(sq - (d[..., :2] * n).sum(-1) ** 2, 0.0))
+
+    a, b = lat(nrm[i]), lat(nrm[j])
+    return np.abs(a - b) > np.maximum(F4_AMB_ABS_UM, F4_AMB_REL * 0.5 * (a + b))
+
+
+def f4_bins(fr, i, j, d_max):
+    """(keep, radial bin, lateral bin) for pairs i -> j: kept = inside the shell, below d_max, not ambiguous."""
+    lat, rad = f4_lat_rad(fr, i, j)
+    keep = (rad <= F4_SHELL_UM) & (lat < d_max) & ~f4_ambiguous(fr, i, j)
+    rb = np.minimum((rad / F4_RAD_BIN_UM).astype(np.int64), F4_NR - 1)
+    lb = (lat / F4_LAT_BIN_UM).astype(np.int64)
+    return keep, rb, lb
+
+
+def f4_check_shell(d_rad):
+    """r4 item 6: a fit fed any pair beyond the shell refuses."""
+    if np.any(np.asarray(d_rad) > F4_SHELL_UM):
+        raise ValueError(f"a pair beyond the {F4_SHELL_UM} um laminar shell reached the fit")
+
+
+def f4_profile(n, k, g, r0=None, sweeps=F4_SWEEPS):
+    """Shared radial factor (r2 item 1): p[c, r, l] = A[c] R[r] g[l]. Alternating closed-form profiles until the
+    relative change in total binomial log-likelihood is < F4_LL_TOL; F4NotConverged at the cap. Returns (A, R, ll).
+    A cell with no exposure takes the pooled amplitude (N3), as the tangential frame does."""
+    ng = n @ g  # (C, NR)
+    kc, kr = k.sum((1, 2)), k.sum((0, 2))
+    empty = n.sum((1, 2)) == 0
+    r = np.ones(n.shape[1]) if r0 is None else np.array(r0, dtype=np.float64)
+    prev = None
+    for _ in range(sweeps):
+        a = (kc + PSEUDO) / np.maximum(ng @ r, 1e-300)
+        if empty.any():
+            a = np.where(empty, kc.sum() / max(float((ng @ r).sum()), 1e-300), a)
+        r = (kr + PSEUDO) / np.maximum(a @ ng, 1e-300)
+        p = np.clip(a[:, None, None] * r[None, :, None] * g[None, None, :], t3.P_LO, t3.P_HI)
+        ll = float((k * np.log(p) + (n - k) * np.log1p(-p)).sum())
+        s = r.max()
+        r, a = r / s, a * s
+        if prev is not None and abs(ll - prev) <= F4_LL_TOL * abs(prev):
+            return a, r, ll
+        prev = ll
+    raise F4NotConverged(f"the A / R profile did not converge in {sweeps} sweeps")
+
+
+def f4_p(a, r, g):
+    return a[:, None, None] * r[None, :, None] * g[None, None, :]
+
+
+def f4_fit(d, n, k, kind="mix"):
+    """K's parameters by Nelder-Mead on the profiled NLL (the same grid start and optimiser as `fit_global`);
+    R is warm-started from the previous evaluation (deterministic: one serial path per fit)."""
+    n, k = n.astype(np.float64), k.astype(np.float64)
+    state = {"r": None}
+
+    def nll(th):
+        with np.errstate(over="ignore", under="ignore", invalid="ignore", divide="ignore"):
+            _, r, ll = f4_profile(n, k, shape(d, th, kind), state["r"])
+        state["r"] = r
+        return -ll if math.isfinite(ll) else math.inf
+
+    grid = t3.WIDTH_GRID[::5]
+    best = min(
+        (
+            (nll(np.array([math.log(s), math.log(lam), math.log(rh)])), s, lam, rh)
+            for s in grid
+            for lam in grid
+            for rh in (0.03, 0.3, 3.0)
+        ),
+        key=lambda t: t[0],
+    )
+    x0 = np.array([math.log(best[1]), math.log(best[2]), math.log(best[3])])
+    return t3.nelder_mead(nll, x0)[0]
+
+
+def f4_split(n, k, labels_n, f):
+    """train = pairs with both units outside group f; test = every pair touching f (t3.split, one more axis)."""
+    tr = [h for h in range(labels_n) if h != f]
+    ntr, ktr = (x[np.ix_(tr, tr)].sum((0, 1)) for x in (n, k))
+    return ntr, ktr, n.sum((0, 1)) - ntr, k.sum((0, 1)) - ktr
+
+
+def f4_score_labels(d, n, k, labels_n, kind="mix", forms=False):
+    """Held-out LL per label of G (lateral kernel x R x A) and F (K = 1, same A and R profile)."""
+    out = []
+    for f in range(labels_n):
+        ntr, ktr, nte, kte = f4_split(n, k, labels_n, f)
+        ntr_f, ktr_f = ntr.astype(np.float64), ktr.astype(np.float64)
+        th = f4_fit(d, ntr, ktr, kind)
+        g = shape(d, th, kind)
+        a, r, _ = f4_profile(ntr_f, ktr_f, g)
+        af, rf, _ = f4_profile(ntr_f, ktr_f, np.ones_like(d))
+        rec = {
+            "F": _ll(f4_p(af, rf, np.ones_like(d)), nte, kte),
+            "G": _ll(f4_p(a, r, g), nte, kte),
+            "th": [float(x) for x in th],
+            "edges": int(kte.sum()),
+        }
+        if forms:
+            for fm in KINDS:
+                thf = th if fm == kind else f4_fit(d, ntr, ktr, fm)
+                gf = shape(d, thf, fm)
+                af_, rf_, _ = f4_profile(ntr_f, ktr_f, gf)
+                rec[f"form_{fm}"] = _ll(f4_p(af_, rf_, gf), nte, kte)
+                rec[f"th_{fm}"] = [float(x) for x in thf]
+        out.append(rec)
+    return out
+
+
+F4_CONTRASTS = ("G-F",)
+
+
+def f4_score_unit(h, d):
+    neuron = f4_score_labels(d, h.n_fold, h.k_fold, K, SCORED_KIND, forms=True)
+    interior = f4_score_labels(d, h.n_int, h.k_int, K, SCORED_KIND)
+    region = f4_score_labels(d, h.n_block, h.k_block, NB_REG, SCORED_KIND)
+
+    def diffs(rows):
+        return {"G-F": math.fsum(r["G"] for r in rows) - math.fsum(r["F"] for r in rows)}
+
+    return {
+        "neuron": diffs(neuron),
+        "interior": diffs(interior),
+        "region": [diffs([r]) for r in region],
+        "forms": {fm: math.fsum(r[f"form_{fm}"] for r in neuron) for fm in KINDS},
+        "edge_instances": sum(r["edges"] for r in neuron),
+        "th_forms": {fm: [r[f"th_{fm}"] for r in neuron] for fm in KINDS},
+    }
+
+
+def read_partb_f4(st, frame_ok=True, planted_ok=True, converged=True):
+    """Part B-L's reading (design 4, r3 item 2): first row that applies."""
+    if not frame_ok:
+        return "REFUSED_FRAME"
+    if not converged:
+        return "REFUSED_NO_CONVERGENCE"
+    if not planted_ok:
+        return "REFUSED"
+    sn, sz, sr = st["neuron"], st["interior"], st["region_aggregate"]
+    if sn["G-F"] != 1:
+        return "RED_LATERAL_FLAT"
+    if t3._opposite(sn["G-F"], sz["G-F"]):
+        return "NOT_READ_BOUNDARY"
+    if t3._opposite(sn["G-F"], sr["G-F"]):
+        return "NOT_READ_DISAGREE"
+    if any(blk["G-F"] != 1 for blk in st["region_blocks"]):
+        return "RED_LATERAL_FLAT_REGION"
+    return "PASS"
+
+
+# planted truths: lateral kernel x radial factor x CONN_PROB amplitude
+def f4_truth_lat(truth, lat):
+    form = truth["form"]
+    if form == "flat":
+        return np.ones_like(lat)
+    if form == "gauss":
+        return np.exp(-(lat**2) / (2.0 * truth["width"] ** 2))
+    if form == "mix":
+        return np.exp(-(lat**2) / (2.0 * truth["width"] ** 2)) + F4_MIX_RHO * np.exp(
+            -lat / truth["lambda"]
+        )
+    raise ValueError(f"unknown planted form {form!r}")
+
+
+def f4_split_cells(pop):
+    """R6 (r3 item 1): cells sorted by (pre band, post band), split at the pair-count median -> bool per cell
+    (True = the 300 um half)."""
+    n = np.bincount(pop.cls, minlength=N_CLASS).astype(float)
+    pairs = np.outer(n, n).ravel()
+    order = sorted(range(N_CELL), key=lambda c: ((c // N_CLASS) // 2, (c % N_CLASS) // 2, c))
+    cum = np.cumsum(pairs[order])
+    long_ = np.zeros(N_CELL, dtype=bool)
+    long_[[c for c, s in zip(order, cum, strict=True) if s > cum[-1] / 2.0]] = True
+    return long_
+
+
+def f4_truth_rad(truth, rad, cell, long_cells):
+    rs = truth.get("rad", ("one", F4_RSTAR_UM))
+    if rs[0] == "one":
+        return np.exp(-rad / rs[1])
+    if rs[0] == "split":
+        return np.exp(-rad / np.where(long_cells[cell], rs[2], rs[1]))
+    raise ValueError(f"unknown planted radial factor {rs!r}")
+
+
+def f4_truth_geometry(pop, truth, i, j):
+    """(lat, rad) of the planted world: F4 itself, or the one-centre frame for R5 (lat = d_tan, rad = |dr|)."""
+    if truth.get("frame") == "onecentre":
+        oc = pop.oc
+        return d_tan(oc, i, j), np.abs(oc[0][i] - oc[0][j])
+    return f4_lat_rad(pop.fr, i, j)
+
+
+@dataclass(frozen=True)
+class PopF4:
+    xyz: np.ndarray
+    layer: np.ndarray
+    sign: np.ndarray
+    cls: np.ndarray
+    fr: tuple
+    oc: tuple  # the one-centre tangential frame, for R5's planted world only
+    d_max: float
+    nl: int
+    kind: str = "f4"
+
+
+def make_pop_f4(xyz, layer, sign, d_max=F4_DMAX_CAP_UM):
+    xyz = np.asarray(xyz, dtype=np.float64)
+    diag = float(np.sqrt(((xyz.max(0) - xyz.min(0)) ** 2).sum()))
+    if diag > t3.MAX_EXTENT_UM:  # the unit trap (red (a))
+        raise t3.ArtifactRefused(
+            f"units: extent diagonal {diag:.4g} um > {t3.MAX_EXTENT_UM} um (nm?)"
+        )
+    if f4_nested(xyz[:, :2]):
+        raise ValueError("REFUSED_FRAME: V1, a boundary circle is not nested inside the next")
+    d_max = float(min(d_max, F4_DMAX_CAP_UM))
+    nl = int(math.ceil(d_max / F4_LAT_BIN_UM))
+    return PopF4(
+        xyz,
+        np.asarray(layer),
+        np.asarray(sign),
+        unit_class(layer, sign),
+        f4_frame(xyz),
+        frame(xyz),
+        d_max,
+        nl,
+    )
+
+
+def _f4_pairs(n):
+    for s, e in t3._chunks(n):
+        i = np.repeat(np.arange(s, e), n)
+        j = np.tile(np.arange(n), e - s)
+        keep = i != j
+        yield i[keep], j[keep]
+
+
+def f4_planted_scale(pop, truth, n_edges, long_cells):
+    """c with sum over ALL ordered pairs of c * amp * R* * K = n_edges (exact, one positions pass); refuses a
+    world that clips at 1."""
+    amp, tot, top = cell_amplitude(), 0.0, 0.0
+    for i, j in _f4_pairs(len(pop.xyz)):
+        cell = pop.cls[i] * N_CLASS + pop.cls[j]
+        lat, rad = f4_truth_geometry(pop, truth, i, j)
+        p = amp[cell] * f4_truth_rad(truth, rad, cell, long_cells) * f4_truth_lat(truth, lat)
+        tot += float(p.sum())
+        top = max(top, float(p.max()))
+    c = n_edges / tot
+    if c * top >= 1.0:
+        raise ValueError("planted world clips at 1: the expected-count scale is not linear")
+    return c
+
+
+def f4_build_hists(pop, seed, truth=None, c=None, long_cells=None, edges=None):
+    """n (shell pairs, positions) and k (planted edges, or H01's `edges`) by [group, group, cell, rad, lat]."""
+    parts, streams = _parts(pop, seed)
+    folds, blocks, interior = parts
+    shp = (N_CELL, F4_NR, pop.nl)
+    n_h = [np.zeros((g, g) + shp, dtype=np.int64) for g in (K, NB_REG, K)]
+    k_h = [np.zeros_like(a) for a in n_h]
+
+    def add(arrs, i, j):
+        keep, rb, lb = f4_bins(pop.fr, i, j, pop.d_max)
+        i, j, rb, lb = i[keep], j[keep], rb[keep], lb[keep]
+        cell = pop.cls[i] * N_CLASS + pop.cls[j]
+        base = (cell * F4_NR + rb) * pop.nl + lb
+        size = N_CELL * F4_NR * pop.nl
+        for arr, ga, gb, g, sel in (
+            (arrs[0], folds[i], folds[j], K, None),
+            (arrs[1], blocks[i], blocks[j], NB_REG, None),
+            (arrs[2], folds[i], folds[j], K, interior[i] & interior[j]),
+        ):
+            key = (ga * g + gb) * size + base
+            if sel is not None:
+                key = key[sel]
+            arr += np.bincount(key, minlength=arr.size).reshape(arr.shape)
+
+    if edges is not None:
+        add(k_h, edges[0].astype(np.int64), edges[1].astype(np.int64))
+    amp, rng = cell_amplitude(), streams[1]
+    for i, j in _f4_pairs(len(pop.xyz)):
+        add(n_h, i, j)
+        if truth is not None:
+            cell = pop.cls[i] * N_CLASS + pop.cls[j]
+            lat, rad = f4_truth_geometry(pop, truth, i, j)
+            p = (
+                c
+                * amp[cell]
+                * f4_truth_rad(truth, rad, cell, long_cells)
+                * f4_truth_lat(truth, lat)
+            )
+            hit = rng.random(len(p)) < p
+            add(k_h, i[hit], j[hit])
+    return Hists(*(a for pair in zip(n_h, k_h, strict=True) for a in pair))
+
+
+def f4_lat_centres(pop):
+    return (np.arange(pop.nl) + 0.5) * F4_LAT_BIN_UM
+
+
+def f4_unit(pop, seed, truth, c, long_cells):
+    with _BUILD:
+        h = f4_build_hists(pop, seed, truth, c, long_cells)
+    d = f4_lat_centres(pop)
+    try:
+        u = f4_score_unit(h, d)
+        u["converged"] = True
+    except F4NotConverged as e:
+        u = {"converged": False, "why": str(e)}
+    if u["converged"] and truth.get("form") in ("gauss", "mix"):
+        n, k = h.n_fold.sum((0, 1)), h.k_fold.sum((0, 1))
+        u["th_all"] = [
+            float(x) for x in f4_fit(d, n, k, truth["form"] if truth["form"] == "gauss" else "mix")
+        ]
+    u["seed"] = int(seed)
+    u["edges_drawn"] = int(h.k_fold.sum())
+    return u
+
+
+# the planted plan (design 5, r3 item 1; seeds = board line 183, layout 11.9)
+F4_SEED0 = 56000
+
+
+def _f4_row(name, truth, first, n, expect):
+    return PlanRow(name, truth, tuple(range(F4_SEED0 + first, F4_SEED0 + first + n)), expect)
+
+
+PLAN_F4 = (
+    _f4_row("C_calibration", {"form": "flat"}, 0, 16, None),
+    _f4_row("R1_radial_only", {"form": "flat"}, 16, 8, "red_lateral_flat"),
+    _f4_row("R2a_gauss30", {"form": "gauss", "width": 30.0}, 24, 8, "recover10"),
+    _f4_row("R2b_gauss60", {"form": "gauss", "width": 60.0}, 32, 8, "recover10"),
+    _f4_row("R2c_gauss100", {"form": "gauss", "width": 100.0}, 40, 8, "recover10"),
+    _f4_row(
+        "R3_mixture", {"form": "mix", "width": 42.757, "lambda": 104.266}, 48, 8, "recover10_mix"
+    ),
+    _f4_row("R4_gauss60", {"form": "gauss", "width": 60.0}, 56, 8, "resolution_a"),
+    _f4_row("R4_gauss80", {"form": "gauss", "width": 80.0}, 56, 8, "resolution_b"),
+    _f4_row(
+        "R5_onecentre60", {"form": "gauss", "width": 60.0, "frame": "onecentre"}, 64, 8, "recover15"
+    ),
+    _f4_row(
+        "R6_split_radial60",
+        {"form": "gauss", "width": 60.0, "rad": ("split", 100.0, 300.0)},
+        72,
+        8,
+        "recover10",
+    ),
+)
+F4_T4 = 2.776  # t(0.975, 4): R4's interval over the five neuron-fold training fits (pinned r5)
+
+
+def f4_sigma_folds(u, form="gauss"):
+    return [math.exp(th[0]) for th in u["th_forms"][form]]
+
+
+def f4_interval(u):
+    s = f4_sigma_folds(u)
+    m = math.fsum(s) / len(s)
+    sd = math.sqrt(math.fsum((x - m) ** 2 for x in s) / (len(s) - 1))
+    half = F4_T4 * sd / math.sqrt(len(s))
+    return m - half, m + half
+
+
+def f4_degenerate(u, d_max):
+    th = u.get("th_all")
+    return th is not None and (math.exp(th[0]) > d_max / 3.0 or math.exp(th[1]) > d_max / 3.0)
+
+
+def f4_row_holds(row, units, bands, pop, partner=None):
+    """Design 5 + r3: every row's bar. R4 rows are judged together (partner = the other R4 row's units)."""
+    if not all(u["converged"] for u in units):
+        return False
+    st = states(units, bands, contrasts=F4_CONTRASTS)
+    verdict = read_partb_f4(st)
+    if row.expect == "red_lateral_flat":
+        return verdict == "RED_LATERAL_FLAT" and no_positive_kernel(st)
+    if verdict != "PASS" or any(f4_degenerate(u, pop.d_max) for u in units):
+        return False
+    w = row.truth["width"]
+    if row.expect in ("recover10", "recover15"):
+        tol = 0.10 if row.expect == "recover10" else 0.15
+        ok = sum(abs(math.exp(u["th_all"][0]) - w) <= tol * w for u in units)
+        return ok >= 7
+    if row.expect == "recover10_mix":
+        lam = row.truth["lambda"]
+        ok = sum(
+            abs(math.exp(u["th_all"][0]) - w) <= 0.10 * w
+            and abs(math.exp(u["th_all"][1]) - lam) <= 0.10 * lam
+            and u["forms"]["mix"] > max(u["forms"]["gauss"], u["forms"]["exp"])
+            for u in units
+        )
+        return ok >= 7
+    if row.expect in ("resolution_a", "resolution_b"):
+        if partner is None:
+            return False
+        lo = units if row.expect == "resolution_a" else partner
+        hi = partner if row.expect == "resolution_a" else units
+        ok = sum(f4_interval(a)[1] < f4_interval(b)[0] for a, b in zip(lo, hi, strict=True))
+        return ok >= 7
+    raise ValueError(f"unknown expectation {row.expect!r}")
+
+
+def f4_shell_census(pop):
+    """Positions only (r5 items 1 and 3): kept shell pairs per cell, and shell / excluded pairs per d_lat bin."""
+    cnt = np.zeros(N_CELL, dtype=np.int64)
+    tot = np.zeros(pop.nl, dtype=np.int64)
+    exc = np.zeros(pop.nl, dtype=np.int64)
+    for i, j in _f4_pairs(len(pop.xyz)):
+        lat, rad = f4_lat_rad(pop.fr, i, j)
+        sh = (rad <= F4_SHELL_UM) & (lat < pop.d_max)
+        amb = f4_ambiguous(pop.fr, i, j)
+        lb = (lat / F4_LAT_BIN_UM).astype(np.int64)
+        tot += np.bincount(lb[sh], minlength=pop.nl)[: pop.nl]
+        exc += np.bincount(lb[sh & amb], minlength=pop.nl)[: pop.nl]
+        k = sh & ~amb
+        cnt += np.bincount(pop.cls[i[k]] * N_CLASS + pop.cls[j[k]], minlength=N_CELL)
+    return {
+        "cell_shell_pairs": cnt.tolist(),
+        "amplitude_measured": (cnt >= F4_CELL_MIN_PAIRS).tolist(),
+        "shell_pairs_kept": int(cnt.sum()),
+        "shell_by_bin": tot.tolist(),
+        "excluded_by_bin": exc.tolist(),
+    }
+
+
+def run_planted_f4(pop, plan=PLAN_F4, n_edges=t3.N_EDGES, workers=1, log=None, census=None):
+    """Positions + layer/sign only (no edge is read). Calibration -> bands -> every other row."""
+    census = f4_shell_census(pop) if census is None else census
+    long_cells = f4_split_cells(pop)
+    rows, bands = {}, None
+    for row in plan:
+        c = f4_planted_scale(pop, row.truth, n_edges, long_cells)
+        units = _fan(
+            lambda s, t=row.truth, c=c: f4_unit(pop, s, t, c, long_cells), row.seeds, workers
+        )
+        rows[row.name] = {"units": units, "scale": c}
+        if row.expect is None:
+            if not all(u["converged"] for u in units):
+                raise F4NotConverged(
+                    "a calibration unit did not converge: no bands, the stage is REFUSED"
+                )
+            bands = calibrate_bands(units, contrasts=F4_CONTRASTS)
+        if log:
+            log(row.name)
+    for row in plan[1:]:
+        partner = None
+        if row.expect in ("resolution_a", "resolution_b"):
+            other = [
+                r for r in plan if r.expect in ("resolution_a", "resolution_b") and r is not row
+            ]
+            partner = rows[other[0].name]["units"]
+        conv = all(u["converged"] for u in rows[row.name]["units"])
+        rows[row.name]["reading"] = (
+            read_partb_f4(states(rows[row.name]["units"], bands, contrasts=F4_CONTRASTS))
+            if conv
+            else "REFUSED_NO_CONVERGENCE"
+        )
+        rows[row.name]["holds"] = f4_row_holds(row, rows[row.name]["units"], bands, pop, partner)
+    return {
+        "claim": F4_CLAIM + f", within a {F4_SHELL_UM:g} um laminar shell",
+        "plan": plan_dicts(plan),
+        "population_sha256": fingerprint(pop),
+        "n_edges_target": n_edges,
+        "d_max_um": pop.d_max,
+        "bin_edges": {
+            "radial_um": [F4_RAD_BIN_UM * b for b in range(F4_NR + 1)],
+            "lateral_um": {"step": F4_LAT_BIN_UM, "to": pop.d_max},
+        },
+        "shell_census": census,
+        "depth_scope": f"measured within {F4_SHELL_UM:g} um of depth only; beyond it T2 states an extrapolation",
+        "bands": bands,
+        "rows": rows,
+        "all_rows_hold": all(r.get("holds", True) for r in rows.values()),
+    }
 
 
 # ---- the planted stage and the gate ------------------------------------------------------------
