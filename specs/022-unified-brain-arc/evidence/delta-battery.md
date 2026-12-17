@@ -30,10 +30,12 @@ cannot move under the allowlist, so the walk does not reuse `dormancy_gate.impor
   not descend from the one before it.
 - This would be delta 4 on one selected battery (also refused by `policy_manifest --certify --delta-from`).
 - The base result has no `envkey` line, or the runtime key differs (interpreter build, `sys.platform`,
-  `platform.machine()`, `Py_GIL_DISABLED`, installed packages, native extension bytes: `delta_battery --env-key`). An `envkey` line is never
+  `platform.machine()`, `Py_GIL_DISABLED`, installed packages, native extension bytes: `delta_battery --env-key`, a sha256 truncated to 16 hex). An `envkey` line is never
   added to an old result file by hand. Not the boot run-env key (`engine.brain.run_env`): that one imports the
   engine and names thread variables, not packages.
-- Nothing changed since the previous link's head (reviewer B: no re-rolls of the same code to fish a flaky RED green).
+- Nothing changed since the previous link's head, or (at `--select`) a RED id of the previous link whose file is not
+  reached by the diff since that link: its own file, its import walk, or a data file it names (reviewer B: no re-rolls
+  of the same code, even behind an unrelated edit, to fish a flaky RED green).
 - A chain RED id whose file or test the fix deleted or renamed (reviewer B: a RED must pass, not disappear; its
   removal needs both reviewers named in the record, outside this tool).
 - The import walk reaches any `conftest.py` (its collection hooks are out of reach).
@@ -62,10 +64,13 @@ left `test_real_percept_stream.py`. Modifying or deleting that module selects th
    --always-run <always_run.txt> --out <dir>`. It prints the `--delta-from` arguments; each `sha` is the full sha256
    of that result file's bytes as written. `policy_manifest` records the chain and never re-checks the sha.
 3. Run the selected battery's stages with every pytest stage given `<dir>/selected.txt` instead of the testmon
-   selection and writing `--junitxml`; certify with `policy_manifest --certify --battery delta --selection-key <R's
-   key> --delta-from ...` (one per chain link).
+   selection and writing `--junitxml`.
 4. `delta_battery --verify <dir> <junit.xml ...>`: every chain RED id must be collected and PASS; a fail, error, skip,
-   xfail or missing id makes the delta RED.
+   xfail or missing id makes the delta RED. A file-level RED (a collection error) passes only when its file collects at
+   least one case and every case passes. It writes `<dir>/verified.json` (the verdict, the sha256 of `red.txt` and of
+   each junit report). Only then certify: `policy_manifest --certify --battery delta --selection-key <R's key>
+   --delta-from ... --delta-verified <dir>/verified.json`, which refuses a missing or failing verification or any file
+   changed since it, and records the hashes.
 5. The result file says `mode delta`. Every file in `<dir>/carried.txt` goes to the miss log as deselected, with the
    base battery's verdict and its result sha; a file marked `partial` ran only its RED ids.
 6. The record's `selected_since_full` counts selected AND delta batteries since the last full one; `chain` tells them

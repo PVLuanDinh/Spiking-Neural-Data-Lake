@@ -23,7 +23,8 @@ spots are named in specs/022-unified-brain-arc/evidence/delta-battery.md.
                    deselected) and OUT/red.txt. Refuses a RED id gone from the head and a change whose
                    import walk reaches a conftest.py.
   --verify OUT JUNIT...  every RED id in OUT/red.txt must be collected and PASS in the delta's junit
-                   reports (fail, error, skip or xfail refuses the delta).
+                   reports (fail, error, skip or xfail refuses the delta); writes OUT/verified.json,
+                   which `policy_manifest --certify --battery delta --delta-verified` requires.
 
 Selected: the chain's RED pytest ids; changed and added test files; every test file that imports a
 changed, added or deleted tests/ module, transitively (any import spelling, function-local, `as`,
@@ -196,23 +197,8 @@ def _defined(src: str) -> set[str]:
     }
 
 
-def select(
-    root: Path, changes: list[tuple[str, str]], red: list[str], always: list[str]
-) -> tuple[list[str], list[str], int]:
-    """(pytest arguments to run, carried.txt lines, listers selected). `changes` are git A/M/D on
-    the head tree. Refuses when a RED id is gone from the head or the import walk reaches a conftest."""
-    files = {
-        p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
-        for p in sorted((root / "tests").rglob("*.py"))
-        if "__pycache__" not in p.parts
-    }
-    facts = {rel: _facts(rel, src) for rel, src in files.items()}
-    tests = {rel for rel in files if rel.rsplit("/", 1)[-1].startswith("test_")}
-    picked = {p for s, p in changes if s in ("A", "M") and p in tests}
-    for i in red:  # reviewer B: a RED must PASS in the delta, so it may not vanish from the head
-        path, *parts = i.split("::")
-        if path not in files or not {p.split("[")[0] for p in parts} <= _defined(files[path]):
-            raise Refused(f"RED id {i} is gone from the head -- its removal needs both reviewers")
+def _walk(files: dict, facts: dict, tests: set, changes: list[tuple[str, str]]) -> set[str]:
+    """Changed tests/ modules, helpers naming a changed data basename, and their importers."""
     data = {p.rsplit("/", 1)[-1] for _, p in changes if not p.endswith(".py")}
     seeds = {p for _, p in changes if p.startswith("tests/") and p.endswith(".py")}
     seeds |= {rel for rel in files if rel not in tests and any(b in files[rel] for b in data)}
@@ -225,13 +211,44 @@ def select(
         }
         seen |= nxt
         frontier = nxt
+    return seen | {rel for rel in tests if any(b in files[rel] for b in data)}
+
+
+def select(
+    root: Path,
+    changes: list[tuple[str, str]],
+    red: list[str],
+    always: list[str],
+    since: tuple[list[str], list[tuple[str, str]]] | None = None,
+) -> tuple[list[str], list[str], int]:
+    """(pytest arguments to run, carried.txt lines, listers selected). `changes` are git A/M/D on
+    the head tree; `since` is (the previous link's RED ids, the diff since that link's head).
+    Refuses when a RED id is gone from the head, a previous RED's file is not reached by the diff
+    since its link (a re-roll), or the import walk reaches a conftest."""
+    files = {
+        p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
+        for p in sorted((root / "tests").rglob("*.py"))
+        if "__pycache__" not in p.parts
+    }
+    facts = {rel: _facts(rel, src) for rel, src in files.items()}
+    tests = {rel for rel in files if rel.rsplit("/", 1)[-1].startswith("test_")}
+    picked = {p for s, p in changes if s in ("A", "M") and p in tests}
+    for i in red:  # reviewer B: a RED must PASS in the delta, so it may not vanish from the head
+        path, *parts = i.split("::")
+        if path not in files or not {p.split("[")[0] for p in parts} <= _defined(files[path]):
+            raise Refused(f"RED id {i} is gone from the head -- its removal needs both reviewers")
+    if since is not None:  # reviewer B: an unrelated edit may not re-roll a flaky RED
+        reached = _walk(files, facts, tests, since[1])
+        cold = sorted(i for i in since[0] if i.split("::", 1)[0] not in reached)
+        if cold:
+            raise Refused(f"the diff since the last link does not reach RED {cold[:5]} (a re-roll)")
+    seen = _walk(files, facts, tests, changes)
     hooks = sorted(rel for rel in seen if rel.rsplit("/", 1)[-1] == "conftest.py")
     if hooks:
         raise Refused(f"the change reaches {hooks} -- its collection hooks are out of reach")
     picked |= seen & tests
     listers = {rel for rel in tests if facts[rel][2]}  # a lister sees any add, edit or delete
     picked |= listers
-    picked |= {rel for rel in tests if any(b in files[rel] for b in data)}
     picked |= {a for a in always if a in tests}
     ids = sorted(i for i in set(red) if i.split("::", 1)[0] not in picked)
     partial = {i.split("::", 1)[0] for i in ids}
@@ -240,7 +257,9 @@ def select(
 
 
 def verify_red(red: list[str], junit: list[Path]) -> list[str]:
-    """Every chain RED id must be collected and PASS (not fail, error, skip or xfail) in the delta."""
+    """Every chain RED id must be collected and PASS (not fail, error, skip or xfail) in the delta.
+    A file-level RED (a collection error) passes only when the file collects at least one case and
+    every case in it passes."""
     import xml.etree.ElementTree as ET  # noqa: PLC0415
 
     seen: dict[tuple[str, str], bool] = {}
@@ -252,7 +271,15 @@ def verify_red(red: list[str], junit: list[Path]) -> list[str]:
     bad = []
     for i in red:
         path, *parts = i.split("::")
-        key = (".".join([path[:-3].replace("/", "."), *parts[:-1]]), parts[-1] if parts else "")
+        mod = path[:-3].replace("/", ".")
+        if not parts:
+            cases = [ok for (c, _), ok in seen.items() if c == mod or c.startswith(mod + ".")]
+            if not cases:
+                bad.append(f"{i}: not collected")
+            elif not all(cases):
+                bad.append(f"{i}: did not pass")
+            continue
+        key = (".".join([mod, *parts[:-1]]), parts[-1])
         if key not in seen:
             bad.append(f"{i}: not collected")
         elif not seen[key]:
@@ -269,8 +296,20 @@ def _git(*args: str, root: Path = ROOT) -> str:
     ).stdout
 
 
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 def _is_ancestor(a: str, b: str, root: Path) -> bool:
     return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=root).returncode == 0
+
+
+def _diff(base: str, root: Path) -> list[tuple[str, str]]:
+    out = []
+    for line in _git("diff", "--name-status", "--no-renames", base, "HEAD", root=root).splitlines():
+        status, path = line.split("\t", 1)
+        out.append((status[0], path))
+    return out
 
 
 def check(chain: list[Path], root: Path = ROOT) -> tuple[list[dict], list[tuple[str, str]]]:
@@ -289,13 +328,9 @@ def check(chain: list[Path], root: Path = ROOT) -> tuple[list[dict], list[tuple[
         raise Refused(
             "nothing changed since the last link -- a re-roll of the same code is refused"
         )
-    changes = []
-    for line in _git(
-        "diff", "--name-status", "--no-renames", heads[0], "HEAD", root=root
-    ).splitlines():
-        status, path = line.split("\t", 1)
-        changes.append((status[0], path))
+    changes = _diff(heads[0], root)
     check_changes(changes)
+    results[-1]["since"] = _diff(heads[-2], root)
     return results, changes
 
 
@@ -370,6 +405,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.verify:
         red = (args.verify[0] / "red.txt").read_text(encoding="utf-8").split()
         bad = verify_red(red, args.verify[1:])
+        (args.verify[0] / "verified.json").write_text(
+            json.dumps(
+                {
+                    "passed": not bad,
+                    "red_sha": _sha(args.verify[0] / "red.txt"),
+                    "junit": {str(j): _sha(j) for j in args.verify[1:]},
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         for b in bad:
             print(f"RED NOT RE-MEASURED {b}")
         print(f"{len(red) - len(bad)} of {len(red)} RED id(s) passed")
@@ -389,7 +436,8 @@ def main(argv: list[str] | None = None) -> int:
         always = args.always_run.read_text(encoding="utf-8").split()
         red = sorted({i for r in results for i in r["red"]})
         try:
-            run, carried, listers = select(ROOT, changes, red, always)
+            since = (results[-1]["red"], results[-1]["since"])
+            run, carried, listers = select(ROOT, changes, red, always, since)
         except Refused as e:
             print(f"REFUSED {e}")
             return 2

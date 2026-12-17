@@ -256,3 +256,34 @@ def test_every_red_id_must_pass_in_the_junit_reports(tmp_path):
         "tests/test_a.py::test_s: did not pass",
         "tests/test_a.py::test_missing: not collected",
     ]
+
+
+def test_a_file_level_red_passes_only_when_its_file_collects_and_all_pass(tmp_path):
+    """Reviewer B: a collection-error RED (no `::`) needs at least one case, every one passing."""
+    j = tmp_path / "j.xml"
+    j.write_text(
+        "<testsuites><testsuite>"
+        '<testcase classname="tests.test_ok" name="test_1"/>'
+        '<testcase classname="tests.test_ok.TestK" name="test_2"/>'
+        '<testcase classname="tests.test_half" name="test_1"/>'
+        '<testcase classname="tests.test_half" name="test_2"><failure/></testcase>'
+        "</testsuite></testsuites>"
+    )
+    red = ["tests/test_ok.py", "tests/test_half.py", "tests/test_none.py"]
+    assert db.verify_red(red, [j]) == [
+        "tests/test_half.py: did not pass",
+        "tests/test_none.py: not collected",
+    ]
+
+
+def test_an_unrelated_edit_cannot_re_roll_a_red(tmp_path):
+    """Reviewer B: each RED of the previous link must be reached by the diff since that link."""
+    root = _tree(tmp_path)
+    red = ["tests/test_other.py::test_o"]
+    with pytest.raises(db.Refused, match="re-roll"):
+        db.select(root, [("M", "docs/NOTES.md")], red, [], (red, [("M", "README.md")]))
+    since = [("M", "tests/test_other.py")]
+    run, _, _ = db.select(root, [("M", "tests/test_other.py")], red, [], (red, since))
+    assert "tests/test_other.py" in run
+    red = ["tests/test_local.py::test_a"]  # reached through its helper's import walk
+    db.select(root, [("M", "tests/_helper.py")], red, [], (red, [("M", "tests/_helper.py")]))

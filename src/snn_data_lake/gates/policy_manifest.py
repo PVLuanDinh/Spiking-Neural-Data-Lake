@@ -25,6 +25,7 @@ PASS that can never fail.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -638,8 +639,35 @@ MAX_DELTAS = (
 )
 
 
+def delta_verified(path: str | Path) -> dict:
+    """A delta battery certifies only after `delta_battery --verify` passed (reviewer B, 2026-12-17):
+    verified.json must say passed, and red.txt and every junit report must still hash as verified."""
+    path = Path(path)
+    try:
+        v = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"no readable delta verification at {path} ({e})") from None
+
+    def sha(p: Path) -> str:
+        return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else ""
+
+    if v.get("passed") is not True:
+        raise ValueError(
+            "delta_battery --verify did not pass: a chain RED was not re-measured green"
+        )
+    if v.get("red_sha") != sha(path.parent / "red.txt") or not v.get("junit"):
+        raise ValueError("delta verification does not match red.txt or names no junit report")
+    if any(sha(Path(j)) != h for j, h in v["junit"].items()):
+        raise ValueError("a junit report changed since delta_battery --verify")
+    return {"red_sha": v["red_sha"], "junit": sorted(v["junit"].values())}
+
+
 def battery_line(
-    mode: str | None, key: str | None, prev: dict | None, delta_from: list[str] | None = None
+    mode: str | None,
+    key: str | None,
+    prev: dict | None,
+    delta_from: list[str] | None = None,
+    verified: dict | None = None,
 ) -> dict | None:
     """What closed the landing (reviewers A+B, 2026-12-13, owner rule "a selected battery closes a
     landing; only the owner orders a full one"): the battery mode, the selection-data key, and how many
@@ -673,7 +701,12 @@ def battery_line(
             raise ValueError(
                 f"this would be delta {len(chain)} on one selected battery (max {MAX_DELTAS})"
             )
+        if verified is None:
+            raise ValueError(
+                "a delta battery certifies only after a passing delta_battery --verify"
+            )
         line["chain"] = chain
+        line["verified"] = verified
     return line
 
 
@@ -683,12 +716,14 @@ def certify(
     battery: str | None = None,
     selection_key: str | None = None,
     delta_from: list[str] | None = None,
+    delta_verified_path: str | None = None,
 ) -> int:
     try:
         prev = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         prev = None
-    line = battery_line(battery, selection_key, prev, delta_from)
+    verified = delta_verified(delta_verified_path) if delta_verified_path else None
+    line = battery_line(battery, selection_key, prev, delta_from, verified)
     drift = census(policies)
     results, commands_run = run_audit(policies)
     if full:
@@ -913,6 +948,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--battery", choices=("full", "selected", "delta"))
     ap.add_argument("--selection-key", dest="selection_key")
     ap.add_argument("--delta-from", dest="delta_from", action="append")
+    ap.add_argument("--delta-verified", dest="delta_verified")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
@@ -954,6 +990,7 @@ def main(argv: list[str] | None = None) -> int:
                 battery=args.battery,
                 selection_key=args.selection_key,
                 delta_from=args.delta_from,
+                delta_verified_path=args.delta_verified,
             )
         drift = census(policies)
         results, _ = run_audit(policies)
