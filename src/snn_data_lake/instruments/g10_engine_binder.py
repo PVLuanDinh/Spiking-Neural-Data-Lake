@@ -15,8 +15,11 @@ the forked copy; the engine driver makes it), so no sitting sees another's teach
 other choice, one shared copy in a fixed order, is cheaper by a home copy per problem.)
 
 WHAT A SITTING MEASURES TODAY, and no more: the examinee teaches the bare learner on the structure the brain
-already has, with no growth, so the units-admitted guard is vacuous in a sitting, B inside a sitting is a
-presentation cap, and the compute limit that binds is the generation's G.
+already has, with no growth, so B inside a sitting is a presentation cap and the compute limit that binds is the
+generation's G. Every sitting row still carries `units_admitted` (T6b design sec 4, piece P; G10 N36.3), counted
+by this driver from the copy's own lake after the examinee exits: today an honest 0 BY CONSTRUCTION (no grower
+in the examinee; T6b NOT SHOWN; not a growth measurement), so the pilot's positive control reads NOT READABLE.
+A capacity-family dense id (cap4d: the shift check, N31, N32) is refused while `T6B_SHOWN` is False.
 
 THE KEEP RULE (both reviewers, 2026-12-05): kept iff the mean KEEP cost falls by MORE than `margin` and no
 fewer KEEP problems are solved. The margin comes from the pilot's A/A read (`aa_read`: the same settings on
@@ -34,6 +37,8 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import inspect
 import json
 import math
@@ -41,6 +46,7 @@ import os
 from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
+from snn_data_lake.instruments import engine_generation as eg
 from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import sealed_exam as se
 from snn_data_lake.readout import problem_generator_pure as pg
@@ -51,6 +57,14 @@ SIDES = ("before", "after")
 SETTINGS_FILE = "g10_settings.bin"
 FROM_RECORD = "from_record"  # on an exam sitting's command line: fold the copy's record and compare
 HOOK = "snn_data_lake.instruments.g10_engine_binder:apply_recorded"
+#: T6b design sec 4 P5 (G10 N36): growth inside a sitting is not built (piece G, G3's lane). While False, a
+#: dense capacity id (pg.DENSE: cap4d) is refused for every role, and every units_admitted is 0 by construction.
+T6B_SHOWN = False
+LAKE = "brain_lake.bin"
+#: the label every sitting row carries while T6B_SHOWN is False (T6b design r1 sec 4 P5)
+BASIS_NOT_SHOWN = (
+    "0 BY CONSTRUCTION (no grower in the examinee); T6b NOT SHOWN; not a growth measurement"
+)
 
 
 class BinderRefused(RuntimeError):
@@ -83,6 +97,367 @@ def allowed_saved_rates(home, settings):
     if not settings.get(FROM_RECORD) and RATE in settings:
         allowed.add(settings[RATE])
     return allowed
+
+
+WITNESS = "examinee_reader_lr"  # G3 (m) examinee: its posed reader's bound rate (None when no rate is set)
+
+
+def _dense(problem):
+    return pg.is_generated(problem) and pg.parse(problem)[0] in pg.DENSE
+
+
+def check_cap4d_menu(problem, settings):
+    """N38.6 (G3 F4 condition (d), 2026-12-15): a dense capacity sitting carries only the rate and the
+    chooser values, checked BEFORE the examinee starts, so a sitting that binds nothing is covered too. The
+    rate must be a float: the posed door turns a bool into a float, so a bool is refused here, upstream."""
+    if not _dense(problem):
+        return
+    off = sorted(
+        k for k in settings if k not in (RATE, FROM_RECORD) and not k.startswith("selfbuild.")
+    )
+    if off:
+        raise BinderRefused(f"SEED VOID: {problem}: settings off the cap4d menu: {off}")
+    if type(settings.get(RATE)) is not float:
+        raise BinderRefused(
+            f"SEED VOID: {problem}: {RATE} must be a float, got {settings.get(RATE)!r}"
+        )
+
+
+def check_reader_rate(problem, settings, receipt, witnessed=False):
+    """N38.4 witness (G3 rate-path design r1 F3, 2026-12-15). `receipt` is the EXAMINEE's own receipt (its
+    stderr line), not the driver's. The bound rate must equal the rate in force exactly (both are float64
+    through JSON and argv; an int, a bool or NaN refuses); with no rate in force it must be None, or absent
+    before any witness was seen. A dense capacity id must carry the rate and the witness; on other ids a
+    missing witness refuses once an earlier sitting of this binder carried one (no mixed examinees).
+    Returns whether this receipt carried a witness."""
+    rate = settings.get(RATE)
+    if _dense(problem) and rate is None:
+        raise BinderRefused(f"SEED VOID: {problem}: a dense capacity sitting without {RATE}")
+    if WITNESS not in receipt:
+        if _dense(problem) or witnessed:  # a G3 examinee always writes the key, None included
+            raise BinderRefused(
+                f"SEED VOID: {problem}: the receipt has no {WITNESS} (a dense id, or after a witness)"
+            )
+        return False
+    got = receipt[WITNESS]
+    if rate is None:
+        ok = got is None
+    else:
+        ok = type(got) is float and got == rate  # an int, a bool or NaN never passes
+    if not ok:
+        raise BinderRefused(
+            f"SEED VOID: {problem}: the examinee's reader held {got!r}, the rate in force is {rate!r}"
+        )
+    return True
+
+
+SERVED_STATES = frozenset({"CLOSED_SERVED", "SOLVED_SERVED"})
+
+
+def check_served_receipt(problem, mine):
+    """N37.3a / N37.6 on a served receipt (after its job was checked): growth_evals and units_admitted
+    non-negative ints, the L9 port control and the (n) label exactly, a served state."""
+    for name in ("growth_evals", "units_admitted"):
+        if type(mine.get(name)) is not int or mine[name] < 0:
+            raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r}")
+    for name, value in (
+        ("port_control", eg.SERVED_PORT_CONTROL),
+        ("budget_rule", eg.FLAT_FIRST_LABEL),
+    ):
+        if mine.get(name) != value:
+            raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r} is not {value!r}")
+    if mine.get("state") not in SERVED_STATES:
+        raise BinderRefused(f"SEED VOID: {problem}: served state {mine.get('state')!r}")
+
+
+def pose_m_r(brain, labels, seed):
+    """N37.0 condition (b) (G3 (m) vi): the m_r a G10 pose puts in a gated posed bind's factory, at the
+    rate the Brain's door will stamp (`posed_reader_lr`, None = the constructor's). Every arm's pose takes
+    m_r from here, so arms under the same rate carry the same m_r (parity red)."""
+    from snn_data_lake.readout.posed_problem import bound_m_r
+
+    return bound_m_r(labels, seed, brain.posed_reader_lr())
+
+
+#: N39.0 (2026-12-15): the ONE served pose; the binder refuses any other (R1)
+SERVED_POSE = "snn_data_lake.instruments.g10_engine_binder:served_pose"
+SERVED_UNIT_ARM, SERVED_K = "BATCH9", 8  # N39.1 item 4 (CHOICE): G3's campaign default, batch 9
+
+
+#: N39 R7 (G3 B4; N39.4): a cap4d problem admits at most 135 / 9 = 15 batches (N39.1 item 4), whose
+#: placement seeds are the admission seed + its own batch ordinal (0-14). So the BOARD claim is [a, b) and
+#: the HMAC range is [a, b - 14): every batch seed lies in the board claim.
+ADMISSION_BATCHES = 15
+
+
+def admission_seed(key, problem, claim):
+    """N37.2 (range per N39.4): a served sitting's admission seed, lo + HMAC-SHA256(K, pid)[:8]
+    (big-endian) mod (hi - lo), with [lo, hi) = [a, b - 14) for the board claim `claim` = [a, b). K is
+    the run seed's key (shared by every arm, both KEEP sides and the A/A forks), never the job key."""
+    lo, hi = claim[0], claim[1] - (ADMISSION_BATCHES - 1)
+    mac = hmac.new(key, problem.encode("ascii"), hashlib.sha256).digest()
+    return lo + int.from_bytes(mac[:8], "big") % (hi - lo)
+
+
+def check_admission_claim(key, claim):
+    """N37.2 + N39.4: K is 32 bytes; the board claim [a, b) lies in G3's SEED_BLOCK and holds at least
+    one admission seed plus its 14 later batch seeds (b - a >= 15)."""
+    from snn_data_lake.growth.growth_loop import SEED_BLOCK
+
+    if type(key) is not bytes or len(key) != 32:
+        raise BinderRefused("N37.2: the admission key K is 32 bytes")
+    ok = type(claim) is tuple and len(claim) == 2 and all(type(v) is int for v in claim)
+    if not ok or not SEED_BLOCK[0] <= claim[0] <= claim[1] - ADMISSION_BATCHES < SEED_BLOCK[1]:
+        raise BinderRefused(
+            f"N39 R7: board claim {claim!r} must be [a, b) with {SEED_BLOCK[0]} <= a, "
+            f"b - a >= {ADMISSION_BATCHES} and b <= {SEED_BLOCK[1]}"
+        )
+    if claim[1] > SEED_BLOCK[1]:
+        raise BinderRefused(f"N39 R7: board claim {claim!r} leaves SEED_BLOCK")
+
+
+KEY_LINE = "N37.2 admission key sha256"  # the run log's line, written before the first sitting
+STORED_LINE = "N37.2 admission key stored"  # written when K is stored: every binder of that K stops
+
+
+def key_line(run_seed, key, claim, head=KEY_LINE):
+    return (
+        f"{head} {hashlib.sha256(key).hexdigest()} run_seed {run_seed} claim {claim[0]} {claim[1]}"
+    )
+
+
+def _log_lines(run_log):
+    if run_log is None:
+        return None
+    try:
+        return Path(run_log).read_text(encoding="ascii").splitlines()
+    except (OSError, ValueError):  # missing, unreadable or not ascii: no line
+        return None
+
+
+def _append(run_log, line):
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    with open(run_log, "a", encoding="ascii", newline="\n") as f:
+        f.write(line + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+class RunAdmission:
+    """N37.2 + N39.4 item 3: the admission key K of ONE run seed. K is drawn here (`secrets`), never
+    chosen; its sha256 goes to the run log at once, before any binder can take K, and a run seed whose
+    line is already in the log is refused (K cannot be re-chosen). Every arm's, sham's and control's
+    binder of that run seed takes the same K and board claim (`binder_kw`), so KEEP sides, A/A forks
+    and redraws share admission noise. K is written to the store only after the run (`store`), which
+    also logs a stored line: from then on every binder holding K refuses its served sittings."""
+
+    def __init__(self, run_seed, claim, run_log, *, _key=None):
+        import secrets
+
+        self.run_seed, self.claim, self.run_log = run_seed, claim, Path(run_log)
+        key = secrets.token_bytes(32) if _key is None else _key
+        check_admission_claim(key, claim)
+        if _key is None:
+            mine = f" run_seed {run_seed} claim "
+            if any(KEY_LINE in ln and mine in ln for ln in _log_lines(self.run_log) or []):
+                raise BinderRefused(
+                    f"N37.2: run seed {run_seed} already has its K (never re-drawn)"
+                )
+            _append(self.run_log, key_line(run_seed, key, claim))
+        self.key, self.stored = key, False
+
+    @classmethod
+    def replay(cls, store, run_seed, run_log):
+        """The stored K of a finished run, for replay: it must match its stored sha256 and the run log's
+        line; no K is ever accepted from anywhere else."""
+        row = json.loads(
+            (Path(store) / f"admission_key.{run_seed}.json").read_text(encoding="ascii")
+        )
+        key, claim = bytes.fromhex(row["key"]), tuple(row["claim"])
+        lines = _log_lines(run_log) or []
+        if (
+            hashlib.sha256(key).hexdigest() != row["sha256"]
+            or key_line(run_seed, key, claim) not in lines
+        ):
+            raise BinderRefused(f"N37.2: the stored K of run seed {run_seed} is not the logged one")
+        me = cls(run_seed, claim, run_log, _key=key)
+        me.stored = True
+        return me
+
+    def binder_kw(self):
+        if self.stored:
+            raise BinderRefused("N37.2: the run is over: K was stored")
+        return {
+            "served_pose": SERVED_POSE,
+            "admission_key": self.key,
+            "admission_claim": self.claim,
+            "admission_log": self.run_log,
+        }
+
+    def store(self, store):
+        """After the run (for replay): K beside its sha256, once (O_EXCL), then the stored line."""
+        if self.stored:
+            raise BinderRefused(f"N37.2: K for run seed {self.run_seed} is already stored")
+        path = Path(store) / f"admission_key.{self.run_seed}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        row = {"run_seed": self.run_seed, "claim": list(self.claim), "key": self.key.hex()}
+        row["sha256"] = hashlib.sha256(self.key).hexdigest()
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        except FileExistsError:
+            raise BinderRefused(
+                f"N37.2: K for run seed {self.run_seed} is already stored"
+            ) from None
+        with os.fdopen(fd, "w", encoding="ascii", newline="\n") as f:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        _append(self.run_log, key_line(self.run_seed, self.key, self.claim, STORED_LINE))
+        self.stored = True
+        return path
+
+
+def logged_key(run_log, key, claim):
+    """True iff the run log holds K's sha256 line for this claim and no stored line for that K."""
+    lines = _log_lines(run_log)
+    if lines is None:
+        return False
+    digest, tail = hashlib.sha256(key).hexdigest(), f" claim {claim[0]} {claim[1]}"
+    if any(ln.startswith(f"{STORED_LINE} {digest} ") for ln in lines):
+        return False
+    return any(
+        ln.startswith(f"{KEY_LINE} {digest} run_seed ") and ln.endswith(tail) for ln in lines
+    )
+
+
+def served_pose(brain, problem, seed, admission_seed):
+    """N39 (prereg sec 28): the keywords `Grower.pose_taught` takes for a served `cap4d` sitting, equal for
+    every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed, in the
+    G10 run block, B2); `admission_seed` is N37.2's HMAC value, sent by the binder beside it (B1)."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    if type(admission_seed) is not int:
+        raise BinderRefused("N39 B1: a served pose needs the admission seed beside the boot seed")
+    family = pg.parse(problem.id)[0] if pg.is_generated(problem.id) else None
+    if family not in pp.SERVED_N_CODES:
+        raise BinderRefused(f"N39: {problem.id!r} is of no served family")
+    return _n39_kw(
+        brain,
+        problem,
+        seed,
+        admission_seed,
+        pp.SERVED_N_CODES[family],
+        pp.served_teach_cap(problem.id),
+    )
+
+
+def _n39_kw(brain, problem, seed, admission_seed, n_codes, teach_cap):
+    """N39.1 items 1, 2 (m_r), 4-7 for one pose (served or TRAIN, N40.1 item 1)."""
+    from snn_data_lake.growth import grower as gr
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout import posed_problem as pp
+
+    labels = list(_IXN_INTENTS)
+    # item 4: the table's size the way pose_taught computes it, never a typed 52
+    values, batch = gr.taught_values(), gr.unit_batch(SERVED_UNIT_ARM, SERVED_K)
+    budget = brain.grower.ledger.budget_for(problem.id, n_codes, values)
+    ret = [{"source": lab, "sign": 1, "weight": 0.0, "delay": 0} for lab in labels]
+    return {
+        "factory": {
+            "problem_id": problem.id,
+            "labels": labels,
+            "seed": seed,
+            "arm": "RSTDP_D",
+            "population_origin": "born",
+            "units": [],
+            "birth_rows": [],
+            "w_feed": [[] for _ in range(256)],
+            "t_post_g": 15.0,
+            "source_signs": dict.fromkeys(labels, 1),
+            "attachments": [],
+            "out_eligible": [],
+            "reader_teach": pp.READER_TEACH_RULE,
+            "reader_band": {
+                "form": pp.READER_BAND_FORM,
+                "w_max": pp.canonical_out_w_max(len(labels), seed),
+            },
+            "m_r": pose_m_r(brain, labels, seed),
+            "teach_cap": teach_cap,
+        },
+        "projections": {
+            str(i): {"feed": [0.0] * 256, "return": ret}
+            for i in range(values.k_max * batch * int(budget // batch))
+        },
+        "unit_arm": SERVED_UNIT_ARM,
+        "k": SERVED_K,
+        "admission": gl.make_admission(
+            site=gr.PERCEPT_SITE,
+            centre_um=gr.PERCEPT_CENTRE_UM,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
+            seed=admission_seed,
+            per_problem_ledger=brain.grower.ledger,  # B4: the problem's own batch ordinal
+        ),
+        "allowed_block": gl.G10_RUN_BLOCK,  # B2: the boot (factory) seed lies in the G10 run block
+    }
+
+
+TRAIN_EPOCHS = 400  # N40.1 item 3 (CHOICE): the schedule ends with TEACH_CAP_V1, the door's cap
+
+
+def train_pose(run_admission):
+    """N40 (prereg sec 29): the `pose(brain, problem, seed)` that `TaughtPose` calls for a cap4d TRAIN id
+    on the arm's carried (port-on) home: N39.1's values, teach_cap_for, a 400-epoch frozen schedule, and
+    the admission seed HMAC(K, pid) over the run's claim. K stays in the driver's process (N40.0)."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    ra = run_admission
+
+    def pose(brain, problem, seed):
+        if ra.stored or not logged_key(ra.run_log, ra.key, ra.claim):  # N40.5 item 5 (T6)
+            raise BinderRefused("N40: a TRAIN pose needs a live, unstored K line in the run log")
+        if getattr(brain, "_g9_port_mode", False) is not True:  # N40.5 item 4 (N37.6)
+            raise BinderRefused("N40: a cap4d TRAIN pose runs on a port-on home only")
+        if not pg.is_generated(problem.id) or pg.parse(problem.id)[0] not in pp.SERVED_N_CODES:
+            raise BinderRefused(f"N40: {problem.id!r} is of no served family")
+        kw = _n39_kw(
+            brain,
+            problem,
+            seed,
+            admission_seed(ra.key, problem.id, ra.claim),
+            problem.n_teach_codes(seed),
+            pp.teach_cap_for(problem.id, seed),
+        )
+        if problem.id in brain._g9_actors:  # a re-pose after a restart takes the restored factory
+            import copy
+
+            kw["factory"] = copy.deepcopy(brain._g9_actors[problem.id].factory)
+        kw["teach_schedule"] = tuple(
+            tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, TRAIN_EPOCHS)
+        )
+        kw.update(diagnosis=False, epochs=1)
+        return kw
+
+    pose.n40_train = True  # begin() checks the carry substrate only under this pose
+    return pose
+
+
+_UNPINNED = object()  # N40.7 item 4 (a): no generation-0 port rate recorded yet
+
+
+class NoCarrySubstrate(Exception):
+    """N40.6 item 2: the run seed's generation-0 founder committed no unit (a seed-level outcome, never a
+    SEED VOID and never a cost; the seed leaves every keep contrast and counts toward the 2-of-4 stop).
+    Not a BinderRefused, so no `except BinderRefused` can score it as a SEED VOID; the binder keeps it in
+    `outcome`, never in `void`."""
+
+
+def carry_substrate(brain, problem):
+    """N40.6 item 2: the founder `problem` holds a population with a learned half and committed units."""
+    actor = brain._g9_actors.get(problem)
+    pop = None if actor is None else actor.population
+    return pop is not None and pop.learned is not None and len(pop.units) > 0
 
 
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
@@ -123,6 +498,69 @@ def apply_recorded(brain, settings):
     return brain.adopt_harness_settings(values, allowed_saved_rates(home, settings))
 
 
+def _lake_rows(copy, what):
+    """(bytes, goal-view rows) of the copy's lake by explicit path; any read failure is a named refusal.
+    Cost: the whole copy lake is read, hashed and replayed, twice per sitting (fine at copy sizes)."""
+    from snn_data_lake.growth.learning_progress import GoalStore
+
+    path = Path(copy) / LAKE
+    try:
+        return path.read_bytes(), GoalStore(str(path)).events()
+    except Exception as exc:  # noqa: BLE001 -- refused by name, never read as 0
+        raise BinderRefused(f"units admitted unreadable ({what}): {exc!r}") from None
+
+
+def lake_baseline(copy):
+    """The copy's lake before a sitting: (byte length, sha256 of those bytes, rows in the goal view)."""
+    data, rows = _lake_rows(copy, "baseline")
+    return len(data), hashlib.sha256(data).hexdigest(), len(rows)
+
+
+def units_admitted(copy, problem, baseline):
+    """T6b piece P: units admitted on `copy` for `problem` since `baseline` (`lake_baseline`), read by the
+    driver from the copy's lake by explicit path after the examinee exited. GROSS by unit_id: births of this
+    problem (never the percept problem) carrying every TAUGHT_BIRTH_FIELDS, counted up to the units the
+    problem's new spend rows paid for, POOLED per problem (spend rows carry no unit or batch id): a birth no
+    spend pays for is `units_unmatched`, never counted. Retirements are recorded beside as `units_retired`,
+    never subtracted. This differs from the engine runner's `admitted` (len(segment) delta: NET of retired
+    and rolled-back units, and not scoped to one problem on a TRAIN generation); no examinee-side delta
+    exists today, and both are 0 by construction. Refuses (never 0) if the lake cannot be read, its
+    pre-sitting bytes changed, a spend row's units are not a non-negative int, or a taught_refusal not
+    rolled back is among the new rows (it voids the seed, as `_run_taught` does)."""
+    from snn_data_lake.growth.grower import PERCEPT_PROBLEM, REFUSAL_KIND, TAUGHT_BIRTH_FIELDS
+
+    n, sha, rows = baseline
+    data, events = _lake_rows(copy, problem)
+    if len(data) < n or hashlib.sha256(data[:n]).hexdigest() != sha:
+        raise BinderRefused(
+            f"units admitted refused on {problem}: the copy's pre-sitting lake changed"
+        )
+    new = events[rows:]
+    void = [r for r in new if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False]
+    if void:
+        raise BinderRefused(f"SEED VOID: taught_refusal not rolled back in a sitting: {void[0]}")
+    mine = [r for r in new if r.get("problem_id") == problem and problem != PERCEPT_PROBLEM]
+    spends = [r for r in mine if r.get("kind") == "problem" and r.get("op") == "spend"]
+    bad = [r for r in spends if type(r.get("units")) is not int or r["units"] < 0]
+    if bad:
+        raise BinderRefused(f"units admitted refused on {problem}: a malformed spend row {bad[0]}")
+    born = {
+        r["unit_id"]
+        for r in mine
+        if r.get("kind") == "unit" and all(f in r for f in TAUGHT_BIRTH_FIELDS)
+    }
+    counted = min(len(born), sum(r["units"] for r in spends))
+    retired = {r.get("unit_id") for r in mine if r.get("kind") == "unit_retire"}
+    out = {
+        "units_admitted": counted,
+        "units_unmatched": len(born) - counted,
+        "units_retired": len(retired),
+    }
+    if not T6B_SHOWN:
+        out["units_admitted_basis"] = BASIS_NOT_SHOWN
+    return out
+
+
 def aa_margin(diffs):
     """The keep margin from the pilot's A/A differences: zero if every pair ties, else their 0.90 quantile."""
     diffs = sorted(abs(d) for d in diffs)
@@ -153,6 +591,10 @@ class EngineBinder:
         margin=0.0,
         redraw_problems=None,
         judged=True,
+        served_pose=None,
+        admission_key=None,
+        admission_claim=None,
+        admission_log=None,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
@@ -167,6 +609,31 @@ class EngineBinder:
         self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
         self.judged = judged  # False only for an arm whose verdicts are never applied (SHAM-RANDOM)
+        # G3 (m) adopted (2026-12-15): a dense id sits SERVED with G10's pose ("module:function"); the job
+        # key is random, held only by this driver, and never on the examinee's argv (only its HMAC)
+        self.served_pose, self._job_key = served_pose, os.urandom(32)
+        if served_pose is not None:
+            from snn_data_lake.readout.posed_problem import SERVED_N_CODES, TEACH_CAP_V1
+
+            if served_pose != SERVED_POSE:  # N39 R1, before any sitting
+                raise BinderRefused(
+                    f"N39 R1: the served pose is {SERVED_POSE}, not {served_pose!r}"
+                )
+            if cap > TEACH_CAP_V1 * SERVED_N_CODES["cap4d"]:  # N39 R4 (item 2's served_teach_cap)
+                raise BinderRefused(f"N39 R4: presentation cap {cap} exceeds the served teach cap")
+            check_admission_claim(admission_key, admission_claim)
+            if type(initial.get(RATE)) is not float:  # N40.6 item 4: the frozen rate is a float
+                raise BinderRefused(f"N40: a served binder starts at a float {RATE}")
+        self._admission = (admission_key, admission_claim)
+        self._start_rate = initial.get(RATE)  # N40.6 item 4: the run seed's starting rate
+        self._admission_log = admission_log
+        self.growth_evals = {
+            "selection": 0,
+            "exam": 0,
+        }  # N37.3a: guarded beside ticks, never in them
+        self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
+        self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
+        self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -174,9 +641,59 @@ class EngineBinder:
                 before = CONSTRUCTOR_RATE if name == RATE else value
                 sb.record_setting(row, before, -1, "initial", str(self.archive))
 
+    def _check_rates(self, role, g, settings, problem, mine):
+        """N39.6 (i) as rebuilt on G3's rate lever (PR 102 431010e21, N40.7 item 4 (a)). The examinee cannot
+        check this: its copy holds every generation's TRAIN actors.
+        - Reader half: the rate the copy's newest TRAIN ran under (generation g's for an EXAM; the side's own
+          for a fork, which trained g+1 under it). This only cross-checks the record: check_reader_rate
+          already compares the witness to the rate in force, which equals that TRAIN rate by construction.
+        - Port half (the real check): the return port's rate is generation 0's, fixed. It is recorded from
+          the N40 founder; with no founder only generation 0's EXAM receipt may pin it (None included)."""
+        trained = self._train_rate[g] if role == "exam" else settings.get(RATE)
+        got = mine.get(WITNESS)
+        if type(got) is not float or got != trained:
+            raise BinderRefused(
+                f"SEED VOID: {problem}: reader rate {got!r} is not the TRAIN rate {trained!r}"
+            )
+        port = mine.get("port_rule_lr")
+        if self._port_rule_lr is _UNPINNED:
+            if (role, g) != ("exam", 0):
+                raise BinderRefused(
+                    f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
+                )
+            self._port_rule_lr = port
+        if port is not None and type(port) is not float or port != self._port_rule_lr:
+            raise BinderRefused(
+                f"SEED VOID: {problem}: port rate {port!r} is not generation 0's "
+                f"{self._port_rule_lr!r}"
+            )
+
+    def _live(self):
+        if self.outcome:
+            raise NoCarrySubstrate(self.outcome)
+        if self.void:
+            raise BinderRefused(self.void)
+
+    def _frozen(self, *values):
+        """N40.6 item 4: on the cap4d port stream the rate is frozen at the run seed's; checked before
+        anything runs (TRAIN binds, forks, sittings). A change is a protocol fault: SEED VOID."""
+        if self.served_pose is None:
+            return
+        for v in values:
+            if v.get(RATE) != self._start_rate:
+                self.void = (
+                    f"SEED VOID: N40: the rate is frozen at the run seed's {self._start_rate!r} "
+                    f"on the port stream, got {v.get(RATE)!r}"
+                )
+                raise BinderRefused(self.void)
+
     def _ids(self, role, g):
         ids = list(self._problems[role](g))
         for p in ids:
+            if not T6B_SHOWN and pg.is_generated(p) and pg.parse(p)[0] in pg.DENSE:
+                raise BinderRefused(
+                    f"{p}: a dense capacity id waits on T6b (T6B_SHOWN is False, N36)"
+                )
             if self._used.setdefault(p, (role, g)) != (role, g):
                 raise BinderRefused(f"problem {p} was already used as {self._used[p]}")
         return ids
@@ -189,8 +706,65 @@ class EngineBinder:
             "split": SPLIT,
             "cap": self.cap,
         }
+        check_cap4d_menu(problem, settings)  # before the examinee starts
+        if _dense(problem):  # N40.6 item 4: backstop; begin and _compare check before anything runs
+            self._frozen(settings)
         argv = self.engine.examinee_argv(copy, settings)
+        served = _dense(problem)
+        if served:
+            if self.served_pose is None:
+                raise BinderRefused(f"{problem}: a dense capacity sitting needs a served pose")
+            if not logged_key(self._admission_log, *self._admission):  # N39.4 item 3
+                raise BinderRefused(f"{problem}: N37.2: no live sha256(K) line in the run log")
+            digest = eg.served_job_digest(self._job_key, job)
+            admit = admission_seed(self._admission[0], problem, self._admission[1])
+            argv.append(
+                json.dumps(
+                    {
+                        "problem_id": problem,
+                        "job": digest,
+                        "pose": self.served_pose,
+                        "admission_seed": admit,  # N39 B1, beside the boot seed; K never on argv
+                    }
+                )
+            )
+        baseline = lake_baseline(
+            copy
+        )  # before the examinee starts (a KEEP copy holds the fork's growth)
+        raw = (
+            {} if raw is None else raw
+        )  # the examinee's stderr holds its own receipt (the witness)
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
+        mine = {}
+        # a non-served VOID or crash is classified as it always was; a served one is a SEED VOID here
+        if raw["returncode"] == 0 or served:
+            try:
+                mine = eg.examinee_result(raw["returncode"], raw["stderr"])
+                if not isinstance(mine, dict):
+                    raise BinderRefused(f"SEED VOID: {problem}: the examinee receipt is not a dict")
+                if served:  # before anything is read from it (G3 (m) v): this driver's job
+                    eg.check_served_job(self._job_key, job, mine)
+                    if mine.get("admission_seed") != admit:  # N39 R5: transport, as received
+                        raise BinderRefused(
+                            f"SEED VOID: {problem}: admission seed {mine.get('admission_seed')!r}"
+                        )
+                self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
+                if served:
+                    check_served_receipt(problem, mine)
+                    self._check_rates(role, g, settings, problem, mine)
+            except (BinderRefused, eg.EngineRefused, ValueError) as why:
+                # durable for this binder: begin, keep, aa_read and cost refuse from here on
+                self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
+                raise BinderRefused(self.void) from why
+        grown = units_admitted(
+            copy, problem, baseline
+        )  # the examinee has exited; the copy is not gone
+        if served and mine["units_admitted"] != grown["units_admitted"] + grown["units_unmatched"]:
+            # both read this copy's lake: the examinee counts every birth, piece P paid + unpaid ones
+            self.void = (
+                f"SEED VOID: {problem}: examinee units {mine['units_admitted']} != lake {grown}"
+            )
+            raise BinderRefused(self.void)
         closed = se.read_scores(self.store, {k: receipt[k] for k in ("rows", "head")})[-1]
         source = "record" if settings.get(FROM_RECORD) else "argument"
         row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
@@ -199,6 +773,17 @@ class EngineBinder:
         row.update(
             ticks=closed["taught"] * self.engine.teach_ticks, cpu_s=receipt["examinee_cpu_s"]
         )
+        if served:  # reported beside; growth_evals is never charged to B or to ticks (N37.3, G3 R8)
+            kind = "exam" if role == "exam" else "selection"  # N37.3a: KEEP growth is selection
+            self.growth_evals[kind] += mine["growth_evals"]
+            row.update(
+                growth_evals=mine["growth_evals"],
+                served_state=mine.get("state"),
+                served_units_admitted=mine.get("units_admitted"),
+                port_control=mine.get("port_control"),
+                budget_rule=mine.get("budget_rule"),
+            )
+        row.update(grown)  # last: no scorer or examinee field can set it
         self.sittings.append(row)
         return row
 
@@ -219,6 +804,7 @@ class EngineBinder:
     def begin(self, values, generation):
         """Run generation `generation` under the values entering it (boot, wake, TRAIN problems, sleep,
         close), then sit its EXAM. run_arm calls this before the generation's decision is written."""
+        self._live()
         if generation == self._ran:
             return
         if generation != self._ran + 1:
@@ -231,16 +817,45 @@ class EngineBinder:
         e = self.engine
         if e.void:  # T6c: the engine found a taught_refusal row that was not rolled back
             raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
+        self._frozen(values)  # before generation g's TRAIN binds (N40.6 item 4)
+        train = self._ids("train", generation)
+        n40 = isinstance(e._bind_arg, eg.TaughtPose) and getattr(
+            e._bind_arg.pose, "n40_train", False
+        )
+        if isinstance(e._bind_arg, eg.TaughtPose) and not n40 and any(map(_dense, train)):
+            raise BinderRefused("N40: a dense TRAIN id binds only under train_pose (n40_train)")
+        if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
+            raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
         e.settings = {FROM_RECORD: True, **values}
+        self._train_rate[generation] = values.get(RATE)
         ixn = e.make_learner()
-        for p in self._ids("train", generation):
-            row = e.runner(e.bind(ixn, pg.resolve(p), e.seed), None)
+        # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
+        ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
+        for p in train:
+            row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             self.training.append(dict(row, generation=generation, problem=p))
+        if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
+            self.outcome = (
+                f"NO CARRY SUBSTRATE: generation 0 founder {train[0]!r} committed no unit"
+            )
+            try:
+                e.finish()
+            finally:
+                raise NoCarrySubstrate(self.outcome)
+        if (
+            generation == 0 and n40
+        ):  # the founder's port rate, before any sitting (N40.7 item 4 (a))
+            port = e.brain._g9_actors[train[0]].port
+            if port is None:  # carry_substrate passed, so a learned half (and its port) exists
+                raise BinderRefused(f"SEED VOID: N40: founder {train[0]!r} has no return port")
+            self._port_rule_lr = float(port.factory["rule"]["lr"])
         e.finish()
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
 
     def _compare(self, kind, before, after, g, role="keep"):
+        self._live()
+        self._frozen(before, after)  # before e.keep forks g+1's TRAIN (N40.6 item 4)
         if g != self._ran:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
         before, after = dict(before), dict(after)  # two objects, so the sides can be told apart
@@ -304,6 +919,7 @@ class EngineBinder:
 
     def cost(self, values, generation):
         """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""
+        self._live()
         if generation not in self._exam:
             raise BinderRefused(f"generation {generation}'s exam was not sat before its decision")
         return _mean([r["presentations"] for r in self._exam[generation]])

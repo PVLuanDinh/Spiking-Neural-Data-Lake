@@ -1,0 +1,208 @@
+"""G10 stream pilot runner, slice 1 (design g10-pilot-runner-DESIGN-1215 r2): pins, refusals and
+the LOOP A/A + redraw wrapper, on a fixture binder. No Brain."""
+
+import pytest
+
+from snn_data_lake.infra import brain_native_selfbuild as sb
+from snn_data_lake.instruments import g10_arms as ga
+from snn_data_lake.instruments import g10_pilot as gp
+
+
+def _run(tmp_path, spec=None, make=None, seed=1):
+    spec = spec or gp.fixture_spec()
+    binders = {}
+
+    def default(arm, world):
+        binders[arm] = gp.FixtureLoopBinder(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
+        return binders[arm]
+
+    out = gp.run_seed(spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"))
+    return out, binders
+
+
+def test_the_arms_run_in_e3_order_and_only_loop_reads_aa_and_redraw(tmp_path):
+    out, binders = _run(tmp_path)
+    assert list(out["arms"]) == list(gp.ARMS) and out["world"] == 100 and out["void"] is None
+    made = [r["generation"] for r in out["arms"]["LOOP"] if r["id"]]
+    assert (
+        made and [r["generation"] for r in out["loop_reads"]] == made
+    )  # one pair per decision MADE
+    calls = binders["LOOP"].calls
+    for g in made:  # keep(g), then at begin(g + 1): aa then redraw, then the inner begin
+        i = calls.index(("keep", g))
+        assert calls[i + 1 : i + 4] == [("aa", g), ("redraw", g), ("begin", g + 1)]
+    for arm in gp.ARMS:
+        if arm != "LOOP":
+            assert not {c[0] for c in binders[arm].calls} & {"aa", "redraw"}, arm
+
+
+def test_nothing_is_pending_after_the_last_generation(tmp_path):
+    out, binders = _run(tmp_path)
+    last = gp.fixture_spec()["G"] - 1
+    assert out["arms"]["LOOP"][last]["id"] is None  # run_arm makes no decision there
+    w = gp.LoopReads(binders["LOOP"])
+    w.pending = ({}, {}, last)
+    with pytest.raises(gp.PilotRefused, match="never read"):
+        w.finish()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"range": (0.01, 0.20)},
+        {"range": (0.02, 0.21)},
+        {"start": 0.05},
+        {
+            "range": ga.FIXTURE_RANGES[gp.RATE],
+            "start": ga.FIXTURE_INITIAL[gp.RATE],
+        },  # the likely leak
+    ],
+)
+def test_red_a_range_or_start_other_than_the_pilots_refuses_before_any_home(tmp_path, bad):
+    with pytest.raises(gp.PilotRefused, match="0.02, 0.2"):
+        _run(tmp_path, spec=dict(gp.fixture_spec(), **bad))
+    assert not list(tmp_path.glob("*.bin"))  # no arm archive was made
+
+
+def test_red_the_specs_chooser_values_are_n34s_and_a_real_seed_waits_for_e5(tmp_path):
+    for name in ("cap4r", "cap4d"):
+        gp.check_spec(gp.SPECS[name])  # N34's values: accepted
+        with pytest.raises(gp.PilotRefused, match="N34"):
+            gp.check_spec(dict(gp.SPECS[name], chooser=dict(gp.N34, factor=3.0)))
+    assert gp.N34["selfbuild.select_lr"] == 1 / 6 and not gp.E5_SHOWN
+    with pytest.raises(gp.PilotRefused, match="not all shown"):
+        gp.world_of(gp.SPECS["cap4r"], 53000)
+
+
+def test_red_every_pilot_row_runs_at_n34s_values_and_loop_proposes_no_chooser_id(tmp_path):
+    out, _ = _run(tmp_path)
+    for arm, rows in out["arms"].items():
+        for r in rows:
+            assert r["step"] == 0.1, arm
+            assert r["values"]["selfbuild.step_size"] == 0.1, arm
+            assert r["values"]["selfbuild.select_lr"] == 1 / 6, arm
+    ids = {r["id"] for r in out["arms"]["LOOP"] if r["id"]}
+    assert ids and not any(i.startswith("selfbuild.") for i in ids)
+    with gp.pinned(gp.fixture_spec()):
+        assert all(sb._SETTINGS[k] is None for k in gp.CHOOSER)
+
+
+def test_the_runtime_range_is_the_pilots_and_the_tree_pin_is_put_back(tmp_path):
+    seen, starts = [], {}
+
+    def make(arm, world):
+        seen.append(sb._SETTINGS[gp.RATE])
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        inner = b.begin
+
+        def begin(values, generation):
+            starts.setdefault(arm, values[gp.RATE])
+            inner(values, generation)
+
+        b.begin = begin
+        return b
+
+    before = sb._SETTINGS[gp.RATE]
+    _run(tmp_path, make=make)
+    assert set(seen) == {gp.PILOT_RANGE} and sb._SETTINGS[gp.RATE] == before
+    assert starts == dict.fromkeys(gp.ARMS, gp.PILOT_START)  # every arm, FROZEN included
+
+
+def test_red_a_tree_pin_other_than_the_pilots_refuses(monkeypatch, tmp_path):
+    monkeypatch.setitem(sb._SETTINGS, gp.RATE, (0.01, 0.41))
+    with pytest.raises(gp.PilotRefused, match="the tree pins"):
+        _run(tmp_path)
+
+
+def test_red_seeds_outside_the_block_and_reserve_seeds_refuse(tmp_path):
+    with pytest.raises(gp.PilotRefused, match="reserve seed"):
+        _run(tmp_path, seed=17)
+    with pytest.raises(gp.PilotRefused, match="not in the pilot's run block"):
+        _run(tmp_path, seed=0)
+    spec = dict(gp.SPECS["cap4d"])
+    with pytest.raises(gp.PilotRefused, match="not all shown"):
+        gp.world_of(spec, 1)
+    assert gp.world_of(gp.fixture_spec(), 16) == 115
+    assert not set(gp.FIXTURE_BLOCK) & set(range(53000, 53024))  # the reds burn no board seed
+
+
+def test_both_specs_name_the_first_16_stream_worlds():
+    for name in ("cap4r", "cap4d"):
+        gp.check_spec(gp.SPECS[name])
+
+
+def test_a_seed_void_ends_the_seed_for_every_arm_and_is_recorded(tmp_path):
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        if arm == "LOOP":
+
+            def boom(values, generation):
+                raise RuntimeError("SEED VOID: an unjudged candidate is in the record")
+
+            b.begin = boom
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == "LOOP" and "unjudged" in out["void"]["why"]
+    assert out["arms"] == {} and out["records"] == {}  # the whole seed is VOID, FROZEN's rows too
+
+
+def test_any_other_error_is_not_swallowed(tmp_path):
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.cost = lambda values, g: 1 / 0
+        return b
+
+    with pytest.raises(ZeroDivisionError):
+        _run(tmp_path, make=make)
+
+
+def test_red_sham_random_moves_the_same_with_its_shadow_keep_on_or_off(tmp_path):
+    """E3 (r11/r12): SHAM-RANDOM's verdicts are recorded, never applied."""
+    spec = gp.fixture_spec()
+    rows = {}
+    with gp.pinned(spec):
+        for on in (True, False):
+            b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+            lake = str(tmp_path / f"s{on}.bin")
+            init = gp.initial_values(spec)
+            rows[on] = ga.run_arm("SHAM-RANDOM", 3, b, lake, init, 2.0, 5, shadow_keep=on)
+    assert [{k: v for k, v in r.items() if k != "verdict"} for r in rows[True]] == rows[False]
+    assert all("verdict" in r for r in rows[True] if r["id"])
+
+
+@pytest.mark.parametrize("key,value", [("G", 8), ("K", 5), ("world_base", 101), ("shift", 2)])
+def test_red_a_spec_that_moved_from_the_amendment_refuses(key, value):
+    with pytest.raises(gp.PilotRefused, match="differ from the amendment"):
+        gp.check_spec(dict(gp.fixture_spec(), **{key: value}))
+
+
+def test_red_a_margin_other_than_zero_or_a_foreign_archive_refuses(tmp_path):
+    def margin(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.margin = 0.1
+        return b
+
+    with pytest.raises(gp.PilotRefused, match="margin 0"):
+        _run(tmp_path, make=margin)
+
+    def foreign(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.archive = tmp_path / "elsewhere.bin"
+        return b
+
+    with pytest.raises(gp.PilotRefused, match="not its binder's"):
+        _run(tmp_path, make=foreign)
+
+
+def test_the_wrapper_checks_void_before_its_forks_and_forwards_the_rest(tmp_path):
+    b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+    b.engine = type("E", (), {"void": [("row", 3)]})()
+    b.name_seen = "inner"
+    w = gp.LoopReads(b)
+    assert w.name_seen == "inner"
+    w.begin({gp.RATE: 0.06}, 0)
+    w.keep({gp.RATE: 0.06}, {gp.RATE: 0.07}, 0)
+    with pytest.raises(gp.PilotRefused, match="SEED VOID: taught_refusal"):
+        w.begin({gp.RATE: 0.07}, 1)
+    assert ("aa", 0) not in b.calls

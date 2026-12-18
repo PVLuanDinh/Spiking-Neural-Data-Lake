@@ -67,7 +67,9 @@ def test_capacity_ids_stay_out_of_the_registered_set():
         cf.scoreable(pid)
     with pytest.raises(pg.Refused):
         pg.scoreable(pid)
-    assert pg.CAP_IN_SET is False
+    from snn_data_lake.readout import taught_problems as tp
+
+    assert "cap4" not in tp.CAP_SCOREABLE
 
 
 def test_the_draw_stream_is_string_keyed():

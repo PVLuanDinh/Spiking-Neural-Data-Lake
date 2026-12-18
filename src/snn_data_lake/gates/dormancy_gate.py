@@ -1284,6 +1284,12 @@ EXEMPT = {
         "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
     ),
+    "g10_pilot": (
+        "permanent",
+        "G10 pre-registration 8e E5.11 (design g10-pilot-runner-DESIGN-1215 r2): the stream pilot runner. Reached only "
+        "by the pilot's command line, no live path by design (P3); it composes g10_arms with a binder on throwaway "
+        "homes. RETIRE CONDITION: the G10 pre-registration is withdrawn or the pilot is superseded by amendment",
+    ),
     "g10_engine_binder": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
