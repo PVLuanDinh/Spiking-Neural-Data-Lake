@@ -293,8 +293,9 @@ O2_CAP_EPOCHS = 8
 #: lens A fold 2 (r6 re-check): PC-X units are fixed functions of the 32 repeated teach items, so a unit that
 #: fires on few items has a chance label correlation the i.i.d. null never sees. A window earns only if the
 #: unit spiked on at least this many DISTINCT items in it (label-free); from the item-level null
-#: (evidence/g4-t2-cascade/o2-null-1217/null_items.py); None = not frozen
-O2_MIN_ITEMS = None
+#: (evidence/g4-t2-cascade/o2-null-1217/null_items.py, N = 400,000 per (m, a): m = 11 is the smallest count
+#: whose every m' >= m has a 99 % bound <= 3.7e-4; m = 8 earns 1296 / 400,000 at its worst a)
+O2_MIN_ITEMS = 11
 
 
 class O2Refused(ValueError):
