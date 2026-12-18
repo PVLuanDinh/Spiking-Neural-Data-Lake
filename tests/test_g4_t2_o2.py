@@ -155,11 +155,12 @@ def test_r_sel_3_refuses_stack_or_naca_on_and_unfrozen_values():
         x.run_cell(DEV[0], "PORT", x.planted_record(), budget=1, epochs=1, readout="O2")
 
 
-def test_r_sel_3_a_counted_o2_row_refuses_while_a_value_is_unfrozen():
-    if x.O2_CAP_EPOCHS is not None and x.O2_MIN_ITEMS is not None:
-        pytest.skip("every O2 value is frozen")
-    with pytest.raises(x.O2Refused):
-        x.run_cell(DEV[0], "PORT", x.planted_record(), budget=1, epochs=1, readout="o2")
+def test_r_sel_3_a_counted_o2_row_refuses_while_a_value_is_unfrozen(monkeypatch):
+    for name in ("O2_CAP_EPOCHS", "O2_MIN_ITEMS"):  # lens B C1: live whatever is frozen today
+        with monkeypatch.context() as m:
+            m.setattr(x, name, None)
+            with pytest.raises(x.O2Refused):
+                x.run_cell(DEV[0], "PORT", x.planted_record(), budget=1, epochs=1, readout="o2")
 
 
 # ---- R-SEL-4: only g4_t2_cascade reaches the arm (static scan) ----
