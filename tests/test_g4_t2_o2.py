@@ -165,7 +165,12 @@ def test_r_sel_3_a_counted_o2_row_refuses_while_a_value_is_unfrozen():
 # ---- R-SEL-4: only g4_t2_cascade reaches the arm (static scan) ----
 def test_r_sel_4_no_other_module_or_script_reaches_the_o2_arm():
     # lens B F-6: the whole repo, and any run_cell call that passes a readout
-    allowed = {"src/snn_data_lake/instruments/g4_t2_cascade.py", "tests/test_g4_t2_o2.py"}
+    allowed = {
+        "src/snn_data_lake/instruments/g4_t2_cascade.py",
+        "tests/test_g4_t2_o2.py",
+        # the fixture read (section 14)
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-fixture-1218/measure.py",
+    }
     hits = []
     for f in ROOT.rglob("*.py"):
         rel = f.relative_to(ROOT).as_posix()
