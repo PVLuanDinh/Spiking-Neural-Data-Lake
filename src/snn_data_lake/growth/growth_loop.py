@@ -2178,7 +2178,7 @@ class CanonicalGrowthAdapter:
             )
         else:
             bound_factory["engine_binding"] = config
-        from snn_data_lake.growth.feed_readout import check_feed_law
+        from snn_data_lake.growth.feed_law import check_feed_law
 
         check_feed_law(feed_law, projections, owner.reservoir, self.problem.id, factory["seed"])
         posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})

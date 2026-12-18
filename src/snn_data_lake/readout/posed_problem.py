@@ -14,6 +14,10 @@ import re
 from pathlib import Path
 
 GRADIENT_CLAIM = {
+    "_pd_reader_learner": (
+        "NOT_A_RULE",
+        "Builds a posed reader learner through g5_part_d_cells._learner at PD_H (the N37 rate helpers' one import); no weight is updated. The enumeration caught it on the learner build (2026-12-17, PR 102).",
+    ),
     "consolidate_certificate": (
         "NOT_A_RULE",
         "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",

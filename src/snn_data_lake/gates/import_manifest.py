@@ -202,7 +202,8 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
     # reds (tests/test_import_manifest_posed_counts.py).
     ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
-    # readout/posed_problem.py -- 7 statements, all function-local. The list GROWS by 3, against
+    # readout/posed_problem.py -- 8 statements (7 until 2026-12-17, +1 below), all function-local.
+    # The list GROWS by 3 (then +1 on 2026-12-17), against
     # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
     # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
     # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
@@ -214,8 +215,8 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
     # 2026-12-17 (PR 102, G3 N37 reader-rate helpers reader_default_lr / bound_m_r): +1 statement,
     # 3 -> 4, through the one helper _pd_reader_learner (both helpers share it). Same retire (commit
-    # 8) and the same 2026-12-31 fallback and owner as above; lens A+B disposition named in PR 102's
-    # gate record.
+    # 8) and the same 2026-12-31 fallback and owner as above. Lens A+B 2026-12-17: re-pin
+    # confirmed (minimal change; the other two sites stay, line 364 is the pinned behaviour probe).
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }

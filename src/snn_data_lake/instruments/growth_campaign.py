@@ -59,7 +59,7 @@ GRADIENT_CLAIM = {
     "_c16g_learner": (
         "NOT_A_RULE",
         "Builds G3's canonical incumbent learner for one C16g cell and switches its plasticity stack "
-        "off (C16's stack-OFF binding). No weight update happens here; caught on the learner build",
+        "off (C16's stack-OFF binding). No weight update happens here; the enumeration caught it on the learner build",
     ),
 }
 
