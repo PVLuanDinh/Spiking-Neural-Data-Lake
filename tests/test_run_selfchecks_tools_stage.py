@@ -506,3 +506,148 @@ def test_cli_timing_flags_run_exactly_the_battery(monkeypatch):
     ):
         assert rs.main(["run_selfchecks.py", *bad]) == 2, bad
     assert calls == [], "a refused flag combination still ran checks"
+
+
+def test_cli_battery_carry_needs_a_store_and_splits_it_by_half(monkeypatch, tmp_path):
+    # 2026-12-17 (owner: "Do all those changes"): a SELECTED battery may carry self-check PASSes,
+    # only with --carry-store=<dir> so it never writes the cache's default path in the live home;
+    # the in-process and subprocess halves keep their own files (a PASS carries only in its form).
+    monkeypatch.setenv("NORD_HOME", rs._HOME)
+    calls = []
+    monkeypatch.setattr(
+        rs,
+        "run_all_in_process",
+        lambda emit=print, modules=None, store=None: (
+            calls.append(("in", store, list(modules))) or True
+        ),
+    )
+    monkeypatch.setattr(
+        rs,
+        "run_all",
+        lambda carry=False, modules=None, store=None: calls.append(("sub", carry, store)) or True,
+    )
+    for bad in (
+        ("--battery", "--carry"),
+        (f"--carry-store={tmp_path}",),
+        ("--battery", f"--carry-store={tmp_path}"),
+        ("--in-process", f"--carry-store={tmp_path}"),
+        ("--timing-only", "--carry", f"--carry-store={tmp_path}"),
+        ("--carry", f"--carry-store={tmp_path}"),
+    ):
+        assert rs.main(["run_selfchecks.py", *bad]) == 2, bad
+    assert calls == [], "a refused flag combination still ran checks"
+    monkeypatch.setattr(rs, "_carry_env_key", lambda: "envk")
+    store = tmp_path / "carry"
+    monkeypatch.setattr(rs, "CARRIED", ["left.from.an.earlier.main"])
+    assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={store}"]) == 0
+    assert rs.CARRIED == [], "a second main() in one process kept the first run's carried count"
+    assert calls[0][:2] == ("in", str(store / "envk" / "inproc.json"))
+    assert calls[1] == ("sub", True, str(store / "envk" / "subproc.json"))
+    assert (store / "envk").is_dir()
+    calls.clear()
+    argv = ["--battery", "--defer-timing", "--carry", f"--carry-store={store}"]
+    assert rs.main(["run_selfchecks.py", *argv]) == 0
+    assert "gates.amdahl_gate" not in calls[0][2]
+
+
+def test_battery_carry_cache_keys_without_the_runner_temp_home(monkeypatch, tmp_path):
+    # --battery points NORD_HOME at a fresh temp dir per run; keyed, it would flip every carry key
+    import snn_data_lake.gates.selfcheck_cache as sc
+
+    seen = {}
+    monkeypatch.setattr(sc, "SelfcheckCache", lambda **kw: seen.update(kw) or "cache")
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("NORD_GPU", "0")
+    assert rs._battery_carry_cache(str(tmp_path / "s.json")) == "cache"
+    assert seen["store_path"] == str(tmp_path / "s.json")
+    assert "NORD_HOME" not in seen["env"] and seen["env"]["NORD_GPU"] == "0"
+
+
+class _FakeCache:
+    def __init__(self, carry):
+        self.carry, self.recorded = set(carry), []
+
+    def banner(self):
+        return "CARRY-FORWARD ON (fake)"
+
+    def consult(self, mod):
+        return {"when": "earlier", "secs": 1.0} if mod in self.carry else None
+
+    def why(self, mod):
+        return "closure"
+
+    def record(self, mod, when, secs=0.0):
+        self.recorded.append(mod)
+
+
+def test_in_process_carry_skips_carried_records_passes_never_fails(monkeypatch, tmp_path):
+    fake = _FakeCache(carry=["m.carried"])
+    monkeypatch.setattr(rs, "_battery_carry_cache", lambda store: fake)
+    ran = []
+
+    def one(mod, home=None):
+        ran.append(mod)
+        return mod != "m.red", ""
+
+    monkeypatch.setattr(rs, "run_one_in_process", one)
+    lines = []
+    ok = rs.run_all_in_process(
+        emit=lines.append, modules=["m.carried", "m.green", "m.red"], store=str(tmp_path / "s")
+    )
+    assert not ok
+    assert ran == ["m.green", "m.red"], "a carried check ran, or a live one was skipped"
+    assert fake.recorded == ["m.green"], "a FAIL was recorded, or a PASS was not"
+    assert any(line.startswith("CARRY m.carried") for line in lines), lines
+    assert any("1 CARRIED" in line for line in lines), lines
+    assert any("CARRY-RUN FAIL PROTOCOL" in line for line in lines), lines
+
+
+def test_battery_carry_refuses_a_store_in_the_live_home(monkeypatch, tmp_path):
+    # reviewer B: the cache's own default lives in the live home; a battery store there is refused
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    ran = []
+    monkeypatch.setattr(rs, "run_all_in_process", lambda **kw: ran.append(kw) or True)
+    monkeypatch.setattr(rs, "run_all", lambda **kw: ran.append(kw) or True)
+    live = tmp_path / ".snn_data_lake" / "carry"
+    assert rs.main(["run_selfchecks.py", "--battery", "--carry", f"--carry-store={live}"]) == 2
+    assert ran == [] and not live.exists()
+
+
+def test_carry_env_key_moves_with_packages_and_thread_vars(monkeypatch):
+    from importlib import metadata
+
+    k0 = rs._carry_env_key()
+    monkeypatch.setenv("OMP_NUM_THREADS", "7")
+    k1 = rs._carry_env_key()
+    assert k1 != k0, "a thread-count change kept the store"
+
+    class _D:
+        metadata = {"Name": "planted-pkg"}
+        version = "9.9"
+
+    real = metadata.distributions
+    monkeypatch.setattr(metadata, "distributions", lambda: [*real(), _D()])
+    assert rs._carry_env_key() != k1, "an installed-package change kept the store"
+
+
+def test_live_home_check_uses_the_os_profile_spelling_too(monkeypatch, tmp_path):
+    # reviewer B low 2: a decoy HOME must not hide the real profile's lake
+    from snn_data_lake.substrate import home as h
+
+    monkeypatch.setenv("HOME", str(tmp_path / "decoy"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "decoy"))
+    real = os.path.join(h.os_profile_dir(), ".snn_data_lake", "carry")
+    assert rs._under_live_home(real)
+    assert not rs._under_live_home(str(tmp_path / "elsewhere"))
+
+
+def test_an_unannotated_module_list_still_counts_as_a_roster():
+    # reviewer A, 2026-12-17: CARRIED left the roster census by being annotated; a plain `X = []`
+    # (or a str list) at module level must still count, so a new runner roster cannot slip past
+    # the pinned tuple, while the annotated run-state list stays out.
+    from snn_data_lake.gates.selfcheck_cache import split_rosters
+
+    src = 'X = []\nCORE = ["a.b"]\nCARRIED: list[str] = []\n'
+    assert split_rosters(src)[2] == ("X", "CORE")
+    assert "CARRIED" not in split_rosters(open(rs.__file__, encoding="utf-8").read())[2]

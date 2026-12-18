@@ -167,6 +167,10 @@ LEDGER_PUBLIC_NAMES = set(
     # budget_for: added by merge 4f0852be7 (PR 50 fold 3, posed trial fork, grower half), pin
     # dated 2026-12-10 with A+B leave and the owner's yes (G3 land-fixes thread)
     "budget_for "
+    # composite_groups, composite, open_composite: added by PR 23's G3 composite budget (53e49181b),
+    # composed into H' at merge 62142fbb8 without this pin moving; pin dated 2026-12-15 on the
+    # landing batch (hprime-local), the file owner's leave still owed
+    "composite_groups composite open_composite "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 

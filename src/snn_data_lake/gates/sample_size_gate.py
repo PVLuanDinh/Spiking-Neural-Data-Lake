@@ -374,6 +374,13 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).
         _EV + "LIFTING-AMENDMENT-1214.md",
+        # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
+        # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
+        # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).
+        _EV + "GROWN-CASCADE-DESIGN-1205.md",
+        # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
+        # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
+        _EV + "ORACLE-ROUTE-R3-1216.md",
     }
 )
 

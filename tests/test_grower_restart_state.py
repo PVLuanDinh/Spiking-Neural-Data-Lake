@@ -156,6 +156,7 @@ def test_rs0_the_cut_is_load_bearing(tmp_path):
 # ---- RS2 ---------------------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_rs2_kill_between_birth_and_verdict(tmp_path, dues):
     """A candidate born at the kill point's sleep is judged at the next refit on the same slice."""
     run = _Run(tmp_path, "a").drive(160)
@@ -173,6 +174,7 @@ def test_rs2_kill_between_birth_and_verdict(tmp_path, dues):
     assert _model(e) == _model(t)
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_mutant_birth_mark_dropped_from_the_fold_fails_rs1_and_rs2(tmp_path, monkeypatch):
     real = GR._fold_pending
 
@@ -194,6 +196,7 @@ def test_mutant_birth_mark_dropped_from_the_fold_fails_rs1_and_rs2(tmp_path, mon
 
 
 @pytest.mark.parametrize("before_hydration", [False, True])
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_rs3_legacy_pending_row_takes_the_journal_total_and_is_named(
     tmp_path, monkeypatch, before_hydration
 ):
@@ -396,7 +399,7 @@ def test_sleep_id_census_every_reader_is_named():
     src = pathlib.Path(__file__).resolve().parents[1] / "src"
     pat = re.compile(r"_sleep_n\b|_sleep_id\(|percept-sleep-")
     hits = sorted(
-        str(f.relative_to(src)) for f in src.rglob("*.py") if pat.search(f.read_text("utf-8"))
+        f.relative_to(src).as_posix() for f in src.rglob("*.py") if pat.search(f.read_text("utf-8"))
     )
     assert hits == [
         "snn_data_lake/engine/brain.py",  # telemetry "sleeps" (/api/state), report only
@@ -449,6 +452,7 @@ def test_no_marker_yet_wakes_iff_a_percept_landed(tmp_path):
     assert _restart(tmp_path, run)._awake is True
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_first_boot_on_a_legacy_lake_restores_awake_and_numbers_on(tmp_path, monkeypatch):
     """Sec 11.4: the live lake has percepts and sleep rows but no percept_sleep marker. Its first
     boot after the upgrade restores AWAKE, whatever state it shut down in. The first tick begins
@@ -459,9 +463,9 @@ def test_first_boot_on_a_legacy_lake_restores_awake_and_numbers_on(tmp_path, mon
     def legacy(self, row):  # a lake written before markers
         return None if row.get("kind") == SLEEP_MARK_KIND else real(self, row)
 
-    monkeypatch.setattr(Ledger, "record_event", legacy)
-    run = _Run(tmp_path, "a").drive(165)  # shut down asleep (every percept followed by a sleep)
-    monkeypatch.undo()
+    with monkeypatch.context() as m:  # R3: undo() would also drop the fixture's flags
+        m.setattr(Ledger, "record_event", legacy)
+        run = _Run(tmp_path, "a").drive(165)  # shut down asleep (every percept followed by a sleep)
     rows = run.led.rows()
     assert not [r for r in rows if r.get("kind") == SLEEP_MARK_KIND]
     held = [int(r["sleep_n"]) for r in rows if "sleep_n" in r]

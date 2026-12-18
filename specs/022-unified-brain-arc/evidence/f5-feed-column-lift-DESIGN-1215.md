@@ -107,3 +107,13 @@ today); the L3 census greps `apply_feed_law(` only; the subprocess form of R-F5-
 (PYTEST env removed). Lenses: A CONFIRM WITH CHANGES, B MATCHES WITH GAPS; folded: as-built record and label,
 `raises=` on the xfails, the finding pinned, door live fence, boot scan of feed, the pool-marked sign test re-pointed
 to a batch-1 law table, O4/P4b docstrings relabelled.
+
+### 7.1 Dated correction 2026-12-15 (lens B probe during the v2 gain review)
+
+F5-NULL-CARRY is FIXTURE-SCOPED, not a property of the law. At v1, c1d -> ii.twin and ii.twin -> c1d both move the
+unsolved reader's features away from the zero arm (brain seeds 9001, 9002; scratch port homes; planted solves; seeds
+from G3's SEED_BLOCK, used by the probe and to be left out of any claimed block). The null holds for ii.xor -> ii.twin at
+BRAIN_SEED. Corrected G10 label: "feed columns by join_law_ordinal.v1; reader features moved vs the zero arm on some
+fixtures, null on ii.xor->ii.twin at BRAIN_SEED (F5-NULL-CARRY, fixture-scoped); zero arm beside every figure;
+features moving is reach, not a benefit claim." The sec 7 sentences "carry is still NOT measurable" and "step 3 stays
+vacuous for law feed" hold for that fixture only; the strict-xfail reds stay as written (they pin that fixture).

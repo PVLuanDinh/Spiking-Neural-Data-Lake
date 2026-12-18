@@ -369,10 +369,19 @@ def _replay_record_joins(pool, rows):
     """PR 79 (P4b): a record's join rows replayed in order through the pool's one apply path (full
     apply, so each row is appended to `pool.joins` again). Each row must be its own join seed's
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
-    structure comes from the join stream, not the lake. REFUSED by name otherwise."""
+    structure comes from the join stream, not the lake. A row whose `schema` is not JOIN_SCHEMA is
+    refused by name first (reviewer fold 2026-12-15): apply_join runs its prior-source and unit_crc
+    checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise."""
+    from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
+
     for row in rows:
         if not (isinstance(row, dict) and row.get("params") is not None):
             raise ValueError("REFUSED: a reservoir join row has no journaled params")
+        if row.get("schema") != JOIN_SCHEMA:
+            raise ValueError(
+                f"REFUSED: a reservoir record's join row has schema {row.get('schema')!r}, not "
+                f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
+            )
         try:
             coin = row.get("repoint") is None
             drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"], coin=coin)
@@ -475,12 +484,34 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     is not its seed's draw, a journal that disagrees with the record's join rows, a v3 record
     beside a journal leave of `pool_tag` (the record has no leave row; owed: record needs leave +
     swap rows), or a join replay that refuses. Not replayed from the record: encoder swaps (a
-    swapped pool is refused through input_crc). Nothing is installed on a refusal."""
+    swapped pool is refused through input_crc). Nothing is installed on a refusal.
+
+    Merge note (hprime-local x PR 96, 2026-12-15; reviewer fold the same day corrects it): PR 96
+    restored a grown pool in one pass from a `grown` record ({seed, sign, encoder_row} per join plus
+    the saved `pre`/`w`, checked by `KernelLsmPool.install_grown`) and refused this `joins` form by
+    name. Here the `grown` form is PARKED: this build writes and reads the `joins` form and refuses
+    a `grown` record by name, because (1) the coin: on coin-on rows the one-pass check cannot see
+    which sign-matched entries the coin moved, or to which later unit, and the replay here redraws
+    each row with its own coin; (2) no final params check is wired on the one-pass route (here each
+    row's journaled `params` is checked by apply_join); (3) the join seam is dormant (T117a), so no
+    live brain has written a `grown` record. The record-only replay does NOT check the identity keys
+    (unit_id, pool, unit_crc, model) against anything outside the row: they are checked only on the
+    journal path (_check_record_joins, against the journal's rows). It refuses a row whose `schema`
+    is not JOIN_SCHEMA (a forged one would turn off apply_join's v2 prior/unit_crc checks); owed:
+    unit_id and pool against the fed ledger once T117a binds. Its per-row cost is apply_join's
+    (about 7.4 us per unit per join, coin on or off), not only the coin's. `install_grown` stays a
+    library installer, used by no restore (G11 RESTART-CHECKPOINT-ROW-1214: design (c) is owed and
+    must land before T117a releases live joins)."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
     if not isinstance(rec, dict):
         raise ValueError("REFUSED: malformed reservoir record")
+    if "grown" in rec:  # PR 96's one-pass form: see the merge note in the docstring
+        raise ValueError(
+            "REFUSED: a 'grown' reservoir record (PR 96 one-pass form, 2026-12-15) is not read: "
+            "it carries no join identity keys, coin marker or per-row params"
+        )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
     born, carried = rec.get("born", N), rec.get("joins", [])
@@ -9663,6 +9694,14 @@ class Brain:
             if wm is not None:
                 wm.close(remove=True)
         except Exception:
+            pass
+        try:  # the nightly skills' SCRATCH index (<home>/skills.spkl through LakeMemory -> StreamingHub):
+            # its append handle stays open until closed, so on win32 a fork copy's rmtree(ignore_errors)
+            # left the copy behind (g10 binder / engine_generation keep-fork reds, 2026-12-15).
+            # NightlySkills.close is idempotent; its durable state is the lake's skills/*.npz records
+            if self._skills is not None:
+                self._skills.close()
+        except Exception:  # noqa: BLE001 - teardown must not raise
             pass
         try:  # the reasoning bridge's LakeChat: close its temp lake now and drop its atexit hook, whose
             # closure (lc.brain is the LiveBrain) otherwise kept this closed brain alive until exit

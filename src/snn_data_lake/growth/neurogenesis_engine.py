@@ -308,6 +308,19 @@ SLEEP_MARK_KIND = "percept_sleep"
 # leak_predictions (T4 on at cuts 24/32/38 reads [F, T, F], pinned [T, T, T] off; causality record
 # sec 9); rb6's grower unseen-order reading; the percept PINS (finding-t4-oracle-1212.md).
 T4_SIGN_LIVE = False
+# ORACLE ROUTE R3 (A+B 2026-12-16; ORACLE-ROUTE-R3-1216.md): the landing batch's percept oracle loss
+# is carried by T5's commit prune AND bf9ca4581's tie order, with the refit seed mattering only in
+# combination; all three off reproduce main 697c0961b byte for byte (win32 16/16, cloud 48/48). Until
+# each returns as its own row with its own block, the percept engine runs main's path:
+#   PERCEPT_MAIN_PARITY: every refit's NGSNN seed = the engine seed and admit_order="legacy" (main's
+#     float32 topk). REOPENS on the percept path: O5 tie order, and the redraw of one candidate
+#     stream across refits that c2418a746 / a271c38f4 closed (repeats are counted, never a crash).
+#   T5_COMMIT_LIVE: False = no admitted percept unit is a T5 candidate (nothing pending, the commit
+#     never judges; the refit prune runs with eligible=None, the pre-T5 prune).
+# P3 DISPOSITION: dormant, owner = the landing batch (PR 89), expires 2027-03-31 unless the stop-rule
+# / T5 rows land or both reviewers re-date it once with the reason recorded.
+PERCEPT_MAIN_PARITY = True
+T5_COMMIT_LIVE = False
 _CONFIG = "constructor argument: the restarting process passes the same"
 _WIRING = "bound by the caller at boot"
 _REPORT = "per-refit report or counter: no refit decision reads it"
@@ -385,6 +398,8 @@ ENGINE_STATE = {
     "full_history": ("process", _CONFIG),
     "gram_refit": ("process", _CONFIG),
     "_signed": ("process", _CONFIG),
+    "_main_parity": ("process", _CONFIG),
+    "_t5_live": ("process", _CONFIG),
     "_eps_tol": ("process", _CONFIG),
     "_l_max": ("process", _CONFIG),
     "_T": ("process", _CONFIG),
@@ -466,7 +481,9 @@ def hydrate_transitions(
     `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows.
     Merge 2026-12-10: the step-11 counts are kept in pass 2 of the bounded boot as running counters
     (O(1), no per-row lists). Under a scope (A+B ruling 2026-12-10) a percept event of another scope
-    counts only in `"out_of_scope"`, in none of total / since / refused / trailing."""
+    counts only in `"out_of_scope"`, in none of total / since / refused / trailing. `"percepts"`:
+    every `percept` event read, refused or out of scope included (2026-12-15: the awake count,
+    taken here so the boot walks the lake no extra time)."""
     from collections import deque
     from collections.abc import Iterator
 
@@ -549,12 +566,14 @@ def hydrate_transitions(
     # GAP4 step 11, streamed: every admitted pair, refused percept events, the last key, the refused
     # events after it, and the pairs/refused after the key `after` (found = that key's row passed)
     total, refused_events, trailing, key, out_of_scope = 0, 0, 0, None, 0
+    percepts = 0  # every `percept` event, as read (restore_transitions' awake count, sec 11)
     want = None if after is None else tuple(after)
     found = after is None
     since_pairs, since_refused = 0, 0
     for event in events:
         if event.get("kind") != "percept":
             continue
+        percepts += 1
         reason, _x, category, proto = classify(event, seen, last)
         # A+B ruling 2026-12-10: under a scope, every percept event of another (or no) scope is
         # tallied ONLY in `out_of_scope`, never in total / since / refused / trailing, so a scoped
@@ -621,6 +640,7 @@ def hydrate_transitions(
         "trailing": trailing,
         "refused_events": refused_events,
         "out_of_scope": out_of_scope,
+        "percepts": percepts,
         "since": {"pairs": since_pairs, "refused": since_refused} if found else None,
         "x": [unpack_percept(p[0]) for p in keep],  # decode the kept tail only
         "y": [p[1] for p in keep],
@@ -997,6 +1017,8 @@ class NeurogenesisSelfImprove:
         # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout when True.
         # DORMANT BY DEFAULT since 2026-12-12 (FINDING T4-ORACLE, A+B): read from T4_SIGN_LIVE
         self._signed = bool(T4_SIGN_LIVE)
+        self._main_parity = bool(PERCEPT_MAIN_PARITY)  # R3: read once, as T4_SIGN_LIVE
+        self._t5_live = bool(T5_COMMIT_LIVE)
         self._zero_rows, self._sign_solve_s = 0, 0.0  # T4: the last adoption's all-zero rows, cost
         self.trajectory = []  # (tick, n_units, acc) per refit
 
@@ -1206,7 +1228,9 @@ class NeurogenesisSelfImprove:
         self._appended = int(out["total"])
         # sec 11: awake iff a percept landed after the last sleep began (its marker's count); with no
         # marker yet, iff any landed (a ledger written before markers is read the same way, disclosed)
-        self._percepts = sum(1 for ev in events if ev.get("kind") == "percept")
+        # counted in hydrate_transitions' pass 2, never by a walk of its own: a re-iterable
+        # journal source re-reads the lake per iteration (bounded boot: test_bounded_boot_walk_count)
+        self._percepts = int(out["percepts"])
         if self.unit_ledger is not None:
             mark = next(
                 (r for r in reversed(self.unit_ledger.rows()) if r.get("kind") == SLEEP_MARK_KIND),
@@ -1494,8 +1518,13 @@ class NeurogenesisSelfImprove:
             eps_tol=self._eps_tol,
             T=self._T,
             device=dev,
-            seed=refit_seed(self.seed, self._batch_cursor(), self.ticks),
+            seed=(
+                self.seed
+                if self._main_parity
+                else refit_seed(self.seed, self._batch_cursor(), self.ticks)
+            ),
             gram_refit=self.gram_refit,
+            admit_order="legacy" if self._main_parity else "lex",
         )
         if self._yield_snap is not None:  # half 2: fit and prune are abortable
             model.yield_check = self.abort_check
