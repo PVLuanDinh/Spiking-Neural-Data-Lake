@@ -361,6 +361,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, G10 held-out exam X1 B1 on PR 95: + instruments.hx_exam, measured by import: 391.
     # 2026-12-15, X1 B2: + instruments.hx_examinee, measured by import: 392.
     # 2026-12-21, G5 stack (PR 95/107 line) merging main b4480db3, measured by import: 394.
+    # 2026-12-21, PR 93 merging main b4480db3 (390 above): + readout.event_code, measured by
+    # import on the merged tree: 391.
+    # 2026-12-21, G5 stack (PR 134) merging PR 93 fix head 73be5a5b (no module added), measured by
+    # import: 394.
     assert len(S._MOVED) == 394 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
