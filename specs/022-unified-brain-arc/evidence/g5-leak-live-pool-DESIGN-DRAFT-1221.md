@@ -88,3 +88,8 @@ about.
 **ENV (B LOW).** ENV adds neuron_models, p_parts and threads, and read.py pins them. Slow counts are recomputed
 from the keyed rule (N3) for the claimed block before the run and pinned in read.py, as in 21.3.
 **Waiting:** lens A's read of r0; vrls r1 landing (flag off); N1-N8 built.
+**Cells the row runs (exact list, for T131's registry build of N8).** Two cells, both i.S1C0:
+- i.S1C0 at delay_turns 64 (judged);
+- i.S1C0 at delay_turns 16 (no-harm for vrls).
+i.S1C1 is dropped from this row: it was report-only on fixtures and says nothing either way, so it needs no
+registry entry. R's no-harm cells are its own already-registered problems (census list at freeze).
