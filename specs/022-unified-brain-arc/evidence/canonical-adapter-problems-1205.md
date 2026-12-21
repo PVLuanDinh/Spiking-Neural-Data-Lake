@@ -70,9 +70,10 @@ rule for repeated texts. Added lines:
 **Re-label, dated 2026-12-21 (G10 red-7, lens B):** "growth can solve" and "growable" (lines 9-13, 67-68) mean
 admitted on c1d's C16 pass, read on the 52-wide arm reader with the stack OFF. They are not a posed-reader
 need. No posed certificate (`diagnose_posed`, branch K) on c1d is recorded; on the pa1_band_v1 fixture red-7
-finds a strict c1d separator inside one teaching pass's reachable box (float LP; existence, margin not compared
+(G10's RESULT-1221, relayed; record owed on this branch) finds a strict c1d separator inside one teaching pass's reachable box (float LP; existence, margin not compared
 with D1). Whether c1d needs growth on the posed path is UNMEASURED. "ii.twin never licenses growth" holds there
-too (branch K SEPARABLE_IN_CONE; runs 50182-50189: SOLVED-HELD 14/16, no growth).
+too (runs 50182-50189, posed-reader-rule-run-50182/READING.md: branch K SEPARABLE_IN_CONE 14/16,
+UNRESOLVED 2/16; no CAPACITY read; constructed units, unclipped reader).
 
 ## Design note 2026-12-05 (asked by reviewers C and D, for A and B to read; NO code): can the adapter diagnose with history?
 
