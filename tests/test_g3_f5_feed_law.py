@@ -626,3 +626,15 @@ def test_d2_pose_rows_that_disagree_on_the_batch_are_refused_by_name():
     assert _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 1)]), "ii.xor", None) == 1
     with pytest.raises(PosedRefused, match="FEED_LAW_BATCH_ROWS"):
         _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 2)]), "ii.xor", 1)
+
+
+@pytest.mark.xfail(strict=True, reason="reviewer D r3 (2026-12-21): a pose row with no batch")
+def test_d2_a_pose_row_without_a_batch_is_refused_by_name():
+    """Reviewer D r3 (2026-12-21): a pose row that names no batch is refused by name, never a bare
+    KeyError."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.growth.growth_loop import _pose_batch
+
+    rows = _Rows([{"kind": POSE_KIND, "problem_id": "ii.xor"}])
+    with pytest.raises(PosedRefused, match="FEED_LAW_BATCH_ROWS"):
+        _pose_batch(rows, "ii.xor", 1)
