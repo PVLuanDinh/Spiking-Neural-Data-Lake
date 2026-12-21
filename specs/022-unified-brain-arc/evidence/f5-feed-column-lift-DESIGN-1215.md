@@ -130,3 +130,20 @@ is unreachable again and its exemption keeps its meaning (a call site is not a c
 `feed_law_block` and `FEED_LAW_LABEL` stay in `feed_readout` (the instrument side; the census red
 `test_g3_f5_feed_law` pins `apply_feed_law(` there). `bind_engine` was also registered in
 `feed_readout.RESERVOIR_READ_SITES` (it reads the pool's size, params and weights, read only).
+
+## PR 102 reviewer D2, intent (2026-12-21)
+
+`check_feed_law` takes the problem's LIFETIME batch and refuses a law block naming any other, or a law block
+bound with none named (FEED_LAW_BATCH), so the bind's own check holds the rule pose_taught already enforces.
+The lifetime batch is the ledger's `taught_pose` row when the problem has one, else the batch the binder
+names (`pose_taught` passes its own). Reds: tests/test_g3_f5_feed_law.py `test_d2_*`.
+
+**Dated 2026-12-21 (reviewer D r2, lenses A+B r3).** Pose rows that disagree on the batch are refused by
+name (FEED_LAW_BATCH_ROWS, `growth_loop._pose_batch`); no first or last row wins. A grower with no unit
+ledger skips the row scan and keeps the binder's named batch. D4's G11 cost line is recorded at
+the G11 cost draft in specs/022-unified-brain-arc/evidence/g11-cost/ (section 6, line 129) (T142's paths that
+cannot scale), not in tasks.md. Reviewer C R4: the admit door checks the w_feed columns (one per unit)
+first, FEED_SHAPE; a malformed AND loud admission now reports FEED_SHAPE and does not add to the GATE10
+session count (well-formed input keeps the GATE10 order). Too few or empty rows pass FEED_SHAPE and are
+refused later by G9_POOL256_WIDTH, before any write. The `_g9_exam_copy_home` census row's live red is
+tests/test_g3_n39_served_port.py `test_c2_a_served_sitting_on_an_exam_copy_that_reads_live_*`.
