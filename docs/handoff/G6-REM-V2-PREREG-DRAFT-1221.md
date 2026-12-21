@@ -4,7 +4,8 @@ Route: reviewer A's verdict item 2 on docs/handoff/G6-REM-RELAX-ROW-1221.md, wit
 folded in. r1 folds both reviewers' reads of r0 (A: confirm with changes; B: confirm for r1 with changes).
 Where the two overlap, r1 takes the union; the one conflict is noted under "Tolerance". The `rem_v2` stage
 and its reds already exist on PR 116; this read is the only route by which v2 can become an adoption
-candidate. r2 folds A's five freeze items on r1 (A: CONFIRM FOR FREEZE once folded).
+candidate. r2 folds A's five freeze items and B's read of r1 (B's MEDIUM rewrites the adoption rule, so r2
+needs one confirm from both A and B before the read).
 Seeds: 50640-50647. PC board SEEDS.md line 191 claimed them 2026-12-21 as "dev use" (kept as history); line 193
 AMENDS it, before any read, to "G6 rem_v2 adoption screen (replay-on comparison prereg, PR 116), counted,
 single use, never reused", RESERVED SINGLE-USE for this one counted read. Nothing runs on the block, not even
@@ -47,12 +48,13 @@ task A where v1 (argmax row only) does not, without costing the newer tasks B an
   (`_early(u.encode(x), u.t_post)`) are pairwise disjoint. The padded A and B_priv sets must equal G2's
   unpadded v1 sets exactly.
 
-## Teaching (a rule, from G2's `e5_read`; implemented by this prereg's driver itself)
+## Teaching (G2's `e5_read` rule, from a PINNED blob)
 
-The driver implements the rule as written here; it does NOT call or pin `aii_confirm.e5_read` (G2 is about to
-change B's teaching length in that function to a fixed 64 epochs). Learner red (built before the read): the
-78-wide learner matches `canonical_incumbent(seed)` (52 wide) in class, stack class and every constructor
-argument except `n_in`.
+Settled as "pin the blob" (A allowed either form; B chose this): the codes and the teaching rule come from
+`aii_confirm.py` blob 62e8621396962bfde17e7f45cbb7739692a50fab (G2's branch head 05b882928). The driver loads
+THAT blob (by `git cat-file`, refusing on a hash mismatch), never G2's moving branch, which is about to change
+B's teaching length to a fixed 64 epochs. Learner red (built before the read): the 78-wide learner matches
+`canonical_incumbent(seed)` (52 wide) in class, stack class and every constructor argument except `n_in`.
 
 Order stream: `random.Random(f"e5.order:{seed}")`. Each phase is capped at E5_CAP = 300 epochs.
 
@@ -63,6 +65,7 @@ Order stream: `random.Random(f"e5.order:{seed}")`. Each phase is capped at E5_CA
 All reads are on TAUGHT codes, so they measure retention:
 - A = accuracy of X_A -> responses[0]
 - B_priv = accuracy of X_P -> responses[1] (taught, not held out)
+- B_shared = accuracy of X_A -> responses[1] (B's re-teaching of A's inputs: the CORRECTION)
 - C_priv = accuracy of X_C -> responses[2]
 
 ## The night (the exact plan)
@@ -87,11 +90,12 @@ The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
 
 ## Recorded per seed
 
-- Teaching: epochs to stable per phase (A, B, C) per seed, and any phase that hit the 300-epoch cap. A capped
+- Teaching: first-stable epoch per phase (A, B, C) per seed, and any phase that hit the 300-epoch cap. A capped
   seed is still read (the arms are paired) but flagged in the record.
 - Before the bout: A, B_priv and C_priv, plus the ring at bout start, classified by code set AND taught label:
   X_A -> responses[0] = A; X_A -> responses[1] = B's overlap; X_P -> responses[1] = B_priv;
   X_C -> responses[2] = C; anything else counted separately.
+- B_shared before the bout and after it in EVERY arm (beside A, B_priv, C_priv).
 - After the bout, for each arm: A, B_priv and C_priv. Also per-row relax counts (`StageReport.relaxed`),
   presentations, deposits and wall time.
 - The per-presentation cost line: v2 runs n_rows relax steps per REM presentation; v1 runs 1.
@@ -117,18 +121,42 @@ The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
 
 ## Adoption rule (written before any read; decides on the PRIMARY arm only)
 
-v2 becomes an adoption candidate only if ALL three hold:
+Which way the rule points depends on Luan's conflict ruling (/mnt/project-files/g6/
+LAKE-REPLAY-CONFLICT-QUESTION-1221.md, taken to Luan with G2's ruling). Phase B re-teaches every X_A code to
+responses[1], so "A up" means B's correction on those codes is lost: under #2565 that is retention; under
+"latest answer only" it is a lost correction. Both branches are written now. Until Luan rules, BOTH verdicts
+are printed and nothing is adopted; the ruling picks the branch.
 
-1. A: v2 is above v1 on at least 3 of the 8 seeds and below on none. This threshold is the builder's
-   choice. It is a screen: the record must not claim that v2 brings memories back more often.
+Branch R (#2565, retention). v2 is a candidate only if ALL hold:
+1. A: v2 above v1 on at least 3 of 8 seeds and below on none (builder's choice; a screen, so the record must
+   not claim that v2 brings memories back more often).
 2. B_priv: on no seed is v2 below v1 by more than 1/16.
-3. C_priv (the newest learning): on no seed is v2 below v1 by more than 1/16.
+3. C_priv: on no seed is v2 below v1 by more than 1/16.
 
-If any clause fails, v2 is NOT adopted. Then:
+Branch L (latest answer only, option 1 or 3). "A up" counts AGAINST. v2 is a candidate only if ALL hold:
+1. B_priv (the older no-conflict task): v2 above v1 on at least 3 of 8 seeds and below by more than 1/16 on
+   none. A B_priv gain counts as "outside the ring" only on seeds whose ring holds NO B entry (overlap or
+   B_priv) at bout start; the record says so per seed.
+2. B_shared (the correction): on no seed is v2 below v1 by more than 1/16.
+3. C_priv: on no seed is v2 below v1 by more than 1/16.
+4. A: reported; any seed where v2 raises A while lowering B_shared is listed as a lost correction.
+
+Twin control on the gain clause (both branches; covers A's item 2): a gain counts only if the TWIN (v1 under
+the second bout seeds, against v1) does NOT itself meet the same gain clause (R1 on A, L1 on B_priv);
+otherwise the outcome is NOISE-LIMITED.
+
+If the branch Luan's ruling picks fails, v2 is NOT adopted. Then:
 - A dated line adds `rem_v2` to `NEW_PLANS_REFUSED`, so new plans are refused and held plans still redo.
 - No second attempt is made on these seeds.
 
-A v2 that wins on A but costs C_priv beyond the bound is a trade. That trade goes to Luan, not settled here.
+A v2 that meets the gain clause but costs C_priv (or, in branch L, B_shared) beyond the bound is a trade. That
+trade goes to Luan, not settled here.
+
+## Freeze line (filled at freeze)
+
+The freeze commit names: the driver blob (instruments/g6_rem_v2_prereg.py), the pinned
+engine/staged_sleep_bout.py blob, and aii_confirm.py blob 62e86213 as the source of the codes and the teaching
+rule.
 
 ## Expectation (stated now)
 

@@ -335,35 +335,47 @@ def test_batched_relax_equals_single_steps_on_the_real_stack():
         assert once == step and once is not None
 
 
-#: the replay-on prereg's driver, the one src caller allowed (built after the prereg freezes)
-PREREG_DRIVER = "g6_rem_v2_prereg.py"
+#: the prereg driver, the one other src caller allowed (built after the freeze), pinned by path
+PREREG_DRIVER = "instruments/g6_rem_v2_prereg.py"
 
 
 def test_static_red_nothing_in_src_selects_rem_v2():
-    """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but
-    the runner and the prereg driver may name it (if not adopted: LIFECYCLE, new plans refused)."""
+    """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but the
+    runner and the prereg driver may name a v2 stage (not adopted: new plans refused)."""
     from pathlib import Path
 
     src = Path(ssb.__file__).resolve().parents[1]
+    allowed = {"engine/staged_sleep_bout.py", PREREG_DRIVER}
     hits = sorted(
-        str(p.relative_to(src))
+        p.relative_to(src).as_posix()
         for p in src.rglob("*.py")
-        if "rem_v2" in p.read_text(encoding="utf-8")
-        and p.name not in ("staged_sleep_bout.py", PREREG_DRIVER)
+        if p.relative_to(src).as_posix() not in allowed
+        and any(name in p.read_text(encoding="utf-8") for name in ssb.V2_STAGES)
     )
-    assert hits == []
+    assert ssb.V2_STAGES and hits == []
+
+
+def _held_redo(plan, seed):
+    ixn = ssb._Learner()
+    ixn.stack = ssb._Stack(ixn)
+    ixn._replay = ssb._Brain().brain._ixn._replay
+    rep = ssb.learner_bout(ixn, *ssb.decode_bout(ssb.bout_payload(plan, seed, _held=True)))
+    return rep.to_dict(), [list(n.w) for n in ixn.neurons]
 
 
 @pytest.mark.parametrize("name", ["rem_v2", "noise", "noise_uniform"])
-def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_decodes(
+def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_redoes(
     name, monkeypatch
 ):
-    """Reviewers A+B: not adopted -> new plans refused; a plan a lake holds still decodes."""
+    """Reviewers A+B: not adopted -> new plans refused; a plan a lake holds still decodes and
+    redoes to the same result as before the stage was refused."""
     plan = [("nrem", {"presentations": 4, "structural_candidates": None})] + [
         (name, {"presentations": 2, "structural_candidates": None})
     ]
     held = ssb.bout_payload(plan, 5)
+    before = _held_redo(plan, 5)
     monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset({name}))
     with pytest.raises(ValueError, match="retired for new plans"):
         ssb.bout_payload(plan, 5)
     assert ssb.decode_bout(held) == (plan, 5)
+    assert _held_redo(plan, 5) == before

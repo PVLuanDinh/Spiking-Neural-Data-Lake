@@ -35,6 +35,9 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   - Sampling is a pure function of `rng_seed` and a lake cursor. The lake is opened read-only.
   - A scale line for the per-night read at 10^6 and 10^9 episodes, covering index size, reads per night and
     wall time.
+  - Under option 1 the sampler needs a LATEST-ANSWER index (per learner, exact input key -> the lake-order
+    latest episode; keyed by tag plus key under option 3), with a red: an input taught twice replays only the
+    latest. The index goes in the 10^6 / 10^9 scale line.
   - It waits on journal piece 2 (the journal-out-of-memory reader, PR 22) and an episode index.
   - The sampling rule gets its own prereg.
   - First live use goes on Luan's restart list.
@@ -56,12 +59,21 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   - Retention is tested on an old task with NO later conflicting answer: B_priv pushed out of the ring by C
     (fixture v1+C), or A in a fixture without the overlap.
   - On the overlap inputs, the expected result reported is "latest answer kept".
-- Success: that old task returns after a replay-on night, and the other tasks do not fall by more than one
-  code (1/16) on any seed. The arms are paired. A bout-seed twin is read first, under the same noise-limited labelling
+- Better (reviewer B): a task D taught FIRST on its own inputs and its own row, never conflicted, so it is
+  old and outside the ring; read success on D (or B_priv on seeds whose ring holds no B). A and B_shared then
+  check the conflict policy itself.
+- Success: that old no-conflict task returns after a replay-on night, and the other tasks do not fall by more
+  than one code (1/16) on any seed. Never "A returns". The arms are paired. A bout-seed twin is read first, under the same noise-limited labelling
   as docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md.
 - Report B's overlap answer beside A. On v1, every A input conflicts with B on the same input, so "A returns"
   also means B's newer answer on those inputs is lost.
 - Uses its own claimed dev seeds.
+
+## When the bound bites
+
+Only once staged sleep runs live. The live sleep tick's consolidator, value replay and structural step do not
+replay or relax the readout, so today the ring bound limits staged bouts (instruments, R2's persistent bouts)
+only.
 
 ## Not touched
 
