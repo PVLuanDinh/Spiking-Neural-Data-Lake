@@ -1,4 +1,4 @@
-# PREREG RIW-T r3.4 (DRAFT, not frozen) -- does the pool's recurrence carry the recent past? -- 2026-12-14
+# PREREG RIW-T r3.4 (FROZEN 2026-12-21) -- does the pool's recurrence carry the recent past? -- 2026-12-14
 
 Supersedes r2 (round-2 folds: section 9) and r1 (PREREG-RIW-T.r1-DRAFT.md). Reviewers A and B both returned "not freeze-ready" on r1. The main reason:
 the r1 delayed snapshot used silence, and with a spike readout both arms fall silent within a few frames (POOL-FF:
@@ -212,3 +212,11 @@ never landed; a PASS at the other cell still lands.
 - Graded mutant w = 0.3 (dev 0.140 / 0.047).
 - COST: one seed = 23 min (64) + 95 min (700) at 6 BLAS threads; pilot 10 seeds about 6-8 h with 3 seeds in parallel.
 - Harness pinned: riw_t.py sha256 prefix 5c7dec03c283.
+
+## 14. Fold map (round 6 freeze confirm; A and B: freeze-ready)
+| finding | resolution |
+|---|---|
+| A1 (rerun may overwrite the decided file) | Checked in code: rerun writes under <out>/rerun/ (mutant adds _snapmut); the pilot file is read, never written. |
+| B1 (a crash would score as the mutant firing) | Launcher counts the mutant as firing only if rerun/52200_64_2048_snapmut.json exists and its digest differs; a crash or missing file stops the row. |
+| A2, B3 (resume name) | Launcher checks <seed>_<cell>.json, the exact name memcap writes. |
+| A3, B2 (thin margins) | A row stop from the 64 cell's edge dose (dev 0.0503) or the 700 cell's graded mutant (dev 0.047) is the instrument working as designed, not a fault; a pilot low-dose gain just under 0.05 is not a red. |

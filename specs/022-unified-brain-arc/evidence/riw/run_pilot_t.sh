@@ -19,11 +19,11 @@ LOCK=/d/AI-project/lanes/engine-1024/HEAVY-RUN.lock
 if mkdir "$LOCK" 2>/dev/null; then printf "name riw-t-pilot (thread Widen the reservoir input)\nstart %s\n" "$(date -u +%FT%TZ)" > "$LOCK/owner.txt"
 elif ! grep -q riw-t-pilot "$LOCK/owner.txt" 2>/dev/null; then echo "LOCK HELD BY ANOTHER $(date -u +%FT%TZ)" >> $OUT/done.log; exit 1; fi
 for s in $(seq "$FIRST" "$LAST"); do echo "$s 700_2048 0.05,0.15"; echo "$s 64_2048 0.01,0.03"; done | xargs -P 3 -L 1 bash -c '
-  [ -f "C:/Users/vinhl/riw-t/pilot/$1_${2/_/_}.json" ] && exit 0
+  [ -f "C:/Users/vinhl/riw-t/pilot/$1_$2.json" ] && exit 0
   "$0" riw_t.py memcap --sha "$SHA" --seed $1 --cell $2 --doses $3 --out C:/Users/vinhl/riw-t/pilot > C:/Users/vinhl/riw-t/pilot/logs/$1_$2.log 2>&1' "$PY"
 if [ "$FIRST" = 52200 ]; then
   "$PY" riw_t.py rerun --sha "$SHA" --seed 52200 --cell 64_2048 --doses 0.01,0.03 --out C:/Users/vinhl/riw-t/pilot > $OUT/logs/rerun.log 2>&1; echo "DETERMINISM rerun exit $? (0 = equal)" >> $OUT/done.log
-  "$PY" riw_t.py rerun --sha "$SHA" --seed 52200 --cell 64_2048 --doses 0.01,0.03 --snap-mutant --out C:/Users/vinhl/riw-t/pilot > $OUT/logs/rerun_mut.log 2>&1; echo "DETERMINISM mutant exit $? (1 = mismatch = red fires)" >> $OUT/done.log
+  "$PY" riw_t.py rerun --sha "$SHA" --seed 52200 --cell 64_2048 --doses 0.01,0.03 --snap-mutant --out C:/Users/vinhl/riw-t/pilot > $OUT/logs/rerun_mut.log 2>&1; M=$OUT/rerun/52200_64_2048_snapmut.json; d0=$(grep -o "\"digest\": \"[0-9a-f]*" $OUT/52200_64_2048.json); d1=$(grep -o "\"digest\": \"[0-9a-f]*" $M 2>/dev/null); if [ -n "$d1" ] && [ "$d0" != "$d1" ]; then echo "DETERMINISM mutant FIRES (output written, digest differs)" >> $OUT/done.log; else echo "DETERMINISM mutant DOES NOT FIRE or crashed (no output / equal digest): row stops" >> $OUT/done.log; fi
 fi
 echo "RIW-T PILOT $FIRST-$LAST DONE $(date -u +%FT%TZ) $(ls $OUT/*.json 2>/dev/null | wc -l) runs" >> $OUT/done.log
 grep -q riw-t-pilot "$LOCK/owner.txt" 2>/dev/null && rm -rf "$LOCK"
