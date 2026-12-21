@@ -1257,6 +1257,7 @@ class GrowthLoop:
         resolve_problem,
         kept=None,
         um_per_step=None,
+        um_per_step_source=None,
         after_admit=None,
         after_attempt=None,
         uncounted=False,
@@ -1304,6 +1305,9 @@ class GrowthLoop:
         self.kept = kept
         self.um_per_step = (
             um_per_step  # the wiring record's ONE value for the delay rule (reviewer D)
+        )
+        self.um_per_step_source = (
+            um_per_step_source  # its tag, "assumed: <citation>" or "measured: ..." (1221)
         )
         # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
         # (loop, units, the segment before); None on a bare loop (tests only)
@@ -1368,7 +1372,12 @@ class GrowthLoop:
                 )
                 labels = list(labels)
                 check_wiring(
-                    units, labels, self.ledger.birth_records(), self.kept, self.um_per_step
+                    units,
+                    labels,
+                    self.ledger.birth_records(),
+                    self.kept,
+                    self.um_per_step,
+                    self.um_per_step_source,
                 )
                 self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError

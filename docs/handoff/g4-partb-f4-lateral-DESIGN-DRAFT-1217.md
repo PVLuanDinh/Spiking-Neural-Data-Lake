@@ -428,3 +428,21 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
 
 Build: head after this section; 18 F4 tests pass by direct import (cloud has no torch for pytest's conftest).
 The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing in r8 touches the planted path.
+
+## 19. r9 (2026-12-21 ~08:1xZ): A and B CONFIRM r8; um_per_step signed; amendment built; Part E keys agreed.
+
+1. **um_per_step = 600 um/step, signed by A and B**, with B's wording precision. `F4_UM_PER_STEP` and
+   `F4_UM_PER_STEP_SOURCE` in the instrument; the record writes both, and the um_per_step item leaves `F4_OPEN`.
+2. **Dated amendment of the Dec 5 rule** (in `grown_cascade.py` above `MEASURED_PLACEMENT_SOURCES`): a static
+   connectome measures no conduction, so um_per_step is measured or a cited assumed value, and its tag says which.
+   `check_wiring(..., um_per_step, um_per_step_source)` refuses a linked batch unless the tag reads
+   `measured: <what>` or `assumed: <citation>` with a non-empty body (`check_um_per_step_source`);
+   `GrowthLoop(um_per_step_source=)` carries it. Red: `test_check_wiring_refuses_an_untagged_um_per_step`. The
+   density half of the Dec 5 rule is unchanged; `MEASURED_PLACEMENT_SOURCES` stays empty until the H01 read.
+   B's note: the chain rule charges each link delay + 1 steps (grown_cascade.py:88-92), so a delay-0 link is
+   never instantaneous.
+3. **Part E keys (agreed with the PR 128 thread):** the record adds `frame: "f4_laminar_lateral"`; Part E
+   accepts `part_b_lateral` only with that frame. Density keys stay as written (`density.per_band_per_mm2`,
+   `density.pooled_per_mm2`, `density.refused`). Cross red: whichever PR lands second builds a real
+   `score_h01_f4` record and feeds it to `g4_part_e.t4_inputs`; this PR will save one planted-population record
+   under `tests/fixtures/` once the planted stage ends.

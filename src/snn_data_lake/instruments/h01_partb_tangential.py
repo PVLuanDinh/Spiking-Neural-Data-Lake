@@ -1439,8 +1439,16 @@ def run_planted_f4(pop, plan=PLAN_F4, n_edges=t3.N_EDGES, workers=1, log=None, c
 
 # ---- F4's H01 read (design 4, 7, 11-15): the gate, the score and the record --------------------
 #: Open items that keep an F4 record out of T2 until each is closed by a reviewed change (r1 item 4, design 6).
+#: A+B signed 2026-12-21 (design 1217 section 18; amendment in grown_cascade): a cited ASSUMED value, never measured
+F4_UM_PER_STEP = 600.0
+F4_UM_PER_STEP_SOURCE = (
+    "assumed: median of direct body-temperature axonal measurements, one value per cell class per study "
+    "(Olah pyramidal recomputed 0.65-0.76 (recomputed from the published group means, unpublished; the "
+    "published 0.851 gives the same median), Li PV 0.46 / SST 0.38, Casale FS 0.6 / SOM 0.9); Micheva "
+    "(room temperature) and Girard (orthodromic, includes synaptic delay) excluded; constant speed assumed"
+)
+
 F4_OPEN = (
-    "um_per_step: OPEN, research round 2 proposes 600 um/step (assumed, cited); A+B sign before use",
     "density: measured in the record (full-depth strip rule); the assumed constant moves only on A+B",
     "consumers: wiring_prior._check / grown_cascade.check_wiring do not yet read a part_b_lateral record "
     "(a reviewed change, with its reds)",
@@ -1664,6 +1672,7 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
     census = f4_shell_census(pop)
     out["record"] = {
         "source": "part_b_lateral",
+        "frame": "f4_laminar_lateral",  # Part E (PR 128) accepts part_b_lateral only with this frame
         "claim": F4_CLAIM + f", within a {F4_SHELL_UM:g} um laminar shell",
         "frame_note": (
             "F4 is built from the same circles as the band labels: its agreement with the labels is by "
@@ -1698,8 +1707,8 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
             "radial_um": [F4_RAD_BIN_UM * b for b in range(F4_NR + 1)],
             "lateral_um": {"step": F4_LAT_BIN_UM, "to": pop.d_max},
         },
-        "um_per_step": None,
-        "um_per_step_source": "OPEN: research round 2 proposes 600 (assumed, cited); A+B sign before use",
+        "um_per_step": F4_UM_PER_STEP,
+        "um_per_step_source": F4_UM_PER_STEP_SOURCE,
         # r8 (A): the measured full-depth density goes in the record WITH its plateau SD; the assumed
         # constant (placement.DENSITY_ASSUMED_PER_MM2) is not changed by this read
         "density": _f4_density_or_refusal(pop),

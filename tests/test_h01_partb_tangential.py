@@ -11,6 +11,7 @@ import math
 import numpy as np
 import pytest
 
+from snn_data_lake.growth import grown_cascade as gc
 from snn_data_lake.instruments import h01_distance_kernel as t3
 from snn_data_lake.instruments import h01_partb_tangential as pb
 
@@ -1251,7 +1252,10 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
 
     assert not any("pathway_width" in kk for kk in keys(rec))
     assert rec["usable_by_t2"] is False and rec["why"]
-    assert rec["um_per_step"] is None and rec["um_per_step_source"].startswith("OPEN")
+    assert rec["um_per_step"] == 600.0 and rec["frame"] == "f4_laminar_lateral"
+    gc.check_um_per_step_source(
+        rec["um_per_step_source"]
+    )  # the signed tag passes check_wiring's rule
     # small box, no full-depth strip: the density refuses inside the record; the kernel stands
     assert rec["density"]["pooled_per_mm2"] is None and rec["density"]["refused"].startswith(
         "REFUSED"
