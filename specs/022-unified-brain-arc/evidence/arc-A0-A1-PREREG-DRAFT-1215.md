@@ -301,3 +301,22 @@ section 10 pin (06547927) is now refused as VOID. No counted read was made at th
   so it is not an N-8 re-read and is counted in the DEV reads count printed beside every A1 result.
 - Code: the plumbing control refuses (VOID) a task whose size rule is not "same" (it reads the SAME map); the frame
   arm's plumbing builds no pool; reds added for plumbing on the frame and phi arms.
+
+## 19. Dated re-pin 2026-12-21 ~12:20Z: grid interface 3be1d7fc0 (source stamps, carry refused off "scored")
+
+Pin now: grid_answer.py blob 482274636a524828c66ecf78b6eae4f755a4262e AND sha256 of `getsource(Brain.answer_grid_task)`
+a4c31023144e0a26b7b71d51dee4c7eff5fb9affc4d86ddbaf11e39cb7b99154 (PR 108 head 3be1d7fc0). Sections 17-18's arms and
+credit rule stand. A read at d5e7d724's pin is now refused as VOID.
+
+- N-2 citation (section 18's owed line): grid-reading-DESIGN-1221.md line 121 and grid-size-DESIGN-1221.md line 131
+  at 3be1d7fc0 state that PATIENCE 2, MAX_PASSES 40 and SIZE_RULES (six-rule menu and order) were fixed by design
+  reasoning before any A-level or ARC-shaped read; the grid design itself adds that only MAX_PASSES literally
+  predates any ARC-shaped read, that the toy could not have chosen PATIENCE or SIZE_RULES, and lists the toy-traced
+  changes. Section 18's label "interface moved after an A1-family toy" stays.
+- Re-cut section 21's owed grid items landed (held schema v4: source {stream, level, seed, sitting}; carry refuses
+  any stream but "scored", rb26; rebind skips unstamped/non-scored records and reports them, rb27; answering never
+  rebinds, rb28; carry on the live home refused). Limits the grid thread states: the stamp is caller-asserted, and
+  select/warm start still read unstamped records. So a future CARRIED runner must (i) stamp only from its own
+  scored draw, and (ii) refuse a held set containing any unstamped or non-scored record. R3 runs CLEAN only.
+- Instrument check (A0 only, DEV-EXPOSED pool seed 0, never an N-8 re-read, in the ledger): reservoir 3, frame 4,
+  phi 2, percept 4 of 8, identical to section 17's; controls OK per arm, A0.4 true, no leak.

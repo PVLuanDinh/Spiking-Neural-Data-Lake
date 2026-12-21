@@ -32,8 +32,8 @@ P0_RECORD = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a1-p0-draw.jso
 LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
 # A0/A1 prereg section 10 pin, in full: git blob of readout/grid_answer.py and sha256 of
 # inspect.getsource(Brain.answer_grid_task) (grid branch c8697d1d).
-PINNED_BLOB = "dd9838b4a409b59a7e3c723438707fe3e9ed5d28"  # re-pin prereg sec 17 (grid d5e7d724)
-PINNED_METHOD = "d257fa1d8384f3d2a9e7c1b883f35d5230efcd9a7b8126e3f9a716149bb48d8b"
+PINNED_BLOB = "482274636a524828c66ecf78b6eae4f755a4262e"  # re-pin prereg sec 19 (grid 3be1d7fc0)
+PINNED_METHOD = "a4c31023144e0a26b7b71d51dee4c7eff5fb9affc4d86ddbaf11e39cb7b99154"
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
 # is DEV-EXPOSED (prereg section 12) and can never enter it.
 COUNTED_SEEDS = frozenset()
