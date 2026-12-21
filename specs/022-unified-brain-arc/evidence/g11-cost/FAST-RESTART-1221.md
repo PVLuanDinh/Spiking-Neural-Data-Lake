@@ -35,3 +35,14 @@ born draw in per-call random.Random draws.
 (The PC's 69 s restart at 1e6 on Dec 16 was measured before the PR 89 batch added the restart's
 table check; on main today the cloud restart at 1e6 is 126 s.) What is left at 1e6: one table check
 (~10 s), the born draw (~4 s), compile and kernel start.
+
+## Peak memory at 1e6 (follow-up, reviewer C L3, 2026-12-21)
+
+The restart was measured in a fresh child process (seed 0, born 1e6, scratch home, 4 cloud cores, BLAS threads 1). ru_maxrss of that process:
+
+| build | restart | peak RSS | fingerprint |
+|---|---|---|---|
+| main b4480db3 | 101.4 s | 5,572 MiB | 2353663600 |
+| this branch | 25.7 s | 3,921 MiB | 2353663600 |
+
+The streamed digests use less memory than main's one-pass digest list. An 8-core PC runs up to 8 slices at a time instead of 4. Reviewer C measured about 81 MiB per slice in flight with tracemalloc (324 MiB for 4), so the PC peak should be roughly 0.3 GB higher. Either way it stays far under the Dec 16 run's 9.4 GB.

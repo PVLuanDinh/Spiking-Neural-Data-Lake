@@ -193,3 +193,23 @@ def test_the_word_rule_at_bit_length_32_is_randrange(n):
     bits = n.bit_length()
     kept = words[(words >> np.uint32(32 - bits)) < n][:500]
     assert len(kept) == 500 and [rng.randrange(n) for _ in range(500)] == kept.tolist()
+
+
+@pytest.mark.parametrize("spare", [1, 2])
+def test_a_buffer_ending_inside_the_last_edge_regrows_to_the_same_values(monkeypatch, spare):
+    # the m-th edge's accepted word lands in the buffer but its two weight words do not: the
+    # regrow test must catch that (reviewer C, L1: without it the bulk draw reads past the words)
+    seed, n, k = 5, 300, 4
+    rng = random.Random(seed)
+    for _ in range(2 * n):
+        rng.getrandbits(32)
+    at = -3
+    for _ in range(n * k):  # each edge: rejected words, its accepted word, then two weight words
+        at += 3
+        while rng.getrandbits(32) >> (32 - n.bit_length()) >= n:
+            at += 1
+        rng.getrandbits(32), rng.getrandbits(32)
+    monkeypatch.setattr(rp, "_DRAW_WORDS", lambda m, bits, n: at + spare)
+    fast, loop = rp._lsm_draw_words(seed, n, k, 0.25), rp._lsm_draw_loop(seed, n, k, 0.25)
+    assert np.array(fast[0]).tobytes() == np.array(loop[0]).tobytes()
+    assert fast[1].tobytes() == loop[1].tobytes() and fast[2].tobytes() == loop[2].tobytes()
