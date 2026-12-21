@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from snn_data_lake.instruments.carried_state_campaign import TUNED
-from snn_data_lake.instruments.neuronal_avalanches import BranchingNetwork
+from snn_data_lake.reservoir.criticality_regulator import BranchingNetwork
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 N = rp.N

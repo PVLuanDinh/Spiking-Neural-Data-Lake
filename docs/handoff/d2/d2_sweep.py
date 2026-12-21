@@ -25,7 +25,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import probe_basis as pb  # noqa: E402
 
-from snn_data_lake.instruments.neuronal_avalanches import BranchingNetwork  # noqa: E402
+from snn_data_lake.reservoir.criticality_regulator import BranchingNetwork  # noqa: E402
 from snn_data_lake.reservoir import recurrent_pool as rp  # noqa: E402
 from snn_data_lake.reservoir.criticality_regulator import CriticalityRegulator  # noqa: E402
 
