@@ -366,3 +366,23 @@ Tests changed by the merge (one reason each):
   record would be reported in `unstamped` and never taught; G5's round trip reads v5 and loads the record relabelled
   v4 and v3.
 - No margin-driven change to a 3be1d7fc red (10.7).
+
+After builder G's vote was merged on top (grid-vote-DESIGN-1221.md "Merge onto 3be1d7fc": the vote's counts and its
+own check read `_shortfalls`), four of 10.3's plants were re-planted on the merged code, each alone, by a scratch
+harness that restored the files byte for byte (sha256-checked); the nine grid files were run with `-n 3 --dist
+loadgroup -m "not timing and not pool"`, then the module self-check. "margin" and "other" read as in 10.3; "vote" =
+reds in tests/test_grid_vote.py (new beside this design).
+
+| plant | margin | other | vote | self-check |
+|---|---|---|---|---|
+| P1 MARGIN = 0 (the argmax predicate back) | 12 | 5 | 4 (W5, W7 x3) | red |
+| P7 the plateau reads the count, not D | 9 | 25 | 4 (W7 x3, W12 lead 1) | red |
+| P12 covered entries written without `solved` | 1 | 3 (RB8, rb24, rb28) | 0 | green |
+| P13 SOLVED in the binding (old readers unbound) | 4 | 11 | 4 (W5, W12 x2, W13) | green |
+| M5 PR 108's v4 not read (the merge's schema) | 1 (G5) | 1 (rb25) | 0 | green |
+
+The margin and other counts are 10.3's own; P12 gains rb28 (3be1d7fc's: covered entries that do not count leave the
+pending count up). Runs on the merged tree: 327 passed (the eight grid files, test_grid_vote.py and the five other
+files the merge brief names); every gate of the brief is green (listed in the vote design's merge section). The toy
+read (10.5), re-run once on the merged code with d5e7d724's module as BEFORE, printed every row of
+`grid-margin-1221/RESULTS.md` unchanged (3be1d7fc touches no path without a held set); no file was rewritten.
