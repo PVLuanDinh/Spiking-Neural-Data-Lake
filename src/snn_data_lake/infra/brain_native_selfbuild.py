@@ -67,7 +67,13 @@ import zlib
 
 from snn_data_lake.infra.self_mod_harness import _PROTECTED
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
-from snn_data_lake.substrate.home import load_selfbuild, load_state, save_selfbuild, state_path
+from snn_data_lake.substrate.home import (
+    assert_not_live_home,
+    load_selfbuild,
+    load_state,
+    save_selfbuild,
+    state_path,
+)
 
 # This module's own dotted name -- correct both when imported and when run as `python -m ...` (runpy
 # sets __spec__ to the real name even though __name__ becomes "__main__"). The self-check's toy patches
@@ -202,6 +208,97 @@ class RunningBaseline:
 
 
 # ================================================================================================
+# SETTINGS (G10 DRAFT amendment r4, section 2a; both reviewers 2026-12-05). A candidate of kind
+# "setting" proposes a new VALUE for a number the brain keeps in the lake. Its target is a NAME in this
+# closed, code-held list (the writable set, D5), never a path; `_forbidden` is untouched and still judges
+# every other kind. A name maps to its pinned (low, high) range, or to None while the range is OWED by the
+# G10 pre-registration: a None range refuses every value, so on this tree NO setting candidate is legal
+# and the selector behaves as before. Authored names, outside the writable set themselves.
+SETTING_KIND = "setting"
+_SETTINGS = {
+    "growth.batch_size": None,
+    "sleep.teach_replay_ratio": None,
+    "readout.learning_rate": None,
+    "selfbuild.select_lr": None,
+    "selfbuild.step_size": None,
+}
+_SETTING_INTEGERS = frozenset(
+    {"growth.batch_size"}
+)  # a count: its values and steps are whole numbers
+
+
+def _setting_refusal(c):
+    """Why a kind-"setting" candidate is illegal, or None if it is legal."""
+    rng = _SETTINGS.get(c.get("target"))
+    if c.get("edit_fn") is not None:  # it must never reach the code-apply path (reviewer A)
+        return "a setting may not carry an edit function"
+    if c.get("target") not in _SETTINGS:
+        return "target is not a name in the writable set"
+    if rng is None:
+        return "no pinned range for this setting"
+    v = c.get("value")
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not rng[0] <= v <= rng[1]:
+        return f"value {v!r} outside the pinned range {rng}"
+    if c["target"] in _SETTING_INTEGERS and not isinstance(v, int):
+        return f"value {v!r} is not a whole number"
+    return None
+
+
+# THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
+# list of kind-"setting" rows under _T_SELFBUILD; the current values are a FOLD of it, nothing else. No
+# cache frame is kept yet (a fold reads the whole history: owed before a long-lived lake uses this).
+# Each row carries name, before, after, generation, source, a schema version and its kind, so a reader
+# that does not know the kind can skip it. Append-only: a revert is a new row, never a deletion.
+# ONE-WAY DOOR (reviewer B): a build WITHOUT `_load`'s kind-skip would read a settings row as the
+# learner's state. So once a lake holds one settings row, rolling that brain back to an older build is
+# not clean. This is part of what the owner's own yes covers before the first such row on the real lake.
+SETTING_SCHEMA = 1
+
+
+def record_setting(candidate, before, generation, source, lake_path):
+    """Append one kept (or reverting) settings change. Refuses an illegal candidate, and refuses the real
+    lake (`lake_path=None`): the first such write there is a migration and the owner's own yes."""
+    if lake_path is None:
+        raise PermissionError("a settings row on the real lake needs the owner's own yes")
+    # an explicit path that IS the live lake is refused by the one shared guard (LiveHomeRefused)
+    assert_not_live_home(os.path.dirname(os.path.realpath(str(lake_path))))
+    why = _setting_refusal(candidate)
+    if candidate.get("kind") != SETTING_KIND or why:
+        raise ValueError(f"not a legal setting candidate: {why or 'wrong kind'}")
+    row = {
+        "kind": SETTING_KIND,
+        "schema": SETTING_SCHEMA,
+        "name": candidate["target"],
+        "before": before,
+        "after": candidate["value"],
+        "generation": int(generation),
+        "source": str(source),
+    }
+    return save_selfbuild(json.dumps(row, sort_keys=True).encode("ascii"), lake_path)
+
+
+def fold_settings(lake_path, initial=None):
+    """The current value of every setting: `initial` (the generation-0 values), then every archive row in
+    lake order. A row of another schema or kind is skipped, never guessed at."""
+    rows = []
+
+    def collect(blob):
+        st = json.loads(bytes(blob).decode("ascii"))
+        if (
+            isinstance(st, dict)
+            and st.get("kind") == SETTING_KIND
+            and st.get("schema") == SETTING_SCHEMA
+        ):
+            rows.append(st)
+        return None
+
+    load_selfbuild(lake_path, decode=collect)
+    values = dict(initial or {})
+    for row in rows:
+        values[row["name"]] = row["after"]
+    return values, rows
+
+
 # SOURCES -- the open-ended seam. A source yields gate-verifiable candidate self-modifications.
 # ================================================================================================
 class SelfBuildSource:
@@ -215,6 +312,49 @@ class SelfBuildSource:
 
     def candidates(self, repo):  # pragma: no cover - abstract
         raise NotImplementedError
+
+
+class SettingsSource(SelfBuildSource):
+    """The G10 candidate source: for each setting with a pinned range, one step up and one step down from
+    its current value (the fold of the archive). A step is `selfbuild.step_size` times the setting's
+    range; the step size itself moves by the fixed `factor`. All authored: `initial`, `factor` and the
+    ranges are pinned by the pre-registration, never learned here. Out-of-range steps are simply emitted
+    and refused by the selector, so the refusal is logged in one place."""
+
+    name = "settings"
+
+    def __init__(self, lake_path, initial, factor):
+        self._lake_path, self._initial, self._factor = lake_path, dict(initial), float(factor)
+
+    def candidates(self, repo):
+        values, _ = fold_settings(self._lake_path, self._initial)
+        step = values["selfbuild.step_size"]
+        out = []
+        for name, rng in _SETTINGS.items():
+            if rng is None or name not in values:
+                continue
+            v = values[name]
+            if name == "selfbuild.step_size":
+                moves = (("up", v * self._factor), ("down", v / self._factor))
+            else:
+                d = step * (rng[1] - rng[0])
+                if name in _SETTING_INTEGERS:
+                    d = max(1, round(d))
+                moves = (("up", v + d), ("down", v - d))
+            for way, value in moves:
+                out.append(
+                    {
+                        "id": f"{name}:{way}",
+                        "source": self.name,
+                        "target": name,
+                        "kind": SETTING_KIND,
+                        "value": value,
+                        "before": v,
+                        "rationale": f"{name} {v!r} -> {value!r}",
+                        "is_applied": lambda repo: False,
+                    }
+                )
+        return out
 
 
 def _patch_edit_fn(rel, patches, marker):
@@ -568,8 +708,18 @@ class BrainNativeSelfBuildProposer:
 
         def decode(blob):
             nonlocal found
+            try:
+                st = json.loads(bytes(blob).decode("ascii"))
+            except ValueError:
+                found = (
+                    True  # a record that cannot be parsed still means "records exist" (reviewer A):
+                )
+                raise  # an unparseable-only lake must end with persistence OFF, never saved over
+            if isinstance(st, dict) and "kind" in st:
+                return None  # a settings archive row (below), never the learner's state
             found = True
-            st = json.loads(bytes(blob).decode("ascii"))
+            # Any other dict is the learner's row, exactly as on main (main's own tests restore rows that
+            # carry no "weights"); so every NEW row shape in this tag must carry a "kind".
             return st if isinstance(st, dict) else None
 
         try:
@@ -649,7 +799,14 @@ class BrainNativeSelfBuildProposer:
         for src in self._sources:
             try:
                 for c in src.candidates(self._repo):
-                    if c["id"] in seen or _forbidden(c["target"]):
+                    if c.get("kind") == SETTING_KIND:
+                        why = _setting_refusal(c)
+                        if why:
+                            self.log.append((str(c.get("id")), "refused", why))
+                            continue
+                    elif _forbidden(c["target"]):
+                        continue
+                    if c["id"] in seen:
                         continue
                     seen.add(c["id"])
                     cands.append(c)
@@ -681,6 +838,9 @@ class BrainNativeSelfBuildProposer:
         from snn_data_lake.reasoning.impact_analysis import blast_radius
 
         for c in cands:
+            if c.get("kind") == SETTING_KIND:
+                c["blast_radius"] = 0  # a lake value has no source dependents
+                continue
             try:
                 c["blast_radius"] = blast_radius(
                     repo_root=self._repo, target_rel=c["target"], symbol=c.get("symbol")

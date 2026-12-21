@@ -274,11 +274,16 @@ class AutonomousArm:
         gain_adapt=False,
         vitals_hold=False,
         vitals_hold_gain=0.5,
+        percept_source=None,
+        learner_dim=None,
     ):
         self.arm = So101Arm()
         self._seed = seed
         self.bundle = bundle  # optional BrainBundle of trained skills (perception, ...); additive
-        self.learner = GrowingLearner()
+        # CI-IN (T128): a raw frame source replaces the multimodal pattern as the tick's percept,
+        # read once per step; None keeps the default arm. learner_dim sizes the learner to it.
+        self._percept_source = percept_source
+        self.learner = GrowingLearner() if learner_dim is None else GrowingLearner(dim=learner_dim)
         self.cort = Cortisol(tau=40.0)
         self.q = {}  # unit_id -> {action: value}; grows alongside the learner
         # PR 61 owed row 1 (A+B Q1-wide): set by the Brain on a degraded-and-frozen perception
@@ -387,7 +392,7 @@ class AutonomousArm:
         if self.workspace is not None:
             self._coalition_ring = SignalRing(slots=256)
             _coalition_log = _log()
-            _n0 = sum(1 for p in _coalition_log.replay() if p[:1] == _T_COALITION)
+            _n0 = _coalition_log.tag_count(_T_COALITION[0])  # piece 2 C2: a counter, not a walk
             self.workspace.attach_ring(self._coalition_ring, base_ordinal=_n0)
             self._coalition_journal = LakeJournaller(self._coalition_ring, _coalition_log)
             self._coalition_drained = 0  # records the lake actually wrote (accounting)
@@ -1956,6 +1961,7 @@ class AutonomousArm:
     def step(self, visual, temperature, audio, distance, reward_fn=None, homeostatic_load=0.0):
         """One autonomous tick. distance is the proximity scalar; reward_fn(unit, action)->[-1,1].
         homeostatic_load (>=0) is the body's interoceptive load for the opt-in interoception path."""
+        frame = None if self._percept_source is None else list(self._percept_source())
         # 1. SAFETY FIRST: an object at the sensor trips the reflex -> gated EMERGENCY_STOP, no action
         if distance is not None and (not math.isfinite(distance) or distance < CONTACT):
             self.cort.step(1.0)  # danger -> stress up (sharpens future response)
@@ -1969,7 +1975,11 @@ class AutonomousArm:
             # "no object" and "sensor said nothing" are not the same claim -- but a fabricated
             # US must never reach the amygdala.
             if math.isfinite(distance) and distance >= 0.0:  # real contact (not a NaN, not idle):
-                pat = self._context_pattern(visual, temperature, audio, distance)
+                pat = (
+                    frame
+                    if frame is not None
+                    else self._context_pattern(visual, temperature, audio, distance)
+                )
                 am = self._amygdala_for(pat)
                 if am is not None:
                     am.pair(pat)  # US present: bind this context to threat
@@ -2018,7 +2028,10 @@ class AutonomousArm:
         # gates keep their invariant untouched, and the daemon -- which is where a deadlocked E-STOP
         # actually matters, because a cockpit actuation route can trip one -- turns it on explicitly
         # via learn_daemon.bat, exactly as NORD_TIME_CELLS_RESTORE does for growth.
-        if self._estop_self_clear and self.arm.state().get("stopped"):
+        # Owner option B (12-11): an OPERATOR stop is the human's to clear, so the self-clear
+        # does not try (trying would refuse and count on every tick, which reads as a storm).
+        st0 = self.arm.state() if self._estop_self_clear else {}
+        if st0.get("stopped") and st0.get("latch_source") != "operator":
             # ONLY path to motion -> the gate still holds; tapped (T037). T037a: a latch this
             # process did not trip (restored from the sidecar at boot) is REFUSED here -- only
             # the cockpit's deliberate HOME clears it -- and a refused clear is not a clear.
@@ -2027,7 +2040,11 @@ class AutonomousArm:
                 self._estop_clears += 1
 
         # 2. perceive -> grow a unit on a novel multimodal context
-        pattern = self._context_pattern(visual, temperature, audio, distance)
+        pattern = (
+            frame
+            if frame is not None
+            else self._context_pattern(visual, temperature, audio, distance)
+        )
         if self.workspace is not None:
             # ONE deviance computation per tick, and it now has a consumer that is always live:
             # perception's own claim on the single workspace slot (_percept_salience). It used to be

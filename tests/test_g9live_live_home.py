@@ -161,6 +161,16 @@ LEDGER_PUBLIC_NAMES = set(
     "record_attempt set_state new_teaching known_unit record_units unsettled next_batch_id "
     # next_unit_id: added deliberately by 9416996a (lake-unique unit ids), pin dated 2026-12-05
     "next_unit_id "
+    # rows: added by PR 23's one-grower T2 (4fb27341, restart fold reads birth order), pin dated
+    # 2026-12-05 with the file owner's written leave (steps 6-8 thread)
+    "rows "
+    # budget_for: added by merge 4f0852be7 (PR 50 fold 3, posed trial fork, grower half), pin
+    # dated 2026-12-10 with A+B leave and the owner's yes (G3 land-fixes thread)
+    "budget_for "
+    # composite_groups, composite, open_composite: added by PR 23's G3 composite budget (53e49181b),
+    # composed into H' at merge 62142fbb8 without this pin moving; pin dated 2026-12-15 on the
+    # landing batch (hprime-local), the file owner's leave still owed
+    "composite_groups composite open_composite "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 

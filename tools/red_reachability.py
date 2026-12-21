@@ -36,6 +36,8 @@ import pathlib
 import re
 import sys
 
+from snn_data_lake.gates import ast_cache
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 
@@ -678,7 +680,7 @@ def scan(native=None, src=None):
     tautologies = []
     for path in sorted(src.rglob("*.py")):
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:
             continue
         rel = path.relative_to(ROOT if ROOT in path.parents else src.parent).as_posix()

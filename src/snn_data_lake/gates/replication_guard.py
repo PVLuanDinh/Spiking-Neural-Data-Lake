@@ -36,7 +36,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 _PKG = "snn_data_lake"
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../snn_data_lake
@@ -88,7 +88,7 @@ def _class_sites(pkg_dir):
                 continue
             p = os.path.join(root, f)
             try:
-                tree = ast.parse(open(p, encoding="utf-8").read())
+                tree = ast_cache.parse(open(p, encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
             mod = _mpath(p, pkg_dir)

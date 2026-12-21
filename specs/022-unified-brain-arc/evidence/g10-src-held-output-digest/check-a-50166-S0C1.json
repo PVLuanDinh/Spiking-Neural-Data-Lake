@@ -1,0 +1,29 @@
+{
+ "held_digest_old_moved": {
+  "c1d": true,
+  "ii.twin": true,
+  "ii.xor": true
+ },
+ "held_out_digest": {
+  "c1d": "a4dfb39edb80d7a8d4ae9de546d5c0eca0c88df981c257cef687dd4472802348",
+  "ii.twin": "cde1f8f52022a79248dacf9fd54dd8477b1ddd3ad6fda83baa495bf502bf510d",
+  "ii.xor": "7337b1919bd2337d21d710b7593c7e666993e13c607dc55649b6118519ffc45e"
+ },
+ "held_out_key": "x86_64|py3.14|numpy2.5.5|scipy-openblas|blas1",
+ "held_out_unchanged": {
+  "c1d": true,
+  "ii.twin": true,
+  "ii.xor": true
+ },
+ "job": [
+  50166,
+  "i.S0C1"
+ ],
+ "p_bind": "joined",
+ "planted_indicator_used_for": [
+  "ii.xor"
+ ],
+ "planted_label": "planted part (fixture): drives = indicator of the planted answer, not a real read",
+ "replay_byte_identical": true,
+ "verdict_as_driver": "RETAINED"
+}

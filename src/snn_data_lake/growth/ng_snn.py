@@ -47,6 +47,8 @@ stdlib core never imports this.
   PYTHONUTF8=1 PYTHONPATH=src .venv-cu128/Scripts/python -m snn_data_lake.growth.ng_snn
 """
 
+import math
+
 import torch
 
 from snn_data_lake.growth import candidate_lifecycle as _lc
@@ -262,6 +264,114 @@ def marginal_holdout(y, n_val):
     return [i for i in range(n) if i not in val_set], sorted(val)
 
 
+#: Gram refit gate (grower-gram-bvls-DESIGN-1211.md r1, A+B 2026-12-11): the Gram solve's relative error is about
+#: eps x cond(A); the 1e-9 equivalence bar needs cond(A) <= 1e-9 / 2.2e-16 ~ 4.5e6, so the cap is 1e6.
+COND_CAP = 1e6
+
+
+class RefitAbandoned(Exception):
+    """A refit's armed solve saw its yield check true (grower-refit-estop-yield-DESIGN-1211.md r1): the
+    refit gives up before its next durable write and the engine keeps what it had."""
+
+
+def _yield(check):
+    """One yield point: raise RefitAbandoned when the threaded check (None = unarmed) answers true."""
+    if check is not None and check():
+        raise RefitAbandoned("yield check true")
+
+
+def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None, yield_check=None):
+    """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
+    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0]).
+
+    gram=True (default off; grower-gram-bvls-DESIGN-1211.md): the same objective, same gamma, solved by
+    `bounded_solve_gram` on A = S'S + diag(gamma) when float64 cond(A) <= COND_CAP and the Cholesky holds;
+    otherwise the path below, counted in `counts["fallback"]`.
+
+    yield_check (default None): called once before the Gram path and once per BVLS column of the path
+    below; true raises RefitAbandoned (grower-refit-estop-yield-DESIGN-1211.md r1)."""
+    import numpy as np
+    from scipy.optimize import lsq_linear
+
+    _yield(yield_check)
+    if gram:
+        Sd = S.detach().cpu().double().numpy()
+        gd = gamma.detach().cpu().double().numpy()
+        if np.linalg.cond(Sd.T @ Sd + np.diag(gd)) <= COND_CAP:
+            try:
+                beta = bounded_solve_gram(
+                    Sd.T @ Sd, Sd.T @ Y.detach().cpu().double().numpy(), gd, signs
+                )
+            except np.linalg.LinAlgError:
+                beta = None
+            if beta is not None:
+                if counts is not None:
+                    counts["gram"] += 1
+                return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
+        if counts is not None:
+            counts["fallback"] += 1
+
+    A = np.vstack(
+        [S.detach().cpu().double().numpy(), np.diag(np.sqrt(gamma.detach().cpu().double().numpy()))]
+    )
+    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
+    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
+    Yn = Y.detach().cpu().double().numpy()
+    zeros = np.zeros(int(S.shape[1]))
+    cols = []
+    for c in range(Yn.shape[1]):
+        if c:
+            _yield(yield_check)
+        cols.append(
+            lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
+        )
+    beta = np.stack(cols, axis=1) if cols else np.zeros((int(S.shape[1]), 0))
+    return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
+
+
+def bounded_solve_gram(G, H, gamma, signs):
+    """The full-history refit (design row DELTA-REFIT-NO-FORGET r1.1 section 2): `_bounded_solve`'s
+    objective ||S b - Y||^2 + b' diag(gamma) b from the sufficient statistics G = S'S, H = S'Y alone,
+    float64 numpy in and out. Signed: Cholesky A = G + diag(gamma) = L L', then BVLS per output column
+    on L' b = L^-1 h (the same objective up to a constant, the same bounds). Unsigned: solve(A, H)."""
+    import numpy as np
+
+    A = G + np.diag(gamma)
+    if signs is None or not any(signs):
+        return np.linalg.solve(A, H)
+    from scipy.optimize import lsq_linear
+
+    low = np.linalg.cholesky(A)
+    rhs = np.linalg.solve(low, H)
+    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
+    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
+    cols = [
+        lsq_linear(low.T, rhs[:, c], bounds=(lb, ub), method="bvls").x for c in range(H.shape[1])
+    ]
+    return np.stack(cols, axis=1) if cols else np.zeros((G.shape[0], 0))
+
+
+def project_to_signs(beta, signs):
+    """T4: each signed row of beta onto its Dale side (E >= 0, I <= 0; 0 = free). Used after the bounded
+    solve (exact zeros) and at a deposit that moves beta (the online readout's step)."""
+    if signs is None:
+        return beta
+    s = torch.as_tensor(list(signs), dtype=beta.dtype, device=beta.device).reshape(-1, 1)
+    s = s[: int(beta.shape[0])]
+    return torch.where(s > 0, beta.clamp(min=0.0), torch.where(s < 0, beta.clamp(max=0.0), beta))
+
+
+def check_signed_rows(beta, signs):
+    """T4 at adoption and restore: grown_code._check_unit's output rule on every signed row (a value
+    off its Dale side or non-finite is REFUSED, never clipped)."""
+    if not bool(torch.isfinite(beta).all()):
+        raise ValueError("T4: a readout weight is not finite")
+    for j, v in enumerate(signs):
+        row = beta[j]
+        if (v > 0 and bool((row < 0).any())) or (v < 0 and bool((row > 0).any())):
+            raise ValueError(f"T4: readout row {j} violates Dale sign {int(v):+d}")
+
+
 class NGSNN:
     """NG-SNN spike classifier: contribution-grown LIF hidden layer + one-shot analytical readout.
 
@@ -291,7 +401,39 @@ class NGSNN:
         T=15,
         device="cuda",
         seed=0,
+        stop_rule="absolute",
+        gram_refit=False,
+        admit_order="lex",
     ):
+        if admit_order not in ("lex", "legacy"):
+            raise ValueError(f"admit_order must be 'lex' or 'legacy', got {admit_order!r}")
+        # R3 (ORACLE route, A+B 2026-12-16): "legacy" = main 697c0961b's float32 score and 1e12-bonus
+        # topk admission (pre bf9ca4581, O5 reopened); only the percept engine passes it, under
+        # neurogenesis_engine.PERCEPT_MAIN_PARITY. Default "lex" = the tie-order fix.
+        self.admit_order = admit_order
+        if stop_rule not in ("absolute", "a3"):
+            raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
+        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
+        # same day, section 14): the option value "a3" runs a3': stop only when BOTH RMSE < eps_tol x
+        # min(1, sqrt(5 / m)) (never looser than "absolute"; identical at m <= 5, the share-of-energy
+        # bar above) AND the residual's share of the CENTRED target energy is under eps_tol x 2.5
+        # (0.700 at the engine's 0.28), so a constant (class-frequency) predictor can never stop
+        # growth and a3' never stops where "absolute" does not. Default = today's rule; no live path
+        # passes "a3" (adoption is the owner's own decision).
+        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
+        # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
+        # needs them). Expires 2026-12-31 or at Luan's answer, whichever comes first. If the trigger is
+        # still blocked then by a named dependency (no such home, or the replay driver after port step
+        # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
+        # removal with history kept. Declined means removed with history kept.
+        self.stop_rule = stop_rule
+        # grower-gram-bvls-DESIGN-1211.md r1 (A+B 2026-12-11): the signed solve in Gram form; off = byte-identical.
+        # OFF for the whole CI1 counted run (switching it on there needs its own dated amendment)
+        self.gram_refit = bool(gram_refit)
+        self.gram_counts = {"gram": 0, "fallback": 0}
+        # grower-refit-estop-yield-DESIGN-1211.md r1: the yield check the engine's _refit threads into this
+        # model's solves while they are abortable (None = unarmed; cleared before every write and the tail)
+        self.yield_check = None
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
         self.lam = self.dt / self.tau_m  # LIF leak-integrate coefficient
@@ -327,8 +469,16 @@ class NGSNN:
         # fit has run, and `decide` then falls back to the bare argmax rather than inventing a prior
         # -- an untrained model has no majority to answer with, and absence is a fact (T046a).
         self.prior_class_ = None
+        #: one-grower T3: candidates drawn by fit on this instance (guard 4: counted beside admitted spend)
+        #: and whether prune_unearned has run on it (guard 1: adoption only after the prune)
+        self.candidates_drawn = 0
+        self.pruned = False
+        self.signs = (
+            None  # one-grower T4: one Dale sign per row (0 = not yet labelled); None = unsigned
+        )
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
+        self.last_tied_ = 0  # T4 (a): fired rows whose scores all tie, answered from the prior
 
     # ---- LIF hidden-layer firing rates (Eq. 2-5), vectorized + batched over samples ----
     def _rates(self, X, W, b, batch=4096, return_state=False):
@@ -368,19 +518,84 @@ class NGSNN:
             return out, cnt_all, v_all
         return out
 
-    def _solve_beta(self, S, Y):
+    def _stop_reached(self, E, yc_norm):
+        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" runs a3'
+        (opt-in; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
+        sqrt(5 / m)) AND ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced
+        5-class fit). A's reading, the same rule: today's absolute rule AND the share-of-energy bar AND
+        the centred ratio. It never stops earlier than "absolute" at any m; at m >= 13 the share bar
+        implies the absolute one. A target with no centred energy (one class) needs only the first
+        condition. (The un-amended a3 used sqrt(5 / m) alone, looser than "absolute" below m = 5.)"""
+        rmse = E.pow(2).mean().sqrt().item()
+        if self.stop_rule == "absolute":
+            return rmse < self.eps_tol
+        if not rmse < self.eps_tol * min(1.0, math.sqrt(5.0 / self.m)):
+            return False
+        return yc_norm == 0.0 or E.norm().item() / yc_norm < self.eps_tol * 2.5
+
+    def _solve_beta(self, S, Y, signs=None):
         """Activity-dependent regularized pseudoinverse (Eq. 9-12): gamma_j=c1 exp(-k mu_j)+c0,
-        beta=(S^T S + diag(gamma))^-1 S^T Y."""
+        beta=(S^T S + diag(gamma))^-1 S^T Y.
+
+        One-grower T4 (design D C3; record one-grower-t4-sign-1205.md section 1): with a signed row the
+        same objective is solved under Dale bounds (row j >= 0 for +1, <= 0 for -1, free for 0).
+        `signs` defaults to the model's own, leading rows signed and the rest free."""
         mu = S.mean(dim=0)  # (L,) average activity (Eq. 9)
         gamma = self.c1 * torch.exp(-self.k * mu) + self.c0  # (L,) activity-dependent reg
+        L = int(S.shape[1])
+        if signs is None and self.signs is not None:
+            signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
+        if signs is not None and any(signs):
+            return _bounded_solve(
+                S, Y, gamma, signs, self.gram_refit, self.gram_counts, self.yield_check
+            )
+        _yield(self.yield_check)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
+
+    def sign_resolve(self, X, y, signs, frozen=None):
+        """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
+        bounds, then each row checked on its Dale side (refused, never clipped, if one is not).
+
+        `frozen` (A+B ruled 2026-12-10, compose of G3 onto main): the columns CI0's scoped refit froze
+        (`_freeze_past_columns`). They enter as fixed constants: checked FIRST to already sit on every
+        signed row's Dale side (refused by name if one does not -- never fixed here), and only the
+        other columns are solved. The objective is separable by column (the ridge system shares its
+        left side but each column has its own right side; the bounded solve is BVLS per column), so
+        the current columns equal a whole solve's current columns; there is no shared normalisation.
+        `frozen=None` is the unscoped path, unchanged."""
+        self.signs = [int(v) for v in signs]
+        X = X.to(self.device).float()
+        y = y.to(self.device)
+        m = int(self.beta.shape[1])
+        Y = torch.zeros(int(X.shape[0]), m, device=self.device)
+        Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
+        if frozen is None:
+            self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        else:
+            fixed = sorted({int(c) for c in frozen if 0 <= int(c) < m})
+            for c in fixed:
+                try:
+                    check_signed_rows(self.beta[:, c : c + 1], self.signs)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"T4: frozen column {c} is off its Dale sign ({exc})"
+                    ) from None
+            cur = [c for c in range(m) if c not in set(fixed)]
+            beta = self.beta.clone()
+            if cur:
+                beta[:, cur] = self._solve_beta(self._rates(X, self.W, self.b), Y[:, cur])
+            self.beta = beta
+        check_signed_rows(self.beta, self.signs)
+        # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
+        # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
+        return int((self.beta.abs().sum(dim=1) == 0).sum())
 
     def _eta(self, L):
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
         return (1.0 - self.r) / (L + 1)
 
-    def prune_unearned(self, X, y, tol=0.0):
+    def prune_unearned(self, X, y, tol=0.0, protect=()):
         """Drop units that no longer earn their place, judged on rows the readout was NOT solved on.
 
         This is the counterpart grow-on-top makes necessary. While every refit started from scratch
@@ -405,6 +620,9 @@ class NGSNN:
         The final re-solve below means the returned model is always self-consistent whatever is cut.
         """
         self.last_keep = None  # set to the survivor column list only when a prune actually happens
+        self.pruned = (
+            True  # one-grower T3 guard 1: the prune RAN (whether or not it cut); admission reads it
+        )
         if self.W is None or self.beta is None or int(self.W.shape[0]) <= 1:
             return 0
         X = X.to(self.device).float()
@@ -417,7 +635,22 @@ class NGSNN:
         # G3 P2 (specs/022 T111): the held-out discipline lives in the shared lifecycle so every consumer of
         # the ONE grower prunes by it. L3 (2026-09-05) is kept there: an all-redundant set keeps exactly the
         # unit whose removal costs the most held-out RMSE (ties -> the lowest index), never empty, never padded.
-        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol)
+        # one-grower T5 (O-C): `protect` rows are pending candidates, judged only by a LATER sleep on
+        # post-birth data (owner rule #3423); this prune, on the rows that fit them, may not drop them
+        eligible = (
+            None
+            if not protect
+            else [c for c in range(int(self.W.shape[0])) if c not in set(protect)]
+        )
+        L0 = int(self.W.shape[0])
+        signs = (
+            None
+            if self.signs is None
+            else list(self.signs[:L0]) + [0] * max(0, L0 - len(self.signs))
+        )
+        res = _lc.heldout_prune(
+            S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible, signs=signs
+        )
         if res.keep is None:
             return 0
         keep, tr_idx = res.keep, res.tr_idx
@@ -429,10 +662,12 @@ class NGSNN:
         self.last_keep = list(keep)
         self.W = self.W[keep]
         self.b = self.b[keep]
+        if signs is not None:  # T4: the signs follow the survivor mask
+            self.signs = [signs[k] for k in keep]
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 
-    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None):
+    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None, m=None):
         """Grow the classifier on X (spike sequence {0,1}^(N,T,d_in) or features [0,1]^(N,d_in)) with
         integer labels y (N,). Greedy matching pursuit under the contribution criterion (Alg. 1),
         analytical beta after each block (Alg. 2), until train RMSE < eps_tol or l_max (Alg. 3).
@@ -446,7 +681,9 @@ class NGSNN:
         X = X.to(self.device).float()
         N = X.shape[0]
         d = X.shape[2] if X.ndim == 3 else X.shape[1]  # sequence (N,T,d) or features (N,d)
-        self.d_in, self.m = d, int(y.max().item()) + 1
+        # CI0 commit 5: `m` widens the readout to a vocabulary larger than this fit's targets (a
+        # scoped refit keeps its past class columns); None = today's `y.max() + 1`.
+        self.d_in, self.m = d, max(int(y.max().item()) + 1, int(m or 0))
         # `decide`'s no-evidence answer. `self.m` spans 0..max(y), so it can carry columns for
         # classes this fit never saw -- the prior is drawn from the TARGETS actually present, never
         # from the width of the one-hot.
@@ -567,8 +804,11 @@ class NGSNN:
         # one unit per fitted row the readout is underdetermined regardless.
         l_max = self.l_max if self.l_max is not None else n_tr
         best_L, best_val, stale = 0, float("inf"), 0
+        yc_norm = (
+            (Y[tr_idx] - Y[tr_idx].mean(dim=0)).norm().item() if self.stop_rule == "a3" else 0.0
+        )
         while W.shape[0] < l_max:
-            if E.pow(2).mean().sqrt().item() < self.eps_tol:  # train RMSE target reached (Alg. 3)
+            if self._stop_reached(E, yc_norm):  # train RMSE target reached (Alg. 3)
                 break
             Esel = E[sel] if use_sub else E  # residual on the scoring rows
             thresh = 1.0 - self.r - self._eta(W.shape[0])  # Eq. 7 acceptance bar (consistency)
@@ -585,9 +825,13 @@ class NGSNN:
             # stream (s2 v2) before constant candidates were excluded once any unit exists, and the first
             # form admitted a DEAD unit whose all-zero readout answered class 0 (accuracy 0.0 against a
             # majority floor of 0.3-0.7); both tests are exact equalities on the scoring rows (P1).
-            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]))
+            legacy = {"legacy": True} if self.admit_order == "legacy" else {}
+            pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]), **legacy)
+            self.candidates_drawn += int(
+                pool.W.shape[0]
+            )  # T3 guard 4: candidates computed, reported
             allW, allb = pool.W, pool.b
-            keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]))
+            keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]), **legacy)
             if not keep:  # nothing contributes -> saturate
                 break
             newW = allW[keep]
@@ -667,25 +911,36 @@ class NGSNN:
         argmax, because an instrument fix that moves a prediction it was not built to change is a
         second defect wearing a repair's clothes."""
         b = self.beta if beta is None else beta
-        pred = (S @ b).argmax(dim=1)
+        scores = S @ b
+        pred = scores.argmax(dim=1)
         # "no evidence" is read on the RATE row, not on the score: a zero SCORE can also arise from
         # a row that fired into a zero beta column, and that IS an answer the readout made --
         # overriding it would be this fix reaching past its own defect.
         silent = S.abs().sum(dim=1) == 0
+        # T4 (A+B option (a), 2026-12-12): a FIRED row whose scores ALL tie exactly (no epsilon;
+        # -0.0 == 0.0) carries no answer either -- a lone I-signed unit's bounded-solve row is all
+        # zero, and argmax would answer column 0 by tensor layout. Counted apart as `last_tied_`
+        # (readout-dead), inside the abstentions; a 1-ulp near tie still answers by argmax.
+        tied = ~silent & (scores == scores[:, :1]).all(dim=1)
         n_silent = int(silent.sum().item())
+        n_tied = int(tied.sum().item())
+        none = silent | tied
+        n_none = n_silent + n_tied
         # COUNT WHAT WAS ANSWERED FROM THE PRIOR, not what was silent. The first form counted
         # silent rows BEFORE this guard, so on a model with no prior -- an unfitted one, or (until
         # 2026-09-07) a RESTORED one -- it reported N abstentions while `decide` had in fact
         # answered column 0 N times: the disclosure counter read healthiest exactly where the
         # defect was live. Found by this arc's own panel.
-        if self.prior_class_ is not None and n_silent:
-            pred = torch.where(silent, torch.full_like(pred, int(self.prior_class_)), pred)
-            self.last_abstentions_ = n_silent
+        if self.prior_class_ is not None and n_none:
+            pred = torch.where(none, torch.full_like(pred, int(self.prior_class_)), pred)
+            self.last_abstentions_ = n_none
+            self.last_tied_ = n_tied
         else:
             self.last_abstentions_ = 0
+            self.last_tied_ = 0
         # a row with no evidence AND no prior to answer from is the retired defect still firing;
         # it is counted separately so it can never hide inside the abstention number.
-        self.last_unanswerable_ = 0 if self.prior_class_ is not None else n_silent
+        self.last_unanswerable_ = 0 if self.prior_class_ is not None else n_none
         return pred
 
     def predict(self, X):

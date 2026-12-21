@@ -17,7 +17,7 @@ the unit's label record through the journal -- no second label store. The drive 
 import numpy as np
 
 from snn_data_lake.growth.grown_code import GrownUnit, clip_to_sign, segment_psp
-from snn_data_lake.growth.growth_loop import SEED_BLOCK
+from snn_data_lake.growth.growth_loop import SEED_BLOCK, seed_block
 
 # distinct-from: growth/grown_code.py -- the unit contract and the label-neuron segment; this module is the
 #   second consumer of the same segment (the reservoir input), reusing its clip and PSP
@@ -65,12 +65,16 @@ def clip_feed(w_feed, units):
 def check_feed(w_feed, units):
     """Restore: every synapse finite and on its unit's Dale side; the refusal names unit and synapse."""
     w = _matrix(w_feed, units)
-    for j, u in enumerate(_by_id(units)):
-        for i, x in enumerate(w[:, j]):
-            if not np.isfinite(x) or x * u.sign < 0:
-                raise ValueError(
-                    f"REFUSED: unit {u.unit_id} (sign {u.sign:+d}): synapse to pool unit {i} is {x!r}"
-                )
+    fed = _by_id(units)
+    signs = np.array([u.sign * 1.0 for u in fed])  # a non-number sign raises as the loop did
+    with np.errstate(invalid="ignore"):  # inf * 0 is caught by isfinite, never by the sign test
+        bad = ~np.isfinite(w) | (w * signs < 0)
+    if bad.any():  # the first offender in the loop's order: column (unit_id order), then pool unit
+        j = int(np.argmax(bad.any(axis=0)))
+        i, u = int(np.argmax(bad[:, j])), fed[j]
+        raise ValueError(
+            f"REFUSED: unit {u.unit_id} (sign {u.sign:+d}): synapse to pool unit {i} is {w[i, j]!r}"
+        )
 
 
 def _l2(x):
@@ -79,11 +83,13 @@ def _l2(x):
     return float(m * np.linalg.norm(x / m)) if m > 0 else 0.0
 
 
-def random_feed(w_feed, units, seed):
+def random_feed(w_feed, units, seed, allowed_block=SEED_BLOCK):
     """The norm-matched random arm: each column keeps its L2 norm and its unit's Dale sign."""
-    lo, hi = SEED_BLOCK
+    lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
-        raise ValueError(f"REFUSED: seed {seed!r} must be an int in G3's block {lo}-{hi - 1}")
+        raise ValueError(
+            f"REFUSED: seed {seed!r} must be an int in the allowed block {lo}-{hi - 1}"
+        )
     w = _matrix(w_feed, units)
     check_feed(w, units)  # a non-finite or sign-violating source must not become a silent zero arm
     rng = np.random.default_rng(seed)

@@ -236,7 +236,8 @@ def test_turns_correction_never_dispatches_command():
     brain.correct.return_value = {"was": "GREET", "provenance": "authoritative"}
     turns = Turns()
     tid = turns.submit("stop")
-    assert turns._q.get_nowait() == ("say", tid, "stop")  # never pump the command
+    # E-STOP queue order r1.2: a "say" entry also carries its stop epoch (0 with no arm queue).
+    assert turns._q.get_nowait() == ("say", tid, "stop", 0)  # never pump the command
     cid, why = turns.submit_correction(tid, "SAFETY")
     assert why is None and cid != tid
     assert turns.pump(brain) == 1

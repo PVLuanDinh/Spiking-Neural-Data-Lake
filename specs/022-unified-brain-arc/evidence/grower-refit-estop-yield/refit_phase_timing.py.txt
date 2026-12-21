@@ -1,0 +1,48 @@
+"""Dev timing (not a claim): phase split of one base grower refit, flag off, real engine fixture
+(10 prototypes, width 64, cap 1,000, eps 0.05), refit after N1 then N2 observations."""
+import json, random, sys, time
+sys.path[:0] = ["src"]
+import scipy.optimize as so
+from snn_data_lake.growth import ng_snn, grower, neurogenesis_engine as ne
+N1, N2 = int(sys.argv[1]), int(sys.argv[2]); NOISE = float(sys.argv[3])
+calls = []
+real_lsq = so.lsq_linear
+def lsq(*a, **k):
+    t = time.perf_counter(); r = real_lsq(*a, **k); calls.append((PH[-1], time.perf_counter() - t)); return r
+so.lsq_linear = lsq
+PH, T = ["other"], {}
+def wrap(owner, name, label):
+    f = getattr(owner, name)
+    def w(*a, **k):
+        PH.append(label); t = time.perf_counter()
+        try: return f(*a, **k)
+        finally:
+            T[label] = T.get(label, 0.0) + time.perf_counter() - t; PH.pop()
+    setattr(owner, name, w)
+wrap(ng_snn.NGSNN, "fit", "fit")
+wrap(ng_snn.NGSNN, "prune_unearned", "prune_unearned")
+wrap(ng_snn.NGSNN, "sign_resolve", "sign_resolve")
+wrap(grower, "admit_percept", "admit_percept")
+wrap(grower, "label_percept", "label_percept")
+wrap(grower, "commit_percept", "commit_percept")
+wrap(ne.NeurogenesisSelfImprove, "_full_history_solve", "full_history")
+rng = random.Random(1)
+protos = [[rng.random() for _ in range(64)] for _ in range(10)]
+e = ne.NeurogenesisSelfImprove(refit_every=10**9, buffer_cap=1000, device="cpu", seed=7, eps_tol=0.05)
+def feed(n, prev):
+    for _ in range(n):
+        k = rng.randrange(10)
+        e.observe([min(1.0, max(0.0, v + rng.gauss(0, NOISE))) for v in protos[k]], k if prev is None else prev)
+        prev = k
+    return prev
+prev = feed(N1, None); t = time.perf_counter(); e._refit(); t1 = time.perf_counter() - t
+units1 = e._model.n_units if e._model else 0
+calls.clear(); T.clear()
+prev = feed(N2, prev); e._awake = True; e.tick() if False else None
+e._sleep_n += 1
+t = time.perf_counter(); e._refit(); t2 = time.perf_counter() - t
+by = {}
+for ph, d in calls:
+    s = by.setdefault(ph, [0, 0.0, 0.0]); s[0] += 1; s[1] += d; s[2] = max(s[2], d)
+print(json.dumps({"refit1_s": t1, "units1": units1, "refit2_s": t2, "units2": e._model.n_units,
+  "phase_s": T, "bvls_by_phase": by, "max_bvls_call_s": max((d for _, d in calls), default=0)}, indent=1))
