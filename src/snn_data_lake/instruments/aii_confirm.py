@@ -463,6 +463,69 @@ def e5_calibrate(rows):
     return (delta if all(checks.values()) else None), checks
 
 
+#: SEEDS.md line 190 (PC board, 2026-12-21): the E5 calibration block, dev/calibration, disjoint from every G2 line
+E5_CAL_SEEDS = tuple(range(50600, 50616))
+
+
+def e5_cal_header(repo):
+    """Line 1 of the calibration file (A): what ran -- head, tree, this file's blob, platform, Python and GIL, the
+    claimed seeds. A dirty work tree refuses."""
+    import platform
+
+    if A._git(repo, "status", "--porcelain", "--untracked-files=no"):
+        raise RuntimeError(
+            "REFUSED: the work tree is dirty (the calibration header must name what ran)"
+        )
+    return dict(
+        head=A._git(repo, "rev-parse", "HEAD"),
+        tree=A._git(repo, "rev-parse", "HEAD^{tree}"),
+        code_blob=_sha(Path(__file__)),
+        platform=platform.platform(),
+        python=sys.version,
+        gil_enabled=getattr(sys, "_is_gil_enabled", lambda: True)(),
+        seeds=list(E5_CAL_SEEDS),
+        fixture="v1",
+        rest=E5_REST,
+        grid=E5_M,
+    )
+
+
+def e5_cal_read(out, seeds, repo=None, row=None):
+    """The calibration read, once: the header, then one row per claimed seed. Refuses an existing file and any
+    seed list other than the claimed block. The decision is a separate step (`e5_cal_close`), taken only after
+    A and B accept, so reading the rows and deciding on them are two recorded acts."""
+    row = row or e5_cal_row
+    out = Path(out)
+    if out.exists():
+        raise RuntimeError(f"REFUSED: {out} exists (the calibration block is read once)")
+    if tuple(seeds) != E5_CAL_SEEDS:
+        raise RuntimeError(
+            f"REFUSED: the calibration reads exactly {E5_CAL_SEEDS[0]}-{E5_CAL_SEEDS[-1]}"
+        )
+    header = e5_cal_header(Path(repo or Path(__file__).resolve().parents[3]))
+    with out.open("x") as fh:
+        fh.write(json.dumps(header, sort_keys=True) + "\n")
+        fh.flush()
+        for s in seeds:
+            fh.write(json.dumps(row(s), sort_keys=True) + "\n")
+            fh.flush()
+
+
+def e5_cal_close(out):
+    """Append e5_calibrate's (delta, checks) to a whole calibration file, once; returns them. Refuses a partial
+    or already closed file."""
+    lines = [json.loads(x) for x in Path(out).read_text().splitlines()]
+    rows = lines[1:]
+    if [r.get("seed") for r in rows] != list(E5_CAL_SEEDS) or lines[0].get("seeds") != list(
+        E5_CAL_SEEDS
+    ):
+        raise RuntimeError(f"REFUSED: {out} is not one whole, unclosed calibration read")
+    delta, checks = e5_calibrate(rows)
+    with Path(out).open("a") as fh:
+        fh.write(json.dumps(dict(delta=delta, checks=checks), sort_keys=True) + "\n")
+    return delta, checks
+
+
 def e5_cal_row(seed):
     row = dict(
         seed=seed,
@@ -554,6 +617,9 @@ def child_main(job):
             q_twin=q_twin(),
         )
         out["e3_reds"], out["ulp"] = e3_reds(e3)
+        out["e4"] = (
+            run_selfchecks()
+        )  # A: the original's own self-checks must be green, else HALT (environment)
     elif kind == "e5":
         out = e5_read(job["seed"])
     elif kind == "q_twin":
@@ -826,6 +892,8 @@ def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
             rd3b=not e3_pass(once_o["rd3b"], once_o["e3"]),
             q_twin=once_o["q_twin"] and once_c["q_twin"] and twin_s["q_twin"],
             ulp_twin_passes=e3_pass(once_o["ulp"], once_o["e3"]),
+            orig_selfchecks_green=not once_o["e4"]["failed"]
+            and set(once_o["e4"]["ran"]) == set(selfcheck_sources(trees["orig"])),
             **{k: not e3_pass(v, once_o["e3"]) for k, v in once_o["e3_reds"].items()},
         )
         e3_ok = e3_pass(once_c["e3"], once_o["e3"])
@@ -972,11 +1040,12 @@ def selfcheck():
 if __name__ == "__main__":
     if sys.argv[1:2] == [
         "e5cal"
-    ]:  # e5cal OUT.jsonl SEED...: the calibration block, original tree, one row per seed
-        with open(sys.argv[2], "x") as fh:
-            for s in map(int, sys.argv[3:]):
-                fh.write(json.dumps(e5_cal_row(s), sort_keys=True) + "\n")
-                fh.flush()
+    ]:  # e5cal OUT.jsonl: header + the claimed block's rows, original tree
+        e5_cal_read(sys.argv[2], E5_CAL_SEEDS)
+    elif sys.argv[1:2] == [
+        "e5cal-close"
+    ]:  # e5cal-close OUT.jsonl: the decision, after A + B accept
+        print(json.dumps(e5_cal_close(sys.argv[2])))
     elif sys.argv[1:2] == ["child"]:
         print(
             "RESULT " + json.dumps(child_main(json.loads(sys.argv[2])), sort_keys=True, default=str)

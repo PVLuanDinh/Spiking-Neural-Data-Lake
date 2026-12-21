@@ -1007,3 +1007,19 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - **Power:** section 4's power is restated at p1 x pi0 once delta is known, before stage B: pi0 is the share of calibration seeds where the order twin passes at delta.
 - **Discrepancy (A, B):** nothing differs between `e5_read` and proto.py on v0. The first probe table was wrong because it mixed in a run with A taught for 1 epoch; it was corrected at ~07:30Z.
 - Reds: `tests/test_aii_confirm.py`, 17 tests.
+
+### Fold 20 r4 (2026-12-21 ~07:05Z, PRE-DATA for the decision; A's verdict on r2 + r3 folded)
+
+- **E3 is joint**: s1 decides and s2 is reported (A re-ran it: s1 50.481165; x0.9 scaling 50.442013 is rejected; s2 4.907026 moves with BF and s1 does not).
+- **r2 change (A)**: `once_orig` also runs `run_selfchecks()` on the original. `orig_selfchecks_green` is a red that must hold: every AST-named self-check ran and none failed. Otherwise the read HALTs before any seed, so an environment failure is never booked against the candidate.
+- **E5 calibration file (A item 1)**:
+  - `e5cal OUT` writes a header line: head, tree, the aii_confirm blob, platform, Python and GIL, the claimed seeds, the fixture, the rest and the grid. A dirty tree refuses.
+  - It then writes one row per claimed seed, and refuses any seed list other than SEEDS.md line 190 (50600-50615).
+  - The decision is a separate recorded step: `e5cal-close OUT` appends e5_calibrate's (delta, checks) once, and only after A and B accept. The dated E5_DELTA line cites the closed file's sha256.
+- **Red (A item 2)**: when the original's B_priv is 0 on the seeds, the calibration returns None and names n5_fails.
+- **Disclosure.** The block was first read at 06:57-06:58:53Z, on 325ae02f1 with a clean tree, through the earlier bare-row CLI, before A's hold reached the thread. File: /mnt/project-files/g2/e5-cal-1221/e5cal-50600-50615.jsonl, 16 rows, sha256 3b4a57e982fa5530863fee7097836ee56e087aa07eec60b0931b8ada4e54ed7d. Its rows were never opened and e5_calibrate was never run on them. It is sealed and kept.
+  - The block is re-read through the header CLI at this fold's commit. Its 16 rows must be byte-equal to the sealed file's lines (the rows come from the same e5_cal_row code). If they differ, both files go to A and B before any reading.
+- **Recommendation if the calibration fails, written before the decision (A's line; B's yes or no to be recorded):**
+  - If it fails ONLY on the B_priv clauses (the original itself ends the rest with B_priv at or below delta, so the clause tests nothing): option (c) goes to Luan, recommending E5' = the A clause alone, on the same block and rule, with B_priv reported per seed. The record states that the original stack loses new learning during a rest without replay. That is a never-forget finding about the original, routed to G6, and is not judged on the candidate.
+  - If anything else fails: option (c) as written in Fold 20.
+- Reds: `tests/test_aii_confirm.py`, 20 tests.

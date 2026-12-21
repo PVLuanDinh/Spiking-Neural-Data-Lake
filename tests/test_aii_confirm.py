@@ -104,7 +104,8 @@ def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, 
         kind = job["kind"]
         if kind == "once_orig":
             z = dict.fromkeys(A.MECHS, 0.0)
-            return dict(e3=e3, rd3=z, rd3b=z, q_twin=True, e3_reds=e3_reds, ulp=ulp)
+            e4 = dict(ran=sorted(C.selfcheck_sources(REPO / "src")), failed=[])
+            return dict(e3=e3, rd3=z, rd3b=z, q_twin=True, e3_reds=e3_reds, ulp=ulp, e4=e4)
         if kind == "once":
             e4 = dict(ran=sorted(C.selfcheck_sources(REPO / "src")), failed=[])
             return dict(e3=e3, e4=e4, rd1=False, rd2=False, q_twin=True)
@@ -226,6 +227,8 @@ def named_trees(monkeypatch):
     monkeypatch.setattr(C, "make_tree", lambda repo, patch=None: Path("/nowhere") / next(names))
     monkeypatch.setattr(C, "tree_pins", lambda src: {})
     monkeypatch.setattr(C, "e4_ok", lambda e4, c, o: not e4["failed"])
+    real = C.selfcheck_sources
+    monkeypatch.setattr(C, "selfcheck_sources", lambda src: real(REPO / "src"))
 
 
 def _read(tmp_path, child, name):
@@ -348,3 +351,42 @@ def test_e5_calibration_rule():
     rows[0] = dict(rows[0], P1=_r(1.0, 1.0, 0.9375, 1.0))
     assert C.e5_calibrate(rows)[1]["p1_recovers_and_keeps"] is False
     assert C.e5_calibrate(_cal(n=11))[0] is None
+
+
+def test_original_self_check_red_halts(tmp_path, no_fetch, named_trees):
+    fake = _fake(lambda s: True)
+
+    def child(src, job):
+        r = fake(src, job)
+        if job["kind"] == "once_orig":
+            r = dict(
+                r, e4=dict(r["e4"], failed=["plasticity_rule_stack._stability_selfcheck: env"])
+            )
+        return r
+
+    got, lines = _read(tmp_path, child, "origsc.jsonl")
+    assert (
+        got.startswith("HALT") and "orig_selfchecks_green" in got and lines[-1]["seeds_read"] == 0
+    )
+
+
+def test_e5_calibration_fails_when_the_original_itself_loses_b_priv():
+    rows = _cal()
+    rows = [dict(r, orig=_r(0.875, 0.0, 0.5, 0.0), orig2=_r(0.875, 0.0, 0.5, 0.0)) for r in rows]
+    delta, checks = C.e5_calibrate(rows)
+    assert delta is None and checks["n5_fails"] is False
+
+
+def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(C, "e5_cal_header", lambda repo: dict(seeds=list(C.E5_CAL_SEEDS)))
+    with pytest.raises(RuntimeError, match="exactly"):
+        C.e5_cal_read(tmp_path / "x.jsonl", C.E5_CAL_SEEDS[:-1])
+    rows = iter(_cal(n=16))
+    out = tmp_path / "cal.jsonl"
+    C.e5_cal_read(out, C.E5_CAL_SEEDS, row=lambda s: dict(next(rows), seed=s))
+    with pytest.raises(RuntimeError, match="read once"):
+        C.e5_cal_read(out, C.E5_CAL_SEEDS, row=lambda s: {})
+    assert len(_lines(out)) == 17
+    assert C.e5_cal_close(out)[0] == 0.0 and _lines(out)[-1]["delta"] == 0.0
+    with pytest.raises(RuntimeError, match="unclosed"):
+        C.e5_cal_close(out)
