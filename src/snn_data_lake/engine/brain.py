@@ -140,8 +140,11 @@ RESERVOIR_SCHEMA_V4 = "d14.reservoir.v4"
 RESERVOIR_V4_MEMBERS = ("models", "structure_watermark", "in_flight")
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
 #: Lens B (2026-12-21): learner checkpoints deferred in a row because THE reservoir's changed
-#: structure would not flush, before R2 latches by name (a faulted kernel stays latched until restart)
-RESERVOIR_DEFER_LATCH = 3
+#: structure would not flush, before R2 latches by name. 1 (lens B re-read at dba46988): a failed
+#: carrier save already latches on its first failure, and no transient cause justifies learning on
+#: a structure the lake does not hold; it is the common all-learning latch (everything stops until
+#: restart, not only widening)
+RESERVOIR_DEFER_LATCH = 1
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
 #: every seed constant in src (tests/test_reservoir_default_tick.py enumerates them), so the brain's

@@ -567,6 +567,9 @@ def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
         def __init__(self):
             self.joined = [[40, "live"]]
 
+        def check_mark_left(self, unit_id):
+            return []
+
         def mark_left(self, unit_id):
             for row in self.joined:
                 if row[0] == unit_id:
@@ -673,3 +676,22 @@ def test_a_persisted_brain_with_neuron_models_boots_its_own_pool_again():
             assert again._reservoir_restore_note is None, again._reservoir_restore_note
         finally:
             again.close()
+
+
+def test_the_live_leave_refuses_a_reader_without_the_check(tmp_path):
+    """Lens B re-read low: a reader holding the unit with no check_mark_left is refused before any
+    row is journaled."""
+
+    class Old:
+        problem_id, line_map, state_mark, solved = "old", ((40, "live"),), 0, {}
+
+        def mark_left(self, unit_id):
+            raise AssertionError("never reached")
+
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    held = lambda _pool, _left: {"old": (True,)}  # noqa: E731 - nothing lost
+    with pytest.raises(ValueError, match="no check_mark_left"):
+        fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Old(),))
+    assert not [r for r in ledger.events() if r["kind"] == "leave"] and not live._left
