@@ -10,7 +10,9 @@ seeds. Screen table b5-screen-table.json (TSHUF_SHIFT 4, per-seed sent-map diges
 replaced read seeds are taken in seed order for screen-outs (fixed now), then later NOT READs (abandoned,
 parts_pre_unsolved) in the order their closed rows land; each takes the smallest reserve seed in 9842-9853 that has
 no opened row in the store under any tag and passes the screen under the inherited rule; a reserve screened out
-under one rule stays available to other rules; a reserve is never itself replaced. Fixed now: 9840 -> 9842
+under one rule stays available to other rules; a reserve is never itself replaced; a pairing once opened sits
+again under any tag without re-checking the order; when the replaced read seed due next has no passing reserve left,
+it blocks every later replacement (its rule stays short, so per A-3 the rung is NOT READ). Fixed now: 9840 -> 9842
 (NOT_X_OR_T). Enforced by `hx_exam.reserve_due` in `sealed_exam.serve`. B5 head = PR 129's merge head. Any later
 change to the design, the rule set, the block, the assignment, the screen, the reserve order, `TSHUF_SHIFT` or the
 held-out split stream is post-pin and goes back to the lenses.

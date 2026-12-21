@@ -108,3 +108,55 @@ def test_b5_the_default_tally_counts_9840_not_read_on_the_screen():
 
 def test_b5_c6_catches_a_read_of_the_screen_table():
     assert not hx.check_c6("open('specs/x/g10-heldout-exam/b5-screen-table.json')")["ok"]
+
+
+def test_b5_an_opened_pairing_sits_again_under_another_tag_and_order_still_holds(
+    tmp_path, monkeypatch
+):
+    """Round-2 fold B1: 9842-for-9840 opened under tag a sits again under tag b without re-checking
+    the order; a new off-order pairing is still refused after it."""
+    store = tmp_path / "exam"
+    store.mkdir()
+    base = {"problem": tp.HX_ID, "split": "validation", "cap": 120}
+    se._append(store, dict(base, tag="a", seed=9842, kind="opened", replaces=9840))
+    for s in (9831, 9830):  # later NOT READs land in this order: 9831 is due first
+        se._append(
+            store,
+            dict(base, tag="a", seed=s, kind="closed", rule_source="counted", abandoned=True),
+        )
+
+    def sit(**job):
+        se.serve(
+            store,
+            tmp_path / "home",
+            io.StringIO(json.dumps(dict(base, **job)) + "\n"),
+            io.StringIO(),
+        )
+
+    seen = []
+    real_append = se._append
+    monkeypatch.setattr(se, "_append", lambda st, row: seen.append(row))  # stop after the check
+    try:
+        sit(tag="b", seed=9842, replaces=9840)
+    except Exception as exc:  # past the reserve checks any later stop is fine
+        assert not isinstance(exc, se.Unsealed), exc
+    assert seen and seen[0]["tag"] == "b" and seen[0]["rule"] == "NOT_X_OR_T"
+    monkeypatch.setattr(se, "_append", real_append)
+    assert hx.reserve_due(se.read_scores(store)) == (9831, 9843)
+    with pytest.raises(se.Unsealed, match="pinned order"):
+        sit(tag="b", seed=9843, replaces=9830)  # 9831 is due before 9830
+
+
+def test_b5_a_reserve_screened_out_under_one_rule_stays_free_for_another():
+    """Round-2 fold B2: 9844 is screened out under NOT_X_OR_T (9840's rule), passes OR (9831's)."""
+    table = hx.assign(hx.BLOCK[0])
+    assert not hx.tshuf_screen(9844, table[9840]) and hx.tshuf_screen(9844, table[9831])
+    opened = {"kind": "opened", "problem": tp.HX_ID}
+    closed = {"kind": "closed", "rule_source": "counted", "abandoned": True}
+    rows = [
+        dict(opened, seed=9842, replaces=9840),
+        dict(closed, seed=9830),
+        dict(closed, seed=9831),
+        dict(opened, seed=9843, replaces=9830),
+    ]
+    assert hx.reserve_due(rows) == (9831, 9844)
