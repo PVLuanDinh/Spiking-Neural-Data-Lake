@@ -253,6 +253,32 @@ def test_no_carry_substrate_is_a_seed_outcome_before_any_sitting_never_a_void(
                 call()
 
 
+def test_a_finish_fault_after_no_carry_substrate_is_a_seed_void_not_the_outcome(
+    root, tmp_path, monkeypatch
+):
+    """Reviewer D (2026-12-21): finish runs first; a planted finish fault reads SEED VOID,
+    never masked as NO CARRY SUBSTRATE."""
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_208, CLAIM, tmp_path / "run.log")
+    monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: False)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        real_finish = e.finish
+
+        def faulty():
+            real_finish()
+            raise OSError("planted finish fault")
+
+        monkeypatch.setattr(e, "finish", faulty)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: generation 0 finish faulted") as why:
+            b.begin(INITIAL, 0)
+        assert not isinstance(why.value, gb.NoCarrySubstrate)
+        assert b.outcome is None and b.void.startswith("SEED VOID")
+        with pytest.raises(gb.BinderRefused):
+            b.begin(INITIAL, 1)
+        monkeypatch.setattr(e, "finish", real_finish)  # the context's own close finishes clean
+
+
 def test_the_rate_is_frozen_before_any_train_bind_and_before_any_fork(root, tmp_path, monkeypatch):
     _ranges(monkeypatch)
     ra = gb.RunAdmission(880_206, CLAIM, tmp_path / "run.log")
