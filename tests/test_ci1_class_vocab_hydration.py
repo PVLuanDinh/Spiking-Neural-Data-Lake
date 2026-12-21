@@ -72,9 +72,9 @@ def test_a_label_outside_the_vocabulary_is_refused():
 def test_a_crashed_class_target_tail_is_kept_and_the_arm_rebuild_is_not_refused():
     """Reviewer D (PR 133, PR 55 x main): under a class target the prototype journal's proofs are
     in arm-prototype units and the percept rows' categories are class labels. A kill before the
-    prototype flush must keep the class-labelled tail (no stale_proto), name the arm rebuild as
-    skipped (never refused for the class count, no lineage drop), and keep the durable count in
-    class units after a landed flush."""
+    prototype flush must keep the class-labelled tail (no stale_proto), name the arm's recruits
+    as lost, not rebuilt, beside the other residuals (never refused for the class count, no
+    lineage drop), and keep the durable count in class units after a landed flush."""
     from snn_data_lake.substrate import home
 
     with home.throwaway_home():
@@ -90,7 +90,9 @@ def test_a_crashed_class_target_tail_is_kept_and_the_arm_rebuild_is_not_refused(
         try:
             rebuild = b._r2_proto_rebuild or {}
             arm = rebuild.get("stores", {}).get("arm", {})
-            assert "refused" not in arm and arm.get("skipped", "").startswith("class target"), arm
+            assert "refused" not in arm and arm["lost"].startswith("class target"), arm
+            assert "lost, not rebuilt (12 rows" in arm["lost"]
+            assert rebuild["residual"]["arm"] == arm["lost"]
             assert not b._r2_adopted_drop
             assert rebuild.get("adopted") == "class target: not applicable"
             assert len(b.neuro._buf_x) == 11

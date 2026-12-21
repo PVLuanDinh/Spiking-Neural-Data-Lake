@@ -9422,7 +9422,7 @@ class Brain:
         from snn_data_lake.growth.neurogenesis_engine import unpack_percept
 
         t0 = time.perf_counter()
-        stores, total, wake_ticks = {}, 0, 0
+        stores, total, wake_ticks, arm_lost = {}, 0, 0, None
         for store, attr in (("arm", None), ("vis", "_vis_learner"), ("aud", "_aud_learner")):
             kind = "percept" if store == "arm" else "proto_recruit"
             rows = [
@@ -9456,11 +9456,12 @@ class Brain:
                 # reviewer D (PR 133): under a class target a percept row's category is the CLASS
                 # label, not the arm's prototype id, so the arm cannot be rebuilt from it (and the
                 # grower's class count says nothing about arm prototypes). Named, not refused: no
-                # lineage drop, the arm stays as flushed.
-                stores[store] = {
-                    "skipped": "class target: percept rows carry class labels, not arm ids",
-                    "rows": len(after),
-                }
+                # lineage drop, the arm stays as flushed; its recruits since then are LOST (D low).
+                arm_lost = (
+                    f"class target: arm recruits since last flush lost, not rebuilt "
+                    f"({len(after)} rows; percept rows carry class labels, not arm ids)"
+                )
+                stores[store] = {"lost": arm_lost, "rows": len(after)}
                 continue
             total += len(after)
             if store == "arm":
@@ -9519,6 +9520,7 @@ class Brain:
             "rows": total,
             "seconds": round(time.perf_counter() - t0, 6),
             "residual": {  # not journaled: known residuals (owner R2/T103), never silent
+                **({"arm": arm_lost} if arm_lost else {}),
                 "affect": f"recruits since last flush lost (not journaled): {wake_ticks} wake ticks",
                 "lifelong": "recruits since last flush lost (not journaled): night learning "
                 "before its flush, count not recorded",
