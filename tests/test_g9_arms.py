@@ -262,3 +262,18 @@ def test_a0_then_a5_pair_into_the_sc012b_control_at_equal_counts():
     (pair,) = sc012b(r0, r5).values()
     assert pair["silenced"] == n == len(a5.taught[0]["unit_ids"])
     assert pair["n"] > 0 and {"a0_drop", "a5_drop"} <= set(pair)
+
+
+def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        ids = a0.taught[0]["unit_ids"]
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
+        with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
+            eret_read(brain, "ii.xor", SEED, silenced=ids)

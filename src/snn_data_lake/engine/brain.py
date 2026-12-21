@@ -7662,6 +7662,10 @@ class Brain:
                 "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
             )
+            _need(
+                getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
+                "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
+            )
         if (
             mode == "live"
             and type(value) is dict
@@ -7673,10 +7677,6 @@ class Brain:
                 not self._g9_on_live_home(),
                 "SILENCED_READ_LIVE: a silenced read has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
-            )
-            _need(
-                getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
-                "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
             )
         if (
             mode == "live"

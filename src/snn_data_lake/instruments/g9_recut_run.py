@@ -161,7 +161,7 @@ def eret_read(brain, problem_id, seed, silenced=None):
             neuron_mask=[True] * len(actor.reader.learner.neurons),
             return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
             return_neutered=False,
-            silenced=silenced,
+            **({"silenced": silenced} if silenced else {}),
         )
 
     spent = []

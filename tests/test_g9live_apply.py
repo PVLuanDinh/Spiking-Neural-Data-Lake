@@ -174,6 +174,10 @@ LIVE_ONLY_CENSUS = {
         "COMPOSITE_EVENT_FORM_DEV_ONLY",
         "test_g10_alpha_fill::test_r_event_form_live_refused_on_the_live_home_accepted_elsewhere",
     ),
+    "_g9_door silenced read": (
+        "SILENCED_READ_LIVE",
+        "test_g9_arms::test_a_silenced_read_on_the_live_home_refuses",
+    ),
     "composite fill unsolved part": (
         "PART_UNSOLVED",
         "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
@@ -182,7 +186,7 @@ LIVE_ONLY_CENSUS = {
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
+    """B condition 1: src reads `_g9_on_live_home` at exactly 10 call sites (the census's 12 lines
     name the refusals those sites gate), every refusal text exists in src, and every covering red
     exists as a test function."""
     import ast
@@ -198,7 +202,7 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
-    assert len(calls) == 9, len(calls)
+    assert len(calls) == 10, len(calls)  # 2026-12-21: + the SC-012b silenced read (G9 arms)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

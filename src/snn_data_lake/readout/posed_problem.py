@@ -2982,14 +2982,15 @@ class PosedActor:
             # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
             self.port.pre.clear()
             self.port.post.clear()
-        units = self.units
+        units = None
         if value["op"] == "read" and "silenced" in value:  # SC-012b: for this read alone
-            off = set(value["silenced"])
+            units, off = self.units, set(value["silenced"])
             self.units = tuple(u.silenced() if u.unit_id in off else u for u in units)
         try:
             return self._pose(value, event_id=event_id)
         finally:
-            self.units = units
+            if units is not None:  # only a silenced read swaps; a teach's unit updates stand
+                self.units = units
             if cold is not None:
                 self.port.load_state_dict(cold[0])
                 self.clock = cold[1]
