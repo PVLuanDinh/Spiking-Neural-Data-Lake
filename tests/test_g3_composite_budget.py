@@ -170,7 +170,13 @@ def test_c8_the_live_door_calls_the_bind_tie():
 
 
 def test_c9_open_composite_has_no_caller_outside_the_allow_list():
-    allowed = {"growth/growth_loop.py", "instruments/g5_part_d2.py"}
+    # readout/taught_problems.py: compose_preflight's REFUSAL probes only (G2 2.19.8 item 1), on a scratch
+    # ledger; each call must raise COMPOSE_PARTS / COMPOSE_AS_PART (pre-existing on the PR 95 line).
+    allowed = {
+        "growth/growth_loop.py",
+        "instruments/g5_part_d2.py",
+        "readout/taught_problems.py",
+    }
     callers = set()
     for path in SRC.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
