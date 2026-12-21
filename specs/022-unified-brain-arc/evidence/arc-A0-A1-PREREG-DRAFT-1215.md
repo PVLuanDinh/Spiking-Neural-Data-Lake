@@ -320,3 +320,17 @@ credit rule stand. A read at d5e7d724's pin is now refused as VOID.
   scored draw, and (ii) refuse a held set containing any unstamped or non-scored record. R3 runs CLEAN only.
 - Instrument check (A0 only, DEV-EXPOSED pool seed 0, never an N-8 re-read, in the ledger): reservoir 3, frame 4,
   phi 2, percept 4 of 8, identical to section 17's; controls OK per arm, A0.4 true, no leak.
+
+## 20. Section 19 folds (lens A CONFIRM WITH CHANGES, lens B CONFIRM; these lines win over 19)
+
+- N-2 wording, exact: the grid design says the values were fixed by design reasoning "before any A-level or
+  ARC-shaped read could choose them". Literally, only MAX_PASSES predates every ARC-shaped read. PATIENCE (5f3de85e)
+  and SIZE_RULES (bc806276; its r0 committed with its build) came after both the grid toy pilot AND this thread's A1
+  DEV reads at pin 06547927; the grid design argues neither could have chosen them because both read same-size
+  tasks only. Recorded as that argument, not as a timing fact.
+- CARRIED floor (necessary, not complete; the future CARRIED amendment adds to it): (i) stamp only from the runner's
+  own scored draw; (ii) refuse a held set with any unstamped or non-scored record; (iii) every record's
+  {level, seed, sitting} must match a ledger row of a COUNTED scored sitting (the v4 stamp has no ledger-row field,
+  so the match is by those keys); (iv) the held set comes only from a home the runner built itself, with no imports
+  or sidecars; (v) no record from the task being answered. The stamp is caller-asserted, so (iii)-(iv) carry the
+  weight.
