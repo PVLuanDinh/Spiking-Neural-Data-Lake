@@ -202,9 +202,12 @@ SRC_ROOT = Path(sb.__file__).resolve().parents[1]  # the package every arm runs 
 
 
 def source_digest():
-    """sha256 over every .py file under the package, by relative path and bytes (red 8)."""
+    """sha256 over every .py file under the package and the `_native` extension module's bytes
+    (`_native*.so` / `_native*.pyd`, when built), by relative path and bytes (red 8). Compared only
+    within one run, never pinned, so the platform-tagged extension name is harmless."""
     root, h = Path(SRC_ROOT), hashlib.sha256()
-    for f in sorted(root.rglob("*.py")):
+    native = [*root.glob("_native*.so"), *root.glob("_native*.pyd")]
+    for f in sorted([*root.rglob("*.py"), *native]):
         h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
     return h.hexdigest()
 

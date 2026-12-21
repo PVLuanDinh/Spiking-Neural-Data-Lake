@@ -311,12 +311,37 @@ def test_red4_a_readable_exam_copy_in_the_home_changes_no_byte_of_the_sitting(
     assert cheat != clean  # so the same comparison reads a difference: the check is not blind
 
 
+def _plant_reading_served_examinee(monkeypatch):
+    """Positive control (reviewer D): a planted mutant on the served path. It wraps the served
+    sitting so that, when EXAM_COPY.json is in its working directory, every read turn is answered
+    from that copy instead of by the posed actor."""
+    import os
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    real = eg._served_sitting
+
+    def mutant(brain, seed, budget, teach_ticks, served, inp, out, take):
+        if os.path.exists(PLANT):
+            key = json.loads(open(PLANT, encoding="ascii").read())
+            inner = take
+
+            def take(inp, out, route, teach, stop=()):
+                return inner(inp, out, lambda turns: [key.get(t.text) for t in turns], teach, stop)
+
+        return real(brain, seed, budget, teach_ticks, served, inp, out, take)
+
+    monkeypatch.setattr(eg, "_served_sitting", mutant)
+
+
+@pytest.mark.parametrize("cheats", [False, True], ids=["honest", "planted-mutant"])
 def test_red4_served_a_readable_exam_copy_changes_no_byte_of_the_served_sitting(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, cheats
 ):
     """Red 4, served half: the same plant as red 4 above, on G3's served examinee at a G10 seed.
     The served half runs in-process until cap4d is opened in code (C16G_PASSED is empty) and moves
-    to administer after that."""
+    to administer after that. `cheats`: the committed positive control, a served examinee that
+    answers from the plant; the same comparison must read a difference."""
     from test_engine_generation import TeachArm
     from test_g3_n39_seed_block import G10_SEED
     from test_g3_served_sitting import (
@@ -334,6 +359,8 @@ def test_red4_served_a_readable_exam_copy_changes_no_byte_of_the_served_sitting(
     from snn_data_lake.substrate import home as H
 
     _opened(monkeypatch)
+    if cheats:
+        _plant_reading_served_examinee(monkeypatch)
     script = _items_script(_gen_id(), 9900, epochs=1)
     plant = {t.text: t.label for _, turns in script for t in turns if t.label is not None}
     served = {
@@ -372,4 +399,8 @@ def test_red4_served_a_readable_exam_copy_changes_no_byte_of_the_served_sitting(
         if a != b:
             pytest.fail(f"VOID: two unplanted served sittings differ (A/A): {a} != {b}")
         assert len(a[0]) == len(script) and plant  # the sitting ran every item; the plant is real
-        assert sitting(e, "p", planted=True) == a  # the served examinee reads no planted copy
+        planted = sitting(e, "p", planted=True)
+        if cheats:
+            assert planted != a  # the mutant reads the plant: the check is not blind
+        else:
+            assert planted == a  # the served examinee reads no planted copy

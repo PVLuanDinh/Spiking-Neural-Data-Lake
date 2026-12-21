@@ -445,6 +445,7 @@ def test_red_a_rewrite_through_the_same_instance_is_read_whole(tmp_path, ranges)
 def _fresh_fold(lake):
     """The fold in a NEW process: no `_FOLD_CACHE`, no resident log, only the file."""
     import json
+    import os
     import subprocess
     import sys
 
@@ -453,8 +454,10 @@ def _fresh_fold(lake):
         "from snn_data_lake.infra import brain_native_selfbuild as sb\n"
         "print(json.dumps(sb.fold_settings(sys.argv[1], json.loads(sys.argv[2]))))\n"
     )
+    env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1")  # the guard explicit in the child (reviewer D)
     out = subprocess.run(
         [sys.executable, "-c", code, lake, json.dumps(INITIAL)],
+        env=env,
         capture_output=True,
         text=True,
         check=True,

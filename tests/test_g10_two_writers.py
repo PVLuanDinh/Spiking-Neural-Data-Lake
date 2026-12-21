@@ -32,11 +32,20 @@ def test_clean_no_authored_code_edit_target_names_a_writable_value():
     sb.ThresholdRecalibrationSource()
 
 
-@pytest.mark.parametrize("target", [LR_SITE["target"], LR_SITE["target"].replace("/", "\\")])
+@pytest.mark.parametrize(
+    "target",
+    [
+        LR_SITE["target"],
+        LR_SITE["target"].replace("/", "\\"),
+        str(REPO / LR_SITE["target"]),  # planted: an absolute path
+        "./" + LR_SITE["target"],  # planted: a ./src/... form
+    ],
+)
 def test_red_11_a_dehardcode_transform_naming_the_readout_rate_is_refused(target):
     planted = dict(sb.DEHARDCODE_TRANSFORMS[0], id="planted", target=target, const="lr")
     assert sb.two_writers([planted]) == [("planted", "readout.learning_rate")]
-    with pytest.raises(ValueError, match="NO TWO WRITERS"):
+    # the absolute and ./src/... forms are also refused earlier, by the firewall's own file check
+    with pytest.raises(ValueError, match="NO TWO WRITERS|FIREWALL"):
         sb.DehardcodeSource(transforms=(planted,))
 
 

@@ -261,9 +261,18 @@ _SETTING_SITES = {
 }
 
 
+def _site_rel(target):
+    """A target path in the census's form: repo-relative, "/"-separated, normalised against the repo
+    root, so an absolute path or a "./src/..." form names the same site as "src/..." (reviewer D)."""
+    root = os.path.realpath(_repo_root())
+    t = str(target).replace("\\", "/")
+    full = os.path.realpath(t if os.path.isabs(t) else os.path.join(root, t))
+    return os.path.relpath(full, root).replace(os.sep, "/")
+
+
 def two_writers(specs):
     """[(spec id, writable value)] for each code-edit target (file, const) at a census site; [] if none."""
-    sites = ((s["id"], (str(s["target"]).replace("\\", "/"), s["const"])) for s in specs)
+    sites = ((s["id"], (_site_rel(s["target"]), s["const"])) for s in specs)
     return [(i, _SETTING_SITES[k]) for i, k in sites if k in _SETTING_SITES]
 
 
