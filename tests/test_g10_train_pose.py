@@ -342,3 +342,36 @@ def test_n43_train_rows_carry_taught_and_the_lake_counted_units(root, tmp_path, 
         assert row["units_admitted"] + row["units_unmatched"] == len(born)
         if row["admitted"] > 0:  # net in-process growth must already be in the lake at count time
             assert row["units_admitted"] + row["units_unmatched"] > 0
+
+
+def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, monkeypatch):
+    """Engine thread ask (d), 2026-12-21: two arms of one run seed close generation 0 on equal
+    founder populations (equal `gen0_population_digest`); a planted extra unit changes it."""
+    from snn_data_lake.substrate import home as H
+
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_209, CLAIM, tmp_path / "run.log")
+    digests, states = [], []
+    for arm in ("a", "b"):
+        with H.throwaway_home() as d:
+            with _engine(Path(d), ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+                b = _binder(e, ra, tmp_path / arm)
+                monkeypatch.setattr(b, "_sit_exam", lambda g, values: [])
+                real_finish = e.finish
+
+                def finish(real_finish=real_finish, e=e):
+                    if e.brain is not None:  # the context's own close finishes a closed brain
+                        states.append(e.brain._g9_actors[FOUNDER].population.state())
+                    real_finish()
+
+                monkeypatch.setattr(e, "finish", finish)
+                assert b.gen0_population_digest is None
+                b.begin(INITIAL, 0)
+                monkeypatch.setattr(e, "finish", real_finish)
+                digests.append(b.gen0_population_digest)
+    assert len(digests[0]) == 64 and digests[0] == digests[1]
+    assert gb.population_digest(states[0]) == digests[0]
+    planted = json.loads(json.dumps(states[0]))
+    top = max(u["unit_id"] for u in planted["units"])
+    planted["units"].append(dict(planted["units"][0], unit_id=top + 1))
+    assert gb.population_digest(planted) != digests[0]
