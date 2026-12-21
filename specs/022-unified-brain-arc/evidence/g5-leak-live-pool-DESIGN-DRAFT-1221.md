@@ -208,7 +208,8 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
 - **M2, join route and what joins test.** On main the only route is the record route: draw_join with the coin
   off, dry apply, apply_join on the brain's reservoir, replayed by _replay_record_joins (brain.py:368-395). PR
   122's join site counts instead if it is on main at that row's freeze. With the coin off, no existing unit
-  points at a joined unit (recurrent_pool.py:1409-1419), and R reads born lines only. So joins test N3, N4 and
+  points at a joined unit (recurrent_pool.py:1409-1419). An open R refuses a wider pool; only a solved learner
+  reads a wider pool, and only over the lines it was solved on (B's correction, r4.1). So joins test N3, N4 and
   vrls's extra lines, not grown dynamics. That row's dev look reports joined units' firing against born units'.
 
 **9.2 Kernel-build reds added (B LOWs 1, 2, 6).**
@@ -243,3 +244,11 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
 
 **Waiting:** one-line confirms of r4 from A and B. Then vrls r1 lands (flag off) with N8. Then the kernel build
 (N1-N7, 7.7 as amended by 8.2 and 9.2). Then the dev look, the block claim and the freeze.
+
+**9.5 r4.1 (lens B confirm folds, dated 2026-12-21).**
+- The 9.1 M2 sentence on R is corrected in place.
+- Dev seeds 261003-261010: a dated use note goes on board line 203. Wording: "2026-12-21: 261003-261010 reused
+  as exposed dev-only seeds for the live-pool leak row's dev look (design g5-leak-live-pool-DESIGN-DRAFT-1221.md
+  9.3); never judged, never cited as evidence."
+- The leak point was chosen on these seeds. So the slow-mean power uses the smaller of their dev slow mean and
+  the block's 0.949, and the dev look is never cited as evidence of the effect.
