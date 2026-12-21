@@ -649,7 +649,12 @@ def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
 
 
 def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recruit"):
-    import types
+    """The older build runs WHOLE (its own src tree, `git archive`, in a child process) over a lake
+    this build wrote: exec'ing only its learner_events against this build's home stopped working
+    once main's bounded boot dropped `load_episodes(strict=)` (main merge, 2026-12-21)."""
+    import glob
+    import io
+    import tarfile
 
     from snn_data_lake.substrate import home
 
@@ -661,8 +666,11 @@ def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recr
         check=True,
     ).stdout
     assert kind not in src
-    old = types.ModuleType("old_learner_events")
-    exec(compile(src, "old_learner_events.py", "exec"), old.__dict__)
+    tar = subprocess.run(["git", "archive", rev, "src"], capture_output=True, check=True).stdout
+    tarfile.open(fileobj=io.BytesIO(tar)).extractall(tmp_path / "old", filter="data")
+    here = os.path.dirname(home.__file__)
+    for so in glob.glob(os.path.join(here, "..", "_native*")):  # the compiled core is not tracked
+        shutil.copy(so, tmp_path / "old" / "src" / "snn_data_lake")
     row = {
         "kind": kind,
         "event_id": "1-1",
@@ -679,5 +687,16 @@ def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recr
     with home.throwaway_home():
         home.require_isolated_home()
         assert home.save_episode(row)
-        with pytest.raises(ValueError, match="critical eligible prefix refused"):
-            old.scan_learner_events(tuple(old.KIND_SPECS), strict=True)
+        code = (
+            "from snn_data_lake.substrate import learner_events as le\n"
+            "try:\n"
+            "    le.scan_learner_events(tuple(le.KIND_SPECS), strict=True)\n"
+            "except ValueError as exc:\n"
+            "    print('REFUSED', exc)\n"
+        )
+        env = dict(os.environ, PYTHONPATH=str(tmp_path / "old" / "src"), SNDL_LIVE_HOME_GUARD="1")
+        out = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=300
+        )
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert "REFUSED" in out.stdout and "critical eligible prefix refused" in out.stdout, out.stdout
