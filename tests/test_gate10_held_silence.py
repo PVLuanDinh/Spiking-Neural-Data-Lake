@@ -264,7 +264,6 @@ def test_the_bound_only_count_skips_an_admission_that_a_cold_loud_unit_refuses_a
         assert brain._g9_port_counts["admit_refused_bound_only_session_only"] == 0
 
 
-@pytest.mark.xfail(strict=True, reason="reviewer C R4 (2026-12-21): door names a bad w_feed shape")
 def test_the_door_refuses_a_feed_matrix_without_one_column_per_unit_by_name():
     """Reviewer C R4 (2026-12-21): a caller w_feed with too few columns for the admitted units is
     refused by name (FEED_SHAPE) before the live feed fence indexes it, and nothing is written."""

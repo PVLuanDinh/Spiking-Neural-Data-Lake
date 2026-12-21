@@ -7890,6 +7890,15 @@ class Brain:
                 # here too (bind is not the only way in): a NEW non-zero column on the live home is
                 # refused by name, fail-closed, before any write
                 fresh = [k for k, u in enumerate(full) if u.unit_id not in old_ids]
+                # reviewer C R4 (2026-12-21): the fence indexes w_feed, so its shape is checked
+                # first and refused by name (grown_feed._matrix checks it again later)
+                _need(
+                    isinstance(value["w_feed"], list)
+                    and all(
+                        isinstance(row, list) and len(row) == len(full) for row in value["w_feed"]
+                    ),
+                    f"FEED_SHAPE: w_feed needs one column per unit ({len(full)} units)",
+                )
                 _need(
                     not any(row[k] for row in value["w_feed"] for k in fresh)
                     or not self._g9_on_live_home(),
