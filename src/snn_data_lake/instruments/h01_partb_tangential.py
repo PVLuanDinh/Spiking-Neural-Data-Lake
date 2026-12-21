@@ -1179,36 +1179,61 @@ def f4_planted_scale(pop, truth, n_edges, long_cells):
     return c
 
 
+_F4_SHELL = {}
+_F4_SHELL_LOCK = threading.Lock()
+
+
+def f4_shell_pairs(pop):
+    """Positions only, once per population: (i, j, base) of every kept shell pair, base = the
+    [cell, rad, lat] flat index. Seed-independent, so every unit reuses it."""
+    key = fingerprint(pop)
+    with _F4_SHELL_LOCK:
+        if key not in _F4_SHELL:
+            parts = []
+            for i, j in _f4_pairs(len(pop.xyz)):
+                keep, rb, lb = f4_bins(pop.fr, i, j, pop.d_max)
+                i, j = i[keep], j[keep]
+                cell = pop.cls[i] * N_CLASS + pop.cls[j]
+                parts.append(
+                    (
+                        i.astype(np.int32),
+                        j.astype(np.int32),
+                        (cell * F4_NR + rb[keep]) * pop.nl + lb[keep],
+                    )
+                )
+            _F4_SHELL[key] = tuple(np.concatenate(x) for x in zip(*parts, strict=True))
+        return _F4_SHELL[key]
+
+
 def f4_build_hists(pop, seed, truth=None, c=None, long_cells=None, edges=None):
-    """n (shell pairs, positions) and k (planted edges, or H01's `edges`) by [group, group, cell, rad, lat]."""
+    """n (shell pairs, positions) and k (planted edges, or H01's `edges`) by [group, group, cell, rad, lat].
+    Keys are gathered and counted once per array (one bincount each), never per chunk."""
     parts, streams = _parts(pop, seed)
     folds, blocks, interior = parts
     shp = (N_CELL, F4_NR, pop.nl)
-    n_h = [np.zeros((g, g) + shp, dtype=np.int64) for g in (K, NB_REG, K)]
-    k_h = [np.zeros_like(a) for a in n_h]
+    size = N_CELL * F4_NR * pop.nl
 
-    def add(arrs, i, j):
-        keep, rb, lb = f4_bins(pop.fr, i, j, pop.d_max)
-        i, j, rb, lb = i[keep], j[keep], rb[keep], lb[keep]
-        cell = pop.cls[i] * N_CLASS + pop.cls[j]
-        base = (cell * F4_NR + rb) * pop.nl + lb
-        size = N_CELL * F4_NR * pop.nl
-        for arr, ga, gb, g, sel in (
-            (arrs[0], folds[i], folds[j], K, None),
-            (arrs[1], blocks[i], blocks[j], NB_REG, None),
-            (arrs[2], folds[i], folds[j], K, interior[i] & interior[j]),
+    def count(i, j, base):
+        out = []
+        for ga, gb, g, sel in (
+            (folds[i], folds[j], K, None),
+            (blocks[i], blocks[j], NB_REG, None),
+            (folds[i], folds[j], K, interior[i] & interior[j]),
         ):
-            key = (ga * g + gb) * size + base
+            key = (ga.astype(np.int64) * g + gb) * size + base
             if sel is not None:
                 key = key[sel]
-            arr += np.bincount(key, minlength=arr.size).reshape(arr.shape)
+            out.append(np.bincount(key, minlength=g * g * size).reshape((g, g) + shp))
+        return out
 
+    si, sj, sbase = f4_shell_pairs(pop)
+    n_h = count(si, sj, sbase)
+    hits = []
     if edges is not None:
-        add(k_h, edges[0].astype(np.int64), edges[1].astype(np.int64))
-    amp, rng = cell_amplitude(), streams[1]
-    for i, j in _f4_pairs(len(pop.xyz)):
-        add(n_h, i, j)
-        if truth is not None:
+        hits.append((edges[0].astype(np.int64), edges[1].astype(np.int64)))
+    if truth is not None:
+        amp, rng = cell_amplitude(), streams[1]
+        for i, j in _f4_pairs(len(pop.xyz)):
             cell = pop.cls[i] * N_CLASS + pop.cls[j]
             lat, rad = f4_truth_geometry(pop, truth, i, j)
             p = (
@@ -1218,7 +1243,16 @@ def f4_build_hists(pop, seed, truth=None, c=None, long_cells=None, edges=None):
                 * f4_truth_lat(truth, lat)
             )
             hit = rng.random(len(p)) < p
-            add(k_h, i[hit], j[hit])
+            hits.append((i[hit], j[hit]))
+    if hits:
+        i = np.concatenate([h[0] for h in hits])
+        j = np.concatenate([h[1] for h in hits])
+        keep, rb, lb = f4_bins(pop.fr, i, j, pop.d_max)
+        i, j = i[keep], j[keep]
+        cell = pop.cls[i] * N_CLASS + pop.cls[j]
+        k_h = count(i, j, (cell * F4_NR + rb[keep]) * pop.nl + lb[keep])
+    else:
+        k_h = [np.zeros_like(a) for a in n_h]
     return Hists(*(a for pair in zip(n_h, k_h, strict=True) for a in pair))
 
 
