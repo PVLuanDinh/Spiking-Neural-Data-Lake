@@ -38,3 +38,30 @@ def test_learning_step_and_live_path_are_one_composition(w0, lr):
     b_rows, b_theta = _run("live", w0, lr)
     assert a_rows == b_rows
     assert a_theta == b_theta
+
+
+def test_one_composition_with_the_bcm_gate_engaged():
+    """rule_composer's warm drive (seed 0, w0 0.3, lr 0.1, the neuron's own row fed back
+    unchanged each step): the gate leaves 1.0 at step ~1,202, so here a theta split reaches the
+    rows (measured 2026-12-21: a theta nudge planted at step 5 first moves the rows at step 1,203).
+    Both paths must stay bit-identical through the crossing and 60 steps past it."""
+    code, activity, t_post = HPS._drive_code(10)
+    na, nb = (
+        RSTDPNeuron(
+            10, lr=0.1, a_plus=1.0, a_minus=1.0, tau_plus=8.0, tau_minus=8.0, w0=0.3, seed=0
+        )
+        for _ in range(2)
+    )
+    ua, ub = HPS._rstdp_update_fn(na, code, t_post), HPS._rstdp_update_fn(nb, code, t_post)
+    a, b = PlasticityRuleStack(1, seed=0), PlasticityRuleStack(1, seed=0)
+    engaged, n = 0, 0
+    while engaged < 60:
+        n += 1
+        assert n <= 3000, "the BCM gate never engaged -- the warm drive is wrong"
+        assert a._meta.gate(0) == b._meta.gate(0)
+        if a._meta.gate(0) < 1.0:
+            engaged += 1
+        wa, _ = a.learning_step(0, list(na.w), activity, ua)
+        wb = b.stabilize(0, ub(b.pre_gain(0), list(nb.w)), activity)
+        assert wa == wb, f"rows split at step {n}"
+        assert a.meta_theta() == b.meta_theta(), f"theta split at step {n}"
