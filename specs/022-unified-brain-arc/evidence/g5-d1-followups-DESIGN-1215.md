@@ -423,3 +423,17 @@ pool (E.S1 reads spikes). A v read, or a longer T_in at the probe, is a candidat
 no forgetting (lambda = 1) and N features. (ii) Holding a cue past about 64 turns needs a slower state. Candidates:
 a longer membrane tau on some units, or ALIF at beta of about 1 or more and tau 32-512 read through its state.
 That is a pool change, so it needs a new scratch row. (iii) G5 rows B1/B2 stay HELD: no D1 arm changes.
+
+### 17. Pool change: slower membrane leak on a share of units (dated 2026-12-21; EXPLORATORY; before the run)
+
+Section 16 left the F=64 cue unrecovered (best about 0.80). The trace decays as 0.9^t. Change: a seeded share
+`frac` of units leaks by `lam_slow` per tick instead of the pool's 0.9. There is no other change: same weights,
+threshold, reset, and both carried modes. Script `pool-slowleak/slow.py.txt` (wraps `pd_pool` at run time; the
+kernel's decay becomes a per-unit array; asserts a single partition covering all units). Smoke on 261003 F=16:
+frac 0 reproduces section 16, and frac 1 / lam 0 falls to chance, so the override reaches the kernel. Grid: frac
+{0.25, 0.5} x lam_slow {0.97, 0.99} (0.97^65 ~ 0.14, 0.99^65 ~ 0.52); cells i.S1C0 / i.S1C1 F=16 / 64; 16
+fixtures 261003-261018; spike ridge and v ridge (standardized), as in section 16.
+**Prediction:** for at least one grid point, on i.S1C0 F=64, the neuter_carry v-read mean is >= 0.95, or the
+neuter_carry spike-read mean is >= 0.897 (section 16's 0.797 + 0.10). The same point keeps i.S1C0 F=16
+neuter_carry v-read >= 0.95. **Falsified** if no point meets the F=64 bar. S1C1 and carry are report-only. 4
+points were tried, so a hit is a lead.
