@@ -5022,7 +5022,8 @@ class Brain:
             ),
             # one-grower T6c piece B (2026-12-05): taught problems the grower does NOT hold whose
             # ledger has an unsettled batch (a crash, or a restart before the re-pose), each with
-            # its age in ledger rows (percept births inflate it) and the grower's sleep count
+            # its age in ledger rows (percept births inflate it) and in sleep marks since its birth
+            # (DESIGN-1221 D3: a lower bound, None before any mark), the grower's sleep count
             # beside it; and why taught growth is closed, if it is. Empty without a grower/ledger.
             "taught_growth": self._taught_growth_state(),
             # rank 2b: the prototype learners' persistence, TOP-LEVEL so it is visible on a host
@@ -7271,8 +7272,9 @@ class Brain:
           is built (owed). This comes first, so a published owner cannot retire even when unsolved.
           Every retire row names the published problem, the unit's out-weight norm, RETIRE_RECOVERY.
         Every refusal past the unit lookup writes a `retire_refused` row to `ledger` (the
-        grower's): published unit, stale published context, no registered held texts, a held read
-        with no item held, a lost item. First live retire is Luan's own yes.
+        grower's): a unit another unit in the carrier links to (the closed-mask rule, leaf first),
+        published unit, stale published context, no registered held texts, a held read with no item
+        held, a lost item. First live retire is Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
         one, which also needs the owed fixed-probe chat read; expires 2026-12-31. On lapse it is
@@ -7304,6 +7306,21 @@ class Brain:
             shared = self._g9_population is not None
             if shared:  # step 2d-ii: the owner is the problem whose segment holds the unit
                 _need(unit_id in actor.segment_ids(), "retire names a unit of its owner's segment")
+            # the closed-mask rule (GROWN-CASCADE-DESIGN-1205 section 7; one-grower-t6c-unbuilt-
+            # DESIGN-1221.md D5): a retire takes the unit OUT of the carrier, so no unit kept there
+            # may link to it (leaf first). Links read with a default of none: a carrier's units are
+            # GrownUnits (units_from_rows); a test stub's carry no `pre`
+            carrier = self._g9_population.units if shared else actor.units
+            readers = sorted(
+                u.unit_id
+                for u in carrier
+                if any(lk.source == unit_id for lk in getattr(u, "pre", ()))
+            )
+            if readers:
+                return refuse(
+                    "closed-mask rule: units link to it; retire them first (leaf first)",
+                    readers=readers,
+                )
             context = self.brain._ixn._g9_context
             published = None if context is None else context["problem_id"]
             if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:

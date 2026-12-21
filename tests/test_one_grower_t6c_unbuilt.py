@@ -23,8 +23,6 @@ from snn_data_lake.growth.grown_cascade import Link
 from snn_data_lake.growth.grown_code import GrownUnit
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
-BUILD = "T6c DESIGN-1221: red before the build"
-
 
 def _real_admission():
     return gl.make_admission(
@@ -70,7 +68,6 @@ FORGED = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 @pytest.mark.parametrize("field, value, why", FORGED)
 def test_a_callers_ungated_ticket_never_reaches_the_learner(tmp_path, field, value, why):
     g, learner = _grower(tmp_path), _Learner()
@@ -90,7 +87,6 @@ class _Spy(_Learner):
         super().admit(units, labels, ticket)
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_the_learner_spends_the_growers_ticket_and_the_callers_is_dropped_unspent(tmp_path):
     real, minted = _real_admission(), []
 
@@ -110,7 +106,6 @@ def test_the_learner_spends_the_growers_ticket_and_the_callers_is_dropped_unspen
 # ---- D2: guard 4's taught form, the source's evaluation count ----
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 @pytest.mark.parametrize("evals", [4.5, True, -1, None])
 def test_a_count_that_is_not_a_non_negative_int_is_refused_before_any_row(tmp_path, evals):
     inner, g = _source(), _grower(tmp_path)
@@ -151,7 +146,6 @@ def _with_engine(ledger):  # the Brain's grower: a percept engine over the same 
     return Grower(PerceptProblem(SimpleNamespace(unit_ledger=ledger)))
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_the_unsettled_row_carries_the_sleep_marks_since_its_birth(tmp_path):
     from snn_data_lake.engine.brain import Brain
 
@@ -173,7 +167,6 @@ def test_the_unsettled_row_carries_the_sleep_marks_since_its_birth(tmp_path):
     assert report["unposed_unsettled"] == [row] and report["sleeps"] == 3
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_a_lake_with_no_sleep_mark_gives_no_sleep_age(tmp_path):
     ledger = _settled_lake(tmp_path)
     _crash_birth(ledger)
@@ -206,7 +199,6 @@ class _RestoresAReader(_Learner):
         self.segment = (*units, _reader_of(0))
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_guard_2s_rollback_that_leaves_a_reader_writes_no_retire_row_and_voids(tmp_path):
     g = _grower(tmp_path)
     _pose(g, _RestoresAReader(TAMPERS["a missing unit"]))
@@ -226,7 +218,6 @@ class _DiscardLeavesAReader(_Restorable):
             self.segment = (*self.segment, _reader_of(0))
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_a_refused_trial_whose_discard_leaves_a_reader_voids_with_no_trial_or_retire_row(
     tmp_path,
 ):
@@ -242,7 +233,6 @@ def test_a_refused_trial_whose_discard_leaves_a_reader_voids_with_no_trial_or_re
     assert g.taught_closed().startswith("VOID home")
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_an_unfinished_trial_is_not_retired_while_the_learner_holds_a_reader_of_it(tmp_path):
     g, _, items = _crashed_mid_trial(tmp_path)
     learner = _Restorable(items, lambda: None)
@@ -274,7 +264,6 @@ def _linked_actor(brain):
     return ledger, actor
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row():
     with _private_brain() as (brain, _):
         ledger, actor = _linked_actor(brain)
@@ -296,7 +285,6 @@ def test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row():
 # ---- the two SILENCING_SITES rows (flipped in the build commit, with the reds above) ----
 
 
-@pytest.mark.xfail(strict=True, reason=BUILD)
 def test_the_taught_retire_rows_and_the_brains_retire_op_enforce_the_rule():
     assert cascade.SILENCING_SITES["growth/grower.py::taught trial unit_retire"] is True
     assert cascade.SILENCING_SITES["engine/brain.py::retire_posed_unit"] is True

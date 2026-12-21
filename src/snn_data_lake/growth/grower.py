@@ -1249,6 +1249,17 @@ def _birth_bytes(row):
     return json.dumps({f: row[f] for f in keys}, sort_keys=True).encode()
 
 
+def _retire_readers(segment, ids):
+    """The closed-mask rule at a taught retire (GROWN-CASCADE-DESIGN-1205 section 7;
+    one-grower-t6c-unbuilt-DESIGN-1221.md D4): the units of `segment` outside `ids` whose links name a
+    unit in `ids`. A retire takes a unit OUT, so a reader left behind (active or not) would hold a
+    dangling link: no retire row is written while this is not empty."""
+    ids = set(ids)
+    return sorted(
+        u.unit_id for u in segment if u.unit_id not in ids and any(lk.source in ids for lk in u.pre)
+    )
+
+
 def _door_discard(exc):
     """("concurrent" | "trial", why) when `exc` is the door's discard at the commit
     (`G9_TRIAL_DISCARDED (<outcome>): <why>`, brain.py `_g9_trial_commit`), else None."""
@@ -1396,7 +1407,10 @@ class Grower:
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
         batch is `column_batch.batch_size(unit_arm, k)`; `loop` carries GrowthLoop's other arguments. The
         first pose writes one `taught_pose` row; a later pose naming another arm or k is refused. Every
-        admission re-reads the grower's growth state first (`_require_open`)."""
+        admission re-reads the grower's growth state first (`_require_open`). The percept guards' taught
+        forms (one-grower-t6c-unbuilt-DESIGN-1221.md D1, D2): the grower gates every batch's labels itself
+        and mints the ticket the learner spends; a source's reported evaluations are a non-negative int."""
+        from snn_data_lake.gates.unit_label_gate import require_admissible
         from snn_data_lake.growth.growth_loop import GrowthLoop
 
         ledger = self.ledger
@@ -1557,6 +1571,19 @@ class Grower:
                 "in_a_row": 0,  # of those, since the run's last commit
             }
 
+        def counted(n):
+            # guard 4's taught form (D2): a reported count is never coerced into the spend row (a plain
+            # list evaluated nothing it can report)
+            out = source(n)
+            if isinstance(out, tuple) and len(out) > 1:
+                evals = out[1]
+                if isinstance(evals, bool) or not isinstance(evals, int) or evals < 0:
+                    raise TaughtRefused(
+                        f"guard 4, problem {problem_id!r}: the source reported {evals!r} "
+                        "evaluations; a count is a non-negative int"
+                    )
+            return out
+
         def admit(*args, **kwargs):
             self._require_open()
             closed = self.taught_closed(problem_id)
@@ -1565,6 +1592,16 @@ class Grower:
             if problem_id in self._held:
                 self._backstop(learner, problem_id, args[0])  # before the ticket and any birth row
             out = None if admission is None else admission(*args, **kwargs)
+            if out is not None:
+                # the label gate's percept path (D1): the caller's labels gated HERE, under the
+                # grower's own resolver; the learner spends this ticket, the caller's is dropped
+                labels = list(out[0])
+                ticket = require_admissible(
+                    labels,
+                    resolve_problem=lambda pid: pid == problem_id,
+                    known_unit=ledger.known_unit,
+                )
+                out = labels, ticket
             if problem_id in self._held:
                 learner.trial_open()  # the trial opens before the learner's admit
             return out
@@ -1573,7 +1610,7 @@ class Grower:
             learner,
             problem_id,
             ledger,
-            source,
+            counted,
             entry["batch"],
             admission=admit,
             after_admit=self._guard_taught,
@@ -1773,9 +1810,10 @@ class Grower:
         ledger, and be the segment before plus exactly this batch. On a mismatch, where the learner can
         restore a segment (`_install`) the batch comes OUT: the segment is put back, `unit_retire` rows
         are written for the batch so ledger and learner agree, one `taught_refusal` row names the reason
-        and the problem takes no further batch. Where it cannot (the Brain's adapter) NO retire row is
-        written (it would be false): the refusal row says `rolled_back: false` and taught growth closes
-        on the whole grower; the home is VOID. Both are read back from the ledger (`taught_closed`).
+        and the problem takes no further batch. Where it cannot (the Brain's adapter), or where a unit
+        left after the restore still links to the batch (the closed-mask rule, DESIGN-1221 D4), NO retire
+        row is written (it would be false): the refusal row says `rolled_back: false` and taught growth
+        closes on the whole grower; the home is VOID. Both are read back from the ledger (`taught_closed`).
         The ticket is spent and the batch's spend row STANDS (births are immortal: the budget was
         paid). Raises TaughtRefused (an AdmissionRefused and a LedgerError)."""
         pid = loop.problem_id
@@ -1794,9 +1832,17 @@ class Grower:
                 held["trial_reads"].append(self._retention_loss(pid))
             return
         restore = getattr(loop.learner, "_install", None)
-        if restore is not None:
+        rolled_back = restore is not None
+        if rolled_back:
             restore(before)
-        self._refuse_taught(pid, units, why, restore is not None, "taught guard 2")
+            # D4: the batch is out only if nothing left in the learner reads one of its units
+            readers = _retire_readers(tuple(loop.learner.segment), [u.unit_id for u in units])
+            if readers:
+                why, rolled_back = (
+                    f"{why}; closed-mask rule: units {readers} link to the batch",
+                    False,
+                )
+        self._refuse_taught(pid, units, why, rolled_back, "taught guard 2")
 
     def _backstop(self, learner, pid, units):
         """The grower's own admission assertion (section 32 point 5): EVERY unit of EVERY batch
@@ -1973,7 +2019,8 @@ class Grower:
         `unit_retire` rows, their spend row stands, the problem STAYS OPEN. Returns False.
 
         VOID (`rolled_back: false`, the whole grower closes): the committed learner changed during
-        the trial, or the commit pass failed partway. A trial that wrote outside what a trial may
+        the trial, the commit pass failed partway, or after the discard a committed unit links to a
+        trial unit (the closed-mask rule, DESIGN-1221 D4). A trial that wrote outside what a trial may
         write (the committed learner untouched) is dropped like a refused one and RAISES; it is not
         counted toward amendment (i)'s stop."""
         pid, held, learner = loop.problem_id, self._held[loop.problem_id], loop.learner
@@ -2044,6 +2091,15 @@ class Grower:
                 held.update(since=(), trial_reads=[], in_a_row=0)
                 return True
         learner.trial_discard()
+        readers = _retire_readers(tuple(learner.segment), [u.unit_id for u in units])
+        if readers:  # D4: the committed learner reads a trial unit; no trial or retire row is true
+            self._refuse_taught(
+                pid,
+                units,
+                f"closed-mask rule: after the discard units {readers} link to the trial's units",
+                False,
+                "taught trial retire",
+            )
         if fault is not None:
             why, lost_rows = f"trial fork: {fault[1]}", {}
         else:
@@ -2129,8 +2185,9 @@ class Grower:
         UNFINISHED trial (a crash between an admit and its commit): one trial row is written for them
         and they are retired, so the problem comes back at its last commit. (b) A refused trial whose
         retire rows were cut short gets them finished from the row's own unit ids. Either way the
-        units must already be OUT of the learner: a learner still holding them is refused (the caller
-        restores the last committed state first; no row is written)."""
+        units must already be OUT of the learner, and no unit it holds may link to one (the
+        closed-mask rule, DESIGN-1221 D4): a learner breaking either is refused (the caller restores the
+        last committed state first; no row is written)."""
         ledger = self.ledger
         retired, pending, refused, posed = set(), [], [], False
         for row in ledger.rows():
@@ -2159,6 +2216,12 @@ class Grower:
             raise TaughtRefused(
                 f"problem {problem_id!r}: the learner holds units of an unfinished or refused trial "
                 f"{sorted(inside & set(unfinished + owed))}; restore the last committed state first"
+            )
+        readers = _retire_readers(segment, unfinished + owed)
+        if readers:  # D4: no retire row while the learner holds a unit that reads one
+            raise TaughtRefused(
+                f"problem {problem_id!r}: closed-mask rule: the learner's units {readers} link to "
+                "units of an unfinished or refused trial; restore the last committed state first"
             )
         if unfinished:
             ledger.record_event(
@@ -2273,11 +2336,22 @@ class Grower:
     def unposed_unsettled(self):
         """Taught problems the grower does NOT hold whose ledger has an unsettled batch (births journaled,
         spend row missing: a crash, or a restart before the re-pose), each with its age in ledger rows
-        since its last birth row. For the state report."""
+        since its last birth row. For the state report.
+
+        On a grower with a percept engine (the Brain's) each row also carries `sleep_marks_since_birth`
+        (one-grower-t6c-unbuilt-DESIGN-1221.md D3): the `percept_sleep` rows after that birth row, one
+        per sleep begun with a ledger bound. A LOWER BOUND on the sleeps since the birth: a sleep begun
+        while growth is refused writes no mark, and a lake older than the marks (1211 section 9.1) has
+        none for its older sleeps. None when the lake holds no mark at all: no sleep is known, never 0.
+        Percept births raise the row age, never this one. No wall time: no row carries a clock."""
         ledger = self.ledger
         if ledger is None:
             return []
-        rows, out = ledger.rows(), []
+        rows, out, marks = ledger.rows(), [], None
+        if self.percept is not None:
+            from snn_data_lake.growth.neurogenesis_engine import SLEEP_MARK_KIND
+
+            marks = [i for i, r in enumerate(rows) if r.get("kind") == SLEEP_MARK_KIND]
         for pid in ledger.problem_ids():
             if pid in self.problems or pid == PERCEPT_PROBLEM:
                 continue
@@ -2288,9 +2362,16 @@ class Grower:
                     for i, r in enumerate(rows)
                     if r.get("kind") == "unit" and r.get("problem_id") == pid
                 )
-                out.append(
-                    {"problem_id": pid, "unsettled": owed, "rows_since_birth": len(rows) - 1 - last}
-                )
+                row = {
+                    "problem_id": pid,
+                    "unsettled": owed,
+                    "rows_since_birth": len(rows) - 1 - last,
+                }
+                if marks is not None:
+                    row["sleep_marks_since_birth"] = (
+                        sum(1 for i in marks if i > last) if marks else None
+                    )
+                out.append(row)
         return out
 
     def run(self, problem_id):

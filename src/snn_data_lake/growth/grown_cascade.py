@@ -175,9 +175,14 @@ SILENCING_SITES = {
     "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
     # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
     "growth/grower.py::percept unit_retire": True,
-    # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the
-    # `kept` set or read by a unit outside its trial; the T6c owner flips this with that red
-    "growth/grower.py::taught trial unit_retire": False,
+    # T6c taught retire rows (PR 23; flipped by one-grower-t6c-unbuilt-DESIGN-1221.md D4): guard 2's rollback, a
+    # refused trial and an unfinished trial write no retire row while a unit left in the learner links to a retired
+    # one (grower._retire_readers; `kept` subsumed: D4). Reds: tests/test_one_grower_t6c_unbuilt.py, the three
+    # closed-mask tests of D4
+    "growth/grower.py::taught trial unit_retire": True,
+    # the Brain's retire op (DESIGN-1221 D5): a unit another unit in the carrier links to is refused with its
+    # retire_refused row, leaf first. Red: test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row
+    "engine/brain.py::retire_posed_unit": True,
 }
 
 
