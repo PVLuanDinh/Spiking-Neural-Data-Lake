@@ -155,7 +155,17 @@ Disclosed gap: no SD was measured and no power simulation was run before the cla
   the same rows as c1d -> ii.twin, so only 2 of the 3 deciding cells are independent.
 - Target power: none set. Outcome rule (sec 4): "v1 reach not rare by the pre-registered bar" when that effect holds in
   at least 2 of the 3 NEVER-SEEN cells, otherwise "rare"; an INSTRUMENT FAULT cell counts as failing, and more than one
-  faulted cell makes the read INCONCLUSIVE (0 cells faulted). With 8 seeds a cell whose true per-seed reach rate is p
-  meets the bar with probability P(Binomial(8, p) >= 4); this was not computed before the read.
+  faulted cell makes the read INCONCLUSIVE (0 cells faulted). The denominator is always 8; ZERO_BIRTHS and phi = 0 seeds
+  count as no reach. With 8 seeds a cell whose true per-seed reach rate is p meets the bar with probability
+  P(Binomial(8, p) >= 4); this was not computed before the read. The rule was met as written, but in substance on one
+  clean never-seen cell (ii.xor -> c1d 8/8), since c1d -> ii.xor repeats c1d -> ii.twin's rows (the signed disclosure
+  in f5-v1-reach-read-1215/RESULT.md).
+
+Dated line 2026-12-21 (reviewer A, after the read; describes the rule, not the data). One cell reaches 4 of 8 with
+probability .114 / .406 / .637 / .826 at per-seed reach .25 / .40 / .50 / .60. The 2-of-3 bar passes half the time at
+.44, and 5% of the time at .27 (independent cells) or .19 (cells that move together). So "not rare" means roughly "per-seed
+reach probably not below about .2 to .27". Standing limit (A): a P1 section written after the read is acceptable only when
+its numbers were fixed before the data and are checkable in git, never under a benefit claim, and it keeps the "written
+after the read" label.
 - Looks: one. Spending: none (one look, no interim). Futility: none (one look). Cap: 8 seeds, 48 runs; a crash re-runs
   the same seed and cell, never a new seed (sec 2).
