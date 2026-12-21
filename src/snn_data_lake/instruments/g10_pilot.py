@@ -68,8 +68,9 @@ SPECS = {
         "K": 3,
         "shift": 6,
         "w_decisions": tuple(range(7, 13)),
-        "block": None,  # N31 E2': claimed through the coordinator, not yet
-        "reserve": None,
+        # N31 E2' / E5.7' (dated 2026-12-21): PC board SEEDS.md line 192, claimed through the coordinator.
+        "block": tuple(range(51200, 51216)),
+        "reserve": tuple(range(51216, 51224)),
         "range": PILOT_RANGE,
         "start": PILOT_START,
         "chooser": dict(N34),
