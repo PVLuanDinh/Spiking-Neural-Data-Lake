@@ -1,0 +1,54 @@
+"""Dev sweep (fixtures only): research change (4), adaptive thresholds (ALIF) on a seeded share of units, read by exact ridge."""
+import json, sys
+import numpy as np
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.instruments import g5_readout_cells as rc
+from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.substrate import home
+
+pid, seed, beta = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+FRAC, TAU_LO, TAU_HI = 0.3, 4.0, 256.0
+real = rc.pd_pool
+
+def pool(s, mode):
+    p = real(s, mode)
+    rng = np.random.default_rng(2000 + s)
+    adapt = rng.random(p.n) < FRAC
+    rho = np.where(adapt, np.exp(-1.0 / np.exp(rng.uniform(np.log(TAU_LO), np.log(TAU_HI), p.n))), 0.0)
+    a = np.zeros(p.n)
+    step0 = p.step
+
+    def step(u):  # threshold = THR + a; a decays per tick (one tick per turn at T_in 1) and jumps by beta on a spike
+        nonlocal a
+        p._kt.state.arrays["thr"][:] = (p.THR + a).astype(np.float32)
+        s_ = step0(u)
+        a = rho * a + beta * adapt * s_
+        return s_
+
+    p.step = step
+    reset0 = p.reset_carriers
+
+    def reset_carriers():  # r2: adaptation is within-episode state, reset with the membrane
+        nonlocal a
+        a = np.zeros(p.n)
+        reset0()
+
+    p.reset_carriers = reset_carriers
+    return p
+
+rc.pd_pool = pool
+problem = tp.PROBLEMS[pid]
+teach = pc._teach_stream(problem, seed, pc.PD_EPOCHS)
+held = list(problem.episodes(seed, "future"))
+labels = sorted({ep[-1].label for ep in teach})
+out = {"cell": pid, "seed": seed, "beta": beta}
+with home.throwaway_home():
+    for mode in ("carry", "neuter_carry"):
+        tpath, hpath = pc._path(seed, mode, problem, teach, held)
+        X = np.array([t[-1].x for t in tpath], float); y = np.array([labels.index(t[-1].label) for t in tpath])
+        Xh = np.array([t[-1].x for t in hpath], float); yh = np.array([labels.index(t[-1].label) for t in hpath])
+        mu = X.mean(0); A = np.c_[X - mu, np.ones(len(X))]
+        W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(len(labels))[y])
+        out[mode] = float((np.argmax(np.c_[Xh - mu, np.ones(len(Xh))] @ W, 1) == yh).mean())
+        out[mode + "_active"] = float(X.mean())
+print(json.dumps(out))

@@ -310,15 +310,31 @@ change from beta 0 in the same mode (SE of the paired mean):
 | S1C1 F=16 | 0.588 / 0.652 | 0.545 / 0.592 | 0.547 / 0.617 | 0.551 / 0.613 |
 | S1C1 F=64 | 0.617 / 0.641 | 0.553 / 0.576 | 0.551 / 0.604 | 0.564 / 0.570 |
 
-**PREDICTION FALSIFIED.** The bar was +0.05 over the larger beta-0 mode on S1C0 F=16 (0.807). The best
-beta > 0 arm reaches 0.789 (-0.018). All 24 paired changes are negative: adaptation as built lowers accuracy
-at every beta, cell and mode. This is a stronger null than section 10: 16 fixtures, a consistent sign, and
-paired SE 0.02-0.05.
+**PREDICTION FALSIFIED for the arm as built.** The bar was +0.05 over the larger beta-0 mode on S1C0 F=16
+(0.807); the best beta > 0 arm reaches 0.789 (-0.018). All 24 *mean* paired changes are negative (the three betas
+share one beta-0 baseline per cell and mode, so they are not independent; per fixture, 1-8 of 16 are positive
+in each arm; several are within about 1 SE of zero). **Scope (code-as-built read, HIGH):** `_Drive.walk` resets
+the membrane after every episode, but the script never reset `a`, so the adaptation carried across episodes
+and from teach into held. With tau up to 256 turns it filled with past episodes' activity (label noise) and
+built to a steady state of about beta x rate x tau (silencing slow units). This null is about **ALIF with `a`
+carried across episodes**, not ALIF as LSNN uses it; section 13 re-runs the corrected arm.
 
-**Control added after the data (report-only):** reset and neuter_reset (`pool-alif/reset-control.py.txt`,
-`reset-control-rows.jsonl`) score exactly 0.500 on all four cells. The probe alone carries no label, so
-everything above chance comes from carried state. On these cells the best carried state is neuter_carry
-(no recurrence, no adaptation: leak plus reset only), at 0.81-0.82 even at F=64. Every change tried that
-adds spike-driven state (recurrence at any gain, sparse input, threshold adaptation) has lowered it. The
-pattern points at the spike reset itself as what erases the cue. A pool change that keeps sub-threshold
-charge, rather than one that adds dynamics, is the next thing to test. That is a lead, not a claim.
+**Control added after the data (report-only):** reset and neuter_reset (`pool-alif/reset-control.py.txt`, beta 0
+= today's pool; `reset-control-rows.jsonl`) score exactly 0.500 on all four cells. With form reset, each turn
+starts from zero, so features are a fixed function of the probe text, and 0.500 on every seed means the label is
+balanced given the probe: everything above chance comes from within-episode carried state. On these cells the
+best carried state is neuter_carry (no recurrence, no adaptation), at 0.81-0.82 even at F=64. A hypothesis, not
+tested here and to be reconciled with section 5 r1 (which found the threshold-reset phase helps neuter_carry hold
+the cue): the cue survives in sub-threshold charge of units that stay below threshold (0.9^17 ~ 0.17 is kept), and
+a spike's reset to 0 discards it.
+Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (numbers recomputed; order verified; wording of
+the 24-count, the "stronger null" and the reset lead folded), code-as-built CONFIRM WITH CHANGES (threshold write
+reaches the kernel; update correct; `a` not reset per episode = HIGH, folded as the scope line + section 13).
+
+### 13. Pool change (4) r2: ALIF with `a` reset at each episode end (dated 2026-12-21; EXPLORATORY; before the run)
+
+Same script and grid as section 11, plus one change (`pool-alif/alif_r2.py.txt`): `a` is zeroed whenever the pool's
+carriers are reset (the episode end in `_Drive.walk`), so adaptation is within-episode state like the membrane.
+Same 16 fixtures (they are dev fixtures; their section 11/12 rows are known, disclosed). **Same prediction and
+falsifier as section 11**, against the same beta-0 rows (beta 0 is unchanged by the fix): some beta > 0 arm on
+i.S1C0 F=16 reaches 0.807 + 0.05 = 0.857 in either mode, and +0.03 on F=64 in that arm; falsified if none does.
