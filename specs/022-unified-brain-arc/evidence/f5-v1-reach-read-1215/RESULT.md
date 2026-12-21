@@ -8,6 +8,8 @@ REACH-V1: on fixed planted births, columns swapped at read time, no labels. Feat
 Not carry benefit or harm, not retention (P is not re-read), not end-to-end (nothing is re-grown with zero columns).
 
 **Outcome: "v1 reach not rare by the pre-registered bar"** (2 of 3 never-seen cells at >= 4 of 8). No gain is designed.
+Label, dated 2026-12-21 (reviewer D's condition on PR 102): this outcome is UNSIZED (fixed n = 8, no power computed
+before the read; the record's sec 9 restates the sizing after the read). Cite it with that label wherever it is cited.
 
 | cell | decides | REACH (of 8) | drives moved | answers moved | per-seed max differing lines: median / max over 8 seeds | eps per epoch |
 |---|---|---|---|---|---|---|
