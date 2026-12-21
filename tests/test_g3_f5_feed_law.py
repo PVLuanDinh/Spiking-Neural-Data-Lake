@@ -601,3 +601,29 @@ def test_d2_a_direct_bind_with_a_self_consistent_law_at_another_batch_is_refused
                 feed_law=kw["feed_law"],
             )
         assert "ii.xor" not in brain._g9_actors
+
+
+class _Rows:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def events(self):
+        return list(self._rows)
+
+
+@pytest.mark.xfail(strict=True, reason="reviewer D r2 (2026-12-21): pose rows that disagree")
+def test_d2_pose_rows_that_disagree_on_the_batch_are_refused_by_name():
+    """Reviewer D (2026-12-21): the lifetime batch is the problem's pose row; one or more rows that
+    agree fix it, rows that disagree are refused by name (never first or last wins), and no row
+    leaves the binder's named batch."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.growth.growth_loop import _pose_batch
+
+    def row(pid, batch):
+        return {"kind": POSE_KIND, "problem_id": pid, "batch": batch}
+
+    assert _pose_batch(_Rows([]), "ii.xor", 3) == 3
+    assert _pose_batch(_Rows([row("ii.xor", 1), row("c1d", 5)]), "ii.xor", 3) == 1
+    assert _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 1)]), "ii.xor", None) == 1
+    with pytest.raises(PosedRefused, match="FEED_LAW_BATCH_ROWS"):
+        _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 2)]), "ii.xor", 1)
