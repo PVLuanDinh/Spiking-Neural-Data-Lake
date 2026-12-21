@@ -390,6 +390,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "grid-engine-route-DESIGN-1215.md",
         # the held readers' rebind (line 15): "no frozen prereg" (line 205), the A0/A1 prereg's pins (lines 451, 560)
         _EV + "grid-held-rebind-DESIGN-1221.md",
+        # the held readers' vote (line 3): "the A0/A1 prereg's section 17 pin is the exam" thread's (line 384)
+        _EV + "grid-vote-DESIGN-1221.md",
         # grid in/out (line 12): "NOT in scope: ... any frozen pre-registration" (lines 7-9), the scorer's --prereg (156)
         _EV + "grid-io-DESIGN-1215.md",
         # the reader's reading (line 13): its N-2 statement cites the A0/A1 prereg's sections 18 and 12 (lines 124, 145)

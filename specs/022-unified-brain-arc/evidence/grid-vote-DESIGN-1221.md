@@ -1,5 +1,7 @@
 # A vote of the held readers and the task's own reader: Hedge weights from this task's demos, report only -- DESIGN r0, 2026-12-21
 
+Not a pre-registration: this file is a design; it registers no run, seed or counted read. The A-level reads are pre-registered by the exam thread's prereg on PR 106.
+
 Owner request (Luan, 2026-12-21 06:19Z, relayed in the build brief BRIEF-1221): build the owed items and the /webgrab
 research suggestions, all versions. Standing words this serves (Dec 6): "The brain should be able to combine the
 knowledge from previously solved problems to solve a new one entirely"; "the brain should be able to pick the neuron
