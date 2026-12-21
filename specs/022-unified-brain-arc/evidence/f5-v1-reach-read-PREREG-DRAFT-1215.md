@@ -146,6 +146,14 @@ sample_size_gate read it as owing one (R-NO-SECTION). This section records the s
 secs 2-4; it adds no number that was chosen after the read, and it changes neither the outcome nor the decision rule.
 Disclosed gap: no SD was measured and no power simulation was run before the claim. Cite the outcome as UNSIZED.
 
+What this section cannot do (reviewer B, 2026-12-21): P1 item 3 allows a fixed count "only for a one-shot run, its power
+stated before data". No power was stated before data, so this read is NOT P1-compliant. sample_size_gate passes this file
+only because the fields are now written; nobody may cite the green gate as compliance. Per cell: "not rare" is an
+observed count and stands as signed. A deciding cell below the bar at an unpowered count is INCONCLUSIVE, not a null:
+ii.twin -> ii.xor (3 of 8, exact 95% interval 0.085 to 0.755) reads "not shown", never "no reach". Sizing corrections
+from the signed RESULT, no rescoring: two independent never-seen cells, not three, so the outcome rests on ii.xor -> c1d
+at 8/8; the cells had different chances to move (32 episodes per epoch where c1d is R, 4 elsewhere).
+
 - One-shot (reason reconstructed on 2026-12-21 from sec 4; not stated before data): one fixed block of 8 brain seeds read
   once, because the outcome only chooses whether a gain design is drafted and no benefit claim rests on it.
 - Measured SD: none. The per-cell outcome is a count of seeds with REACH (a binary per seed), and no pilot measured its
@@ -161,10 +169,12 @@ Disclosed gap: no SD was measured and no power simulation was run before the cla
   clean never-seen cell (ii.xor -> c1d 8/8), since c1d -> ii.xor repeats c1d -> ii.twin's rows (the signed disclosure
   in f5-v1-reach-read-1215/RESULT.md).
 
-Dated line 2026-12-21 (reviewer A, after the read; describes the rule, not the data). One cell reaches 4 of 8 with
+Dated line 2026-12-21 (reviewers A and B, POST HOC: computed after the read; describes the rule, not the data). One cell reaches 4 of 8 with
 probability .114 / .406 / .637 / .826 at per-seed reach .25 / .40 / .50 / .60. The 2-of-3 bar passes half the time at
 .44, and 5% of the time at .27 (independent cells) or .19 (cells that move together). So "not rare" means roughly "per-seed
-reach probably not below about .2 to .27". Standing limit (A): a P1 section written after the read is acceptable only when
+reach probably not below about .2 to .27". The same curve at other rates (B): P(at least 4 of 8) = .056 / .19 / .41 /
+.64 at per-seed rate .2 / .3 / .4 / .5; at .2 a false "not rare" is between .009 and .056 depending on how the shared
+seeds tie the cells; the clean pair's 8/8 gives a one-sided 95% lower bound of .69 on its per-seed rate. Standing limit (A): a P1 section written after the read is acceptable only when
 its numbers were fixed before the data and are checkable in git, never under a benefit claim, and it keeps the "written
 after the read" label.
 - Looks: one. Spending: none (one look, no interim). Futility: none (one look). Cap: 8 seeds, 48 runs; a crash re-runs
