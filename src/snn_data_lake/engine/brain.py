@@ -7333,6 +7333,19 @@ class Brain:
                         return refuse("no registered held texts for a solved problem", judged=pid)
                     live, copy_ = self._g9_actors[pid], staged[0][pid]
                     _need(copy_.reader.solved == live.reader.solved, "a retire never unfreezes")
+                    if "composite" in live.factory:
+                        # a composite is read WITH its parts (T131 2026-12-21, lens D on
+                        # dfde480d0): the shared admit's form, its probe on the live registry and on
+                        # the staged one; any answer changed counts as lost
+                        before = self._g9_composite_probe(pid, {})
+                        after = self._g9_composite_probe(pid, staged[0])
+                        items += len(before)
+                        gone = [
+                            i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a
+                        ]
+                        if gone:
+                            lost[pid] = gone
+                        continue
                     (epoch,) = PROBLEMS[pid].teach_epochs(live.factory["seed"], 1)
                     before = self._g9_held(live, epoch)
                     after = self._g9_held(copy_, epoch)
@@ -7361,15 +7374,25 @@ class Brain:
                         for ep in epoch
                     )
 
-                before = held(actor)
-                staged = actor.retired(value, self._g9_birth_records())
-                _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
-                after = held(staged)
-                if not any(before):
-                    return refuse("held read holds no item", items=len(before))
-                lost = [
-                    i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
-                ]
+                if "composite" in actor.factory:
+                    # a solved composite owner is read WITH its parts (T131 2026-12-21, lens D on
+                    # dfde480d0; read_held refuses a composite read without them): its probe with
+                    # the live parts, live owner vs the staged owner; any answer changed is lost
+                    before = self._g9_composite_probe(problem_id, {})
+                    staged = actor.retired(value, self._g9_birth_records())
+                    _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
+                    after = self._g9_composite_probe(problem_id, {problem_id: staged})
+                    lost = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
+                else:
+                    before = held(actor)
+                    staged = actor.retired(value, self._g9_birth_records())
+                    _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
+                    after = held(staged)
+                    if not any(before):
+                        return refuse("held read holds no item", items=len(before))
+                    lost = [
+                        i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
+                    ]
                 if lost:
                     return refuse("held items lost", items=len(before), lost=lost)
                 value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
@@ -7763,6 +7786,11 @@ class Brain:
             )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        if op == "bind":
+            # G2 2.19 compose guards at the door (lens D N2 on 944165948, T131 2026-12-21): before
+            # the teach-key and ledger checks and before a port join stages the population.
+            # PosedActor.__init__ keeps its own call (replay, restore, copies).
+            posed_problem.compose_bind_check(value["factory"])
         if op == "bind" and "composite" in value["factory"]:
             # cold teach r1: a composite and its bound parts are taught under one key definition
             key = value["factory"].get("teach_key")
