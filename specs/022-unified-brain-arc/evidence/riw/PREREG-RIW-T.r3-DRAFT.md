@@ -1,4 +1,4 @@
-# PREREG RIW-T r3.3 (DRAFT, not frozen) -- does the pool's recurrence carry the recent past? -- 2026-12-14
+# PREREG RIW-T r3.4 (DRAFT, not frozen) -- does the pool's recurrence carry the recent past? -- 2026-12-14
 
 Supersedes r2 (round-2 folds: section 9) and r1 (PREREG-RIW-T.r1-DRAFT.md). Reviewers A and B both returned "not freeze-ready" on r1. The main reason:
 the r1 delayed snapshot used silence, and with a spike readout both arms fall silent within a few frames (POOL-FF:
@@ -86,7 +86,7 @@ recurrence than with the leak alone? This is a memory-capacity test with the inp
     margin is thin and disclosed). Both pilot means must exceed 0.02, or the bias red lacks power and the row stops.
 - PERMUTATION check (reported, not a red): A_MC on UNCLIPPED R2 with targets permuted across training snapshots
   (sub-seed s_perm, same permutation for both arms).
-- DETERMINISM red: unchanged from r2 (byte-equal rerun on 52200; the online-probe mutant must fail it).
+- DETERMINISM red: rerun of seed 52200, cell 64_2048 (riw_t.py rerun) must give an equal result digest; the named mutant (--snap-mutant: snapshot sub-seed from os.urandom) must give a different digest, or the red has no power.
 - Reported, not reds: firing rate per arm, non-constant column count per arm, R2_k curves per arm and lag, and lambda
   edges per seed, arm and lag. A decided contrast on an edge-pinned arm reads INCONCLUSIVE.
 
@@ -202,3 +202,13 @@ never landed; a PASS at the other cell still lands.
 | A2, A3, B2 (plant breaks at tiny doses) | Plant restricted to columns non-constant on training rows and every CV fold (section 3); dose grid extended down (section 2); dev re-run on both cells before freeze (harness sha 5c7dec03c283). |
 | A4, B3 (likely near-null) | DELTA_MC unchanged. Disclosed: dev A_MC 0.063 (64) and 0.015 (700) against 0.10, so a PASS is unlikely; the pilot is about 17 h of machine time. |
 | B4 (PC projection unnamed) | Named in section 3. |
+
+## 13. Section-2 outcomes on dev seed 9599 (DEV-RIW-T-r1.md round 3; pinned at freeze)
+- ACTIVITY, LAMBDA, R2_0, RATE (0.999 / 1.004, no reference swap): pass.
+- PLANT DOSES: 64_2048 a_lo = 0.01, a_hi = 0.03 (a_lo gain 0.0503, at the window's lower edge); 700_2048 a_lo = 0.05,
+  a_hi = 0.15 (a_lo gain 0.059).
+- ANCHOR: dev MC(POOL) / MC(POOL-FF) = 0.331 / 0.269 (64) and 0.133 / 0.118 (700); DELTA_MC 0.10 = 37% / 85% of dev
+  MC(POOL-FF). Dev A_MC 0.063 / 0.015: a PASS is unlikely in either cell (disclosed; DELTA_MC unchanged).
+- Graded mutant w = 0.3 (dev 0.140 / 0.047).
+- COST: one seed = 23 min (64) + 95 min (700) at 6 BLAS threads; pilot 10 seeds about 6-8 h with 3 seeds in parallel.
+- Harness pinned: riw_t.py sha256 prefix 5c7dec03c283.

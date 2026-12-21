@@ -48,3 +48,14 @@ Plant dose gains, extended grid a = 0.001, 0.002, 0.005, 0.01, ...:
 - 700_2048: ~0, ~0, 0.0007, 0.003, 0.013, 0.059, 0.190 ... monotone; a_lo = 0.05 (0.059), a_hi = 0.15.
 Open for the reviewer confirm: how the 64 cell's plant red is defined (section 2's stop clause read literally stops
 the 64 cell's row; the artifact may also touch the plant's meaning at the doses used).
+
+# Round 3 (harness sha 5c7dec03c283: plant only into fold-wise non-constant columns, graded mutant w = 0.3;
+# finished 2026-12-15 15:30Z; raw JSON C:\Users\vinhl\riw-t\dev\)
+Decided numbers unchanged from rounds 1-2 (A_MC 0.0625 / 0.0154; the decided path does not use the plant).
+Plant dose gains a = 0.001 ... 0.3:
+- 64_2048: -0.002, 0.000, 0.012, 0.050, 0.332, 0.697, 0.931, 1.006, 1.026 -- monotone now; the artifact is gone.
+  a_lo = 0.01 (gain 0.0503, inside [0.05, 0.15] at the lower edge -- disclosed), a_hi = 0.03.
+- 700_2048: unchanged (no constant columns): a_lo = 0.05 (0.059), a_hi = 0.15.
+Graded mutant 0.7 phi_t + 0.3 phi_{t+1}: future-lag 0.140 / 0.047 (> 0.02). t+1 mutant 0.860 / 0.332.
+FUTURE-LAG POOL 0.003 / 0.000; PLANT-FUTURE lag 3: -0.001 / 0.009, lag 12: 0.000 / -0.000; PLANT-X -0.003 / -0.005;
+permutation A -0.0001 / -0.0002. Every section-2 check passes. Cost per seed: 23 min (64) and 95 min (700).
