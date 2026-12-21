@@ -687,3 +687,30 @@ be2bd93a; output unchanged: the four canary files re-ran byte-identical); read.p
 slow-mean fail -> NOT MET and no NULL-RECORD; no-harm fail not hidden; NOT MET before UNINFORMATIVE; fewer than 6
 non-tied with a gain fail -> NOT MET; slow-count mismatch -> VOID); run.sh.txt unchanged
 (134327694919eb100f1dbe4d96b7c3f192b26b2356b12e90ec5cd495e425e492); canary unchanged.
+
+#### 21.4 r4: lens B run-script folds (dated 2026-12-21; nothing run on the block). Where 21.4 differs from earlier lines, 21.4 wins.
+
+**run.sh.txt.**
+- **Clean tree first.** The runner counts `git status --porcelain` lines as its first command, before anything
+  is written. If the count is not 0 it exits 2 and runs no job.
+- **No silent resume.** It refuses an OUT that already exists, and an OUT inside the worktree (exit 2). Every
+  block job and the redump write their exit code beside the row (`.rc`). Finished rows are never skipped. A
+  re-run uses a new OUT under a dated line.
+- ENV.txt also records `SRC_TREE` (`git rev-parse HEAD:src`) and the runner's own blob.
+
+**read.py.txt.**
+- VOID on any nonzero exit code, on a missing code (fewer than 64 block codes or no redump code), and on a
+  missing ENV.txt. It does not crash.
+- SRC_TREE pinned: a6fae72da596ff9acf753c6ff19d6676f2286499 (unchanged since 01dcbd4f). run.sh.txt blob pinned:
+  7508ff63.
+- Selftest reds added:
+  - few non-tied (base 11 x 1.0 + 5 x 0.62, slow 11 x 1.0 + 5 x 0.90): the gain bar is the only failure;
+  - sign rule only (10 up, 6 down, mean gain +0.145, slow 0.989): the sign rule is the only failure;
+  - exit-code VOID, missing-code VOID, and missing-ENV VOID.
+
+**What read.py cannot check.** It cannot check its own bytes or HEAD. The run note names the run commit and the
+blobs of read.py.txt and run.sh.txt, taken from ENV.txt.
+
+**Pins r4 (sha256).** run.sh.txt 574146dd54e800f830caeca81a59ddf30826d09d1d0d4b7c33ba74fe454ad65d (blob 7508ff63);
+read.py.txt 9f09b81ee940eae466589e48cff70da2d487c103fab56ea4649c5527e2dcaabb (blob 7df1edd6). lh.py.txt, vrls,
+the canary and SRC_TREE are unchanged from r3.

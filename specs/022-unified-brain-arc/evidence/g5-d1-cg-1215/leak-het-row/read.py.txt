@@ -17,6 +17,8 @@ SLOW_COUNT = dict(zip(BLOCK, (70, 68, 67, 65, 56, 68, 67, 59, 56, 62, 57, 70, 69
 T95_15 = 1.7530503556925552  # t quantile 0.95, df 15
 VRLS_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
 PINS = {  # path -> git blob sha (section 21.2 freeze line); read.py's own bytes are pinned by sha256 there
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/run.sh.txt":
+        "7508ff63d8944928553d1c2fb44f8d23024ad3fb",
     "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/lh.py.txt":
         "be2bd93a7e9c7e6a12aa8b0bc2ceded4457c7915",
     "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/vrls_gate.py.txt":
@@ -36,6 +38,7 @@ PINS = {  # path -> git blob sha (section 21.2 freeze line); read.py's own bytes
     "src/snn_data_lake/engine/brain.py":
         "38e1f8f63cd184c7c6b6e868020e6d9cfd48aaa3",
 }
+SRC_TREE = "a6fae72da596ff9acf753c6ff19d6676f2286499"  # git rev-parse HEAD:src
 ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
 CANARY_DIR = pathlib.Path(__file__).with_name("canary")
 
@@ -52,11 +55,21 @@ def sign_p(pos, n):
 def env_reasons(out):
     why = []
     env = {}
+    if not (out / "ENV.txt").is_file():
+        return ["ENV.txt missing"]
     for line in (out / "ENV.txt").read_text().splitlines():
         key, _, val = line.partition(" ")
         env.setdefault(key, []).append(val)
     if env.get("STATUS_LINES") != ["0"]:
         why.append(f"tree not clean: {env.get('STATUS_LINES')}")
+    if env.get("SRC_TREE") != [SRC_TREE]:
+        why.append(f"src tree {env.get('SRC_TREE')} != pinned {SRC_TREE}")
+    for rc in sorted((out / "rows").glob("*.rc")) + sorted((out / "redump").glob("*.rc")):
+        if rc.read_text().strip() != "0":
+            why.append(f"{rc.parent.name}/{rc.name}: exit code {rc.read_text().strip()}")
+    n_rc = len(list((out / "rows").glob("*.rc")))
+    if n_rc != len(CELLS) * len(BLOCK) or not (out / "redump" / f"{JUDGED}_261035.rc").is_file():
+        why.append(f"exit codes recorded for {n_rc} block jobs (expected 64) or redump code missing")
     blobs = dict(v.split(" ", 1) for v in env.get("BLOB", []))
     if ENV_PY not in " ".join(env.get("PYTHON", [])) or env.get("NUMPY") != [ENV_NUMPY]:
         why.append(f"env: python {env.get('PYTHON')} numpy {env.get('NUMPY')}")
@@ -212,8 +225,16 @@ def selftest():
     assert v == "NOT MET" and any("no-harm (carry)" in w for w in lines)  # no-harm fail is not hidden
     ceil_harm = _planted({m: [0.95] * 16 for m in MODES}, both[1], nh=(0.99, 0.90))
     assert judge(ceil_harm)[0] == "NOT MET"  # NOT MET comes before UNINFORMATIVE
-    few_bad = ({m: [1.0] * 11 + [0.6] * 5 for m in MODES}, {m: [1.0] * 11 + [0.62] * 5 for m in MODES})
-    assert judge(_planted(*few_bad))[0] == "NOT MET"  # few non-tied: gain bar still applies
+    few_bad = ({m: [1.0] * 11 + [0.62] * 5 for m in MODES}, {m: [1.0] * 11 + [0.90] * 5 for m in MODES})
+    v, lines = judge(_planted(*few_bad))  # 5 non-tied: sign suspended; slow bars met; gain 0.0875 fails
+    fails = [w for w in lines if w.startswith("NOT MET")]
+    assert v == "NOT MET" and "R1 (neuter_carry) gain bar;" in fails[0] and "slow-mean" not in fails[0]
+    assert "sign" not in fails[0]
+    sign_only = ({m: [1.0] * 6 + [0.75] * 10 for m in MODES}, {m: [0.97] * 6 + [1.0] * 10 for m in MODES})
+    v, lines = judge(_planted(*sign_only))  # 10 up, 6 down, gain +0.145, slow 0.989: only the sign rule fails
+    fails = [w for w in lines if w.startswith("NOT MET")][0]
+    assert v == "NOT MET" and "R1 (neuter_carry) sign rule;" in fails and "gain" not in fails
+    assert "slow-mean" not in fails
     nc_only = ({m: lo for m in MODES}, {"neuter_carry": hi, "carry": [0.62] * 16})
     v, lines = judge(_planted(*nc_only))
     assert v == "NOT MET"  # R1 alone
@@ -252,7 +273,13 @@ def selftest():
         v, why = reading(t)
         assert v == "VOID" and any("not clean" in w for w in why) and any("canary" in w for w in why)
         assert any("unreadable" in w for w in why)
-        assert any("redump" in w for w in why)
+        assert any("redump" in w for w in why) and any("src tree" in w for w in why)
+        assert any("exit codes recorded" in w for w in why)
+        (t / "rows" / f"{JUDGED}_261040.rc").write_text("1\n")
+        assert any("exit code 1" in w for w in reading(t)[1])
+        (t / "ENV.txt").unlink()
+        v, why = reading(t)  # no crash
+        assert v == "VOID" and "ENV.txt missing" in why
     assert sign_p(12, 16) < 0.05 and sign_p(11, 16) > 0.05 and sign_p(10, 12) < 0.05
     print("selftest OK: MET, UNINFORMATIVE, NOT MET (R1 alone, slow bar, harm), VOID reds incl. env/rows")
 
