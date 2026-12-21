@@ -321,6 +321,34 @@ def test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment(no_assets):
         b.close()
 
 
+def test_a_frozen_boot_refuses_a_class_target_and_a_replay_origin_by_name(no_assets):
+    """Reviewer D (PR 131): the freeze refuses the grower's whole feed, so a CI-IN class target and
+    a CI0/CI1 replay origin are refused by name, never a run that learns nothing behind a counter.
+    "live" (the default) is still accepted; a healthy boot accepts all three."""
+    from snn_data_lake.engine.brain import make_brain
+
+    _home_with_vision()
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"}
+        with pytest.raises(ValueError, match=r"set_class_target .*frozen \(vision\)"):
+            b.set_class_target(0)
+        with pytest.raises(ValueError, match=r"set_percept_origin\('replay'\) .*frozen"):
+            b.set_percept_origin("replay")
+        b.set_percept_origin("live")
+        assert b._grower_target is None and b.percept_origin == "live"
+    finally:
+        b.close()
+    h = make_brain(seed=0, persist=False)
+    try:
+        assert h._perception_frozen == set()
+        h.set_class_target(0)
+        h.set_percept_origin("replay")
+        assert h._grower_target == 0 and h.percept_origin == "replay"
+    finally:
+        h.close()
+
+
 def test_a_healthy_boot_still_feeds_the_grower_and_recruits(no_assets):
     """CONTROL: nothing frozen -> the grower is fed and the arm learner recruits."""
     from snn_data_lake.engine.brain import make_brain

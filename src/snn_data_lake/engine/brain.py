@@ -6355,7 +6355,19 @@ class Brain:
         vocab = getattr(self, "_class_vocab", None)
         if label < 0 or (vocab is not None and label >= vocab):
             raise ValueError(f"REFUSED: a class label is an int in [0, {vocab}) (got {label})")
+        self._refuse_if_perception_frozen("set_class_target")
         self._grower_target = label
+
+    def _refuse_if_perception_frozen(self, what):
+        """Reviewer D (PR 131): a frozen boot refuses every grower feed (owed row 1), so a CI-IN
+        class target or a CI0/CI1 replay origin would set up a run that learns nothing while looking
+        normal. Refused by name instead of only counted on `_perception_refused`."""
+        frozen = sorted(getattr(self, "_perception_frozen", ()))
+        if frozen:
+            raise ValueError(
+                f"REFUSED: {what} on a boot with perception frozen ({', '.join(frozen)}): the "
+                "grower's feed is refused for the whole boot, so the run would learn nothing"
+            )
 
     PERCEPT_ORIGINS = ("live", "replay")
 
@@ -6372,6 +6384,8 @@ class Brain:
             raise ValueError(
                 f"REFUSED: percept origin {origin!r} is not one of {self.PERCEPT_ORIGINS}"
             )
+        if origin != "live":  # "live" is the default and sets up nothing
+            self._refuse_if_perception_frozen(f"set_percept_origin({origin!r})")
         self._percept_origin = origin
 
     def break_chain(self):
