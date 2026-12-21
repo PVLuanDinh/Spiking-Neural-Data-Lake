@@ -1,10 +1,13 @@
 """specs/022 T111 (G3): the growth CHALLENGER arms CLONE and CLONE_PERM.
 
 g3-growth-challengers-DESIGN-1221.md D2 and its r1 lens folds. Fixture reds and construction
-checks only: the exposed dev seed 9000 on the ii.xor fixture, TRAIN's epochs cut to 2. No registered
-family is read and no arm outcome is read. Both challengers are unregistered. The clone source
-itself refuses an unregistered challenger (r1 fold 1), so every test that draws from it registers
-the challengers by monkeypatch (`_register`), for itself only, on the fixture seed alone.
+checks only: the ii.xor fixture, TRAIN's epochs cut to 2, on dev seed 9016 (r3, lens A A6/A7: a
+dev seed outside every registered family and outside (h)'s halves 9000-9015, which a registration
+now refuses); the default source's pinned draws (reds 1-2) stay on dev seed 9000, where their
+pre-build digest was taken, and draw from no clone. No registered family is read and no arm
+outcome is read. Both challengers are unregistered. The clone source itself refuses an
+unregistered challenger (r1 fold 1), so every test that draws from it registers the challengers
+by monkeypatch (`_register`), for itself only, on the fixture seed alone.
 """
 
 import copy
@@ -25,7 +28,8 @@ from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
 
-SEED = 9000
+SEED = 9016  # r3 (A6/A7): a dev seed in no registered family and outside (h)'s 9000-9015
+PIN_SEED = 9000  # reds 1-2 only: the default source's pre-build digest was taken on this seed
 TRAIN = {**gc.TRAIN, "epochs": 2}  # fixture: fewer training epochs than V5's 20, for speed
 N_IN, N_LABELS = 52, 9
 
@@ -53,9 +57,9 @@ def _register(monkeypatch, *names, seeds=(SEED,)):
         monkeypatch.setitem(gc.CHALLENGER_RECORDS, name, record)
 
 
-def _arm(segment=()):
+def _arm(segment=(), seed=SEED):
     arm = gc.ArmLearner(
-        tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.xor"], SEED, t_post_g=gc.T_POST_G
+        tp.canonical_incumbent(seed), tp.PROBLEMS["ii.xor"], seed, t_post_g=gc.T_POST_G
     )
     arm._install(segment)
     return arm
@@ -130,7 +134,7 @@ def _digest(draws):
 
 
 def _default_draws(segment):
-    source = gc.targeted_source(_arm(segment), train=TRAIN, k=2)
+    source = gc.targeted_source(_arm(segment, seed=PIN_SEED), train=TRAIN, k=2)
     return [source(3), source(2)]
 
 
@@ -267,6 +271,33 @@ def test_a_record_that_does_not_name_a_prereg_and_a_seed_block_is_refused(
         with pytest.raises(PermissionError):
             gc.targeted_source(arm, train=TRAIN, k=1, clone=start)
         with pytest.raises(PermissionError):
+            gc.run_challenger(name, arm, ledger, admission=_admission(), epochs=2, train=TRAIN, k=1)
+        assert arm.segment == () and arm.epochs_taught == 0
+    assert ledger.rows() == []
+
+
+#: r3 (lens A A6): seeds no challenger record may hold: (h)'s setting and check halves 9000-9015,
+#: the confirmatory family and its reserve 9400-9415, every other registered family of G3 (feed
+#: 9200-9215, T1 9300-9315, retention 9440-9455) and the old block 9100-9115 (exposed / withdrawn)
+FAMILY_SEEDS = [9000, 9008, 9015, 9400, 9407, 9408, 9415]
+FAMILY_SEEDS += [9200, 9215, 9300, 9315, 9440, 9455, 9100, 9115]
+
+
+@pytest.mark.xfail(strict=True, reason="r3 A6 intent: built in the next commit")
+@pytest.mark.parametrize("family_seed", FAMILY_SEEDS)
+def test_a_record_holding_a_registered_family_or_h_half_seed_is_refused(
+    tmp_path, monkeypatch, family_seed
+):
+    """A6: the record's block admitted any seed of 9000-9999, so a dev smoke could land on (h)'s
+    setting half or a registered family. A block touching one registers nothing, with nothing
+    written, even for an arm on a seed that is otherwise in the block."""
+    _register(monkeypatch, "CLONE", "CLONE_PERM", seeds=(SEED, family_seed))
+    ledger = _ledger(tmp_path)
+    for name, start in gc.CHALLENGERS.items():
+        arm = _arm()
+        with pytest.raises(PermissionError, match="registered family"):
+            gc.targeted_source(arm, train=TRAIN, k=1, clone=start)
+        with pytest.raises(PermissionError, match="registered family"):
             gc.run_challenger(name, arm, ledger, admission=_admission(), epochs=2, train=TRAIN, k=1)
         assert arm.segment == () and arm.epochs_taught == 0
     assert ledger.rows() == []

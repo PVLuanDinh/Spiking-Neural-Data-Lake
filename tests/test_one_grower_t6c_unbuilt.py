@@ -4,6 +4,7 @@ batch (D1, D2), a sleep age beside the row age in the state report (D3), the clo
 grower's taught retire sites (D4) and at the Brain's retire op (D5). Scripted learners, throwaway
 lakes and a private brain; dev seed 9000 is a fixture, nothing is read from it."""
 
+import dataclasses
 from types import SimpleNamespace
 
 import pytest
@@ -247,6 +248,56 @@ def test_a_restore_that_does_not_give_back_the_pre_batch_segment_voids_and_says_
     with pytest.raises(grower.TaughtRefused, match="restored, but not to the pre-batch segment"):
         g.run(PID)
     (refusal,) = _rows(g.ledger, grower.REFUSAL_KIND)
+    assert refusal["rolled_back"] is False and refusal["restored"] is True
+    assert not _rows(g.ledger, "unit_retire") and g.taught_closed().startswith("VOID home")
+
+
+class _RestoresAnExtraUnit(_Learner):
+    """Guard 2 fires on it; its restore takes the batch out but adds unit 999 (reads nothing)."""
+
+    def _install(self, units):
+        self.segment = (*units, GrownUnit(999, (0.25, 0.5), 1.0, 12, 1, (0.0,)))
+
+
+class _RestoresAChangedUnit(_Learner):
+    """The first batch is admitted clean; guard 2 fires on the second, and the restore gives the
+    first batch back with unit 0's input row changed."""
+
+    def __init__(self):
+        self.admits = 0
+        super().__init__(tamper=self._second)
+
+    def _second(self, segment):
+        self.admits += 1
+        return segment if self.admits == 1 else segment[:-1]
+
+    def _install(self, units):
+        units = tuple(units)
+        if units:
+            units = (dataclasses.replace(units[0], w_in=(0.25, 0.75)), *units[1:])
+        self.segment = units
+
+
+REASONS = [  # r3 (A9): the VOID reason names the actual cause, and only that
+    (_RestoresNothing, "batch units still held [1, 2, 3, 4, 5, 6, 7, 8]"),
+    (_RestoresAnExtraUnit, "pre-batch units changed [999]"),
+    (_RestoresAChangedUnit, "pre-batch units changed [0]"),
+]
+
+
+@pytest.mark.xfail(strict=True, reason="r3 A9 intent: built in the next commit")
+@pytest.mark.parametrize("learner, cause", REASONS, ids=[r[0].__name__ for r in REASONS])
+def test_guard_2s_void_reason_names_its_actual_cause_and_the_changed_units(
+    tmp_path, learner, cause
+):
+    """r3 (lens A A9): the reason named the closed-mask rule even with no reader, and never said
+    which pre-batch units changed. Now each cause is named only when it holds."""
+    g = _grower(tmp_path)
+    _pose(g, learner() if learner is _RestoresAChangedUnit else learner(TAMPERS["a missing unit"]))
+    with pytest.raises(grower.TaughtRefused, match="restored, but not to the pre-batch segment"):
+        g.run(PID)
+    (refusal,) = _rows(g.ledger, grower.REFUSAL_KIND)
+    assert cause in refusal["reason"] and "closed-mask rule" not in refusal["reason"]
     assert refusal["rolled_back"] is False and refusal["restored"] is True
     assert not _rows(g.ledger, "unit_retire") and g.taught_closed().startswith("VOID home")
 

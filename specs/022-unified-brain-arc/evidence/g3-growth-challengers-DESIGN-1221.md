@@ -365,3 +365,26 @@ Questions for the r1 lenses:
   fixture's duplicates; a tolerance would be a new constant. Is exact right?
 - A. The smoke deletes on a share of exactly zero. A small positive share is left to the pairs rule's minimum
   (D2.8 point 4) rather than to a second constant. Is that enough?
+
+## r3 (2026-12-21): round-2 lens folds (lenses A and B on r1: CONFIRM WITH CHANGES)
+
+Order: this section's intents and the reds first (own commit, xfail strict, each run with --runxfail and seen to
+fail for its own reason), then the build, then the in-place corrections. Intents:
+
+- **A6 (record seeds).** `_challenger_record` admitted any seed of 9000-9999, so a dev smoke could be registered on
+  (h)'s setting and check halves (9000-9015), on the confirmatory family and its reserve (9400-9415) or on another
+  registered family. Intent: a record whose seed block touches 9000-9015, any of `FAMILIES` (9400-9415, feed
+  9200-9215, T1 9300-9315, retention 9440-9455) or the old block 9100-9115 (`EXPOSED_F32`, `WITHDRAWN`) is refused
+  with nothing written. Red: `test_a_record_holding_a_registered_family_or_h_half_seed_is_refused` (15 seeds).
+- **A7 (status line).** "No registered seed is claimed, run or read" was untrue: red 10 ran ii.xor's full fixture
+  loop on seed 9000, a seed of (h)'s setting half. Intent: move every registering fixture to dev seed 9016 (in no
+  family, outside 9000-9015; the A6 refusal would refuse 9000 anyway), keep every assertion, and disclose what ran
+  on 9000 before r3. Reds 1-2 stay on 9000: their digest was taken there, and they draw from no clone.
+- **A4 (stack-2 part).** "one-problem port" (status of the carried route) is stale: the carried route is now
+  blocked by H5 (`CARRIED_CHECK_OPENED` None) and by `taught_problems.BETA` None. Intent: say so in place.
+- **B (nit).** `run_challenger` says its refusals fire "before anything is read", but the registration check reads
+  `arm.seed`. Intent: "before any draw, row or write".
+- **Lens A (estimand).** Record that conditioning on "cloned" happens before the arms diverge, so a contrast over
+  cloned pairs estimates an effect GIVEN a clone; deleting zero-share pairs is acceptable only with a pairs minimum
+  fixed before any confirmatory seed; INCONCLUSIVE is never read as a null. **Lens B.** Exact `same_as_parent` is
+  kept; False means "not bit-equal", not "distinct".

@@ -295,3 +295,20 @@ retire_guard, multi_problem_port_2di, 2dii (41 passed); posed_trial_grower, g9_p
 callers of the changed paths: g10_alpha_route, g3_n39_unitless_join, g3_solve_snapshot (60 passed);
 engine_generation, g3_n39_served_port, g3_served_sitting (119 passed). The 11 bookkeeping gates exit 0; ruff check
 and format clean on the touched files; grower and grown_cascade self-checks OK. Not run: the full battery.
+
+## 9. r3 round-2 lens folds (2026-12-21; lenses A and B: CONFIRM WITH CHANGES)
+
+Order: intents and reds first (own commit, xfail strict, each run with --runxfail and seen to fail for its own
+reason), then the build, then this section's record. Intents:
+
+- **A8.** Item 6 above called the retire op's docstring narrowing "Doc only". The no-row raises it lists still
+  break the retire guard's fold (2) ("every refusal past the unit lookup writes a `retire_refused` row",
+  BATTERY-OWED-PR23.md, 2026-12-05 retire guard folds). Intent: list them as OWED here and in that file. No code.
+- **A9 (nit).** Guard 2's VOID reason after a restore always named the closed-mask rule, even with no reader, and
+  never named which pre-batch units changed. Intent: name each cause only when it holds (batch units still held,
+  the closed-mask readers, the pre-batch units changed). Red:
+  `test_guard_2s_void_reason_names_its_actual_cause_and_the_changed_units` (three learners); the existing reds'
+  assertions are kept.
+- **A10 (nit, stack 2's record of a stack-1 point).** The retention-matrix note's F8 refusal (`matrix=` on a
+  claimed run) covers `run_held_arm` only; `sequence_outcome` has no claimed path. Intent: say so here (the
+  stack-1 notes are folded on another branch).
