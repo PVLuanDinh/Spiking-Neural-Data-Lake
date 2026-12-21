@@ -432,3 +432,17 @@ def test_the_arm_reads_its_taught_items_through_taught_items(monkeypatch):
     arm = gc.ArmLearner(_Learner(), tp.PROBLEMS[FIRST], SEED)
     assert [(c[0], c[1], c[2] is arm.reader) for c in calls] == [(tp.PROBLEMS[FIRST], SEED, True)]
     assert (arm.texts, arm.labels) == real(tp.PROBLEMS[FIRST], SEED, tp.Reader(None))
+
+
+def test_a_refused_read_binds_nothing():
+    """Self-review (lens B's finding 5, the same order in `read`): an unknown column or a second
+    start row is refused before the learner is bound."""
+    m = gc.RetentionMatrix([P["A"]], SEED)
+    with pytest.raises(ValueError, match="not a column"):
+        m.read(_Learner(), "Z")
+    assert m.learner is None
+    learner = _Learner()
+    m.read(learner)
+    with pytest.raises(ValueError, match="read once"):
+        m.read(_Learner())
+    assert m.learner is learner and [e["kind"] for e in m.events] == ["start"]
