@@ -1320,3 +1320,60 @@ def test_f4_density_nm_population_is_refused():
     xyz, band, sign, _ = _f4_sector(n=200, scale=1000.0)
     with pytest.raises(t3.ArtifactRefused, match="units"):
         pb.make_pop_f4(xyz, band, sign)
+
+
+def _f4_full_sheet(n=6000, seed=5, u_hi=4.95):
+    """Somata uniform per unit of u (0.05 .. u_hi) and per radian about LAYER_CIRCLES[3]'s centre,
+    z uniform: a uniform sheet through bands 1..5 laid on rays from that centre (r by bisection
+    on f4_depth)."""
+    from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+
+    (cx, cy), r3 = LAYER_CIRCLES["value"][3]
+    rng = np.random.default_rng(seed)
+    th0, th1 = math.radians(-105.0), math.radians(-25.0)
+    th = rng.uniform(th0, th1, n)
+    ut = rng.uniform(0.05, u_hi, n)
+    d = np.c_[np.cos(th), np.sin(th)]
+    lo, hi = np.full(n, 500.0), np.full(n, 3500.0)
+    for _ in range(60):
+        m = (lo + hi) / 2
+        below = pb.f4_depth(np.c_[cx, cy] + m[:, None] * d)[0] < ut
+        lo, hi = np.where(below, m, lo), np.where(below, hi, m)
+    r = (lo + hi) / 2
+    z = rng.uniform(0.0, 160.0, n)
+    xyz = np.c_[cx + r * d[:, 0], cy + r * d[:, 1], z]
+    _, band = pb.f4_depth(xyz[:, :2])
+    truth = n / (r3 * (th1 - th0) * (z.max() - z.min())) * 1e6  # per mm^2 of the u = 3 sheet
+    return xyz, band, rng.choice([-1, 1], n), truth
+
+
+def test_f4_density_full_depth_recovers_a_slab_cut_sheet_where_all_strips_does_not():
+    xyz, band, sign, truth = _f4_full_sheet()
+    uncut = pb.f4_density_full_depth(pb.make_pop_f4(xyz, band, sign))
+    assert abs(uncut["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert uncut["n_full_depth_strips"] == uncut["n_strips_interior"]
+    keep = xyz[:, 1] < 1600.0  # a straight slab face: the sector ends lose their inner bands
+    pop = pb.make_pop_f4(xyz[keep], band[keep], sign[keep])
+    fd = pb.f4_density_full_depth(pop)
+    allr = pb.f4_density(pop)
+    assert 0 < fd["n_full_depth_strips"] < fd["n_strips_interior"] and fd["tapered_strips"]
+    assert abs(fd["pooled_per_mm2"] / uncut["pooled_per_mm2"] - 1.0) < 0.10
+    assert abs(fd["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert (
+        abs(allr["pooled_per_mm2"] / uncut["pooled_per_mm2"] - 1.0) > 0.10
+    )  # the red: why the rule exists
+    assert fd["all_strips_pooled_per_mm2"] == pytest.approx(allr["pooled_per_mm2"])
+    assert abs(sum(fd["per_band_per_mm2"].values()) - fd["pooled_per_mm2"]) < 1e-6 * truth
+    assert fd["scale_factor_vs_assumed"] == pytest.approx(
+        math.sqrt(fd["assumed_per_mm2"] / fd["pooled_per_mm2"])
+    )
+    assert fd["scale_factor_vs_dec5"] == pytest.approx(math.sqrt(2.7e4 / fd["pooled_per_mm2"]))
+    pooled = set(fd["full_depth_strip_indices"])
+    assert not pooled & {t["strip"] for t in fd["tapered_strips"]}
+    assert all(min(t["band_span_u"].values()) < 0.80 for t in fd["tapered_strips"])
+
+
+def test_f4_density_full_depth_fails_closed_without_a_full_depth_strip():
+    xyz, band, sign, _ = _f4_full_sheet(n=1500, u_hi=2.95)  # bands 1..3 only
+    with pytest.raises(ValueError, match="no full-depth strip"):
+        pb.f4_density_full_depth(pb.make_pop_f4(xyz, band, sign))

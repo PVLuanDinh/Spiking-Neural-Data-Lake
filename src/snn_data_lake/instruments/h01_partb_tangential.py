@@ -2426,5 +2426,128 @@ def f4_density(pop, strip_um=200.0):
     }
 
 
+# -- F4 full-depth density (design draft 1217 section 16 item 2, r6): pool only strips holding the whole column -----
+F4_FULLDEPTH_COVER = (
+    0.80  # a band counts as present when its somata span >= this share of its own thickness
+)
+F4_FULLDEPTH_BANDS = (1, 2, 3, 4, 5)  # f4_depth bands L6 .. L2, each one unit of u thick
+
+
+def _f4_strip_coords(pop, strip_um):
+    """f4_density's arc coordinate and strips, per soma: (u, band, k, n_strip, area_mm2, z_ext, s0, s_max,
+    seg_max). Same construction (nearest point on the u = 3 iso-line, strips of s from the smallest s)."""
+    xyz = np.asarray(pop.xyz, dtype=np.float64)
+    line, arc, seg_max = _f4_iso_line(xyz[:, :2])
+    nn = np.empty(len(xyz), dtype=np.int64)
+    for c0 in range(0, len(xyz), 512):
+        d2 = ((xyz[c0 : c0 + 512, None, :2] - line[None]) ** 2).sum(-1)
+        nn[c0 : c0 + 512] = d2.argmin(1)
+    s = arc[nn]
+    u, band = f4_depth(xyz[:, :2])
+    z_ext = float(xyz[:, 2].max() - xyz[:, 2].min())
+    area_mm2 = strip_um * z_ext / 1e6
+    s0 = float(s.min())
+    n_strip = int(math.floor((float(s.max()) - s0) / strip_um)) + 1
+    k = np.minimum(((s - s0) // strip_um).astype(int), n_strip - 1)
+    return u, band, k, n_strip, area_mm2, z_ext, s0, float(s.max()), seg_max
+
+
+def f4_density_full_depth(pop, strip_um=200.0, cover=F4_FULLDEPTH_COVER):
+    """Tangential soma density per mm^2 pooled over FULL-DEPTH interior strips only (design 1217 section 16
+    item 2). Strips are f4_density's (arc length along the u = 3 iso-line, `strip_um` wide, first and last strip
+    excluded). A strip is full-depth when, for every band b in 1..5 (L6..L2), the u values of that band's somata
+    inside the strip span max(u) - min(u) >= `cover` (u runs b - 1 .. b inside band b, so one unit is the band's
+    own thickness). Pooled = mean over full-depth strips; per band = the same mean restricted to each band.
+    Tapered interior strips (not full-depth) are reported apart and never pooled. No full-depth strip ->
+    ValueError (fail closed)."""
+    try:
+        from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
+    except ImportError:
+        assumed = 1.1e5
+    if not 0.0 < cover <= 1.0:
+        raise ValueError(f"REFUSED: cover {cover} outside (0, 1]")
+    u, band, k, n_strip, area_mm2, z_ext, s0, s1, seg_max = _f4_strip_coords(pop, strip_um)
+    if n_strip < 3:
+        raise ValueError(f"REFUSED: {n_strip} strips of {strip_um} um leave no interior strip")
+    counts = np.bincount(k, minlength=n_strip) / area_mm2
+    span = np.zeros((n_strip, len(F4_FULLDEPTH_BANDS)))
+    for j, b in enumerate(F4_FULLDEPTH_BANDS):
+        m = band == b
+        if m.any():
+            hi = np.full(n_strip, -np.inf)
+            lo = np.full(n_strip, np.inf)
+            np.maximum.at(hi, k[m], u[m])
+            np.minimum.at(lo, k[m], u[m])
+            span[:, j] = np.where(np.isfinite(hi), hi - lo, 0.0)
+    full = (span >= cover).all(1)
+    interior = np.arange(1, n_strip - 1)
+    fd = interior[full[interior]]
+    tap = interior[~full[interior]]
+    if len(fd) == 0:
+        raise ValueError(
+            f"REFUSED: no interior strip of {strip_um} um holds every band 1..5 across >= {cover:g} of its "
+            "thickness (no full-depth strip; nothing pooled)"
+        )
+    per_band = {}
+    for b in range(7):
+        pb_ = np.bincount(k[band == b], minlength=n_strip) / area_mm2
+        v = pb_[fd]
+        per_band[b] = {
+            "mean": float(v.mean()),
+            "sd": float(v.std(ddof=1)) if len(v) > 1 else 0.0,
+            "per_strip": [float(x) for x in v],
+        }
+    v = counts[fd]
+    p = float(v.mean())
+    all_p = float(counts[interior].mean())
+
+    def _row(i):
+        return {
+            "strip": int(i),
+            "per_mm2": float(counts[i]),
+            "band_span_u": {int(b): float(span[i, j]) for j, b in enumerate(F4_FULLDEPTH_BANDS)},
+        }
+
+    return {
+        "pooled_per_mm2": p,
+        "sd_across_full_depth_strips_per_mm2": float(v.std(ddof=1)) if len(v) > 1 else 0.0,
+        "n_full_depth_strips": int(len(fd)),
+        "full_depth_strips": [_row(i) for i in fd],
+        "full_depth_strip_indices": [int(i) for i in fd],
+        "full_depth_per_strip_per_mm2": [float(x) for x in v],
+        "tapered_strips": [_row(i) for i in tap],
+        "tapered_note": "interior strips that miss some band's depth; reported, never pooled",
+        "edge_strips": [_row(0), _row(n_strip - 1)],
+        "all_strips_pooled_per_mm2": all_p,
+        "all_strips_note": "f4_density's rule (mean over every interior strip), for contrast only",
+        "per_band_per_mm2": {b: d["mean"] for b, d in per_band.items()},
+        "per_band": per_band,
+        "band_index": "f4_depth band: 0 = white matter, 1..5 = Layers 6..2, 6 = Layer 1",
+        "full_depth_rule": (
+            f"every band 1..5 has somata in the strip whose u span (max - min) >= {cover:g} of the band's one "
+            "unit of u"
+        ),
+        "cover": float(cover),
+        "n_somata": int(len(u)),
+        "n_strips_total": int(n_strip),
+        "n_strips_interior": int(n_strip - 2),
+        "strip_um": float(strip_um),
+        "z_extent_um": z_ext,
+        "strip_area_mm2": area_mm2,
+        "arc_range_um": [s0, s1],
+        "line_u": F4_DENSITY_U,
+        "line_step_um": F4_DENSITY_STEP_UM,
+        "line_max_sample_gap_um": seg_max,
+        "assumed_per_mm2": float(assumed),
+        "dec5_projection_per_mm2": F4_DENSITY_DEC5,
+        "scale_factor_vs_assumed": math.sqrt(float(assumed) / p),
+        "scale_factor_vs_dec5": math.sqrt(F4_DENSITY_DEC5 / p),
+        "scale_factor_note": (
+            "distance scale factor sqrt(rho_ref / measured); the adopted assumed constant is not changed by this "
+            "row (a separate reviewed change)"
+        ),
+    }
+
+
 if __name__ == "__main__":
     sys.exit(main())
