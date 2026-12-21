@@ -50,7 +50,10 @@ class Adapter:
 
     def __init__(self, seed):
         from snn_data_lake.engine.brain import make_brain
+        from snn_data_lake.substrate import home
 
+        # persist=True: refuse anything but an isolated home (the census row holds for every caller)
+        home.require_isolated_home()
         tp.compose_preflight()
         self.seed = seed
         self.brain = make_brain(seed=seed, persist=True)

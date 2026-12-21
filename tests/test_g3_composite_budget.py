@@ -175,13 +175,16 @@ def test_c9_open_composite_has_no_caller_outside_the_allow_list():
     for path in SRC.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         rel = path.relative_to(SRC).as_posix()
-        # readout/taught_problems.py: only compose_preflight's REFUSAL probes (G2 2.19.8 item 1, a
-        # scratch ledger, each must raise COMPOSE_PARTS / COMPOSE_AS_PART) are exempt
+        # readout/taught_problems.py: only the lambdas of compose_preflight's REFUSAL probes (G2
+        # 2.19.8 item 1, a scratch ledger, each must raise COMPOSE_PARTS / COMPOSE_AS_PART)
+        # are exempt
         exempt = set()
         if rel == "readout/taught_problems.py":
             for fn in ast.walk(tree):
                 if isinstance(fn, ast.FunctionDef) and fn.name == "compose_preflight":
-                    exempt |= {id(n) for n in ast.walk(fn)}
+                    for lam in ast.walk(fn):
+                        if isinstance(lam, ast.Lambda):
+                            exempt |= {id(n) for n in ast.walk(lam)}
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "open_composite":
                 if id(node) not in exempt:
