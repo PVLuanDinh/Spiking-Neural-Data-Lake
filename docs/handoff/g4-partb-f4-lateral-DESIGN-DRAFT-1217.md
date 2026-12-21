@@ -330,3 +330,29 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
    still sits on top. Positions give 1,000 um.
 5. **R4's interval (pinned here, used by the build):** over the five neuron-fold training fits,
    mean +/- t(0.975, 4) x sd / sqrt(5), with t = 2.776.
+
+## 16. r6 (2026-12-21 ~06:4xZ): dbar, density fix, um_per_step value. For A and B. Where r6 differs, r6 wins.
+
+1. **dbar (D22), asked by the G4 wiring-check thread (PR 128).** The H01 read's record writes `dbar` as defined in
+   the 2026-10-04 amendment: 2E/N of the symmetrised simple graph induced on L2-L6, with N, E, the reciprocal pairs
+   and the reconstruction-density disclosure. It uses the existing `dbar()`. It is an aggregate edge read, so it is
+   taken only inside `score_h01_f4`, after `validate_planted_f4` passes, and is written on PASS only. The check that
+   a recompute reproduces E exactly carries over.
+2. **Density: the strip estimator as built is not a sheet density (found on positions, `density-f4.json`).**
+   Pooled 2.63e4 per mm^2, but the 16 interior strips range from 477 to 54,254 per mm^2 (SD 2.2e4). The rectangular
+   slab cuts the curved sheet, so strips at the low-arc end hold only part of the depth column. Fix proposed:
+   pooled density = the mean over **full-depth strips only**. A strip is full-depth when every band 1-5 (L6-L2)
+   has somata spanning at least 80 % of its own thickness inside it. Interior full-depth strips sit on a plateau
+   at about 5.0e4 per mm^2 (strips 10-15). That is a scale factor of about 1.48 against the assumed 1.1e5, and 0.73
+   against Dec 5's 2.7e4. The tapered strips are reported, never pooled. A red: a synthetic slab that cuts a
+   uniform sheet must give the true density under the full-depth rule and must not under the all-strips rule.
+   Positions only; nothing here reads an edge.
+3. **um_per_step, research round 2** (`/mnt/project-files/g4-partb-f4/UM-PER-STEP-RESEARCH-R2.md`). No corrected
+   human value is published. Every version of Olah et al., up to the version of record (eLife 13:RP93781,
+   2025-04-24), prints 0.851 +/- 0.387 m/s. Corrections recomputed from their group means give about 0.65-0.76 m/s.
+   Other direct measurements: mouse PV 0.46 and SST 0.38 (Li 2014); mouse FS 0.6 and SOM 0.9 (Casale 2015); mouse
+   PV 0.13 at room temperature (Micheva 2021); macaque V1 in vivo median 0.33 (Girard 2001, taken from a
+   re-analysis). The human figure falls **outside** the pre-registered 100-500 um/step. Proposal for A and B:
+   - chosen value 600 um/step (0.6 m/s), tagged "assumed: median of direct body-temperature measurements";
+   - T2 sensitivity line moves to 300 and 900 um/step (was 100 and 500);
+   - at links under 1 mm this is 1-4 steps of delay.

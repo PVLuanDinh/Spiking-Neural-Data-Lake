@@ -1604,6 +1604,11 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
         "density_source": "OPEN: strip estimator not built",
         "population_sha256": fingerprint(pop),
         "confirmatory_seeds": list(seeds),
+        # D22 (amendment 2026-10-04): dbar = 2E/N of the symmetrised simple graph on L2-L6, with N, E and the
+        # reciprocal pairs; an aggregate H01 edge read, so taken here, after the planted stage validates (r6)
+        "dbar": dbar(pop.layer, edges[0].astype(np.int64), edges[1].astype(np.int64)),
+        "dbar_disclosure": "observed directed density about 3.46e-4, far below biological short-range connection "
+        "probability; dbar inherits it (reconstruction completeness not separated)",
         "usable_by_t2": False,
         "why": list(F4_OPEN),
     }
