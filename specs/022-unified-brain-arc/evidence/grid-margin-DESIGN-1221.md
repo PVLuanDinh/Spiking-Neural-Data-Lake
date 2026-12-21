@@ -231,4 +231,87 @@ without a plateau to MAX_PASSES, solves (BEFORE, AFTER, and the count-plateau at
 
 ## 10. As built
 
-(after the build)
+2026-12-21, after the reds (watched failing: 18 of the first 24 red on d5e7d724's code; the other 6 were 2 positive
+controls and 4 determinism guards that hold on both codes), the build and the plants. Sections 1-9 stand as r0.
+
+10.1 Files.
+- `src/snn_data_lake/readout/grid_answer.py`: `MARGIN = float(np.float32(math.log(COLOURS - 1)))` (2.1972246170043945)
+  and `SOLVED`; `_shortfalls` is the one reader of the predicate (float64 leads from the float32 scores) and
+  `_reproduced` counts through it, so select, refine's count, keep (the teach's "solved"), `short`, leave-one-demo-out,
+  the rebind's select-first and keep, and the views' admission (a view's teach stops "solved") all read it;
+  `_teach_rows` stops "solved" at no shortfall and "plateau" when `math.fsum` of the shortfalls has made no new low for
+  PATIENCE passes; `_teach_key()` gains `"solved": SOLVED`; a covered entry is written with `solved` and counts only
+  under SOLVED with its covering reader live; `HELD_SCHEMA = "grid.held.v4"`, v3 read (`HELD_SCHEMA_V3`); a covered
+  entry may carry `solved` (a string). Docstrings: the module's stop text, `_teach_rows`, `_teach_key`, the rebind.
+  `brain.py` and `tools/arc_score.py` are untouched.
+- `tests/test_grid_margin.py` (new, 26): section 7's G1-G6. Two were added while planting (10.3): G2 SHORT on both
+  paths (P4 sat on the held path, which the first version did not read) and G3's conflict pair at any float32 lead
+  (P1b, a float64 MARGIN, turned only the pin red; this red shows why the pin matters: 63 random pairs, D = 2 MARGIN
+  to the bit at float32, 16 misses at float64 in the probe).
+- `specs/022-unified-brain-arc/evidence/grid-margin-1221/`: `toy_read.py.txt` and `RESULTS.md` (10.5).
+
+10.2 Existing tests changed on purpose (16 failed on the build, each where this design changes the behaviour).
+- `tests/test_grid_reading.py`: the replays read D (`_replay` returns it; `_first_flat_run` reads D). D5 keeps the
+  percept XOR only: its reservoir fixture (the toy's recolour task 6) now runs on to the margin solve and is G3's
+  near-solve; no non-refuted toy task (500 searched) stops the reservoir arm on the deficit plateau. D6's frame task 0
+  runs on to its solve (pass 21). D9's three conflict cases read D; D9's held case plants its reader at lead 3 (lead 1
+  no longer reproduces a cell).
+- `tests/test_grid_held_rebind.py`: `_key()` carries `solved` (RB6, rb17); RB1 and the round trip read v4; RB8's and
+  rb24's covered entries carry `solved`; RB9's colour-0 reader leads by 3 (an untaught reader says 0 by the tie rule
+  only, a lead of 0); rb16: recolour task 6 now solves when answered (pass 13, short 0), so the plateau case sets
+  PATIENCE to 0 (a test-only rule: the answer stops on the plateau at pass 1) and the rebind still runs to its solve
+  (pass 13, LOO 0 of 5 as before); rb17's comment names pass 13.
+- `tests/test_grid_augment.py` V9 [frame]: the scale-down views (rot180, anti_transpose) reach MAX_PASSES short of the
+  margin ("cap", D still falling), so the frame arm admits none of them; reservoir and percept unchanged.
+
+10.3 Plants (each alone on the built module, in a scratch copy, restored by sha256; "margin" = reds in
+`tests/test_grid_margin.py`, "other" = reds in the seven grid suites besides it, `-m "not slow"`; self-check = the
+module's own). Every plant turned at least one red; each main red has at least one plant.
+
+| plant | margin | other | self-check |
+|---|---|---|---|
+| P1 MARGIN = 0 (the argmax predicate back) | 12 | 5 | red |
+| P1b MARGIN at float64, not the scores' float32 | 2 | 0 | green |
+| P2 select reads the argmax | 1 | 1 | green |
+| P3 the teach stops "solved" at the argmax (keep at zero margin) | 9 | 26 | red |
+| P4 `short` at the argmax, held path | 1 | 1 | green |
+| P4b `short` at the argmax, no held set | 5 | 4 | green |
+| P5 the rebind's select-first reads the argmax | 1 | 0 | green |
+| P6 views admitted at the argmax | 1 | 1 | green |
+| P7 the plateau reads the count, not D | 9 | 25 | red |
+| P8 no plateau on waking answers | 4 | 8 | red |
+| P9 an unseeded row order in the teach | 13 | 38 | green |
+| P10 the unsolved teach key without `solved` | 1 | 2 | green |
+| P11 covered entries count under any predicate | 1 | 0 | green |
+| P12 covered entries written without `solved` | 1 | 2 | green |
+| P13 SOLVED in the binding (old readers unbound) | 4 | 11 | green |
+| P14 v3 records refused | 1 | 0 | green |
+
+P1 and P1b were re-run after the any-lead red was added (12 and 2 margin reds); the rest ran on the 25-test file. The
+plant runner is not kept (it rewrites the module); each plant is one line of the list above.
+
+10.4 Runs. The brief's command (`test_grid_answer.py`, `test_grid_engine_route.py`, `test_grid_margin.py`) and all
+eight grid suites pass (187); `test_sleep_fault_report.py`, `test_ci1_store_audit.py` and `test_instrument_guard.py`
+pass. Gates: `ruff check .`, `ruff format --check src tests tools`, `gradient_claim_gate`, `dormancy_gate` and
+`import_manifest` (`--assert`), `p4c_ratchet`, `red_reachability` and `doc_command_guard` (`--assert`),
+`citation_guard`, and the module self-check (the bottleneck stops on the conflict, taught to pass 15, 6 short; the
+XOR on the plateau at pass 25, 4 short; the views self-check admits rot180 and anti_transpose) all exit 0.
+
+10.5 Toy read (labelled toy, one pool seed; read once after the build; it chose nothing): `grid-margin-1221/RESULTS.md`.
+Test cells (of 1800) before -> after: recolour reservoir 1089 -> 1427, frame 1217 -> 1551, percept 1358 -> 1604, phi
+881 -> 1085; left-neighbour 709 -> 869, 781 -> 949, 840 -> 972, 602 -> 695. Exact recolour grids (of 200): 6 -> 29,
+7 -> 53, 18 -> 75, 1 -> 2. Near-solves lost: before 6, after 0; the margin predicate with the count plateau would lose
+25 (of its 33 plateau stops; 10 at pass 3, where the count of cells at the margin is still flat at 0). Every after row
+stays at or below 40 fixed passes (recolour percept 1604 against 1660). Cost: mean passes 3 to 5 times before's
+(left-neighbour frame 8.6 -> 39.5: 8 of 10 tasks reach the cap short of the margin, as they do under 40 fixed passes,
+and read demos solved 2/10 where the argmax read 8/10). The deficit plateau stopped no toy task (0 of 80 runs).
+
+10.6 Open (owed; none chosen here):
+1. D creeps where no reader reaches the margin and nothing refutes the map: the frame and reservoir XOR fixtures and 8
+   of 10 left-neighbour frame toy tasks run to MAX_PASSES with D still falling. A stop that reads where D is heading
+   (its rate, as learning progress is a rate in Oudeyer, Kaplan & Hafner 2007) without a new constant is owed.
+2. The answers still trail 40 fixed passes on every toy row: ln 9 is the majority's margin, not a generalisation
+   bound; what would ground a later stop is open (not a number read off these rows, N-2).
+3. Section 9's items stand: the rebind does not re-fit readers kept under the old predicate; refine ranks by the
+   count, not D; `tools/arc_score.py --engine`'s score line does not name SOLVED.
+4. The frame arm's V9 views now cap short of the margin: views on the frame arm are admitted less often.

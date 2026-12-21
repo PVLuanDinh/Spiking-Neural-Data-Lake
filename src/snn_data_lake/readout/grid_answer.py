@@ -20,13 +20,17 @@ echo-state readout input [1; u/|u|; c/|c|], u the frame and c = phi - mean(phi):
 frame and the centred phi, each at unit norm. Controls: "frame" reads [1; u/|u|], the reservoir
 arm with phi cut (the matched control: reservoir minus frame is what the reservoir adds),
 "percept" reads the frame itself and "phi" reads phi alone (the reservoir arm before 1221).
-Teaching stops at the first pass that reproduces every demo output ("solved"), else once the count
-of reproduced demo cells has not risen above its own best for PATIENCE passes ("plateau"), else at
-MAX_PASSES ("cap", a resource cap). When the demos refute the size rule's map (two demo cells read
-one frame and need two colours) no reader can reproduce both: the stop is "conflict" whatever pass
-it came at, and the reader is still taught for the answer, to the plateau or the cap (lens folds 2,
-M1: the proof says only that the demos cannot all be reproduced). "short" counts the demo cells not
-reproduced at the stop. Answering never learns.
+A demo cell is reproduced when its taught colour's score leads every other colour's by MARGIN =
+ln(COLOURS - 1), the least lead at which it holds half the softmax whatever the other scores
+(grid-margin-DESIGN-1221.md); select, keep, the rebind and the views read that one predicate.
+Teaching stops at the first pass that reproduces every demo output ("solved"), else once the margin
+deficit (the summed shortfall of the leads below MARGIN, zero exactly when solved) has not fallen
+below its own best for PATIENCE passes ("plateau"), else at MAX_PASSES ("cap", a resource cap). When
+the demos refute the size rule's map (two demo cells read one frame and need two colours) no reader
+can reproduce both: the stop is "conflict" whatever pass it came at, and the reader is still taught
+for the answer, to the plateau or the cap (lens folds 2, M1: the proof says only that the demos
+cannot all be reproduced). "short" counts the demo cells not reproduced at the stop. Answering
+never learns.
 Attempt 2 = attempt 1 with its least-confident cell set to that cell's second-ranked colour (first such
 cell in row-major order on a tie; a colour tie goes to the lower colour). Shape v3
 (grid-size-DESIGN-1221.md and its lens folds): of an ordered list of size rules (same, constant,
@@ -41,6 +45,7 @@ so answering leaves the live brain unchanged (no trace in the lake: test-time sc
 
 import hashlib
 import json
+import math
 
 import numpy as np
 import torch
@@ -64,6 +69,13 @@ WIDTH = 64  # the reservoir's input width (recurrent_pool.N_IN)
 MAX_SIDE = 30
 MAX_PASSES = 40  # a resource cap, not the budget (design 1221 s3); P1 debt where it binds
 PATIENCE = 2  # flat passes before the plateau stop: one re-teach per broken cell (design 1221 s3)
+#: The solved predicate (grid-margin-DESIGN-1221.md section 2): a demo cell is reproduced when its
+#: taught colour's score leads every other colour's by at least ln(COLOURS - 1) nats, the least lead
+#: at which it holds half the softmax however the other scores fall (argmax at two colours). Held at
+#: the scores' float32 precision (rounded up), so each shortfall below it is exact in float64.
+MARGIN = float(np.float32(math.log(COLOURS - 1)))
+#: The predicate's name: a rebind's logged verdicts count only under it (design section 4).
+SOLVED = "grid.solved.margin-ln9.v1"
 ARMS = ("reservoir", "percept", "phi", "frame")
 #: The reservoir arm's reader input, part of the binding a held reader is read under (design 1221);
 #: pinned to what `_features` computes by tests/test_grid_reading.py D11 (lens fold L2).
@@ -293,23 +305,39 @@ def _demo_rows(pool, demos, arm, cache, rule=SAME):
     ]
 
 
+def _shortfalls(reader, rows):
+    """The solved predicate, read with learning off: for each of `rows` the reader does not
+    reproduce, how far its lead (the taught colour's score minus the best other colour's, a
+    log-odds of the softmax; float64 from the float32 scores) falls short of MARGIN."""
+    out = []
+    for s, colour in rows:
+        z = reader.scores(s).double()
+        lead = float(z[colour])
+        z[colour] = -math.inf
+        short = MARGIN - (lead - float(z.max()))
+        if short > 0.0:
+            out.append(short)
+    return out
+
+
 def _reproduced(reader, rows):
-    """How many of `rows` the reader answers with the taught colour (learning off)."""
-    return sum(int(torch.argmax(reader.scores(s))) == colour for s, colour in rows)
+    """How many of `rows` the reader reproduces (learning off; `_shortfalls` names the rest)."""
+    return len(rows) - len(_shortfalls(reader, rows))
 
 
 def _teach_rows(reader, rows, plateau=True):
-    """Pass by pass until every row is reproduced ("solved"), the count has not risen above its best
-    for PATIENCE passes ("plateau"; not with plateau=False, a rebind's teach), or MAX_PASSES
-    ("cap"). Returns (passes run, stop)."""
-    best, flat = -1, 0  # the first pass always rises: there is no count before it
+    """Pass by pass until every row is reproduced ("solved"), the margin deficit (the summed
+    `_shortfalls`, exactly rounded) has not fallen below its best for PATIENCE passes ("plateau";
+    not with plateau=False, a rebind's teach), or MAX_PASSES ("cap"). Returns (passes run, stop)."""
+    best, flat = math.inf, 0  # the first pass always falls: there is no deficit before it
     for p in range(1, MAX_PASSES + 1):
         for s, colour in rows:
             reader.learn(s, colour)
-        count = _reproduced(reader, rows)
-        if count == len(rows):
+        short = _shortfalls(reader, rows)
+        if not short:
             return p, "solved"
-        best, flat = (count, 0) if count > best else (best, flat + 1)
+        deficit = math.fsum(short)
+        best, flat = (deficit, 0) if deficit < best else (best, flat + 1)
         if plateau and flat == PATIENCE:
             return p, "plateau"
     return MAX_PASSES, "cap"
@@ -355,7 +383,8 @@ def answer(reader, pool, test_input, shape, arm, cache, rule=SAME):
     return {"attempts": [g1, g2], "confidence": conf}
 
 
-HELD_SCHEMA = "grid.held.v3"  # v3: + size_rule per reader, + rebind_covered, keyed unsolved log
+HELD_SCHEMA = "grid.held.v4"  # v4: a covered entry names the solved predicate (grid-margin)
+HELD_SCHEMA_V3 = "grid.held.v3"  # + size_rule per reader, + rebind_covered, keyed unsolved log
 HELD_SCHEMA_V2 = "grid.held.v2"  # + demos, rebound_from per reader; + superseded, rebind_unsolved
 HELD_SCHEMA_V1 = "grid.held.v1"  # PR 108's, read as it is: no marks, no log, readers without demos
 _READER_KEYS_V1 = {
@@ -378,10 +407,11 @@ _READER_KEYS = _READER_KEYS_V2 | {"size_rule"}
 #: (a G3 join, an encoder swap) calls Brain.rebind_grid_held(None) itself (lens fold, ruling 3).
 REBIND_PER_SLEEP = 1
 #: The held set's two logs (lens folds H2, L1): an unsolved rebind {reader, binding, teach, stop,
-#: passes} (v2's entries: reader and binding only), a covered one {reader, binding, by}.
+#: passes} (v2's entries: reader and binding only), a covered one {reader, binding, by, solved}
+#: (v3's: without solved, the predicate its select read; grid-margin-DESIGN-1221.md section 4).
 _LOG_KEYS = {
     "rebind_unsolved": ({"reader", "binding"}, {"reader", "binding", "teach", "stop", "passes"}),
-    "rebind_covered": ({"reader", "binding", "by"},),
+    "rebind_covered": ({"reader", "binding", "by"}, {"reader", "binding", "by", "solved"}),
 }
 
 
@@ -407,12 +437,14 @@ def _held_binding(binding):
 
 def _teach_key():
     """The teach rule an unsolved rebind was tried under: a change of any of these retries it on
-    its binding (lens fold H2). The size rules ride here, never in the binding."""
+    its binding (lens fold H2). The size rules and the solved predicate (where the teach stops,
+    grid-margin-DESIGN-1221.md section 4) ride here, never in the binding."""
     return {
         "features": FEATURE_SCHEMA,
         "patience": PATIENCE,
         "max_passes": MAX_PASSES,
         "size_rules": SIZE_RULES_VERSION,
+        "solved": SOLVED,
     }
 
 
@@ -490,6 +522,7 @@ def _entry_ok(key, e, marks):
         and type(e["binding"]) is dict
         and type(e.get("teach", {})) is dict
         and type(e.get("stop", "")) is str
+        and type(e.get("solved", "")) is str
     )
 
 
@@ -530,6 +563,7 @@ class HeldSet:
         malformed mark or log entry (lens B L3), carried as {"entry": its list, "value": it}."""
         if type(rec) is not dict or rec.get("schema") not in (
             HELD_SCHEMA,
+            HELD_SCHEMA_V3,
             HELD_SCHEMA_V2,
             HELD_SCHEMA_V1,
         ):
@@ -688,9 +722,9 @@ def _rebind_work(held, binding, live, report):
     report["no_demos"]. A task is an original's index; its record is the original, or, when the
     original is not loaded (refused at restore), its earliest loaded rebound record (same demos and
     digest). A task is done on `binding` when a record of it is on `binding`, an unsolved rebind of
-    it is logged there under this teach rule (`_teach_key`), or a covered one is logged there whose
-    covering reader is live (in `live`, `bound`'s list; while it is missing the entry stops
-    counting, like a mark). Reads no frame and teaches nothing."""
+    it is logged there under this teach rule (`_teach_key`), or a covered one is logged there under
+    this solved predicate (SOLVED) whose covering reader is live (in `live`, `bound`'s list; while
+    it is missing the entry stops counting, like a mark). Reads no frame and teaches nothing."""
     loaded, live, key = {r["index"] for r in held.readers}, {i for i, _ in live}, _teach_key()
     done = {
         r["index"] if r.get("rebound_from") is None else r["rebound_from"]
@@ -703,7 +737,9 @@ def _rebind_work(held, binding, live, report):
         if e["binding"] == binding and e.get("teach") == key
     }
     done |= {
-        e["reader"] for e in held.rebind_covered if e["binding"] == binding and e["by"] in live
+        e["reader"]
+        for e in held.rebind_covered
+        if e["binding"] == binding and e.get("solved") == SOLVED and e["by"] in live
     }
     work = []
     for rec in held.readers:
@@ -733,11 +769,12 @@ def rebind(held, pool, binding, limit=None):
     a copy), from their stored demos read through their stored size rule, the held tasks that hold
     no reader on `binding` (`_rebind_work`), at most `limit` (None: all), in index order. Each first
     runs a SELECT over the live readers on `binding`: one that reproduces every stored demo cell
-    covers the task, logged in `rebind_covered`, nothing taught or kept. Else a reader is taught
-    from zero until solved or MAX_PASSES (no plateau stop; none when the demos refute the rule's
-    map), kept with `rebound_from` = the task's original index only if it reproduces every stored
-    demo cell (the original is never touched), else logged in `rebind_unsolved` with its stop,
-    passes and teach rule. Answering never calls this. Returns (report, distinct frames read)."""
+    covers the task, logged in `rebind_covered` under SOLVED, nothing taught or kept. Else a reader
+    is taught from zero until solved or MAX_PASSES (no plateau stop; none when the demos refute the
+    rule's map), kept with `rebound_from` = the task's original index only if it reproduces every
+    stored demo cell (the original is never touched), else logged in `rebind_unsolved` with its
+    stop, passes and teach rule. Answering never calls this. Returns (report, distinct frames
+    read)."""
     binding = _held_binding(binding)  # the same binding answering checks
     width = _width(pool, "reservoir")
     report = dict(rebound=[], covered=[], unsolved=[], refused=[], no_demos=[], pending=0)
@@ -754,7 +791,8 @@ def rebind(held, pool, binding, limit=None):
             rows = [row for rs in demo_rows for row in rs]
             by = next((i for i, r in live if _reproduced(r, rows) == len(rows)), None)  # SELECT
             if by is not None:
-                held.rebind_covered.append({"reader": task, "binding": binding, "by": by})
+                entry = {"reader": task, "binding": binding, "by": by, "solved": SOLVED}
+                held.rebind_covered.append(entry)
                 report["covered"].append([task, by])
                 continue
             reader = GridReader(width)

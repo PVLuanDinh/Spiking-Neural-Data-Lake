@@ -8,6 +8,7 @@ task. Every brain is built with make_brain(..., persist=False).
 import copy
 import hashlib
 import json
+import math
 import random
 
 import numpy as np
@@ -57,20 +58,23 @@ def _taught(pool, arm, demos):
 
 
 def _replay(pool, arm, demos, passes):
-    """The reproduced-cell count after each of `passes` passes, retaught from zero by hand."""
+    """The reproduced-cell count after each of `passes` passes, retaught from zero by hand, and
+    the margin deficit (grid-margin-DESIGN-1221.md: the summed shortfalls) after each."""
     rows = ga._demo_rows(pool, _checked(demos), arm, {})
-    reader, counts = ga.GridReader(ga._width(pool, arm)), []
+    reader, counts, deficits = ga.GridReader(ga._width(pool, arm)), [], []
     for _ in range(passes):
         for s, colour in rows:
             reader.learn(s, colour)
         counts.append(ga._reproduced(reader, rows))
-    return counts, len(rows)
+        deficits.append(math.fsum(ga._shortfalls(reader, rows)))
+    return counts, len(rows), deficits
 
 
-def _first_flat_run(counts):
-    """The first pass after which the count has not risen above its best for PATIENCE passes."""
-    for p in range(ga.PATIENCE + 1, len(counts) + 1):
-        if max(counts[: p - ga.PATIENCE]) >= max(counts[p - ga.PATIENCE : p]):
+def _first_flat_run(deficits):
+    """The first pass after which the margin deficit has not fallen below its best for PATIENCE
+    passes (grid-margin-DESIGN-1221.md; before it, the count not risen above its best)."""
+    for p in range(ga.PATIENCE + 1, len(deficits) + 1):
+        if min(deficits[: p - ga.PATIENCE]) <= min(deficits[p - ga.PATIENCE : p]):
             return p
     return None
 
@@ -167,30 +171,35 @@ def test_d4_brain_carry_skips_a_reader_of_the_old_kind():
     )
 
 
-@pytest.mark.parametrize("arm, demos", [("percept", XOR), ("reservoir", _task(5, 6)[0])])
+@pytest.mark.parametrize("arm, demos", [("percept", XOR)])
 def test_d5_plateau_stops_a_task_the_reader_does_not_separate_before_the_cap(pool, arm, demos):
     """Lens fold: the plateau's fixtures are demos no map refutes (R3 and BAD now stop on the
-    conflict, D9). The reservoir arm's is the toy read's recolour task 6 (plateau_cost.py.txt)."""
+    conflict, D9). Changed on purpose by grid-margin-DESIGN-1221.md: the plateau reads the margin
+    deficit, and the reservoir arm's fixture here (the toy read's recolour task 6, stopped at pass 4
+    one cell short) now runs on to its solve: the near-solve the count lost, read by
+    test_grid_margin.py G3. No toy task (500 searched) stops the reservoir arm on the deficit
+    plateau unless its demos refute the map (D9)."""
     assert not ga._refuted(ga.SAME, _checked(demos))
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
     assert r["stop"] == "plateau" and not r["demo_solved"]
     assert r["passes"] < ga.MAX_PASSES
-    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
-    assert max(counts) < cells and _first_flat_run(counts) == r["passes"]
+    counts, cells, deficits = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    assert max(counts) < cells and _first_flat_run(deficits) == r["passes"]
     assert r["short"] == cells - counts[-1] > 0  # how many demo cells short it stopped
 
 
-# the frame arm (lens fold H1) stops task 0 on the plateau at pass 6, one cell short (counts 29, 33,
-# 34, 35, 35, 35 of 36; taught on, it solves at pass 8: the cost design section 3 discloses), so its
-# solved case is task 2
+# the frame arm (lens fold H1) stopped task 0 on the plateau at pass 6, one cell short (counts 29,
+# 33, 34, 35, 35, 35 of 36; taught on, it solves at pass 8: the cost design section 3 discloses), so
+# its solved case is task 2. Since grid-margin-DESIGN-1221.md the plateau reads the margin deficit
+# and task 0 runs on to its solve at the margin (test_grid_margin.py G3 reads it)
 @pytest.mark.parametrize("arm, seed", [(arm, 2 if arm == "frame" else 0) for arm in ga.ARMS])
 def test_d6_solved_stop_unchanged(pool, arm, seed):
     demos, t = _task(4, seed)
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], arm=arm)
-    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    counts, cells, deficits = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
     assert r["stop"] == "solved" and r["demo_solved"] and r["short"] == 0
     assert counts.index(cells) + 1 == r["passes"]  # the first pass that reproduces every demo cell
-    assert _first_flat_run(counts) is None  # no plateau came first
+    assert _first_flat_run(deficits) is None  # no plateau came first
 
 
 def test_d7_stop_reason_reported(pool, monkeypatch):
@@ -221,8 +230,8 @@ def test_d9_demos_that_refute_the_map_stop_on_the_conflict_taught_to_the_plateau
     assert ga._refuted(ga.SAME, _checked(demos))
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
     assert r["stop"] == "conflict" and not r["demo_solved"]
-    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
-    assert 0 < r["passes"] < ga.MAX_PASSES and _first_flat_run(counts) == r["passes"]
+    counts, cells, deficits = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    assert 0 < r["passes"] < ga.MAX_PASSES and _first_flat_run(deficits) == r["passes"]
     assert r["short"] == cells - counts[-1] > 0
     reader, p, cache = ga.GridReader(ga._width(pool, arm)), copy.deepcopy(pool), {}
     assert ga.teach(reader, p, _checked(demos), arm, cache) == (r["passes"], "conflict")
@@ -237,7 +246,9 @@ def test_d9_the_held_path_stops_on_the_conflict_and_teaches_its_warm_start(pool)
     plateau, so "refined from 0" says what ran (before M1: the held reader used as it was, labelled
     refined at 0 passes). Nothing is kept and the held record does not move."""
     held, ones = ga.HeldSet(), ga.GridReader(ga._width(pool, "reservoir"))
-    ones.beta[0, 1] = 1.0  # the bias line says colour 1: ten of BAD's twelve demo cells
+    # the bias line says colour 1: ten of BAD's twelve demo cells. Its lead is 3, past MARGIN
+    # (grid-margin-DESIGN-1221.md; a lead of 1, as before, reproduces no cell, so no warm start)
+    ones.beta[0, 1] = 3.0
     held.keep(ones, dict(BIND, features=ga.FEATURE_SCHEMA), "d", 1, "zero", None)
     before = json.dumps(held.record())
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), BAD, [BAD[0][0]], held=held, binding=BIND)
