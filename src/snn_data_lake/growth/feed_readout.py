@@ -956,8 +956,9 @@ def replay_reader_leaves(readers, ledger, *, pool_tag, left_units=None):
     un-leave row would need lake-order reading). No real target while R2 is held (no posed line
     map holds a joined unit). Returns [(problem_id, unit_id), ...] marked.
     `left_units` (R2 flip owed, lens B 2026-12-21): the left unit ids from another source in place
-    of the ledger's rows: the Brain's boot passes those of THE reservoir as restored from its
-    record, which carries every applied leave (the brain journals no tagged leave rows today)."""
+    of the ledger's rows. The Brain's boot does not call this: it calls the per-reader step
+    (posed_problem.mark_reader_leaves) with THE reservoir's left units as restored from its record,
+    which carries its leave rows from 2026-12-21 (lens A + B HIGH; before that no record could)."""
     left = (
         [
             r["unit_id"]
@@ -990,6 +991,10 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
+    "engine/brain.py::Brain._reservoir_structure": (
+        "persistence: counts THE reservoir's join and leave rows so the posed carriers never reach "
+        "the lake ahead of its record; no held items"
+    ),
     "engine/brain.py::Brain._reservoir_left_units": (
         "restore: reads the restored pool's left unit ids for the posed leave replay "
         "(posed_problem.mark_reader_leaves); no held items"

@@ -406,7 +406,7 @@ def test_leaves_replay_after_the_posed_actors_restore(monkeypatch):
             actors2, refused2 = brain._g9_restore_carriers(ahead)
         finally:
             pool._left |= brain2_pool_left
-        assert "ii.xor" in refused2 and "left with no row" in refused2["ii.xor"]["reason"]
+        assert "ii.xor" in refused2 and "no leave in THE reservoir" in refused2["ii.xor"]["reason"]
         assert refused2["ii.xor"]["carrier"] == ahead["ii.xor"]
 
 
@@ -472,11 +472,109 @@ def test_a_leave_reaches_the_reader_through_a_fresh_boot(monkeypatch):
             again.close()
 
 
-def test_mark_left_on_a_solved_reader_changes_nothing_unless_stamped():
-    """Lens A low: a solved reader whose unit is in its joined rows but not in its stamp returns
-    False and changes nothing."""
+def test_mark_left_on_a_solved_reader_refuses_a_disagreeing_stamp():
+    """Lens A + B lows: a solved reader whose unit is in its joined rows but not in its stamp is
+    REFUSED by name and nothing changes; a unit in neither is False, nothing changed."""
     reader = pp.OwnedPartDReader.__new__(pp.OwnedPartDReader)
     reader.joined = [[901, "live"]]
     reader.solved = {"joined": [], "digest": "x"}
-    assert reader.mark_left(901) is False
+    with pytest.raises(Exception, match="READOUT_LINE_MAP_MISMATCH"):
+        reader.mark_left(901)
+    assert reader.mark_left(902) is False
     assert reader.joined == [[901, "live"]] and reader.solved == {"joined": [], "digest": "x"}
+
+
+def test_left_unit_ids_refuses_a_left_index_with_no_unit_id():
+    """Lens B (b): the pool's accessor refuses a left index with no unit id, never drops it."""
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(0)
+    pool.apply_join(dict(pool.draw_join(1, 5, pool.w_in[0].copy(), coin=False)))  # no unit_id
+    pool.apply_leave(pool.plan_leave(256))
+    with pytest.raises(ValueError, match="have no unit id"):
+        pool.left_unit_ids()
+
+
+def _leave_and_boot(monkeypatch, point):
+    """Lens B item 4: through the real writer and boot. Join, widen, solve, checkpoint; then unit
+    901 leaves THE reservoir and the reader marks it (as leave_joined_unit does); then, by `point`,
+    a carrier checkpoint or a graceful close, or neither, and a new Brain on the same home without
+    closing the first (a kill). Returns (left unit ids, reader line state of 901, refused, flush
+    failures of the first brain)."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.engine.brain import make_brain
+
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert brain._flush_interaction_learner()  # the join reaches the lake first (item 2)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))
+        assert actor.reader.mark_left(901)
+        if point == "carrier":
+            assert brain._flush_interaction_learner()  # the reservoir's leave is written first
+        failed = brain._reservoir_flush_failed
+        if point == "close":
+            _close_for_restart(brain)
+        else:
+            brain._r2_draft_closed = True  # a kill: the first brain is never closed
+        again = make_brain(seed=0, persist=True)
+        try:
+            line = dict(again._g9_actors["ii.xor"].reader.line_map).get(901)
+            return again.reservoir.left_unit_ids(), line, dict(again._g9_refused), failed
+        finally:
+            again.close()
+
+
+@pytest.mark.parametrize("point", ["close", "carrier"])
+def test_a_leave_survives_the_real_writer_and_boot(monkeypatch, point):
+    left, line, refused, failed = _leave_and_boot(monkeypatch, point)
+    assert (left, line, refused, failed) == ([901], "left", {}, 0)
+
+
+def test_a_kill_before_any_flush_restores_the_pool_and_reader_before_the_leave(monkeypatch):
+    """Consistent, never ahead: neither the pool nor the reader holds the leave."""
+    left, line, refused, failed = _leave_and_boot(monkeypatch, "kill")
+    assert (left, line, refused, failed) == ([], "live", {}, 0)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="OWED (lens B item 1, journal route): a leave is durable at the next reservoir flush, "
+    "not at its write-ahead row; equal-to-the-unkilled-twin after a kill needs the v4 writer and "
+    "the boot replaying the reservoir's journaled join and leave rows (one-way door, A+B)",
+)
+def test_a_kill_after_the_leave_restores_the_unkilled_twin(monkeypatch):
+    left, line, refused, _ = _leave_and_boot(monkeypatch, "kill")
+    assert (left, line, refused) == ([901], "left", {})
+
+
+def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
+    """Lens B low: through `_lines`, the live leave_joined_unit also marks an OPEN reader's joined
+    line left (before R2 an open reader's None line map held no line)."""
+
+    class Open:
+        problem_id, line_map, state_mark, solved = "open", None, 0, None
+
+        def __init__(self):
+            self.joined = [[40, "live"]]
+
+        def mark_left(self, unit_id):
+            for row in self.joined:
+                if row[0] == unit_id:
+                    row[1] = "left"
+            return True
+
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    reader = Open()
+    held = lambda _pool, _left: {"open": (True,)}  # noqa: E731 - nothing lost
+    fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(reader,))
+    assert reader.joined == [[40, "left"]]

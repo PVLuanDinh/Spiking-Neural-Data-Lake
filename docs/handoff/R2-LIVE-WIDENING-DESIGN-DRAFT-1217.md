@@ -273,3 +273,41 @@ read site, and the posed restore); a left index with no unit id is refused, neve
 
 **A's answers.** (a) Refusing only the actor is right: `replay_reader_leaves` checks "ahead" lines before marking,
 so no reader is half-marked. (b) Accessor, as folded above.
+
+## 12. Lens B re-read of 4cf0e2db (2026-12-21, CONFIRM WITH CHANGES): same HIGH; items folded
+
+B's items, against the build after section 11:
+1. **Durable leave: leave rows in the record, lake order** (section 11). Chosen over the v4 writer + journal replay
+   because it needs no one-way door and the Brain's only restore path is record-only (`_restore_reservoir` passes no
+   journal rows). Limit, named: a leave is durable at the next reservoir flush, not at its write-ahead row. Equal to
+   the unkilled twin after a kill between the leave and that flush needs the journal route (v4 writer + boot journal
+   replay; a one-way door, joint A+B recommendation, reported to Luan). Landed as a strict xfail naming it.
+2. **Commit order, built.** `_flush_interaction_learner` (the one disk writer of posed carriers) first flushes THE
+   reservoir when its structure (join rows, leave rows) differs from what the lake holds
+   (`_reservoir_flushed_structure`, set at boot and on each successful reservoir flush); if that flush fails, no
+   carrier is written and the refusal is reported. So a carrier never reaches disk ahead of the pool it reflects,
+   for a join as for a leave, whatever step (sleep or wake) applied it.
+3. **Refuse a leave on THE reservoir until item 1 lands:** not needed, item 1 landed.
+4. **End-to-end reds through the real writer and boot** (join, widen, solve, checkpoint, leave, mark_left, then a
+   new Brain on the same home): after a graceful close, and after a carrier checkpoint followed by a kill: the pool
+   holds the leave, the reader is in step ("left"), nothing refused, `reservoir_flush_failed` 0. A kill before any
+   flush: pool and reader both come back before the leave (consistent, never ahead), nothing refused. A kill after
+   the leave equal to the unkilled twin: strict xfail (item 1's limit). The "carrier flushed, reservoir not" kill
+   point cannot be reached any more (item 2).
+5. **Wording corrected:** the brain.py comment, the `replay_reader_leaves` docstring, and section 10.
+
+(a) Low: the refusal reason now names the source ("no leave in THE reservoir as restored (the pool never left
+them)"); the boot's existing refusal report (`_g9_report_refusals`) lists every refused actor, these included.
+(b) `RecurrentPool.left_unit_ids()`: no getattr default at either site; refuses a left index with no unit id
+(red added). A missing `_left` is an AttributeError by name.
+Lows: `_lines` also makes the live `leave_joined_unit` mark an OPEN reader's joined line left (red added).
+`mark_left` refuses by name (READOUT_LINE_MAP_MISMATCH) when a solved reader's own row and its stamp disagree; a
+unit in neither is False with nothing changed (red). No journaled row pins a solved stamp's digest: the digest lives
+only in the posed carrier (checked at restore, posed_problem `_stamp_digest`) and in `state_mark`'s transient retry
+key, so re-digesting it at a leave breaks no lake row.
+
+**Also found and fixed (dormancy gate):** at 4cf0e2db the boot imported `feed_readout.replay_reader_leaves`, which
+made feed_readout reachable and its T117a EXEMPT row stale (the dormancy gate red at that head). The per-reader step
+now lives in posed_problem (`mark_reader_leaves`, `reader_lines`; feed_readout delegates), so the posed restore does
+not reach the join seam's module and the row stays T117a's. If A+B prefer retiring the row instead, that is a
+one-line change plus the expiry tests.

@@ -590,10 +590,16 @@ class OwnedPartDReader:
         """R4: mark joined line `unit_id` left (never removed). True only if it is one of this
         learner's lines; False, and nothing changes, otherwise. A solved reader's line is the
         stamp's: its own joined row and the stamp's row move together, the stamp re-digested
-        (lens A low, 2026-12-21: rows are looked up before anything changes)."""
+        (lens A low, 2026-12-21: rows are looked up before anything changes); a solved reader
+        whose own row and stamp row disagree is REFUSED by name before anything changes (lens B)."""
         rows = [row for row in self.joined if row[0] == unit_id]
         if self.solved is not None:
             stamped = [row for row in self.solved.get("joined", ()) if row[0] == unit_id]
+            _need(  # lens B low: a solved reader's own rows and its stamp never disagree (an R1
+                # incumbent-form reader holds no own joined rows: its stamp alone is its line set)
+                not rows or [list(r) for r in rows] == [list(r) for r in stamped],
+                f"READOUT_LINE_MAP_MISMATCH: unit {unit_id}'s joined row and the solved stamp disagree",
+            )
             if not stamped:
                 return False
             rows += stamped
@@ -985,18 +991,19 @@ def reader_lines(reader):
     )
 
 
-def mark_reader_leaves(reader, left):
+def mark_reader_leaves(reader, left, *, source="row"):
     """One reader's lines brought to the left unit ids `left` (feed_readout.replay_reader_leaves'
     per-reader step; the Brain's boot calls it with THE reservoir's left units): a line marked left
     that is not in `left` is REFUSED before anything is marked (a reader ahead of the pool); every
-    unit in `left` the reader still holds live is marked left through its own mark_left. Returns
+    unit in `left` the reader still holds live is marked left through its own mark_left. `source`
+    names where `left` came from in that refusal (lens B low). Returns
     [(problem_id, unit_id), ...] marked. Here, not in feed_readout, so the posed restore does not
     reach the join seam's module (its dormancy row stays T117a's)."""
     states = dict(reader_lines(reader))
     ahead = [u for u, st in states.items() if st == "left" and u not in left]
     if ahead:
         raise ValueError(
-            f"REFUSED: reader {reader.problem_id!r} has lines left with no row: {ahead}"
+            f"REFUSED: reader {reader.problem_id!r} has lines left with no {source}: {ahead}"
         )
     marked = []
     for u in left:

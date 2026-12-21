@@ -6300,6 +6300,12 @@ class Brain:
         self._reservoir_flush_failed = 0
         self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
+        self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
+
+    def _reservoir_structure(self):
+        """(join rows, leave rows) THE reservoir has applied: what a durable record must carry."""
+        pool = self.reservoir
+        return len(getattr(pool, "joins", ())), len(getattr(pool, "leaves", ()))
 
     def _restore_reservoir(self):
         """D14 / P4d "reservoir state in the lake, rebuilt at start": adopt the lake's
@@ -6410,6 +6416,8 @@ class Brain:
                 self._reservoir_carried = None
             rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
             ok = bool(save_state(RESERVOIR_STATE, rec))
+            if ok:
+                self._reservoir_flushed_structure = self._reservoir_structure()
             if self._input_map is not None:  # CI-IN: the map in front of the pool
                 ok = bool(save_state(INPUT_MAP_STATE, self._input_map.record())) and ok
             return ok
@@ -6676,13 +6684,19 @@ class Brain:
             # Close the latch and write no ledger, so a fixed build restores them all.
             raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
         # R2 flip owed (lens B 2026-12-21): leaves are replayed AFTER the posed actors restore, from
-        # THE reservoir as restored (its record carries every applied leave). A reader ahead of the
-        # pool (a line marked left that the pool never left) is refused alone, carrier kept.
+        # THE reservoir as restored. Its record carries its leave rows (lens A + B HIGH fold; a pool
+        # with a leave and a partial history still refuses the write by name), and the boot
+        # restores it before the actors (_boot_reservoir). A reader ahead of the pool (a line
+        # marked left that the pool never left) is refused alone, carrier kept; the boot's refusal
+        # report names it. A leave is durable at the next reservoir flush, not at its row (journal
+        # route owed: v4 writer + boot journal replay, one-way door).
         self._g9_leaves_replayed = []
         for pid in sorted(actors):
             try:
                 self._g9_leaves_replayed += mark_reader_leaves(
-                    actors[pid].reader, self._reservoir_left_units()
+                    actors[pid].reader,
+                    self._reservoir_left_units(),
+                    source="leave in THE reservoir as restored (the pool never left them)",
                 )
             except ValueError as exc:
                 refused[pid] = {
@@ -9486,6 +9500,16 @@ class Brain:
                     "R2 checkpoint refused by latch", RuntimeError("R2 closed")
                 )
                 return False
+            if self._reservoir_structure() != self._reservoir_flushed_structure:
+                # R2 flip owed (lens B item 2, 2026-12-21): THE reservoir's structure (its join and
+                # leave rows) reaches the lake before any posed carrier that reflects it; a failed
+                # reservoir flush writes no carrier (a restart would restore a pool behind them)
+                if not self._flush_reservoir():
+                    self._report_ixn_refusal(
+                        "R2 checkpoint deferred: the reservoir's structure is not durable",
+                        RuntimeError("reservoir flush"),
+                    )
+                    return False
             if getattr(self, "_g9_bracket", None) is not None:
                 # fork r1 change 3: a checkpoint never lands inside a bracket (its prefix would
                 # end inside the bracket while the carrier holds the pre-bracket registry)
