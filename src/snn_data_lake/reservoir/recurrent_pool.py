@@ -492,6 +492,39 @@ def unit_crc(sign, encoder_row, model=None):
     return crc_json(body)
 
 
+#: the slow-unit rule (G5 leak-mix row, 2026-12-21): unit u of a pool keyed by `seed` is slow when
+#: splitmix64((seed << 32) | u) >> 11, as a uniform in [0, 1), is below `frac`. Keyed per unit, so
+#: a joined unit gets the rule's answer for its own index, no draw order and no stream position;
+#: integer-only, so it is the same on every host and numpy version.
+SLOW_RULE = "splitmix64-v1"
+
+
+def slow_unit_mask(seed, n, frac):
+    """The SLOW_RULE mask over units 0..n-1 (vectorized, no per-unit Python loop)."""
+    seed = int(seed)
+    if not 0 <= seed < 1 << 32:
+        raise ValueError(f"REFUSED: the slow rule keys a seed in [0, 2**32), got {seed}")
+    with np.errstate(over="ignore"):
+        z = (np.uint64(seed) << np.uint64(32)) | np.arange(n, dtype=np.uint64)
+        z = z + np.uint64(0x9E3779B97F4A7C15)
+        z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        z = z ^ (z >> np.uint64(31))
+    return (z >> np.uint64(11)).astype(np.float64) * 2.0**-53 < float(frac)
+
+
+def _slow_spec(slow_units):
+    """None, or the checked {"frac", "decay"} of a pool's slow units."""
+    if slow_units is None:
+        return None
+    if set(slow_units) != {"frac", "decay"}:
+        raise ValueError('REFUSED: slow_units is {"frac": f, "decay": d}')
+    frac, decay = float(slow_units["frac"]), float(slow_units["decay"])
+    if not (0.0 < frac < 1.0 and 0.0 < decay <= 1.0):
+        raise ValueError("REFUSED: slow_units needs 0 < frac < 1 and decay in (0, 1]")
+    return {"frac": frac, "decay": decay}
+
+
 def join_stream(join_seed, n):
     """The declared join seed stream of the join that makes unit n: random.Random over the string
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
@@ -906,9 +939,20 @@ class KernelLsmPool(LsmPool):
         threads=1,
         neuron_models=None,
         recording_seed=None,
+        slow_units=None,
         **kwargs,
     ):
         from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        #: per-unit decay (G5 leak-mix row, 2026-12-21): None = every unit at lambda (the scalar
+        #: path, byte-identical); else SLOW_RULE's units at `decay`, keyed by the recording seed
+        self._slow = _slow_spec(slow_units)
+        if self._slow is not None and recording_seed is None:
+            raise ValueError("REFUSED: slow units are keyed by the recording seed; none is given")
+        if self._slow is not None and neuron_models is not None:  # reviewers A+B (c)
+            raise ValueError(
+                "REFUSED: slow units on a neuron_models pool: no per-kind slow rule is defined"
+            )
 
         #: D4 Phase B (A22.3-A22.6): the neuron-model spec, and each unit's write-once model id
         #: (born units by the spec's one assignment function at the first build, joined units from
@@ -1077,6 +1121,8 @@ class KernelLsmPool(LsmPool):
         """LsmPool's parameters, and the self-weight vector when the spec names autapse (it is in
         every params fingerprint, so a restore check covers it; absent, the dict is K's)."""
         params = super().params()
+        if self._slow is not None:  # reviewers A+B (2026-12-21): a lost vector fails the check;
+            params = dict(params, unit_decay=self.unit_decay)  # an unmasked pool keeps its dict
         if self._self_w is None:
             return params
         # the ring size enters only when the spec names autapse (a pool with none keeps K's dict)
@@ -1127,8 +1173,47 @@ class KernelLsmPool(LsmPool):
             refrac_ticks=self.REFRAC_TICKS,
             threads=self.threads,
             models=registry,
+            unit_decay=self.unit_decay,
         )
         self._s = np.zeros(self.n, dtype=bool)
+
+    @property
+    def slow_mask(self):
+        """The slow units (SLOW_RULE over every unit, joined ones included), or None."""
+        if self._slow is None:
+            return None
+        return slow_unit_mask(self._recording_seed, self.n, self._slow["frac"])
+
+    @property
+    def unit_decay(self):
+        """Each unit's float32 retention (lambda, or the slow decay on a slow unit), or None: the
+        vector the kernel runs, for a caller's slow-count check (the posed path, N5)."""
+        if self._slow is None:
+            return None
+        cached = getattr(self, "_decay_cache", None)  # the kernel is rebuilt per reset: hash once
+        if cached is None or len(cached) != self.n:
+            cached = self._decay_cache = self._decay_vector(self.n)
+        return cached
+
+    def _decay_vector(self, n):
+        mask = slow_unit_mask(self._recording_seed, n, self._slow["frac"])
+        lam, slow = np.float32(self.lam), np.float32(self._slow["decay"])
+        out = np.where(mask, slow, lam).astype(np.float32)
+        out.flags.writeable = False
+        return out
+
+    def slow_record(self):
+        """The binding entry: rule, fraction, slow value, and the born units' mask crc; None when
+        the pool has no slow units (the record keeps its exact bytes)."""
+        if self._slow is None:
+            return None
+        born = slow_unit_mask(self._recording_seed, self.n0, self._slow["frac"])
+        return {
+            "rule": SLOW_RULE,
+            "frac": self._slow["frac"],
+            "decay": self._slow["decay"],
+            "born_mask_crc": zlib.crc32(np.packbits(born).tobytes()),
+        }
 
     def _live_edges(self, syn=None):
         """The live bundles' (post, pre, q) triples as three int64 arrays sorted by (post, pre, q):
@@ -1569,6 +1654,8 @@ class KernelLsmPool(LsmPool):
             share_table(self._syn), touched, pre, weights, self_w
         )
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
+        if self._slow is not None:  # unit N takes SLOW_RULE's answer for its own index
+            staged_params["unit_decay"] = self._decay_vector(n + 1)
         if self_w is not None:
             staged_params["self_w"] = self_w
             staged_params["max_delay"] = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
@@ -2156,6 +2243,8 @@ def make_pool(
     kwargs = {"window": window, "s_settle": s_settle}
     _, pre, weights = _lsm_draw(seed, n, config["k"], config["w"])
     if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
+        host_options.setdefault("recording_seed", recording_seed)
+    if host_options.get("slow_units") is not None:  # SLOW_RULE keys its mask by it
         host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)
 
