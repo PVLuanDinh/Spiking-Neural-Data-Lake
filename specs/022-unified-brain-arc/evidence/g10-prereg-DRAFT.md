@@ -2910,5 +2910,5 @@ to item 2; red 7 stays PLANNED until the multi-pass family and its one-pass proo
 family empty under the designed route (probe 5e7134c6c; c1dw D_lb = 1). Design g10-red7-multipass-DESIGN-1221.md r1;
 probe and lens B corrections /mnt/project-files/g10/red7-probe/RESULT-1221.md and c1dw/RESULT-C1DW.md: D_lb = 1 on
 i.S0C0, i.S1C1, c1d, ac1d, ii.twin, c1dw.t64, c1dw.t128; D_lb > 1000 on ii.xor and aii (beyond the 400-pass reading of
-teach_cap 1600). Revisit before seed 53000: either a multi-pass family turns up, or a re-scope (b) comes as a dated
+teach_cap 1600). D_lb = 1 means a solution exists within one pass's reach, not that pa1_band_v1 finds it in one pass. Revisit before seed 53000: either a multi-pass family turns up, or a re-scope (b) comes as a dated
 amendment with lenses A+B then.
