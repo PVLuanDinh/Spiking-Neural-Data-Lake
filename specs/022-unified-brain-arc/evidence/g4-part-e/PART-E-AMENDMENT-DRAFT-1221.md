@@ -130,7 +130,7 @@ once both land. A run on `synthetic_record()` is marked `fixture` (B).
   columns, so Q is fixed by the construction. Q cannot tell IMPOSED from
   its random control; the task half (G9) is the comparison that can. Reviewer D's wording, binding: IMPOSED-arm Q
   values are report-only, set by the construction (Louvain recovers the fixed columns whatever the rule does),
-  never cited as "imposed is more modular" and never set against RULE's Q (`IMPOSED_Q_NOTE` prints beside each). Wall 186 s on 4 cloud cores. The JSON names its code commit (`code_commit`, reviewer B) and was re-recorded after the D and B folds (tail 0.63 % at this pure-Gaussian fixture, under the bar, so no label; RULE mean edge 50.1 um vs kernel mean partner 53.6 um). Made-up
+  never cited as "imposed is more modular" and never set against RULE's Q (`IMPOSED_Q_NOTE` prints beside each). Wall about 190 s on 4 cloud cores. The JSON names its code commit (`code_commit`, reviewer B) and was re-recorded after the A, B, C and D folds (tail 0.63 % at this pure-Gaussian fixture, under the bar, so no label; RULE mean edge 50.1 um vs kernel mean partner 53.6 um). Made-up
   numbers: this measures cost and plumbing, not H01.
 - **F5 (WITHDRAWN with the SD gate, 2026-12-21).** Under the per-axis SD a real exponential share refused at
   N <= 4000 (SD 60, 115 and 168 um at c / a = 0.01, 0.1 and 1). The settled rule gates on `sigma_um`, so T4
