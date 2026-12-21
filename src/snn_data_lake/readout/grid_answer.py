@@ -41,6 +41,7 @@ so answering leaves the live brain unchanged (no trace in the lake: test-time sc
 
 import hashlib
 import json
+import math
 
 import numpy as np
 import torch
@@ -779,12 +780,19 @@ def rebind_pending(held, binding, width):
     return len(_rebind_work(held, binding, live, dict(refused=[], no_demos=[])))
 
 
-def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None, augment=False):
+def answer_grid_task(
+    pool, demos, tests, arm="reservoir", held=None, binding=None, augment=False, vote=False
+):
     """Answer each grid in `tests` from `demos` [(in, out), ...].
 
     `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
     its demos is answered, test by test, by the product of its admitted symmetric views whose size
     rules give that test the original's shape (`_answer_with_views`).
+
+    `vote` (default off; grid-vote-DESIGN-1221.md): report only. Every answered result gains "vote",
+    the Hedge-weighted vote of the held readers `HeldSet.bound` lists and the task's own reader,
+    each once, weighted by its demo cells not reproduced on THIS task's demos (`_add_votes`). The
+    answer's keys and the held set are unchanged and no frame is read that the answer did not read.
 
     With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
@@ -795,7 +803,7 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     reason}) and the number of distinct frames read. Drives `pool` (hand in a copy). If every test
     is refused, nothing is taught and nothing is kept."""
     if augment:
-        return _answer_with_views(pool, demos, tests, arm, held, binding)
+        return _answer_with_views(pool, demos, tests, arm, held, binding, vote)
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if held is not None and (arm != "reservoir" or type(binding) is not dict):
@@ -833,6 +841,8 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
             stop=stop,
         )
         results.append(out)
+    if vote and solved_by is not None:  # read beside the answers, never in them
+        _add_votes(results, tests, pool, demos, arm, cache, rule, held, binding, width, solved_by)
     return results, len(cache)
 
 
@@ -943,7 +953,7 @@ def _same_shape(experts, test_input, shape):
     return shaped
 
 
-def _answer_with_views(pool, demos, tests, arm, held, binding):
+def _answer_with_views(pool, demos, tests, arm, held, binding, vote=False):
     """`answer_grid_task` with `augment` (design sections 1, 5, 6 and lens folds 2). The task as
     given is answered as without views (GD's loop with a held set). Only if its reader does not
     reproduce every demo cell are the 7 other views taught, each from zero; per test, the admitted
@@ -951,9 +961,10 @@ def _answer_with_views(pool, demos, tests, arm, held, binding):
     (`_same_shape`) answer as one product, so `demo_solved` is True and `short` 0 (design 4a); with
     none, the original's answer stands. None is ever kept. Every answered result carries "augment":
     the candidate chosen, the views that answered, the excluded ones (not admitted), the admitted
-    ones the test's shape left out ("off_shape") and each view's size rule ("rules")."""
+    ones the test's shape left out ("off_shape") and each view's size rule ("rules"). With `vote`,
+    the vote (grid-vote-DESIGN-1221.md) is read against the answer the result ends with."""
     tests = list(tests)
-    results, frames = answer_grid_task(pool, demos, tests, arm, held, binding)
+    results, frames = answer_grid_task(pool, demos, tests, arm, held, binding, vote=vote)
     live = [r for r in results if "refused" not in r]
     if not live or live[0]["demo_solved"]:  # the smallest description fits: no view is taught
         for r in live:
@@ -977,6 +988,8 @@ def _answer_with_views(pool, demos, tests, arm, held, binding):
         shaped = _same_shape(experts, check_grid(t), r["shape"])
         if shaped:  # the product reproduces every demo (4a): `short` reads with demo_solved
             r.update(_poe(shaped, pool, check_grid(t), arm, cache), demo_solved=True, short=0)
+            if vote:
+                r["vote"]["differs"] = _vote_differs(r)
         views = [VIEWS[v][0] for v, _, _ in shaped]
         r["augment"] = {
             "chosen": "views" if shaped else "original",
@@ -1003,6 +1016,88 @@ def _views_self_check():
     assert on["augment"]["views"] == ["rot180", "anti_transpose"], on["augment"]
     assert on["demo_solved"] and on["attempts"][0] == truth, on["attempts"][0]
     return on["augment"]["views"]
+
+
+# The vote (grid-vote-DESIGN-1221.md): the held readers select could pick and the task's own reader,
+# each weighted by its demo cells not reproduced on this task (Hedge), read beside the answer as a
+# report; it answers nothing, keeps nothing and moves no held reader. Whether a vote may answer is
+# G10 rung C's gate.
+
+
+def _voters(held, binding, width, solved_by):
+    """The vote's candidates [(label, reader)], each once (design 3.1): the held readers
+    `HeldSet.bound` lists (on this binding, read at this width, marks honoured), in index order,
+    less the one this task kept; then the task's own reader, "own", unless it is a held reader (a
+    select hit). No held set (a carry-off call): the own reader alone."""
+    reader, _, _, info = solved_by
+    voters = []
+    if held is not None:
+        voters = [(f"held {i}", r) for i, r in held.bound(binding, width)[0] if i != info["kept"]]
+    if not info["start"].startswith("selected"):
+        voters.append(("own", reader))
+    return voters
+
+
+def _vote_weights(voters, rows):
+    """Hedge weights (design 3.2): a candidate's count m is the demo cells of `rows` it does not
+    reproduce (`_reproduced`, the brain's own check); its weight exp(-rate (m - min m)), normalised;
+    rate = sqrt(8 ln N / T), N candidates, T demo cells: the rate that makes the regret bound of
+    the exponentially weighted forecaster least (Cesa-Bianchi & Lugosi 2006, Theorem 2.2).
+    Returns (weights, counts, rate)."""
+    counts = [len(rows) - _reproduced(r, rows) for _, r in voters]
+    rate = math.sqrt(8 * math.log(len(voters)) / len(rows))
+    raw = [math.exp(-rate * (m - min(counts))) for m in counts]
+    total = sum(raw)
+    return [w / total for w in raw], counts, rate
+
+
+def _vote_grid(voters, weights, pool, grid, shape, arm, cache, rule):
+    """The vote on one grid read through `rule`'s map (design 3.3, 3.4): in every cell each
+    candidate puts its weight on its colour (the argmax of `_log_probs`, ties to the lower colour,
+    as `_reproduced` reads it; its probabilities are not read); `_combine` ranks the shares by the
+    attempt rules every answer uses, so the confidence is the share behind attempt 1."""
+    share = np.zeros((*shape, COLOURS))
+    for (_, reader), w in zip(voters, weights, strict=True):
+        lp = np.asarray(_log_probs(reader, pool, grid, shape, arm, cache, rule))
+        share += w * np.eye(COLOURS)[np.argmax(lp, axis=-1)]
+    return _combine([np.log(share, out=np.full(share.shape, -np.inf), where=share > 0)])
+
+
+def _vote_differs(result):
+    """Per attempt, whether the vote's differs from the answer's (design 3.4)."""
+    return [a != b for a, b in zip(result["vote"]["attempts"], result["attempts"], strict=True)]
+
+
+def _add_votes(results, tests, pool, demos, arm, cache, rule, held, binding, width, solved_by):
+    """`answer_grid_task` with `vote`: on every answered result, "vote" = {"attempts", "confidence",
+    "readers": {label: {"short", "weight"}}, "rate", "demo_solved", "short", "differs"}; `short` is
+    the demo cells the vote's attempt 1 does not reproduce through the task's size rule (the brain's
+    check, read on the vote). Weights and check read this task's demos only; every frame read is in
+    `cache` already (the teach or select read the demo frames, the answer the test frames)."""
+    voters = _voters(held, binding, width, solved_by)
+    weights, counts, rate = _vote_weights(voters, _demo_rows(pool, demos, arm, cache, rule))
+    short = 0
+    for i, o in demos:
+        got = _vote_grid(voters, weights, pool, i, (len(o), len(o[0])), arm, cache, rule)
+        short += sum(
+            a != b
+            for x, y in zip(got["attempts"][0], o, strict=True)
+            for a, b in zip(x, y, strict=True)
+        )
+    for t, r in zip(tests, results, strict=True):
+        if "refused" in r:
+            continue
+        r["vote"] = _vote_grid(voters, weights, pool, t, r["shape"], arm, cache, rule)
+        r["vote"].update(
+            readers={
+                label: {"short": m, "weight": w}
+                for (label, _), m, w in zip(voters, counts, weights, strict=True)
+            },
+            rate=rate,
+            demo_solved=short == 0,
+            short=short,
+        )
+        r["vote"]["differs"] = _vote_differs(r)
 
 
 def main():

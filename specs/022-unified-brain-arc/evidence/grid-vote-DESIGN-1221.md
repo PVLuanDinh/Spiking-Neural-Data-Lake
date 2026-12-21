@@ -206,6 +206,82 @@ sequence; binding `{"schema": "toy", "n": 256}`; `vote=True`.
   (attempt 1), exact with either attempt, demos solved (the answer's `demo_solved`; the vote's), tests where the vote's
   attempt 1 differs from the answer's, the own reader's mean weight.
 
-## 8. As built
+## 8. As built (2026-12-21, branch grid-g-vote-1221 on d5e7d724; r0 committed as 9c4c604a before reds, build, toy)
 
-(After the reds, the build, the plants and the toy read.)
+Built as sections 1-3 say; nothing run on the live brain. `readout/grid_answer.py`: `answer_grid_task(...,
+vote=False)` gains a docstring paragraph, passes the keyword in the views' hand-off and, after the answers, calls
+`_add_votes` (one `if`); `_answer_with_views(..., vote=False)` passes it to its inner call and re-reads `differs` where
+the views answered (two lines); new, after `_views_self_check`: `_voters`, `_vote_weights`, `_vote_grid`,
+`_vote_differs`, `_add_votes`; `import math`. No other existing line changed: `_solve`, `_teach_rows`, `_reproduced`,
+`answer`, `HeldSet`, `rebind`, `_combine`, `_log_probs` and `main()` are untouched (the last three are read).
+`engine/brain.py`: `Brain.answer_grid_task(..., vote=False)`, a docstring sentence, the keyword passed on (ruff split
+the signature and the call one argument a line).
+
+Two deviations, both in the reds or the read, none in the rule:
+1. W1-W9's carried sequence gained a last task read through scale_up 2x2's map (3 x 3 -> 6 x 6), after plant P13 (the
+   vote reads every grid through the identity map) stayed green on a sequence whose every task reads through the
+   identity map; with it, W1's frame count catches P13 (the identity map reads frames the answer did not).
+2. Section 7's "own reader's mean weight" is printed as the scored reader's weight: the own reader, or on a select hit
+   the selected held reader, which is the task's reader there (3.1).
+
+Reds: `tests/test_grid_vote.py` 16 (W1-W6, W7 x 6: reservoir, frame and percept arms on a solved and a conflict task,
+W8-W11), all red before the build (no keyword). The seven existing grid files (answer 28, engine_route 14, reading 22,
+size 25, held_rebind 25, augment 41, place_map 7; 162) pass unedited beside them; with `test_sleep_fault_report`,
+`test_ci1_store_audit` and `test_instrument_guard`, 232 passed (the slow lake reds included; no `-n`).
+
+Plants (each applied alone to the built files; the vote file run; files restored, sha256 checked):
+
+| plant | caught by |
+|---|---|
+| P1 the vote's attempts written into the answer | W1, W10 |
+| P2 vote code run with the keyword off, its block then dropped | W1 (its entry patched to raise) |
+| P3 the vote appends a use record for its top-weight held reader | W2, W10 |
+| P3b the vote keeps its top-weight reader in the held set | W1, W2, W4, W8, W9, W10 |
+| P4 counts read on the test (agreement with the answer's attempt 1) | W3, W7, W9 |
+| P5 weights rise with the count | W4, W9 |
+| P6 candidates: every record on the binding, marks and width ignored | W5 |
+| P7 an unseeded jitter on the weights | W3, W6, W7, W9 |
+| P8 the task's own reader never a candidate | W1-W11 |
+| P9 the own reader added on a select hit too | W4, W8 |
+| P9b the reader this task kept not left out | W5, W8, W9, W10 |
+| P10 rate 1, not the bound's | W9 |
+| P10b a mixture of the candidates' probabilities for the colour shares | W9 |
+| P10c the vote's demo check counts nothing | W7 (the conflict task) |
+| P11 the Brain drops the keyword | W10 |
+| P11b the Brain hands its held set to a carry-off vote | W10 |
+| P12 `differs` not re-read after the views answer | W11 |
+| P13 the vote reads every grid through the identity map | W1 (the frame count) |
+
+Gates (all green): ruff check, ruff format --check src tests tools, gradient_claim_gate, dormancy_gate,
+import_manifest (`--assert`), p4c_ratchet, red_reachability, doc_command_guard (`--assert`), citation_guard, the
+module self-check (unchanged; it does not read the vote).
+
+Toy read (`grid-vote-1221/RESULTS.md`; labelled toy, one pool seed, read once after the build; it chose nothing).
+Test cells, exact grids (attempt 1), either attempt, demos solved; vote rows add the test grids whose attempt 1 differs
+from the scored one:
+
+| toy, task | scored | vote | held only (attribution) |
+|---|---|---|---|
+| W-A A recolour (of 100) | 0.901, 8, 11, 10/10 | 0.901, 8, 8, 10/10; differs 0 | (no held reader met) |
+| W-A B identity | 0.837, 9, 10, 10/10 | 0.837, 9, 9, 10/10; differs 0 | 0.011, 0, 0, 0/10 |
+| W-A C region | 0.588, 0, 0, 9/10 | 0.588, 0, 0, 9/10; differs 0 | 0.575, 0, 0, 0/10 |
+| W-B recolour family (of 180) | 0.931, 118, 129, 8/9 (3 select hits) | 0.932, 119, 125, 8/9; differs 1 | 0.863, 92, 100, 3/9 |
+| W-B left-neighbour family | 0.782, 29, 42, 9/9 | 0.782, 29, 51, 9/9; differs 0 | 0.744, 27, 44, 0/9 |
+
+Read plainly: on W-A every held reader a task met missed tens of its demo cells, so the own reader held all the weight
+and the vote was the answer; the region task C was not composed (the held readers alone vote A's colours: 0.575 of
+cells, no exact grid; weights per candidate cannot put A on the border and B inside, section 6 item 2). Within a
+carried family (W-B) held readers nearly fit and carry weight (the scored reader's weight down to 0.346); the vote
+moved attempt 1 on one test grid of 360, which became exact (119 against 118); its attempt 2 (3.4) gave 4 fewer
+grids with either attempt on recolour and 9 more on left-neighbour.
+
+Open (for the owner, rung C or the next design; not built):
+1. Whether a vote may answer is rung C's gate (G10). What answering would change, on these toys: attempt 1 on 1 test
+   grid of 660.
+2. Composition by region needs weights per cell (a gate, Jacobs et al. 1991) and the data to fit one (section 6).
+3. The own reader's count is in-sample (3.6); a leave-one-demo-out count would weigh it out of sample, at a refit per
+   demo.
+4. Attempt 2 where no cell is contested is a rule with no opinion behind it (3.4); whether the vote's attempt 2 should
+   fall back to the top-weight reader's own is a choice this row did not make.
+5. Builder F's solved predicate: the counts read `_reproduced`, so a change of it moves the weights with it; the vote's
+   own demo check reads its attempt 1 (an argmax), not a margin.

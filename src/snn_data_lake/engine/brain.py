@@ -6341,7 +6341,9 @@ class Brain:
             self._input_map.reset()
         self._grower_target = None
 
-    def answer_grid_task(self, demos, tests, arm="reservoir", carry=False, augment=False):
+    def answer_grid_task(
+        self, demos, tests, arm="reservoir", carry=False, augment=False, vote=False
+    ):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
         grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
         ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
@@ -6356,6 +6358,10 @@ class Brain:
         size rules give that test the original's shape (then `demo_solved` True, `short` 0), on the
         same reservoir copy; the views are never kept (with `carry`, the held set sees the original
         reader only).
+        `vote` (default off; grid-vote-DESIGN-1221.md): report only; every answered result gains
+        "vote", the Hedge-weighted vote of the held readers select could pick (with `carry`; a
+        carry-off call reads none) and the task's own reader, weighted by their demo cells not
+        reproduced on this task. The answer, the held set and the percept count are unchanged.
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
@@ -6376,7 +6382,14 @@ class Brain:
             held = self._grid_held
             binding = self._grid_binding()
         results, frames = answer_grid_task(
-            copy.deepcopy(self.reservoir), demos, tests, arm, held, binding, augment=augment
+            copy.deepcopy(self.reservoir),
+            demos,
+            tests,
+            arm,
+            held,
+            binding,
+            augment=augment,
+            vote=vote,
         )
         self._grid_percepts += frames
         return results
