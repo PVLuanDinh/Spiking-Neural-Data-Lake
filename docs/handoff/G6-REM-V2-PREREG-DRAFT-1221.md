@@ -1,4 +1,4 @@
-# G6 (e) prereg DRAFT r2: REM v2 vs v1 in a replay-on night (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
+# G6 (e) prereg r2 FROZEN 2026-12-21 (A+B confirmed): REM v2 vs v1 in a replay-on night (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
 
 Route: reviewer A's verdict item 2 on docs/handoff/G6-REM-RELAX-ROW-1221.md, with reviewer B's task-C red
 folded in. r1 folds both reviewers' reads of r0 (A: confirm with changes; B: confirm for r1 with changes).
@@ -153,11 +153,15 @@ If the branch Luan's ruling picks fails, v2 is NOT adopted. Then:
 A v2 that meets the gain clause but costs C_priv (or, in branch L, B_shared) beyond the bound is a trade. That
 trade goes to Luan, not settled here.
 
-## Freeze line (filled at freeze)
+## Freeze line (2026-12-21)
 
-The freeze commit names: the driver blob (instruments/g6_rem_v2_prereg.py), the pinned
-engine/staged_sleep_bout.py blob, and aii_confirm.py blob 62e86213 as the source of the codes and the teaching
-rule.
+FROZEN at PR 116 commit 151174c13 (reviewer A: CONFIRM for freeze with its clause fold, d558bca49; reviewer B:
+CONFIRM for freeze with its twin-line fold, 74c89c5e8). Blobs:
+- driver src/snn_data_lake/instruments/g6_rem_v2_prereg.py: 4793efd2e73807bb77cc76613576d6387a5a954c
+- src/snn_data_lake/engine/staged_sleep_bout.py: 644b9631367e16aa0cfdbeaa5a3df5e1ba0e9059
+- aii_confirm.py (codes + teaching rule, loaded by hash): 62e8621396962bfde17e7f45cbb7739692a50fab
+One counted read on 50640-50647 with `--counted`; smoke seed used before the freeze: 61000 (unclaimed, not
+counted). Any change to these blobs before the read voids the freeze.
 
 ## Expectation (stated now)
 
