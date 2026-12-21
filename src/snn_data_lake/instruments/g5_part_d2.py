@@ -707,10 +707,8 @@ def _bind_q(
     if ledger.composite(problem.id) is None:  # a compose Q opens only through open_composite
         ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
-    units = tuple(
-        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, _born_out(labels, born_out))
-        for i in range(n_units)
-    )
+    born = _born_out(labels, born_out, pp.canonical_out_w_max(len(labels), seed))
+    units = tuple(GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, born) for i in range(n_units))
     admission = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
@@ -774,13 +772,16 @@ def _bind_q(
     return brain._g9_actors[problem.id]
 
 
-def _born_out(labels, born_out):
+def _born_out(labels, born_out, w_max):
     """Q's out at birth: zeros, or (G10 r3.1, role planted NOT_AND) `born_out` on GREET only, set in the
-    unit row BEFORE `bind_part_d_reader`. A value not above 0 is refused (it plants no role)."""
+    unit row BEFORE `bind_part_d_reader`. A value not above 0 is refused (it plants no role), and so is one
+    above the out band `w_max` (a counted birth through the admission door never starts outside the band)."""
     out = [0.0] * len(labels)
     if born_out is not None:
         if not (isinstance(born_out, float) and born_out > 0.0):
             raise D2Refused(f"born_out must be a positive float, got {born_out!r}")
+        if born_out > w_max:
+            raise D2Refused(f"born_out {born_out!r} is above the out band out_w_max {w_max!r}")
         out[labels.index(CQ_GREET)] = born_out
     return tuple(out)
 

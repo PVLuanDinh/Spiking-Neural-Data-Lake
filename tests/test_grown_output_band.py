@@ -372,7 +372,9 @@ BAND_EXEMPT = {
     # G5 Part D D2 (2026-12-21, PR 134): instrument-only, private throwaway Brain
     "instruments.g5_part_d2:_planted": "PD-P2 planted return-path population (constructed)",
     "instruments.g5_part_d2:_bind_planted_q": "D2-PC planted Q, one-hot out by construction",
-    "instruments.g5_part_d2:_bind_q": "counted Q birth; out born per G10 r3 (planted role)",
+    "instruments.g5_part_d2:_bind_q": (
+        "birth: out zero or born_out <= out_w_max on GREET (G10 r3.1)"
+    ),
     "instruments.g5_part_d2:_bind_stub_part": "silent constructed stub part (exam CONST arm)",
     # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
     "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
