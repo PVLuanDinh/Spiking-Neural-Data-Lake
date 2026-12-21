@@ -651,21 +651,25 @@ def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
 def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recruit"):
     """The older build runs WHOLE (its own src tree, `git archive`, in a child process) over a lake
     this build wrote: exec'ing only its learner_events against this build's home stopped working
-    once main's bounded boot dropped `load_episodes(strict=)` (main merge, 2026-12-21)."""
+    once main's bounded boot dropped `load_episodes(strict=)` (main merge, 2026-12-21). Disclosed:
+    the child runs the old Python tree with THIS build's compiled `_native` (it is not tracked).
+    Mutant R2PJ_MUTANT=new_reader runs the child on HEAD's tree, skipping the old-build
+    precondition, and must fail at the missing REFUSED (the new reader accepts the kind)."""
     import glob
     import io
     import tarfile
 
     from snn_data_lake.substrate import home
 
-    rev = "HEAD" if os.environ.get("R2PJ_MUTANT") == "new_reader" else OLD_BUILD
+    mutant = os.environ.get("R2PJ_MUTANT") == "new_reader"
+    rev = "HEAD" if mutant else OLD_BUILD
     src = subprocess.run(
         ["git", "show", f"{rev}:src/snn_data_lake/substrate/learner_events.py"],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert kind not in src
+    assert mutant or kind not in src
     tar = subprocess.run(["git", "archive", rev, "src"], capture_output=True, check=True).stdout
     tarfile.open(fileobj=io.BytesIO(tar)).extractall(tmp_path / "old", filter="data")
     here = os.path.dirname(home.__file__)
@@ -687,8 +691,11 @@ def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recr
     with home.throwaway_home():
         home.require_isolated_home()
         assert home.save_episode(row)
+        old_src = str((tmp_path / "old" / "src").resolve())
         code = (
+            "import os\n"
             "from snn_data_lake.substrate import learner_events as le\n"
+            f"assert os.path.realpath(le.__file__).startswith({old_src!r}), le.__file__\n"
             "try:\n"
             "    le.scan_learner_events(tuple(le.KIND_SPECS), strict=True)\n"
             "except ValueError as exc:\n"
