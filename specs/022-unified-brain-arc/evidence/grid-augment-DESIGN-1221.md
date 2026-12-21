@@ -1,0 +1,248 @@
+# Own-demo views: the task's 8 symmetric copies, map back, product of experts; smallest description first; a demo-swap leak guard -- DESIGN r0, 2026-12-21
+
+Owner request (Luan, 2026-12-21 06:19Z, relayed in the build brief BRIEF-1221): build the owed items and the /webgrab
+research suggestions, all versions. Standing (2026-12-15): "Do not train the brain for the benchmark but rather refine a
+solution using the engine to help it solve problems dynamically". The research suggestion that fits it (research-1221
+SUMMARY row "GD / A-track"; ARC-RSI-exam.md B1, B3, T4): a per-task refinement loop that uses ONLY the task's own demos.
+
+Scope: `readout/grid_answer.py` (new functions; one keyword on `answer_grid_task`, default off) and
+`Brain.answer_grid_task` (the same keyword, passed on). With the keyword off every existing caller's result is
+unchanged, bit for bit. Not touched: `_features`, `teach` / `_teach_rows`, `answer`, `size_rule`, `_solve`, `HeldSet`,
+`rebind`, the frame code, the lake hooks, `tools/arc_score.py` (the CLEAN engine score keeps the default).
+
+## 1. What
+
+`answer_grid_task(pool, demos, tests, ..., augment=False)`; with `augment=True` (on the Brain,
+`Brain.answer_grid_task(..., augment=True)`), per task:
+
+1. ORIGINAL. The task is answered exactly as without the keyword: a fresh reader, or with `carry` GD's select / refine /
+   keep (grid-engine-route-DESIGN-1215.md, as built).
+2. SELECT, smallest description first (section 5). If that reader reproduces every demo cell, it answers and no view is
+   taught: the result is the one without the keyword plus `"augment": {"chosen": "original", "views": ["identity"],
+   "excluded": []}`.
+3. VIEWS. Else each of the other 7 symmetries v of the square (section 3: a fixed list in a fixed order) is applied to
+   every demo input, every demo output and the test input. The view's size rule is recomputed from the view's demos by
+   the existing `size_rule`; a fresh reader (zero start, the existing `teach`) is taught on the view's demos through
+   that rule. A view whose reader reproduces every one of its demo cells is ADMITTED; the others are EXCLUDED: the
+   brain's own check, the same predicate select and keep read.
+4. PRODUCT OF EXPERTS. Each admitted view's reader answers the view's test input, learning off. Its per-cell
+   log-softmax is mapped back by v^-1 onto the task's own canvas, and the log-probabilities are summed over the admitted
+   views cell by cell. Attempt 1 = per-cell argmax of the sum (a colour tie to the lower colour); confidence = the
+   normalised product's top probability; attempt 2 = attempt 1 with its least-confident cell (row-major on ties) set to
+   that cell's second-ranked colour: today's attempt rules (grid-io section 3), read on the combined ranking.
+5. If no view is admitted, the original's unsolved answer stands: `"chosen": "original"`, `"views": []`, all 8 views
+   excluded (identity first), the rest of the result as without the keyword.
+
+`demo_solved` is True when the views answer (their product reproduces every demo: section 4a). `passes`, `stop`,
+`start`, `kept` stay the original reader's: they describe the held-set loop's reader, which is what GD reads. The frame
+count adds the views' distinct frames: every percept the views read on the pool copy.
+
+## 2. Why (research)
+
+- ARC Prize 2025 technical report (arXiv 2601.10904, read in full by the research round): the central theme is the
+  per-task "refinement loop", a candidate iterated under a feedback signal from the task's own demos. Here the candidate
+  is the reader, the signal is "reproduces every demo cell", and the refinement step, taken only when the task as given
+  does not fit, reads the task through its other symmetric copies.
+- Franzen, Disselhoff and Hartmann 2025 (ICML, arXiv 2505.07859; research-owed-1221 Q6): score answers by a product of
+  experts over D8 and colour-permuted views of the same task. Hinton 2002 (doi 10.1162/089976602760128018): a product of
+  experts is the normalised product of the experts' probabilities, a sum of log-probabilities. TAKEN: views of the
+  task's own demos, the exact map back, the summed log-probabilities. NOT TAKEN: their pretrained model fine-tuned on
+  augmented ARC-like data (N-1; a dead end in ARC-RSI-exam.md section 3), colour permutations (section 3.3), sampled
+  candidate search (the reader answers every cell; there is nothing to search).
+- CompressARC (arXiv 2512.06104, full): one puzzle at a time, no pretraining, description length (MDL) as the objective,
+  a network equivariant to rotation, flip, colour permutation and example order; the research reads "equivariance and
+  MDL are what matter" (a U-Net fitted per task without those biases did far worse). TAKEN: the MDL order of section 5,
+  and the product's exact equivariance over the square's symmetries (section 4b).
+- HRM analysis (arcprize.org/blog/hrm-analysis, full): there, inference-time augmentation had limited impact and
+  training-time augmentation mattered. Not hidden: the one reader per view here is test-time learning on each copy, and
+  the product answers only where the task as given fails (section 5); the toy read reports the always-product row as an
+  attribution row, so the HRM prediction can be read on this toy (it chooses nothing).
+- ARC-RSI-exam.md: B1 (expand the task's own demos under D8 and colour permutations, map back, vote; "the augmentation
+  group is fixed a priori ... disclose it as a pin"; keep only views consistent with the task); B3 ("Among candidates
+  that reproduce every demo, keep the one with the smallest description ... 'select existing units first, grow only if
+  needed'"; "Description-length weights are themselves pins; fix them on engine grounds"); T4(a) (pair each task's
+  demos with another task's test).
+
+## 3. Views: which, and why they are sound for this reader
+
+3.1 The list: identity, rot90 (clockwise), rot180, rot270, flip_lr (columns reversed), flip_ud (rows reversed),
+transpose, anti_transpose: the 8 symmetries of the square (the dihedral group of order 8), rotations then reflections,
+fixed here. Ground, an engine property, nothing chosen: the frame reads a cell and its four neighbours, and the square's
+8 symmetries are exactly the maps of the grid's lattice that carry every cell's four-neighbourhood onto a
+four-neighbourhood. So every view of a grid is read by the same frame code with its four neighbour places permuted (and
+OUTSIDE where the view's grid has no cell): no view brings anything outside the frame's reach into it, and the whole
+group is taken, so none is left out by choice. The four views that exchange rows and columns (rot90, rot270, transpose,
+anti_transpose) swap a non-square grid's height and width.
+
+3.2 Sound without any symmetry in the rule (conjugation). View v is applied to the demo inputs, the demo outputs and
+the test input, and v^-1 to the answer. If the task's rule is R, the view's demos are the task relabelled by v: they
+teach the rule v R v^-1 (a rule that copies the left neighbour becomes, in the rot90 view, a rule that copies the
+neighbour above), the view's reader is taught and read on that relabelled task alone, and v^-1 maps its answer to
+v(test) back to R(test). So no view assumes R symmetric: a recolour is not colour-swap invariant and "copy the left
+neighbour" is not rotation invariant, and neither needs to be. What differs between the views is only what the READER
+does not treat symmetrically: the delta rule's row-major scan visits the same cells in another order; the reservoir's phi
+of a frame with permuted places is not a permutation of phi but another random feature vector; the tie rules (lower
+colour, row-major weakest cell). That is the "perspective" Franzen et al. exploit: one task, read by readers that err
+differently.
+
+3.3 Rejected, with reasons:
+- One reader taught on all the views' demos at once (a union; "learning from augmented demos"). That reader must answer
+  v's frames with R's colours, so R must be invariant under v, and the demos cannot establish it: a frame that recurs
+  with two colours (`_refuted`'s test) is rare in a few demos, and a union reader that reproduces every view's demos
+  shows nothing, since the reservoir arm's 1 + 64 + n features can fit tens to hundreds of demo cells outright. The
+  stricter check (admit a view only if the reader taught on the original demos already reproduces the view's demos)
+  admits a view only where the original reader already generalises to the view's mostly unseen frames: where the added
+  demos teach least, and almost nowhere on the reservoir arm, whose few-shot reading is the open gap
+  (grid-reading-DESIGN-1221.md section 7). Not built.
+- Colour permutations. Sound in the per-view form (the same conjugation on colours, OUTSIDE fixed, the answer's colours
+  relabelled back), not built: (a) the square's symmetries are a finite group the frame itself fixes and are taken
+  whole; the colours have no such group short of all 10! (9! fixing 0) permutations, and any finite list of them, and its
+  length, is a choice no engine property makes; (b) on the percept arm a colour view is an exact copy of the original
+  reader (a permutation of the frame's symbol lines and of the ten outputs, to both of which the delta rule and the
+  softmax are equivariant; the scan order is unchanged), so there it adds no perspective, only the tie rule's colour
+  order; (c) the tie rule sends an untaught cell to colour 0, the one place a colour has a role in the reader, and a
+  permutation that moves 0 changes what that default means after the map back. Owed, with a ground for a finite set.
+- Answering from one single non-original view (the one with the fewest passes or the smallest norm): section 5.
+
+3.4 The size rule per view: `size_rule(view's demos)`, unchanged code. Claimed (red V2): it is the original rule's map,
+its integers exchanged on the four row-column views, and the view's answer shape, mapped back, is the original answer
+shape. Why: the size step reads shapes only, and each rule's shape function commutes with the exchange; the choice
+between scale_up and tile reads frame conflicts, both maps are carried onto the view's own blocks and offsets
+(r // a, c // b and r mod h, c mod w commute with every view), and frames map one to one, so the same conflicts are
+read. A view whose relabelled rule the map does not read (a transpose task in the rot90 view is an anti-transpose,
+which no size rule reads; a corner crop under `constant`'s identity map moves to another corner; scale_down's top-left
+cell becomes another corner of the block) gets a reader that fails its demos and is excluded by the check. The size
+rules are not extended.
+
+## 4. The product of experts: two properties
+
+The sum, per cell, of the admitted views' mapped-back log-softmax (float64, from the reader's float32 scores; summed in
+list order). Claimed, each a red:
+
+(a) It reproduces every demo. An admitted reader's argmax on each of its view's demo cells is the taught colour (that is
+admission), and a sum of log-probability vectors that share an argmax has that argmax; a tie in the sum would need a tie
+in every term, which the lower-colour rule breaks the same way in each. So `demo_solved` is True when the views answer.
+(b) It is equivariant over the square's symmetries: answering g(task) gives g(answer to the task) for every symmetry g,
+whichever views are admitted, because the views of g(task) are the views of the task re-indexed (view v of g(task) is
+view v g of the task: the same grids, so the same reader, bit for bit) and admission is read on those same grids. The
+original reader alone is not equivariant (scan order, phi). (Exact up to the summation order of the float64 sum.)
+
+## 5. Smallest description first (the select)
+
+Candidates that fit every demo: O, the original reader (the task as given), and A, the product over the admitted views.
+Description length from the engine's own quantities, as B3 asks: a candidate's readers (ten new readout neurons each),
+their passes and their weight norms, summed over its readers.
+
+- The identity view is the task as given, and its reader is the one step 1 produced (fresh, or with `carry` selected or
+  refined); it is never taught twice. When O fits, the identity view is admitted with O's reader, so every product over
+  admitted views contains O's reader (the product over the identity alone IS O). Any description length additive over
+  readers, with a positive cost per reader, per pass and per unit of norm, ranks O at or below every such product,
+  WHATEVER the weights between readers, passes and norm.
+  So no weight is fixed, because none is needed: O answers whenever it fits, and no view is taught (growing seven
+  readers whose product can only lengthen the description is what "grow only if needed" refuses, P4d).
+- When O does not fit, the product over the admitted views is the only candidate that fits; it answers if a view is
+  admitted.
+- A single admitted non-original view (one reader) would also be shorter than the product. It is not a candidate: it is
+  the same task relabelled, so its passes and norm differ from another admitted view's only through what the reader does
+  not treat symmetrically (section 3.2), and ranking the copies by them chooses on the reader's asymmetries; an order
+  between passes and norm is itself a weight no engine property fixes. The product ranks none of them, and it is
+  equivariant (4b), the property CompressARC builds into its network. Disclosed: a strict per-reader MDL would answer
+  from one copy; the product over the copies is this design's one choice, stated here.
+
+Cost of the select, disclosed: where O fits, O answers, so the product's equivariance is given up on those tasks; the
+toy read reports the always-product row beside it (attribution, chooses nothing).
+
+## 6. The held set (carry)
+
+With `carry`, step 1 is GD's loop as built, on the original view only. Views are taught from zero, never from a held
+reader, and never kept: (1) a view's reader solves a relabelled copy, not a task the brain met (GD keeps only readers of
+tasks the brain solved, in the order met); (2) kept as a plain held reader it would be read by select on frames of the
+original orientation, through the wrong relabelling; (3) never forget makes a wrong keep permanent, and seven readers a
+task is grid-engine-route section 3's storage debt seven times over. So a task the views answer keeps nothing (its own
+reader did not fit; the task stays open, P4d), exactly as without the keyword, and the held set evolves byte-identically
+with and without `augment` (red M3). A product record (a composite held entry that select reads as a product) would be a
+new record kind: owed.
+
+## 7. Leak guard (ARC-RSI-exam T4)
+
+Every answer and everything kept is a function of the demos and test inputs the call is given, in the order given:
+- L1 truth-blind: a carried sequence scored by `reasoning/arc_bench.score_task` with a solver over
+  `Brain.answer_grid_task(carry=True, augment=True)`, rerun with every test output scrambled and rerun with the tasks'
+  test outputs permuted among them: every answer and the held record byte-identical, while the scores differ (the scorer
+  did read other truths). Positive control, in the same red: a planted runner that hands each scored truth to the next
+  task as an extra demo (hindsight with the test outputs, the leak B7 forbids) changes them.
+- L2 per test: the answer to test i is the same asked alone, beside the other tests, or in reversed order.
+- L3 demo swap, no cross-task state (carry off): after a brain has answered a sequence, task A's demos with task B's test
+  input give byte-for-byte the answer a fresh brain gives that pair, and the answer the same brain gave it before the
+  sequence; the answer follows A's rule, not B's truth.
+- L4 what is kept depends on the demos only: with carry, A's demos with B's test keep the record A's demos with A's test
+  keep.
+
+## 8. Fixed before any data
+
+| value | source |
+|---|---|
+| the 8 views, rotations then reflections | the square's symmetry group, fixed by the frame's four-neighbourhood (3.1); listing order |
+| one reader per view, from zero; exact map back | conjugation (3.2); a view is no task the brain met (6) |
+| admission = reproduces every view demo cell | the brain's existing select / keep predicate |
+| product = summed log-softmax; attempt rules | Hinton 2002; Franzen et al. 2025; grid-io section 3's attempt rules |
+| O before the product; no view taught when O fits | the subset argument (5), invariant to any positive weights |
+| the product over all admitted views, not one view | section 5 (the one choice, stated) |
+| nothing kept from the views | section 6 |
+| no colour views, no union reader | 3.3 |
+| the toy protocol | section 10: read once, after the reds and the build; it chooses nothing |
+
+No value was chosen on ARC or ladder tasks; the toy fixtures in the reds only test that the code does what it says.
+
+## 9. Reds (tests/test_grid_augment.py)
+
+- V1 the list: each view undone by its inverse; the 8 views of an asymmetric 2 x 3 grid are 8 distinct grids; rot90 is
+  clockwise; the four row-column views swap the shape.
+- V2 the size rule per view (3.4): on a fixture for each of same, constant, transpose, scale_up, tile, scale_down, every
+  view's rule has the original's map, integers exchanged on the row-column views, and its answer shape maps back to the
+  original's; the readers the views are taught through carry those rules.
+- V3 exact map back: a planted copy reader (no learning) answers each view of a test input; mapped back, every view, and
+  the product of all eight, gives the test input itself.
+- V4 the product's rules (synthetic log-probabilities): a product, not a mixture (a confident lone expert loses to two
+  that agree); attempt 2 from the combined ranking (the combined weakest cell, not any one expert's); one expert ranks as
+  `answer` ranks the same reader.
+- V5 admission: on a bottom-right crop (the identity map reads the top-left: every original frame is background, the
+  targets differ, so no reader fits), exactly rot180 and anti_transpose are admitted (they carry the block to the
+  top-left, where the reader copies the cell) on both arms; the other six are excluded, identity first.
+- V6 views invent nothing the frame lacks: grid-io R3's bottleneck (one frame, two colours) is a contradiction in every
+  view (frames map one to one), so every view is excluded and the answer is the one without the keyword.
+- V7 equivariance (4b): the product over the 8 views, on a task and its rot90 / flip_lr copies, gives the copied
+  answer; the original reader's answer is not so carried on the same fixture (the red is not vacuous).
+- M1 smallest first: a task the original fits gives the result without the keyword, key for key, plus the "original"
+  block, and reads no extra frame (no view taught).
+- M2 the views answer when the original fails: the crop is answered by the views (`chosen` "views", `demo_solved` True,
+  `stop` the original's "plateau", attempt 1 the truth); without the keyword the answer is wrong and unsolved; the
+  product reproduces every demo (4a).
+- M3 the held set: a carried sequence (solved tasks, the crop, the bottleneck) leaves the held record byte-identical with
+  and without `augment`; the crop keeps nothing.
+- M4 determinism: the same task twice, bit for bit.
+- L1-L4 (section 7).
+- B1 the Brain: the keyword reaches the views; the live reservoir's fingerprint, count, ticks and carriers unchanged; the
+  grid percept count includes the views' frames; the default call is unchanged.
+- Self-check (`python -m snn_data_lake.readout.grid_answer`): one computed verdict, the crop answered by the views.
+
+## 10. Toy read protocol (labelled toy, one pool seed; read once after the build; a report that chooses nothing)
+
+- Toy A, grid-reading-DESIGN-1221's toy reused: rules recolour (v+3 mod 10), identity, left neighbour (column 0 kept);
+  10 tasks a rule, task t = 5 demos and 20 test grids, 3 x 3, colours from `random.Random(t)`; pool `make_reservoir(0)`
+  deep-copied per task; arms reservoir and percept. Rows: augment off; augment on (as built); attribution: the product
+  over the admitted views of all 8 views, always (O among them where it fits), computed by the same functions. Read:
+  test cells right (of 1800), exact test grids (of 200), demos solved (of 10), tasks the views answered, admitted views.
+- Toy B, a task the identity map cannot read: the bottom-right 2 x 2 crop of a 4 x 4 grid, background 0, block colours
+  uniform 1-9 from `random.Random(t)`; 10 tasks, 4 demos and 10 test grids each; same arms and rows.
+- Toy C, the shuffle control (T4(a)): Toy A's task t with rule X's demos and rule Y's test grids (X != Y), reservoir arm,
+  augment on, scored against Y's truths, beside the matched rows.
+
+## 11. What it does not do (owed)
+
+1. Colour views and the union reader (3.3). 2. A product record in the held set, or select over products (6).
+3. The research's outer loop (B2: the brain's own output fed back for K passes) and the product as attempt 2 beside the
+original's attempt 1 (it would compute the views where O fits, and change R10's attempt-2 contract). 4. Views on
+select: a held reader is selected only on the task's own orientation. 5. Example-order permutations (CompressARC's
+fourth symmetry): the delta rule's demo order matters, but no finite set of orders is fixed by an engine property beyond
+the given one. 6. The reservoir arm's few-shot gap is untouched where the original fits.
