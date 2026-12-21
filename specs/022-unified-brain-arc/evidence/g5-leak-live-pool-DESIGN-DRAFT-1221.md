@@ -93,3 +93,63 @@ from the keyed rule (N3) for the claimed block before the run and pinned in read
 - i.S1C0 at delay_turns 16 (no-harm for vrls).
 i.S1C1 is dropped from this row: it was report-only on fixtures and says nothing either way, so it needs no
 registry entry. R's no-harm cells are its own already-registered problems (census list at freeze).
+
+## 7. r2: lens A folds merged with B (dated 2026-12-21). Where 7 differs from 1-6, 7 wins. Where A and B differed, the stricter rule is taken and flagged [STRICTER: A] or [STRICTER: B].
+
+**7.1 Mode and dev look.**
+- Carry is the only judged mode. neuter_carry is dropped (6).
+- The 21.3 bars stay.
+- **Dev look (A).** Before the freeze, one dev look runs on exposed seeds through the whole live build (planted
+  joins, restart, posed path, every judged reader). It may only make the block bigger. It never lowers a bar.
+
+**7.2 No-harm readers [STRICTER: A; B's census list is contained in it].** On main today nothing reads the pool
+live. Every new posed bind on the live home is refused: _g9_trace_marker needs label_margin_v1 plus a reader
+band (brain.py:8416-8424), then _g9_door refuses it (READER_RULE_DORMANT, :7697-7716). So the list names who
+would read the pool once switched on.
+- **JUDGED (part of MET):**
+  - label_margin_v1 with reader_band ratchet_v1 and teach_cap. This is incumbent R, and the only form a new live
+    bind can carry. It is judged in both arms RSTDP_D and RSTDP_BRAIN, as B's census list has it.
+  - E.S1's codes, if reader_code is on main at the freeze sha.
+  - vrls r1 at F=16.
+  - Each judged reader is read on i.S1C0 F=16 and on its own landing record's cells (path + sha named at
+    freeze), in the 21.3 bar form: slow >= min(0.95, base - 0.03).
+  - Where a reader's dev base at F=16 is at chance, F=16 is report-only for it. This is stated before data.
+  - The pre-registration states the chance of a false no-harm fail across the judged set, from the dev SDs.
+- **REPORT-ONLY, with a dated owed line:** every other kind a bind can carry at the freeze sha (label_1a,
+  label_1a_margin, cold_v1, pa1_band_v1, answer/port/composite actors, sleep install). Whichever switches on
+  second, the mask or that kind, owes a no-harm read.
+- **RED at the freeze sha:** the list covers READER_TEACH_GATED, OUT_RULES, READER_CODES, the vrls kind and the
+  consolidate ops, and RESERVOIR_READ_SITES names no site that the prereg leaves out.
+
+**7.3 Pool construction per seed [STRICTER: A; replaces 1's "fed through the wake path, with joins" and 6's joins
+line].**
+1. Build the pool with make_reservoir(seed).
+2. Apply J planted joins by a pre-registered schedule through the brain's own join and record route (labelled
+   "planted joins: <rule>"). A suggests that joined units make up at least a quarter of the pool, e.g. J = 256
+   for N = 512.
+3. Flush, kill and restart from the record. This runs N4 on the judged pool itself; a fingerprint mismatch
+   after restart is VOID.
+4. Bind every reader on the restarted pool.
+5. Run the stream with no joins.
+- Both arms take identical join rows (red).
+- Joins during a stream wait for R2 widening.
+
+**7.4 Reds and guards added.**
+- Wake ticks before the fork leave the read byte-equal with the mask on.
+- Each seed's posed item stream equals the fixture cell's (lh.py.txt's) byte for byte.
+- teach_cap is set so it cannot cut the stream; a cap hit is VOID.
+
+**7.5 Scale line.** The claim holds at width 256 + J only. RLS P costs 8N^2 bytes: 2 MiB at 512, 32 GiB at
+65,536, about 8 TB at a million units. It also costs N^2 work per update and per replayed teach at boot. A
+reader over a bounded set of lines would be its own row.
+
+**7.6 Switch-on (later, separate).** Before switching on a lake with taught problems, re-read every solved
+problem and refuse if any held read drops (P4b). The 2.4 conditions also hold.
+
+**7.7 Kernel-side items** (for the kernel thread, in addition to N1-N7):
+- the mask goes inside params() only when masked;
+- a platform-stable, counter-based keyed rule, with a bit-table red;
+- non-LIF groups take the decay vector.
+
+**Waiting:** both lenses re-read r2. Then vrls r1 lands (flag off), with N8 on its branch. Then N1-N7 and 7.7.
+Then the dev look (7.1), the block claim and the freeze.
