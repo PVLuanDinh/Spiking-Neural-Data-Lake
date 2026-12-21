@@ -1,0 +1,56 @@
+import json, sys
+import numpy as np
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.instruments import g5_readout_cells as rc
+from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.substrate import home
+pid, seed, beta, frac, tlo, thi = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5]), float(sys.argv[6])
+real = rc.pd_pool
+SNAP = {}
+def pool(s, mode):
+    p = real(s, mode)
+    rng = np.random.default_rng(2000 + s)
+    adapt = rng.random(p.n) < frac
+    rho = np.where(adapt, np.exp(-1.0 / np.exp(rng.uniform(np.log(tlo), np.log(thi), p.n))), 0.0)
+    st = {"a": np.zeros(p.n), "dirty": False, "snaps": []}
+    step0 = p.step
+    def step(u):
+        p._kt.state.arrays["thr"][:] = (p.THR + st["a"]).astype(np.float32)
+        s_ = step0(u)
+        st["a"] = rho * st["a"] + beta * adapt * s_
+        st["dirty"] = True
+        return s_
+    p.step = step
+    reset0 = p.reset_carriers
+    def reset_carriers():
+        if st["dirty"]:
+            st["snaps"].append((st["a"].copy(), np.array(p._kt.state.arrays["v"], float).copy()))
+        st["a"] = np.zeros(p.n); st["dirty"] = False
+        reset0()
+    p.reset_carriers = reset_carriers
+    SNAP[mode] = st
+    return p
+rc.pd_pool = pool
+problem = tp.PROBLEMS[pid]
+teach = pc._teach_stream(problem, seed, pc.PD_EPOCHS)
+held = list(problem.episodes(seed, "future"))
+labels = sorted({ep[-1].label for ep in teach})
+def ridge(X, y, Xh, yh):
+    mu = X.mean(0); sd = X.std(0) + 1e-9
+    A = np.c_[(X - mu)/sd, np.ones(len(X))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(len(labels))[y])
+    return float((np.argmax(np.c_[(Xh - mu)/sd, np.ones(len(Xh))] @ W, 1) == yh).mean())
+out = {"cell": pid, "seed": seed, "beta": beta}
+with home.throwaway_home():
+    for mode in ("carry", "neuter_carry"):
+        tpath, hpath = pc._path(seed, mode, problem, teach, held)
+        sn = SNAP[mode]["snaps"]; nt = len(tpath)
+        assert len(sn) == nt + len(hpath), (len(sn), nt, len(hpath))
+        X = np.array([t[-1].x for t in tpath], float); y = np.array([labels.index(t[-1].label) for t in tpath])
+        Xh = np.array([t[-1].x for t in hpath], float); yh = np.array([labels.index(t[-1].label) for t in hpath])
+        V = np.array([s[1] for s in sn[:nt]]); Vh = np.array([s[1] for s in sn[nt:]])
+        Aa = np.array([s[0] for s in sn[:nt]]); Aah = np.array([s[0] for s in sn[nt:]])
+        out[mode] = {"spk": ridge(X, y, Xh, yh), "v": ridge(V, y, Vh, yh), "spk+v": ridge(np.c_[X, V], y, np.c_[Xh, Vh], yh),
+                     "n_held": len(yh)}
+        if beta > 0: out[mode]["a"] = ridge(Aa, y, Aah, yh); out[mode]["a_mean"] = float(Aa.mean())
+print(json.dumps(out))

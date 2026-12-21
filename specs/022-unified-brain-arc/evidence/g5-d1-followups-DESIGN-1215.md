@@ -356,5 +356,34 @@ S1C1 (report): paired changes -0.066 to +0.002 in every arm.
 **PREDICTION FALSIFIED (r2).** The best beta > 0 arm on i.S1C0 F=16 is neuter_carry at beta 0.5, 0.826, which is
 below the 0.857 bar (+0.020 over beta 0, about 1 SE). That same arm loses 0.057 at F=64. With adaptation scoped
 to the episode, the mean changes sit nearer zero than in section 12, but none is a gain at the size predicted.
-Per-fixture swings are large: on 261003, neuter_carry at beta 0.1 moves from 0.5 to 1.0. This null is for the
-grid tried (30% of units, tau 4-256, beta 0.1-0.5). Change (4) is not pursued further as a fix for rows B1/B2.
+Per-fixture swings are large: on 261003, neuter_carry at beta 0.1 moves from 0.5625 to 1.0.
+Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (order verified; table recomputed; 0.5625 fixed);
+mechanism CONFIRM WITH CHANGES, folded below.
+**Scope, folded from the mechanism read (HIGH).** This is a null **for the spike readout at T_in 1 on this grid**
+(beta <= 0.5 against threshold 1.0; tau 4-256, so about a third of adaptive units forget within F=16). It is not a
+null for ALIF: the reader sees one binary spike per unit, so `a` shows only where probe drive lands between 1 and
+1 + a. The fair ALIF test is beta of about 1 or more, tau 32-512, frac 0.4-0.5, judged also on an `a` read.
+**Variance caveat (MED).** Each fixture has 32 held probes and outcomes are near all-or-nothing (1.0 or about
+0.5), so a fixture flips on one threshold crossing. At 16 fixtures with SE about 0.04, effects under about
++-0.08 are not resolved.
+**Section 8 needs a qualifier (HIGH).** The mechanism reviewer's scratch check (exploratory, not evidence; 8
+fixtures 261003-261010, i.S1C0, beta 0) read the membrane `v` after the probe tick with a standardized ridge.
+It scored **1.000 in both carry and neuter_carry on every fixture at F=16** (spikes: 0.695 / 0.773), and at F=64
+it scored 0.566 carry / 0.844 neuter_carry. So at F=16 the cue is still in the pool: what loses it is reading
+one binary spike per unit at the probe. Section 8's "the pool, not the reader, loses the cue" holds only for
+readers of spike features. At F=64, recurrence does scramble the cue.
+
+### 15. Reader-feature lead: graded membrane read at the probe (dated 2026-12-21; EXPLORATORY; before the run)
+
+Script `pool-vread/vread.py.txt`: the mechanism reviewer's scratch check, byte for byte (TUNED pool, beta 0 = no
+adaptation). For each episode it snapshots the membrane `v` at the episode-end reset (after the probe tick) and
+reads it with a standardized ridge, next to the spike ridge. Cells i.S1C0 / i.S1C1 at F=16 and 64, modes carry
+and neuter_carry, fixtures 261003-261018.
+**Seen data:** the reviewer's rows on 261003-261010 (i.S1C0) are already known. **The prediction is judged ONLY on
+the unseen fixtures 261011-261018**; all 16 are reported.
+**Prediction:** on 261011-261018, i.S1C0 F=16 v-read means are >= 0.95 in both carry and neuter_carry, and the
+neuter_carry v-read beats its spike read by >= +0.10. **Falsified** if either v-read mean is < 0.95. F=64 and
+S1C1 are report-only.
+What a pass would mean: a graded read of state the pool already holds recovers the cue that the one-tick spike
+read drops. It is NOT a G5 arm. A v read is a reader-encoding change (owner: the T131 readout-encoding row;
+Luan's no-forgetting rule applies), and it scales as N features like E.S1. Any use needs a dated pre-registration.
