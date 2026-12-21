@@ -720,3 +720,46 @@ def test_c10_detectable_gap_is_the_smallest_planted_gap_that_reads_met():
     assert m.c10_detectable_gap([x + Fraction(1, 2) for x in noise]) == g
     # zero-variance noise: every constant reads NOT MET (ruling 9), so nothing is readable
     assert m.c10_detectable_gap([Fraction(1, 20)] * 8) is None
+
+
+# ---- F5X: exploratory drive controls (docs/handoff/G6-RESEARCH-1221-WEIGHING.md, 2026-12-21) ----
+def test_f5x_is_exploratory_equal_compute_and_leaves_f5_untouched():
+    assert set(m.FAMILIES["F5"]) == {"STAGED", "FLAT", "SHUFFLED", "NONE", "ORACLE"}
+    assert set(m.FAMILIES["F5X"]) == {
+        "STAGED-NOISE",
+        "STAGED-NOISE-U",
+        "NAIVE-NOISE-U",
+        "NAIVE-NONE",
+    }
+    assert all(sum(n for _, n in a.stages) in (0, m.F5_P) for a in m.FAMILIES["F5X"].values())
+    assert "F5X" not in m.TABLES and "F5X" not in m.SEED_SETS  # no verdict, no confirmatory set
+    assert m.check_set("F5X", "dev") == m.SEED_SETS["dev"]
+    for other in ("F5", "F5X", "F1"):
+        with pytest.raises((ValueError, KeyError)):
+            m.check_set("F5X", other)
+    assert {a for a, arm in m.FAMILIES["F5X"].items() if arm.ps == "none"} == {
+        "NAIVE-NOISE-U",
+        "NAIVE-NONE",
+    }
+
+
+@pytest.mark.pool
+def test_f5x_the_naive_arm_teaches_nothing_and_its_drive_bout_runs(tmp_path, monkeypatch):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    taught = []
+    from snn_data_lake.readout import interaction_learning as il
+
+    real = il.SpikingInteractionLearner.learn_turn
+    monkeypatch.setattr(
+        il.SpikingInteractionLearner,
+        "learn_turn",
+        lambda self, *a, **k: taught.append(a) or real(self, *a, **k),
+    )
+    monkeypatch.setenv("NORD_PERSIST", "1")
+    monkeypatch.delenv("NORD_SELFMOD", raising=False)
+    with throwaway_home(parent=str(tmp_path)):
+        rec = m.run_bout("F5X", "NAIVE-NOISE-U", m.RED_SEEDS[7])
+    assert taught == []
+    (stage,) = rec["f5"]["stages"]
+    assert (stage["name"], stage["synthetic"], stage["deposits"]) == ("noise_uniform", m.F5_P, 0)

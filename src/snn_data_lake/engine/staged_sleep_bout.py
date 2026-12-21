@@ -17,6 +17,12 @@ section 2.7 (the runner, its carriers, G6's own (e) instruments), 2.11 (C16, C17
               and followed by the learner's own label-free Benna-Fusi rest (`relax`) on the row it activates.
               A synthetic item never becomes a lake event, ring entry, label or held-out read (R3's K10).
     "flat" -- the equal-compute control: nrem's unit, one stage carrying the summed presentations.
+    "noise" / "noise_uniform" -- EXPLORATORY drive controls (G6-RESEARCH-1221-WEIGHING, 2026-12-21; not in any
+              frozen family): rem's unit (forward only + `relax`, fabrication-guarded, never a lake event) on a
+              SYNTHETIC code. "noise": each element drawn from that element's values across the eligible ring
+              (a rate-matched surrogate; starves on an empty ring). "noise_uniform": each element uniform on
+              [0, 1) (no ring needed: the naive-brain control's drive). Both draw on the runner RNG only, so
+              R2's redo reproduces them from the plan.
   The order is a parameter (the stage-shuffle control). Every draw comes from ONE runner RNG seeded by
   `rng_seed`; no draw is conditional on wall time or another RNG, so R2's redo reproduces the bout from its
   carriers (`bout_rng_draws` counted). Pause reasons: budget | plateau | interference | wake_request (the
@@ -30,7 +36,8 @@ import json
 import random
 from dataclasses import asdict, dataclass, field
 
-STAGE_NAMES = ("nrem", "rem", "flat")
+STAGE_NAMES = ("nrem", "rem", "flat", "noise", "noise_uniform")
+DRIVE_STAGES = ("noise", "noise_uniform")  # exploratory synthetic-drive controls (2026-12-21)
 PAUSES = ("budget", "plateau", "interference", "wake_request")
 PLATEAU_CHECKS = (
     3  # sustained plateau = no validation gain over this many consecutive checks (session call)
@@ -83,6 +90,10 @@ class CountingRng:
     def randrange(self, n):
         self.draws += 1
         return self._r.randrange(n)
+
+    def random(self):
+        self.draws += 1
+        return self._r.random()
 
 
 @dataclass
@@ -303,12 +314,21 @@ def _run_bout(brain, stages, *, rng_seed, validate=None, wake_request=None, extr
                     ixn.interact(item.code, item.label, _record=False, _key=key)
                     replayed.append(list(code))
                 else:
-                    if len(replayed) < 2:
-                        break
-                    a = replayed[rng.randrange(len(replayed))]
-                    c = replayed[rng.randrange(len(replayed))]
+                    if name == "noise":
+                        if not ring:
+                            break
+                        dims = len(ring[0][0])
+                        code = [ring[rng.randrange(len(ring))][0][j] for j in range(dims)]
+                    elif name == "noise_uniform":
+                        code = [rng.random() for _ in range(ixn.n_in)]
+                    else:
+                        if len(replayed) < 2:
+                            break
+                        a = replayed[rng.randrange(len(replayed))]
+                        c = replayed[rng.randrange(len(replayed))]
+                        code = [(x + y) / 2.0 for x, y in zip(a, c)]
                     try:
-                        item = guard(Item([(x + y) / 2.0 for x, y in zip(a, c)], synthetic=True))
+                        item = guard(Item(code, synthetic=True))
                     except FabricationRefused:
                         rep.refused += 1
                         continue
@@ -406,6 +426,7 @@ class _Neuron:
 class _Learner:
     def __init__(self, n=4, labels=("A", "B")):
         self.responses = list(labels)
+        self.n_in = n
         self.neurons = [_Neuron(n) for _ in labels]
         self._replay = []
 

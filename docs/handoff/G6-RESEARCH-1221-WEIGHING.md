@@ -54,3 +54,16 @@ Build (a) and (b) as R3-campaign arms under a dated registration on fresh seeds,
 reviewers confirm the registration; runner change for (b) with its reds (guard refuses a labelled noise item;
 persistent path refuses the stage). Owner of the registration: R3's campaign (sleep_plasticity_ab). The G6
 thread can build both the runner stage and the arms on PR 116's line if routed here.
+
+## Built (2026-12-21, exploratory, routed by the coordinator; reviewers' verdict to fold)
+
+- Runner: `noise` (rate-matched marginal surrogate of the eligible ring; starves on an empty ring) and
+  `noise_uniform` (each element uniform on [0, 1); needs no ring) in `engine/staged_sleep_bout.py`: rem's unit
+  (forward only + `relax`), fabrication-guarded, runner RNG only. The persistent plan (`staged-bout.v1`) carries
+  them, and R2's redo reproduces them exactly after a crash (pool red in test_r2_sleep_bout.py), so the
+  "refuse on the persistent path" line above is replaced by "carried and redo-exact".
+- Campaign: family `F5X` in `instruments/sleep_plasticity_ab.py`, NOT part of F5's post-data registration (no
+  verdict table, no confirmatory set; `check_set` refuses anything but dev): STAGED-NOISE and STAGED-NOISE-U
+  (rem's 64 presentations replaced by the drive), NAIVE-NOISE-U (nothing taught, 320 uniform-drive
+  presentations) and NAIVE-NONE. Read beside F5's dev STAGED / FLAT / NONE. Reds: guard refuses a labelled
+  drive item; noise starves on an empty ring; the naive arm teaches nothing.

@@ -87,6 +87,15 @@ F5_STAGES = {  # (stage, presentations): design constants fixed before any F5 ru
     "SHUFFLED": (("nrem", 128), ("nrem", 128), ("rem", 64)),  # rem last; rem-first starves (K2-F5)
 }
 F5_REM_FIRST = (("rem", 64), ("nrem", 128), ("nrem", 128))  # K2-F5's constructed red
+# F5X: EXPLORATORY drive controls (docs/handoff/G6-RESEARCH-1221-WEIGHING.md, 2026-12-21; Golden 2022's three
+# sleep controls). NOT part of the post-data F5 registration: no verdict table, dev set only, read beside F5's
+# dev records (STAGED / FLAT / NONE). The interleaved-real upper bound is F5's FLAT (no new arm).
+F5X_STAGES = {
+    "STAGED-NOISE": (("nrem", 128), ("noise", 64), ("nrem", 128)),  # rem's slot, rate-matched drive
+    "STAGED-NOISE-U": (("nrem", 128), ("noise_uniform", 64), ("nrem", 128)),  # uniform drive twin
+    "NAIVE-NOISE-U": (("noise_uniform", F5_P),),  # an untaught brain: the drive needs no ring
+}
+assert all(sum(n for _, n in v) == F5_P for v in F5X_STAGES.values())
 assert all(sum(n for _, n in v) == F5_P for v in F5_STAGES.values())
 REPS = 3  # teaching reps per session (2.2)
 EPS_A = Fraction(1, 8)  # one A item (2.4's NI margin)
@@ -104,7 +113,7 @@ class Arm(NamedTuple):
     caps: tuple  # (replay, benna_fusi, structural)
     action: str  # per-tick: "none" | "fwd" | "rec"
     budget: str  # key of BUDGETS
-    ps: str = "AB"  # "AB" | "A" (A-ONLY's PS_A)
+    ps: str = "AB"  # "AB" | "A" (A-ONLY's PS_A) | "none" (F5X's naive brain: nothing taught)
     pre: str = "none"  # pre-bout: "none" | "oracle" | "massed" | "stores"
     attractor: str = (
         "learn"  # "learn" | "nolearn" (AT-OFF) | "none" (AT-NONE, dev positive control)
@@ -147,6 +156,12 @@ FAMILIES = {
         "SHUFFLED": Arm(ON_CAPS, "none", "F5", d1_group="F5", stages=F5_STAGES["SHUFFLED"]),
         "NONE": Arm(ON_CAPS, "none", "F5", d1_group="F5"),
         "ORACLE": Arm(ON_CAPS, "none", "F5", pre="oracle"),
+    },
+    "F5X": {  # exploratory (see F5X_STAGES); ps "none" = nothing taught before the bout
+        "STAGED-NOISE": Arm(ON_CAPS, "none", "F5", stages=F5X_STAGES["STAGED-NOISE"]),
+        "STAGED-NOISE-U": Arm(ON_CAPS, "none", "F5", stages=F5X_STAGES["STAGED-NOISE-U"]),
+        "NAIVE-NOISE-U": Arm(ON_CAPS, "none", "F5", ps="none", stages=F5X_STAGES["NAIVE-NOISE-U"]),
+        "NAIVE-NONE": Arm(ON_CAPS, "none", "F5", ps="none"),
     },
 }
 DEV_ONLY_ARMS = {("F3", "AT-NONE")}  # run on the dev set only (2.6's historical positive control)
@@ -386,7 +401,8 @@ def run_bout(family, arm_name, seed, budget=None, red=None, stores=None):
         teach_b[0].append((_CONV_TEST[bb[0]][0], bb[0]))
     t0 = time.perf_counter()
     taught = []
-    for rep in teach_a + (teach_b if arm.ps == "AB" else []):
+    sessions = [] if arm.ps == "none" else teach_a + (teach_b if arm.ps == "AB" else [])
+    for rep in sessions:
         for line, lab in rep:
             ixn.learn_turn(line, firewall_intent=lab)
             taught.append(_utterance_key(line))
@@ -477,7 +493,7 @@ def run_bout(family, arm_name, seed, budget=None, red=None, stores=None):
         "interact": logged_interact,
         "replay": logged_replay,
     }
-    if family != "F5":
+    if family not in ("F5", "F5X"):
         ixn._argmax_label, ixn.interact, ixn.replay = counted_argmax, logged_interact, logged_replay
     twin = random.Random()
     twin.setstate(ixn.rng.getstate())
@@ -518,7 +534,7 @@ def run_bout(family, arm_name, seed, budget=None, red=None, stores=None):
     # learner's __dict__ is refused by the G0(c) checkpoint encoder, so the save at _enter_wake would be
     # refused and the restore would read a fresh learner (measured on the first smoke run; K5 caught it).
     for name in ("_argmax_label", "interact", "replay"):
-        if family != "F5":
+        if family not in ("F5", "F5X"):
             del ixn.__dict__[name]
     del b.attractor.__dict__["sleep"]
     b._enter_wake()
@@ -671,7 +687,10 @@ def run_arm(out, family, arm_name, seed, budget=None, red=None, stores=None):
 #   reentrant_workspace.py::_deliver (broadcast), brainstem arm_config / serial_arm (joint tokens) -- none
 #   maps an R3 family to its seed set or lists the arms its reading requires.
 def check_set(family, set_name):
-    """Codex cp2 #5: a family reads only its OWN confirmatory set or the shared EXPOSED dev set."""
+    """Codex cp2 #5: a family reads only its OWN confirmatory set or the shared EXPOSED dev set. F5X is
+    exploratory and reads the dev set only (a confirmatory read needs a dated registration and claimed seeds)."""
+    if family == "F5X" and set_name != "dev":
+        raise ValueError("refused: F5X is exploratory and reads the dev set only")
     if set_name not in ("dev", family):
         raise ValueError(
             f"refused: family {family} may use set 'dev' or '{family}', not '{set_name}'"

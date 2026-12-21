@@ -18,14 +18,14 @@ STAGES = [
 ]
 
 
-def _pending_bout(brain):
+def _pending_bout(brain, stages=STAGES):
     from snn_data_lake.engine.staged_sleep_bout import run_bout
 
     _teach_a(brain)
     _teach_b(brain)
     assert brain._flush_interaction_learner()
     before = _semantic(brain)
-    report = run_bout(brain, STAGES, rng_seed=0)
+    report = run_bout(brain, stages, rng_seed=0)
     assert report.stages[0].deposits > 0 and report.stages[1].synthetic == 4
     assert _semantic(brain) != before
     return _semantic(brain)
@@ -43,6 +43,27 @@ def test_bout_crash_before_checkpoint_redoes_exactly_in_a_fresh_process():
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
         assert restarted["redo"] == 1 and restarted["hydrations"] == 1
+
+
+#: exploratory drive controls (G6-RESEARCH-1221-WEIGHING): synthetic; the redo must reproduce them
+DRIVE = [
+    ("nrem", {"presentations": 8, "structural_candidates": None}),
+    ("noise", {"presentations": 4, "structural_candidates": None}),
+    ("noise_uniform", {"presentations": 4, "structural_candidates": None}),
+]
+
+
+@pytest.mark.pool
+def test_a_drive_stage_bout_redoes_exactly_after_a_crash():
+    with _private_brain() as (twin, _):
+        expected = _pending_bout(twin, DRIVE)
+    with _private_brain() as (brain, private):
+        assert _pending_bout(brain, DRIVE) == expected
+        brain._r2_close("constructed_crash", RuntimeError("before bout checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected and restarted["redo"] == 1
 
 
 @pytest.mark.pool

@@ -169,3 +169,54 @@ def test_a_leftover_bound_deposit_still_makes_the_real_save_refuse():
     with pytest.raises(ValueError, match="unsupported checkpoint value"):
         ixn.state_dict()
     assert isinstance(ixn, SpikingInteractionLearner)
+
+
+# ---- exploratory drive controls (G6-RESEARCH-1221-WEIGHING, 2026-12-21) ----
+NOISE = [
+    ("nrem", {"presentations": 4, "structural_candidates": None}),
+    ("noise", {"presentations": 5, "structural_candidates": None}),
+    ("noise_uniform", {"presentations": 3, "structural_candidates": None}),
+]
+
+
+def test_drive_stages_are_synthetic_forward_only_and_redo_exact(monkeypatch):
+    seen = []
+    real = ssb.guard
+    monkeypatch.setattr(ssb, "guard", lambda item: seen.append(item) or real(item))
+    a = ssb.run_bout(ssb._Brain(), NOISE, rng_seed=5)
+    b = ssb.run_bout(ssb._Brain(), NOISE, rng_seed=5)
+    assert a.to_dict() == b.to_dict()
+    _, noise, uni = a.stages
+    assert (noise.synthetic, noise.deposits, uni.synthetic, uni.deposits) == (5, 0, 3, 0)
+    ring = [
+        c for c, _, k in ssb._Brain().brain._ixn._replay if not k
+    ]  # the eligible (teach) entries
+    drawn = [i.code for i in seen if i.synthetic]
+    for code in drawn[:5]:  # rate-matched: element j is some eligible entry's element j
+        assert all(code[j] in {r[j] for r in ring} for j in range(len(code)))
+    assert all(0.0 <= x < 1.0 for code in drawn[5:8] for x in code)  # run a only
+    assert all(i.label is None and not i.observed for i in seen if i.synthetic)
+
+
+def test_noise_starves_on_an_empty_ring_and_uniform_does_not():
+    b = ssb._Brain()
+    b.brain._ixn._replay = []
+    rep = ssb.run_bout(b, NOISE[1:], rng_seed=0)
+    assert (rep.stages[0].presentations, rep.stages[0].starved) == (0, 5)
+    rep = ssb.run_bout(b, NOISE[2:], rng_seed=0)
+    assert rep.stages[0].synthetic == 3  # the naive-brain control's drive needs no ring
+
+
+def test_red_a_labelled_drive_item_is_refused_by_the_guard(monkeypatch):
+    class Labelled(ssb.Item):
+        def __init__(self, code, **kw):
+            super().__init__(code, **{**kw, "label": "A"})
+
+    monkeypatch.setattr(ssb, "Item", Labelled)
+    rep = ssb.run_bout(ssb._Brain(), NOISE[2:], rng_seed=0)
+    assert (rep.stages[0].refused, rep.stages[0].synthetic) == (3, 0)
+
+
+def test_the_persistent_plan_carries_the_drive_stages_canonically():
+    payload = ssb.bout_payload(NOISE, 9)
+    assert ssb.decode_bout(payload) == (NOISE, 9)
