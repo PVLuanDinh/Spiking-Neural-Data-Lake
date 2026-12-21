@@ -140,7 +140,9 @@ EXEMPT = {
         "before G9's first pilot and gates it; launcher D-92). RETIRE CONDITION: the module is "
         "reachable when T117a ticks (GrowthLoop's admission calls the join and its restart "
         "rebuilds the joined pool and feed), otherwise the seam is DELETED. A call site proves "
-        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B.",
+        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B. "
+        "2026-12-17 PR 102 (lens A+B): the F5 join law moved to growth/feed_law.py (live through "
+        "bind_engine's check_feed_law; feed_readout re-exports it); the T117a seam stays here, unreachable.",
         "T117a",
     ),
     "rpe_charge": (

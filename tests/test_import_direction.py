@@ -150,7 +150,11 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # (2 function-local PD_POOL_CONFIG reads, PR 31 lineage) joins: now 13 statements in 5 files
     # across 6 pairs reaching 4 instruments modules (disclosed; it retires with commit 8).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 13
+    # PR 102 2026-12-17 (lens A+B): readout.posed_problem -> instruments.g5_part_d_cells 3 -> 4 (the
+    # G3 N37 reader-rate helpers share one import, _pd_reader_learner): now 14 statements, same
+    # pairs and modules. PR 93's fix (73be5a5bd) also moves this sum 13 -> 14 for another pair:
+    # whichever lands second re-measures (15 if both).
+    assert sum(allow.values()) == 14
     assert len({k[0] for k in allow}) == 5
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []
