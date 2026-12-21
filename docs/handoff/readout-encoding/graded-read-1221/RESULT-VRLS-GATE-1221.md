@@ -119,6 +119,8 @@ Means over the 16 fixtures, from `gate-stdout.txt`:
 - Fixtures 261019-261034 (SEEDS.md line 201) are SPENT; board marking is the coordinator's. The used-up dev
   fixtures 261003-261018 still have no board line (G5 section 16, vgraded and this dev record used them). The
   coordinator is asked to mark them SPENT too.
+  - Board, dated 2026-12-21 11:29Z (coordinator): 261019-261034 SPENT at SEEDS.md line 202 (note on line 201);
+    261003-261018 added at line 203 as USED UP, never to be claimed.
 - No NULL-RECORD: the result is MET.
 - r1 is owed, as the design's "If MET" and "When built (r1)" list:
   - build behind `reader_code`, read by lenses C and D, with the bind marker, READER_CODE_LIVE, the capacity
