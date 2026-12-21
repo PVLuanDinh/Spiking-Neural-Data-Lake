@@ -395,8 +395,8 @@ def test_e5_calibration_fails_when_the_original_itself_loses_b_priv():
 
 
 def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(C, "e5_cal_header", lambda repo: dict(seeds=list(C.E5_CAL_SEEDS)))
-    with pytest.raises(RuntimeError, match="exactly"):
+    monkeypatch.setattr(C, "e5_cal_header", lambda repo, block: dict(seeds=list(block)))
+    with pytest.raises(RuntimeError, match="claimed block"):
         C.e5_cal_read(tmp_path / "x.jsonl", C.E5_CAL_SEEDS[:-1])
     rows = iter(_cal(n=16))
     out = tmp_path / "cal.jsonl"
@@ -459,21 +459,71 @@ def test_report_mode_e5_leaves_the_conjunction_and_reads_all_30_after_met(
     seeds = [x["seed"] for x in lines if "seed" in x]
     assert seeds == list(C.CONFIRM_SEEDS) and sum(1 for x in lines if x.get("e5_only")) == 20
     summ = next(x["e5_summary"] for x in lines if "e5_summary" in x)
-    assert summ["n"] == 30 and summ["below_original"] and summ["routing"].startswith("HOLD")
+    assert summ["n"] == 30 and summ["measured_change"] and summ["routing"].startswith("HOLD")
     assert lines[-1]["e5_routing"].startswith("HOLD") and lines[-1]["seeds_read"] == 10
 
 
 def test_e5_summary_interval():
     o = _r(0.5, 0.5)
     same = C.e5_summary([(o, o)] * 5)
-    assert same["a"]["ci95"] == [0.0, 0.0] and not same["below_original"]
+    assert same["a"]["ci95"] == [0.0, 0.0] and not same["measured_change"]
     mixed = [(_r(0.5 + d, 0.5), o) for d in (0.1, -0.1, 0.05, -0.05, 0.0)]
     s = C.e5_summary(mixed)
-    assert s["a"]["ci95"][0] < 0 < s["a"]["ci95"][1] and not s["below_original"]
-    assert C.e5_summary([(_r(0.5, 0.4 + 0.01 * i), o) for i in range(3)])["below_original"]
+    assert s["a"]["ci95"][0] < 0 < s["a"]["ci95"][1] and not s["measured_change"]
+    assert C.e5_summary([(_r(0.5, 0.4 + 0.01 * i), o) for i in range(3)])["measured_change"]
+    up = C.e5_summary(
+        [(_r(0.6 + 0.01 * i, 0.5), o) for i in range(3)]
+    )  # above the original: also held
+    assert up["measured_change"] and up["routing"].startswith("HOLD")
+    gain = C.e5_summary([(_r(0.5, 0.6 + 0.01 * i), o) for i in range(3)])  # B_priv up, A unchanged
+    assert gain["routing"].startswith("HOLD") and gain["note"].startswith("B_priv moved without A")
+    assert up["note"] is None
 
 
 def test_undecided_e5_refuses_stage_b(tmp_path):
     assert C.E5_RULING is None
     with pytest.raises(RuntimeError, match="undecided"):
         C.read_confirm(tmp_path / "u.jsonl", _stage_a(tmp_path))
+
+
+def test_fixed_epoch_teaching_records_first_stable_and_keeps_going():
+    import random
+
+    class U:
+        def __init__(self):
+            self.n = 0
+
+        def interact(self, x, label):
+            self.n += 1
+
+        def respond(self, x):
+            return "L" if self.n >= 6 else "M"
+
+    u = U()
+    assert C._e5_teach_fixed(u, [(1, "L"), (2, "L")], random.Random(0), 64) == 3 and u.n == 128
+    assert C._e5_teach_fixed(U(), [(1, "X")], random.Random(0), 4) is None
+    assert C.E5_B_EPOCHS == 64 and C.E5_CAL2_SEEDS is None
+
+
+def _row64(i, orig_a=0.4, n1=0.0, twin=0.0, p1=1.0):
+    j = 0.05 * ((i % 3) - 1)
+
+    def r(a):
+        return dict(rest=dict(a=a, priv=0.0), night=dict(a=0.0, priv=0.0), eb=3)
+
+    o = r(orig_a)
+    return dict(
+        seed=i, orig=o, orig2=o, twin=r(orig_a + twin + j), N1=r(n1 + j), N2=r(n1 - j), P1=r(p1 + j)
+    )
+
+
+def test_r9_calibration_checks():
+    ok, checks, report = C.e5_calibrate_b64([_row64(i) for i in range(16)])
+    assert ok, checks
+    assert report["orig_rest_priv_zero"] == 16 and abs(report["orig_mean_rest_a"] - 0.4) < 1e-12
+    ok, checks, _ = C.e5_calibrate_b64([_row64(i, n1=0.4) for i in range(16)])
+    assert not ok and not checks["n1_below"] and not checks["n2_below"]
+    ok, checks, _ = C.e5_calibrate_b64([_row64(i, twin=0.2) for i in range(16)])
+    assert not ok and not checks["twin_contains_zero"]
+    ok, checks, _ = C.e5_calibrate_b64([_row64(i, p1=0.0) for i in range(16)])
+    assert not ok and not checks["p1_not_below"]

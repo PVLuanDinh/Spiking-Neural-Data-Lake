@@ -1095,3 +1095,23 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - A shortfall writes a routing line: "HOLD: A_ii's return and any live use wait for Luan's ruling". This is a routing rule, not a gate.
 - **The averaged-guard draft** (/mnt/project-files/g2/E5-AVG-GUARD-DRAFT-1221.md) is also kept as a draft only. Neither is adopted. `e5_read`'s teaching rule is unchanged (A's fixed 64-epoch B teaching is not built).
 - Reds: `tests/test_aii_confirm.py`, 25 tests.
+
+### Fold 20 r9 DRAFT (2026-12-21 ~07:30Z; the A + B joint recommendation, pending Luan's own word on #2527; E5_RULING None, so stage B refuses)
+
+- **Report plus a routing bridge, no gate.**
+  - With `e5_ruling = "report"`, E5 leaves the conjunction, so x counts E1-E4.
+  - The averaged-guard draft is not adopted.
+  - E4 still requires the stack's `_retention_selfcheck` to pass unchanged. A's planted tests show what it catches and misses: it fails when the rest is halved, and it still passes with consolidate's weight correction removed.
+- **The only fixture change:** B is taught a fixed `E5_B_EPOCHS` = 64 epochs in both trees (`_e5_teach_fixed`, using the same order draws). Each tree's first-stable epoch is recorded as `eb` and reported beside the rows. Seeds where B is not stable by epoch 64 stay in, counted per tree (`b_unstable`). `e5_read` is otherwise text-equal, and the confirmatory rows run that exact blob.
+- **One-shot calibration on a fresh block,** `E5_CAL2_SEEDS`. It is None until the board claims it, after Luan's ruling. The checks are committed here, before it runs (`e5_calibrate_b64`, `e5cal2-close`):
+  - N1 and N2 each sit below the original on rest A: the one-sided 95% upper bound of the paired mean is below 0.
+  - The order twin's 95% interval on rest A contains zero.
+  - P1 is not below the original: its interval's upper end is at or above 0.
+  - The same seed read twice is byte-equal.
+  - Reported: the original's mean rest A and rest B_priv, its seeds at zero, and B's first-stable epochs.
+  - If the block fails, Luan chooses drop or hold. There is no redesign.
+- **Paired E5 rows on all 30 confirmatory seeds,** continuing after an early MET, with the outcome final. `e5_summary` gives the paired mean and a 95% t interval for rest A and rest B_priv.
+- **Routing in both directions.** An interval that excludes zero either way, on either read, holds A_ii's return and any live use until Luan rules.
+  - Note for Luan (A): when B_priv moves without A, the note says so. B_priv's inputs are private and get no later conflicting answer, so a B_priv gain on its own is pure retention, not a trade.
+- **#2527 narrowing,** B's text, needing Luan's own word: "A_ii returns on a stack that passes its built-in retention self-check and, on fixture v1 with B taught a fixed 64 epochs, over 30 seeds, shows no measured change from the original in what a rest does to the old task or to new learning. Any measured change holds A_ii and any live use until Luan rules. Retention on A_ii's own tasks is G6's open never-forget finding."
+- Reds: `tests/test_aii_confirm.py`, 27 tests.

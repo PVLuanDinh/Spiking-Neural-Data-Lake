@@ -269,6 +269,7 @@ E5_BOUTS = 7 * E5_K  # owner #2565: night = 7 x label rows
 E5_REST = 7 * E5_K * 64  # n0 = 64 REM relax steps per bout at K = 1 (#2562)
 E5_A_EXTRA = 59  # epochs of A after its first stable epoch
 E5_CAP = 300  # epoch cap of each teaching phase
+E5_B_EPOCHS = 64  # Fold 20 r9 DRAFT (A + B): B is taught a fixed 64 epochs in both trees; first-stable recorded
 E5_N_IN = 52
 E5_HALF = 26
 E5_STAGED = (("nrem", 128), ("rem", 64), ("nrem", 128))  # sleep_plasticity_ab.F5_STAGES["STAGED"]
@@ -307,6 +308,20 @@ def _e5_teach(u, items, rng):
         if all(u.respond(x) == label for x, label in items):
             return epoch + 1
     return None
+
+
+def _e5_teach_fixed(u, items, rng, epochs):
+    """Fold 20 r9: exactly `epochs` epochs (the same order draws as `_e5_teach`); returns the first epoch at which
+    every item is right, or None if none was (the seed stays in, counted per tree)."""
+    first = None
+    for epoch in range(epochs):
+        order = list(items)
+        rng.shuffle(order)
+        for x, label in order:
+            u.interact(x, label)
+        if first is None and all(u.respond(x) == label for x, label in items):
+            first = epoch + 1
+    return first
 
 
 def _early(code, t_post):
@@ -388,7 +403,7 @@ def e5_read(seed, control=None, order="e5.order"):
                 u.interact(x, la)
         post_a = [list(n.w) for n in u.neurons]
         a_after_a = _e5_score(u, xa, la)
-        eb = _e5_teach(u, [(x, lb) for x in xa] + [(x, lb) for x in xp], rng)
+        eb = _e5_teach_fixed(u, [(x, lb) for x in xa] + [(x, lb) for x in xp], rng, E5_B_EPOCHS)
         out = dict(ea=ea, eb=eb, a_after_a=a_after_a)
         for read in ("rest", "night"):
             v = copy.deepcopy(u)
@@ -546,7 +561,7 @@ def e5_fallback(rows, delta, checks):
 E5_CAL_SEEDS = tuple(range(50600, 50616))
 
 
-def e5_cal_header(repo):
+def e5_cal_header(repo, block=E5_CAL_SEEDS):
     """Line 1 of the calibration file (A): what ran -- head, tree, this file's blob, platform, Python and GIL, the
     claimed seeds. A dirty work tree refuses."""
     import platform
@@ -562,14 +577,14 @@ def e5_cal_header(repo):
         platform=platform.platform(),
         python=sys.version,
         gil_enabled=getattr(sys, "_is_gil_enabled", lambda: True)(),
-        seeds=list(E5_CAL_SEEDS),
-        fixture="v1",
+        seeds=list(block),
+        fixture=f"v1, B fixed {E5_B_EPOCHS} epochs",
         rest=E5_REST,
         grid=E5_M,
     )
 
 
-def e5_cal_read(out, seeds, repo=None, row=None):
+def e5_cal_read(out, seeds, repo=None, row=None, block=E5_CAL_SEEDS):
     """The calibration read, once: the header, then one row per claimed seed. Refuses an existing file and any
     seed list other than the claimed block. The decision is a separate step (`e5_cal_close`), taken only after
     A and B accept, so reading the rows and deciding on them are two recorded acts."""
@@ -577,11 +592,9 @@ def e5_cal_read(out, seeds, repo=None, row=None):
     out = Path(out)
     if out.exists():
         raise RuntimeError(f"REFUSED: {out} exists (the calibration block is read once)")
-    if tuple(seeds) != E5_CAL_SEEDS:
-        raise RuntimeError(
-            f"REFUSED: the calibration reads exactly {E5_CAL_SEEDS[0]}-{E5_CAL_SEEDS[-1]}"
-        )
-    header = e5_cal_header(Path(repo or Path(__file__).resolve().parents[3]))
+    if block is None or tuple(seeds) != tuple(block):
+        raise RuntimeError("REFUSED: the calibration reads exactly its claimed block")
+    header = e5_cal_header(Path(repo or Path(__file__).resolve().parents[3]), block)
     with out.open("x") as fh:
         fh.write(json.dumps(header, sort_keys=True) + "\n")
         fh.flush()
@@ -646,6 +659,20 @@ def e5_cal_close(out, sealed=None, sealed_sha=E5_SEALED_SHA):
             + "\n"
         )
     return delta, checks
+
+
+def e5_cal2_close(out):
+    """Append the r9 calibration's (ok, checks, report) to a whole read of the claimed fresh block, once."""
+    lines = [json.loads(x) for x in Path(out).read_text().splitlines()]
+    block = list(E5_CAL2_SEEDS or ())
+    if not block or lines[0].get("seeds") != block or [r.get("seed") for r in lines[1:]] != block:
+        raise RuntimeError(
+            f"REFUSED: {out} is not one whole, unclosed read of the r9 calibration block"
+        )
+    ok, checks, report = e5_calibrate_b64(lines[1:])
+    with Path(out).open("a") as fh:
+        fh.write(json.dumps(dict(ok=ok, checks=checks, report=report), sort_keys=True) + "\n")
+    return ok, checks, report
 
 
 def e5_cal_row(seed):
@@ -886,32 +913,98 @@ E5_RULING = None
 E5_REPORT_LABEL = "fixture v1, failed calibration (Fold 20 r7), decides nothing"
 
 
-def e5_summary(pairs):
-    """The pre-written E5 summary (Fold 20 r8 draft): over seeds with both trees read, the paired mean difference
-    cand - orig with a two-sided 95% t interval, for rest A and rest B_priv. 'Below the original' = the interval's
-    upper end < 0 on either read; then the routing rule holds A_ii's return and any live use until Luan rules."""
+def _ci95(d):
+    """Paired mean, SD and two-sided 95% t interval of the differences `d` (None interval under 2 seeds)."""
     import statistics
 
     from scipy.stats import t
 
+    if len(d) < 2:
+        return dict(mean=statistics.fmean(d) if d else None, sd=None, ci95=None, n=len(d))
+    m, sd = statistics.fmean(d), statistics.stdev(d)
+    half = float(t.ppf(0.975, len(d) - 1)) * sd / len(d) ** 0.5
+    return dict(mean=m, sd=sd, ci95=[m - half, m + half], n=len(d))
+
+
+def _upper95_one_sided(d):
+    import statistics
+
+    from scipy.stats import t
+
+    return (
+        statistics.fmean(d) + float(t.ppf(0.95, len(d) - 1)) * statistics.stdev(d) / len(d) ** 0.5
+    )
+
+
+def e5_summary(pairs):
+    """The pre-written E5 summary (Fold 20 r9 draft, A + B): over seeds with both trees read, the paired mean
+    difference cand - orig with a two-sided 95% t interval, for rest A and rest B_priv, plus each tree's count of
+    seeds where B was not stable by epoch 64. Routing in BOTH directions: an interval that excludes zero either way
+    on either read holds A_ii's return and any live use until Luan rules. A report, never a gate."""
     out = dict(label=E5_REPORT_LABEL, n=len(pairs))
-    short = False
+    changed = False
     for k in ("a", "priv"):
-        d = [c["rest"][k] - o["rest"][k] for c, o in pairs]
-        if len(d) < 2:
-            out[k] = dict(mean=statistics.fmean(d) if d else None, ci95=None)
-            continue
-        m, sd = statistics.fmean(d), statistics.stdev(d)
-        half = float(t.ppf(0.975, len(d) - 1)) * sd / len(d) ** 0.5
-        out[k] = dict(mean=m, sd=sd, ci95=[m - half, m + half])
-        short = short or (m + half < 0)
-    out["below_original"] = short
+        out[k] = _ci95([c["rest"][k] - o["rest"][k] for c, o in pairs])
+        ci = out[k]["ci95"]
+        changed = changed or (ci is not None and (ci[1] < 0 or ci[0] > 0))
+    out["b_unstable"] = dict(
+        cand=sum(1 for c, _ in pairs if c.get("eb") is None),
+        orig=sum(1 for _, o in pairs if o.get("eb") is None),
+    )
+    out["measured_change"] = changed
+
+    def moved(k):
+        ci = out[k]["ci95"]
+        return ci is not None and (ci[1] < 0 or ci[0] > 0)
+
+    out["note"] = (
+        "B_priv moved without A: B_priv's inputs are private (no later conflicting answer), so a B_priv gain on"
+        " its own is pure retention, not a trade"
+        if moved("priv") and not moved("a")
+        else None
+    )
     out["routing"] = (
-        "HOLD: A_ii's return and any live use wait for Luan's ruling (E5 shortfall against the original)"
-        if short
-        else "no E5 shortfall against the original on fixture v1"
+        "HOLD: A_ii's return and any live use wait for Luan's ruling (a measured E5 change from the original)"
+        if changed
+        else "no measured E5 change from the original on fixture v1 (B fixed 64 epochs)"
     )
     return out
+
+
+#: Fold 20 r9 DRAFT: the fresh one-shot calibration block on the B-64 fixture; None until the board claims it
+#: (after Luan's ruling). Its checks below are committed before it runs.
+E5_CAL2_SEEDS = None
+
+
+def e5_calibrate_b64(rows):
+    """The r9 calibration (A + B), one shot, no redesign after it: on rest A, N1 and N2 each below the original
+    (one-sided 95% upper bound of the paired mean < 0); the order twin's 95% interval contains zero; P1 not below
+    the original (its 95% interval's upper end >= 0); the same seed twice byte-equal. Reported: the original's
+    mean rest A and rest B_priv and its seeds at zero, and B's first-stable epochs. Returns (ok, checks, report)."""
+    import statistics
+
+    def d(ctrl, k="a"):
+        return [r[ctrl]["rest"][k] - r["orig"]["rest"][k] for r in rows]
+
+    twin = _ci95(d("twin"))["ci95"]
+    p1 = _ci95(d("P1"))["ci95"]
+    checks = dict(
+        n1_below=_upper95_one_sided(d("N1")) < 0,
+        n2_below=_upper95_one_sided(d("N2")) < 0,
+        twin_contains_zero=twin is not None and twin[0] <= 0 <= twin[1],
+        p1_not_below=p1 is not None and p1[1] >= 0,
+        same_seed_twice_equal=all(r["orig"] == r["orig2"] for r in rows),
+    )
+    report = dict(
+        orig_mean_rest_a=statistics.fmean(r["orig"]["rest"]["a"] for r in rows),
+        orig_mean_rest_priv=statistics.fmean(r["orig"]["rest"]["priv"] for r in rows),
+        orig_rest_a_zero=sum(1 for r in rows if r["orig"]["rest"]["a"] == 0.0),
+        orig_rest_priv_zero=sum(1 for r in rows if r["orig"]["rest"]["priv"] == 0.0),
+        eb={r["seed"]: r["orig"]["eb"] for r in rows},
+        twin_ci95=twin,
+        p1_ci95=p1,
+    )
+    return all(checks.values()), checks, report
 
 
 #: Fold 20 (reviewer A): the stage-A code blobs a pick may come from (bf21fd4d214f signed; 7442e394bcbe = ruff
@@ -1227,15 +1320,18 @@ def selfcheck():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == [
+    cmd = sys.argv[1:2]
+    if cmd == [
         "e5cal"
-    ]:  # e5cal OUT.jsonl: header + the claimed block's rows, original tree
-        e5_cal_read(sys.argv[2], E5_CAL_SEEDS)
-    elif sys.argv[1:2] == [
-        "e5cal-close"
-    ]:  # e5cal-close OUT.jsonl: the decision, after A + B accept
+    ]:  # e5cal OUT.jsonl: header + the r9 fresh block's rows, original tree (refuses until claimed)
+        e5_cal_read(sys.argv[2], E5_CAL2_SEEDS or (), block=E5_CAL2_SEEDS)
+    elif cmd == [
+        "e5cal2-close"
+    ]:  # e5cal2-close OUT.jsonl: the r9 calibration's checks, appended once
+        print(json.dumps(e5_cal2_close(sys.argv[2])))
+    elif cmd == ["e5cal-close"]:  # the r7 block's close (record of the failed v1 calibration)
         print(json.dumps(e5_cal_close(sys.argv[2])))
-    elif sys.argv[1:2] == ["child"]:
+    elif cmd == ["child"]:
         print(
             "RESULT " + json.dumps(child_main(json.loads(sys.argv[2])), sort_keys=True, default=str)
         )
