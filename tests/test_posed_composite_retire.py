@@ -137,14 +137,16 @@ def test_a_shared_retire_with_a_solved_composite_is_judged_and_never_raises(monk
 
     def spy(self, cid, copies):
         out = real(self, cid, copies)
-        judged.append((cid, copies is self._g9_actors, out))
+        live = self._g9_actors
+        restaged = copies.keys() == live.keys() and not any(copies[p] is live[p] for p in copies)
+        judged.append((cid, restaged, out))
         return out
 
     monkeypatch.setattr(Brain, "_g9_composite_retire_check", spy)
     with _port_brain() as (brain, _):
         _shared_solved(brain)
         row = brain.retire_posed_unit("ii.twin", 11, ledger=_grower())
-        assert judged == [(Q, False, (len(_base(brain)), None))]
+        assert judged == [(Q, True, (len(_base(brain)), None))]
         assert row["kind"] == "retire_refused" and row["reason"] == "held read holds no item"
         assert row["judged"] in PARTS, row
 
@@ -166,9 +168,9 @@ def test_a_shared_retire_refuses_when_the_staged_composite_changes_an_answer(mon
 def test_a_shared_retire_reads_the_staged_parts_into_the_staged_composite(monkeypatch):
     """PLANTED (lens D's red): each part is right on even items of its first teach epoch and
     EXPLORE on odd ones; only the STAGED ii.xor answers MEMORY on its item 1 (wrong to wrong, so
-    ii.xor's own rule loses nothing). Q answers its baseline unless a delivered part answer is
-    MEMORY. So only the staged parts reaching the staged Q change Q, and the refusal names exactly
-    the Q items paired with ii.xor's item 1."""
+    ii.xor's own rule loses nothing). Q answers its baseline unless it is the staged Q and a
+    delivered part answer is MEMORY. So only the staged parts reaching the staged Q change Q, and
+    the refusal names exactly the Q items paired with ii.xor's item 1."""
     with _port_brain() as (brain, _):
         _shared_solved(brain)
         base, live = _base(brain), dict(brain._g9_actors)
@@ -177,7 +179,8 @@ def test_a_shared_retire_reads_the_staged_parts_into_the_staged_composite(monkey
         def answer(actor, k, turns, parts):
             pid = actor.factory["problem_id"]
             if pid == Q:
-                return "CHANGED" if "MEMORY" in parts else base[k % len(base)]
+                staged_q = actor is not live[Q]
+                return "CHANGED" if staged_q and "MEMORY" in parts else base[k % len(base)]
             i, label = index[pid][tuple(t[0] for t in turns)]
             if pid == "ii.xor" and actor is not live[pid] and i == 1:
                 return "MEMORY"

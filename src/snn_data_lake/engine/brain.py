@@ -7278,7 +7278,10 @@ class Brain:
         its live probe. No baseline, a part not in the registry, a changed answer, or a baseline
         answer already changed live: REFUSED, with a row. In a shared population the read above
         already judges every solved composite on the staged registry the commit installs (R-NO-GAP),
-        so R-PART-CHANGE runs for private actors only."""
+        so R-PART-CHANGE runs for private actors only. Shared half: A+B 2d-ii (21:56Z) with ruling F
+        (21:46Z), nothing new ruled; owner half: rule Q (C+D). For A+B before the first live retire
+        (P3): in a shared population one solved composite with no baseline or a retention loss
+        found refuses every retire."""
         import math
 
         from snn_data_lake.readout.posed_problem import (

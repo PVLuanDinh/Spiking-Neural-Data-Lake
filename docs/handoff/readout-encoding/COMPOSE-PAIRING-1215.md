@@ -22,7 +22,9 @@ PR 93 944165948 and G3's PR 23 60bb8ea15).
   installs (R-PART-CHANGE then runs for private actors only, since the shared read already covers it); a solved
   composite owner's own retire, the staged owner with the live parts. Plain actors keep the correctness rule.
   Consolidate of a composite stays refused by design (CONSOLIDATE_COMPOSITE, before any read). Still dormant: no live
-  caller issues a retire (P3 disposition in the retire docstring, expires 2026-12-31).
+  caller issues a retire (P3 disposition in the retire docstring, expires 2026-12-31). Shared half: A+B 2d-ii
+  (21:56Z) with ruling F (21:46Z), nothing new ruled; owner half: rule Q (C+D). For A+B before the first live retire
+  (P3): in a shared population one solved composite with no baseline or a retention loss found refuses every retire.
   - First form (d0fc2e477) was the shared admit's form (live vs staged, any change). Lens reads C and D: CONFIRM WITH
     CHANGES. Folded: ruling F in every composite branch (C1, D4), the shared R-PART-CHANGE no longer reads live Q
     with staged parts (C2), a red whose planted Q reads its delivered parts (C3, D1), the missing-part guard (D2),
@@ -30,8 +32,9 @@ PR 93 944165948 and G3's PR 23 60bb8ea15).
     wording: on d0fc2e477 only the real-read reds raised on the old code; the planted ones failed on the old plain
     rule's outcome (C5, D3). Not changed: the fixture opens Q with `open_problem`, not `open_composite` (D6; the
     retire judge reads no budget).
-  - Reds, tests/test_posed_composite_retire.py: 12. On 7596b383b's brain.py 9 fail (the real-read ones raise; the
-    planted ones get the old plain rule's outcome; the door red sees a join) and 3 pass (behaviour that already held).
+  - Reds, tests/test_posed_composite_retire.py: 12. On 7596b383b's brain.py 9 fail (two real-read reds raise; the
+    spy red and the parts-aware red fail on the missing judge and the missing parts; the other planted reds get the
+    old plain rule's outcome; the door red sees a join) and 3 pass (behaviour that already held).
     Each of three mutations is caught: the staged Q read with the live parts; the shared composite judge skipped; the
     baseline dropped (the admit form).
 - Reds (tests/test_posed_compose_guards_real.py, real ids, nothing planted): the probe and the held record read
