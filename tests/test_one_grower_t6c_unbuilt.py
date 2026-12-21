@@ -123,7 +123,6 @@ def test_a_count_that_is_not_a_non_negative_int_is_refused_before_any_birth_or_s
     assert not g.ledger.units() and rec.spend_units == 0 and rec.spend_evals == 0
 
 
-@pytest.mark.xfail(strict=True, reason="r2 red (lens A 7): the build writes the row")
 @pytest.mark.parametrize("evals", [4.5, True, -1, None])
 def test_a_refused_count_leaves_one_row_naming_what_the_source_reported(tmp_path, evals):
     """r2 (lens A 7; G7 refutation 1): the search ran and its count cannot be paid, so the refusal
@@ -237,7 +236,6 @@ class _RestoresNothing(_Learner):
         pass
 
 
-@pytest.mark.xfail(strict=True, reason="r2 red (lens A 1, A 3): the build checks the restore")
 @pytest.mark.parametrize("learner", [_RestoresNothing, _RestoresAReader])
 def test_a_restore_that_does_not_give_back_the_pre_batch_segment_voids_and_says_it_ran(
     tmp_path, learner
@@ -277,7 +275,6 @@ def test_a_refused_trial_whose_discard_leaves_a_reader_voids_with_no_trial_or_re
     assert g.taught_closed().startswith("VOID home")
 
 
-@pytest.mark.xfail(strict=True, reason="r2 red (lens B 3): the build keeps the trial's reason")
 def test_the_void_row_of_a_refused_trial_keeps_the_trials_own_reason_and_lost(tmp_path):
     items = [True]
     g = _grower(tmp_path)
@@ -299,7 +296,6 @@ class _DiscardKeepsTheTrial(_Restorable):
             self._kept = None
 
 
-@pytest.mark.xfail(strict=True, reason="r2 red (lens A 1): the build checks the units left")
 def test_a_refused_trial_whose_discard_keeps_its_units_voids_with_no_trial_or_retire_row(
     tmp_path,
 ):
@@ -387,7 +383,6 @@ class _Read(Exception):
     """Raised by the spy below: the retire op asked the grower's helper for its readers."""
 
 
-@pytest.mark.xfail(strict=True, reason="r2 red (lens A 5 = B1): the build reads through the helper")
 def test_the_brains_retire_op_reads_links_through_the_growers_one_helper(monkeypatch):
     """r2 (lens A 5 = B1): one implementation of the rule, read strictly (a unit's `pre`, never a
     default): the retire op calls `grower._retire_readers` over its carrier."""
