@@ -968,6 +968,8 @@ class EngineBinder:
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in train:
+            taught = ledger is not None  # a taught pose: the grower writes the home's lake
+            base = lake_baseline(e.home(generation)) if taught else None  # N43.2 item 4
             try:
                 row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             except Exception as why:  # N40.8 item 3: an O4 / feed-law refusal voids the seed, named
@@ -976,6 +978,8 @@ class EngineBinder:
                 self.void = o4_void(why)
                 raise BinderRefused(self.void) from why
             row = dict(row, generation=generation, problem=p)
+            if taught:  # N43.2 item 4: the yoke's lake count, from the home's lake after the runner
+                row.update(units_admitted(e.home(generation), p, base))
             if n40 and e._bind_arg.pose.run_admission.declaration is not None:
                 row.update(o4_report(e.brain, p), label=O4_F5_LABEL)  # read before close (R-O4-11)
             self.training.append(row)
