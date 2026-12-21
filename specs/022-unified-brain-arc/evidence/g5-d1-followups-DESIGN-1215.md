@@ -338,3 +338,23 @@ carriers are reset (the episode end in `_Drive.walk`), so adaptation is within-e
 Same 16 fixtures (they are dev fixtures; their section 11/12 rows are known, disclosed). **Same prediction and
 falsifier as section 11**, against the same beta-0 rows (beta 0 is unchanged by the fix): some beta > 0 arm on
 i.S1C0 F=16 reaches 0.807 + 0.05 = 0.857 in either mode, and +0.03 on F=64 in that arm; falsified if none does.
+
+### 14. Pool change (4) r2: result (dated 2026-12-21; EXPLORATORY, fixtures 261003-261018; dev only)
+
+192 rows, `pool-alif/rows_r2.jsonl` (no crash); beta-0 rows are section 12's (unchanged by the fix). 16-fixture
+means; paired change from beta 0 in the same mode (SE); fixtures with a positive change:
+
+| cell | mode | beta 0.1 | beta 0.2 | beta 0.5 |
+|---|---|---|---|---|
+| S1C0 F=16 | carry (b0 0.715) | 0.635 (-0.080, 0.040; 5/16) | 0.678 (-0.037, 0.042; 8/16) | 0.678 (-0.037, 0.033; 5/16) |
+| S1C0 F=16 | neuter_carry (b0 0.807) | 0.781 (-0.025, 0.039; 3/16) | 0.812 (+0.006, 0.037; 5/16) | 0.826 (+0.020, 0.021; 8/16) |
+| S1C0 F=64 | carry (b0 0.613) | 0.551 (-0.062) | 0.566 (-0.047) | 0.588 (-0.025) |
+| S1C0 F=64 | neuter_carry (b0 0.818) | 0.762 (-0.057) | 0.783 (-0.035) | 0.762 (-0.057) |
+
+S1C1 (report): paired changes -0.066 to +0.002 in every arm.
+
+**PREDICTION FALSIFIED (r2).** The best beta > 0 arm on i.S1C0 F=16 is neuter_carry at beta 0.5, 0.826, which is
+below the 0.857 bar (+0.020 over beta 0, about 1 SE). That same arm loses 0.057 at F=64. With adaptation scoped
+to the episode, the mean changes sit nearer zero than in section 12, but none is a gain at the size predicted.
+Per-fixture swings are large: on 261003, neuter_carry at beta 0.1 moves from 0.5 to 1.0. This null is for the
+grid tried (30% of units, tau 4-256, beta 0.1-0.5). Change (4) is not pursued further as a fix for rows B1/B2.
