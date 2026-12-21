@@ -1,4 +1,4 @@
-# G10 E5.10: the per-EXAM-sitting routing record on the posed path (DESIGN r1, 2026-12-21)
+# G10 E5.10: the per-EXAM-sitting routing record on the posed path (DESIGN r2, 2026-12-21)
 
 Status: r1. r0 (cbfe6c85b) was read by lens A (CONFIRM WITH FOLDS, 8 folds) and lens B (CONFIRM WITH FOLDS, 8 folds);
 every fold is applied below and listed in section 8. Sections 0-7 govern as written here. G10 thread.
@@ -225,3 +225,24 @@ once and redo only the feed and percept). It lands only with a red that it is by
   with recorded afferents; B3 (MED) joint residual; B4 (MED) linked units refused by name in v1; B5 (MED) fixture
   ii.xor -> ii.twin at a per-column gain; B6 (MED) as A2; B7 (LOW) |path|, |touch|, dlead_zero printed; B8 (LOW)
   copy red via held_digest. B's cost fix deferred (sec 6).
+
+## 9. r2 notes (lens A and lens B on the PR 138 build 27e293b30, 2026-12-21; both CONFIRM WITH FOLDS; folded at 42d650763)
+
+- **Composite actors (A fold 1).** Sec 2.4 said `touch` should include out-votes on a composite-answer actor. The v1
+  build does NOT read the out-vote route: on an actor whose factory answer is `COMPOSITE_ANSWER` the read row is
+  `{"read", "units_present", "composite": true}` and names nothing, so the seed reads NOT MEASURABLE (N41 item 2).
+  Reading out-votes is owed with the composite route's own design (G3 alpha route), not here.
+- **Flags the build adds to sec 5 (A fold 1).** `joint_cancel` (all of path silenced leaves the read unchanged yet a
+  single unit moved it), `composite`, and `no_capture` (the scored read handed out not exactly one start state;
+  B fold 1: a second op-"read" inside the window would otherwise be described). All read NOT MEASURABLE. N41 item 2
+  lists them.
+- **Schema (A fold 2, B fold 5).** The record's top level now carries `units_present` (the first scored read's) and
+  `scope {problem, out_of_scope_crossed}` (sum over reads of crossed units whose column O4's scope removed;
+  report-only). Each unflagged row carries `read, units_present, baseline_mismatch, crossed, path, linked, touch`
+  (+ `joint_only, joint_residual, joint_cancel, dlead, dlead_zero, out_of_scope_crossed`); `routing_used` reads a
+  row missing any of the first seven as malformed. The record's and rows' keys are whitelisted by a red (B fold 6).
+- **What half 1 does not assert (B fold 2).** The unsilenced answers' correctness: ii.twin is bound unsolved and its
+  reader untaught; the fixture's solve is the `planted` marker. The red shows the answers DEPEND on the named units.
+  Nor `used` == every planted unit: a path unit whose single silencing leaves the features byte-equal is not used
+  by definition; the red checks `used` lies inside the planted ids and each left-out path unit moves nothing.
+- **silence_units** is at `growth/candidate_lifecycle.py` line 126 at the build commit (A fold 3).

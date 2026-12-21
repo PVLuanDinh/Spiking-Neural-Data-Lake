@@ -1009,6 +1009,14 @@ restates E4 by this arithmetic, before seed 53000. E4 is never restated from a p
     exists on any branch read on 2026-12-14. The only silencing operation is `silence_units`
     (`growth/candidate_lifecycle.py` line 111). Until the record exists, 13c's counts print NOT MEASURABLE (13c).
     It must exist, with its red green, before the claim freeze, because 13b's read cannot be sized without it.
+    - *E5.10 build line (dated 2026-12-21; NOT yet the shown line).* Built on draft PR 138 (branch
+      claude/project-thread-47j6si-e510, head 42d650763, on PR 112), design r1/r2
+      `g10-routing-record-E5-10-DESIGN-1221.md`, reds `tests/test_g10_routing_record.py` (both halves, copy,
+      baseline, observer effect, linked refusal, no_capture, NOT MEASURABLE rows, logged-before-re-sit). The
+      silencing operation it uses is `silence_units` at `growth/candidate_lifecycle.py` line 126 at that build commit
+      (the "line 111" above is the 2026-12-14 citation). `require_logged_used` has no 13b re-sit caller yet: no 13b
+      re-sit code exists, so the refusal is shown by its red only. The shown line is written once N41 is confirmed by
+      lens A and lens B and PR 138 lands.
 11. *(r24, reviewer B's B4.)* The code the pilot runs on, each piece with its reds green:
     - the tick counter `TickBudget` (`instruments/engine_generation.py`, draft PR 40), with red 15;
     - the binder's `aa_read`, `aa_margin` and the read of `out["fork"]` (`instruments/g10_engine_binder.py`, draft
@@ -2815,6 +2823,10 @@ lens A and lens B confirm it; it must be confirmed before the claim freeze. Noth
    - its row has no `routing` field, or a malformed one;
    - any solve-window read carries `joint_only`, `joint_residual`, `baseline_mismatch`, or a non-empty `linked`
      ("reuse not separable at unit level");
+   - any solve-window read carries `joint_cancel` (all of path silenced leaves the read as it was, yet a single unit
+     moved it), `composite` (a composite-answer actor: the out-vote route is not in v1, design r2 note), or
+     `no_capture` (the read handed out not exactly one start state), or a read row lacks any schema key
+     ("malformed"; lens A fold 1 and lens B fold 5 on PR 138);
    - its CARRIED reused set is EMPTY ("no reused unit named"): no sentence may credit reuse on that seed.
    13b's rule stands: more than half the seeds NOT MEASURABLE -> any reuse sentence reads INCONCLUSIVE.
 3. **13c's counts.** Per seed and generation of the FROZEN arm: `reused` = |CARRIED part of `used`| and `not_reused` =
