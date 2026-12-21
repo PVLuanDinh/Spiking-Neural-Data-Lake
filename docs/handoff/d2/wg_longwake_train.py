@@ -29,11 +29,12 @@ MIN_REC = 8_000  # SHD train holds 8,156 recordings; fewer means the wrong file
 
 
 def code_identity():
-    """D (line 3 low): the src commit on every row, and a clean tree, plus the native module."""
+    """D (line 3 low) + C fold 1: the src tree hash (pinned by the reader), the commit, a clean
+    tree, and the native module (its build file is gitignored, so the clean check passes it)."""
     git = lambda *a: subprocess.run(["git", "-C", str(SRC), *a], capture_output=True, text=True,  # noqa: E731
                                     check=True).stdout.strip()
     lw._check(git("status", "--porcelain", "--", ".") == "", "src has uncommitted changes")
-    return {"git_commit": git("rev-parse", "HEAD"),
+    return {"git_commit": git("rev-parse", "HEAD"), "src_tree": git("rev-parse", "HEAD:src"),
             "native": str(Path(_native.__file__).resolve().relative_to(SRC)),
             "native_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest()}
 
@@ -63,8 +64,10 @@ def run_seed(seed, X, frames_sha, code, out, files):
     rows = [[float(v) for v in r] for r in P]
     mean, sd = mean.tolist(), sd.tolist()
     stop = lw.FIT_REC + lw.BLOCKS * lw.BLOCK_REC
-    us = np.array([lw.apply(rows, mean, sd, c, x)
-                   for r in range(lw.FIT_REC, stop) for x in np.asarray(X[r], np.float64)])
+    us = np.empty(((stop - lw.FIT_REC) * lw.FRAMES, 64))  # C fold 4: filled in place, no list copy
+    for i, r in enumerate(range(lw.FIT_REC, stop)):
+        for j, x in enumerate(np.asarray(X[r], np.float64)):
+            us[i * lw.FRAMES + j] = lw.apply(rows, mean, sd, c, x)
     lw._check(lw._hash(lw.apply_ref_rows()) == lw.APPLY_RED, "apply rule != PR 14")  # on the pack, as read 4
     builders, ww = lw.pools(seed)
     ww.parity(seed)  # row (b)'s reds A-E

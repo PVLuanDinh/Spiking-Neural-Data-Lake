@@ -11,12 +11,15 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import wg_longwake_read as lr  # noqa: E402
 
 ORDER = ()  # filled in its own commit when the board passes the line
-PINNED = {}  # runner hashes at that commit; train_frames and code are checked for one value across rows
+PINNED = {}  # runner hashes at that commit; train_frames is checked for one value across rows
+SRC_TREE, NATIVE_SHA = None, None  # C fold 1: `git rev-parse <freeze>:src` and the machine's _native sha256
 OLD = "(long wake, 22,400 ticks; source 1a, SHD test-split pack)"
 
 
@@ -24,8 +27,13 @@ def read(rows, seeds):
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         out = lr.read(rows, seeds)
-    ticks = next(r["ticks"] for r in rows if r["kind"] == "input")
+    inputs = [r for r in rows if r["kind"] == "input" and r["seed"] in seeds]
+    ticks = inputs[0]["ticks"]
     print(buf.getvalue().replace(OLD, f"(long wake, {ticks:,} ticks; source 1b, SHD train split)"), end="")
+    if any(out.values()):  # C fold 3: input order is report-only; shown beside any failed line
+        for k in ("block_mean", "block_norm"):
+            med = np.median([r[k] for r in inputs], axis=0)
+            print(f"input {k} per block (median over seeds): " + " ".join(f"{v:.4f}" for v in med))
     return out
 
 
@@ -41,6 +49,9 @@ def load(d):
     if len({r["hashes"]["train_frames"] for r in rows}) != 1 or len(
             {json.dumps(r["source"], sort_keys=True) for r in inputs}) != 1:
         raise SystemExit("REFUSED: rows from more than one frames file or code identity")
+    code = inputs[0]["source"]["code"]
+    if SRC_TREE is None or code["src_tree"] != SRC_TREE or code["native_sha256"] != NATIVE_SHA:
+        raise SystemExit(f"REFUSED: code {code} is not the pinned src tree {SRC_TREE} / native {NATIVE_SHA}")
     keys = [(r["seed"], r["kind"], r.get("arm"), r.get("n")) for r in rows]
     if len(keys) != len(set(keys)) or sorted({r["seed"] for r in rows}) != list(ORDER):
         raise SystemExit("REFUSED: duplicate rows or seeds missing")
@@ -49,7 +60,8 @@ def load(d):
 
 
 def selfcheck():
-    """Read 4's own selfcheck, then the label swap on flat synthetic rows: USABLE, labelled 1b."""
+    """Read 4's own selfcheck, then the wrapper: flat rows USABLE with the 1b label; a drifting W1
+    UNUSABLE with the per-block input lines printed beside it."""
     lr.selfcheck()
     cool = {p: {"rate_last": 0.0, "first_below_1pct": 2} for p in lr.PROBES}
     rows = []
@@ -63,7 +75,17 @@ def selfcheck():
     with contextlib.redirect_stdout(buf):
         out = read(rows, list(range(62)))
     text = buf.getvalue()
-    if out != {256: False, 2048: False} or OLD in text or "812,000 ticks; source 1b" not in text:
+    for r in rows:
+        if r["kind"] == "arm" and r["arm"] == "w1":
+            r["blocks"] = [{"rate": 0.14 + 0.05 * i / 13, "saturated": 0.0} for i in range(14)]
+        elif r["kind"] == "input":
+            r["block_mean"], r["block_norm"] = [0.12] * 14, [1.5] * 14
+    with contextlib.redirect_stdout(buf):
+        bad = read(rows, list(range(62)))
+    text = buf.getvalue()
+    if out != {256: False, 2048: False} or bad != {256: True, 2048: True} or OLD in text:
+        raise RuntimeError("SELFCHECK FAIL (wrapper)")
+    if "812,000 ticks; source 1b" not in text or "input block_norm per block" not in text:
         raise RuntimeError("SELFCHECK FAIL (wrapper)")
     print("SELFCHECK PASS (wrapper)")
 

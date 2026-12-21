@@ -1,6 +1,6 @@
-# Owed read 1b: long wake on the SHD train split, about 812,000 ticks, pre-data d0 (2026-12-21)
+# Owed read 1b: long wake on the SHD train split, about 812,000 ticks, pre-data r1 (2026-12-21)
 
-Draft for C+D. Nothing has run on real data. This is the "1b" that read 4's signed result
+r1 folds C's and D's rulings on d0 (77a07cb03, 06:30Z), section 7. Nothing has run on real data. This is the "1b" that read 4's signed result
 (WG-LONGWAKE-PREDATA-1206.md s9, C+D 03:28Z Dec 6) left owed before any TUNED recommendation: the same design
 as read 4, on the SHD train split, on Luan's machine, played once.
 
@@ -89,3 +89,42 @@ Measure only. Nothing live changes, and TUNED stays as it is. Changing TUNED is 
 
 C+D ruling on s2 items 1 and 2, then the 62-seed board line, then a freeze commit (ORDER, PINNED), then the machine
 session runs the seeds in the lock turn and returns the rows and the reader's output once.
+
+## 7. r1: C+D rulings on d0 (2026-12-21 06:30Z, both CONFIRM), folded
+
+**Item 1 (CI1's split): wording is enough; 1b does not wait for CI1's counted runs.** The disclosure is now:
+"The frames are the SHD train split, used as unlabelled drive only. This read trains and scores nothing on them. No
+CI1 run reads anything this read produces. No CI1 choice (seeds, tasks, front end, any threshold) is made or
+revised from this read's output (D). Any CI1 amendment drafted after 1b's result discloses that 1b's train-split
+block statistics were seen (C). 1b's seeds are disjoint from CI1's seed range 741,000-743,999 (C); the board line
+states it." CI1's own record gets one dated disclosure line, after the run, that read 1b drove a reservoir with the
+train frames, unlabelled, with the frames' sha256 (D).
+
+**What keeps the test split out (D).** `refuse_test_split` only checks whether the file NAME contains "test". The
+guard that actually keeps the test split out is the count: the runner refuses n < 8,000 (test 2,264 recordings,
+train 8,156).
+
+**Item 2: no heavy x3 arms (C+D).** 1b says nothing about heavy drive. If a TUNED change is later put to Luan for a
+context where drive can be heavy, a long heavy-drive read is owed as its own row first and the recommendation names
+it.
+
+**Folds:**
+1. **Code identity pinned, not only uniform (C fold 1, D (b)).** Each input row carries `src_tree` =
+   `git rev-parse HEAD:src` (a tree hash, which the docs-only ORDER/PINNED commit does not move), the commit and the
+   `_native` sha256. The reader pins `SRC_TREE` (= `git rev-parse <freeze>:src`) and `NATIVE_SHA` (the machine's
+   built `_native`, read before seed 1 and pinned in its own commit before any row is read) and refuses anything
+   else. The result note quotes the commit. At r1 the src tree is 39ace358010b.
+2. **Native build file and the clean check (C fold 2).** `src/snn_data_lake/_native.*` is gitignored
+   (`.gitignore` line 193), so the built `.pyd` does not trip `git status --porcelain`. The machine session confirms
+   the clean check passes before seed 1.
+3. **Input order (C fold 3, D (a)).** Report-only. When any line fails, the reader prints the per-block input mean
+   and norm (median over seeds) beside it. From code, not labels: CI1's memmap row i is recording i of the SHD
+   train file (`D12/shd_robustness.py` asserts memmap frames and labels equal `shd_frames.read_recordings(TRAIN_GZ,
+   ids)` at the same indices), so the memmap is in the published train file's order. The builder `shd_frames.py`
+   is on Luan's machine only; the machine session quotes its write loop in the run note before seed 1. If that order
+   is grouped (by class or speaker), the result note names it beside any failing drift or trend line.
+4. **Memory (C fold 4).** The stream array is now filled in place (no 812,000-element list before `np.array`); the
+   fixture smoke gives the same inputs bit for bit (block means unchanged) and 0.92 GB. Peak RSS is read off seed 1
+   before more workers start.
+
+**Seeds for the board:** 62 fresh, disjoint from 741,000-743,999.
