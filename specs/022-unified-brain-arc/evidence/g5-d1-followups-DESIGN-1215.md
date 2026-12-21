@@ -630,3 +630,60 @@ positive share is 0.9, 0.80 at 0.8). With 12 non-tied, 10 are needed (p 0.019; p
 
 **Wording (B lows).** The VOID base check compares **probe-tick spikes** of the base arm with the plain pool's.
 Ridge numbers are printed as a **reference** reader, not a ceiling; they judge nothing.
+
+#### 21.3 r3: lens A folds and the joint outcome order (dated 2026-12-21; nothing run on the block). Where 21.3 and 21.2 or 21.1 differ, 21.3 wins.
+
+**Outcome order (A item 1, agreed by B; replaces 21.2's order).** VOID, then NOT MET, then UNINFORMATIVE, then
+MET. All mode rules are read on the judged cell (i.S1C0.f64), per mode:
+- the slow-mean bar (0.95 neuter_carry, 0.90 carry) always applies;
+- at the ceiling (base rls mean >= 0.90) the gain and sign rules are suspended;
+- with fewer than 6 non-tied seeds the sign rule is suspended for that mode only (A item 2); the gain and
+  slow-mean bars still apply;
+- the no-harm rule on i.S1C0.f16 always applies.
+NOT MET if any rule that applies fails; the reading names each failing mode and rule and reads "not shown for
+this point with this reader". Otherwise UNINFORMATIVE if either suspension fired in a mode. Otherwise MET.
+**NULL-RECORD (B's condition).** Owed only for a failing mode whose base is below the ceiling and whose paired
+mean gain has a one-sided 95% upper bound (t, df 15) below +0.10. No NULL-RECORD comes from a mode at the
+ceiling.
+
+**Slow share as an equality (A item 5; replaces the 0.1875-0.3125 range).** The read script holds the counts the
+pinned rule (`default_rng(3000 + seed).random(256) < 0.25`) gives, computed before the run: 261035..261050 =
+70 68 67 65 56 68 67 59 56 62 57 70 69 69 69 53 (equal to A's values). Any slow-arm row whose realized share x 256
+differs is VOID. Base rows carry 0.0 and are not checked.
+
+**Cells (A item 7).** Without `--dev` the runner refuses any cell other than i.S1C0.f64, i.S1C0.f16, i.S1C1.f16,
+i.S1C1.f64.
+
+**Claim if MET (A item 3; replaces 21.2's wording).** "On fixture-factory pools at 16 fresh seeds (261035-261050),
+giving a seeded random quarter of units (each with p 0.25; 53-70 of 256 on this block) a leak of 0.99, against
+the TUNED pool (every unit at 0.9), lets T131's vrls reader, run offline, read the i.S1C0 cue from the pool's
+membrane potential at the probe after 64 filler turns, in neuter_carry and carry; at 16 filler turns the slow
+pools' mean scores were at least min(0.95, base mean - 0.03) in both modes (a point check of means). The scope is
+one cell, the paired held design, and a parameter point chosen on dev: the smaller fraction of the two grid
+points (0.25 and 0.5 at 0.99) that met both modes' bars there. It is not a benefit claim for spike readers, not
+live use, not an adopted pool change, and not a G5 arm."
+
+**Sizing (A item 4; replaces earlier sizing text).** Exact one-sided sign test at alpha 0.05, power at a true
+positive share of 0.8 / 0.9:
+| non-tied seeds | positives needed | power 0.8 | power 0.9 |
+|---|---|---|---|
+| 16 | 12 | 0.80 | 0.98 |
+| 12 | 10 | 0.56 | 0.89 |
+| 8 | 7 | 0.50 | 0.81 |
+| 6-7 | all | 0.26-0.21 | 0.53-0.48 |
+The likeliest NOT MET is R2's carry slow-mean bar (>= 0.90). Dev reference for the reader gap, measured with the
+pinned runner on the exposed fixtures 261003-261018 (`leak-het-row/dev-rls/`, report-only, i.S1C0.f64): carry
+base rls 0.594 vs ridge 0.613 (rls minus ridge -0.020), carry slow 0.959 vs 0.967 (-0.008); neuter_carry base
+0.793 vs 0.807 (-0.014), slow 1.000 vs 1.000. The ridge values equal section 20's v-read means, so the runner
+reproduces the dev measurement.
+
+**Lows (A).** The base VOID check is worded as probe-tick spikes (21.2). No per-seed fixture files exist for the
+block: pools and streams are built in-process from the seed, and no file for 261035-261050 is in the tree or was
+opened before the run.
+
+**Pins r3.** lh.py.txt sha256 f3d7db4e0e6c8625130e3aac0f36ffad1db7083dc26c20a1ce4b3385dd20130f (git blob
+be2bd93a; output unchanged: the four canary files re-ran byte-identical); read.py.txt sha256
+0f0fd8c1540dc499fb40ad140f620652f1569050411c7c180f44c6e7f0359687 (`--selftest` adds reds: ceiling with a carry
+slow-mean fail -> NOT MET and no NULL-RECORD; no-harm fail not hidden; NOT MET before UNINFORMATIVE; fewer than 6
+non-tied with a gain fail -> NOT MET; slow-count mismatch -> VOID); run.sh.txt unchanged
+(134327694919eb100f1dbe4d96b7c3f192b26b2356b12e90ec5cd495e425e492); canary unchanged.

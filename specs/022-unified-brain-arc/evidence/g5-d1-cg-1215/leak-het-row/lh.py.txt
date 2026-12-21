@@ -6,7 +6,7 @@ The block is 261035-261050 (SEEDS.md line 204); any other seed is refused unless
 refused WITH --dev (a dev look on the block would expose it).
 Arms: base (every unit leaks at the pool's own lam) and slow (a seeded FRAC of units leaks at LAM_SLOW).
 Per arm x mode (carry, neuter_carry): membrane v snapshotted at each episode end (after the probe tick);
-rls on the full teach stream in stream order; batch ridge (ceiling, report); rls on teach labels shuffled by a
+rls on the full teach stream in stream order; batch ridge (reference, report); rls on teach labels shuffled by a
 fixed permutation (control).
 """
 import hashlib
@@ -36,6 +36,9 @@ BLOCK = range(261035, 261051)  # SEEDS.md line 204, single use
 cell, seed, dev = sys.argv[1], int(sys.argv[2]), sys.argv[3:] == ["--dev"]
 if (seed in BLOCK) == dev or sys.argv[3:] not in ([], ["--dev"]):
     raise SystemExit(f"REFUSED: seed {seed} with dev={dev} (block {BLOCK.start}-{BLOCK.stop - 1} only without --dev)")
+CELLS = ("i.S1C0.f64", "i.S1C0.f16", "i.S1C1.f16", "i.S1C1.f64")  # the registered cells (section 21.3)
+if not dev and cell not in CELLS:
+    raise SystemExit(f"REFUSED: cell {cell} is not registered for the block")
 real = rc.pd_pool
 SNAP = {}
 

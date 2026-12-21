@@ -1,5 +1,5 @@
 """Leak-het row reading (section 21.2). usage: python read.py.txt OUT_DIR | python read.py.txt --selftest
-Opens the rows once, only if exactly the 64 block rows exist. Order: VOID, then UNINFORMATIVE, then MET / NOT MET.
+Opens the rows once, only if exactly the 64 block rows exist. Order: VOID, NOT MET, UNINFORMATIVE, MET.
 Prints the verdict and every rule's numbers. --selftest runs the planted-row reds (no data read)."""
 import json
 import math
@@ -12,12 +12,13 @@ JUDGED, NOHARM = "i.S1C0.f64", "i.S1C0.f16"
 MODES = ("neuter_carry", "carry")
 SLOW_BAR = {"neuter_carry": 0.95, "carry": 0.90}  # R1, R2
 GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED = 0.10, 0.90, 0.625, 0.05, 6
-SHARE = (0.1875, 0.3125)
+N_UNITS = 256  # slow units per block seed: (default_rng(3000 + seed).random(256) < 0.25).sum(), computed pre-run
+SLOW_COUNT = dict(zip(BLOCK, (70, 68, 67, 65, 56, 68, 67, 59, 56, 62, 57, 70, 69, 69, 69, 53), strict=True))
 T95_15 = 1.7530503556925552  # t quantile 0.95, df 15
 VRLS_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
 PINS = {  # path -> git blob sha (section 21.2 freeze line); read.py's own bytes are pinned by sha256 there
     "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/lh.py.txt":
-        "3328fa4b410179ad12e046ce896f58b4f8549b57",
+        "be2bd93a7e9c7e6a12aa8b0bc2ceded4457c7915",
     "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/vrls_gate.py.txt":
         "0a52055722df0a6d19dee9a98c50d7ec121a1d67",
     "src/snn_data_lake/instruments/g5_readout_cells.py":
@@ -87,8 +88,8 @@ def row_reasons(rows):
                 if (x["n_teach"], x["n_held"]) != (240, 32):
                     why.append(f"{c} {s}: {arm} {m} stream lengths {x['n_teach']}/{x['n_held']}")
             share = r[f"slow_{m}"]["slow_share"]
-            if not SHARE[0] <= share <= SHARE[1]:
-                why.append(f"{c} {s}: realized slow share {share}")
+            if share * N_UNITS != SLOW_COUNT[s]:  # equality with the pinned rule's count (slow-arm rows only)
+                why.append(f"{c} {s}: realized slow share {share} != {SLOW_COUNT[s]}/{N_UNITS}")
     for arm in ("base", "slow"):
         for m in MODES:
             sh = mean([rows[(JUDGED, s)][f"{arm}_{m}"]["rls_shuffled"] for s in BLOCK])
@@ -98,8 +99,12 @@ def row_reasons(rows):
 
 
 def judge(rows):
-    """-> (verdict, lines). rows: {(cell, seed): row}; VOID checks already passed."""
-    lines, uninf, met, failed, null = [], [], True, [], []
+    """-> (verdict, lines). rows: {(cell, seed): row}; VOID checks already passed.
+    Order after VOID: NOT MET (any rule that applies fails), then UNINFORMATIVE, then MET. Per mode on the judged
+    cell: at the ceiling (base mean >= 0.90) the gain and sign rules are suspended; with fewer than 6 non-tied seeds
+    the sign rule is suspended; the slow-mean bar always applies. Either suspension makes the mode UNINFORMATIVE
+    if nothing that applies fails."""
+    lines, failed, uninf, null = [], [], [], []
     for m in MODES:
         base = [rows[(JUDGED, s)][f"base_{m}"]["rls"] for s in BLOCK]
         slow = [rows[(JUDGED, s)][f"slow_{m}"]["rls"] for s in BLOCK]
@@ -107,30 +112,37 @@ def judge(rows):
         pos, neg = sum(g > 0 for g in gain), sum(g < 0 for g in gain)
         n = pos + neg
         p = sign_p(pos, n) if n else 1.0
-        ok = mean(slow) >= SLOW_BAR[m] and mean(gain) >= GAIN and n >= MIN_NONTIED and p < ALPHA
+        ceil, few = mean(base) >= CEIL, n < MIN_NONTIED
+        rule = f"R{MODES.index(m) + 1} ({m})"
         lines.append(
-            f"{m}: base {mean(base):.3f} slow {mean(slow):.3f} (bar {SLOW_BAR[m]}) gain {mean(gain):+.3f} "
-            f"(bar +{GAIN}) sign {pos}+/{neg}- of {n} non-tied p={p:.5f} -> {'pass' if ok else 'FAIL'}"
+            f"{rule}: base {mean(base):.3f} slow {mean(slow):.3f} (bar {SLOW_BAR[m]}) gain {mean(gain):+.3f} "
+            f"(bar +{GAIN}) sign {pos}+/{neg}- of {n} non-tied p={p:.5f}"
+            + (" | ceiling: gain and sign suspended" if ceil else "")
+            + (" | fewer than 6 non-tied: sign suspended" if few and not ceil else "")
         )
-        if mean(base) >= CEIL:
-            uninf.append(f"{m} base mean {mean(base):.3f} >= {CEIL}")
-        if n < MIN_NONTIED:
-            uninf.append(f"{m} only {n} non-tied seeds")
-        met &= ok
-        if not ok:
-            failed.append(f"R{MODES.index(m) + 1} ({m})")
-            sd = math.sqrt(sum((g - mean(gain)) ** 2 for g in gain) / (len(gain) - 1))
-            ub = mean(gain) + T95_15 * sd / math.sqrt(len(gain))  # one-sided 95% upper bound, df 15
-            lines.append(f"{m}: gain one-sided 95% upper bound {ub:+.3f}")
-            if ub < GAIN:
-                null.append(m)
+        bad = []
+        if mean(slow) < SLOW_BAR[m]:
+            bad.append("slow-mean bar")
+        if not ceil and mean(gain) < GAIN:
+            bad.append("gain bar")
+        if not ceil and not few and p >= ALPHA:
+            bad.append("sign rule")
+        if bad:
+            failed.append(f"{rule} {', '.join(bad)}")
+            if not ceil:  # no NULL-RECORD from a mode at the ceiling
+                sd = math.sqrt(sum((g - mean(gain)) ** 2 for g in gain) / (len(gain) - 1))
+                ub = mean(gain) + T95_15 * sd / math.sqrt(len(gain))  # one-sided 95% upper bound, df 15
+                lines.append(f"{rule}: gain one-sided 95% upper bound {ub:+.3f}")
+                if ub < GAIN:
+                    null.append(m)
+        elif ceil or few:
+            uninf.append(f"{rule} " + ("base mean at the ceiling" if ceil else f"only {n} non-tied seeds"))
     for m in MODES:
         base = mean([rows[(NOHARM, s)][f"base_{m}"]["rls"] for s in BLOCK])
         slow = mean([rows[(NOHARM, s)][f"slow_{m}"]["rls"] for s in BLOCK])
         bar = min(0.95, base - 0.03)
         ok = slow >= bar
         lines.append(f"no-harm F=16 {m}: base {base:.3f} slow {slow:.3f} (bar {bar:.3f}) -> {'pass' if ok else 'FAIL'}")
-        met &= ok
         if not ok:
             failed.append(f"no-harm ({m})")
     for c in CELLS:  # report-only
@@ -140,13 +152,14 @@ def judge(rows):
             rb = mean([rows[(c, s)][f"base_{m}"]["ridge"] for s in BLOCK])
             rs = mean([rows[(c, s)][f"slow_{m}"]["ridge"] for s in BLOCK])
             lines.append(f"report {c} {m}: rls base {b:.3f} slow {sl:.3f} | ridge reference {rb:.3f} / {rs:.3f}")
+    if failed:
+        lines.append(f"NOT MET: failing {'; '.join(failed)}; not shown for this point with this reader")
+        owed = ', '.join(null) or 'none'
+        lines.append(f"NULL-RECORD owed for: {owed} (gain upper bound < +{GAIN}, base below ceiling)")
+        return "NOT MET", lines
     if uninf:
         return "UNINFORMATIVE", lines + ["UNINFORMATIVE: " + "; ".join(uninf)]
-    if met:
-        return "MET", lines
-    lines.append(f"NOT MET: failing {', '.join(failed)}; not shown for this point with this reader")
-    lines.append(f"NULL-RECORD owed for: {', '.join(null) or 'none'} (gain upper bound < +{GAIN})")
-    return "NOT MET", lines
+    return "MET", lines
 
 
 def reading(out):
@@ -181,7 +194,7 @@ def _planted(base, slow, shuf=0.5, nh=(0.97, 0.97)):
                 r[f"base_{m}_equals_plain"] = True
                 r[f"base_{m}"] = {"rls": b, "ridge": b, "rls_shuffled": shuf, "slow_share": 0.0,
                                   "n_teach": 240, "n_held": 32}
-                r[f"slow_{m}"] = {"rls": sl, "ridge": sl, "rls_shuffled": shuf, "slow_share": 0.25,
+                r[f"slow_{m}"] = {"rls": sl, "ridge": sl, "rls_shuffled": shuf, "slow_share": SLOW_COUNT[s] / N_UNITS,
                                   "n_teach": 240, "n_held": 32}
             rows[(c, s)] = r
     return rows
@@ -192,11 +205,20 @@ def selftest():
     both = {m: lo for m in MODES}, {m: hi for m in MODES}
     assert judge(_planted(*both))[0] == "MET"
     assert judge(_planted({m: [0.95] * 16 for m in MODES}, both[1]))[0] == "UNINFORMATIVE"  # ceiling
+    v, lines = judge(_planted({m: [0.95] * 16 for m in MODES}, {"neuter_carry": hi, "carry": [0.85] * 16}))
+    assert v == "NOT MET"  # ceiling does not hide the slow-mean bar
+    assert any("R2 (carry) slow-mean bar" in w for w in lines) and "NULL-RECORD owed for: none" in lines[-1]
+    v, lines = judge(_planted(*both, nh=(0.99, 0.90)))
+    assert v == "NOT MET" and any("no-harm (carry)" in w for w in lines)  # no-harm fail is not hidden
+    ceil_harm = _planted({m: [0.95] * 16 for m in MODES}, both[1], nh=(0.99, 0.90))
+    assert judge(ceil_harm)[0] == "NOT MET"  # NOT MET comes before UNINFORMATIVE
+    few_bad = ({m: [1.0] * 11 + [0.6] * 5 for m in MODES}, {m: [1.0] * 11 + [0.62] * 5 for m in MODES})
+    assert judge(_planted(*few_bad))[0] == "NOT MET"  # few non-tied: gain bar still applies
     nc_only = ({m: lo for m in MODES}, {"neuter_carry": hi, "carry": [0.62] * 16})
     v, lines = judge(_planted(*nc_only))
     assert v == "NOT MET"  # R1 alone
     assert any("failing R2 (carry)" in w and "not shown for this point" in w for w in lines)
-    assert "NULL-RECORD owed for: carry (gain upper bound < +0.1)" in lines
+    assert lines[-1].startswith("NULL-RECORD owed for: carry ")
     small = ({m: lo for m in MODES}, {m: [0.85] * 16 for m in MODES})
     assert judge(_planted(*small))[0] == "NOT MET"  # slow bar
     ties = ({m: [1.0] * 11 + [0.6] * 5 for m in MODES}, both[1])  # 5 non-tied; base mean 0.875 < ceiling
@@ -206,7 +228,7 @@ def selftest():
     assert judge(_planted(*both, nh=(0.99, 0.94)))[0] == "NOT MET"
     assert any("shuffled" in w for w in row_reasons(_planted(*both, shuf=0.7)))
     bad = _planted(*both)
-    bad[(JUDGED, 261040)]["slow_carry"]["slow_share"] = 0.4
+    bad[(JUDGED, 261040)]["slow_carry"]["slow_share"] = 69 / 256  # pinned 68
     assert any("share" in w for w in row_reasons(bad))
     bad = _planted(*both)
     bad[(NOHARM, 261036)]["base_carry_equals_plain"] = False
