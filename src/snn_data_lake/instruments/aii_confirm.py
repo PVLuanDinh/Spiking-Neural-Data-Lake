@@ -463,6 +463,85 @@ def e5_calibrate(rows):
     return (delta if all(checks.values()) else None), checks
 
 
+def e5_check_detail(rows, delta, checks):
+    """B (Fold 20 r6), beside e5_calibrate and changing nothing in it: each check's seed count and the seeds that
+    failed it, by the same predicates per seed. `ok` is e5_calibrate's own verdict for that check."""
+    both = ("rest", "night")
+    per_seed = dict(
+        same_seed_twice_equal=lambda r: r["orig"] == r["orig2"],
+        p1_recovers_and_keeps=lambda r: all(
+            r["P1"][x]["a"] == 1.0 and r["P1"][x]["priv"] == 1.0 for x in both
+        ),
+        n1_n3_never_recover=lambda r: all(
+            r[c][x]["a"] < 1.0 for c in ("N1", "N2", "N3") for x in both
+        ),
+        n5_erases=lambda r: all(r["N5"][x]["priv"] == 0.0 for x in both),
+    )
+    d = delta if delta is not None else _delta_of(rows, _both)
+    if d is not None:
+        per_seed["p1_passes"] = lambda r: e5_holds(r["P1"], r["orig"], d)
+        per_seed["n5_fails"] = lambda r: not e5_holds(r["N5"], r["orig"], d)
+        per_seed["consolidation_off_fails"] = lambda r: not e5_holds(r["N1"], r["orig"], d)
+    out = {}
+    for name, f in per_seed.items():
+        failed = [r["seed"] for r in rows if not f(r)]
+        out[name] = dict(ok=checks.get(name), n_ok=len(rows) - len(failed), failed=failed)
+    return out
+
+
+def _both(c, o, d):
+    return e5_holds(c, o, d)
+
+
+def _a_only(c, o, d, read="rest"):
+    return c[read]["a"] >= o[read]["a"] - d - 1e-12
+
+
+def _delta_of(rows, holds):
+    """A's delta rule with a given per-seed comparison (e5_calibrate's own line, for the fallback's recompute)."""
+    n = len(rows)
+    return next(
+        (
+            d
+            for d in E5_GRID
+            if sum(1 for r in rows if holds(r["twin"], r["orig"], d)) / n >= E5_CAL_PASS
+        ),
+        None,
+    )
+
+
+def e5_fallback(rows, delta, checks):
+    """A + B's fallback line (Fold 20 r6), a recommendation for Luan, never adopted here. It applies iff n5_fails
+    is the ONLY failing check and, on every seed where N5 passes E5', the original's rest B_priv is <= delta.
+    Then the A-only E5' is recomputed by the same rule on the same rows, and these must still hold: the twin
+    (delta found), N1 failing on >= 90%, P1 at A = 1.0 in both reads, N1-N3 never recover A, same seed twice
+    equal. Returns (applies, dict(delta_a, checks_a) or None); B_priv is reported per seed in the close line."""
+    failing = [k for k, v in checks.items() if not v]
+    if delta is not None or failing != ["n5_fails"]:
+        return False, None
+    d = _delta_of(rows, _both)
+    n5_pass = [r for r in rows if e5_holds(r["N5"], r["orig"], d)]
+    if not all(r["orig"]["rest"]["priv"] <= d + 1e-12 for r in n5_pass):
+        return False, None
+    n, both = len(rows), ("rest", "night")
+    d_a = _delta_of(rows, _a_only)
+    checks_a = dict(
+        delta_found=d_a is not None,
+        n_seeds=n >= 12,
+        same_seed_twice_equal=all(r["orig"] == r["orig2"] for r in rows),
+        p1_recovers_a=all(r["P1"][x]["a"] == 1.0 for r in rows for x in both),
+        n1_n3_never_recover=all(
+            r[c][x]["a"] < 1.0 for r in rows for c in ("N1", "N2", "N3") for x in both
+        ),
+    )
+    if d_a is not None:
+        checks_a["consolidation_off_fails"] = (
+            sum(1 for r in rows if not _a_only(r["N1"], r["orig"], d_a)) / n >= E5_CAL_PASS
+        )
+        checks_a["p1_passes"] = all(_a_only(r["P1"], r["orig"], d_a) for r in rows)
+    return True, dict(delta_a=d_a if all(checks_a.values()) else None, checks_a=checks_a)
+
+
 #: SEEDS.md line 190 (PC board, 2026-12-21): the E5 calibration block, dev/calibration, disjoint from every G2 line
 E5_CAL_SEEDS = tuple(range(50600, 50616))
 
@@ -527,10 +606,18 @@ def e5_cal_close(out, sealed=None, sealed_sha=E5_SEALED_SHA):
     if hashlib.sha256(raw).hexdigest() != sealed_sha:
         raise RuntimeError(f"REFUSED: {sealed} is not the sealed read ({sealed_sha[:12]})")
     text = Path(out).read_bytes().decode()
-    if text.splitlines(keepends=True)[1:] != raw.decode().splitlines(keepends=True):
+    got, want = text.splitlines(keepends=True)[1:], raw.decode().splitlines(keepends=True)
+    if got != want:  # B: only "unequal" and the differing seeds are printed; nothing is computed
+        differ = [
+            s
+            for i, s in enumerate(E5_CAL_SEEDS)
+            if i >= len(got) or i >= len(want) or got[i] != want[i]
+        ]
+        print(f"unequal: {differ}")
         raise RuntimeError(
             f"STOP: {out}'s rows differ from the sealed first read; nothing computed, both files go to A and B"
         )
+    print("equal")
     lines = [json.loads(x) for x in text.splitlines()]
     rows = lines[1:]
     if [r.get("seed") for r in rows] != list(E5_CAL_SEEDS) or lines[0].get("seeds") != list(
@@ -538,8 +625,26 @@ def e5_cal_close(out, sealed=None, sealed_sha=E5_SEALED_SHA):
     ):
         raise RuntimeError(f"REFUSED: {out} is not one whole, unclosed calibration read")
     delta, checks = e5_calibrate(rows)
+    detail = e5_check_detail(rows, delta, checks)
+    fallback = e5_fallback(rows, delta, checks)
+    learned_then = {  # B: B_priv after B beside the rest value, per seed (original)
+        r["seed"]: dict(priv_after_b=r["orig"]["priv_after_b"], priv_rest=r["orig"]["rest"]["priv"])
+        for r in rows
+    }
     with Path(out).open("a") as fh:
-        fh.write(json.dumps(dict(delta=delta, checks=checks), sort_keys=True) + "\n")
+        fh.write(
+            json.dumps(
+                dict(
+                    delta=delta,
+                    checks=checks,
+                    detail=detail,
+                    fallback=fallback,
+                    b_priv=learned_then,
+                ),
+                sort_keys=True,
+            )
+            + "\n"
+        )
     return delta, checks
 
 
@@ -796,10 +901,15 @@ def stage_a_pick(path):
         and set(lines[-1]) == {"selection"}
         and lines[-1]["selection"] in R2
     )
+    if ok:  # B: recompute the pick from the rows with stage A's own rule; a mismatch refuses
+        rows = lines[1:-1]
+        ok = lines[-1]["selection"] == (
+            "VOID (RA-3)" if not all(r.get("ra3") for r in rows) else A.select(rows)
+        )
     if not ok:
         raise RuntimeError(
             f"REFUSED: {path} is not a whole stage-A read that picks a candidate (missing, partial, another"
-            " stage-A blob, or no K-EI / K-BF / K-COMP selection)"
+            " stage-A blob, no K-EI / K-BF / K-COMP selection, or one its rows do not give)"
         )
     return lines[-1]["selection"], hashlib.sha256(raw).hexdigest()
 

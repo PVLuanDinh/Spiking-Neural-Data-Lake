@@ -28,13 +28,23 @@ def test_r2_patch_hashes_match_the_registered_table():
 
 
 def _stage_a(
-    tmp_path, pick="K-EI", blob="7442e394bcbe", seeds=A.STAGE_A_SEEDS, name="stage_a.jsonl"
+    tmp_path,
+    pick="K-EI",
+    blob="7442e394bcbe",
+    seeds=A.STAGE_A_SEEDS,
+    name="stage_a.jsonl",
+    want=None,
 ):
     p = tmp_path / name
     rows = [dict(pins=A.REGISTERED_PINS, code_blob=blob + "0" * 52)]
-    rows += [dict(seed=s) for s in seeds] + [dict(selection=pick)]
+    rows += [dict(seed=s, ra3=True, want=want or pick) for s in seeds] + [dict(selection=pick)]
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
     return p
+
+
+@pytest.fixture(autouse=True)
+def select_from_rows(monkeypatch):
+    monkeypatch.setattr(A, "select", lambda rows: rows[0]["want"])
 
 
 def _yes(cand, orig):
@@ -56,6 +66,7 @@ def test_the_read_refuses_without_e5_an_existing_file_a_bad_stage_a_or_red_seed(
         _stage_a(tmp_path, blob="000000000000", name="3"),
         _stage_a(tmp_path, seeds=A.STAGE_A_SEEDS[:-1], name="4"),
         tmp_path / "missing.jsonl",
+        _stage_a(tmp_path, pick="K-EI", want="K-BF", name="6"),  # the rows give another pick
     ]
     for p in bad:
         with pytest.raises(RuntimeError, match="stage-A"):
@@ -305,7 +316,7 @@ def test_fixture_v1_codes_have_disjoint_early_synapses():
 
 
 def _r(a, p, na=0.0, np=1.0):
-    return dict(rest=dict(a=a, priv=p), night=dict(a=na, priv=np))
+    return dict(rest=dict(a=a, priv=p), night=dict(a=na, priv=np), priv_after_b=1.0)
 
 
 def test_e5_holds_reads_the_rest_within_delta():
@@ -324,6 +335,7 @@ def _cal(n=12, twin_gap=(0.0,), n1=lambda i: _r(0.0, 1.0, 0.0, 1.0)):
         g = twin_gap[i % len(twin_gap)]
         rows.append(
             dict(
+                seed=i,
                 orig=o,
                 orig2=o,
                 twin=_r(0.875 - g, 0.9375),
@@ -350,7 +362,11 @@ def test_e5_calibration_rule():
     assert C.e5_calibrate(rows)[0] is None  # the same seed twice differs
     rows = _cal()
     rows[0] = dict(rows[0], P1=_r(1.0, 1.0, 0.9375, 1.0))
-    assert C.e5_calibrate(rows)[1]["p1_recovers_and_keeps"] is False
+    d, checks = C.e5_calibrate(rows)
+    assert checks["p1_recovers_and_keeps"] is False
+    assert C.e5_check_detail(rows, d, checks)["p1_recovers_and_keeps"] == dict(
+        ok=False, n_ok=11, failed=[0]
+    )
     assert C.e5_calibrate(_cal(n=11))[0] is None
 
 
@@ -378,7 +394,7 @@ def test_e5_calibration_fails_when_the_original_itself_loses_b_priv():
     assert delta is None and checks["n5_fails"] is False
 
 
-def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch):
+def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(C, "e5_cal_header", lambda repo: dict(seeds=list(C.E5_CAL_SEEDS)))
     with pytest.raises(RuntimeError, match="exactly"):
         C.e5_cal_read(tmp_path / "x.jsonl", C.E5_CAL_SEEDS[:-1])
@@ -396,8 +412,10 @@ def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch):
         C.e5_cal_close(out, sealed)
     other = tmp_path / "other.jsonl"
     other.write_text(text.replace('"priv": 0.9375', '"priv": 0.875', 1))
+    capsys.readouterr()
     with pytest.raises(RuntimeError, match="nothing computed"):
         C.e5_cal_close(other, sealed, sha)
+    assert capsys.readouterr().out == "unequal: [50600]\n"
     assert len(_lines(other)) == 17  # nothing appended
     assert C.e5_cal_close(out, sealed, sha)[0] == 0.0 and _lines(out)[-1]["delta"] == 0.0
     with pytest.raises(RuntimeError, match="differ"):
@@ -407,3 +425,17 @@ def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch):
 def test_the_sealed_first_read_is_committed_as_bytes():
     raw = (REPO / C.E5_SEALED).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == C.E5_SEALED_SHA and len(raw.splitlines()) == 16
+
+
+def test_e5_fallback_applies_only_when_n5_alone_fails_because_the_original_loses_b_priv():
+    lost = [dict(r, orig=_r(0.875, 0.0, 0.5, 0.0), orig2=_r(0.875, 0.0, 0.5, 0.0)) for r in _cal()]
+    delta, checks = C.e5_calibrate(lost)
+    assert [k for k, v in checks.items() if not v] == ["n5_fails"]
+    applies, fb = C.e5_fallback(lost, delta, checks)
+    assert applies and fb["delta_a"] == 0.0 and all(fb["checks_a"].values())
+    assert C.e5_check_detail(lost, delta, checks)["n5_fails"]["n_ok"] == 0
+    # another failure as well (P1 drops B_priv): no fallback, (c) as written
+    worse = [dict(r, P1=_r(1.0, 0.5, 1.0, 0.5)) for r in lost]
+    assert C.e5_fallback(worse, *C.e5_calibrate(worse)) == (False, None)
+    # nothing failing: no fallback
+    assert C.e5_fallback(_cal(), *C.e5_calibrate(_cal())) == (False, None)

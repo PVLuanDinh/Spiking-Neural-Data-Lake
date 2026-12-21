@@ -1034,3 +1034,31 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - If anyone had opened a row or run e5_calibrate on the sealed file, 50600-50615 would be spent-unread and a fresh block claimed. Neither happened.
 - The close step (`e5cal-close`) runs only after both A and B accept, with B's yes or no on A's fallback line on record.
 - Reds: `tests/test_aii_confirm.py`, 21 tests.
+
+### Fold 20 r6 (2026-12-21 ~07:15Z; B's verdict on r2/r3 and A + B's joint conditions on the early read; written before the decision is computed)
+
+- **B's condition 1, seal.**
+  - The first read ran from 06:57:12Z to 06:58:53Z, at 325ae02f1 with a clean tree.
+  - Environment: interpreter 3.13.18 (main, Oct 26 2026) [Clang 23.1.3], GIL enabled (NORD_ALLOW_GIL=1), platform Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39.
+  - The bare-row CLI wrote no header. These values come from the same container and session, read just now, and nothing in it changed between the two reads.
+  - No row was opened, and e5_calibrate was not run.
+  - The bytes and sha256 were committed in r5 (f9e229ac8). The project-files copy is left untouched.
+- **B's condition 2, no rule or row change.**
+  - The following are text-equal (AST source segments) to 325ae02f1: e5_codes, _e5_score, _e5_teach, _early, _e5_plant, e5_read, e5_cal_row, e5_holds, e5_calibrate and every E5_ constant.
+  - The per-check seed counts and failing-seed lists come from the separate function `e5_check_detail`, which sits beside e5_calibrate.
+  - A's red (the original's B_priv is 0, so the calibration returns None and names n5_fails) needs no change to e5_calibrate. It holds on the 325ae02f1 text.
+- **B's condition 3:** the re-read's header records platform, interpreter and GIL state. It must match the values above.
+- **B's condition 4:** `e5_cal_close` prints only "equal", or "unequal: [seeds]", before anything is computed. On "unequal" it computes nothing, and both files go to A and B.
+- **B's stage-A low, with A's precision:** `stage_a_pick` recomputes the selection by calling stage A's own `select` (the `aii_stage_a` module in this tree, blob 7442e394bcbe) on the file's rows, after the RA-3 rule (VOID unless every ra3 holds), and refuses any mismatch.
+- **B's adds:**
+  - The close line carries `detail`: each check's seed count and failing seeds.
+  - It also carries `b_priv`: B_priv after B beside the rest value, per seed, for the original, so a loss reads "learned, then lost".
+- **Fallback line (joint A + B, dated here before the decision):**
+  - If the calibration fails ONLY on the B_priv clauses, option (c) goes to Luan, recommending E5' = the A clause alone, on the same block and rule, with B_priv reported per seed.
+  - "Fails only on the B_priv clauses" means n5_fails is the only failing check, and on every seed where N5 passes E5', the original's rest B_priv is at or below delta.
+  - Under the A-only E5', delta is recomputed by the same rule on the same rows. All of these must still hold: the twin (a delta is found), N1 failing on at least 90% of seeds, P1 at A = 1.0 in both reads, N1-N3 never recovering A, and the same seed read twice being equal.
+  - Wording: "old-task retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1". Nothing is claimed about recent learning, which the original itself loses in that rest.
+  - The record states it as a never-forget finding about the original, routed to G6, and not judged on the candidate.
+  - Any other failure: (c) as written.
+  - `e5_fallback` computes whether this line applies, and the A-only result. Both are written in the close line as a recommendation, never adopted.
+- Reds: `tests/test_aii_confirm.py`, 22 tests.
