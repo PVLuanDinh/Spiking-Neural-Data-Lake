@@ -1271,6 +1271,12 @@ EXEMPT = {
         "g4-t2-cascade/DESIGN-PCX-1214.md): T2's positive control on the grown cascade; consumers: "
         "run_selfchecks (bare self-check, planted record) and tests/test_g4_t2_cascade.py; never on a tick",
     ),
+    "g4_part_e": (
+        "permanent",
+        "specs/022 T112 (G4) Part E: a governed measurement instrument (DRAFT amendment "
+        "g4-part-e/PART-E-AMENDMENT-DRAFT-1221.md): T4's wiring half on a Part B record; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_e.py; never on a tick",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "

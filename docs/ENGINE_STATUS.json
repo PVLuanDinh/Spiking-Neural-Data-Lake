@@ -58,7 +58,7 @@
       "name": "wiring prior",
       "tasks": ["T112"],
       "tasks_checked": true,
-      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14)",
+      "state": "fit on main; T2 positive control redesign on draft PR 81 (2026-12-14); T4 wiring-half runner built on fixtures, counted run waits on a Part B READ record with dbar (2026-12-21)",
       "blocker": "",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g4-wiring-prior.md"

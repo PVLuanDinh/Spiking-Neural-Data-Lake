@@ -337,7 +337,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # PR 28 G10 rows both histories hold).
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
-    assert len(S._MOVED) == 390 and "claustrum" not in S._MOVED
+    # 2026-12-21 (G4 Part E, T4 wiring half): instruments.g4_part_e, measured by import: 391.
+    assert len(S._MOVED) == 391 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

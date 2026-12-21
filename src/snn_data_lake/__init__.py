@@ -354,6 +354,8 @@ REGIONS = {
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
         "g4_t2_cascade",
+        # specs/022 T112 (G4) Part E: T4's wiring half as G4 runs it (Part B record -> N, M, kernel, beta -> G7's t4_wiring_half; DRAFT amendment g4-part-e/PART-E-AMENDMENT-DRAFT-1221.md); bare invocation is its self-check
+        "g4_part_e",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
         "gap4_cap_printer",
         # GAP4 build step 11 (r21-FROZEN 3.3a item 12): the read-only refusal count of the percept transition fold on a COPY of a lake; promoted 2026-12-10 from specs/022 evidence (P4c); bare invocation is its self-check
