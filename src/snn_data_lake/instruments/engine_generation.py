@@ -1047,6 +1047,8 @@ class CarriedLakeEngine:
             "B": self.B,
             "cpu_s": self._cpu("training", cpu0),
             "admitted": len(sitting.segment) - size0,
+            # N43.2 item 4 (2026-12-21): episodes actually taught; a charge that hit B never taught
+            "taught": sitting.per_epoch * sitting.epochs_taught,
         }
         self.ticks["training"] += self.budget.spent
         self.budget = None
