@@ -467,19 +467,19 @@ spike read / v read, with the lowest fixture's v read in brackets:
 
 | i.S1C0 | frac, lam_slow | carry | neuter_carry (v >= 0.95 fixtures) |
 |---|---|---|---|
-| F=64 | 0 (baseline) | 0.602 / 0.613 (0.312) | 0.797 / 0.807 (5/16) |
-| F=64 | 0.25, 0.97 | 0.611 / 0.791 (0.500) | 0.803 / **0.994** (15/16) |
-| F=64 | 0.25, 0.99 | 0.578 / 0.967 (0.906) | 0.791 / **1.000** (16/16) |
-| F=64 | 0.5, 0.97 | 0.613 / 0.863 (0.594) | 0.811 / **1.000** (16/16) |
-| F=64 | 0.5, 0.99 | 0.652 / 0.996 (0.938) | 0.789 / **1.000** (16/16) |
+| F=64 | 0 (baseline) | 0.602 / 0.613 (0.312) | 0.797 / 0.807 (0.531; 5/16) |
+| F=64 | 0.25, 0.97 | 0.611 / 0.791 (0.500) | 0.803 / **0.994** (0.938; 15/16) |
+| F=64 | 0.25, 0.99 | 0.578 / 0.967 (0.906) | 0.791 / **1.000** (1.000; 16/16) |
+| F=64 | 0.5, 0.97 | 0.613 / 0.863 (0.594) | 0.811 / **1.000** (1.000; 16/16) |
+| F=64 | 0.5, 0.99 | 0.652 / 0.996 (0.938) | 0.789 / **1.000** (1.000; 16/16) |
 | F=16 | all five | 0.701-0.740 / 1.000 | 0.803-0.846 / 1.000 (16/16) |
 
 S1C1 (c XOR p, report-only): the v read moves little, neuter_carry 0.73-0.77 at F=16 and 0.65-0.72 at F=64.
 
 **PREDICTION MET (exploratory), through the v-read branch, at every grid point.** On i.S1C0 F=64 the neuter_carry
 v read is 0.994-1.000 (bar 0.95) against 0.807 at frac 0, and F=16 stays at 1.000. The spike read does not move
-(0.789-0.811, bar 0.897). The r1 VOID rows told the same story; the bug changed the spike columns, not this
-reading.
+(0.789-0.811, bar 0.897). No reading is taken from the r1 VOID rows. Fixed-code looks taken before this run,
+disclosed: the reviewer's 3-fixture spot check and section 18's one-fixture ablation.
 **Scope (carried from the r1 reads):** what is read is the slow units' integrated charge at the probe, not
 "a cue trace". In the reviewer's ablation (one fixture, fixed code), dropping the slow units' columns falls to
 chance. The claim holds for i.S1C0 only, on dev fixtures that are now used up for this line of work, under the
@@ -487,6 +487,11 @@ paired held design (identical fillers within each c=0/c=1 pair). Carry mode reco
 0.996), less at 0.97 (0.791 / 0.863). The slower leak does not help a spike reader, and it does not help S1C1's
 XOR under a linear read.
 **What follows (no claim):** a candidate pool row ("leak heterogeneity") paired with a graded reader. Note that
-T131's online rule on v did not reach its 0.95 gate at F=16 (its draft PR 147: 0.885 / 0.961; ridge's inverse
-covariance decorrelates and the online rule does not). So a usable graded reader is the gating item, not the
+T131's online rule on v missed its 0.95 gate at F=16 in carry (0.885; neuter_carry 0.961 passed; its draft PR
+147). Its thread guesses, untested, that ridge's inverse covariance decorrelates and the online rule does not. So a usable graded reader is the gating item, not the
 pool. Any row needs fresh seeds and a pre-registration; G5 B1/B2 stay HELD.
+Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (order verified; the diff is exactly the
+base-leak fix; table recomputed; lowest values, VOID-row sentence, pre-run looks and T131 wording folded); code
+CONFIRM (decay array correct on all 9,792 ticks, including 544 first ticks after a reset; frac 0 byte-identical
+to the plain pool; no leak). Note from the code read: the v arm is at ceiling at F=16, so it cannot separate fracs
+there.
