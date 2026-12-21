@@ -82,8 +82,24 @@ TSHUF_SHIFT = (
     4  # = G5's CQ_SHIFT: pair j of the distinct held-out pairs is sent pair (j + 4)'s part episodes
 )
 ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF", "CONST")  # the held-out read arms, in read order
-#: B5's dated pin line fills this with (12 read seeds, 12 reserve seeds); None until then (dev rules only)
-BLOCK = None
+#: B5's dated pin line (2026-12-21): board claim SEEDS.md line 188, 9830-9853 inside G3's SEED_BLOCK; read
+#: 9830-9841, reserve 9842-9853 (12 + 12, sec 12 A-3). Screen table: evidence/g10-heldout-exam/b5-screen-table.json
+BLOCK = (tuple(range(9830, 9842)), tuple(range(9842, 9854)))
+
+
+def screen_table(block=None):
+    """B5: the learner-free TSHUF screen of the pinned block, scorer side (no sitting, no learner): each read
+    seed under its assigned rule, each reserve seed under every counted rule (a reserve takes the rule of the
+    read seed it replaces, unknown until then)."""
+    block = BLOCK if block is None else block
+    return {
+        "read": {
+            str(s): {"rule": r, "screen": tshuf_screen(s, r)} for s, r in assign(block[0]).items()
+        },
+        "reserve": {str(s): {r: tshuf_screen(s, r) for r in COUNTED} for s in block[1]},
+    }
+
+
 PARTS_AT_X1 = "planted"  # the rung's parts (a constant of the rung, never read from the examinee)
 
 

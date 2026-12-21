@@ -227,6 +227,7 @@ def test_b4_the_tally_counts_not_read_per_rule_and_reason_and_caps_the_rung(monk
     assert t["apparatus_red"] == [reads[1]["seed"]] and t["halt"] and t["rung_not_read"]
     with pytest.raises(ValueError, match="counted and reserve"):
         hx.tally([_read(8001, rule, source="dev")], BLOCK)
+    monkeypatch.setattr(hx, "BLOCK", None)
     with pytest.raises(ValueError, match="pinned block"):
         hx.tally(_block_reads())
 

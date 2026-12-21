@@ -1,0 +1,187 @@
+{
+ "block": [
+  [
+   9830,
+   9831,
+   9832,
+   9833,
+   9834,
+   9835,
+   9836,
+   9837,
+   9838,
+   9839,
+   9840,
+   9841
+  ],
+  [
+   9842,
+   9843,
+   9844,
+   9845,
+   9846,
+   9847,
+   9848,
+   9849,
+   9850,
+   9851,
+   9852,
+   9853
+  ]
+ ],
+ "board": "SEEDS.md line 188 (9830-9853)",
+ "code": {
+  "instruments/hx_exam.py": "1e13559e5b0a882142668d0ba25211fb379e6214",
+  "readout/taught_problems.py": "df7c2411d225f4e27969c91bed04e5ce0fa729a0"
+ },
+ "table": {
+  "read": {
+   "9830": {
+    "rule": "X_AND_NOT_T",
+    "screen": true
+   },
+   "9831": {
+    "rule": "OR",
+    "screen": true
+   },
+   "9832": {
+    "rule": "X_OR_NOT_T",
+    "screen": true
+   },
+   "9833": {
+    "rule": "NOT_X_AND_T",
+    "screen": true
+   },
+   "9834": {
+    "rule": "OR",
+    "screen": true
+   },
+   "9835": {
+    "rule": "NOT_X_OR_T",
+    "screen": true
+   },
+   "9836": {
+    "rule": "X_AND_NOT_T",
+    "screen": true
+   },
+   "9837": {
+    "rule": "X_OR_NOT_T",
+    "screen": true
+   },
+   "9838": {
+    "rule": "NOR",
+    "screen": true
+   },
+   "9839": {
+    "rule": "NOT_X_AND_T",
+    "screen": true
+   },
+   "9840": {
+    "rule": "NOT_X_OR_T",
+    "screen": false
+   },
+   "9841": {
+    "rule": "NOR",
+    "screen": true
+   }
+  },
+  "reserve": {
+   "9842": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9843": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9844": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": false,
+    "OR": true,
+    "X_AND_NOT_T": false,
+    "X_OR_NOT_T": true
+   },
+   "9845": {
+    "NOR": false,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": false,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9846": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9847": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9848": {
+    "NOR": false,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": false,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9849": {
+    "NOR": true,
+    "NOT_X_AND_T": false,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": false
+   },
+   "9850": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": false,
+    "OR": true,
+    "X_AND_NOT_T": false,
+    "X_OR_NOT_T": true
+   },
+   "9851": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9852": {
+    "NOR": false,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": false,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   },
+   "9853": {
+    "NOR": true,
+    "NOT_X_AND_T": true,
+    "NOT_X_OR_T": true,
+    "OR": true,
+    "X_AND_NOT_T": true,
+    "X_OR_NOT_T": true
+   }
+  }
+ }
+}
