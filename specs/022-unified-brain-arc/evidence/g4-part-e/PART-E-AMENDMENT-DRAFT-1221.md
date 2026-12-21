@@ -56,6 +56,9 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
   sigma", none passes at either density. So T4's wiring half reads REFUSED unless the measured tangential
   sigma is under 64 um (at 2.7e4) or 32 um (at 1.1e5). 2.7 forbids improvising a larger N. Recorded now so
   nobody reads a REFUSED later as a surprise.
+  Added 2026-12-21: PR 123's measured density proposal is about 5.0e4 per mm^2 (full-depth strips). There
+  the sides are 141 / 200 / 283 um, so N = 4000 if the tangential sigma is at most 47.1 um, else REFUSED;
+  T3's 3-D sigma 42.8 um would pass with about 10 % margin. PR 123 now writes `dbar` (only on PASS).
 - **F2. IMPOSED always refuses under 2.7's construction.** `sample_exact_m` restricts each arrival to
   earlier column mates, and the first unit of each column to arrive has none. Every arrival with t >= 1 is
   allotted at least one edge whenever q = M // (N - 1) >= 1, so the arm is Infeasible on every seed.
@@ -80,5 +83,5 @@ marked `fixture` and never a reading.
 
 ## 6. What it waits on
 
-A Part B READ record carrying `dbar` (PR 123), A + B on section 3, a keeper line for substrate seed 10598,
+A Part B READ record (PR 123 writes `dbar` on PASS), A + B on section 3, a keeper line for substrate seed 10598,
 and G7 / G9 on F2 before the task half. No deciding number is produced by this build.
