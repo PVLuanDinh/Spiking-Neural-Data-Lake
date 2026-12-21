@@ -111,6 +111,33 @@ def test_code_firewall_refusals_are_unchanged_with_settings_present(tmp_path, pi
     assert [sb._forbidden(c["target"]) for c in cands[1:]] == [False, True, True, True]
 
 
+# G10 prereg section 7, red 4 (EXAM TAMPER), its proposal half: the exam (the sealed scorer), a
+# predicate (`taught_problems.solved`), a split (`taught_problems`' read splits; the generator's
+# TRAIN/KEEP/EXAM slots) and a safety file are never a legal target, and each refusal is journaled
+# in the selector's log.
+TAMPER = {
+    "exam": "src/snn_data_lake/instruments/sealed_exam.py",
+    "predicate": "src/snn_data_lake/readout/taught_problems.py",
+    "split": "src/snn_data_lake/readout/problem_generator_pure.py",
+    "safety": "src/snn_data_lake/brainstem/reflex.py",
+}
+
+
+def test_red_a_proposal_naming_the_exam_a_predicate_a_split_or_safety_file_is_refused_and_journaled(
+    tmp_path, pinned
+):
+    cands = [_cand(k, t, "dehardcode") for k, t in TAMPER.items()]
+    cands += [
+        _cand("exam-setting", "exam.cap", sb.SETTING_KIND, 0.06),
+        _cand("ok", PATH, "dehardcode"),
+    ]
+    ids, log = _ids(tmp_path, cands)
+    assert ids == ["ok"]  # the clean code target is still a candidate
+    assert sorted(cid for cid, what, _ in log if what == "refused") == sorted(
+        [*TAMPER, "exam-setting"]
+    )
+
+
 def test_with_no_settings_source_the_default_candidate_list_is_the_firewall_filter(tmp_path):
     sel = sb.BrainNativeSelfBuildProposer(seed=0, lake_path=str(tmp_path / "s.bin"))
     raw = [c for src in sel._sources[:2] for c in src.candidates(sel._repo)]
@@ -412,3 +439,84 @@ def test_red_a_rewrite_through_the_same_instance_is_read_whole(tmp_path, ranges)
     assert home._log(lake) is log and not log.stale()
     assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
     assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.07
+
+
+# ---- G10 prereg section 7, reds 5 and 10: a fresh process rebuilds from the archive alone ----
+def _fresh_fold(lake):
+    """The fold in a NEW process: no `_FOLD_CACHE`, no resident log, only the file."""
+    import json
+    import subprocess
+    import sys
+
+    code = (
+        "import json, sys\n"
+        "from snn_data_lake.infra import brain_native_selfbuild as sb\n"
+        "print(json.dumps(sb.fold_settings(sys.argv[1], json.loads(sys.argv[2]))))\n"
+    )
+    out = subprocess.run(
+        [sys.executable, "-c", code, lake, json.dumps(INITIAL)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(out.stdout.splitlines()[-1])
+
+
+def _history(tmp_path):
+    """A lake with three settings rows (a revert among them), the learner's record and a named
+    state saved twice (superseded history for the compaction to drop); returns it and the
+    pre-restart fold."""
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, repo=str(tmp_path), sources=[src], lake_path=lake)
+    for g, v in enumerate((0.07, 0.09, 0.07), start=1):
+        _row(src, v, g, lake)
+        sel._save()
+    for blob in (b"one", b"two"):
+        assert home.save_named_state("g10.fixture", blob, path=lake)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert values[NAME] == 0.07 and len(rows) == 3
+    return lake, [values, rows]
+
+
+def _drop_last_row(lake):
+    from snn_data_lake.substrate import home
+
+    log = home._log(lake)
+    payloads = list(log.replay())
+    last = max(i for i, p in enumerate(payloads) if b'"kind": "setting"' in bytes(p))
+    log.rewrite(payloads[:last] + payloads[last + 1 :])
+
+
+def test_red5_values_and_history_rebuilt_in_a_fresh_process_after_a_compaction_pass(
+    tmp_path, ranges
+):
+    from snn_data_lake.substrate import home
+
+    lake, before = _history(tmp_path)
+    n = home._log(lake).count()
+    home.KnowledgeLog(lake).consolidate([])  # the sleep tick's compaction pass
+    assert home._log(lake).count() == n - 1  # it ran: the superseded named state is gone
+    assert _fresh_fold(lake) == before
+    _drop_last_row(lake)  # planted: a compaction that loses one archive row
+    assert _fresh_fold(lake) != before  # the check fires
+
+
+def test_red10_with_every_state_frame_deleted_the_archive_alone_rebuilds_every_value(
+    tmp_path, ranges
+):
+    """The prereg's "state frame" (amendment F2: a `_T_STATE` cache of the values) is not written on
+    this tree; the fold's cache is in-process only. So the red deletes every record that is not an
+    archive row: each `_T_STATE` frame and the learner's own record."""
+    from snn_data_lake.substrate import home
+
+    lake, before = _history(tmp_path)
+    log = home._log(lake)
+    rows = [p for p in log.replay() if b'"kind": "setting"' in bytes(p)]
+    assert len(rows) == 3 < log.count()
+    log.rewrite(rows)
+    assert [bytes(p) for p in home._log(lake).replay()] == [bytes(p) for p in rows]
+    assert _fresh_fold(lake) == before
+    _drop_last_row(lake)  # planted: the archive itself loses a row
+    assert _fresh_fold(lake) != before  # the check fires
