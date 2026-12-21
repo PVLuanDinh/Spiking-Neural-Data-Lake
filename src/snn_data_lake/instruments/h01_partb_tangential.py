@@ -22,6 +22,7 @@ refit); the penalty search refits the shape on every inner training split; a cel
 import hashlib
 import json
 import math
+import os
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -1608,9 +1609,19 @@ def read_h01_f4(path, planted_record, pin=None):
     out = _score_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
     # D (r12 low): the read is spent the moment it returns, so the driver writes its own record (exclusive create)
     # before handing the result back; committing that file is the next step and nothing comes between
+    # C (r13): serialize fully first, write a temp file, then link it into place (atomic, refuses an existing
+    # record); a failed or killed write leaves no record, so the read is not spent and nothing half-written stands
+    text = json.dumps(out, indent=1, sort_keys=True, default=float)
     F4_H01_RECORD.parent.mkdir(parents=True, exist_ok=True)
-    with open(F4_H01_RECORD, "x", encoding="utf-8") as f:
-        json.dump(out, f, indent=1, sort_keys=True, default=float)
+    tmp = F4_H01_RECORD.with_name(F4_H01_RECORD.name + f".tmp{os.getpid()}")
+    try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.link(tmp, F4_H01_RECORD)
+    finally:
+        tmp.unlink(missing_ok=True)
     return out
 
 

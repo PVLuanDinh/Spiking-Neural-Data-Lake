@@ -499,3 +499,11 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
 6. **D's low on r12 (built, stronger than the procedural rule):** `read_h01_f4` writes `RECORD-f4-h01.json`
    itself (exclusive create) before it returns, so the read is spent the moment it returns; committing that file
    is the next step, with nothing between. Red: `test_f4_read_h01_writes_its_record_and_the_second_read_refuses`.
+
+## 23. r13 (2026-12-21 ~09:5xZ): C's code read at 49fe4cb6 (CONFIRM WITH FOLDS); the one required fold.
+
+`read_h01_f4` serializes the result fully, writes it to a temp file beside the record (exclusive create, fsync),
+then links it into place with `os.link` (atomic; refuses an existing record) and removes the temp file. A failed
+or killed write leaves no record and no temp file, so the read is not spent. Red:
+`test_f4_read_h01_a_failed_write_does_not_spend_the_read` (a failed link leaves nothing; the next read runs and
+writes its record).
