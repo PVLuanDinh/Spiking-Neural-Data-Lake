@@ -1905,6 +1905,25 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     )
 
 
+def _pose_batch(ledger, problem_id, named):
+    """The lifetime batch a feed law must be drawn at (reviewer D, 2026-12-21): the problem's pose
+    rows fix it; rows that disagree are refused by name (no first or last wins); no row leaves the
+    binder's `named` batch."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.readout.posed_problem import _need
+
+    batches = {
+        r["batch"]
+        for r in ledger.events()
+        if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id
+    }
+    _need(
+        len(batches) <= 1,
+        f"FEED_LAW_BATCH_ROWS: {problem_id}'s pose rows disagree on the batch {sorted(batches)}",
+    )
+    return batches.pop() if batches else named
+
+
 def _check_o4_scope(owner, problem_id, scope, *, served):
     """G3 O4 bind refusals for a declared TRAIN scope (O4_SCOPE_REFUSED, by name)."""
     from snn_data_lake.readout.posed_problem import _need
@@ -2199,12 +2218,9 @@ class CanonicalGrowthAdapter:
             bound_factory["engine_binding"] = config
         from snn_data_lake.growth.feed_law import check_feed_law
 
-        if feed_law is not None and getattr(owner, "grower", None) is not None:  # 1st pose fixes it
-            from snn_data_lake.growth.grower import POSE_KIND
-
-            for r in owner.grower.ledger.events():
-                if r.get("kind") == POSE_KIND and r.get("problem_id") == self.problem.id:
-                    lifetime_batch = r["batch"]
+        ledger = getattr(getattr(owner, "grower", None), "ledger", None)  # None: no unit ledger
+        if feed_law is not None and ledger is not None:
+            lifetime_batch = _pose_batch(ledger, self.problem.id, lifetime_batch)
         check_feed_law(
             feed_law,
             projections,
