@@ -112,18 +112,24 @@ SPLIT_SIZES = {
 
 
 def combo_text(family, item):
+    if family == C1DW:
+        p, q, a, b, c = item
+        f = C1DW_WORDS
+        return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]} {f['R3'][c]}"
     p, q, a, b = item
     f = COMBO_FAMILIES[family]
     return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
 
 
 def combo_label(family, item):
-    p, q, _, _ = item
+    p, q = item[:2]
+    if family == C1DW:
+        return LABELS[p ^ q]  # C1-d's frozen label
     return LABELS[COMBO_FAMILIES[family]["label"](p, q)]
 
 
 def combo_items(combos):
-    return tuple((p, q, a, b) for (a, b) in combos for (p, q) in PQ)
+    return tuple((p, q, *combo) for combo in combos for (p, q) in PQ)
 
 
 def _covers_teach(teach):
@@ -146,6 +152,64 @@ def combo_partition(family, seed, sizes=SPLIT_SIZES):
         if _covers_teach(parts["teach"]):
             return parts, draws
     raise RuntimeError("no admissible partition in 10,000 draws")
+
+
+# ---- c1dw: C1-d wide, 256 / 512 teach items per id (design g10-large-item-kind-DESIGN-1221.md r1) -------
+# A G4-DEV kind (r1 fold 1): its ids live in DEV_PROBLEMS, never in PROBLEMS, B11, the digest,
+# CANONICAL_PROBLEMS or CAP_SCOREABLE. Solo-home (r1 fold 2): `solo_home` refuses it beside any other id.
+C1DW = "c1dw"
+#: first fit over `pg.WORDS` (r1 sec 3 + fold 9): slots P 2, Q 2, R1 8, R2 8, R3 3 filled in that order; a word
+#: is taken iff its bucket is >= 8, unused by an earlier c1dw slot, and its firewall kind is `reject`; a Q word
+#: is also skipped if the Q pair's bucket interval would interleave the P pair's (a P bucket strictly between the
+#: Q buckets or the reverse), because the absent-bucket ranks then break B2(b)'s exact rank additivity (the
+#: build's finding, 2026-12-21: plain first fit gave P {50, 36}, Q {11, 42}, rank deviation 2; c1d's own words
+#: have disjoint P/Q intervals). Pinned literally; a red re-derives it by the rule (no data picks words).
+C1DW_SLOTS = (("P", 2), ("Q", 2), ("R1", 8), ("R2", 8), ("R3", 3))
+C1DW_WORDS = {
+    "P": ("ace", "act"),
+    "Q": ("add", "ape"),
+    "R1": ("arc", "ark", "art", "ash", "axe", "bag", "bar", "bed"),
+    "R2": ("beg", "bet", "big", "bin", "bit", "bow", "bud", "cub"),
+    "R3": ("cue", "dam", "den"),
+}
+C1DW_COMBOS = tuple((a, b, c) for a in range(8) for b in range(8) for c in range(3))
+#: r1 fold 6: shuffled order is validation, future, future_d, then teach; t64's teach is a prefix of t128's
+C1DW_HELD = {"validation": 16, "future": 24, "future_d": 24}
+C1DW_TEACH = {"c1dw.t64": 64, "c1dw.t128": 128}
+
+
+def _covers_teach_c1dw(teach):
+    return all({combo[k] for combo in teach} == set(range(n)) for k, n in enumerate((8, 8, 3)))
+
+
+def c1dw_partition(seed, teach_combos):
+    """One stream per seed, `random.Random(f"g2.c1dw-split:{seed}")`, shared by every c1dw id: the shuffled
+    192 combos give validation, future, future_d (identical across ids), then teach = the next `teach_combos`
+    combos. A draw whose SMALLEST teach split (t64's) misses a distractor word is rejected and redrawn, so
+    every id's teach covers every word and t64's teach is a prefix of t128's. -> ({split: combos}, draws)."""
+    held = sum(C1DW_HELD.values())
+    if teach_combos not in C1DW_TEACH.values() or held + teach_combos > len(C1DW_COMBOS):
+        raise ValueError(f"teach_combos {teach_combos} is not a c1dw id's size")
+    rng = random.Random(f"g2.c1dw-split:{seed}")
+    for draws in range(1, 10_001):
+        order = rng.sample(C1DW_COMBOS, len(C1DW_COMBOS))
+        parts, start = {}, 0
+        for name, size in C1DW_HELD.items():
+            parts[name] = tuple(order[start : start + size])
+            start += size
+        if _covers_teach_c1dw(order[start : start + min(C1DW_TEACH.values())]):
+            parts["teach"] = tuple(order[start : start + teach_combos])
+            return parts, draws
+    raise RuntimeError("no admissible c1dw partition in 10,000 draws")
+
+
+def solo_home(history, pid):
+    """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
+    only, so its buckets overlap the other families'). Returns the refusal, or None."""
+    for old in history:
+        if old != pid and (str(old).startswith(f"{C1DW}.") or str(pid).startswith(f"{C1DW}.")):
+            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw id never shares a home with another problem"
+    return None
 
 
 # ---- A_ii (2.2): task A for B = (ii) -------------------------------------------------------------------
@@ -192,8 +256,14 @@ RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never
 class Problem:
     """One G2 problem. `kind` selects the generator; `cell` the labelling for (i); `family` for C1-d / A_c1d."""
 
-    def __init__(self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0):
+    def __init__(
+        self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0, teach_combos=None
+    ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
+        if (
+            teach_combos is not None
+        ):  # c1dw only (an attribute absent elsewhere keeps vars() unchanged)
+            self.teach_combos = int(teach_combos)
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -211,7 +281,10 @@ class Problem:
         if self.kind == "gen":
             return pg.items(self.id)
         if self.kind == "combo":
-            parts, _ = combo_partition(self.family, seed)
+            if self.family == C1DW:
+                parts, _ = c1dw_partition(seed, self.teach_combos)
+            else:
+                parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
         if self.kind in ("i", "u", "us"):
             return ITEMS_I
@@ -291,14 +364,18 @@ class Problem:
         return len(self.items(seed, "teach"))
 
     def n_union_codes(self):
-        return len(combo_items(COMBOS)) if self.kind == "combo" else len(self.items(8000, "teach"))
+        if self.kind == "combo":
+            return len(combo_items(C1DW_COMBOS if self.family == C1DW else COMBOS))
+        return len(self.items(8000, "teach"))
 
 
 #: The capacity families the sealed scorer may score (`problem_generator.scoreable`), PER FAMILY. Moved by
 #: G2's author's dated line on PR 19 only (section 8, 2026-12-15, for cap4d). Kept here, out of the capacity
 #: table's source files, so a line moves no table provenance. Not "registered" in G3's sense: PROBLEMS, its
 #: digest and CANONICAL_PROBLEMS are unchanged by it.
-CAP_SCOREABLE = frozenset({"cap4d"})  # G2 section 8 SHA_FLIP (2026-12-15); held until the line merges
+CAP_SCOREABLE = frozenset(
+    {"cap4d"}
+)  # G2 section 8 SHA_FLIP (2026-12-15); held until the line merges
 
 PROBLEMS = {
     **{f"i.{cell}": Problem(f"i.{cell}", "i", cell=cell, delay_turns=1) for cell in CELLS},
@@ -310,6 +387,20 @@ PROBLEMS = {
     "U": Problem("U", "u", delay_turns=1),
     "U_S": Problem("U_S", "us", delay_turns=1),
 }
+
+#: r1 fold 1: G4-dev ids, resolved by `resolve`, never registered (not in PROBLEMS, B11, the digest,
+#: CANONICAL_PROBLEMS or CAP_SCOREABLE); the G4 arm sets its own budget
+DEV_PROBLEMS = {
+    pid: Problem(pid, "combo", family=C1DW, teach_combos=n) for pid, n in C1DW_TEACH.items()
+}
+
+
+def resolve(pid):
+    """A registered problem, else a G4-dev one (c1dw). KeyError otherwise."""
+    if pid in PROBLEMS:
+        return PROBLEMS[pid]
+    return DEV_PROBLEMS[pid]
+
 
 # ---- G3 amendment (l), 2026-12-15 (A+B): generated capacity ids posed for growth ------------------------------
 #: the generated families whose served ids may be posed for growth: a CLOSED list beside growth_loop's
