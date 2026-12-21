@@ -170,19 +170,22 @@ def test_c8_the_live_door_calls_the_bind_tie():
 
 
 def test_c9_open_composite_has_no_caller_outside_the_allow_list():
-    # readout/taught_problems.py: compose_preflight's REFUSAL probes only (G2 2.19.8 item 1), on a scratch
-    # ledger; each call must raise COMPOSE_PARTS / COMPOSE_AS_PART (pre-existing on the PR 95 line).
-    allowed = {
-        "growth/growth_loop.py",
-        "instruments/g5_part_d2.py",
-        "readout/taught_problems.py",
-    }
+    allowed = {"growth/growth_loop.py", "instruments/g5_part_d2.py"}
     callers = set()
     for path in SRC.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        rel = path.relative_to(SRC).as_posix()
+        # readout/taught_problems.py: only compose_preflight's REFUSAL probes (G2 2.19.8 item 1, a
+        # scratch ledger, each must raise COMPOSE_PARTS / COMPOSE_AS_PART) are exempt
+        exempt = set()
+        if rel == "readout/taught_problems.py":
+            for fn in ast.walk(tree):
+                if isinstance(fn, ast.FunctionDef) and fn.name == "compose_preflight":
+                    exempt |= {id(n) for n in ast.walk(fn)}
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "open_composite":
-                callers.add(path.relative_to(SRC).as_posix())
+                if id(node) not in exempt:
+                    callers.add(rel)
     assert callers <= allowed, callers - allowed
 
 
