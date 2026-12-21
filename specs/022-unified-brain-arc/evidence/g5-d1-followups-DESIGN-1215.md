@@ -211,3 +211,30 @@ c1d.lead 0.833 / 0.844 / 0.875 / 0.844 (0.812); plain c1d 0.844 / 0.844 / 0.844 
 neuter_carry (neuter_carry is the highest). The pool's recurrence adds no within-episode capacity here that E.S1
 can read. **Row B1 is HELD** with B2: no pre-registration, no block. Both rows of "harder cells" now say the
 same thing at fixture level: on these readers, carried state helps only when the cue is the last thing seen.
+
+### 8. Reader or pool? An exact-readout diagnostic (dated 2026-12-21, fixtures 261003-261010; dev only)
+
+Prompted by two research rounds (Hayes & Kanan 2020 SLDA as a no-forgetting challenger; reservoir-memory review,
+which said "test the reader first"). `exact-readout-diag/` (diag.py.txt, rows.jsonl): on the same probe-time pool
+vectors E.S1 reads, an exact batch ridge (lambda 1) and an SLDA (shared covariance, shrink 0.1) fit on the teach
+stream and score the future split. Means over 8 fixtures, carry / neuter_carry:
+
+| cell | ridge | SLDA | E.S1 (section 6) |
+|---|---|---|---|
+| S1C0 F=4 | 0.930 / 0.965 | 0.938 / 0.945 | 0.898 / 0.898 |
+| S1C0 F=16 | 0.707 / 0.785 | 0.727 / 0.773 | 0.621 / 0.734 |
+| S1C0 F=64 | 0.609 / 0.781 | 0.613 / 0.762 | 0.566 / 0.734 |
+| S1C1 F=4 | 0.777 / 0.785 | 0.770 / 0.797 | 0.621 / 0.637 |
+| S1C1 F=16 | 0.582 / 0.637 | 0.566 / 0.609 | 0.531 / 0.566 |
+| S1C1 F=64 | 0.594 / 0.613 | 0.590 / 0.613 | 0.570 / 0.543 |
+
+**Reading (dev, no claim).** E.S1 leaves 0.03-0.16 on the table (most on S1C1 F=4), so the reader costs something.
+But an exact, optimal linear reader sees the same ordering: neuter_carry >= carry everywhere, and carried state
+is near chance by F=16-64. **The pool, not the reader, loses the cue**; recurrence at TUNED gain scrambles what
+leak + reset phase keep. SLDA is therefore not the fix for rows B1/B2. As a readout challenger it is admissible
+(order-free, no forgetting; Luan's 2026-12-11 rule allows lambda = 1), but its O(N^2) covariance does not scale to
+the brain's target size; any arm needs a dated pre-data amendment and an owner call under P4d.
+**Next, from the research round (ranked):** (1) sparse input (25% of units) with near-critical gain; (2) a
+turn-clocked chain; (3) gated latch units; (4) adaptive thresholds on ~30% of units (log-uniform tau); (5)
+facilitation on recurrent synapses. Each has a falsifiable prediction on carry - neuter_carry at F=16/64; all are
+pool changes (D1 bound sources), so each is a new row on a scratch pool, never a D1 edit.
