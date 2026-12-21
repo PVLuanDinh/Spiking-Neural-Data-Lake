@@ -368,3 +368,23 @@ it. (3) `state()["grid_held_pending"]` is computed at every `state()` call: one 
 sha256) per record on the binding, no frame read; it grows with H. (4) A covered task whose covering reader goes
 missing is retried and logged again, so `rebind_covered` can hold two entries for one task on one binding; both are
 kept (never forget). (5) Ruling 3's join call is documented, not wired: G3 is not built here.
+
+## Lens folds 2 (Dec 21)
+
+A reviewer lens read the merged views build with the Dec 21 folds and confirmed them with changes; all are folded on
+branch grid-e-fold2-1221 (from 21d8ed41). The one that belongs to this design:
+
+- M2, plant PB: a rebind kept earlier in the same call must join the live readers (lens fold L1's "plus every rebind
+  kept earlier in the same call"). The lens planted "a rebind kept in this call does not join `live`" and every red
+  stayed green: no fixture held one task under two originals. New red rb24: the wake loop keeps one task on two old
+  bindings (originals 0 and 1, one set of demos); a rebind on a new binding rebinds 0 as record 2, and 2 covers 1 in
+  the same call: report rebound [[0, 2]], covered [[1, 2]], three records, one covered entry {reader 1, by 2}, so the
+  task is not rebound twice. It passed on the merged code (a guard: the build already did this); the plant turns it
+  red (rebound [[0, 2], [1, 3]], covered []).
+- Not changed, said for the reader of grid-reading's lens folds 2 (M1, the conflict stop now teaches for the answer):
+  a rebind on stored demos that refute their map still stops "conflict" at 0 passes with no frame read (RB6
+  unchanged). M1 teaches a refuted reader because it answers the tests; a rebind answers nothing and keeps only a
+  reader that reproduces every stored demo cell, which the proof rules out, so a teach there would buy nothing.
+
+Plant (applied alone in memory to the folded code, the five grid test files run without the slow lake reds, and the
+module self-check run): PB, rb24 red (alone; the self-check stayed green: its rebind has one original).

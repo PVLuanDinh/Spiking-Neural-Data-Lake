@@ -80,8 +80,9 @@ def test_r3_bottleneck_two_cells_away_is_not_representable():
     """out[r][c] = in[r][c-2] needs a cell two away. Cells 3 and 8 of this one-row grid have
     identical frames (cell 1, left 1, right 1, up/down outside) but answers 1 and 8, so no reader on
     the percept arm can answer both: the answer misses at least one. Since the 1221 lens folds
-    (grid-reading-DESIGN-1221.md, ruling 2) the demos refute the map, so teaching stops on the
-    conflict at 0 passes (it stopped on the plateau before the folds, at 40 passes before 1221)."""
+    (grid-reading-DESIGN-1221.md, ruling 2) the demos refute the map, so the stop is "conflict";
+    since lens folds 2 (M1) the reader is still taught for the answer, to the plateau (between the
+    two folds it was left untaught at 0 passes; before 1221 it ran 40 passes)."""
 
     def rule(g):
         return [[row[c - 2] if c >= 2 else row[c] for c in range(len(row))] for row in g]
@@ -93,7 +94,8 @@ def test_r3_bottleneck_two_cells_away_is_not_representable():
     results, _ = ga.answer_grid_task(None, [(g, out)], [g], arm="percept")
     got = results[0]["attempts"][0][0]
     assert got[3] != out[0][3] or got[8] != out[0][8]
-    assert results[0]["passes"] == 0  # the demo itself can never be reproduced: proved, not run
+    # proved unsolvable (the stop says so), and still taught to the plateau for the answer
+    assert 0 < results[0]["passes"] < ga.MAX_PASSES
     assert results[0]["stop"] == "conflict" and results[0]["demo_solved"] is False
 
 

@@ -220,7 +220,8 @@ this design:
 1. Ruling 1, size rule v3 (`SIZE_RULES_VERSION = "grid.size.v3"`; v2 is section 2 as built). The rule is the first of
    SIZE_RULES that gives every demo output its shape AND whose cell map the demos do not refute; if they refute every
    shape-fitting map, the first that gives the shapes (the reader then stops on the conflict at 0 passes and says
-   so: `stop` "conflict", `demo_solved` False). Section 2's step 2 read the contents only between scale_up and tile;
+   so: `stop` "conflict", `demo_solved` False; since grid-reading's lens folds 2, M1, it is taught to the plateau
+   for the answer, the stop still "conflict"). Section 2's step 2 read the contents only between scale_up and tile;
    v3 reads them across the list, on the same ground (R11: one frame, one answer), with no weight and no score. Owed
    item 4 is answered by it: a constant the demos refute yields to a later rule they do not refute. What changes
    against v1, stated: where every demo input has one shape and the demos refute constant's (identity) map, v3 can
@@ -242,7 +243,9 @@ this design:
    demo its shape) inside the rebind's refusal path. The list is not in the reservoir binding (grid-held-rebind lens
    folds; rb14, rb15, rb21).
 5. The conflict stop (A, ruling 2) is this design's map check applied to teaching: `_refuted` decides it, before any
-   pass (grid-reading lens folds; D9).
+   pass (grid-reading lens folds; D9). (Since grid-reading's lens folds 2, M1, Dec 21, it decides the stop and the
+   reader is still taught to the plateau; and since grid-augment's lens folds 2, H1, a view's own rule, read by this
+   check on the view's demos, can differ from the task's.)
 6. Scope (B L7): corrected in place at the top.
 
 Plants (each applied alone to the folded code, its reds run, the file restored; every one turned its reds red):

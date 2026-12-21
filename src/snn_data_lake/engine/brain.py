@@ -6347,12 +6347,15 @@ class Brain:
         ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
         "shape", "size_rule" (the rule that gave the shape and the cell map read), "passes",
         "demo_solved", "stop" ("solved", "plateau", "cap", or "conflict": the demos refute the map, so
-        no pass ran), "short" (demo cells not reproduced at the stop), "start", ...} or {"refused":
+        no reader reproduces them, yet the reader is taught to the plateau for the answer), "short"
+        (demo cells the answer does not reproduce at the stop), "start", ...} or {"refused":
         reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
         reservoir, so the live reservoir, its wake counters and its fingerprint are left unchanged.
         `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
-        its demos is answered by the product of its admitted symmetric views, on the same reservoir
-        copy; the views are never kept (with `carry`, the held set sees the original reader only).
+        its demos is answered, test by test, by the product of its admitted symmetric views whose
+        size rules give that test the original's shape (then `demo_solved` True, `short` 0), on the
+        same reservoir copy; the views are never kept (with `carry`, the held set sees the original
+        reader only).
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake

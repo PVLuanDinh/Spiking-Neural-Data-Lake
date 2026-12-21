@@ -20,11 +20,13 @@ echo-state readout input [1; u/|u|; c/|c|], u the frame and c = phi - mean(phi):
 frame and the centred phi, each at unit norm. Controls: "frame" reads [1; u/|u|], the reservoir
 arm with phi cut (the matched control: reservoir minus frame is what the reservoir adds),
 "percept" reads the frame itself and "phi" reads phi alone (the reservoir arm before 1221).
-Teaching stops at 0 passes when the demos refute the size rule's map ("conflict": two demo cells
-read one frame and need two colours, so no reader can reproduce both), else at the first pass that
-reproduces every demo output ("solved"), else once the count of reproduced demo cells has not risen
-above its own best for PATIENCE passes ("plateau"), else at MAX_PASSES ("cap", a resource cap);
-"short" counts the demo cells not reproduced at the stop. Answering never learns.
+Teaching stops at the first pass that reproduces every demo output ("solved"), else once the count
+of reproduced demo cells has not risen above its own best for PATIENCE passes ("plateau"), else at
+MAX_PASSES ("cap", a resource cap). When the demos refute the size rule's map (two demo cells read
+one frame and need two colours) no reader can reproduce both: the stop is "conflict" whatever pass
+it came at, and the reader is still taught for the answer, to the plateau or the cap (lens folds 2,
+M1: the proof says only that the demos cannot all be reproduced). "short" counts the demo cells not
+reproduced at the stop. Answering never learns.
 Attempt 2 = attempt 1 with its least-confident cell set to that cell's second-ranked colour (first such
 cell in row-major order on a tie; a colour tie goes to the lower colour). Shape v3
 (grid-size-DESIGN-1221.md and its lens folds): of an ordered list of size rules (same, constant,
@@ -314,16 +316,17 @@ def _teach_rows(reader, rows, plateau=True):
 
 
 def _teach_task(reader, rows, demos, rule):
-    """`_teach_rows`, or (0, "conflict") with no pass run when the demos refute `rule`'s map: no
-    reader can reproduce them (its features are a function of the frame alone), a proof that
-    needs no pass (lens fold, ruling 2)."""
-    return (0, "conflict") if _refuted(rule, demos) else _teach_rows(reader, rows)
+    """`_teach_rows`. When the demos refute `rule`'s map no reader can reproduce them (its features
+    are a function of the frame alone; lens fold, ruling 2), so the stop is "conflict"; the reader
+    is still taught, to the plateau or the cap, since it answers the tests (lens folds 2, M1)."""
+    passes, stop = _teach_rows(reader, rows)
+    return (passes, "conflict") if _refuted(rule, demos) else (passes, stop)
 
 
 def teach(reader, pool, demos, arm, cache, rule=SAME):
     """Teach the demos (read through `rule`'s map) until every demo output is reproduced, the
-    plateau, or MAX_PASSES; none when they refute the map. Returns (passes run, stop: "solved" /
-    "plateau" / "cap" / "conflict")."""
+    plateau, or MAX_PASSES; the stop is "conflict" when they refute the map. Returns (passes run,
+    stop: "solved" / "plateau" / "cap" / "conflict")."""
     return _teach_task(reader, _demo_rows(pool, demos, arm, cache, rule), demos, rule)
 
 
@@ -780,7 +783,8 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     """Answer each grid in `tests` from `demos` [(in, out), ...].
 
     `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
-    its demos is answered by the product of its admitted symmetric views (`_answer_with_views`).
+    its demos is answered, test by test, by the product of its admitted symmetric views whose size
+    rules give that test the original's shape (`_answer_with_views`).
 
     With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
@@ -912,7 +916,8 @@ def _combine(grids):
 
 def _poe(experts, pool, test_input, arm, cache):
     """Each expert (view, reader, rule) answers its view of `test_input`, learning off; its
-    log-probabilities are mapped back onto the task's own canvas, then combined (`_combine`)."""
+    log-probabilities are mapped back onto the task's own canvas, then combined (`_combine`). Every
+    expert's rule must give the test one canvas (`_same_shape`)."""
     grids = []
     for v, reader, rule in experts:
         seen = _view(v, test_input)
@@ -921,30 +926,66 @@ def _poe(experts, pool, test_input, arm, cache):
     return _combine(grids)
 
 
+def _same_shape(experts, test_input, shape):
+    """Lens folds 2, H1: the experts (view, reader, rule) whose own size rule gives their view of
+    `test_input` a shape that maps back to `shape`, the original's answer shape. A view's rule is
+    chosen on the view's demos, and size rule v3 reads refutation, which a view can change (design
+    3.4): on a test of a shape no demo input has, such a rule can give another shape or refuse."""
+    shaped = []
+    for v, reader, rule in experts:
+        try:
+            h, w = answer_shape(None, _view(v, test_input), rule)
+        except GridRefused:
+            continue
+        back = _unview(v, [[0] * w] * h)
+        if (len(back), len(back[0])) == tuple(shape):
+            shaped.append((v, reader, rule))
+    return shaped
+
+
 def _answer_with_views(pool, demos, tests, arm, held, binding):
-    """`answer_grid_task` with `augment` (design sections 1, 5, 6). The task as given is answered as
-    without views (GD's loop with a held set). Only if its reader does not reproduce every demo cell
-    are the 7 other views taught, each from zero; the admitted ones (their readers reproduce their
-    own demos) answer as one product, so `demo_solved` is True (design 4a); none is ever kept. Every
-    answered result carries "augment": the candidate chosen, the admitted views, the excluded ones."""
+    """`answer_grid_task` with `augment` (design sections 1, 5, 6 and lens folds 2). The task as
+    given is answered as without views (GD's loop with a held set). Only if its reader does not
+    reproduce every demo cell are the 7 other views taught, each from zero; per test, the admitted
+    ones (their readers reproduce their own demos) whose rule gives the test the original's shape
+    (`_same_shape`) answer as one product, so `demo_solved` is True and `short` 0 (design 4a); with
+    none, the original's answer stands. None is ever kept. Every answered result carries "augment":
+    the candidate chosen, the views that answered, the excluded ones (not admitted), the admitted
+    ones the test's shape left out ("off_shape") and each view's size rule ("rules")."""
     tests = list(tests)
     results, frames = answer_grid_task(pool, demos, tests, arm, held, binding)
     live = [r for r in results if "refused" not in r]
-    chosen, views, excluded = "original", [VIEWS[0][0]], []
-    if live and not live[0]["demo_solved"]:  # the smallest description does not fit
-        demos, cache = [(check_grid(i), check_grid(o)) for i, o in demos], {}
-        taught = _view_readers(pool, demos, arm, cache, range(1, len(VIEWS)))
-        experts = [(v, reader, rule) for v, reader, rule, _, stop in taught if stop == "solved"]
-        chosen = "views" if experts else "original"
-        views = [VIEWS[v][0] for v, _, _ in experts]
-        excluded = [VIEWS[0][0]] + [VIEWS[v][0] for v, _, _, _, s in taught if s != "solved"]
-        for t, r in zip(tests, results, strict=True):
-            if experts and "refused" not in r:
-                r.update(_poe(experts, pool, check_grid(t), arm, cache), demo_solved=True)
-        frames += len(cache)
-    for r in live:
-        r["augment"] = {"chosen": chosen, "views": list(views), "excluded": list(excluded)}
-    return results, frames
+    if not live or live[0]["demo_solved"]:  # the smallest description fits: no view is taught
+        for r in live:
+            r["augment"] = {
+                "chosen": "original",
+                "views": [VIEWS[0][0]],
+                "excluded": [],
+                "off_shape": [],
+                "rules": {VIEWS[0][0]: r["size_rule"]},
+            }
+        return results, frames
+    demos, cache = [(check_grid(i), check_grid(o)) for i, o in demos], {}
+    taught = _view_readers(pool, demos, arm, cache, range(1, len(VIEWS)))
+    experts = [(v, reader, rule) for v, reader, rule, _, stop in taught if stop == "solved"]
+    excluded = [VIEWS[0][0]] + [VIEWS[v][0] for v, _, _, _, s in taught if s != "solved"]
+    rules = {VIEWS[0][0]: live[0]["size_rule"]}
+    rules.update((VIEWS[v][0], _label(rule)) for v, _, rule, _, _ in taught)
+    for t, r in zip(tests, results, strict=True):
+        if "refused" in r:
+            continue
+        shaped = _same_shape(experts, check_grid(t), r["shape"])
+        if shaped:  # the product reproduces every demo (4a): `short` reads with demo_solved
+            r.update(_poe(shaped, pool, check_grid(t), arm, cache), demo_solved=True, short=0)
+        views = [VIEWS[v][0] for v, _, _ in shaped]
+        r["augment"] = {
+            "chosen": "views" if shaped else "original",
+            "views": views,
+            "excluded": list(excluded),
+            "off_shape": [VIEWS[v][0] for v, _, _ in experts if VIEWS[v][0] not in views],
+            "rules": dict(rules),
+        }
+    return results, frames + len(cache)
 
 
 def _views_self_check():
@@ -1007,11 +1048,12 @@ def main():
     u = enc.apply(g, 1, 1)
     full = _features(copy.deepcopy(pool), "reservoir", u, {})
     assert np.array_equal(_features(None, "frame", u, {}), full[: 1 + WIDTH]), "frame arm"
-    # the bottleneck (two cells, one frame, two answers) is a conflict, proved before any pass;
-    # an XOR no map refutes but no reader additive over the places answers stops on the plateau
+    # the bottleneck (two cells, one frame, two answers) is a conflict, proved, and its reader is
+    # still taught to the plateau for the answer (lens folds 2, M1); an XOR no map refutes but no
+    # reader additive over the places answers stops on the plateau
     row = [7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]
     (r,), _ = answer_grid_task(None, [([row], [row[:2] + row[:-2]])], [[row]], arm="percept")
-    assert (r["stop"], r["passes"]) == ("conflict", 0), r["stop"]
+    assert r["stop"] == "conflict" and 0 < r["passes"] < MAX_PASSES and r["short"] > 0, r["stop"]
     xor = [([[3, 3, 4, 4, 3, 3]], [[5, 1, 2, 1, 2, 1]])]
     (x,), _ = answer_grid_task(None, xor, [xor[0][0]], arm="percept")
     assert x["stop"] == "plateau" and x["passes"] < MAX_PASSES and x["short"] > 0, x["stop"]
@@ -1034,7 +1076,8 @@ def main():
         f"grid_answer self-check OK: lossless frame on 12 cells, ragged grid refused, answering left "
         f"beta {before[:12]} unchanged, zeroed phi and cut frame lines each changed the answer, "
         f"the frame arm read the reservoir arm's first two blocks with no pool, the bottleneck "
-        f"stopped on the conflict at 0 passes and an XOR on the plateau at pass {x['passes']} "
+        f"stopped on the conflict (taught to the plateau at pass {r['passes']}, {r['short']} "
+        f"short) and an XOR on the plateau at pass {x['passes']} "
         f"({x['short']} short), a held reader rebound on another pool was selected there, a tile "
         f"task read through the {_label(rule)} map"
     )

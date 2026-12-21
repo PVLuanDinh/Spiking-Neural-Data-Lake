@@ -1,4 +1,5 @@
-"""Own-demo views reds (V1-V7, M1-M4, L1-L4, B1): design grid-augment-DESIGN-1221.md section 9.
+"""Own-demo views reds (V1-V9, M1-M4, L1-L4, B1): design grid-augment-DESIGN-1221.md section 9 and
+its lens folds 2 (Dec 21: V8, V9; the frame arm; `short` and each view's rule in the result).
 
 Fixtures are toy grids that only test that the code does what it says; nothing here is an ARC task.
 Every brain is built with make_brain(..., persist=False), in this process or in a child under a
@@ -32,7 +33,7 @@ NAMES = (
     "anti_transpose",
 )
 SWAP = {"rot90", "rot270", "transpose", "anti_transpose"}  # views that exchange rows and columns
-ARMS = ("percept", "reservoir")
+ARMS = ("percept", "reservoir", "frame")  # lens folds 2, L2: the frame arm, the matched control
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +42,8 @@ def pool():
 
 
 def _p(pool, arm):
-    """The pool a call drives: a fresh copy on the reservoir arm, none on the percept arm."""
+    """The pool a call drives: a fresh copy on the reservoir arm, none on the percept and frame arms
+    (they read no pool)."""
     return copy.deepcopy(pool) if arm == "reservoir" else None
 
 
@@ -242,6 +244,8 @@ def test_v5_admits_exactly_the_views_whose_readers_reproduce_their_demos(pool, a
         "chosen": "views",
         "views": ["rot180", "anti_transpose"],
         "excluded": ["identity", "rot90", "rot270", "flip_lr", "flip_ud", "transpose"],
+        "off_shape": [],
+        "rules": dict.fromkeys(NAMES, "constant 2x2"),  # every view's rule, the identity's first
     }
 
 
@@ -253,7 +257,13 @@ def test_v6_no_view_invents_what_the_frame_lacks(pool, arm):
         assert ga._refuted(ga.size_rule(seen), seen), NAMES[v]
     (off,), _ = ga.answer_grid_task(_p(pool, arm), R3, [R3_IN], arm=arm)
     (on,), _ = ga.answer_grid_task(_p(pool, arm), R3, [R3_IN], arm=arm, augment=True)
-    assert on.pop("augment") == {"chosen": "original", "views": [], "excluded": list(NAMES)}
+    assert on.pop("augment") == {
+        "chosen": "original",
+        "views": [],
+        "excluded": list(NAMES),
+        "off_shape": [],
+        "rules": dict.fromkeys(NAMES, "same"),
+    }
     assert on == off and on["demo_solved"] is False
 
 
@@ -283,6 +293,121 @@ def test_v7_the_full_product_is_equivariant(pool):
     assert moved_original  # the original reader alone is not so carried: the red is not vacuous
 
 
+def _odd(blocks, side=4):
+    """Lens folds 2, H1 (the lens's fixture): side x side grids, background 0, a block's colours at
+    the odd-odd cells, answered by them: out[r][c] = in[2r + 1][2c + 1]. The two maps that give
+    4 x 4 -> 2 x 2 (constant 2x2 reads the top-left cells, scale_down 2x2 the even-even ones) read
+    background, so the demos refute both; a view that carries the odd-odd cells onto even-even ones
+    lets scale_down's map read the colours, so that view chooses scale_down 2x2 (size rule v3)."""
+    pairs = []
+    for vals in blocks:
+        g = [[0] * side for _ in range(side)]
+        odd = [(r, c) for r in range(1, side, 2) for c in range(1, side, 2)]
+        for (r, c), v in zip(odd, vals, strict=True):
+            g[r][c] = v
+        n = side // 2
+        pairs.append((g, [[g[2 * r + 1][2 * c + 1] for c in range(n)] for r in range(n)]))
+    return pairs
+
+
+ODD = _odd([tuple((k + j) % 9 + 1 for j in range(4)) for k in range(9)])  # the Latin square
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_v8_a_view_whose_rule_gives_a_test_another_shape_does_not_answer_it(pool, arm):
+    """Lens folds 2, H1: the original's rule is constant 2x2 (every fitting map refuted) and six
+    views choose scale_down 2x2. On the 4 x 4 test both give 2 x 2 and the views answer; scale_down
+    refuses the 5 x 5 test and gives the 6 x 6 one 3 x 3, so there the original's answer stands.
+    Before the fold the 5 x 5 test raised a TypeError and the 6 x 6 one was answered 3 x 3 under
+    the shape (2, 2)."""
+    demos = _checked(ODD)
+    assert ga.size_rule(demos) == ("constant", 2, 2)
+    assert [ga._refuted(rule, demos) for rule in ga._shape_rules(demos)] == [True, True]
+    six = ["rot90", "rot180", "rot270", "flip_lr", "flip_ud", "anti_transpose"]
+    rules = {n: "scale_down 2x2" if n in six else "constant 2x2" for n in NAMES}
+    t4, truth = _odd([(8, 3, 6, 1)])[0]  # a block no demo shows (the crop's test block)
+    t5 = _odd([(8, 3, 6, 1)], side=5)[0][0]
+    t6 = _odd([(8, 3, 6, 1, 2, 4, 5, 7, 9)], side=6)[0][0]
+    on, _ = ga.answer_grid_task(_p(pool, arm), ODD, [t4, t5, t6], arm=arm, augment=True)
+    off, _ = ga.answer_grid_task(_p(pool, arm), ODD, [t4, t5, t6], arm=arm)
+    assert [r["augment"]["rules"] for r in on] == [rules] * 3  # each view's rule, listed
+    assert on[0]["augment"]["views"] == six and on[0]["augment"]["off_shape"] == []
+    assert on[0]["shape"] == (2, 2) and on[0]["demo_solved"] and on[0]["short"] == 0
+    assert arm != "percept" or on[0]["attempts"][0] == truth
+    for r, o in zip(on[1:], off[1:], strict=True):
+        block = r.pop("augment")
+        assert block["chosen"] == "original" and block["views"] == []
+        assert block["off_shape"] == six and block["excluded"] == ["identity", "transpose"]
+        assert r == o and r["shape"] == (2, 2) and not r["demo_solved"]  # the original's answer
+
+
+def _placed(pos):
+    """Lens folds 2, H1 (the lens's probe2 fixture): 4 x 4 grids, background 0, the Latin square's
+    four colours at the cells `pos`, answered as a 2 x 2 block."""
+    pairs = []
+    for vals in [tuple((k + j) % 9 + 1 for j in range(4)) for k in range(9)]:
+        g = [[0] * 4 for _ in range(4)]
+        for (r, c), v in zip(pos, vals, strict=True):
+            g[r][c] = v
+        pairs.append((g, [list(vals[:2]), list(vals[2:])]))
+    return pairs
+
+
+MIXED = _placed(((2, 0), (1, 2), (3, 0), (2, 3)))
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_v9_admitted_views_of_two_rules_answer_a_test_where_their_shapes_agree(pool, arm):
+    """Lens folds 2, H1: the admitted views mix constant 2x2 (rot90, flip_ud) and scale_down 2x2
+    (rot180, anti_transpose). They agree on a 4 x 4 test; on a 6 x 6 one only the constant-rule
+    views give the original's 2 x 2, and they alone answer (before the fold: a ValueError, the
+    product summing a 2 x 2 and a 3 x 3 grid)."""
+    t6 = [[(r * 6 + c) % 10 for c in range(6)] for r in range(6)]
+    (r6, r4), _ = ga.answer_grid_task(
+        _p(pool, arm), MIXED, [t6, MIXED[0][0]], arm=arm, augment=True
+    )
+    assert r4["augment"]["views"] == ["rot90", "rot180", "flip_ud", "anti_transpose"]
+    assert {n: r4["augment"]["rules"][n] for n in r4["augment"]["views"]} == {
+        "rot90": "constant 2x2",
+        "rot180": "scale_down 2x2",
+        "flip_ud": "constant 2x2",
+        "anti_transpose": "scale_down 2x2",
+    }
+    assert r6["augment"]["views"] == ["rot90", "flip_ud"]
+    assert r6["augment"]["off_shape"] == ["rot180", "anti_transpose"]
+    p, cache = _p(pool, arm), {}  # the answer is the product of the two constant-rule views alone
+    taught = ga._view_readers(p, _checked(MIXED), arm, cache, (1, 5))
+    want = ga._poe(
+        [(v, reader, rule) for v, reader, rule, _, _ in taught], p, ga.check_grid(t6), arm, cache
+    )
+    assert (r6["attempts"], r6["confidence"]) == (want["attempts"], want["confidence"])
+    assert r6["shape"] == (2, 2) and r6["demo_solved"] and r6["short"] == 0
+
+
+def _crop23(blocks):
+    """Lens folds 2, H1: 4 x 5 grids, background 0, a bottom-right 2 x 3 block, answered by it."""
+    pairs = []
+    for vals in blocks:
+        g = [[0] * 5 for _ in range(4)]
+        for k, v in enumerate(vals):
+            g[2 + k // 3][2 + k % 3] = v
+        pairs.append((g, [list(vals[:3]), list(vals[3:])]))
+    return pairs
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_v10_a_row_column_views_shape_is_compared_mapped_back(pool, arm):
+    """Lens folds 2, H1: a 2 x 3 crop. The anti-transpose view (rows and columns exchanged) reads
+    constant 3x2 and answers its view 3 x 2, which maps back to the original's 2 x 3: it answers
+    beside rot180 (compared unmapped, it would be left out)."""
+    demos = _crop23([tuple((k + j) % 9 + 1 for j in range(6)) for k in range(9)])
+    ((t, truth),) = _crop23([(8, 3, 6, 1, 2, 4)])
+    (r,), _ = ga.answer_grid_task(_p(pool, arm), demos, [t], arm=arm, augment=True)
+    assert r["augment"]["views"] == ["rot180", "anti_transpose"] and r["augment"]["off_shape"] == []
+    assert r["augment"]["rules"]["anti_transpose"] == "constant 3x2" and r["shape"] == (2, 3)
+    assert arm != "percept" or r["attempts"][0] == truth
+
+
 # ---------------------------------------------------------------------------------------------- M
 
 
@@ -293,7 +418,13 @@ def test_m1_a_task_the_original_fits_is_answered_as_without_views(pool, arm):
     on, f_on = ga.answer_grid_task(_p(pool, arm), demos, ts, arm=arm, augment=True)
     assert off[0]["demo_solved"] is True
     for a, b in zip(on, off, strict=True):
-        assert a.pop("augment") == {"chosen": "original", "views": ["identity"], "excluded": []}
+        assert a.pop("augment") == {
+            "chosen": "original",
+            "views": ["identity"],
+            "excluded": [],
+            "off_shape": [],
+            "rules": {"identity": "same"},
+        }
         assert a == b
     assert f_on == f_off  # no view was taught: no extra frame read
 
@@ -301,13 +432,13 @@ def test_m1_a_task_the_original_fits_is_answered_as_without_views(pool, arm):
 @pytest.mark.parametrize("arm", ARMS)
 def test_m2_the_views_answer_when_the_original_cannot(pool, arm):
     (off,), _ = ga.answer_grid_task(_p(pool, arm), CROP, [CROP_TEST], arm=arm)
-    assert (
-        off["demo_solved"] is False and off["stop"] == "conflict"
-    )  # refuted by proof (lens fold ruling 2)
-    assert off["attempts"][0] != CROP_TRUTH and "augment" not in off
+    # refuted by proof (lens fold ruling 2), and still taught to the plateau (lens folds 2, M1)
+    assert off["demo_solved"] is False and off["stop"] == "conflict" and off["passes"] > 0
+    assert off["attempts"][0] != CROP_TRUTH and "augment" not in off and off["short"] > 0
     (on,), _ = ga.answer_grid_task(_p(pool, arm), CROP, [CROP_TEST], arm=arm, augment=True)
     assert on["augment"]["chosen"] == "views" and on["demo_solved"] is True
     assert on["stop"] == "conflict" and on["passes"] == off["passes"]  # the original reader's
+    assert on["short"] == 0  # lens folds 2, L1: `short` is the answer's, read with demo_solved
     # the answer is the admitted readers' product, and (4a) that product reproduces every demo
     p, cache = _p(pool, arm), {}
     taught = ga._view_readers(p, _checked(CROP), arm, cache, range(1, len(NAMES)))
@@ -316,10 +447,10 @@ def test_m2_the_views_answer_when_the_original_cannot(pool, arm):
     assert (on["attempts"], on["confidence"]) == (want["attempts"], want["confidence"])
     for i, o in _checked(CROP):
         assert ga._poe(experts, p, i, arm, cache)["attempts"][0] == _copy(o)
-    if (
-        arm == "percept"
-    ):  # the copy readers read the unseen test block; the reservoir arm's few-shot
-        assert on["attempts"][0] == CROP_TRUTH  # gap (grid-reading section 7) is not the views'
+    if arm == "percept":  # the copy readers read the unseen test block; the reservoir and frame
+        assert (
+            on["attempts"][0] == CROP_TRUTH
+        )  # arms' few-shot gap (grid-reading 7) is not the views'
 
 
 def test_m3_the_views_never_change_the_held_set(pool):

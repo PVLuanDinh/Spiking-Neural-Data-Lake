@@ -116,11 +116,13 @@ def test_e3_keep_one_record_per_solved_task_none_when_unsolved_or_refused(pool):
     held, _, _ = _solved_held(pool)
     demos, t, _ = _task(_near, 1)
     r = _run(pool, demos, t, held)
-    assert r["demo_solved"] and r["kept"] == 1 and len(held.readers) == 2
+    assert r["demo_solved"] and r["kept"] == 1 and len(held.readers) == 2 and r["short"] == 0
     # the bottleneck (grid-io R3): cells 1 and 7 share a frame, need different answers: unsolved
     bad = [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])]
     r = _run(pool, bad, bad[0][0], held)
     assert not r["demo_solved"] and r["kept"] is None and len(held.readers) == 2
+    # lens folds 2 (PC): the held path counts the cells short; taught (M1), it reproduces some
+    assert r["stop"] == "conflict" and 0 < r["short"] < r["demo_cells"] == 12
     # every test refused (shape): nothing taught, nothing kept
     mixed = [([[1]], [[1, 1]]), ([[2]], [[2, 2, 2]])]
     (out,), frames = ga.answer_grid_task(
@@ -138,6 +140,7 @@ def test_e4_warm_start_from_the_best_held_reader(pool):
         pool, demos, t, copy.deepcopy(held)
     )  # keeps its reader in the copy; held stays at 1
     assert zero["start"] == "zero" and warm["start"] == "refined from 0"
+    assert zero["short"] == warm["short"] == 0  # lens folds 2 (PC): both reproduce every demo cell
     # EMPIRICAL PREDICTION (design E4, labelled so): one recolour away, warm needs fewer passes
     assert warm["passes"] < zero["passes"], (warm["passes"], zero["passes"])
     # best = most demo cells reproduced, earliest on ties: a copy of reader 0 as reader 1 never wins

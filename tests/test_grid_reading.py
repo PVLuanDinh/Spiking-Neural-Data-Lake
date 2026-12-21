@@ -212,19 +212,43 @@ def test_d8_determinism(pool, arm):
 
 
 @pytest.mark.parametrize("arm, demos", [("percept", R3), ("reservoir", BAD), ("frame", BAD)])
-def test_d9_demos_that_refute_the_map_stop_on_the_conflict_at_zero_passes(pool, arm, demos):
+def test_d9_demos_that_refute_the_map_stop_on_the_conflict_taught_to_the_plateau(pool, arm, demos):
     """Lens fold, ruling (2): two demo cells read one frame and need two colours, so no reader can
-    reproduce them (grid-io R3, R11): teaching stops at 0 passes, "conflict", the reader
-    untaught."""
+    reproduce them (grid-io R3, R11): the stop is "conflict", the task unsolved. Lens folds 2, M1:
+    the proof says only that the demos cannot all be reproduced, so the reader is still taught for
+    the answer, to the plateau (changed on purpose: this red pinned an untaught reader, colour 0
+    everywhere at 0 passes)."""
     assert ga._refuted(ga.SAME, _checked(demos))
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
-    assert r["stop"] == "conflict" and r["passes"] == 0 and not r["demo_solved"]
-    zero = [[0] * len(demos[0][1][0])]  # an untaught reader says colour 0 everywhere
-    assert r["attempts"][0] == zero
-    assert r["short"] == sum(v != 0 for row in demos[0][1] for v in row)
-    reader = ga.GridReader(ga._width(pool, arm))
-    assert ga.teach(reader, copy.deepcopy(pool), _checked(demos), arm, {}) == (0, "conflict")
-    assert not reader.beta.any()  # no learn call ran
+    assert r["stop"] == "conflict" and not r["demo_solved"]
+    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    assert 0 < r["passes"] < ga.MAX_PASSES and _first_flat_run(counts) == r["passes"]
+    assert r["short"] == cells - counts[-1] > 0
+    reader, p, cache = ga.GridReader(ga._width(pool, arm)), copy.deepcopy(pool), {}
+    assert ga.teach(reader, p, _checked(demos), arm, cache) == (r["passes"], "conflict")
+    t = ga.check_grid(demos[0][0])
+    assert ga.answer(reader, p, t, (1, len(t[0])), arm, cache)["attempts"] == r["attempts"]
+    assert r["attempts"][0] != [[0] * len(t[0])]  # not the untaught reader's colour 0
+
+
+def test_d9_the_held_path_stops_on_the_conflict_and_teaches_its_warm_start(pool):
+    """Lens folds 2, M2 (the lens's plant PA: the held path taught refuted demos with no conflict
+    stop) and M1: the held path proves the conflict too, and its warm start is taught to the
+    plateau, so "refined from 0" says what ran (before M1: the held reader used as it was, labelled
+    refined at 0 passes). Nothing is kept and the held record does not move."""
+    held, ones = ga.HeldSet(), ga.GridReader(ga._width(pool, "reservoir"))
+    ones.beta[0, 1] = 1.0  # the bias line says colour 1: ten of BAD's twelve demo cells
+    held.keep(ones, dict(BIND, features=ga.FEATURE_SCHEMA), "d", 1, "zero", None)
+    before = json.dumps(held.record())
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), BAD, [BAD[0][0]], held=held, binding=BIND)
+    assert r["stop"] == "conflict" and not r["demo_solved"] and r["kept"] is None
+    assert r["start"] == "refined from 0" and json.dumps(held.record()) == before
+    rows = ga._demo_rows(copy.deepcopy(pool), _checked(BAD), "reservoir", {})
+    warm = ga.GridReader(ones.beta.shape[0])
+    warm.beta = ones.beta.clone()
+    assert ga._reproduced(warm, rows) == 10
+    assert ga._teach_rows(warm, rows) == (r["passes"], "plateau") and r["passes"] > 0
+    assert r["short"] == len(rows) - ga._reproduced(warm, rows) > 0
 
 
 def test_d10_the_frame_arm_is_the_reservoir_arms_form_with_phi_cut(pool):

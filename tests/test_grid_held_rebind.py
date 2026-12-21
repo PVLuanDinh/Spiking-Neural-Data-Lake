@@ -590,6 +590,21 @@ def test_rb22_state_counts_readers_without_demos_and_the_tasks_a_rebind_still_ow
     assert brain.rebind_grid_held()["no_demos"] == [0]
 
 
+def test_rb24_a_rebind_kept_earlier_in_the_call_covers_a_later_task(pools):
+    """Lens folds 2, M2 (the lens's plant PB: a rebind kept in the call did not join the live
+    readers): one task held on two old bindings is two originals with one set of demos. The first
+    is rebound (2); its reader joins the live ones at once, so the second is covered by it, not
+    rebound a second time."""
+    pool_a, pool_b = pools
+    held = _held_on_old(pool_a)
+    demos, t, _ = _task(_recolour, 0)
+    assert _run(pool_a, demos, t, held, dict(OLD, pool=9))["kept"] == 1  # the same task, again
+    report, _ = _rebind(held, pool_b, NEW)
+    assert report["rebound"] == [[0, 2]] and report["covered"] == [[1, 2]]
+    assert len(held.readers) == 3
+    assert held.rebind_covered == [{"reader": 1, "binding": _f(NEW), "by": 2}]
+
+
 CHILD_FLUSH = r"""
 import json, sys
 from snn_data_lake.engine.brain import make_brain, make_reservoir, GRID_READERS_STATE

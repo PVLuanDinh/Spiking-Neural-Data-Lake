@@ -252,6 +252,9 @@ script in the commit after it). The folds that belong to this design:
 
   The reservoir, phi and percept rows equal section 7's: the conflict stop and size rule v3 change nothing on these
   tasks. The frame arm stops 2 recolour and 2 left-neighbour tasks on the plateau (section 3's cost; not acted on).
+  (Disclosed by lens folds 2, Dec 21: random toy grids never refute. Each toy rule reads only the cell and its left
+  neighbour, both in the frame, so no two demo cells that read one frame are taught two colours: 0 of the 30 tasks
+  refute their size rule's map, and this toy cannot show the conflict stop, or what lens folds 2 M1 changed in it.)
 - D6's frame case: on D6's task 0 the frame arm stops on the plateau at pass 6, one cell short (counts 29, 33, 34,
   35, 35, 35 of 36; taught on, it solves at pass 8: section 3's disclosed cost), so the frame arm's solved case reads
   task 2. PATIENCE is unchanged.
@@ -264,7 +267,9 @@ script in the commit after it). The folds that belong to this design:
 - Ruling 2, the stops (A). PATIENCE = 2 stays for waking answers. New stop "conflict", at 0 passes: when the demos
   refute the size rule's map (`_refuted`: two demo cells read one frame and are taught two colours) no reader can
   reproduce them, its features being a function of the frame alone (grid-io R3, R11). That is a proof, so no pass
-  runs and the reader stays untaught. Every answered result reports `"short"`: the demo cells not reproduced at the
+  runs and the reader stays untaught. (Changed by lens folds 2, M1, Dec 21: the stop stays "conflict", unsolved and
+  never kept, but the reader is taught to the plateau for the answer; R3 and D9 moved with it. Section "Lens folds
+  2".) Every answered result reports `"short"`: the demo cells not reproduced at the
   stop (0 on a select hit). The stops are solved, plateau, cap and conflict. Fixtures moved with it: R3 and
   grid-engine-route E3's bottleneck now stop on the conflict (D9 on the percept, reservoir and frame arms; R3 in
   `test_grid_answer.py`: passes 0). So D5 reads the plateau on demos no map refutes: a one-row XOR of a cell and its
@@ -293,3 +298,56 @@ Plants (each applied alone to the folded code, its reds run, the file restored; 
 
 Named limits: the toy row is one pool seed and toy tasks; it reverses the engine claim on this toy and decides
 nothing (N-2). Credit by "passes" is read per exact test grid here; on ARC the same rule applies per task.
+
+## Lens folds 2 (Dec 21)
+
+A reviewer lens read the merged views build with the Dec 21 lens folds and confirmed them with changes; all are folded
+on branch grid-e-fold2-1221 (from 21d8ed41). The ones that belong to this design (ruling 2's bullet and the toy row
+above corrected in place, marked):
+
+- M1, the conflict stop teaches for the answer. As folded (ruling 2), a task whose demos refute the map was left
+  untaught: it answered colour 0 everywhere, and with a held set another task's held reader answered as it was,
+  labelled "refined from i" at 0 passes. The proof says only that the demos cannot all be reproduced; the reader
+  still answers the tests, and most of a refuted task's cells can be reproduced (the bottleneck: all but one of its
+  12; taught to the plateau the readers reproduce 9 or 10). Now
+  the stop stays "conflict", `demo_solved` False, and the task is never kept (keep reads "solved"), but the reader is
+  taught as any unsolved task is: to the plateau by the existing PATIENCE rule, or to the cap (`_teach_task`: the
+  teach runs, and the stop is "conflict" whenever `_refuted` says so). `passes` counts the passes run, `short` the demo
+  cells not reproduced there (more than 0, by the proof). The start label now says what ran: "zero" is a reader taught
+  from zero, "refined from i" a copy of held reader i taught to the plateau; the held record never moves. A rebind's
+  conflict keeps its 0 passes and no frame read (grid-held-rebind lens folds 2: it answers nothing). Changed on
+  purpose, said so: D9 pinned the untaught reader (colour 0 everywhere, 0 passes, no learn call) and now pins the
+  taught one (stop "conflict", passes the replayed first flat run and under MAX_PASSES, `short` the replayed shortfall,
+  `teach` returning (passes, "conflict") with the answer of a reader it taught, not the colour-0 grid); R3 (passes 0
+  -> 0 < passes < MAX_PASSES), the module self-check's verdict (now "stopped on the conflict, taught to the plateau at
+  pass 3, 3 short"), grid-engine-route E3 and the views' M2 moved with it. Cost: a refuted task's passes, up to its
+  plateau (3 on the bottleneck on the percept, reservoir and frame arms; 3 to 6 on the views' Toy B crop).
+- The toy row's disclosure (in place above): random toy grids never refute (0 of the 30 tasks), so this toy cannot
+  show the conflict stop or M1. The views' Toy B crop does refute: its original reader, untaught on the merged code
+  (0.000 of test cells), reads 0.113 / 0.120 again (grid-augment lens folds 2).
+- M2, plants PA and PC: reds that passed with the feature broken. PA (the held path taught refuted demos with no
+  conflict stop) was green on every red: no red read the conflict on the held path. New red, D9's held case: a
+  planted held reader whose bias line says colour 1 (10 of the bottleneck's 12 cells) is the warm start; the answer
+  stops "conflict", not solved, nothing kept, start "refined from 0", passes = a by-hand `_teach_rows` from that start
+  to its plateau (3), `short` = 12 minus what that reader then reproduces (2), and the held record does not move.
+  PC (the held path reported `short` 0) was green likewise: E3 now asserts `short` on the held path (0 on the solved
+  task; on the bottleneck the stop "conflict" and 0 < short < 12), E4 that both its solved answers are 0 short, and
+  D9's held case pins the count.
+
+Reds: `tests/test_grid_reading.py` 22 (21 before: D9's held case added, D9's three arm cases rewritten); updated on
+purpose: R3 (`test_grid_answer.py`), E3 and E4 (`test_grid_engine_route.py`). On the merged code's module, D9's four
+cases, R3 and E3 fail; E4's new line passes there (a guard: the merged held path counted `short`).
+
+Plants (each applied alone, in memory, to the folded module; the five grid test files run without the slow lake reds;
+the module self-check run):
+
+| plant | red(s) |
+|---|---|
+| M1a the conflict stop leaves the reader untaught (the merged behaviour) | D9 x4, R3, E3, the views' M2 x3, self-check |
+| M1b the conflict reports the teach's own stop ("plateau") | D9 x4, D7, R3, E3, the views' M2 x3, self-check |
+| M1c a refuted task taught to the cap (no plateau stop) | D9 x4, R3, self-check |
+| PA (the lens's) the held path teaches refuted demos with no conflict stop | D9 held case, E3 |
+| PC (the lens's) the held path reports `short` 0 | D9 held case, E3 |
+
+Run on the folded branch: the seven `tests/test_grid_*.py` files 162 passed (the slow lake reds included); every
+gate of the brief green. Not folded: nothing.

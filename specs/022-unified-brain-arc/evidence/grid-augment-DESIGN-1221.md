@@ -33,9 +33,15 @@ unchanged, bit for bit. Not touched: `_features`, `teach` / `_teach_rows`, `answ
 5. If no view is admitted, the original's unsolved answer stands: `"chosen": "original"`, `"views": []`, all 8 views
    excluded (identity first), the rest of the result as without the keyword.
 
+(Lens folds 2, H1, Dec 21: steps 4 and 5 are read per test. A test is answered by the product of the admitted views
+whose own size rule gives their view of it a shape that maps back to the original's answer shape; with none, the
+original's answer stands for that test. The block also lists `"off_shape"`, the admitted views a test's shape left out,
+and `"rules"`, each view's size rule; section 3.4 and "Lens folds 2".)
+
 `demo_solved` is True when the views answer (their product reproduces every demo: section 4a). `passes`, `stop`,
-`start`, `kept` stay the original reader's: they describe the held-set loop's reader, which is what GD reads. The frame
-count adds the views' distinct frames: every percept the views read on the pool copy.
+`start`, `kept` stay the original reader's: they describe the held-set loop's reader, which is what GD reads. `short`
+is the answer's: 0 when the views answer (lens folds 2, L1). The frame count adds the views' distinct frames: every
+percept the views read on the pool copy.
 
 ## 2. Why (research)
 
@@ -113,6 +119,19 @@ read. A view whose relabelled rule the map does not read (a transpose task in th
 which no size rule reads; a corner crop under `constant`'s identity map moves to another corner; scale_down's top-left
 cell becomes another corner of the block) gets a reader that fails its demos and is excluded by the check. The size
 rules are not extended.
+
+(Corrected by lens folds 2, H1, Dec 21: the claim above is size rule v2's, which read the contents only between
+scale_up and tile. Under v3 (grid-size lens fold ruling 1: the first fitting rule whose map the demos do not refute)
+every view still has the original's fitting rules, in the original's order, integers exchanged on the row-column views,
+but the constant, transpose and scale_down maps are not carried onto themselves by every view (the corner examples
+just given), so the demos can refute a map in one view and not in another, and a view can choose another rule of the
+list. On the lens's fixture (9 demos, 4 x 4 -> 2 x 2, out[r][c] = in[2r + 1][2c + 1]) the task as given refutes both
+constant 2x2 and scale_down 2x2 and reads the first, while the six views that carry the odd-odd cells onto even-even
+ones choose scale_down 2x2. On a test of a demo input's shape every fitting rule gives that demo output's shape, so
+the views agree with the original there; on another shape they can differ (6 x 6: 2 x 2 against 3 x 3) or refuse
+(5 x 5). So the views' answer shape is not the original's in general: per test, only the admitted views whose shape,
+mapped back, is the original's answer it, and the result keeps the original's `shape` and `size_rule`. V2 still holds
+on its six fixtures; V8, V9 and V10 read the rest.)
 
 ## 4. The product of experts: two properties
 
@@ -200,7 +219,8 @@ No value was chosen on ARC or ladder tasks; the toy fixtures in the reds only te
   clockwise; the four row-column views swap the shape.
 - V2 the size rule per view (3.4): on a fixture for each of same, constant, transpose, scale_up, tile, scale_down, every
   view's rule has the original's map, integers exchanged on the row-column views, and its answer shape maps back to the
-  original's; the readers the views are taught through carry those rules.
+  original's; the readers the views are taught through carry those rules. (Lens folds 2, H1: so on these fixtures,
+  not in general under size rule v3; V8-V10.)
 - V3 exact map back: a planted copy reader (no learning) answers each view of a test input; mapped back, every view, and
   the product of all eight, gives the test input itself.
 - V4 the product's rules (synthetic log-probabilities): a product, not a mixture (a confident lone expert loses to two
@@ -208,7 +228,8 @@ No value was chosen on ARC or ladder tasks; the toy fixtures in the reds only te
   `answer` ranks the same reader.
 - V5 admission: on a bottom-right crop (the identity map reads the top-left: every original frame is background, the
   targets differ, so no reader fits), exactly rot180 and anti_transpose are admitted (they carry the block to the
-  top-left, where the reader copies the cell) on both arms; the other six are excluded, identity first.
+  top-left, where the reader copies the cell) on both arms; the other six are excluded, identity first. (Lens folds 2,
+  L2: and on the frame arm.)
 - V6 views invent nothing the frame lacks: grid-io R3's bottleneck (one frame, two colours) is a contradiction in every
   view (frames map one to one), so every view is excluded and the answer is the one without the keyword.
 - V7 equivariance (4b): the product over the 8 views, on a task and its rot90 / flip_lr copies, gives the copied
@@ -216,8 +237,11 @@ No value was chosen on ARC or ladder tasks; the toy fixtures in the reds only te
 - M1 smallest first: a task the original fits gives the result without the keyword, key for key, plus the "original"
   block, and reads no extra frame (no view taught).
 - M2 the views answer when the original fails: the crop is answered by the views (`chosen` "views", `demo_solved` True,
-  `stop` the original's "plateau", attempt 1 the truth); without the keyword the answer is wrong and unsolved; the
-  product reproduces every demo (4a).
+  `short` 0, `stop` the original's "conflict", attempt 1 the truth); without the keyword the answer is wrong and
+  unsolved; the product reproduces every demo (4a). (Lens folds 2, L1: r0 said `stop` "plateau", the stop before the
+  conflict fold; the crop's demos refute constant's map, so the original's stop is "conflict", its reader taught to the
+  plateau since lens folds 2 M1. `short` added. The frame arm added, L2.)
+- V8-V10 (lens folds 2, H1) a view's own size rule per test: section "Lens folds 2".
 - M3 the held set: a carried sequence (solved tasks, the crop, the bottleneck) leaves the held record byte-identical with
   and without `augment`; the crop keeps nothing.
 - M4 determinism: the same task twice, bit for bit.
@@ -237,6 +261,8 @@ No value was chosen on ARC or ladder tasks; the toy fixtures in the reds only te
   uniform 1-9 from `random.Random(t)`; 10 tasks, 4 demos and 10 test grids each; same arms and rows.
 - Toy C, the shuffle control (T4(a)): Toy A's task t with rule X's demos and rule Y's test grids (X != Y), reservoir arm,
   augment on, scored against Y's truths, beside the matched rows.
+- (Lens folds 2, L2, Dec 21: Toys A and B also read the frame arm, the reservoir arm's matched control, and print
+  reservoir minus frame per row; with views, the reservoir's own share.)
 
 ## 11. What it does not do (owed)
 
@@ -314,6 +340,11 @@ Test cells, exact grids of 200 (Toy B: of 100), demos solved of 10:
 | B crop, reservoir | 0.113, 0, 0 | 0.343, 2, 10 (views 10) | the same as on |
 | B crop, percept | 0.120, 0, 0 | 0.388, 2, 10 (views 10) | the same as on |
 
+(Lens folds 2, Dec 21: the Toy B "off" rows were read before the conflict stop existed, with the crop's original reader
+taught to the plateau; on the merged code (21d8ed41) that reader stopped on the conflict untaught and they read 0.000;
+since lens folds 2 M1 it is taught again, and the re-read gives every row of this table back: `RESULTS.md`, "Lens
+folds 2 re-read".)
+
 Off reproduces grid-reading-1221's after rows exactly. The views fix the crop's demo fit on both arms but its test
 grids only twice in 100 (4 demos: deviation 1's position lines); where the original fits the build changes nothing,
 and the always-product moves cells by +0.000 to +0.013 with no exact grid gained. Toy C (shuffle): cells 0.036 to
@@ -330,3 +361,96 @@ Open (for the owner or the next design; not built):
    set, views on select, example-order views, the outer loop.
 5. `tools/arc_score.py` and every existing caller keep the default (off); a scored run with `augment=True` must say
    so, and whether a CLEAN score should ever use it is the owner's call.
+
+## Lens folds 2 (Dec 21)
+
+A reviewer lens read the merged views build (`VIEWS`, `_view_readers`, `_answer_with_views`, `_poe`, `_out_shape`) with
+the Dec 21 lens folds (conflict stop, size rule v3, rebind select-first) and confirmed it with changes; all are folded
+on branch grid-e-fold2-1221 (from 21d8ed41). The ones that belong to this design (sections 1, 3.4, 9, 10 and 12
+corrected in place, marked):
+
+- H1, a view's own size rule. Under size rule v3 a view can choose another rule than the task as given (3.4, as
+  corrected), and the merged build crashed or answered the wrong shape. On the lens's fixture (9 Latin-square demos,
+  4 x 4 -> 2 x 2, out[r][c] = in[2r + 1][2c + 1]; the task reads constant 2x2, six views scale_down 2x2) a 5 x 5 test
+  raised a TypeError (scale_down gives it no shape: `_out_shape` None inside `_poe`) and a 6 x 6 one was answered
+  3 x 3 under `shape` (2, 2); where the admitted views mixed constant and scale_down (the lens's probe2 fixture) a
+  6 x 6 test raised a ValueError in the sum. Fold, per test (`_same_shape`): each admitted view's shape is `answer_shape`
+  of its view of the test under its own rule, inside the refusal guard; only views whose shape, mapped back by v^-1,
+  equals the result's shape (the original's) answer the test; with none, the original's answer stands for it
+  (`chosen` "original", the result byte for byte the one without views but its block). The result keeps the
+  original's `shape` and `size_rule`; the block lists each view's rule (`"rules"`, the identity's first: the
+  original's) and the admitted views the test's shape left out (`"off_shape"`), so where views were taught the names
+  in views, excluded and off_shape are the 8 views, each once. Not taken: a view's shape for the result, or a vote
+  among the views' shapes; the task's own rule is the smallest description (section 5), and a vote is a weight on the
+  views no engine property fixes.
+- L1, which `short` a views answer reports: the product's own, 0 (the admitted views reproduce their demos, 4a). In
+  one line: `short` and `demo_solved` both describe the answer, so `short` is 0 exactly when the answer reproduces
+  every demo, on every path, while `stop` and `passes` already say how the original reader's teach ended (a second
+  name for its count would add a key that says less than they do). Section 9's M2 text is corrected (it said `stop`
+  "plateau", the stop before the conflict fold).
+- L2, the frame arm. The reds' arms are percept, reservoir and frame (V5, V6, V8-V10, M1, M2). On the crop the frame
+  arm admits rot180 and anti_transpose as the other two arms do, and misses the unseen test block as the reservoir arm
+  does (M2 asserts the exact answer on the percept arm only, as before). The toy read gains the frame rows and prints
+  reservoir minus frame (section 10).
+- M1 here (the fold is grid-reading's lens folds 2): a refuted task's reader is taught to the plateau again, its stop
+  still "conflict". The crop's original reader, untaught on the merged code, is taught again, so the Toy B "off" rows
+  read again as first read (table in section 12; re-read below). A view refuted in its own frame is taught to the
+  plateau too and stays excluded (admission reads "solved").
+
+Reds (`tests/test_grid_augment.py`, 41: 28 before; V5, V6, M1 and M2 gain the frame arm, V8-V10 are new, 3 arms each):
+
+- V8 the lens's fixture: the task's rule constant 2x2, both fitting maps refuted; "rules" names scale_down 2x2 for
+  rot90, rot180, rot270, flip_lr, flip_ud and anti_transpose, constant 2x2 for identity and transpose; the 4 x 4 test
+  is answered by the six (2 x 2, demos reproduced, `short` 0; the truth on the percept arm); the 5 x 5 and 6 x 6
+  tests by the original, byte for byte the answer without views, the six in "off_shape".
+- V9 the probe2 fixture (the Latin square's colours at (2, 0), (1, 2), (3, 0), (2, 3), answered 2 x 2): rot90 and
+  flip_ud read constant 2x2, rot180 and anti_transpose scale_down 2x2; all four answer a 4 x 4 test; on a 6 x 6 one
+  the two constant views alone answer, the answer `_poe` over them at 2 x 2, the other two in "off_shape".
+- V10 the map back (added for plant H1c, which no other red saw): a 4 x 5 grid's bottom-right 2 x 3 crop; the
+  anti_transpose view reads constant 3x2 and answers its view 3 x 2, which maps back to the original's 2 x 3, so it
+  answers beside rot180.
+- V5, V6, M1 assert the block's new keys; M2 asserts `short` (0 with views, > 0 without) and the original's
+  "conflict" stop with passes > 0.
+- On the merged code's `grid_answer.py` (these tests, 21d8ed41's module) V5, V6, V8, V9, V10, M1 and M2 fail on every
+  arm (TypeError and ValueError on V8 and V9 as the lens found; missing keys and `short` elsewhere).
+
+Plants (each applied alone, in memory, to the folded module; the five grid test files run without the slow lake
+reds; the module self-check run; every plant turned at least one red red):
+
+| plant | red(s) |
+|---|---|
+| H1a no shape filter: every admitted view answers every test | V8 x3, V9 x3 |
+| H1b no refusal guard around a view's shape | V8 x3 |
+| H1c a view's shape compared unmapped (no v^-1) | V10 x3 (green on every red before V10) |
+| H1d each view's rule not listed | V5 x3, V6 x3, V8 x3, V9 x3, V10 x3 |
+| L1 a views answer keeps the original's `short` | M2 x3, V8 x3, V9 x3 |
+| L2 the views read the percept arm when asked for the frame arm | V9 frame, M2 frame |
+| M1 the conflict stop leaves the reader untaught (the merged behaviour) | M2 x3, and grid-reading's reds |
+
+The module self-check (the crop answered by the views) stayed green under every H1 and L plant: its tests share the
+demos' shape and it reads no `short` or block keys; the reds above carry those.
+
+Toy re-read (`grid-augment-1221/RESULTS.md`, "Lens folds 2 re-read"; labelled toy, one pool seed, read once after the
+build; it chose nothing). Every reservoir, percept and Toy C row equals the first read; the frame rows are new. Test
+cells, exact grids of 200 (Toy B: of 100), demos solved of 10:
+
+| toy, arm | off | on | product, always (attribution) |
+|---|---|---|---|
+| A recolour (= identity), frame | 0.676, 7, 8 | the same (no view admitted) | 0.678, 7, 8 |
+| A left neighbour, frame | 0.434, 0, 8 | 0.437, 0, 10 (views 2) | 0.447, 0, 10 |
+| B crop, frame | 0.122, 0, 0 | 0.305, 2, 7 (views 7) | the same as on |
+| reservoir minus frame, A recolour | -0.071, -1 | -0.077, -2 | -0.060, -2 |
+| reservoir minus frame, A left neighbour | -0.040, +1 | -0.043, +1 | -0.046, 0 |
+| reservoir minus frame, B crop | -0.010, 0 | +0.038, 0 | +0.038, 0 |
+
+Read plainly: with views, the reservoir's own share is still negative on Toy A and +0.038 of test cells with no exact
+grid on the crop; one pool seed, toy tasks.
+
+Run on the folded branch: the seven `tests/test_grid_*.py` files 162 passed (the slow lake reds included), with
+`test_sleep_fault_report`, `test_ci1_store_audit` and `test_instrument_guard` 216; every gate of the brief green
+(the shape filter is named `_same_shape`: gradient_claim_gate reads a function whose name holds a learn verb, as
+`_fitting` did, as a learning rule).
+
+Not folded: nothing. Named limit: V8-V10 read square and non-square crops whose tests the views answer through
+constant and scale_down; a view whose rule is tile or scale_up beside the original's other rule is covered by the same
+code path, not by its own fixture.
