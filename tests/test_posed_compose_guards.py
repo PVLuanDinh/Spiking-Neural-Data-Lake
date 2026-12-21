@@ -19,8 +19,16 @@ def _plant(monkeypatch, pid, parts):
 
 
 def test_is_compose_reads_the_registered_kind(monkeypatch):
-    # moved at G2's registration (COMPOSE-GUARDS-1215.md): exactly the two registered compose ids
-    assert {p for p in tp.PROBLEMS if posed_problem.is_compose(p)} == {"cq.and", "cq.null"}
+    # moved at G2's registration (COMPOSE-GUARDS-1215.md): exactly the registered compose ids
+    # (2026-12-21: + G2 2.20's cq.projx/projt/nand and G10 X1's hx.draw, all kind "compose")
+    assert {p for p in tp.PROBLEMS if posed_problem.is_compose(p)} == {
+        "cq.and",
+        "cq.null",
+        "cq.projx",
+        "cq.projt",
+        "cq.nand",
+        "hx.draw",
+    }
     assert not posed_problem.is_compose("no.such.id")
     _plant(monkeypatch, Q, PARTS)
     assert posed_problem.is_compose(Q)
