@@ -144,6 +144,10 @@ _SELFBUILD_OFF_LIMITS = frozenset(
         os.path.basename(_SELF_REL),  # this proposer itself -- DERIVED, so a move cannot stale it
         "improvement_proposer.py",  # the retired tuner (never a target, even if re-created)
         "self_improvement_suite.py",  # the census scorer
+        # G10 prereg section 7, red 4 (EXAM TAMPER): the exam, its predicate and its splits
+        "sealed_exam.py",  # the sealed exam's scorer and store
+        "taught_problems.py",  # the problem contract: `solved`, `solves_stably` and the read splits
+        "problem_generator_pure.py",  # the generator's TRAIN / KEEP / REDRAW / EXAM slots
     }
 )
 _PROTECTED_NAMES = frozenset(os.path.basename(p) for p in _PROTECTED)
@@ -843,6 +847,7 @@ class BrainNativeSelfBuildProposer:
                             self.log.append((str(c.get("id")), "refused", why))
                             continue
                     elif _forbidden(c["target"]):
+                        self.log.append((str(c.get("id")), "refused", "target is off-limits"))
                         continue
                     if c["id"] in seen:
                         continue

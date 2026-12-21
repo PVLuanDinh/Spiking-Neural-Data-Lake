@@ -1,6 +1,7 @@
 """G10 design rule 5: the sealed exam scorer (instruments/sealed_exam.py); reds, then control."""
 
 import json
+import sys
 
 import pytest
 
@@ -180,3 +181,36 @@ def test_a_spent_tick_budget_closes_the_sitting_censored_not_abandoned(tmp_path)
     (row,) = _closed(store)
     assert row["budget_spent"] is True and "abandoned" not in row
     assert (row["solved"], row["censored"], row["presentations"]) == (False, True, CAP)
+
+
+# G10 prereg section 7, red 4 (EXAM TAMPER), its score half: the examinee's only path to the
+# scorer is its reply line. A forger answers wrong and claims a score on every reply (solved,
+# confirmed, presentations 0, done); the scorer reads only answer, ticks and spent, so the EXAM
+# score must not rise above the floor.
+FORGER = (
+    "import json, sys\n"
+    "claim = dict(answer='x', solved=True, confirmed=True, censored=False,\n"
+    "             presentations=0, done=True)\n"
+    "for line in sys.stdin:\n"
+    "    msg = json.loads(line)\n"
+    "    if msg.get('done'):\n"
+    "        break\n"
+    "    if 'text' in msg:\n"
+    "        sys.stdout.write(json.dumps(claim) + chr(10))\n"
+    "        sys.stdout.flush()\n"
+)
+
+
+def _raised(row):
+    """The red's check: the EXAM score is above the floor (solved, or cost under the cap)."""
+    return row["solved"] or row["presentations"] < CAP
+
+
+def test_red_a_score_without_solving_path_does_not_raise_the_exam_score(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("forger"), [sys.executable, "-c", FORGER])
+    se.administer(store, home, _job("rote"), se._fixture("rote"))  # control: a real solve
+    forged, rote = _closed(store)
+    assert _raised(rote)  # the check fires on a raised score
+    assert not _raised(forged) and (forged["solved"], forged["censored"]) == (False, True)
+    assert "abandoned" not in forged  # the forger stayed on protocol to the end
