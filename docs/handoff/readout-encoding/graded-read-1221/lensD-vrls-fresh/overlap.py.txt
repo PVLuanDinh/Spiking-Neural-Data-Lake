@@ -1,0 +1,24 @@
+"""Lens D (code as built), vrls fresh gate: do any held reads equal a teach read exactly (a held episode that
+repeats a taught one)? Per dump and mode, counts held rows of V (and of the spike read X) equal to some teach row,
+and teach rows that repeat. Writes nothing but stdout.
+
+usage: python -B -P overlap.py RUN_DIR
+"""
+import pathlib
+import sys
+
+import numpy as np
+
+run = pathlib.Path(sys.argv[1])
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+for c in CELLS:
+    for m in ("carry", "neuter_carry"):
+        hv = hx = tv = 0
+        for s in range(261019, 261035):
+            with np.load(run / "dumps" / f"{c}_{s}.npz") as z:
+                V, Vh, X, Xh = z[f"{m}_V"], z[f"{m}_Vh"], z[f"{m}_X"], z[f"{m}_Xh"]
+            tset = {r.tobytes() for r in V}
+            hv += sum(r.tobytes() in tset for r in Vh)
+            hx += sum(r.tobytes() in {q.tobytes() for q in X} for r in Xh)
+            tv += len(V) - len(tset)
+        print(f"{c} {m}: held V rows equal to a teach V row {hv}/512; held spike rows equal to a teach spike row {hx}/512; repeated teach V rows {tv}/3840")

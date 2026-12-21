@@ -1,0 +1,26 @@
+"""Lens C (result read): compare the gate's committed rows.jsonl with recompute.py's rows, key by key, and check
+the canary and the npz sha256 each row carries. usage: python -P compare_rows.py GATE_ROWS MY_ROWS RUN_DIR"""
+import hashlib, json, pathlib, sys
+gate = [json.loads(l) for l in open(sys.argv[1])]
+mine = {(r["cell"], r["seed"]): r for r in map(json.loads, open(sys.argv[2]))}
+run = pathlib.Path(sys.argv[3])
+keymap = {"ridge_v": "ridge_json", "rls_v": "rls", "rls_spk": "rls_spk", "rls_v_permuted": "rls_perm",
+          "rls_v_orders": "orders"}
+for h in (0, 1):
+    for t in ("paired", "unpaired"):
+        keymap[f"rls_v_{t}{h}"] = f"rls_{t}{h}"
+        keymap[f"ridge_v_{t}{h}"] = f"ridge_{t}{h}"
+bad, n = [], 0
+for g in gate:
+    m = mine[g["cell"], g["seed"]]
+    if g["npz_sha256"] != m["npz_sha256"]:
+        bad.append((g["cell"], g["seed"], "sha"))
+    for mode in ("carry", "neuter_carry"):
+        for k, v in g[mode].items():
+            n += 1
+            if m[mode][keymap[k]] != v:
+                bad.append((g["cell"], g["seed"], mode, k, v, m[mode][keymap[k]]))
+print(f"rows {len(gate)}; values compared {n}; mismatches {len(bad)}", bad[:10])
+can = run / "canary" / "i.S1C0.f16_261003.npz"
+print("canary sha256", hashlib.sha256(can.read_bytes()).hexdigest())
+print("canary json", (run / "canary" / "i.S1C0.f16_261003.json").read_text().strip())

@@ -1,0 +1,2 @@
+carry: half-stream subsets, RLS on batch statistics vs G5's ridge: same answer on 2048 of 2048 held probes
+neuter_carry: half-stream subsets, RLS on batch statistics vs G5's ridge: same answer on 2048 of 2048 held probes

@@ -6,8 +6,8 @@ live default changes, and no G5 arm changes. Successor to `event.v3/vgraded`, wh
 (`graded-read-1221/RESULT-DEV-GATE-1221.md`).
 
 **Result, dated 2026-12-21: gate MET on the fresh fixtures 261019-261034 (RLS 0.998 carry, 1.000 neuter_carry; G5's
-ridge 0.998 and 1.000; worst fixture +0.000). Apart from this line, the text is as frozen at 503bac424. r1 is
-owed.** See `graded-read-1221/RESULT-VRLS-GATE-1221.md`.
+ridge 0.998 and 1.000; worst fixture, RLS minus ridge, +0.000). Apart from this line, the text is as frozen at
+503bac424. r1 is owed.** See `graded-read-1221/RESULT-VRLS-GATE-1221.md` (lenses C and D: CONFIRM WITH CHANGES).
 
 ## Why
 - The deposit rule on standardized `v` missed its gate in carry mode: 0.885 against a bar of 0.95.

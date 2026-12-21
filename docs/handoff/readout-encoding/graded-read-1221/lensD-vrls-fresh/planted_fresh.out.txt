@@ -1,0 +1,18 @@
+redump_one_ulp: exit 2, VOID, rows file absent
+    redump/i.S1C0.f16_261032: not byte-identical to dumps/
+canary_uncompressed_same_arrays: exit 2, VOID, rows file absent
+    canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+judged_npz_swapped_19_20: exit 2, VOID, rows file absent
+    dumps/i.S1C0.f16_261019: G5's ridge recomputed from the npz differs from its json
+    dumps/i.S1C0.f16_261020: G5's ridge recomputed from the npz differs from its json
+    redump/i.S1C0.f16_261019: not byte-identical to dumps/
+    redump/i.S1C0.f16_261020: not byte-identical to dumps/
+judged_pair_swapped_19_20_both_dirs: exit 2, VOID, rows file absent
+    dumps/i.S1C0.f16_261019: its json names i.S1C0.f16 261020 beta 0.0
+    dumps/i.S1C0.f16_261020: its json names i.S1C0.f16 261019 beta 0.0
+    redump/i.S1C0.f16_261019: its json names i.S1C0.f16 261020 beta 0.0
+    redump/i.S1C0.f16_261020: its json names i.S1C0.f16 261019 beta 0.0
+judged_json_seed_edited: exit 2, VOID, rows file absent
+    dumps/i.S1C0.f16_261021: its json names i.S1C0.f16 261022 beta 0.0
+    redump/i.S1C0.f16_261021: not byte-identical to dumps/
+held-independence of rls() predictions (4 dumps; first 16 held alone, held reversed with flipped labels): 0 failures

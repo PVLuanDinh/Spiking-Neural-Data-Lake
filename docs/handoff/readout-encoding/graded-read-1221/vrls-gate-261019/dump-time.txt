@@ -1,0 +1,9 @@
+10:56:40
+exit 0
+11:01:26
+
+real	4m45.699s
+user	16m3.543s
+sys	0m37.644s
+
+[exited with code 0]

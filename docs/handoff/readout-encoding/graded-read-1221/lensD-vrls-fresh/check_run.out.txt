@@ -1,0 +1,29 @@
+ok   job list has 81 jobs (64 dumps, 16 redumps, 1 canary)
+ok   the frozen run script's own job-list block, evaluated with S=261019, gives this job list (81 lines, same order)
+ok   run dir holds exactly the 245 expected files (extra [], missing [])
+ok   run dir subdirectories ['canary', 'dumps', 'redump']
+ok   no symlinks among the files
+ok   HEAD.txt is the pin + newline
+ok   STATUS.txt is empty (0 bytes)
+ok   81 .err files, all 0 bytes
+     mtime window 10:56:40.671 .. 11:01:25.823 UTC (285.2 s); HEAD.txt 10:56:40.671
+ok   HEAD.txt is the earliest file
+     first job started 10:56:40.743, last job started 11:01:20.755; last npz 11:01:25.823
+ok   at most 3 dumps ran at once (script: xargs -P 3)
+ok   every job's npz is written after its .err was opened
+     npz bytes: all 81 39855694 (39.9 MB, 38.0 MiB); the 64 in dumps/ 31319028 (31.3 MB, 29.9 MiB); whole run dir 39871379 (39.9 MB)
+ok   all 81 json name their own cell and seed with beta 0.0; all 81 npz hold the 13 arrays, binary spikes, finite reads, labels {0,1} 120/120 teach and 16/16 held, 4+4 per teach epoch
+     labels arrays seen: [('GOAL', 'GREET')]; dtypes of one npz: carry_V <f8, carry_Vh <f8, carry_X <f8, carry_Xh <f8, carry_y <i8, carry_yh <i8, labels <U5, neuter_carry_V <f8, neuter_carry_Vh <f8, neuter_carry_X <f8, neuter_carry_Xh <f8, neuter_carry_y <i8, neuter_carry_yh <i8
+ok   16 redumps: npz and json byte-identical to dumps/
+ok   canary json equals PR 25's committed G5 row: {'cell': 'i.S1C0.f16', 'seed': 261003, 'beta': 0.0, 'carry': {'spk': 0.65625, 'v': 1.0, 'spk+v': 1.0, 'n_held': 32}, 'neuter_carry': {'spk': 0.5625, 'v': 1.0, 'spk+v': 1.0, 'n_held': 32}}
+ok   canary npz sha256 is 1c926ca0...
+ok   canary npz byte-identical to the dev run's dumps/i.S1C0.f16_261003.npz
+ok   rows.jsonl: 64 rows in cell x seed order
+ok   every row's npz_sha256 equals its dumps/ file
+ok   the 64 fresh npz are pairwise distinct
+ok   no fresh npz equals any of the 64 dev npz
+ok   fresh V's are distinct per seed and from every dev V (row-sum signature)
+ok   record HEAD.txt byte-identical to RUN_DIR/HEAD.txt
+ok   record STATUS.txt byte-identical to RUN_DIR/STATUS.txt
+
+0 failure(s)

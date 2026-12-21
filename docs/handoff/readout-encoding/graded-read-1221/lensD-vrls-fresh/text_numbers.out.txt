@@ -1,0 +1,17 @@
+permuted-label null (rls_v_permuted):
+  i.S1C0.f16 carry: mean 0.5117, per fixture 0.3125..0.6562, fixtures at exactly 0.5: 3/16
+  i.S1C0.f16 neuter_carry: mean 0.5098, per fixture 0.4062..0.6875, fixtures at exactly 0.5: 5/16
+  i.S1C0.f64 carry: mean 0.5078, per fixture 0.3438..0.5938, fixtures at exactly 0.5: 3/16
+  i.S1C0.f64 neuter_carry: mean 0.5176, per fixture 0.4688..0.5625, fixtures at exactly 0.5: 6/16
+  i.S1C1.f16 carry: mean 0.5059, per fixture 0.4062..0.6250, fixtures at exactly 0.5: 3/16
+  i.S1C1.f16 neuter_carry: mean 0.5098, per fixture 0.4062..0.6250, fixtures at exactly 0.5: 2/16
+  i.S1C1.f64 carry: mean 0.4707, per fixture 0.4062..0.5625, fixtures at exactly 0.5: 3/16
+  i.S1C1.f64 neuter_carry: mean 0.5039, per fixture 0.4375..0.5625, fixtures at exactly 0.5: 3/16
+  all 128 fixture-modes: 0.3125..0.6875; exactly 0.5 on 28
+mean rls_v - mean ridge_v on the report-only cells (exact):
+  i.S1C0.f64 carry: +0.025391 (13/512)
+  i.S1C0.f64 neuter_carry: -0.019531 (-5/256)
+  i.S1C1.f16 carry: +0.015625 (1/64)
+  i.S1C1.f16 neuter_carry: -0.021484 (-11/512)
+  i.S1C1.f64 carry: -0.001953 (-1/512)
+  i.S1C1.f64 neuter_carry: +0.001953 (1/512)
