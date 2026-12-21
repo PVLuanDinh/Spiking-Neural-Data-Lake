@@ -1912,11 +1912,16 @@ def _pose_batch(ledger, problem_id, named):
     from snn_data_lake.growth.grower import POSE_KIND
     from snn_data_lake.readout.posed_problem import _need
 
-    batches = {
-        r["batch"]
+    rows = [
+        r
         for r in ledger.events()
         if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id
-    }
+    ]
+    _need(
+        all("batch" in r for r in rows),
+        f"FEED_LAW_BATCH_ROWS: a pose row of {problem_id} names no batch (reviewer D r3)",
+    )
+    batches = {r["batch"] for r in rows}
     _need(
         len(batches) <= 1,
         f"FEED_LAW_BATCH_ROWS: {problem_id}'s pose rows disagree on the batch {sorted(batches)}",
