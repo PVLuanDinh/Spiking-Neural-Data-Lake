@@ -1252,7 +1252,13 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
     assert not any("pathway_width" in kk for kk in keys(rec))
     assert rec["usable_by_t2"] is False and rec["why"]
     assert rec["um_per_step"] is None and rec["um_per_step_source"].startswith("OPEN")
-    assert rec["density_per_mm2"] is None
+    # small box, no full-depth strip: the density refuses inside the record; the kernel stands
+    assert rec["density"]["pooled_per_mm2"] is None and rec["density"]["refused"].startswith(
+        "REFUSED"
+    )
+    dh = rec["delay_histogram"]
+    assert set(dh) == {"300_floor", "600_floor", "900_floor", "600_ceil"}
+    assert dh["600_ceil"]["delay0_share"] == 0.0 and dh["600_floor"]["delay0_share"] > 0.5
     cells = rec["cell_amplitudes"]
     assert len(cells) == pb.N_CELL
     planted = pb.cell_amplitude()
@@ -1377,3 +1383,36 @@ def test_f4_density_full_depth_fails_closed_without_a_full_depth_strip():
     xyz, band, sign, _ = _f4_full_sheet(n=1500, u_hi=2.95)  # bands 1..3 only
     with pytest.raises(ValueError, match="no full-depth strip"):
         pb.f4_density_full_depth(pb.make_pop_f4(xyz, band, sign))
+
+
+def test_f4_dbar_slab_cut_reads_lower_and_centre_higher():
+    # r8 red: a distance-dependent graph in a thick box, cut to a 167.6 um slab: the slab dbar
+    # falls below the box dbar, its central third reads higher than its faces;
+    # label always LOWER BOUND
+    rng = np.random.default_rng(1221)
+    n = 1500
+    xyz = np.column_stack(
+        [rng.uniform(2000, 2400, n), rng.uniform(900, 1300, n), rng.uniform(0, 600, n)]
+    )
+    i, j = np.triu_indices(n, 1)
+    dist = np.linalg.norm(xyz[i] - xyz[j], axis=1)
+    hit = rng.random(len(dist)) < 0.5 * np.exp(-dist / 60.0)
+    pre, post = i[hit], j[hit]
+    box = pb.make_pop_f4(xyz, np.full(n, 2), np.ones(n))
+    full = pb.f4_dbar_by_z(box, pre, post)
+    keep = (xyz[:, 2] >= 216.0) & (xyz[:, 2] <= 383.6)
+    idx = np.flatnonzero(keep)
+    remap = -np.ones(n, dtype=np.int64)
+    remap[idx] = np.arange(len(idx))
+    e = keep[pre] & keep[post]
+    slab = pb.make_pop_f4(xyz[idx], np.full(len(idx), 2), np.ones(len(idx)))
+    cut = pb.f4_dbar_by_z(slab, remap[pre[e]], remap[post[e]])
+    assert cut["dbar"] < full["dbar"]
+    assert cut["degree_central_third"] > cut["degree_outer_thirds"]
+    assert cut["lower_bound"] is True and cut["label"].startswith("LOWER BOUND")
+
+
+def test_f4_types_outside_neurons_fail_closed():
+    pb.f4_check_types([3, 4, 7, 8])
+    with pytest.raises(pb.t3.ArtifactRefused):
+        pb.f4_check_types([7, 1])

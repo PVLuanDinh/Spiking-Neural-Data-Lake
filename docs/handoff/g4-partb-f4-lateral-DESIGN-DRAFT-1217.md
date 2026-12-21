@@ -376,9 +376,7 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
      study: Olah human pyramidal (recomputed 0.65-0.76, tagged "recomputed, unpublished"; the published 0.851 is
      kept beside it), Li PV 0.46 and SST 0.38, Casale FS 0.6 and SOM 0.9. The median is 0.60.
    - **Excluded:** Micheva (room temperature). Girard (in vivo macaque horizontal connections, median 0.33) is
-     excluded from the rule because its velocities come from population latencies between electrode pairs, not
-     single-axon propagation (UNVERIFIED: read from a re-analysis, Girard's own methods not read; if they are
-     antidromic single-axon latencies, Girard enters the rule and the median is 0.53). With Girard included, the median is 0.53 m/s (530 um/step).
+     excluded from the rule; r8 (section 18, item 3) replaces the reason given here, which was wrong. With Girard included, the median is 0.53 m/s (530 um/step).
    - **Cell types:** PV/FS and SST/SOM interneuron axons mixed with pyramidal axons. The most link-like sources,
      Olah's pyramidal axons and Girard's horizontal connections, sit at the two ends of the range.
    - **Delay rounding (as built):** `grown_cascade.delay_of` = floor(distance / um_per_step), with no one-step
@@ -386,3 +384,47 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
      are 0-3. r6's "1-4 steps" assumed a ceiling and is corrected here.
    - **T2 sensitivity:** T2 reports its verdict at 300, 600 and 900 um/step, and also under a ceiling-rounding
      variant at 600. It says so if any of these flips the verdict.
+
+## 18. r8 (2026-12-21 ~07:5xZ): fold of A (CONFIRM WITH CHANGES) on r6/r7. Where r8 differs, r8 wins.
+
+1. **dbar label is unconditional (A).** The slab is 167.6 um thick and the reconstruction is incomplete, so
+   every soma loses partners and dbar can only be read low. `f4_dbar_by_z` now always sets `lower_bound: True` and
+   the label "LOWER BOUND", and the label states the central-third and outer-thirds degrees with their n. The
+   z-thirds comparison is kept as a disclosure, not as the trigger. Red: a distance-dependent graph in a thick box,
+   cut to the slab, must read a lower dbar than the box, with the central third higher than the faces
+   (`test_f4_dbar_slab_cut_reads_lower_and_centre_higher`). **dbar is usable by Part E only alongside a PASS
+   planted record** (it is taken after `validate_planted_f4`; a REFUSED planted stage means no dbar at all).
+   Key names stay `dbar["lower_bound"]` and `dbar["label"]` (PR 128 reads them).
+2. **Density in the record with its plateau SD (A).** `score_h01_f4`'s record now carries
+   `density = f4_density_full_depth(pop)`: pooled 5.12e4 per mm^2 over strips 10-15, SD across those strips
+   about 2.8e3 (5.5 %), lowest strip 15 at 4.66e4. Strip 9 passes at cover 0.7 but reads 3.26e4 (36 % low); with
+   it the pooled value is 4.85e4, a 3 % change in the distance scale (sqrt ratio). A population with no full-depth
+   strip records the refusal inside the record (`pooled_per_mm2: None`), and the kernel record stands. The
+   assumed constant (`placement.DENSITY_ASSUMED_PER_MM2`, 1.1e5) moves only on a separate A+B decision.
+   **Neurons only, enforced:** `f4_load_pop` asserts every type code lies in {3, 4, 7, 8} at load and refuses
+   otherwise (`f4_check_types`; red `test_f4_types_outside_neurons_fail_closed`). The pinned file passes.
+3. **Girard's exclusion, verified reason (A).** Checked against the source re-analysis (arXiv 2510.23391, of
+   Girard, Hupe & Bullier 2001): the V1 horizontal velocities are **orthodromic** latencies of single units,
+   timed from the start of the stimulation artifact to the foot of the recorded spike, with **no collision
+   test**, so the recorded spike is most likely post-synaptic. Each latency therefore contains the synaptic
+   delay and the time to threshold as well as conduction. The cascade adds its own integration step on top of
+   `delay_of`, so including Girard would count that time twice. Antidromic recording with a collision test was
+   used only for the V1-V2 pathway (one intracortical pair), which is not a horizontal V1 link. Girard stays
+   out; the UNVERIFIED mark is dropped. With Girard in, the median would be 0.53 (530 um/step), inside T2's
+   sensitivity range.
+   **Constant speed is an assumption:** in that re-analysis apparent speed rises with distance (about 1.38 m/s
+   near 3 mm, about 3.4 m/s beyond 5 mm). Within F4's D_MAX of 1 mm a constant is the simplest reading, and it
+   is labelled assumed.
+   **Cell classes:** four of the five values in the median rule are interneuron axons (Li PV, Li SST, Casale FS,
+   Casale SOM). The one pyramidal value is Olah's, entering as the recomputed 0.65-0.76 (the published 0.851
+   beside it). Using either end, or the published value, the median stays 0.60.
+4. **Delay rule and what T2 tests (A).** `delay_of` stays floor with no one-step minimum. Consequence, written
+   down now: at 600 um/step most kernel-weighted links get delay 0, so **T2 at the chosen value tests wiring,
+   not timing**. `f4_delay_histogram` is pre-written and goes in the record: share of kernel-weighted links
+   (kept shell pairs per lateral bin times the measured kernel) at each delay, floor at 300 / 600 / 900 and
+   ceiling at 600. **T2's verdict sentence states the delay-0 share** at its chosen value.
+5. **Record status.** `um_per_step` stays None and OPEN in the record until A and B sign 600 um/step with its
+   tag `um_per_step_source: "assumed: <citation>"`; `usable_by_t2` stays False until every `F4_OPEN` item closes.
+
+Build: head after this section; 18 F4 tests pass by direct import (cloud has no torch for pytest's conftest).
+The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing in r8 touches the planted path.

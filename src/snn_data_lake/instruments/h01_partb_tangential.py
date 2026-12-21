@@ -1440,8 +1440,8 @@ def run_planted_f4(pop, plan=PLAN_F4, n_edges=t3.N_EDGES, workers=1, log=None, c
 # ---- F4's H01 read (design 4, 7, 11-15): the gate, the score and the record --------------------
 #: Open items that keep an F4 record out of T2 until each is closed by a reviewed change (r1 item 4, design 6).
 F4_OPEN = (
-    "um_per_step: OPEN, research round 2 pending; A+B sign before use",
-    "density_per_mm2: OPEN, the strip estimator (design 6) is not built",
+    "um_per_step: OPEN, research round 2 proposes 600 um/step (assumed, cited); A+B sign before use",
+    "density: measured in the record (full-depth strip rule); the assumed constant moves only on A+B",
     "consumers: wiring_prior._check / grown_cascade.check_wiring do not yet read a part_b_lateral record "
     "(a reviewed change, with its reds)",
 )
@@ -1543,16 +1543,72 @@ def f4_dbar_by_z(pop, pre, post):
         }
         for b in range(3)
     ]
-    out["lower_bound"] = out["degree_central_third"] > out["degree_outer_thirds"]
+    out["n_central_third"] = int(central.sum())
+    out["n_outer_thirds"] = int(outer.sum())
+    # r8 (A): unconditional. Every soma loses partners beyond about +/-84 um in z and the directed density
+    # (reconstruction completeness) pushes the same way; the z breakdown is the SIZE of the gradient, not the test.
+    out["lower_bound"] = True
     out["label"] = (
-        "LOWER BOUND: degree rises toward the slab centre, partners outside the 167.6 um slab are cut off"
-        if out["lower_bound"]
-        else "no rise toward the slab centre seen; truncation still not separated"
+        "LOWER BOUND: the 167.6 um slab cuts partners off every soma and reconstruction is incomplete; "
+        f"central-third degree {out['degree_central_third']:.3f} (n {out['n_central_third']}) vs outer thirds "
+        f"{out['degree_outer_thirds']:.3f} (n {out['n_outer_thirds']})"
     )
     out["somata"] = (
         "neurons only (H01 c3 types: pyramidal, interneuron, spiny stellate, atypical spiny)"
     )
     return out
+
+
+#: r8 (A): the c3 graph's node types that are neurons (pyramidal 7, interneuron 4, spiny stellate 8, atypical
+#: spiny 3); any other code (glia, vessel, unknown) fails closed, so density and dbar are neuron quantities by check
+F4_NEURON_TYPES = frozenset({3, 4, 7, 8})
+
+
+def f4_check_types(types):
+    bad = sorted(set(np.unique(np.asarray(types)).tolist()) - F4_NEURON_TYPES)
+    if bad:
+        raise t3.ArtifactRefused(
+            f"non-neuron or unknown type codes {bad}: density and dbar would not be neuronal"
+        )
+
+
+def f4_load_pop(path, pin=None):
+    """The pinned artifact as an F4 population: sha verified, neuron types checked. Positions, layer, sign and
+    type only; this never touches pre_idx / post_idx."""
+    z, _ = t3._verified(path, pin)
+    f4_check_types(z["type"])
+    return make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+
+
+F4_DELAY_UM_PER_STEP = (300.0, 600.0, 900.0)  # r7/r8: T2's sensitivity values
+
+
+def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4):
+    """r8 (A): share of expected links at each delay, floor (THE rule, grown_cascade.delay_of) at 300 / 600 / 900
+    um/step and the ceiling variant at 600. Links weighted by kept shell pairs per lateral bin times the measured
+    kernel (link distance = lateral, the declared tangential law). Positions + the kernel only."""
+    d = f4_lat_centres(pop)
+    pairs = np.asarray(census["shell_by_bin"], dtype=np.float64) - np.asarray(
+        census["excluded_by_bin"], dtype=np.float64
+    )
+    w = pairs * (np.exp(-(d**2) / (2.0 * sigma_um**2)) + rho * np.exp(-d / lambda_um))
+    w = w / w.sum()
+    out = {}
+    for ups, rule in [(u, "floor") for u in F4_DELAY_UM_PER_STEP] + [(600.0, "ceil")]:
+        steps = np.floor(d / ups) if rule == "floor" else np.ceil(d / ups)
+        steps = np.minimum(steps, max_steps).astype(np.int64)
+        h = np.bincount(steps, weights=w, minlength=max_steps + 1)
+        out[f"{int(ups)}_{rule}"] = {"share_by_delay": h.tolist(), "delay0_share": float(h[0])}
+    return out
+
+
+def _f4_density_or_refusal(pop):
+    """The density is its own claim: a population with no full-depth strip records the refusal, never a number,
+    and the lateral kernel record stands without it."""
+    try:
+        return f4_density_full_depth(pop)
+    except ValueError as e:
+        return {"pooled_per_mm2": None, "refused": str(e)}
 
 
 def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
@@ -1643,9 +1699,13 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
             "lateral_um": {"step": F4_LAT_BIN_UM, "to": pop.d_max},
         },
         "um_per_step": None,
-        "um_per_step_source": "OPEN: research round 2 pending; A+B sign before use",
-        "density_per_mm2": None,
-        "density_source": "OPEN: strip estimator not built",
+        "um_per_step_source": "OPEN: research round 2 proposes 600 (assumed, cited); A+B sign before use",
+        # r8 (A): the measured full-depth density goes in the record WITH its plateau SD; the assumed
+        # constant (placement.DENSITY_ASSUMED_PER_MM2) is not changed by this read
+        "density": _f4_density_or_refusal(pop),
+        "density_source": "measured: F4 full-depth strip rule (design 16/17); record only, constant unchanged",
+        # r8 (A): pre-written delay histogram; T2's verdict sentence states the delay-0 share at its chosen value
+        "delay_histogram": f4_delay_histogram(pop, census, sigma, lam, rho),
         "population_sha256": fingerprint(pop),
         "confirmatory_seeds": list(seeds),
         # D22 (amendment 2026-10-04): dbar = 2E/N of the symmetrised simple graph on L2-L6, with N, E and the
