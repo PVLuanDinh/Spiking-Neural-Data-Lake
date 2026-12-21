@@ -153,3 +153,46 @@ problem and refuse if any held read drops (P4b). The 2.4 conditions also hold.
 
 **Waiting:** both lenses re-read r2. Then vrls r1 lands (flag off), with N8 on its branch. Then N1-N7 and 7.7.
 Then the dev look (7.1), the block claim and the freeze.
+
+## 8. r3: lens A's r2 read (dated 2026-12-21; B's r2 read pending). Where 8 differs from 1-7, 8 wins.
+
+**8.1 No joins (A HIGH).** A posed learner is always PD_H = 256 wide (posed_problem.py:452). lines() refuses an
+open learner on a pool of a different width (:519-528, G9_POOL_WIDTH_CHANGED; R2 held). vrls r1 (PR 149
+ec14b6c4) and E.S1 are built the same way. So J > 0 would make every judged reader refuse. J = 0.
+
+Per seed, all inside one job:
+1. make_reservoir(seed) at born 256, with the mask;
+2. flush, kill, and restart from the record (the fingerprint with the mask must match, else VOID);
+3. bind every reader on the restarted pool;
+4. run the stream.
+
+The restart is a step inside each seed's job, so 21.4's no-resume rule (no skipped or re-run jobs within an OUT)
+does not forbid it. The joined-unit parts of N3 and N4 stay as kernel-build reds.
+
+A read on a grown pool waits for R2 (a widened learner), as its own row. Struck: "with joins" (section 1), the
+joins line (section 6), "planted joins" (7.1 dev look), and 7.3 step 2 with its identical-join-rows red.
+
+**8.2 Decay-reading models only (A MEDIUM, kernel build).** On main only LIF and ALIF read the kernel decay
+(kernel_tick.py:358-362, alif_neuron.py:110-117). Izhikevich, AdEx, resonate-and-fire and SRM ignore it. So the
+kernel refuses a mask that marks a unit whose model ignores decay, with one red per such model, and the slow
+count covers decay-reading units only. This replaces 7.7's "non-LIF groups take the decay vector". This row's
+pool is pure LIF.
+
+**8.3 Scale line (A LOW; replaces 7.5).** The claim holds at N = 256 (born, no joins) only. With R2 held, vrls's
+P matrix stays 256 x 256 float64 (0.5 MiB) whatever the pool size. The 8N^2 figures (2 MiB at 512, 32 GiB at
+65,536, about 8 TB at a million units) move to the R2 row, citing the G11/T142 cannot-scale row.
+
+**8.4 Dev-look sizing (A LOW), written before it runs.**
+- Seeds: the next 8 exposed fixture seeds after the spent fixture blocks, claimed through the coordinator as a
+  dev block. They are never judged.
+- SD for sizing: the larger of the dev paired gain SD on carry and the fixture block's carry gain SD (section 22
+  rows).
+- Power target: 0.80 for the sign rule at a true positive share of 0.8, and for the carry slow-mean bar at the
+  dev slow mean.
+- n starts at 16 and only grows. If the dev look shows anything that would need a lower bar, the row goes back
+  to the lenses; the bar is not lowered.
+
+**8.5 neuter_carry:** dropped. A withdraws the report-only option; posed_problem.py:440 refuses other modes.
+
+**Waiting:** B's r2 read (it will be folded as r4 if it differs). Then vrls r1 lands, flag off, with N8. Then the
+kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim and the freeze.
