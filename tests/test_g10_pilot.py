@@ -239,8 +239,8 @@ def test_red_8_the_digest_covers_the_real_package():
 
 
 def test_red_cap4d_block_is_the_board_claim_and_avoids_the_other_blocks():
-    """N31 E2' / E5.7' (dated 2026-12-21): SEEDS.md line 192 = 51200-51223, run 16 + reserve 8, outside the
-    cap4r pilot block 53000-53023 and the shift check's dev seeds 54048-54055."""
+    """N31 E2' / E5.7' (dated 2026-12-21): SEEDS.md line 192 = 51200-51223, run 16 + reserve 8,
+    outside the cap4r pilot block 53000-53023 and the shift check's dev seeds 54048-54055."""
     spec = gp.SPECS["cap4d"]
     assert spec["block"] == tuple(range(51200, 51216))
     assert spec["reserve"] == tuple(range(51216, 51224))
