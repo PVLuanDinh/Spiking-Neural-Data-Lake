@@ -297,3 +297,28 @@ beta > 0, in either mode, the 16-fixture mean on i.S1C0 F=16 is at least +0.05 a
 of the two modes, and the same arm is at least +0.03 above it on i.S1C0 F=64. **Falsified** if no beta > 0
 in either mode reaches +0.05 on i.S1C0 F=16. S1C1 report-only. A hit is a lead for a pre-registered row, not
 evidence (8 arm-points tried).
+
+### 12. Pool change (4) ALIF: result (dated 2026-12-21; EXPLORATORY, fixtures 261003-261018; dev only)
+
+256 rows, `pool-alif/rows.jsonl` (no crash). 16-fixture means, carry / neuter_carry; in brackets the paired
+change from beta 0 in the same mode (SE of the paired mean):
+
+| cell | beta 0 | beta 0.1 | beta 0.2 | beta 0.5 |
+|---|---|---|---|---|
+| S1C0 F=16 | 0.715 / 0.807 | 0.623 (-0.092, 0.039) / 0.789 (-0.018, 0.026) | 0.645 (-0.070, 0.049) / 0.783 (-0.023, 0.037) | 0.627 (-0.088, 0.037) / 0.766 (-0.041, 0.016) |
+| S1C0 F=64 | 0.613 / 0.818 | 0.561 (-0.053, 0.045) / 0.725 (-0.094, 0.027) | 0.574 (-0.039, 0.047) / 0.787 (-0.031, 0.033) | 0.553 (-0.061, 0.038) / 0.746 (-0.072, 0.020) |
+| S1C1 F=16 | 0.588 / 0.652 | 0.545 / 0.592 | 0.547 / 0.617 | 0.551 / 0.613 |
+| S1C1 F=64 | 0.617 / 0.641 | 0.553 / 0.576 | 0.551 / 0.604 | 0.564 / 0.570 |
+
+**PREDICTION FALSIFIED.** The bar was +0.05 over the larger beta-0 mode on S1C0 F=16 (0.807). The best
+beta > 0 arm reaches 0.789 (-0.018). All 24 paired changes are negative: adaptation as built lowers accuracy
+at every beta, cell and mode. This is a stronger null than section 10: 16 fixtures, a consistent sign, and
+paired SE 0.02-0.05.
+
+**Control added after the data (report-only):** reset and neuter_reset (`pool-alif/reset-control.py.txt`,
+`reset-control-rows.jsonl`) score exactly 0.500 on all four cells. The probe alone carries no label, so
+everything above chance comes from carried state. On these cells the best carried state is neuter_carry
+(no recurrence, no adaptation: leak plus reset only), at 0.81-0.82 even at F=64. Every change tried that
+adds spike-driven state (recurrence at any gain, sparse input, threshold adaptation) has lowered it. The
+pattern points at the spike reset itself as what erases the cue. A pool change that keeps sub-threshold
+charge, rather than one that adds dynamics, is the next thing to test. That is a lead, not a claim.
