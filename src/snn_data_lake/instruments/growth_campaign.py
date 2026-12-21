@@ -31,11 +31,18 @@ import random
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from snn_data_lake.growth import capacity_certificate
 from snn_data_lake.growth.column_batch import K_PRIMARY
-from snn_data_lake.growth.grower import Grower, Held, TaughtRefused, unit_batch
+from snn_data_lake.growth.grower import (
+    SOLVE_SNAPSHOT_READER,
+    Grower,
+    Held,
+    TaughtRefused,
+    unit_batch,
+)
 from snn_data_lake.growth.grown_code import GrownUnit, _drive, admit_rows
 from snn_data_lake.growth.growth_loop import (
     A_MAX,
@@ -511,9 +518,7 @@ class ArmLearner:
         self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
         self.reader = tp.Reader(learner)
         self.fork = TrialFork(learner)
-        (epoch,) = problem.teach_epochs(seed, 1)
-        self.texts = tuple(self.reader.text(episode) for episode in epoch)
-        self.labels = tuple(episode[-1].label for episode in epoch)
+        self.texts, self.labels = taught_items(problem, seed, self.reader)
         self._schedule = problem.teach_epochs(seed, sys.maxsize)  # ONE stream; attempts continue it
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
@@ -778,6 +783,164 @@ class ArmLearner:
         """V3's selection rows: every validation presentation's probe, with its label."""
         episodes = self.problem.episodes(self.seed, "validation")
         return self._rows((self.reader.text(e), e[-1].label) for e in episodes)
+
+
+def taught_items(problem, seed, reader):
+    """(texts, labels) of `problem`'s taught split for `seed`, in teach order: ArmLearner's own construction
+    (one epoch of `teach_epochs`, each probe text as `reader` reads it)."""
+    (epoch,) = problem.teach_epochs(seed, 1)
+    return tuple(reader.text(e) for e in epoch), tuple(e[-1].label for e in epoch)
+
+
+class RetentionMatrix:
+    """REPORT ONLY (Dec 21 research item 2; g3-tost-retention-matrix-DESIGN-1221.md D5-D7, r1 folds): the GEM
+    accuracy matrix of ONE learner over a sequence's problems (one column per problem id, G3's seed block
+    only, as the arm). Every read is THE held read (`ArmLearner.held_read`: the taught split, item by item,
+    `route_text`, learning OFF) of EVERY column, digest-checked: a start row b before the first run, a row
+    after each problem's run on the committed learner (both keep their item lists), and a probe at every epoch
+    end of a watched run (per-column right-counts; `trial` when the arm reads a trial copy). It gates nothing,
+    writes no ledger row, rides no claimed run and counts toward no claim (C11 reads the future split; this
+    never does)."""
+
+    def __init__(self, problems, seed):
+        lo, hi = BLOCK  # ArmLearner's own seed refusal (r1, lens B F11)
+        if type(seed) is not int or not lo <= seed < hi:
+            raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
+        reader, self.columns = tp.Reader(None), {}
+        for problem in problems:
+            if problem.id in self.columns:
+                raise ValueError(f"problem {problem.id!r} is given twice: one column per problem")
+            texts, labels = taught_items(problem, seed, reader)
+            if not texts:
+                raise ValueError(f"problem {problem.id!r} has no taught items to read")
+            self.columns[problem.id] = SimpleNamespace(texts=texts, labels=labels)
+        self.learner, self.events = None, []
+
+    def _bind(self, learner):
+        if self.learner is None:
+            self.learner = learner
+        elif learner is not self.learner:
+            raise ValueError("one matrix reads one learner: another learner object is refused")
+
+    def _read(self, state):
+        before = TrialFork.digest(state)
+        # ArmLearner.held_read, unbound, over a column: the one read (P2), never a second copy of it
+        items = {pid: ArmLearner.held_read(col, state) for pid, col in self.columns.items()}
+        if TrialFork.digest(state) != before:
+            raise RuntimeError("the retention matrix's read changed the learner")
+        return {pid: list(v) for pid, v in items.items()}
+
+    def read(self, learner, after=None):
+        """The start row (`after` None: once, before any other read) or the row after `after`'s run (once).
+        Refused before the learner is bound, as in `watching` (r1 self-review)."""
+        if after is None:
+            if self.events:
+                raise ValueError("the start row is read once, before any other read")
+        elif after not in self.columns:
+            raise ValueError(f"{after!r} is not a column of this matrix: {sorted(self.columns)}")
+        elif any(e["kind"] == "row" and e["after"] == after for e in self.events):
+            raise ValueError(f"the row after {after!r} is already read")
+        self._bind(learner)
+        row = {"kind": "start"} if after is None else {"kind": "row", "after": after}
+        self.events.append({**row, "items": self._read(learner)})
+
+    def watching(self, arm, held=()):
+        """A context in which every epoch end of `arm`'s attempts (its `_validation_solved`) first probes
+        every column on `arm.learner` (the trial copy while one is open), then returns the arm's own read.
+        The columns are checked before the learner is bound: a refused arm binds nothing (r1, lens B F11)."""
+        for a in (arm, *held):
+            col = self.columns.get(a.problem.id)
+            if col is None or (col.texts, col.labels) != (tuple(a.texts), tuple(a.labels)):
+                raise ValueError(f"arm {a.problem.id!r}: its taught items are not a column here")
+        self._bind(arm.fork.committed)
+        inner = arm._validation_solved
+
+        def epoch_end():
+            right = {pid: sum(v) for pid, v in self._read(arm.learner).items()}
+            self.events.append(
+                {
+                    "kind": "probe",
+                    "during": arm.problem.id,
+                    "trial": arm.learner is not self.learner,
+                    "right": right,
+                }
+            )
+            return inner()
+
+        return mock.patch.object(arm, "_validation_solved", epoch_end)
+
+    def report(self):
+        """Fractions of each column's items. tasks: run order (rows of R). ACC: mean over tasks of the last
+        row; BWT, FWT: GEM's (Lopez-Paz & Ranzato 2017), b = the start row; min_after[task]: the lowest
+        accuracy on its column over the COMMITTED reads after its own row (after-run rows, probes with trial
+        False; r1 lens A F10); min_acc: their mean (De Lange et al. 2023); trial_min_after / trial_min_acc: the
+        same over the trial probes alone (states that may never commit), beside it. Nothing to average: None.
+        `note` says what BWT on a held column is and what this matrix is not (r1 lens A F5)."""
+        cols = list(self.columns)
+        size = {p: len(c.texts) for p, c in self.columns.items()}
+        right = [
+            e["right"] if e["kind"] == "probe" else {p: sum(v) for p, v in e["items"].items()}
+            for e in self.events
+        ]
+        acc = [{p: r[p] / size[p] for p in cols} for r in right]
+        start = next((a for a, e in zip(acc, self.events) if e["kind"] == "start"), None)
+        rows = [(e["after"], k) for k, e in enumerate(self.events) if e["kind"] == "row"]
+        tasks, rr = [p for p, _ in rows], [acc[k] for _, k in rows]
+        n = len(rows)
+        final = rr[-1] if rr else None
+        bwt = fwt = None
+        if n > 1:
+            bwt = sum(final[p] - rr[i][p] for i, p in enumerate(tasks[:-1])) / (n - 1)
+            if start is not None:
+                fwt = sum(rr[i - 1][p] - start[p] for i, p in enumerate(tasks) if i) / (n - 1)
+        trial = [e.get("trial", False) for e in self.events]  # only a probe of a trial copy is True
+
+        def lowest(kind):
+            """Per task: its column's lowest read after its own row, over the reads whose trial is `kind`."""
+            seen = {
+                p: [acc[j][p] for j in range(k + 1, len(acc)) if trial[j] is kind] for p, k in rows
+            }
+            return {p: min(v) for p, v in seen.items() if v}
+
+        after, trial_after = lowest(False), lowest(True)
+        return {
+            "counts_toward_claim": False,
+            "reader": SOLVE_SNAPSHOT_READER,
+            "columns": cols,
+            "tasks": tasks,
+            "b": None if start is None else [start[p] for p in cols],
+            "R": [[r[p] for p in cols] for r in rr],
+            "ACC": sum(final[p] for p in tasks) / n if n else None,
+            "BWT": bwt,
+            "FWT": fwt,
+            "min_after": after,
+            "min_acc": sum(after.values()) / len(after) if after else None,
+            "trial_min_after": trial_after,
+            "trial_min_acc": sum(trial_after.values()) / len(trial_after) if trial_after else None,
+            "note": (
+                "BWT on a held column is >= 0 by construction: each after-run row re-reads the retention "
+                "commit's own criterion (held_read) with the same reader, and that commit refuses any held "
+                "loss. This matrix is NOT the retention read owed by amendment (h) point 4 (the beta rule r3, "
+                "g3-beta-dev-amendment-DRAFT-1205.md section 6 and section 12 item 3) and must not be cited as "
+                "closing it."
+            ),
+            "events": [dict(e) for e in self.events],
+        }
+
+
+def _watched(matrix, arm, run, held=()):
+    """`run()`; with a matrix, every epoch end of `arm` probed, then the row after its run read."""
+    if matrix is None:
+        return run()
+    with matrix.watching(arm, held):
+        out = run()
+    matrix.read(arm.fork.committed, arm.problem.id)
+    return out
+
+
+def _with(matrix, out):
+    """The outcome unchanged without a matrix; with one, plus its report under "retention_matrix"."""
+    return out if matrix is None else {**out, "retention_matrix": matrix.report()}
 
 
 def _sign(i, count):
@@ -1076,6 +1239,7 @@ def run_held_arm(
     admission=None,
     claimed=False,
     source=None,
+    matrix=None,
     **loop,
 ):
     """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
@@ -1093,7 +1257,13 @@ def run_held_arm(
     whose source is its rule). r2 (lenses A+B): a held arm is never grown, and before any row taught
     guard 2 runs over every held arm's units against its births (the pose runs it over the arm's own),
     so every port unit is a birth of this ledger and the source's first id is past each of them (the
-    loop's pre-birth dry run reads only the arm's own units)."""
+    loop's pre-birth dry run reads only the arm's own units). `matrix`: an optional report-only RetentionMatrix
+    (watches this run; its report is the one added key "retention_matrix"; None changes nothing; refused
+    on a claimed run)."""
+    if claimed and matrix is not None:  # r1 (lens A F8): before any row or read
+        raise ValueError(
+            "a claimed run carries no retention matrix: it is report-only, and its reads are not registered"
+        )
     if cell not in HELD_CELLS:
         raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
     if source is not None and cell != "C1":
@@ -1152,35 +1322,38 @@ def run_held_arm(
         claimed=claimed,
         **loop,
     )
-    state = grower.run(problem.id).state
+    state = _watched(matrix, arm, lambda: grower.run(problem.id), held_arms).state
     arm.terminal_readings = tuple(arm.readings)
     solved = state == "SOLVED"
     codes = _held_codes(arm, held_arms)
-    return {
-        "solved": solved,
-        "future_solved": solved and arm.future_solved(),
-        "size": len(arm.segment) if solved else None,
-        "state": state,
-        "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
-        "blocked_by_retention": grower.blocked_by_retention(problem.id),
-        "source_exhausted": any(
-            r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
-            for r in ledger.events()
-        ),
-        "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
-        # A (2026-12-06): held problems read against the marked pose-read fallback, named
-        "held_no_snapshot": next(
-            r["held_no_snapshot"]
-            for r in ledger.events()
-            if r.get("kind") == "taught_pose" and r.get("problem_id") == problem.id
-        ),
-        "own_lines_switch": switch,
-        "masked_lines": len(masked),
-        "own_word_lines_masked": len(masked & own),
-        "held_word_lines_in_window": len(
-            {k for x, code in codes for k, v in enumerate(x) if v and code[k] < TRAIN["window"]}
-        ),
-    }
+    return _with(
+        matrix,
+        {
+            "solved": solved,
+            "future_solved": solved and arm.future_solved(),
+            "size": len(arm.segment) if solved else None,
+            "state": state,
+            "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
+            "blocked_by_retention": grower.blocked_by_retention(problem.id),
+            "source_exhausted": any(
+                r.get("kind") == "taught_source_exhausted" and r.get("problem_id") == problem.id
+                for r in ledger.events()
+            ),
+            "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+            # A (2026-12-06): held problems read against the marked pose-read fallback, named
+            "held_no_snapshot": next(
+                r["held_no_snapshot"]
+                for r in ledger.events()
+                if r.get("kind") == "taught_pose" and r.get("problem_id") == problem.id
+            ),
+            "own_lines_switch": switch,
+            "masked_lines": len(masked),
+            "own_word_lines_masked": len(masked & own),
+            "held_word_lines_in_window": len(
+                {k for x, code in codes for k, v in enumerate(x) if v and code[k] < TRAIN["window"]}
+            ),
+        },
+    )
 
 
 #: 2.8's baseline rule, the SEQUENCE family (D-G2-10): (ii) first, then (i) S0C1 on the SAME ledger chain
@@ -1234,7 +1407,7 @@ def h_ledger_refusal(ledger):
         raise HRunnerRefused("H_FLAT_FIRST_LEDGER: an (h) runner refuses a flat_first ledger")
 
 
-def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
+def sequence_outcome(make_arm, make_ledger, ledger_path, *, matrix=None, **run):
     """One (seed, arm) SEQUENCE reading on its OWN ledger chain (never the primary family's home):
     TARGETED on (ii), then, if (ii) solved with positive spend s_B, TARGETED on (i) S0C1, whose budget at
     open must equal beta x s_B with s_B as a fresh process reads it from the ledger file. `make_arm(problem
@@ -1255,17 +1428,25 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
     BLOCKED until A+B's dated line; owed before any check-half read: point 4's items and decision 8's
     candidate-rule amendment. So the carried branch refuses (H5_CARRIED_CHECK_BLOCKED, after the first
     problem's rows and before the second problem is opened) while CARRIED_CHECK_OPENED is None. BETA
-    stays None: no reading is taken here."""
+    stays None: no reading is taken here.
+
+    `matrix` (2026-12-21, REPORT ONLY): an optional RetentionMatrix over the sequence's problems; its start row
+    is read before the first run, the first run and a carried second are watched, and every outcome gains the
+    one key "retention_matrix". A second arm on its own learner is not read. None changes nothing."""
     first_id, second_id = SEQUENCE
     h_ledger_refusal(make_ledger())  # (h) point 10 + (n): before any arm or row
     first_arm = make_arm(first_id, None)
-    first = run_arm("TARGETED", first_arm, make_ledger(), **run)
+    if matrix is not None:
+        matrix.read(first_arm.fork.committed)  # the start row b, before the first run
+    first = _watched(
+        matrix, first_arm, lambda: run_arm("TARGETED", first_arm, make_ledger(), **run)
+    )
     s_b = make_ledger().ledger(first_id).spend_units
     if not first["solved"] or s_b <= 0:
-        return {"state": "NO_BASELINE", "first": first, "s_b": s_b}
+        return _with(matrix, {"state": "NO_BASELINE", "first": first, "s_b": s_b})
     ledger = make_ledger()
     if ledger.values.beta is None:
-        return {"state": "BETA_UNSET", "first": first, "s_b": s_b}
+        return _with(matrix, {"state": "BETA_UNSET", "first": first, "s_b": s_b})
     read = fresh_baseline(ledger_path)
     second_arm = make_arm(second_id, first_arm)
     # scripted fixture arms carry no learner: they run as before (run_arm)
@@ -1276,22 +1457,30 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, **run):
                 "dated line (growth_campaign.CARRIED_CHECK_OPENED is None); nothing opened for "
                 f"{second_id!r}"
             )
-        second = run_held_arm("C1", second_arm, ledger, [first_arm], **run)
+        second = _watched(
+            matrix,
+            second_arm,
+            lambda: run_held_arm("C1", second_arm, ledger, [first_arm], **run),
+            [first_arm],
+        )
     else:
         if run.get("source") is None:  # its own learner on the SHARED ledger: ids past the births
             run = {**run, "source": targeted_source(second_arm, first_id=ledger.next_unit_id())}
         second = run_arm("TARGETED", second_arm, ledger, **run)
     budget = make_ledger().ledger(second_id).budget
-    return {
-        "state": "READ",
-        "first": first,
-        "second": second,
-        "s_b": s_b,
-        "fresh_baseline": read,
-        "budget": budget,
-        "budget_is_beta_x_s_b": read == s_b and budget == ledger.values.beta * s_b,
-        "second_spend": make_ledger().ledger(second_id).spend_units,
-    }
+    return _with(
+        matrix,
+        {
+            "state": "READ",
+            "first": first,
+            "second": second,
+            "s_b": s_b,
+            "fresh_baseline": read,
+            "budget": budget,
+            "budget_is_beta_x_s_b": read == s_b and budget == ledger.values.beta * s_b,
+            "second_spend": make_ledger().ledger(second_id).spend_units,
+        },
+    )
 
 
 #: Reader note 7.7: every reading is bound to the configuration it ran on and counts toward no G3 claim or rule
