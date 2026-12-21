@@ -458,7 +458,6 @@ def test_o4_scoped_units_field_counts_scoped_units_and_unions_the_declared_serve
 # ---- PR 102 reviewer folds (2026-12-21): reds' intents, committed before the build ---------------
 
 
-@pytest.mark.xfail(strict=True, reason="D1 red: the limited judge is not conditioned on the port")
 def test_d1_a_port_off_served_sitting_judges_every_actor_not_only_the_served_id(root, monkeypatch):
     """Reviewer D1 (PR 102, 2026-12-21): the B3 limited judge (`judged = {pid: old}`) is the port
     exam copy's alone. A served sitting on a port-OFF exam copy judges each admission's held
@@ -513,7 +512,6 @@ _WRITE_VERB = re.compile(
 )
 
 
-@pytest.mark.xfail(strict=True, reason="D3 red: the writer docstring states no convention")
 def test_d3_every_writer_of_the_exam_copy_marker_is_listed():
     """Reviewer D3: grep-style census over src. A line that names the marker (the constant
     EXAM_COPY_MARKER or the quoted ".exam_copy") and a write verb is a writer, keyed by its

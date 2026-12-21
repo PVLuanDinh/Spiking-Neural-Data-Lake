@@ -48,6 +48,7 @@ def _plain(persist=True):
 
 def _bind_direct(brain, pid, kw):
     """CanonicalGrowthAdapter.for_brain straight (pose_taught has its own live-home fence)."""
+    from snn_data_lake.growth.grower import unit_batch
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
 
     return CanonicalGrowthAdapter.for_brain(
@@ -57,6 +58,7 @@ def _bind_direct(brain, pid, kw):
         teach_schedule=kw["teach_schedule"],
         projections=kw["projections"],
         feed_law=kw.get("feed_law"),
+        lifetime_batch=unit_batch(kw["unit_arm"], kw["k"]),  # D2: the binder names the batch
     )
 
 
@@ -560,7 +562,6 @@ def _law_at(brain, pid, kw, batch):
     return kw
 
 
-@pytest.mark.xfail(strict=True, reason="D2 red: check_feed_law takes no lifetime batch")
 def test_d2_check_feed_law_refuses_a_law_at_another_batch_than_the_lifetime_batch():
     from snn_data_lake.growth.feed_law import check_feed_law
     from snn_data_lake.growth.grower import unit_batch
@@ -578,7 +579,6 @@ def test_d2_check_feed_law_refuses_a_law_at_another_batch_than_the_lifetime_batc
         check_feed_law(*args, batch=lifetime + 1)  # the law at its own lifetime batch binds
 
 
-@pytest.mark.xfail(strict=True, reason="D2 red: a direct bind's law batch is not pinned")
 def test_d2_a_direct_bind_with_a_self_consistent_law_at_another_batch_is_refused():
     """The direct door (for_brain, no pose): a law drawn consistently at a batch other than the
     lifetime batch the binder names is refused, and so is a law block with no lifetime batch."""

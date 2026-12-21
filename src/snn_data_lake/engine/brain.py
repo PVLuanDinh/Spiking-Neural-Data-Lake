@@ -7918,9 +7918,10 @@ class Brain:
                 for r in value["birth_rows"]:  # G3 O4: a NEW birth's declared scope, validated
                     if r["unit_id"] in new_ids and "scope" in r:
                         self._g9_check_new_scope(pid, r["unit_id"], r["scope"])
-                judged = (  # G10 N39 B3: a served owner is judged on the served id only
-                    {pid: old} if posed_problem.is_served(old.factory) else self._g9_actors
-                )
+                # G10 N39 B3: a served owner is judged on the served id only, and only on a port
+                # exam copy (reviewer D1, 2026-12-21); anywhere else every actor is judged
+                limited = posed_problem.is_served(old.factory) and self._g9_port_mode
+                judged = {pid: old} if limited and self._g9_exam_copy_home() else self._g9_actors
                 refused, unsolved, bound_only = held_silence(judged, pid, new, value["attachments"])
                 if shared_admit:  # a2 (B form, A+B 13:26Z): a scoped unit's silence is judged
                     # only on actors in its scope; non-owners are protected by step 3's staged
@@ -8537,7 +8538,13 @@ class Brain:
 
     def _g9_exam_copy_home(self):
         """G10 N39 B3: True when this brain booted on a discarded exam copy (the `.exam_copy` marker that
-        only `CarriedLakeEngine.exam_copy` writes) that is not the live home. Read only."""
+        only `CarriedLakeEngine.exam_copy` writes) that is not the live home. Read only.
+
+        Marker convention (reviewer D3, 2026-12-21): the marker means "a discarded copy of an arm
+        home", so its one writer is `CarriedLakeEngine.exam_copy`, right after the copy; no Brain
+        method writes it, and an arm home holding one refuses to boot. Gated here: the served
+        door (SERVED_PORT_EXAM_COPY) and the admit door's limited judge. A new writer is red in
+        tests/test_g3_n39_served_port.py (`_EXAM_COPY_WRITERS`) until a reviewer signs it."""
         import os
 
         return os.path.isfile(os.path.join(self._boot_home, ".exam_copy")) and not (
