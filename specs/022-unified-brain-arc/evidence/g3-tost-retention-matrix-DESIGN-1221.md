@@ -124,7 +124,8 @@ passed. MARGIN_RE is B's form: the value starts with a number, bare or named
 Both owed forms are planted self-check reds (R-MARGIN owed-dated, R-MARGIN see). The red says "a number" and
 shows the accepted form; the LIMIT line names the blind spots: a negated mention ("we run no TOST") still owes
 a margin, a reading named only outside the section is not seen, and "Margin (delta_NI): 0.03", "**Margin**:
-0.03" and table rows are not accepted.
+0.03" and a table row such as "| Margin | 0.03 |" are not accepted (a cell that itself starts "margin: 0.03"
+is).
 
 F3 (A, MED). G9's r0 reason was stale: its R1.11 (pre-data, lines 680-681) fixed delta = 0.05 for EVERY leg,
 equivalence and non-inferiority included; only its P1 table row (line 245) still says OWED. The comment
@@ -184,7 +185,12 @@ with the arm-port branch); the runtime column check in `watching` stays, and a t
 F13 (merge prep). The scripted `_Learner` carries `_g9_context = None` and `_Arm` carries `held_arms = ()`, so
 the test file survives the arm-port merge; no assertion changed.
 
-Gates at cbe490b16: the 11 bookkeeping gates exit 0; sample_size_gate --assert reds exactly the 7 pre-existing
+Self-review (after the folds; owner's lenses owed on r1, the builder cannot spawn reviewers): `read` bound
+the learner before refusing an unknown column or a second start row, the order lens B's finding 5 fixed in
+`watching`; red first (0642795f3), then fixed with this line. The LIMIT line's table-row blind spot is now
+exact: "| Margin | 0.03 |" is not accepted, a cell that itself starts "margin: 0.03" is.
+
+Gates at cbe490b16 (re-run at the self-review fix, the same): the 11 bookkeeping gates exit 0; sample_size_gate --assert reds exactly the 7 pre-existing
 R-NO-SECTION files (its output differs from d4829a963 only in the LIMIT line), --census is byte-identical,
 --self-check OK. Not done: r0 question B5's inline TOST copies (metacognitive_monitor b4, sleep_pruner_census
 R4) are still not migrated; the whole-file trigger (F6) and 9a's reach (F4) wait for A+B.

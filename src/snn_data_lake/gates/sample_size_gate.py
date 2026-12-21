@@ -783,7 +783,7 @@ def render(report: Report) -> str:
         "citation by another name than the file's, is not seen). R-MARGIN reads words too: a negated mention "
         "('we run no TOST') still owes a margin, a reading named only outside the Sample size (P1) section is "
         "not seen, and only a line starting `margin:` whose value is a number counts ('Margin (delta_NI): 0.03', "
-        "'**Margin**: 0.03' and a table row do not). Those stay review-enforced."
+        "'**Margin**: 0.03' and a table row such as '| Margin | 0.03 |' do not). Those stay review-enforced."
     )
     out += [f"  RED {r.code} {r.where}: {r.message}" for r in report.reds]
     return "\n".join(out)

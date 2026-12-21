@@ -740,18 +740,18 @@ class RetentionMatrix:
         return {pid: list(v) for pid, v in items.items()}
 
     def read(self, learner, after=None):
-        """The start row (`after` None: once, before any other read) or the row after `after`'s run (once)."""
-        self._bind(learner)
+        """The start row (`after` None: once, before any other read) or the row after `after`'s run (once).
+        Refused before the learner is bound, as in `watching` (r1 self-review)."""
         if after is None:
             if self.events:
                 raise ValueError("the start row is read once, before any other read")
-            self.events.append({"kind": "start", "items": self._read(learner)})
-            return
-        if after not in self.columns:
+        elif after not in self.columns:
             raise ValueError(f"{after!r} is not a column of this matrix: {sorted(self.columns)}")
-        if any(e["kind"] == "row" and e["after"] == after for e in self.events):
+        elif any(e["kind"] == "row" and e["after"] == after for e in self.events):
             raise ValueError(f"the row after {after!r} is already read")
-        self.events.append({"kind": "row", "after": after, "items": self._read(learner)})
+        self._bind(learner)
+        row = {"kind": "start"} if after is None else {"kind": "row", "after": after}
+        self.events.append({**row, "items": self._read(learner)})
 
     def watching(self, arm, held=()):
         """A context in which every epoch end of `arm`'s attempts (its `_validation_solved`) first probes
