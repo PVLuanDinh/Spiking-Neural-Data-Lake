@@ -1,0 +1,68 @@
+"""Lens C: (A) is RLS the exact online ridge? decomposition of RLS vs G5 ridge (running stats, bias);
+(B) the same at half size (paired subsets); (C) 10 random teach orders; (D) count-after order. Exposed dumps only."""
+import sys
+import numpy as np
+sys.path.insert(0, "/tmp/lensC-vrls")
+import vrls_gate as g
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019); CELL = "i.S1C0.f16"
+
+def running_z(X, count_first=True):
+    n = X.shape[1]; m, m2 = np.zeros(n), np.zeros(n); Z = np.empty_like(X, dtype=float)
+    for t, x in enumerate(X, 1):
+        if count_first:
+            d = x - m; m += d / t; m2 += d * (x - m); Z[t-1] = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+        else:
+            s = np.sqrt(m2 / max(t - 1, 1)); Z[t-1] = (x - m) / (s + 1e-9) if t > 1 else 0.0
+            d = x - m; m += d / t; m2 += d * (x - m)
+    return Z, m, np.sqrt(m2 / len(X))
+
+def rls_W(Z, y, k, bias=False):
+    if bias: Z = np.c_[Z, np.ones(len(Z))]
+    n = Z.shape[1]; P, W, T = np.eye(n), np.zeros((k, n)), np.eye(k)
+    for z, t in zip(Z, y):
+        pz = P @ z; gg = pz / (1.0 + z @ pz); W += np.outer(T[t] - W @ z, gg); P -= np.outer(gg, pz)
+    return W, P
+
+def acc(W, Zh, yh, bias=False):
+    if bias: Zh = np.c_[Zh, np.ones(len(Zh))]
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+
+res = {}
+for mode in g.MODES:
+    for seed in SEEDS:
+        d = np.load(f"{D}/{CELL}_{seed}.npz"); k = len(d["labels"])
+        V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+        Z, m, s = running_z(V); Zh = (Vh - m) / (s + 1e-9)
+        W, P = rls_W(Z, y, k)
+        Wb = np.linalg.solve(Z.T @ Z + np.eye(Z.shape[1]), Z.T @ np.eye(k)[y]).T   # batch ridge, same running z, no bias
+        res.setdefault((mode, "max|W_rls - W_batch(runningz)|"), []).append(np.abs(W - Wb).max())
+        res.setdefault((mode, "P asym / min eig"), []).append((np.abs(P - P.T).max(), np.linalg.eigvalsh((P + P.T) / 2).min()))
+        res.setdefault((mode, "gate rls"), []).append(g.rls(V, y, Vh, yh, k))
+        res.setdefault((mode, "G5 ridge"), []).append(g.ridge(V, y, Vh, yh, k))
+        mu, sd = V.mean(0), V.std(0) + 1e-9; Zb, Zbh = (V - mu) / sd, (Vh - mu) / sd
+        Wnb, _ = rls_W(Zb, y, k); res.setdefault((mode, "rls on batch z (no bias)"), []).append(acc(Wnb, Zbh, yh))
+        Wrb, _ = rls_W(Z, y, k, bias=True); res.setdefault((mode, "rls running z + bias"), []).append(acc(Wrb, Zh, yh, True))
+        Za, ma, sa = running_z(V, count_first=False); Wa, _ = rls_W(Za, y, k); res.setdefault((mode, "rls count-after (z=0 at t=1)"), []).append(acc(Wa, (Vh - ma) / (sa + 1e-9), yh))
+        # half size, paired subsets (lens C construction), decomposed
+        for h, (Pi, Ui) in enumerate(g.paired_unpaired(y)):
+            for tag, ix in (("paired", Pi), ("unpaired", Ui)):
+                Vs, ys = V[ix], y[ix]
+                Zs, ms, ss = running_z(Vs); Ws, _ = rls_W(Zs, ys, k)
+                mu2, sd2 = Vs.mean(0), Vs.std(0) + 1e-9
+                Wbs, _ = rls_W((Vs - mu2) / sd2, ys, k)
+                Wbb, _ = rls_W((Vs - mu2) / sd2, ys, k, bias=True)
+                res.setdefault((mode, f"half {tag}: rls running"), []).append(acc(Ws, (Vh - ms) / (ss + 1e-9), yh))
+                res.setdefault((mode, f"half {tag}: rls batch z"), []).append(acc(Wbs, (Vh - mu2) / sd2, yh))
+                res.setdefault((mode, f"half {tag}: rls batch z + bias (= G5 ridge)"), []).append(acc(Wbb, (Vh - mu2) / sd2, yh, True))
+                res.setdefault((mode, f"half {tag}: G5 ridge"), []).append(g.ridge(Vs, ys, Vh, yh, k))
+        # 10 random teach orders
+        rng = np.random.default_rng(seed)
+        o = [g.rls(V[p], y[p], Vh, yh, k) for p in (rng.permutation(len(y)) for _ in range(10))]
+        res.setdefault((mode, "10 random orders mean"), []).append(np.mean(o)); res.setdefault((mode, "10 random orders min"), []).append(np.min(o))
+for key, v in res.items():
+    if isinstance(v[0], tuple):
+        a = np.array(v); print(*key, f"max asym {a[:,0].max():.2e} min eig {a[:,1].min():.3e}")
+    elif "max|" in key[1]:
+        print(*key, f"{np.max(v):.2e}")
+    else:
+        v = np.array(v); print(*key, f"mean {v.mean():.4f} min {v.min():.3f}")

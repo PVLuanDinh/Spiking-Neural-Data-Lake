@@ -89,3 +89,8 @@ changes are folded below and in `gate.py.txt`; no number moved.
 - These fixtures were already exposed (G5 section 16). They now also carry this rule's scores and variants, so no
   successor reader of pool `v` is judged on them.
 - A successor needs a new design with its own prediction, judged on fresh dev fixtures.
+- NULL-RECORD: event.v3/vgraded | units=256 | ticks=n/a | seeds=16 | mde=0.056 | retest=PENDING since 2d66c1efceae8105779185e79b26c1850b7efc45
+- The record names the null's scale (P8 amendment item 1, added 2026-12-21 at lens C's ask on the successor's
+  design): 256 pool units, 240 teach and 32 held episodes per fixture, 16 fixtures. The mde is 0.62 x the carry SD
+  of 0.090 (one-sided .05, power .8). No code was built, so no deletion waits on it. A 10x re-test (2,400 teach
+  episodes) is owed only if the deposit rule is proposed again.

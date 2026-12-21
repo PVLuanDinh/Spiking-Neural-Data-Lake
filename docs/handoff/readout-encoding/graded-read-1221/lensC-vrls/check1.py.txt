@@ -1,0 +1,35 @@
+"""Lens C (VRLS r0 read): basic shape checks + per-fixture spread + exact-online-ridge check. Exposed dumps only."""
+import json, sys
+import numpy as np
+sys.path.insert(0, "/tmp/lensC-vrls")
+import vrls_gate as g
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019)
+rows = [json.loads(l) for l in open("/home/claude/vread/docs/handoff/readout-encoding/graded-read-1221/successor-dev/vrls_gate-exposed-rows.jsonl")]
+# shapes
+for cell in g.CELLS:
+    d = np.load(f"{D}/{cell}_261003.npz")
+    print(cell, {k: d[k].shape for k in d.files if k.startswith("carry")}, "labels", d["labels"])
+# label vs epoch structure (y==0 <-> c=0?) for judged cell
+d = np.load(f"{D}/i.S1C0.f16_261003.npz"); y = d["carry_y"]
+print("first 3 epochs y:", y[:24].tolist(), "bincount", np.bincount(y).tolist(), "held y", d["carry_yh"].tolist())
+# per-fixture spread on judged cell from committed rows
+J = [r for r in rows if r["cell"] == "i.S1C0.f16"]
+for mode in g.MODES:
+    rv = np.array([r[mode]["rls_v"] for r in J]); rg = np.array([r[mode]["ridge_v"] for r in J]); dlt = rv - rg
+    print(mode, "rls per-fixture", np.round(rv, 3).tolist())
+    print(mode, f"rls mean {rv.mean():.4f} sd {rv.std(ddof=1):.4f} min {rv.min():.3f}; ridge mean {rg.mean():.4f}; diff mean {dlt.mean():.4f} sd {dlt.std(ddof=1):.4f} min {dlt.min():.4f}")
+    for tag in ("paired", "unpaired"):
+        a = np.array([[r[mode][f"rls_v_{tag}{h}"] for h in (0, 1)] for r in J]); b = np.array([[r[mode][f"ridge_v_{tag}{h}"] for h in (0, 1)] for r in J])
+        print(f"  {tag}: rls {a.mean():.4f} ridge {b.mean():.4f} gap {(a-b).mean():.4f}; per-half rls {a.mean(0).round(3).tolist()} ridge {b.mean(0).round(3).tolist()}; per-fixture gap min {(a-b).mean(1).min():.3f}")
+    P_ = np.array([[r[mode][f"rls_v_paired{h}"] - r[mode][f"rls_v_unpaired{h}"] for h in (0,1)] for r in J]).mean(1)
+    Q_ = np.array([[r[mode][f"ridge_v_paired{h}"] - r[mode][f"ridge_v_unpaired{h}"] for h in (0,1)] for r in J]).mean(1)
+    did = P_ - Q_
+    rng = np.random.default_rng(0); bs = [did[rng.integers(0, 16, 16)].mean() for _ in range(20000)]
+    print(f"  DiD (rls drop - ridge drop) mean {did.mean():.4f} 95% boot [{np.percentile(bs,2.5):.4f},{np.percentile(bs,97.5):.4f}]; rls drop {P_.mean():.4f} ridge drop {Q_.mean():.4f}")
+# Report cells: RLS-ridge gap with bootstrap
+for cell in g.CELLS[1:]:
+    R = [r for r in rows if r["cell"] == cell]
+    for mode in g.MODES:
+        dl = np.array([r[mode]["rls_v"] - r[mode]["ridge_v"] for r in R]); rng = np.random.default_rng(1)
+        bs = [dl[rng.integers(0, 16, 16)].mean() for _ in range(20000)]
+        print(f"report {cell} {mode}: rls-ridge {dl.mean():+.4f} sd {dl.std(ddof=1):.3f} 95% [{np.percentile(bs,2.5):+.3f},{np.percentile(bs,97.5):+.3f}]")

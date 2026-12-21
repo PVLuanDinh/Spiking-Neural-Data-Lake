@@ -1,0 +1,21 @@
+PASS short head: exit 2;   PR 25 head '8e4005910' is not 8e4005910dc23346f6fdbec7bb040325357b6d78
+PASS dirty tree: exit 2;   the PR 25 tree was not clean
+PASS identity swap (judged 261018 <- 261017): exit 2;   dumps/i.S1C0.f16_261018: its json names i.S1C0.f16 261017 beta 0.0 |   redump/i.S1C0.f16_261018: not byte-identical to dumps/
+PASS npz-only swap (f64 261018 <- 261017): exit 2;   dumps/i.S1C0.f64_261018: G5's ridge recomputed from the npz differs from its json
+PASS V reversed in a judged npz, json kept: exit 2;   dumps/i.S1C0.f16_261010: G5's ridge recomputed from the npz differs from its json |   redump/i.S1C0.f16_261010: not byte-identical to dumps/
+PASS missing npz: exit 2;   dumps/i.S1C1.f64_261005: unreadable (FileNotFoundError)
+PASS empty json (failed dump): exit 2;   dumps/i.S1C1.f16_261006: unreadable (JSONDecodeError)
+PASS truncated npz bytes: exit 2;   dumps/i.S1C0.f64_261009: unreadable (BadZipFile)
+PASS one teach row dropped, json kept: exit 2;   dumps/i.S1C1.f16_261007: arrays are not 240 teach, 32 held, 256 units and 2 labels per mode
+PASS canary json changed: exit 2;   canary/i.S1C0.f16_261003: G5's ridge recomputed from the npz differs from its json |   canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+PASS canary replaced by 261004: exit 2;   canary/i.S1C0.f16_261003: its json names i.S1C0.f16 261004 beta 0.0 |   canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+PASS missing redump: exit 2;   redump/i.S1C0.f16_261012: unreadable (FileNotFoundError)
+PASS FIRST_SEED 261019 on the smoke dir: exit 2; 80 void lines
+PASS renamed to 401003-401018: exit 0; last line 'MET'
+PASS judge all 1.0: (True, True, True)
+PASS judge (a) mean 0.9375: (False, True, True)
+PASS judge (b) 0.96875 vs ridge 1.0: (True, False, True)
+PASS judge (c) one fixture 0.84375: (True, True, False)
+PASS judge (c) edge: exactly 0.125 below: (True, True, True)
+PASS judge (b) one-sided: rls above ridge: (True, True, True)
+ALL PLANTED CASES PASS

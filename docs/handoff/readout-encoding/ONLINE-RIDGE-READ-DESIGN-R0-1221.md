@@ -1,7 +1,8 @@
 # T131 readout-encoding row: an online ridge read of pool `v` (DESIGN r0, 2026-12-21)
 
-Status: design and a pre-registered gate on FRESH fixtures. No fixture rows exist yet. No code is built, no live
-default changes, and no G5 arm changes. Successor to `event.v3/vgraded`, whose dev gate was NOT MET
+Status: design and the pre-registration of one gate on FRESH fixtures. Lenses C and D read r0 at c170ce6d8; both
+said CONFIRM WITH CHANGES. Their changes are folded here before any fresh row (list at the end). No code is built, no
+live default changes, and no G5 arm changes. Successor to `event.v3/vgraded`, whose dev gate was NOT MET
 (`graded-read-1221/RESULT-DEV-GATE-1221.md`).
 
 ## Why
@@ -16,73 +17,144 @@ default changes, and no G5 arm changes. Successor to `event.v3/vgraded`, whose d
 - **Input.** Same as vgraded: z = (v - m)/(s + 1e-9), with running Welford statistics over the teach stream (each
   percept counted first), no forgetting.
 - **Rule.** Recursive least squares toward one-hot label targets.
-  - It is the exact online form of a ridge with regulariser 1, the value in G5's ridge.
-  - P0 = I and W0 = 0, with no bias line.
+  - P0 = I and W0 = 0, with no bias line. The regulariser is 1, the value in G5's ridge.
   - On each teach: g = Pz/(1 + z'Pz); W += (t - Wz) g'; P -= g (Pz)'.
   - It learns on every teach, right or wrong, and never decays anything: there is no forgetting factor.
-  - Answer = argmax of Wz, with ties within 1e-9 going to the lowest index.
-- **Cost.** O(N^2) state and work per teach, against O(N) for E.S1.
+  - Answer = argmax of Wz. Ties within 1e-9 times the row's largest sum of |w||z| go to the lowest index.
+- **It is exact.** On the same z sequence it equals the no-bias batch ridge with regulariser 1 (W agrees to 4e-13 on
+  the dev data, lens C). Fed G5's batch statistics, it gives G5's ridge's answer on all 4,096 dev held predictions
+  (all cells): the bias line drops out, because batch-standardized z sums to zero and the labels are balanced. Fed
+  its own running statistics, 294 of the 4,096 differ (lens D). So the running statistics are the one difference.
+- **Cost and scale.** O(N^2) state and work per teach, against O(N) for E.S1.
   - At N = 256 that is 65,536 numbers per reader and about 130k multiply-adds per teach.
-  - It is bounded by the pool a reader reads, not by brain size.
-  - Upgrade path if pools grow: a sketched preconditioner at O(Nm).
-  - It is not chosen now, because no small subspace suffices on this data (dev record below).
-- **Existing parts.** The repo has no RLS or online-ridge learner to reuse; `plasticity/oja_pca.py` extracts top
-  components, which the dev record shows is not enough.
+  - This reverses vgraded r0, which ruled out O(N^2) because it "does not scale to the brain's target size", and G5
+    section 15's "N features like E.S1". So vrls is for bounded pools only. One reader holds 10^8 numbers (0.8 GB) at
+    N = 10^4, and 10^12 at N = 10^6.
+  - No sub-quadratic form is measured. Flattened-z NLMS gives 0.951-0.963 in carry at m = 16-64 (lens C), below the
+    0.97 that (b) asks for while the ridge is at 1.000.
+  - The upgrade path if pools grow is a sketched preconditioner at O(Nm). It is not chosen now: the dev record shows
+    no small subspace suffices on this data.
+- **Existing parts.** The repo's online ridge is `instruments/memory_diagnostic.py::ReferenceReadout` (G1B 2.2):
+  streaming X'X and X'y, a solve every 20th pair, an unpenalized bias line. It is an instrument reader, used by
+  `carried_state_campaign` and `ci_in_readout`. RLS updates a ridge of the same kind on every teach, so r1 reuses or
+  merges it (P2). `plasticity/oja_pca.py` extracts top components, which the dev record shows is not enough.
 - **When built (r1).** The `reader_code` bind marker, READER_CODE_LIVE, the capacity certificate refusal and the
   rest of event.v1/v2's dormancy, plus where the posed path reads `v`.
 
-## Dev record (development only; exposed fixtures 261003-261018, used up for judging)
+## Dev record (development only; used-up fixtures 261003-261018)
 Scripts and outputs are in `graded-read-1221/successor-dev/`. These were run after vgraded's result and before
-this design. All rows are the judged cell, i.S1C0.f16.
+this design. All rows are the judged cell, i.S1C0.f16. Numbers marked "lens C" or "lens D" come from the lenses'
+scripts, kept as run (with their /tmp paths) in `graded-read-1221/lensC-vrls/` (check1: the pairing difference and
+per-cell gaps; check2: exactness, bias line, statistics order, ten orders, half size; check3: flattened NLMS;
+check4: SDs and mde) and `graded-read-1221/lensD-vrls/` (batch: the 4,096 predictions; indep: an independent
+implementation, which matched the gate's rls() on all 384 dev scores).
 
 | candidate | carry | neuter_carry |
 |---|---|---|
 | normalized delta rule (NLMS, O(Nk)), step 0.5 (best carry of 4 sizes; best neuter 0.979 at 0.25) | 0.916 | 0.973 |
 | NLMS step 0.5, with a bias line | 0.816 | 0.891 |
-| top-m modes projected out, then NLMS, best m (4)* | 0.938 | 0.988 |
-| top-m modes flattened to the next mode's scale, then deposit* | 0.979 (m = 128 of 256) | 0.984 |
+| top-m modes projected out, then NLMS* | 0.938 (m = 4, carry's best) | 0.988 (m = 4); best 0.996 (m = 8) |
+| top-m modes flattened to the next mode's scale, then deposit* | 0.979 (m = 128 of 256) | 0.984 (m = 128); best 0.994 (m = 64) |
 | **RLS, regulariser 1** | **0.998** | **1.000** |
 | RLS, regulariser 10 | 0.986 | 1.000 |
 
 - Rows marked * use batch statistics and batch eigenvectors: dev ceilings for an online subspace rule, not rules.
-- RLS's regulariser is G5's value, and the only other value tried scores lower. It was not tuned.
-- The gate script was smoke-run on the exposed fixtures: `successor-dev/vrls_gate-exposed.txt`.
-  - It reproduced RLS 0.998 / 1.000 and the ridge's 1.000 / 1.000.
-  - Its label-permutation null sat at 0.52.
+- RLS's regulariser is G5's value, and it was not tuned. The only other value tried, 10, scores lower on the judged
+  cell in carry, the same in neuter_carry, and higher on F=64 (0.629 / 0.820 against 0.594 / 0.793).
+- Neither the bias line nor when the statistics count the percept matters here: RLS scores 0.998 / 1.000 either way
+  (lens C).
+- Over ten seeded teach orders, RLS averages 0.993 in carry. Its lowest single score is 0.906, 0.094 below that
+  fixture's ridge. The vgraded deposit averages 0.790.
+- Per cell and mode, RLS's mean minus the ridge's runs from -0.023 to +0.006.
+- On half the stream (the paired subsets, 112-120 teaches), RLS scores 0.899 in carry against the ridge's 0.935, a
+  gap of 0.035. RLS on batch statistics equals G5's ridge at both sizes, so the gap is the running statistics.
+- The r0 gate script was smoke-run twice on these fixtures, with the head check added between the runs; the rows
+  were identical.
+- The folded scripts were run end to end on the same fixtures (`successor-dev/vrls-smoke-261003.txt`).
+  - `run_vrls.sh.txt` made the 81 dumps in 4 min 22 s at three at a time. All 64 in dumps/ are byte-identical to
+    the dev record's, and so are the 16 redumps and the canary.
+  - The gate found no void, reproduced every number above, and printed "DEV RUN: no verdict".
+  - Twelve planted voids each printed VOID with no reader number, wrote no rows and exited 2. The same dumps renamed
+    to fixtures outside 261003-261018 printed MET. Each of (a), (b) and (c) goes red on its own
+    (`successor-dev/planted.py.txt`, output in `planted.out.txt`).
 
-## Gate (pre-registered; FRESH fixtures)
-**Data.**
-- 16 fresh fixture seeds, claimed on the board by the coordinator before any dump: S .. S+15.
-- Dumps come from `graded-read-1221/vdump.py.txt` (unchanged), run on PR 25 at 8e4005910 (the pool vgraded used),
-  TUNED pool, beta 0: `vdump.py.txt CELL SEED 0 0 1 1 OUT.npz`, with a scratch NORD_HOME and SNDL_LIVE_HOME_GUARD=1.
-- Cells: i.S1C0.f16 is judged. i.S1C0.f64, i.S1C1.f16 and i.S1C1.f64 are report only.
-- **Void** if any dump's ridge recomputed from its npz differs from its json, or if the run's recorded PR 25 head
-  (`HEAD.txt` beside the dumps, from `git rev-parse HEAD`) is not 8e4005910. A missing dump stops the gate.
+## Gate (pre-registration; FRESH fixtures)
+**Fixtures.** 261019-261034 (16), SEEDS.md line 201, claimed by the coordinator at 2026-12-21 09:49Z, single use for
+this one gate. All are below the brain's seed limit of 999,999. The used-up fixtures 261003-261018 have no board
+line. G5 section 16, vgraded and this dev record used them, and this PR is the record of that use.
 
-**Rule under test.** `graded-read-1221/vrls_gate.py.txt` `rls()` as committed with this design: one pass over the
+**Run.**
+1. A clean PR 25 worktree at 8e4005910dc23346f6fdbec7bb040325357b6d78 (the pool vgraded used), with its `_native`
+   built into `src/`.
+2. `bash graded-read-1221/run_vrls.sh.txt PR25_DIR RUN_DIR 261019 PYTHON`, where PYTHON is the free-threaded 3.15t
+   venv's python, with torch. It records `git rev-parse HEAD` and `git status --porcelain` first. Then it runs
+   `graded-read-1221/vdump.py.txt` (unchanged) from PR 25's root with `PYTHONPATH=src python -P`, a scratch NORD_HOME
+   and SNDL_LIVE_HOME_GUARD=1. Each dump is `CELL SEED 0 0 1 1 OUT.npz` (TUNED pool, beta 0), and its json is the
+   script's stdout.
+   - dumps/: 4 cells x 16 fixtures.
+   - redump/: the judged cell's 16, dumped a second time.
+   - canary/: i.S1C0.f16 261003.
+3. `PYTHON graded-read-1221/vrls_gate.py.txt RUN_DIR ROWS.jsonl 261019`.
+4. Commit under `graded-read-1221/vrls-gate-261019/`: the gate's stdout, its rows, HEAD.txt and STATUS.txt. Then a
+   RESULT file. The npz files are not committed; each row carries its npz's sha256.
+
+**Void.** Checked first. A void computes and prints no reader number, writes no rows, and exits 2.
+- HEAD.txt is not the full 40-character sha above, or STATUS.txt is not empty.
+- A dump is missing, empty or unreadable.
+- A json's cell, seed or beta differs from its file name and beta 0.
+- An npz's arrays are not 240 teach, 32 held, 256 units and 2 labels per mode.
+- G5's ridge recomputed from an npz differs from its json.
+- A judged-cell redump is not byte-identical to its first dump (npz sha256 and json).
+- The canary's json differs from G5's committed row (PR 25, `g5-d1-cg-1215/pool-vread/rows.jsonl`), or its npz
+  sha256 differs from the dev record's (`1c926ca0...`, the same for two dev dumps).
+- After a void, the failed dumps are re-run once, with the same seeds and code, and the gate reruns. A second void
+  stops the gate. It is reported as VOID, and a new block needs a new pre-registration. There are no reserve seeds.
+
+**Rule under test.** `rls()` in `graded-read-1221/vrls_gate.py.txt` as committed with this text: one pass over the
 240 teach episodes in stream order, scored on the 32 held episodes.
 
 **Prediction.** On i.S1C0.f16, over the 16 fresh fixtures, in BOTH carry and neuter_carry:
 - (a) the mean held accuracy is **>= 0.95**;
-- (b) the mean is **within 0.03 of G5's ridge on the same dumps**. This tests that the online form matches the batch
-  ridge on the same stream (lens C's anchor).
+- (b) the mean is **at most 0.03 below G5's ridge** on the same dumps. This is one-sided: a reader above the ridge
+  passes. It tests that the online form keeps up with the batch ridge on the same stream (lens C's anchor). While
+  the ridge is at 1.000, (b) asks for 0.97, which binds harder than (a);
+- (c) on **every fixture**, held accuracy is at most 0.125 (4 of 32 probes) below that fixture's ridge. A mean can
+  hide one failed problem.
 
-**MET** if (a) and (b) hold in both modes. Otherwise **NOT MET**, and the candidate stops at r0. If the ridge itself
-is below 0.95 in a mode, that is reported; the verdict still follows (a) and (b).
+**MET** if (a), (b) and (c) hold in both modes. Otherwise **NOT MET**: the candidate stops at r0, and the RESULT
+carries a NULL-RECORD line (units 256, 240 teach and 32 held episodes, seeds 16, mde from the fresh SD). If the ridge
+itself is below 0.95 in a mode, that is reported, and the verdict still follows (a)-(c).
 
-**Reported, not judged.**
+Disclosed: the 0.03 in (b) was set after the dev smoke showed a gap of 0.002. The 0.125 in (c) was set after the dev
+record's worst fixture fell 0.031 below its ridge (0.094 over ten orders). The bar of 0.95 is vgraded's.
+
+### Sample size (P1)
+- One-shot: a fixed 16-fixture confirmation on fresh seeds, because the claim is one judged cell, read once.
+- Measured SD of per-fixture held accuracy, on the used-up fixtures: RLS 0.008 in carry and 0 in neuter_carry; the
+  vgraded deposit 0.090 in carry.
+- Effect: the 0.03 of (b).
+- Target: 16 fixtures. The mde (one-sided .05, power .8) is 0.62 x SD: 0.005 for RLS and 0.056 for the deposit.
+  So 16 are enough while the fresh SD stays at or below 0.048. The RESULT reports the fresh SD.
+- Looks: one. Cap: 16 fixtures. One look needs no spending function and no futility bound.
+
+## Reported, not judged
 - A label-permutation null.
 - The same rule on the binary spike read.
-- F=64 and S1C1.
+- F=64 and S1C1 (G5 found those limited by the pool and by linear readout).
+- Each fixture's score, in both modes.
 - Paired against unpaired teach subsets of equal size (lens C's construction), for RLS and the ridge.
+- RLS over ten seeded teach orders.
 
 ## G5's pairing flag
-- i.S1C0's streams are paired on both sides by construction: G2's B3 check, `taught_problems.check_b3_if`. So this
-  block keeps the c=0/c=1 identical-filler pairing in teach and held, and the epoch order.
+- i.S1C0's streams are paired on both sides by construction: G2's B3 check, `taught_problems.check_b3_if` on
+  PR 25. So this block keeps the c=0/c=1 identical-filler pairing in teach and held, and the epoch order.
 - The 0.95 bar is a statement about that paired design only.
-- What the bar means without pairing comes from the unpaired-subset report. If RLS stays within 0.03 of the ridge
-  there (exposed smoke: unpaired 0.912 carry against the ridge's 0.918), the online reader does not lean on the
-  pairing the way the deposit did.
+- Reading rule for the unpaired-subset report: RLS leans on the pairing no more than the ridge does if its
+  paired-minus-unpaired drop exceeds the ridge's by at most 0.03. On the dev fixtures that difference is -0.029 in
+  carry (bootstrap 95% interval over fixtures -0.050 to -0.012, lens C) and 0.000 in neuter_carry; for the vgraded
+  deposit it is +0.096.
+- On half the stream, paired RLS trails the ridge (0.899 against 0.935 in carry). That gap is the running
+  statistics on a shorter stream.
 - A claim about unpaired streams still needs its own run.
 
 ## Ambition (raising-ambition, self-applied)
@@ -95,7 +167,36 @@ is below 0.95 in a mode, that is reported; the verdict still follows (a) and (b)
 
 ## If MET (r1, owed)
 - Build `event.v3/vrls` behind `reader_code`, with lenses C and D.
+- P2: one online ridge in the tree. r1 reuses or merges `ReferenceReadout`, measured on identical inputs. It names
+  E.S1's P2 fate on the posed path: adopt one of the two, or merge them into one reader of spikes and `v`. It names
+  its own P3 disposition: wired behind `reader_code`, or exempt with a reason and a date.
+- It declares its GRADIENT_CLAIM for `gradient_claim_gate`: a recursive direct solve, not a gradient rule.
 - Place the read on the posed path, before the episode-end reset.
-- Add a no-forgetting bar: a second problem taught after S1C0 leaves S1C0's answers unchanged.
+- A no-forgetting bar for one shared reader (shared W, P and statistics): after a second problem is taught, S1C0's
+  held accuracy stays >= 0.95 and within 1/32 of its value before. Red: a forgetting factor of 0.95 fails it.
+  Per-problem readers cannot forget, so they need no such bar.
 - G5's leak-heterogeneity pool row pairs with it on G5's own fresh seeds and pre-registration. G5's B1/B2 holds are
   G5's to lift.
+
+## Lens folds (2026-12-21, before any fresh row)
+- Void checks ran inside the scoring loop, so a void printed every number and then NOT MET (C HIGH, D MED). They now
+  run first, and a void prints no reader number and exits 2.
+- A copied dump passed: json identity was never checked (C, D MED). Cell, seed and beta are now checked against the
+  file name.
+- A short head passed the old head check (C). The full sha and a clean tree are now required.
+- Canary (C): i.S1C0.f16 261003 is dumped again; its json must equal G5's row and its npz the dev record's bytes.
+- V was weakly bound on the judged cell, where the ridge is 1.000 everywhere (D LOW). The judged cell is now dumped
+  twice and must be byte-identical. Each row records its npz's sha256, in place of a separate manifest.
+- Shapes and used-up fixtures (D LOW): the gate checks every array's shape, and a run on 261003-261018 prints
+  "DEV RUN: no verdict".
+- Run procedure gaps (D): `run_vrls.sh.txt` and the Run steps above.
+- (b) said "within" but the code was one-sided (D MED, C MED). It now says "at most 0.03 below", one-sided by
+  intent, and notes that it binds at 0.97 while the ridge is at ceiling.
+- Added (c), the per-fixture floor (C MED); the P1 section (C MED); and the NULL-RECORD on NOT MET (C MED). vgraded's
+  RESULT now carries its NULL-RECORD too.
+- The pairing reading rule and the half-size gap (C MED); ReferenceReadout and P2 (C MED, the old text was false);
+  the scale reversal (C MED); the shared-reader no-forgetting bar (C MED).
+- Wording (C LOW, D LOW): the relative tie tolerance, "exact", each mode's best m, regulariser 10, the two smoke
+  runs, the disclosed thresholds, and label-0 slots and half sizes in `paired_unpaired`.
+- Not adopted: reserve seeds S+16 and S+17 (C). A failed dump is re-run once and a second void stops the gate. No dev
+  dump has failed, and a failure that repeats is a pipeline bug to fix, not a seed to replace.

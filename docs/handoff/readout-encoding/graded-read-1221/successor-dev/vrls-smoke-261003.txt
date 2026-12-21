@@ -1,0 +1,22 @@
+cell mode: means of ridge_v rls_v rls_spk rls_v_permuted, min rls_v, mean rls_v - ridge_v
+i.S1C0.f16 carry 1.000 0.998 0.709 0.523 0.969 -0.002
+i.S1C0.f16 neuter_carry 1.000 1.000 0.811 0.525 1.000 +0.000
+i.S1C0.f64 carry 0.613 0.594 0.588 0.516 0.312 -0.020
+i.S1C0.f64 neuter_carry 0.807 0.793 0.801 0.500 0.438 -0.014
+i.S1C1.f16 carry 0.625 0.631 0.580 0.502 0.438 +0.006
+i.S1C1.f16 neuter_carry 0.729 0.709 0.660 0.510 0.500 -0.020
+i.S1C1.f64 carry 0.566 0.568 0.598 0.512 0.375 +0.002
+i.S1C1.f64 neuter_carry 0.654 0.631 0.627 0.508 0.438 -0.023
+JUDGED i.S1C0.f16 carry: (a) rls_v 0.9980 >= 0.95: True; (b) ridge_v 1.0000, rls_v at most 0.03 below: True;
+  (c) worst fixture rls_v - ridge_v -0.0312, at most 0.125 below: True
+  per fixture rls_v: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.969, 1.0, 1.0, 1.0, 1.0, 1.0]
+  halves: rls_paired 0.899, rls_unpaired 0.912, ridge_paired 0.935, ridge_unpaired 0.918
+  paired-minus-unpaired drop, rls minus ridge: -0.029 (reads 'leans no more than the ridge' if <= 0.03)
+  ten seeded teach orders: mean 0.9930, min 0.906
+JUDGED i.S1C0.f16 neuter_carry: (a) rls_v 1.0000 >= 0.95: True; (b) ridge_v 1.0000, rls_v at most 0.03 below: True;
+  (c) worst fixture rls_v - ridge_v +0.0000, at most 0.125 below: True
+  per fixture rls_v: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  halves: rls_paired 0.997, rls_unpaired 0.994, ridge_paired 0.999, ridge_unpaired 0.996
+  paired-minus-unpaired drop, rls minus ridge: +0.000 (reads 'leans no more than the ridge' if <= 0.03)
+  ten seeded teach orders: mean 1.0000, min 1.000
+DEV RUN (used-up fixtures 261003-261018): no verdict

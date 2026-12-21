@@ -1,0 +1,84 @@
+"""Lens D independent check of vrls_gate.py rls(): closed-form final weights from directly computed running
+statistics (no recursion, no Welford), plus a separate RLS recursion for P health. Exposed dumps only."""
+import json
+import sys
+
+import numpy as np
+
+D = "/tmp/vgate/dumps"
+SEEDS = range(261003, 261019)
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+EPS = 1e-9
+gate_rows = {(r["cell"], r["seed"]): r for r in map(json.loads, open(sys.argv[1]))}
+
+
+def running_z(V):
+    """z_t from the mean / population sd of V[:t] (percept t counted), computed directly per prefix."""
+    Z = np.empty_like(V)
+    for t in range(1, len(V) + 1):
+        m, s = V[:t].mean(0), V[:t].std(0)
+        Z[t - 1] = (V[t - 1] - m) / (s + EPS)
+    return Z, V.mean(0), V.std(0)
+
+
+def pick(S):
+    """argmax, ties within 1e-9 (absolute, as the design words it) to the lowest index."""
+    return np.array([int(np.flatnonzero(r >= r.max() - 1e-9)[0]) for r in S])
+
+
+def closed_form(V, y, Vh, yh, k):
+    Z, m, s = running_z(V)
+    T = np.eye(k)[y]
+    W = np.linalg.solve(Z.T @ Z + np.eye(Z.shape[1]), Z.T @ T).T  # min sum||t - Wz||^2 + ||W||_F^2
+    Zh = (Vh - m) / (s + EPS)
+    S = Zh @ W.T
+    srt = np.sort(S, 1)
+    margin = float((srt[:, -1] - srt[:, -2]).min())
+    return float((pick(S) == yh).mean()), W, Z, margin
+
+
+def rls_rec(Z, y, k):
+    n = Z.shape[1]
+    P, W, T = np.eye(n), np.zeros((k, n)), np.eye(k)
+    asym, mineig = 0.0, 1.0
+    for z, t in zip(Z, y):
+        pz = P @ z
+        g = pz / (1.0 + z @ pz)
+        W += np.outer(T[t] - W @ z, g)
+        P -= np.outer(g, pz)
+        asym = max(asym, float(np.abs(P - P.T).max()))
+    mineig = float(np.linalg.eigvalsh((P + P.T) / 2).min())
+    return W, P, asym, mineig
+
+
+worst = {"acc_mismatch": 0, "n": 0, "maxdW": 0.0, "maxdP_rel": 0.0, "asym": 0.0, "mineig": 1.0,
+         "minmargin": np.inf, "cond": 0.0}
+for cell in CELLS:
+    for seed in SEEDS:
+        d = np.load(f"{D}/{cell}_{seed}.npz")
+        k = len(d["labels"])
+        for mode in MODES:
+            V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+            X, Xh = d[f"{mode}_X"], d[f"{mode}_Xh"]
+            g = gate_rows[(cell, seed)][mode]
+            acc, W, Z, margin = closed_form(V, y, Vh, yh, k)
+            acc_spk = closed_form(X, y, Xh, yh, k)[0]
+            acc_perm = closed_form(V, np.random.default_rng(seed).permutation(y), Vh, yh, k)[0]
+            for got, want, tag in ((g["rls_v"], acc, "v"), (g["rls_spk"], acc_spk, "spk"),
+                                   (g["rls_v_permuted"], acc_perm, "perm")):
+                worst["n"] += 1
+                if got != want:
+                    worst["acc_mismatch"] += 1
+                    print("MISMATCH", cell, seed, mode, tag, got, want)
+            Wr, P, asym, mineig = rls_rec(Z, y, k)
+            Pd = np.linalg.inv(np.eye(Z.shape[1]) + Z.T @ Z)
+            ev = np.linalg.eigvalsh(Pd)
+            worst["maxdW"] = max(worst["maxdW"], float(np.abs(Wr - W).max() / np.abs(W).max()))
+            worst["maxdP_rel"] = max(worst["maxdP_rel"], float(np.abs(P - Pd).max() / np.abs(Pd).max()))
+            worst["asym"] = max(worst["asym"], asym)
+            worst["mineig"] = min(worst["mineig"], mineig)
+            worst["cond"] = max(worst["cond"], float(ev.max() / ev.min()))
+            if cell == "i.S1C0.f16":
+                worst["minmargin"] = min(worst["minmargin"], margin)
+print(json.dumps(worst, default=float))

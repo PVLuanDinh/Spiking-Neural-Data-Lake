@@ -1,0 +1,15 @@
+import numpy as np
+dep_c = np.array([0.969,0.906,0.844,0.906,0.938,0.719,0.781,0.906,0.969,1.0,0.781,0.75,0.938,0.969,0.969,0.812])
+dep_n = np.array([0.969,1.0,1.0,1.0,1.0,0.969,0.969,1.0,1.0,0.969,0.875,1.0,0.969,0.875,0.938,0.844])
+rls_c = np.array([1.0]*10 + [0.96875] + [1.0]*5)
+z = 1.6449 + 0.8416
+for name, v in (("deposit carry", dep_c), ("deposit neuter", dep_n), ("rls carry", rls_c)):
+    sd = v.std(ddof=1); print(f"{name}: mean {v.mean():.4f} sd {sd:.4f} mde@16 {z*sd/4:.4f}")
+print("SD at which 0.03 is the mde at n=16:", round(0.03 * 4 / z, 4))
+rng = np.random.default_rng(0)
+for name, v, bar in (("rls carry", rls_c, 0.97), ("deposit carry", dep_c, 0.97), ("deposit neuter", dep_n, 0.97)):
+    m = np.array([v[rng.integers(0, 16, 16)].mean() for _ in range(100000)])
+    print(f"{name}: P(16-fixture mean >= {bar}) = {np.mean(m >= bar):.4f}")
+# a reader with deposit-like spread centred 0.03 below the binding bar
+v = dep_c - dep_c.mean() + 0.94
+m = np.array([v[rng.integers(0, 16, 16)].mean() for _ in range(100000)]); print("deposit spread, true 0.94: P(MET at 0.97)", round(float(np.mean(m >= 0.97)), 4))
