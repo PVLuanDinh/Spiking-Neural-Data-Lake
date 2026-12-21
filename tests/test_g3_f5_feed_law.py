@@ -611,7 +611,6 @@ class _Rows:
         return list(self._rows)
 
 
-@pytest.mark.xfail(strict=True, reason="reviewer D r2 (2026-12-21): pose rows that disagree")
 def test_d2_pose_rows_that_disagree_on_the_batch_are_refused_by_name():
     """Reviewer D (2026-12-21): the lifetime batch is the problem's pose row; one or more rows that
     agree fix it, rows that disagree are refused by name (never first or last wins), and no row

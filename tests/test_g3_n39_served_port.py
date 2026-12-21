@@ -284,6 +284,37 @@ def test_a_served_sitting_on_an_arm_home_refuses_at_the_examinee_and_at_the_door
             _sitting(home, script)
 
 
+def test_c2_a_served_sitting_on_an_exam_copy_that_reads_live_is_refused_at_the_door(
+    root, monkeypatch
+):
+    """C2 census site `_g9_exam_copy_home`, its live red (lenses A+B r3, 2026-12-21): an exam copy
+    whose home reads live is no exam copy, so the served door refuses SERVED_PORT_EXAM_COPY. The
+    predicate reads live only from inside `_g9_exam_copy_home`, so boot's own live refusals stay out
+    of the way and the refusal seen is the door's."""
+    import sys
+
+    from snn_data_lake.engine.brain import Brain
+
+    real = Brain._g9_on_live_home
+
+    def live_for_exam_copy(self):
+        if sys._getframe(1).f_code.co_name == "_g9_exam_copy_home":
+            return True
+        return real(self)
+
+    _opened(monkeypatch)
+    with _engine(root) as e:
+        e.make_learner()
+        _train(e.brain)
+        e.finish()
+        script = _items_script(_gen_id(), SEED, epochs=1)
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(Brain, "_g9_on_live_home", live_for_exam_copy)
+            with pytest.raises(Exception, match="SERVED_PORT_EXAM_COPY"):
+                _sitting(copy, script)
+
+
 def _units_pose(brain, problem, seed, admission_seed):
     from test_g3_served_sitting import _served_pose
 
@@ -487,8 +518,8 @@ def test_d1_a_port_off_served_sitting_judges_every_actor_not_only_the_served_id(
 
 def test_c2_an_exam_copy_marker_on_the_live_home_is_no_exam_copy(monkeypatch):
     """C2 census site `_g9_exam_copy_home` (2026-12-21): the marker alone is not enough; on the
-    live home (predicate monkeypatched true) the brain reads no exam copy, so the served door
-    (SERVED_PORT_EXAM_COPY) and the limited judge both refuse."""
+    live home (predicate monkeypatched true) the predicate reads False. Its door refusal
+    (SERVED_PORT_EXAM_COPY) is the next red (lenses A+B r3)."""
     from snn_data_lake.engine.brain import Brain, make_brain
     from snn_data_lake.substrate import home as H
 
