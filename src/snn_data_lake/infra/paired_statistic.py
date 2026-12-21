@@ -16,6 +16,8 @@ The statistic, in one place:
   contrast(name, diffs, bar)   -- one contrast decided BEFORE any number: a zero-variance
                                   sample is MET iff its common value is > 0 (recorded as
                                   degenerate), else NOT MET
+  tost(name, diffs, margin)    -- two one-sided contrasts at a declared margin: EQUIVALENT only when
+                                  BOTH are MET; the lower one alone is the non-inferiority reading
   T_BAR = 1.895                -- paired one-sided t, 7 d.f., alpha = 0.05
   T_BAR_S31 = 1.6973           -- paired one-sided t, 30 d.f. (S = 31), alpha = 0.05
 
@@ -42,6 +44,7 @@ is instruments/paired_contrast.main, and its oracle tests are tests/test_paired_
 """
 
 import math
+import numbers
 from bisect import bisect_left, bisect_right
 from typing import NamedTuple
 
@@ -219,3 +222,30 @@ def contrast(name, diffs, bar=T_BAR):
         return Contrast(name, diffs, 0.0, 0.0, True, bool(diffs and diffs[0] > 0.0))
     t = paired_t(diffs)
     return Contrast(name, diffs, t, permutation_fpr(diffs, bar), False, t > bar)
+
+
+class Equivalence(NamedTuple):
+    name: str
+    margin: float
+    lower: Contrast  # H0 mean <= -margin, read on d + margin
+    upper: Contrast  # H0 mean >= +margin, read on margin - d
+    non_inferior: bool  # lower.met
+    equivalent: bool  # lower.met and upper.met
+
+
+def tost(name, diffs, margin, bar=T_BAR):
+    """Two one-sided tests (TOST, Lakens 2017) at a margin declared BEFORE any number (design
+    g3-tost-retention-matrix-DESIGN-1221.md D1). `diffs` are arm minus reference per seed (a loss is
+    negative). EQUIVALENT only when BOTH halves are MET at `bar`: lower = `contrast` on d + margin, upper =
+    `contrast` on margin - d; NON-INFERIOR is the lower half alone. Each half is `contrast`, so a
+    zero-variance half reads by its common value (ruling 9a) and carries its exact FPR. No default margin; a
+    bool, a non-real, NaN, a margin <= 0 or inf is refused (ValueError)."""
+    if isinstance(margin, bool) or not isinstance(margin, numbers.Real):
+        raise ValueError(f"a TOST margin is a finite real > 0 declared before data, got {margin!r}")
+    margin = float(margin)
+    if not 0.0 < margin < math.inf:
+        raise ValueError(f"a TOST margin is a finite real > 0 declared before data, got {margin!r}")
+    diffs = tuple(float(d) for d in diffs)
+    lower = contrast(f"{name} lower (d + margin > 0)", [d + margin for d in diffs], bar)
+    upper = contrast(f"{name} upper (margin - d > 0)", [margin - d for d in diffs], bar)
+    return Equivalence(name, margin, lower, upper, lower.met, lower.met and upper.met)

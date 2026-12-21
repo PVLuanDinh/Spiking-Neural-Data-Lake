@@ -83,8 +83,15 @@ status (`, section N`) narrows only the counted-run scan and the citation match 
 "sec N" or "§N" beside the file's name); a file whose other sections hold a sized row must carry the section
 instead, which R-STATUS-COUNTED forces.
 
-What it reds: R-NO-SECTION, R-FIELD, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED, R-LIST-CONFLICT,
-R-UNSIZED-FIELD, R-UNSIZED-CITED, R-DEV-FIELD, R-DEV-CITED, R-STATUS-COUNTED.
+THE MARGIN FIELD (2026-12-21, Dec 21 research item 1; g3-tost-retention-matrix-DESIGN-1221.md D3-D4). A complete
+Sample size (P1) section whose text names an equivalence, TOST or non-inferiority reading owes a line
+`margin: <...a number...>` in that text (the margin declared before data); else R-MARGIN. It is read only after
+R-NO-SECTION/R-FIELD pass and never for a grandfathered or statused file (a status's `sized` is unchanged); a
+deferred file defers it. MARGIN_EXEMPT names, closed and by name, the files it would red when it was built; a test
+pins that each entry still needs it (no stale check here: a temporary test tree holds none of them).
+
+What it reds: R-NO-SECTION, R-FIELD, R-MARGIN, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED,
+R-LIST-CONFLICT, R-UNSIZED-FIELD, R-UNSIZED-CITED, R-DEV-FIELD, R-DEV-CITED, R-STATUS-COUNTED.
 What it cannot do, and says so on every run: judge whether a number is right, a simulation was run, or a
 boundary is sound (the policy-enforcer and the panel do). It cannot see who moved a date in OWES_AT_FREEZE:
 review enforces that. It checks that each field is WRITTEN. render()'s LIMIT line states all of
@@ -172,6 +179,9 @@ COUNTED_WORDS_EXEMPT = {
     "specs/022-unified-brain-arc/evidence/g3-survival-draw-DESIGN-1208.md": "6758e458aeb25ad0dbf77c7a7c3ab114e7d9309746dfb6c6f446744ab2c6ff89",
 }
 NEG_RE = re.compile(r"\b(?:no|not|never|none|nothing)\b", re.I)
+#: the margin field (2026-12-21): a section naming one of these readings owes a `margin:` line with a number
+EQUIVALENCE_RE = re.compile(r"\bTOST\b|\bequivalence\b|\bnon[- ]?inferior", re.I)
+MARGIN_RE = re.compile(r"^\W*margin\s*:.*\d", re.I)
 
 _EV = "specs/022-unified-brain-arc/evidence/"
 
@@ -303,6 +313,20 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
     _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
 }
+# R-MARGIN's closed list (2026-12-21), by name: the files whose complete section named such a reading with no
+# `margin:` line when the field was built. Each says where its margin is (quoted); none is this lane's to edit.
+MARGIN_EXEMPT: frozenset[str] = frozenset(
+    {
+        # "Effect: the non-inferiority margin 0.03 (FIXED = one-sided 95% lower bound of mean d > -0.03)" (line 244):
+        # the margin is in prose
+        _EV + "ORACLE-FRESH-BLOCK-PREDATA-1214.md",
+        # "every non-inferiority bound of 4.3 item 2 holds" (line 374): its margins m_L, m_M, m_A live in section 4.3
+        # item 2, OWED (line 146)
+        _EV + "a1-lake-annealing-prereg-DRAFT.md",
+        # "Claimed effect (delta) | OWED before the pilot" (line 245): delta_vii, its non-inferiority margin, is owed
+        _EV + "g9-campaign-prereg-DRAFT.md",
+    }
+)
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
     {
@@ -469,12 +493,17 @@ def _one_shot(body: str) -> str:
     return "ok" if ok else "bad"
 
 
-def _problem(lines) -> Red | None:
-    """None when the file carries a complete section; else the Red (without its path, set by the caller)."""
+def _body(lines) -> str:
+    """The text of all of the file's Sample size (P1) sections, read together."""
     heads = _structure(lines)[0]
-    body = "\n".join(
+    return "\n".join(
         ln.text for j, _ in heads if SECTION_RE.search(lines[j].text) for ln in _section(lines, j)
     )
+
+
+def _problem(lines) -> Red | None:
+    """None when the file carries a complete section; else the Red (without its path, set by the caller)."""
+    body = _body(lines)
     if not body:
         return Red("R-NO-SECTION", "", 'no heading "Sample size (P1)" outside a code fence')
     shot = _one_shot(body)
@@ -491,6 +520,15 @@ def _problem(lines) -> Red | None:
             "",
             f"the Sample size (P1) section does not write: {', '.join(missing)}{note}",
         )
+    return None
+
+
+def _margin(lines) -> Red | None:
+    """R-MARGIN, or None: a section naming an equivalence/TOST/non-inferiority reading owes `margin:` + a number."""
+    body = _body(lines)
+    if EQUIVALENCE_RE.search(body) and not any(MARGIN_RE.match(t) for t in body.splitlines()):
+        msg = "the Sample size (P1) section names an equivalence, TOST or non-inferiority reading and has no `margin:` line with a number"
+        return Red("R-MARGIN", "", msg)
     return None
 
 
@@ -618,11 +656,13 @@ def check(
     owes_at_freeze: Mapping[str, str] | None = None,
     not_prereg: frozenset[str] | None = None,
     today: date | None = None,
+    margin_exempt: frozenset[str] | None = None,
 ) -> Report:
     grandfathered = GRANDFATHERED if grandfathered is None else grandfathered
     owes_at_freeze = OWES_AT_FREEZE if owes_at_freeze is None else owes_at_freeze
     not_prereg = NOT_PREREGISTRATIONS if not_prereg is None else not_prereg
     today = date.today() if today is None else today
+    margin_exempt = MARGIN_EXEMPT if margin_exempt is None else margin_exempt
     report = Report()
     paths, report.scan = _markdown(root)
     marked = _preregistrations(root, paths)
@@ -650,6 +690,8 @@ def check(
         if rel in grandfathered:
             continue
         problem = _problem(lines)
+        if problem is None and rel not in margin_exempt:
+            problem = _margin(lines)
         carry += problem is None
         if rel in owes_at_freeze:
             expiry = date.fromisoformat(owes_at_freeze[rel])
@@ -798,6 +840,11 @@ def _planted() -> dict[str, tuple[dict[str, str], dict]]:
         ),
         "R-UNSIZED-FIELD missing-sim": ({f"{_EVT}a.md": head + _UNSIZED}, {}),
         "R-STATUS-COUNTED sized": ({f"{_EVT}a.md": head + _UNSIZED + "\n" + _SECTION}, {}),
+        "R-MARGIN": ({f"{_EVT}a.md": head + _SECTION + "\nRead as non-inferiority.\n"}, {}),
+        "R-MARGIN no-number": (
+            {f"{_EVT}a.md": head + _SECTION + "\nEquivalence by TOST.\nmargin: owed\n"},
+            {},
+        ),
         "R-LIST-CONFLICT unlisted": (
             {
                 LIST_FILE: f"## 3. Listed\n| 1 | `{_EVT}other.md` |\n",
@@ -817,6 +864,9 @@ def self_check() -> int:
         f"{_EVT}x-power-sim-1.py": "#\n",
         f"{_EVT}d.md": "# d -- pre-registration\n\n" + _DEV,
         f"{_EVT}c.md": "# c\n\nu.md is closed; d.md section 2 is dev seeds only.\n",
+        f"{_EVT}m.md": "# m -- pre-registration\n\n"
+        + _SECTION
+        + "\nEquivalence by TOST.\nmargin: 0.03 accuracy, declared before data\n",
     }
     old = {f"{_EVT}a.md": "# t -- pre-registration\n\nseeds 8.\n"}
     failures = []
@@ -835,6 +885,7 @@ def self_check() -> int:
                 "grandfathered": frozenset(),
                 "owes_at_freeze": {},
                 "not_prereg": frozenset(),
+                "margin_exempt": frozenset(),
             }
             codes = check(root, **{**kw, **kwargs}).codes()
             if name in ("clean", "grandfathered") and codes:
