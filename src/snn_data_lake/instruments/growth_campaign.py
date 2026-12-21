@@ -1325,8 +1325,8 @@ def _challenger_record(name, seed):
     """`CHALLENGER_RECORDS[name]` when it registers challenger `name` for `seed`. Refuses (PermissionError)
     an unregistered challenger, a record of any other shape than {"prereg": a non-empty path string,
     "seeds": a non-empty tuple of int seeds inside G3's block}, a block touching
-    `CHALLENGER_REFUSED_SEEDS` ((h)'s 9000-9015 or a registered family), and a seed outside the record's
-    block."""
+    `CHALLENGER_REFUSED_SEEDS` ((h)'s 9000-9015, a registered family, or the exposed/withdrawn
+    9100-9115), and a seed outside the record's block."""
     record = CHALLENGER_RECORDS[name]
     if record is None:
         raise PermissionError(
@@ -1349,7 +1349,8 @@ def _challenger_record(name, seed):
     refused = sorted(set(record["seeds"]) & CHALLENGER_REFUSED_SEEDS)
     if refused:
         raise PermissionError(
-            f"challenger {name}'s record holds seeds of (h)'s 9000-9015 or a registered family: {refused}"
+            f"challenger {name}'s record holds seeds of (h)'s 9000-9015, a registered family or "
+            f"the exposed/withdrawn 9100-9115: {refused}"
         )
     if seed not in record["seeds"]:
         raise PermissionError(f"seed {seed!r} is outside challenger {name}'s registered block")
