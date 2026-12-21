@@ -1437,6 +1437,179 @@ def run_planted_f4(pop, plan=PLAN_F4, n_edges=t3.N_EDGES, workers=1, log=None, c
     }
 
 
+# ---- F4's H01 read (design 4, 7, 11-15): the gate, the score and the record --------------------
+#: Open items that keep an F4 record out of T2 until each is closed by a reviewed change (r1 item 4, design 6).
+F4_OPEN = (
+    "um_per_step: OPEN, research round 2 pending; A+B sign before use",
+    "density_per_mm2: OPEN, the strip estimator (design 6) is not built",
+    "consumers: wiring_prior._check / grown_cascade.check_wiring do not yet read a part_b_lateral record "
+    "(a reviewed change, with its reds)",
+)
+
+
+def _f4_partner(plan, row):
+    """The other R4 row of the plan (R4 rows are judged together), else None."""
+    if row.expect not in ("resolution_a", "resolution_b"):
+        return None
+    return next(r for r in plan if r.expect in ("resolution_a", "resolution_b") and r is not row)
+
+
+def validate_planted_f4(record, pop):
+    """Recomputed from the record, never a stored verdict (T3's 2.15 rule): population, density, plan (PLAN_F4,
+    in full and in order), D_MAX, every row's seeds, the bands (from the calibration units) and every row's
+    `holds` by f4_row_holds (R4 rows with their partner). Returns the recomputed bands."""
+    if not record:
+        raise ExposureRefused("no planted record: H01's edges are not read")
+    if record.get("population_sha256") != fingerprint(pop):
+        raise ExposureRefused("the planted record was drawn on a different population")
+    if record.get("n_edges_target") != t3.N_EDGES:
+        raise ExposureRefused("the planted record was drawn at a different edge count (density)")
+    rows = record.get("rows") or {}
+    if _plan_json(record.get("plan")) != _plan_json(plan_dicts(PLAN_F4)) or set(rows) != {
+        r.name for r in PLAN_F4
+    }:
+        raise ExposureRefused("the planted record's plan differs from PLAN_F4")
+    if record.get("d_max_um") != pop.d_max:
+        raise ExposureRefused("the planted record's D_MAX differs from this population's")
+    for r in PLAN_F4:
+        if [u.get("seed") for u in rows[r.name].get("units", ())] != list(r.seeds):
+            raise ExposureRefused(f"row {r.name}: its units are not the plan's seeds")
+    calib = rows[PLAN_F4[0].name]["units"]
+    if not all(u.get("converged") for u in calib):
+        raise ExposureRefused("a calibration unit did not converge: no bands")
+    bands = calibrate_bands(calib, contrasts=F4_CONTRASTS)
+    if _plan_json(bands) != _plan_json(record.get("bands")):
+        raise ExposureRefused("the planted bands do not recompute from the calibration units")
+    for r in PLAN_F4[1:]:
+        p = _f4_partner(PLAN_F4, r)
+        partner = None if p is None else rows[p.name]["units"]
+        if not f4_row_holds(r, rows[r.name]["units"], bands, pop, partner):
+            raise ExposureRefused(f"planted row {r.name} does not hold on recomputation")
+    return bands
+
+
+def f4_excluded_share(census):
+    """Excluded (frame-ambiguous) share of shell pairs per d_lat bin; None where a bin holds no shell pair."""
+    return [
+        (e / t if t else None)
+        for e, t in zip(census["excluded_by_bin"], census["shell_by_bin"], strict=True)
+    ]
+
+
+def f4_cell_table(census, amp_fit):
+    """r5 item 1: a cell with >= F4_CELL_MIN_PAIRS kept shell pairs carries its MEASURED (profiled) amplitude; any
+    other cell carries its planted CONN_PROB value, tagged. The pooled value the fit gives it is never exported."""
+    planted = cell_amplitude()
+    out = {}
+    for c in range(N_CELL):
+        pairs = int(census["cell_shell_pairs"][c])
+        if census["amplitude_measured"][c]:
+            out[c] = {"value": float(amp_fit[c]), "source": "measured", "shell_pairs": pairs}
+        else:
+            out[c] = {
+                "value": float(planted[c]),
+                "source": "assumed: CONN_PROB",
+                "shell_pairs": pairs,
+            }
+    return out
+
+
+def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
+    """F4's ONE edge read (design 8). Refuses (ExposureRefused) unless the planted record validates and the seeds are
+    the registered 10350-10357. Returns {"reading", "states", "units", "record"}; "record" is built on PASS only and
+    is NOT usable by T2 (usable_by_t2 False) until every F4_OPEN item is closed."""
+    if getattr(pop, "kind", None) != "f4":
+        raise ExposureRefused("score_h01_f4 reads an F4 population only")
+    if tuple(seeds) != SEEDS:
+        raise ExposureRefused("H01's edges are read on the registered confirmatory seeds only")
+    bands = validate_planted_f4(planted_record, pop)
+    edges = (np.asarray(edges[0]), np.asarray(edges[1]))
+    d = f4_lat_centres(pop)
+    units, agg = [], None
+    for s in seeds:
+        h = f4_build_hists(pop, s, truth=None, edges=edges)
+        if (
+            agg is None
+        ):  # the all-pairs aggregate: fold partitions of one seed sum to every kept pair
+            agg = (h.n_fold.sum((0, 1)), h.k_fold.sum((0, 1)))
+        try:
+            u = f4_score_unit(h, d)
+            u["converged"] = True
+        except F4NotConverged as e:
+            u = {"converged": False, "why": str(e)}
+        u["seed"] = int(s)
+        u["edges_kept"] = int(h.k_fold.sum())
+        del h
+        units.append(u)
+    out = {"units": units, "states": None, "record": None}
+    if not all(u["converged"] for u in units):
+        out["reading"] = "REFUSED_NO_CONVERGENCE"
+        out["seeds_unconverged"] = [u["seed"] for u in units if not u["converged"]]
+        return out
+    st = states(units, bands, contrasts=F4_CONTRASTS)
+    verdict = read_partb_f4(st)
+    out["states"], out["reading"] = st, verdict
+    if verdict != "PASS":
+        return out
+    n, k = agg
+    try:
+        th = f4_fit(d, n, k, SCORED_KIND)
+        amp, rad, _ = f4_profile(
+            n.astype(np.float64), k.astype(np.float64), shape(d, th, SCORED_KIND)
+        )
+    except F4NotConverged as e:
+        out["reading"], out["why"] = "REFUSED_NO_CONVERGENCE", f"all-pairs fit: {e}"
+        return out
+    sigma, lam, rho = (math.exp(float(x)) for x in th)
+    census = f4_shell_census(pop)
+    out["record"] = {
+        "source": "part_b_lateral",
+        "claim": F4_CLAIM + f", within a {F4_SHELL_UM:g} um laminar shell",
+        "frame_note": (
+            "F4 is built from the same circles as the band labels: its agreement with the labels is by "
+            "construction, and its agreement with true lamination is untested"
+        ),
+        "exposure_note": (
+            "a re-analysis of an exposed dataset (T3 fit H01's edges in 3-D) under a new frame; "
+            "not independent confirmation"
+        ),
+        "reading": verdict,
+        "form": SCORED_KIND,
+        "form_selected": select_form(units, bands),
+        "a": 1.0,
+        "c": rho,
+        "sigma_um": sigma,
+        "lambda_um": lam,
+        "theta": [float(x) for x in th],
+        "degenerate": sigma > pop.d_max / 3.0 or lam > pop.d_max / 3.0,
+        "degenerate_bar_um": pop.d_max / 3.0,
+        "radial_factor": {"values_rmax1": [float(x) for x in rad], "bin_um": F4_RAD_BIN_UM},
+        "cell_amplitudes": f4_cell_table(census, amp),
+        "cell_min_pairs": F4_CELL_MIN_PAIRS,
+        "shell_pairs_kept": census["shell_pairs_kept"],
+        "excluded_share_by_lat_bin": f4_excluded_share(census),
+        "depth_scope": (
+            f"the kernel is measured within {F4_SHELL_UM:g} um of depth only; if T2 wires units farther "
+            "apart in depth, T2's record says the kernel is extrapolated there, or T2 restricts its claim "
+            "to the shell"
+        ),
+        "d_max_um": pop.d_max,
+        "bin_edges": {
+            "radial_um": [F4_RAD_BIN_UM * b for b in range(F4_NR + 1)],
+            "lateral_um": {"step": F4_LAT_BIN_UM, "to": pop.d_max},
+        },
+        "um_per_step": None,
+        "um_per_step_source": "OPEN: research round 2 pending; A+B sign before use",
+        "density_per_mm2": None,
+        "density_source": "OPEN: strip estimator not built",
+        "population_sha256": fingerprint(pop),
+        "confirmatory_seeds": list(seeds),
+        "usable_by_t2": False,
+        "why": list(F4_OPEN),
+    }
+    return out
+
+
 # ---- the planted stage and the gate ------------------------------------------------------------
 _BUILD = threading.Lock()
 

@@ -1138,3 +1138,150 @@ def test_f4_curvature_flag():
     fr = pb.f4_frame(np.column_stack([xy, np.zeros(len(xy))]))
     i, j = np.array([0, 1]), np.array([0, 2])
     assert not pb.f4_curved(fr, i[:1], j[:1])[0]  # a soma with itself
+
+
+# ---- F4's H01 read path and its reds (Part B-L r1-r5; synthetic only, no H01 edge) ----------
+def _f4_small_pop(n=150, seed=1218, d_max=200.0):
+    rng = np.random.default_rng(seed)
+    xyz = np.column_stack(
+        [rng.uniform(640, 3800, n), rng.uniform(340, 2290, n), rng.uniform(0, 168, n)]
+    )
+    _, band = pb.f4_depth(xyz[:, :2])
+    return pb.make_pop_f4(xyz, band, rng.choice([-1, 1], n), d_max=d_max)
+
+
+def _f4_fake_record(pop):
+    """A complete planted record whose units carry seeds only (reaches the seed check)."""
+    return {
+        "population_sha256": pb.fingerprint(pop),
+        "n_edges_target": t3.N_EDGES,
+        "plan": pb.plan_dicts(pb.PLAN_F4),
+        "d_max_um": pop.d_max,
+        "rows": {r.name: {"units": [{"seed": s} for s in r.seeds]} for r in pb.PLAN_F4},
+        "bands": {},
+    }
+
+
+def _f4_fake_unit(seed, gf):
+    z = {"G-F": gf}
+    return {
+        "seed": seed,
+        "converged": True,
+        "neuron": dict(z),
+        "interior": dict(z),
+        "region": [dict(z) for _ in range(pb.NB_REG)],
+        "forms": {"gauss": 10.0, "exp": 0.0, "mix": 11.0 + 0.1 * (seed % 8)},
+        "th_forms": {f: [[math.log(60.0), math.log(100.0), 0.0]] * pb.K for f in pb.KINDS},
+        "edge_instances": 100,
+    }
+
+
+def test_f4_score_h01_refuses_without_a_planted_record():
+    pop = _f4_small_pop()
+    edges = (np.array([0, 1]), np.array([1, 2]))
+    for rec in (None, {}):
+        with pytest.raises(pb.ExposureRefused):
+            pb.score_h01_f4(pop, edges, rec)
+
+
+def test_f4_score_h01_refuses_a_tampered_planted_record():
+    pop = _f4_small_pop()
+    rec = _f4_fake_record(pop)
+    with pytest.raises(pb.ExposureRefused, match="does not hold|bands|converge"):
+        pb.validate_planted_f4(rec, pop)  # untampered fake still fails later: it carries no scores
+    rec["rows"]["R2b_gauss60"]["units"].pop(3)  # a row's unit removed
+    with pytest.raises(pb.ExposureRefused, match="R2b_gauss60: its units are not the plan's seeds"):
+        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec)
+    other = _f4_fake_record(pop)
+    other["population_sha256"] = "0" * 64
+    with pytest.raises(pb.ExposureRefused, match="different population"):
+        pb.validate_planted_f4(other, pop)
+    other = _f4_fake_record(pop)
+    other["plan"] = other["plan"][:-1]
+    with pytest.raises(pb.ExposureRefused, match="plan differs"):
+        pb.validate_planted_f4(other, pop)
+
+
+def test_f4_check_shell_refuses_a_pair_beyond_200_um():
+    pb.f4_check_shell(np.array([0.0, 120.0, 200.0]))
+    with pytest.raises(ValueError, match="laminar shell"):
+        pb.f4_check_shell(np.array([10.0, 200.5]))
+
+
+def test_f4_profile_capped_at_one_sweep_reads_not_converged():
+    rng = np.random.default_rng(5)
+    n = rng.integers(50, 100, (4, pb.F4_NR, 6)).astype(np.float64)
+    k = rng.binomial(n.astype(np.int64), 0.05).astype(np.float64)
+    g = np.exp(-np.arange(6) / 3.0)
+    with pytest.raises(pb.F4NotConverged):
+        pb.f4_profile(n, k, g, sweeps=1)
+    pb.f4_profile(n, k, g)  # the default cap converges on the same counts
+
+
+def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeypatch):
+    # 600 somata: at 150 the all-pairs A / R profile is too sparse to converge (it reads REFUSED)
+    pop = _f4_small_pop(n=600)
+    calib = [_f4_fake_unit(s, 0.1 * ((s % 3) - 1)) for s in range(16)]
+    bands = pb.calibrate_bands(calib, contrasts=pb.F4_CONTRASTS)
+    monkeypatch.setattr(pb, "validate_planted_f4", lambda rec, p: bands)
+    rng = np.random.default_rng(7)
+    si, sj, _ = pb.f4_shell_pairs(pop)
+    lat, _ = pb.f4_lat_rad(pop.fr, si, sj)
+    hit = rng.random(len(si)) < 0.2 * np.exp(-(lat**2) / (2 * 60.0**2))  # a planted 60 um Gaussian
+    edges = (si[hit], sj[hit])
+    calls = iter(range(100))
+
+    def fake_unit(h, d):  # a clear, varying G-F win per seed (the scorer is tested elsewhere)
+        i = next(calls)
+        return _f4_fake_unit(i, 50.0 + i % 5)
+
+    monkeypatch.setattr(pb, "f4_score_unit", fake_unit)
+    out = pb.score_h01_f4(pop, edges, {"stand-in": True})
+    assert out["reading"] == "PASS", (out["reading"], out.get("why"))
+    rec = out["record"]
+
+    def keys(x):
+        if isinstance(x, dict):
+            for kk, v in x.items():
+                yield str(kk)
+                yield from keys(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from keys(v)
+
+    assert not any("pathway_width" in kk for kk in keys(rec))
+    assert rec["usable_by_t2"] is False and rec["why"]
+    assert rec["um_per_step"] is None and rec["um_per_step_source"].startswith("OPEN")
+    assert rec["density_per_mm2"] is None
+    cells = rec["cell_amplitudes"]
+    assert len(cells) == pb.N_CELL
+    planted = pb.cell_amplitude()
+    for c, e in cells.items():
+        if e["shell_pairs"] < pb.F4_CELL_MIN_PAIRS:
+            assert e["source"] == "assumed: CONN_PROB" and e["value"] == planted[c]
+        else:
+            assert e["source"] == "measured"
+    assert rec["sigma_um"] > 0 and rec["lambda_um"] > 0 and rec["a"] == 1.0
+    assert rec["degenerate"] == (
+        rec["sigma_um"] > pop.d_max / 3 or rec["lambda_um"] > pop.d_max / 3
+    )
+    assert len(rec["excluded_share_by_lat_bin"]) == pop.nl
+    assert abs(rec["sigma_um"] - 60.0) < 15.0  # the real all-pairs fit sees the planted width
+    # the measured branch, on a census where one cell clears the 10,000-pair minimum
+    cen = {
+        "cell_shell_pairs": [pb.F4_CELL_MIN_PAIRS if c == 5 else 9 for c in range(pb.N_CELL)],
+        "amplitude_measured": [c == 5 for c in range(pb.N_CELL)],
+    }
+    tab = pb.f4_cell_table(cen, np.full(pb.N_CELL, 0.123))
+    assert tab[5] == {"value": 0.123, "source": "measured", "shell_pairs": pb.F4_CELL_MIN_PAIRS}
+    assert all(tab[c]["source"] == "assumed: CONN_PROB" for c in range(pb.N_CELL) if c != 5)
+
+
+def test_f4_units_trap_nm_coordinates_are_refused():
+    rng = np.random.default_rng(3)
+    xyz_um = np.column_stack(
+        [rng.uniform(640, 3800, 50), rng.uniform(340, 2290, 50), rng.uniform(0, 168, 50)]
+    )
+    _, band = pb.f4_depth(xyz_um[:, :2])
+    with pytest.raises(t3.ArtifactRefused, match="units"):
+        pb.make_pop_f4(xyz_um * 1000.0, band, np.ones(50))
