@@ -1620,7 +1620,7 @@ def _f4_density_or_refusal(pop):
         return {"pooled_per_mm2": None, "refused": str(e)}
 
 
-def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source):
+def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact_sha256=None):
     """F4's ONE edge read (design 8). Refuses (ExposureRefused) unless the planted record validates and the seeds are
     the registered 10350-10357. Returns {"reading", "states", "units", "record"}; "record" is built on PASS only and
     is NOT usable by T2 (usable_by_t2 False) until every F4_OPEN item is closed."""
@@ -1636,6 +1636,12 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source):
     ):
         raise ExposureRefused("edges_source must be 'h01' or 'planted: <what>'")
     bands = validate_planted_f4(planted_record, pop)
+    # r10 (B): "h01" is never a bare word: the read names the artifact it loaded (the sha t3._verified returned),
+    # and it must be the pinned one
+    if edges_source == "h01" and artifact_sha256 != t3.pinned_artifact()[0]:
+        raise ExposureRefused(
+            f"an H01 read needs the pinned artifact_sha256 of the file it loaded, got {artifact_sha256!r}"
+        )
     edges = (np.asarray(edges[0]), np.asarray(edges[1]))
     eh = hashlib.sha256()
     for a in edges:
@@ -1697,6 +1703,7 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source):
         else "PLANTED FIXTURE: edges are not H01's; never a reading of H01",
         "planted": edges_source != "h01",
         "edges_source": edges_source,
+        "artifact_sha256": artifact_sha256 if edges_source == "h01" else None,
         "edges_sha256": eh.hexdigest(),
         "reading": verdict,
         "form": SCORED_KIND,

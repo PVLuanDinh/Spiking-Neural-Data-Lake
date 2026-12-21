@@ -464,3 +464,6 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
    wiring record's id with the links; GrowthLoop takes value and tag from the one wiring record, not two free
    arguments; red: a pair that differs from the record is refused.
 4. **Tag wording (done):** the 600 tag ends "median 0.60 m/s, one step = 1 ms, so 0.6 m/s = 600 um/step".
+5. **B's LOW on r10 (done):** `edges_source="h01"` is refused unless `artifact_sha256=` equals the pinned
+   artifact sha (the value `t3._verified` returned when the driver loaded the file); the record writes it.
+   Planted records write `artifact_sha256: None`.

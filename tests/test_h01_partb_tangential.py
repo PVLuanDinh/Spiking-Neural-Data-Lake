@@ -1239,6 +1239,9 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
     monkeypatch.setattr(pb, "f4_score_unit", fake_unit)
     with pytest.raises(pb.ExposureRefused, match="edges_source"):
         pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="synthetic")
+    for sha in (None, "0" * 64):  # an H01 read must name the pinned artifact it loaded
+        with pytest.raises(pb.ExposureRefused, match="artifact_sha256"):
+            pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="h01", artifact_sha256=sha)
     out = pb.score_h01_f4(
         pop, edges, {"stand-in": True}, edges_source="planted: 60 um Gaussian test world"
     )
@@ -1260,6 +1263,7 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
     # r10 (B): a planted-edges record says so and names its edges, never reading as the H01 read
     assert rec["planted"] is True and rec["edges_source"].startswith("planted: ")
     assert rec["exposure_note"].startswith("PLANTED FIXTURE") and len(rec["edges_sha256"]) == 64
+    assert rec["artifact_sha256"] is None
     gc.check_um_per_step_source(
         rec["um_per_step_source"]
     )  # the signed tag passes check_wiring's rule
