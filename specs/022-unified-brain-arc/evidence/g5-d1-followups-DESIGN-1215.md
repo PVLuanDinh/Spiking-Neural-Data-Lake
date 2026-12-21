@@ -588,3 +588,45 @@ units a 0.99 leak lets T131's vrls reader, run offline, read the i.S1C0 cue from
 after 64 filler turns, in neuter_carry and carry, with no loss at 16 beyond 0.03. The scope is one cell, the
 paired held design, and a parameter point chosen on dev after all 4 grid points met. It is not a benefit claim for
 spike readers, not live use, and not a G5 arm."
+
+#### 21.2 r2: lens B folds, run binding (dated 2026-12-21; nothing run on the block). Where 21.2 and 21.1 differ, 21.2 wins.
+
+**Run binding (B M1).** The run is `bash leak-het-row/run.sh.txt OUT` from the root of a clean PR 25 worktree at
+the commit that carries this section (the go line names it). The runner writes `OUT/ENV.txt` (HEAD, the count of
+`git status --porcelain` lines, `python -VV`, numpy version, and the git blob sha of every pinned file). The
+reading is `python leak-het-row/read.py.txt OUT`; it reads VOID unless all of these hold:
+- the tree was clean (0 status lines);
+- python is 3.15.0b4 free-threading and numpy is 2.5.5;
+- every pinned blob matches `PINS` in read.py: lh.py.txt 3328fa4b, vrls_gate.py.txt 0a520557, g5_readout_cells
+  28c88669, g5_part_d_cells a801cc2f, taught_problems 40c1109e, recurrent_pool bc565bfe, kernel_tick 8c9df83c,
+  kernel_state 73204f14, brain.py 38e1f8f6 (full shas in read.py);
+- **canary:** before any block job, the runner repeats `lh.py.txt CELL 261003 --dev` for the four cells and
+  stops (exit 3, no block job) unless each output is byte-identical to the committed `leak-het-row/canary/`. The
+  committed canary's i.S1C0.f64 ridge values (base 0.5 / 0.53125, slow 0.9375 / 1.0) equal the section 20
+  rows_r2 values for 261003, so the runner reproduces the dev measurement. read.py checks the canary again;
+- **redump:** after the block, the runner re-runs i.S1C0.f64 at 261035 once; it must be byte-identical to that
+  row.
+**Pinned files (sha256).** run.sh.txt 134327694919eb100f1dbe4d96b7c3f192b26b2356b12e90ec5cd495e425e492;
+read.py.txt 89092d1bd756fb124db628c9271e886ad74fa54c4f2026e114a18d6508008d10; lh.py.txt unchanged
+(dd80149a...); canary i.S1C0.f16 fe81293e..., i.S1C0.f64 12fd7d50..., i.S1C1.f16 91371377..., i.S1C1.f64
+88808f50.... read.py's `--selftest` plants rows for every verdict and every VOID check (no data read).
+
+**Order (B L3).** VOID, then UNINFORMATIVE (base mean >= 0.90 in a mode, or fewer than 6 non-tied seeds in a
+mode), then MET / NOT MET.
+
+**NOT MET wording (B L3).** The reading names the failing rules (R1, R2, no-harm by mode) and reads "not shown for
+this point with this reader". A NULL-RECORD is owed only for a failing mode whose paired mean gain has a one-sided
+95% upper bound (t, df 15) below +0.10; otherwise the reading is a non-result, not a null.
+
+**Claim if MET (B M2; replaces the 21.1 wording).** "On fixture-factory pools at 16 fresh seeds (261035-261050),
+giving a seeded quarter of units (realized 0.21-0.27 on dev) a 0.99 leak lets T131's vrls reader, run offline,
+read the i.S1C0 cue after 64 filler turns, in neuter_carry and carry; at 16 filler turns the slow pools score at
+least min(0.95, base - 0.03). The scope is one cell, the paired held design, and a parameter point chosen on dev
+after all 4 grid points met. It is not a benefit claim for spike readers, not live use, and not a G5 arm." The
+mechanism ("from the slow units' integrated charge") is a dev note, not part of the claim.
+
+**Sign-test sizing (B low).** With 16 non-tied seeds, 12 positive are needed (p 0.038; power 0.98 if the true
+positive share is 0.9, 0.80 at 0.8). With 12 non-tied, 10 are needed (p 0.019; power 0.89 / 0.56).
+
+**Wording (B lows).** The VOID base check compares **probe-tick spikes** of the base arm with the plain pool's.
+Ridge numbers are printed as a **reference** reader, not a ceiling; they judge nothing.

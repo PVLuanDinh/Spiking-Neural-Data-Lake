@@ -1,0 +1,244 @@
+"""Leak-het row reading (section 21.2). usage: python read.py.txt OUT_DIR | python read.py.txt --selftest
+Opens the rows once, only if exactly the 64 block rows exist. Order: VOID, then UNINFORMATIVE, then MET / NOT MET.
+Prints the verdict and every rule's numbers. --selftest runs the planted-row reds (no data read)."""
+import json
+import math
+import pathlib
+import sys
+
+BLOCK = range(261035, 261051)
+CELLS = ("i.S1C0.f64", "i.S1C0.f16", "i.S1C1.f16", "i.S1C1.f64")
+JUDGED, NOHARM = "i.S1C0.f64", "i.S1C0.f16"
+MODES = ("neuter_carry", "carry")
+SLOW_BAR = {"neuter_carry": 0.95, "carry": 0.90}  # R1, R2
+GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED = 0.10, 0.90, 0.625, 0.05, 6
+SHARE = (0.1875, 0.3125)
+T95_15 = 1.7530503556925552  # t quantile 0.95, df 15
+VRLS_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
+PINS = {  # path -> git blob sha (section 21.2 freeze line); read.py's own bytes are pinned by sha256 there
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/lh.py.txt":
+        "3328fa4b410179ad12e046ce896f58b4f8549b57",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-het-row/vrls_gate.py.txt":
+        "0a52055722df0a6d19dee9a98c50d7ec121a1d67",
+    "src/snn_data_lake/instruments/g5_readout_cells.py":
+        "28c886690a86554d13b45900c7f545221cd86856",
+    "src/snn_data_lake/instruments/g5_part_d_cells.py":
+        "a801cc2fd44f3b9153bd11270d2d64cc68aae16b",
+    "src/snn_data_lake/instruments/taught_problems.py":
+        "40c1109ea4e47dbe282326de20ea8c8ce1292739",
+    "src/snn_data_lake/reservoir/recurrent_pool.py":
+        "bc565bfe6077113c9ce208a11215e60cb508fd4d",
+    "src/snn_data_lake/reservoir/kernel_tick.py":
+        "8c9df83c50d0dc26bb51ec3a4d6be0033ebf1004",
+    "src/snn_data_lake/reservoir/kernel_state.py":
+        "73204f14bd08ea8e6dfa4fa710167ca15b0985da",
+    "src/snn_data_lake/engine/brain.py":
+        "38e1f8f63cd184c7c6b6e868020e6d9cfd48aaa3",
+}
+ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
+CANARY_DIR = pathlib.Path(__file__).with_name("canary")
+
+
+def mean(v):
+    return sum(v) / len(v)
+
+
+def sign_p(pos, n):
+    """Exact one-sided sign test: P(X >= pos | n, 1/2)."""
+    return sum(math.comb(n, k) for k in range(pos, n + 1)) / 2**n
+
+
+def env_reasons(out):
+    why = []
+    env = {}
+    for line in (out / "ENV.txt").read_text().splitlines():
+        key, _, val = line.partition(" ")
+        env.setdefault(key, []).append(val)
+    if env.get("STATUS_LINES") != ["0"]:
+        why.append(f"tree not clean: {env.get('STATUS_LINES')}")
+    blobs = dict(v.split(" ", 1) for v in env.get("BLOB", []))
+    if ENV_PY not in " ".join(env.get("PYTHON", [])) or env.get("NUMPY") != [ENV_NUMPY]:
+        why.append(f"env: python {env.get('PYTHON')} numpy {env.get('NUMPY')}")
+    if not PINS:
+        why.append("PINS is empty: no freeze line")
+    for path, sha in PINS.items():
+        if blobs.get(path) != sha:
+            why.append(f"blob {path}: {blobs.get(path)} != pinned {sha}")
+    for c in CELLS:
+        a, b = out / "canary" / f"{c}_261003.json", CANARY_DIR / f"{c}_261003.json"
+        if not (a.exists() and b.exists() and a.read_bytes() == b.read_bytes()):
+            why.append(f"canary {c} not byte-identical to the committed canary")
+    a, b = out / "redump" / f"{JUDGED}_261035.json", out / "rows" / f"{JUDGED}_261035.json"
+    if not (a.exists() and b.exists() and a.read_bytes() == b.read_bytes()):
+        why.append("redump of the judged cell at 261035 not byte-identical to its row")
+    return why
+
+
+def row_reasons(rows):
+    why = []
+    for (c, s), r in rows.items():
+        if r.get("vrls_sha") != VRLS_SHA or r.get("dev") is not False:
+            why.append(f"{c} {s}: vrls sha or dev flag wrong")
+        for m in MODES:
+            if not r.get(f"base_{m}_equals_plain"):
+                why.append(f"{c} {s}: base {m} probe-tick spikes differ from the plain pool")
+            for arm in ("base", "slow"):
+                x = r[f"{arm}_{m}"]
+                if (x["n_teach"], x["n_held"]) != (240, 32):
+                    why.append(f"{c} {s}: {arm} {m} stream lengths {x['n_teach']}/{x['n_held']}")
+            share = r[f"slow_{m}"]["slow_share"]
+            if not SHARE[0] <= share <= SHARE[1]:
+                why.append(f"{c} {s}: realized slow share {share}")
+    for arm in ("base", "slow"):
+        for m in MODES:
+            sh = mean([rows[(JUDGED, s)][f"{arm}_{m}"]["rls_shuffled"] for s in BLOCK])
+            if sh > SHUF:
+                why.append(f"shuffled control {arm} {m} mean {sh:.3f} > {SHUF}")
+    return why
+
+
+def judge(rows):
+    """-> (verdict, lines). rows: {(cell, seed): row}; VOID checks already passed."""
+    lines, uninf, met, failed, null = [], [], True, [], []
+    for m in MODES:
+        base = [rows[(JUDGED, s)][f"base_{m}"]["rls"] for s in BLOCK]
+        slow = [rows[(JUDGED, s)][f"slow_{m}"]["rls"] for s in BLOCK]
+        gain = [b - a for a, b in zip(base, slow, strict=True)]
+        pos, neg = sum(g > 0 for g in gain), sum(g < 0 for g in gain)
+        n = pos + neg
+        p = sign_p(pos, n) if n else 1.0
+        ok = mean(slow) >= SLOW_BAR[m] and mean(gain) >= GAIN and n >= MIN_NONTIED and p < ALPHA
+        lines.append(
+            f"{m}: base {mean(base):.3f} slow {mean(slow):.3f} (bar {SLOW_BAR[m]}) gain {mean(gain):+.3f} "
+            f"(bar +{GAIN}) sign {pos}+/{neg}- of {n} non-tied p={p:.5f} -> {'pass' if ok else 'FAIL'}"
+        )
+        if mean(base) >= CEIL:
+            uninf.append(f"{m} base mean {mean(base):.3f} >= {CEIL}")
+        if n < MIN_NONTIED:
+            uninf.append(f"{m} only {n} non-tied seeds")
+        met &= ok
+        if not ok:
+            failed.append(f"R{MODES.index(m) + 1} ({m})")
+            sd = math.sqrt(sum((g - mean(gain)) ** 2 for g in gain) / (len(gain) - 1))
+            ub = mean(gain) + T95_15 * sd / math.sqrt(len(gain))  # one-sided 95% upper bound, df 15
+            lines.append(f"{m}: gain one-sided 95% upper bound {ub:+.3f}")
+            if ub < GAIN:
+                null.append(m)
+    for m in MODES:
+        base = mean([rows[(NOHARM, s)][f"base_{m}"]["rls"] for s in BLOCK])
+        slow = mean([rows[(NOHARM, s)][f"slow_{m}"]["rls"] for s in BLOCK])
+        bar = min(0.95, base - 0.03)
+        ok = slow >= bar
+        lines.append(f"no-harm F=16 {m}: base {base:.3f} slow {slow:.3f} (bar {bar:.3f}) -> {'pass' if ok else 'FAIL'}")
+        met &= ok
+        if not ok:
+            failed.append(f"no-harm ({m})")
+    for c in CELLS:  # report-only
+        for m in MODES:
+            b = mean([rows[(c, s)][f"base_{m}"]["rls"] for s in BLOCK])
+            sl = mean([rows[(c, s)][f"slow_{m}"]["rls"] for s in BLOCK])
+            rb = mean([rows[(c, s)][f"base_{m}"]["ridge"] for s in BLOCK])
+            rs = mean([rows[(c, s)][f"slow_{m}"]["ridge"] for s in BLOCK])
+            lines.append(f"report {c} {m}: rls base {b:.3f} slow {sl:.3f} | ridge reference {rb:.3f} / {rs:.3f}")
+    if uninf:
+        return "UNINFORMATIVE", lines + ["UNINFORMATIVE: " + "; ".join(uninf)]
+    if met:
+        return "MET", lines
+    lines.append(f"NOT MET: failing {', '.join(failed)}; not shown for this point with this reader")
+    lines.append(f"NULL-RECORD owed for: {', '.join(null) or 'none'} (gain upper bound < +{GAIN})")
+    return "NOT MET", lines
+
+
+def reading(out):
+    out = pathlib.Path(out)
+    files = sorted((out / "rows").glob("*.json"))
+    expected = {f"{c}_{s}.json" for c in CELLS for s in BLOCK}
+    why = []
+    if {f.name for f in files} != expected:
+        return "VOID", [f"rows present {len(files)}, expected exactly the 64 block rows"]
+    why += env_reasons(out)
+    rows = {}
+    for f in files:
+        try:
+            r = json.loads(f.read_text())
+            rows[(r["cell"], r["seed"])] = r
+        except Exception as e:  # a crashed or truncated job
+            why.append(f"{f.name}: unreadable ({type(e).__name__})")
+    if not why:
+        why += row_reasons(rows)
+    if why:
+        return "VOID", why
+    return judge(rows)
+
+
+def _planted(base, slow, shuf=0.5, nh=(0.97, 0.97)):
+    rows = {}
+    for c in CELLS:
+        for i, s in enumerate(BLOCK):
+            r = {"cell": c, "seed": s, "dev": False, "vrls_sha": VRLS_SHA}
+            for m in MODES:
+                b, sl = (base[m][i], slow[m][i]) if c == JUDGED else (nh[0], nh[1])
+                r[f"base_{m}_equals_plain"] = True
+                r[f"base_{m}"] = {"rls": b, "ridge": b, "rls_shuffled": shuf, "slow_share": 0.0,
+                                  "n_teach": 240, "n_held": 32}
+                r[f"slow_{m}"] = {"rls": sl, "ridge": sl, "rls_shuffled": shuf, "slow_share": 0.25,
+                                  "n_teach": 240, "n_held": 32}
+            rows[(c, s)] = r
+    return rows
+
+
+def selftest():
+    lo, hi = [0.6] * 16, [1.0] * 16
+    both = {m: lo for m in MODES}, {m: hi for m in MODES}
+    assert judge(_planted(*both))[0] == "MET"
+    assert judge(_planted({m: [0.95] * 16 for m in MODES}, both[1]))[0] == "UNINFORMATIVE"  # ceiling
+    nc_only = ({m: lo for m in MODES}, {"neuter_carry": hi, "carry": [0.62] * 16})
+    v, lines = judge(_planted(*nc_only))
+    assert v == "NOT MET"  # R1 alone
+    assert any("failing R2 (carry)" in w and "not shown for this point" in w for w in lines)
+    assert "NULL-RECORD owed for: carry (gain upper bound < +0.1)" in lines
+    small = ({m: lo for m in MODES}, {m: [0.85] * 16 for m in MODES})
+    assert judge(_planted(*small))[0] == "NOT MET"  # slow bar
+    ties = ({m: [1.0] * 11 + [0.6] * 5 for m in MODES}, both[1])  # 5 non-tied; base mean 0.875 < ceiling
+    assert judge(_planted(*ties))[0] == "UNINFORMATIVE"
+    harm = _planted(*both, nh=(0.99, 0.95))  # bar min(0.95, 0.96) = 0.95: passes; 0.94 fails
+    assert judge(harm)[0] == "MET"
+    assert judge(_planted(*both, nh=(0.99, 0.94)))[0] == "NOT MET"
+    assert any("shuffled" in w for w in row_reasons(_planted(*both, shuf=0.7)))
+    bad = _planted(*both)
+    bad[(JUDGED, 261040)]["slow_carry"]["slow_share"] = 0.4
+    assert any("share" in w for w in row_reasons(bad))
+    bad = _planted(*both)
+    bad[(NOHARM, 261036)]["base_carry_equals_plain"] = False
+    assert any("plain" in w for w in row_reasons(bad))
+    bad = _planted(*both)
+    bad[(JUDGED, 261050)]["dev"] = True
+    assert any("dev flag" in w for w in row_reasons(bad))
+    bad = _planted(*both)
+    bad[(JUDGED, 261035)]["slow_carry"]["n_held"] = 31
+    assert any("stream lengths" in w for w in row_reasons(bad))
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+        t = pathlib.Path(t)
+        (t / "rows").mkdir()
+        assert reading(t)[0] == "VOID"  # no rows
+        for c in CELLS:
+            for s in BLOCK:
+                (t / "rows" / f"{c}_{s}.json").write_text("{")
+        (t / "ENV.txt").write_text("STATUS_LINES 1\n")
+        v, why = reading(t)
+        assert v == "VOID" and any("not clean" in w for w in why) and any("canary" in w for w in why)
+        assert any("unreadable" in w for w in why)
+        assert any("redump" in w for w in why)
+    assert sign_p(12, 16) < 0.05 and sign_p(11, 16) > 0.05 and sign_p(10, 12) < 0.05
+    print("selftest OK: MET, UNINFORMATIVE, NOT MET (R1 alone, slow bar, harm), VOID reds incl. env/rows")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        selftest()
+    else:
+        verdict, lines = reading(sys.argv[1])
+        print(verdict)
+        print("\n".join(lines))
