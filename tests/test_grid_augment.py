@@ -364,20 +364,24 @@ def test_v9_admitted_views_of_two_rules_answer_a_test_where_their_shapes_agree(p
     """Lens folds 2, H1: the admitted views mix constant 2x2 (rot90, flip_ud) and scale_down 2x2
     (rot180, anti_transpose). They agree on a 4 x 4 test; on a 6 x 6 one only the constant-rule
     views give the original's 2 x 2, and they alone answer (before the fold: a ValueError, the
-    product summing a 2 x 2 and a 3 x 3 grid)."""
+    product summing a 2 x 2 and a 3 x 3 grid). Changed on purpose by grid-margin-DESIGN-1221.md: a
+    view is admitted at the margin, and on the frame arm the two scale_down views' readers reach
+    MAX_PASSES short of it, so there they are excluded and the constant-rule views answer both."""
     t6 = [[(r * 6 + c) % 10 for c in range(6)] for r in range(6)]
     (r6, r4), _ = ga.answer_grid_task(
         _p(pool, arm), MIXED, [t6, MIXED[0][0]], arm=arm, augment=True
     )
-    assert r4["augment"]["views"] == ["rot90", "rot180", "flip_ud", "anti_transpose"]
-    assert {n: r4["augment"]["rules"][n] for n in r4["augment"]["views"]} == {
-        "rot90": "constant 2x2",
-        "rot180": "scale_down 2x2",
-        "flip_ud": "constant 2x2",
-        "anti_transpose": "scale_down 2x2",
-    }
+    down = [] if arm == "frame" else ["rot180", "anti_transpose"]
+    assert r4["augment"]["views"] == [n for n in NAMES if n in ["rot90", "flip_ud", *down]]
+    rules = {"rot90": "constant 2x2", "rot180": "scale_down 2x2", "flip_ud": "constant 2x2"}
+    rules["anti_transpose"] = "scale_down 2x2"
+    assert {n: r4["augment"]["rules"][n] for n in rules} == rules
     assert r6["augment"]["views"] == ["rot90", "flip_ud"]
-    assert r6["augment"]["off_shape"] == ["rot180", "anti_transpose"]
+    assert r6["augment"]["off_shape"] == down
+    if arm == "frame":  # taught to the cap, the deficit still falling: not admitted
+        stops = ga._view_readers(_p(pool, arm), _checked(MIXED), arm, {}, (2, 7))
+        assert [(p, s) for _, _, _, p, s in stops] == [(ga.MAX_PASSES, "cap")] * 2
+        assert {"rot180", "anti_transpose"} <= set(r4["augment"]["excluded"])
     p, cache = _p(pool, arm), {}  # the answer is the product of the two constant-rule views alone
     taught = ga._view_readers(p, _checked(MIXED), arm, cache, (1, 5))
     want = ga._poe(

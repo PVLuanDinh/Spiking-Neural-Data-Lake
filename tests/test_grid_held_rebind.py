@@ -37,12 +37,13 @@ def _f(binding):  # what answering and rebind store and check: the binding plus 
     return dict(binding, features=ga.FEATURE_SCHEMA)
 
 
-def _key(**over):  # what an unsolved rebind is logged under (lens fold H2)
+def _key(**over):  # what an unsolved rebind is logged under (lens fold H2; grid-margin: solved)
     key = {
         "features": ga.FEATURE_SCHEMA,
         "patience": ga.PATIENCE,
         "max_passes": ga.MAX_PASSES,
         "size_rules": ga.SIZE_RULES_VERSION,
+        "solved": ga.SOLVED,
     }
     return dict(key, **over)
 
@@ -124,7 +125,7 @@ def test_rb1_kept_records_store_their_demos_checked_at_restore(pools):
     text = json.dumps(held.record())
     back, refused = ga.HeldSet.from_record(json.loads(text))
     assert refused == [] and json.dumps(back.record()) == text
-    assert json.loads(text)["schema"] == "grid.held.v4"
+    assert json.loads(text)["schema"] == "grid.held.v5"  # v4's stamp + grid-margin's SOLVED
     rec = json.loads(text)
     cell = rec["readers"][0]["demos"][0][1][0]
     cell[0] = (cell[0] + 1) % 10  # one stored output cell moved; the digest was not
@@ -249,7 +250,8 @@ def test_rb8_a_task_a_live_reader_already_covers_is_logged_covered_and_keeps_not
     before = json.dumps(held.record()["readers"])
     report, _ = _rebind(held, pool_b, NEW)
     assert report["covered"] == [[0, 1]] and report["rebound"] == [] and report["pending"] == 0
-    assert held.rebind_covered == [{"reader": 0, "binding": _f(NEW), "by": 1}]
+    entry = {"reader": 0, "binding": _f(NEW), "by": 1, "solved": ga.SOLVED}  # grid-margin
+    assert held.rebind_covered == [entry]
     assert json.dumps(held.record()["readers"]) == before and held.superseded == {}
     assert _rebind(held, pool_b, NEW)[0]["covered"] == []  # covered stays done while 1 is live
     r = _run(pool_b, demos, t, held, NEW)
@@ -258,10 +260,11 @@ def test_rb8_a_task_a_live_reader_already_covers_is_logged_covered_and_keeps_not
 
 def test_rb9_select_and_warm_start_skip_a_superseded_reader(pools):
     _, pool_b = pools
-    held = ga.HeldSet()
-    held.keep(
-        ga.GridReader(ga._width(pool_b, "reservoir")), _f(NEW), "d", 1, "zero", None
-    )  # says colour 0 everywhere
+    held, zero = ga.HeldSet(), ga.GridReader(ga._width(pool_b, "reservoir"))
+    # says colour 0 everywhere, through the bias line at a lead of 3 past MARGIN (grid-margin: an
+    # untaught reader says 0 only by the tie rule, a lead of 0, which reproduces no cell)
+    zero.beta[0, 0] = 3.0
+    held.keep(zero, _f(NEW), "d", 1, "zero", None)
     a, near = _task(_recolour, 0), _task(_near, 1)
     assert _run(pool_b, a[0], a[1], held, NEW)["kept"] == 1  # reader 1 solves a
     assert _run(pool_b, a[0], a[1], copy.deepcopy(held), NEW)["start"] == "selected 1"
@@ -302,7 +305,7 @@ def test_held_record_round_trip_keeps_rebinds_marks_and_the_logs(pools):
     back, refused = ga.HeldSet.from_record(json.loads(text))
     assert refused == [] and json.dumps(back.record()) == text
     assert back.superseded == {1: 0} and back.next_index == 2 and len(back.rebind_covered) == 1
-    assert json.loads(text)["schema"] == "grid.held.v4"
+    assert json.loads(text)["schema"] == "grid.held.v5"
     with pytest.raises(ga.GridRefused, match="malformed"):  # the set's own shape: refused whole
         ga.HeldSet.from_record(dict(json.loads(text), superseded="[[2]]"))
     # lens fold L3: a malformed mark or log entry is refused by itself; the rest of the set loads
@@ -423,7 +426,7 @@ def test_rb13_lake_night_rebind_marks_round_trip_and_a_default_brain_writes_noth
     assert [[e["reader"], e["by"]] for e in lake["rebind_covered"]] == [[0, 2]]
     assert lake["readers"][0]["demos"] == [[i, o] for i, o in a[0]]
     assert lake["readers"][2]["size_rule"] == "same" and lake["readers"][2]["rebound_from"] is None
-    assert lake["schema"] == "grid.held.v4" and all(r["source"] == SCORED for r in lake["readers"])
+    assert lake["schema"] == "grid.held.v5" and all(r["source"] == SCORED for r in lake["readers"])
     # a new process restores it byte for byte, selects reader 2, rebinds the pending one
     back = _child(tmp_path / "h", "back", [a])
     assert back["note"] is None and json.loads(back["restored"]) == lake  # every key and byte
@@ -478,16 +481,23 @@ def test_rb15_a_scaled_task_the_wake_loop_kept_on_the_new_pool_covers_its_rebind
     assert report["covered"] == [[0, 1]] and report["rebound"] == [] and len(held.readers) == 2
 
 
-def test_rb16_a_rebind_is_taught_until_solved_or_the_cap_not_to_the_plateau(pools):
-    """Lens fold H2: the toy read's recolour task 6 stops on the plateau at pass 4 when answered
-    (44 of 45 cells) and solves at pass 5 without it (plateau_cost.py.txt). A rebind runs on."""
+def test_rb16_a_rebind_is_taught_until_solved_or_the_cap_not_to_the_plateau(pools, monkeypatch):
+    """Lens fold H2: a rebind's teach never reads the plateau. The toy read's recolour task 6
+    stopped on the count plateau at pass 4 when answered (44 of 45 cells); since
+    grid-margin-DESIGN-1221.md the plateau reads the margin deficit, which falls at every pass
+    here, so the answer runs on to its solve at the margin (pass 13) too. Changed on purpose: the
+    plateau is set to stop at the first pass (PATIENCE 0, a test-only rule), and the rebind still
+    runs to the solve."""
     pool_a, _ = pools
     demos, t, _ = _task(_recolour, 6, n=5, side=3)
     (woke,), _ = ga.answer_grid_task(copy.deepcopy(pool_a), demos, [t])
-    assert (woke["stop"], woke["passes"], woke["short"]) == ("plateau", 4, 1)
+    assert (woke["stop"], woke["passes"], woke["short"]) == ("solved", 13, 0)
+    monkeypatch.setattr(ga, "PATIENCE", 0)
+    (flat,), _ = ga.answer_grid_task(copy.deepcopy(pool_a), demos, [t])
+    assert (flat["stop"], flat["passes"]) == ("plateau", 1)
     held = _planted(demos)
     report, _ = _rebind(held, pool_a, NEW)  # pool a again, under another binding's name
-    assert report["rebound"] == [[0, 1]] and held.readers[1]["passes"] == 5
+    assert report["rebound"] == [[0, 1]] and held.readers[1]["passes"] == 13
     assert held.readers[1]["loo"] == {"exact": 0, "of": 5}  # ruling 4: a rebind keeps its LOO
 
 
@@ -497,7 +507,7 @@ def test_rb17_an_unsolved_rebind_logs_its_stop_and_a_changed_teach_rule_retries_
     pool_a, _ = pools
     demos, _, _ = _task(_recolour, 6, n=5, side=3)
     held = _planted(demos)
-    monkeypatch.setattr(ga, "MAX_PASSES", 3)  # the cap binds before the solve at pass 5
+    monkeypatch.setattr(ga, "MAX_PASSES", 3)  # the cap binds before the solve (pass 13)
     report, _ = _rebind(held, pool_a, NEW)
     entry = {"reader": 0, "binding": _f(NEW), "teach": _key(), "stop": "cap", "passes": 3}
     assert report["unsolved"] == [0] and held.rebind_unsolved == [entry]
@@ -618,7 +628,7 @@ def test_rb24_a_rebind_kept_earlier_in_the_call_covers_a_later_task(pools):
     report, _ = _rebind(held, pool_b, NEW)
     assert report["rebound"] == [[0, 2]] and report["covered"] == [[1, 2]]
     assert len(held.readers) == 3
-    assert held.rebind_covered == [{"reader": 1, "binding": _f(NEW), "by": 2}]
+    assert held.rebind_covered == [{"reader": 1, "binding": _f(NEW), "by": 2, "solved": ga.SOLVED}]
 
 
 CHILD_FLUSH = r"""
@@ -705,8 +715,9 @@ def test_rb25_carry_needs_the_tasks_source_and_every_kept_record_stores_it(pools
     """Exam ruling E1: Brain carry takes exactly {stream, level, seed, sitting}, JSON-plain (else
     refused before anything is read); the module keeps a JSON copy on the record (the caller's dict
     moving later moves no held record); a rebind copies its original's; the schema is
-    grid.held.v4, a v3 record loads as it is (unstamped: source None) and a malformed stamp refuses
-    its record alone."""
+    grid.held.v5 (v4's stamp + grid-margin's SOLVED on covered entries), a v4 record loads with its
+    stamps, a v3 record loads as it is (unstamped: source None) and a malformed stamp refuses its
+    record alone."""
     pool_a, pool_b = pools
     brain = _brain()
     a = _task(_recolour, 0)
@@ -727,7 +738,9 @@ def test_rb25_carry_needs_the_tasks_source_and_every_kept_record_stores_it(pools
     with pytest.raises(ga.GridRefused, match="source"):  # malformed: refused before any read
         _run(pool_a, a[0], a[1], ga.HeldSet(), OLD, source={"stream": "scored"})
     rec = json.loads(json.dumps(held.record()))
-    assert rec["schema"] == "grid.held.v4"
+    assert rec["schema"] == "grid.held.v5"
+    back, refused = ga.HeldSet.from_record(dict(rec, schema="grid.held.v4"))  # PR 108's v4
+    assert refused == [] and [r["source"] for r in back.readers] == [SCORED, SCORED]
     readers = [{k: v for k, v in r.items() if k != "source"} for r in rec["readers"]]
     back, refused = ga.HeldSet.from_record(dict(rec, schema="grid.held.v3", readers=readers))
     assert refused == [] and [r.get("source") for r in back.readers] == [None, None]
