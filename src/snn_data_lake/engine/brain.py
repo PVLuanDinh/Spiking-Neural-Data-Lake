@@ -5041,6 +5041,12 @@ class Brain:
             "reservoir_flush_failed": self._reservoir_flush_failed,
             "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
             "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
+            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
+            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
+            "grid_held_no_demos": 0
+            if self._grid_held is None
+            else sum(r.get("demos") is None for r in self._grid_held.readers),
+            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
             "grid_held_flush_failed": self._grid_held_flush_failed,
             "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
@@ -6337,17 +6343,22 @@ class Brain:
 
     def answer_grid_task(self, demos, tests, arm="reservoir", carry=False):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
-        grid-io-DESIGN-1215.md r2). `demos` = [(in, out), ...], `tests` = [grid, ...]; one result per test
-        grid, {"attempts": [g1, g2], "confidence", "shape", "passes", "demo_solved", "start", ...} or
-        {"refused": reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
+        grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
+        ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
+        "shape", "size_rule" (the rule that gave the shape and the cell map read), "passes",
+        "demo_solved", "stop" ("solved", "plateau", "cap", or "conflict": the demos refute the map, so
+        no pass ran), "short" (demo cells not reproduced at the stop), "start", ...} or {"refused":
+        reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
         reservoir, so the live reservoir, its wake counters and its fingerprint are left unchanged.
         GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
         through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
         the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
         at the night flush and close. `carry=False` (the default) = a fresh reader and the held set
         untouched (FRESH / CLEAN): a caller asks to carry, so no default call writes a grid record (the
-        live lake's first one is Luan's own yes, design E8). Arm "percept" is the control that skips the
-        reservoir; it never carries."""
+        live lake's first one is Luan's own yes, design E8). The arm "reservoir" reads [1; frame; centred
+        phi]; the controls never carry: "frame" reads [1; frame] (phi cut: the matched control, so the
+        reservoir's own share is reservoir minus frame), "phi" reads phi alone and "percept" the frame
+        alone."""
         import copy
 
         from snn_data_lake.readout.grid_answer import HeldSet, answer_grid_task
@@ -6372,12 +6383,15 @@ class Brain:
         )
 
     def rebind_grid_held(self, limit=None):
-        """GD owed items 0 and 5 (grid-held-rebind-DESIGN-1221.md): on a deep copy of this brain's
-        reservoir, re-fit from their stored demos the held grid readers kept on another binding (at
-        most `limit`, None = all), each from zero; a re-fit that an earlier held reader on this
-        binding already covers is marked superseded. Records are only appended. On demand, or from
-        the night block of a persisted brain (grid_answer.REBIND_PER_SLEEP); answering never calls
-        it. Returns the report, kept at `state()["grid_held_rebind"]`; None when nothing is held."""
+        """GD owed items 0 and 5 (grid-held-rebind-DESIGN-1221.md and its lens folds): on a deep copy
+        of this brain's reservoir, re-fit from their stored demos and size rules the held grid tasks
+        that hold no reader on this binding (at most `limit`, None = all): a task a live reader here
+        already reproduces is logged covered (no teach); the rest are taught from zero until solved
+        or the cap. Records are only appended. From the night block of a persisted brain, sleep's
+        share (grid_answer.REBIND_PER_SLEEP); a step that changes the reservoir (a G3 join, an
+        encoder swap) must call `rebind_grid_held(None)` itself, and `state()["grid_held_pending"]`
+        counts what is still owed. Answering never calls it. Returns the report, kept at
+        `state()["grid_held_rebind"]`; None when nothing is held."""
         import copy
 
         from snn_data_lake.readout.grid_answer import rebind
@@ -6391,6 +6405,16 @@ class Brain:
         self._grid_held_rebind = report
         return report
 
+    def _grid_held_pending(self):
+        """GD (lens fold, ruling 3): the held grid tasks a rebind on the current binding still owes
+        (grid_answer.rebind_pending: no frame read, no teach); 0 when nothing is held."""
+        if self._grid_held is None:
+            return 0
+        from snn_data_lake.readout.grid_answer import _width, rebind_pending
+
+        width = _width(self.reservoir, "reservoir")  # reads the pool's size only
+        return rebind_pending(self._grid_held, self._grid_binding(), width)
+
     def _restore_grid_held(self):
         """GD: adopt the lake's held grid readers after the reservoir. None = restored; else a note. A
         refused reader (sha mismatch, malformed) is carried and kept by `_flush_grid_held` under its own
@@ -6398,6 +6422,8 @@ class Brain:
         self._grid_held = None
         self._grid_held_restored = []  # (index, sha256) of every restored reader, in order
         self._grid_held_carried = []
+        self._grid_held_restored_marks = {}  # the restored superseded marks (lens B L2)
+        self._grid_held_restored_logs = ([], [])  # the restored unsolved and covered logs
         self._grid_held_flush_failed = 0
         self._grid_held_rebind = None  # the last rebind's report (rebind_grid_held)
         self._grid_held_locked = (
@@ -6426,16 +6452,25 @@ class Brain:
         except Exception as e:
             self._grid_held_carried = [rec]
             return f"refused: no held grid readers ({e})"
-        self._grid_held_restored = [(r["index"], r["sha256"]) for r in self._grid_held.readers]
+        held = self._grid_held
+        self._grid_held_restored = [(r["index"], r["sha256"]) for r in held.readers]
+        self._grid_held_restored_marks = dict(held.superseded)
+        self._grid_held_restored_logs = copy.deepcopy((held.rebind_unsolved, held.rebind_covered))
         self._grid_held_carried = refused
-        return f"refused {len(refused)} reader(s)" if refused else None
+        if not refused:
+            return None
+        entries = sum(type(r) is dict and set(r) == {"entry", "value"} for r in refused)
+        note = f"refused {len(refused) - entries} reader(s)"
+        return f"{note}, {entries} mark or log entries" if entries else note
 
     def _flush_grid_held(self):
         """GD: write the held grid readers to the ONE lake beside the reservoir (night block, close).
         Writes nothing when none are held and none were restored (a default brain writes no grid
-        record); refuses a held set whose head is not exactly the restored readers (never forget: none
-        dropped or replaced); keeps carried refused records first, and a failed keep writes nothing. A
-        brain whose lake read raised never writes. Failures counted at `state()["grid_held_flush_failed"]`."""
+        record); refuses a held set whose head is not exactly the restored readers, whose marks do not
+        hold every restored mark, or whose unsolved or covered log does not start with the restored
+        one (never forget: none dropped or replaced, lens B L2); keeps carried refused records first,
+        and a failed keep writes nothing. A brain whose lake read raised never writes. Failures
+        counted at `state()["grid_held_flush_failed"]`."""
         if not self._persist or self._grid_held_locked:
             return False
         held = self._grid_held
@@ -6460,7 +6495,16 @@ class Brain:
             head = [
                 (r["index"], r["sha256"]) for r in held.readers[: len(self._grid_held_restored)]
             ]
-            if head != self._grid_held_restored:
+            marks = self._grid_held_restored_marks.items() <= held.superseded.items()
+            logs = all(
+                log[: len(old)] == old
+                for log, old in zip(
+                    (held.rebind_unsolved, held.rebind_covered),
+                    self._grid_held_restored_logs,
+                    strict=True,
+                )
+            )
+            if head != self._grid_held_restored or not marks or not logs:
                 self._grid_held_flush_failed += 1
                 return False
             return bool(save_state(GRID_READERS_STATE, held.record()))

@@ -79,8 +79,9 @@ def test_r2_lossless_frame_every_cell():
 def test_r3_bottleneck_two_cells_away_is_not_representable():
     """out[r][c] = in[r][c-2] needs a cell two away. Cells 3 and 8 of this one-row grid have
     identical frames (cell 1, left 1, right 1, up/down outside) but answers 1 and 8, so no reader on
-    the percept arm can answer both: the taught reader misses at least one. Since 1221 (design
-    grid-reading-DESIGN-1221.md section 3) the teach stops on the plateau, before the cap."""
+    the percept arm can answer both: the answer misses at least one. Since the 1221 lens folds
+    (grid-reading-DESIGN-1221.md, ruling 2) the demos refute the map, so teaching stops on the
+    conflict at 0 passes (it stopped on the plateau before the folds, at 40 passes before 1221)."""
 
     def rule(g):
         return [[row[c - 2] if c >= 2 else row[c] for c in range(len(row))] for row in g]
@@ -92,8 +93,8 @@ def test_r3_bottleneck_two_cells_away_is_not_representable():
     results, _ = ga.answer_grid_task(None, [(g, out)], [g], arm="percept")
     got = results[0]["attempts"][0][0]
     assert got[3] != out[0][3] or got[8] != out[0][8]
-    assert results[0]["passes"] < ga.MAX_PASSES  # the demo itself can never be reproduced
-    assert results[0]["stop"] == "plateau" and results[0]["demo_solved"] is False
+    assert results[0]["passes"] == 0  # the demo itself can never be reproduced: proved, not run
+    assert results[0]["stop"] == "conflict" and results[0]["demo_solved"] is False
 
 
 def test_r4_planted_reader_reads_identity_on_both_arms(pool):
@@ -270,6 +271,21 @@ def _arc_score():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def test_arc_score_engine_line_names_the_feature_schema(tmp_path, monkeypatch, capsys):
+    """Lens fold H1: an engine score is read under one reservoir-arm input; its line says which."""
+    from snn_data_lake.engine import brain
+
+    mod = _arc_score()
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "h"))  # restored after: main sets both
+    monkeypatch.setenv("SNDL_LIVE_HOME_GUARD", "1")
+    monkeypatch.setattr(brain, "make_brain", lambda **kw: None)  # an empty split asks no brain
+    (tmp_path / "training").mkdir()
+    argv = ["training", "--engine", str(tmp_path / "h"), "--data", str(tmp_path)]
+    assert mod.main(argv) == 0
+    line = capsys.readouterr().out.splitlines()[0]
+    assert line.startswith("engine split=training") and f"features={ga.FEATURE_SCHEMA}" in line
 
 
 def test_arc_score_engine_solver_reaches_reservoir_only():

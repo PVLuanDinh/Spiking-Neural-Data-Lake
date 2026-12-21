@@ -1,10 +1,12 @@
-"""Reds for the grid reader's input and teach budget: design grid-reading-DESIGN-1221.md section 5.
+"""Reds for the grid reader's input and teach budget: design grid-reading-DESIGN-1221.md section 5
+and its lens folds (Dec 21).
 
-Fixtures are toy recolour tasks and grid-io's R3 bottleneck; nothing here is an ARC task. Every
-brain is built with make_brain(..., persist=False).
+Fixtures are toy recolour tasks, a one-row XOR and grid-io's R3 bottleneck; nothing here is an ARC
+task. Every brain is built with make_brain(..., persist=False).
 """
 
 import copy
+import hashlib
 import json
 import random
 
@@ -20,6 +22,10 @@ R3_IN = [[7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]]
 R3 = [(R3_IN, [[7, 1, 7, 1, 1, 1, 1, 1, 8, 1, 1, 1]])]
 # grid-engine-route E3: cells 1 and 7 share a frame and need 2 and 3
 BAD = [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])]
+# lens fold: an XOR of the cell and its left neighbour (1 equal, 2 not). Every frame is distinct, so
+# the demos refute no map, but a reader additive over the places cannot answer it: the percept arm
+# can never solve it, and the plateau stops it
+XOR = [([[3, 3, 4, 4, 3, 3]], [[5, 1, 2, 1, 2, 1]])]
 
 
 @pytest.fixture(scope="module")
@@ -100,7 +106,7 @@ def test_d2_reservoir_input_is_bias_unit_frame_unit_centred_phi(pool):
 
 
 def test_d3_phi_arm_reads_phi_only(pool):
-    assert ga.ARMS == ("reservoir", "percept", "phi") and ga._width(pool, "phi") == pool.n
+    assert ga.ARMS == ("reservoir", "percept", "phi", "frame") and ga._width(pool, "phi") == pool.n
     u = ga.GridInputMap().apply(_grid(random.Random(10), 3, 3), 1, 1)
     p = copy.deepcopy(pool)
     p.reset_carriers()
@@ -161,31 +167,38 @@ def test_d4_brain_carry_skips_a_reader_of_the_old_kind():
     )
 
 
-@pytest.mark.parametrize("arm, demos", [("percept", R3), ("reservoir", BAD)])
-def test_d5_plateau_stops_the_bottleneck_before_the_cap(pool, arm, demos):
+@pytest.mark.parametrize("arm, demos", [("percept", XOR), ("reservoir", _task(5, 6)[0])])
+def test_d5_plateau_stops_a_task_the_reader_does_not_separate_before_the_cap(pool, arm, demos):
+    """Lens fold: the plateau's fixtures are demos no map refutes (R3 and BAD now stop on the
+    conflict, D9). The reservoir arm's is the toy read's recolour task 6 (plateau_cost.py.txt)."""
+    assert not ga._refuted(ga.SAME, _checked(demos))
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
     assert r["stop"] == "plateau" and not r["demo_solved"]
     assert r["passes"] < ga.MAX_PASSES
     counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
     assert max(counts) < cells and _first_flat_run(counts) == r["passes"]
+    assert r["short"] == cells - counts[-1] > 0  # how many demo cells short it stopped
 
 
-@pytest.mark.parametrize("arm", ga.ARMS)
-def test_d6_solved_stop_unchanged(pool, arm):
-    demos, t = _task(4, 0)
+# the frame arm (lens fold H1) stops task 0 on the plateau one pass short of its solve (counts 29,
+# 33, 34, 35, 35, 35 of 36: the cost design section 3 discloses), so its solved case is task 2
+@pytest.mark.parametrize("arm, seed", [(arm, 2 if arm == "frame" else 0) for arm in ga.ARMS])
+def test_d6_solved_stop_unchanged(pool, arm, seed):
+    demos, t = _task(4, seed)
     (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], arm=arm)
     counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
-    assert r["stop"] == "solved" and r["demo_solved"]
+    assert r["stop"] == "solved" and r["demo_solved"] and r["short"] == 0
     assert counts.index(cells) + 1 == r["passes"]  # the first pass that reproduces every demo cell
     assert _first_flat_run(counts) is None  # no plateau came first
 
 
 def test_d7_stop_reason_reported(pool, monkeypatch):
     (solved,), _ = ga.answer_grid_task(None, [([[1, 2]], [[4, 5]])], [[[1, 2]]], arm="percept")
-    (flat,), _ = ga.answer_grid_task(None, R3, [R3_IN], arm="percept")
-    assert (solved["stop"], flat["stop"]) == ("solved", "plateau")
+    (flat,), _ = ga.answer_grid_task(None, XOR, [XOR[0][0]], arm="percept")
+    (proof,), _ = ga.answer_grid_task(None, R3, [R3_IN], arm="percept")
+    assert (solved["stop"], flat["stop"], proof["stop"]) == ("solved", "plateau", "conflict")
     monkeypatch.setattr(ga, "MAX_PASSES", 1)  # the first pass is a rise: only the cap can stop it
-    (cap,), _ = ga.answer_grid_task(None, R3, [R3_IN], arm="percept")
+    (cap,), _ = ga.answer_grid_task(None, XOR, [XOR[0][0]], arm="percept")
     assert cap["stop"] == "cap" and cap["passes"] == 1 and not cap["demo_solved"]
 
 
@@ -195,3 +208,65 @@ def test_d8_determinism(pool, arm):
     a, fa = ga.answer_grid_task(copy.deepcopy(pool), demos, [t, BAD[0][0]], arm=arm)
     b, fb = ga.answer_grid_task(copy.deepcopy(pool), demos, [t, BAD[0][0]], arm=arm)
     assert a == b and fa == fb
+
+
+@pytest.mark.parametrize("arm, demos", [("percept", R3), ("reservoir", BAD), ("frame", BAD)])
+def test_d9_demos_that_refute_the_map_stop_on_the_conflict_at_zero_passes(pool, arm, demos):
+    """Lens fold, ruling (2): two demo cells read one frame and need two colours, so no reader can
+    reproduce them (grid-io R3, R11): teaching stops at 0 passes, "conflict", the reader
+    untaught."""
+    assert ga._refuted(ga.SAME, _checked(demos))
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
+    assert r["stop"] == "conflict" and r["passes"] == 0 and not r["demo_solved"]
+    zero = [[0] * len(demos[0][1][0])]  # an untaught reader says colour 0 everywhere
+    assert r["attempts"][0] == zero
+    assert r["short"] == sum(v != 0 for row in demos[0][1] for v in row)
+    reader = ga.GridReader(ga._width(pool, arm))
+    assert ga.teach(reader, copy.deepcopy(pool), _checked(demos), arm, {}) == (0, "conflict")
+    assert not reader.beta.any()  # no learn call ran
+
+
+def test_d10_the_frame_arm_is_the_reservoir_arms_form_with_phi_cut(pool):
+    """Lens fold H1: the matched control [1; u/|u|] (the reservoir arm's bias line and frame block,
+    the same scaling, no phi). It reads no reservoir: neutering phi changes nothing on it."""
+    assert "frame" in ga.ARMS and ga._width(pool, "frame") == 1 + ga.WIDTH == 65
+    u = ga.GridInputMap().apply(_grid(random.Random(10), 3, 3), 1, 1)
+    cache = {}
+    s = ga._features(pool, "frame", u, cache)
+    assert cache == {} and s.shape == (65,) and s[0] == 1.0
+    assert np.allclose(s[1:], np.asarray(u) / np.sqrt(5.0))
+    full = ga._features(copy.deepcopy(pool), "reservoir", u, {})
+    assert np.array_equal(s, full[: 1 + ga.WIDTH])  # the reservoir arm's first two blocks
+    demos, t = _task(3, 6)
+    reader, cache = _taught(pool, "frame", demos)
+    t = ga.check_grid(t)
+    a = ga.answer(reader, pool, t, (3, 3), "frame", cache)
+    phi = {
+        tuple(f): np.ones(pool.n)
+        for f in (ga.GridInputMap().apply(t, r, c) for r in range(3) for c in range(3))
+    }
+    b = ga.answer(reader, pool, t, (3, 3), "frame", phi)  # every phi replaced: nothing moves
+    assert (a["attempts"], a["confidence"]) == (b["attempts"], b["confidence"])
+    out, frames = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], arm="frame")
+    assert frames == 0 and out == ga.answer_grid_task(None, demos, [t], arm="frame")[0]
+
+
+#: lens fold L2: what FEATURE_SCHEMA names, pinned. A change to the reservoir arm's input that keeps
+#: its width must come with a new FEATURE_SCHEMA (and a new pin here), or held readers taught on the
+#: old input would be read against the new one as if bound.
+FEATURE_PINS = {
+    "grid.read.bias-frame-cphi.unit.v1": (
+        "417c27080da3df3f6816f3792acbaea4d9a36d79109755a470aaeb280e16e078"
+    ),
+}
+
+
+def test_d11_feature_schema_is_pinned_to_the_reservoir_arms_input(pool):
+    rnd = random.Random(21)
+    g, enc, h, cache = _grid(rnd, 3, 4), ga.GridInputMap(), hashlib.sha256(), {}
+    p = copy.deepcopy(pool)
+    for r in range(3):
+        for c in range(4):
+            s = ga._features(p, "reservoir", enc.apply(g, r, c), cache)
+            h.update(np.round(s, 9).astype("<f8").tobytes())
+    assert FEATURE_PINS.get(ga.FEATURE_SCHEMA) == h.hexdigest(), ga.FEATURE_SCHEMA

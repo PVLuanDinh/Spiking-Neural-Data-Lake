@@ -16,7 +16,8 @@ Usage:
   --data DIR   root holding DIR/training and DIR/evaluation (default: <repo>/data/arc).
                Download: https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip
   --engine HOME  score the LEARNING brain instead (GA/GB, readout/grid_answer.py, its reservoir arm only),
-               built with persist=False under the scratch home HOME (never the live home). Report only.
+               built with persist=False under the scratch home HOME (never the live home). Report only;
+               the score line names the reservoir arm's input (grid_answer.FEATURE_SCHEMA).
                The engine never reads the evaluation split without --prereg FILE (an existing
                pre-registration): no looking at held-out tasks before the reading is fixed.
 """
@@ -120,9 +121,13 @@ def main(argv=None):
 
         solver = engine_solver(make_brain(seed=0, persist=False, device="cpu"))
     bound = ""  # an engine run names the pre-registration it was read under, by path and sha256
+    if engine_home is not None:  # and the reservoir arm's input it read (lens fold H1)
+        from snn_data_lake.readout.grid_answer import FEATURE_SCHEMA
+
+        bound = f" features={FEATURE_SCHEMA}"
     if engine_home is not None and prereg:
         with open(prereg, "rb") as f:
-            bound = f" prereg={prereg} sha256={hashlib.sha256(f.read()).hexdigest()}"
+            bound += f" prereg={prereg} sha256={hashlib.sha256(f.read()).hexdigest()}"
     t0 = time.time()
     r = arc_bench.score(solver, split, limit=limit, root=data)
     dt = time.time() - t0

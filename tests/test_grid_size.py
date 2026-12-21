@@ -5,6 +5,7 @@ No brain is built: the percept arm needs no pool, the reservoir arm reads a copy
 """
 
 import copy
+import hashlib
 import itertools
 import json
 
@@ -147,12 +148,11 @@ def test_s4_the_demos_contents_choose_between_scale_up_and_tile():
 
 
 def test_s5_order_when_two_rules_both_fit():
-    # every demo input one shape, a x2 scaled output: constant and scale_up both give every demo
-    # its shape; constant is first, so a 3 x 3 test is answered 4 x 4, not 6 x 6
-    one_shape = [
-        (ga.check_grid(g), ga.check_grid(_up(2, 2)(g)))
-        for g in ([[1, 2], [3, 4]], [[5, 6], [7, 8]])
-    ]
+    # every demo input one shape, a x2 scaled output of one colour: constant and scale_up both give
+    # every demo its shape and the demos refute neither map; constant is first, so a 3 x 3 test is
+    # answered 4 x 4, not 6 x 6 (lens fold: with a refuted constant, S10)
+    one_shape = [(ga.check_grid(g), ga.check_grid(_up(2, 2)(g))) for g in ([[5, 5], [5, 5]],) * 2]
+    assert not ga._refuted(("constant", 4, 4), one_shape)
     assert ga.size_rule(one_shape) == ("constant", 4, 4)
     assert ga.answer_shape(one_shape, ga.check_grid([[1] * 3] * 3)) == (4, 4)
     # 2 x 3 -> 3 x 2 throughout: constant and transpose both fit; constant first
@@ -245,3 +245,66 @@ def test_s9_the_held_set_loop_keeps_and_selects_a_scaled_task(pool):
     assert second["start"] == "selected 0" and second["passes"] == 0 and second["kept"] is None
     assert second["attempts"] == first["attempts"] and json.dumps(held.readers) == before
     assert held.uses == [{"task": ga.demo_digest(demos), "reader": 0}]
+
+
+def test_s10_a_refuted_constant_loses_to_a_later_rule_the_demos_do_not_refute():
+    """Lens fold, ruling (1): the first rule that gives every demo its shape AND whose map the
+    demos do not refute; if they refute every such map, the first that gives the shape."""
+    one_shape = [
+        (ga.check_grid(g), ga.check_grid(_up(2, 2)(g)))
+        for g in ([[1, 2], [3, 4]], [[5, 6], [7, 8]])
+    ]  # constant 4x4 fits but its map reads one all-outside frame for colours 4 and 8: refuted
+    assert ga._refuted(("constant", 4, 4), one_shape)
+    assert not ga._refuted(("scale_up", 2, 2), one_shape)
+    assert ga.size_rule(one_shape) == ("scale_up", 2, 2)
+    assert ga.answer_shape(one_shape, ga.check_grid([[1] * 3] * 3)) == (6, 6)
+    (out,), _ = ga.answer_grid_task(None, one_shape, [[[1, 2], [3, 4]]], arm="percept")
+    assert out["size_rule"] == "scale_up 2x2" and out["shape"] == (4, 4)
+    # every shape-fitting map refuted (constant, scale_up by a tiled demo, tile by a scaled one):
+    # the first rule that gives every demo its shape
+    every = [
+        one_shape[0],
+        (ga.check_grid([[5, 6], [7, 8]]), ga.check_grid(_tile(2, 2)([[5, 6], [7, 8]]))),
+    ]
+    fits = [("constant", 4, 4), ("scale_up", 2, 2), ("tile", 2, 2)]
+    assert all(ga._refuted(rule, every) for rule in fits)
+    assert ga.size_rule(every) == ("constant", 4, 4)
+
+
+def test_s11_the_size_rule_is_chosen_once_per_task(monkeypatch):
+    """Lens fold L8: the rule comes from the demos alone, so it is chosen once, not per test."""
+    calls = []
+    real = ga.size_rule
+    monkeypatch.setattr(ga, "size_rule", lambda demos: calls.append(1) or real(demos))
+    demos = _demos("scale_up 2x3")
+    out, _ = ga.answer_grid_task(None, demos, [TEST, [[1]], [[2, 3]]], arm="percept")
+    assert [r["shape"] for r in out] == [(6, 6), (2, 3), (2, 6)] and len(calls) == 1
+    mixed = [([[1]], [[1, 1]]), ([[2]], [[2, 2, 2]])]
+    calls.clear()
+    out, frames = ga.answer_grid_task(None, mixed, [[[3]], [[4]]], arm="percept")
+    assert out == [{"refused": "REFUSED: shape not supported"}] * 2 and len(calls) == 1
+
+
+#: lens fold (H2 key): what SIZE_RULES_VERSION names, pinned. A held task's unsolved rebind is
+#: retried when the version changes, so a change to the list, its order, the choosing step or a
+#: map must come with a new version (and a new pin here).
+SIZE_PINS = {"grid.size.v3": "51dd3c07371908c52f102086802eec90f01d28aa7527c06fdb00ab7c40aa68da"}
+
+
+def test_s12_the_size_rule_version_is_pinned_to_the_list_the_choice_and_the_maps():
+    probe = ga.check_grid([[1, 2, 3, 4], [5, 6, 7, 8], [9, 1, 2, 3], [4, 5, 6, 7]])
+    tasks = [_demos(label) for label in FIXTURES]
+    tasks.append(
+        [
+            (ga.check_grid(g), ga.check_grid(_up(2, 2)(g)))
+            for g in ([[1, 2], [3, 4]], [[5, 6], [7, 8]])
+        ]
+    )
+    seen = []
+    for demos in tasks:
+        rule = ga.size_rule(demos)
+        shape = ga.answer_shape(demos, probe, rule)
+        seen.append([ga._label(rule), [ga._reads(rule, probe, r, c) for r, c in ga._cells(shape)]])
+    seen.append(list(ga.SIZE_RULES))
+    digest = hashlib.sha256(json.dumps(seen).encode()).hexdigest()
+    assert SIZE_PINS.get(ga.SIZE_RULES_VERSION) == digest, (ga.SIZE_RULES_VERSION, digest)
