@@ -292,3 +292,18 @@ Size: (m) r3 ~550-650 lines + reds.
 - R6' (A F3). No commit row exists on this path, so the "commit body" clause is struck; `record_attempt(...,
   served_solved=True)` passes through `**report` unchanged. Red: the attempt-cap fold does not count a served
   solve as a failed attempt.
+
+## Sample size (P1)
+
+Dated 2026-12-21 (reviewer B's objection on PR 102; nothing has run). This file registers C16g ((l) and r1 L1); g3-growth-loop.md
+takes it in by reference. C16g is built and has not run; no C16g seed may be claimed before this section (reviewer D).
+Numbers below are those L1 already fixes; nothing is invented.
+
+- One-shot: one fixed block of 8 cells (id i on fixture seed 9900 + i) read once, because C16g is a positive control
+  with an every-cell bar (L1, as C16), not an estimate of a rate.
+- Measured SD: none. Each cell is a binary PASS/FAIL; no pilot has measured anything.
+- Effect: the witness arm solves a cell and both reds hold on that cell.
+- Target: PASS only on 8 of 8 cells with both reds 8 of 8 (L1). If each cell passes independently with probability q,
+  P(PASS) = q^8 = 0.66 / 0.85 / 0.92 at q = 0.95 / 0.98 / 0.99: a sound port with a per-cell failure rate of 5% fails
+  the control about one time in three. This is stated before data; it sets no new bar.
+- Looks: one. Spending: none (one look). Futility: none (one look). Cap: 8 cells; a crash re-runs the same cell.
