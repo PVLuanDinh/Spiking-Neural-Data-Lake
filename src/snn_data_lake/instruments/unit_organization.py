@@ -253,9 +253,23 @@ def sample_exact_m(n, m, *, xy, kernel, seed, beta=0.0, pops=None, columns=None,
     col = None if columns is None else np.asarray(columns)[order]
     pw = None if pathway is None else _check_pathway(n, pathway)
     cls = None if pw is None else pw[0][order]
-    # ONE common allotment, computed BEFORE any column restriction: an IMPOSED arrival short of earlier
-    # column mates is REFUSED below, never given fewer edges (Codex cp3 #9)
-    alloc = _allotment(n, m, list(range(n)))
+    # Every unrestricted arm: ONE common allotment over capacity t (0-based t: the frozen min(t - 1, q)).
+    # IMPOSED (2026-12-21 erratum, C+D settled, IMPOSED-CONSTRUCTION-AMENDMENT-1221.md): capacity = the
+    # arrival's EARLIER COLUMN MATES. The common allotment (Codex cp3 #9) refused every IMPOSED seed at
+    # q >= 1 (a column's first arrival has no earlier mate); the real limit is the count limit
+    # M <= sum over columns of size x (size - 1) / 2, refused here by name.
+    if col is None:
+        capacity = list(range(n))
+    else:
+        seen, capacity = {}, []
+        for c in col:
+            capacity.append(seen.get(c, 0))
+            seen[c] = seen.get(c, 0) + 1
+        if m > sum(capacity):
+            raise Infeasible(
+                f"count limit: M = {m} exceeds the {sum(capacity)} within-column pairs"
+            )
+    alloc = _allotment(n, m, capacity)
     nbrs = [[] for _ in range(n)]  # by arrival position
     edges = []
     for t in range(1, n):
@@ -477,7 +491,7 @@ def t4_wiring_half(
     `beta` G4's Part B2 value (0.0 = the clause reported untested). Returns {"refused": [...], "q": {arm:
     [Q per seed]}, "verdicts": {...}, "rule_credited": bool|None}. A refused RULE / RANDOM / RANDOM-SEQ arm refuses
     the half (rule_credited None); a refused attribution variant leaves its term NOT CLAIMED; IMPOSED is
-    reported and decides nothing. The caller runs ir1/ir2 first (t4_instruments_refuse)."""
+    reported and decides nothing, as does its report-only control IMPOSED-RANDOM. The caller runs ir1/ir2 first (t4_instruments_refuse)."""
     # IMPOSED is a restricted arm: the caller declares its column mapping, and an undeclared one is
     # refused rather than degrading into a second copy of RULE (a G7 lens MINOR). `columns` is None
     # elsewhere as "no restriction"; here it is a missing declaration.
@@ -496,6 +510,9 @@ def t4_wiring_half(
         "FLAT-KERNEL": dict(kernel=flat, pops=pops, beta=beta),
         "NO-LAYER": dict(kernel=kernel, pops=None, beta=beta, pathway=pathway),
         "IMPOSED": dict(kernel=kernel, pops=pops, beta=beta, columns=columns, pathway=pathway),
+        # report-only control (2026-12-21, C+D): IMPOSED's columns and allotment, uniform choice among
+        # earlier column mates; RULE vs IMPOSED differs in the rule AND in candidate set + allotment
+        "IMPOSED-RANDOM": dict(kernel=flat, pops=None, beta=0.0, columns=columns),
     }
     q, refused = {}, []
     for name, kw in arms.items():

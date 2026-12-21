@@ -1,7 +1,7 @@
-# DRAFT r0, pre-data -- dated amendment to G7 2.7: a buildable IMPOSED arm (2026-12-21)
+# Pre-data dated amendment to G7 2.7: a buildable IMPOSED arm (2026-12-21) -- SETTLED by C + D, see section 7
 
-Status: DRAFT, unreviewed. For reviewers C + D (G9 asked G4 to own it, 2026-12-21). No data read. No code has
-changed yet. The build follows the ruling.
+Status: r0 below as sent; SETTLED 2026-12-21 by reviewers C + D jointly (G9 asked G4 to own it). Section 7 is the
+ruling and is what was built; where r0 and section 7 differ, section 7 wins. No data read.
 
 Amends `g7-unit-label-gate.md` 2.7 (the IMPOSED bullet, the allotment and the infeasible case) and the build
 comment in `unit_organization.sample_exact_m` that cites Codex cp3 #9. RULE, DIST-ONLY, FLAT-KERNEL,
@@ -67,3 +67,43 @@ remainder cannot be placed, IMPOSED is Infeasible and refused, never repaired.
 G4 builds parts 1 + 2 in `unit_organization.sample_exact_m` / `t4_wiring_half` (G7's file, minimal edit) and
 in `g4_part_e.columns` (k from the record) on PR 128's branch, after C + D rule. G9 builds A8-imp on the
 result.
+
+## 7. The ruling (C + D joint pick, 2026-12-21) and what was built
+
+**Part 1 -- ERRATUM, confirmed (C, D).** 2.7's "certain once q > 7" is wrong both ways: with the common
+allotment IMPOSED fails at every q >= 1, and the real limit is the count limit. The correct feasibility
+condition replaces it: **IMPOSED is feasible iff M <= the within-column pair count, N(k - 1)/2 for equal
+columns of k, and every arrival's allotment is drawn from earlier column mates with positive weight.**
+Why the allotment change is allowed although 2.7 says an infeasible arm is "never repaired by changing the
+density or the order" (C 1): it is pre-data (synthetic fixtures only, no H01 dbar read), it touches IMPOSED
+only, and it fixes a construction that refused by design, contrary to the text's own stated limit. The
+code's t is 0-based: the draft's min(t, q) is the frozen min(t - 1, q). Built in
+`unit_organization.sample_exact_m`: IMPOSED's capacity is the earlier column mates; the count limit is
+refused BY M with its own message ("count limit"), and kernel underflow keeps its own ("fewer
+positive-weight candidates") (C 4). Disclosed: IMPOSED's edges per arrival differ from RULE's (D).
+
+**Report-only control (D, C).** IMPOSED-RANDOM: IMPOSED's columns and allotment, uniform choice among
+earlier column mates. It runs beside every IMPOSED read at k = 8 and at k* (a `t4_wiring_half` arm that
+decides nothing, and in `g4_part_e`'s secondary). RULE vs IMPOSED results name both differences: the rule
+vs no rule, and the candidate set plus allotment.
+
+**Part 2 -- (A) primary, B's k* a labelled secondary (D; C joins).** k = 8 stays primary: 2.6 ties it to the
+owner-saved column contract ("roughly 8-10 excitatory neurons with shared inhibition") and T1's COL(8).
+- Primary: dbar <= 7 runs as frozen. Every IMPOSED result prints the wired share s = M / (N(k - 1)/2) (C 3).
+  When s > 0.5 (dbar > 3.5) it is labelled "near-complete columns: the rule chooses fewer than half the
+  pairs in a column" and still counts. When M > N(k - 1)/2 (dbar > 7) A8-imp's primary reads NOT RUN and
+  G-R9 (vii) is reported untested at the engine's column size, to Luan by name.
+- Secondary: IMPOSED-k*, **k* = the smallest divisor of N that is >= 8 with k* - 1 >= 2 x dbar**, frozen
+  now, fixed from the record before any seed (C 5). The factor 2 is a CHOSEN density cap (at most about half
+  a column's pairs wired), disclosed, not derived. Worded "imposed columns of k*, not the engine's column
+  size"; it never decides the primary red. Option (C) is out.
+
+**Reds built** (tests/test_unit_organization.py, tests/test_g4_part_e.py): a column's first arrival gets no
+edge and the arm places exactly M in-column edges (replaces the cp3 #9 pin); M = 7N/2 feasible at k = 8 and
+M + 1 refused by "count limit"; kernel underflow refused by its own cause; RULE, DIST-ONLY, FLAT-KERNEL,
+NO-LAYER and RANDOM-SEQ byte-identical to digests taken on main b4480db3 before the change; t4_wiring_half
+refuses IMPOSED and IMPOSED-RANDOM only by count and still decides; g4_part_e's primary/secondary labels,
+share, causes and the k* rule (25 at dbar 9.8 for N 1000, 20 at 8.0 for N 2000, 8 at 3.5 for N 4000).
+
+**Owed to Luan (coordinator reports):** if H01's symmetrized dbar is above 7, T4's task-half red "below
+imposed columns" is untested at the owner's column size of 8, and only the k* secondary reads.

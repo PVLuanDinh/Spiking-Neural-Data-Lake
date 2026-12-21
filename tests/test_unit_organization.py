@@ -164,19 +164,70 @@ def test_sampler_refuses_an_infeasible_density():
         )
 
 
-def test_cp3_9_imposed_refuses_a_deficient_arrival_instead_of_repairing_it():
-    # Codex cp3 #9: N = 16, M = 16, two columns of 8; an order whose second arrival is in the OTHER
-    # column gives it one required edge and no earlier column mate -> REFUSED, never redistributed
+def test_imposed_erratum_a_columns_first_arrival_is_given_no_edge_not_refused():
+    # 2026-12-21 erratum (C+D settled; replaces the cp3 #9 pin): N = 16, M = 16, two columns of
+    # 8, an order whose second arrival is in the OTHER column. The common allotment refused it;
+    # IMPOSED's allotment caps each arrival at its earlier column mates: exactly M in-column edges
     cols = [0] * 8 + [1] * 8
     seed = next(
         s
         for s in range(13230, 13300)
         if len({cols[i] for i in np.random.default_rng(s).permutation(16)[:2]}) == 2
     )
+    edges = U.sample_exact_m(
+        16, 16, xy=np.zeros((16, 2)), kernel=lambda d: 1.0, seed=seed, columns=cols
+    )
+    assert len(edges) == 16 and all(cols[i] == cols[j] for i, j in edges)
+
+
+def test_imposed_count_limit_boundary_and_named_causes():
+    # C (2): the refusal is by M: M = N(k - 1)/2 = 7N/2 feasible at k = 8, M + 1 refused by the
+    # count limit
+    n, cols = 32, [i // 8 for i in range(32)]
+    edges = U.sample_exact_m(
+        n, 7 * n // 2, xy=np.zeros((n, 2)), kernel=lambda d: 1.0, seed=13230, columns=cols
+    )
+    assert len(edges) == 112 and all(cols[i] == cols[j] for i, j in edges)
+    with pytest.raises(U.Infeasible, match="count limit"):
+        U.sample_exact_m(
+            n, 7 * n // 2 + 1, xy=np.zeros((n, 2)), kernel=lambda d: 1.0, seed=13230, columns=cols
+        )
+    # C (4): too few POSITIVE-WEIGHT column mates is a different, named cause (kernel underflow)
+    far = np.array([[1000.0 * (i % 2), 0.0] for i in range(n)])
     with pytest.raises(U.Infeasible, match="fewer positive-weight candidates"):
         U.sample_exact_m(
-            16, 16, xy=np.zeros((16, 2)), kernel=lambda d: 1.0, seed=seed, columns=cols
+            n,
+            7 * n // 2,
+            xy=far,
+            kernel=lambda d: (np.asarray(d) < 1.0).astype(float),
+            seed=13230,
+            columns=cols,
         )
+
+
+def test_imposed_erratum_leaves_every_unrestricted_arm_byte_identical():
+    # D's red: digests taken on main b4480db3 BEFORE the erratum (same fixture, seeds 13200-13203)
+    import hashlib
+
+    rng = np.random.default_rng(13201)
+    n, m = 120, 480
+    xy = rng.uniform(0, 300, (n, 2))
+    pops = rng.integers(0, 8, n)
+    k = lambda d: np.exp(-np.asarray(d) / 60.0)  # noqa: E731
+    arms = {
+        "RULE": (dict(kernel=k, pops=pops, beta=0.5), "1a4677e8be4d467f"),
+        "DIST-ONLY": (dict(kernel=k, pops=pops, beta=0.0), "3092ffa78415a456"),
+        "FLAT-KERNEL": (dict(kernel=lambda d: 1.0, pops=pops, beta=0.5), "053136569cefa5fa"),
+        "NO-LAYER": (dict(kernel=k, pops=None, beta=0.5), "abf24926d26db266"),
+    }
+
+    def digest(draws):
+        return hashlib.sha256(repr(draws).encode()).hexdigest()[:16]
+
+    for name, (kw, want) in arms.items():
+        got = digest([U.sample_exact_m(n, m, xy=xy, seed=s, **kw) for s in range(13200, 13204)])
+        assert got == want, name
+    assert digest([U.random_seq(n, m, seed=s) for s in range(13200, 13204)]) == "5f60eca7fd6dfc7f"
 
 
 def _triangles(edges, n):
@@ -352,24 +403,20 @@ def test_t4_half_is_refused_whole_when_the_density_is_infeasible():
 
 
 def test_t4_half_a_refused_imposed_arm_is_reported_not_decisive():
-    cols = [0] * 8 + [1] * 8  # cp3 #9: some seeds hand an arrival no earlier column mate
-    seed = next(
-        s
-        for s in range(13250, 13300)
-        if len({cols[i] for i in np.random.default_rng(s).permutation(16)[:2]}) == 2
-    )
+    # 2026-12-21: IMPOSED refuses by the count limit only (two columns of 8 hold 56 edges; M = 60)
+    cols = [0] * 8 + [1] * 8
     out = U.t4_wiring_half(
         16,
-        16,
+        60,
         xy=_flat_units(16, 13253),
         pops=None,
         kernel=lambda d: 1.0,
         beta=0.0,
         columns=cols,
-        seeds=(seed, *range(13270, 13277)),
+        seeds=tuple(range(13270, 13278)),
         louvain_seeds=(0,),
     )
-    assert out["refused"] == ["IMPOSED"] and out["rule_credited"] is not None
+    assert out["refused"] == ["IMPOSED", "IMPOSED-RANDOM"] and out["rule_credited"] is not None
 
 
 def test_random_graph_refuses_a_density_it_cannot_place_exactly():
@@ -463,7 +510,8 @@ def test_t4_half_hands_the_pathway_to_every_kernel_arm_but_the_flat_one(monkeypa
     assert [c for c in calls if c[0]] == [
         (True, True)
     ] * 32  # RULE, DIST-ONLY, NO-LAYER, IMPOSED x 8
-    assert [c for c in calls if not c[0]] == [(False, False)] * 16  # FLAT-KERNEL and RANDOM-SEQ x 8
+    # FLAT-KERNEL, IMPOSED-RANDOM (2026-12-21 report-only control) and RANDOM-SEQ x 8
+    assert [c for c in calls if not c[0]] == [(False, False)] * 24
 
 
 # ---- Codex D+E lens 1 folds (correctness + P8) ----
@@ -734,6 +782,9 @@ def test_t4_half_draws_rule_and_no_layer_from_the_same_seed_and_keeps_the_max_q_
         "NO-LAYER": lambda s: U.sample_exact_m(n, m, xy=xy, seed=s, kernel=k1, pops=None, beta=0.0),
         "IMPOSED": lambda s: U.sample_exact_m(
             n, m, xy=xy, seed=s, kernel=k1, pops=pops, beta=0.0, columns=[0] * n
+        ),
+        "IMPOSED-RANDOM": lambda s: U.sample_exact_m(
+            n, m, xy=xy, seed=s, kernel=k1, pops=None, beta=0.0, columns=[0] * n
         ),
         "RANDOM": lambda s: U.random_graph(n, m, seed=s),
         "RANDOM-SEQ": lambda s: U.random_seq(n, m, seed=s),

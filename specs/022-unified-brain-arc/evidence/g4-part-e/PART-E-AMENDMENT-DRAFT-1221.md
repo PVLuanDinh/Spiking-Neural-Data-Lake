@@ -59,17 +59,20 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
   Added 2026-12-21: PR 123's measured density proposal is about 5.0e4 per mm^2 (full-depth strips). There
   the sides are 141 / 200 / 283 um, so N = 4000 if the tangential sigma is at most 47.1 um, else REFUSED;
   T3's 3-D sigma 42.8 um would pass with about 10 % margin. PR 123 now writes `dbar` (only on PASS).
-- **F2. IMPOSED always refuses under 2.7's construction.** `sample_exact_m` restricts each arrival to
-  earlier column mates, and the first unit of each column to arrive has none. Every arrival with t >= 1 is
-  allotted at least one edge whenever q = M // (N - 1) >= 1, so the arm is Infeasible on every seed.
-  2.7 already says IMPOSED decides nothing in the wiring half, so the half is unaffected. G9's task half
-  compares RULE against IMPOSED, so G7 / G9 owe a construction (for example arrival order within a column,
-  or a per-column allotment). This is G7's file, so it is reported here, not changed.
+- **F2. IMPOSED always refused under 2.7's construction (FIXED 2026-12-21).** Its common allotment gave a
+  column's first arrival an edge with no earlier mate. Reviewers C + D settled the erratum and the count
+  limit (`IMPOSED-CONSTRUCTION-AMENDMENT-DRAFT-1221.md` section 7; pointer amendment (m) in G7's file).
+  `run()` now reports `imposed_primary` (k = 8, share, label or named refusal cause) and
+  `imposed_secondary` (k*, labelled, never decides), each with the IMPOSED-RANDOM control.
 - **F3. Fixture run at full size** (synthetic record: T3's widths, 2.7e4 per mm^2, dbar 8.0, beta
-  fallback; dev seeds 13200-13207; record `fixture-synthetic-n2000-1221.json`): N = 2000, M = 8000, IR1 and
-  IR2 hold (NMI 0.959-0.975), IMPOSED refused (F2), RULE credited (t 14.4 vs RANDOM, 6.0 vs RANDOM-SEQ),
-  distance term t 4.7, layer term t 0.17. Mean Q: RULE 0.351, RANDOM 0.327, RANDOM-SEQ 0.339. Wall 193 s on
-  4 cloud cores. Made-up numbers: this measures cost and plumbing, not H01.
+  fallback; dev seeds 13200-13207; record `fixture-synthetic-n2000-1221.json`, re-run after the IMPOSED
+  fix): N = 2000, M = 8000, IR1 and IR2 hold (NMI 0.959-0.975), RULE credited (t 14.4 vs RANDOM, 6.0 vs
+  RANDOM-SEQ), distance term t 4.7, layer term t 0.17. Mean Q: RULE 0.351, RANDOM 0.327, RANDOM-SEQ 0.339.
+  IMPOSED primary (k = 8): REFUSED by the count limit (M 8000 > 7000, share 1.14), labelled NOT RUN at the
+  engine's column size. Secondary k* = 20 (share 0.42): IMPOSED and IMPOSED-RANDOM both Q 0.99, because
+  disjoint columns are disconnected components, so Q is near 1 by construction. Q cannot tell IMPOSED from
+  its random control; the task half (G9) is the comparison that can. Wall 226 s on 4 cloud cores. Made-up
+  numbers: this measures cost and plumbing, not H01.
 - **F4.** At mean degree 8, RANDOM's Q is already 0.33 (sparse graphs are modular by chance). That is why
   2.7's red is "vs random attachment", never "vs zero". The narrow licence of a PASS (2.7) stands.
 

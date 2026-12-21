@@ -35,7 +35,8 @@
  },
  "half": {
   "refused": [
-   "IMPOSED"
+   "IMPOSED",
+   "IMPOSED-RANDOM"
   ],
   "q": {
    "RULE": [
@@ -123,6 +124,41 @@
    }
   }
  },
+ "imposed_primary": {
+  "k": 8,
+  "share": 1.1428571428571428,
+  "state": "REFUSED",
+  "cause": "count limit: M = 8000 > N(k - 1)/2 = 7000",
+  "label": "NOT RUN at the engine's column size 8: G-R9 (vii) untested at k = 8 (owner told by name)"
+ },
+ "imposed_secondary": {
+  "k": 20,
+  "share": 0.42105263157894735,
+  "state": "SCORED",
+  "q": {
+   "IMPOSED": [
+    0.98999140625,
+    0.9899918750000001,
+    0.989993125,
+    0.9899915,
+    0.9899929375000001,
+    0.98999096875,
+    0.98999409375,
+    0.98999278125
+   ],
+   "IMPOSED-RANDOM": [
+    0.98999140625,
+    0.9899918750000001,
+    0.989993125,
+    0.9899915,
+    0.9899929375000001,
+    0.98999096875,
+    0.98999409375,
+    0.98999278125
+   ]
+  },
+  "label": "imposed columns of k* = 20, not the engine's column size; never decides"
+ },
  "state": "SCORED",
- "wall_s": 193.15576028823853
+ "wall_s": 225.60580825805664
 }

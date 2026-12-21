@@ -100,12 +100,41 @@ def test_fixture_run_scores_and_marks_fixture():
     assert out["m"] == 640 and out["shared_partner"].startswith("untested")
     assert out["ir"]["ir1_ok"] and out["ir"]["ir2_ok"]
     assert set(out["half"]["q"]) >= {"RULE", "RANDOM", "RANDOM-SEQ"}
-    # G7 2.7's IMPOSED construction refuses whenever q = M // (N - 1) >= 1: the first arrival of
-    # a column has no earlier column mate (draft amendment item 5); reported, decides nothing here
+    # dbar 8 > 7: the primary at k = 8 refuses by the count limit (160 x 7 / 2 = 560 < 640), named;
+    # the k* secondary (20) is scored beside its within-column random control and is labelled
     assert "IMPOSED" in out["half"]["refused"]
+    p = out["imposed_primary"]
+    assert p["state"] == "REFUSED" and p["cause"].startswith("count limit")
+    assert "NOT RUN at the engine's column size 8" in p["label"]
+    sec = out["imposed_secondary"]
+    assert (
+        sec["state"] == "SCORED"
+        and sec["k"] == 20
+        and "not the engine's column size" in sec["label"]
+    )
+    assert set(sec["q"]) == {"IMPOSED", "IMPOSED-RANDOM"}
     # beta = 0: RULE and DIST-ONLY are the same draw, so the shared-partner term is never credited
     assert out["half"]["q"]["RULE"] == out["half"]["q"]["DIST-ONLY"]
     assert out["half"]["verdicts"]["shared-partner"]["met"] is False
+
+
+def test_primary_imposed_scores_at_dbar_7_with_its_share_and_label():
+    out = E.run(E.synthetic_record(dbar={"dbar": 7.0}), n=160, louvain_seeds=_FAST)
+    p = out["imposed_primary"]
+    assert p["state"] == "SCORED" and p["share"] == 1.0 and "near-complete" in p["label"]
+    assert set(p["q"]) == {"IMPOSED", "IMPOSED-RANDOM"}
+
+
+def test_k_star_rule_and_imposed_reading_boundary():
+    assert E.K_STAR_FACTOR == 2.0
+    assert [E.k_star(1000, 9.8), E.k_star(2000, 8.0), E.k_star(4000, 3.5)] == [25, 20, 8]
+    assert E.k_star(16, 10.0) is None
+    # C (2): M = 7N/2 is within the count limit at k = 8, M + 1 is refused by it
+    assert "cause" not in E.imposed_reading(80, 280, 8, {"IMPOSED": [0.1]})
+    r = E.imposed_reading(80, 281, 8, {})
+    assert r["cause"] == "count limit: M = 281 > N(k - 1)/2 = 280"
+    assert E.imposed_reading(80, 200, 8, {})["cause"] == "too few positive-weight column mates"
+    assert "label" not in E.imposed_reading(80, 140, 8, {"IMPOSED": [0.1]})  # share 0.5
 
 
 def test_refused_n_reports_why():

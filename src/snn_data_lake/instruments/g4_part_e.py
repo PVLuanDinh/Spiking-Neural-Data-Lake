@@ -29,6 +29,7 @@ import sys
 
 import numpy as np
 
+from snn_data_lake.gates.unit_label_gate import require_admissible
 from snn_data_lake.growth.placement import place_labeled
 from snn_data_lake.growth.wiring_prior import (
     LayerNotModelled,
@@ -39,12 +40,17 @@ from snn_data_lake.growth.wiring_prior import (
     xy,
 )
 from snn_data_lake.instruments import unit_organization as U
+from snn_data_lake.instruments.g4_part_d import SITE  # the cortex cell G3's self-check uses
 
 #: G7 2.7: N is the smallest of these whose sheet side is >= SIDE_SIGMAS x the tangential sigma.
 N_CHOICES = (1000, 2000, 4000)
 SIDE_SIGMAS = 6.0
-#: G7 2.7: IMPOSED's fixed spatial columns hold k = 8 units.
+#: G7 2.7: IMPOSED's fixed spatial columns hold k = 8 units (the engine's column size, T1's COL(8)).
 COLUMN_K = 8
+#: IMPOSED secondary (2026-12-21, C+D): k* = the smallest divisor of N >= COLUMN_K with k* - 1 >=
+#: K_STAR_FACTOR x dbar. The factor 2 is CHOSEN (at most about half of a column's pairs wired, so the
+#: rule still chooses inside a column), disclosed, not derived. k* never decides the primary red.
+K_STAR_FACTOR = 2.0
 #: DESIGN choice (draft amendment item 3): IR1's planted block model, the 2.12 measured shape.
 IR_BLOCKS, IR_BETWEEN = 20, 0.2
 #: G7 2.10 seed blocks: dev, confirmatory; Louvain restarts stay unit_organization.LOUVAIN_SEEDS.
@@ -52,6 +58,8 @@ DEV_SEEDS = tuple(range(13200, 13208))
 CONFIRMATORY_SEEDS = tuple(range(13210, 13218))
 #: G4's own block for the generator's development and reds (g4-wiring-prior.md 3.4); the substrate seed.
 SUBSTRATE_SEED = 10598
+#: The substrate's problem id (a fixture substrate, never a percept unit).
+PROBLEM = "g4_t4"
 
 
 class T4Refused(ValueError):
@@ -111,15 +119,15 @@ def edge_count(n, dbar):
 
 def substrate(n, density_per_mm2, seed=SUBSTRATE_SEED):
     """(units, pops): the first n L2-L6 units of the smallest place_labeled cortex batch that holds n of
-    them, at the record's density, one map cell, centre (0, 0). L1 / white matter units are dropped."""
+    them, at the record's density, one cortex map cell (g4_part_d.SITE), centre (0, 0). L1 / white matter units are dropped."""
     total = n
     while True:
         units = place_labeled(
             total,
             unit_ids=range(total),
             region="cortex",
-            site=(0, 0),
-            problem_id="g4_t4",
+            site=SITE,
+            problem_id=PROBLEM,
             batch_id=0,
             seed=seed,
             centre_um=(0.0, 0.0),
@@ -133,7 +141,11 @@ def substrate(n, density_per_mm2, seed=SUBSTRATE_SEED):
                 continue
         if len(kept) >= n:
             kept = kept[:n]
-            return [u for u, _ in kept], np.array([p for _, p in kept])
+            labels = [u for u, _ in kept]
+            require_admissible(  # G7 admission, as g4_part_d / g4_t2_cascade gate their draws
+                labels, resolve_problem=PROBLEM.__eq__, known_unit=lambda uid: False
+            )
+            return labels, np.array([p for _, p in kept])
         total += n - len(kept)
 
 
@@ -155,6 +167,37 @@ def columns(positions, k=COLUMN_K):
         for g in range(0, len(idx), k):
             out[idx[g : g + k]] = col
             col += 1
+    return out
+
+
+def k_star(n, dbar):
+    """The secondary column size k*, or None when no divisor of n qualifies (then the secondary is
+    refused, reported)."""
+    for k in range(COLUMN_K, n + 1):
+        if n % k == 0 and k - 1 >= K_STAR_FACTOR * dbar:
+            return k
+    return None
+
+
+def imposed_reading(n, m, k, q):
+    """IMPOSED's report at column size k from {arm: Q list}: the wired share s = M / (N (k - 1) / 2),
+    its label, and the refusal cause by name (count limit vs too few positive-weight column mates)."""
+    pairs = n * (k - 1) // 2
+    out = {"k": k, "share": m / pairs}
+    if "IMPOSED" not in q:
+        out["state"] = "REFUSED"
+        out["cause"] = (
+            f"count limit: M = {m} > N(k - 1)/2 = {pairs}"
+            if m > pairs
+            else "too few positive-weight column mates"
+        )
+        return out
+    out["state"] = "SCORED"
+    out["q"] = {a: q[a] for a in ("IMPOSED", "IMPOSED-RANDOM") if a in q}
+    if out["share"] > 0.5:
+        out["label"] = (
+            "near-complete columns: the rule chooses fewer than half the pairs in a column"
+        )
     return out
 
 
@@ -204,6 +247,35 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
         "rule_credited": half["rule_credited"],
         "verdicts": {k: {"t": v.t, "met": v.met} for k, v in half["verdicts"].items()},
     }
+    primary = imposed_reading(n_run, m, COLUMN_K, half["q"])
+    if primary["state"] == "REFUSED":
+        primary["label"] = (
+            "NOT RUN at the engine's column size 8: G-R9 (vii) untested at k = 8 (owner told by name)"
+        )
+    out["imposed_primary"] = primary
+    ks = k_star(n_run, db)
+    if ks is None:
+        out["imposed_secondary"] = {"state": "REFUSED", "cause": "no divisor of N qualifies"}
+    elif ks != COLUMN_K:
+        cols = columns(pos, ks)
+        kw = {
+            "IMPOSED": dict(kernel=kernel, pops=pops, beta=beta, columns=cols),
+            "IMPOSED-RANDOM": dict(kernel=lambda d: 1.0, pops=None, beta=0.0, columns=cols),
+        }
+        q2 = {}
+        for name, a in kw.items():
+            try:
+                q2[name] = [
+                    U.modularity(
+                        U.sample_exact_m(n_run, m, xy=pos, seed=s, **a), n_run, louvain_seeds
+                    )
+                    for s in seeds
+                ]
+            except U.Infeasible:
+                pass
+        sec = imposed_reading(n_run, m, ks, q2)
+        sec["label"] = f"imposed columns of k* = {ks}, not the engine's column size; never decides"
+        out["imposed_secondary"] = sec
     if half["rule_credited"] is None:
         return dict(out, state="REFUSED", why=f"arm(s) refused: {half['refused']}")
     return dict(out, state="SCORED")
