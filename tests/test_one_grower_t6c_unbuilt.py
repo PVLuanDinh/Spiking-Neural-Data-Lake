@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 from test_g9_posed_actor import _bind
+from test_multi_problem_port_2b import _port_brain
+from test_multi_problem_port_2di import _bind_b
 from test_one_grower_retention import _crashed_mid_trial, _h, _Restorable, _rows
 from test_one_grower_retention import _pose as _held_pose
 from test_one_grower_t6c_guard import PID, SEED, TAMPERS, _grower, _Learner, _pose, _source
@@ -70,11 +72,14 @@ FORGED = [
 
 @pytest.mark.parametrize("field, value, why", FORGED)
 def test_a_callers_ungated_ticket_never_reaches_the_learner(tmp_path, field, value, why):
-    g, learner = _grower(tmp_path), _Learner()
-    _pose_with(g, learner, _forging(field, value))
+    """r2 (lens A 8 = B5): the refused batch's search is PAID, as any refused batch's."""
+    inner, g, learner = _source(), _grower(tmp_path), _Learner()
+    _pose_with(g, learner, _forging(field, value), source=lambda n: (inner(n), 7))
     with pytest.raises(UnitLabelRefused, match=why):
         g.run(PID)
     assert not g.ledger.units() and learner.segment == ()  # no birth row, nothing installed
+    rec = g.ledger.ledger(PID)
+    assert (rec.spend_units, rec.spend_evals) == (0, 7)
 
 
 class _Spy(_Learner):
@@ -107,13 +112,29 @@ def test_the_learner_spends_the_growers_ticket_and_the_callers_is_dropped_unspen
 
 
 @pytest.mark.parametrize("evals", [4.5, True, -1, None])
-def test_a_count_that_is_not_a_non_negative_int_is_refused_before_any_row(tmp_path, evals):
+def test_a_count_that_is_not_a_non_negative_int_is_refused_before_any_birth_or_spend_row(
+    tmp_path, evals
+):
     inner, g = _source(), _grower(tmp_path)
     _pose(g, _Learner(), source=lambda n: (inner(n), evals))
     with pytest.raises(grower.TaughtRefused, match="guard 4"):
         g.run(PID)
     rec = g.ledger.ledger(PID)
     assert not g.ledger.units() and rec.spend_units == 0 and rec.spend_evals == 0
+
+
+@pytest.mark.xfail(strict=True, reason="r2 red (lens A 7): the build writes the row")
+@pytest.mark.parametrize("evals", [4.5, True, -1, None])
+def test_a_refused_count_leaves_one_row_naming_what_the_source_reported(tmp_path, evals):
+    """r2 (lens A 7; G7 refutation 1): the search ran and its count cannot be paid, so the refusal
+    is durable: one row names what the source reported, before any birth or spend row."""
+    inner, g = _source(), _grower(tmp_path)
+    _pose(g, _Learner(), source=lambda n: (inner(n), evals))
+    with pytest.raises(grower.TaughtRefused, match="guard 4"):
+        g.run(PID)
+    (row,) = _rows(g.ledger, grower.COUNT_KIND)
+    assert (row["problem_id"], row["reported"]) == (PID, repr(evals))
+    assert not g.ledger.units() and g.ledger.ledger(PID).spend_evals == 0
 
 
 @pytest.mark.parametrize("wrap", [lambda u: u, lambda u: (u, 0), lambda u: (u, 3, {"drawn": 3})])
@@ -209,6 +230,29 @@ def test_guard_2s_rollback_that_leaves_a_reader_writes_no_retire_row_and_voids(t
     assert not _rows(g.ledger, "unit_retire") and g.taught_closed().startswith("VOID home")
 
 
+class _RestoresNothing(_Learner):
+    """Guard 2 fires on it; its restore does nothing, so the batch's units stay in."""
+
+    def _install(self, units):
+        pass
+
+
+@pytest.mark.xfail(strict=True, reason="r2 red (lens A 1, A 3): the build checks the restore")
+@pytest.mark.parametrize("learner", [_RestoresNothing, _RestoresAReader])
+def test_a_restore_that_does_not_give_back_the_pre_batch_segment_voids_and_says_it_ran(
+    tmp_path, learner
+):
+    """r2 (lens A 1): a retire row is true only when the units really left: after `_install` the
+    segment must BE the pre-batch segment. (lens A 3): the VOID row says the restore ran."""
+    g = _grower(tmp_path)
+    _pose(g, learner(TAMPERS["a missing unit"]))
+    with pytest.raises(grower.TaughtRefused, match="restored, but not to the pre-batch segment"):
+        g.run(PID)
+    (refusal,) = _rows(g.ledger, grower.REFUSAL_KIND)
+    assert refusal["rolled_back"] is False and refusal["restored"] is True
+    assert not _rows(g.ledger, "unit_retire") and g.taught_closed().startswith("VOID home")
+
+
 class _DiscardLeavesAReader(_Restorable):
     """A refused trial's discard puts the committed state back WITH a reader of trial unit 0."""
 
@@ -231,6 +275,48 @@ def test_a_refused_trial_whose_discard_leaves_a_reader_voids_with_no_trial_or_re
     assert refusal["rolled_back"] is False and refusal["unit_ids"] == list(range(9))
     assert not _rows(g.ledger, grower.TRIAL_KIND) and not _rows(g.ledger, "unit_retire")
     assert g.taught_closed().startswith("VOID home")
+
+
+@pytest.mark.xfail(strict=True, reason="r2 red (lens B 3): the build keeps the trial's reason")
+def test_the_void_row_of_a_refused_trial_keeps_the_trials_own_reason_and_lost(tmp_path):
+    items = [True]
+    g = _grower(tmp_path)
+    learner = _DiscardLeavesAReader(items, lambda: items.__setitem__(0, False))
+    _held_pose(g, learner, {"old": _h(lambda: tuple(items))})
+    with pytest.raises(grower.TaughtRefused, match="closed-mask rule"):
+        g.run("p")
+    (refusal,) = _rows(g.ledger, grower.REFUSAL_KIND)
+    assert refusal["reason"].startswith("retention: held items lost 'old' [0]; ")
+    assert refusal["lost"] == {"old": [0]}
+
+
+class _DiscardKeepsTheTrial(_Restorable):
+    """A refused trial's discard puts the held items back and KEEPS the trial's units."""
+
+    def trial_discard(self):
+        if self._kept is not None:
+            self.items[:] = self._kept[1]
+            self._kept = None
+
+
+@pytest.mark.xfail(strict=True, reason="r2 red (lens A 1): the build checks the units left")
+def test_a_refused_trial_whose_discard_keeps_its_units_voids_with_no_trial_or_retire_row(
+    tmp_path,
+):
+    """r2 (lens A 1): the trial's retire rows are true only when its units left the learner; else
+    the VOID refusal row comes first and no trial or retire row is written."""
+    items = [True]
+    g = _grower(tmp_path)
+    learner = _DiscardKeepsTheTrial(items, lambda: items.__setitem__(0, False))
+    _held_pose(g, learner, {"old": _h(lambda: tuple(items))})
+    with pytest.raises(
+        grower.TaughtRefused, match="after the discard the learner holds trial units"
+    ):
+        g.run("p")
+    (refusal,) = _rows(g.ledger, grower.REFUSAL_KIND)
+    assert refusal["rolled_back"] is False and refusal["unit_ids"] == list(range(9))
+    assert not _rows(g.ledger, grower.TRIAL_KIND) and not _rows(g.ledger, "unit_retire")
+    assert g.taught_closed().startswith("VOID home") and len(learner.segment) == 9
 
 
 def test_an_unfinished_trial_is_not_retired_while_the_learner_holds_a_reader_of_it(tmp_path):
@@ -280,6 +366,42 @@ def test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row():
         assert brain.retire_posed_unit("ii.xor", 0, ledger=ledger) is None
         assert [u.unit_id for u in brain._g9_actors["ii.xor"].units] == [1]
         assert len(_sources()) == n + 2
+
+
+def test_the_brains_retire_op_refuses_a_linked_unit_of_the_shared_population_with_a_row():
+    """r2 (lens A 5, the branch lens B ran as B2): the multi-problem port's shared population,
+    ii.xor bound with unit 2 linking to unit 0 and ii.twin joined; the retire of unit 0 writes its
+    row."""
+    with _port_brain() as (brain, _):
+        ledger, _ = _linked_actor(brain)
+        _bind_b(brain)
+        assert brain._g9_population is not None
+        n = len(_sources())
+        row = brain.retire_posed_unit("ii.xor", 0, ledger=ledger)
+        assert row["reason"].startswith("closed-mask rule") and row["readers"] == [2]
+        (written,) = [r for r in ledger.events() if r.get("kind") == "retire_refused"]
+        assert {k: written[k] for k in row} == row and len(_sources()) == n
+
+
+class _Read(Exception):
+    """Raised by the spy below: the retire op asked the grower's helper for its readers."""
+
+
+@pytest.mark.xfail(strict=True, reason="r2 red (lens A 5 = B1): the build reads through the helper")
+def test_the_brains_retire_op_reads_links_through_the_growers_one_helper(monkeypatch):
+    """r2 (lens A 5 = B1): one implementation of the rule, read strictly (a unit's `pre`, never a
+    default): the retire op calls `grower._retire_readers` over its carrier."""
+    from test_g3_generated_growth_admission import _actor, _brain_stub
+
+    from snn_data_lake.engine.brain import Brain
+
+    def spy(segment, ids):
+        raise _Read([u.unit_id for u in segment], list(ids))
+
+    monkeypatch.setattr(grower, "_retire_readers", spy)
+    with pytest.raises(_Read) as got:
+        Brain.retire_posed_unit(_brain_stub({"p": _actor()}), "p", 1, ledger=SimpleNamespace())
+    assert got.value.args == ([1], [1])
 
 
 # ---- the two SILENCING_SITES rows (flipped in the build commit, with the reds above) ----
