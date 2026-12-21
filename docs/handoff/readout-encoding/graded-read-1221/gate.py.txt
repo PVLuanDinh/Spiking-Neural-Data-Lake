@@ -1,7 +1,8 @@
 """Graded-read dev gate (design r0, GRADED-READ-DESIGN-R0-1221.md). Offline over vdump.py.txt's dumps.
 
 usage: python gate.py.txt DUMP_DIR G5_ROWS_JSONL OUT_ROWS_JSONL
-Each dump is CELL_SEED.npz + CELL_SEED.json. The json must equal G5's row, or the gate is void.
+Each dump is CELL_SEED.npz + CELL_SEED.json. The json must equal G5's row, and G5's ridge recomputed from
+the npz must equal the json, or the gate is void (lens D, 2026-12-21: the json alone does not bind the npz).
 """
 
 import json
@@ -16,23 +17,39 @@ CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
 MODES = ("carry", "neuter_carry")
 
 
+def first_max(S, A):
+    """Row-wise argmax with ties to the lowest index; scores within 1e-9 of the row's largest term
+    count as tied (lens D: the binary spike read has exact ties that float rounding would break)."""
+    tol = 1e-9 * A.max(1, keepdims=True)
+    return np.argmax(S >= S.max(1, keepdims=True) - tol, 1)
+
+
+def ridge(X, y, Xh, yh, k):
+    """G5's function (vread.py.txt), np.eye(k) for its label count."""
+    mu = X.mean(0)
+    sd = X.std(0) + 1e-9
+    A = np.c_[(X - mu) / sd, np.ones(len(X))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(k)[y])
+    return float((np.argmax(np.c_[(Xh - mu) / sd, np.ones(len(Xh))] @ W, 1) == yh).mean())
+
+
 def online(X, y, Xh, yh, k):
     """The r0 rule: Welford mean + population sd over the teach stream (this percept counted first),
     z = (x - m) / (s + 1e-9); w0 = 0, no bias; answer = argmax (ties to the lowest index);
     W[target] += z, and W[answer] -= z when wrong. One pass in stream order. The final statistics
     standardize the held reads."""
     m, m2, W = np.zeros(X.shape[1]), np.zeros(X.shape[1]), np.zeros((k, X.shape[1]))
-    for t, (x, target) in enumerate(zip(X, y), 1):
+    for t, (x, target) in enumerate(zip(X, y, strict=True), 1):
         d = x - m
         m += d / t
         m2 += d * (x - m)
         z = (x - m) / (np.sqrt(m2 / t) + 1e-9)
-        answer = int(np.argmax(W @ z))
+        answer = int(first_max((W @ z)[None], (np.abs(W) @ np.abs(z))[None])[0])
         W[target] += z
         if answer != target:
             W[answer] -= z
     zh = (Xh - m) / (np.sqrt(m2 / len(X)) + 1e-9)
-    return float((np.argmax(zh @ W.T, 1) == yh).mean())
+    return float((first_max(zh @ W.T, np.abs(zh) @ np.abs(W).T) == yh).mean())
 
 
 def main(dump_dir, g5_rows, out_path):
@@ -50,6 +67,14 @@ def main(dump_dir, g5_rows, out_path):
             for mode in MODES:
                 X, V, y = d[f"{mode}_X"], d[f"{mode}_V"], d[f"{mode}_y"]
                 Xh, Vh, yh = d[f"{mode}_Xh"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+                rg = {
+                    "spk": ridge(X, y, Xh, yh, k),
+                    "v": ridge(V, y, Vh, yh, k),
+                    "spk+v": ridge(np.c_[X, V], y, np.c_[Xh, Vh], yh, k),
+                    "n_held": len(yh),
+                }
+                if rg != got[mode]:
+                    void.append((cell, seed, mode, "npz"))
                 # shuffled teach labels: NOT pre-declared in r0, reported only (a leak check)
                 ys = np.random.default_rng(seed).permutation(y)
                 row[mode] = {
