@@ -253,3 +253,17 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
   9.3); never judged, never cited as evidence."
 - The leak point was chosen on these seeds. So the slow-mean power uses the smaller of their dev slow mean and
   the block's 0.949, and the dev look is never cited as evidence of the effect.
+
+**9.6 r4.2: lens A confirm lows (dated 2026-12-21; A and B confirmed the design at 82496376).**
+- **Source receipt.** _source_receipt (posed_problem.py:309-325) covers recurrent_pool.py but not kernel_tick.py
+  (N1's change) or alif_neuron.py. So the kernel build adds both files to the receipt, and the 9.2 behaviour
+  probe then fires for them. If the kernel thread declines, the design states that N2's flag-off red alone
+  guards those files (a gap that predates this build).
+- **Enlargement cap.** The maximum judged n is 40, named before the dev look. A dev look that needs more sends
+  the row back to the lenses. For scale, the exact one-sided sign test at alpha 0.05 with power 0.80 needs
+  n = 18 at a true gaining share of 0.80, 23 at 0.75, 37 at 0.70, and 102 at 0.625.
+- **No-harm sizing for R and E.S1.** They have no fixture SD, so the plan uses the 80% upper bound of the 8-seed
+  dev SD (1.353 x the estimate, 7 df). The 0.10 family target is computed at that bound, not at the estimate.
+  For example, at a paired SD of 0.06 and n = 16, one reader's false-fail chance is 0.023 at the estimate and
+  0.070 at the bound.
+- **Fresh block.** It avoids all of 261003-261050.
