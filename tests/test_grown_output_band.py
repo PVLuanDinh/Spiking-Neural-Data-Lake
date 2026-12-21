@@ -363,6 +363,9 @@ BAND_EXEMPT = {
     "growth.growth_loop:source": "unit construction at birth (out all zero)",
     "instruments.growth_campaign:source": "arm-path unit construction at birth (out all zero)",
     "instruments.growth_campaign:c16_embed": "C16 control unit construction (out all zero)",
+    # 2026-12-17 (PR 102, amendment (l) C16g instrument): every cell's units are built with out all
+    # zero (INCAPABLE re-plants w_in only; MASKED silences); outputs are then learned under the band
+    "instruments.growth_campaign:c16g_units": "C16g cell unit construction (out all zero)",
     "growth.capacity_certificate:accepted": "LP weights on a DETACHED copy (acceptance)",
     "growth.batch_reconciler:main": "module self-test",
     "growth.column_batch:main": "module self-test",
