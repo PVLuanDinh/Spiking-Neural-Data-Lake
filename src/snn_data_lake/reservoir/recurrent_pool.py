@@ -1791,6 +1791,8 @@ class KernelLsmPool(LsmPool):
             pre[i, c] = target
         weights[unit] = 0.0
         staged_params = {"pre": pre, "w": weights}
+        if self._slow is not None:
+            staged_params["unit_decay"] = self.unit_decay
         self_w = None
         if self._self_w is not None:
             self_w = self._self_w.copy()

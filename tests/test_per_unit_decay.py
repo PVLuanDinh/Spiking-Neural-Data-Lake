@@ -256,6 +256,29 @@ def test_a_kill_between_a_join_and_the_next_flush_equals_the_live_twin():
     _same(back, live)
 
 
+def _leave(pool, unit):
+    row = pool.plan_leave(unit)
+    row = dict(row, unit_id=unit, pool=TAG, params=pool.apply_leave(row, dry=True))
+    pool.apply_leave(row)
+    return json.loads(json.dumps({"kind": "leave", **row}))
+
+
+def test_a_leave_journals_the_masked_pools_own_params_and_replays_to_them():
+    """Reviewer D (PR 150): the leave keeps N, so its staged params carry the current vector."""
+    from snn_data_lake.engine import brain as B
+
+    live = B.make_reservoir(SEED, slow_units=SLOW)
+    _feed(live, 4, 1)
+    rows = [_join(live, 1, 41)]
+    _feed(live, 3, 2)
+    rows.append(_leave(live, rp.N))
+    assert rows[-1]["params"] == live.params_fingerprint()
+    back = B.make_reservoir(SEED, slow_units=SLOW)
+    back.replay_structure(rows, pool_tag=TAG)  # each row's journaled params are checked
+    assert back.n == live.n and back.params_fingerprint() == live.params_fingerprint()
+    assert np.array_equal(back.unit_decay, live.unit_decay)
+
+
 def test_a_slow_record_is_refused_without_its_spec_and_with_another():
     from snn_data_lake.engine import brain as B
 

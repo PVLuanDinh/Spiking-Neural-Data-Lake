@@ -68,16 +68,25 @@ Branch `claude/per-unit-decay-1221`, off main b4480db3f.
 
 ## Choices the reviewers asked to have named
 
-- **Source receipt (A, 12:36Z).** The posed `_source_receipt` covers `recurrent_pool.py` and
-  `replay_gate.py`, but not `kernel_tick.py` or `alif_neuron.py`. I did NOT add them. Adding a
-  file changes every saved carrier's receipt, so on a default boot every saved actor on a real
-  home would be refused (`G9_CODE_CHANGED`). That is a separate, dated decision. This gap
-  predates the build.
+- **Source receipt (A, 12:36Z; reason corrected per reviewer D, 12:48Z).** The posed
+  `_source_receipt` already covers `recurrent_pool.py` and `replay_gate.py`, and this build
+  changes both. So landing this build ALREADY makes every saved carrier a code crossing: a default
+  (strict) boot refuses each saved actor with `G9_CODE_CHANGED`, and only the opt-in boot
+  (`posed_code_crossing=True`) keeps them, with an equal probe. The landing note and the first
+  restart note on a real home must name this crossing. The receipt does NOT cover
+  `kernel_tick.py` or `alif_neuron.py`; this build leaves the receipt unchanged (that gap
+  predates the build; see the owed line below).
   - For the kernel file, N2's flag-off reds are the only guard.
-  - For the receipt files this build does touch, a new red in `tests/test_g9_posed_actor.py`
-    (B's N2 receipt probe) covers the crossing. It saves a carrier with the pre-build tree
-    (b4480db3f, `git archive`, in a child) and boots this build with `posed_code_crossing=True`.
-    The actor is kept, `recurrent_pool` is named as changed, and the probe reads equal.
+  - The crossing itself is covered by a new red in `tests/test_g9_posed_actor.py` (B's N2
+    receipt probe). It saves a carrier with the pre-build tree (b4480db3f, `git archive`, in a
+    child) and boots this build with `posed_code_crossing=True`. The actor is kept,
+    `recurrent_pool` is named as changed, and the probe reads equal.
+  - OWED (dated 2026-12-21, reviewer D): `kernel_tick.py` is missing from the posed
+    `_source_receipt`, so a kernel-only change crosses saved carriers unnamed. Adding it is its
+    own dated decision (it is itself a crossing for every saved carrier); no change here.
+- **Leave rows (reviewer D, 12:48Z).** A leave keeps N, so its staged params carry the pool's
+  current `unit_decay` (as a join carries the vector for N + 1). Red:
+  `test_a_leave_journals_the_masked_pools_own_params_and_replays_to_them`.
 - **The rule is not G5's.** G5's fixture draws `default_rng(3000 + seed).random(n) < 0.25`, a
   sequential stream. That is not keyed per unit, and numpy does not pin its float stream across
   versions. The kernel rule is SLOW_RULE, keyed on the pool's recording seed. G5's row must

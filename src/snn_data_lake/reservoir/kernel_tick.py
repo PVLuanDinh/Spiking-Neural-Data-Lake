@@ -486,7 +486,9 @@ class KernelTick:
         if not (0.0 < float(decay) <= 1.0):
             raise ValueError("decay is the caller's per-tick membrane retention in (0, 1]")
         #: per-unit decay (G5 leak-mix row, 2026-12-21; default None = the scalar path, unchanged):
-        #: one float32 retention per unit, passed to each (partition, model) group as its slice
+        #: one float32 retention per unit, passed to each (partition, model) group as its slice.
+        #: With a vector, the scalar `decay` is not read again: a later write to `self.decay`
+        #: changes nothing (without one, `decay` is read live at every tick, as before)
         self.unit_decay = None
         if unit_decay is not None:
             unit_decay = np.array(unit_decay, dtype=np.float32)
