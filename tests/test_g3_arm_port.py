@@ -21,7 +21,6 @@ from snn_data_lake.readout.posed_problem import unit_rows
 
 SEED = 9000
 FIRST, SECOND, THIRD = (tp.PROBLEMS[p] for p in (*gc.SEQUENCE, "c1d"))
-RED = pytest.mark.xfail(strict=True, reason="red before the build (design 1221)")
 
 
 def _unit(uid, out=(0.0,) * 9):
@@ -108,7 +107,6 @@ def _first_with(out=(0.0,) * 9):
 
 
 # ---- R1: a second arm naming the first is accepted, keeps its units and reads with them ----
-@RED
 def test_a_second_arm_naming_the_first_keeps_its_units_and_every_read_sees_them():
     loud = [0.0] * 9
     loud[3] = 1e6
@@ -125,7 +123,6 @@ def test_a_second_arm_naming_the_first_keeps_its_units_and_every_read_sees_them(
     assert first.held_read() == reads
 
 
-@RED
 def test_the_certificate_reads_the_whole_port_and_the_size_column_the_arms_own(monkeypatch):
     learner, first = _first_with()
     second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
@@ -142,7 +139,6 @@ def test_the_certificate_reads_the_whole_port_and_the_size_column_the_arms_own(m
 
 
 # ---- R2: an orphan refuses; a legacy arm cannot drop a held port ----
-@RED
 def test_a_unit_no_named_arm_owns_refuses_at_construction_and_at_install():
     learner, first = _first_with()
     second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
@@ -166,7 +162,6 @@ def test_a_unit_no_named_arm_owns_refuses_at_construction_and_at_install():
 
 
 # ---- R3: guard 2 sees only the arm's own units; its rollback keeps the held units ----
-@RED
 def test_guard_two_reads_the_arms_own_units_and_its_rollback_keeps_the_held_ones(tmp_path):
     learner, first = _first_with((0.5,) * 9)  # the held unit has no birth row on these ledgers
     second = _Planted(learner, SECOND, SEED, held_arms=(first,), solve_at=9)
@@ -196,7 +191,6 @@ def test_guard_two_reads_the_arms_own_units_and_its_rollback_keeps_the_held_ones
 
 
 # ---- R4: a trial discard keeps ownership right ----
-@RED
 def test_a_trial_discard_leaves_ownership_and_the_held_units_right():
     learner, first = _first_with()
     second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
@@ -220,7 +214,6 @@ def test_a_trial_discard_leaves_ownership_and_the_held_units_right():
 
 
 # ---- R5: the carried sequence constructs and runs its second arm through C1 ----
-@RED
 def test_the_carried_sequence_runs_its_second_arm_held_on_the_first_arms_learner(tmp_path):
     path, learner, arms, reads = tmp_path / "sequence.bin", tp.canonical_incumbent(SEED), {}, {}
 
@@ -265,7 +258,6 @@ def test_the_carried_sequence_runs_its_second_arm_held_on_the_first_arms_learner
 
 
 # ---- R6: held outputs are frozen while the next problem teaches ----
-@RED
 @pytest.mark.parametrize("hold", [False, True])
 def test_held_outputs_stay_frozen_while_the_next_problem_teaches(hold):
     learner, first = _first_with((0.5,) * 9)
@@ -279,7 +271,6 @@ def test_held_outputs_stay_frozen_while_the_next_problem_teaches(hold):
 
 
 # ---- R7: refusals before any write ----
-@RED
 def test_held_arms_t_post_g_and_taken_ids_are_refused_before_any_write():
     learner, first = _first_with()
     before = _port(learner)
@@ -306,7 +297,6 @@ def test_held_arms_t_post_g_and_taken_ids_are_refused_before_any_write():
 
 
 # ---- R8: the held runner's source, its held list and source= ----
-@RED
 def test_the_held_runner_starts_past_the_ledgers_births_and_refuses_a_short_held_list(
     tmp_path, monkeypatch
 ):
@@ -335,7 +325,6 @@ def test_the_held_runner_starts_past_the_ledgers_births_and_refuses_a_short_held
     assert seen == [9]
 
 
-@RED
 def test_the_targeted_source_starts_at_first_id_and_its_default_is_unchanged():
     arm = gc.ArmLearner(tp.canonical_incumbent(SEED), THIRD, SEED)
     train = {**gc.TRAIN, "epochs": 2}

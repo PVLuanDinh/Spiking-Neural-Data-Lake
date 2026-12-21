@@ -331,7 +331,7 @@ def test_the_retention_block_9440_9455_and_the_confirmatory_block_admit_none_of_
 def test_a_carried_sequence_runs_its_second_problem_with_the_first_one_held(tmp_path, monkeypatch):
     """One-grower record section 25 point 3: `held=` by construction. A second arm on the first
     arm's learner goes through run_held_arm with the first arm held; on its own learner, as before.
-    The runs are stubbed (the one-problem port cannot carry a grown first problem yet)."""
+    The runs are stubbed (the real carried run: tests/test_g3_arm_port.py)."""
     import types
 
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger

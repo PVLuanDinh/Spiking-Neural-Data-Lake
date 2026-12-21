@@ -395,7 +395,9 @@ def test_the_commit_row_reports_held_items_gained_and_gained_then_lost(tmp_path)
 
 
 def test_a_new_arm_refuses_a_port_that_holds_another_problems_units():
-    """Decided line 2: the port holds one problem's segment; a second arm would drop the first's."""
+    """Decided line 2, kept for an arm naming no held arm: it would drop the first's units, so it
+    is refused. Replaced for an arm naming the owner (g3-arm-port-DESIGN-1221, (h) point 12):
+    accepted, the units stay, frozen (tests/test_g3_arm_port.py holds the rest)."""
     learner = tp.canonical_incumbent(SEED)
     arm = gc.ArmLearner(learner, GROWN, SEED)
     units, _ = gc.targeted_source(arm, train={**gc.TRAIN, "epochs": 2}, k=1)(9)
@@ -403,6 +405,9 @@ def test_a_new_arm_refuses_a_port_that_holds_another_problems_units():
     with pytest.raises(ValueError, match="holds problem 'c1d'.*9 unit"):
         gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)
     assert len(arm.segment) == 9  # nothing was dropped by the refused arm
+    named = gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED, held_arms=(arm,))
+    assert named.segment == () and len(arm.segment) == 9
+    assert learner._g9_context["out_eligible"] == [[False] * 9] * 9  # held outputs frozen
     arm._install(())
     gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)  # an EMPTY port of another problem is free
 

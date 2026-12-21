@@ -1629,6 +1629,17 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     STATIC guard that planted reds cannot meet: `taught_problems.POSED_PATH_CHECK = None` (the dated record of the
     sec 13 check) and a red that parses taught_problems.py and fails if its source sets BETA to anything but None
     while POSED_PATH_CHECK is None there (monkeypatching never changes the source).
+12. **Dated line 2026-12-21 (builder, pre-data; A+B lens review owed): the arm path's port holds several
+    problems' units (BUILT, g3-arm-port-DESIGN-1221.md).** `ArmLearner(..., held_arms=)` names the arms whose
+    units are already in the learner's grown port; they are kept, drive every read (point 6) and are FROZEN
+    (output synapses ineligible) while the new arm teaches; `segment` is the arm's own units (guard 2, the size
+    columns); a unit no named arm owns refuses, never dropped; an arm naming no held arm keeps the old refusal.
+    `run_held_arm` starts its source past the ledger's births and refuses a held list that leaves out a named
+    arm; `sequence_outcome`'s carried second arm now constructs and runs through C1 (planted fixtures only,
+    tests/test_g3_arm_port.py). Not decided here: whether this closes point 5 (which named one design with the
+    `wiring=` hook built by the owner of posed_problem.py; the posed port is untouched) is for A+B. Stated risk:
+    a carried C1 run may end "blocked by retention" (a miss under point 1, never a false pass). Point 4's owed
+    items stay owed. No seed was read. **BETA stays None; POSED_PATH_CHECK stays None.**
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 

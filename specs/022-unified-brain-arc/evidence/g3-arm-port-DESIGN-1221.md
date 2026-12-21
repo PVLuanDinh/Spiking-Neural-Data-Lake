@@ -121,3 +121,11 @@ Lens B (code as built): B1 does any caller write a port and then install through
 units (decision 5 refuses)? B2 `first_id` in `run_held_arm` only? B3 `source=` restricted to C1? B4 the legacy
 same-problem drop kept? B5 `segment` is now own ids: a context written directly (g10 `direct_admit`) reads as an
 empty segment through an arm (only `attempt`'s size column on one g10 test path); acceptable?
+
+## 6. r1 as built (2026-12-21, builder)
+
+Decision 2 changed in the build: `_own` is every unit id the arm EVER wrote (not only at its last `_install`).
+Reason: a trial that takes a committed own unit out and is then discarded would otherwise leave that unit an
+orphan of its own arm (red R4 covers it). Ids are lake-unique, so a stale id matches nothing. The module
+docstrings that said the carried reading is blocked are updated; no other decision moved. Lenses A and B: still
+owed (the builder cannot start them).
