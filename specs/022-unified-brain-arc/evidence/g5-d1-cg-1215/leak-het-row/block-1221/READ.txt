@@ -1,0 +1,13 @@
+MET
+R1 (neuter_carry): base 0.768 slow 1.000 (bar 0.95) gain +0.232 (bar +0.1) sign 12+/0- of 12 non-tied p=0.00024
+R2 (carry): base 0.541 slow 0.949 (bar 0.9) gain +0.408 (bar +0.1) sign 16+/0- of 16 non-tied p=0.00002
+no-harm F=16 neuter_carry: base 1.000 slow 1.000 (bar 0.950) -> pass
+no-harm F=16 carry: base 0.996 slow 1.000 (bar 0.950) -> pass
+report i.S1C0.f64 neuter_carry: rls base 0.768 slow 1.000 | ridge reference 0.760 / 1.000
+report i.S1C0.f64 carry: rls base 0.541 slow 0.949 | ridge reference 0.564 / 0.977
+report i.S1C0.f16 neuter_carry: rls base 1.000 slow 1.000 | ridge reference 1.000 / 1.000
+report i.S1C0.f16 carry: rls base 0.996 slow 1.000 | ridge reference 0.996 / 1.000
+report i.S1C1.f16 neuter_carry: rls base 0.641 slow 0.668 | ridge reference 0.641 / 0.672
+report i.S1C1.f16 carry: rls base 0.545 slow 0.566 | ridge reference 0.545 / 0.574
+report i.S1C1.f64 neuter_carry: rls base 0.594 slow 0.646 | ridge reference 0.590 / 0.658
+report i.S1C1.f64 carry: rls base 0.545 slow 0.580 | ridge reference 0.525 / 0.566

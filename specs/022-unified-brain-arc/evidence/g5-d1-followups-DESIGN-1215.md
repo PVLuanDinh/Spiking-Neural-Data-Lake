@@ -714,3 +714,25 @@ blobs of read.py.txt and run.sh.txt, taken from ENV.txt.
 **Pins r4 (sha256).** run.sh.txt 574146dd54e800f830caeca81a59ddf30826d09d1d0d4b7c33ba74fe454ad65d (blob 7508ff63);
 read.py.txt 9f09b81ee940eae466589e48cff70da2d487c103fab56ea4649c5527e2dcaabb (blob 7df1edd6). lh.py.txt, vrls,
 the canary and SRC_TREE are unchanged from r3.
+
+### 22. Leak-heterogeneity row: RESULT (dated 2026-12-21; pre-registered sections 21-21.4; seeds 261035-261050 SPENT)
+
+**Verdict: MET** (one read, `leak-het-row/block-1221/READ.txt`).
+**Run binding.** Go commit 11962f58 (both lenses confirmed by sha). ENV.txt HEAD = 11962f5883c494e233d21147100053afa3f40a24, equal to the go commit. Tree clean (0 status lines). SRC_TREE a6fae72d. read.py.txt blob 7df1edd6 and run.sh.txt blob 7508ff63, from ENV.txt. Run 11:59-12:04Z on the cloud box with PROCS=4 (an env var, not a pinned value; rows are deterministic and the redump matched). All 64 block jobs and the redump exited 0, the canary repeat was byte-identical, and the redump of i.S1C0.f64 at 261035 was byte-identical to its row. No stop or restart happened. The whole OUT was copied to /mnt/project-files/g5/lh-block-1221/ before the read, and is committed as `leak-het-row/block-1221/`.
+**Pre-run environment check (lens A), at 11962f58 in a scratch folder.** env_reasons listed only the two lines that must fail before any row exists ("exit codes recorded for 0 block jobs ..." and "redump ... not byte-identical"). It is committed as `block-1221/PRE-RUN-ENV-CHECK.txt`.
+
+**Rules (judged cell i.S1C0.f64, reader rls, 16 seeds):**
+
+| mode | base | slow | gain | sign | result |
+|---|---|---|---|---|---|
+| R1 neuter_carry | 0.768 | 1.000 (bar 0.95) | +0.232 | 12+/0-, 4 tied, p 0.00024 | pass |
+| R2 carry | 0.541 | 0.949 (bar 0.90) | +0.408 | 16+/0-, p 0.00002 | pass |
+
+- Neither base is at the ceiling (0.90), so no rule was suspended.
+- **No harm** (i.S1C0.f16): neuter_carry 1.000 to 1.000, carry 0.996 to 1.000 (bar 0.950). Pass.
+- **Controls.** Shuffled-label rls means on the judged cell were 0.50-0.53 in both arms and modes (VOID bar 0.625). Slow counts equal the pinned list. Base probe-tick spikes equal the plain pool's on every row.
+- **Report-only.** The lowest carry slow seed scored 0.875; 2 of 16 seeds were below 0.90. The ridge reference was 0.564 / 0.977 (carry) and 0.760 / 1.000 (neuter_carry). On i.S1C1 (c XOR p), the slow arm moved only 0.02-0.05 (0.566-0.668), as on dev.
+
+**Claim (21.3 wording, now earned).** "On fixture-factory pools at 16 fresh seeds (261035-261050), giving a seeded random quarter of units (each with p 0.25; 53-70 of 256 on this block) a leak of 0.99, against the TUNED pool (every unit at 0.9), lets T131's vrls reader, run offline, read the i.S1C0 cue from the pool's membrane potential at the probe after 64 filler turns, in neuter_carry and carry. At 16 filler turns the slow pools' mean scores were at least min(0.95, base mean - 0.03) in both modes (a point check of means). The scope is one cell, the paired held design, and a parameter point chosen on dev: the smaller fraction of the two grid points (0.25 and 0.5 at 0.99) that met both modes' bars there. It is not a benefit claim for spike readers, not live use, not an adopted pool change, and not a G5 arm."
+
+**What follows (no claim).** Any adoption is a separate pool row with its own pre-registration. It would cover the brain's live pool, not the fixture factory, and a reader that runs on the posed path (T131's vrls r1 design). The XOR cell is not helped by a linear read.

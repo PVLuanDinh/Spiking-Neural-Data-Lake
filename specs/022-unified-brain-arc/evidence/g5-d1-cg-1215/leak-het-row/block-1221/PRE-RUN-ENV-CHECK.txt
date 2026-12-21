@@ -1,0 +1,2 @@
+- exit codes recorded for 0 block jobs (expected 64) or redump code missing
+- redump of the judged cell at 261035 not byte-identical to its row
