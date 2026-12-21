@@ -149,8 +149,12 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # LANDING BATCH PR 89 2026-12-15 (8cd2c52a): growth.feed_readout -> instruments.g5_readout_cells
     # (2 function-local PD_POOL_CONFIG reads, PR 31 lineage) joins: now 13 statements in 5 files
     # across 6 pairs reaching 4 instruments modules (disclosed; it retires with commit 8).
+    # PR 93 ONTO MAIN 2026-12-21 (T131 posed E.S1 reader, merged with main b4480db3):
+    # readout.posed_problem -> instruments.g5_part_d_cells grows 3 -> 4 (_reader_learner; reason
+    # on the manifest row, lenses C+D read 15c889d60): now 14 statements in 5 files across 6 pairs
+    # reaching 4 instruments modules (disclosed; it retires with commit 8).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 13
+    assert sum(allow.values()) == 14
     assert len({k[0] for k in allow}) == 5
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []
