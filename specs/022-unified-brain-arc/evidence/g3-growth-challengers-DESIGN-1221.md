@@ -1,9 +1,12 @@
-# G3 growth challengers from the 12-21 research (SCA-SNN, SANE, HLOP): DESIGN r1, 2026-12-21
+# G3 growth challengers from the 12-21 research (SCA-SNN, SANE, HLOP): DESIGN r3, 2026-12-21
 
-**Status:** r1. Lenses A and B ran on r0 (b18d5d3e3) and both said CONFIRM WITH CHANGES; every point is folded
-(section r1, at the end, lists them; overclaiming sentences are corrected in place). Lenses on r1 NOT run: the
-builder cannot start reviewers, so the owner runs them. No registered seed is claimed, run or read. The only runs
-are fixture reds on the exposed dev seed 9000. Built behind this note, dormant: the CLONE and CLONE_PERM challenger
+**Status:** r3. Lenses A and B ran on r0 (b18d5d3e3) and both said CONFIRM WITH CHANGES; every point is folded
+(section r1, at the end, lists them; overclaiming sentences are corrected in place). The round-2 lenses on r1 both
+said CONFIRM WITH CHANGES; section r3 folds them. Lenses on r3 NOT run: the builder cannot start reviewers, so the
+owner runs them. No seed is claimed. Disclosed (r3, A7): before r3 the
+fixture reds ran on dev seed 9000, a seed of (h)'s setting half (red 10 ran ii.xor's full fixture loop there; see
+r3); from r3 every fixture that registers a challenger runs on dev seed 9016, in no family, and reds 1-2 (no
+clone) stay on 9000. Built behind this note, dormant: the CLONE and CLONE_PERM challenger
 arms (D2; build record in D2.12). Not built: (a) is DESIGN ONLY (D1), and (c) is REJECTED for G3 (D3). This note
 is not a pre-registration: it registers no run (D2.8 names what a pre-registration of the challengers must do).
 
@@ -26,7 +29,8 @@ so". P2 one mechanism. P3 dated rows. P7: surrogate-gradient (BPTT) trainers are
   random feedback B). K = 4 candidates per slot, and Eq. 6 on the validation residual keeps one (V3).
 - A grown unit's `w_in` is frozen at admission. Its `out` is born at zero and learns only through
   `chat_grown_deposit` (R-STDP), clipped to its Dale sign.
-- Never-forget holds by REFUSAL. On the arm path the port holds one problem. In the held cells, trial-then-commit
+- Never-forget holds by REFUSAL. On the solo arm path the port holds one problem; the carried route (r3, A4) is
+  blocked by H5 (`CARRIED_CHECK_OPENED` None) and by `taught_problems.BETA` None. In the held cells, trial-then-commit
   needs zero loss item by item; guard 2 refuses any change to an incumbent unit; `GrowthLoop._grow` refuses
   `kept != before`; and `silent_source` refuses a new unit that fires on any held text.
 - Amendment (g): unhelpful admitted units can block solves (dilution). A grown-arm NULL reads INCONCLUSIVE AS TO
@@ -49,7 +53,8 @@ neurons are disconnected.
    the dilution that (g) names. The batch is also fixed at the pose (a re-pose with another arm or k is refused).
    The cap's only possible gain is avoiding dilution, and (g) says the separating reading must come first. SINGLE
    (batch 1) already covers the granularity question.
-3. It is degenerate on every runnable cell. On the arm path the port holds one problem, and each (seed, arm) starts
+3. It is degenerate on every runnable cell. On the solo arm path the port holds one problem (the carried route is
+   blocked by H5 and by BETA, r3), and each (seed, arm) starts
    from a fresh learner. There is no old population, so A has nothing to compare against. This is ARGUED from the
    code paths, not measured.
 4. P2. `growth/similarity_sized_growth.py` already holds this lever (`recruit_cap(novelty)`). Its rate `k` is
@@ -59,7 +64,8 @@ neurons are disconnected.
 5. Luan's constraint. `alpha` (or `M`) would be a free constant set on the benchmark problems.
 6. P7. SCA-SNN trains by surrogate-gradient BPTT, so only its structure rule could be taken (research B2's risk).
 
-**What would unblock it (the named hook).** First the multi-problem port (amendment (h) item 5) and (g)'s separating
+**What would unblock it (the named hook).** First the carried route opened (amendment (h) item 5; r3: blocked by H5's
+`CARRIED_CHECK_OPENED` and by BETA, both None) and (g)'s separating
 reading. Then a graded statistic that is not the certificate, with its rate fixed by a rule before any data. It
 would enter as a third `stop_rule` key, through the same door as "band" (P2, one stop rule), and never as a second
 budget. The "disconnect unrelated old neurons" half is routing (G10 rung C). It conflicts with (h) item 6 ("the
@@ -112,8 +118,10 @@ clone (D2.6), so those doors are exercised on flat-start admissions only, never 
   on planted one-line parents (fixture, exposed dev seed 9000): at input weight 5.0, 9 of 9 kept clones had the
   parent's validation feature; at 1.2 to 2.0, 5 to 9 of 9; CLONE_PERM, 0 of 9. So CLONE can admit units that add no
   feature the segment lacks, which is (g)'s dilution case. Each spend row's `same_as_parent` (per slot) records it.
+  r3 (lens B): the comparison is exact (bit-equal validation features); False means "not bit-equal", never
+  "distinct" (a clone off by one float step reads False).
 - On the arm path the parents are the SAME problem's earlier units. That is SANE's mechanism, not its purpose (old
-  settings kept apart from new ones). The cross-problem form waits on the multi-problem port.
+  settings kept apart from new ones). The cross-problem form waits on the carried route (blocked by H5 and by BETA, r3).
 - In the carried form, `silent_source` would refuse every clone that still fires on a held text. A clone inherits
   its parent's biases (research B3's risk), so the clones of units that fire on held texts would be the ones refused.
   That is ARGUED, not shown: the carried form is not built, and no red runs `silent_source` over a clone source.
@@ -173,6 +181,10 @@ clone (D2.6), so those doors are exercised on flat-start admissions only, never 
    cloned (every spend row's `cloned` is 0) is not a pair for any contrast with that arm, because there the arm drew
    TARGETED's units. Each contrast is computed over its pairs and says so. A minimum number of pairs is fixed by the
    pre-registration from the dev smoke, before any confirmatory read; below it the contrast reads INCONCLUSIVE.
+   r3 (lens A): "cloned" is decided before the arms diverge (CLONE runs exactly as TARGETED until its first
+   clone), so a contrast over cloned pairs estimates the effect GIVEN a clone, not CLONE's effect over all seeds.
+   Dropping zero-share pairs is acceptable only with that pairs minimum fixed before any confirmatory seed, and
+   an INCONCLUSIVE contrast is never read as a null.
    Replacement seeds are used only under a rule written beforehand.
 5. It names the gates owed before any confirmatory run. They are the ones TARGETED owes: G2's stack repair (#2135)
    and C16's re-run on it, and the eligibility screen re-run under whichever reader the T131 contest adopts (the named
@@ -252,7 +264,7 @@ monkeypatch (fixture seed only).
    which the TrialFork's closed list and the learner codec refuse (a schema change).
 4. **The guarantee does not fit.** "Nearly zero" forgetting is not G3's zero-loss commit. Never-forget already holds
    by refusal, so HLOP could only be a capability lever (fewer refused trials), and only in the carried form, which
-   is BLOCKED by the one-problem port.
+   is BLOCKED by H5 (`CARRIED_CHECK_OPENED` None) and by BETA None (r3; it said "the one-problem port").
 5. **P2.** Protection of solved reads already has its designed homes: trial-then-commit on the arm path, and frozen
    scopes on the posed path (unit-output-path DESIGN r1, R-SCOPE-FROZEN). A projection would be a third.
 6. **Evidence depth and P7.** The source was read at abstract depth only. Its evidence is for HLOP combined with
@@ -388,3 +400,17 @@ fail for its own reason), then the build, then the in-place corrections. Intents
   cloned pairs estimates an effect GIVEN a clone; deleting zero-share pairs is acceptable only with a pairs minimum
   fixed before any confirmatory seed; INCONCLUSIVE is never read as a null. **Lens B.** Exact `same_as_parent` is
   kept; False means "not bit-equal", not "distinct".
+
+**As built (r3).** Reds 92dfe540d (A6: 15 seeds, each refused by the source and by `run_challenger` with nothing
+written; the registering fixtures moved to 9016), build 677ebed11:
+`growth_campaign.CHALLENGER_REFUSED_SEEDS` = 9000-9015, every set of `FAMILIES`, `EXPOSED_F32` and `WITHDRAWN`;
+`_challenger_record` refuses a record whose block touches it (after the shape check, before the arm's seed check);
+`run_challenger`'s docstring now says its refusals fire "before any draw, row or write (the check reads only the
+record and `arm.seed`)". A7: red 10 keeps every assertion on 9016 (spend rows tagged, `cloned` equal to the
+parent entries, `overrides` {"epochs": 2, "k": 1}, the first batch flat, every draw paid the segment's scoring);
+the r1 and r2 notes' fixture numbers (lens B's planted-parent counts, D2.6's construction observation) were taken
+on 9000 and are not re-measured. What ran on seed 9000 before r3: red 10's ii.xor fixture loop for CLONE and
+CLONE_PERM (TRAIN with 2 epochs, k = 1; spend rows seen, `solved` and `state` never asserted), and reds 6-9 and 16
+on planted segments; no grown size at solve was read, so (h)'s setting-half quantity is untouched. Dev seed 9016
+is now exposed to these fixtures (no family claims it). The dev smoke (D2.8 point 2) must name dev seeds outside
+`CHALLENGER_REFUSED_SEEDS`.

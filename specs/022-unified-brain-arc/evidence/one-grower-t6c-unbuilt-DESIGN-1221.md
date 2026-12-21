@@ -244,7 +244,8 @@ removed), this note.
 6. **A 6 (LOW): the retire op's docstring claimed every refusal past the unit lookup writes a row.** Narrowed: it
    lists the refusals that write a `retire_refused` row and those that raise with NO row (the shared population's
    segment check, the "never unfreezes" checks, a one-actor staging failure in `actor.retired`, the append's own
-   refusals in `_g9_apply_source`). Doc only.
+   refusals in `_g9_apply_source`). Doc only, and r3 (A8) corrects "only": those no-row raises still break the
+   retire guard's fold (2) (every refusal past the unit lookup writes a row); they are OWED (section 9).
 7. **A 7 (LOW): a guard-4 refusal left no ledger trace** (G7 refutation 1 lapsed: the search ran, its count could
    not be paid). Built, it was simple: one `taught_count_refused` row (`grower.COUNT_KIND`: problem id and
    `reported`, the count's repr), written before the raise and before any birth or spend row, as the backstop
@@ -312,3 +313,21 @@ reason), then the build, then this section's record. Intents:
 - **A10 (nit, stack 2's record of a stack-1 point).** The retention-matrix note's F8 refusal (`matrix=` on a
   claimed run) covers `run_held_arm` only; `sequence_outcome` has no claimed path. Intent: say so here (the
   stack-1 notes are folded on another branch).
+
+**As built (r3).** Reds 92dfe540d, build 677ebed11.
+- **A8, OWED (no code).** These raises of `Brain.retire_posed_unit` (engine/brain.py) write NO `retire_refused`
+  row, against the retire guard's fold (2): (i) the shared population's segment check; (ii) the "never
+  unfreezes" checks; (iii) a one-actor staging failure in `actor.retired`; (iv) the append's own refusals in
+  `_g9_apply_source`. Owed before the first live retire: a row at each, or a dated ruling that narrows fold (2).
+  Logged in BATTERY-OWED-PR23.md (2026-12-21 line).
+- **A9.** `_guard_taught`'s VOID reason after a restore now joins only the causes that hold: "batch units still
+  held [...]", "closed-mask rule: units [...] link to the batch", "pre-batch units changed [...]" (ids present in
+  only one of the pre-batch and restored segments, or unequal there, the batch and its readers excluded), else
+  "the pre-batch segment's order changed". Red: `..._names_its_actual_cause_and_the_changed_units`
+  (_RestoresNothing, _RestoresAnExtraUnit [999], _RestoresAChangedUnit [0], none naming the closed-mask rule).
+  The existing reds are unchanged and green (`_RestoresAReader` still names the closed-mask rule).
+- **A10 (recorded).** The retention-matrix note's F8 refusal (`matrix=` on a claimed run, before any row or read)
+  covers `run_held_arm` only. `sequence_outcome` has no claimed path: it passes no `claimed`, and `run_arm`
+  takes none, so nothing there is refused as claimed; its own guards are (h) point 10's ledger refusal and
+  H5 (`CARRIED_CHECK_OPENED` None) on the carried branch. Recorded here, on stack 2, because the stack-1 notes
+  are folded on another branch.
