@@ -97,6 +97,8 @@ def self_check():
     progress = "........F.....E...... [ 12%]\n..s..x.. [ 20%]\nFAILED tests/test_a.py::t - x\n"
     assert seen_failures(progress) == 2, seen_failures(progress)
     assert seen_failures("........ [ 50%]\n....s... [100%]\n") == 0
+    # colour codes hide the marks (PY_COLORS/FORCE_COLOR colour even a pipe): main passes --color=no
+    assert seen_failures("\x1b[31mF\x1b[0m\x1b[32m.\x1b[0m [ 5%]\n") == 0
     print("smoke_check self-check OK")
     return 0
 
@@ -132,6 +134,7 @@ def main(argv=None):
     env["NORD_HOME"] = tempfile.mkdtemp(prefix="smoke-home-")  # never the live lake
     workers = str(min(8, os.cpu_count() or 4))
     cmd = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--no-cov", "-q", "-rfE"]
+    cmd += ["--color=no"]  # the marks are read as plain text (self-check pins why)
     cmd += ["-n", workers, "--dist", "loadgroup", "-m", "not timing and not pool", *files]
     proc = subprocess.Popen(
         cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
@@ -149,7 +152,7 @@ def main(argv=None):
     reader.start()
     try:
         rc = proc.wait(timeout=BUDGET_S)
-        reader.join()
+        reader.join(timeout=5)  # a worker still holding the pipe must not outlast the budget
         red |= rc not in (0, 5)
     except subprocess.TimeoutExpired:
         proc.kill()
