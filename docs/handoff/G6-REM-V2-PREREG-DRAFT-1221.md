@@ -134,9 +134,10 @@ Branch R (#2565, retention). v2 is a candidate only if ALL hold:
 3. C_priv: on no seed is v2 below v1 by more than 1/16.
 
 Branch L (latest answer only, option 1 or 3). "A up" counts AGAINST. v2 is a candidate only if ALL hold:
-1. B_priv (the older no-conflict task): v2 above v1 on at least 3 of 8 seeds and below by more than 1/16 on
-   none. A B_priv gain counts as "outside the ring" only on seeds whose ring holds NO B entry (overlap or
-   B_priv) at bout start; the record says so per seed.
+1. B_priv (the older no-conflict task): v2 above v1 on at least 3 of the 8 seeds and below by more than 1/16
+   on none. The count runs over ALL 8 paired seeds. "Outside the ring" is a LABEL applied seed by seed: a seed
+   whose ring holds no B entry (overlap or B_priv) at bout start. The record may say "v2 brings back what the
+   ring no longer holds" only from gains on seeds carrying that label.
 2. B_shared (the correction): on no seed is v2 below v1 by more than 1/16.
 3. C_priv: on no seed is v2 below v1 by more than 1/16.
 4. A: reported; any seed where v2 raises A while lowering B_shared is listed as a lost correction.
