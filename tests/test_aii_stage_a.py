@@ -113,7 +113,7 @@ def test_pins_are_the_git_blob_content_hash():
 
 
 def test_fold19_reader_with_a_posed_path_on_is_refused():
-    """Fold 19 (B): make_reader refuses a learner with the posed-reader band, posed_out or capture seam set."""
+    """Fold 19 (B): make_reader refuses a learner with the posed band, posed_out or capture set."""
     import pytest
 
     from snn_data_lake.instruments import taught_campaign as tc
@@ -146,7 +146,9 @@ def test_stage_a_read_refuses_an_existing_file_other_seeds_and_other_epochs(tmp_
     import pytest
 
     out = tmp_path / "a.jsonl"
-    out.write_text('{"partial": true}\n')  # a crashed read: kept, never resumed (Fold 19 crash rule)
+    out.write_text(
+        '{"partial": true}\n'
+    )  # a crashed read: kept, never resumed (Fold 19 crash rule)
     with pytest.raises(RuntimeError, match="goes back to A and B"):
         A.read_stage_a(out)
     with pytest.raises(RuntimeError, match="exactly"):
@@ -156,29 +158,49 @@ def test_stage_a_read_refuses_an_existing_file_other_seeds_and_other_epochs(tmp_
     assert not (tmp_path / "b.jsonl").exists() and not (tmp_path / "c.jsonl").exists()
 
 
-def test_stage_a_read_writes_the_header_first_and_a_crash_leaves_the_partial_file(tmp_path, monkeypatch):
+def test_stage_a_read_writes_the_header_first_and_a_crash_leaves_the_partial_file(
+    tmp_path, monkeypatch
+):
     """No brain: synthetic seed summaries; the main blobs are the registered ones (no fetch)."""
     import json
     from pathlib import Path
 
     import pytest
 
-    monkeypatch.setattr(A, "main_blobs", lambda repo: {f: A.MAIN_BLOBS[f][-1] for f in A.PINNED_FILES})
-    row = dict(v_full=4.0, raw_sum=1.0, n_cs=200, ra1_max=0.0, loss={"ei": 3.6, "bf": 0.4, "scaling": 0.0,
-               "intrinsic": 0.0}, shap={"ei": 0.8, "bf": 0.2, "scaling": 0.0}, final_weights=[[0.0]])
+    monkeypatch.setattr(
+        A, "main_blobs", lambda repo: {f: A.MAIN_BLOBS[f][-1] for f in A.PINNED_FILES}
+    )
+    row = dict(
+        v_full=4.0,
+        raw_sum=1.0,
+        n_cs=200,
+        ra1_max=0.0,
+        loss={"ei": 3.6, "bf": 0.4, "scaling": 0.0, "intrinsic": 0.0},
+        shap={"ei": 0.8, "bf": 0.2, "scaling": 0.0},
+        final_weights=[[0.0]],
+    )
     repo = Path(A.__file__).resolve().parents[3]
     out = tmp_path / "ok.jsonl"
-    pick = A.read_stage_a(out, repo=repo, summarize=lambda s, e: dict(row, seed=s), plain=lambda s, e: [[0.0]])
+    pick = A.read_stage_a(
+        out, repo=repo, summarize=lambda s, e: dict(row, seed=s), plain=lambda s, e: [[0.0]]
+    )
     lines = [json.loads(x) for x in out.read_text().splitlines()]
     head = lines[0]
     assert pick == "K-EI" and lines[-1] == {"selection": "K-EI"} and len(lines) == 10
-    assert head["pins"] == A.REGISTERED_PINS and head["epochs"] == 400 and len(head["main_sha"]) == 40
+    assert (
+        head["pins"] == A.REGISTERED_PINS and head["epochs"] == 400 and len(head["main_sha"]) == 40
+    )
     assert set(head) >= {"code_blob", "main_blobs", "head", "tree", "env"}
     # RA-3 failing on one seed VOIDs the selection
     flip = iter([[[1.0]]] + [[[0.0]]] * 7)
     out2 = tmp_path / "ra3.jsonl"
-    assert A.read_stage_a(out2, repo=repo, summarize=lambda s, e: dict(row, seed=s),
-                          plain=lambda s, e: next(flip)) == "VOID (RA-3)"
+    assert (
+        A.read_stage_a(
+            out2, repo=repo, summarize=lambda s, e: dict(row, seed=s), plain=lambda s, e: next(flip)
+        )
+        == "VOID (RA-3)"
+    )
+
     # a crash mid-read leaves the header and the finished rows; the same command then refuses
     def boom(s, e):
         if s == 8003:
@@ -194,30 +216,52 @@ def test_stage_a_read_writes_the_header_first_and_a_crash_leaves_the_partial_fil
 
 
 def test_select_tie_and_shapley_sign_flip_fall_to_k_comp():
-    """A's low: a pick needs BOTH shares > 0.5 on every seed (strict, so no two mechanisms can tie); an exact
+    """A's low: a pick needs BOTH shares > 0.5 on every seed (strict: no tie); an exact
     0.5/0.5 split and a mechanism whose Shapley value is negative (share 0) both fall to K-COMP."""
     base = dict(v_full=4.0, raw_sum=1.0, n_cs=200, ra1_max=0.0)
-    tie = dict(base, loss={"ei": 2.0, "bf": 2.0, "scaling": 0.0, "intrinsic": 0.0},
-               shap={"ei": 0.5, "bf": 0.5, "scaling": 0.0})
+    tie = dict(
+        base,
+        loss={"ei": 2.0, "bf": 2.0, "scaling": 0.0, "intrinsic": 0.0},
+        shap={"ei": 0.5, "bf": 0.5, "scaling": 0.0},
+    )
     assert A.select([tie] * 8) == "K-COMP"
-    phi, share = A.shapley({frozenset(s): v for s, v in {
-        (): 0.0, ("ei",): -1.0, ("bf",): 3.0, ("scaling",): 0.0, ("ei", "bf"): 2.0, ("ei", "scaling"): -1.0,
-        ("bf", "scaling"): 3.0, ("ei", "bf", "scaling"): 2.0}.items()})
+    phi, share = A.shapley(
+        {
+            frozenset(s): v
+            for s, v in {
+                (): 0.0,
+                ("ei",): -1.0,
+                ("bf",): 3.0,
+                ("scaling",): 0.0,
+                ("ei", "bf"): 2.0,
+                ("ei", "scaling"): -1.0,
+                ("bf", "scaling"): 3.0,
+                ("ei", "bf", "scaling"): 2.0,
+            }.items()
+        }
+    )
     assert phi["ei"] < 0 and share["ei"] == 0.0 and abs(share["bf"] - 1.0) < 1e-12
     flip = dict(base, loss={"ei": 3.6, "bf": 0.4, "scaling": 0.0, "intrinsic": 0.0}, shap=share)
     assert A.select([flip] * 8) == "K-COMP"  # sequential says E/I, Shapley says not: no pick
 
 
 def test_seed_summary_wires_v_shapley_and_selection_inputs():
-    """A synthetic runner (no brain): each mechanism present removes its own share of the raw contrast."""
+    """A synthetic runner (no brain): each mechanism removes its own share."""
     own = {"ei": 2.0, "bf": 1.0, "scaling": 0.0}
 
     def fake(seed, subset, epochs):
         mechs = set(A.MECHS) if subset == "full" else set() if subset == "bare" else set(subset)
-        net = 1.0 - sum(own[m] for m in mechs)  # R = net/raw with raw 1 per deposit -> V = sum of own
+        net = 1.0 - sum(
+            own[m] for m in mechs
+        )  # R = net/raw with raw 1 per deposit -> V = sum of own
         tail = [
-            dict(call=k, turn="correct_single", raw_db=1.0, net_db=net,
-                 stage={"ei": -own["ei"], "bf": -own["bf"], "scaling": 0.0, "intrinsic": 0.0})
+            dict(
+                call=k,
+                turn="correct_single",
+                raw_db=1.0,
+                net_db=net,
+                stage={"ei": -own["ei"], "bf": -own["bf"], "scaling": 0.0, "intrinsic": 0.0},
+            )
             for k in range(10)
         ]
         return dict(tail=tail, ra1_max=0.0, zero_rows=0, final_weights=[[0.0]])

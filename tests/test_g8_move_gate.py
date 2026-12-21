@@ -337,9 +337,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # PR 28 G10 rows both histories hold).
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
-    # 2026-12-17 G2 A_ii repair branch (PR 19 line) merged with origin/main b4480db3: instruments.aii_stage_a,
+    # 2026-12-17 G2 A_ii repair branch (PR 19 line) merged with origin/main b4480db3:
+    # instruments.aii_stage_a,
     # one REGIONS-only row, measured by import on the merged tree: 391.
-    assert len(S._MOVED) == 391 and "claustrum" not in S._MOVED
+    # 2026-12-21 (same branch, Fold 20): instruments.aii_confirm, one more REGIONS-only row: 392.
+    assert len(S._MOVED) == 392 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -299,6 +299,8 @@ REGIONS = {
         "aii_o6_design",
         # A_ii stack-repair stage A (O-3, Fold 11): per-stage contrast capture by wrapping the stack; no brain in its self-check
         "aii_stage_a",
+        # A_ii stack-repair stage B (Fold 20): the confirmatory runner over 8100-8129; no brain in its self-check
+        "aii_confirm",
         # specs/022 T078 Part I: the G3 task-binding (MI vs a permutation floor) and G4 content-leakage (held-out decode vs a shuffle band) instrument over the live loop's own attention state; no ACS, no wire to brain.py
         "attention_schema",
         "binding_instrument",

@@ -1394,6 +1394,14 @@ EXEMPT = {
         "and the confirmatory block have a recorded verdict, or the pre-registration is withdrawn); then the module "
         "is deleted with its reds",
     ),
+    "aii_confirm": (
+        "permanent",
+        "Stage B of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md sections 3-5, "
+        "Fold 20): the confirmatory runner over seeds 8100-8129, run once by the pre-registered read "
+        "(`python -m snn_data_lake.instruments.aii_confirm` is its self-check), never on the live tick (P3). "
+        "RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (the confirmatory block has a recorded "
+        "verdict, or the pre-registration is withdrawn); then the module is deleted with its reds",
+    ),
     "gap4_cap_printer": (
         "permanent",
         "GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 section 9.2a, OPEN-9): the entrypoint-only "

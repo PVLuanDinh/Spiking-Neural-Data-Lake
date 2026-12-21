@@ -245,7 +245,9 @@ def check_plain_reader(unit):
     """Fold 19 (reviewer B): the block reads the learner with none of main's posed-reader paths on -- the band is
     None and neither the out_v1 posed path nor the held_out.v1 capture seam is set on the instance."""
     if unit._g9_reader_band is not None or {"_g9_posed_out", "_g9_capture"} & set(vars(unit)):
-        raise RuntimeError("VOID: the A_ii reader carries a posed-reader band, posed_out or capture (Fold 19)")
+        raise RuntimeError(
+            "VOID: the A_ii reader carries a posed-reader band, posed_out or capture (Fold 19)"
+        )
 
 
 def make_reader(seed, subset):
@@ -470,7 +472,9 @@ MAIN_BLOBS = {
         "9fb506c17fb5",
     ),
 }
-STAGE_A_SEEDS = tuple(range(8000, 8008))  # section 2.3: dev 8000-8003 (exposed) + 8004-8007 (board line 89)
+STAGE_A_SEEDS = tuple(
+    range(8000, 8008)
+)  # section 2.3: dev 8000-8003 (exposed) + 8004-8007 (board line 89)
 
 
 def main_blobs(repo):
@@ -481,7 +485,10 @@ def main_blobs(repo):
     out = {}
     for f in PINNED_FILES:
         blob = subprocess.run(
-            ["git", "show", f"origin/main:src/snn_data_lake/{f}"], cwd=repo, check=True, capture_output=True
+            ["git", "show", f"origin/main:src/snn_data_lake/{f}"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
         ).stdout
         out[f] = hashlib.sha256(blob.replace(b"\r\n", b"\n")).hexdigest()[:12]
     return out
@@ -507,7 +514,9 @@ def plain_run(seed, epochs=400):
         return reader.unit.weights()
 
 
-SUBSETS = tuple(frozenset(s) for k in range(len(MECHS) + 1) for s in itertools.combinations(MECHS, k))
+SUBSETS = tuple(
+    frozenset(s) for k in range(len(MECHS) + 1) for s in itertools.combinations(MECHS, k)
+)
 
 
 def seed_summary(seed, epochs=400, runner=None):
@@ -515,12 +524,18 @@ def seed_summary(seed, epochs=400, runner=None):
     incumbent's own stack, the empty set the three-off stack, Fold 13), RA-3, and the bare learner descriptively."""
     runner = runner or run
     full = runner(seed, "full", epochs)
-    v, r_desc = {}, {}
+    v = {}
     for s in SUBSETS:
-        rec = full if s == frozenset(MECHS) else runner(seed, tuple(m for m in MECHS if m in s), epochs)
+        rec = (
+            full
+            if s == frozenset(MECHS)
+            else runner(seed, tuple(m for m in MECHS if m in s), epochs)
+        )
         r, raw = r_single(rec["tail"])
         if r is None:
-            raise RuntimeError(f"REFUSED: V undefined for subset {sorted(s)} on seed {seed} (raw sum {raw} <= 0)")
+            raise RuntimeError(
+                f"REFUSED: V undefined for subset {sorted(s)} on seed {seed} (raw sum {raw} <= 0)"
+            )
         v[s] = 1.0 - r
     bare = runner(seed, "bare", epochs)
     _, raw_sum = r_single(full["tail"])
@@ -549,7 +564,9 @@ STAGE_A_EPOCHS = 400  # section 2.3: E 400
 def _git(repo, *args):
     import subprocess
 
-    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def run_header(repo, blobs, epochs):
@@ -575,7 +592,9 @@ def run_header(repo, blobs, epochs):
     )
 
 
-def read_stage_a(out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=STAGE_A_EPOCHS, summarize=None, plain=None):
+def read_stage_a(
+    out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=STAGE_A_EPOCHS, summarize=None, plain=None
+):
     """The pre-registered stage-A read, once: pins, the main VOID rule, the fixture reds, then every seed.
     Line 1 of `out` is `run_header`; then one JSON line per seed; then the selection. Crash rule (Fold 19, B's
     form of A's VOID option): an existing `out` -- finished or partial -- is refused; a partial file is kept and
@@ -585,7 +604,9 @@ def read_stage_a(out, seeds=STAGE_A_SEEDS, *, repo=None, epochs=STAGE_A_EPOCHS, 
     summarize, plain = summarize or seed_summary, plain or plain_run
     out = Path(out)
     if out.exists():
-        raise RuntimeError(f"REFUSED: {out} exists (stage A is read once; a partial read goes back to A and B)")
+        raise RuntimeError(
+            f"REFUSED: {out} exists (stage A is read once; a partial read goes back to A and B)"
+        )
     if tuple(seeds) != STAGE_A_SEEDS:
         raise RuntimeError(f"REFUSED: stage A reads exactly {STAGE_A_SEEDS[0]}-{STAGE_A_SEEDS[-1]}")
     if epochs != STAGE_A_EPOCHS:
@@ -777,7 +798,9 @@ def selfcheck():
 if __name__ == "__main__":
     import sys
 
-    if sys.argv[1:2] == ["read"]:  # the stage-A read: python -m snn_data_lake.instruments.aii_stage_a read OUT.jsonl
+    if sys.argv[1:2] == [
+        "read"
+    ]:  # the stage-A read: python -m snn_data_lake.instruments.aii_stage_a read OUT.jsonl
         print("stage A selection:", read_stage_a(sys.argv[2]))
     else:
         selfcheck()
