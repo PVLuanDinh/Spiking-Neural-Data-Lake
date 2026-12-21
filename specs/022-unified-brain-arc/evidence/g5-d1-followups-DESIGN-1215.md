@@ -238,3 +238,17 @@ the brain's target size; any arm needs a dated pre-data amendment and an owner c
 turn-clocked chain; (3) gated latch units; (4) adaptive thresholds on ~30% of units (log-uniform tau); (5)
 facilitation on recurrent synapses. Each has a falsifiable prediction on carry - neuter_carry at F=16/64; all are
 pool changes (D1 bound sources), so each is a new row on a scratch pool, never a D1 edit.
+
+### 9. Pool change (1), sparse input + lower recurrent gain: prediction BEFORE the run (dated 2026-12-21; EXPLORATORY)
+
+Dev sweep on a scratch pool (`pool-sweep1/sweep.py.txt`), fixtures 261003-261010 only, no board seeds, no D1
+bound source edited (the script wraps `pd_pool` at run time). Pool = the TUNED reservoir with recurrent weights
+x `wscale` and input weights kept on a seeded `infrac` share of units (rest zeroed); neuter_carry uses the same
+input mask with recurrent weights 0. Reader = the exact ridge of section 8. Grid: wscale {0.25, 0.5, 0.75, 1.0}
+x infrac {0.25, 0.5, 1.0} (12 points; 1.0/1.0 = section 8's baseline) on cells i.S1C0 and i.S1C1 at F=16 and 64.
+
+**Prediction (written before any grid row except two smoke rows on 261003):** at one or more grid points, the
+8-fixture mean on i.S1C0 F=16 has carry >= 0.785 (section 8's ridge neuter_carry) AND carry - neuter_carry >=
++0.05, with |carry - neuter_carry| <= 0.05 on i.S1C0 F=64. **Falsified** if no grid point gives
+carry - neuter_carry >= +0.05 on i.S1C0 F=16. S1C1 is report-only. With 12 points a hit is a lead for a
+pre-registered row (fresh seeds, one named point), not evidence; every point is reported.
