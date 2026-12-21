@@ -307,3 +307,8 @@ Numbers below are those L1 already fixes; nothing is invented.
   P(PASS) = q^8 = 0.66 / 0.85 / 0.92 at q = 0.95 / 0.98 / 0.99: a sound port with a per-cell failure rate of 5% fails
   the control about one time in three. This is stated before data; it sets no new bar.
 - Looks: one. Spending: none (one look). Futility: none (one look). Cap: 8 cells; a crash re-runs the same cell.
+
+Dated 2026-12-21 (reviewer C, before any C16g seed). The gate for a C16g seed claim is this section (first committed on
+PR 102 at b796e73db); g3-growth-loop.md cites it. A FAIL reads "port carrying the family's solution NOT SHOWN", with each
+failed cell and its cause listed (witness arm unsolved, red (a) or red (b) broken, REFUSED embedding); never "the port is
+unsound": at q = .95 a sound port fails about one time in three.

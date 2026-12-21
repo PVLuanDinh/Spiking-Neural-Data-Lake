@@ -1887,7 +1887,8 @@ predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_I
 Sample size (P1) section (OWES_AT_FREEZE) must size C16g before the C16g run. Superseded the same day (reviewer B's
 objection): the AMENDMENTS file is pre-registration text and now carries C16g's own Sample size (P1) section (one-shot,
 P(PASS) = q^8); this file's section, when written, cites it. List C16g beside C16 there (reviewer A). Reviewer D: the 2026-12-31 date covers the section,
-not the run order; no C16g seed is claimed until that section's sha is shown (the coordinator holds the claim).
+not the run order. The gate for a C16g seed claim is ONE section: the AMENDMENTS file's Sample size (P1) section, first
+committed on PR 102 at b796e73db; the coordinator holds the claim until that sha is shown (reviewer C, 2026-12-21).
 
 ## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
 
