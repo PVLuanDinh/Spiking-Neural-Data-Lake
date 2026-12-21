@@ -1620,6 +1620,11 @@ claimed here. The `cap4r` pilot (8e) is unchanged and stays rung 1's shake-down.
   - 24 seeds from the board, claimed through the coordinator: run 16, reserve 8. They are never claim seeds, and
     the block is outside 53000-53023 and outside the shift check's 8 dev seeds.
   - The board line is quoted here by a dated line: E5.7's "shown". The reserve rules are E2's.
+  - **Board claim (dated 2026-12-21).** The board on the owner's PC (`SEEDS.md` line 192), as relayed by the
+    coordinator from the PC keeper: "G10 cap4d stream pilot (N31 E2'): run 16 + reserve 8, worlds 200-223, never
+    claim seeds", range 51200-51223 (run 51200-51215, reserve 51216-51223). Outside 53000-53023 and outside the
+    shift check's dev seeds 54048-54055. Pinned in code as SPECS["cap4d"] block and reserve (draft PR 135
+    22bb94fac, with its red). This is E5.7''s "shown" line. Nothing has run on these seeds.
 - **E3'. Arms.** E3 as written: FROZEN; LOOP; SHAM-SELECT; SHAM-RANDOM with keep, never applied; and one A/A fork
   pair at every LOOP decision. The margin stays provisional (0, strict "lower") until E6.5.
 - **E4'. Generations.** G = 20 on every seed and every arm, with no extension.
