@@ -122,3 +122,18 @@ A CONFIRM WITH CHANGES, B CONFIRM; changes folded:
   The enforcing build (subtree masks, one red per site, flip both rows) is OWED now, before any linked
   unit is admitted; no linked unit can be admitted today.
 - Posed-binding fixture carries `"trace": "per_event"` as every live bind does since eligibility row r1.
+
+## Closed-mask enforcing build (2026-12-17)
+
+Built: `g6_mask_binding.check_closed` (a unit goes off only with every ACTIVE descendant, each in the
+domain and off; refused by name otherwise; returns {root: subtree size} for attribution) and `subtree`.
+`apply_mask` and `save_winner` both call it (`save_winner` before the transaction opens, so an open winner
+writes no row; the masked carrier is one swap, so leaf-first holds by construction). Their
+`SILENCING_SITES` rows are flipped to True in the same commit, with reds
+`test_closed_mask_rule_apply_mask_refuses_a_root_off_with_its_active_reader_on`,
+`test_closed_mask_rule_a_reader_outside_the_domain_keeps_its_root_on`,
+`test_closed_mask_rule_save_winner_refuses_an_open_winner_before_any_row`. No linked unit is admitted today,
+so every current mask is closed and no result changes. Still open in the table (not G6's two rows):
+`joint_mask_search.py::_masked` (the search proposing only closed masks: refuse vs project-to-closure is a
+design choice for reviewers), `candidate_lifecycle.silence_units`, `growth_campaign.MASKED`, the T6c
+taught-trial retire.

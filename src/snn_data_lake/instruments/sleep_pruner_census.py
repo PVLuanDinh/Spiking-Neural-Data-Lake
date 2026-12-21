@@ -916,10 +916,12 @@ PIN_EXEMPT = (
 PIN_BLOBS = {
     "src/snn_data_lake/readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
     "src/snn_data_lake/substrate/learner_events.py": "ce173017f04b96b63fc9cc8fc4091087f854a9dd",
-    "src/snn_data_lake/growth/grown_cascade.py": "560eaeed45065f25543f37d64a7f22fe055291d2",
+    "src/snn_data_lake/growth/grown_cascade.py": "6ee185021d4bf3d4f5d8f4c2dbfe36042b020612",
     "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
     "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
     "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
+    "src/snn_data_lake/growth/candidate_lifecycle.py": "60c59a49427f0f467b3d968dc2fcf5c3aa693442",
+    "src/snn_data_lake/instruments/growth_campaign.py": "d40797d492f8d24b737503332a0eaf5cd45ea871",
 }
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)

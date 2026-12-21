@@ -170,12 +170,17 @@ MEASURED_PLACEMENT_SOURCES = frozenset()
 #: Measurement masks follow the signed wording in GROWN-CASCADE-DESIGN-1205.md section 7 (closed subtrees).
 SILENCING_SITES = {
     "growth/grown_code.py::apply_unit_row": True,
-    "growth/candidate_lifecycle.py::silence_units": False,  # exempt only with a red: its copies are never saved
-    "instruments/growth_campaign.py::MASKED": False,  # needs the subtree form (mask with every active reader)
-    "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
+    # closed sets only, on a copy (reds: test_closed_mask_rule_silence_units_* in test_candidate_lifecycle.py)
+    "growth/candidate_lifecycle.py::silence_units": True,
+    # every planted unit, through silence_units (red: test_masked_cell_goes_through_the_closed_silencer)
+    "instruments/growth_campaign.py::MASKED": True,
+    # G6 amendment K: every proposal is projected by `closure`; `_masked` refuses an open mask
+    # (reds: test_amendment_k_* in test_joint_mask_search.py)
+    "instruments/joint_mask_search.py::_masked": True,
     # G6 harness (PR 24, carried onto PR 89 2026-12-16): the search's apply on copies and the durable save
-    "instruments/g6_mask_binding.py::apply_mask": False,
-    "instruments/g6_mask_binding.py::save_winner": False,
+    # both enforce the closed-mask rule via check_closed (reds: test_closed_mask_rule_* in test_g6_mask_binding.py)
+    "instruments/g6_mask_binding.py::apply_mask": True,
+    "instruments/g6_mask_binding.py::save_winner": True,
     # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
     "growth/grower.py::percept unit_retire": True,
     # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the

@@ -139,9 +139,35 @@ class RetentionSets:
         return self._read(self._final, snapshot, restore, read_off)
 
 
+def closure(mask, children, pinned=()):
+    """THE projection every arm's proposal goes through (amendment K, reviewers A+B 2026-12-17): the
+    DOWNWARD closure. `children` {unit element: elements that must be off when it is off} (its active
+    readers in the domain); `pinned` = unit elements whose active descendants leave the domain (their
+    ancestors included), so no closed mask has them off. The proposal's off decisions are kept and only the
+    forced changes are made (pinned units on, an off unit's descendants off): the result is the LARGEST
+    closed mask that switches off everything the proposal does, bar pinned units. Deterministic, idempotent;
+    it never turns an unpinned unit on (re-enabling a root instead is not a projection the search uses)."""
+    m = [1 if b else 0 for b in mask]
+    pinned = set(pinned)
+    for i in pinned:
+        m[i] = 1
+    todo = [i for i in children if m[i] == 0]
+    while todo:
+        for c in children[todo.pop()]:
+            if (
+                c in pinned
+            ):  # an off parent of a pinned unit: the caller's pinned set is not closed upward
+                raise ValueError(f"closure: element {c} is pinned but a parent of it is not")
+            if m[c]:
+                m[c] = 0
+                todo.append(c)
+    return tuple(m)
+
+
 class Meter:
     """Wraps a problem for ONE arm: every `evaluate` is charged (calibration and infeasible included);
-    `judge` refuses until `freeze()`, and refuses a second read."""
+    `judge` refuses until `freeze()`, and refuses a second read. Every proposal goes through `propose`
+    (amendment K): the problem's `close` projects it, and the raw and projected sizes are logged."""
 
     def __init__(self, problem, budget=None):
         self.p = problem
@@ -150,11 +176,53 @@ class Meter:
         self.frozen = False
         self.judged = 0
         self.winner = None
+        self.proposals = []  # (raw ones, projected ones, bits changed): report-only, never re-scored
+        self.noops = 0
 
-    def evaluate(self, mask, *, feasibility=True):
+    def propose(self, raw):
+        raw = tuple(raw)
+        close = getattr(self.p, "close", None)
+        proj = raw if close is None else tuple(close(raw))
+        # pinned elements are outside the search (reviewer B): out of every size and change count
+        free = [i for i in range(len(raw)) if i not in set(getattr(self.p, "pinned", ()))]
+        self.proposals.append(
+            (
+                sum(raw[i] for i in free),
+                sum(proj[i] for i in free),
+                sum(raw[i] != proj[i] for i in free),
+            )
+        )
+        return proj
+
+    def noop(self):
+        """A proposal that projects back to the current mask: charged to the budget, not evaluated."""
+        self._charge()
+        self.noops += 1
+
+    def projection_report(self):
+        """Per arm (amendment K): proposals, share changed by the projection, mean bits changed, no-ops
+        charged, mean raw and projected size (effective keep-rate = projected size / n)."""
+        k = len(self.proposals)
+        changed = [c for _, _, c in self.proposals if c]
+        return {
+            "proposals": k,
+            "changed_share": len(changed) / k if k else 0.0,
+            "mean_change": sum(changed) / len(changed) if changed else 0.0,
+            "noops": self.noops,
+            "mean_raw_size": sum(r for r, _, _ in self.proposals) / k if k else None,
+            "mean_projected_size": sum(p for _, p, _ in self.proposals) / k if k else None,
+            "free_elements": None
+            if not hasattr(self.p, "n")
+            else self.p.n - len(getattr(self.p, "pinned", ())),
+        }
+
+    def _charge(self):
         if self.budget is not None and self.spent >= self.budget:
             raise BudgetExhausted(self.spent)
         self.spent += 1
+
+    def evaluate(self, mask, *, feasibility=True):
+        self._charge()
         feasible, score = self.p.evaluate(tuple(mask))
         return (feasible if feasibility else True), score
 
@@ -226,8 +294,29 @@ class SolvedMaskProblem:
             counts[row["target"]] += 1
         return counts
 
+    def close(self, mask):
+        """Amendment K's projection over the admitted segment: links are same-segment, so nothing is
+        pinned; an off unit's active readers (and theirs) go off."""
+        units = tuple(self.adapter.segment)
+        at = {u.unit_id: j for j, u in enumerate(units)}
+        children = {j: set() for j in range(len(units))}
+        for j, u in enumerate(units):
+            if u.active:
+                for lk in u.pre:
+                    children[at[lk.source]].add(j)
+        return closure(mask, children)
+
     def _masked(self, actor, bits):
-        """Silence masked units in place: the active flag is grown_code's physical skip (C25)."""
+        """Silence masked units in place: the active flag is grown_code's physical skip (C25). Only a
+        CLOSED mask (amendment K): an active unit reading a silenced one refuses."""
+        off = {u.unit_id for u, b in zip(actor.units, bits, strict=True) if not b}
+        open_ = sorted(
+            u.unit_id
+            for u, b in zip(actor.units, bits, strict=True)
+            if b and u.active and any(lk.source in off for lk in u.pre)
+        )
+        if open_:
+            raise ValueError(f"closed-mask rule: units {open_} read a silenced unit")
         actor.units = tuple(
             u if b else u.silenced() for u, b in zip(actor.units, bits, strict=True)
         )
@@ -403,9 +492,16 @@ def _one_pass(meter, mask, feasibility=True):
         return tuple(mask), 0
     _, base = meter.evaluate(mask, feasibility=feasibility)
     costs = []  # select_unearned's cost is LOWER-better: the negated score; +inf = infeasible removal
-    for i in active:
+    for i in (
+        active
+    ):  # in element order: equal costs keep select_unearned's order (lowest element first)
         trial = list(mask)
         trial[i] = 0
+        trial = meter.propose(trial)  # amendment K: removing a unit removes its subtree
+        if trial == tuple(mask):  # a pinned unit: no closed mask removes it (charged, disclosed)
+            meter.noop()
+            costs.append(math.inf)
+            continue
         f, s = meter.evaluate(trial, feasibility=feasibility)
         costs.append(-s if f else math.inf)
     # the ONE selection rule (G3, P2); the evaluation accounting stays here
@@ -413,7 +509,7 @@ def _one_pass(meter, mask, feasibility=True):
     out = list(mask)
     for j in drop:
         out[active[j]] = 0
-    return tuple(out), len(drop)
+    return (meter.propose(out) if drop else tuple(out)), len(drop)
 
 
 def arm_incumbent(meter, n, feasibility=True):
@@ -440,8 +536,9 @@ def arm_random(meter, n, q, rng, feasibility=True):
     validation (smallest C, then higher score, then first) wins; none feasible -> the all-active mask."""
     best = None
     while True:
-        mask = tuple(1 if rng.random() < q else 0 for _ in range(n))
+        raw = tuple(1 if rng.random() < q else 0 for _ in range(n))
         try:
+            mask = meter.propose(raw)
             f, s = meter.evaluate(mask, feasibility=feasibility)
         except BudgetExhausted:
             break
@@ -471,7 +568,10 @@ def arm_sa(meter, n, rng, feasibility=True):
     deltas = []
     try:
         for _ in range(min(n, B // 2)):
-            prop = _flip(cur, rng.randrange(n))
+            prop = meter.propose(_flip(cur, rng.randrange(n)))
+            if prop == cur:  # amendment K: projects back to the current mask, a charged no-op
+                meter.noop()
+                continue
             pc = meter.cost(prop)
             deltas.append(abs(pc - cur_c))
             f, _ = meter.evaluate(prop, feasibility=feasibility)
@@ -486,7 +586,11 @@ def arm_sa(meter, n, rng, feasibility=True):
             1.0 / max(1, B - meter.spent)
         )  # T0 -> T0 / B over the remaining proposals
         while True:
-            prop = _flip(cur, rng.randrange(n))
+            prop = meter.propose(_flip(cur, rng.randrange(n)))
+            if prop == cur:  # amendment K: a charged no-op; the schedule still cools
+                meter.noop()
+                temp *= alpha
+                continue
             pc = meter.cost(prop)
             f, _ = meter.evaluate(prop, feasibility=feasibility)
             if f and (pc <= cur_c or rng.random() < math.exp(-(pc - cur_c) / temp)):
@@ -510,6 +614,8 @@ class ArmResult:
     work_per_tick: float = 0.0
     # G6 amendment J: prune_pending bookkeeping per tick, REPORTED beside work_per_tick, never judged
     bookkeeping_per_tick: float | None = None
+    # amendment K: the arm's projection report (Meter.projection_report), report-only, never judged
+    projection: dict | None = None
 
 
 # distinct-from: gates/amdahl_gate.py -- it proves a patch installs and counts its calls over an untimed run;
@@ -548,6 +654,7 @@ def run_instance(problem, seed, *, feasibility=True, budget=None, q=None):
         out[arm] = ArmResult(
             arm, mask, problem.cost(mask), meter.spent, fut, ret, problem.work_per_tick(mask)
         )
+        out[arm].projection = meter.projection_report()
     out["_B"] = B
     out["_refused"] = refused
     return out

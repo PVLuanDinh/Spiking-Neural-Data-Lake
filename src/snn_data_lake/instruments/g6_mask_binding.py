@@ -185,11 +185,55 @@ def _active(domain, mask):
     return on, units_on
 
 
+def _readers(factory):
+    """{source unit id: ids of the ACTIVE units whose links read it} from the saved rows' "pre" field.
+    Links are same-segment (reviewer D, 2026-12-05), so every reader of a unit is in its own factory."""
+    out = {}
+    for row in factory["units"]:
+        if row.get("active", True):
+            for lk in row.get("pre", ()):
+                out.setdefault(lk["source"], set()).add(row["unit_id"])
+    return out
+
+
+def subtree(factory, unit_id):
+    """The unit and all of its active descendants (readers, their readers, and so on)."""
+    readers, seen, todo = _readers(factory), {unit_id}, [unit_id]
+    while todo:
+        for r in readers.get(todo.pop(), ()):
+            if r not in seen:
+                seen.add(r)
+                todo.append(r)
+    return seen
+
+
+def check_closed(factory, domain, mask):
+    """The closed-mask rule (reviewers C+D, 2026-12-05, GROWN-CASCADE-DESIGN-1205 section 7): a unit may be
+    silenced only together with all of its active descendants, each of them in the domain and off. Refused
+    by name otherwise (a subtree result never licenses silencing the root alone). Returns {root: subtree
+    size} for every off domain unit, the size its result is attributed to and reported with."""
+    _, units_on = _active(domain, mask)
+    in_domain = {e[1] for e in domain if e[0] == "unit"}
+    sizes = {}
+    for uid in sorted(in_domain - units_on):
+        tree = subtree(factory, uid)
+        open_ = sorted(tree - (in_domain - units_on))
+        _need(
+            not open_,
+            f"closed-mask rule: unit {uid} is off but its active descendants {open_} are not",
+        )
+        sizes[uid] = len(tree)
+    return sizes
+
+
 def apply_mask(factory, domain, mask):
     """The masked population as a NEW carrier; `factory` is never mutated (reversible by construction).
     An off unit is silenced (`active` False) and all its synapses read inactive; an off feed synapse is
     zeroed; an off readout is made ineligible and its output weight zeroed; an off return attachment is
-    zeroed (GrownReturnPort requires every target attached, so it is kept at weight 0.0)."""
+    zeroed (GrownReturnPort requires every target attached, so it is kept at weight 0.0). Only a CLOSED
+    mask is applied (`check_closed`): the copy is built in one step, so no state has a root off and a
+    reader on."""
+    check_closed(factory, domain, mask)
     on, units_on = _active(domain, mask)
     out = copy.deepcopy(factory)
     col = _columns(out)
@@ -355,6 +399,39 @@ class BoundMaskProblem:
         # {mask: prune_pending _psp calls per tick}, reported beside work_per_tick (WorkCounter)
         self.bookkeeping_per_tick = {}
 
+    def _plan(self):
+        """Amendment K's closure plan, computed ONCE per search (reviewer B, 2026-12-17): children by
+        element and the pinned set = domain units whose active descendants leave the domain (a unit with an
+        active reader outside it, and its active ancestors in it, which could otherwise never be closed).
+        A later call whose reader structure differs refuses rather than re-pinning silently."""
+        readers = {k: sorted(v) for k, v in sorted(_readers(self.factory).items())}
+        plan = getattr(self, "_k_plan", None)
+        if plan is not None:
+            _need(
+                plan["readers"] == readers, "amendment K: the reader set changed during the search"
+            )
+            return plan
+        at = {e[1]: i for i, e in enumerate(self.domain) if e[0] == "unit"}
+        units = sorted(u for u, i in at.items() if subtree(self.factory, u) - set(at))
+        self._k_plan = {
+            "readers": readers,
+            "children": {i: {at[r] for r in readers.get(u, ()) if r in at} for u, i in at.items()},
+            "pinned_units": units,
+            "pinned": tuple(sorted(at[u] for u in units)),
+            "pinned_digest": canonical_digest(units),
+        }
+        return self._k_plan
+
+    @property
+    def pinned(self):
+        return self._plan()["pinned"]
+
+    def close(self, mask):
+        """Amendment K's projection (`joint_mask_search.closure`) over this domain's unit elements: an off
+        unit's active readers go off; the pinned set (`_plan`) stays on."""
+        plan = self._plan()
+        return jms.closure(mask, plan["children"], plan["pinned"])
+
     def check_reversible(self):
         _need(state_digest(self.factory) == self._digest, "the search mutated the population")
         now = {p: a.digest() for p, a in self.adapters.items()}
@@ -507,6 +584,27 @@ class _DurableProblem:
         return self._log.consume(self._seed, self._arm, self._prepared, mask, self._b.judge)
 
 
+#: reviewer B (2026-12-17): above this pinned share of the domain's units the search is close to trivial
+PINNED_NEAR_TRIVIAL = 0.5
+
+
+def pinned_record(bound):
+    """Amendment K's per-instance pinned record: units, digest, count beside the domain's unit count, and
+    `near_trivial` when more than PINNED_NEAR_TRIVIAL of the units are pinned (then the record reads the
+    search as close to trivial, not as a full search)."""
+    plan = bound._plan()
+    n_units = sum(1 for e in bound.domain if e[0] == "unit")
+    share = len(plan["pinned_units"]) / n_units if n_units else 0.0
+    return {
+        "units": plan["pinned_units"],
+        "digest": plan["pinned_digest"],
+        "count": len(plan["pinned_units"]),
+        "domain_units": n_units,
+        "share": share,
+        "near_trivial": share > PINNED_NEAR_TRIVIAL,
+    }
+
+
 def run_bound_instance(bound, seed, log, *, tick=0):
     """`joint_mask_search.run_instance`'s protocol on a bound problem, with every arm's Meter bound before
     its judgment and every judgment consumed durably once under its winner's prepared row (sleep_id
@@ -553,10 +651,13 @@ def run_bound_instance(bound, seed, log, *, tick=0):
             ret,
             work,
             bookkeeping,
+            meter.projection_report(),
         )
     bound.check_reversible()
     out["_B"], out["_refused"], out["_pre_freeze_reads"] = B, refused, pre_freeze
     out["_prepared"] = prepared
+    if isinstance(bound, BoundMaskProblem):  # amendment K: the pinned set is recorded with the run
+        out["_pinned"] = pinned_record(bound)
     return out
 
 
@@ -732,6 +833,9 @@ def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
         judged,
         f"mask {prepared['mask_digest']} was never judged by (b); (d) saves only (b)'s winner",
     )
+    # a saved mask is a closed set, checked before the transaction opens (no row is written for an open
+    # one); `MaskedNetwork.apply_mask` applies it as one carrier swap, so leaf-first holds by construction
+    check_closed(factory, domain, mask_from_prepared(domain, prepared))
     net = MaskedNetwork(factory, domain)
     commit = sma.apply_transaction(
         ledger, net, prepared, verdict_rows(prepared), store=store, crash_at=crash_at
