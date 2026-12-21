@@ -776,8 +776,11 @@ def rebind_pending(held, binding, width):
     return len(_rebind_work(held, binding, live, dict(refused=[], no_demos=[])))
 
 
-def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None):
+def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None, augment=False):
     """Answer each grid in `tests` from `demos` [(in, out), ...].
+
+    `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
+    its demos is answered by the product of its admitted symmetric views (`_answer_with_views`).
 
     With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
@@ -787,6 +790,8 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     "shape", "size_rule", "passes", "demo_solved", "stop", "short", "start", ...} or {"refused":
     reason}) and the number of distinct frames read. Drives `pool` (hand in a copy). If every test
     is refused, nothing is taught and nothing is kept."""
+    if augment:
+        return _answer_with_views(pool, demos, tests, arm, held, binding)
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if held is not None and (arm != "reservoir" or type(binding) is not dict):
@@ -825,6 +830,138 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
         )
         results.append(out)
     return results, len(cache)
+
+
+# Own-demo views (grid-augment-DESIGN-1221.md): a task read through its 8 symmetric copies, one fresh
+# reader each, mapped back and combined by a product of experts; taught only when the task as given
+# does not fit its demos (the smallest description first), never kept in the held set.
+
+#: The 8 symmetries of the square (design 3.1: they carry every four-neighbourhood onto one), fixed
+#: order. Each maps a grid (rows of anything) to its view; view _INVERSE[v] undoes view v.
+VIEWS = (
+    ("identity", lambda g: tuple(g)),
+    ("rot90", lambda g: tuple(zip(*g[::-1]))),  # clockwise
+    ("rot180", lambda g: tuple(tuple(row[::-1]) for row in g[::-1])),
+    ("rot270", lambda g: tuple(zip(*g))[::-1]),
+    ("flip_lr", lambda g: tuple(tuple(row[::-1]) for row in g)),
+    ("flip_ud", lambda g: tuple(g[::-1])),
+    ("transpose", lambda g: tuple(zip(*g))),
+    ("anti_transpose", lambda g: tuple(zip(*g[::-1]))[::-1]),
+)
+_INVERSE = (0, 3, 2, 1, 4, 5, 6, 7)
+
+
+def _view(v, grid):
+    return VIEWS[v][1](grid)
+
+
+def _unview(v, grid):
+    return VIEWS[_INVERSE[v]][1](grid)
+
+
+def _view_readers(pool, demos, arm, cache, views):
+    """For each view in `views`: a reader taught from zero (`teach`) on the view's demos, read through
+    the view's own size rule (design 3.4). Returns [(view, reader, rule, passes, stop)]."""
+    out = []
+    for v in views:
+        seen = [(_view(v, i), _view(v, o)) for i, o in demos]
+        rule = size_rule(seen)
+        reader = GridReader(_width(pool, arm))
+        out.append((v, reader, rule, *teach(reader, pool, seen, arm, cache, rule)))
+    return out
+
+
+def _log_probs(reader, pool, grid, shape, arm, cache, rule):
+    """The reader's log-softmax per output cell (float64 from its float32 scores), learning off."""
+    enc = GridInputMap()
+    return [
+        [
+            torch.log_softmax(
+                reader.scores(
+                    _features(pool, arm, enc.apply(grid, *_reads(rule, grid, r, c)), cache)
+                ).double(),
+                0,
+            ).tolist()
+            for c in range(shape[1])
+        ]
+        for r in range(shape[0])
+    ]
+
+
+def _combine(grids):
+    """Product of experts (Hinton 2002): per cell the experts' log-probabilities are summed. Attempt 1 =
+    the argmax (a colour tie to the lower colour); confidence = the normalised product's top
+    probability; attempt 2 = attempt 1 with its least-confident cell (row-major on ties) set to that
+    cell's second colour (`answer`'s rules on the combined ranking)."""
+    total = np.sum([np.asarray(g, dtype=np.float64) for g in grids], axis=0)
+    shape = total.shape[:2]
+    g1 = [[0] * shape[1] for _ in range(shape[0])]
+    conf = [[0.0] * shape[1] for _ in range(shape[0])]
+    second, weakest = {}, None
+    for r, c in _cells(shape):
+        s = total[r, c]
+        rank = sorted(range(COLOURS), key=lambda k: (-s[k], k))
+        g1[r][c], second[r, c] = rank[0], rank[1]
+        conf[r][c] = float(1.0 / np.exp(s - s[rank[0]]).sum())
+        if weakest is None or conf[r][c] < conf[weakest[0]][weakest[1]]:
+            weakest = (r, c)
+    g2 = [row[:] for row in g1]
+    g2[weakest[0]][weakest[1]] = second[weakest]
+    return {"attempts": [g1, g2], "confidence": conf}
+
+
+def _poe(experts, pool, test_input, arm, cache):
+    """Each expert (view, reader, rule) answers its view of `test_input`, learning off; its
+    log-probabilities are mapped back onto the task's own canvas, then combined (`_combine`)."""
+    grids = []
+    for v, reader, rule in experts:
+        seen = _view(v, test_input)
+        shape = _out_shape(rule, len(seen), len(seen[0]))
+        grids.append(_unview(v, _log_probs(reader, pool, seen, shape, arm, cache, rule)))
+    return _combine(grids)
+
+
+def _answer_with_views(pool, demos, tests, arm, held, binding):
+    """`answer_grid_task` with `augment` (design sections 1, 5, 6). The task as given is answered as
+    without views (GD's loop with a held set). Only if its reader does not reproduce every demo cell
+    are the 7 other views taught, each from zero; the admitted ones (their readers reproduce their
+    own demos) answer as one product, so `demo_solved` is True (design 4a); none is ever kept. Every
+    answered result carries "augment": the candidate chosen, the admitted views, the excluded ones."""
+    tests = list(tests)
+    results, frames = answer_grid_task(pool, demos, tests, arm, held, binding)
+    live = [r for r in results if "refused" not in r]
+    chosen, views, excluded = "original", [VIEWS[0][0]], []
+    if live and not live[0]["demo_solved"]:  # the smallest description does not fit
+        demos, cache = [(check_grid(i), check_grid(o)) for i, o in demos], {}
+        taught = _view_readers(pool, demos, arm, cache, range(1, len(VIEWS)))
+        experts = [(v, reader, rule) for v, reader, rule, _, stop in taught if stop == "solved"]
+        chosen = "views" if experts else "original"
+        views = [VIEWS[v][0] for v, _, _ in experts]
+        excluded = [VIEWS[0][0]] + [VIEWS[v][0] for v, _, _, _, s in taught if s != "solved"]
+        for t, r in zip(tests, results, strict=True):
+            if experts and "refused" not in r:
+                r.update(_poe(experts, pool, check_grid(t), arm, cache), demo_solved=True)
+        frames += len(cache)
+    for r in live:
+        r["augment"] = {"chosen": chosen, "views": list(views), "excluded": list(excluded)}
+    return results, frames
+
+
+def _views_self_check():
+    """One computed verdict (design section 9): a bottom-right crop, which the identity map cannot
+    read, is answered by the views that carry the block to the top-left."""
+    crop = []  # 9 demos, a Latin square (each block cell shows each colour 1-9 once), then the test
+    for a, b, c, d in [tuple((k + j) % 9 + 1 for j in range(4)) for k in range(9)] + [(8, 3, 6, 1)]:
+        g = [[0] * 4 for _ in range(4)]
+        g[2][2], g[2][3], g[3][2], g[3][3] = a, b, c, d
+        crop.append((g, [[a, b], [c, d]]))
+    test, truth = crop.pop()
+    (off,), _ = answer_grid_task(None, crop, [test], arm="percept")
+    (on,), _ = answer_grid_task(None, crop, [test], arm="percept", augment=True)
+    assert not off["demo_solved"] and off["attempts"][0] != truth, "the crop fits as given"
+    assert on["augment"]["views"] == ["rot180", "anti_transpose"], on["augment"]
+    assert on["demo_solved"] and on["attempts"][0] == truth, on["attempts"][0]
+    return on["augment"]["views"]
 
 
 def main():
@@ -900,6 +1037,10 @@ def main():
         f"stopped on the conflict at 0 passes and an XOR on the plateau at pass {x['passes']} "
         f"({x['short']} short), a held reader rebound on another pool was selected there, a tile "
         f"task read through the {_label(rule)} map"
+    )
+    views = _views_self_check()
+    print(
+        f"grid_answer views self-check OK: a crop the identity map cannot read answered by {views}"
     )
 
 
