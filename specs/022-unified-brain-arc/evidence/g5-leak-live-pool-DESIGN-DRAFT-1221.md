@@ -196,3 +196,50 @@ P matrix stays 256 x 256 float64 (0.5 MiB) whatever the pool size. The 8N^2 figu
 
 **Waiting:** B's r2 read (it will be folded as r4 if it differs). Then vrls r1 lands, flag off, with N8. Then the
 kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim and the freeze.
+
+## 9. r4: lens B's r2 read (dated 2026-12-21; crossed with r3). Where 9 differs from 1-8, 9 wins.
+
+**9.1 Carried to the kernel build and the later R2 grown-pool row (B MEDIUMs; they do not bind this row at J = 0).**
+- **M1, join rows vs N7.** Once the vector is inside params(), each join row records the params fingerprint from
+  its own dry apply, so "identical join rows" cannot hold across arms. The red is defined over the join keys
+  without params (_RECORD_JOIN_KEYS, brain.py:419), and each arm's params is checked by its own dry apply.
+  N7 adds: apply_join extends the decay vector on the one apply path, live and replay alike; otherwise record
+  replay refuses every masked join.
+- **M2, join route and what joins test.** On main the only route is the record route: draw_join with the coin
+  off, dry apply, apply_join on the brain's reservoir, replayed by _replay_record_joins (brain.py:368-395). PR
+  122's join site counts instead if it is on main at that row's freeze. With the coin off, no existing unit
+  points at a joined unit (recurrent_pool.py:1409-1419), and R reads born lines only. So joins test N3, N4 and
+  vrls's extra lines, not grown dynamics. That row's dev look reports joined units' firing against born units'.
+
+**9.2 Kernel-build reds added (B LOWs 1, 2, 6).**
+- **Tie red.** For the same pool, mask and drive, the built vector gives the same v as lh.py.txt's override,
+  byte for byte.
+- **N6 is behavioural.** A fork plus reset_carriers gives the parent's v.
+- **Receipts (in N2).** The build edits recurrent_pool.py, which is in the posed actors' source receipt. Saved
+  actors refuse to restore (G9_CODE_CHANGED) unless the boot opts in and their behaviour probe reads equal
+  (posed_problem.py:636-660). N2 adds that probe, flag off, on saved actors.
+- **Model kinds.** A model kind takes the decay vector only with its own red. A kind without a red refuses a
+  mask. This is compatible with 8.2: today that means LIF and ALIF only.
+
+**9.3 Dev look, named before it runs (B LOW 3; replaces 8.4's seed line).**
+- Seeds: exposed fixture seeds 261003-261010 (8 seeds, already spent for the fixture line, dev only, never
+  judged). No new claim is needed.
+- Enlargement rule: the judged block is the smallest n >= 16 that gives power >= 0.80 on the carry rules (sign
+  rule at the dev positive share, slow-mean bar at the dev slow mean and SD) AND at most 0.10 chance of a false
+  no-harm fail across the judged reader set, both computed from the dev SDs. SD = the larger of the dev SD and
+  the fixture block's carry SD. n only grows.
+- "At chance" for a reader at F=16 means its dev base mean is <= 0.60 (chance 0.50 + 0.10). Such a reader's F=16
+  is report-only.
+
+**9.4 Other LOWs.**
+- **Coverage red (B 4).** READER_CODES and reader_code are not on main. The red reports an absent name as ABSENT
+  and does not skip it.
+- **teach_cap (B 5).** The row uses teach_cap_for (posed_problem.py:1482), the value a live bind must carry
+  (brain.py:7709). A cap hit is VOID (7.4).
+- **Switch-on (B 7).** A "drop" means any held item answered differently than at its solve stamp. Drops are
+  expected wherever R solved something, so a refit from the journal is the realistic switch-on route.
+- **N8 (B 8).** check_b11 loops over every registered problem (taught_problems.py:419). The N8 build adds a red
+  that it still passes with the two new entries (passed to T131).
+
+**Waiting:** one-line confirms of r4 from A and B. Then vrls r1 lands (flag off) with N8. Then the kernel build
+(N1-N7, 7.7 as amended by 8.2 and 9.2). Then the dev look, the block claim and the freeze.
