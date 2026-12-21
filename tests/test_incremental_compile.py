@@ -271,6 +271,7 @@ def test_compile_bundles_is_unchanged_by_the_shared_helpers():
 ORDER_FREE_BUNDLE_WALKS = {
     "growth/h01_ingest.py": "out-degree sums per pre, then sorted",
     "reservoir/kernel_tick.py": "compile_bundles builds by_pre from its own fresh dict",
+    "growth/feed_readout.py": "fixed_point_check concatenates every bundle, then np.sort",
 }
 
 
@@ -299,7 +300,7 @@ def test_no_consumer_walks_a_table_in_dict_order():
             )
             name = base.attr if isinstance(base, ast.Attribute) else getattr(base, "id", None)
             if name == "bundles":
-                found.add(str(path.relative_to(SRC)))
+                found.add(path.relative_to(SRC).as_posix())  # "/" on win32 too
     assert found <= set(ORDER_FREE_BUNDLE_WALKS), found - set(ORDER_FREE_BUNDLE_WALKS)
 
 

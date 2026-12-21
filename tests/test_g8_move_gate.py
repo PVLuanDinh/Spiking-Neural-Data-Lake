@@ -348,6 +348,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # merging origin/main bd479a81a (364) into the PR 89 batch H' (385+): measured by import
     # on the merged tree, not summed: 388 (main's g11_cost, g9_recut_run, p9e_ab beyond the six
     # PR 28 G10 rows both histories hold).
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
+    # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
     # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
     # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
     # by import, 386.
@@ -358,7 +360,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, PR 95 merging PR 91 1601eeb3, measured by import: 390.
     # 2026-12-15, G10 held-out exam X1 B1 on PR 95: + instruments.hx_exam, measured by import: 391.
     # 2026-12-15, X1 B2: + instruments.hx_examinee, measured by import: 392.
-    assert len(S._MOVED) == 392 and "claustrum" not in S._MOVED
+    # 2026-12-21, G5 stack (PR 95/107 line) merging main b4480db3, measured by import: 394.
+    assert len(S._MOVED) == 394 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

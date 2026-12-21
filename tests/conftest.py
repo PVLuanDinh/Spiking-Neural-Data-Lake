@@ -125,6 +125,19 @@ def _hermetic_module_home(tmp_path_factory):
     mp.undo()
 
 
+@pytest.fixture
+def landing_growth_live(monkeypatch):
+    """ORACLE ROUTE R3 (A+B 2026-12-16): the percept engine ships main's path (PERCEPT_MAIN_PARITY
+    on, T5_COMMIT_LIVE off). Tests of the dormant rows themselves (T5 commit, per-refit seed, the
+    full_history rescue inside the commit, their restart folds) switch them back on here, so the
+    rows stay red-tested while dormant. Engines are built after this fixture runs (read at
+    construction)."""
+    from snn_data_lake.growth import neurogenesis_engine as ne
+
+    monkeypatch.setattr(ne, "PERCEPT_MAIN_PARITY", False)
+    monkeypatch.setattr(ne, "T5_COMMIT_LIVE", True)
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_home(tmp_path, monkeypatch):
     """Every test gets its own NORD_HOME. Re-applied per test, never once.
@@ -205,17 +218,26 @@ def _refuse_a_wrong_parallel_run(config):
     * a bare `-n N` defaults to --dist load, which ignores every xdist_group: carried_state's module
       fixtures rebuild on several workers and collide (4 failed + 31 errors; 122 passed under
       loadgroup);
-    * a `pool` or `timing` test beside the workers (pyproject markers: serial only)."""
+    * a `pool` or `timing` test beside the workers (pyproject markers: serial only).
+    A POOL-ONLY run (`-n 3 --dist loadgroup -m "pool and not timing and not procpool"`) is
+    allowed: brain-child pool tests beside each other, no plain, timed or process-pool test beside
+    them (owner 2026-12-17, "Do all those changes"; 45 -> ~14 min measured 2026-12-10 on 3
+    workers). `procpool` tests start their own 4-process pool and stay serial (D-33)."""
     from _pytest.mark.expression import Expression
 
     if config.getoption("dist") != "loadgroup":
         raise pytest.UsageError(f"-n needs --dist loadgroup; {_XDIST_HOW}")
     markexpr = config.getoption("markexpr")  # no -m selects all; an empty Expression reads False
-    beside = [
-        m
-        for m in ("pool", "timing")
-        if not markexpr or Expression.compile(markexpr).evaluate(lambda name, _m=m, **_: name == _m)
-    ]
+
+    def selects(*marks):
+        if not markexpr:
+            return True
+        return Expression.compile(markexpr).evaluate(lambda name, **_: name in marks)
+
+    beside = [m for m in ("pool", "timing") if selects(m)]
+    if beside == ["pool"] and not selects() and not selects("pool", "timing"):
+        # pool tests only, none also marked timing: no plain or timed test beside them
+        beside = ["procpool"] if selects("pool", "procpool") else []
     if beside:
         raise pytest.UsageError(
             f"-n would run {'/'.join(beside)} tests beside workers; {_XDIST_HOW}"

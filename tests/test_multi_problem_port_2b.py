@@ -152,7 +152,10 @@ def test_a_flag_mismatch_is_refused_both_ways():
 def test_chat_deposits_are_off_and_chat_drives_unchanged():
     """R-CHAT-OFF (design r2 item 5) with the chat context on the operated actor's segment
     (A+B (iii)): the published mask is all off, units/afferents/t_post_g as today, so the chat
-    drives equal those of the true-mask context, and a chat deposit moves no unit's out weight."""
+    drives equal those of the true-mask context, and a chat deposit moves no unit's out weight.
+    Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
+    unnamed chat any more, so the context is installed by a named read through
+    `Brain._g9_actor_context`, the one home of the R-CHAT-OFF mask; every assertion is unchanged."""
     import copy
 
     from snn_data_lake.readout import inseparable_problem as ip
@@ -166,7 +169,9 @@ def test_chat_deposits_are_off_and_chat_drives_unchanged():
         _, _, actor = _bind(brain)
         _teach(brain, actor)
         ixn = brain.brain._ixn
-        published = ixn._g9_context
+        assert ixn._g9_context is None  # P11b: the posed door publishes nothing to unnamed chat
+        published = brain._g9_actor_context(actor, actor_context)  # a named chat-side read
+        ixn._g9_context = published
         today = actor_context(actor)
         assert {k: v for k, v in published.items() if k != "out_eligible"} == {
             k: v for k, v in today.items() if k != "out_eligible"

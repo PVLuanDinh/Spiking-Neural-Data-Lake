@@ -17,6 +17,9 @@ from snn_data_lake.growth.neurogenesis_engine import (
 )
 from snn_data_lake.growth.ng_snn import _bounded_solve, marginal_holdout, refit_holdout
 
+# ORACLE ROUTE R3 (2026-12-16): these rows are dormant in production; tested switched on
+pytestmark = pytest.mark.usefixtures("landing_growth_live")
+
 
 @pytest.fixture(autouse=True)
 def _t4_signed_on(monkeypatch):

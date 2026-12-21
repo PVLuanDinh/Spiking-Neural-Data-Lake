@@ -575,6 +575,10 @@ finally:
 
 # ---- folds (A+B 23:26Z) ----
 def test_r_publish_composite_refused_the_chat_context_is_cleared_after_a_composite_event():
+    """Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
+    unnamed chat after any event, so "a plain part publishes" is read through the named chat-side
+    read `Brain._g9_actor_context` (the one home of the composite -> None rule), and the composite
+    is checked there and at the door. Every refusal below is unchanged."""
     from types import SimpleNamespace
 
     from test_g10_alpha_route import _read_episode
@@ -583,9 +587,15 @@ def test_r_publish_composite_refused_the_chat_context_is_cleared_after_a_composi
         a, b, q = _three_marked(brain, "1a", w_target=0.8)
         _gg(a, b)
         brain.read_part_d_episode("ii.xor", _read_episode(), **_masks(a))
-        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"  # a plain part publishes
+        assert brain.brain._ixn._g9_context is None  # P11b: the door publishes nothing
+        named = brain._g9_actor_context(a, posed_problem.actor_context)
+        assert named["problem_id"] == "ii.xor"  # a plain part has a named-read context
+        brain.brain._ixn._g9_context = named  # installed by hand, as a named read does
         brain.read_part_d_episode(Q, _read_episode(), part_turns=[_read_episode()] * 2, **_masks(q))
-        assert brain.brain._ixn._g9_context is None  # the composite is never published
+        # holds after ANY posed event under P11b, so it does not test the composite rule;
+        # the next line pins that rule (lens B re-check fold)
+        assert brain.brain._ixn._g9_context is None
+        assert brain._g9_actor_context(q, posed_problem.actor_context) is None  # never published
         with pytest.raises(PosedRefused, match="PUBLISH_COMPOSITE_REFUSED"):
             posed_problem.actor_context(q)
         stub = SimpleNamespace(_g9_context={"problem_id": Q})  # planted: a context naming Q

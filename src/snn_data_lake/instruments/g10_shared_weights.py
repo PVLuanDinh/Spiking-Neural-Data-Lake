@@ -32,7 +32,8 @@ import sys
 import threading
 import weakref
 
-from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
+from snn_data_lake.growth.column_batch import K_PRIMARY
+from snn_data_lake.growth.grower import unit_batch
 from snn_data_lake.growth.grown_code import latency
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import g10_generator_dev as gd
@@ -1330,7 +1331,9 @@ def a2_carried(fresh_file, seed, world, n=None):
 # ---- amendment 5, Part 1(a): the extra-units fixture look (report only; never called growth) --------
 
 EXTRA_ARM = "BATCH9"  # growth_campaign.run_arm's registered unit arm
-EXTRA_K = batch_size(EXTRA_ARM, K_PRIMARY)  # the engine's batch size, read from code, not tuned
+# the engine's batch size, read from code, not tuned: through grower.unit_batch, the one live
+# batch_size site (one-grower T6b), so the value is column_batch.batch_size's, unchanged
+EXTRA_K = unit_batch(EXTRA_ARM, K_PRIMARY)
 EXTRA_AT = 4  # the chosen problem's position on stream B (criteria, fixed before the look)
 NO_MOVE = 4  # presentations: a drop of 1-3 is single-sitting noise (reviewer B's pin)
 COULD_NOT_ADD = "capacity could not be added under the silence rule on reused words"

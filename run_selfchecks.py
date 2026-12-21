@@ -509,6 +509,8 @@ CORE = [
     "gates.p5b_gate",  # P5b: bare == --assert (native modules cite a six-criterion pre-registration); its --self-check runs in the lint CI job
     "gates.eprop_transport_gate",  # e-prop invariant: assert no governed module transposes a weight into a weight update
     "gates.doc_budget_gate",  # word ceilings on the standing docs: a document may not grow unnoticed
+    "gates.smoke_check",  # pre-battery smoke: picker order, safety set present, no repeats
+    "gates.delta_battery",  # delta battery: allowlist / 4th-delta / runtime-key refusals and the 1216b lister selection red
     "gates.docs_only_battery",  # docs-only battery: R1/R2 refusals, reader selection, the audit hook's +/- and spawn-injection controls
     "gates.gradient_claim_gate",  # e-prop SCOPE: assert every governed learning rule is classified as owing a cosine or not
     "gates.policy_manifest",
@@ -926,8 +928,75 @@ def run_tools_gates(gates=None, emit=print):
     return failed
 
 
-def run_all(carry=False, modules=None):
-    """Every module in `modules` (default MODULES) as an isolated subprocess, then the tools gates."""
+# Run state, not a roster (an annotated assign, so selfcheck_cache's splitter keeps it in the hash):
+# every module a --battery --carry run carried, both halves (the record's count).
+CARRIED: list[str] = []
+
+
+def _carry_env_key():
+    """The store sub-directory for --battery --carry: interpreter build, Py_GIL_DISABLED, every
+    installed distribution and version, the native extension's bytes and the BLAS/OpenMP thread
+    variables. The cache key itself holds the interpreter tag and (for its readers) the extension,
+    but not the installed packages (its blind spot 3); keying the store closes that for batteries:
+    any change starts an empty store, so nothing carries across it. Same parts as PR 119's env_key."""
+    import hashlib
+    import importlib.machinery
+    import platform
+    import sysconfig
+    from importlib import metadata
+
+    dists = sorted(f"{d.metadata['Name']}=={d.version}" for d in metadata.distributions())
+    pkg = os.path.join(_ROOT, "src", "snn_data_lake")
+    native = []
+    for name in sorted(os.listdir(pkg)):
+        if name.startswith("_native") and name.endswith(
+            tuple(importlib.machinery.EXTENSION_SUFFIXES)
+        ):
+            with open(os.path.join(pkg, name), "rb") as fh:
+                native.append(f"{name}:{hashlib.sha256(fh.read()).hexdigest()}")
+    threads = [f"{v}={os.environ.get(v, '')}" for v in _THREAD_VARS]
+    parts = [sys.version, sys.platform, platform.machine()]
+    parts += [f"Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')}", *dists]
+    parts += [*(native or ["native:none"]), *threads]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()[:16]
+
+
+_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def _under_live_home(path):
+    """True when `path` is, or is inside, the live home by EITHER spelling substrate/home.py's guard
+    uses (expanduser, and the OS-resolved profile, which a decoy HOME/USERPROFILE cannot move); an
+    unreadable OS profile counts as live (fail-closed). `path` need not exist yet."""
+    from snn_data_lake.substrate import home as h
+
+    p = h._resolve(path)
+    try:
+        lives = [h._default_live_home(), os.path.join(h.os_profile_dir(), ".snn_data_lake")]
+    except Exception:
+        return True
+    for live in lives:
+        try:
+            h._refuse_if_live(p, h._resolve(live), contains=False)
+        except h.LiveHomeRefused:
+            return True
+    return False
+
+
+def _battery_carry_cache(store):
+    """The carry cache for `--battery --carry`. NORD_HOME is left out of its key: --battery sets it
+    to this runner's fresh temp home (and every check runs under its own), so keeping it in the
+    global NORD_* envelope would flip every key every run and nothing would ever carry. Every
+    other NORD_* variable stays global."""
+    from snn_data_lake.gates.selfcheck_cache import SelfcheckCache
+
+    env = {k: v for k, v in os.environ.items() if k != "NORD_HOME"}
+    return SelfcheckCache(store_path=store, env=env)
+
+
+def run_all(carry=False, modules=None, store=None):
+    """Every module in `modules` (default MODULES) as an isolated subprocess, then the tools gates.
+    `store` is the carry cache file (None: the cache's default path)."""
     mods = MODULES if modules is None else modules
     if not _TORCH:
         # torch is a CORE dependency, so this is a BROKEN INSTALL, not a supported configuration.
@@ -956,7 +1025,7 @@ def run_all(carry=False, modules=None):
     if carry:
         from snn_data_lake.gates.selfcheck_cache import SelfcheckCache
 
-        cache = SelfcheckCache()
+        cache = SelfcheckCache() if store is None else _battery_carry_cache(store)
         print(cache.banner())
     # T037a hygiene: a self-check that E-STOPs its So101Arm and exits leaves the DURABLE latch
     # sidecar in this run's SHARED isolated home; the next subprocess (a different pid) would
@@ -1001,6 +1070,7 @@ def run_all(carry=False, modules=None):
                     f"CARRY {m}  (inputs unchanged; passed {hit['when']}, {saved:.1f}s not re-spent)"
                 )
                 carried.append(saved)
+                CARRIED.append(m)
                 continue
             # the miss is attributed, so a battery log says WHY each module re-ran
             print(f"RERUN {m}  ({cache.why(m)})")
@@ -1115,7 +1185,7 @@ def _rearm_guard():
     os.environ["NORD_HOME"] = _HOME
 
 
-def run_all_in_process(emit=print, modules=None):
+def run_all_in_process(emit=print, modules=None, store=None):
     """Every CORE (+ TORCH_GATED when torch imports) module's self-check, in-process, each in its own
     temp working directory (so a check's ./data writes never land in the checkout). True iff all
     passed. See run_one_in_process. Owner 2026-10-19 (option A): this is the battery's ONE self-check
@@ -1128,6 +1198,9 @@ def run_all_in_process(emit=print, modules=None):
     unattributed. The WHOLE loop runs inside one _gate_home() span, so inter-check windows
     and threads outliving a single check still resolve the isolated home; atexit handlers
     fire after this function returns, which is the --in-process dispatch's process-scope set.
+    `store` (selected batteries only, `--battery --carry`) carries a PASS from the SAME in-process
+    form when the module's cache key is unchanged (gates/selfcheck_cache.py); its own file, so a
+    subprocess PASS never carries here.
     If the arm stack cannot import (a frozen bundle without MuJoCo -- the case this runner
     exists for), the sweep is disabled LOUDLY and the checks still run: so101_arm is the only
     latch writer, so no in-process check can write one either in that configuration."""
@@ -1144,7 +1217,15 @@ def run_all_in_process(emit=print, modules=None):
     import tempfile
 
     mods = CORE + (TORCH_GATED if _TORCH else []) if modules is None else list(modules)
-    failed = []
+    failed, carried = [], []
+    cache = None
+    if store is not None:
+        cache = _battery_carry_cache(store)
+        emit(cache.banner())
+        emit(
+            "IN-PROCESS CARRY: a carried check does not run in this interpreter, so a leak into or "
+            "out of it through process state is not exercised (sequence coupling, as above)"
+        )
     # home()'s live-lake tripwire, armed for the whole in-process run (Codex re-review MAJOR 2): a check
     # that pops NORD_HOME and calls home() is REFUSED instead of falling back to ~/.snn_data_lake --
     # the guard the retired pytest copy had through PYTEST_CURRENT_TEST.
@@ -1164,6 +1245,14 @@ def run_all_in_process(emit=print, modules=None):
                 # runs. Between checks (and for stragglers) NORD_HOME still points at the shared _HOME
                 # span, and its stale E-STOP latch is pre-cleared there. Cross-module PROCESS-global
                 # leaks (env, RNG, singletons) stay visible: every check shares this interpreter.
+                if cache is not None:
+                    hit = cache.consult(m)
+                    if hit is not None:
+                        emit(f"CARRY {m}  (inputs unchanged; passed {hit['when']})")
+                        carried.append(m)
+                        CARRIED.append(m)
+                        continue
+                    emit(f"RERUN {m}  ({cache.why(m)})")
                 _rearm_guard()
                 scratch = tempfile.mkdtemp(prefix="selfcheck-")
                 home = os.path.join(scratch, "home")
@@ -1189,6 +1278,10 @@ def run_all_in_process(emit=print, modules=None):
                 if not ok:
                     failed.append(m)
                     emit(out[-8000:])
+                elif cache is not None:  # back in the repo cwd, after the scratch is gone
+                    import datetime
+
+                    cache.record(m, datetime.datetime.now().isoformat(timespec="seconds"), w1 - w0)
     finally:
         if prev_guard is None:
             os.environ.pop("SNDL_LIVE_HOME_GUARD", None)
@@ -1197,8 +1290,11 @@ def run_all_in_process(emit=print, modules=None):
     emit("=" * 56)
     emit(
         f"{len(mods) - len(failed)}/{len(mods)} core self-checks passed (in-process)"
+        + (f", {len(carried)} CARRIED on hash-verified unchanged inputs" if carried else "")
         + (f"   FAILED: {', '.join(failed)}" if failed else "")
     )
+    if failed and carried:
+        emit("CARRY-RUN FAIL PROTOCOL: rerun this battery WITHOUT --carry before diagnosing")
     for line in _latch_report_lines(latch_left, latch_stray):
         emit(line)
     return not failed
@@ -1241,10 +1337,19 @@ def main(argv=None):
     # ONE mode per run, and --defer-timing only beside --battery: a one-token typo in the battery
     # script must refuse, never run a narrower set and exit 0 (closing review m2)
     modes = [f for f in ("--battery", "--in-process", "--timing-only", "--carry") if f in argv]
-    if len(modes) > 1 or ("--defer-timing" in argv and modes != ["--battery"]):
+    # --carry beside --battery: SELECTED batteries only (owner 2026-12-17, "Do all those changes";
+    # POLICIES, the selected-battery amendment), and only with --carry-store=<dir> OUTSIDE the
+    # live home, so a battery never writes the cache's default ~/.snn_data_lake path
+    store = next((a.split("=", 1)[1] for a in argv if a.startswith("--carry-store=")), None)
+    battery_carry = sorted(modes) == ["--battery", "--carry"]
+    if (
+        (len(modes) > 1 and not battery_carry)
+        or ("--defer-timing" in argv and "--battery" not in modes)
+        or (battery_carry != bool(store))
+    ):
         sys.stderr.write(
-            f"run_selfchecks: incompatible flags {modes}; use one of --battery [--defer-timing], "
-            "--in-process, --timing-only, --carry" + chr(10)
+            f"run_selfchecks: incompatible flags {modes}; use one of --battery [--defer-timing] "
+            "[--carry --carry-store=<dir>], --in-process, --timing-only, --carry" + chr(10)
         )
         return 2
     if "--timing-only" in argv:
@@ -1266,6 +1371,19 @@ def main(argv=None):
         # TIMING_DEFERRED out; `--timing-only` is the rest, so the two runs together are --battery.
         os.environ["NORD_HOME"] = _HOME
         in_proc, rest = battery_partition(defer_timing="--defer-timing" in argv)
+        if battery_carry:
+            if _under_live_home(store):
+                sys.stderr.write(f"run_selfchecks: --carry-store {store} is in the live home\n")
+                return 2
+            # the in-process loop changes cwd per check; one sub-directory per runtime key
+            store = os.path.join(os.path.abspath(store), _carry_env_key())
+            os.makedirs(store, exist_ok=True)
+            CARRIED.clear()  # a second main() in one process counts only its own carries (B)
+            ok_in = run_all_in_process(modules=in_proc, store=os.path.join(store, "inproc.json"))
+            ok_rest = run_all(carry=True, modules=rest, store=os.path.join(store, "subproc.json"))
+            # the closing record's count: policy_manifest --certify --selfchecks-carried N
+            print(f"SELFCHECKS CARRIED {len(CARRIED)}")
+            return 0 if ok_in and ok_rest else 1
         ok_in = run_all_in_process(modules=in_proc)
         ok_rest = run_all(modules=rest)
         return 0 if ok_in and ok_rest else 1

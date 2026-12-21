@@ -127,7 +127,7 @@ def _admit_one(brain, adapter):
 
 def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segment_and_queue():
     from snn_data_lake.growth import capacity_certificate as cc
-    from snn_data_lake.readout.posed_problem import _chat_context
+    from snn_data_lake.readout.posed_problem import _chat_context, actor_context
     from snn_data_lake.readout.taught_problems import Reader
 
     with _owner() as brain:
@@ -138,6 +138,12 @@ def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segme
         before = adapter.evidence()
         assert before["licence"] == "frozen-only licence"  # nothing bound into the context yet
         _admit_one(brain, bound)
+        # Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context
+        # to unnamed chat any more, so the adapter's chat learner holds the grown segment only
+        # through a named chat-side read, installed here by hand (`Brain._g9_actor_context`)
+        assert learner._g9_context is None
+        actor = brain._g9_actors["ii.xor"]
+        learner._g9_context = brain._g9_actor_context(actor, actor_context)
         assert learner._g9_context is not None
         seen, real = [], cc.diagnose
 
@@ -170,6 +176,7 @@ def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segme
 def test_a_run_that_admits_nothing_reads_what_the_frozen_only_door_read():
     from snn_data_lake.growth import capacity_certificate as cc
     from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.readout.posed_problem import actor_context
 
     # starting case 1: a learner with NO context (the old call, argument for argument)
     bare = tp.canonical_incumbent(SEED)
@@ -181,6 +188,11 @@ def test_a_run_that_admits_nothing_reads_what_the_frozen_only_door_read():
     # starting case 2: a bound learner whose context holds ZERO units (the new argument path)
     with _owner() as brain:
         _bind(brain, "ii.xor")
+        # Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the door publishes no context to
+        # unnamed chat; the bound actor's zero-unit context is installed by hand as a named read
+        assert brain.brain._ixn._g9_context is None
+        actor = brain._g9_actors["ii.xor"]
+        brain.brain._ixn._g9_context = brain._g9_actor_context(actor, actor_context)
         adapter = CanonicalGrowthAdapter(brain.brain._ixn, PROBLEMS["ii.xor"], seed=SEED)
         context = adapter.learner._g9_context
         assert context is not None and context["units"] == []

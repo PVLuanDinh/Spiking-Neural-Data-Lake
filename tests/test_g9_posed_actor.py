@@ -1,6 +1,7 @@
 """Round 3 software controls; constructed parameters, no deciding campaign."""
 
 import copy
+import json
 from dataclasses import replace
 
 import pytest
@@ -741,7 +742,11 @@ def _pre_p11b_context(brain, actor):
 
 def test_an_admission_the_refused_actor_missed_withdraws_its_chat_context():
     """Stated case: units admitted after the checkpoint have birth rows but are absent from the
-    checkpoint's context, so it cannot check against the birth records and is withdrawn."""
+    checkpoint's context, so it cannot check against the birth records and is withdrawn.
+    Dated 2026-12-15 (P11b merge, lens B fold 5): the birth-record check this argues from is
+    removed with P11b (boot drops every posed context, validated or not), so this test, the
+    cannot-validate test and the set-aside-at-boot test now assert the same thing: the refused
+    problem's checkpoint context is set aside "withdrawn" and chat holds none."""
     from snn_data_lake.engine.brain import make_brain
 
     with _private_brain() as (brain, _):
@@ -856,7 +861,11 @@ def test_a_refused_actors_chat_context_is_set_aside_at_boot_and_never_dropped():
 
 def test_a_refused_context_that_cannot_validate_is_withdrawn_and_named(capsys):
     """A constructed population has no birth rows, so its chat context cannot be checked without
-    the refused carrier: boot withdraws it, saves it beside the carrier and says so."""
+    the refused carrier: boot withdraws it, saves it beside the carrier and says so.
+    Dated 2026-12-15 (P11b merge, lens B fold 5): the birth-record check this argues from is
+    removed with P11b (boot drops every posed context, validated or not), so this test, the
+    admission test and the set-aside-at-boot test now assert the same thing: the refused
+    problem's checkpoint context is set aside "withdrawn" and chat holds none."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
@@ -879,6 +888,58 @@ def test_a_refused_context_that_cannot_validate_is_withdrawn_and_named(capsys):
             assert again._r2_fault is None
         finally:
             again.close()
+
+
+def test_a_hand_installed_refused_context_is_set_aside_displaced_live_and_on_replay():
+    """Lens B fold 4 (dated 2026-12-15, P11b merge, origin/main bd479a81a): under P11b a refused
+    problem's context reaches chat only by a hand-installed named read (or a pre-P11b checkpoint),
+    and the next posed event clears it. It is never dropped: both clears set it aside in the ledger
+    as "displaced", the live door's publish (`_g9_publish_context`) and replay's effect body
+    (`_g9_replay_event`). Control: a context naming a live problem is cleared and nothing is set
+    aside, so the red is not vacuous."""
+    from snn_data_lake.readout.posed_problem import actor_context
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    with _private_brain() as (brain, _):
+        _bind(brain)
+        _, _, twin = _bind(brain, origin="constructed", problem_id="ii.twin", first=10)
+        _teach(brain, twin)
+        xor = brain._g9_actors["ii.xor"]
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        carriers["ii.xor"]["units"][0]["threshold"] = 0.25  # damaged: ii.xor is refused alone
+        brain._g9_actors, brain._g9_refused = brain._g9_restore_carriers(carriers)
+        assert sorted(brain._g9_refused) == ["ii.xor"] and sorted(brain._g9_actors) == ["ii.twin"]
+        entry = brain._g9_refused["ii.xor"]
+        assert (entry["context"], entry["context_state"]) == (None, None)
+        ixn = brain.brain._ixn
+
+        # control: a live problem's context is cleared with nothing set aside
+        ixn._g9_context = actor_context(brain._g9_actors["ii.twin"])
+        _teach(brain, brain._g9_actors["ii.twin"])
+        assert ixn._g9_context is None and entry["context"] is None
+
+        # live: the door's publish sets the refused context aside, "displaced"
+        pre = brain._g9_carrier_map(brain._g9_actors)  # the registry before this teach
+        ixn._g9_context = actor_context(xor)
+        owned = copy.deepcopy(ixn._g9_context)
+        assert owned["problem_id"] == "ii.xor"
+        _teach(brain, brain._g9_actors["ii.twin"])
+        assert ixn._g9_context is None
+        assert (entry["context"], entry["context_state"]) == (owned, "displaced")
+
+        # replay: the boot's effect body does the same on the staged learner, replaying that teach
+        # onto the registry as it was before it (ii.xor refused again from its damaged carrier)
+        actors, brain._g9_refused = brain._g9_restore_carriers(pre)
+        entry = brain._g9_refused["ii.xor"]
+        assert (entry["context"], entry["context_state"]) == (None, None)
+        rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+        event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+        assert json.loads(event["source"])["op"] == "teach"
+        ixn._g9_context = copy.deepcopy(owned)
+        brain._g9_replay_event(ixn, actors, event, False)
+        assert ixn._g9_context is None
+        assert (entry["context"], entry["context_state"]) == (owned, "displaced")
 
 
 def test_named_width_refusal_leaves_writer_untouched():

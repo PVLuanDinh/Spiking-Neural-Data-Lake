@@ -238,16 +238,18 @@ def _recordable_joins(pool):
     history, else []. apply_join appends on its full-apply path only (never dry, never inside a
     batched structure replay), so a pool grown by a batched journal replay holds a partial history:
     its record carries no join rows and is restored from the journal (restore_reservoir's `joins`),
-    as before PR 79. REFUSED by name: a pool with a leave and carried join rows (the record has no
-    leave row; owed: the record needs leave + swap rows)."""
-    joins = list(getattr(pool, "joins", ()))
-    if not joins or len(joins) != pool.n - pool.n0:
-        return []
+    as before PR 79. REFUSED by name: a pool with a leave, whatever its join history (the record
+    has no leave row; owed: the record needs leave + swap rows). Dated 2026-12-15 (lens A A-4): the
+    leave is refused before the history check, so a leave on a partial history is refused too,
+    never written as a joinless record."""
     if getattr(pool, "_left", None):
         raise ValueError(
             "REFUSED: a reservoir with a leave cannot carry its join rows in the record (it has no "
             "leave row; owed: the record needs leave + swap rows)"
         )
+    joins = list(getattr(pool, "joins", ()))
+    if not joins or len(joins) != pool.n - pool.n0:
+        return []
     return [dict(row) for row in joins]
 
 
@@ -367,10 +369,19 @@ def _replay_record_joins(pool, rows):
     """PR 79 (P4b): a record's join rows replayed in order through the pool's one apply path (full
     apply, so each row is appended to `pool.joins` again). Each row must be its own join seed's
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
-    structure comes from the join stream, not the lake. REFUSED by name otherwise."""
+    structure comes from the join stream, not the lake. A row whose `schema` is not JOIN_SCHEMA is
+    refused by name first (reviewer fold 2026-12-15): apply_join runs its prior-source and unit_crc
+    checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise."""
+    from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
+
     for row in rows:
         if not (isinstance(row, dict) and row.get("params") is not None):
             raise ValueError("REFUSED: a reservoir join row has no journaled params")
+        if row.get("schema") != JOIN_SCHEMA:
+            raise ValueError(
+                f"REFUSED: a reservoir record's join row has schema {row.get('schema')!r}, not "
+                f"{JOIN_SCHEMA!r} (the record-only replay reads v2 rows only)"
+            )
         try:
             coin = row.get("repoint") is None
             drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"], coin=coin)
@@ -398,18 +409,50 @@ def _journal_holds_structure(rows, pool_tag):
     )
 
 
-def _check_record_joins(carried, rows, pool_tag):
-    """A record that carries its join rows, restored from the journal: the journal's first
-    len(carried) join rows of `pool_tag` must be the record's (n, sign, seed, params), in order.
-    REFUSED by name otherwise (a home whose record and journal disagree)."""
+#: The keys of a join row a record and its journal must agree on (lens A fold, 2026-12-15): its
+#: identity (n, sign, seed, params, and the row's unit_id, pool, schema, unit_crc, model: a forged one
+#: would be adopted into `pool.joins` and carried to the next record; lens A re-check fold) and every
+#: key the join stream draws, the coin's marker included (a row carrying REPOINT_RULE was drawn
+#: coin-off). A batched journal replay appends nothing to
+#: `pool.joins`, so the record's rows become the restored pool's history only once each equals its
+#: journal row on all of these.
+_RECORD_JOIN_KEYS = (
+    "n",
+    "sign",
+    "seed",
+    "params",
+    "pre_row",
+    "w_row",
+    "retargeted",
+    "prior",
+    "matched",
+    "encoder_row",
+    "repoint",
+    "unit_id",
+    "pool",
+    "schema",
+    "unit_crc",
+    "model",
+)
+
+
+def _check_record_joins(carried, rows, pool_tag, later=()):
+    """A record that carries its join rows, restored from the journal: the record's rows must be
+    EXACTLY the journal's join rows of `pool_tag` up to the record point (every such row but the
+    join rows in `later`, the rows the replay returned unapplied), in order, equal on every key of
+    _RECORD_JOIN_KEYS. REFUSED by name otherwise (a home whose record and journal disagree: a
+    dropped, an extra or a forged join row)."""
     mine = [r for r in rows if r.get("kind") == "join" and r.get("pool") == pool_tag]
-    if len(mine) < len(carried):
+    upto = len(mine) - sum(1 for r in later if r.get("kind") == "join")
+    if upto != len(carried):
         raise ValueError(
-            f"REFUSED: the journal holds {len(mine)} join rows of pool {pool_tag!r}, the record "
-            f"{len(carried)}"
+            f"REFUSED: the journal holds {upto} join rows of pool {pool_tag!r} up to the record "
+            f"point, the record {len(carried)}"
         )
     for i, (row, want) in enumerate(zip(mine, carried, strict=False)):
-        bad = [k for k in ("n", "sign", "seed", "params") if row.get(k) != want.get(k)]
+        if not isinstance(want, dict):
+            raise ValueError(f"REFUSED: the record's join row {i} is not a row")
+        bad = [k for k in _RECORD_JOIN_KEYS if row.get(k) != want.get(k)]
         if bad:
             raise ValueError(
                 f"REFUSED: journal join row {i} of pool {pool_tag!r} disagrees with the record's "
@@ -431,8 +474,9 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
       checked and restored THERE, then the later join rows applied onto that running pool as the
       live join applies them (carriers kept, each new unit at rest): a kill between a join's
       write-ahead row and the next record flush restores, it does not brick the boot. A record
-      that also carries `joins` must agree with the journal's rows (n, sign, seed, params, in
-      order); they become the restored pool's `joins`.
+      that also carries `joins` must be exactly the journal's join rows up to the record point,
+      in order and equal on every drawn key (_RECORD_JOIN_KEYS); they become the restored pool's
+      `joins`.
 
     ValueError("REFUSED: ...") for a malformed record, one bound to another build (`foreign`; a
     grown pool's record without its join rows reads as foreign), one whose restored pool does not
@@ -440,12 +484,34 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     is not its seed's draw, a journal that disagrees with the record's join rows, a v3 record
     beside a journal leave of `pool_tag` (the record has no leave row; owed: record needs leave +
     swap rows), or a join replay that refuses. Not replayed from the record: encoder swaps (a
-    swapped pool is refused through input_crc). Nothing is installed on a refusal."""
+    swapped pool is refused through input_crc). Nothing is installed on a refusal.
+
+    Merge note (hprime-local x PR 96, 2026-12-15; reviewer fold the same day corrects it): PR 96
+    restored a grown pool in one pass from a `grown` record ({seed, sign, encoder_row} per join plus
+    the saved `pre`/`w`, checked by `KernelLsmPool.install_grown`) and refused this `joins` form by
+    name. Here the `grown` form is PARKED: this build writes and reads the `joins` form and refuses
+    a `grown` record by name, because (1) the coin: on coin-on rows the one-pass check cannot see
+    which sign-matched entries the coin moved, or to which later unit, and the replay here redraws
+    each row with its own coin; (2) no final params check is wired on the one-pass route (here each
+    row's journaled `params` is checked by apply_join); (3) the join seam is dormant (T117a), so no
+    live brain has written a `grown` record. The record-only replay does NOT check the identity keys
+    (unit_id, pool, unit_crc, model) against anything outside the row: they are checked only on the
+    journal path (_check_record_joins, against the journal's rows). It refuses a row whose `schema`
+    is not JOIN_SCHEMA (a forged one would turn off apply_join's v2 prior/unit_crc checks); owed:
+    unit_id and pool against the fed ledger once T117a binds. Its per-row cost is apply_join's
+    (about 7.4 us per unit per join, coin on or off), not only the coin's. `install_grown` stays a
+    library installer, used by no restore (G11 RESTART-CHECKPOINT-ROW-1214: design (c) is owed and
+    must land before T117a releases live joins)."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
     if not isinstance(rec, dict):
         raise ValueError("REFUSED: malformed reservoir record")
+    if "grown" in rec:  # PR 96's one-pass form: see the merge note in the docstring
+        raise ValueError(
+            "REFUSED: a 'grown' reservoir record (PR 96 one-pass form, 2026-12-15) is not read: "
+            "it carries no join identity keys, coin marker or per-row params"
+        )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
     born, carried = rec.get("born", N), rec.get("joins", [])
@@ -525,8 +591,9 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         raise ValueError("REFUSED: restored reservoir continuation differs from its fingerprint")
     if carried and journal:
         # rebuilt from the journal (a batched replay appends nothing): the record's join rows must
-        # be the journal's, and they are the restored pool's history (PR 79's `joins`)
-        _check_record_joins(carried, joins, pool_tag)
+        # be exactly the journal's up to the record point, equal on every drawn key, and only then
+        # are they the restored pool's history (PR 79's `joins`)
+        _check_record_joins(carried, joins, pool_tag, later)
         pool.joins = copy.deepcopy(carried)
     pool.replay_structure(later, pool_tag=pool_tag)
     return pool, rec["ticks"]
@@ -6398,9 +6465,15 @@ class Brain:
         A composite actor is NOT published (PUBLISH_COMPOSITE_REFUSED, A+B 2026-12-06 23:26Z): the
         chat context is cleared instead, so the chat deposit never writes a composite's out (one out
         source; lifting this needs its own design row).
-        Dated 2026-12-15 (merge of origin/main bd479a81a, P11b): no caller publishes a posed context
-        to unnamed chat any more; this is kept as the named-read context's rule for the router
-        design (P11b section 6), uncalled until then."""
+        Dated 2026-12-15 (merge of origin/main bd479a81a, P11b; lens B fold): the posed door no
+        longer publishes a posed context to unnamed chat, so no production path calls this. It is
+        the function a named chat-side read should call to install a context (P11b d1 section 3:
+        the read sets `_ixn._g9_context` itself), since it is the one home of three rules: a
+        composite actor gets None, a chat tau that differs from the actor's pruning tau is refused,
+        and the port's R-CHAT-OFF mask. Pinned by the reds that install a context through it:
+        tests/test_multi_problem_port_2b.py (R-CHAT-OFF), tests/test_return_pending_prune.py (tau),
+        tests/test_g10_unit_answer_path.py (composite), and the hand-installed contexts of the
+        2d-i, 2d-ii, T6c retire, retire-guard, trial-door and certificate live-probe tests."""
         if "composite" in actor.factory:
             return None
         if self.brain._ixn.tau != actor.reader.learner.tau:  # prune_pending's exactness premise
@@ -6448,37 +6521,18 @@ class Brain:
         return carriers
 
     def _g9_set_aside(self, ixn, state):
-        """Before a refused problem's chat context leaves the learner (another problem publishes,
-        or boot withdraws it) it is saved in the ledger: chat is its writer, sync-back is skipped,
-        so nowhere else holds its updates. AT RE-SOLVE CHAT'S WEIGHTS WIN: a re-solved carrier
-        never overwrites them without a journaled row, and a set-aside context returns to chat
-        only through _g9_context_validates (re-solve is not built). Chat's replay after the
-        checkpoint runs on the checkpoint's context: what the refused actor missed is lost from
-        chat's answers too until re-solve."""
+        """Before a refused problem's chat context leaves the learner (a posed event clears it:
+        "displaced"; boot drops it: "withdrawn") it is saved in the ledger: chat is its writer,
+        sync-back is skipped, so nowhere else holds its updates. AT RE-SOLVE CHAT'S WEIGHTS WIN: a
+        re-solved carrier never overwrites them without a journaled row (re-solve is not built).
+        Dated 2026-12-15 (P11b merge): unnamed chat holds no posed context, so such a context comes
+        only from a pre-P11b checkpoint or a named chat-side read that installed it; boot drops
+        every one, so chat's replay after the checkpoint runs with none, and a set-aside context
+        never returns to chat (the H' validate-and-keep-live path is removed)."""
         context = ixn._g9_context
         if type(context) is dict and context.get("problem_id") in self._g9_refused:
             entry = self._g9_refused[context["problem_id"]]
             entry["context"], entry["context_state"] = copy.deepcopy(context), state
-
-    def _g9_context_validates(self, ixn, pid):
-        """A refused problem's chat context may stay live only if it checks WITHOUT the carrier:
-        typed as the learner's own record, its unit ids and fixed fields equal to the grower's
-        birth records for that problem. A constructed population has no birth rows, so it never
-        validates."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, _chat_context
-
-        try:
-            _, units, _ = _chat_context(ixn)
-            born = {
-                uid: (r["w_in"], r["threshold"], r["window"], r["sign"])
-                for uid, r in self._g9_birth_records().items()
-                if r.get("problem_id") == pid
-            }
-        except (PosedRefused, KeyError):
-            return False
-        return bool(born) and born == {
-            u.unit_id: (list(u.w_in), u.threshold, u.window, u.sign) for u in units
-        }
 
     def _g9_restore_carriers(self, saved):
         """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
@@ -6601,18 +6655,14 @@ class Brain:
                 ValueError("POSED_TEACH_CAP"),
             )
 
-    def _g9_report_refusals(self, ixn, only=None):
+    def _g9_report_refusals(self, only=None):
         """One line per refused posed actor (boot, and a rollback that refuses one mid-session),
         and one per actor back in service after an earlier refusal."""
-        published = ixn._g9_context
         for pid, entry in sorted(self._g9_refused.items()):
             if only is not None and pid not in only:
                 continue
-            kept_live = type(published) is dict and published.get("problem_id") == pid
             where = (
-                "kept live (checked against its birth records)"
-                if kept_live
-                else f"{entry['context_state']}, saved beside the carrier"
+                f"{entry['context_state']}, saved beside the carrier"
                 if entry["context"] is not None
                 else "none"
             )
@@ -8783,7 +8833,7 @@ class Brain:
                     for pid, actor in staged_actors.items()
                     if actor.factory["population_origin"] == "born"
                 )
-                self._g9_report_refusals(staged)
+                self._g9_report_refusals()
                 self._g9_report_teach_caps(staged_actors)
                 moved = {
                     pid: actor.reader
@@ -8995,7 +9045,7 @@ class Brain:
         self.__dict__.update(observations)
         was = set(self._g9_refused)
         self._g9_actors, self._g9_refused = self._g9_restore_carriers(snapshot["posed"])
-        self._g9_report_refusals(ixn, only=set(self._g9_refused) - was)
+        self._g9_report_refusals(only=set(self._g9_refused) - was)
 
     def _r2_observations(self):
         return {"_structural_report": self._structural_report}
@@ -9571,6 +9621,14 @@ class Brain:
             if wm is not None:
                 wm.close(remove=True)
         except Exception:
+            pass
+        try:  # the nightly skills' SCRATCH index (<home>/skills.spkl through LakeMemory -> StreamingHub):
+            # its append handle stays open until closed, so on win32 a fork copy's rmtree(ignore_errors)
+            # left the copy behind (g10 binder / engine_generation keep-fork reds, 2026-12-15).
+            # NightlySkills.close is idempotent; its durable state is the lake's skills/*.npz records
+            if self._skills is not None:
+                self._skills.close()
+        except Exception:  # noqa: BLE001 - teardown must not raise
             pass
         try:  # the reasoning bridge's LakeChat: close its temp lake now and drop its atexit hook, whose
             # closure (lc.brain is the LiveBrain) otherwise kept this closed brain alive until exit
