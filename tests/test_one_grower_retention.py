@@ -405,11 +405,12 @@ def test_a_new_arm_refuses_a_port_that_holds_another_problems_units():
     with pytest.raises(ValueError, match="holds problem 'c1d'.*9 unit"):
         gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)
     assert len(arm.segment) == 9  # nothing was dropped by the refused arm
+    arm._install(())
+    gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)  # an EMPTY port of another problem is free
+    arm._install(units)  # reordered (lens r2): once named, a held arm never writes the port again
     named = gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED, held_arms=(arm,))
     assert named.segment == () and len(arm.segment) == 9
     assert learner._g9_context["out_eligible"] == [[False] * 9] * 9  # held outputs frozen
-    arm._install(())
-    gc.ArmLearner(learner, tp.PROBLEMS["ii.xor"], SEED)  # an EMPTY port of another problem is free
 
 
 class _Solving(_Restorable):

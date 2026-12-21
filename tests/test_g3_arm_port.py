@@ -356,3 +356,236 @@ def test_a_port_of_one_problem_is_written_exactly_as_before():
     again = gc.ArmLearner(learner, THIRD, SEED)  # the same problem: free, its units dropped
     assert learner._g9_context["units"] == [] and again.segment == ()
     gc.ArmLearner(learner, FIRST, SEED)  # an EMPTY port of another problem is free
+
+
+# ---- r2: the lens folds (A and B, CONFIRM WITH CHANGES on 5c62cb753), reds before the fixes ----
+R2 = pytest.mark.xfail(strict=True, reason="red before the r2 lens folds (design 1221 section 7)")
+
+
+def _boom(*args, **kwargs):
+    raise AssertionError("read past the refusal")
+
+
+class _Held(_Planted):
+    """A planted arm whose held read is scripted (every item right): held without reading a seed."""
+
+    def held_read(self, state=None):
+        return (True,) * len(self.texts)
+
+
+# A1: a solo runner reads no held problem at any commit (INCUMBENT teaches the learner directly)
+@R2
+def test_the_solo_runners_refuse_an_arm_that_names_held_arms(tmp_path):
+    learner = tp.canonical_incumbent(SEED)
+    first = _Planted(learner, FIRST, SEED)
+    first._install((_unit(0, (0.5,) * 9),))
+    second = _Planted(learner, SECOND, SEED, held_arms=(first,))
+    before, path = _port(learner), tmp_path / "solo.bin"
+    runs = {
+        "TARGETED": {"source": _source(100), "admission": _admission()},
+        "INCUMBENT": {"incumbent_epochs": 2},
+    }
+    for name, kw in runs.items():
+        with pytest.raises(ValueError, match="names held arm"):
+            gc.run_arm(name, second, _ledger(path), epochs=1, **kw)
+    with pytest.raises(ValueError, match="names held arm"):
+        gc.presized_outcome(
+            "PRESIZED_FROZEN", lambda: second, second, budget=9, source=lambda a: _source(100)
+        )
+    assert _port(learner) == before and second.attempts == [] and _ledger(path).rows() == []
+
+
+# A2: the carried route needs A+B's dated line ((h) point 5 OPEN; the check half BLOCKED)
+@R2
+def test_the_source_keeps_the_carried_check_closed():
+    """Static, on the SOURCE text (tests that run the carried route monkeypatch it at runtime)."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(gc))
+    (value,) = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for t in node.targets
+        if isinstance(t, ast.Name) and t.id == "CARRIED_CHECK_OPENED"
+    ]
+    assert isinstance(value, ast.Constant) and value.value is None
+
+
+@R2
+def test_the_carried_sequence_refuses_while_the_check_half_is_blocked(tmp_path):
+    path, learner, arms = tmp_path / "blocked.bin", tp.canonical_incumbent(SEED), {}
+
+    def make_arm(pid, first):
+        held = () if first is None else (first,)
+        solve_at = 18 if first is None else 9
+        arms[pid] = _Planted(learner, tp.PROBLEMS[pid], SEED, held_arms=held, solve_at=solve_at)
+        return arms[pid]
+
+    with pytest.raises(gc.HRunnerRefused, match="H5_CARRIED_CHECK_BLOCKED"):
+        gc.sequence_outcome(
+            make_arm,
+            lambda: _ledger(path, beta=1.5),  # planted in the ledger's values (a fixture)
+            path,
+            source=_source(),
+            admission=_admission(),
+            epochs=1,
+        )
+    assert gc.CARRIED_CHECK_OPENED is None and tp.BETA is None
+    assert SECOND.id not in _ledger(path).problem_ids() and arms[SECOND.id].segment == ()
+
+
+# A3 = B3: the reading records the port the certificate read; the frozen-only label reads it
+@R2
+def test_readings_carry_the_port_size_and_the_frozen_only_label_reads_it(monkeypatch):
+    separable = cc.Diagnosis("SEPARABLE", 0)
+    monkeypatch.setattr(gc.capacity_certificate, "diagnose", lambda *a, **k: separable)
+    learner, first = _first_with()
+    carried = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))  # no own unit
+    bare = gc.ArmLearner(tp.canonical_incumbent(SEED), THIRD, SEED)  # an empty port
+    for arm in (carried, bare):
+        for _ in range(gc.A_MAX + 1):
+            arm.diagnose()
+        arm.terminal_readings = tuple(arm.readings)
+    assert {(r["size"], r["port_size"]) for r in carried.readings} == {(0, 1)}
+    deficit = {"state": "LEARNING_RULE_DEFICIT"}
+    assert gc.disposition(deficit, carried)["disposition"] == "LEARNING_RULE_DEFICIT"
+    assert gc.disposition(deficit, bare)["disposition"] == (
+        "LEARNING_RULE_DEFICIT (frozen-only witness, interim)"
+    )
+
+
+@R2
+def test_c9_refuses_a_carried_port_before_any_read(monkeypatch):
+    """C9 silences "every grown unit": on a carried port the held units would stay active."""
+    learner, first = _first_with()
+    second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
+    monkeypatch.setattr(gc.tp, "read_split", _boom)
+    for arm in (second, first):  # the arm that holds, and the arm held
+        row = gc.c9_read(arm)
+        assert row["state"] == "REFUSED" and "carried port" in row["why"]
+        assert gc.c9_verdict(row) == "REFUSED"
+
+
+# A4 = B1 (B's probes P1 and P2): a held arm never writes the port; the held read time never moves
+@R2
+def test_a_held_arm_never_writes_the_port_once_a_later_arm_names_it():
+    learner, first = _first_with((0.5,) * 9)
+    gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
+    frozen = _port(learner)
+    for units in (first.segment, ()):  # a rewrite re-opened its outputs; an empty one dropped them
+        with pytest.raises(ValueError, match="is held by"):
+            first._install(units)
+    assert _port(learner) == frozen and _seg(first) == [0] and first.held_by == SECOND.id
+
+
+@R2
+def test_the_held_units_read_time_never_moves_after_construction():
+    learner = tp.canonical_incumbent(SEED)
+    first = gc.ArmLearner(learner, FIRST, SEED)  # t_post_g 13.0, no unit yet
+    gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,), t_post_g=14.0)
+    with pytest.raises(ValueError, match="is held by"):
+        first._install((_unit(0),))  # P2: held units arriving after the construction check
+    learner, first = _first_with()
+    second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
+    second.t_post_g, before = 14.0, _port(learner)  # the writing arm re-timed after construction
+    with pytest.raises(ValueError, match="t_post_g"):
+        second._install((_unit(1),))
+    assert _port(learner) == before
+
+
+@R2
+def test_every_runner_refuses_a_held_arm_before_any_row(tmp_path):
+    """Its port write would refuse after the birth rows (a problem stuck with unsettled births)."""
+    learner = tp.canonical_incumbent(SEED)
+    first = _Planted(learner, FIRST, SEED, solve_at=9)
+    second = _Held(learner, SECOND, SEED, held_arms=(first,))
+    path = tmp_path / "held.bin"
+    with pytest.raises(ValueError, match="is held by"):
+        gc.run_arm(
+            "TARGETED", first, _ledger(path), source=_source(), admission=_admission(), epochs=1
+        )
+    with pytest.raises(ValueError, match="is held by"):
+        gc.run_held_arm(
+            "C1", first, _ledger(path), [second], source=_source(), admission=_admission()
+        )
+    assert _ledger(path).rows() == [] and first.segment == ()
+
+
+# lens A's answer A4: "+" joins the port's provenance, so no problem id carries it
+@R2
+def test_a_problem_id_carrying_the_provenance_separator_is_refused():
+    plus = copy.copy(THIRD)
+    plus.id = "c1d+ii.xor"
+    learner = tp.canonical_incumbent(SEED)
+    with pytest.raises(ValueError, match=r"'\+'"):
+        gc.ArmLearner(learner, plus, SEED)
+    assert getattr(learner, "_g9_context", None) is None
+
+
+# B2 (B's probe P3) and lens A's answer A5: guard 2 over every held arm at the carried pose
+@R2
+@pytest.mark.parametrize("case", ["unborn", "altered"])
+def test_the_held_runner_runs_guard_two_over_every_held_arm_before_any_row(tmp_path, case):
+    path, learner = tmp_path / "g2.bin", tp.canonical_incumbent(SEED)
+    first = _Held(learner, FIRST, SEED, solve_at=9)
+    ledger = _ledger(path, beta=1.5)  # planted in the ledger's values (a fixture)
+    if case == "unborn":  # installed directly: no birth row, and the source's first id is its id
+        first._install((_unit(0, (0.5,) * 9),))
+        start = 0
+    else:  # born on this ledger, then its port row changed
+        gc.run_arm("TARGETED", first, ledger, source=_source(), admission=_admission(), epochs=1)
+        learner._g9_context["units"][0]["w_in"] = [1.0] * 52
+        start = 9
+    second = _Planted(learner, SECOND, SEED, held_arms=(first,), solve_at=9)
+    rows, before = ledger.rows(), _port(learner)
+    with pytest.raises(TaughtRefused, match=f"taught guard 2, held problem '{FIRST.id}'"):
+        gc.run_held_arm(
+            "C1",
+            second,
+            ledger,
+            [first],
+            source=_source(start),
+            admission=_admission(),
+            epochs=1,
+        )
+    assert ledger.rows() == rows and _port(learner) == before and second.segment == ()
+
+
+# B4 (B's probe P7): section 24's reuse, a new unit reading a held one, keeps `segment` readable
+@R2
+def test_an_own_unit_reading_a_held_unit_keeps_the_segment_readable():
+    from snn_data_lake.growth.grown_cascade import Link
+
+    learner, first = _first_with()
+    second = gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
+    link = Link(source=0, sign=1, weight=0.5, delay=0, distance_um=0.0, um_per_step=1.0)
+    reader = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 9, pre=(link,), depth=1, chain=2)
+    second._install((reader,))
+    assert _seg(second) == [1] and second.segment[0].pre == (link,) and _seg(first) == [0]
+
+
+# B's answer to B2 (B's probe P9; predates this build): the uncarried branch on the shared ledger
+@R2
+def test_a_second_arm_on_its_own_learner_draws_ids_past_the_shared_ledgers_births(
+    tmp_path, monkeypatch
+):
+    path, seen = tmp_path / "own.bin", []
+
+    def spy(arm, *, first_id=0, **kw):
+        seen.append((arm.problem.id, first_id))
+        return _source(first_id)
+
+    monkeypatch.setitem(gc._LOOP_SOURCES, "TARGETED", spy)
+    monkeypatch.setattr(gc, "targeted_source", spy)
+
+    def make_arm(pid, first):  # each problem on its own learner: nothing held
+        return _Planted(tp.canonical_incumbent(SEED), tp.PROBLEMS[pid], SEED, solve_at=9)
+
+    out = gc.sequence_outcome(
+        make_arm, lambda: _ledger(path, beta=1.5), path, admission=_admission(), epochs=1
+    )
+    assert out["state"] == "READ" and out["second"]["solved"]
+    assert seen == [(FIRST.id, 0), (SECOND.id, 9)]
+    assert sorted(r["unit_id"] for r in _ledger(path).units()) == list(range(18))
