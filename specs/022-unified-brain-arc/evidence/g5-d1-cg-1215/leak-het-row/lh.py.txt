@@ -1,0 +1,91 @@
+"""G5 leak-heterogeneity row (PRE-REGISTERED, section 21): one named slow-leak point vs the TUNED pool, read
+by T131's online ridge `rls()` (event.v3/vrls, PR 147 c03274f82, run offline from a sha-checked byte copy).
+
+usage: python lh.py.txt CELL SEED  -> one json line on stdout
+Arms: base (every unit leaks at the pool's own lam) and slow (a seeded FRAC of units leaks at LAM_SLOW).
+Per arm x mode (carry, neuter_carry): membrane v snapshotted at each episode end (after the probe tick);
+rls on the full teach stream in stream order; batch ridge (ceiling, report); rls on teach labels shuffled by a
+fixed permutation (control).
+"""
+import hashlib
+import importlib.util
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.instruments import g5_readout_cells as rc
+from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.substrate import home
+
+FRAC, LAM_SLOW = 0.25, 0.99
+VRLS = pathlib.Path(__file__).with_name("vrls_gate.py.txt")
+VRLS_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
+if hashlib.sha256(VRLS.read_bytes()).hexdigest() != VRLS_SHA:
+    raise SystemExit("VOID: vrls_gate.py.txt is not PR 147 c03274f82's bytes")
+_spec = importlib.util.spec_from_loader("vrls_gate", loader=None)
+vg = importlib.util.module_from_spec(_spec)
+exec(compile(VRLS.read_text(), str(VRLS), "exec"), vg.__dict__)
+
+cell, seed = sys.argv[1], int(sys.argv[2])
+real = rc.pd_pool
+SNAP = {}
+
+
+def make_pool(frac):
+    def pool(s, mode):
+        p = real(s, mode)
+        slow = np.random.default_rng(3000 + s).random(p.n) < frac
+        st = {"dirty": False, "snaps": []}
+        step0, reset0 = p.step, p.reset_carriers
+
+        def step(u):
+            kt = p._kt
+            assert len(kt._members) == 1 and np.array_equal(kt._members[0], np.arange(p.n))
+            kt.decay = np.where(slow, LAM_SLOW, float(p.lam)).astype(np.float32)
+            st["dirty"] = True
+            return step0(u)
+
+        def reset_carriers():
+            if st["dirty"]:
+                st["snaps"].append(np.array(p._kt.state.arrays["v"], float).copy())
+            st["dirty"] = False
+            reset0()
+
+        p.step, p.reset_carriers = step, reset_carriers
+        SNAP[mode] = st
+        return p
+
+    return pool
+
+
+problem = tp.PROBLEMS[cell]
+teach = pc._teach_stream(problem, seed, pc.PD_EPOCHS)
+held = list(problem.episodes(seed, "future"))
+labels = sorted({ep[-1].label for ep in teach})
+k = len(labels)
+perm = np.random.default_rng(4000 + seed).permutation(len(teach))
+out = {"cell": cell, "seed": seed, "frac": FRAC, "lam_slow": LAM_SLOW, "vrls_sha": VRLS_SHA}
+with home.throwaway_home():
+    for arm, frac in (("base", 0.0), ("slow", FRAC)):
+        rc.pd_pool = make_pool(frac)
+        for mode in ("carry", "neuter_carry"):
+            SNAP.clear()
+            tpath, hpath = pc._path(seed, mode, problem, teach, held)
+            sn = SNAP[mode]["snaps"]
+            nt = len(tpath)
+            assert len(sn) == nt + len(hpath), (len(sn), nt, len(hpath))
+            y = np.array([labels.index(t[-1].label) for t in tpath])
+            yh = np.array([labels.index(t[-1].label) for t in hpath])
+            V, Vh = np.array(sn[:nt]), np.array(sn[nt:])
+            out[f"{arm}_{mode}"] = {
+                "rls": vg.rls(V, y, Vh, yh, k),
+                "ridge": vg.ridge(V, y, Vh, yh, k),
+                "rls_shuffled": vg.rls(V, y[perm], Vh, yh, k),
+                "n_teach": nt,
+                "n_held": len(yh),
+            }
+    rc.pd_pool = real
+print(json.dumps(out))

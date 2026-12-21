@@ -495,3 +495,49 @@ base-leak fix; table recomputed; lowest values, VOID-row sentence, pre-run looks
 CONFIRM (decay array correct on all 9,792 ticks, including 544 first ticks after a reset; frac 0 byte-identical
 to the plain pool; no leak). Note from the code read: the v arm is at ceiling at F=16, so it cannot separate fracs
 there.
+
+### 21. Leak-heterogeneity row, PRE-REGISTRATION DRAFT r0 (dated 2026-12-21; nothing run on its seeds)
+
+**Why now.** Section 20 found (exploratory) that slow units hold the i.S1C0 cue for 64 turns for a graded
+read. T131's online graded reader `event.v3/vrls` then MET its gate on fresh fixtures 261019-261034 (PR 147
+c03274f82, RESULT-VRLS-GATE-1221.md). This row asks one confirmatory question: on fresh seeds, does one named
+slow-leak point let that reader read the F=64 cue that the TUNED pool loses?
+
+**Arms (one named point, no grid).** base = the TUNED pool (pd_pool, every unit at lam 0.9). slow = the same
+pool with a seeded 25% of units (rng 3000+seed) at lam_slow 0.99. Fast units use the pool's own `p.lam`. That is
+section 19's fixed code; frac 0.25 / 0.99 is the smaller of the two points that met on dev.
+**Reader.** `rls()` from T131's `vrls_gate.py.txt` (PR 147 c03274f82), run offline from a byte copy in
+`leak-het-row/`. The runner refuses unless its sha256 is e0a62adc...727b. Per T131's terms: no src copy before
+its r1 lands, full teach streams (240), stream order, final statistics for held reads. Batch ridge is reported as
+a ceiling only.
+**Runner** `leak-het-row/lh.py.txt` (one json per cell x seed; both arms, both modes; rls, ridge, and rls on teach
+labels shuffled by a fixed permutation, rng 4000+seed). Dev smoke on exposed 261003 i.S1C0.f64: base rls 0.469 /
+0.438, slow rls 0.969 / 1.000 (carry / neuter_carry), shuffled 0.50 / 0.53.
+
+**Seeds.** 16 fresh fixture seeds from a board block (asked of the coordinator; not 261003-261034). Cells:
+i.S1C0.f64 (judged), i.S1C0.f16 (no-harm), i.S1C1.f16 / f64 (report). 64 jobs, about 40 min in the cloud.
+
+**Rules (judged on i.S1C0.f64, paired by seed, slow minus base, rls):**
+- **R1 (neuter_carry):** slow mean >= 0.95, mean paired gain >= +0.10, and one-sided 95% t lower bound (df 15)
+  > 0.
+- **R2 (carry):** slow mean >= 0.90, mean paired gain >= +0.10, and the same lower bound > 0.
+- **No harm:** i.S1C0.f16 slow-arm rls mean >= 0.95 in both modes.
+- **MET** = R1 and R2 and no harm. **NOT MET** otherwise. One verdict, one read.
+- **VOID** (no verdict) if:
+  - any job crashes or a row is missing;
+  - the runner's vrls sha check fails;
+  - the shuffled control's slow-arm mean on the judged cell is > 0.625 in either mode.
+  Nothing is re-run under a VOID without a dated line.
+
+**Sizing (P1).** The dev paired SD of the ridge v-read gain at F=64 (section 20, 0.25/0.99) is 0.174 in carry
+and 0.162 in neuter_carry. T131's lenses add a paired rls-minus-ridge SD of 0.034-0.061 off the ceiling (we do not
+borrow the SD of 0 seen at the ceiling). Planning SD 0.25 gives SE 0.0625 at n=16. The minimum detectable effect
+at one-sided 0.05 and power 0.8 is 2.49 x 0.0625 = 0.156. The dev mean gains were +0.19 (neuter_carry) and +0.35
+(carry).
+
+**Claim if MET (wording fixed now):** "On fixture-factory pools at 16 fresh seeds, giving a quarter of units a
+0.99 leak lets T131's offline online-ridge read recover the i.S1C0 cue after 64 filler turns (neuter_carry and
+carry), without loss at 16. This is one cell, with the paired held design and dev-chosen parameters. It is not
+a benefit claim for spike readers, not live use, and not a G5 arm."
+**Owner limits.** The slow leak is a pool change. Any adoption is a separate pre-registered row: P4d, D1 bound
+sources unchanged until then. G5 B1/B2 stay HELD whatever this row reads.
