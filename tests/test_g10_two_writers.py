@@ -71,6 +71,9 @@ def test_another_constant_in_a_site_file_is_not_a_writable_value():
             1,
         ),  # re.escape'd, as in the registry
         ("(?<=\\s)l[r]=0\\.06,", "lr=0.20,", 1),  # an obscured find: only the edited line shows it
+        # reviewer C (optional): neither text names lr; only the file-line branch sees the edit
+        ("(\\w)r=0\\.06,", "\\1r=0.20,", 1),  # a backreference replace
+        ("^ +\\w+=0\\.06,\n", "", 1),  # a line deletion
     ],
 )
 def test_red_11_a_transform_declaring_another_name_but_editing_the_readout_rate_is_refused(patch):
