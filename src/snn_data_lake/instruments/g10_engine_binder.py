@@ -298,6 +298,95 @@ def require_logged_used(path, seed, generation, problem_id):
     return row
 
 
+def shuffled_twin_labels(seed, generation, problem_id, items):
+    """13a SHUFFLED-TWIN (N43.2 item 3): the fixed label map of one TRAIN problem. `items` = {item id: label};
+    `generation` = the generation the id was first served as TRAIN (a later re-teach keeps it). The labels in
+    sorted item-id order are ONE `rng.shuffle`d list L and item i gets L[i]: label counts are unchanged. Used
+    for every epoch, KEEP or REDRAW re-teach of that id; EXAM labels are never shuffled."""
+    import random
+
+    ids = sorted(items)
+    labels = [items[i] for i in ids]
+    random.Random(f"g10.shuffled-twin:{seed}:{generation}:{problem_id}").shuffle(labels)
+    return dict(zip(ids, labels))
+
+
+def twin_yoke(frozen_train, generation, train_ids):
+    """13a's yoke (N43.2 item 4): per TRAIN problem of `generation`, in `train_ids` order, FROZEN's closed
+    `taught` and lake `units_admitted` from its TRAIN rows (same seed). The twin teaches exactly `taught`
+    episodes and grows at most `units` (fewer is recorded, never padded). A missing, repeated or malformed
+    source row makes the twin generation VOID ("yoke source missing")."""
+    rows = [r for r in frozen_train if r.get("generation") == generation]
+    out = []
+    for p in train_ids:
+        mine = [r for r in rows if r.get("problem") == p]
+        vals = [mine[0].get(f) for f in ("taught", "units_admitted")] if len(mine) == 1 else [None]
+        if any(type(v) is not int or v < 0 for v in vals):
+            return {"status": "VOID", "why": f"yoke source missing: generation {generation} {p!r}"}
+        out.append({"problem": p, "taught": vals[0], "units": vals[1]})
+    return {"status": "YOKED", "yoke": out}
+
+
+def silence_draws(pool, r, D, key):
+    """13b (N43.3 item 2): D equal-count sets of `r` units from `pool` (carried grown ids not reused). If
+    C(|pool|, r) <= D: every r-subset of sorted(pool), lexicographic (N41 item 4). Else repeat
+    `sorted(rng.sample(pool, r))` from ONE `random.Random(key)`, keeping new sets, until D distinct sets."""
+    import itertools
+    import math
+    import random
+
+    pool = sorted(pool)
+    if math.comb(len(pool), r) <= D:
+        return [list(c) for c in itertools.combinations(pool, r)]
+    rng, out = random.Random(key), []
+    while len(out) < D:
+        draw = sorted(rng.sample(pool, r))
+        if draw not in out:
+            out.append(draw)
+    return out
+
+
+def silencing_resits(log, seed, generation, problem_id, start, segment, sit, D):
+    """13b EQUAL-COUNT SILENCING (N41, N43.3) on one seed's EXAM problem. `start` = the state the EXAM sitting
+    started from (its grown ids are `carried`); `segment(state)` its grown segment; `sit(state, units)` re-sits
+    the EXAM problem on `state` with `units` as its grown segment for the whole sitting and returns
+    presentations, unsolved censored at the cap. `D` is the claim's draw count (OWED, 14b; a parameter).
+
+    Order: `require_logged_used` first; the equal-count check; every draw, before any re-sit opens; then the
+    re-sits, each on its own fresh deepcopy of `start`, never chained, silenced by the grown segment's
+    `active` flag (`silence_units`; a W/beta model is refused). Nothing returns to the arm. Returns the
+    reused re-sit's and each draw's presentations and cost = reused minus the draws' median."""
+    import statistics
+
+    from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+    used = require_logged_used(log, seed, generation, problem_id)
+    units = segment(start)
+    if hasattr(units, "beta") and hasattr(units, "W"):
+        raise BinderRefused(
+            "13b silences by the grown-segment active flag; beta-zeroing is refused"
+        )
+    reused = used["carried"]
+    pool = sorted({u.unit_id for u in units} - set(reused))
+    if len(pool) < len(reused):
+        return {"status": ROUTING_NOT_MEASURABLE, "why": "no equal-count unused set"}
+    key = f"g10.silence-draw:{seed}:{generation}:{problem_id}:{used['sha256']}"
+    draws = silence_draws(pool, len(reused), D, key)
+
+    def resit(ids):
+        state = copy.deepcopy(start)
+        return sit(state, silence_units(segment(state), ids))
+
+    mine, theirs = resit(reused), [resit(d) for d in draws]
+    return {
+        "status": "MEASURED",
+        "reused": reused,
+        "draws": draws,
+        "presentations": {"reused": mine, "draws": theirs},
+        "cost": mine - statistics.median(theirs),
+    }
+
+
 def pose_m_r(brain, labels, seed):
     """N37.0 condition (b) (G3 (m) vi): the m_r a G10 pose puts in a gated posed bind's factory, at the
     rate the Brain's door will stamp (`posed_reader_lr`, None = the constructor's). Every arm's pose takes
