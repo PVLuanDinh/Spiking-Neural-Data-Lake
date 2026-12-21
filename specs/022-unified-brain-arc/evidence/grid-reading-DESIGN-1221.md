@@ -118,6 +118,36 @@ owed: the CLEAN arm has no held set to read it from.
 | MAX_PASSES 40 | the existing value, now a resource cap |
 | the toy read below | protocol fixed here; read once, after the reds and the build; chooses nothing |
 
+N-2 statement for the grid pins (review folds, Dec 21: reviewer D and re-cut section 20; A0/A1 prereg section 18 is
+to cite it at its next re-pin). PATIENCE 2 and MAX_PASSES 40 (this design) and SIZE_RULES, the six-rule menu and its
+order (grid-size-DESIGN-1221.md section 6), were fixed by design reasoning, as designer priors from engine properties
+and cited research, before any A-level or ARC-shaped read could choose them. None was chosen by the toy recolour
+pilot or by any other read, and none has moved since it was set (the toy read's runs past the plateau are a
+disclosure and the reds' MAX_PASSES 1 and 3 are fixtures, each run after the value was fixed). Engine grounding, one
+line each:
+- PATIENCE 2: the delta rule's cyclic schedule (one update per demo cell per pass, fixed order) gives a cell a flat
+  pass broke its next update in the next pass, so 2 is the smallest patience that re-teaches each such cell once
+  before the stop is read (section 3; Prechelt 1998's patience form).
+- MAX_PASSES 40: a resource cap on one synchronous answer, binding only a count that still rises at least every
+  PATIENCE passes at pass 40 (section 3); the number itself has no engine derivation (grid-io's disclosed P1 debt,
+  owed to P4d's running baseline of the held records' passes).
+- SIZE_RULES: icecuber's size families and VSA's "function of the input" (grid-size section 3), ordered by grid-size
+  section 4's unit count (description length, Ferre 2023), chosen among by refutation (grid-io R11: a reader's
+  features are a function of the frame, so one frame gets one answer).
+
+Provenance: MAX_PASSES 40 since grid-io r0 (d2fe7131, 2026-12-15), the toy pilot's own loop bound, written before the
+pilot ran; PATIENCE 2 in this design's r0 (5f3de85e, 2026-12-21 06:46Z), before its reds, build and toy read;
+SIZE_RULES with grid-size's build (bc806276, 06:59Z; that r0 was committed with its build, not before it). The reads
+before them could not choose them: the grid-io toy pilot ran 40 fixed passes, no patience, on same-size grids; the A1
+DEV reads at pin 06547927 (prereg section 12) ran PR 108's code (no patience, size rule v1), and no grid design cites
+them; and every one of them is a same-size task whose rule reads only the cell or its left neighbour (both in the
+frame), so its demos refute no map and every version of the list answers it "same". Where a toy did prompt a change,
+said plainly (prereg section 18): this design's move itself was prompted by the grid-io pilot's "recolour v+3 mod 10"
+gap (section 1), an A1-family rule; the frame arm and the credit rule (reservoir passes and frame fails) were added
+after the toy rows were seen, and they make credit stricter, never a fitted value; red rb16 (grid-held-rebind lens
+folds H2) is built from the toy read's recolour task 6. The toy read showed PATIENCE's disclosed cost (two recolour
+tasks stopped one pass short) and PATIENCE was not changed; none of these moved MAX_PASSES or SIZE_RULES.
+
 Toy read protocol (labelled toy, one pool seed, a report and never a selector): rules recolour (v+3 mod 10), identity,
 left neighbour (grid-io pilot's three); 10 tasks per rule, task t = 5 demos + 20 test grids, 3x3, uniform colours from
 `random.Random(t)`; pool `make_reservoir(0)` deep-copied per task; arms: the code before this change (reservoir = phi,

@@ -355,7 +355,8 @@ def answer(reader, pool, test_input, shape, arm, cache, rule=SAME):
     return {"attempts": [g1, g2], "confidence": conf}
 
 
-HELD_SCHEMA = "grid.held.v3"  # v3: + size_rule per reader, + rebind_covered, keyed unsolved log
+HELD_SCHEMA = "grid.held.v4"  # v4: + source per reader (the N-5 stamp, review folds Dec 21)
+HELD_SCHEMA_V3 = "grid.held.v3"  # + size_rule per reader, + rebind_covered, keyed unsolved log
 HELD_SCHEMA_V2 = "grid.held.v2"  # + demos, rebound_from per reader; + superseded, rebind_unsolved
 HELD_SCHEMA_V1 = "grid.held.v1"  # PR 108's, read as it is: no marks, no log, readers without demos
 _READER_KEYS_V1 = {
@@ -371,7 +372,14 @@ _READER_KEYS_V1 = {
     "sham",
 }
 _READER_KEYS_V2 = _READER_KEYS_V1 | {"demos", "rebound_from"}
-_READER_KEYS = _READER_KEYS_V2 | {"size_rule"}
+_READER_KEYS_V3 = _READER_KEYS_V2 | {"size_rule"}
+_READER_KEYS = _READER_KEYS_V3 | {"source"}
+#: The N-5 stamp a kept record carries (exam ruling on the re-cut design sections 20-21, folded in
+#: grid-held-rebind-DESIGN-1221.md "Review folds"): the stream, level and seed the task was drawn
+#: from, and the sitting (or its ledger row id) it was answered in. A record without one (kept
+#: before stamps, or by a direct module call) is unstamped: held, never rebound.
+SOURCE_KEYS = frozenset({"stream", "level", "seed", "sitting"})
+SCORED = "scored"  # the one stream a carried task may come from (N-5 (b))
 #: owed 0 (grid-held-rebind-DESIGN-1221.md 3.5): one rebind is one task solve's grid work (select,
 #: teach, leave-one-out), the one grid unit a synchronous brain call already does; the night block runs
 #: inside one tick, so it does at most that. Sleep's share only: a step that changes the reservoir
@@ -403,6 +411,26 @@ def _held_binding(binding):
     """The binding a held reader is kept and read under: the reservoir's plus the reading it was
     taught on (FEATURE_SCHEMA). Answering and rebind both read it here (lens B L1)."""
     return dict(binding, features=FEATURE_SCHEMA)
+
+
+def _stamp(source):
+    """The N-5 stamp as a held record stores it: a JSON-plain copy of a dict with exactly
+    SOURCE_KEYS (so the caller's dict moving later moves no held record), or GridRefused."""
+    refused = GridRefused(
+        f"REFUSED: a task's source is a JSON-plain dict with exactly the keys {sorted(SOURCE_KEYS)}"
+    )
+    if type(source) is not dict or set(source) != SOURCE_KEYS:
+        raise refused
+    try:  # the lake writes the record as JSON: a value it cannot write is refused here, not there
+        return json.loads(json.dumps(source, allow_nan=False))
+    except (TypeError, ValueError):
+        raise refused from None
+
+
+def _scored(rec):
+    """True when a held record is stamped from the scored stream: the only records a rebind
+    restores (N-5 upkeep; exam ruling E3)."""
+    return rec.get("source") is not None and rec["source"]["stream"] == SCORED
 
 
 def _teach_key():
@@ -449,14 +477,17 @@ def _stored_rule(rec, demos):
 
 def _reader_from(rec, width=None):
     """The GridReader a held record carries, or GridRefused naming what is wrong (sha, shape, keys,
-    or, given `width`, a width the binding does not read: lens B L5). A record with grid.held.v1's
-    or v2's keys (kept before demos or size rules were stored) is valid."""
+    a stamp that is not SOURCE_KEYS, or, given `width`, a width the binding does not read: lens B
+    L5). A record with grid.held.v1's, v2's or v3's keys (kept before demos, size rules or source
+    stamps were stored) is valid; it reads as unstamped."""
+    source = rec.get("source") if type(rec) is dict else None
     if (
         type(rec) is not dict
-        or set(rec) not in (_READER_KEYS, _READER_KEYS_V2, _READER_KEYS_V1)
+        or set(rec) not in (_READER_KEYS, _READER_KEYS_V3, _READER_KEYS_V2, _READER_KEYS_V1)
         or type(rec["binding"]) is not dict
         or type(rec.get("rebound_from")) not in (int, type(None))
         or type(rec.get("size_rule")) not in (str, type(None))
+        or not (source is None or (type(source) is dict and set(source) == SOURCE_KEYS))
     ):
         raise GridRefused("REFUSED: malformed held reader record")
     w, m = rec["shape"]
@@ -501,7 +532,8 @@ class HeldSet:
     kept record stores its demos and size rule, so `rebind` can re-fit it on a changed reservoir;
     `rebind_covered` logs a held task a live reader on a binding already reproduces (nothing kept),
     `rebind_unsolved` one whose re-fit kept nothing; `superseded` marks (made before the select-first
-    fold) are kept, read and honoured: the record stays."""
+    fold) are kept, read and honoured: the record stays. Review folds (Dec 21, exam ruling E1): a
+    record kept with a source stores its N-5 stamp (`source`), and a rebind copies its original's."""
 
     def __init__(self, sham_seed=None):
         self.readers = []  # records (dicts), index order
@@ -530,6 +562,7 @@ class HeldSet:
         malformed mark or log entry (lens B L3), carried as {"entry": its list, "value": it}."""
         if type(rec) is not dict or rec.get("schema") not in (
             HELD_SCHEMA,
+            HELD_SCHEMA_V3,
             HELD_SCHEMA_V2,
             HELD_SCHEMA_V1,
         ):
@@ -587,13 +620,25 @@ class HeldSet:
         return out, unbound
 
     def keep(
-        self, reader, binding, digest, passes, start, loo, demos=None, rebound_from=None, rule=None
+        self,
+        reader,
+        binding,
+        digest,
+        passes,
+        start,
+        loo,
+        demos=None,
+        rebound_from=None,
+        rule=None,
+        source=None,
     ):
         """Append `reader` as a new record and return its index. `demos`, the pairs it reproduces, are
         stored so it can be rebound; they must hash to `digest`. `rebound_from`: the original a rebind
-        re-fits. `rule`: the size rule it was taught through, stored by its label."""
+        re-fits. `rule`: the size rule it was taught through, stored by its label. `source`: the
+        task's N-5 stamp (`_stamp`; None: unstamped)."""
         if demos is not None and demo_digest(demos) != digest:
             raise GridRefused("REFUSED: the demos do not hash to the digest kept with them")
+        source = None if source is None else _stamp(source)
         index = self.next_index
         beta = reader.beta
         if self.sham_seed is not None:
@@ -619,6 +664,7 @@ class HeldSet:
                 "demos": None if demos is None else _canon(demos),
                 "rebound_from": rebound_from,
                 "size_rule": None if rule is None else _label(rule),
+                "source": source,
             }
         )
         self.next_index += 1
@@ -641,10 +687,11 @@ def _leave_one_out(start_beta, demo_rows, plateau=True):
     return {"exact": exact, "of": len(demo_rows)}
 
 
-def _solve(pool, demos, arm, cache, width, held, binding, rule=SAME):
+def _solve(pool, demos, arm, cache, width, held, binding, rule=SAME, source=None):
     """GD's loop (select, refine, keep) or, with no held set, a fresh reader taught from zero, on
-    the demos read through `rule`'s map. Returns (reader, passes, stop, info); info["short"]: the
-    demo cells the reader does not reproduce at the stop."""
+    the demos read through `rule`'s map; a kept reader stores `source`, the task's N-5 stamp.
+    Returns (reader, passes, stop, info); info["short"]: the demo cells the reader does not
+    reproduce at the stop."""
     demo_rows = [_demo_rows(pool, [d], arm, cache, rule) for d in demos]
     rows = [row for rs in demo_rows for row in rs]
     if held is None:
@@ -677,20 +724,24 @@ def _solve(pool, demos, arm, cache, width, held, binding, rule=SAME):
     passes, stop = _teach_task(reader, rows, demos, rule)
     if stop == "solved":  # KEEP: only a reader that reproduces the demos (the brain's check)
         loo = _leave_one_out(start_beta, demo_rows)
-        info["kept"] = held.keep(reader, binding, digest, passes, start, loo, demos, rule=rule)
+        info["kept"] = held.keep(
+            reader, binding, digest, passes, start, loo, demos, rule=rule, source=source
+        )
     short = len(rows) - _reproduced(reader, rows)
     return reader, passes, stop, dict(info, start=start, demo_cells=len(rows), short=short)
 
 
 def _rebind_work(held, binding, live, report):
     """Lens folds L1, L4, M2: [(task, record, demos, rule)] a rebind on `binding` still owes, in
-    index order, with refused records in report["refused"] and demo-less ones in
-    report["no_demos"]. A task is an original's index; its record is the original, or, when the
-    original is not loaded (refused at restore), its earliest loaded rebound record (same demos and
-    digest). A task is done on `binding` when a record of it is on `binding`, an unsolved rebind of
-    it is logged there under this teach rule (`_teach_key`), or a covered one is logged there whose
-    covering reader is live (in `live`, `bound`'s list; while it is missing the entry stops
-    counting, like a mark). Reads no frame and teaches nothing."""
+    index order, with refused records in report["refused"], demo-less ones in report["no_demos"]
+    and, of the rest, those not stamped from the scored stream in report["unstamped"] (review
+    folds, exam ruling E3: a rebind is N-5 upkeep for scored records only; the others stay held,
+    never taught, logged or deleted). A task is an original's index; its record is the original,
+    or, when the original is not loaded (refused at restore), its earliest loaded rebound record
+    (same demos, digest and stamp). A task is done on `binding` when a record of it is on
+    `binding`, an unsolved rebind of it is logged there under this teach rule (`_teach_key`), or a
+    covered one is logged there whose covering reader is live (in `live`, `bound`'s list; while it
+    is missing the entry stops counting, like a mark). Reads no frame and teaches nothing."""
     loaded, live, key = {r["index"] for r in held.readers}, {i for i, _ in live}, _teach_key()
     done = {
         r["index"] if r.get("rebound_from") is None else r["rebound_from"]
@@ -724,6 +775,9 @@ def _rebind_work(held, binding, live, report):
         if demos is None:
             report["no_demos"].append(rec["index"])
             continue
+        if not _scored(rec):
+            report["unstamped"].append(rec["index"])
+            continue
         work.append((task, rec, demos, rule))
     return work
 
@@ -736,11 +790,15 @@ def rebind(held, pool, binding, limit=None):
     covers the task, logged in `rebind_covered`, nothing taught or kept. Else a reader is taught
     from zero until solved or MAX_PASSES (no plateau stop; none when the demos refute the rule's
     map), kept with `rebound_from` = the task's original index only if it reproduces every stored
-    demo cell (the original is never touched), else logged in `rebind_unsolved` with its stop,
-    passes and teach rule. Answering never calls this. Returns (report, distinct frames read)."""
+    demo cell (the original is never touched; the new record copies its N-5 stamp), else logged in
+    `rebind_unsolved` with its stop, passes and teach rule. Only records stamped from the scored
+    stream are rebound; the rest are reported in `unstamped` (review folds, exam ruling E3).
+    Answering never calls this. Returns (report, distinct frames read)."""
     binding = _held_binding(binding)  # the same binding answering checks
     width = _width(pool, "reservoir")
-    report = dict(rebound=[], covered=[], unsolved=[], refused=[], no_demos=[], pending=0)
+    report = dict(
+        rebound=[], covered=[], unsolved=[], refused=[], no_demos=[], unstamped=[], pending=0
+    )
     live = held.bound(binding, width)[0]  # a rebind kept below joins it: it covers what follows
     work = _rebind_work(held, binding, live, report)
     if limit is not None:
@@ -765,7 +823,8 @@ def rebind(held, pool, binding, limit=None):
             report["unsolved"].append(task)
             continue
         loo = _leave_one_out(torch.zeros_like(reader.beta), demo_rows, plateau=False)
-        new = held.keep(reader, binding, rec["demo_digest"], passes, "zero", loo, demos, task, rule)
+        digest, source = rec["demo_digest"], rec["source"]  # the original's stamp (E1)
+        new = held.keep(reader, binding, digest, passes, "zero", loo, demos, task, rule, source)
         live.append((new, _reader_from(held.readers[-1], width)))
         report["rebound"].append([task, new])
     return report, len(cache)
@@ -773,13 +832,16 @@ def rebind(held, pool, binding, limit=None):
 
 def rebind_pending(held, binding, width):
     """How many held tasks a rebind on `binding` (the reservoir's; `width` the reader width it
-    reads) still owes, refused and demo-less ones left out: `_rebind_work`, no frame read."""
+    reads) still owes, refused, demo-less and unstamped ones left out: `_rebind_work`, no frame
+    read."""
     binding = _held_binding(binding)
     live = held.bound(binding, width)[0]
-    return len(_rebind_work(held, binding, live, dict(refused=[], no_demos=[])))
+    return len(_rebind_work(held, binding, live, dict(refused=[], no_demos=[], unstamped=[])))
 
 
-def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None, augment=False):
+def answer_grid_task(
+    pool, demos, tests, arm="reservoir", held=None, binding=None, augment=False, source=None
+):
     """Answer each grid in `tests` from `demos` [(in, out), ...].
 
     `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
@@ -790,18 +852,21 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
     (design grid-engine-route-DESIGN-1215.md r1); readers are read and kept under the binding plus
     FEATURE_SCHEMA, so a reader learned on another feature is unbound (skipped, counted, never
-    deleted). Returns (results, frames): one dict per test input ({"attempts", "confidence",
-    "shape", "size_rule", "passes", "demo_solved", "stop", "short", "start", ...} or {"refused":
-    reason}) and the number of distinct frames read. Drives `pool` (hand in a copy). If every test
-    is refused, nothing is taught and nothing is kept."""
+    deleted). `source`, with a held set: the task's N-5 stamp (`_stamp`, refused before any frame
+    is read when malformed), stored on the record the task keeps; None keeps it unstamped (review
+    folds, exam ruling E1; the Brain's carry always stamps). Returns (results, frames): one dict per
+    test input ({"attempts", "confidence", "shape", "size_rule", "passes", "demo_solved", "stop",
+    "short", "start", ...} or {"refused": reason}) and the number of distinct frames read. Drives
+    `pool` (hand in a copy). If every test is refused, nothing is taught and nothing is kept."""
     if augment:
-        return _answer_with_views(pool, demos, tests, arm, held, binding)
+        return _answer_with_views(pool, demos, tests, arm, held, binding, source)
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if held is not None and (arm != "reservoir" or type(binding) is not dict):
         raise GridRefused("REFUSED: a held set needs the reservoir arm and its binding")
     if held is not None:  # the one place answering names the reading a held reader is bound to
         binding = _held_binding(binding)
+        source = None if source is None else _stamp(source)
     if type(demos) not in (list, tuple) or not demos:
         raise GridRefused("REFUSED: at least one demo pair")
     demos = [(check_grid(i), check_grid(o)) for i, o in demos]
@@ -821,7 +886,7 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
             results.append({"refused": str(exc)})
             continue
         if solved_by is None:
-            solved_by = _solve(pool, demos, arm, cache, width, held, binding, rule)
+            solved_by = _solve(pool, demos, arm, cache, width, held, binding, rule, source)
         reader, passes, stop, info = solved_by
         out = answer(reader, pool, t, shape, arm, cache, rule)
         out.update(
@@ -943,7 +1008,7 @@ def _same_shape(experts, test_input, shape):
     return shaped
 
 
-def _answer_with_views(pool, demos, tests, arm, held, binding):
+def _answer_with_views(pool, demos, tests, arm, held, binding, source=None):
     """`answer_grid_task` with `augment` (design sections 1, 5, 6 and lens folds 2). The task as
     given is answered as without views (GD's loop with a held set). Only if its reader does not
     reproduce every demo cell are the 7 other views taught, each from zero; per test, the admitted
@@ -953,7 +1018,7 @@ def _answer_with_views(pool, demos, tests, arm, held, binding):
     the candidate chosen, the views that answered, the excluded ones (not admitted), the admitted
     ones the test's shape left out ("off_shape") and each view's size rule ("rules")."""
     tests = list(tests)
-    results, frames = answer_grid_task(pool, demos, tests, arm, held, binding)
+    results, frames = answer_grid_task(pool, demos, tests, arm, held, binding, source=source)
     live = [r for r in results if "refused" not in r]
     if not live or live[0]["demo_solved"]:  # the smallest description fits: no view is taught
         for r in live:
@@ -1057,12 +1122,16 @@ def main():
     xor = [([[3, 3, 4, 4, 3, 3]], [[5, 1, 2, 1, 2, 1]])]
     (x,), _ = answer_grid_task(None, xor, [xor[0][0]], arm="percept")
     assert x["stop"] == "plateau" and x["passes"] < MAX_PASSES and x["short"] > 0, x["stop"]
-    # owed 0: a reader kept on one pool is re-fit from its stored demos on another, selected there
+    # owed 0: a reader kept on one pool is re-fit from its stored demos on another, selected there;
+    # a record not stamped from the scored stream is held and never rebound (exam ruling E3)
     held, other = HeldSet(), make_reservoir(1)
-    answer_grid_task(copy.deepcopy(pool), demos, [g], held=held, binding={"pool": 0})
+    stamp = {"stream": SCORED, "level": "self-check", "seed": 0, "sitting": "main"}
+    answer_grid_task(copy.deepcopy(pool), demos, [g], held=held, binding={"pool": 0}, source=stamp)
+    answer_grid_task(copy.deepcopy(pool), demos, [g], held=held, binding={"pool": 2})  # unstamped
     report, _ = rebind(held, copy.deepcopy(other), {"pool": 1})
     (hit,), _ = answer_grid_task(copy.deepcopy(other), demos, [g], held=held, binding={"pool": 1})
-    assert report["rebound"] == [[0, 1]] and hit["start"] == "selected 1", (report, hit["start"])
+    assert report["rebound"] == [[0, 2]] and report["unstamped"] == [1], report
+    assert hit["start"] == "selected 2" and held.readers[2]["source"] == stamp, hit["start"]
     # size rule v3: the demos refute scale_up's map, so a tile task is read through tile's map
     tiled = [(((1, 2),), ((1, 2, 1, 2),)), (((3,), (4,)), ((3, 3), (4, 4)))]
     rule = size_rule(tiled)
@@ -1078,8 +1147,8 @@ def main():
         f"the frame arm read the reservoir arm's first two blocks with no pool, the bottleneck "
         f"stopped on the conflict (taught to the plateau at pass {r['passes']}, {r['short']} "
         f"short) and an XOR on the plateau at pass {x['passes']} "
-        f"({x['short']} short), a held reader rebound on another pool was selected there, a tile "
-        f"task read through the {_label(rule)} map"
+        f"({x['short']} short), a held reader rebound on another pool was selected there and an "
+        f"unstamped one was skipped, a tile task read through the {_label(rule)} map"
     )
     views = _views_self_check()
     print(

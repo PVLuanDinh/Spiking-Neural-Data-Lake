@@ -128,6 +128,19 @@ where two rules both give every demo its shape, and that happens only in these c
 
 No value was chosen on ARC or ladder tasks; toy fixtures in the reds only test that the code does what it says.
 
+N-2 statement for SIZE_RULES (review folds, Dec 21: reviewer D and re-cut section 20; the statement for all three
+grid pins, PATIENCE 2 and MAX_PASSES 40 beside this one, is grid-reading-DESIGN-1221.md section 4): the six-rule menu
+and its order were fixed by design reasoning, as designer priors (icecuber's size families and VSA's "function of the
+input", section 3; the order by section 4's unit count), before any A-level or ARC-shaped read could choose them; the
+toy recolour pilot did not choose them. Engine grounding in one line: among the rules that fit the demos' shapes, one
+is chosen by refutation alone (grid-io R11: a reader's features are a function of the frame, so one frame gets one
+answer), with no weight and no score. Said plainly: this r0 was committed with its build (bc806276, 06:59Z), not
+before it, so "before" rests on the text and on what the earlier reads could show: the grid-io toy pilot and the A1
+DEV reads at pin 06547927 are same-size tasks whose demos refute no map, which every version of the list answers
+"same", so none could tell one menu or order from another. The menu and the order have not changed since (v3, lens
+fold ruling 1, changed the choosing step, argued on R11, and wrote the five shape groups as one list in the same
+order), and the A0/A1 exam draft's toy trace (its section 18) names nothing in this design.
+
 ## 7. Reds (each a test that can fail; tests/test_grid_size.py)
 
 - S1 each rule chosen on its own fixture: `size_rule` and the results' `size_rule` and `shape` name the rule.

@@ -22,6 +22,9 @@ from snn_data_lake.readout import grid_answer as ga
 
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 BIND = {"schema": "test", "n": 256}
+#: The N-5 stamp the Brain's carry needs (grid-held-rebind review folds, exam ruling E1); toy values
+SCORED = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
+SUBPROCESS_TIMEOUT = 900  # seconds; a hung child fails the red instead of the whole run
 NAMES = (
     "identity",
     "rot90",
@@ -516,7 +519,9 @@ def test_l1_answers_and_the_held_set_never_see_the_truth():
         brain, answers, scores, extra = make_brain(seed=0, persist=False, device="cpu"), [], [], []
 
         def solver(train, test_input, attempts=2):
-            (res,) = brain.answer_grid_task(train + extra, [test_input], carry=True, augment=True)
+            (res,) = brain.answer_grid_task(
+                train + extra, [test_input], carry=True, augment=True, source=SCORED
+            )
             answers.append(res.get("attempts"))
             return res.get("attempts", [])[:attempts]
 
@@ -566,6 +571,7 @@ def _child(home, demos, test):
         capture_output=True,
         text=True,
         env=env,
+        timeout=SUBPROCESS_TIMEOUT,
     )
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])

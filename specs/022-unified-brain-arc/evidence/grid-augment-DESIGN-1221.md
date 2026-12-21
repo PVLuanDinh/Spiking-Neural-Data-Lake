@@ -181,6 +181,10 @@ task is grid-engine-route section 3's storage debt seven times over. So a task t
 reader did not fit; the task stays open, P4d), exactly as without the keyword, and the held set evolves byte-identically
 with and without `augment` (red M3). A product record (a composite held entry that select reads as a product) would be a
 new record kind: owed.
+(Review folds, Dec 21: with carry, the original's kept record stores the task's N-5 source stamp; the views keep
+nothing, so they carry none. Carry with a stream other than "scored", or on the live home, is refused before any view
+is taught (rb26 reads it with augment on and off). L3's child process has the 900 s timeout:
+grid-held-rebind-DESIGN-1221.md, "Review folds (Dec 21, reviewer D + exam ruling)", D4 and E1-E2.)
 
 ## 7. Leak guard (ARC-RSI-exam T4)
 

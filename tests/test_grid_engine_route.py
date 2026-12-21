@@ -25,6 +25,9 @@ from snn_data_lake.readout import grid_answer as ga
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 BIND = {"schema": "test", "n": 256}
 HELD = dict(BIND, features=ga.FEATURE_SCHEMA)  # what answer_grid_task keeps readers under (1221)
+#: The N-5 stamp the Brain's carry needs (grid-held-rebind review folds, exam ruling E1); toy values
+SCORED = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
+SUBPROCESS_TIMEOUT = 900  # seconds; a hung child fails the red instead of the whole run
 
 
 @pytest.fixture(scope="module")
@@ -196,12 +199,13 @@ def test_e6_a_changed_reservoir_unbinds_the_brains_readers():
     demos, t, _ = _task(_recolour, 0)
     assert brain.answer_grid_task(demos, [t])[0]["start"] == "zero"  # default: nothing carried
     assert brain._grid_held is None
-    assert brain.answer_grid_task(demos, [t], carry=True)[0]["kept"] == 0
+    assert brain.answer_grid_task(demos, [t], carry=True, source=SCORED)[0]["kept"] == 0
     for _ in range(5):  # wake ticks move the pool's fingerprint, not its binding: still bound
         brain.tick()
-    assert brain.answer_grid_task(demos, [t], carry=True)[0]["start"] == "selected 0"
+    start = brain.answer_grid_task(demos, [t], carry=True, source=SCORED)[0]["start"]
+    assert start == "selected 0"
     brain.reservoir = make_reservoir(1)  # another pool: params_crc differs
-    r = brain.answer_grid_task(demos, [t], carry=True)[0]
+    r = brain.answer_grid_task(demos, [t], carry=True, source=SCORED)[0]
     assert r["start"] == "zero" and r["unbound"] == 1 and len(brain._grid_held.readers) == 2
     # carry=False is the FRESH / CLEAN read: held set untouched
     n = json.dumps(brain._grid_held.record())
@@ -283,7 +287,8 @@ elif mode == "tamper":  # move one weight of reader 0 in the lake, keep its sha
 else:
     b = make_brain(seed=0, persist=True, device="cpu")
     out["note"] = b._grid_held_note
-    out["answers"] = [b.answer_grid_task(d, [t], carry=True)[0] for d, t in tasks]
+    src = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
+    out["answers"] = [b.answer_grid_task(d, [t], carry=True, source=src)[0] for d, t in tasks]
     out["state"] = {k: v for k, v in b.state().items() if k.startswith("grid_held")}
     if mode == "drop":
         b._grid_held.readers.pop()
@@ -307,6 +312,7 @@ def _child(home, mode, tasks=()):
         capture_output=True,
         text=True,
         env=env,
+        timeout=SUBPROCESS_TIMEOUT,
     )
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])

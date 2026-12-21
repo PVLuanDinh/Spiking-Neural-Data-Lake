@@ -6341,7 +6341,9 @@ class Brain:
             self._input_map.reset()
         self._grower_target = None
 
-    def answer_grid_task(self, demos, tests, arm="reservoir", carry=False, augment=False):
+    def answer_grid_task(
+        self, demos, tests, arm="reservoir", carry=False, augment=False, source=None
+    ):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
         grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
         ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
@@ -6364,19 +6366,53 @@ class Brain:
         live lake's first one is Luan's own yes, design E8). The arm "reservoir" reads [1; frame; centred
         phi]; the controls never carry: "frame" reads [1; frame] (phi cut: the matched control, so the
         reservoir's own share is reservoir minus frame), "phi" reads phi alone and "percept" the frame
-        alone."""
+        alone.
+        Review folds (Dec 21, grid-held-rebind-DESIGN-1221.md): `carry` needs `source`, the task's N-5
+        stamp {"stream", "level", "seed", "sitting"} (sitting = the sitting or its ledger row id), kept
+        on every record the task keeps; it refuses (GridRefused, before anything is read, taught or
+        kept: the held set byte-identical) a missing or malformed stamp, a stream other than
+        "scored" (N-5 (b): carried only from scored reads), and a brain that persists to the live
+        home (GRID_CARRY_LIVE, E8; no flag lifts it). `source` is read only with `carry`. Answering
+        never rebinds: a set a reservoir change left owed is reported at
+        `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`)."""
         import copy
 
-        from snn_data_lake.readout.grid_answer import HeldSet, answer_grid_task
+        from snn_data_lake.readout.grid_answer import (
+            SCORED,
+            GridRefused,
+            HeldSet,
+            _stamp,
+            answer_grid_task,
+        )
 
         held = binding = None
+        if carry:
+            if self._g9_on_live_home():  # the brain's one live-home reading (the shared guard)
+                raise GridRefused(
+                    "REFUSED: GRID_CARRY_LIVE: carry keeps grid readers in this brain's lake, and "
+                    "this brain persists to the live home; the first live grid record is Luan's own "
+                    "yes (grid-engine-route E8), never a flag or an earlier approval"
+                )
+            source = _stamp(source)
+            if source["stream"] != SCORED:
+                raise GridRefused(
+                    f"REFUSED: carry keeps tasks of the {SCORED!r} stream only (N-5 (b)); this "
+                    f"task's stream is {source['stream']!r}"
+                )
         if carry and arm == "reservoir":
             if self._grid_held is None:
                 self._grid_held = HeldSet()
             held = self._grid_held
             binding = self._grid_binding()
         results, frames = answer_grid_task(
-            copy.deepcopy(self.reservoir), demos, tests, arm, held, binding, augment=augment
+            copy.deepcopy(self.reservoir),
+            demos,
+            tests,
+            arm,
+            held,
+            binding,
+            augment=augment,
+            source=source,
         )
         self._grid_percepts += frames
         return results

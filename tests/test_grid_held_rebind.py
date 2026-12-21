@@ -27,6 +27,10 @@ from snn_data_lake.readout import grid_answer as ga
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 OLD = {"schema": "test", "n": 256, "pool": 0}  # the binding labels of the two fixture pools
 NEW = {"schema": "test", "n": 256, "pool": 1}
+#: The N-5 stamp a carried task gives (review folds, exam ruling E1): a scored draw. Toy values;
+#: the fixtures are toy tasks, not draws of any stream. Rebind reads only stamped scored records.
+SCORED = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
+SUBPROCESS_TIMEOUT = 900  # seconds; a hung child fails the red instead of the whole run
 
 
 def _f(binding):  # what answering and rebind store and check: the binding plus the reading
@@ -47,12 +51,13 @@ def _checked(demos):
     return [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]
 
 
-def _planted(demos, binding=OLD):
-    """A held set whose one record (index 0, kept on `binding`) stores `demos`: for demos the wake
-    loop would not keep, planted by hand as RB6 does."""
+def _planted(demos, binding=OLD, source=SCORED):
+    """A held set whose one record (index 0, kept on `binding`, stamped `source`) stores `demos`:
+    for demos the wake loop would not keep, planted by hand as RB6 does."""
     held = ga.HeldSet()
     demos = _checked(demos)
-    held.keep(ga.GridReader(1), _f(binding), ga.demo_digest(demos), 1, "zero", None, demos)
+    digest = ga.demo_digest(demos)
+    held.keep(ga.GridReader(1), _f(binding), digest, 1, "zero", None, demos, source=source)
     return held
 
 
@@ -89,8 +94,10 @@ def _near(g):  # one recolour away from _recolour: colour 0 stays 0
     return [[0 if v == 0 else (v + 3) % 10 for v in row] for row in g]
 
 
-def _run(pool, demos, t, held, binding):
-    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=held, binding=binding)
+def _run(pool, demos, t, held, binding, source=SCORED):
+    (r,), _ = ga.answer_grid_task(
+        copy.deepcopy(pool), demos, [t], held=held, binding=binding, source=source
+    )
     return r
 
 
@@ -113,10 +120,11 @@ def test_rb1_kept_records_store_their_demos_checked_at_restore(pools):
         demos, _, _ = _task(rule, seed)
         assert rec["demos"] == [[i, o] for i, o in demos]  # the canonical lists the digest hashes
         assert ga.demo_digest(rec["demos"]) == rec["demo_digest"] and rec["rebound_from"] is None
+        assert rec["source"] == SCORED  # review folds E1: the N-5 stamp rides with the record
     text = json.dumps(held.record())
     back, refused = ga.HeldSet.from_record(json.loads(text))
     assert refused == [] and json.dumps(back.record()) == text
-    assert json.loads(text)["schema"] == "grid.held.v3"
+    assert json.loads(text)["schema"] == "grid.held.v4"
     rec = json.loads(text)
     cell = rec["readers"][0]["demos"][0][1][0]
     cell[0] = (cell[0] + 1) % 10  # one stored output cell moved; the digest was not
@@ -140,11 +148,13 @@ def test_rb2_rebind_makes_a_held_reader_usable_on_the_new_pool(pools):
         "unsolved": [],
         "refused": [],
         "no_demos": [],
+        "unstamped": [],
         "pending": 0,
     }
     assert frames > 0
     new = held.readers[1]
     assert new["binding"] == _f(NEW) and new["rebound_from"] == 0 and new["start"] == "zero"
+    assert new["source"] == held.readers[0]["source"] == SCORED  # E1: a rebind copies the stamp
     assert new["size_rule"] == held.readers[0]["size_rule"] == "same"
     assert new["demos"] == held.readers[0]["demos"]
     assert new["demo_digest"] == held.readers[0]["demo_digest"]
@@ -292,7 +302,7 @@ def test_held_record_round_trip_keeps_rebinds_marks_and_the_logs(pools):
     back, refused = ga.HeldSet.from_record(json.loads(text))
     assert refused == [] and json.dumps(back.record()) == text
     assert back.superseded == {1: 0} and back.next_index == 2 and len(back.rebind_covered) == 1
-    assert json.loads(text)["schema"] == "grid.held.v3"
+    assert json.loads(text)["schema"] == "grid.held.v4"
     with pytest.raises(ga.GridRefused, match="malformed"):  # the set's own shape: refused whole
         ga.HeldSet.from_record(dict(json.loads(text), superseded="[[2]]"))
     # lens fold L3: a malformed mark or log entry is refused by itself; the rest of the set loads
@@ -316,9 +326,9 @@ def test_rb11_brain_rebinds_on_demand_and_answering_never_rebinds():
     brain = make_brain(seed=0, persist=False, device="cpu")
     a, b = _task(_recolour, 0), _task(_near, 1)
     assert brain.rebind_grid_held() is None  # nothing held
-    assert brain.answer_grid_task(a[0], [a[1]], carry=True)[0]["kept"] == 0
+    assert brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)[0]["kept"] == 0
     brain.reservoir = make_reservoir(1)  # another pool: every held reader is unbound
-    r = brain.answer_grid_task(b[0], [b[1]], carry=True)[0]
+    r = brain.answer_grid_task(b[0], [b[1]], carry=True, source=SCORED)[0]
     assert r["start"] == "zero" and r["kept"] == 1 and r["unbound"] == 1
     assert [rec["rebound_from"] for rec in brain._grid_held.readers] == [None, None]
     res = brain.reservoir
@@ -328,7 +338,7 @@ def test_rb11_brain_rebinds_on_demand_and_answering_never_rebinds():
     assert report["rebound"] == [[0, 2]] and report["pending"] == 0
     assert (res.fingerprint(), res.count, brain._reservoir_ticks) == live
     assert brain._grid_percepts > frames and brain.state()["grid_held_rebind"] == report
-    r = brain.answer_grid_task(a[0], [a[1]], carry=True)[0]
+    r = brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)[0]
     assert r["start"] == "selected 2" and r["passes"] == 0
 
 
@@ -337,7 +347,7 @@ def test_rb12_the_night_of_a_brain_that_does_not_persist_does_not_rebind():
 
     brain = make_brain(seed=0, persist=False, device="cpu")
     a = _task(_recolour, 0)
-    brain.answer_grid_task(a[0], [a[1]], carry=True)
+    brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)
     brain.reservoir = make_reservoir(1)
     before = json.dumps(brain._grid_held.record())
     brain._enter_sleep()
@@ -352,17 +362,19 @@ from snn_data_lake.readout import grid_answer as ga
 from snn_data_lake.substrate.home import load_state
 mode, tasks = sys.argv[1], json.loads(sys.argv[2])
 other = {"schema": "test", "n": 256, "pool": 1}
+src = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
 out = {}
 b = make_brain(seed=0, persist=True, device="cpu")
 out["note"] = b._grid_held_note
 if mode == "night":  # two readers kept on another pool, then this brain keeps task 0 on its own
     b._grid_held = ga.HeldSet()
     for d, t in tasks:
-        ga.answer_grid_task(make_reservoir(1), d, [t], held=b._grid_held, binding=other)
+        ga.answer_grid_task(make_reservoir(1), d, [t], held=b._grid_held, binding=other, source=src)
 held = b._grid_held
 out["restored"] = None if held is None else json.dumps(held.record())
 if tasks:
-    out["start"] = b.answer_grid_task(tasks[0][0], [tasks[0][1]], carry=True)[0]["start"]
+    (r,) = b.answer_grid_task(tasks[0][0], [tasks[0][1]], carry=True, source=src)
+    out["start"] = r["start"]
 b._enter_sleep()
 out["rebind"] = b.state()["grid_held_rebind"]
 out["holds"] = b._grid_held is not None
@@ -382,6 +394,7 @@ def _child(home, mode, tasks=()):
         capture_output=True,
         text=True,
         env=env,
+        timeout=SUBPROCESS_TIMEOUT,
     )
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
@@ -402,6 +415,7 @@ def test_rb13_lake_night_rebind_marks_round_trip_and_a_default_brain_writes_noth
         "unsolved": [],
         "refused": [],
         "no_demos": [],
+        "unstamped": [],
         "pending": 1,
     }
     lake = first["lake"]
@@ -409,6 +423,7 @@ def test_rb13_lake_night_rebind_marks_round_trip_and_a_default_brain_writes_noth
     assert [[e["reader"], e["by"]] for e in lake["rebind_covered"]] == [[0, 2]]
     assert lake["readers"][0]["demos"] == [[i, o] for i, o in a[0]]
     assert lake["readers"][2]["size_rule"] == "same" and lake["readers"][2]["rebound_from"] is None
+    assert lake["schema"] == "grid.held.v4" and all(r["source"] == SCORED for r in lake["readers"])
     # a new process restores it byte for byte, selects reader 2, rebinds the pending one
     back = _child(tmp_path / "h", "back", [a])
     assert back["note"] is None and json.loads(back["restored"]) == lake  # every key and byte
@@ -417,6 +432,7 @@ def test_rb13_lake_night_rebind_marks_round_trip_and_a_default_brain_writes_noth
     assert back["rebind"]["covered"] == []  # 0's covered entry still counts: 2 is live
     assert back["lake"]["readers"][:3] == lake["readers"]
     assert back["lake"]["readers"][3]["rebound_from"] == 1
+    assert back["lake"]["readers"][3]["source"] == SCORED  # E1: the rebind copied its stamp
     assert back["lake"]["rebind_covered"] == lake["rebind_covered"]
     # a third night has nothing to rebind; the lake is unchanged
     again = _child(tmp_path / "h", "again")
@@ -566,7 +582,7 @@ def test_rb22_state_counts_readers_without_demos_and_the_tasks_a_rebind_still_ow
     assert (st["grid_held_no_demos"], st["grid_held_pending"]) == (0, 0)
     a, b = _task(_recolour, 0), _task(_near, 1)
     for d, t, _ in (a, b):
-        assert brain.answer_grid_task(d, [t], carry=True)[0]["kept"] is not None
+        assert brain.answer_grid_task(d, [t], carry=True, source=SCORED)[0]["kept"] is not None
     assert brain.state()["grid_held_pending"] == 0
     brain.reservoir = make_reservoir(1)  # every held task is owed a rebind on the new binding
     assert brain.state()["grid_held_pending"] == 2
@@ -585,7 +601,7 @@ def test_rb22_state_counts_readers_without_demos_and_the_tasks_a_rebind_still_ow
     brain._grid_held = ga.HeldSet.from_record(rec)[0]
     st = brain.state()
     assert (st["grid_held_readers"], st["grid_held_no_demos"], st["grid_held_pending"]) == (1, 1, 0)
-    r = brain.answer_grid_task(a[0], [a[1]], carry=True)[0]
+    r = brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)[0]
     assert r["unbound"] == 1 and r["start"] == "zero"
     assert brain.rebind_grid_held()["no_demos"] == [0]
 
@@ -660,6 +676,7 @@ def test_rb23_the_flush_never_forgets_a_restored_mark_or_log_entry(tmp_path):
             capture_output=True,
             text=True,
             env=env,
+            timeout=SUBPROCESS_TIMEOUT,
         )
         assert out.returncode == 0, out.stderr[-2000:]
         return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
@@ -673,3 +690,228 @@ def test_rb23_the_flush_never_forgets_a_restored_mark_or_log_entry(tmp_path):
         {"reader": 1, "binding": {"pool": 2}}
     ]
     assert dict(out["lake"], rebind_unsolved=lake["rebind_unsolved"]) == lake
+
+
+# ---- review folds (Dec 21, reviewer D + exam ruling) -------------------------------------------
+
+
+def _brain():
+    from snn_data_lake.engine.brain import make_brain
+
+    return make_brain(seed=0, persist=False, device="cpu")
+
+
+def test_rb25_carry_needs_the_tasks_source_and_every_kept_record_stores_it(pools):
+    """Exam ruling E1: Brain carry takes exactly {stream, level, seed, sitting}, JSON-plain (else
+    refused before anything is read); the module keeps a JSON copy on the record (the caller's dict
+    moving later moves no held record); a rebind copies its original's; the schema is
+    grid.held.v4, a v3 record loads as it is (unstamped: source None) and a malformed stamp refuses
+    its record alone."""
+    pool_a, pool_b = pools
+    brain = _brain()
+    a = _task(_recolour, 0)
+    short = {k: v for k, v in SCORED.items() if k != "seed"}
+    unplain = (dict(SCORED, seed={0}), dict(SCORED, seed=float("nan")))  # the lake cannot write
+    for bad in (None, {}, dict(SCORED, extra=1), short, [SCORED], "scored", *unplain):
+        with pytest.raises(ga.GridRefused, match="source"):
+            brain.answer_grid_task(a[0], [a[1]], carry=True, source=bad)
+    assert brain._grid_held is None and brain._grid_percepts == 0  # refused before anything ran
+    given = dict(SCORED)
+    assert brain.answer_grid_task(a[0], [a[1]], carry=True, source=given)[0]["kept"] == 0
+    given["seed"] = 99  # the caller's dict moves; the held record does not
+    assert brain._grid_held.readers[0]["source"] == SCORED
+    held = _held_on_old(pool_a)  # module level: kept with the stamp, and a rebind copies it
+    _rebind(held, pool_b, NEW)
+    assert [r["source"] for r in held.readers] == [SCORED, SCORED]
+    assert held.readers[1]["rebound_from"] == 0
+    with pytest.raises(ga.GridRefused, match="source"):  # malformed: refused before any read
+        _run(pool_a, a[0], a[1], ga.HeldSet(), OLD, source={"stream": "scored"})
+    rec = json.loads(json.dumps(held.record()))
+    assert rec["schema"] == "grid.held.v4"
+    readers = [{k: v for k, v in r.items() if k != "source"} for r in rec["readers"]]
+    back, refused = ga.HeldSet.from_record(dict(rec, schema="grid.held.v3", readers=readers))
+    assert refused == [] and [r.get("source") for r in back.readers] == [None, None]
+    assert all("source" not in r for r in back.readers)  # loaded as kept, never rewritten
+    rec["readers"][1]["source"] = {"stream": "scored"}
+    back, refused = ga.HeldSet.from_record(rec)
+    assert [r["index"] for r in refused] == [1] and [r["index"] for r in back.readers] == [0]
+
+
+def test_rb26_a_dev_draw_is_never_carried():
+    """Exam ruling E2 and its red E4: carry keeps tasks of the scored stream only (N-5 (b)). A
+    "dev" draw, and any other stream or spelling, is refused before anything is read: nothing
+    taught or kept, no set made, an existing set byte-identical, no frame counted. Answered
+    without carry, the same draw keeps nothing."""
+    brain = _brain()
+    a, b = _task(_recolour, 0), _task(_near, 1)
+    for stream in ("dev", "Dev", "scored ", "teach", "predrop", "selfcheck", None):
+        with pytest.raises(ga.GridRefused, match="scored"):
+            brain.answer_grid_task(a[0], [a[1]], carry=True, source=dict(SCORED, stream=stream))
+    assert brain._grid_held is None and brain._grid_percepts == 0  # no set was even made
+    brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)
+    before, frames = json.dumps(brain._grid_held.record()), brain._grid_percepts
+    dev = dict(SCORED, stream="dev")
+    for d, t, _ in (a, b):  # a held task and a new one: neither moves the set
+        for augment in (False, True):
+            with pytest.raises(ga.GridRefused, match="scored"):
+                brain.answer_grid_task(d, [t], carry=True, source=dev, augment=augment)
+    assert json.dumps(brain._grid_held.record()) == before and brain._grid_percepts == frames
+    assert brain.answer_grid_task(b[0], [b[1]], source=dev)[0]["start"] == "zero"  # no carry
+    assert json.dumps(brain._grid_held.record()) == before
+
+
+def test_rb27_rebind_skips_and_reports_unstamped_and_unscored_records_never_deletes(pools):
+    """Exam ruling E3: a rebind is N-5 upkeep only for records stamped from the scored stream. A
+    record with no stamp (kept before stamps, or by a direct module call) or a stamp from another
+    stream is skipped and reported in `unstamped` on every call: never taught, logged or deleted,
+    and left out of the pending count; the stamped task beside it is rebound."""
+    pool_a, pool_b = pools
+    held = ga.HeldSet()
+    tasks = ((_recolour, 0, None), (_near, 1, dict(SCORED, stream="dev")), (_recolour, 2, SCORED))
+    for k, (rule, seed, source) in enumerate(tasks):
+        demos, t, _ = _task(rule, seed)
+        assert _run(pool_a, demos, t, held, dict(OLD, pool=10 + k), source=source)["kept"] == k
+    width = ga._width(pool_b, "reservoir")
+    assert ga.rebind_pending(held, NEW, width) == 1
+    before = json.dumps(held.readers)
+    report, _ = _rebind(held, pool_b, NEW)
+    assert report["unstamped"] == [0, 1] and report["rebound"] == [[2, 3]]
+    assert report["pending"] == 0 and held.rebind_unsolved == held.rebind_covered == []
+    assert json.dumps(held.readers[:3]) == before  # skipped, never moved or deleted
+    report, frames = _rebind(held, pool_b, NEW)  # reported again, still not taught
+    assert report["unstamped"] == [0, 1] and report["rebound"] == [] and frames == 0
+    assert len(held.readers) == 4 and ga.rebind_pending(held, NEW, width) == 0
+
+
+def test_rb28_answering_reports_pending_sets_and_never_rebinds():
+    """Exam ruling E5 (re-cut section 21 (d)): a sitting reports the tasks a reservoir change left
+    owed and never fixes them mid-sitting. Answering with carry never rebinds: no record gains
+    `rebound_from`, no covered or unsolved entry is logged, no rebind report appears and no tick
+    runs, while state()["grid_held_pending"] reports the count before and after each answer. The
+    upkeep runs outside the sitting (rebind_grid_held)."""
+    brain = _brain()
+    a, b = _task(_recolour, 0), _task(_near, 1)
+    for d, t, _ in (a, b):
+        assert brain.answer_grid_task(d, [t], carry=True, source=SCORED)[0]["kept"] is not None
+    brain.reservoir = make_reservoir(1)  # every held task is now owed a rebind
+    assert brain.state()["grid_held_pending"] == 2
+    ticks = brain._reservoir_ticks
+    for d, t, _ in (a, b, a):  # the sitting: both tasks on the changed pool, then a again
+        brain.answer_grid_task(d, [t], carry=True, source=SCORED)
+        assert brain.state()["grid_held_pending"] == 2
+    held = brain._grid_held
+    assert [r["rebound_from"] for r in held.readers] == [None] * 4
+    assert held.rebind_covered == held.rebind_unsolved == []
+    assert brain.state()["grid_held_rebind"] is None and brain._reservoir_ticks == ticks
+    report = brain.rebind_grid_held()  # outside the sitting: the upkeep
+    assert report["covered"] == [[0, 2], [1, 3]] and brain.state()["grid_held_pending"] == 0
+
+
+def test_rb29_carry_is_refused_on_the_live_home_and_nothing_is_kept(monkeypatch):
+    """Reviewer D item 3 (E8): a brain that persists to the live home refuses carry by name, with a
+    scored source, before anything is read: no set is made and an existing set is byte-identical;
+    carry off still answers. PLANTED: the brain's one live-home reading says live (the reading is
+    pinned by test_g10_alpha_fill's shared-guard reds, and end to end by rb30)."""
+    brain = _brain()
+    a = _task(_recolour, 0)
+    monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+    with pytest.raises(ga.GridRefused, match="GRID_CARRY_LIVE"):
+        brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)
+    assert brain._grid_held is None and brain._grid_percepts == 0
+    assert brain.answer_grid_task(a[0], [a[1]])[0]["start"] == "zero"  # carry off: answered
+    monkeypatch.undo()
+    brain.answer_grid_task(a[0], [a[1]], carry=True, source=SCORED)
+    before = json.dumps(brain._grid_held.record())
+    monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+    with pytest.raises(ga.GridRefused, match="GRID_CARRY_LIVE"):
+        brain.answer_grid_task(_task(_near, 1)[0], [a[1]], carry=True, source=SCORED)
+    assert json.dumps(brain._grid_held.record()) == before
+
+
+CHILD_LIVE = r"""
+import json, sys
+from snn_data_lake.engine.brain import make_brain, GRID_READERS_STATE
+from snn_data_lake.readout import grid_answer as ga
+from snn_data_lake.substrate import home
+plant, (d, t) = sys.argv[1] == "live", json.loads(sys.argv[2])
+src = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}
+b = make_brain(seed=0, persist=True, device="cpu")
+out, live, where = {}, home._default_live_home, home.home()
+if plant:  # the scratch home planted AS the live home, only around the carry call
+    home._default_live_home = lambda: where
+try:
+    out["kept"] = b.answer_grid_task(d, [t], carry=True, source=src)[0]["kept"]
+except ga.GridRefused as exc:
+    out["refused"] = str(exc)
+home._default_live_home = live
+out["holds"] = b._grid_held is not None
+b.close()
+out["lake"] = home.load_state(GRID_READERS_STATE, default=None)
+print("@@" + json.dumps(out))
+"""
+
+
+def _child_live(home, plant, task):
+    env = dict(
+        os.environ, NORD_HOME=str(home), SNDL_LIVE_HOME_GUARD="1", PYTHONPATH=SRC, PYTHONUTF8="1"
+    )
+    out = subprocess.run(  # noqa: S603 - our interpreter, our literal source
+        [sys.executable, "-c", CHILD_LIVE, "live" if plant else "scratch", json.dumps(task[:2])],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=SUBPROCESS_TIMEOUT,
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_rb30_lake_the_live_home_refuses_carry_and_its_close_writes_no_grid_record(tmp_path):
+    """Reviewer D item 3 (E8), end to end through the brain's one live-home reading (the shared
+    guard): a persisted brain whose home is planted AS the live home (only around the carry call)
+    refuses carry by name, holds no set, and its close writes no grid record; the same call on the
+    scratch home keeps and writes the stamped record (scratch homes unchanged)."""
+    task = _task(_recolour, 0)
+    live = _child_live(tmp_path / "live", True, task)
+    assert "GRID_CARRY_LIVE" in live["refused"] and live["holds"] is False and live["lake"] is None
+    scratch = _child_live(tmp_path / "scratch", False, task)
+    assert scratch["kept"] == 0 and scratch["holds"] is True
+    assert [r["source"] for r in scratch["lake"]["readers"]] == [SCORED]
+
+
+def test_rb31_only_the_grid_methods_touch_the_held_set():
+    """Reviewer D's blocker: the G6 census disposes Brain._grid_held as OUT (a retention store
+    outside the active network) on the premise that only the grid methods touch it: never the wake
+    tick, a sleep pruner or a G6 circuit. A new toucher anywhere in src is red here until the
+    census row is revisited."""
+    import ast
+
+    from snn_data_lake.instruments import eligible_circuit_census as ecc
+
+    src = Path(SRC) / "snn_data_lake"
+    users = set()
+    for path in sorted(src.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if "_grid_held" not in text:
+            continue
+        for fn in ast.walk(ast.parse(text)):
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and any(
+                isinstance(n, ast.Attribute) and n.attr == "_grid_held" for n in ast.walk(fn)
+            ):
+                users.add((path.relative_to(src).as_posix(), fn.name))
+    brain = "engine/brain.py"
+    assert users == {
+        (brain, name)
+        for name in (
+            "answer_grid_task",
+            "rebind_grid_held",
+            "_grid_held_pending",
+            "_restore_grid_held",
+            "_flush_grid_held",
+            "state",
+            "_enter_sleep",
+        )
+    }, users
+    assert "Brain._grid_held" in {e.site for e in ecc.EXCLUDED}

@@ -1063,6 +1063,39 @@ EXCLUDED: tuple[Excluded, ...] = (
         "writer plumbing, not a population.",
     ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
+    # GD held grid readers (PR 108; census fold 2026-12-21 on reviewer D's static read of d5e7d724):
+    # OUT on map section 4's retention exclusion, which #1038 preserves. The argument is in
+    # grid-held-rebind-DESIGN-1221.md, "Review folds (Dec 21, reviewer D + exam ruling)"; its premise
+    # (who touches the set) is pinned by tests/test_grid_held_rebind.py rb31.
+    Excluded(
+        "Brain._grid_held",
+        "HeldSet, the held grid readers, dated 2026-12-21: an append-only RETENTION store, out of "
+        "the eligible-brain arm by map section 4's retention exclusion. Each record is a ten-neuron "
+        "readout beta written once, at keep (taught by OnlineReadout's delta rule on a reservoir "
+        "COPY), with its stored demos, size rule and N-5 source stamp; it is never moved or deleted "
+        "(P4b): _flush_grid_held refuses any set whose head is not exactly the restored records, so "
+        "a mask that pruned or refined a held reader could never be written. Immutable teaching and "
+        "retention records are not mask elements, though they are still brain state that must "
+        "reconcile (the grid_readers.json row of ci1_store_audit; the rule Brain.buffer is under). "
+        "It is touched only by answer_grid_task and rebind_grid_held (each on a deep copy of the "
+        "reservoir; the night block calls the rebind, which only APPENDS records re-fitted from "
+        "stored demos), state()'s counts and the restore and flush pair: never by the wake tick, a "
+        "sleep pruner or a G6 circuit, so it is outside the active network the arm masks. Two "
+        "construction sites: HeldSet() in answer_grid_task, and HeldSet.from_record in "
+        "_restore_grid_held (a tuple target this discovery pass does not see). The day a rule moves "
+        "a kept reader in place or a sleep mask is proposed over the set, it owes a Record here.",
+    ),
+    Excluded(
+        "Brain._grid_held_note",
+        "The status string _restore_grid_held returns for state() (the flush appends the names it "
+        "kept); a restore reading, not a population. Same rule as _reservoir_restore_note.",
+    ),
+    Excluded(
+        "Brain._grid_held_restored_logs",
+        "A deep copy of the restored held set's unsolved and covered logs, kept so _flush_grid_held "
+        "refuses a set whose logs no longer start with them (never forget, grid lens B L2); "
+        "NON_POPULATION integrity bookkeeping, no neurons or learned mask domain.",
+    ),
 )
 
 #: Method-call handles. A CALL-kind site (`self.X = obj.method(...)`) MIGHT construct an

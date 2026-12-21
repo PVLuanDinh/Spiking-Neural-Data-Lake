@@ -159,7 +159,8 @@ def test_d4_brain_carry_skips_a_reader_of_the_old_kind():
     brain._grid_held.keep(old, reservoir_only, "old", 1, "zero", None)  # as kept before 1221
     before = json.dumps(brain._grid_held.readers)
     demos, t = _task(2, 11)
-    (r,) = brain.answer_grid_task(demos, [t], carry=True)
+    src = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "test-sitting"}  # E1
+    (r,) = brain.answer_grid_task(demos, [t], carry=True, source=src)
     assert r["unbound"] == 1 and r["start"] == "zero" and r["kept"] == 1
     assert json.dumps(brain._grid_held.readers[:1]) == before
     assert brain._grid_held.readers[1]["binding"] == dict(

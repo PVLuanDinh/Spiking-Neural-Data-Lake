@@ -65,6 +65,10 @@ mismatch, malformed) is carried under its own prefix through `_keep_refused` bef
 reservoir's carried records are, so the next flush cannot drop the only copy (E5). Growth between sleeps (about 20 KB
 per reader at n = 256, the whole blob rewritten per flush) is a named debt, owed to the sleep prune (section 6).
 H is one object (not a list attribute), with a row in the CI1 store-audit table (instruments/ci1_store_audit.py).
+(Review folds, Dec 21: a reader record kept through the Brain's carry also stores the task's N-5 source stamp
+{stream, level, seed, sitting}, schema grid.held.v4; carry keeps tasks of the scored stream only, and a rebind
+restores only records stamped from it; the G6 census disposes the set OUT, a retention store:
+grid-held-rebind-DESIGN-1221.md, "Review folds (Dec 21, reviewer D + exam ruling)", D1 and E1-E3.)
 
 Reservoir drift: a held reader reads phi of the pool it was learned on. If the brain's reservoir has changed since
 (any field of the binding or `pool.n`: joins change params_crc and n, an encoder swap input_crc, a thread-count change
@@ -121,6 +125,10 @@ and keeping the better would make CARRIED never worse than FRESH and the red unr
   and the report shows the select hit in its demo-size bin.
 - E8 scratch: tests build brains only under a scratch NORD_HOME with SNDL_LIVE_HOME_GUARD=1; the live brain's lake
   receives no grid record until Luan's own yes (the first live write is a live-brain change).
+  (Review folds, Dec 21: held by code too. `carry=True` on a brain that persists to the live home is refused,
+  GRID_CARRY_LIVE, before anything is read, taught or kept, through the brain's one live-home reading (the shared
+  guard); no flag lifts it. Reds rb29 and rb30; grid-held-rebind-DESIGN-1221.md, "Review folds (Dec 21, reviewer D +
+  exam ruling)", D3.)
 
 ## 6. Owed, not in this row
 
@@ -190,6 +198,9 @@ the live brain. Code-as-built lens (B) read: CONFIRM WITH CHANGES, all folded:
   that raises locks the held set (this brain never writes it). Red: corrupt bytes carried.
 - `carry` defaults to False: no default call writes a grid record (E8 held by code, not only by tests). The CARRIED
   arm passes carry=True; `tools/arc_score.py --engine` scores the CLEAN arm.
+  (Review folds, Dec 21: carry itself now needs the task's scored source stamp and is refused on the live home;
+  arc_score is unchanged, it passes carry=False: grid-held-rebind-DESIGN-1221.md, "Review folds (Dec 21, reviewer D +
+  exam ruling)".)
 - The flush refuses unless the held set's head is exactly the restored (index, sha256) list (a replaced reader at the
   same count is refused too). Red: replace.
 - `state()` shows `grid_held_restore`, `grid_held_readers`, `grid_held_flush_failed`.

@@ -388,3 +388,169 @@ branch grid-e-fold2-1221 (from 21d8ed41). The one that belongs to this design:
 
 Plant (applied alone in memory to the folded code, the five grid test files run without the slow lake reds, and the
 module self-check run): PB, rb24 red (alone; the self-check stayed green: its rebind has one original).
+
+## Review folds (Dec 21, reviewer D + exam ruling)
+
+Two sets of review asks on PR 108 at d5e7d724, adopted as the reviewers' recommendations and folded on branch
+claude/project-thread-ajo5rg (code, reds and this text in one commit): reviewer D's static review of d5e7d724 (one
+blocker, three asks), and the exam thread's ruling on the re-cut design's sections 20-21 (PR 106; both lenses
+confirmed): a rebind counts as N-5 upkeep only for held records stamped with their source from a scored stream. The
+record is `grid.held.v4`: a reader record gains `source`; v3, v2 and v1 records load as they are, their readers
+unstamped (no `source` key, read as None), and nothing rewrites them.
+
+The nightly rebind, said here as asked: it teaches held readers from their stored demos outside any sitting (the
+night block of a persisted brain, or `rebind_grid_held` called by hand; never `answer_grid_task`, red rb28). It is
+N-5 upkeep only for records stamped from the scored stream (E3 below); every other record stays held, untaught and
+reported. The CLEAN arm's brain holds no set (persist=False restores none, carry=False keeps none), so it never
+rebinds.
+
+Reviewer D:
+
+- D1 (blocker), the G6 census. The census's discovery pass (`instruments/eligible_circuit_census.py`) found three
+  Brain sites with no disposition (none on main), so
+  `tests/test_eligible_circuit_census.py::test_every_discovered_handle_is_disposed_on_the_real_tree` failed, with
+  four other census reds that read the same tree: `self._grid_held = HeldSet()` (answer_grid_task),
+  `self._grid_held_note = self._restore_grid_held()` (`__init__`) and `self._grid_held_restored_logs =
+  copy.deepcopy(...)` (`_restore_grid_held`). The census's rule, in reviewer D's words: a new learned population is
+  either eligible and judged (a Record with a reachable red) or out, on the named dated list (`EXCLUDED`) with its
+  reason. Each site now has an `EXCLUDED` row, in the file's own conventions:
+  - `Brain._grid_held`: OUT, dated 2026-12-21, on map section 4's retention exclusion, which #1038 keeps ("preserve
+    existing safety/anatomy/validation/retention exclusions"). (1) The set is learned, but every record in it is a
+    retention record: a readout beta written once, at keep, on a reservoir copy, and never moved or deleted (P4b);
+    the flush refuses any set whose head is not exactly the restored records, so a mask that pruned or refined a held
+    reader could never be written. That is the census's own wording for what is not a mask element ("immutable
+    teaching/validation/future/retention records ... are not mask elements, though they are still brain state that
+    must reconcile"), the rule `Brain.buffer` is under; the set reconciles through ci1_store_audit's
+    grid_readers.json row. (2) It is outside the active network the arm masks: no wake tick, sleep pruner or G6
+    circuit reads or writes it; only the grid methods do (`answer_grid_task` and `rebind_grid_held`, each on a deep
+    copy of the reservoir; the night block's guarded call to the rebind, which only appends; `state()`'s counts,
+    `_grid_held_pending`, and the restore and flush pair). "Eligible and judged" needs a red in which masking the set
+    moves an outcome a G6 circuit drives; nothing a G6 circuit drives reads it, so no such red is reachable, and OUT
+    is what the rules leave. The premise is pinned by rb31 (an AST read of src: the functions that name `_grid_held`
+    are exactly those seven brain.py methods, so a new toucher anywhere is red until the row is revisited), and the
+    row names what ends it: a rule that moves a kept reader in place, or a sleep mask proposed over the set, owes a
+    Record.
+  - `Brain._grid_held_note`: OUT, the restore note `state()` shows (a reading), the rule `_reservoir_restore_note` is
+    under.
+  - `Brain._grid_held_restored_logs`: OUT, NON_POPULATION integrity bookkeeping (the restored logs the flush checks,
+    lens B L2), as the checkpoint integrity rows are.
+  The census test passes by name, with the four others; `python -m snn_data_lake.instruments.eligible_circuit_census`
+  is green. Named limit: the discovery pass does not see tuple targets, so the set's second construction site
+  (`self._grid_held, refused = HeldSet.from_record(rec)` in `_restore_grid_held`) is named in the row, not found.
+- D2, N-2 for the grid pins (re-cut section 20). The statement is grid-reading-DESIGN-1221.md section 4, "N-2
+  statement for the grid pins" (PATIENCE 2, MAX_PASSES 40 and SIZE_RULES, one engine line each, their provenance, and
+  the toy-traced changes said plainly), and for SIZE_RULES also grid-size-DESIGN-1221.md section 6. In short: fixed
+  by design reasoning (designer priors from engine properties and cited research), chosen by no toy, A-level or ARC
+  read, and not moved since. A toy did prompt the reading move (grid-io's "recolour v+3 mod 10" gap), the frame arm
+  and the credit rule (added after the toy rows, both stricter) and red rb16 (built from the toy read's recolour task
+  6); the prereg's toy trace (A0/A1 section 18) names nothing else.
+- D3, the first live-lake write (E8) is refused in code. `Brain.answer_grid_task(carry=True)` on a brain that
+  persists to the live home raises GridRefused "REFUSED: GRID_CARRY_LIVE: ..." before it reads, teaches, makes or
+  keeps anything, so its night and close write no grid record. The reading is the brain's one, the shared guard
+  (`Brain._g9_on_live_home`: False on a brain that does not persist; else substrate/home.py `assert_not_live_home` on
+  the brain's home, against the default live home and the OS profile's, fail-closed: an error reads as live), so
+  persist=False brains and scratch homes (NORD_HOME=tmp, SNDL_LIVE_HOME_GUARD=1) are unchanged. No flag, environment
+  variable or earlier approval lifts it: the first live grid record stays Luan's own yes. Reds: rb29 (the reading
+  planted live: refused, no set made, an existing set byte-identical, carry off still answers) and rb30 (child
+  processes: a scratch home planted as the live home only around the call, read through the shared guard end to end:
+  refused, no set, its close writes no grid record; the same call on a scratch home keeps and writes the stamped
+  record). `tests/test_g9live_apply.py`'s census of live-home readers gains the site (10 call sites, was 9) and its
+  refusal's covering red, rb29: an intended change, that census is the test's pin.
+- D4, timeouts. Every `subprocess.run` in tests/test_grid_engine_route.py (1), tests/test_grid_held_rebind.py (3) and
+  tests/test_grid_augment.py (1) passes `timeout=SUBPROCESS_TIMEOUT`, 900 s: the repo's most-used bound (9 sites,
+  tests/test_p4b_restart_restore.py among them). A hung child fails its red instead of hanging the run.
+
+Exam ruling (re-cut sections 20-21):
+
+- E1, the stamp. `Brain.answer_grid_task(carry=True)` requires `source`: a dict with exactly the keys stream, level,
+  seed and sitting (sitting = the sitting or its ledger row id), JSON-plain; anything else is refused (GridRefused)
+  before anything is read. The module's `answer_grid_task(held=..., source=...)` passes it to `keep`, which stores a
+  JSON copy (the caller's dict moving later moves no record), and a rebind's record copies its original's stamp. Held
+  schema v4; older records load unstamped (None); a record whose stamp is not those keys is refused at restore by
+  itself (carried under `grid_readers.refused.*`, as a sha mismatch is). The module keeps `source=None` (unstamped)
+  open to direct callers: the stamp is required where carry is offered, on the Brain. Red: rb25.
+- E2, carry refuses any task whose stream is not exactly "scored" (N-5 (b)): GridRefused before anything is read;
+  nothing taught or kept, the held set byte-identical, no frame counted. The rule is carry's, on the Brain: a direct
+  module caller may keep a record stamped from another stream, and it is held and never rebound (E3). Red: rb26 (E4).
+- E3, the rebind skips and reports. A held task whose record is unstamped, or stamped from another stream, is skipped
+  in `_rebind_work` after the refusal and demo checks: reported in `report["unstamped"]` (record indexes) on every
+  call, never taught, logged or deleted, and left out of `rebind_pending`, so `state()["grid_held_pending"]` counts
+  only what a rebind owes. Red: rb27. The module self-check's rebind verdict now keeps one stamped and one unstamped
+  reader and requires the second skipped.
+- E4, red: a "dev" draw is never carried (rb26: "dev", "Dev", "scored " and four other values, None among them,
+  augment off and on, on a held task and on a new one; no set is made when none existed, and an existing set stays
+  byte-identical).
+- E5, red: a sitting reports pending sets and never rebinds (rb28: after a reservoir change `state()` reports 2
+  pending before and after each of three carried answers; no record gains `rebound_from`, no covered or unsolved
+  entry is logged, no rebind report appears and no reservoir tick runs; `rebind_grid_held()` afterwards, outside the
+  sitting, covers both). Pending is reported at `state()["grid_held_pending"]`, not in the result dict.
+- `tools/arc_score.py` is unchanged: it calls carry=False only.
+
+Updated on purpose (the ruling changes carry's contract): every Brain `carry=True` call in the grid tests passes a
+scored toy stamp (RB11, RB12, RB13's child, rb22; grid-engine-route E6 and the child of its two lake reds;
+grid-reading D4; grid-augment L1), and tests/test_grid_held_rebind.py's helpers (`_run`, `_planted`) stamp what they
+keep the same way, so the rebind reds RB2-rb24 still rebind stamped records; RB1 and the record round trip read
+schema v4 and the stamp; RB2's report gains `unstamped` and its rebound record carries the original's stamp; RB13's
+lake reads v4 and the stamp after a restore; `tests/test_g9live_apply.py`'s live-reader census (D3).
+
+New reds (tests/test_grid_held_rebind.py): rb25-rb31 (rb30 slow, pool). Before the build rb25-rb29 failed (TypeError:
+no `source` keyword); rb31 passed (a guard: its premise already held; plant D1c turns it red); the census test failed
+on d5e7d724 with the three sites.
+
+Plants (each applied alone to the folded tree by a harness that restored the file byte for byte, sha256-checked; each
+ran the panel RB1, RB2, rb25-rb29, rb31, the census test and the live-reader census, rb30 with the E8 plants, and the
+module self-check with the grid_answer.py plants; on the unplanted tree all eleven pass and the self-check is green):
+
+| plant | red(s) |
+|---|---|
+| D1a the census row for `Brain._grid_held` dropped | the census test, rb31 |
+| D1b the census row for `Brain._grid_held_restored_logs` dropped | the census test |
+| D1c the wake tick reads the held set | rb31 |
+| E1a the Brain's carry reads the stream with no stamp check | rb25 |
+| E1b `keep` stores no stamp | RB1, RB2, rb25, rb27, rb28, self-check |
+| E1c the stamp is the caller's dict (no copy) | rb25 |
+| E1d a stamp the lake cannot write is not refused by name | rb25 |
+| E1e a rebind does not copy its original's stamp | RB2, rb25, self-check |
+| E1f a v3 set is not read | rb25 |
+| E1g a malformed stamp on a record is not refused at restore | rb25 |
+| E2a carry keeps any stream (no scored check) | rb26 |
+| E2b the stream read loosely (case, spaces) | rb26 |
+| E3a the rebind ignores stamps | rb27, self-check |
+| E3b any stamp counts (a dev record is rebound) | rb27 |
+| E3c unstamped records skipped but not reported | rb27, self-check |
+| E5 answering with carry rebinds first | rb28 |
+| E8a no live-home check | rb29, rb30, the live-reader census |
+| E8b a held set is made before the live-home check | rb25, rb26, rb29 |
+| E8c the live check reads persist only | rb29, rb30 (the scratch home refused too), the live-reader census |
+
+Run on the folded tree: the files the review named (tests/test_grid_*.py, test_sleep_fault_report,
+test_ci1_store_audit, test_instrument_guard, test_eligible_circuit_census, test_live_home_default_deny,
+test_home_guard, test_reservoir_restart, test_p4b_restart_restore) with tests/test_g9live_apply.py and
+tests/test_g10_alpha_fill.py: 341 passed and 5 skipped (test_home_guard's five, as on d5e7d724) with -n 4, --dist
+loadgroup and -m "not timing and not pool", then the 33 pool and timing ones serially, 33 passed
+(tests/test_grid_held_rebind.py: 32 of 32). Every gate of the brief is green: ruff check, ruff format --check src
+tests tools, gradient_claim_gate, dormancy_gate and import_manifest (each --assert), p4c_ratchet, red_reachability
+and doc_command_guard (--assert), citation_guard, the grid_answer self-check and the census self-check.
+
+Not folded, or folded with a limit, said plainly:
+1. The stamp is the caller's claim. `_stamp` checks the keys and that the values are JSON-plain, not that the stream,
+   level, seed or sitting are true: a caller that labels a dev draw "scored" is carried. Making the claim true is the
+   runner's (R3 draws from the scored stream and owns the ledger row); the red holds for a draw labelled as what it
+   is.
+2. Answering still reads unstamped held records: select and warm start read every bound record, stamped or not (the
+   ruling gates what a rebind restores). Through the Brain's carry every record kept from now on is stamped "scored";
+   an unstamped record is an older one (scratch homes only: the live lake holds none) or one a direct module caller
+   kept. A CARRIED sitting that restored a set holding one would carry from it: for the runner to refuse, or for a
+   further ruling (select skips them); not built, not asked.
+3. The night rebind is not separately refused on the live home: the live lake holds no set (carry is refused there,
+   and nothing else keeps a grid reader), so a live brain's night has nothing to rebind.
+4. Pending is reported in `state()`, not in the result dict (E5 allows either). The CARRIED label "rebound (no
+   plateau)" (re-cut section 21) is the runner's to print: a select hit says "selected i", and record i's
+   `rebound_from` says whether it is a rebind; no result key was added.
+5. rb31 is a static read: a toucher that reaches the set through an alias passed elsewhere, or a getattr by string,
+   is not seen.
+6. The interface pin moves: `readout/grid_answer.py`'s blob and `getsource(Brain.answer_grid_task)` both change here
+   (blob dd9838b4a409b59a7e3c723438707fe3e9ed5d28 to 482274636a524828c66ecf78b6eae4f755a4262e; sha256 of the
+   getsource d257fa1d8384f3d2a9e7c1b883f35d5230efcd9a7b8126e3f9a716149bb48d8b to
+   a4c31023144e0a26b7b71d51dee4c7eff5fb9affc4d86ddbaf11e39cb7b99154), so the A0/A1 prereg's section 17 pin must be
+   re-pinned by the exam thread before any counted read.
