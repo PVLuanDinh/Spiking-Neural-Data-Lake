@@ -1080,3 +1080,6 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - The new private task B_priv is learned (1.0 after B on 16 of 16) and then lost in the rest: 0.0 on 14 of 16, 0.5 and 0.0625 on the other two.
   - The runner night reported beside it ends with A = 0.0 on 16 of 16.
 - **Finding for G6, a never-forget finding about the original stack, not judged on any candidate:** on this fixture the original stack loses new learning during a rest without replay, and recovers old learning only partly.
+- **Correction (B, 2026-12-21 ~07:15Z):**
+  - The order twin's largest per-seed gap is 0.5 (on 50600: original 0.0, twin 0.5), not 0.44. delta = 0.375 stands.
+  - "Cannot be told apart" is seed by seed only. Averaged over the block, consolidation-off sits 0.34 below the original (SD 0.14), against the twin's +0.01 (SD 0.21), as measured by B.
