@@ -490,9 +490,7 @@ class ArmLearner:
         self.t_post_g, self.hold_outputs = float(t_post_g), bool(hold_outputs)
         self.reader = tp.Reader(learner)
         self.fork = TrialFork(learner)
-        (epoch,) = problem.teach_epochs(seed, 1)
-        self.texts = tuple(self.reader.text(episode) for episode in epoch)
-        self.labels = tuple(episode[-1].label for episode in epoch)
+        self.texts, self.labels = taught_items(problem, seed, self.reader)
         self._schedule = problem.teach_epochs(seed, sys.maxsize)  # ONE stream; attempts continue it
         self.epochs_taught = 0
         self.attempts = []  # per attempt: size, epochs actually taught, epoch-end validation reads, solved
@@ -704,16 +702,23 @@ def taught_items(problem, seed, reader):
 
 
 class RetentionMatrix:
-    """REPORT ONLY (Dec 21 research item 2; g3-tost-retention-matrix-DESIGN-1221.md D5-D7): the GEM accuracy
-    matrix of ONE learner over a sequence's problems. Every read is THE held read (`ArmLearner.held_read`:
-    the taught split, item by item, `route_text`, learning OFF) of EVERY column, digest-checked: a start row
-    b before the first run, a row after each problem's run on the committed learner, and a probe at every
-    epoch end of a watched run (`trial` when the arm reads a trial copy). It gates nothing, writes no ledger
-    row and counts toward no claim (C11 reads the future split; this never does)."""
+    """REPORT ONLY (Dec 21 research item 2; g3-tost-retention-matrix-DESIGN-1221.md D5-D7, r1 folds): the GEM
+    accuracy matrix of ONE learner over a sequence's problems (one column per problem id, G3's seed block
+    only, as the arm). Every read is THE held read (`ArmLearner.held_read`: the taught split, item by item,
+    `route_text`, learning OFF) of EVERY column, digest-checked: a start row b before the first run, a row
+    after each problem's run on the committed learner (both keep their item lists), and a probe at every epoch
+    end of a watched run (per-column right-counts; `trial` when the arm reads a trial copy). It gates nothing,
+    writes no ledger row, rides no claimed run and counts toward no claim (C11 reads the future split; this
+    never does)."""
 
     def __init__(self, problems, seed):
+        lo, hi = BLOCK  # ArmLearner's own seed refusal (r1, lens B F11)
+        if type(seed) is not int or not lo <= seed < hi:
+            raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
         reader, self.columns = tp.Reader(None), {}
         for problem in problems:
+            if problem.id in self.columns:
+                raise ValueError(f"problem {problem.id!r} is given twice: one column per problem")
             texts, labels = taught_items(problem, seed, reader)
             if not texts:
                 raise ValueError(f"problem {problem.id!r} has no taught items to read")
@@ -750,21 +755,23 @@ class RetentionMatrix:
 
     def watching(self, arm, held=()):
         """A context in which every epoch end of `arm`'s attempts (its `_validation_solved`) first probes
-        every column on `arm.learner` (the trial copy while one is open), then returns the arm's own read."""
-        self._bind(arm.fork.committed)
+        every column on `arm.learner` (the trial copy while one is open), then returns the arm's own read.
+        The columns are checked before the learner is bound: a refused arm binds nothing (r1, lens B F11)."""
         for a in (arm, *held):
             col = self.columns.get(a.problem.id)
             if col is None or (col.texts, col.labels) != (tuple(a.texts), tuple(a.labels)):
                 raise ValueError(f"arm {a.problem.id!r}: its taught items are not a column here")
+        self._bind(arm.fork.committed)
         inner = arm._validation_solved
 
         def epoch_end():
+            right = {pid: sum(v) for pid, v in self._read(arm.learner).items()}
             self.events.append(
                 {
                     "kind": "probe",
                     "during": arm.problem.id,
                     "trial": arm.learner is not self.learner,
-                    "items": self._read(arm.learner),
+                    "right": right,
                 }
             )
             return inner()
@@ -774,10 +781,17 @@ class RetentionMatrix:
     def report(self):
         """Fractions of each column's items. tasks: run order (rows of R). ACC: mean over tasks of the last
         row; BWT, FWT: GEM's (Lopez-Paz & Ranzato 2017), b = the start row; min_after[task]: the lowest
-        accuracy on its column over every read after its own row (trial probes included); min_acc: their
-        mean (De Lange et al. 2023). Nothing to average: None."""
+        accuracy on its column over the COMMITTED reads after its own row (after-run rows, probes with trial
+        False; r1 lens A F10); min_acc: their mean (De Lange et al. 2023); trial_min_after / trial_min_acc: the
+        same over the trial probes alone (states that may never commit), beside it. Nothing to average: None.
+        `note` says what BWT on a held column is and what this matrix is not (r1 lens A F5)."""
         cols = list(self.columns)
-        acc = [{p: sum(v) / len(v) for p, v in e["items"].items()} for e in self.events]
+        size = {p: len(c.texts) for p, c in self.columns.items()}
+        right = [
+            e["right"] if e["kind"] == "probe" else {p: sum(v) for p, v in e["items"].items()}
+            for e in self.events
+        ]
+        acc = [{p: r[p] / size[p] for p in cols} for r in right]
         start = next((a for a, e in zip(acc, self.events) if e["kind"] == "start"), None)
         rows = [(e["after"], k) for k, e in enumerate(self.events) if e["kind"] == "row"]
         tasks, rr = [p for p, _ in rows], [acc[k] for _, k in rows]
@@ -788,7 +802,16 @@ class RetentionMatrix:
             bwt = sum(final[p] - rr[i][p] for i, p in enumerate(tasks[:-1])) / (n - 1)
             if start is not None:
                 fwt = sum(rr[i - 1][p] - start[p] for i, p in enumerate(tasks) if i) / (n - 1)
-        after = {p: min(a[p] for a in acc[k + 1 :]) for p, k in rows if k + 1 < len(acc)}
+        trial = [e.get("trial", False) for e in self.events]  # only a probe of a trial copy is True
+
+        def lowest(kind):
+            """Per task: its column's lowest read after its own row, over the reads whose trial is `kind`."""
+            seen = {
+                p: [acc[j][p] for j in range(k + 1, len(acc)) if trial[j] is kind] for p, k in rows
+            }
+            return {p: min(v) for p, v in seen.items() if v}
+
+        after, trial_after = lowest(False), lowest(True)
         return {
             "counts_toward_claim": False,
             "reader": SOLVE_SNAPSHOT_READER,
@@ -801,6 +824,15 @@ class RetentionMatrix:
             "FWT": fwt,
             "min_after": after,
             "min_acc": sum(after.values()) / len(after) if after else None,
+            "trial_min_after": trial_after,
+            "trial_min_acc": sum(trial_after.values()) / len(trial_after) if trial_after else None,
+            "note": (
+                "BWT on a held column is >= 0 by construction: each after-run row re-reads the retention "
+                "commit's own criterion (held_read) with the same reader, and that commit refuses any held "
+                "loss. This matrix is NOT the retention read owed by amendment (h) point 4 (the beta rule r3, "
+                "g3-beta-dev-amendment-DRAFT-1205.md section 6 and section 12 item 3) and must not be cited as "
+                "closing it."
+            ),
             "events": [dict(e) for e in self.events],
         }
 
@@ -1113,7 +1145,12 @@ def run_held_arm(
     unless the fixture-side own-lines readout switch is on for this learner, and C1 is refused with
     it; the switch state is in the outcome. Returns run_arm's outcome plus the dispositions, held
     items lost at the end, and what the cell masked. `matrix`: an optional report-only RetentionMatrix
-    (watches this run; its report is the one added key "retention_matrix"; None changes nothing)."""
+    (watches this run; its report is the one added key "retention_matrix"; None changes nothing; refused
+    on a claimed run)."""
+    if claimed and matrix is not None:  # r1 (lens A F8): before any row or read
+        raise ValueError(
+            "a claimed run carries no retention matrix: it is report-only, and its reads are not registered"
+        )
     if cell not in HELD_CELLS:
         raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
     if not held_arms or any(held.fork.committed is not arm.fork.committed for held in held_arms):
