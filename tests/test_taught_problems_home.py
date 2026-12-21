@@ -59,6 +59,8 @@ PROBLEM_IDS = [
     "ii.xor",
     "ii.twin",
     "aii",
+    "i.S1C0.f16",  # G2 2.21 (T131 N8, 2026-12-21): G5's live-pool row's two cells only
+    "i.S1C0.f64",
     "U",
     "U_S",
     "cq.and",

@@ -275,6 +275,30 @@ capacity-table sources.
   - The registry censuses gain exactly these two ids.
 - `taught_problems.py` is a capacity-table source, so one regen after both edits (with `interaction_learning.py`),
   in a dated commit. The new lines stay clear of PR 103's four hunks in that file.
+- **As built (2026-12-21, `tests/test_taught_problems_if.py`).**
+  - The port is G2's code with `dc.` dropped: `FILLERS_V`, `filler_draw` and `episode_if` sit after (i)'s
+    vocabulary; the `if` branches sit in `Problem`; `_if_stream`, `_if_streams` and `check_b3_if` are as PR 105
+    wrote them. `DELAYS`, the history control (`history_if`, `history_select`, `check_b1_if`), the G2 campaign's
+    `if` arms and `c1d.lead` are not ported: nothing registered or posed uses them, and no G2 campaign arm names an
+    `if` id.
+  - Unchanged, measured: the two ids' 30 teach epochs and both held-out splits at dev seeds 0, 8000 and 8001 hash
+    equal to PR 25's instruments copy at 8e4005910 (G5's fixture generator; digest bced4e47...). The 17 earlier
+    ids' episodes and labels hash equal to the base's (a0f0e13f..., seeds 0 and 8000, every split, two teach
+    epochs, refusals included).
+  - `check_b3_if` passes on both ids at seeds 0 and 8000, and fires on each planted defect alone (cue-keyed
+    fillers, a cue word as filler, F - 1 fillers).
+  - B1: the `if` words take distinct buckets, outside every other family's table (G2's `check_b1`).
+  - **Finding (routed to G2): bucket 10 is allocated twice.** G2 2.21's filler "ash" and 2.19.8's compose cue word
+    "rum" both encode to bucket 10. PR 105 was built on a base without the compose kind, and the compose cue has no
+    bucket table, so neither B1 saw the other. Pinned by a strict xfail. G5's fixtures used "ash", so the port keeps
+    it; the fix (if any) is G2's amendment.
+  - `check_b11` passes with the new entries (floors 8 each; reviewer B, 12:32Z).
+  - Reviewer B also noted that `taught_problems.py` is not in the posed actors' source receipt, so a later edit to
+    an existing problem would not cross a saved carrier's receipt; the byte-identity red above is that guard.
+  - A vrls posed actor binds on each id and learns one F + 2 turn teach episode (pool red).
+  - In this base `CAP_SOURCES` lists four files and not `taught_problems.py`, so the one regen is owed to the
+    `interaction_learning.py` edit.
+  - Census tests updated: the registry's id set and floors, its ordered list, and the count 17 -> 19.
 
 ## Owed after r1 (not built here)
 - The P2 benchmark pre-registration above, by 2026-12-31, and E.S1's fate from it.
