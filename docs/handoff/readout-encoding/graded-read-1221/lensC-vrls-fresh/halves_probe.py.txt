@@ -1,0 +1,40 @@
+"""Lens C (result read): on the four half-stream subsets of each judged fixture, does RLS fed batch statistics give
+G5's ridge's answer on every held probe (not only the same score)? usage: python -P halves_probe.py RUN_DIR"""
+import pathlib, sys
+import numpy as np
+RUN = pathlib.Path(sys.argv[1])
+
+def halves(y, e=8):
+    out = []
+    for s0 in (0, 1):
+        P, U = [], []
+        for i in range(s0, len(y) // e - 1, 2):
+            a, b = list(range(i * e, (i + 1) * e)), list(range((i + 1) * e, (i + 2) * e))
+            P += a
+            for j in range(e):
+                U += [a[j]] * int(y[a[j]] == 0) + [b[j]] * int(y[b[j]] == 1)
+        out += [np.array(P), np.array(U)]
+    return out
+
+def rls_batch_pred(V, y, Vh, k=2):
+    m, s = V.mean(0), V.std(0) + 1e-9
+    Z, zh = (V - m) / s, (Vh - m) / s
+    W = np.linalg.solve(np.eye(V.shape[1]) + Z.T @ Z, Z.T @ np.eye(k)[y])
+    S, A = zh @ W, np.abs(zh) @ np.abs(W)
+    return np.array([int(np.flatnonzero(r >= r.max() - 1e-9 * a.max())[0]) for r, a in zip(S, A)])
+
+def ridge_pred(V, y, Vh, k=2):
+    mu, sd = V.mean(0), V.std(0) + 1e-9
+    A = np.c_[(V - mu) / sd, np.ones(len(V))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(k)[y])
+    return np.argmax(np.c_[(Vh - mu) / sd, np.ones(len(Vh))] @ W, 1)
+
+for mode in ("carry", "neuter_carry"):
+    same = tot = 0
+    for s in range(261019, 261035):
+        d = np.load(RUN / "dumps" / f"i.S1C0.f16_{s}.npz")
+        V, y, Vh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"]
+        for ix in halves(y):
+            a, b = rls_batch_pred(V[ix], y[ix], Vh), ridge_pred(V[ix], y[ix], Vh)
+            same += int((a == b).sum()); tot += len(a)
+    print(f"{mode}: half-stream subsets, RLS on batch statistics vs G5's ridge: same answer on {same} of {tot} held probes")

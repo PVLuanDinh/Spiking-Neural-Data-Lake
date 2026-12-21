@@ -1,0 +1,32 @@
+"""Lens C: does the 'no small subspace suffices (m ~ N/2)' claim hold beyond the deposit? NLMS on top-m-flattened z
+(batch eigvecs: the same dev ceiling as probe3's flat rows). Also: multi-pass NLMS (how far is O(Nk) from ridge?). Exposed only."""
+import numpy as np
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019); CELL = "i.S1C0.f16"
+def nlms(Z, y, Zh, yh, k, mu, passes=1):
+    W = np.zeros((k, Z.shape[1])); T = np.eye(k)
+    for _ in range(passes):
+        for z, t in zip(Z, y):
+            W += mu * np.outer(T[t] - W @ z, z) / (z @ z + 1e-9)
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+def deposit(Z, y, Zh, yh, k):
+    W = np.zeros((k, Z.shape[1]))
+    for z, t in zip(Z, y):
+        a = int(np.argmax(W @ z)); W[t] += z
+        if a != t: W[a] -= z
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+for mode in ("carry", "neuter_carry"):
+    res = {}
+    for seed in SEEDS:
+        d = np.load(f"{D}/{CELL}_{seed}.npz"); k = len(d["labels"])
+        V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+        mu, sd = V.mean(0), V.std(0) + 1e-9; Z, Zh = (V - mu) / sd, (Vh - mu) / sd
+        ev, U = np.linalg.eigh(Z.T @ Z / len(Z)); U = U[:, ::-1]; ev = np.clip(ev[::-1], 1e-12, None)
+        res.setdefault("rank(Z)", []).append(np.linalg.matrix_rank(Z))
+        for mm in (8, 16, 32, 64, 128):
+            f = 1 - np.sqrt(ev[mm] / ev[:mm]); M = np.eye(len(ev)) - (U[:, :mm] * f) @ U[:, :mm].T
+            res.setdefault(f"flat{mm}_dep", []).append(deposit(Z @ M, y, Zh @ M, yh, k))
+            for mu_ in (0.5, 1.0):
+                res.setdefault(f"flat{mm}_nlms{mu_}", []).append(nlms(Z @ M, y, Zh @ M, yh, k, mu_))
+        for p in (1, 3, 10):
+            res.setdefault(f"nlms0.5_x{p}pass", []).append(nlms(Z, y, Zh, yh, k, 0.5, p))
+    print(mode, " ".join(f"{kk}={np.mean(v):.3f}" for kk, v in res.items()))

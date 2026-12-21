@@ -1,0 +1,30 @@
+# Dumps for the vrls gate (ONLINE-RIDGE-READ-DESIGN-R0-1221.md).
+# usage: bash run_vrls.sh.txt PR25_DIR RUN_DIR FIRST_SEED PYTHON
+#   PR25_DIR:   a clean PR 25 worktree at 8e4005910 with its built _native in src/
+#   FIRST_SEED: 261019 (the claimed block, SEEDS.md line 201) or 261003 (the used-up dev fixtures); nothing else
+#   PYTHON:     the free-threaded 3.15t venv's python (torch installed)
+# A re-run after a void is this whole script again into the same RUN_DIR (every dump is rewritten).
+# Writes RUN_DIR/HEAD.txt and STATUS.txt first, then dumps/ (4 cells x the 16 fixtures FIRST_SEED .. +15), redump/
+# (the judged cell's 16 again) and canary/ (i.S1C0.f16 261003). Each dump: CELL_SEED.npz, CELL_SEED.json (stdout),
+# CELL_SEED.err (stderr). Three dumps run at a time, from PR 25's root, with a scratch NORD_HOME.
+# Then: PYTHON vrls_gate.py.txt RUN_DIR ROWS.jsonl FIRST_SEED
+set -eu
+case "$3" in 261019 | 261003) ;; *) echo "refused: FIRST_SEED $3 is not 261019 or 261003" >&2; exit 2 ;; esac
+PR25=$(cd "$1" && pwd)
+PY="$(cd "$(dirname "$4")" && pwd)/$(basename "$4")"
+mkdir -p "$2/dumps" "$2/redump" "$2/canary"
+RUN=$(cd "$2" && pwd)
+VDUMP="$(cd "$(dirname "$0")" && pwd)/vdump.py.txt"
+git -C "$PR25" rev-parse HEAD >"$RUN/HEAD.txt"
+git -C "$PR25" status --porcelain >"$RUN/STATUS.txt"
+NORD_HOME=$(mktemp -d)
+export NORD_HOME SNDL_LIVE_HOME_GUARD=1 PYTHONPATH="$PR25/src"
+S=$3
+{
+  for c in i.S1C0.f16 i.S1C0.f64 i.S1C1.f16 i.S1C1.f64; do
+    for s in $(seq "$S" $((S + 15))); do echo "dumps $c $s"; done
+  done
+  for s in $(seq "$S" $((S + 15))); do echo "redump i.S1C0.f16 $s"; done
+  echo "canary i.S1C0.f16 261003"
+} | xargs -P 3 -L 1 sh -c 'cd "$0" && "$1" -P "$2" "$5" "$6" 0 0 1 1 "$3/$4/$5_$6.npz" >"$3/$4/$5_$6.json" 2>"$3/$4/$5_$6.err"' \
+  "$PR25" "$PY" "$VDUMP" "$RUN"

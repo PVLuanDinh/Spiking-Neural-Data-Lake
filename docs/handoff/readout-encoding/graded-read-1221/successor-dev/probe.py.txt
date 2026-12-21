@@ -1,0 +1,37 @@
+"""DEV PROBE (development only; exposed fixtures 261003-261018, already used up for judging): candidate O(N k)
+online readers of pool v, against G5's ridge. Nothing here is judged."""
+import json, sys
+import numpy as np
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019)
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64"); MODES = ("carry", "neuter_carry")
+
+def stream_z(X):
+    """Welford, percept counted first (as r0); returns per-step z and final (m, s)."""
+    m, m2 = np.zeros(X.shape[1]), np.zeros(X.shape[1]); Z = np.empty_like(X)
+    for t, x in enumerate(X, 1):
+        d = x - m; m += d / t; m2 += d * (x - m)
+        Z[t - 1] = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+    return Z, m, np.sqrt(m2 / len(X))
+
+def nlms(X, y, Xh, yh, k, mu, bias=False):
+    Z, m, s = stream_z(X)
+    Zh = (Xh - m) / (s + 1e-9)
+    if bias:
+        Z = np.c_[Z, np.ones(len(Z))]; Zh = np.c_[Zh, np.ones(len(Zh))]
+    W = np.zeros((k, Z.shape[1])); T = np.eye(k)
+    for z, t in zip(Z, y, strict=True):
+        e = T[t] - W @ z
+        W += mu * np.outer(e, z) / (z @ z + 1e-9)
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+
+out = {}
+for cell in CELLS:
+    for mode in MODES:
+        for seed in SEEDS:
+            d = np.load(f"{D}/{cell}_{seed}.npz"); k = len(d["labels"])
+            V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+            for mu in (0.1, 0.25, 0.5, 1.0):
+                out.setdefault((cell, mode, f"nlms{mu}"), []).append(nlms(V, y, Vh, yh, k, mu))
+            out.setdefault((cell, mode, "nlms0.5+bias"), []).append(nlms(V, y, Vh, yh, k, 0.5, bias=True))
+for key in sorted(out):
+    v = np.array(out[key]); print(*key, f"{v.mean():.3f}", f"min {v.min():.3f}", f">=.95 {int((v >= .95).sum())}/16")

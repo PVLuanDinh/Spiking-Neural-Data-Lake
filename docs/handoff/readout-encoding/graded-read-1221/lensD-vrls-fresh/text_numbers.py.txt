@@ -1,0 +1,32 @@
+"""Lens D (code as built), vrls fresh gate: the exact numbers behind the RESULT's text fixes, from the committed
+rows.jsonl and the npz files. Writes nothing but stdout.
+
+usage: python -B -P text_numbers.py RUN_DIR ROWS_JSONL
+"""
+
+import json
+import pathlib
+import sys
+from fractions import Fraction
+
+import numpy as np
+
+run, rows = pathlib.Path(sys.argv[1]), [json.loads(x) for x in open(sys.argv[2])]
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+
+print("permuted-label null (rls_v_permuted):")
+allp = []
+for c in CELLS:
+    for m in MODES:
+        p = [r[m]["rls_v_permuted"] for r in rows if r["cell"] == c]
+        allp += p
+        print(f"  {c} {m}: mean {np.mean(p):.4f}, per fixture {min(p):.4f}..{max(p):.4f}, fixtures at exactly 0.5: {sum(x == 0.5 for x in p)}/16")
+print(f"  all 128 fixture-modes: {min(allp):.4f}..{max(allp):.4f}; exactly 0.5 on {sum(x == 0.5 for x in allp)}")
+
+print("mean rls_v - mean ridge_v on the report-only cells (exact):")
+for c in CELLS[1:]:
+    for m in MODES:
+        rs = [r[m] for r in rows if r["cell"] == c]
+        d = sum(Fraction(r["rls_v"]) - Fraction(r["ridge_v"]) for r in rs) / 16
+        print(f"  {c} {m}: {float(d):+.6f} ({d})")

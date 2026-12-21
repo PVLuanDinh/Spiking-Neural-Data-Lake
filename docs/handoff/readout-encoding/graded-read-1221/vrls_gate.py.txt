@@ -1,0 +1,260 @@
+"""Online-ridge read (`event.v3/vrls`) gate, design ONLINE-RIDGE-READ-DESIGN-R0-1221.md. Offline over vdump dumps.
+
+usage: python vrls_gate.py.txt RUN_DIR OUT_ROWS_JSONL FIRST_SEED
+RUN_DIR is what run_vrls.sh.txt writes: HEAD.txt and STATUS.txt (PR 25's `git rev-parse HEAD` and
+`git status --porcelain`), dumps/ (4 cells x the 16 fixtures FIRST_SEED .. FIRST_SEED+15), redump/ (the judged
+cell's 16 dumped a second time) and canary/ (i.S1C0.f16 261003). A dump is CELL_SEED.npz + CELL_SEED.json (the json
+is vdump.py.txt's stdout). Every void check runs first: a void prints VOID and its reasons, computes no reader
+number, writes no rows and exits 2. Only FIRST_SEED == FRESH, the claimed block, gets a verdict.
+"""
+
+import hashlib
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+JUDGED, BAR, GAP, FLOOR = "i.S1C0.f16", 0.95, 0.03, 0.125
+Z80 = (1.6449 + 0.8416) / 4  # mde = Z80 x SD over 16 fixtures (one-sided .05, power .8)
+FRESH = 261019  # 261019-261034, SEEDS.md line 201: the one block that gets a verdict
+PIN = "8e4005910dc23346f6fdbec7bb040325357b6d78"  # PR 25, the pool vgraded used
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+EPOCH = 8  # episodes per teach epoch (4 c=0/c=1 pairs); 30 epochs make the 240 teaches
+SPEC = {  # array -> (shape, dtype kind)
+    f"{m}_{a}": s
+    for m in MODES
+    for a, s in (
+        ("X", ((240, 256), "f")),
+        ("V", ((240, 256), "f")),
+        ("y", ((240,), "i")),
+        ("Xh", ((32, 256), "f")),
+        ("Vh", ((32, 256), "f")),
+        ("yh", ((32,), "i")),
+    )
+} | {"labels": ((2,), "U")}
+EXPOSED = range(261003, 261019)  # used by G5 section 16, vgraded and the dev record
+# The canary: G5's committed row (PR 25 at PIN, specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/pool-vread/
+# rows.jsonl) and the npz sha256 that two dev-record dumps of the same fixture shared (2026-12-21).
+CANARY = ("i.S1C0.f16", 261003)
+CANARY_JSON = {
+    "cell": "i.S1C0.f16",
+    "seed": 261003,
+    "beta": 0.0,
+    "carry": {"spk": 0.65625, "v": 1.0, "spk+v": 1.0, "n_held": 32},
+    "neuter_carry": {"spk": 0.5625, "v": 1.0, "spk+v": 1.0, "n_held": 32},
+}
+CANARY_SHA = "1c926ca0d490d1315b019c36c018fb03f60c9bbf36c1aa9c4beea510db3d1182"
+
+
+def first_max(S, A):
+    """Row-wise argmax, ties (within 1e-9 of the row's largest term) to the lowest index."""
+    return np.argmax(S >= S.max(1, keepdims=True) - 1e-9 * A.max(1, keepdims=True), 1)
+
+
+def ridge(X, y, Xh, yh, k):
+    """G5's function (vread.py.txt), np.eye(k) for its label count."""
+    mu = X.mean(0)
+    sd = X.std(0) + 1e-9
+    A = np.c_[(X - mu) / sd, np.ones(len(X))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(k)[y])
+    return float((np.argmax(np.c_[(Xh - mu) / sd, np.ones(len(Xh))] @ W, 1) == yh).mean())
+
+
+def rls(X, y, Xh, yh, k):
+    """The candidate: Welford mean + population sd over the teach stream (this percept counted first, as r0),
+    z = (x - m) / (s + 1e-9); recursive least squares on one-hot targets with P0 = I (regulariser 1, G5's
+    ridge's), no forgetting, no bias, one pass in stream order. Held reads use the final statistics.
+    ponytail: O(N^2) state and work per teach; a sketched preconditioner is the upgrade if pools grow."""
+    n = X.shape[1]
+    m, m2, P, W, T = np.zeros(n), np.zeros(n), np.eye(n), np.zeros((k, n)), np.eye(k)
+    for t, (x, target) in enumerate(zip(X, y, strict=True), 1):
+        d = x - m
+        m += d / t
+        m2 += d * (x - m)
+        z = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+        pz = P @ z
+        g = pz / (1.0 + z @ pz)
+        W += np.outer(T[target] - W @ z, g)
+        P -= np.outer(g, pz)
+    zh = (Xh - m) / (np.sqrt(m2 / len(X)) + 1e-9)
+    return float((first_max(zh @ W.T, np.abs(zh) @ np.abs(W).T) == yh).mean())
+
+
+def paired_unpaired(y):
+    """Lens C's construction (lensC/pairs2.py.txt): equal-size teach subsets. Paired = every other epoch whole;
+    unpaired = that epoch's label-0 slots with the next epoch's label-1 slots, in slot order. Two halves, disjoint
+    within each kind: 15 epochs (120 teaches) from epoch 0 and 14 epochs (112 teaches) from epoch 1."""
+    n_ep = len(y) // EPOCH
+    out = []
+    for start in (0, 1):
+        paired, unpaired = [], []
+        for i in range(start, n_ep - 1, 2):
+            ea, eb = np.arange(i * EPOCH, (i + 1) * EPOCH), np.arange((i + 1) * EPOCH, (i + 2) * EPOCH)
+            paired.append(ea)
+            mix = sorted(
+                [(j, ea[j]) for j in range(EPOCH) if y[ea[j]] == 0]
+                + [(j + 0.5, eb[j]) for j in range(EPOCH) if y[eb[j]] == 1]
+            )
+            unpaired.append(np.array([ix for _, ix in mix]))
+        P, U = np.concatenate(paired), np.concatenate(unpaired)
+        assert len(P) == len(U) and np.bincount(y[P]).tolist() == np.bincount(y[U]).tolist()
+        out.append((P, U))
+    return out
+
+
+def g5_row(d, mode):
+    """vdump.py.txt's json fields for one mode, recomputed from the npz."""
+    X, V, y, Xh, Vh, yh = (d[f"{mode}_{a}"] for a in ("X", "V", "y", "Xh", "Vh", "yh"))
+    k = len(d["labels"])
+    return {
+        "spk": ridge(X, y, Xh, yh, k),
+        "v": ridge(V, y, Vh, yh, k),
+        "spk+v": ridge(np.c_[X, V], y, np.c_[Xh, Vh], yh, k),
+        "n_held": len(yh),
+    }
+
+
+def text(p):
+    """A file's stripped text, or None when it cannot be read."""
+    try:
+        return p.read_text().strip()
+    except OSError:
+        return None
+
+
+def load(d, cell, seed):
+    """A dump's json, arrays and npz sha256."""
+    npz = d / f"{cell}_{seed}.npz"
+    with np.load(npz) as z:
+        arr = {f: z[f] for f in z.files}
+    return json.loads((d / f"{cell}_{seed}.json").read_text()), arr, hashlib.sha256(npz.read_bytes()).hexdigest()
+
+
+def void_reasons(run, seeds):
+    """Every void check. No candidate number is computed here: ridge() only re-derives each json's own numbers."""
+    why, dumps = [], {}
+    head, status = text(run / "HEAD.txt"), text(run / "STATUS.txt")
+    if head != PIN:
+        why.append(f"PR 25 head {head!r} is not {PIN}")
+    if status != "":
+        why.append(f"STATUS.txt is {'unreadable' if status is None else 'not empty'}: the PR 25 tree was not clean")
+    jobs = [("dumps", c, s) for c in CELLS for s in seeds] + [("redump", JUDGED, s) for s in seeds]
+    for sub, cell, seed in [*jobs, ("canary", *CANARY)]:
+        name = f"{sub}/{cell}_{seed}"
+        try:
+            got, arr, sha = load(run / sub, cell, seed)
+        except Exception as e:  # a failed or killed dump: a missing, empty or truncated file
+            why.append(f"{name}: unreadable ({type(e).__name__})")
+            continue
+        if not isinstance(got, dict) or not all(isinstance(got.get(m), dict) for m in MODES):
+            why.append(f"{name}: its json is not vdump.py.txt's")
+        elif (got.get("cell"), got.get("seed"), got.get("beta")) != (cell, seed, 0.0):
+            why.append(f"{name}: its json names {got.get('cell')} {got.get('seed')} beta {got.get('beta')}")
+        elif {f: (a.shape, a.dtype.kind) for f, a in arr.items()} != SPEC or not all(
+            np.isfinite(a).all() for a in arr.values() if a.dtype.kind == "f"
+        ):
+            why.append(f"{name}: arrays are not finite 240 teach, 32 held, 256 units and 2 labels per mode")
+        elif any(g5_row(arr, mode) != got[mode] for mode in MODES):
+            why.append(f"{name}: G5's ridge recomputed from the npz differs from its json")
+        if sub == "dumps":
+            dumps[cell, seed] = (got, arr, sha)
+        elif sub == "redump" and (cell, seed) in dumps and (got, sha) != dumps[cell, seed][::2]:
+            why.append(f"{name}: not byte-identical to dumps/")
+        elif sub == "canary" and (got, sha) != (CANARY_JSON, CANARY_SHA):
+            why.append(f"{name}: differs from G5's committed row or from the dev-record bytes")
+    return why, dumps
+
+
+def judge(rs):
+    """(a) mean rls_v >= BAR; (b) at most GAP below the ridge's mean; (c) no fixture more than FLOOR below its
+    ridge. Also the mde of the paired per-fixture difference rls_v - ridge_v (SD with ddof 1)."""
+    a, b = np.mean([r["rls_v"] for r in rs]), np.mean([r["ridge_v"] for r in rs])
+    diff = [r["rls_v"] - r["ridge_v"] for r in rs]
+    return a, b, min(diff), Z80 * np.std(diff, ddof=1), (a >= BAR, a >= b - GAP, min(diff) >= -FLOOR)
+
+
+def reading(judged):
+    """The verdict from {mode: judge(...)}, and how a NOT MET reads (design, Prediction)."""
+    failed = [j for j in judged.values() if not all(j[4])]
+    if not failed:
+        return "MET"
+    if all(j[4][1] and j[4][2] and j[1] < BAR for j in failed):
+        return "NOT MET: only (a) fails and the ridge is below 0.95 too, so it is the cell's null, not vrls's"
+    mde = max(j[3] for j in failed)
+    if mde <= GAP:
+        return f"NOT MET: a null for vrls (mde {mde:.4f} <= {GAP}); the RESULT carries its NULL-RECORD"
+    return f"NOT MET: INCONCLUSIVE (mde {mde:.4f} > {GAP}); the candidate stops at r0, with no NULL-RECORD"
+
+
+def main(run, out_path, first_seed):
+    run, first_seed = pathlib.Path(run), int(first_seed)
+    seeds = range(first_seed, first_seed + 16)
+    pathlib.Path(out_path).unlink(missing_ok=True)
+    me = pathlib.Path(__file__).resolve()
+    for f in (me, me.parent / "vdump.py.txt"):
+        print(f"sha256 {f.name} {hashlib.sha256(f.read_bytes()).hexdigest()}")
+    why, dumps = void_reasons(run, seeds)
+    if why:
+        print("VOID (no reader number was computed):", *why, sep="\n  ")
+        sys.exit(2)
+    rows = []
+    for cell in CELLS:
+        for seed in seeds:
+            got, d, sha = dumps[cell, seed]
+            k = len(d["labels"])
+            row = {"cell": cell, "seed": seed, "npz_sha256": sha}
+            for mode in MODES:
+                X, V, y, Xh, Vh, yh = (d[f"{mode}_{a}"] for a in ("X", "V", "y", "Xh", "Vh", "yh"))
+                r = {
+                    "ridge_v": got[mode]["v"],
+                    "rls_v": rls(V, y, Vh, yh, k),
+                    "rls_spk": rls(X, y, Xh, yh, k),
+                    "rls_v_permuted": rls(V, np.random.default_rng(seed).permutation(y), Vh, yh, k),
+                }
+                if cell == JUDGED:
+                    for h, (P, U) in enumerate(paired_unpaired(y)):
+                        for tag, ix in (("paired", P), ("unpaired", U)):
+                            r[f"rls_v_{tag}{h}"] = rls(V[ix], y[ix], Vh, yh, k)
+                            r[f"ridge_v_{tag}{h}"] = ridge(V[ix], y[ix], Vh, yh, k)
+                    rng = np.random.default_rng(seed)  # lens C's ten teach orders (check2)
+                    r["rls_v_orders"] = [rls(V[o], y[o], Vh, yh, k) for o in (rng.permutation(len(y)) for _ in range(10))]
+                row[mode] = r
+            rows.append(row)
+    with open(out_path, "w") as f:
+        f.writelines(json.dumps(r) + "\n" for r in rows)
+    print("cell mode: means of ridge_v rls_v rls_spk rls_v_permuted, min rls_v, mean rls_v - ridge_v")
+    for cell in CELLS:
+        for mode in MODES:
+            rs = [r[mode] for r in rows if r["cell"] == cell]
+            m = [np.mean([r[k_] for r in rs]) for k_ in ("ridge_v", "rls_v", "rls_spk", "rls_v_permuted")]
+            print(cell, mode, *(f"{x:.3f}" for x in m), f"{min(r['rls_v'] for r in rs):.3f}", f"{m[1] - m[0]:+.3f}")
+    judged = {}
+    for mode in MODES:
+        rs = [r[mode] for r in rows if r["cell"] == JUDGED]
+        a, b, c, mde, ok = judged[mode] = judge(rs)
+        half = {
+            f"{w}_{tag}": np.mean([r[f"{w}_v_{tag}{h}"] for r in rs for h in (0, 1)])
+            for w in ("rls", "ridge")
+            for tag in ("paired", "unpaired")
+        }
+        did = (half["rls_paired"] - half["rls_unpaired"]) - (half["ridge_paired"] - half["ridge_unpaired"])
+        orders = [x for r in rs for x in r["rls_v_orders"]]
+        print(f"JUDGED {JUDGED} {mode}: (a) rls_v {a:.4f} >= {BAR}: {ok[0]}; (b) ridge_v {b:.4f}, rls_v at most {GAP} below: {ok[1]};")
+        print(f"  (c) worst fixture rls_v - ridge_v {c:+.4f}, at most {FLOOR} below: {ok[2]}")
+        print(f"  paired difference rls_v - ridge_v: SD {mde / Z80:.4f} (ddof 1), mde {mde:.4f}")
+        print(f"  per fixture rls_v: {[round(r['rls_v'], 3) for r in rs]}")
+        print(f"  halves: {', '.join(f'{k_} {v:.3f}' for k_, v in half.items())}")
+        print(f"  paired-minus-unpaired drop, rls minus ridge: {did:+.3f} (reads 'leans no more than the ridge' if <= {GAP})")
+        print(f"  ten seeded teach orders: mean {np.mean(orders):.4f}, min {min(orders):.3f}")
+    if first_seed == FRESH:
+        print(f"{reading(judged)} (fixtures {FRESH}-{FRESH + 15})")
+    elif set(seeds) & set(EXPOSED):
+        print("DEV RUN (used-up fixtures 261003-261018): no verdict")
+    else:
+        print(f"NO VERDICT: {first_seed} is not the pre-registered block {FRESH}")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])

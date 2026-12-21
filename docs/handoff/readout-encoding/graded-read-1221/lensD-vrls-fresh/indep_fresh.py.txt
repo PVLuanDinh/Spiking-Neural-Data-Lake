@@ -1,0 +1,220 @@
+"""Lens D (code as built), vrls fresh gate: an independent recomputation from the npz files, then a comparison with
+the committed rows and, prediction by prediction, with the frozen gate's rls().
+
+usage: python -B -P indep_fresh.py RUN_DIR ROWS_JSONL FROZEN_GATE
+  RUN_DIR      /tmp/vrls-fresh
+  ROWS_JSONL   the committed vrls-gate-261019/rows.jsonl
+  FROZEN_GATE  a copy of vrls_gate.py.txt at 503bac424 (sha256 e0a62adc...), loaded only for the prediction-level
+               comparison; none of its functions is used for the independent numbers.
+
+Independent read (mine): running statistics from the definition (mean and population sd of the teach prefix
+V[:t], percept t included), z = (v - m)/(s + 1e-9); the final weights in closed form, W = T'Z (Z'Z + I)^-1 (what
+RLS with P0 = I, W0 = 0, no bias, no forgetting equals exactly), and separately a recursion of my own on the same
+z rows; held z from the mean / population sd of all 240 teach reads; answer = lowest label within 1e-9 x the row's
+largest sum |w||z| of the maximum. G5's ridge in dual form, W = A'(AA' + I)^-1 T on batch-standardized reads with a
+bias column. Writes nothing but stdout.
+"""
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+run, rows_path, gate_path = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+JUDGED, SEEDS = "i.S1C0.f16", range(261019, 261035)
+EPS = 1e-9
+
+
+# ---------------------------------------------------------------- my readers
+def running_z(X):
+    Z = np.empty_like(X)
+    for t in range(1, len(X) + 1):
+        Z[t - 1] = (X[t - 1] - X[:t].mean(0)) / (X[:t].std(0) + EPS)
+    return Z
+
+
+def pick(S, A):
+    tol = EPS * A.max(1)
+    return np.array([int(np.flatnonzero(S[i] >= S[i].max() - tol[i])[0]) for i in range(len(S))])
+
+
+def my_rls(X, y, Xh, yh, k, recursion=False):
+    """Returns (accuracy, predictions, S, smallest relative margin)."""
+    Z = running_z(X)
+    T = np.eye(k)[y]
+    if recursion:  # my own Sherman-Morrison bookkeeping on the same rows: inverse of R = I + sum z z'
+        n = Z.shape[1]
+        Rinv, B = np.eye(n), np.zeros((n, k))
+        for z, t in zip(Z, T):
+            u = Rinv @ z
+            Rinv = Rinv - np.outer(u, u) / (1.0 + z @ u)
+            B += np.outer(z, t)
+        W = (Rinv @ B).T
+    else:
+        W = np.linalg.solve(Z.T @ Z + np.eye(Z.shape[1]), Z.T @ T).T
+    Zh = (Xh - X.mean(0)) / (X.std(0) + EPS)
+    S, A = Zh @ W.T, np.abs(Zh) @ np.abs(W).T
+    p = pick(S, A)
+    srt = np.sort(S, 1)
+    return float((p == yh).mean()), p, S, float(((srt[:, -1] - srt[:, -2]) / A.max(1)).min())
+
+
+def my_ridge(X, y, Xh, yh, k):
+    mu, sd = X.mean(0), X.std(0) + EPS
+    A = np.c_[(X - mu) / sd, np.ones(len(X))]
+    W = A.T @ np.linalg.solve(A @ A.T + np.eye(len(A)), np.eye(k)[y])  # dual form
+    S = np.c_[(Xh - mu) / sd, np.ones(len(Xh))] @ W
+    p = S.argmax(1)
+    return float((p == yh).mean()), p
+
+
+def my_halves(y):
+    """Lens C's construction, from its description: half h takes epochs h, h+2, ... that have a next epoch; paired =
+    the epoch whole; unpaired = per slot, the epoch's label-0 episode, then the next epoch's label-1 episode."""
+    out = []
+    for h in (0, 1):
+        P, U = [], []
+        for i in range(h, 29, 2):
+            for j in range(8):
+                P.append(8 * i + j)
+            for j in range(8):
+                if y[8 * i + j] == 0:
+                    U.append(8 * i + j)
+                if y[8 * (i + 1) + j] == 1:
+                    U.append(8 * (i + 1) + j)
+        out.append((np.array(P), np.array(U)))
+    return out
+
+
+# ---------------------------------------------------------------- the frozen gate, for the prediction comparison
+src = pathlib.Path(gate_path).read_bytes()
+assert hashlib.sha256(src).hexdigest().startswith("e0a62adc"), "not the frozen gate"
+loader = importlib.machinery.SourceFileLoader("vrls_gate_frozen", gate_path)
+spec = importlib.util.spec_from_loader("vrls_gate_frozen", loader)
+G = importlib.util.module_from_spec(spec)
+loader.exec_module(G)
+CAP = []
+_fm = G.first_max
+
+
+def _capture(S, A):
+    p = _fm(S, A)
+    CAP.append((S.copy(), p.copy()))
+    return p
+
+
+G.first_max = _capture
+
+
+def gate_rls(X, y, Xh, yh, k):
+    CAP.clear()
+    acc = G.rls(X, y, Xh, yh, k)
+    (S, p), = CAP
+    return acc, p, S
+
+
+# ---------------------------------------------------------------- run
+rows = {(r["cell"], r["seed"]): r for r in map(json.loads, open(rows_path))}
+stats = dict(pred_total=0, pred_diff_closed=0, pred_diff_rec=0, max_S_dev=0.0, min_margin=np.inf, tie_band=0,
+             row_mismatch=[], json_mismatch=[], ridge_vs_rls_pred_diff_judged=0, judged_pred_total=0)
+mine = {}
+for cell in CELLS:
+    for seed in SEEDS:
+        with np.load(run / "dumps" / f"{cell}_{seed}.npz") as z:
+            d = {f: z[f] for f in z.files}
+        js = json.loads((run / "dumps" / f"{cell}_{seed}.json").read_text())
+        k = len(d["labels"])
+        for mode in MODES:
+            X, V, y, Xh, Vh, yh = (d[f"{mode}_{a}"] for a in ("X", "V", "y", "Xh", "Vh", "yh"))
+            # G5's ridge, dual form, against the json and the row
+            rv, rp = my_ridge(V, y, Vh, yh, k)
+            rs_, _ = my_ridge(X, y, Xh, yh, k)
+            rsv, _ = my_ridge(np.c_[X, V], y, np.c_[Xh, Vh], yh, k)
+            if (rs_, rv, rsv) != (js[mode]["spk"], js[mode]["v"], js[mode]["spk+v"]):
+                stats["json_mismatch"].append((cell, seed, mode, (rs_, rv, rsv), js[mode]))
+            r = {"ridge_v": rv}
+            # RLS on v, on spikes, on permuted teach labels
+            for key, (A_, yy, Ah_) in {
+                "rls_v": (V, y, Vh),
+                "rls_spk": (X, y, Xh),
+                "rls_v_permuted": (V, np.random.default_rng(seed).permutation(y), Vh),
+            }.items():
+                acc, p, S, marg = my_rls(A_, yy, Ah_, yh, k)
+                acc2, p2, _, _ = my_rls(A_, yy, Ah_, yh, k, recursion=True)
+                gacc, gp, gS = gate_rls(A_, yy, Ah_, yh, k)
+                stats["pred_total"] += len(p)
+                stats["pred_diff_closed"] += int((p != gp).sum())
+                stats["pred_diff_rec"] += int((p2 != gp).sum())
+                stats["max_S_dev"] = max(stats["max_S_dev"], float(np.abs(S - gS).max() / np.abs(gS).max()))
+                stats["min_margin"] = min(stats["min_margin"], marg)
+                stats["tie_band"] += int(marg <= EPS)
+                r[key] = acc
+                if key == "rls_v" and cell == JUDGED:
+                    stats["ridge_vs_rls_pred_diff_judged"] += int((p != rp).sum())
+                    stats["judged_pred_total"] += len(p)
+                    r["wrong_rls"] = np.flatnonzero(p != yh).tolist()
+                    r["wrong_ridge"] = np.flatnonzero(rp != yh).tolist()
+            if cell == JUDGED:
+                for h, (P, U) in enumerate(my_halves(y)):
+                    for tag, ix in (("paired", P), ("unpaired", U)):
+                        r[f"rls_v_{tag}{h}"] = my_rls(V[ix], y[ix], Vh, yh, k)[0]
+                        r[f"ridge_v_{tag}{h}"] = my_ridge(V[ix], y[ix], Vh, yh, k)[0]
+                rng = np.random.default_rng(seed)
+                r["rls_v_orders"] = [my_rls(V[o], y[o], Vh, yh, k)[0] for o in (rng.permutation(len(y)) for _ in range(10))]
+            mine[cell, seed, mode] = r
+            g = rows[cell, seed][mode]
+            for key in g:
+                if g[key] != r[key]:
+                    stats["row_mismatch"].append((cell, seed, mode, key, g[key], r[key]))
+
+print(f"G5 ridge (dual form) vs each json's spk / v / spk+v, 64 dumps x 2 modes: {len(stats['json_mismatch'])} mismatches")
+for m in stats["json_mismatch"]:
+    print("   ", m)
+nkeys = sum(len(rows[c, s][m]) for c in CELLS for s in SEEDS for m in MODES)
+print(f"committed rows vs my recomputation: {nkeys} values compared, {len(stats['row_mismatch'])} differ")
+for m in stats["row_mismatch"][:20]:
+    print("   ", m)
+print(f"held predictions (rls_v, rls_spk, rls_v_permuted; 64 dumps x 2 modes x 32): {stats['pred_total']}; mine (closed form)"
+      f" differ from the gate's rls() on {stats['pred_diff_closed']}, mine (recursion) on {stats['pred_diff_rec']}")
+print(f"largest |S_mine - S_gate| / max|S_gate| over all those calls: {stats['max_S_dev']:.2e}")
+print(f"smallest top-two margin / row's largest sum|w||z|: {stats['min_margin']:.3e}; calls with a margin inside the 1e-9 tie band: {stats['tie_band']}")
+print(f"judged cell, rls_v vs G5 ridge on v, prediction by prediction: {stats['ridge_vs_rls_pred_diff_judged']} of {stats['judged_pred_total']} differ")
+
+print("\nmy means over 16 fixtures (ridge_v rls_v rls_spk rls_v_permuted, min rls_v, mean rls_v - ridge_v):")
+for cell in CELLS:
+    for mode in MODES:
+        rs = [mine[cell, s, mode] for s in SEEDS]
+        mm = [np.mean([r[k_] for r in rs]) for k_ in ("ridge_v", "rls_v", "rls_spk", "rls_v_permuted")]
+        print(" ", cell, mode, *(f"{x:.4f}" for x in mm), f"{min(r['rls_v'] for r in rs):.4f}", f"{mm[1] - mm[0]:+.4f}")
+
+Z80 = (1.6449 + 0.8416) / 4
+verdict = []
+for mode in MODES:
+    rs = [mine[JUDGED, s, mode] for s in SEEDS]
+    a, b = np.mean([r["rls_v"] for r in rs]), np.mean([r["ridge_v"] for r in rs])
+    diff = np.array([r["rls_v"] - r["ridge_v"] for r in rs])
+    sd = diff.std(ddof=1)
+    ok = (a >= 0.95, a >= b - 0.03, diff.min() >= -0.125)
+    verdict.append(all(ok))
+    print(f"\nJUDGED {JUDGED} {mode}: mean rls_v {a:.6f}, mean ridge_v {b:.6f}, (a) {ok[0]} (b) {ok[1]} (c) {ok[2]}")
+    print(f"  per fixture rls_v - ridge_v: {dict(zip(SEEDS, diff.tolist()))}")
+    print(f"  per fixture rls_v: {[r['rls_v'] for r in rs]}")
+    print(f"  SD (ddof 1) {sd:.4f}, mde {Z80 * sd:.4f}")
+    for s, r in zip(SEEDS, rs):
+        if r["wrong_rls"] or r["wrong_ridge"]:
+            print(f"  fixture {s}: held episodes RLS gets wrong {r['wrong_rls']}, the ridge gets wrong {r['wrong_ridge']}")
+    half = {f"{w}_{t}": np.mean([r[f"{w}_v_{t}{h}"] for r in rs for h in (0, 1)]) for w in ("rls", "ridge") for t in ("paired", "unpaired")}
+    did = (half["rls_paired"] - half["rls_unpaired"]) - (half["ridge_paired"] - half["ridge_unpaired"])
+    o = [x for r in rs for x in r["rls_v_orders"]]
+    lo = min((x, s) for r, s in zip(rs, SEEDS) for x in r["rls_v_orders"])
+    print(f"  halves {', '.join(f'{k_} {v:.4f}' for k_, v in half.items())}; drop rls minus ridge {did:+.4f}")
+    print(f"  ten orders: mean {np.mean(o):.4f}, min {lo[0]:.4f} (fixture {lo[1]}; its stream-order rls_v {mine[JUDGED, lo[1], mode]['rls_v']})")
+    perm = [r["rls_v_permuted"] for r in rs]
+    print(f"  permuted-label rls_v per fixture: {perm}")
+print(f"\nMY VERDICT: {'MET' if all(verdict) else 'NOT MET'}")

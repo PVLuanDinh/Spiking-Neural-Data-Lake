@@ -1,0 +1,37 @@
+PASS short head: exit 2; 1 reason(s): PR 25 head '8e4005910' is not 8e4005910dc23346f6fdbec7bb040325357b6d78
+PASS missing HEAD.txt: exit 2; 1 reason(s): PR 25 head None is not 8e4005910dc23346f6fdbec7bb040325357b6d78
+PASS dirty tree: exit 2; 1 reason(s): STATUS.txt is not empty: the PR 25 tree was not clean
+PASS missing STATUS.txt: exit 2; 1 reason(s): STATUS.txt is unreadable: the PR 25 tree was not clean
+PASS identity swap (judged 261018 <- 261017): exit 2; 2 reason(s): dumps/i.S1C0.f16_261018: its json names i.S1C0.f16 261017 beta 0.0 | redump/i.S1C0.f16_261018: not byte-identical to dumps/
+PASS npz-only swap (f64 261018 <- 261017): exit 2; 1 reason(s): dumps/i.S1C0.f64_261018: G5's ridge recomputed from the npz differs from its json
+PASS V reversed in a judged npz, json kept: exit 2; 2 reason(s): dumps/i.S1C0.f16_261010: G5's ridge recomputed from the npz differs from its json | redump/i.S1C0.f16_261010: not byte-identical to dumps/
+PASS missing npz: exit 2; 1 reason(s): dumps/i.S1C1.f64_261005: unreadable (FileNotFoundError)
+PASS empty json (failed dump): exit 2; 1 reason(s): dumps/i.S1C1.f16_261006: unreadable (JSONDecodeError)
+PASS json not a dict: exit 2; 1 reason(s): dumps/i.S1C1.f16_261008: its json is not vdump.py.txt's
+PASS json missing a mode: exit 2; 1 reason(s): dumps/i.S1C0.f64_261011: its json is not vdump.py.txt's
+PASS truncated npz bytes: exit 2; 1 reason(s): dumps/i.S1C0.f64_261009: unreadable (BadZipFile)
+PASS one teach row dropped, json kept: exit 2; 1 reason(s): dumps/i.S1C1.f16_261007: arrays are not finite 240 teach, 32 held, 256 units and 2 labels per mode
+PASS labels saved as float y: exit 2; 1 reason(s): dumps/i.S1C1.f64_261013: arrays are not finite 240 teach, 32 held, 256 units and 2 labels per mode
+PASS a NaN in V: exit 2; 1 reason(s): dumps/i.S1C1.f64_261014: arrays are not finite 240 teach, 32 held, 256 units and 2 labels per mode
+PASS 1e-7 on V in a judged dumps/ npz (redump check alone): exit 2; 1 reason(s): redump/i.S1C0.f16_261015: not byte-identical to dumps/
+PASS 1e-7 on V in a redump npz (redump check alone): exit 2; 1 reason(s): redump/i.S1C0.f16_261016: not byte-identical to dumps/
+PASS 1e-7 on V in the canary npz (canary check alone): exit 2; 1 reason(s): canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+PASS canary json changed: exit 2; 2 reason(s): canary/i.S1C0.f16_261003: G5's ridge recomputed from the npz differs from its json | canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+PASS canary replaced by 261004: exit 2; 2 reason(s): canary/i.S1C0.f16_261003: its json names i.S1C0.f16 261004 beta 0.0 | canary/i.S1C0.f16_261003: differs from G5's committed row or from the dev-record bytes
+PASS missing redump: exit 2; 1 reason(s): redump/i.S1C0.f16_261012: unreadable (FileNotFoundError)
+PASS FIRST_SEED 261019 on the smoke dir: exit 2; 80 unreadable dumps
+PASS run script with FIRST_SEED 261020: exit 2; refused: FIRST_SEED 261020 is not 261019 or 261003
+PASS renamed block as shipped: 'NO VERDICT: 401003 is not the pre-registered block 261019'
+PASS renamed block with FRESH set to it: 'MET (fixtures 401003-401018)'
+PASS judge all 1.0: (True, True, True)
+PASS judge (a) mean 0.9375: (False, True, True)
+PASS judge (b) 0.96875 vs ridge 1.0: (True, False, True)
+PASS judge (c) one fixture 0.84375: (True, True, False)
+PASS judge (c) edge: exactly 0.125 below: (True, True, True)
+PASS judge (b) one-sided: rls above ridge: (True, True, True)
+PASS reading, all clauses hold: 'MET'
+PASS reading, (b) fails with a tight spread: 'NOT MET: a null for vrls (mde 0.0100 <= 0.03); the RESULT carries its NULL-RECORD'
+PASS reading, (c) fails, two fixtures 5 probes down (lens C's example): 'NOT MET: INCONCLUSIVE (mde 0.0332 > 0.03); the candidate stops at r0, with no NULL-RECORD'
+PASS reading, only (a) fails, ridge below 0.95 too: "NOT MET: only (a) fails and the ridge is below 0.95 too, so it is the cell's null, not vrls's"
+PASS reading, (a) fails with the ridge at 1.0: 'NOT MET: a null for vrls (mde 0.0000 <= 0.03); the RESULT carries its NULL-RECORD'
+ALL PLANTED CASES PASS

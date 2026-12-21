@@ -1,0 +1,82 @@
+"""Lens D: with FIXED batch statistics, does RLS (P0 = I, W0 = 0, no bias) equal the batch ridge without its bias
+column, and how does that differ from G5's ridge (bias column, penalised)? Also a long-stream P health test."""
+import numpy as np
+
+D = "/tmp/vgate/dumps"
+SEEDS = range(261003, 261019)
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+
+
+def rls(Z, y, k, P=None, W=None):
+    n = Z.shape[1]
+    P = np.eye(n) if P is None else P
+    W = np.zeros((k, n)) if W is None else W
+    T = np.eye(k)
+    for z, t in zip(Z, y):
+        pz = P @ z
+        g = pz / (1.0 + z @ pz)
+        W += np.outer(T[t] - W @ z, g)
+        P -= np.outer(g, pz)
+    return W, P
+
+
+def welford_z(X):
+    m, m2, Z = np.zeros(X.shape[1]), np.zeros(X.shape[1]), np.empty_like(X)
+    for t, x in enumerate(X, 1):
+        d = x - m
+        m += d / t
+        m2 += d * (x - m)
+        Z[t - 1] = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+    return Z, m, np.sqrt(m2 / len(X))
+
+
+res = {"dW_nobias": 0.0, "dWz_vs_g5": 0.0, "bias_vs_counts": 0.0, "Z1": 0.0, "pred_rlsbatch_vs_g5": 0,
+       "pred_rlsrun_vs_rlsbatch": 0, "nheld": 0}
+acc = {}
+for cell in CELLS:
+    for seed in SEEDS:
+        d = np.load(f"{D}/{cell}_{seed}.npz")
+        k = len(d["labels"])
+        for mode in MODES:
+            V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+            mu, sd = V.mean(0), V.std(0) + 1e-9
+            Z, Zh = (V - mu) / sd, (Vh - mu) / sd
+            T = np.eye(k)[y]
+            Wr, _ = rls(Z, y, k)                                               # RLS, batch statistics
+            Wn = np.linalg.solve(Z.T @ Z + np.eye(Z.shape[1]), Z.T @ T).T       # batch ridge, no bias
+            A = np.c_[Z, np.ones(len(Z))]
+            Wg = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ T).T       # G5's ridge (bias, penalised)
+            res["dW_nobias"] = max(res["dW_nobias"], float(np.abs(Wr - Wn).max() / np.abs(Wn).max()))
+            res["dWz_vs_g5"] = max(res["dWz_vs_g5"], float(np.abs(Wg[:, :-1] - Wn).max() / np.abs(Wn).max()))
+            res["bias_vs_counts"] = max(res["bias_vs_counts"],
+                                        float(np.abs(Wg[:, -1] - np.bincount(y, minlength=k) / (len(y) + 1)).max()))
+            res["Z1"] = max(res["Z1"], float(np.abs(Z.sum(0)).max()))
+            pb = np.argmax(Zh @ Wr.T, 1)
+            pg = np.argmax(np.c_[Zh, np.ones(len(Zh))] @ Wg.T, 1)
+            Zs, m, s = welford_z(V)
+            Wrun, _ = rls(Zs, y, k)
+            prun = np.argmax(((Vh - m) / (s + 1e-9)) @ Wrun.T, 1)
+            res["pred_rlsbatch_vs_g5"] += int((pb != pg).sum())
+            res["pred_rlsrun_vs_rlsbatch"] += int((prun != pb).sum())
+            res["nheld"] += len(yh)
+            for tag, p in (("rls_batch", pb), ("g5_ridge", pg), ("rls_running", prun)):
+                acc.setdefault((cell, mode, tag), []).append(float((p == yh).mean()))
+print(res)
+for key in sorted(acc):
+    print(*key, f"{np.mean(acc[key]):.4f}")
+
+# long-stream P health (r1 learns indefinitely): judged cell, 20 passes over the teach stream = 4800 teaches
+worst = {"asym": 0.0, "mineig": 1.0, "dP_rel": 0.0}
+for seed in (261003, 261008, 261014):
+    d = np.load(f"{D}/i.S1C0.f16_{seed}.npz")
+    V, y = d["carry_V"], d["carry_y"]
+    Zs, _, _ = welford_z(V)
+    ZZ = np.tile(Zs, (20, 1))
+    yy = np.tile(y, 20)
+    W, P = rls(ZZ, yy, 2)
+    Pd = np.linalg.inv(np.eye(256) + ZZ.T @ ZZ)
+    worst["asym"] = max(worst["asym"], float(np.abs(P - P.T).max()))
+    worst["mineig"] = min(worst["mineig"], float(np.linalg.eigvalsh((P + P.T) / 2).min()))
+    worst["dP_rel"] = max(worst["dP_rel"], float(np.abs(P - Pd).max() / np.abs(Pd).max()))
+print("long stream x20:", worst)

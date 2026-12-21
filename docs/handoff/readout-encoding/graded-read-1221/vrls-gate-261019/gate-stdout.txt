@@ -1,0 +1,26 @@
+sha256 vrls_gate.py.txt e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b
+sha256 vdump.py.txt 6e288ee214ac74ce0d498e41756aa9505078a0e95fcb0a8d4b4a1a4f9ad2429a
+cell mode: means of ridge_v rls_v rls_spk rls_v_permuted, min rls_v, mean rls_v - ridge_v
+i.S1C0.f16 carry 0.998 0.998 0.621 0.512 0.969 +0.000
+i.S1C0.f16 neuter_carry 1.000 1.000 0.840 0.510 1.000 +0.000
+i.S1C0.f64 carry 0.611 0.637 0.596 0.508 0.438 +0.025
+i.S1C0.f64 neuter_carry 0.793 0.773 0.840 0.518 0.500 -0.020
+i.S1C1.f16 carry 0.541 0.557 0.531 0.506 0.375 +0.016
+i.S1C1.f16 neuter_carry 0.756 0.734 0.674 0.510 0.469 -0.021
+i.S1C1.f64 carry 0.525 0.523 0.492 0.471 0.344 -0.002
+i.S1C1.f64 neuter_carry 0.705 0.707 0.682 0.504 0.469 +0.002
+JUDGED i.S1C0.f16 carry: (a) rls_v 0.9980 >= 0.95: True; (b) ridge_v 0.9980, rls_v at most 0.03 below: True;
+  (c) worst fixture rls_v - ridge_v +0.0000, at most 0.125 below: True
+  paired difference rls_v - ridge_v: SD 0.0000 (ddof 1), mde 0.0000
+  per fixture rls_v: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.969, 1.0, 1.0]
+  halves: rls_paired 0.938, rls_unpaired 0.923, ridge_paired 0.951, ridge_unpaired 0.933
+  paired-minus-unpaired drop, rls minus ridge: -0.004 (reads 'leans no more than the ridge' if <= 0.03)
+  ten seeded teach orders: mean 0.9939, min 0.906
+JUDGED i.S1C0.f16 neuter_carry: (a) rls_v 1.0000 >= 0.95: True; (b) ridge_v 1.0000, rls_v at most 0.03 below: True;
+  (c) worst fixture rls_v - ridge_v +0.0000, at most 0.125 below: True
+  paired difference rls_v - ridge_v: SD 0.0000 (ddof 1), mde 0.0000
+  per fixture rls_v: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+  halves: rls_paired 0.998, rls_unpaired 0.991, ridge_paired 1.000, ridge_unpaired 0.994
+  paired-minus-unpaired drop, rls minus ridge: +0.001 (reads 'leans no more than the ridge' if <= 0.03)
+  ten seeded teach orders: mean 0.9998, min 0.969
+MET (fixtures 261019-261034)

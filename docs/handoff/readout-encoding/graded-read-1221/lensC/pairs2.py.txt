@@ -1,0 +1,51 @@
+"""Lens C: equal-size paired vs unpaired teach subsets with matched order structure (judged cell; exposed; no claim)."""
+import numpy as np
+D = "/tmp/vgate/dumps"; CELL = "i.S1C0.f16"; SEEDS = range(261003, 261019); MODES = ("carry", "neuter_carry"); EPS = 1e-9
+
+def r0(V, y, Vh, yh, k=2, white=None):
+    t = np.arange(1, len(V) + 1)[:, None]; m = np.cumsum(V, 0) / t
+    s = np.sqrt(np.clip(np.cumsum(V * V, 0) / t - m * m, 0, None)); Z = (V - m) / (s + EPS); Zh = (Vh - m[-1]) / (s[-1] + EPS)
+    if white is not None:  # batch ZCA on teach z (post-hoc test of 'decorrelation'; O(N^2), not a local rule)
+        mu, sd = V.mean(0), V.std(0) + EPS; Zb = (V - mu) / sd
+        ev, U = np.linalg.eigh(np.cov(Zb, rowvar=False, bias=True)); Wh = U @ np.diag(1 / np.sqrt(np.clip(ev, 0, None) + white)) @ U.T
+        Z, Zh = Zb @ Wh, ((Vh - mu) / sd) @ Wh
+    W = np.zeros((k, V.shape[1]))
+    for z, tg in zip(Z, y):
+        a = int(np.argmax(W @ z)); W[tg] += z
+        if a != tg: W[a] -= z
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+
+def ridge(X, y, Xh, yh, k=2):
+    mu = X.mean(0); sd = X.std(0) + 1e-9
+    A = np.c_[(X - mu) / sd, np.ones(len(X))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(k)[y])
+    return float((np.argmax(np.c_[(Xh - mu) / sd, np.ones(len(Xh))] @ W, 1) == yh).mean())
+
+rng = np.random.default_rng(7)
+acc = {}
+for mode in MODES:
+    for seed in SEEDS:
+        d = np.load(f"{D}/{CELL}_{seed}.npz")
+        V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+        for start in (0, 1):   # two disjoint halves of epochs, both directions
+            paired, unpaired = [], []
+            for i in range(start, 30 - 1, 2):
+                a, b = i, (i + 1) % 30
+                ea = np.arange(a * 8, a * 8 + 8); eb = np.arange(b * 8, b * 8 + 8)
+                paired.append(ea)                                   # epoch a, both labels: 4 pairs
+                # unpaired: label-0 slots from epoch a, label-1 slots from epoch b, merged by within-epoch slot
+                mix = sorted([(j, ea[j]) for j in range(8) if y[ea[j]] == 0] + [(j + .5, eb[j]) for j in range(8) if y[eb[j]] == 1])
+                unpaired.append(np.array([ix for _, ix in mix]))
+            P, U = np.concatenate(paired), np.concatenate(unpaired)
+            assert len(P) == len(U) and np.bincount(y[P]).tolist() == np.bincount(y[U]).tolist()
+            for tag, idx in (("paired", P), ("unpaired", U)):
+                acc.setdefault((mode, tag, "r0_blocked"), []).append(r0(V[idx], y[idx], Vh, yh))
+                acc.setdefault((mode, tag, "ridge"), []).append(ridge(V[idx], y[idx], Vh, yh))
+                p = rng.permutation(len(idx))
+                acc.setdefault((mode, tag, "r0_random"), []).append(r0(V[idx][p], y[idx][p], Vh, yh))
+        # whitened deposit, full stream, stream order and random order
+        acc.setdefault((mode, "full", "white1e-2_stream"), []).append(r0(V, y, Vh, yh, white=1e-2))
+        p = rng.permutation(240)
+        acc.setdefault((mode, "full", "white1e-2_random"), []).append(r0(V[p], y[p], Vh, yh, white=1e-2))
+for key in sorted(acc):
+    print(key, round(float(np.mean(acc[key])), 3))

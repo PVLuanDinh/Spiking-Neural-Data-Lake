@@ -1,0 +1,219 @@
+"""Lens C (result read), independent recomputation of the vrls fresh gate from /tmp/vrls-fresh.
+
+Written without the gate's functions. The rule as the design (ONLINE-RIDGE-READ-DESIGN-R0-1221.md at 503bac424)
+defines it: RLS with P0 = I, W0 = 0, no bias, no forgetting, one pass over the 240 teach episodes in stream order,
+on running z (each percept counted first, population sd, z = (v - m)/(s + 1e-9)); held reads use the final
+statistics; first-max ties within 1e-9 x the row's largest sum of |w||z|. Here:
+  - the running statistics are two-pass np.mean / np.std over each prefix (not Welford);
+  - the RLS recursion is checked against its closed form, solve(I + Z'Z, Z'T), on the same z sequence;
+  - G5's ridge is taken from each json, and re-derived through the dual form A'(AA' + I)^-1 Y.
+usage: python -P recompute.py RUN_DIR OUT_JSON
+"""
+
+import hashlib
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+RUN, OUT = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+SEEDS = list(range(261019, 261035))
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+JUDGED = "i.S1C0.f16"
+MODES = ("carry", "neuter_carry")
+Z95, Z80 = 1.6448536269514722, 0.8416212335729143  # exact normal quantiles
+
+
+def running_z(V):
+    """z_t of each teach read with the statistics over reads 1..t (this read counted first), two-pass."""
+    Z = np.empty_like(V)
+    for t in range(1, len(V) + 1):
+        pre = V[:t]
+        Z[t - 1] = (V[t - 1] - pre.mean(0)) / (pre.std(0) + 1e-9)
+    return Z, V.mean(0), V.std(0)
+
+
+def batch_z(V):
+    return (V - V.mean(0)) / (V.std(0) + 1e-9), V.mean(0), V.std(0)
+
+
+def rls_weights(Z, y, k):
+    """RLS recursion, W as (n, k)."""
+    n = Z.shape[1]
+    P, W = np.eye(n), np.zeros((n, k))
+    for z, lab in zip(Z, y):
+        t = np.zeros(k)
+        t[lab] = 1.0
+        Pz = P @ z
+        gain = Pz / (1.0 + z @ Pz)
+        W += np.outer(gain, t - W.T @ z)
+        P -= np.outer(gain, Pz)
+    return W
+
+
+def closed_form(Z, y, k):
+    return np.linalg.solve(np.eye(Z.shape[1]) + Z.T @ Z, Z.T @ np.eye(k)[y])
+
+
+def answer(zh, W):
+    """First max with the relative tie tolerance; also the margin over the tolerance scale."""
+    S, A = zh @ W, np.abs(zh) @ np.abs(W)
+    tol = 1e-9 * A.max(1)
+    pred = np.array([int(np.flatnonzero(s >= s.max() - e)[0]) for s, e in zip(S, tol)])
+    srt = np.sort(S, 1)
+    margin = (srt[:, -1] - srt[:, -2]) / A.max(1)
+    return pred, margin
+
+
+def rls_read(V, y, Vh, yh, k, stats="running"):
+    Z, m, s = running_z(V) if stats == "running" else batch_z(V)
+    zh = (Vh - m) / (s + 1e-9)
+    W = rls_weights(Z, y, k)
+    Wc = closed_form(Z, y, k)
+    pred, margin = answer(zh, W)
+    pred_c, _ = answer(zh, Wc)
+    return {
+        "acc": float((pred == yh).mean()),
+        "pred": pred.tolist(),
+        "min_margin": float(margin.min()),
+        "closed_form_agrees": bool((pred == pred_c).all()),
+        "w_maxdiff": float(np.abs(W - Wc).max()),
+    }
+
+
+def g5_ridge_dual(V, y, Vh, yh, k):
+    """G5's ridge (penalized bias line, population sd + 1e-9), through the dual form."""
+    mu, sd = V.mean(0), V.std(0) + 1e-9
+    A = np.c_[(V - mu) / sd, np.ones(len(V))]
+    Ah = np.c_[(Vh - mu) / sd, np.ones(len(Vh))]
+    W = A.T @ np.linalg.solve(A @ A.T + np.eye(len(A)), np.eye(k)[y])
+    S = Ah @ W
+    pred = S.argmax(1)
+    srt = np.sort(S, 1)
+    return float((pred == yh).mean()), pred.tolist(), float((srt[:, -1] - srt[:, -2]).min())
+
+
+def halves(y, epoch=8):
+    """Lens C's equal-size construction, re-implemented from the design's words: paired = every other epoch whole;
+    unpaired = that epoch's label-0 slots with the next epoch's label-1 slots, in slot order."""
+    n_ep = len(y) // epoch
+    out = []
+    for start in (0, 1):
+        P, U = [], []
+        for e in range(start, n_ep - 1, 2):
+            a = list(range(e * epoch, (e + 1) * epoch))
+            b = list(range((e + 1) * epoch, (e + 2) * epoch))
+            P += a
+            for j in range(epoch):  # slot order: slot j of epoch e (label 0) before slot j of epoch e+1 (label 1)
+                if y[a[j]] == 0:
+                    U.append(a[j])
+                if y[b[j]] == 1:
+                    U.append(b[j])
+        out.append((np.array(P), np.array(U)))
+    return out
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+rows, checks = [], {"redump_identical": [], "json_ridge_mismatch": [], "dual_ridge_mismatch": []}
+for cell in CELLS:
+    for seed in SEEDS:
+        npz = RUN / "dumps" / f"{cell}_{seed}.npz"
+        js = json.loads((RUN / "dumps" / f"{cell}_{seed}.json").read_text())
+        d = dict(np.load(npz))
+        k = len(d["labels"])
+        row = {"cell": cell, "seed": seed, "npz_sha256": sha(npz)}
+        if cell == JUDGED:
+            rnpz = RUN / "redump" / f"{cell}_{seed}.npz"
+            rjs = json.loads((RUN / "redump" / f"{cell}_{seed}.json").read_text())
+            checks["redump_identical"].append(sha(rnpz) == row["npz_sha256"] and rjs == js)
+        for mode in MODES:
+            V, y, Vh, yh, X, Xh = (d[f"{mode}_{a}"] for a in ("V", "y", "Vh", "yh", "X", "Xh"))
+            r = {"ridge_json": js[mode]["v"]}
+            r["ridge_dual"], r["ridge_pred"], r["ridge_min_margin"] = g5_ridge_dual(V, y, Vh, yh, k)
+            if r["ridge_dual"] != r["ridge_json"]:
+                checks["dual_ridge_mismatch"].append((cell, seed, mode))
+            main = rls_read(V, y, Vh, yh, k)
+            r["rls"] = main["acc"]
+            r["rls_pred"] = main["pred"]
+            r["rls_min_margin"] = main["min_margin"]
+            r["rls_closed_form_agrees"] = main["closed_form_agrees"]
+            r["rls_w_maxdiff"] = main["w_maxdiff"]
+            r["rls_spk"] = rls_read(X, y, Xh, yh, k)["acc"]
+            r["rls_perm"] = rls_read(V, np.random.default_rng(seed).permutation(y), Vh, yh, k)["acc"]
+            if cell == JUDGED:
+                bs = rls_read(V, y, Vh, yh, k, stats="batch")
+                r["rls_batch_stats"] = bs["acc"]
+                r["rls_batch_stats_equals_ridge_preds"] = bs["pred"] == r["ridge_pred"]
+                for h, (P, U) in enumerate(halves(y)):
+                    for tag, ix in (("paired", P), ("unpaired", U)):
+                        r[f"rls_{tag}{h}"] = rls_read(V[ix], y[ix], Vh, yh, k)["acc"]
+                        r[f"ridge_{tag}{h}"] = g5_ridge_dual(V[ix], y[ix], Vh, yh, k)[0]
+                        r[f"rlsbatch_{tag}{h}"] = rls_read(V[ix], y[ix], Vh, yh, k, stats="batch")["acc"]
+                        r[f"n_{tag}{h}"] = len(ix)
+                rng = np.random.default_rng(seed)
+                orders = [rng.permutation(len(y)) for _ in range(10)]
+                r["orders"] = [rls_read(V[o], y[o], Vh, yh, k)["acc"] for o in orders]
+                ob = [rls_read(V[o], y[o], Vh, yh, k, stats="batch") for o in orders]
+                r["orders_batch_stats"] = [b["acc"] for b in ob]
+                r["orders_batch_stats_equal_ridge_preds"] = all(b["pred"] == r["ridge_pred"] for b in ob)
+            row[mode] = r
+        rows.append(row)
+        print(cell, seed, *(f"{m} rls {row[m]['rls']:.4f} ridge {row[m]['ridge_json']:.4f}" for m in MODES), flush=True)
+
+OUT.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+print("\nchecks: redump identical", all(checks["redump_identical"]), len(checks["redump_identical"]),
+      "| dual-form ridge differs from json:", checks["dual_ridge_mismatch"])
+print("RLS recursion vs closed form: predictions agree everywhere:",
+      all(r[m]["rls_closed_form_agrees"] for r in rows for m in MODES),
+      "| max |W - Wc|:", max(r[m]["rls_w_maxdiff"] for r in rows for m in MODES))
+print("\ncell mode: mean ridge(json) rls rls_spk rls_perm | min rls | mean rls-ridge | min/max per-fixture diff")
+for cell in CELLS:
+    for m in MODES:
+        rs = [r[m] for r in rows if r["cell"] == cell]
+        a = np.array([x["rls"] for x in rs])
+        b = np.array([x["ridge_json"] for x in rs])
+        print(cell, m, *(f"{v:.4f}" for v in (b.mean(), a.mean(), np.mean([x["rls_spk"] for x in rs]),
+                                               np.mean([x["rls_perm"] for x in rs]))),
+              f"| {a.min():.4f} | {a.mean() - b.mean():+.4f} | {(a - b).min():+.4f} {(a - b).max():+.4f}")
+
+print("\nJUDGED", JUDGED)
+for m in MODES:
+    rs = [r[m] for r in rows if r["cell"] == JUDGED]
+    a = np.array([x["rls"] for x in rs])
+    b = np.array([x["ridge_json"] for x in rs])
+    diff = a - b
+    sd = diff.std(ddof=1)
+    mde = (Z95 + Z80) / np.sqrt(len(diff)) * sd
+    ok = (a.mean() >= 0.95, a.mean() >= b.mean() - 0.03, diff.min() >= -0.125)
+    print(f"{m}: mean rls {a.mean():.6f}, mean ridge {b.mean():.6f}, diff per fixture {diff.tolist()}")
+    print(f"   min diff {diff.min():+.4f}; SD(ddof1) {sd:.6f}; mde {mde:.6f}; (a) {ok[0]} (b) {ok[1]} (c) {ok[2]}")
+    print(f"   per fixture rls {a.tolist()}")
+    print(f"   per fixture ridge {b.tolist()}")
+    for r in rows:
+        if r["cell"] == JUDGED and (r[m]["rls"] < 1 or r[m]["ridge_json"] < 1):
+            yh = dict(np.load(RUN / "dumps" / f"{JUDGED}_{r['seed']}.npz"))[f"{m}_yh"].tolist()
+            print(f"   fixture {r['seed']}: held probes RLS gets wrong "
+                  f"{[i for i, (p, t) in enumerate(zip(r[m]['rls_pred'], yh)) if p != t]}, ridge gets wrong "
+                  f"{[i for i, (p, t) in enumerate(zip(r[m]['ridge_pred'], yh)) if p != t]}")
+    print(f"   RLS min tie margin (relative) {min(x['rls_min_margin'] for x in rs):.3e}; "
+          f"ridge min abs margin {min(x['ridge_min_margin'] for x in rs):.3e}")
+    print(f"   RLS and ridge predictions identical on every held probe: {all(x['rls_pred'] == x['ridge_pred'] for x in rs)}")
+    print(f"   RLS on batch statistics = ridge predictions on every fixture: "
+          f"{all(x['rls_batch_stats_equals_ridge_preds'] for x in rs)}")
+    hv = {f"{w}_{t}": np.mean([x[f"{w}_{t}{h}"] for x in rs for h in (0, 1)])
+          for w in ("rls", "ridge", "rlsbatch") for t in ("paired", "unpaired")}
+    did = (hv["rls_paired"] - hv["rls_unpaired"]) - (hv["ridge_paired"] - hv["ridge_unpaired"])
+    print("   halves:", {k_: round(v, 4) for k_, v in hv.items()}, f"DiD rls-ridge {did:+.4f}",
+          "sizes", sorted({(x["n_paired0"], x["n_paired1"], x["n_unpaired0"], x["n_unpaired1"]) for x in rs}))
+    o = np.array([x["orders"] for x in rs])
+    ob = np.array([x["orders_batch_stats"] for x in rs])
+    print(f"   ten orders (running stats): mean {o.mean():.4f}, min {o.min():.4f}; "
+          f"fixtures with any order below the ridge: {sum((o[i] < b[i]).any() for i in range(len(rs)))}; "
+          f"worst order minus ridge {(o - b[:, None]).min():+.4f}")
+    print(f"   ten orders (batch stats): mean {ob.mean():.4f}, min {ob.min():.4f}; all = ridge preds: "
+          f"{all(x['orders_batch_stats_equal_ridge_preds'] for x in rs)}")

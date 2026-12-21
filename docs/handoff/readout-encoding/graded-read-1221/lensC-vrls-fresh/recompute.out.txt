@@ -1,0 +1,100 @@
+i.S1C0.f16 261019 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261020 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261021 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261022 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261023 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261024 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261025 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261026 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261027 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261028 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261029 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261030 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261031 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261032 carry rls 0.9688 ridge 0.9688 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261033 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f16 261034 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261019 carry rls 0.7188 ridge 0.7500 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261020 carry rls 0.5625 ridge 0.5625 neuter_carry rls 0.6875 ridge 0.7500
+i.S1C0.f64 261021 carry rls 0.5000 ridge 0.4375 neuter_carry rls 0.6250 ridge 0.6250
+i.S1C0.f64 261022 carry rls 0.5938 ridge 0.5312 neuter_carry rls 0.9688 ridge 0.9688
+i.S1C0.f64 261023 carry rls 0.5625 ridge 0.5000 neuter_carry rls 0.5938 ridge 0.6562
+i.S1C0.f64 261024 carry rls 0.5000 ridge 0.5625 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261025 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261026 carry rls 0.5000 ridge 0.4688 neuter_carry rls 0.7188 ridge 0.7188
+i.S1C0.f64 261027 carry rls 0.5312 ridge 0.5000 neuter_carry rls 0.7500 ridge 0.8125
+i.S1C0.f64 261028 carry rls 0.5625 ridge 0.5625 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261029 carry rls 0.5312 ridge 0.5312 neuter_carry rls 0.5000 ridge 0.5000
+i.S1C0.f64 261030 carry rls 0.6250 ridge 0.5312 neuter_carry rls 0.5312 ridge 0.5625
+i.S1C0.f64 261031 carry rls 0.4375 ridge 0.4062 neuter_carry rls 0.5312 ridge 0.6250
+i.S1C0.f64 261032 carry rls 0.5938 ridge 0.5312 neuter_carry rls 0.5312 ridge 0.5000
+i.S1C0.f64 261033 carry rls 1.0000 ridge 1.0000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C0.f64 261034 carry rls 0.9688 ridge 0.9062 neuter_carry rls 0.9375 ridge 0.9688
+i.S1C1.f16 261019 carry rls 0.5625 ridge 0.5625 neuter_carry rls 0.8438 ridge 0.8750
+i.S1C1.f16 261020 carry rls 0.6875 ridge 0.6250 neuter_carry rls 0.7812 ridge 0.8125
+i.S1C1.f16 261021 carry rls 0.3750 ridge 0.4375 neuter_carry rls 0.6250 ridge 0.6250
+i.S1C1.f16 261022 carry rls 0.5938 ridge 0.5938 neuter_carry rls 0.8125 ridge 0.8438
+i.S1C1.f16 261023 carry rls 0.5938 ridge 0.5938 neuter_carry rls 0.6875 ridge 0.7500
+i.S1C1.f16 261024 carry rls 0.4375 ridge 0.4375 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C1.f16 261025 carry rls 0.6562 ridge 0.5312 neuter_carry rls 0.6250 ridge 0.6875
+i.S1C1.f16 261026 carry rls 0.5938 ridge 0.5312 neuter_carry rls 0.6562 ridge 0.6250
+i.S1C1.f16 261027 carry rls 0.5312 ridge 0.5625 neuter_carry rls 0.5000 ridge 0.5938
+i.S1C1.f16 261028 carry rls 0.5938 ridge 0.5938 neuter_carry rls 0.4688 ridge 0.4688
+i.S1C1.f16 261029 carry rls 0.5312 ridge 0.4375 neuter_carry rls 0.6250 ridge 0.7188
+i.S1C1.f16 261030 carry rls 0.4688 ridge 0.5000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C1.f16 261031 carry rls 0.5625 ridge 0.5938 neuter_carry rls 0.7812 ridge 0.8125
+i.S1C1.f16 261032 carry rls 0.5625 ridge 0.5312 neuter_carry rls 0.6250 ridge 0.5938
+i.S1C1.f16 261033 carry rls 0.6250 ridge 0.6875 neuter_carry rls 0.9062 ridge 0.9062
+i.S1C1.f16 261034 carry rls 0.5312 ridge 0.4375 neuter_carry rls 0.8125 ridge 0.7812
+i.S1C1.f64 261019 carry rls 0.3750 ridge 0.3438 neuter_carry rls 0.7188 ridge 0.6875
+i.S1C1.f64 261020 carry rls 0.5312 ridge 0.5000 neuter_carry rls 0.6250 ridge 0.5312
+i.S1C1.f64 261021 carry rls 0.3438 ridge 0.4062 neuter_carry rls 0.6875 ridge 0.6250
+i.S1C1.f64 261022 carry rls 0.5938 ridge 0.5938 neuter_carry rls 0.8438 ridge 0.8750
+i.S1C1.f64 261023 carry rls 0.5938 ridge 0.5312 neuter_carry rls 0.6875 ridge 0.6875
+i.S1C1.f64 261024 carry rls 0.5625 ridge 0.5000 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C1.f64 261025 carry rls 0.6250 ridge 0.6250 neuter_carry rls 0.5938 ridge 0.5938
+i.S1C1.f64 261026 carry rls 0.4062 ridge 0.4375 neuter_carry rls 0.7188 ridge 0.6875
+i.S1C1.f64 261027 carry rls 0.4062 ridge 0.4688 neuter_carry rls 0.4688 ridge 0.4062
+i.S1C1.f64 261028 carry rls 0.6250 ridge 0.6875 neuter_carry rls 0.5938 ridge 0.6562
+i.S1C1.f64 261029 carry rls 0.5000 ridge 0.5000 neuter_carry rls 0.5625 ridge 0.5312
+i.S1C1.f64 261030 carry rls 0.5000 ridge 0.6250 neuter_carry rls 1.0000 ridge 1.0000
+i.S1C1.f64 261031 carry rls 0.5312 ridge 0.5000 neuter_carry rls 0.6875 ridge 0.7500
+i.S1C1.f64 261032 carry rls 0.5000 ridge 0.5000 neuter_carry rls 0.5938 ridge 0.6250
+i.S1C1.f64 261033 carry rls 0.5938 ridge 0.6250 neuter_carry rls 0.7812 ridge 0.7812
+i.S1C1.f64 261034 carry rls 0.6875 ridge 0.5625 neuter_carry rls 0.7500 ridge 0.8438
+
+checks: redump identical True 16 | dual-form ridge differs from json: []
+RLS recursion vs closed form: predictions agree everywhere: True | max |W - Wc|: 6.044331701815508e-13
+
+cell mode: mean ridge(json) rls rls_spk rls_perm | min rls | mean rls-ridge | min/max per-fixture diff
+i.S1C0.f16 carry 0.9980 0.9980 0.6211 0.5117 | 0.9688 | +0.0000 | +0.0000 +0.0000
+i.S1C0.f16 neuter_carry 1.0000 1.0000 0.8398 0.5098 | 1.0000 | +0.0000 | +0.0000 +0.0000
+i.S1C0.f64 carry 0.6113 0.6367 0.5957 0.5078 | 0.4375 | +0.0254 | -0.0625 +0.0938
+i.S1C0.f64 neuter_carry 0.7930 0.7734 0.8398 0.5176 | 0.5000 | -0.0195 | -0.0938 +0.0312
+i.S1C1.f16 carry 0.5410 0.5566 0.5312 0.5059 | 0.3750 | +0.0156 | -0.0625 +0.1250
+i.S1C1.f16 neuter_carry 0.7559 0.7344 0.6738 0.5098 | 0.4688 | -0.0215 | -0.0938 +0.0312
+i.S1C1.f64 carry 0.5254 0.5234 0.4922 0.4707 | 0.3438 | -0.0020 | -0.1250 +0.1250
+i.S1C1.f64 neuter_carry 0.7051 0.7070 0.6816 0.5039 | 0.4688 | +0.0020 | -0.0938 +0.0938
+
+JUDGED i.S1C0.f16
+carry: mean rls 0.998047, mean ridge 0.998047, diff per fixture [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+   min diff +0.0000; SD(ddof1) 0.000000; mde 0.000000; (a) True (b) True (c) True
+   per fixture rls [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.96875, 1.0, 1.0]
+   per fixture ridge [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.96875, 1.0, 1.0]
+   fixture 261032: held probes RLS gets wrong [19], ridge gets wrong [19]
+   RLS min tie margin (relative) 4.546e-03; ridge min abs margin 9.989e-02
+   RLS and ridge predictions identical on every held probe: True
+   RLS on batch statistics = ridge predictions on every fixture: True
+   halves: {'rls_paired': np.float64(0.9375), 'rls_unpaired': np.float64(0.9229), 'ridge_paired': np.float64(0.9512), 'ridge_unpaired': np.float64(0.9326), 'rlsbatch_paired': np.float64(0.9512), 'rlsbatch_unpaired': np.float64(0.9326)} DiD rls-ridge -0.0039 sizes [(120, 112, 120, 112)]
+   ten orders (running stats): mean 0.9939, min 0.9062; fixtures with any order below the ridge: 7; worst order minus ridge -0.0938
+   ten orders (batch stats): mean 0.9980, min 0.9688; all = ridge preds: True
+neuter_carry: mean rls 1.000000, mean ridge 1.000000, diff per fixture [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+   min diff +0.0000; SD(ddof1) 0.000000; mde 0.000000; (a) True (b) True (c) True
+   per fixture rls [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+   per fixture ridge [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+   RLS min tie margin (relative) 2.424e-02; ridge min abs margin 7.908e-01
+   RLS and ridge predictions identical on every held probe: True
+   RLS on batch statistics = ridge predictions on every fixture: True
+   halves: {'rls_paired': np.float64(0.998), 'rls_unpaired': np.float64(0.9912), 'ridge_paired': np.float64(1.0), 'ridge_unpaired': np.float64(0.9941), 'rlsbatch_paired': np.float64(1.0), 'rlsbatch_unpaired': np.float64(0.9941)} DiD rls-ridge +0.0010 sizes [(120, 112, 120, 112)]
+   ten orders (running stats): mean 0.9998, min 0.9688; fixtures with any order below the ridge: 1; worst order minus ridge -0.0312
+   ten orders (batch stats): mean 1.0000, min 1.0000; all = ridge preds: True

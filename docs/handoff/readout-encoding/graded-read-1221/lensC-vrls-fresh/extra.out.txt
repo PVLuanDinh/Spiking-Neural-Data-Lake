@@ -1,0 +1,18 @@
+1. label counts (teach, held) over all 64 dumps and both modes: {((120, 120), (16, 16))}
+2. per-fixture RLS - ridge, report-only cells:
+   i.S1C0.f64 carry: mean +0.0254, min -0.0625, max +0.0938, paired SD 0.0415, fixtures differing 11/16
+   i.S1C0.f64 neuter_carry: mean -0.0195, min -0.0938, max +0.0312, paired SD 0.0340, fixtures differing 7/16
+   i.S1C1.f16 carry: mean +0.0156, min -0.0625, max +0.1250, paired SD 0.0571, fixtures differing 11/16
+   i.S1C1.f16 neuter_carry: mean -0.0215, min -0.0938, max +0.0312, paired SD 0.0407, fixtures differing 11/16
+   i.S1C1.f64 carry: mean -0.0020, min -0.1250, max +0.1250, paired SD 0.0609, fixtures differing 12/16
+   i.S1C1.f64 neuter_carry: mean +0.0020, min -0.0938, max +0.0938, paired SD 0.0503, fixtures differing 11/16
+3. carry: RLS/ridge disagree on 0 of 512 held probes; fixtures with any disagreement 0/16; one-sided 95% upper bounds: per probe 0.0058, per fixture 0.171
+3. neuter_carry: RLS/ridge disagree on 0 of 512 held probes; fixtures with any disagreement 0/16; one-sided 95% upper bounds: per probe 0.0058, per fixture 0.171
+4. carry: ridge mean 0.998047, so (b) required RLS mean >= 0.9680 (bar of (a): 0.95)
+4. neuter_carry: ridge mean 1.000000, so (b) required RLS mean >= 0.9700 (bar of (a): 0.95)
+5. carry: G5's ridge on spikes (json) 0.6465; RLS on spikes 0.6211
+5. neuter_carry: G5's ridge on spikes (json) 0.8516; RLS on spikes 0.8398
+6. carry: half-stream RLS - ridge, paired -0.0137 (below 16/32, above 3/32), unpaired -0.0098 (below 13/32, above 4/32); RLS on batch statistics = ridge on every half and fixture: True
+6. neuter_carry: half-stream RLS - ridge, paired -0.0020 (below 2/32, above 0/32), unpaired -0.0029 (below 2/32, above 0/32); RLS on batch statistics = ridge on every half and fixture: True
+7. carry: max |z two-pass - z Welford| over the 16 judged fixtures: 7.638e-14
+7. neuter_carry: max |z two-pass - z Welford| over the 16 judged fixtures: 1.008e-13

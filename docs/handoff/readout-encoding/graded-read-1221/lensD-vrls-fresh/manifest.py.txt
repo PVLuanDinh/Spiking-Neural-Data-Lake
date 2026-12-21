@@ -1,0 +1,21 @@
+"""Lens D (code as built), vrls fresh gate: a manifest of the spent run directory (every file's sha256, size and
+mtime in UTC), so the run's file list, timing and redump/canary bytes outlive /tmp. Writes nothing but stdout.
+
+usage: python -B -P manifest.py RUN_DIR > run-manifest.txt
+"""
+
+import datetime
+import hashlib
+import os
+import pathlib
+import sys
+
+run = pathlib.Path(sys.argv[1])
+st = run.stat()
+print(f"# manifest of {run} (sha256 size mtime-UTC path); directory mtime {datetime.datetime.fromtimestamp(st.st_mtime, datetime.UTC).isoformat()}")
+for root, _, files in sorted(os.walk(run)):
+    for f in sorted(files):
+        p = pathlib.Path(root) / f
+        s = p.stat()
+        t = datetime.datetime.fromtimestamp(s.st_mtime_ns / 1e9, datetime.UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        print(hashlib.sha256(p.read_bytes()).hexdigest(), s.st_size, t, p.relative_to(run))

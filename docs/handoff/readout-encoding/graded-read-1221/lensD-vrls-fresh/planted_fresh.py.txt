@@ -1,0 +1,91 @@
+"""Lens D (code as built), vrls fresh gate: are the redump, canary and identity checks live on THIS run's data?
+Copies the spent run directory into /tmp/lensD-result/planted/<case>/, plants one fault per case, runs the frozen gate
+copy on it and reports the exit code and the VOID reasons. Also two dynamic checks on the frozen rls(): held rows
+and held labels cannot change what it predicts for a held row.
+
+usage: python -B -P planted_fresh.py RUN_DIR FROZEN_GATE PYTHON
+"""
+
+import hashlib
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import numpy as np
+
+run, gate, py = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+base = pathlib.Path("/tmp/lensD-result/planted")
+J = "i.S1C0.f16"
+
+
+def resave(p, change, compressed=True):
+    with np.load(p) as z:
+        arr = {f: z[f] for f in z.files}
+    change(arr)
+    tmp = p.with_suffix(".tmp.npz")
+    (np.savez_compressed if compressed else np.savez)(tmp, **arr)
+    tmp.replace(p)
+
+
+def nudge(arr, key="carry_V"):
+    a = arr[key].copy()
+    a[5, 7] = np.nextafter(a[5, 7], np.inf)
+    arr[key] = a
+
+
+def swap(a, b):
+    t = a.with_suffix(".swap")
+    a.replace(t)
+    b.replace(a)
+    t.replace(b)
+
+
+cases = {
+    "redump_one_ulp": lambda d: resave(d / "redump" / f"{J}_261032.npz", nudge),
+    "canary_uncompressed_same_arrays": lambda d: resave(d / "canary" / f"{J}_261003.npz", lambda a: None, compressed=False),
+    "judged_npz_swapped_19_20": lambda d: swap(d / "dumps" / f"{J}_261019.npz", d / "dumps" / f"{J}_261020.npz"),
+    "judged_pair_swapped_19_20_both_dirs": lambda d: [swap(d / s / f"{J}_261019.{e}", d / s / f"{J}_261020.{e}")
+                                                      for s in ("dumps", "redump") for e in ("npz", "json")],
+    "judged_json_seed_edited": lambda d: (d / "dumps" / f"{J}_261021.json").write_text(
+        (d / "dumps" / f"{J}_261021.json").read_text().replace("261021", "261022")),
+}
+for name, plant in cases.items():
+    d = base / name
+    if d.exists():
+        shutil.rmtree(d)
+    shutil.copytree(run, d)
+    plant(d)
+    out = base / f"{name}.rows.jsonl"
+    p = subprocess.run([py, "-B", "-P", gate, str(d), str(out), "261019"], capture_output=True, text=True)
+    lines = p.stdout.splitlines()
+    reasons = [x.strip() for x in lines if x.startswith("  ")] if "VOID" in p.stdout else []
+    print(f"{name}: exit {p.returncode}, {'VOID' if 'VOID' in p.stdout else lines[-1] if lines else '(no stdout)'}, rows file {'written' if out.exists() else 'absent'}")
+    for r in reasons:
+        print(f"    {r}")
+    shutil.rmtree(d)
+
+# dynamic: held rows / labels do not reach the frozen rls()'s predictions
+src = pathlib.Path(gate).read_bytes()
+assert hashlib.sha256(src).hexdigest().startswith("e0a62adc")
+ld = importlib.machinery.SourceFileLoader("g", gate)
+G = importlib.util.module_from_spec(importlib.util.spec_from_loader("g", ld))
+ld.exec_module(G)
+cap = []
+f0 = G.first_max
+G.first_max = lambda S, A: cap.append(f0(S, A)) or cap[-1]
+bad = 0
+for cell in ("i.S1C0.f16", "i.S1C1.f64"):
+    for s in (261019, 261032):
+        with np.load(run / "dumps" / f"{cell}_{s}.npz") as z:
+            V, y, Vh, yh = z["carry_V"], z["carry_y"], z["carry_Vh"], z["carry_yh"]
+        cap.clear()
+        G.rls(V, y, Vh, yh, 2)
+        G.rls(V, y, Vh[:16], yh[:16], 2)
+        G.rls(V, y, Vh[::-1], 1 - yh[::-1], 2)
+        full, half, rev = cap
+        bad += int(not (np.array_equal(full[:16], half) and np.array_equal(full, rev[::-1])))
+print(f"held-independence of rls() predictions (4 dumps; first 16 held alone, held reversed with flipped labels): {bad} failures")

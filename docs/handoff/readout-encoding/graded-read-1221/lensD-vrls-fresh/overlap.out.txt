@@ -1,0 +1,8 @@
+i.S1C0.f16 carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C0.f16 neuter_carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C0.f64 carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C0.f64 neuter_carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C1.f16 carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C1.f16 neuter_carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C1.f64 carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840
+i.S1C1.f64 neuter_carry: held V rows equal to a teach V row 0/512; held spike rows equal to a teach spike row 0/512; repeated teach V rows 0/3840

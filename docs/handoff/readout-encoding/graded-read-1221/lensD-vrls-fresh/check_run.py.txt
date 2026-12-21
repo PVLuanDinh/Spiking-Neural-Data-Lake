@@ -1,0 +1,169 @@
+"""Lens D (code as built), vrls fresh gate: audit of the run directory against run_vrls.sh.txt's job list and the
+committed record. Reads only; writes nothing but its stdout.
+
+usage: python -P check_run.py RUN_DIR RECORD_DIR PR25_ROWS DEV_DUMPS_DIR RUN_SCRIPT
+  RUN_DIR      /tmp/vrls-fresh (what run_vrls.sh.txt wrote)
+  RECORD_DIR   graded-read-1221/vrls-gate-261019 (the committed record)
+  PR25_ROWS    PR 25's specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/pool-vread/rows.jsonl
+  DEV_DUMPS_DIR a dev run's dumps/ on the used-up fixtures 261003-261018 (here /tmp/vrls-smoke2/dumps)
+  RUN_SCRIPT   run_vrls.sh.txt as frozen at 503bac424: its job-list block is evaluated with bash (echo lines only)
+"""
+
+import datetime
+import hashlib
+import json
+import os
+import pathlib
+import sys
+
+import subprocess
+
+import numpy as np
+
+PIN ="8e4005910dc23346f6fdbec7bb040325357b6d78"
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+JUDGED = "i.S1C0.f16"
+SEEDS = range(261019, 261035)
+CANARY = (JUDGED, 261003)
+CANARY_SHA = "1c926ca0d490d1315b019c36c018fb03f60c9bbf36c1aa9c4beea510db3d1182"
+
+run, rec, pr25_rows, dev, script = (pathlib.Path(a) for a in sys.argv[1:6])
+bad = []
+
+
+def ok(cond, msg):
+    print(("ok   " if cond else "FAIL ") + msg)
+    if not cond:
+        bad.append(msg)
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+# 1. The file list is exactly the job list (3 files per job) + HEAD.txt + STATUS.txt, nothing else.
+jobs = [("dumps", c, s) for c in CELLS for s in SEEDS] + [("redump", JUDGED, s) for s in SEEDS] + [("canary", *CANARY)]
+want = {"HEAD.txt", "STATUS.txt"} | {f"{d}/{c}_{s}.{e}" for d, c, s in jobs for e in ("npz", "json", "err")}
+got = set()
+dirs = set()
+for root, ds, fs in os.walk(run):
+    for d in ds:
+        dirs.add(os.path.relpath(os.path.join(root, d), run))
+    for f in fs:
+        got.add(os.path.relpath(os.path.join(root, f), run))
+ok(len(jobs) == 81, f"job list has {len(jobs)} jobs (64 dumps, 16 redumps, 1 canary)")
+src = script.read_text().splitlines()
+block = "\n".join(src[src.index("{") + 1:next(i for i, x in enumerate(src) if x.startswith("} | xargs"))])
+ev = subprocess.run(["bash", "-c", "S=261019\n" + block], capture_output=True, text=True, check=True).stdout
+ok([tuple(x.split()[:2]) + (int(x.split()[2]),) for x in ev.splitlines()] == jobs,
+   f"the frozen run script's own job-list block, evaluated with S=261019, gives this job list ({len(ev.splitlines())} lines, same order)")
+ok(got == want, f"run dir holds exactly the {len(want)} expected files (extra {sorted(got - want)}, missing {sorted(want - got)})")
+ok(dirs == {"dumps", "redump", "canary"}, f"run dir subdirectories {sorted(dirs)}")
+ok(all(not os.path.islink(run / f) for f in got), "no symlinks among the files")
+
+# 2. HEAD.txt and STATUS.txt bytes.
+ok((run / "HEAD.txt").read_bytes() == (PIN + "\n").encode(), "HEAD.txt is the pin + newline")
+ok((run / "STATUS.txt").read_bytes() == b"", "STATUS.txt is empty (0 bytes)")
+
+# 3. No dump wrote to stderr; mtimes inside one window, HEAD.txt first.
+errs = [f for f in got if f.endswith(".err")]
+ok(len(errs) == 81 and all((run / f).stat().st_size == 0 for f in errs), f"{len(errs)} .err files, all 0 bytes")
+mt = {f: (run / f).stat().st_mtime for f in got}
+t0, t1 = min(mt.values()), max(mt.values())
+fmt = lambda t: datetime.datetime.fromtimestamp(t, datetime.UTC).strftime("%H:%M:%S.%f")[:-3]
+print(f"     mtime window {fmt(t0)} .. {fmt(t1)} UTC ({t1 - t0:.1f} s); HEAD.txt {fmt(mt['HEAD.txt'])}")
+ok(mt["HEAD.txt"] == t0, "HEAD.txt is the earliest file")
+# job start = .err mtime (truncated at start, never written); job end = npz mtime
+starts = sorted((mt[f"{d}/{c}_{s}.err"], d, c, s) for d, c, s in jobs)
+order = [(d, c, s) for _, d, c, s in starts]
+print(f"     first job started {fmt(starts[0][0])}, last job started {fmt(starts[-1][0])}; last npz {fmt(max(mt[f] for f in got if f.endswith('.npz')))}")
+# concurrency: max number of jobs running at once (start <= t < end)
+iv = [(mt[f"{d}/{c}_{s}.err"], mt[f"{d}/{c}_{s}.npz"]) for d, c, s in jobs]
+conc = max(sum(1 for a, b in iv if a <= t < b) for t, _ in iv)
+ok(conc <= 3, f"at most {conc} dumps ran at once (script: xargs -P 3)")
+ok(all(a <= b for a, b in iv), "every job's npz is written after its .err was opened")
+
+# 4. Sizes.
+npz = [f for f in got if f.endswith(".npz")]
+tot = sum((run / f).stat().st_size for f in npz)
+tot64 = sum((run / f).stat().st_size for f in npz if f.startswith("dumps/"))
+alld = sum((run / f).stat().st_size for f in got)
+print(f"     npz bytes: all 81 {tot} ({tot / 1e6:.1f} MB, {tot / 2**20:.1f} MiB); the 64 in dumps/ {tot64} ({tot64 / 1e6:.1f} MB,"
+      f" {tot64 / 2**20:.1f} MiB); whole run dir {alld} ({alld / 1e6:.1f} MB)")
+
+# 5. Every json: one line, vdump's keys, names its own cell / seed, beta 0.0; arrays as SPEC; labels; balance.
+spec_keys = {f"{m}_{a}" for m in ("carry", "neuter_carry") for a in ("X", "V", "y", "Xh", "Vh", "yh")} | {"labels"}
+labels_seen = set()
+for d, c, s in jobs:
+    raw = (run / d / f"{c}_{s}.json").read_bytes()
+    j = json.loads(raw)
+    good =(raw.count(b"\n") == 1 and raw.endswith(b"\n") and set(j) == {"cell", "seed", "beta", "carry", "neuter_carry"}
+            and (j["cell"], j["seed"], j["beta"]) == (c, s, 0.0) and type(j["seed"]) is int
+            and all(set(j[m]) == {"spk", "v", "spk+v", "n_held"} and j[m]["n_held"] == 32 for m in ("carry", "neuter_carry")))
+    if not good:
+        bad.append(f"{d}/{c}_{s}.json identity")
+        print(f"FAIL {d}/{c}_{s}.json identity: {raw!r}")
+    with np.load(run / d / f"{c}_{s}.npz") as z:
+        arr = {f: z[f] for f in z.files}
+    shp = {f: (a.shape, a.dtype.str) for f, a in arr.items()}
+    exp = {f"{m}_{a}": ((240, 256) if a in ("X", "V") else (32, 256) if a in ("Xh", "Vh") else (240,) if a == "y" else (32,))
+           for m in ("carry", "neuter_carry") for a in ("X", "V", "y", "Xh", "Vh", "yh")}
+    good = set(arr) == spec_keys and all(shp[f][0] == exp[f] for f in exp) and arr["labels"].shape == (2,)
+    for m in ("carry", "neuter_carry"):
+        y, yh = arr[f"{m}_y"], arr[f"{m}_yh"]
+        good &= set(np.unique(y)) == {0, 1} and np.bincount(y).tolist() == [120, 120] and np.bincount(yh).tolist() == [16, 16]
+        good &= all(np.isfinite(arr[f"{m}_{a}"]).all() for a in ("X", "V", "Xh", "Vh"))
+        good &= set(np.unique(arr[f"{m}_X"])) <= {0.0, 1.0} and set(np.unique(arr[f"{m}_Xh"])) <= {0.0, 1.0}
+        # epoch structure the paired/unpaired report assumes: 30 epochs of 8, 4 of each label per epoch
+        good &= all(np.bincount(y[e * 8:(e + 1) * 8], minlength=2).tolist() == [4, 4] for e in range(30))
+    labels_seen.add(tuple(arr["labels"].tolist()))
+    if not good:
+        bad.append(f"{d}/{c}_{s}.npz arrays")
+        print(f"FAIL {d}/{c}_{s}.npz arrays: {shp}")
+ok(not [b for b in bad if b.endswith("identity") or b.endswith("arrays")],
+   "all 81 json name their own cell and seed with beta 0.0; all 81 npz hold the 13 arrays, binary spikes, finite reads,"
+   " labels {0,1} 120/120 teach and 16/16 held, 4+4 per teach epoch")
+print(f"     labels arrays seen: {sorted(labels_seen)}; dtypes of one npz: "
+      + ", ".join(f"{f} {a.dtype.str}" for f, a in sorted(np.load(run / 'dumps' / f'{JUDGED}_261019.npz').items())))
+
+# 6. Redump byte identity (npz AND json bytes, not parsed equality only).
+for s in SEEDS:
+    for e in ("npz", "json"):
+        a, b = run / "dumps" / f"{JUDGED}_{s}.{e}", run / "redump" / f"{JUDGED}_{s}.{e}"
+        if a.read_bytes() != b.read_bytes():
+            bad.append(f"redump {s}.{e}")
+            print(f"FAIL redump {s}.{e} differs in bytes")
+ok(not [b for b in bad if b.startswith("redump")], "16 redumps: npz and json byte-identical to dumps/")
+
+# 7. Canary: npz sha256 and json against PR 25's committed G5 row (read from the file, not from the gate's constant).
+g5 = [json.loads(line) for line in open(pr25_rows)]
+row = [r for r in g5 if (r["cell"], r["seed"]) == CANARY]
+cj = json.loads((run / "canary" / f"{JUDGED}_261003.json").read_bytes())
+ok(len(row) == 1 and cj == row[0], f"canary json equals PR 25's committed G5 row: {cj}")
+ok(sha(run / "canary" / f"{JUDGED}_261003.npz") == CANARY_SHA, "canary npz sha256 is 1c926ca0...")
+ok((run / "canary" / f"{JUDGED}_261003.npz").read_bytes() == (dev / f"{JUDGED}_261003.npz").read_bytes(),
+   "canary npz byte-identical to the dev run's dumps/i.S1C0.f16_261003.npz")
+
+# 8. rows.jsonl: 64 rows, one per (cell, seed) in the gate's order, npz_sha256 equal to the files'.
+rows = [json.loads(line) for line in open(rec / "rows.jsonl")]
+ok([(r["cell"], r["seed"]) for r in rows] == [(c, s) for c in CELLS for s in SEEDS], "rows.jsonl: 64 rows in cell x seed order")
+ok(all(r["npz_sha256"] == sha(run / "dumps" / f"{r['cell']}_{r['seed']}.npz") for r in rows), "every row's npz_sha256 equals its dumps/ file")
+shas = [sha(run / "dumps" / f"{c}_{s}.npz") for c in CELLS for s in SEEDS]
+ok(len(set(shas)) == 64, "the 64 fresh npz are pairwise distinct")
+devsha = {sha(p) for p in dev.glob("*.npz")}
+ok(len(devsha) == 64 and not (devsha & set(shas)), f"no fresh npz equals any of the {len(devsha)} dev npz")
+# no fresh V equals (or is a row-permutation of) a dev V of the same cell: compare sorted row sums
+for c in CELLS:
+    for m in ("carry", "neuter_carry"):
+        fresh_sig = {np.round(np.sort(np.load(run / "dumps" / f"{c}_{s}.npz")[f"{m}_V"].sum(1)), 9).tobytes() for s in SEEDS}
+        dev_sig = {np.round(np.sort(np.load(dev / f"{c}_{s}.npz")[f"{m}_V"].sum(1)), 9).tobytes() for s in range(261003, 261019)}
+        if len(fresh_sig) != 16 or fresh_sig & dev_sig:
+            bad.append(f"V signature {c} {m}")
+ok(not [b for b in bad if b.startswith("V signature")], "fresh V's are distinct per seed and from every dev V (row-sum signature)")
+
+# 9. Record files vs the run's outputs: byte-identical, verbatim.
+for f in ("HEAD.txt", "STATUS.txt"):
+    ok((rec / f).read_bytes() == (run / f).read_bytes(), f"record {f} byte-identical to RUN_DIR/{f}")
+
+print(f"\n{len(bad)} failure(s)")
+sys.exit(1 if bad else 0)
