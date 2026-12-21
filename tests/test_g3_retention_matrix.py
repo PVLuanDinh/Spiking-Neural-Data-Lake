@@ -302,7 +302,7 @@ def _sequence(tmp_path, monkeypatch, beta, matrix=..., name="s.bin"):
 
     monkeypatch.setitem(gc._LOOP_SOURCES, "TARGETED", lambda arm: source)
     monkeypatch.setattr(gc, "fresh_baseline", lambda p: 9)
-    # merge (2026-12-21): the arm port's carried route opens only by A+B's dated line; fixture opens it
+    # merge (2026-12-21): the carried route opens only by A+B's dated line; this fixture opens it
     monkeypatch.setattr(gc, "CARRIED_CHECK_OPENED", "fixture: scripted learner, planted beta")
     learner = _Learner()
     _set(learner, {FIRST: 0, SECOND: 1})
@@ -453,8 +453,7 @@ def test_a_refused_read_binds_nothing():
     assert m.learner is learner and [e["kind"] for e in m.events] == ["start"]
 
 
-# ---- r3 (lens A finding A3): the note covers the minima too; red before the fix ----
-@pytest.mark.xfail(strict=True, reason="red before the r3 lens folds (design 1221 section 6)")
+# ---- r3 (lens A finding A3): the note covers the minima too; red in 1fbe2f47d ----
 def test_the_report_says_the_committed_minima_are_bounded_and_the_trial_minima_inform():
     note = gc.RetentionMatrix([P["A"]], SEED).report()["note"]
     for words in (

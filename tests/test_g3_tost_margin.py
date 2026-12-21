@@ -28,14 +28,19 @@ def _brute_fpr(xs, bar=pc.T_BAR):
 
 
 def test_a_true_zero_is_equivalent():
+    # r3 (9a not extended to the upper half): an ALL-TIED zero is non-inferior, NOT equivalent
     out = pc.tost("zero", [0.0] * 8, M)
     assert out.lower.degenerate and out.upper.degenerate
-    assert out.lower.met and out.upper.met and out.equivalent and out.non_inferior
+    assert out.lower.met and not out.upper.met and not out.equivalent and out.non_inferior
+    assert pc.tost("zero", E, M).equivalent  # a true zero with spread passes
 
 
 def test_a_planted_loss_of_one_and_a_half_margins_is_neither_equivalent_nor_non_inferior():
     flat = pc.tost("loss", [-1.5 * M] * 8, M)
-    assert not flat.lower.met and flat.upper.met and not flat.equivalent and not flat.non_inferior
+    # r3: the degenerate upper half reads NOT MET (9a reaches the lower half only)
+    assert (
+        not flat.lower.met and not flat.upper.met and not flat.equivalent and not flat.non_inferior
+    )
     noisy = pc.tost("loss", _shift(-1.5 * M), M)
     assert noisy.lower.t == pytest.approx(-1.25 * math.sqrt(8), rel=1e-9)
     assert noisy.upper.t == pytest.approx(6.25 * math.sqrt(8), rel=1e-9)
@@ -308,10 +313,7 @@ def test_the_census_docstring_says_margin_exempt_still_applies():
     assert "MARGIN_EXEMPT" in (g.census.__doc__ or "")
 
 
-# ---- r3 (lens B finding B2, lens A on ruling 9a, lens B finding B6): reds before the fixes ----
-R3 = pytest.mark.xfail(strict=True, reason="red before the r3 lens folds (design 1221 section 6)")
-
-
+# ---- r3 (lens B B2, lens A on ruling 9a, lens B B6): reds in 1fbe2f47d, green from the build ----
 def _exact_tied_fpr(n, bar=pc.T_BAR):
     """Brute force in exact arithmetic over the 2^n sign flips of an all-tied sample: the share
     whose t exceeds the bar. A zero-variance flip (all signs the same) has no t: not counted."""
@@ -324,7 +326,6 @@ def _exact_tied_fpr(n, bar=pc.T_BAR):
     return Fraction(hits, 1 << n)
 
 
-@R3
 def test_a_degenerate_halfs_fpr_is_exact_for_every_n_from_two_to_sixteen():
     """B2: [0.05] x 3 read 0.125 in float (exact 0), [0.05] x 12 was off by 1/2^12."""
     for n in range(2, 17):
@@ -335,13 +336,11 @@ def test_a_degenerate_halfs_fpr_is_exact_for_every_n_from_two_to_sixteen():
     assert _exact_tied_fpr(3) == 0 and _exact_tied_fpr(8) == Fraction(8, 256)
 
 
-@R3
 def test_a_symmetric_all_tied_input_gives_equal_halves():
     out = pc.tost("sym", [0.025] * 3, 0.05)  # halves 0.075 and 0.025: the same flips
     assert out.lower.fpr == out.upper.fpr == 0.0
 
 
-@R3
 def test_a_degenerate_upper_half_reads_not_met():
     """Ruling 9a reads a zero-variance sample by its common value for NON-INFERIORITY bars only; it
     is not extended to the upper half (fail closed until A+B rule): all-tied is never EQUIVALENT."""
@@ -353,7 +352,6 @@ def test_a_degenerate_upper_half_reads_not_met():
     assert spread.equivalent and not spread.degenerate
 
 
-@R3
 @pytest.mark.parametrize(
     "line",
     [

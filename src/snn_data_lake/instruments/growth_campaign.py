@@ -530,6 +530,10 @@ class ArmLearner:
         self._future = None  # the ONE future read (2.8), kept so C10's score re-reads nothing
         self.held_arms, self._own = tuple(held_arms), frozenset()  # _own: every id it ever wrote
         self.held_by = None  # the problem of the latest arm that named this one in its held_arms
+        self._carry_refusal = None  # set by sequence_outcome around make_arm while H5 is blocked
+        for arm in self.held_arms:  # r3 (lens B B3): H5 refuses before this arm joins the port
+            if getattr(arm, "_carry_refusal", None) is not None:
+                raise HRunnerRefused(arm._carry_refusal)
         for arm in self.held_arms:
             if (
                 not isinstance(arm, ArmLearner)
@@ -920,9 +924,11 @@ class RetentionMatrix:
             "note": (
                 "BWT on a held column is >= 0 by construction: each after-run row re-reads the retention "
                 "commit's own criterion (held_read) with the same reader, and that commit refuses any held "
-                "loss. This matrix is NOT the retention read owed by amendment (h) point 4 (the beta rule r3, "
-                "g3-beta-dev-amendment-DRAFT-1205.md section 6 and section 12 item 3) and must not be cited as "
-                "closing it."
+                "loss. min_after and min_acc on a held column are bounded by construction too (every "
+                "committed read after its row is a state that commit kept); trial_min_after and "
+                "trial_min_acc are the informative read. This matrix is NOT the retention read owed by "
+                "amendment (h) point 4 (the beta rule r3, g3-beta-dev-amendment-DRAFT-1205.md section 6 "
+                "and section 12 item 3) and must not be cited as closing it."
             ),
             "events": [dict(e) for e in self.events],
         }
@@ -1145,6 +1151,21 @@ def random_source(arm, *, window=TRAIN["window"]):
 _LOOP_SOURCES = {"TARGETED": targeted_source, "RANDOM": random_source, "SHAM": targeted_source}
 
 
+def _solo_refusal(arm_name, arm):
+    """A solo runner's two refusals, before any row (r2; r3 puts c10_pair's two arms through them):
+    an arm naming held arms runs through `run_held_arm`, and a held arm is never grown."""
+    held = [a.problem.id for a in getattr(arm, "held_arms", ())]
+    if held:  # INCUMBENT would teach the committed learner directly, TARGETED commit unread
+        raise ValueError(
+            f"{arm_name}: the arm names held arms {held}: a carried arm runs through run_held_arm, "
+            "whose every commit reads them"
+        )
+    if getattr(arm, "held_by", None) is not None:  # its port write would refuse after the births
+        raise ValueError(
+            f"{arm_name}: the arm for {arm.problem.id!r} is held by the arm for {arm.held_by!r}"
+        )
+
+
 def run_arm(
     arm_name,
     arm,
@@ -1160,7 +1181,9 @@ def run_arm(
     """One (seed, arm) run of a growth or no-growth arm on a fresh `arm` and `ledger`; returns 2.8's outcome
     {solved, future_solved, size, state}. INCUMBENT is taught `incumbent_epochs` (V6: the targeted arm's total)
     as attempts of up to `epochs`; TARGETED, RANDOM and SHAM (held outputs) run the certificate-gated loop.
-    `source` overrides the arm's registered source (fixtures only). PRESIZED arms run through
+    `source` overrides the arm's registered source: fixtures, and `sequence_outcome`'s uncarried second
+    arm, whose TARGETED source it builds through `_LOOP_SOURCES` with ids past the shared ledger's births
+    (lens B r2, r3). PRESIZED arms run through
     `presized_outcome`. r2 (lenses A+B): no held problem is read at any commit here, so an arm that
     names held arms runs through `run_held_arm`, and a held arm is never grown; both are refused
     before any row."""
@@ -1168,16 +1191,7 @@ def run_arm(
         raise ValueError(f"unknown arm {arm_name!r}")
     if arm_name.startswith("PRESIZED"):
         raise ValueError(f"{arm_name} is a constructed network: run it through presized_outcome")
-    held = [a.problem.id for a in getattr(arm, "held_arms", ())]
-    if held:  # INCUMBENT would teach the committed learner directly, TARGETED commit unread
-        raise ValueError(
-            f"{arm_name}: the arm names held arms {held}: a carried arm runs through run_held_arm, "
-            "whose every commit reads them"
-        )
-    if getattr(arm, "held_by", None) is not None:  # its port write would refuse after the births
-        raise ValueError(
-            f"{arm_name}: the arm for {arm.problem.id!r} is held by the arm for {arm.held_by!r}"
-        )
+    _solo_refusal(arm_name, arm)
     if arm.hold_outputs != (arm_name == "SHAM"):
         raise ValueError(f"{arm_name} needs hold_outputs={arm_name == 'SHAM'}")
     if arm_name == "INCUMBENT":
@@ -1259,11 +1273,13 @@ def run_held_arm(
     so every port unit is a birth of this ledger and the source's first id is past each of them (the
     loop's pre-birth dry run reads only the arm's own units). `matrix`: an optional report-only RetentionMatrix
     (watches this run; its report is the one added key "retention_matrix"; None changes nothing; refused
-    on a claimed run)."""
+    on a claimed run, as `source=` is)."""
     if claimed and matrix is not None:  # r1 (lens A F8): before any row or read
         raise ValueError(
             "a claimed run carries no retention matrix: it is report-only, and its reads are not registered"
         )
+    if claimed and source is not None:  # r3 (lens B B5): before any row or read
+        raise ValueError("a claimed run takes no source= (fixtures only): its source is its rule")
     if cell not in HELD_CELLS:
         raise ValueError(f"unknown held cell {cell!r}: {HELD_CELLS}")
     if source is not None and cell != "C1":
@@ -1427,7 +1443,8 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, *, matrix=None, **run):
     arm can be constructed (C1; the first problem's units kept and frozen). Point 5 OPEN; check half
     BLOCKED until A+B's dated line; owed before any check-half read: point 4's items and decision 8's
     candidate-rule amendment. So the carried branch refuses (H5_CARRIED_CHECK_BLOCKED, after the first
-    problem's rows and before the second problem is opened) while CARRIED_CHECK_OPENED is None. BETA
+    problem's rows and before the second problem is opened; r3: at the second arm's construction, before
+    it joins the port, so the first arm is untouched) while CARRIED_CHECK_OPENED is None. BETA
     stays None: no reading is taken here.
 
     `matrix` (2026-12-21, REPORT ONLY): an optional RetentionMatrix over the sequence's problems; its start row
@@ -1448,15 +1465,24 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, *, matrix=None, **run):
     if ledger.values.beta is None:
         return _with(matrix, {"state": "BETA_UNSET", "first": first, "s_b": s_b})
     read = fresh_baseline(ledger_path)
-    second_arm = make_arm(second_id, first_arm)
-    # scripted fixture arms carry no learner: they run as before (run_arm)
+    blocked = (
+        "H5_CARRIED_CHECK_BLOCKED: the carried route of (h)'s check half opens only by A+B's "
+        "dated line (growth_campaign.CARRIED_CHECK_OPENED is None); nothing opened for "
+        f"{second_id!r}"
+    )
+    # r3 (lens B B3): while blocked, a second arm naming the first refuses at construction, before the join
+    mark = CARRIED_CHECK_OPENED is None and isinstance(first_arm, ArmLearner)
+    if mark:
+        first_arm._carry_refusal = blocked
+    try:
+        second_arm = make_arm(second_id, first_arm)
+    finally:
+        if mark:
+            first_arm._carry_refusal = None
+    # a scripted fixture arm carries no learner, so it is never carried: it takes the uncarried branch
     if getattr(second_arm, "learner", None) is not None and second_arm.learner is first_arm.learner:
         if CARRIED_CHECK_OPENED is None:  # (h) point 5 OPEN: the check half stays BLOCKED
-            raise HRunnerRefused(
-                "H5_CARRIED_CHECK_BLOCKED: the carried route of (h)'s check half opens only by A+B's "
-                "dated line (growth_campaign.CARRIED_CHECK_OPENED is None); nothing opened for "
-                f"{second_id!r}"
-            )
+            raise HRunnerRefused(blocked)
         second = _watched(
             matrix,
             second_arm,
@@ -1464,8 +1490,11 @@ def sequence_outcome(make_arm, make_ledger, ledger_path, *, matrix=None, **run):
             [first_arm],
         )
     else:
-        if run.get("source") is None:  # its own learner on the SHARED ledger: ids past the births
-            run = {**run, "source": targeted_source(second_arm, first_id=ledger.next_unit_id())}
+        if run.get("source") is None:  # on the SHARED ledger: ids past the births, its loop source
+            run = {
+                **run,
+                "source": _LOOP_SOURCES["TARGETED"](second_arm, first_id=ledger.next_unit_id()),
+            }
         second = run_arm("TARGETED", second_arm, ledger, **run)
     budget = make_ledger().ledger(second_id).budget
     return _with(
@@ -1687,7 +1716,10 @@ def c10_pair(
     diagnosis is not re-read (the true arm's licence stands for every batch), the candidate budget is `k`,
     selection reads the true validation labels, and it admits exactly the true arm's batch count. A true arm
     that admitted nothing gives no pair (REFUSED). Returns both outcomes, both future scores and d = true -
-    shuffled (superiority, ruling 9a)."""
+    shuffled (superiority, ruling 9a). r3 (lenses A+B): both arms go through run_arm's two refusals (one
+    naming held arms, one held) before any source is built or any row written."""
+    for arm in (true_arm, shuffled_arm):
+        _solo_refusal("C10", arm)
     out = run_arm(
         "TARGETED",
         true_arm,
