@@ -878,6 +878,42 @@ def seed_passes(orig, cand, once_c, once_o, e5):
 
 #: E5's per-seed rule; None until E5_DELTA is set by the calibration's dated line (no stage-B seed runs before)
 E5_READER = e5_holds if E5_DELTA is not None else None
+#: Fold 20 r8 DRAFT, pending Luan's ruling on #2527: None = E5 undecided (stage B refuses); "report" = the joint
+#: A + B recommendation -- E5 leaves the conjunction (x counts E1-E4), fixture v1 is read on every confirmatory
+#: seed as a report-only row ("failed calibration (Fold 20 r7), decides nothing"), on all 30 seeds even after MET,
+#: and `e5_summary` routes a shortfall to Luan (a hold, not a gate).
+E5_RULING = None
+E5_REPORT_LABEL = "fixture v1, failed calibration (Fold 20 r7), decides nothing"
+
+
+def e5_summary(pairs):
+    """The pre-written E5 summary (Fold 20 r8 draft): over seeds with both trees read, the paired mean difference
+    cand - orig with a two-sided 95% t interval, for rest A and rest B_priv. 'Below the original' = the interval's
+    upper end < 0 on either read; then the routing rule holds A_ii's return and any live use until Luan rules."""
+    import statistics
+
+    from scipy.stats import t
+
+    out = dict(label=E5_REPORT_LABEL, n=len(pairs))
+    short = False
+    for k in ("a", "priv"):
+        d = [c["rest"][k] - o["rest"][k] for c, o in pairs]
+        if len(d) < 2:
+            out[k] = dict(mean=statistics.fmean(d) if d else None, ci95=None)
+            continue
+        m, sd = statistics.fmean(d), statistics.stdev(d)
+        half = float(t.ppf(0.975, len(d) - 1)) * sd / len(d) ** 0.5
+        out[k] = dict(mean=m, sd=sd, ci95=[m - half, m + half])
+        short = short or (m + half < 0)
+    out["below_original"] = short
+    out["routing"] = (
+        "HOLD: A_ii's return and any live use wait for Luan's ruling (E5 shortfall against the original)"
+        if short
+        else "no E5 shortfall against the original on fixture v1"
+    )
+    return out
+
+
 #: Fold 20 (reviewer A): the stage-A code blobs a pick may come from (bf21fd4d214f signed; 7442e394bcbe = ruff
 #: format plus `v, r_desc = {}, {}` -> `v = {}`, AST-checked by A and B). Any other blob in the header refuses.
 STAGE_A_BLOBS = ("bf21fd4d214f", "7442e394bcbe")
@@ -927,7 +963,9 @@ class _ChildFailed(Exception):
     pass
 
 
-def read_confirm(out, stage_a, *, repo=None, red_seed=None, child=run_child, e5=None):
+def read_confirm(
+    out, stage_a, *, repo=None, red_seed=None, child=run_child, e5=None, e5_ruling=None
+):
     """The confirmatory read, once. Line 1: stage A's header fields plus the pick (read from `stage_a`, the
     stage-A output file, whose sha256 is recorded), the r2 hashes, each tree's pinned files and the design; then
     the once-stage line; then one line per seed; then the outcome. Refuses an existing file (crash rule as stage A,
@@ -939,11 +977,15 @@ def read_confirm(out, stage_a, *, repo=None, red_seed=None, child=run_child, e5=
     "NOT MET (fails E3/E4 on the designed input)", 8100-8129 unread."""
     from snn_data_lake.instruments import taught_campaign as tc
 
+    ruling = e5_ruling or E5_RULING
     e5 = e5 or E5_READER
-    if e5 is None:
+    if ruling != "report" and e5 is None:
         raise RuntimeError(
-            "REFUSED: E5's rule is not committed (Fold 20, A+B's joint ruling); no confirmatory seed runs"
+            "REFUSED: E5 is undecided (Fold 20 r7 failed calibration; Luan rules on #2527); no confirmatory"
+            " seed runs"
         )
+    if ruling == "report":
+        e5 = None
     out = Path(out)
     if out.exists():
         raise RuntimeError(
@@ -968,16 +1010,17 @@ def read_confirm(out, stage_a, *, repo=None, red_seed=None, child=run_child, e5=
         trees["orig"] = make_tree(repo)
         trees["cand"] = make_tree(repo, patch_file(repo, cname, chash))
         trees["sham"] = make_tree(repo, patch_file(repo, sname, shash))
-        return _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed)
+        return _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed, ruling)
     finally:
         for t in trees.values():
             shutil.rmtree(t.parent, ignore_errors=True)
 
 
-def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
+def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed, ruling=None):
     d = design()
     header = dict(
         head,
+        e5_ruling=ruling,
         pick=pick,
         stage_a_sha256=stage_a_sha,
         r2=R2[pick],
@@ -1061,13 +1104,16 @@ def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
             try:
                 cand = row["cand"] = call("cand", dict(kind="seed_cand", seed=seed))
                 row["e5_cand"] = call("cand", dict(kind="e5", seed=seed))
-                part = seed_passes(orig, cand, once_c, once_o, e5(row["e5_cand"], row["e5_orig"]))
+                e5_ok = True if e5 is None else e5(row["e5_cand"], row["e5_orig"])
+                part = seed_passes(orig, cand, once_c, once_o, e5_ok)
+                if e5 is None:  # report mode: E5 is not a conjunct
+                    part["e5"] = None
                 row["harness_same"] = (
                     cand["harness"] == orig["harness"]
                 )  # reported; decides nothing
             except _ChildFailed as exc:
                 row["cand_error"], part = str(exc), dict.fromkeys(parts, False)
-            passed = all(part.values())
+            passed = all(v for v in part.values() if v is not None)
             row.update(parts=part, passed=passed)
             row["rd6"] = rd6 = row["sham"]["e1"] == orig["e1"] and _strip(row["e5_sham"]) == _strip(
                 row["e5_orig"]
@@ -1077,7 +1123,7 @@ def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
                 x_orig + orig["e1"]["stable"],
                 x_bare + orig["bare"]["stable"],
             )
-            parts = {p: parts[p] + part[p] for p in parts}
+            parts = {p: parts[p] + bool(part[p]) for p in parts}
             rows.append(row)
             emit(row)
             if not row["b8"]:
@@ -1100,9 +1146,25 @@ def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
                 k += 1
             if outcome is not None:
                 break
+        summary = None
+        if e5 is None and outcome in ("MET", "NOT MET, powered", "INCONCLUSIVE"):
+            # report mode: E5 rows continue on every remaining confirmatory seed (the outcome stays final)
+            pairs = [(r["e5_cand"], r["e5_orig"]) for r in rows if "e5_cand" in r]
+            for seed in CONFIRM_SEEDS[len(rows) :]:
+                row = dict(seed=seed, e5_only=True)
+                try:
+                    row["e5_orig"] = call("orig", dict(kind="e5", seed=seed))
+                    row["e5_cand"] = call("cand", dict(kind="e5", seed=seed))
+                    pairs.append((row["e5_cand"], row["e5_orig"]))
+                except _ChildFailed as exc:
+                    row["error"] = str(exc)
+                emit(row)
+            summary = e5_summary(pairs)
+            emit(dict(e5_summary=summary))
         emit(
             dict(
                 outcome=outcome,
+                e5_routing=None if summary is None else summary["routing"],
                 x=x,
                 x_orig=x_orig,
                 x_bare=x_bare,

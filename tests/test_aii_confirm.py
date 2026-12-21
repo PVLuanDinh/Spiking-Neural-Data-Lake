@@ -439,3 +439,41 @@ def test_e5_fallback_applies_only_when_n5_alone_fails_because_the_original_loses
     assert C.e5_fallback(worse, *C.e5_calibrate(worse)) == (False, None)
     # nothing failing: no fallback
     assert C.e5_fallback(_cal(), *C.e5_calibrate(_cal())) == (False, None)
+
+
+def test_report_mode_e5_leaves_the_conjunction_and_reads_all_30_after_met(
+    tmp_path, no_fetch, named_trees
+):
+    fake = _fake(lambda s: True)
+
+    def child(src, job):
+        r = fake(src, job)
+        if job["kind"] == "e5" and Path(src).name == "cand":
+            r = _r(0.0, 0.0)  # far below the original on both reads: would fail any E5 gate
+        return r
+
+    out = tmp_path / "rep.jsonl"
+    got = C.read_confirm(out, _stage_a(tmp_path), repo=REPO, child=child, e5_ruling="report")
+    lines = _lines(out)
+    assert got == "MET" and lines[0]["e5_ruling"] == "report"  # E5 decides nothing
+    seeds = [x["seed"] for x in lines if "seed" in x]
+    assert seeds == list(C.CONFIRM_SEEDS) and sum(1 for x in lines if x.get("e5_only")) == 20
+    summ = next(x["e5_summary"] for x in lines if "e5_summary" in x)
+    assert summ["n"] == 30 and summ["below_original"] and summ["routing"].startswith("HOLD")
+    assert lines[-1]["e5_routing"].startswith("HOLD") and lines[-1]["seeds_read"] == 10
+
+
+def test_e5_summary_interval():
+    o = _r(0.5, 0.5)
+    same = C.e5_summary([(o, o)] * 5)
+    assert same["a"]["ci95"] == [0.0, 0.0] and not same["below_original"]
+    mixed = [(_r(0.5 + d, 0.5), o) for d in (0.1, -0.1, 0.05, -0.05, 0.0)]
+    s = C.e5_summary(mixed)
+    assert s["a"]["ci95"][0] < 0 < s["a"]["ci95"][1] and not s["below_original"]
+    assert C.e5_summary([(_r(0.5, 0.4 + 0.01 * i), o) for i in range(3)])["below_original"]
+
+
+def test_undecided_e5_refuses_stage_b(tmp_path):
+    assert C.E5_RULING is None
+    with pytest.raises(RuntimeError, match="undecided"):
+        C.read_confirm(tmp_path / "u.jsonl", _stage_a(tmp_path))

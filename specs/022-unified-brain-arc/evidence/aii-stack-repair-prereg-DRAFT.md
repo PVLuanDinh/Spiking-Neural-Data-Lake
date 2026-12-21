@@ -1083,3 +1083,15 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - **Correction (B, 2026-12-21 ~07:15Z):**
   - The order twin's largest per-seed gap is 0.5 (on 50600: original 0.0, twin 0.5), not 0.44. delta = 0.375 stands.
   - "Cannot be told apart" is seed by seed only. Averaged over the block, consolidation-off sits 0.34 below the original (SD 0.14), against the twin's +0.01 (SD 0.21), as measured by B.
+
+### Fold 20 r8 DRAFT (2026-12-21 ~07:25Z; NOT ADOPTED, pending A + B's final position and Luan's ruling on #2527)
+
+- **What is built: only the part common to both sides.** `E5_RULING` stays None, so stage B refuses.
+  - Paired per-seed E5 rows on the confirmatory seeds: candidate and original, using the unchanged `e5_read`.
+  - `e5_summary`: over the seeds where both trees were read, the paired mean difference (candidate minus original), with a two-sided 95% t interval, for rest A and for rest B_priv. "Below the original" means the interval's upper end is below 0 on either read.
+- **Report mode, built but not adopted.** With `e5_ruling = "report"`, E5 leaves the conjunction, so x counts E1-E4.
+  - The rows are labelled "fixture v1, failed calibration (Fold 20 r7), decides nothing".
+  - After an early MET, they continue on all 30 seeds. The outcome stays final.
+  - A shortfall writes a routing line: "HOLD: A_ii's return and any live use wait for Luan's ruling". This is a routing rule, not a gate.
+- **The averaged-guard draft** (/mnt/project-files/g2/E5-AVG-GUARD-DRAFT-1221.md) is also kept as a draft only. Neither is adopted. `e5_read`'s teaching rule is unchanged (A's fixed 64-epoch B teaching is not built).
+- Reds: `tests/test_aii_confirm.py`, 25 tests.
