@@ -174,8 +174,21 @@ def test_binder_refuses_c1dw_beside_another_problem_each_way():
     assert ids({}, ["c1dw.t64"]) == ["c1dw.t64"]
 
 
-def test_sealed_scorer_never_scores_c1dw():
-    """r1 fold 1 / Q4: G4-dev only. sealed_exam.serve resolves the problem by `pg.resolve` before it
-    opens a row, and pg.resolve knows no c1dw id (pg is a capacity-table source, left untouched)."""
+def test_sealed_scorer_never_scores_c1dw(tmp_path):
+    """r1 fold 1 / Q4 (lens A fold 1): G4-dev only. `sealed_exam.serve` itself refuses a c1dw job as
+    Unsealed before any row is written (explicit DEV_PROBLEMS refusal, so a later switch of serve to
+    `tp.resolve` still cannot score it); pg.resolve knows no c1dw id either."""
+    import io
+    import json
+
+    from snn_data_lake.instruments import sealed_exam as se
+
+    store, home = tmp_path / "store", tmp_path / "home"
+    home.mkdir()
+    for pid in ("c1dw.t64", "c1dw.t128"):
+        job = {"tag": "t", "problem": pid, "seed": 9000, "split": "future", "cap": 10**6}
+        with pytest.raises(se.Unsealed, match="G4-dev"):
+            se.serve(store, home, io.StringIO(json.dumps(job) + "\n"), io.StringIO())
+        assert se.read_scores(store) == []
     with pytest.raises((pg.Refused, KeyError)):
         pg.resolve("c1dw.t64")
