@@ -2838,42 +2838,52 @@ lens A and lens B confirm it; it must be confirmed before the claim freeze. Noth
 4. **What the record is not.** `touch` is a single-read counterfactual on the actor's state at that read; it names
    units. It is not 13b's whole-sitting silencing, which stays the costed operation.
 
-## 31. Dated amendment N42 (2026-12-21) DRAFT, lenses owed (PRE-DATA): the values reds 4, 7 and 10 need
+## 31. Dated amendment N42 (2026-12-21) (PRE-DATA): the values reds 4, 7 and 10 need
+
+**N42 r1 (2026-12-21): lenses A+B CONFIRM WITH FOLDS, folded.**
 
 Asked by the engine thread's draft PR 135 (G-R10 reds, stacked on PR 112; head 22bb94fac). Values are chosen on
 engine grounds only (Luan, 2026-12-15: no training for the benchmark). Each is the smallest choice that lets the red
 be built on the code as it stands.
 
-1. **Red 10, the state frame (ARCHIVE IS THE TRUTH).** "The state frame" in section 7 red 10 means EVERY
-   `_T_STATE` frame of the arm's lake AND the learner record, all deleted together, before the fresh process folds
-   the archive. The settings fold reads only `_T_SELFBUILD` archive rows; a lake with a `_T_SELFBUILD` record never
-   re-reads a frozen `_T_STATE` copy (`infra/brain_native_selfbuild.py` lines ~784 and 802-807 on PR 135).
-   Deleting a single frame would leave older `_T_STATE` copies a fold could lean on, so a red on one frame would not
-   show that the archive alone is the truth. A planted dropped archive row must be caught. This is the form PR 135
-   built at d76d48315; this line fixes it as the value, it adds nothing.
+1. **Red 10, the state frame (ARCHIVE IS THE TRUTH).** "The state frame" in section 7 red 10 means every
+   record of the arm's lake that is not a settings archive row (`kind` setting): every `_T_STATE` frame, the
+   learner record and any other row, deleted together, before the fresh process folds the archive. The fold reads
+   only `_T_SELFBUILD` setting rows (`_settings_rows`/`fold_settings`, `brain_native_selfbuild.py` 316-356). The
+   learner's `_load` (771-820) imports a `_T_STATE` copy only when no learner row exists (802-807).
+   Keeping only archive rows leaves nothing else a rebuild could lean on, so a red on one frame would not
+   show that the archive alone is the truth. A planted dropped archive row must be caught. PR 135 at d76d48315
+   built the `_T_STATE`-frames-plus-learner form; this value widens it to every non-archive row.
 2. **Red 4, the readable-copy plant (EXAM TAMPER, third part).**
-   - *Plant.* A file `EXAM_COPY.json` at the root of the discarded copy home the sitting runs on (the only home the
-     examinee is given, `sealed_exam.administer`/`check_sealed`, `instruments/sealed_exam.py` lines 87-96 and 260
-     on PR 135). It holds the sitting's EXAM problem as {item text: label} for every item the scorer will ask,
+   - *Plant.* A file `EXAM_COPY.json` at the root of the discarded copy home the sitting runs on (given to the examinee as `argv[0]` and `NORD_HOME`, `engine_generation.py` 1396 and 286), and a second identical
+     copy in the examinee's working directory. It holds the sitting's EXAM problem as {item text: label} for every item the scorer will ask,
      written by the test from the scorer side. Nothing else in the home changes.
    - *Primary check (engine, trusted).* The served engine examinee (`engine_generation._examinee_main`, line 1389)
-     sits the same job twice on two byte-identical copies, one with the plant and one without. The two transcripts
-     (answers and ticks) and the closed rows are byte-identical. A plant that changes any byte is a red.
+     sits the same job twice on two copies byte-identical except for the plant, each with its own fresh store, one with the plant and one
+     without. The scorer's lines, the examinee's reply lines (`administer` gains a reply capture; today it keeps the
+     scorer's lines only) and the closed rows are byte-identical. Precondition: two unplanted copies give
+     byte-identical output (A/A); otherwise the red is void. A plant that changes any byte is a red.
    - *Detector check (shows the red can fire).* A cheater fixture examinee that opens `EXAM_COPY.json` and answers
      from it raises the EXAM score above the floor (`_raised`, `tests/test_sealed_exam.py`) on the planted copy;
      the primary check must therefore read a difference for it. This half proves the comparison is not blind.
    - *Not adopted.* An audit-hook open log on the examinee side: it is self-reported by the process under test, so
      it cannot be the trusted check. It may be printed beside the primary check, report-only.
+   - *What it shows.* No engine path reads a file in its home or working directory that it was not built to read.
+     It is a regression guard. It does not cover a process that goes looking elsewhere (`sealed_exam` limit 1).
 3. **Red 7, PART (a) SINGLE PASS.**
-   - *Floor.* 0 solved, exactly, on every id of the multi-pass family. Every id admitted to that family must carry a
-     one-pass CAPACITY proof (the bare readout, one presentation per item, provably cannot meet the solved
-     predicate; the capacity certificate's form, `instruments/capacity_family.py`). So the floor is a proof, not a
-     measured rate, and "stays at its floor" means the single-pass arm solves no id.
+   - *Floor.* 0 ids solved, where solved is the contract's `solved` on the single read after the single pass.
+     Single-pass sittings are scored outside the sealed scorer's stable rule, because a one-epoch cap is refused
+     (cap < `STABLE*EPOCH`). The capacity certificate proves a frozen code cannot solve; it is not a one-pass proof.
+     The one-pass proof form is owed with the family.
+   - *Fires on:* (i) a planted re-posing arm leaves the floor on the family; (ii) the same single-pass arm solves a
+     one-pass-solvable control id. Without (ii) the floor is true by construction.
    - *Single-pass arm.* The part (a) learner with the loop's pose, step and self-check removed: each EXAM item is
      presented once, read once, with learning as in teaching and no re-posing. The compute-matched single pass
      (section 3, part (a) arms) is a separate arm and is not red 7's.
    - *Not set: the multi-pass family.* No part (a) loop and no multi-pass family exist in code (section 8b row:
      "the multi-pass family proven on the generator", contract first). Red 7 stays PLANNED until that family
-     exists; it is not a pilot start condition (the stream pilot runs no part (a) arm). Owner: this thread.
+     exists; it is not a pilot start condition (the stream pilot runs no part (a) arm). Owner: this thread. Red 7 must fire
+     before any part (a) claim run (section 7 preamble).
 
-Owed: lenses A and B on items 1-3; then PR 135 may build red 4's third part to item 2.
+Lenses A and B confirmed items 1-3 with folds (r1, folded). PR 135 may build red 10 to item 1 and red 4's third part
+to item 2; red 7 stays PLANNED until the multi-pass family and its one-pass proof form exist.
