@@ -27,7 +27,7 @@ def _brute_fpr(xs, bar=pc.T_BAR):
     return sum(pc.paired_t(f) > bar for f in flips) / (1 << n)
 
 
-def test_a_true_zero_is_equivalent():
+def test_a_true_zero_is_non_inferior_not_equivalent():
     # r3 (9a not extended to the upper half): an ALL-TIED zero is non-inferior, NOT equivalent
     out = pc.tost("zero", [0.0] * 8, M)
     assert out.lower.degenerate and out.upper.degenerate
@@ -362,6 +362,8 @@ def test_a_degenerate_upper_half_reads_not_met():
         "margin: -0.03",
         "margin: delta_NI = -0.03",
         "margin: delta_NI = 0",
+        "margin: 31 Dec 2026",  # r3 lens A: a date in words
+        "margin: 1e-3",  # r3 lens B: an exponent is not read as its mantissa
     ],
 )
 def test_a_margin_line_that_is_a_date_zero_or_negative_reds(tmp_path, line):

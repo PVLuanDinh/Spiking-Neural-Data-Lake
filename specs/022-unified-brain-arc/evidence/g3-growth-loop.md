@@ -1785,8 +1785,9 @@ stack.
 read on (2.4). G2's cells, C16, C16g and (l)'s cap4d proofs were read on the 52-wide arm reader, and (h)'s m
 and q are defined there; none shows a posed-reader need. Posed need is read only from `diagnose_posed`
 (branch K) beside a BARE arm; its CAPACITY_IN_BAND is a margin shortfall in band (step 0: i.S0C1, i.S1C1
-separable in the cone, m_band < T). Red-7's one-pass separators (float LP, margin > 0) show existence, not a
-D1 solve. (m)'s sittings grow with diagnosis OFF, so a served solve never shows need. Counted posed rows
+separable in the cone, m_band 0.083 and 0.101 < T = 0.2112; unit-source-step0-agree/README.md). Red-7's
+one-pass separators (float LP, margin > 0) show existence, not a D1 solve; red-7 is G10's RESULT-1221,
+relayed, not on this branch (its record and commit are owed here when it lands; lens A r3). (m)'s sittings grow with diagnosis OFF, so a served solve never shows need. Counted posed rows
 (i.S1C0) and arm-path rows stand. POSED_PATH_CHECK stays None.
 
 **Design input (dated 2026-12-06; finding signed by A+B, relayed 04:49Z): over-growth harm from the unit

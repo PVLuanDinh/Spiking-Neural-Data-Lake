@@ -191,6 +191,10 @@ EQUIVALENCE_RE = re.compile(
 )
 MARGIN_RE = re.compile(r"^\W*margin\s*:[\s*_`]*(?:[^\W\d]\w*\s*=\s*)?([-+]?[\d.][\d.\-/]*)", re.I)
 _MARGIN_VALUE = re.compile(r"\+?(?:\d+(?:\.\d*)?|\.\d+)")
+#: r3 (lenses A+B): what may not follow the value: an exponent, or a month word (a date in words)
+_MARGIN_TAIL = re.compile(
+    r"[eE]|\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b", re.I
+)
 
 
 def _margin_line(text) -> bool:
@@ -198,6 +202,8 @@ def _margin_line(text) -> bool:
     positive number and not a date."""
     m = MARGIN_RE.match(text)
     token = m.group(1).rstrip(".") if m else ""
+    if m and _MARGIN_TAIL.match(text, m.end()):
+        return False
     return bool(_MARGIN_VALUE.fullmatch(token)) and float(token) > 0
 
 
@@ -795,7 +801,7 @@ def render(report: Report) -> str:
         "A no-claim status's counted-run and citation checks read WORDS (a run named in other words, or a "
         "citation by another name than the file's, is not seen). R-MARGIN reads words too: a negated mention "
         "('we run no TOST') still owes a margin, a reading named only outside the Sample size (P1) section is "
-        "not seen, and only a line starting `margin:` whose value is a number counts ('Margin (delta_NI): 0.03', "
+        "not seen, and only a line starting `margin:` whose value is a number above zero and not a date counts ('Margin (delta_NI): 0.03', "
         "'**Margin**: 0.03' and a table row such as '| Margin | 0.03 |' do not). Those stay review-enforced."
     )
     out += [f"  RED {r.code} {r.where}: {r.message}" for r in report.reds]
