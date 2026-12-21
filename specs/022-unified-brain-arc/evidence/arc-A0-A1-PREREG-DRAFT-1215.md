@@ -280,3 +280,24 @@ section 10 pin (06547927) is now refused as VOID. No counted read was made at th
   controls OK, A0.4 deterministic, no leak). A1: reservoir 7, frame 10, phi 6, percept 12 of 20 (k = 10). On this
   draw the frame arm does at least as well as the reservoir arm, so under the credit rule the engine would get no
   credit; it agrees with the grid thread's toy (frame 0.676 vs reservoir 0.605 cells).
+
+## 18. Section 17 folds (lenses A and B on d122461d6, both CONFIRM WITH CHANGES)
+
+- Engine credit is at LEVEL scope: both arms judged by 3 of 4 seeds, on the SAME seed set (one reserve swap applies
+  to every arm, or credit reads PENDING). Credit = reservoir PASS and frame FAIL; a frame VOID, INCONCLUSIVE,
+  PENDING or HALT gives PENDING, never credit. Per-task credit is reported beside, never counted. The frame arm is a
+  control: a percept FAIL does not make a frame FAIL "uninformative" (section 4's validity rule is about the
+  reservoir arm).
+- N-2 disclosure, in full. Engine reasons for the move (grid designs): random-frame eigenvalue/energy measures, the
+  readout form from Jaeger 2001 and Lukosevicius 2012, the schedule argument for PATIENCE = 2, and the scan-order
+  red R11 for size rules v3; the r0 designs were committed before the toy reads. Three things trace to toy recolour
+  data, an A1-family rule (re-cut section 17 names this case): the change was prompted by the grid-io toy
+  "v+3 mod 10"; the frame arm and this credit rule were added after the toy results were seen (they make credit
+  STRICTER, not a fitted value); red rb16 is built from a toy recolour task. Labelled "interface moved after an
+  A1-family toy" on every A-read at this pin. The DEV reads at pin 06547927 are a separate block in the ledger.
+- The section 17 instrument check is scoped to instrument outcomes: the pin is refused and re-accepted, controls
+  run per arm, A0.4 holds, the leak guard runs. Its arm scores are DISCLOSURE ONLY and choose nothing: not PATIENCE,
+  not augment on/off, not any pin (N-3). It re-read A1 after an interface change that turned no L-track red green,
+  so it is not an N-8 re-read and is counted in the DEV reads count printed beside every A1 result.
+- Code: the plumbing control refuses (VOID) a task whose size rule is not "same" (it reads the SAME map); the frame
+  arm's plumbing builds no pool; reds added for plumbing on the frame and phi arms.

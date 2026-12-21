@@ -157,7 +157,7 @@ def _rows(*vs, causes=()):
 
 def test_g_fail_is_never_replaced_by_a_reserve():
     v = R.level_verdict(_rows("PASS", "PASS", "FAIL", "FAIL", "PASS"))
-    assert v == {"level": "FAIL", "passes": 2, "of": 4}
+    assert v == {"level": "FAIL", "passes": 2, "of": 4, "seeds": [0, 1, 2, 3]}
 
 
 def test_i_second_void_is_inconclusive():
@@ -183,18 +183,18 @@ def test_level_rule_shape():
         R.level_verdict(_rows("PASS", "PASS", "PASS"))
     rep = R.level_report({"reservoir": {"level": "FAIL"}, "percept": {"level": "FAIL"}})
     assert rep["reservoir"]["level"].startswith("FAIL (uninformative")
-    rep = R.level_report({"reservoir": {"level": "PASS"}, "percept": {"level": "FAIL"}})
-    assert (
-        rep["reservoir"]["level"] == "PASS" and rep["reservoir"]["engine_credit"] is False
-    )  # no frame read
-    both = {
-        "reservoir": {"level": "PASS"},
-        "percept": {"level": "PASS"},
-        "frame": {"level": "PASS"},
-    }
-    assert R.level_report(both)["reservoir"]["engine_credit"] is False  # the frame alone does it
-    both["frame"] = {"level": "FAIL"}
-    assert R.level_report(both)["reservoir"]["engine_credit"] is True
+    S = [1, 2, 3, 4]
+    rep = R.level_report({"reservoir": {"level": "PASS", "seeds": S}, "percept": {"level": "FAIL"}})
+    assert rep["reservoir"]["level"] == "PASS"
+    assert str(rep["reservoir"]["engine_credit"]).startswith("PENDING")  # no frame read
+    arms = {"reservoir": {"level": "PASS", "seeds": S}, "frame": {"level": "PASS", "seeds": S}}
+    assert str(R.level_report(arms)["reservoir"]["engine_credit"]).startswith("PENDING")
+    arms["frame"] = {"level": "INCONCLUSIVE"}
+    assert str(R.level_report(arms)["reservoir"]["engine_credit"]).startswith("PENDING")
+    arms["frame"] = {"level": "FAIL", "seeds": [1, 2, 3, 9]}  # reserve swapped on one arm only
+    assert str(R.level_report(arms)["reservoir"]["engine_credit"]).startswith("PENDING")
+    arms["frame"] = {"level": "FAIL", "seeds": S}
+    assert R.level_report(arms)["reservoir"]["engine_credit"] is True
 
 
 def test_j_runner_refuses_tasks_from_another_stream(tmp_path):
@@ -327,3 +327,16 @@ def test_partial_map_with_identity_excuses_an_honest_swapped_answer(tmp_path):
     )
     s = _read(tmp_path, cmd=[sys.executable, "-c", honest])
     assert s["leak_guard"]["leaks"] == 0 and s["verdict"] != "VOID"
+
+
+@pytest.mark.parametrize("arm", ["frame", "phi"])
+def test_plumbing_runs_on_each_arms_own_features(arm):
+    pytest.importorskip("snn_data_lake.readout.grid_answer")
+    tasks = R.load_fixtures()[:2]
+    pool = None
+    if arm == "phi":
+        from snn_data_lake.engine.brain import make_reservoir
+
+        pool = make_reservoir(1)
+    r = R.reservoir_plumbing(tasks, pool, arm=arm, max_passes=200)
+    assert r["verdict"] in ("OK", "FAIL-capacity", "VOID") and r["of"] == 2

@@ -536,7 +536,8 @@ def run_control(tasks, arm, source):
         if (
             arm != "percept"
         ):  # every arm that reads more than the frame gets the plumbing control on its features
-            out["plumbing"] = reservoir_plumbing(tasks, _control_pool(source), arm=arm)
+            pool = None if arm == "frame" else _control_pool(source)  # the frame arm reads no pool
+            out["plumbing"] = reservoir_plumbing(tasks, pool, arm=arm)
             if out["plumbing"]["verdict"] == "VOID":
                 return out | {"verdict": "VOID", "cause": "plumbing ridge/teach disagree"}
         return out | {"verdict": "OK"}
@@ -613,6 +614,7 @@ def level_verdict(rows):
         counted.append(sub)
     passes = sum(r["verdict"] == "PASS" for r in counted)
     out = {"level": "PASS" if passes >= 3 else "FAIL", "passes": passes, "of": len(counted)}
+    out["seeds"] = sorted(r["seed"] for r in counted)
     if finding:
         out["finding"] = finding
     if all("exact" in r and "n" in r for r in counted):
@@ -632,8 +634,15 @@ def level_report(levels):
         return out
     if out.get("percept", {}).get("level") != "PASS" and res["level"] == "FAIL":
         res["level"] = "FAIL (uninformative: percept arm did not pass)"
-    frame = out.get("frame", {}).get("level")
-    res["engine_credit"] = res["level"] == "PASS" and frame is not None and frame != "PASS"
+    # Level scope, both arms judged by 3 of 4 on the SAME seeds; per-task credit is reported beside, never counted.
+    # The frame arm is a control: its FAIL is not made "uninformative" by the percept arm.
+    frame = out.get("frame", {})
+    if res["level"] != "PASS":
+        res["engine_credit"] = False
+    elif frame.get("level") != "FAIL" or frame.get("seeds") != res.get("seeds"):
+        res["engine_credit"] = "PENDING (frame arm not a FAIL on the same seed set)"
+    else:
+        res["engine_credit"] = True
     return out
 
 
@@ -680,9 +689,11 @@ def _fit_map(task):
 
 
 def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"):
-    """A0.2: on a DISCARDED copy of `base` (the brain's reservoir, or make_reservoir(pool_seed) for DEV), (a) a closed-form ridge readout and (b) grid_answer.teach capped at
-    `max_passes`, both fitted on demos PLUS the test pair, must reproduce every test cell. Both fit = plumbing
-    OK; neither = FAIL-capacity (reported, a FAIL); they disagree = VOID."""
+    """A0.2 on `arm`'s own features (reservoir, phi or frame; prereg section 17): on a DISCARDED copy of `base`
+    (the brain's reservoir, make_reservoir(pool_seed) for DEV, None on the frame arm), (a) a closed-form ridge
+    readout and (b) grid_answer's teach capped at `max_passes`, both fitted on demos PLUS the test pair, must
+    reproduce every test cell. Both fit = OK; neither = FAIL-capacity (reported, a FAIL); they disagree = VOID. Rows
+    are read through the SAME cell map, so a task whose size rule is not "same" is refused (VOID)."""
     import copy
 
     import numpy as np
@@ -691,6 +702,9 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"
 
     a_hits = b_hits = 0
     for t in tasks:
+        demos = [(GA.check_grid(d["input"]), GA.check_grid(d["output"])) for d in t["train"]]
+        if GA.size_rule(demos) != GA.SAME:
+            raise RunRefused(f"plumbing reads the SAME map; task {t['id']} has size rule {GA.size_rule(demos)}")
         pool = copy.deepcopy(base)
         cache = {}
         pairs = [(GA.check_grid(d["input"]), GA.check_grid(d["output"])) for d in t["train"]]
