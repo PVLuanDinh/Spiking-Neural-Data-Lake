@@ -86,3 +86,26 @@ the softmax delta reader is equivariant to relabelling the output colours, so th
 
     task 1: stop plateau at pass 5; counts without the stop [29, 34, 44, 44, 44, 45] of 45
     task 6: stop plateau at pass 4; counts without the stop [42, 44, 44, 44, 45] of 45
+
+## Lens fold H1: the matched frame arm (2026-12-21, after the lens folds' build 7fde0b84; read once)
+
+Labelled toy, one pool seed, a report: nothing was chosen from it. `toy_frame.py.txt` (the section 4 protocol on the
+folded code, every arm; identity is left out, it reads as recolour). The frame arm [1; u/|u|] is the reservoir arm with
+its c/|c| block cut, so reservoir minus frame is the reservoir's own share and reservoir minus phi the frame's.
+"Credit" counts test grids one arm answers exactly and the other does not.
+
+    == recolour (10 tasks x 20 test grids, 3x3, 5 demos)
+      reservoir  cells 0.605  exact   6/200  demos solved  8/10  mean passes   3.6  stops {'plateau': 2, 'solved': 8}
+      frame      cells 0.676  exact   7/200  demos solved  8/10  mean passes   5.4  stops {'plateau': 2, 'solved': 8}
+      phi        cells 0.489  exact   1/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      percept    cells 0.754  exact  18/200  demos solved 10/10  mean passes   1.9  stops {'solved': 10}
+      credit: reservoir exact and frame not 0/200; frame exact and reservoir not 1/200
+    == left-neighbour (10 tasks x 20 test grids, 3x3, 5 demos)
+      reservoir  cells 0.394  exact   1/200  demos solved 10/10  mean passes   5.3  stops {'solved': 10}
+      frame      cells 0.434  exact   0/200  demos solved  8/10  mean passes   8.6  stops {'plateau': 2, 'solved': 8}
+      phi        cells 0.334  exact   0/200  demos solved 10/10  mean passes   3.3  stops {'solved': 10}
+      percept    cells 0.467  exact   0/200  demos solved 10/10  mean passes   3.4  stops {'solved': 10}
+      credit: reservoir exact and frame not 1/200; frame exact and reservoir not 0/200
+
+The reservoir, phi and percept rows equal the first toy read's: the folds' conflict stop and size rule v3 change
+nothing on these tasks (every demo keeps its shape, and a cell's taught colour is a function of its frame).

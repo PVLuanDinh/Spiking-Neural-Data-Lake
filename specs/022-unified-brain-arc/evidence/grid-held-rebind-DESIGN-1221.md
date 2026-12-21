@@ -20,7 +20,10 @@ original's index for a rebind). At restore, stored demos are checked as grids an
 `demo_digest`; a record that fails is refused by name, like a sha mismatch: the rest of H loads and the record is
 carried under `grid_readers.refused.*` (the existing path). A record without stored demos stays valid: PR 108's
 records (written before demos were stored) and any `keep` given none. Select and warm start use it as before; it
-CANNOT be rebound, and every rebind says so (`no_demos` in the report).
+CANNOT be rebound, and every rebind says so (`no_demos` in the report). (Lens fold M1, Dec 21, said plainly: "as
+before" holds only on the binding it was kept under. Every PR 108 record lacks FEATURE_SCHEMA in its binding, so
+since 1221 no answer reads it and no rebind can re-fit it: it can never be used again. It stays held and is counted
+at `state()["grid_held_no_demos"]`.)
 
 B. Rebind (item 0). `grid_answer.rebind(held, pool, binding, limit)`; on the Brain, `rebind_grid_held(limit=None)`,
 on a deep copy of the reservoir (the live pool, its counters and fingerprint are untouched, as when answering).
@@ -36,12 +39,15 @@ rebind logged for it on this binding. For each, up to `limit`:
 4. unsolved: nothing is kept; `{"reader": index, "binding": binding}` is appended to `rebind_unsolved`, so it is
    not retried on this binding (section 3.6).
 
-C. Supersede (item 5). Right after a rebind is kept, one SELECT runs on its stored demos over the live readers of
-the current binding (every one of them is earlier than it): the earliest that reproduces every stored demo cell is
-recorded as `superseded[new] = by`. `HeldSet.bound` (what select and warm start read) skips a marked reader, but
-only while its superseding reader is itself in that list (loaded, on this binding, not skipped). Records stay;
-the marks are their own structure in the held-set record (`superseded`: [[index, by], ...]), written and restored
-with it. The head-exact flush rule is unchanged and keeps holding: a rebind only appends, a mark touches no record.
+C. Supersede (item 5). (Replaced by lens fold L1, Dec 21: the rebind now runs this SELECT first and logs a
+covered task without teaching or keeping anything, so no new mark is made; marks already in a record are kept, read
+and honoured by the rule below. Section "Lens folds (Dec 21)".) Right after a rebind is kept, one SELECT runs on its
+stored demos over the live readers of the current binding (every one of them is earlier than it): the earliest that
+reproduces every stored demo cell is recorded as `superseded[new] = by`. `HeldSet.bound` (what select and warm start
+read) skips a marked reader, but only while its superseding reader is itself in that list (loaded, on this binding,
+not skipped). Records stay; the marks are their own structure in the held-set record (`superseded`: [[index, by],
+...]), written and restored with it. The head-exact flush rule is unchanged and keeps holding: a rebind only
+appends, a mark touches no record.
 
 D. When it runs. Night block: a persisted brain that holds a set runs `rebind_grid_held(REBIND_PER_SLEEP)` in its
 own guarded block before the durable flushes (fault site `enter_grid_rebind`, counted like every sleep site), so
@@ -50,7 +56,9 @@ as it was; such a brain is a test or scratch brain). On demand: `Brain.rebind_gr
 answering: `answer_grid_task` does not call it. A default brain holds no set, so it rebinds and writes nothing.
 
 E. Record. Held-set schema `grid.held.v2` (two new set keys, `superseded` and `rebind_unsolved`, and two new reader
-keys); `grid.held.v1` records are read as they are (no marks, no log, readers without demos).
+keys); `grid.held.v1` records are read as they are (no marks, no log, readers without demos). (Lens folds, Dec 21:
+`grid.held.v3` adds the reader key `size_rule`, the set key `rebind_covered` and an unsolved entry's `teach`, `stop`
+and `passes`; v2 and v1 records are read as they are.)
 `state()["grid_held_rebind"]`: the last rebind's report (None until one ran).
 
 ## 2. Why (research)
@@ -141,14 +149,18 @@ kept from a task, never a chain). If a rebound record is lost (refused at restor
   logged.
 - RB5 no demos: a reader kept with no demos and a `grid.held.v1` record (no demo keys) stay valid (selected on
   their own pool) and are reported `no_demos`, never rebound.
-- RB6 unsolvable keeps nothing: on a pool whose encoder is zero (every frame gives the same phi) the rebind is
-  unsolved, nothing is kept, the log names it; a second call does not retry it (no frame read); another binding
-  is tried.
+- RB6 unsolvable keeps nothing: stored demos with grid-engine-route E3's bottleneck (a one-row grid whose cells 1
+  and 7 read one frame and are taught 2 and 3; planted by hand, since answering never keeps such a reader): the
+  rebind is unsolved, nothing is kept, and the log names it with `stop` "conflict", `passes` 0 and the teach key (no
+  frame read); a second call does not retry it (no frame read); another binding is tried. (Reworded by lens A L3,
+  Dec 21: r0 said "a pool whose encoder is zero", which the test never built.)
 - RB7 bounded and in index order: with two originals and limit 1, one call rebinds the earlier one and reports 1
   pending, the next call the other.
 - RB8 supersede marks: a task kept on B by the wake loop, then its original rebound on B: the rebind is marked
   superseded by the earlier reader; `bound` lists only the earlier one; select picks it; every record is still
-  there, the earlier records byte-identical.
+  there, the earlier records byte-identical. (Lens fold L1, Dec 21: the rebind selects first, so the task is logged
+  covered by the wake loop's reader, no teach runs and no record or mark is added; a second rebind adds nothing
+  while that reader is live; select picks it.)
 - RB9 select and warm start skip a superseded reader (a mark set by hand on a two-reader set): the task the
   marked reader solves is no longer selected with it, and warm start no longer starts from it; held count unchanged.
 - RB10 a mark is inert when its superseding reader is missing: tamper that reader's beta, restore: it is refused
@@ -177,7 +189,8 @@ kept from a task, never a chain). If a rebound record is lost (refused at restor
 - No small-drift tracking (Rule & O'Leary 2022, doi 10.1073/pnas.2106692119): a re-fit replaces nothing; it adds.
 - Zero start: a task solvable only from a warm start may stay unbound on the new pool (logged; the record stays).
 - An unsolved rebind is not retried on that binding even if the teach rule later changes (P4d budget, research
-  Q1/Q3): the log entry names no rule version. Owed with that change.
+  Q1/Q3): the log entry names no rule version. Owed with that change. (Closed by lens fold H2, Dec 21: an entry
+  carries the teach key and counts only under the current one.)
 - Marks are judged on stored demos only: a marked reader that would have answered some future task its
   superseding reader cannot is out of select for it (MDL on the observed corpus, Ellis 2021).
 - Storage: demos add their JSON to each record, a rebind adds a whole record (about 20 KB of hex at n = 256), and a
@@ -187,6 +200,11 @@ kept from a task, never a chain). If a rebound record is lost (refused at restor
 - Nothing runs on the live brain: a default brain holds no set, so its night and close write no grid record; the
   first live grid record is still Luan's separate yes (grid-engine-route E8).
 - Touches no brainstem file, no frozen prereg, no POLICIES text, no `_features` / `teach` / `answer_shape`.
+  (Corrected by lens B L7, Dec 21: as merged and folded the rebind reads the teach loop (`_teach_rows` gains a
+  `plateau` switch, off for a rebind and its leave-one-demo-out), the map check (`_refuted`) and the size rules
+  (`_shape_rules`, `size_rule` through `_stored_rule`); `brain.py` gains `state()` keys, `_grid_held_pending` and the
+  flush's mark and log checks. Still no brainstem file, frozen prereg or POLICIES text, and `_features` and
+  `answer_shape` are untouched by this design.)
 
 ## 6. As built (r0, 2026-12-21, branch grid-b-held-1221 on cc10dd56)
 
@@ -238,3 +256,115 @@ comes from rebinds, and the check sits there.
 If the reading changes what a reader reads (another feature width, research Q1), `Brain._grid_binding` must name
 the reading too: then every old reader is unbound and this rebind re-fits it from its stored demos; without it, a
 held reader of the old width would be "bound" and select would read it against features of another width.
+
+## Lens folds (Dec 21)
+
+Two reviewer lenses (A: the design, B: the code) confirmed this design with changes; all are folded on branch
+claude/project-thread-ajo5rg (code and reds in 7fde0b84; this text in the commit after it). The record is
+`grid.held.v3`: a reader record gains `size_rule`; the set gains `rebind_covered`; an unsolved entry gains `teach`,
+`stop` and `passes`. v2 and v1 records are read as they are.
+
+Lens A:
+
+- H2, teach to solved or the cap. A rebind's teach has no plateau stop (`_teach_rows(..., plateau=False)`); waking
+  answers keep PATIENCE (ruling 2). Ground: the plateau's disclosed cost (grid-reading section 3: two-flat-pass swaps
+  stop one pass short of a solve) is paid once by a waking answer, whose task stays open, but a rebind's unsolved
+  stop strands a task the brain already solved on its own binding for good (logged, not retried there); the run is
+  one bounded re-fit per sleep, and MAX_PASSES still caps it. An unsolved entry records `stop` and `passes` and the
+  teach key `teach` = {features: FEATURE_SCHEMA, patience: PATIENCE, max_passes: MAX_PASSES, size_rules:
+  SIZE_RULES_VERSION}. It counts (the task is not retried on that binding) only under the current key, so a change of
+  any of the four retries it; a v2 entry (no key) is retried once. This closes section 5's "not retried even if the
+  teach rule later changes". PATIENCE rides in the key as the lens set it, though a rebind's teach no longer reads it:
+  a change of it costs one retry per logged task, never a missed one. Reds: rb16 (the toy read's recolour task 6:
+  answered, it stops on the plateau at pass 4, short 1; rebound, it solves at pass 5), rb17 (MAX_PASSES 3: logged
+  with stop "cap", passes 3 and the key; not retried under that key, no frame read; retried once the cap is 40 again;
+  a v2 entry retried), RB6 (the conflict entry).
+- M1, said plainly. A record with no stored demos is never rebound. PR 108's records are such records, and their
+  bindings lack FEATURE_SCHEMA, so no answer reads them either: they can never be used again. They stay held (P4b)
+  and are counted at `state()["grid_held_no_demos"]` (rb22 plants a v1 record on a brain: held 1, no demos 1,
+  pending 0; an answer counts it unbound; a rebind reports it in `no_demos`). Section 1 A says so in place. The live
+  lake holds none (E8).
+- M2 (with lens B M1), the size rule rides with the record. `keep(..., rule)` stores the label (`"scale_up 2x3"`;
+  None for records kept before). The rebind reads it back inside the refusal path (`_stored_rule`: the rule of
+  SIZE_RULES with that label, a and b off stored demo 1, that gives every stored demo its shape; no label:
+  `size_rule(demos)`): a label not in the list, or stored demos no rule fits, is refused (`report["refused"]`, no
+  teach, no log, not counted against the limit, never raised). The rule list is not in the binding: a list change
+  would unbind every held reader, the ones whose rule did not change too; it rides in the teach key only. Reds: rb14
+  (below), rb21 (an unknown label refused by name while the next task is rebound; stored demos no rule fits refused
+  with v1's text, no frame read).
+- L1, select first. Before teaching, the rebind runs one SELECT on the stored demos (through their rule's map) over
+  the live readers of the binding: `bound`'s list, plus every rebind kept earlier in the same call. One that
+  reproduces every stored demo cell covers the task: `{"reader", "binding", "by"}` is appended to
+  `rebind_covered`, `[task, by]` is reported, and nothing is taught or kept. This is the check section 1 C ran after
+  keeping, moved before the teach (the wake loop's own order: select, refine, keep). It saves the teach, the
+  leave-one-demo-out and a whole record (about 20 KB at n = 256) per covered task. A covered entry counts only while
+  its covering reader is live: with that reader refused at restore or itself left out, the task is a candidate again
+  (section 3.4's never-strand rule, kept for the log). No new mark is made. Marks in records written before are kept,
+  read and honoured by `bound`, and RB9 and RB10 now set theirs by hand. Reds: RB8 (reworded in place), rb15, rb18,
+  RB13 (lake: the night logs 0 covered by 2 and leaves 1 pending; restored, 2 is selected and 1 is rebound).
+- L3 (doc). RB6's description now names its fixture, the bottleneck (reworded in place).
+- Ruling 3. REBIND_PER_SLEEP = 1 stays (section 3.5). A step that changes the reservoir (a G3 join, an encoder swap)
+  must call `Brain.rebind_grid_held(None)` itself: the method's docstring and the comment at REBIND_PER_SLEEP say so.
+  No G3 code is touched or wired here. `state()["grid_held_pending"]` counts the tasks a rebind on the current
+  binding still owes (`rebind_pending`: no frame read, no teach; refused and demo-less tasks left out). Reds: rb22
+  (2 owed after a reservoir change, 1 after `rebind_grid_held(1)`, 0 after `rebind_grid_held()`), RB7.
+- Ruling 4. A rebind keeps its leave-one-demo-out; each refit runs the teach that made the reader (from zero,
+  `plateau=False`). Red: rb16 (`loo` {"exact": 0, "of": 5}).
+
+Lens B:
+
+- H1. The lens's red, as given: rb14 (a scale_up 2x3 task whose two demos have two input shapes, kept on pool A, is
+  rebound on B through its stored rule and selected there; the rebound beta is byte-identical to a fresh teach through
+  `size_rule` on B; both records say "scale_up 2x3"). Its variant through the map, rb15: the wake loop keeps the same
+  task on B, and the rebind logs it covered (through the identity map reader 1 would not reproduce the demos).
+- L1. One helper, `_held_binding(binding)` = the binding plus FEATURE_SCHEMA, read by answering, `rebind` and
+  `rebind_pending`.
+- L2. The flush's never-forget rule covers the marks and logs too: beside the head-exact reader rule, the restored
+  marks must be a subset of the held set's (as (index, by) pairs) and each restored log a prefix of its log; else the
+  flush writes nothing and counts a failure. Red: rb23 (child processes, scratch NORD_HOME, SNDL_LIVE_HOME_GUARD=1:
+  a dropped mark, a dropped unsolved entry and a rewritten covered entry are each refused; an appended entry
+  flushes).
+- L3. A malformed mark or log entry is refused by itself, carried as `{"entry": its list, "value": it}` beside the
+  refused readers (so `_flush_grid_held` keeps it under `grid_readers.refused.*`), and the restore note counts it;
+  the rest of the set loads. Well formed: a mark is two ints [index, by], by < index, one per reader; a log entry has
+  one of its list's key sets, int `reader` / `passes` / `by`, a dict `binding` / `teach`, a str `stop`. A set whose own
+  lists are not lists is still refused whole. Red: the record round trip.
+- L4. When an original is refused at restore, its earliest loaded rebound record (same demos and digest) is the
+  task's record and a rebind candidate; the new record still names the original in `rebound_from`, one rebind per
+  task per binding (rb19). This extends section 3.7 ("if a rebound record is lost, its original is rebound again")
+  to the other direction.
+- L5. A record on the binding whose width is not the width the binding reads is refused by `_reader_from(rec,
+  width)` with GridRefused and counted unbound by `bound`. Before, select read a 4-wide beta against 321-wide
+  features and raised a RuntimeError inside answering and rebinding (rb20).
+- L7. Docstrings: `Brain.answer_grid_task` (size_rule, stop, short, the arms), `Brain.rebind_grid_held` (covered,
+  solved or the cap, ruling 3), `rebind`, `HeldSet`. Section 5's scope bullet is corrected in place.
+- L8 is the size design's (one size rule per task).
+
+Plants (each applied alone to the folded code, its reds run, the file restored; every one turned its reds red):
+
+| plant | red(s) |
+|---|---|
+| the rebind reads every task through the identity map | rb14, rb15 |
+| no select-first in the rebind | RB8, rb15, rb18 |
+| the rebind's teach stops on the plateau | rb16, rb17 |
+| unsolved entries count under any teach rule | rb17 |
+| unsolved entries without stop and passes | RB6, rb17 |
+| a covered entry counts with its covering reader missing | rb18 |
+| only originals are rebind candidates (no L4 fallback) | rb19 |
+| `bound` reads a record of another width | rb20 |
+| the stored rule read outside the refusal path | rb21 |
+| the stored label ignored (the rule recomputed) | rb21 |
+| `state()` pending not computed (0) | rb22 |
+| readers without demos not counted | rb22 |
+| a malformed entry refuses the whole set | the record round trip |
+| the rebind binds without the feature schema | RB2, RB11 |
+| a rebind keeps no leave-one-demo-out | rb16 |
+| the flush checks only the reader head | rb23 |
+
+Named limits of the folds: (1) no mark is made any more, so RB9 and RB10 read hand-set marks, as records written
+before the fold may hold them. (2) The plateau switch inside a rebind's leave-one-demo-out is fixed by the argument
+(a refit runs the teach that made the reader), not pinned: on rb16's fixture the refits score 0 of 5 with or without
+it. (3) `state()["grid_held_pending"]` is computed at every `state()` call: one `_reader_from` (a hex decode and a
+sha256) per record on the binding, no frame read; it grows with H. (4) A covered task whose covering reader goes
+missing is retried and logged again, so `rebind_covered` can hold two entries for one task on one binding; both are
+kept (never forget). (5) Ruling 3's join call is documented, not wired: G3 is not built here.

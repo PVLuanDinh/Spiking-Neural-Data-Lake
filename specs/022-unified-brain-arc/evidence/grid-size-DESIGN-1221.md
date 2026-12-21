@@ -8,7 +8,10 @@ section 2 and A-9). This is item 1 owed by grid-io-DESIGN-1215.md section 8 ("Si
 
 Scope: `answer_shape`, the cell map that `_demo_rows` / `teach` / `answer` read through, and `size_rule` in the
 results (readout/grid_answer.py). NOT in scope (other builders, same day): `_features`, the teach stop rule, HeldSet.
-`GridInputMap` is unchanged (it already reads any (r, c), OUTSIDE beyond the grid). Attempt 2 is unchanged.
+`GridInputMap` is unchanged (it already reads any (r, c), OUTSIDE beyond the grid). Attempt 2 is unchanged. (Scope
+corrected by lens B L7, Dec 21: as merged (726a971d) and folded, the rule also reaches HeldSet (a kept record's
+`size_rule` label, read back by the rebind) and the teach stop rule (the "conflict" stop is this design's map check,
+`_refuted`); `brain.py` carries it only in the `Brain.answer_grid_task` docstring. Section "Lens folds (Dec 21)".)
 
 ## 1. What changes
 
@@ -37,7 +40,8 @@ Input h x w. A rule's integers a, b are read off the first demo, then checked on
 Integers: `constant` = demo 1's output shape; `scale_up` / `tile` = output side / input side; `scale_down` = input side
 / output side; each must be a whole number >= 1, else the rule does not apply.
 
-Choosing, in this order (fixed):
+Choosing, in this order (fixed; v2 as built. Size rule v3, lens fold ruling 1, Dec 21, reads step 2's map check
+across every rule that gives the shapes: section "Lens folds (Dec 21)"):
 1. SIZE, from the demos' shapes alone (icecuber's size step, section 3): walk the list; a rule is chosen only if it
    gives every demo output its exact shape; the first such rule wins.
 2. MAP, from the demos' contents, only where shapes cannot decide. Rules 4 and 5 have one shape function and two maps,
@@ -84,7 +88,9 @@ where two rules both give every demo its shape, and that happens only in these c
 - constant and any of 3-6: every demo input has one shape (then the demos cannot tell a constant from a function of
   that one shape). Constant first. Against transpose this is an L tie broken towards today's rule; against 4-6, L 2 <
   6. Stated plainly: icecuber's costs would rank a x2 scale above a constant there; keeping constant first keeps every
-  answer v1 gave (R9 and its callers) and is the cited VSA order.
+  answer v1 gave (R9 and its callers) and is the cited VSA order. (v3, Dec 21: a constant whose map the demos refute
+  now yields to a later rule they do not refute, so "every answer v1 gave" holds where the demos do not refute
+  constant's map, or refute every fitting map; section "Lens folds (Dec 21)".)
 - scale_up and tile: always together (one shape function): the contents choose (section 2 step 2); the order (scale_up
   first, the listing order, a convention fixed here) decides only when the demos refute neither map or both.
 - Never together (so their order changes no answer): transpose with 4, 5 or 6, and scale_down with 4 or 5. For a
@@ -151,8 +157,10 @@ No value was chosen on ARC or ladder tasks; toy fixtures in the reds only test t
    shape and the demos refute constant's map: the size step keeps constant (v1); letting the contents overrule it
    would change v1's answers. For the ladder: an A5 task whose demo inputs all share one size gets `constant` (the
    right size for a test of that size, read through the identity map); the size rules 3-6 need demo inputs of at least
-   two sizes. 5. The reservoir arm's few-shot gap (grid-io section 4) is untouched: a right map does
-   not make phi easier to read.
+   two sizes. (Item 4 resolved by lens fold ruling 1, Dec 21: the contents now overrule a refuted constant, and v1's
+   answers change exactly there; so with one demo input size a later rule is chosen when the demos refute constant's
+   map and not that rule's, and the "at least two sizes" sentence holds only where they do not refute constant.)
+   5. The reservoir arm's few-shot gap (grid-io section 4) is untouched: a right map does not make phi easier to read.
 
 ## 9. As built (2026-12-21, branch grid-c-size-1221 from cc10dd56)
 
@@ -202,3 +210,48 @@ Departures from the brief, stated: (1) scale up and tile were listed as two rule
 could never be chosen (one shape function), so the map step reads the demos' contents (section 2 step 2). (2) Scale
 down answers through the block's top-left rather than refusing (section 5). (3) Transpose is third, by the unit count,
 not last; its place changes no answer (section 4).
+
+## Lens folds (Dec 21)
+
+Two reviewer lenses (A: the design, B: the code) confirmed the 1221 grid builds with changes; all are folded on branch
+claude/project-thread-ajo5rg (code and reds in 7fde0b84; this text in the commit after it). The folds that belong to
+this design:
+
+1. Ruling 1, size rule v3 (`SIZE_RULES_VERSION = "grid.size.v3"`; v2 is section 2 as built). The rule is the first of
+   SIZE_RULES that gives every demo output its shape AND whose cell map the demos do not refute; if they refute every
+   shape-fitting map, the first that gives the shapes (the reader then stops on the conflict at 0 passes and says
+   so: `stop` "conflict", `demo_solved` False). Section 2's step 2 read the contents only between scale_up and tile;
+   v3 reads them across the list, on the same ground (R11: one frame, one answer), with no weight and no score. Owed
+   item 4 is answered by it: a constant the demos refute yields to a later rule they do not refute. What changes
+   against v1, stated: where every demo input has one shape and the demos refute constant's (identity) map, v3 can
+   answer another shape than v1; section 4's "keeps every answer v1 gave" now holds wherever the demos do not refute
+   constant's map, or refute every fitting map. S7 and the R9 test pass unedited: their grids are one colour (0), and
+   one-colour demos refute no map. S5's one-shape case now uses one-colour demos (constant unrefuted, still first).
+   Red: S10 (two 2 x 2 demos scaled x2: constant 4x4 fits and is refuted, so scale_up 2x2 is chosen and a 3 x 3 test
+   is answered 6 x 6 through it, where v2 said constant 4x4; with a tiled second demo instead, which refutes scale_up
+   while the first refutes tile, every fitting map is refuted and constant 4x4 is chosen again).
+2. L8 (B), one rule per task. The rule depends on the demos alone, so `answer_grid_task` chooses it once, before the
+   per-test loop; a task no rule fits refuses every test with v1's text and reads no frame. Red: S11 (`size_rule`
+   called once for three tests, and once for a refused task).
+3. The version is a key (A H2). A held task's unsolved rebind is retried when SIZE_RULES_VERSION changes
+   (grid-held-rebind lens folds). S12 pins the version: a sha256 over the list and, for each fixture, the chosen label
+   and its cell map on a 4 x 4 probe. A change to the list, its order, the choosing step or a map is red until the
+   version is renamed and re-pinned.
+4. The rule rides with the held record (A M2, B M1). `HeldSet.keep(..., rule)` stores its label, and a rebind reads
+   it back (`_stored_rule`: the rule of the list with that label, a and b off stored demo 1, that gives every stored
+   demo its shape) inside the rebind's refusal path. The list is not in the reservoir binding (grid-held-rebind lens
+   folds; rb14, rb15, rb21).
+5. The conflict stop (A, ruling 2) is this design's map check applied to teaching: `_refuted` decides it, before any
+   pass (grid-reading lens folds; D9).
+6. Scope (B L7): corrected in place at the top.
+
+Plants (each applied alone to the folded code, its reds run, the file restored; every one turned its reds red):
+
+| plant | red(s) |
+|---|---|
+| v2's choice: the contents read only between scale_up and tile | S10, S12 |
+| the size rule chosen per test | S11 |
+| scale_down reads the block's bottom-right, the version kept | S12 |
+
+Named limit: S12 reads each rule's map at one (a, b) on one 4 x 4 probe; a map change that agrees with the old map
+there passes it (S2 still reads every map on its own fixture).

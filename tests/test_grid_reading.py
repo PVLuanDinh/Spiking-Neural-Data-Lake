@@ -180,8 +180,9 @@ def test_d5_plateau_stops_a_task_the_reader_does_not_separate_before_the_cap(poo
     assert r["short"] == cells - counts[-1] > 0  # how many demo cells short it stopped
 
 
-# the frame arm (lens fold H1) stops task 0 on the plateau one pass short of its solve (counts 29,
-# 33, 34, 35, 35, 35 of 36: the cost design section 3 discloses), so its solved case is task 2
+# the frame arm (lens fold H1) stops task 0 on the plateau at pass 6, one cell short (counts 29, 33,
+# 34, 35, 35, 35 of 36; taught on, it solves at pass 8: the cost design section 3 discloses), so its
+# solved case is task 2
 @pytest.mark.parametrize("arm, seed", [(arm, 2 if arm == "frame" else 0) for arm in ga.ARMS])
 def test_d6_solved_stop_unchanged(pool, arm, seed):
     demos, t = _task(4, seed)

@@ -472,6 +472,7 @@ def test_rb16_a_rebind_is_taught_until_solved_or_the_cap_not_to_the_plateau(pool
     held = _planted(demos)
     report, _ = _rebind(held, pool_a, NEW)  # pool a again, under another binding's name
     assert report["rebound"] == [[0, 1]] and held.readers[1]["passes"] == 5
+    assert held.readers[1]["loo"] == {"exact": 0, "of": 5}  # ruling 4: a rebind keeps its LOO
 
 
 def test_rb17_an_unsolved_rebind_logs_its_stop_and_a_changed_teach_rule_retries_it(

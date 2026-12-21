@@ -6,7 +6,9 @@ problems dynamically". Builds the two owed items of grid-io-DESIGN-1215.md secti
 (few-shot reading of the reservoir) and item 3 (P4d's budget replaces `MAX_PASSES`). Research:
 `/mnt/project-files/grid-io/research-owed-1221.md` Q1 and Q3. Scope: `readout/grid_answer.py` reading and teaching, and
 the binding a held reader is checked against. Not touched: HeldSet record keys, the Brain's lake hooks, `answer_shape`,
-the percept arm, the frame code.
+the percept arm, the frame code. (Scope corrected by the lens folds, Dec 21, lens B L7: the folds add the frame arm
+and the conflict stop in `grid_answer.py`, rewrite the `Brain.answer_grid_task` docstring in `brain.py` (no code) and
+add the feature schema to `tools/arc_score.py --engine`'s score line; section "Lens folds (Dec 21)".)
 
 ## 1. The gap, and what the engine says about it
 
@@ -36,7 +38,7 @@ correction equal to its share of the energy, and phi's energy grows with n. P4d'
 
 ## 2. The reading (item 1)
 
-Arms (`ARMS = ("reservoir", "percept", "phi")`):
+Arms (`ARMS = ("reservoir", "percept", "phi")`; `"frame"` added by lens fold H1, Dec 21):
 - `reservoir` (the engine claim): s = [1; u / |u|; c / |c|], c = phi - mean(phi), width 1 + 64 + n. The echo-state
   readout input [1; u(n); x(n)] (Jaeger 2001, GMD Report 148; Lukoševičius 2012 eq. 4, the research's Q1 top pick),
   with two changes, each grounded above and neither fitted: (i) x is centred by the frame's own population mean
@@ -49,8 +51,14 @@ Arms (`ARMS = ("reservoir", "percept", "phi")`):
   every frame; a silent c stays zero.
 - `percept` (control, unchanged): s = u, the frame.
 - `phi` (control, NEW name for the incumbent): s = phi exactly as the reservoir arm read it until today, byte for byte.
-  It is the neuter of the frame and bias lines, kept so the engine claim reads three ways: reservoir vs percept (what
-  the reservoir adds to the frame), reservoir vs phi (what the frame and the form add to phi), phi vs percept.
+  It is the neuter of the frame and bias lines. Reservoir vs phi is the frame's share (what the bias and frame lines
+  add to phi), not the reservoir's; phi vs percept compares two inputs neither of which is the engine claim.
+- `frame` (control, lens fold H1, Dec 21): s = [1; u/|u|], the reservoir arm with its c/|c| block cut, the same
+  scaling, width 1 + 64 = 65; it reads no pool. It is the reservoir arm's matched control: the engine's delta is
+  reservoir minus frame, and the reservoir is credited on a task only where the reservoir arm passes and the frame
+  arm fails. (Reworded by lens A H1: this bullet said the claim reads "reservoir vs percept (what the reservoir adds
+  to the frame)"; percept differs from the reservoir arm by the bias line and the scaling too, so that difference is
+  not the reservoir's.)
 
 Why centring by the frame's own mean and not another mean: a running mean of phi makes a cell's features depend on what
 was read before, which the engine's scan-order invariance forbids (grid-io R11: phi depends on the frame only); a mean
@@ -140,7 +148,8 @@ the raw [1; u; phi], the centred [1; u; c] at raw scale, and [1; 0; c/|c|] (fram
 
 It does not re-bind held readers across a feature or reservoir change (research Q2; owed), close the gap by claim (the
 toy read is a toy), grow reservoir units, choose any value on ARC or ladder tasks, change the frame code, the percept
-arm, `answer_shape`, the held-record keys or the Brain's lake hooks, or touch `brain.py`.
+arm, `answer_shape`, the held-record keys or the Brain's lake hooks, or touch `brain.py`. (Lens folds, Dec 21: this
+design's folds rewrite the `Brain.answer_grid_task` docstring, no code; the re-bind is grid-held-rebind-DESIGN-1221.md.)
 
 ## 7. As built (2026-12-21, branch grid-a-reading-1221; r0 committed as 5f3de85e before the reds, build and toy)
 
@@ -186,9 +195,13 @@ once, after the build; it chose nothing). Test cells reproduced, 10 tasks x 20 g
 | after: percept (identical to before) | 0.754 | 0.467 | 10 / 10 |
 | attribution: raw [1; u; phi] / centred raw-scale [1; u; c] / frame cut | 0.539 / 0.569 / 0.449 | 0.353 / 0.369 / 0.317 | |
 
-Read plainly: the reservoir arm reads better than phi alone (+0.116 and +0.060 of cells) and closes less than half of
-the gap to the percept control; with the reservoir removed the reader still wins on this toy, so P4d's engine red
-stays reversed here, by less. The cost section 3 disclosed is real: on recolour the reservoir arm stopped two tasks on
+Read plainly (reworded by lens A H1, Dec 21): the reservoir arm reads better than phi alone (+0.116 and +0.060 of
+cells), and that difference is the frame's share (the bias and frame lines added to phi), not the reservoir's. The
+reservoir's own share is read against the matched frame arm [1; u/|u|] (lens fold row, `RESULTS.md`): frame 0.676
+and 0.434, so reservoir minus frame is -0.071 and -0.040 of cells, and by exact test grids the reservoir arm is
+credited on 0 of 200 (recolour) and 1 of 200 (left neighbour), the frame arm on 1 and 0. On this toy the c/|c|
+block costs the reader cells against the frame lines alone, so P4d's engine red stays reversed here. The cost section
+3 disclosed is real: on recolour the reservoir arm stopped two tasks on
 the plateau at 44 of 45 demo cells, and both would have solved one pass later (`plateau_cost.py.txt`). PATIENCE was
 not changed after seeing this (N-2); see question 1. The phi and percept arms never reached a plateau before solving
 on this toy, so their reads did not move. The percept arm reads 0.754 here against the grid-io pilot's 0.983: the
@@ -204,6 +217,79 @@ Open (for the owner or the next design, not built here):
    colour holds more than half of the softmax) would teach past the first reproduction; it changes "solved" (select,
    keep), so it is its own design.
 3. Held readers kept before 1221 are unbound and never deleted; re-binding them (research Q2) stays owed. The live
-   lake holds none (E8).
+   lake holds none (E8). (Lens fold M1, Dec 21: not owed but impossible, they store no demos; they can never be used
+   again. Section "Lens folds (Dec 21)".)
 4. `Brain.answer_grid_task`'s docstring names the percept arm as the control and not the phi arm (brain.py was out of
-   this scope); the Brain carries only the reservoir arm, as before.
+   this scope); the Brain carries only the reservoir arm, as before. (Done by lens B L7, Dec 21: the docstring names
+   the four arms, the four stops, `size_rule` and `short`.)
+
+## Lens folds (Dec 21)
+
+Two reviewer lenses (A: the design, B: the code) confirmed the 1221 grid builds with changes, and every change is
+folded on branch claude/project-thread-ajo5rg (code and reds in 7fde0b84; this text, the toy row and the evidence
+script in the commit after it). The folds that belong to this design:
+
+- H1, the matched control (A). The engine claim was read against controls that differ from the reservoir arm by more
+  than the reservoir: percept reads the raw frame (no bias line, no unit scaling), phi reads phi alone. New arm
+  `frame`: s = [1; u/|u|], the reservoir arm's bias line and frame block, its c/|c| block cut; width 65; it reads no
+  pool (no phi is computed or cached, so `answer_grid_task(None, ...)` answers on it). The engine's delta is
+  reservoir minus frame; the reservoir is credited on a task only where the reservoir arm passes and the frame arm
+  fails; reservoir minus phi is the frame's share. Section 2's arm list and section 7's reading are reworded in place
+  to say so. `tools/arc_score.py --engine` names the input it read in its score line (`features=` FEATURE_SCHEMA,
+  before the pre-registration's path and sha256). The Brain still carries the reservoir arm only; no control carries.
+  Reds: D10 (the frame arm's input equals the reservoir arm's first 65 lines; width 65; it fills no phi cache, and
+  replacing every phi moves none of its answers), the arc_score line red in `test_grid_answer.py`; D3, D6 and D8 run
+  all four arms.
+- Toy row for H1 (section 4's protocol on the folded code; labelled toy, one pool seed, read once after the build,
+  chose nothing; `grid-reading-1221/toy_frame.py.txt`, output in its `RESULTS.md`). Test cells reproduced:
+
+  | arm | recolour (= identity) | left neighbour | exact test grids credited to the arm alone (of 200) |
+  |---|---|---|---|
+  | reservoir [1; u/\|u\|; c/\|c\|] | 0.605 | 0.394 | 0 (recolour), 1 (left neighbour) |
+  | frame [1; u/\|u\|] (matched control) | 0.676 | 0.434 | 1, 0 |
+  | reservoir minus frame (the reservoir's share) | -0.071 | -0.040 | |
+  | reservoir minus phi (the frame's share) | +0.116 | +0.060 | |
+
+  The reservoir, phi and percept rows equal section 7's: the conflict stop and size rule v3 change nothing on these
+  tasks. The frame arm stops 2 recolour and 2 left-neighbour tasks on the plateau (section 3's cost; not acted on).
+- D6's frame case: on D6's task 0 the frame arm stops on the plateau at pass 6, one cell short (counts 29, 33, 34,
+  35, 35, 35 of 36; taught on, it solves at pass 8: section 3's disclosed cost), so the frame arm's solved case reads
+  task 2. PATIENCE is unchanged.
+- L2, the schema pin (A). FEATURE_SCHEMA promises that one name is one input; nothing checked it. D11 pins it: the
+  sha256 of the reservoir arm's `_features` (rounded to 1e-9, little-endian f8) on the 12 frames of a 3 x 4 probe grid
+  (`random.Random(21)`) over `make_reservoir(0)`, looked up by the schema's name. A change to the input that keeps its
+  width (so a held reader would be read as bound against another input) is red until FEATURE_SCHEMA is renamed and
+  re-pinned. Named limit: the pin reads the seed-0 pool's phi too, so a change to how the reservoir is built also
+  turns it red; there the reservoir binding already unbinds held readers, and the fix is a re-pin under the same name.
+- Ruling 2, the stops (A). PATIENCE = 2 stays for waking answers. New stop "conflict", at 0 passes: when the demos
+  refute the size rule's map (`_refuted`: two demo cells read one frame and are taught two colours) no reader can
+  reproduce them, its features being a function of the frame alone (grid-io R3, R11). That is a proof, so no pass
+  runs and the reader stays untaught. Every answered result reports `"short"`: the demo cells not reproduced at the
+  stop (0 on a select hit). The stops are solved, plateau, cap and conflict. Fixtures moved with it: R3 and
+  grid-engine-route E3's bottleneck now stop on the conflict (D9 on the percept, reservoir and frame arms; R3 in
+  `test_grid_answer.py`: passes 0). So D5 reads the plateau on demos no map refutes: a one-row XOR of a cell and its
+  left neighbour on the percept arm (every frame distinct; a reader additive over the places cannot answer it) and
+  the toy read's recolour task 6 on the reservoir arm (plateau at pass 4, 44 of 45, short 1). D7 reads all four
+  stops (cap: the XOR with MAX_PASSES 1).
+- M1, said plainly (A). The readers kept before this design (PR 108's: phi width, no `features` in the binding, no
+  stored demos) are unbound under FEATURE_SCHEMA and cannot be rebound (their demos were never stored). They can never
+  be used again. They stay held, never moved or deleted (P4b), and are counted at `state()["grid_held_no_demos"]`.
+  The live lake holds none (E8), so no live reader is lost. Open item 3 of section 7 is closed by this, not by a
+  rebind.
+- L7, scope (B). The `Brain.answer_grid_task` docstring lists `size_rule`, the four stops, `short` and the frame, phi
+  and percept arms (closing open item 4); the scope line and section 6 are corrected in place.
+
+Plants (each applied alone to the folded code, its reds run, the file restored; every one turned its reds red):
+
+| plant | red(s) |
+|---|---|
+| the frame arm reads phi when the cache holds it | D10 |
+| the frame arm 64 wide (no bias line) | D10 |
+| the reservoir input changed at the same width, FEATURE_SCHEMA kept | D11 |
+| no conflict stop (refuted demos taught) | D9 (three arms), D7, R3 |
+| `short` not counted (always 0) | D5 (both arms) |
+| no plateau stop on waking answers | D5 (both arms), D7 |
+| arc_score's engine line without the feature schema | `test_arc_score_engine_line_names_the_feature_schema` |
+
+Named limits: the toy row is one pool seed and toy tasks; it reverses the engine claim on this toy and decides
+nothing (N-2). Credit by "passes" is read per exact test grid here; on ARC the same rule applies per task.
