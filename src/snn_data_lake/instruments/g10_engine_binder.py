@@ -552,6 +552,8 @@ def train_pose(run_admission):
                     "N40.7 item 5"
                 )
             from snn_data_lake.growth import grower as gr
+
+            # owed (reviewer D): import apply_feed_law from growth.feed_law (G3's file; agree w/ G3)
             from snn_data_lake.growth.feed_readout import apply_feed_law
 
             frozen = kw["factory"].get("engine_binding")

@@ -5,6 +5,7 @@ equal across arms (a changed one refuses); each pose's scope is the declaration 
 ids and a re-pose takes the frozen scope; a served id missing from the declaration voids the seed
 through EXIT_VOID; and nothing is passed while N40_8_IN_USE is False (item 5)."""
 
+import contextlib
 import io
 import json
 from pathlib import Path
@@ -220,3 +221,107 @@ def test_a_scoped_train_pose_stamps_births_and_binds_the_law_feed(root, tmp_path
         with pytest.raises(gb.BinderRefused, match="predates the declaration"):
             gb.train_pose(ra)(e.brain, e.problem_for(FOUNDER), e.seed)
         e.finish()
+
+
+# ---- reviewer D (2026-12-21): the REAL door's O4 refusals reach the binder, named ----------------
+# Red (a) lifts N40_8_IN_USE with a monkeypatched gate FOR THE TEST ONLY (item 5 stands in the
+# code): the door's scope check runs only under a passed scope.
+
+
+def test_real_door_a_declared_scope_naming_an_id_since_solved_voids_the_binder(
+    root, tmp_path, monkeypatch
+):
+    """b.begin -> e.runner(e.bind(...)) -> train_pose -> pose_taught -> G3's _check_o4_scope,
+    unstubbed: the scope still names an id solved since it was computed; the door's
+    O4_SCOPE_REFUSED reaches the binder as the named N40.8 SEED VOID."""
+    _ranges(monkeypatch)
+    monkeypatch.setattr(gb, "N40_8_IN_USE", True)  # test only (see above)
+    ra = gb.RunAdmission(880_307, CLAIM, tmp_path / "run.log")
+    decl = ra.declare("cap4d", 0, 1)
+    assert decl["train"] == [FOUNDER, SECOND]  # generation 1's TRAIN id is declared
+    planted = SimpleNamespace(reader=SimpleNamespace(solved=3))
+
+    def stale(brain, d):  # SECOND solved after the scope was read: the scope still names it
+        brain._g9_actors[SECOND] = planted
+        return {k: list(v) for k, v in d.items()}
+
+    monkeypatch.setattr(gb, "o4_scope", stale)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: N40.8: O4_SCOPE_REFUSED") as why:
+            b.begin(INITIAL, 0)
+        assert isinstance(why.value.__cause__, pp.PosedRefused)  # the door's own refusal
+        named = f"O4_SCOPE_REFUSED: declared ids already solved {[SECOND]}"
+        assert b.void == f"SEED VOID: N40.8: {named}"
+        assert b.training == []
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 0)  # durable
+        assert e.brain._g9_actors.pop(SECOND) is planted
+        e.finish()  # the refused bind left generation 0's boot open
+
+
+def test_real_door_a_served_id_excluded_at_a_fork_voids_the_binder_with_its_name(
+    root, tmp_path, monkeypatch
+):
+    """The real served pin's O4_SERVED_EXCLUDED (G3's served-port setup: TRAIN units scoped
+    ['ii.xor'], the served id undeclared) is carried through the real _examinee_main, the binder's
+    _sit, e.keep and b.keep. Simulated: only the process boundary (se.administer runs the examinee
+    in-process, its examinee_session re-raising the door's captured refusal)."""
+    from test_g3_n39_served_port import SEED as G3_SEED
+    from test_g3_n39_served_port import _engine as g3_engine
+    from test_g3_n39_served_port import _sitting, _train_scoped
+    from test_g3_served_sitting import _gen_id, _items_script, _no_items
+
+    from snn_data_lake.instruments import sealed_exam as se
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), G3_SEED, epochs=3)  # read before the served path closes items
+    g3_root = root / "g3"
+    g3_root.mkdir()
+    with g3_engine(g3_root) as g3:  # 1. the door refuses, for real
+        g3.make_learner()
+        _train_scoped(g3.brain, ["ii.xor"], monkeypatch)
+        g3.finish()
+        with g3.exam_copy(0) as copy:
+            with monkeypatch.context() as m:
+                _no_items(m)
+                with pytest.raises(Exception, match="O4_SERVED_EXCLUDED") as door:
+                    _sitting(copy, script)
+    door = door.value
+    assert str(door).startswith("O4_SERVED_EXCLUDED") and _gen_id() in str(door)
+
+    _ranges(monkeypatch)  # 2. the binder's fork sitting meets it
+    ra = gb.RunAdmission(880_308, CLAIM, tmp_path / "run.log")
+    keep = "gen.cap4d.v1.w200.i1"  # a served cap4d KEEP id (stream world 200)
+    trains = (lambda g: [FOUNDER] if g == 0 else [SECOND], lambda g: [keep])
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = gb.EngineBinder(
+            e, tmp_path / "s", "LOOP:t", *trains, lambda g: [EXAM], 40, INITIAL, **ra.binder_kw()
+        )
+        monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: True)
+        monkeypatch.setattr(b, "_sit_exam", lambda g, values: [])
+        b.begin(INITIAL, 0)
+        sessions = []
+
+        def session(*a, served=None, **k):
+            sessions.append(served)
+            raise door
+
+        def administer(store, homes, job, argv, raw=None):  # the process boundary, in-process
+            monkeypatch.setattr(eg, "examinee_session", session)
+            monkeypatch.setattr("sys.stdin", io.StringIO(""))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = eg._examinee_main(argv[argv.index("examinee") + 1 :])
+            raw.update(returncode=rc, stderr=err.getvalue())
+            return 0, {"rows": 0, "head": "", "examinee_cpu_s": 0.0}
+
+        monkeypatch.setattr(se, "administer", administer)
+        with pytest.raises(gb.BinderRefused, match="O4_SERVED_EXCLUDED") as why:
+            b.keep(INITIAL, INITIAL, 0)
+        assert sessions and sessions[0]["problem_id"] == keep  # a served KEEP sitting at the fork
+        assert isinstance(why.value.__cause__, eg.CrossingVoid)
+        assert b.void == f"SEED VOID: {door}"  # the door's text, prefix intact
+        assert b.decisions == []
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 1)  # durable
