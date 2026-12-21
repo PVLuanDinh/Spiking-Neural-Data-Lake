@@ -1,0 +1,4 @@
+i.S1C0.f16 carry rls_run_l1=0.998 rls_run_l10=0.986 flat8_dep=0.924 flat16_dep=0.924 flat32_dep=0.922 flat64_dep=0.949 flat128_dep=0.979
+i.S1C0.f16 neuter_carry rls_run_l1=1.000 rls_run_l10=1.000 flat8_dep=0.984 flat16_dep=0.986 flat32_dep=0.990 flat64_dep=0.994 flat128_dep=0.984
+i.S1C0.f64 carry rls_run_l1=0.594 rls_run_l10=0.629 flat8_dep=0.643 flat16_dep=0.635 flat32_dep=0.641 flat64_dep=0.641 flat128_dep=0.611
+i.S1C0.f64 neuter_carry rls_run_l1=0.793 rls_run_l10=0.820 flat8_dep=0.838 flat16_dep=0.834 flat32_dep=0.838 flat64_dep=0.826 flat128_dep=0.936

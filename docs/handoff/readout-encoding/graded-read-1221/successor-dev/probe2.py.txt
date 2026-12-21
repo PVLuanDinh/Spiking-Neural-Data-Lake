@@ -1,0 +1,32 @@
+"""DEV PROBE 2 (development only; exposed fixtures): does removing the top-m shared modes (batch PCA on teach z;
+the dev ceiling for an O(N m) online subspace rule) let the r0 deposit or NLMS reach the ridge?"""
+import numpy as np
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019)
+def zs(X, Xh):
+    mu, sd = X.mean(0), X.std(0) + 1e-9
+    return (X - mu) / sd, (Xh - mu) / sd
+def deposit(Z, y, Zh, yh, k):
+    W = np.zeros((k, Z.shape[1]))
+    for z, t in zip(Z, y):
+        a = int(np.argmax(W @ z)); W[t] += z
+        if a != t: W[a] -= z
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+def nlms(Z, y, Zh, yh, k, mu=0.5):
+    W = np.zeros((k, Z.shape[1])); T = np.eye(k)
+    for z, t in zip(Z, y):
+        W += mu * np.outer(T[t] - W @ z, z) / (z @ z + 1e-9)
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+for cell in ("i.S1C0.f16", "i.S1C0.f64"):
+    for mode in ("carry", "neuter_carry"):
+        res = {}
+        for seed in SEEDS:
+            d = np.load(f"{D}/{cell}_{seed}.npz"); k = len(d["labels"])
+            Z, Zh = zs(d[f"{mode}_V"], d[f"{mode}_Vh"]); y, yh = d[f"{mode}_y"], d[f"{mode}_yh"]
+            ev, U = np.linalg.eigh(Z.T @ Z / len(Z)); U = U[:, ::-1]; ev = ev[::-1]
+            for m in (0, 2, 4, 8, 16, 32, 64):
+                P = np.eye(Z.shape[1]) - U[:, :m] @ U[:, :m].T
+                res.setdefault(f"dep-m{m}", []).append(deposit(Z @ P, y, Zh @ P, yh, k))
+                res.setdefault(f"nlms-m{m}", []).append(nlms(Z @ P, y, Zh @ P, yh, k))
+            res.setdefault("var_top8_share", []).append(ev[:8].sum() / ev.sum())
+            res.setdefault("var_top32_share", []).append(ev[:32].sum() / ev.sum())
+        print(cell, mode, " ".join(f"{kk}={np.mean(v):.3f}" for kk, v in res.items()))

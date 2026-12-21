@@ -1,0 +1,35 @@
+"""DEV PROBE 3 (development only; exposed fixtures): (a) online RLS (exact online ridge, O(N^2)) on running z;
+(b) flattening the top-m modes to the (m+1)-th mode's scale (batch dev ceiling of an O(N m) subspace rule)."""
+import numpy as np
+D = "/tmp/vgate/dumps"; SEEDS = range(261003, 261019)
+def stream_z(X):
+    m, m2 = np.zeros(X.shape[1]), np.zeros(X.shape[1]); Z = np.empty_like(X)
+    for t, x in enumerate(X, 1):
+        d = x - m; m += d / t; m2 += d * (x - m); Z[t - 1] = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+    return Z, m, np.sqrt(m2 / len(X))
+def rls(Z, y, Zh, yh, k, lam=1.0):
+    n = Z.shape[1]; P = np.eye(n) / lam; W = np.zeros((k, n)); T = np.eye(k)
+    for z, t in zip(Z, y):
+        Pz = P @ z; g = Pz / (1.0 + z @ Pz); W += np.outer(T[t] - W @ z, g); P -= np.outer(g, Pz)
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+def deposit(Z, y, Zh, yh, k):
+    W = np.zeros((k, Z.shape[1]))
+    for z, t in zip(Z, y):
+        a = int(np.argmax(W @ z)); W[t] += z
+        if a != t: W[a] -= z
+    return float((np.argmax(Zh @ W.T, 1) == yh).mean())
+for cell in ("i.S1C0.f16", "i.S1C0.f64"):
+    for mode in ("carry", "neuter_carry"):
+        res = {}
+        for seed in SEEDS:
+            d = np.load(f"{D}/{cell}_{seed}.npz"); k = len(d["labels"])
+            V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+            Zs, m_, s_ = stream_z(V); Zhs = (Vh - m_) / (s_ + 1e-9)
+            for lam in (1.0, 10.0):
+                res.setdefault(f"rls_run_l{lam:g}", []).append(rls(Zs, y, Zhs, yh, k, lam))
+            mu, sd = V.mean(0), V.std(0) + 1e-9; Z, Zh = (V - mu) / sd, (Vh - mu) / sd
+            ev, U = np.linalg.eigh(Z.T @ Z / len(Z)); U = U[:, ::-1]; ev = np.clip(ev[::-1], 1e-12, None)
+            for mm in (8, 16, 32, 64, 128):
+                f = 1 - np.sqrt(ev[mm] / ev[:mm]); M = np.eye(len(ev)) - (U[:, :mm] * f) @ U[:, :mm].T
+                res.setdefault(f"flat{mm}_dep", []).append(deposit(Z @ M, y, Zh @ M, yh, k))
+        print(cell, mode, " ".join(f"{kk}={np.mean(v):.3f}" for kk, v in res.items()))

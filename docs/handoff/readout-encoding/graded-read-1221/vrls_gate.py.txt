@@ -1,0 +1,142 @@
+"""Online-ridge read (`event.v3/vrls`) gate, design ONLINE-RIDGE-READ-DESIGN-R0-1221.md. Offline over vdump dumps.
+
+usage: python vrls_gate.py.txt DUMP_DIR OUT_ROWS_JSONL FIRST_SEED
+The 16 fixtures are FIRST_SEED .. FIRST_SEED+15. Each dump is CELL_SEED.npz + CELL_SEED.json from vdump.py.txt;
+G5's ridge recomputed from the npz must equal the json, and DUMP_DIR/HEAD.txt (PR 25's `git rev-parse HEAD`,
+written by the run) must name PIN, or the gate is void. A missing dump stops the gate.
+"""
+
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+JUDGED, BAR, GAP = "i.S1C0.f16", 0.95, 0.03
+PIN = "8e4005910dc23346f6fdbec7bb040325357b6d78"  # PR 25, the pool vgraded used
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+EPOCH = 8  # episodes per teach epoch (4 c=0/c=1 pairs)
+
+
+def first_max(S, A):
+    """Row-wise argmax, ties (within 1e-9 of the row's largest term) to the lowest index."""
+    return np.argmax(S >= S.max(1, keepdims=True) - 1e-9 * A.max(1, keepdims=True), 1)
+
+
+def ridge(X, y, Xh, yh, k):
+    """G5's function (vread.py.txt), np.eye(k) for its label count."""
+    mu = X.mean(0)
+    sd = X.std(0) + 1e-9
+    A = np.c_[(X - mu) / sd, np.ones(len(X))]
+    W = np.linalg.solve(A.T @ A + np.eye(A.shape[1]), A.T @ np.eye(k)[y])
+    return float((np.argmax(np.c_[(Xh - mu) / sd, np.ones(len(Xh))] @ W, 1) == yh).mean())
+
+
+def rls(X, y, Xh, yh, k):
+    """The candidate: Welford mean + population sd over the teach stream (this percept counted first, as r0),
+    z = (x - m) / (s + 1e-9); recursive least squares on one-hot targets with P0 = I (regulariser 1, G5's
+    ridge's), no forgetting, no bias, one pass in stream order. Held reads use the final statistics.
+    ponytail: O(N^2) state and work per teach; a sketched preconditioner is the upgrade if pools grow."""
+    n = X.shape[1]
+    m, m2, P, W, T = np.zeros(n), np.zeros(n), np.eye(n), np.zeros((k, n)), np.eye(k)
+    for t, (x, target) in enumerate(zip(X, y, strict=True), 1):
+        d = x - m
+        m += d / t
+        m2 += d * (x - m)
+        z = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+        pz = P @ z
+        g = pz / (1.0 + z @ pz)
+        W += np.outer(T[target] - W @ z, g)
+        P -= np.outer(g, pz)
+    zh = (Xh - m) / (np.sqrt(m2 / len(X)) + 1e-9)
+    return float((first_max(zh @ W.T, np.abs(zh) @ np.abs(W).T) == yh).mean())
+
+
+def paired_unpaired(y):
+    """Lens C's construction (lensC/pairs2.py.txt): equal-size teach subsets. Paired = every other epoch whole;
+    unpaired = that epoch's c=0 slots with the next epoch's c=1 slots, in slot order. Two disjoint halves."""
+    n_ep = len(y) // EPOCH
+    out = []
+    for start in (0, 1):
+        paired, unpaired = [], []
+        for i in range(start, n_ep - 1, 2):
+            ea, eb = np.arange(i * EPOCH, (i + 1) * EPOCH), np.arange((i + 1) * EPOCH, (i + 2) * EPOCH)
+            paired.append(ea)
+            mix = sorted(
+                [(j, ea[j]) for j in range(EPOCH) if y[ea[j]] == 0]
+                + [(j + 0.5, eb[j]) for j in range(EPOCH) if y[eb[j]] == 1]
+            )
+            unpaired.append(np.array([ix for _, ix in mix]))
+        P, U = np.concatenate(paired), np.concatenate(unpaired)
+        assert len(P) == len(U) and np.bincount(y[P]).tolist() == np.bincount(y[U]).tolist()
+        out.append((P, U))
+    return out
+
+
+def main(dump_dir, out_path, first_seed):
+    dump_dir, seeds = pathlib.Path(dump_dir), range(int(first_seed), int(first_seed) + 16)
+    rows, void = [], []
+    head = (dump_dir / "HEAD.txt").read_text().strip()
+    if head != PIN:
+        void.append(("head", head))
+    for cell in CELLS:
+        for seed in seeds:
+            got = json.loads((dump_dir / f"{cell}_{seed}.json").read_text())
+            d = np.load(dump_dir / f"{cell}_{seed}.npz")
+            k = len(d["labels"])
+            row = {"cell": cell, "seed": seed}
+            for mode in MODES:
+                X, V, y = d[f"{mode}_X"], d[f"{mode}_V"], d[f"{mode}_y"]
+                Xh, Vh, yh = d[f"{mode}_Xh"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+                rg = {
+                    "spk": ridge(X, y, Xh, yh, k),
+                    "v": ridge(V, y, Vh, yh, k),
+                    "spk+v": ridge(np.c_[X, V], y, np.c_[Xh, Vh], yh, k),
+                    "n_held": len(yh),
+                }
+                if rg != got[mode]:
+                    void.append((cell, seed, mode))
+                r = {
+                    "ridge_v": rg["v"],
+                    "rls_v": rls(V, y, Vh, yh, k),
+                    "rls_spk": rls(X, y, Xh, yh, k),
+                    "rls_v_permuted": rls(V, np.random.default_rng(seed).permutation(y), Vh, yh, k),
+                    "n_teach": len(y),
+                    "n_held": len(yh),
+                }
+                if cell == JUDGED:
+                    for h, (P, U) in enumerate(paired_unpaired(y)):
+                        for tag, ix in (("paired", P), ("unpaired", U)):
+                            r[f"rls_v_{tag}{h}"] = rls(V[ix], y[ix], Vh, yh, k)
+                            r[f"ridge_v_{tag}{h}"] = ridge(V[ix], y[ix], Vh, yh, k)
+                row[mode] = r
+            rows.append(row)
+    with open(out_path, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"void (wrong head, or npz ridge differs from its json): {void or 'none'}")
+    keys = ("ridge_v", "rls_v", "rls_spk", "rls_v_permuted")
+    print("cell mode " + " ".join(keys) + " min_rls_v")
+    for cell in CELLS:
+        for mode in MODES:
+            rs = [r[mode] for r in rows if r["cell"] == cell]
+            means = " ".join(f"{np.mean([r[k_] for r in rs]):.3f}" for k_ in keys)
+            print(f"{cell} {mode} {means} {min(r['rls_v'] for r in rs):.3f}")
+    met = not void and len(rows) == len(CELLS) * 16
+    for mode in MODES:
+        rs = [r[mode] for r in rows if r["cell"] == JUDGED]
+        a, b = np.mean([r["rls_v"] for r in rs]), np.mean([r["ridge_v"] for r in rs])
+        pu = {
+            f"{w}_{tag}": round(float(np.mean([r[f"{w}_v_{tag}{h}"] for r in rs for h in (0, 1)])), 3)
+            for w in ("rls", "ridge")
+            for tag in ("paired", "unpaired")
+        }
+        ok = a >= BAR and a >= b - GAP
+        met = met and ok
+        print(f"JUDGED {JUDGED} {mode}: rls_v {a:.4f} (bar {BAR}), ridge_v {b:.4f} (gap <= {GAP}): {ok}; {pu}")
+    print("MET" if met else "NOT MET")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
