@@ -1,0 +1,31 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__ test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded ___
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-98/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-98/test_c_an_older_build_round_tr0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    @pytest.mark.skipif(not os.path.isdir(OLD_SRC), reason="needs an a92ccd42 checkout with _native")
+    def test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded(session1, tmp_path):
+        """(c') A: an older build loads the record, recruits, flushes without r2_adopted (and without
+        r2_cursor); the next newer boot finds no proof, admits nothing and names the exclusion."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+        assert int(tail) in b3["adopted"] and b3["rec_adopted"]
+        old = _run(h, {"mode": "old_session"}, src=OLD_SRC)
+        assert old["ok"] and "r2_adopted" not in old["keys"] and "r2_cursor" not in old["keys"], old
+        b5 = _run(h, {"mode": "restore", "tail_session": tail})
+>       assert b5["adopted"] == [] and not b5["rec_adopted"], b5["adopted"]
+E       AssertionError: [1, 2, 3]
+E       assert ([1, 2, 3] == []
+E         
+E         Left contains 3 more items, first extra item: 1
+E         Use -v to get more diff)
+
+tests/test_r2_proto_journal.py:432: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded

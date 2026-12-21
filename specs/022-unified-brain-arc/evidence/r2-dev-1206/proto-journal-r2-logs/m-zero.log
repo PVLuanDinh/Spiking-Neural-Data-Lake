@@ -1,0 +1,38 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing _____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-109/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-109/test_c_drop_back_voids_the_car0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(session1, tmp_path):
+        """(c') A's hole red + B's drop-back red. Crash 1; the next boot adopts its tail and flushes
+        r2_adopted. Crash 2 after an unjournaled rule change; the next boot's R refuses that tail, the
+        arm drops back to the record, its recruits reuse the ids and flush: that record carries no
+        r2_adopted, that boot admits nothing, and a later boot admits neither crashed tail."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+        assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
+        b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
+        assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
+        b5 = _run(h, {"mode": "s2", "arm": 3, "shift": 1, "nokill": 1, "tail_session": tail})
+        assert b5["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch"), b5["rebuild"]
+        assert b5["arm"]["n"] >= b5["start_arm"] + 3, "setup: the new recruits must reuse the ids"
+        assert b5["adopted"] == [], "a boot whose R refused admitted a tail on the carried proof"
+        assert not b5["rec_adopted"], f"a drop-back flush carried r2_adopted: {b5['rec_adopted']}"
+        b6 = _run(h, {"mode": "restore", "tail_session": tail})
+        assert b6["adopted"] == [], "a crashed tail was admitted against reused ids"
+        assert b6["stale_line"].startswith("stale_proto: "), b6["stale_line"]
+        # A 14:38Z: after the drop the excluded tail shows in the boot line's running total
+        n4, n5, n6 = (int(x["stale_line"].split()[1]) for x in (b4, b5, b6))
+>       assert n5 > n4 and n6 >= n5, (b4["stale_line"], b5["stale_line"], b6["stale_line"])
+E       AssertionError: ('stale_proto: 0 crashed-tail transitions excluded (0 unproven, 0 beyond the arm; permanent, rows kept)', 'stale_proto..., rows kept)', 'stale_proto: 0 crashed-tail transitions excluded (7 unproven, 0 beyond the arm; permanent, rows kept)')
+E       assert (0 > 0)
+
+tests/test_r2_proto_journal.py:412: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing

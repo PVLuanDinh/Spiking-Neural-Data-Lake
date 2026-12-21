@@ -1,0 +1,10 @@
+green-a rc=0
+green-b rc=0
+green-c rc=0
+green-d rc=0
+m-scope rc=1
+m-mirror rc=0
+m-bounds rc=1
+m-vhole rc=1
+m-drop rc=1
+ALLDONE

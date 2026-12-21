@@ -1,0 +1,14 @@
+PYTHONUTF8=1 /home/claude/venv/bin/python -m pytest tests/test_replay_hydration_instrument.py -m pool -p no:cacheprovider -q --no-cov -x --durations=10
+# landing head 223940e7d3465dffa44af4d530f0328de4714a77 2026-12-06T08:08:56Z
+........                                                                 [100%]
+============================= slowest 10 durations =============================
+67.05s call     tests/test_replay_hydration_instrument.py::test_real_partial_fires_on_all_six_arms_and_the_strict_bar_holds_without_it
+39.85s call     tests/test_replay_hydration_instrument.py::test_o_rng_real_construction_fires_and_the_lone_after_restore_replay_does_not
+31.31s call     tests/test_replay_hydration_instrument.py::test_real_bout_killed_between_event_and_effect_restarts_equal_to_its_twin
+24.23s call     tests/test_replay_hydration_instrument.py::test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary
+22.52s call     tests/test_replay_hydration_instrument.py::test_real_k1_restart_equals_twin_and_an_omitted_weight_is_flagged
+21.99s call     tests/test_replay_hydration_instrument.py::test_real_cursor_red_reaches_sleep_redo_with_a_valid_prefix_binding
+18.39s call     tests/test_replay_hydration_instrument.py::test_real_failwrite_absent_arm_meets_every_bar_and_red_ckpt_fires
+11.45s call     tests/test_replay_hydration_instrument.py::test_survivor_path_never_truncates_a_torn_lake_between_c_calls
+
+(2 durations < 0.005s hidden.  Use -vv to show these durations.)

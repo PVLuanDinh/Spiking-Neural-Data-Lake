@@ -334,6 +334,8 @@ P3_TABLE = (
     ("K1g_CROSS", "pre_K1g"),
     ("O_buf", "pre_K1g"),
 ) + tuple((f"K1g_{k}_{side}", "pre_K1g") for k in PERCEPT_REASONS for side in ("on", "off"))
+# R2 F2 red (c), 2026-12-07: the planted-recruitment K1g restore
+P3_TABLE += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "pre_K1gP"))
 
 
 def test_p3_licence_admits_its_block_and_reserve_and_names_the_part(monkeypatch):
@@ -428,15 +430,16 @@ def test_k1g_planted_percept_is_refused_on_and_forms_one_pair_off(monkeypatch, k
 
     _keep(monkeypatch)
     events, reason = _lake(), PERCEPT_REASONS[kind]
-    planted = rh._percept_red(kind, events)
+    rows = rh._percept_red(kind, events)  # REORDER: a later percept first (R2 F1), plant last
+    planted = rows[-1]
     twin = _pairs(_hydrate(events))
-    on = _hydrate(events + [copy.deepcopy(planted)])
+    on = _hydrate(events + copy.deepcopy(rows))
     assert on["refusals"].get(reason, 0) >= 1 and _pairs(on) == twin, on["refusals"]
     reader = le._refusal(copy.deepcopy(planted), le.KIND_SPECS["percept"], False)
     if kind in ("HELDOUT", "MISSING", "INSTRUMENT"):  # the shared reader refuses these first
         assert reader == reason
     rh._neuter(kind, percept=True)
-    off = _hydrate(events + [copy.deepcopy(planted)])
+    off = _hydrate(events + copy.deepcopy(rows))
     assert not off["refusals"] and len(_pairs(off)) == len(twin) + 1, off["refusals"]
     assert le._refusal(copy.deepcopy(planted), le.KIND_SPECS["percept"], False) is None
     if kind in ("DUP", "REORDER"):
@@ -498,7 +501,23 @@ def _k1g_arms():
     for kind, reason in PERCEPT_REASONS.items():
         arms[f"K1g_{kind}_on"]["before"]["refusals"] = {reason: 1}
         arms[f"K1g_{kind}_off"]["before"]["buf_y"] = [1, 0]
+    arms["pre_K1gP"]["planted_recruits"] = 3
     return arms
+
+
+def test_f2_red_c_a_lost_planted_prototype_fails_c7():
+    arms = _k1g_arms()
+    arms["res_K1gP"]["before"]["refusals"] = {"vocab": 2}
+    arms["res_K1gP"]["before"]["cats"] = [0]
+    c = rh.c7_seed(arms)
+    assert c["K1g_planted"] is False and c["ok"] is False
+
+
+def test_f2_red_c_no_planted_recruitment_is_never_a_pass():
+    arms = _k1g_arms()
+    arms["pre_K1gP"]["planted_recruits"] = 0
+    c = rh.c7_seed(arms)
+    assert c["K1g_planted"] is False and c["ok"] is False
 
 
 def test_c7_is_met_on_the_registered_arms():
@@ -614,6 +633,19 @@ def test_p3_an_incomplete_k1g_arm_makes_the_seed_invalid_never_a_pass(monkeypatc
     per[P3_BLOCK[0]]["c7"] = rh.c7_seed(crashed)
     v = rh.verdict(per, list(P3_BLOCK))
     assert v["invalid_seeds"] == [P3_BLOCK[0]] and v["R2-c7"] == "NOT MET"
+    assert v["verdict"] == "NOT MET"
+
+
+def test_p3_a_still_positive_control_makes_the_seed_invalid_never_a_red(monkeypatch):
+    # reviewer B ruling 2026-12-06 (OWED-RECONCILE-1206.md section 6 item 5): K1g_POS is P3's
+    # load-bearing arm; a K1g_POS that does not move means the construction is wrong on that seed
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
+    still = _k1g_arms()
+    still["K1g_POS"] = _k1g_rec("K1g_POS")
+    per = {s: _per_seed(c7=rh.c7_seed(_k1g_arms())) for s in P3_BLOCK}
+    per[P3_BLOCK[2]]["c7"] = rh.c7_seed(still)
+    v = rh.verdict(per, list(P3_BLOCK))
+    assert v["invalid_seeds"] == [P3_BLOCK[2]] and v["R2-c7"] == "NOT MET"
     assert v["verdict"] == "NOT MET"
 
 
@@ -868,7 +900,8 @@ def test_minor1_the_instrument_names_itself_the_binding_r2_c7_reading_with_its_d
 def test_minor1_the_k1g_kill_point_is_inside_the_flush_growth_call_not_the_tick_after():
     doc = rh.run_percept.__doc__
     assert "tick after" not in doc and "tick after" not in rh.__doc__
-    assert "_flush_growth" in doc and "before `_flush_prototypes`" in doc
+    # R2 F2 (2026-12-07): the prototypes now flush BEFORE the growth, so the kill follows them
+    assert "_flush_growth" in doc and "after `_flush_prototypes`" in doc
 
 
 # ---- ROUND 4 (A, F): chrono_clean against the restored record, never against 0 -----------------
@@ -1245,7 +1278,9 @@ def test_round4_the_k3_split_says_the_halves_are_not_independent():
 def test_round4_no_text_in_the_instrument_still_names_the_tick_after_as_the_kill_point():
     text = Path(rh.__file__).read_text(encoding="utf-8")
     assert "tick after" not in text
-    assert "3798-3800" in text and "3797-3799" not in text
+    # R2 F2 (2026-12-07): the stale line cite went with the reorder; the kill point is named instead
+    assert "3798-3800" not in text and "3797-3799" not in text
+    assert "after `_flush_prototypes` since R2 F2" in text
 
 
 # ---- ROUND 4 (D, #6926/#6987 MINOR-1): one K1g procedure, the instrument's ---------------------

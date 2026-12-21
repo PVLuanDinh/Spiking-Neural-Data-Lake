@@ -1,0 +1,10 @@
+PYTHONUTF8=1 PYTHONPATH=/home/claude/repo/src /home/claude/venv/bin/python -m pytest /home/claude/pinrun/tests/test_restart_circadian.py::test_a_restored_brain_resumes_its_twins_clock --runxfail -p no:cacheprovider -p no:randomly -o addopts= -q --rootdir=/home/claude/repo
+# pinned blob 1370e287 (from 6fd1344e) run against landing head 223940e7d3465dffa44af4d530f0328de4714a77 (D-79 fix present), cwd repo root, 2026-12-06T08:07:31Z
+.                                                                        [100%]
+=============================== warnings summary ===============================
+../pinrun/tests/test_restart_circadian.py:25
+  /home/claude/pinrun/tests/test_restart_circadian.py:25: PytestUnknownMarkWarning: Unknown pytest.mark.slow - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    pytestmark = pytest.mark.slow
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 29.35s

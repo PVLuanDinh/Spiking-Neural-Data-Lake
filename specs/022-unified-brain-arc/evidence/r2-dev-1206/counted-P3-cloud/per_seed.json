@@ -1,0 +1,1802 @@
+{
+ "15050": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15051": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15052": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15053": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15054": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15055": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15056": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ },
+ "15057": {
+  "arms_complete": false,
+  "attribution": {
+   "O_bout": null,
+   "O_cursor": null,
+   "O_hyd": null,
+   "O_rng": null,
+   "O_rw": null,
+   "O_sleepskip": null,
+   "O_stack": null,
+   "O_w": null,
+   "O_wm": null
+  },
+  "c1": {
+   "K0": false,
+   "K1": false,
+   "K2": false,
+   "rw": false
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": false
+  },
+  "c4_comparator": false,
+  "c4_rewirer_reported": false,
+  "c4_structural_moves": false,
+  "c6": {
+   "B": false,
+   "K3": false,
+   "K4": false
+  },
+  "c6_k3_split": {
+   "night": false,
+   "rest": false
+  },
+  "c7": {
+   "K1g": true,
+   "K1g_planted": true,
+   "arms_complete": true,
+   "chrono": {
+    "clean": true,
+    "scored": true
+   },
+   "incomplete": [],
+   "ok": true,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "HELDOUT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "MISSING": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "REORDER": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "VOCAB": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    },
+    "WIDTH": {
+     "guard_off_flagged": true,
+     "guard_on_ok": true,
+     "guard_on_refused": true
+    }
+   },
+   "positive_control": true,
+   "reds": {
+    "CROSS": true,
+    "DUP": true,
+    "HELDOUT": true,
+    "INSTRUMENT": true,
+    "MISSING": true,
+    "O_buf": true,
+    "REORDER": true,
+    "VOCAB": true,
+    "WIDTH": true
+   }
+  },
+  "c8": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": false
+  },
+  "chrono": {
+   "res_B": false,
+   "res_Bpost": false,
+   "res_Bpre": false,
+   "res_K0": false,
+   "res_K1": false,
+   "res_K2": false,
+   "res_K3": false,
+   "res_K4": false,
+   "res_rw": false
+  },
+  "failwrite": null,
+  "incomplete": [
+   "twin_K1",
+   "twin_K4",
+   "twin_K2",
+   "twin_K3",
+   "twin_B",
+   "twin_rw",
+   "twin_off",
+   "twin_rwv",
+   "res_K0",
+   "res_K1",
+   "res_K2",
+   "res_K3",
+   "res_K4",
+   "res_B",
+   "res_Bpre",
+   "res_Bpost",
+   "res_rw",
+   "O_rw",
+   "O_wm",
+   "O_hyd",
+   "O_rng",
+   "O_rngv",
+   "O_w",
+   "O_stack",
+   "O_sleepskip",
+   "O_cursor",
+   "O_bout",
+   "DUP_on",
+   "DUP_off",
+   "REORDER_on",
+   "REORDER_off",
+   "HELDOUT_on",
+   "HELDOUT_off",
+   "MISSING_on",
+   "MISSING_off",
+   "CTXREAD_on",
+   "CTXREAD_off",
+   "SLEEPDIGEST_on",
+   "SLEEPDIGEST_off",
+   "BOUTDIGEST_on",
+   "BOUTDIGEST_off",
+   "BOUTPROGRESS_on",
+   "BOUTPROGRESS_off",
+   "CHRONO",
+   "MOTOR",
+   "pre_K0",
+   "pre_K1",
+   "pre_K2",
+   "pre_K3",
+   "pre_K4",
+   "pre_B",
+   "pre_Bpre",
+   "pre_Bpost",
+   "pre_rw"
+  ],
+  "k3_phase_refused": "K3_phase not applicable: pre_K3 flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "CTXREAD": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "DUP": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "HELDOUT": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "MISSING": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "REORDER": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": false,
+    "guard_on_ok": false,
+    "guard_on_refused": false
+   }
+  },
+  "reds": {
+   "CHRONO": false,
+   "MOTOR": false,
+   "O_bout": false,
+   "O_cursor": false,
+   "O_hyd": false,
+   "O_rng": false,
+   "O_rw": false,
+   "O_sleepskip": false,
+   "O_stack": false,
+   "O_w": false,
+   "O_wm": false
+  }
+ }
+}
