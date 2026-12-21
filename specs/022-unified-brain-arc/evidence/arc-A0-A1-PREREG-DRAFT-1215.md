@@ -243,3 +243,16 @@ unchanged; these lines record how the code now applies them.
 - The L0/L1 gate check is the ladder runner's L0 (G0a, `g0a-chat-correction.md`) and L1 (`ii.twin`, posed-reader
   release) reads on the same build; it needs the ladder prereg (held) and the PC. Until then every summary reads
   `GATE_UNMET`.
+
+## 16. Dated note 2026-12-21: leak-guard lens folds (A and B on 7006a6916, both CONFIRM WITH CHANGES)
+
+- Wording: A0/A1 are one family; the cyclic shift crosses programs (each task draws its own map) within it. A donor
+  map that coincides on the test colours is excused per pair by the baselines (incl. the `demo_colour_map` ceiling)
+  and by a new excuse, the donor's partial map with identity on unseen colours (an honest answer; red added).
+- A refusal on the swap pass cannot happen on A0/A1 (all same-shape); the non-match rule is for later levels.
+  Coverage is reported (`refused`, `uninformative` when all refused).
+- The guard's baselines use the read's own seed tag; a crash in the swap pass is VOID with a "swap:" cause; the
+  guard counts are logged on the read's ledger "close" row.
+- A leak-red VOID is an instrument fault, not a seed fault: no reserve replaces it, and `level_verdict` returns HALT
+  for the level until the leak is explained.
+- Not covered by a red yet: `main()`'s `--dev` flag and the real `Brain` path (PC only).

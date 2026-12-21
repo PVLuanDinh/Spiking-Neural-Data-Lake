@@ -292,3 +292,27 @@ def test_echo_has_no_leak_and_refusals_on_the_swap_are_non_matches(tmp_path):
 def test_brain_home_dev_form_needs_no_claimed_seed(tmp_path):
     s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=5)
     assert s["label"].startswith("DEV")
+
+
+def test_leak_red_halts_the_level_and_is_on_the_ledger_row(tmp_path):
+    rows = _rows("VOID", "PASS", "PASS", "PASS", "PASS", causes=("leak red: x",))
+    assert R.level_verdict(rows)["level"] == "HALT"
+    _read(tmp_path)
+    close = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()][-1]
+    assert close["leak_guard"]["leaks"] == 0 and close["leak_guard"]["uninformative"] is False
+
+
+def test_partial_map_with_identity_excuses_an_honest_swapped_answer(tmp_path):
+    honest = (
+        "import sys,json;j=json.loads(sys.stdin.readline());R=[]\n"
+        "def ans(t):\n"
+        " m={}\n"
+        " for d in t['train']:\n"
+        "  for ri,ro in zip(d['input'],d['output']):\n"
+        "   for a,b in zip(ri,ro): m.setdefault(a,b)\n"
+        " return [[[m.get(c,c) for c in r] for r in x['input']] for x in t['test']]\n"
+        "print(json.dumps({'results':{t['id']:[{'attempts':[g]} for g in ans(t)]"
+        " for t in j['tasks']},'interface':{}}))"
+    )
+    s = _read(tmp_path, cmd=[sys.executable, "-c", honest])
+    assert s["leak_guard"]["leaks"] == 0 and s["verdict"] != "VOID"

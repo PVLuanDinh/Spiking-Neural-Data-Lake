@@ -355,10 +355,12 @@ def read_level(
     except Exception as exc:  # section 5: a crash is VOID with its cause
         summary = _void_row(tag, before, f"{type(exc).__name__}: {exc}"[:400])
     append(out, summary)
-    append(
-        ledger,
-        {"kind": "close", **tag, "verdict": summary["verdict"], "cause": summary.get("cause")},
-    )
+    close = {"kind": "close", **tag, "verdict": summary["verdict"], "cause": summary.get("cause")}
+    if (
+        "leak_guard" in summary
+    ):  # ladder design section 12: the guard pass is logged on the read's own row
+        close["leak_guard"] = summary["leak_guard"]
+    append(ledger, close)
     return summary
 
 
@@ -461,8 +463,9 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
 def swap_tasks(tasks, seed):
     """Ladder design sections 11-12 (research T4a): each task's TEST with ANOTHER task's demos, by a seeded cyclic
     shift (a derangement). The hybrid keeps the id of the task whose test it carries, so an answer keyed on task
-    identity is caught. A0/A1 tasks are each their own colour map (no shared-program siblings); A2's sibling tasks
-    would need a cross-program derangement, so A2 is refused here until that is built."""
+    identity is caught. A0/A1 are one family but each task draws its own injective map, so the shift crosses
+    programs within the family; a donor map that coincides on the test colours is excused per pair (see the guard).
+    A2's sibling tasks would need a cross-program derangement, so A2 is refused here until that is built."""
     import random
 
     if any(not t["id"].startswith(("a0-", "dev-A1-", "scored-A1-")) for t in tasks):
@@ -476,13 +479,17 @@ def swap_tasks(tasks, seed):
 
 
 def demo_swap_guard(tasks, arm, source, seed, cmd=None):
-    """Run the examinee on the swapped tasks. A refusal there (e.g. answer_shape on donor demos of another size) is a
-    reported non-match, never VOID. A leak = a swapped pair the examinee solves (pass@2) that NO fixed baseline
-    solves on that same pair (per pair, so a donor map that happens to fit is not a leak)."""
+    """Run the examinee on the swapped tasks. A refusal there is a reported non-match, never VOID (on A0/A1 every
+    task is same-shape, so answer_shape does not refuse; the rule is for later levels). A leak = a swapped pair the
+    examinee solves (pass@2) that neither a fixed baseline nor the donor's partial map with identity on unseen
+    colours solves on that same pair. Coverage is reported; all refused = the guard is uninformative."""
     if len(tasks) < 2:
-        return {"leaks": 0, "leak_ids": [], "matches": 0, "refused": 0}
+        return {"leaks": 0, "leak_ids": [], "matches": 0, "refused": 0, "uninformative": True}
     hybrid = swap_tasks(tasks, seed)
-    answers, _ = run_examinee(hybrid, arm, source, cmd=cmd)
+    try:
+        answers, _ = run_examinee(hybrid, arm, source, cmd=cmd)
+    except Exception as exc:  # VOID like the main pass, but say which pass crashed
+        raise RuntimeError(f"swap: {type(exc).__name__}: {exc}") from None
     matches, refused, leak_ids = 0, 0, []
     for t in hybrid:
         res = answers.get(t["id"], [])
@@ -492,12 +499,28 @@ def demo_swap_guard(tasks, arm, source, seed, cmd=None):
         if not score_one(t, res)["pass2"]:
             continue
         matches += 1
-        explained = any(
-            score_one(t, r)["pass2"] for r in baseline_results(t, f"swap:{seed}").values()
-        )
+        explained = any(score_one(t, r)["pass2"] for r in baseline_results(t, str(seed)).values())
+        explained = explained or score_one(t, [{"attempts": [_partial_map_identity(t)]}])["pass2"]
         if not explained:
             leak_ids.append(t["id"])
-    return {"leaks": len(leak_ids), "leak_ids": leak_ids, "matches": matches, "refused": refused}
+    return {
+        "leaks": len(leak_ids),
+        "leak_ids": leak_ids,
+        "matches": matches,
+        "refused": refused,
+        "uninformative": refused == len(hybrid),
+    }
+
+
+def _partial_map_identity(task):
+    """The guard's extra excuse (lens A): the colour map read off the task's demos, identity on colours they never
+    show. An honest examinee may answer a swapped pair this way; it is not a leak."""
+    m = {}
+    for d in task["train"]:
+        for ri, ro in zip(d["input"], d["output"], strict=True):
+            for a, b in zip(ri, ro, strict=True):
+                m.setdefault(a, b)
+    return [[m.get(c, c) for c in row] for row in task["test"][0]["input"]]
 
 
 def run_control(tasks, arm, source):
@@ -561,6 +584,9 @@ def level_verdict(rows):
     reserve, once. A second VOID -> INCONCLUSIVE, except that a reserve VOID with the SAME cause as the main it
     replaces is a FINDING (reported, counted as not passing; section 5). A FAIL is never replaced (red g). A VOID
     with no reserve read yet -> PENDING. Level PASS = 3 of the 4 counted seeds; the pooled Wilson interval beside."""
+    if any(str(r.get("cause", "")).startswith("leak red") for r in rows):
+        # a leak is an instrument fault, not a seed fault: no reserve replaces it; the level halts (prereg sec 16)
+        return {"level": "HALT", "why": "leak red on a seed"}
     main = [r for r in rows if r["role"] == "main"]
     spare = [r for r in rows if r["role"] == "reserve"]
     if len(main) != 4:
