@@ -459,9 +459,11 @@ def _mark(reader):
 
 
 def _lines(reader):
-    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z), except
-    the joined lines an open reader holds under R2 live widening (its `joined`, in join order)."""
-    return tuple(reader.line_map or (tuple(r) for r in getattr(reader, "joined", ())))
+    """A reader's line map as a tuple (posed_problem.reader_lines: an open reader's None is no lines,
+    except the joined lines it holds under R2 live widening)."""
+    from snn_data_lake.readout.posed_problem import reader_lines
+
+    return reader_lines(reader)
 
 
 def _state_digest(before, readers, params):
@@ -965,18 +967,11 @@ def replay_reader_leaves(readers, ledger, *, pool_tag, left_units=None):
         if left_units is None
         else list(left_units)
     )
+    from snn_data_lake.readout.posed_problem import mark_reader_leaves
+
     marked = []
     for reader in readers:
-        states = dict(_lines(reader))
-        ahead = [u for u, st in states.items() if st == "left" and u not in left]
-        if ahead:
-            raise ValueError(
-                f"REFUSED: reader {reader.problem_id!r} has lines left with no row: {ahead}"
-            )
-        for u in left:
-            if states.get(u) == "live":
-                reader.mark_left(u)
-                marked.append((reader.problem_id, u))
+        marked += mark_reader_leaves(reader, left)
     return marked
 
 
@@ -996,7 +991,8 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
     "engine/brain.py::Brain._reservoir_left_units": (
-        "restore: reads the restored pool's left unit ids for the posed leave replay; no held items"
+        "restore: reads the restored pool's left unit ids for the posed leave replay "
+        "(posed_problem.mark_reader_leaves); no held items"
     ),
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "

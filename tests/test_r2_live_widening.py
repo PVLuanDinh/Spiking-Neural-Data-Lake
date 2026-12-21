@@ -19,7 +19,11 @@ from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 def _join_unit(brain, unit_id):
     pool = brain.reservoir
-    record = dict(pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False), unit_id=unit_id)
+    record = dict(  # the live row's coin marker (feed_readout): a record replay redraws coin-off
+        pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False),
+        unit_id=unit_id,
+        repoint=fr.REPOINT_RULE,
+    )
     return pool.apply_join(record)
 
 
@@ -404,3 +408,75 @@ def test_leaves_replay_after_the_posed_actors_restore(monkeypatch):
             pool._left |= brain2_pool_left
         assert "ii.xor" in refused2 and "left with no row" in refused2["ii.xor"]["reason"]
         assert refused2["ii.xor"]["carrier"] == ahead["ii.xor"]
+
+
+def test_a_pool_with_a_leave_flushes_and_its_record_carries_the_leave():
+    """R2 flip owed (lens A HIGH, 2026-12-21): a joined unit's leave no longer stops the reservoir
+    flushing; the record carries the leave row, and the record alone restores the pool with it."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    with _private_brain() as (brain, _):
+        _join_unit(brain, 901)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))
+        _join_unit(brain, 902)
+        failed = brain._reservoir_flush_failed
+        assert brain._flush_reservoir() and brain._reservoir_flush_failed == failed
+        rec = reservoir_carrier(pool, brain._seed, brain._reservoir_ticks)
+        assert [r["unit"] for r in rec["leaves"]] == [256] and rec["leaves"][0]["n"] == 257
+        again, _ = restore_reservoir(rec, brain._seed)
+        assert again.left_unit_ids() == [901] and again.fingerprint() == pool.fingerprint()
+        assert len(again.joins) == 2 and len(again.leaves) == 1
+        forged = copy.deepcopy(rec)
+        forged["leaves"][0]["n"] = 258  # misplaced after the second join: its redraw differs
+        with pytest.raises(ValueError, match="REFUSED"):
+            restore_reservoir(forged, brain._seed)
+        pool.apply_leave(pool.plan_leave(257))  # 902 leaves too: a leave row after every join
+        forged = copy.deepcopy(reservoir_carrier(pool, brain._seed, brain._reservoir_ticks))
+        forged["leaves"][1]["n"] = 300  # no place among the join rows
+        with pytest.raises(ValueError, match="no place among its join rows"):
+            restore_reservoir(forged, brain._seed)
+
+
+def test_a_leave_reaches_the_reader_through_a_fresh_boot(monkeypatch):
+    """R2 flip owed (lens A HIGH): leave -> flush -> fresh boot from the lake: the saved solved,
+    widened reader comes back with its line marked left and its stamp re-digested."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.engine.brain import make_brain
+
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert brain._flush_interaction_learner()
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))  # unit 901 leaves after the reader was saved
+        assert brain._flush_reservoir()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._reservoir_restore_note is None
+            assert again.reservoir.left_unit_ids() == [901]
+            assert not again._g9_refused, again._g9_refused
+            reader = again._g9_actors["ii.xor"].reader
+            assert again._g9_leaves_replayed == [("ii.xor", 901)], again._g9_leaves_replayed
+            assert reader.line_map[-1] == (901, "left")
+            s = reader.solved
+            assert s["digest"] == pp._stamp_digest({k: v for k, v in s.items() if k != "digest"})
+        finally:
+            again.close()
+
+
+def test_mark_left_on_a_solved_reader_changes_nothing_unless_stamped():
+    """Lens A low: a solved reader whose unit is in its joined rows but not in its stamp returns
+    False and changes nothing."""
+    reader = pp.OwnedPartDReader.__new__(pp.OwnedPartDReader)
+    reader.joined = [[901, "live"]]
+    reader.solved = {"joined": [], "digest": "x"}
+    assert reader.mark_left(901) is False
+    assert reader.joined == [[901, "live"]] and reader.solved == {"joined": [], "digest": "x"}

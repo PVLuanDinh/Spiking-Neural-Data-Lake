@@ -230,6 +230,10 @@ def reservoir_carrier(pool, seed, ticks):
     joins = _recordable_joins(pool)
     if joins:  # a grown pool carries its join rows, in order; an unjoined record is unchanged
         rec["joins"] = joins
+        if getattr(
+            pool, "leaves", None
+        ):  # and its leave rows, in order (each `n` places it among the joins)
+            rec["leaves"] = [dict(row) for row in pool.leaves]
     return rec
 
 
@@ -238,17 +242,19 @@ def _recordable_joins(pool):
     history, else []. apply_join appends on its full-apply path only (never dry, never inside a
     batched structure replay), so a pool grown by a batched journal replay holds a partial history:
     its record carries no join rows and is restored from the journal (restore_reservoir's `joins`),
-    as before PR 79. REFUSED by name: a pool with a leave, whatever its join history (the record
-    has no leave row; owed: the record needs leave + swap rows). Dated 2026-12-15 (lens A A-4): the
-    leave is refused before the history check, so a leave on a partial history is refused too,
-    never written as a joinless record."""
-    if getattr(pool, "_left", None):
-        raise ValueError(
-            "REFUSED: a reservoir with a leave cannot carry its join rows in the record (it has no "
-            "leave row; owed: the record needs leave + swap rows)"
-        )
+    as before PR 79. Dated 2026-12-21 (R2 flip owed, lens A): a pool with a leave is recordable
+    when its join AND leave histories are whole (`pool.leaves`, appended by apply_leave's full
+    path); the record then carries both. REFUSED by name: a pool with a leave whose history is not
+    whole (a partial history is never written as a joinless record: the leave would be lost)."""
     joins = list(getattr(pool, "joins", ()))
-    if not joins or len(joins) != pool.n - pool.n0:
+    whole = bool(joins) and len(joins) == pool.n - pool.n0
+    left = getattr(pool, "_left", ())
+    if left and not (whole and len(pool.leaves) == len(left)):
+        raise ValueError(
+            "REFUSED: a reservoir with a leave whose join or leave history is not whole cannot be "
+            "recorded (owed: the v4 structure watermark places it from the journal)"
+        )
+    if not whole:
         return []
     return [dict(row) for row in joins]
 
@@ -365,7 +371,7 @@ def reservoir_from_joins(seed, joins=(), *, pool_tag):
     return pool
 
 
-def _replay_record_joins(pool, rows):
+def _replay_record_joins(pool, rows, leaves=()):
     """PR 79 (P4b): a record's join rows replayed in order through the pool's one apply path (full
     apply, so each row is appended to `pool.joins` again). Each row must be its own join seed's
     draw, with the row's own coin (a row carrying feed_readout's REPOINT_RULE was drawn coin-off):
@@ -374,7 +380,9 @@ def _replay_record_joins(pool, rows):
     checks on a v2 row only, so a forged schema would switch them off. REFUSED by name otherwise."""
     from snn_data_lake.reservoir.recurrent_pool import JOIN_SCHEMA
 
+    pending = list(leaves)
     for row in rows:
+        _replay_record_leaves(pool, pending)
         if not (isinstance(row, dict) and row.get("params") is not None):
             raise ValueError("REFUSED: a reservoir join row has no journaled params")
         if row.get("schema") != JOIN_SCHEMA:
@@ -393,6 +401,27 @@ def _replay_record_joins(pool, rows):
             pool.apply_join(row)
         except Exception as e:
             raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
+    _replay_record_leaves(pool, pending)
+    if pending:
+        raise ValueError(
+            f"REFUSED: a reservoir record's leave row for N = {pending[0].get('n')!r} has no "
+            f"place among its join rows (the pool has {pool.n})"
+        )
+
+
+def _replay_record_leaves(pool, pending):
+    """Dated 2026-12-21 (R2 flip owed, lens A): the record's leave rows whose `n` is the pool's
+    size now, applied in record order through apply_leave (which refuses a row that is not the plan
+    the pool's joins make, or whose journaled params are not the staged ones). Consumed from the
+    front of `pending`; a row with no params is refused by name."""
+    while pending and isinstance(pending[0], dict) and pending[0].get("n") == pool.n:
+        row = pending.pop(0)
+        if row.get("params") is None:
+            raise ValueError("REFUSED: a reservoir leave row has no journaled params")
+        try:
+            pool.apply_leave(row)
+        except Exception as e:
+            raise ValueError(f"REFUSED: reservoir leave row: {type(e).__name__}: {e}") from e
 
 
 def _journal_holds_structure(rows, pool_tag):
@@ -483,7 +512,10 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     reproduce the recorded fingerprint, a join row that does not apply, has no journaled params or
     is not its seed's draw, a journal that disagrees with the record's join rows, a v3 record
     beside a journal leave of `pool_tag` (the record has no leave row; owed: record needs leave +
-    swap rows), or a join replay that refuses. Not replayed from the record: encoder swaps (a
+    swap rows), or a join replay that refuses. Dated 2026-12-21 (R2 flip owed, lens A): a record
+    may carry `leaves` beside `joins` (each leave row's `n` places it among the join rows; replayed
+    through apply_leave); a record carrying leaves beside journal structure rows is REFUSED (the v4
+    watermark is owed). Not replayed from the record: encoder swaps (a
     swapped pool is refused through input_crc). Nothing is installed on a refusal.
 
     Merge note (hprime-local x PR 96, 2026-12-15; reviewer fold the same day corrects it): PR 96
@@ -519,7 +551,17 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         raise ValueError("REFUSED: malformed reservoir born size")
     if type(carried) is not list or ("joins" in rec and not carried):
         raise ValueError("REFUSED: malformed reservoir join rows (an empty list is never written)")
+    leaves = rec.get("leaves", [])
+    if type(leaves) is not list or ("leaves" in rec and not (leaves and carried)):
+        raise ValueError(
+            "REFUSED: malformed reservoir leave rows (never empty, never without join rows)"
+        )
     journal = bool(joins) and _journal_holds_structure(joins, pool_tag)
+    if leaves and journal:
+        raise ValueError(
+            "REFUSED: a record carrying leave rows beside journal structure rows (owed: the v4 "
+            "structure watermark places the journal's leaves)"
+        )
     if carried and not journal:  # PR 79: the record's own join rows rebuild the structure
         early = {
             "schema": RESERVOIR_SCHEMA,
@@ -531,7 +573,7 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
             raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
         pool = make_reservoir(seed, born, neuron_models=neuron_models)
-        _replay_record_joins(pool, carried)
+        _replay_record_joins(pool, carried, leaves)
         later = []
     else:  # PR 31/80: the journal's rows of pool_tag rebuild it (a record without join rows)
         pool = make_reservoir(seed, born, neuron_models=neuron_models)
@@ -549,7 +591,8 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         from snn_data_lake.growth.neuron_zoo import PURE_LIF
 
         rec = dict(rec, schema=RESERVOIR_SCHEMA, models=PURE_LIF.record(pool.lam))
-    keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"joins"} if carried else set())
+    keys = set(binding) | _RESERVOIR_STATE_KEYS
+    keys |= ({"joins"} if carried else set()) | ({"leaves"} if leaves else set())
     if set(rec) != keys:
         raise ValueError("REFUSED: malformed reservoir record")
     from snn_data_lake.growth.neuron_zoo import refuse_unchecked
@@ -985,8 +1028,12 @@ class Brain:
                 self.brain._ixn.stack = self._plasticity
             if self._persist:
                 # F32: the boot replay forks posed pools from THE reservoir, so the pool exists
-                # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
+                # first (its parameters are the factory's; `_restore_reservoir` keeps them).
+                # R2 flip owed (lens A, 2026-12-21): the lake's record is restored BEFORE the boot
+                # replay, so the posed actors restore (and their leaves replay) against THE
+                # reservoir as it was saved, joins and leaves included, not a fresh pool
                 self.reservoir = make_reservoir(self._seed)
+                self._boot_reservoir()
                 self._r2_boot()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
@@ -1283,15 +1330,9 @@ class Brain:
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
         # `_wake_tick` drives it with each wake percept; its output is NOT consumed yet (the
         # readout return is the next step).
-        if not hasattr(self, "reservoir"):  # built early when the R2 boot ran (F32)
+        if not hasattr(self, "reservoir"):  # built and restored early when the R2 boot ran (F32)
             self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
-        self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
-        self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
-        self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
-        self._reservoir_width_refused = None  # the last refused percept shape, or None
-        self._reservoir_flush_failed = 0
-        self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
-        self._reservoir_restore_note = self._restore_reservoir()
+            self._boot_reservoir()
         # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
         self.reservoir.swap_requires_journal = True
         self._restore_input_map()  # CI-IN: before the first tick; raises on a conflicting map
@@ -6250,6 +6291,16 @@ class Brain:
             self._circadian_flush_failed += 1
             return False
 
+    def _boot_reservoir(self):
+        """The reservoir's boot counters, then its lake record restored (`_restore_reservoir`)."""
+        self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
+        self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
+        self._reservoir_width_refused = None  # the last refused percept shape, or None
+        self._reservoir_flush_failed = 0
+        self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
+        self._reservoir_restore_note = self._restore_reservoir()
+
     def _restore_reservoir(self):
         """D14 / P4d "reservoir state in the lake, rebuilt at start": adopt the lake's
         `reservoir_pool.json` record through `restore_reservoir`. None = restored; else a note on
@@ -6537,12 +6588,12 @@ class Brain:
     def _g9_restore_carriers(self, saved):
         """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
         alone. Returns (actors, refused); a refused entry keeps its carrier untouched."""
-        from snn_data_lake.growth.feed_readout import replay_reader_leaves
         from snn_data_lake.readout.posed_problem import (
             GrownPopulation,
             PosedActor,
             PosedRefused,
             _need,
+            mark_reader_leaves,
         )
 
         saved = dict(saved)
@@ -6630,11 +6681,8 @@ class Brain:
         self._g9_leaves_replayed = []
         for pid in sorted(actors):
             try:
-                self._g9_leaves_replayed += replay_reader_leaves(
-                    [actors[pid].reader],
-                    None,
-                    pool_tag=None,
-                    left_units=self._reservoir_left_units(),
+                self._g9_leaves_replayed += mark_reader_leaves(
+                    actors[pid].reader, self._reservoir_left_units()
                 )
             except ValueError as exc:
                 refused[pid] = {
@@ -6653,9 +6701,9 @@ class Brain:
         return actors, refused
 
     def _reservoir_left_units(self):
-        """The unit ids of THE reservoir's joined units that left (pool index -> unit id)."""
-        pool = self.reservoir
-        return sorted(pool._unit_ids[i] for i in getattr(pool, "_left", ()) if i in pool._unit_ids)
+        """The unit ids of THE reservoir's joined units that left (the pool's own accessor; a left
+        index with no unit id is refused there, never dropped)."""
+        return self.reservoir.left_unit_ids()
 
     @staticmethod
     def _g9_at_teach_cap(actors):
