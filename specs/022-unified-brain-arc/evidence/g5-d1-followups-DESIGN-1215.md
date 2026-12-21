@@ -268,7 +268,15 @@ i.S1C0 F=64: carry - neuter_carry is -0.08 to -0.22 at every point. S1C1 (report
 largest +0.047 (F=64, 0.25/0.5), carry never above 0.62. The 1.0/1.0 point reproduces section 8 (0.707 / 0.785).
 
 **PREDICTION FALSIFIED.** No grid point gives carry - neuter_carry >= +0.05 on i.S1C0 F=16 (best +0.000), and
-carry never reaches 0.785. Lowering the recurrent gain to a quarter does not make carried state help: even weak
-recurrence costs the cue, and sparse input costs neuter_carry more than it helps carry. So the loss is not
-"past the edge of chaos" at TUNED gain alone; change (1) is dropped. Changes (2)-(3) (a turn-clocked chain,
-gated latch units) hold the cue by construction rather than by tuning dynamics, and are the next candidates.
+carry never reaches 0.785. Change (1) is **not supported on this grid** (wscale 0.25-1.0, infrac 0.25-1.0; 8
+fixtures; ridge reader) and is not pursued further. This is weak evidence: per-fixture deltas are wide (at
+0.25 / 1.0 they run -0.625 to +0.19, SE of the mean about 0.09; fixture 261008 has carry above neuter at every
+point), so a true +0.05 effect could be missed, and gains below 0.25 or other sparsities were not tried. No
+mechanism is claimed: the gap does not shrink steadily with gain, and at wscale 0.25 only 0-5.5% of probe-time
+spikes differ from neuter while accuracy moves by steps of 1/32, so reader/test-set brittleness may carry as
+much of the gap as recurrence. Changes (2)-(3) (a turn-clocked chain, gated latch units) hold the cue by
+construction rather than by tuned dynamics and are the next candidates.
+Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (means recomputed, order a11d188a0 before
+6c02d0099 verified; wording + duplicate script copy folded), code-as-built CONFIRM WITH CHANGES (patch reaches
+both modes; wscale is the only recurrent gain, g scales input drive only; w_in rows = units; no leak; mechanism
+sentence and power line folded).
