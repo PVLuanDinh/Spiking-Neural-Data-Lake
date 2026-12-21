@@ -1,12 +1,14 @@
 """specs/022 T111 (G3): the growth CHALLENGER arms CLONE and CLONE_PERM.
 
-g3-growth-challengers-DESIGN-1221.md D2. Fixture reds and construction checks only: the exposed dev
-seed 9000 on the ii.xor fixture, TRAIN's epochs cut to 2. No registered family is read and no arm
-outcome is read. Both challengers are unregistered; one test registers them by monkeypatch, for
-itself only, to check the spend-row record.
+g3-growth-challengers-DESIGN-1221.md D2 and its r1 lens folds. Fixture reds and construction
+checks only: the exposed dev seed 9000 on the ii.xor fixture, TRAIN's epochs cut to 2. No registered
+family is read and no arm outcome is read. Both challengers are unregistered. The clone source
+itself refuses an unregistered challenger (r1 fold 1), so every test that draws from it registers
+the challengers by monkeypatch (`_register`), for itself only, on the fixture seed alone.
 """
 
 import copy
+import datetime
 import hashlib
 import platform
 import random
@@ -14,6 +16,7 @@ import sys
 
 import pytest
 
+from snn_data_lake.gates import sample_size_gate as sg
 from snn_data_lake.growth.candidate_lifecycle import contribution
 from snn_data_lake.growth.grown_cascade import Link
 from snn_data_lake.growth.grown_code import GrownUnit, segment_psp
@@ -34,6 +37,16 @@ N_IN, N_LABELS = 52, 9
 PRE_BUILD_DIGEST = {
     ("linux", "x86_64"): "466bae71413c0af9a0d00b697e21f51f623018d1ad71c9d0f87231642c3218e2",
 }
+
+
+NOTE = "specs/022-unified-brain-arc/evidence/g3-growth-challengers-DESIGN-1221.md"
+
+
+def _register(monkeypatch, *names, seeds=(SEED,)):
+    """A TEST-ONLY registration in the r1 record shape (fold 1), for the calling test alone."""
+    for name in names:
+        record = {"prereg": "fixture registration (this test only)", "seeds": seeds}
+        monkeypatch.setitem(gc.CHALLENGER_RECORDS, name, record)
 
 
 def _arm(segment=()):
@@ -70,13 +83,15 @@ def _planted():
     )
 
 
+def _feature(arm, unit):
+    """A unit's validation feature: its PSP on every validation presentation."""
+    return [segment_psp((unit,), r[0], TRAIN["tau"], gc.T_POST_G)[0] for r in arm.validation_rows()]
+
+
 def _score(arm, unit):
     """The candidates' own scorer: Eq. 6 on the validation residual of the CURRENT drives."""
-    val = arm.validation_rows()
-    residual = [[y - p for y, p in zip(r[1], r[2], strict=True)] for r in val]
-    return contribution(
-        [segment_psp((unit,), r[0], TRAIN["tau"], gc.T_POST_G)[0] for r in val], residual
-    )
+    residual = [[y - p for y, p in zip(r[1], r[2], strict=True)] for r in arm.validation_rows()]
+    return contribution(_feature(arm, unit), residual)
 
 
 def _rebuild(arm, start, uids, sign):
@@ -179,18 +194,111 @@ def test_run_challenger_refuses_unknown_and_unregistered_names_before_any_write(
     assert ledger.rows() == []
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {"clone": "random"},
-        {"clone": "best", "shuffle": True},
-        {"clone": "perm", "masked": (0,)},
-        {"clone": "best", "negatives": ((0,) * N_IN,)},
-    ],
-)
+BAD_COMBINATIONS = [
+    {"clone": "random"},
+    {"clone": "best", "shuffle": True},
+    {"clone": "perm", "masked": (0,)},
+    {"clone": "best", "negatives": ((0,) * N_IN,)},
+]
+
+
+@pytest.mark.parametrize("bad", BAD_COMBINATIONS)
 def test_clone_refuses_an_unknown_start_and_every_unregistered_combination(bad):
     with pytest.raises(ValueError):
         gc.targeted_source(_arm(), train=TRAIN, k=1, **bad)
+
+
+@pytest.mark.parametrize("bad", BAD_COMBINATIONS)
+def test_a_registration_does_not_admit_an_unregistered_combination(monkeypatch, bad):
+    _register(monkeypatch, "CLONE", "CLONE_PERM")
+    with pytest.raises(ValueError):
+        gc.targeted_source(_arm(), train=TRAIN, k=1, **bad)
+
+
+# ---- r1 fold 1: the registry guards the mechanism, not only the name ---------------------------
+@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
+@pytest.mark.parametrize("start", ["best", "perm"])
+def test_the_clone_source_itself_refuses_an_unregistered_challenger(tmp_path, start):
+    """r0's hole (lenses A and B): `run_arm("TARGETED", source=targeted_source(arm, clone=...))`
+    ran an unregistered clone with no row tag. The source now refuses before any draw."""
+    arm, ledger = _arm(_planted()), _ledger(tmp_path)
+    with pytest.raises(PermissionError):
+        gc.run_arm(
+            "TARGETED",
+            arm,
+            ledger,
+            admission=_admission(),
+            epochs=2,
+            source=gc.targeted_source(arm, train=TRAIN, k=1, clone=start),
+        )
+    assert ledger.rows() == [] and arm.segment == _planted() and arm.epochs_taught == 0
+
+
+NOT_REGISTRATIONS = [
+    "fixture registration (r0's shape: a bare string)",
+    {"prereg": "x.md"},
+    {"seeds": (SEED,)},
+    {"prereg": " ", "seeds": (SEED,)},
+    {"prereg": 7, "seeds": (SEED,)},
+    {"prereg": "x.md", "seeds": ()},
+    {"prereg": "x.md", "seeds": [SEED]},
+    {"prereg": "x.md", "seeds": (SEED, True)},
+    {"prereg": "x.md", "seeds": (SEED, 8999)},
+    {"prereg": "x.md", "seeds": (SEED, 10000)},
+    {"prereg": "x.md", "seeds": (SEED,), "go": True},
+    {},
+    0,
+]
+
+
+@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
+@pytest.mark.parametrize("record", NOT_REGISTRATIONS, ids=range(len(NOT_REGISTRATIONS)))
+def test_a_record_that_does_not_name_a_prereg_and_a_seed_block_is_refused(
+    tmp_path, monkeypatch, record
+):
+    """The record names its pre-registration and its seed block, {"prereg": path, "seeds": a
+    non-empty tuple of int seeds inside G3's block}; anything else registers nothing."""
+    ledger = _ledger(tmp_path)
+    for name, start in gc.CHALLENGERS.items():
+        monkeypatch.setitem(gc.CHALLENGER_RECORDS, name, record)
+        arm = _arm()
+        with pytest.raises(PermissionError):
+            gc.targeted_source(arm, train=TRAIN, k=1, clone=start)
+        with pytest.raises(PermissionError):
+            gc.run_challenger(name, arm, ledger, admission=_admission(), epochs=2, train=TRAIN, k=1)
+        assert arm.segment == () and arm.epochs_taught == 0
+    assert ledger.rows() == []
+
+
+@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
+def test_a_registered_challenger_runs_only_on_its_registered_seed_block(tmp_path, monkeypatch):
+    _register(monkeypatch, "CLONE", "CLONE_PERM", seeds=(SEED + 1, SEED + 2))
+    ledger = _ledger(tmp_path)
+    for name, start in gc.CHALLENGERS.items():
+        arm = _arm()
+        with pytest.raises(PermissionError):
+            gc.targeted_source(arm, train=TRAIN, k=1, clone=start)
+        with pytest.raises(PermissionError):
+            gc.run_challenger(name, arm, ledger, admission=_admission(), epochs=2, train=TRAIN, k=1)
+        assert arm.segment == () and arm.epochs_taught == 0
+    assert ledger.rows() == []
+
+
+# ---- r1 fold 2: the P3 row's expiry is read against today -------------------------------------
+def test_the_challenger_p3_row_has_not_outlived_its_expiry():
+    """P3 (D2.9): owner G3, dated 2026-12-21, expiry 2027-03-31: registered or deleted by then
+    (the form of the stop_rule and out_band P3 lines)."""
+    assert gc.CHALLENGER_P3_EXPIRES == "2027-03-31"
+    assert datetime.date.today() <= datetime.date(2027, 3, 31) or all(
+        gc.CHALLENGER_RECORDS.values()
+    ), "the CLONE/CLONE_PERM P3 row is past 2027-03-31 unregistered: register them or delete them"
+
+
+# ---- r1 fold 5: the note is declared not a pre-registration -----------------------------------
+@pytest.mark.xfail(strict=True, reason="intent r1 fold 5: built in the next commit")
+def test_the_design_note_is_declared_not_a_pre_registration_and_the_gate_is_quiet_on_it():
+    assert NOTE in sg.NOT_PREREGISTRATIONS and NOTE not in sg.GRANDFATHERED
+    assert [r for r in sg.check().reds if r.where == NOTE] == []
 
 
 # ---- reds 6-9: the clone rule ------------------------------------------------------------------
@@ -202,7 +310,8 @@ def test_the_planted_segments_scores_are_the_fixtures_premise():
     assert score[96] > 0.0 and score[92] == 0.0 and score[93] == 0.0
 
 
-def test_clone_starts_each_slot_from_its_signs_ranked_parent_and_selects_as_targeted():
+def test_clone_starts_each_slot_from_its_signs_ranked_parent_and_selects_as_targeted(monkeypatch):
+    _register(monkeypatch, "CLONE")
     arm = _arm(_planted())
     source = gc.targeted_source(arm, train=TRAIN, k=2, clone="best")
     units, evals = source(5)
@@ -217,7 +326,8 @@ def test_clone_starts_each_slot_from_its_signs_ranked_parent_and_selects_as_targ
     assert evals == 5 * 2 * (len(arm.texts) * TRAIN["epochs"] + n_val) + 5 * n_val
 
 
-def test_perm_starts_from_the_same_parent_permuted_by_the_parents_own_stream():
+def test_perm_starts_from_the_same_parent_permuted_by_the_parents_own_stream(monkeypatch):
+    _register(monkeypatch, "CLONE_PERM")
     arm = _arm(_planted())
     source = gc.targeted_source(arm, train=TRAIN, k=2, clone="perm")
     units, _ = source(5)
@@ -231,9 +341,10 @@ def test_perm_starts_from_the_same_parent_permuted_by_the_parents_own_stream():
 
 
 @pytest.mark.parametrize("start", ["best", "perm"])
-def test_with_no_eligible_parent_the_clone_draws_the_default_units(start):
+def test_with_no_eligible_parent_the_clone_draws_the_default_units(monkeypatch, start):
     """D2.4: an empty segment (every first batch) and a segment with no eligible parent start
     every slot flat; only the scored unit's evaluations differ."""
+    _register(monkeypatch, "CLONE", "CLONE_PERM")
     for segment, scored in (((), 0), ((_dead(92), _line(93, 51, active=False)), 1)):
         units, evals = gc.targeted_source(_arm(segment), train=TRAIN, k=2)(3)
         arm = _arm(segment)
@@ -243,7 +354,8 @@ def test_with_no_eligible_parent_the_clone_draws_the_default_units(start):
 
 
 @pytest.mark.parametrize("start", ["best", "perm"])
-def test_parents_are_read_and_never_written(start):
+def test_parents_are_read_and_never_written(monkeypatch, start):
+    _register(monkeypatch, "CLONE", "CLONE_PERM")
     arm = _arm(_planted())
     digest, port = gc.TrialFork.digest(arm.learner), copy.deepcopy(arm.learner._g9_context)
     source = gc.targeted_source(arm, train=TRAIN, k=1, clone=start)
@@ -253,18 +365,47 @@ def test_parents_are_read_and_never_written(start):
     assert gc.TrialFork.digest(arm.learner) == digest and arm.learner._g9_context == port
 
 
+@pytest.mark.xfail(strict=True, reason="intent r1 fold 4: built in the next commit")
+@pytest.mark.parametrize("start", ["best", "perm"])
+def test_each_slot_records_whether_its_kept_unit_has_its_parents_feature(monkeypatch, start):
+    """r1 fold 4 (lens B): specialisation can leave a clone with its parent's validation feature
+    (a duplicate, (g)'s dilution case). Per slot: None for a flat start, else whether the kept
+    unit's feature equals its parent's (never the permuted twin's) on the draw's validation rows."""
+    _register(monkeypatch, "CLONE", "CLONE_PERM")
+    arm = _arm(_planted())
+    source = gc.targeted_source(arm, train=TRAIN, k=2, clone=start)
+    units, _ = source(5)
+    parent = {u.unit_id: u for u in arm.segment}
+    slots = zip(units, source.parents[0], strict=True)
+    assert source.same_as_parent == [
+        [_feature(arm, u) == _feature(arm, parent[pid]) for u, pid in slots]
+    ]
+    for segment in ((), (_dead(92),)):  # no eligible parent: every slot flat, every entry None
+        flat = gc.targeted_source(_arm(segment), train=TRAIN, k=1, clone=start)
+        flat(3)
+        assert flat.same_as_parent == [[None, None, None]]
+
+
 # ---- red 10: the spend rows of a registered run ------------------------------------------------
+@pytest.mark.xfail(strict=True, reason="intent r1 folds 1, 3, 4 and 6: built in the next commit")
 @pytest.mark.parametrize("name", ["CLONE", "CLONE_PERM"])
 def test_a_registered_challenger_tags_every_spend_row(tmp_path, monkeypatch, name):
-    monkeypatch.setitem(gc.CHALLENGER_RECORDS, name, "fixture registration (this test only)")
+    _register(monkeypatch, name)
     arm, ledger = _arm(), _ledger(tmp_path)
     out = gc.run_challenger(name, arm, ledger, admission=_admission(), epochs=2, train=TRAIN, k=1)
     assert set(out) == {"solved", "future_solved", "size", "state", "admitted"}  # shape only
     spends = [r for r in ledger.rows() if r.get("op") == "spend"]
     assert spends and all(r["challenger"] == name for r in spends)
     assert all(len(r["clone_parents"]) == 9 for r in spends)
+    for r in spends:
+        # r1 fold 3: the batch's count of slots that took a parent, readable without a recount
+        assert r["cloned"] == sum(p is not None for p in r["clone_parents"])
+        # r1 fold 4: one "same feature as parent" entry per slot, None exactly at a flat start
+        assert [s is None for s in r["same_as_parent"]] == [p is None for p in r["clone_parents"]]
+        # r1 fold 6: the fixture's train/k overrides of V5 and V3 are on every row
+        assert r["overrides"] == {"epochs": 2, "k": 1}
     # the first batch: an empty segment, so TARGETED's draw
-    assert spends[0]["clone_parents"] == [None] * 9
+    assert spends[0]["clone_parents"] == [None] * 9 and spends[0]["cloned"] == 0
     assert sum(r["units"] for r in spends) == len(arm.segment)
     # every draw scored the whole admitted segment for parents: the loop reaches the parent rule
     n_val, before = len(arm.validation_rows()), 0
