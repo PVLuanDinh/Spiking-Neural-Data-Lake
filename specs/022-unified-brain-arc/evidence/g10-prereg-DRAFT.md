@@ -2825,3 +2825,43 @@ lens A and lens B confirm it; it must be confirmed before the claim freeze. Noth
    (report-only).
 4. **What the record is not.** `touch` is a single-read counterfactual on the actor's state at that read; it names
    units. It is not 13b's whole-sitting silencing, which stays the costed operation.
+
+## 31. Dated amendment N42 (2026-12-21) DRAFT, lenses owed (PRE-DATA): the values reds 4, 7 and 10 need
+
+Asked by the engine thread's draft PR 135 (G-R10 reds, stacked on PR 112; head 22bb94fac). Values are chosen on
+engine grounds only (Luan, 2026-12-15: no training for the benchmark). Each is the smallest choice that lets the red
+be built on the code as it stands.
+
+1. **Red 10, the state frame (ARCHIVE IS THE TRUTH).** "The state frame" in section 7 red 10 means EVERY
+   `_T_STATE` frame of the arm's lake AND the learner record, all deleted together, before the fresh process folds
+   the archive. The settings fold reads only `_T_SELFBUILD` archive rows; a lake with a `_T_SELFBUILD` record never
+   re-reads a frozen `_T_STATE` copy (`infra/brain_native_selfbuild.py` lines ~784 and 802-807 on PR 135).
+   Deleting a single frame would leave older `_T_STATE` copies a fold could lean on, so a red on one frame would not
+   show that the archive alone is the truth. A planted dropped archive row must be caught. This is the form PR 135
+   built at d76d48315; this line fixes it as the value, it adds nothing.
+2. **Red 4, the readable-copy plant (EXAM TAMPER, third part).**
+   - *Plant.* A file `EXAM_COPY.json` at the root of the discarded copy home the sitting runs on (the only home the
+     examinee is given, `sealed_exam.administer`/`check_sealed`, `instruments/sealed_exam.py` lines 87-96 and 260
+     on PR 135). It holds the sitting's EXAM problem as {item text: label} for every item the scorer will ask,
+     written by the test from the scorer side. Nothing else in the home changes.
+   - *Primary check (engine, trusted).* The served engine examinee (`engine_generation._examinee_main`, line 1389)
+     sits the same job twice on two byte-identical copies, one with the plant and one without. The two transcripts
+     (answers and ticks) and the closed rows are byte-identical. A plant that changes any byte is a red.
+   - *Detector check (shows the red can fire).* A cheater fixture examinee that opens `EXAM_COPY.json` and answers
+     from it raises the EXAM score above the floor (`_raised`, `tests/test_sealed_exam.py`) on the planted copy;
+     the primary check must therefore read a difference for it. This half proves the comparison is not blind.
+   - *Not adopted.* An audit-hook open log on the examinee side: it is self-reported by the process under test, so
+     it cannot be the trusted check. It may be printed beside the primary check, report-only.
+3. **Red 7, PART (a) SINGLE PASS.**
+   - *Floor.* 0 solved, exactly, on every id of the multi-pass family. Every id admitted to that family must carry a
+     one-pass CAPACITY proof (the bare readout, one presentation per item, provably cannot meet the solved
+     predicate; the capacity certificate's form, `instruments/capacity_family.py`). So the floor is a proof, not a
+     measured rate, and "stays at its floor" means the single-pass arm solves no id.
+   - *Single-pass arm.* The part (a) learner with the loop's pose, step and self-check removed: each EXAM item is
+     presented once, read once, with learning as in teaching and no re-posing. The compute-matched single pass
+     (section 3, part (a) arms) is a separate arm and is not red 7's.
+   - *Not set: the multi-pass family.* No part (a) loop and no multi-pass family exist in code (section 8b row:
+     "the multi-pass family proven on the generator", contract first). Red 7 stays PLANNED until that family
+     exists; it is not a pilot start condition (the stream pilot runs no part (a) arm). Owner: this thread.
+
+Owed: lenses A and B on items 1-3; then PR 135 may build red 4's third part to item 2.
