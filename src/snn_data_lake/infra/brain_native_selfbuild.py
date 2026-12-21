@@ -273,14 +273,14 @@ def _site_rel(target):
 def _edited_sites(rel, patches):
     """The census-site constants of file `rel` that the patches really edit (reviewer C): a site const is
     edited when it is assigned in a patch's find or replace text (backslashes dropped, so a re.escape'd
-    find reads plain) or in a line of the file the find matches."""
+    find reads plain) or in a line of the file the find matches. Scope (reviewer D): the match is per line,
+    so a find that edits only a continuation line of a multi-line assignment is not attributed. An
+    unreadable site file refuses (it never falls back to the patch text alone)."""
     consts = {k for f, k in _SETTING_SITES if f == rel}
     if not consts or not patches:
         return set()
-    try:
-        text = open(os.path.join(_repo_root(), rel), encoding="utf-8", newline="").read()
-    except OSError:
-        text = ""
+    with open(os.path.join(_repo_root(), rel), encoding="utf-8", newline="") as fh:
+        text = fh.read()
     seen = []
     for find, repl, _n in patches:
         seen += [str(find).replace("\\", ""), str(repl)]

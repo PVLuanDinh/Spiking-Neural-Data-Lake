@@ -85,3 +85,13 @@ def test_red_11_a_transform_declaring_another_name_but_editing_the_readout_rate_
     assert sb.two_writers([planted]) == [("sneaky", "readout.learning_rate")]
     with pytest.raises(ValueError, match="NO TWO WRITERS"):
         sb.DehardcodeSource(transforms=(planted,))
+
+
+def test_an_unreadable_site_file_refuses_rather_than_reading_patch_text_alone(
+    monkeypatch, tmp_path
+):
+    """Reviewer D (low 1): an OSError on the census-site file is never read as an empty file."""
+    rel = next(f for f, _k in sb._SETTING_SITES)
+    monkeypatch.setattr(sb, "_repo_root", lambda: str(tmp_path))
+    with pytest.raises(OSError):
+        sb._edited_sites(rel, [("x = 1", "x = 2", 1)])
