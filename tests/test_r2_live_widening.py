@@ -354,3 +354,53 @@ def test_restore_refuses_a_carrier_whose_joined_unit_is_not_in_the_pool(monkeypa
         saved["reader"]["lines"]["joined"][0][0] = 999  # a unit the rebuilt pool never took
         with pytest.raises(pp.PosedRefused, match="READOUT_LINE_MAP_MISMATCH.*999"):
             pp.PosedActor.restore(saved, _births(brain, 901, 999), brain._reservoir_of)
+
+
+def test_open_readers_joined_lines_reach_replay_reader_leaves(monkeypatch):
+    """R2 flip owed (lens B): `_lines` sees an open reader's joined lines, so the leave replay
+    marks them; a line left with no leave is refused as before."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        assert fr._lines(actor.reader) == ((901, "live"),)
+        assert fr.replay_reader_leaves([actor.reader], None, pool_tag=None, left_units=[901]) == [
+            (actor.reader.problem_id, 901)
+        ]
+        assert actor.reader.joined == [[901, "left"]]
+        with pytest.raises(ValueError, match="left with no row"):
+            fr.replay_reader_leaves([actor.reader], None, pool_tag=None, left_units=[])
+
+
+def test_leaves_replay_after_the_posed_actors_restore(monkeypatch):
+    """R2 flip owed (lens B): a solved reader that holds a joined line, saved before that unit
+    left THE reservoir, has the line marked left at restore (leaves replayed after the actors),
+    and the solved stamp is re-digested; a reader ahead of the pool is refused alone."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert actor.reader.line_map[-1] == (901, "live")
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))  # unit 901 leaves after the save
+        actors, refused = brain._g9_restore_carriers(carriers)
+        assert not refused and actors["ii.xor"].reader.line_map[-1] == (901, "left")
+        assert brain._g9_leaves_replayed == [("ii.xor", 901)]
+        s = actors["ii.xor"].reader.solved
+        assert s["digest"] == pp._stamp_digest({k: v for k, v in s.items() if k != "digest"})
+        # a carrier that holds 901 left while the pool never left it: refused alone, kept
+        ahead = brain._g9_carrier_map(actors)
+        brain2_pool_left = set(pool._left)
+        pool._left.clear()
+        try:
+            actors2, refused2 = brain._g9_restore_carriers(ahead)
+        finally:
+            pool._left |= brain2_pool_left
+        assert "ii.xor" in refused2 and "left with no row" in refused2["ii.xor"]["reason"]
+        assert refused2["ii.xor"]["carrier"] == ahead["ii.xor"]

@@ -6537,6 +6537,7 @@ class Brain:
     def _g9_restore_carriers(self, saved):
         """Binding note item 1: each saved posed carrier restores, or is refused BY NAME and
         alone. Returns (actors, refused); a refused entry keeps its carrier untouched."""
+        from snn_data_lake.growth.feed_readout import replay_reader_leaves
         from snn_data_lake.readout.posed_problem import (
             GrownPopulation,
             PosedActor,
@@ -6623,9 +6624,38 @@ class Brain:
             # every carrier failed the same non-posed way: that is this build, not the carriers.
             # Close the latch and write no ledger, so a fixed build restores them all.
             raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
+        # R2 flip owed (lens B 2026-12-21): leaves are replayed AFTER the posed actors restore, from
+        # THE reservoir as restored (its record carries every applied leave). A reader ahead of the
+        # pool (a line marked left that the pool never left) is refused alone, carrier kept.
+        self._g9_leaves_replayed = []
+        for pid in sorted(actors):
+            try:
+                self._g9_leaves_replayed += replay_reader_leaves(
+                    [actors[pid].reader],
+                    None,
+                    pool_tag=None,
+                    left_units=self._reservoir_left_units(),
+                )
+            except ValueError as exc:
+                refused[pid] = {
+                    "carrier": copy.deepcopy(saved[pid]),
+                    "reason": str(exc),
+                    "skipped": 0,
+                    "first": None,
+                    "last": None,
+                    "unsynced": 0,
+                    "context": None,
+                    "context_state": None,
+                }
+                del actors[pid]
         # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
         return actors, refused
+
+    def _reservoir_left_units(self):
+        """The unit ids of THE reservoir's joined units that left (pool index -> unit id)."""
+        pool = self.reservoir
+        return sorted(pool._unit_ids[i] for i in getattr(pool, "_left", ()) if i in pool._unit_ids)
 
     @staticmethod
     def _g9_at_teach_cap(actors):

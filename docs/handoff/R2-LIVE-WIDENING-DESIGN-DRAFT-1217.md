@@ -211,3 +211,27 @@ The deviation (widen after the commit) is accepted on these conditions, all fold
 
 Owed before `R2_LIVE` flips (lens B, not now): nothing in src calls `join_in_transaction` or `replay_reader_leaves`
 yet. When restore is wired, it must replay leaves after the posed actors restore, with a red.
+
+## 10. Stacked draft (2026-12-21): what the R2_LIVE flip owes, built; finding 5 corrected
+
+**Finding 5 corrected (section 9 item 5).** The joined unit was not silent because of the pool. Its encoder row
+times the percept gave a NEGATIVE drive (-690 at 1,000x on an all-ones percept); scaling a row only magnifies its
+sign. With a positive row (|row| x 3, drive +17.0) the joined unit fires at `percept` (feature 1.0) beside the born
+units. So nothing for the pool owner to explain; the trial-read red still plants the firing value so its teeth do not
+depend on a fixture's drive sign.
+
+**Built (lens B's list before the flip).**
+- `feed_readout._lines` sees an open reader's joined lines, so `replay_reader_leaves` reaches them.
+- `replay_reader_leaves(..., left_units=)`: the left unit ids from another source in place of ledger rows.
+- `Brain._g9_restore_carriers`: after every posed actor restores, each actor's leaves are replayed from THE
+  reservoir as restored (its record carries every applied leave; the brain journals no tagged leave rows today).
+  A reader ahead of the pool is refused alone, its carrier kept. `Brain._reservoir_left_units` is registered in
+  `RESERVOIR_READ_SITES`.
+- `OwnedPartDReader.mark_left` keeps the learner's own `joined` rows in step with the solved stamp (found by the red:
+  a solved widened reader's carrier otherwise restored with a line map that disagreed with its stamp).
+- Reds: `_lines` + replay on an open widened reader; a solved widened reader saved before its joined unit left is
+  marked left at restore with the stamp re-digested; a reader ahead of the pool is refused alone.
+
+**Not built, still blocked (named for Luan on 2026-12-17):** a src caller of `join_in_transaction` (T117a). No sleep
+review keeps a taught or fed unit, no taught problem solves (NOCOIN contrast unread), and taught growth is refused
+on the live home until T6c's routing.

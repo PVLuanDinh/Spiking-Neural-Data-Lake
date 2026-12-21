@@ -590,17 +590,18 @@ class OwnedPartDReader:
         """R4: mark joined line `unit_id` left (never removed). True only if it is one of this
         learner's lines; False, and nothing changes, otherwise (today always: no line set holds
         a joined unit while R2 is held)."""
+        for (
+            row
+        ) in self.joined:  # the learner's own line set, open or solved (it rebuilds the stamp)
+            if row[0] == unit_id:
+                row[1] = "left"
         for row in (self.solved or {}).get("joined", ()):
             if row[0] == unit_id:
                 row[1] = "left"
                 stamp = {k: v for k, v in self.solved.items() if k != "digest"}
                 self.solved["digest"] = _stamp_digest(stamp)
                 return True
-        for row in self.joined if self.solved is None else ():
-            if row[0] == unit_id:
-                row[1] = "left"
-                return True
-        return False
+        return any(row[0] == unit_id for row in self.joined if self.solved is None)
 
     def state_mark(self):
         """A digest of every weight this reader's answer depends on, for a caller's retry key:

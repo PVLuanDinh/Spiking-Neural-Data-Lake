@@ -459,8 +459,9 @@ def _mark(reader):
 
 
 def _lines(reader):
-    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z)."""
-    return tuple(reader.line_map or ())
+    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z), except
+    the joined lines an open reader holds under R2 live widening (its `joined`, in join order)."""
+    return tuple(reader.line_map or (tuple(r) for r in getattr(reader, "joined", ())))
 
 
 def _state_digest(before, readers, params):
@@ -944,19 +945,26 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     return applied
 
 
-def replay_reader_leaves(readers, ledger, *, pool_tag):
+def replay_reader_leaves(readers, ledger, *, pool_tag, left_units=None):
     """R4 fold item 2: at restore, every reader's line map is brought to the ledger's leave rows of
     `pool_tag` (lake order): a unit a leave row removed that a reader restored from an older
     checkpoint still holds live is marked left through the reader's own mark_left (the crash
     between a leave row and its mark_left). A line marked left with no leave row is REFUSED (a
     reader ahead of the lake). Assumes a unit id never rejoins after leaving (true today; an
     un-leave row would need lake-order reading). No real target while R2 is held (no posed line
-    map holds a joined unit). Returns [(problem_id, unit_id), ...] marked."""
-    left = [
-        r["unit_id"]
-        for r in ledger.events()
-        if r.get("kind") == "leave" and r.get("pool") == pool_tag
-    ]
+    map holds a joined unit). Returns [(problem_id, unit_id), ...] marked.
+    `left_units` (R2 flip owed, lens B 2026-12-21): the left unit ids from another source in place
+    of the ledger's rows: the Brain's boot passes those of THE reservoir as restored from its
+    record, which carries every applied leave (the brain journals no tagged leave rows today)."""
+    left = (
+        [
+            r["unit_id"]
+            for r in ledger.events()
+            if r.get("kind") == "leave" and r.get("pool") == pool_tag
+        ]
+        if left_units is None
+        else list(left_units)
+    )
     marked = []
     for reader in readers:
         states = dict(_lines(reader))
@@ -987,6 +995,9 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
+    "engine/brain.py::Brain._reservoir_left_units": (
+        "restore: reads the restored pool's left unit ids for the posed leave replay; no held items"
+    ),
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"
