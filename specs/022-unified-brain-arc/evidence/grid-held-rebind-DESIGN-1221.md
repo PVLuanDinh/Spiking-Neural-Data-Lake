@@ -12,6 +12,9 @@ design's owed items (section 6):
   deleted) and never forget would hold only on paper;
 - item 5: sleep pruning or consolidating H (P4d "after a solve, sleep prunes and saves"), under never forget.
 
+Not a pre-registration: this file is a design; it registers no run, seed or counted read. The A-level reads are
+pre-registered by the exam thread's prereg on PR 106. (Added 2026-12-21, reviewer D on 3be1d7fc.)
+
 ## 1. What
 
 A. Kept records carry their demos. Every reader record this build keeps gains two keys: `demos` (the demo pairs as
@@ -414,8 +417,10 @@ Reviewer D:
   copy.deepcopy(...)` (`_restore_grid_held`). The census's rule, in reviewer D's words: a new learned population is
   either eligible and judged (a Record with a reachable red) or out, on the named dated list (`EXCLUDED`) with its
   reason. Each site now has an `EXCLUDED` row, in the file's own conventions:
-  - `Brain._grid_held`: OUT, dated 2026-12-21, on map section 4's retention exclusion, which #1038 keeps ("preserve
-    existing safety/anatomy/validation/retention exclusions"). (1) The set is learned, but every record in it is a
+  - `Brain._grid_held` (superseded the same day by "Review folds 2" below: a Record, REQUIRED_UNMAPPED, as its
+    premise that no sleep process touches the set was wrong): OUT, dated 2026-12-21, on map section 4's retention
+    exclusion, which #1038 keeps ("preserve existing safety/anatomy/validation/retention exclusions"). (1) The set
+    is learned, but every record in it is a
     retention record: a readout beta written once, at keep, on a reservoir copy, and never moved or deleted (P4b);
     the flush refuses any set whose head is not exactly the restored records, so a mask that pruned or refined a held
     reader could never be written. That is the census's own wording for what is not a mask element ("immutable
@@ -554,3 +559,53 @@ Not folded, or folded with a limit, said plainly:
    getsource d257fa1d8384f3d2a9e7c1b883f35d5230efcd9a7b8126e3f9a716149bb48d8b to
    a4c31023144e0a26b7b71d51dee4c7eff5fb9affc4d86ddbaf11e39cb7b99154), so the A0/A1 prereg's section 17 pin must be
    re-pinned by the exam thread before any counted read.
+
+## Review folds 2 (Dec 21, reviewer D on 3be1d7fc)
+
+claude/project-thread-ajo5rg on 3be1d7fc (code, reds and this text in one commit). Reviewer D's read of 3be1d7fc,
+adopted, asks two small changes.
+
+- F1, the census holds the set as a Record. D1 above put `Brain._grid_held` on `EXCLUDED` under map section 4's
+  retention exclusion, on the premise that no sleep process touches the set. That premise is wrong: the night block
+  (`_enter_sleep`) calls `rebind_grid_held(REBIND_PER_SLEEP)`, which writes new learned readers at sleep, and a kept
+  superseded mark changes which reader answers (`HeldSet.bound`). Each record's beta is a readout learned by the delta
+  rule (`GridReader` delegates to `OnlineReadout.learn`), and the nearest precedents are eligible Records:
+  `Brain.neuro.online_readout` and the posed actors' Part D readout neurons (`Brain._g9_actors`), both
+  REQUIRED_UNMAPPED. So `Brain._grid_held` is now a Record, REQUIRED_UNMAPPED, in the online_readout form: storage =
+  the kept betas (`HeldSet.readers`, cited at grid_answer.py:539), with each record's stored demos and N-5 source
+  stamp named as retention content inside it, not mask elements; identity = the record index (minted by `next_index`,
+  never reused); boundary = the grid_readers.json writer, `_flush_grid_held`. P4b is unaffected: no mask adapter
+  exists, and one could only leave readers out of selection, never move or delete one (the flush refuses a set whose
+  head is not exactly the restored records). The row keeps the two construction sites as a note, and names its limit:
+  who touches the set is a static read, rb31, whose AST premise is unchanged (exactly the seven brain.py methods; a
+  toucher through an alias or a getattr by string is not seen, limit 5 above). rb31 now asserts the set is that
+  REQUIRED_UNMAPPED Record, naming rb31 in its notes, and is not on `EXCLUDED` (an intended change: it asserted the
+  EXCLUDED row). `_grid_held_note` (a reading) and `_grid_held_restored_logs` (bookkeeping) stay OUT. The census reads
+  34 records (was 33), 94 exclusions (was 95), REQUIRED_UNMAPPED 12 (was 11), 0 undisposed sites.
+- F2, sample_size_gate. On 3be1d7fc `python -m snn_data_lake.gates.sample_size_gate --assert` showed 4 R-NO-SECTION
+  reds: this file, grid-io-DESIGN-1215.md, grid-engine-route-DESIGN-1215.md and grid-reading-DESIGN-1221.md. Rule R2
+  matches an evidence file that says "prereg" anywhere, and each cites a pre-registration (the ladder's, the A0/A1
+  prereg or a frozen one). None is a pre-registration: each now says so of itself (a line under its title: a design
+  that registers no run, seed or counted read; the A-level reads are pre-registered by the exam thread's prereg on
+  PR 106) and is named in `NOT_PREREGISTRATIONS` with its reason. The gate reads 114 pre-registrations, 37 declared not,
+  0 owing: green, as main is (origin/main b4480db3 and the remote main a8aea9ed each read 0 reds, run in a scratch
+  worktree). grid-size and grid-augment never say prereg, so R2 does not reach them. tests/test_sample_size_gate.py
+  pins no list or count here.
+
+Red first: the updated rb31 failed on 3be1d7fc's census (no Record) and passes after the fold. Plants (each alone, the
+file restored byte for byte, sha256-checked; panel: tests/test_eligible_circuit_census.py, rb31, the census
+self-check and the gate's --assert; all green unplanted):
+
+| plant | red(s) |
+|---|---|
+| C1 the `Brain._grid_held` Record dropped | 5 census tests, rb31, the census self-check (the site undisposed) |
+| C2 back to the old `EXCLUDED` row (Record dropped) | rb31 |
+| C3 the Record kept and an `EXCLUDED` row added | 5 census tests, rb31, the census self-check (both a Record and an exclusion) |
+| C4 the Record's disposition CONDITIONAL | rb31 |
+| C5 rb31 dropped from the Record's notes | rb31 |
+| G1 grid-reading-DESIGN-1221.md dropped from `NOT_PREREGISTRATIONS` | the gate (1 R-NO-SECTION) |
+
+Run on the folded tree: tests/test_eligible_circuit_census.py, tests/test_sample_size_gate.py, tests/test_grid_*.py
+and tests/test_g9live_apply.py, 316 passed with -n 3, --dist loadgroup and -m "not timing and not pool", then the 6
+pool and timing ones serially, 6 passed. Every gate of the brief is green, with sample_size_gate --assert and the
+census self-check.

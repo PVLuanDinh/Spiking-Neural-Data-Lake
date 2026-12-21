@@ -9,6 +9,9 @@ lake persistence of grid readers, GC (the sealed scorer change, ladder thread), 
 frozen pre-registration. r0 -> r1: lenses A (design) and B (code as built) both CONFIRM WITH CHANGES;
 every change folded (section 9).
 
+Not a pre-registration: this file is a design; it registers no run, seed or counted read. The A-level reads are
+pre-registered by the exam thread's prereg on PR 106. (Added 2026-12-21, reviewer D on 3be1d7fc.)
+
 ## 1. What exists and is reused (P2)
 
 | Need | Reused | Where |

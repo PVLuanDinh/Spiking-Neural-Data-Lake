@@ -11,6 +11,9 @@ Builds on the grid interface (grid-io-DESIGN-1215.md r2, PR 108 9688ff7). Today 
 that keeps nothing (that design's section 10). This design is the smallest loop that lets one grid task's solution
 help the next, with a measure of whether it does. Design only; nothing here is built or run.
 
+Not a pre-registration: this file is a design; it registers no run, seed or counted read. The A-level reads are
+pre-registered by the exam thread's prereg on PR 106. (Added 2026-12-21, reviewer D on 3be1d7fc.)
+
 ## 1. The loop (one task)
 
 Held set H: the readers of grid tasks the brain solved before (each = ten readout neurons, beta width x 10, over the
