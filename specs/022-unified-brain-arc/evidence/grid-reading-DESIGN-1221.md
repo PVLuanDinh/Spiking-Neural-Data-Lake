@@ -10,6 +10,9 @@ the percept arm, the frame code. (Scope corrected by the lens folds, Dec 21, len
 and the conflict stop in `grid_answer.py`, rewrite the `Brain.answer_grid_task` docstring in `brain.py` (no code) and
 add the feature schema to `tools/arc_score.py --engine`'s score line; section "Lens folds (Dec 21)".)
 
+Not a pre-registration: this file is a design; it registers no run, seed or counted read. The A-level reads are
+pre-registered by the exam thread's prereg on PR 106. (Added 2026-12-21, reviewer D on 3be1d7fc.)
+
 ## 1. The gap, and what the engine says about it
 
 Measured (grid-io section 4, toy, one pool seed, 40 fixed passes): a delta-rule reader on the reservoir's phi

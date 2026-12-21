@@ -895,10 +895,12 @@ def test_rb30_lake_the_live_home_refuses_carry_and_its_close_writes_no_grid_reco
 
 
 def test_rb31_only_the_grid_methods_touch_the_held_set():
-    """Reviewer D's blocker: the G6 census disposes Brain._grid_held as OUT (a retention store
-    outside the active network) on the premise that only the grid methods touch it: never the wake
-    tick, a sleep pruner or a G6 circuit. A new toucher anywhere in src is red here until the
-    census row is revisited."""
+    """Reviewer D (on 3be1d7fc, adopted): the G6 census holds Brain._grid_held as a Record,
+    REQUIRED_UNMAPPED in Brain.neuro.online_readout's form (each record's beta is a delta-rule
+    readout, and the night block's rebind writes new ones at sleep), no longer as an EXCLUDED
+    retention store. Who touches the set is that row's named limit, read statically here: the
+    functions in src that name `_grid_held` are exactly these seven brain.py methods. A new toucher
+    anywhere in src is red here until the census row is revisited."""
     import ast
 
     from snn_data_lake.instruments import eligible_circuit_census as ecc
@@ -927,4 +929,7 @@ def test_rb31_only_the_grid_methods_touch_the_held_set():
             "_enter_sleep",
         )
     }, users
-    assert "Brain._grid_held" in {e.site for e in ecc.EXCLUDED}
+    rows = [r for r in ecc.RECORDS if "Brain._grid_held" in r.sites]
+    assert [r.disposition for r in rows] == ["REQUIRED_UNMAPPED"], rows
+    assert any("rb31" in note for note in rows[0].notes), rows[0].notes  # its named limit
+    assert "Brain._grid_held" not in {e.site for e in ecc.EXCLUDED}
