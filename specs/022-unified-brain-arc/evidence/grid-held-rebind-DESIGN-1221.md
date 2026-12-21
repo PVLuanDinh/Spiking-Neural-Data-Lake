@@ -1,0 +1,240 @@
+# Held grid readers across a reservoir change (rebind) and sleep supersede marks -- DESIGN r0, 2026-12-21
+
+Owner request (Luan, 2026-12-21 06:19Z, relayed in the build brief BRIEF-1221): build the owed items, all versions,
+grounded in the 1221 research (research-owed-1221.md). Standing rules: nothing is chosen by fitting ARC or ARC-shaped
+task scores (N-2); never forget (P4b): a held reader is never moved or deleted.
+
+Builds on GD (grid-engine-route-DESIGN-1215.md r1, as built in its section 12). This design closes two of that
+design's owed items (section 6):
+
+- item 0: re-binding held readers across a reservoir change. It blocks live G3 growth for grid readers: any join or
+  encoder swap changes the binding, so every held reader goes unbound (skipped by select and warm start, never
+  deleted) and never forget would hold only on paper;
+- item 5: sleep pruning or consolidating H (P4d "after a solve, sleep prunes and saves"), under never forget.
+
+## 1. What
+
+A. Kept records carry their demos. Every reader record this build keeps gains two keys: `demos` (the demo pairs as
+the canonical JSON lists `demo_digest` already hashes) and `rebound_from` (None for a reader kept from a task; the
+original's index for a rebind). At restore, stored demos are checked as grids and against the record's
+`demo_digest`; a record that fails is refused by name, like a sha mismatch: the rest of H loads and the record is
+carried under `grid_readers.refused.*` (the existing path). A record without stored demos stays valid: PR 108's
+records (written before demos were stored) and any `keep` given none. Select and warm start use it as before; it
+CANNOT be rebound, and every rebind says so (`no_demos` in the report).
+
+B. Rebind (item 0). `grid_answer.rebind(held, pool, binding, limit)`; on the Brain, `rebind_grid_held(limit=None)`,
+on a deep copy of the reservoir (the live pool, its counters and fingerprint are untouched, as when answering).
+Candidates, in index order: a reader kept from a task (`rebound_from` None) whose binding is not the current one,
+with no rebind on the current binding (no record with `rebound_from` = it and this binding) and no unsolved
+rebind logged for it on this binding. For each, up to `limit`:
+1. its stored demos are checked (grids, digest); a failure is refused by name, nothing is taught or logged;
+2. a NEW reader is taught from zero on the stored demos over the current pool: `_demo_rows`, `_teach_rows`, the
+   path a fresh reader takes (section 3.1);
+3. kept ONLY if it reproduces every stored demo cell: appended by `keep` with the original's digest and demos,
+   start "zero", a leave-one-demo-out result as any kept reader, `rebound_from` = the original's index. The
+   original record is never touched: it stays, byte-identical, bound to its old binding;
+4. unsolved: nothing is kept; `{"reader": index, "binding": binding}` is appended to `rebind_unsolved`, so it is
+   not retried on this binding (section 3.6).
+
+C. Supersede (item 5). Right after a rebind is kept, one SELECT runs on its stored demos over the live readers of
+the current binding (every one of them is earlier than it): the earliest that reproduces every stored demo cell is
+recorded as `superseded[new] = by`. `HeldSet.bound` (what select and warm start read) skips a marked reader, but
+only while its superseding reader is itself in that list (loaded, on this binding, not skipped). Records stay;
+the marks are their own structure in the held-set record (`superseded`: [[index, by], ...]), written and restored
+with it. The head-exact flush rule is unchanged and keeps holding: a rebind only appends, a mark touches no record.
+
+D. When it runs. Night block: a persisted brain that holds a set runs `rebind_grid_held(REBIND_PER_SLEEP)` in its
+own guarded block before the durable flushes (fault site `enter_grid_rebind`, counted like every sleep site), so
+`_flush_grid_held` writes the same night what it kept. A persist=False brain's night never runs it (its night stays
+as it was; such a brain is a test or scratch brain). On demand: `Brain.rebind_grid_held(limit=None)`. Never while
+answering: `answer_grid_task` does not call it. A default brain holds no set, so it rebinds and writes nothing.
+
+E. Record. Held-set schema `grid.held.v2` (two new set keys, `superseded` and `rebind_unsolved`, and two new reader
+keys); `grid.held.v1` records are read as they are (no marks, no log, readers without demos).
+`state()["grid_held_rebind"]`: the last rebind's report (None until one ran).
+
+## 2. Why (research)
+
+- Re-fit on stored inputs (Q2). An echo-state readout is a linear map re-solved on the states the reservoir gives
+  for stored inputs (Lukoševičius 2012, "A practical guide to applying echo state networks",
+  doi 10.1007/978-3-642-35289-8_36); an incremental learner keeps exemplar INPUTS and recomputes its classifier from
+  them after the feature map changes (Rebuffi et al. 2017, iCaRL, arXiv 1611.07725). Both store inputs, never
+  features: features belong to one reservoir. Here the inputs are the demo grids: GridInputMap has no weights, so a
+  grid fixes its frames on every pool. Small (a 6 x 6, 4-demo task is 288 cells, about 0.6 KB of JSON). The
+  research note's minimal store per reader ("demo input frames and target colours ... and a reservoir version") is
+  exactly demos plus the binding the record already has.
+- Replay at sleep (Kumaran, Hassabis & McClelland 2016, complementary learning systems,
+  doi 10.1016/j.tics.2016.05.004): stored episodes are replayed offline into the slow store; here, a held task's own
+  demos are replayed onto the current reservoir.
+- Library consolidation (Q4). DreamCoder's sleep keeps the library pieces that shorten the description of the solved
+  corpus (Ellis et al. 2021, arXiv 2006.08381); "drop readers whose tasks another reader already covers". Never
+  forget forbids the drop, so the mark takes the reader out of the ACTIVE set (select, warm start) and keeps its
+  record. Q4's safety rule ("never delete a reader without first re-checking its stored demos against whatever
+  replaces it") is the mark's only trigger: a select on those stored demos.
+
+## 3. Choices and their grounds (all fixed here, before any run; none read off a task score)
+
+3.1 Zero start, not the old beta. The old beta's rows are weights on the OLD pool's units. A changed binding says
+those units' responses changed, not how: an encoder swap rewrites every input row and keeps n; a join adds a unit
+and (coin on) re-points existing entries; a host change requantizes. With the shape matched (swap, host), the old
+beta is a vector in an unrelated basis: as a start it is the SHAM control (grid-engine-route section 4: "a seeded
+random beta of the same norm"), and section 4 keeps a single start on purpose (its Q1). So "old beta when the shape
+matches" gates on the wrong property: the shape matches exactly where the coordinates are least related (a swap)
+and fails where they are most related (a coin-free join keeps every old unit's inputs and adds one). Both cited
+re-fits are memoryless in the old readout (ridge re-solve; iCaRL recomputes its means). Zero makes the rebind a
+function of (stored demos, current pool) only: the rebound reader is byte-identical to what a fresh brain keeps
+for that task on that pool (red RB2 pins it), and a sham set's rebind is not seeded by its random beta. What it
+costs, named: a reader that was solvable only from a warm start may be unsolved from zero within MAX_PASSES; that
+rebind keeps nothing and the original stays held, unbound (section 5).
+
+3.2 Which readers a supersede check can mark. The wake loop keeps a reader only after SELECT, on exactly its
+demos and its binding, found no live reader that reproduces them; every reader that could supersede it (earlier,
+same binding) was in that select. So a kept reader cannot be superseded, and checking it again would repeat that
+select. Redundancy enters H only through a re-fit that runs WITHOUT a select: the rebind (it re-fits each held
+task by itself, from zero). So the check runs once per rebind, when it is kept, and needs no queue or progress
+record. (A reader appended by a direct `keep` call, outside the loop, is never checked: no brain path does that.)
+
+3.3 Direction. Earlier supersedes later, as select's tie rule already prefers earlier: on every stored task's
+demos, select picks the same reader with or without the mark (the earlier one reproduces them and comes first).
+What a mark changes: the later reader is no candidate for select on NEW tasks nor for warm start (it adds nothing
+on the stored corpus, the MDL reading). Rebind order is index order (earliest solved first), so the rebound readers
+keep their originals' relative order and the tie rule among them.
+
+3.4 A mark never strands a task. A mark applies only while its superseding reader is in `bound`'s list: if that
+reader is refused at restore (tampered), or skipped itself, the marked reader is live again. So every skipped
+reader's demos are reproduced by a live reader, and the kept duplicate is a backup: never forget doing work.
+
+3.5 Bound per sleep: REBIND_PER_SLEEP = 1 (a count argued from cost). One rebind is, function for function, the
+grid work of one waking `answer_grid_task(carry=True)` that misses select: one percept per distinct demo frame
+(`_demo_rows`), one zero-start teach of at most MAX_PASSES passes over the demo cells (`_teach_rows`), one
+leave-one-demo-out (`_leave_one_out`, one refit per demo) and one select over the live readers (the supersede
+check). The night block runs inside one `tick()` call (synchronous, under the caller's lock, "returns fast"); one
+task solve is the only grid work unit the brain already performs inside one synchronous call. One rebind per
+night keeps the night's added grid work inside that accepted unit; any K > 1 multiplies it with no engine quantity
+to say by how much, and 0 never rebinds. The same count, for the same reason, as `posed_problem.CONSOLIDATE_PER_NIGHT
+= 1` ("one install per night until a timing row sizes it"). For scale only (this host, seed-0 pool; not the reason):
+a 6 x 6, 4-demo task reads 144 frames in about 22 ms, teaches in 2 passes in about 10 ms, and its LOO takes about
+26 ms; a persisted scratch brain's first night took 4.3 s. Consequence, named: after one binding change, m held
+originals need m nights by sleep alone; a caller that changes the reservoir (a G3 join step) can call
+`rebind_grid_held()` itself and pay the cost (section 5).
+
+3.6 An unsolved rebind is logged per binding and not retried there. The re-fit is deterministic in (stored demos,
+pool), so a retry repeats the same passes to the same failure; and without the log a bounded sleep would retry the
+first unsolvable reader every night and starve every reader after it. A refused rebind (demos fail their digest)
+is not logged and costs no teach: it is reported every time, and is not counted against the limit.
+
+3.7 Rebinds are rebound from their original. A rebound record is never itself a candidate; on a later binding
+change the ORIGINAL is rebound again (one rebind per original per binding, `rebound_from` always names a reader
+kept from a task, never a chain). If a rebound record is lost (refused at restore), its original is rebound again.
+
+## 4. Reds (each a test that can fail; tests/test_grid_held_rebind.py)
+
+- RB1 kept records store their demos: canonical lists equal to the demos, `demo_digest` of them equals the
+  record's digest, `rebound_from` None; a held set round-trips through its record byte for byte; a record whose
+  stored demos fail the digest is refused at restore by itself and the rest of H loads.
+- RB2 rebind makes a reader usable again: a reader kept on pool A is unbound on pool B (a task on B is re-solved
+  from zero); after `rebind` on B the same task is SELECTED (0 passes) with the rebound reader; the rebound record
+  has binding B, `rebound_from` 0, the original's demos and digest, start "zero"; its beta is byte-identical to a
+  fresh reader taught from zero on the stored demos over pool B (pins 3.1); the original record is byte-identical.
+- RB3 not rebound again: a second rebind on the same binding adds nothing and reads no frame.
+- RB4 refuses stored demos that fail their digest (tampered in memory): refused by name, nothing kept, nothing
+  logged.
+- RB5 no demos: a reader kept with no demos and a `grid.held.v1` record (no demo keys) stay valid (selected on
+  their own pool) and are reported `no_demos`, never rebound.
+- RB6 unsolvable keeps nothing: on a pool whose encoder is zero (every frame gives the same phi) the rebind is
+  unsolved, nothing is kept, the log names it; a second call does not retry it (no frame read); another binding
+  is tried.
+- RB7 bounded and in index order: with two originals and limit 1, one call rebinds the earlier one and reports 1
+  pending, the next call the other.
+- RB8 supersede marks: a task kept on B by the wake loop, then its original rebound on B: the rebind is marked
+  superseded by the earlier reader; `bound` lists only the earlier one; select picks it; every record is still
+  there, the earlier records byte-identical.
+- RB9 select and warm start skip a superseded reader (a mark set by hand on a two-reader set): the task the
+  marked reader solves is no longer selected with it, and warm start no longer starts from it; held count unchanged.
+- RB10 a mark is inert when its superseding reader is missing: tamper that reader's beta, restore: it is refused
+  (carried as it was), the mark survives in the record, and the marked reader is live and selected.
+- RB11 Brain on demand (persist=False): after `brain.reservoir` changes, answering with carry never rebinds (no
+  record gains `rebound_from`); `rebind_grid_held()` then rebinds, the next carry answer selects the rebound
+  reader (the binding the rebind used is the one answering uses), the live reservoir is untouched, the report is
+  in `state()`.
+- RB12 the night block of a persist=False brain does not rebind (held set unchanged, no report).
+- RB13 lake (child processes, scratch NORD_HOME, SNDL_LIVE_HOME_GUARD=1): a persisted brain's night rebinds
+  exactly REBIND_PER_SLEEP reader (one pending), marks a rebind its earlier reader covers, and close writes demos,
+  `rebound_from`, the mark and the record; a new process restores them exactly (the restored record equals the
+  lake's, key for key; note None), selects the earlier reader, its night rebinds the pending one and the flush passes
+  the head-exact rule; a third night has nothing to do and the lake is unchanged. A default persisted brain's night
+  leaves it holding no set and its night and close write no grid record.
+- Fault site: `enter_grid_rebind` is counted, named and never raised (tests/test_sleep_fault_report.py, the
+  site list there gains it: an intended change).
+
+## 5. What it does not do (named limits)
+
+- No feature-map alignment (Shen et al. 2020, arXiv 2003.11942; Lenc & Vedaldi 2015, arXiv 1411.5908: one map moves
+  every reader at once) and no distillation (Li & Hoiem 2016, arXiv 1606.09282): both need the old pool's phi on
+  probe frames, so the old pool kept or rebuilt. Rebind cost grows with the number of originals; a reservoir that
+  changes more often than once per m nights cannot be kept rebound by sleep alone. Owed, with live G3: a join step
+  calls `rebind_grid_held()` itself, or alignment is built.
+- No small-drift tracking (Rule & O'Leary 2022, doi 10.1073/pnas.2106692119): a re-fit replaces nothing; it adds.
+- Zero start: a task solvable only from a warm start may stay unbound on the new pool (logged; the record stays).
+- An unsolved rebind is not retried on that binding even if the teach rule later changes (P4d budget, research
+  Q1/Q3): the log entry names no rule version. Owed with that change.
+- Marks are judged on stored demos only: a marked reader that would have answered some future task its
+  superseding reader cannot is out of select for it (MDL on the observed corpus, Ellis 2021).
+- Storage: demos add their JSON to each record, a rebind adds a whole record (about 20 KB of hex at n = 256), and a
+  mark frees nothing. The growth debt (grid-engine-route section 3) stands; nothing is pruned from the lake.
+- `unbound` in an answer still counts an original whose rebind exists (it is unbound; the rebind is what is read).
+- A restored held set has no `sham_seed` (as before): a rebind on a restored SHAM set keeps real readers.
+- Nothing runs on the live brain: a default brain holds no set, so its night and close write no grid record; the
+  first live grid record is still Luan's separate yes (grid-engine-route E8).
+- Touches no brainstem file, no frozen prereg, no POLICIES text, no `_features` / `teach` / `answer_shape`.
+
+## 6. As built (r0, 2026-12-21, branch grid-b-held-1221 on cc10dd56)
+
+Built as written above; nothing run on the live brain (scratch homes only).
+
+- `readout/grid_answer.py`: `HELD_SCHEMA` v2 (v1 read), `_READER_KEYS` (+ `demos`, `rebound_from`; the v1 key set
+  stays valid), `_canon` (the one canonical form `demo_digest` hashes and a record stores), `_stored_demos`,
+  `HeldSet.superseded` / `rebind_unsolved` (record, restore, validation of their shapes), `HeldSet.bound` (the
+  inert-mark rule), `HeldSet.keep(..., demos, rebound_from)` (refuses demos that do not hash to the digest),
+  `REBIND_PER_SLEEP`, `rebind`; `_solve` changed in one line (its KEEP passes the demos); the module self-check
+  gains a computed verdict (a reader kept on pool 0, rebound on pool 1, selected there).
+- `engine/brain.py`: the night block's guarded rebind before the durable flushes (fault site `enter_grid_rebind`
+  in `SLEEP_FAULT_SITES`), `Brain.rebind_grid_held`, `Brain._grid_binding` (answering and rebinding read one
+  binding; `answer_grid_task` now calls it, same value as before), `state()["grid_held_rebind"]`.
+  `_flush_grid_held` and `_restore_grid_held` are unchanged but for the report's initial None: the head-exact rule
+  holds because a rebind only appends and a mark touches no record.
+- `instruments/ci1_store_audit.py`: the grid_readers row's text names the rebind (disposition unchanged).
+- Tests: `tests/test_grid_held_rebind.py` (14 reds, RB1-RB13 plus the record round trip);
+  `tests/test_sleep_fault_report.py` gains the new site in its site list and a plant for it (an intended change:
+  the site list is that test's pin). The 41 existing grid tests pass unchanged.
+
+Planted faults (each applied alone, its reds run, then restored):
+
+| Plant | Red(s) that went red |
+|---|---|
+| P1 warm start from the old beta when the shape matches | RB2 (beta no longer equals the fresh reader's) |
+| P2 the rebind moves the original record (binding rewritten) | RB2 (original not byte-identical) |
+| P3 no digest check on stored demos | RB4, RB1 (restore keeps the tampered record) |
+| P4 an unsolved rebind is kept | RB6 |
+| P5 no already-rebound / unsolved-log check | RB3, RB6 |
+| P6 `bound` ignores marks | RB8, RB9 |
+| P7 supersede removes the record | RB8 |
+| P8 restore drops the marks | record round trip, RB10, RB13 (lake) |
+| P9 the night block rebinds without persist | RB12 |
+| P10 no bound per call | RB7, RB13 (two rebinds in one night) |
+| P11 a mark applies with its superseder missing | RB10 |
+| P13 the night rebind is not guarded (only ImportError caught) | sleep-fault red for `enter_grid_rebind` |
+| P14 the rebind binds to another binding than answering (no `n`, not JSON-plain) | RB11 |
+| P15 the rebind runs on the live reservoir | RB11 |
+| P12b the night hook makes a default brain hold a set | RB13 (default part) |
+
+P12 (the flush's "nothing held, nothing restored" guard planted out, alone) stayed GREEN, and that is right: a
+default brain's set is None, so the flush returns at its second guard; the realistic regression is the night hook
+creating a set on a default brain, so the red was strengthened to assert the set stays None (P12b, red).
+
+Found while designing, stated for the next row: a reader the wake loop keeps can never be superseded (section
+3.2), so a general bounded consolidation pass over H would only re-run selects that already failed; redundancy in H
+comes from rebinds, and the check sits there.
+If the reading changes what a reader reads (another feature width, research Q1), `Brain._grid_binding` must name
+the reading too: then every old reader is unbound and this rebind re-fits it from its stored demos; without it, a
+held reader of the old width would be "bound" and select would read it against features of another width.

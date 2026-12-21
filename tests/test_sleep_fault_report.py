@@ -17,6 +17,7 @@ ENTER_SITES = (
     "enter_rose",
     "enter_lake_consolidate",
     "enter_skills",
+    "enter_grid_rebind",
     "enter_state_save",
     "enter_lm",
 )
@@ -116,7 +117,7 @@ def test_an_exception_whose_str_raises_is_still_counted_and_never_escapes(capsys
         assert err.count("sleep tick fault") == 1, err
 
 
-# ---- part 2: the ten sites of Brain._enter_sleep -------------------------------------------------
+# ---- part 2: the eleven sites of Brain._enter_sleep ----------------------------------------------
 # A fresh brain has _nights == 0, so nights % 4 == 0 and nights % 8 == 0: with persist=True the
 # klog / schema / lake blocks all run on one direct call to b._enter_sleep().
 
@@ -190,6 +191,11 @@ def _plant_enter(b, site, monkeypatch):
             night = staticmethod(_boom)
 
         b._skills = _Skills()
+    elif site == "enter_grid_rebind":  # a held set, so the night block calls the rebind
+        from snn_data_lake.readout.grid_answer import HeldSet
+
+        b._grid_held = HeldSet()
+        b.rebind_grid_held = _boom
     elif site == "enter_state_save":
         real = home.save_state
 

@@ -240,8 +240,9 @@ def answer(reader, pool, test_input, shape, arm, cache):
     return {"attempts": [g1, g2], "confidence": conf}
 
 
-HELD_SCHEMA = "grid.held.v1"
-_READER_KEYS = {
+HELD_SCHEMA = "grid.held.v2"  # v2: + demos, rebound_from per reader; + superseded, rebind_unsolved
+HELD_SCHEMA_V1 = "grid.held.v1"  # PR 108's, read as it is: no marks, no log, readers without demos
+_READER_KEYS_V1 = {
     "index",
     "shape",
     "beta_hex",
@@ -253,21 +254,51 @@ _READER_KEYS = {
     "loo",
     "sham",
 }
+_READER_KEYS = _READER_KEYS_V1 | {"demos", "rebound_from"}
+#: owed 0 (grid-held-rebind-DESIGN-1221.md 3.5): one rebind is one task solve's grid work (select,
+#: teach, leave-one-out), the one grid unit a synchronous brain call already does; the night block runs
+#: inside one tick, so it does at most that
+REBIND_PER_SLEEP = 1
 
 
 def _beta_bytes(beta):
     return np.ascontiguousarray(beta.numpy(), dtype="<f4").tobytes()
 
 
+def _canon(demos):
+    """The demo pairs as plain nested lists: what a held record stores and `demo_digest` hashes."""
+    return [[[list(row) for row in i], [list(row) for row in o]] for i, o in demos]
+
+
 def demo_digest(demos):
     """sha256 of the canonical JSON of the demo pairs (what a held reader was solved on)."""
-    canon = [[[list(row) for row in i], [list(row) for row in o]] for i, o in demos]
-    return hashlib.sha256(json.dumps(canon, separators=(",", ":")).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(_canon(demos), separators=(",", ":")).encode()).hexdigest()
+
+
+def _stored_demos(rec):
+    """The demo pairs a held record stores, as checked grids that hash to its demo digest, or
+    GridRefused; None when it stores none (kept before demos were stored, or given none): such a
+    reader stays valid and cannot be rebound."""
+    if rec.get("demos") is None:
+        return None
+    try:
+        demos = [(check_grid(i), check_grid(o)) for i, o in rec["demos"]]
+    except (TypeError, ValueError) as exc:  # GridRefused is a ValueError
+        raise GridRefused(f"REFUSED: held reader {rec['index']} stores malformed demos") from exc
+    if not demos or demo_digest(demos) != rec["demo_digest"]:
+        raise GridRefused(f"REFUSED: held reader {rec['index']} demos fail their digest")
+    return demos
 
 
 def _reader_from(rec):
-    """The GridReader a held record carries, or GridRefused naming what is wrong (sha, shape, keys)."""
-    if type(rec) is not dict or set(rec) != _READER_KEYS or type(rec["binding"]) is not dict:
+    """The GridReader a held record carries, or GridRefused naming what is wrong (sha, shape, keys).
+    A record with grid.held.v1's keys (kept before demos were stored) is valid."""
+    if (
+        type(rec) is not dict
+        or set(rec) not in (_READER_KEYS, _READER_KEYS_V1)
+        or type(rec["binding"]) is not dict
+        or type(rec.get("rebound_from")) not in (int, type(None))
+    ):
         raise GridRefused("REFUSED: malformed held reader record")
     w, m = rec["shape"]
     raw = bytes.fromhex(rec["beta_hex"])
@@ -284,11 +315,15 @@ class HeldSet:
     """GD (T146): the readers of grid tasks the brain solved, in the order it solved them, and the use
     records of select hits. A record is never moved: select reads it, a warm start clones it, and the
     readers list only grows. `sham_seed` (the SHAM control arm only) replaces each kept beta by a seeded
-    random beta of the same norm."""
+    random beta of the same norm. Owed 0 and 5 (grid-held-rebind-DESIGN-1221.md): a kept record stores
+    its demos, so `rebind` can re-fit it on a changed reservoir; `superseded` marks a rebind an earlier
+    live reader already covers (the record stays); `rebind_unsolved` logs rebinds that kept nothing."""
 
     def __init__(self, sham_seed=None):
         self.readers = []  # records (dicts), index order
         self.uses = []  # {"task": demo digest, "reader": index}
+        self.superseded = {}  # index -> the earlier index that reproduces its stored demos
+        self.rebind_unsolved = []  # {"reader": index, "binding": the binding it was tried on}
         self.next_index = 0
         self.sham_seed = sham_seed
 
@@ -298,23 +333,40 @@ class HeldSet:
             "next_index": self.next_index,
             "readers": self.readers,
             "uses": self.uses,
+            "superseded": [[i, by] for i, by in sorted(self.superseded.items())],
+            "rebind_unsolved": self.rebind_unsolved,
         }
 
     @classmethod
     def from_record(cls, rec):
-        """(held, refused reader records). A record that is not a held set raises GridRefused."""
-        if type(rec) is not dict or rec.get("schema") != HELD_SCHEMA:
+        """(held, refused reader records). A record that is not a held set raises GridRefused. A
+        reader whose stored demos fail its digest is refused by itself, like a sha mismatch."""
+        if type(rec) is not dict or rec.get("schema") not in (HELD_SCHEMA, HELD_SCHEMA_V1):
             raise GridRefused("REFUSED: not a held grid reader record")
-        if type(rec.get("readers")) is not list or type(rec.get("uses")) is not list:
+        marks, unsolved = rec.get("superseded", []), rec.get("rebind_unsolved", [])
+        if (
+            type(rec.get("readers")) is not list
+            or type(rec.get("uses")) is not list
+            or type(marks) is not list
+            or any(
+                type(m) is not list or len(m) != 2 or {type(x) for x in m} != {int} for m in marks
+            )
+            or type(unsolved) is not list
+            or any(type(e) is not dict for e in unsolved)
+        ):
             raise GridRefused("REFUSED: malformed held grid reader record")
         held, refused = cls(), []
         for r in rec["readers"]:
             try:
                 _reader_from(r)
+                _stored_demos(r)
                 held.readers.append(r)
             except Exception:  # one bad reader is refused by itself; the rest of H loads
                 refused.append(r)
         held.uses = list(rec["uses"])
+        # every mark kept: one naming a refused reader is inert (bound) and is written back as it was
+        held.superseded = {i: by for i, by in marks}
+        held.rebind_unsolved = list(unsolved)
         indexes = [  # refused readers' indexes too, so no new reader reuses one
             r["index"]
             for r in held.readers + refused
@@ -324,11 +376,24 @@ class HeldSet:
         return held, refused
 
     def bound(self, binding):
-        """([(index, reader)] learned on this reservoir binding, count of held readers that are not)."""
-        out = [(r["index"], _reader_from(r)) for r in self.readers if r["binding"] == binding]
-        return out, len(self.readers) - len(out)
+        """([(index, reader)] learned on this reservoir binding, count of held readers that are not).
+        A reader marked superseded is left out while the reader that supersedes it is in the list; with
+        that one refused or left out itself, the marked reader is used again (a mark never strands a
+        task)."""
+        on, out, live = [r for r in self.readers if r["binding"] == binding], [], set()
+        for r in on:  # index order: a mark names an earlier reader, so that one is decided first
+            if self.superseded.get(r["index"]) in live:
+                continue
+            live.add(r["index"])
+            out.append((r["index"], _reader_from(r)))
+        return out, len(self.readers) - len(on)
 
-    def keep(self, reader, binding, digest, passes, start, loo):
+    def keep(self, reader, binding, digest, passes, start, loo, demos=None, rebound_from=None):
+        """Append `reader` as a new record and return its index. `demos`, the pairs it reproduces, are
+        stored so it can be rebound; they must hash to `digest`. `rebound_from`: the original a rebind
+        re-fits."""
+        if demos is not None and demo_digest(demos) != digest:
+            raise GridRefused("REFUSED: the demos do not hash to the digest kept with them")
         index = self.next_index
         beta = reader.beta
         if self.sham_seed is not None:
@@ -351,6 +416,8 @@ class HeldSet:
                 "start": start,
                 "loo": loo,
                 "sham": self.sham_seed is not None,
+                "demos": None if demos is None else _canon(demos),
+                "rebound_from": rebound_from,
             }
         )
         self.next_index += 1
@@ -399,8 +466,60 @@ def _solve(pool, demos, arm, cache, width, held, binding):
     passes, stop = _teach_rows(reader, rows)
     if stop == "solved":  # KEEP: only a reader that reproduces the demos (the brain's check)
         loo = _leave_one_out(start_beta, demo_rows)
-        info["kept"] = held.keep(reader, binding, digest, passes, start, loo)
+        info["kept"] = held.keep(reader, binding, digest, passes, start, loo, demos)
     return reader, passes, stop, dict(info, start=start, demo_cells=len(rows))
+
+
+def rebind(held, pool, binding, limit=None):
+    """Owed item 0 (grid-held-rebind-DESIGN-1221.md): re-fit over `pool` (hand in a copy), from their
+    stored demos, the held readers kept from a task on another binding, at most `limit` (None: all), in
+    index order. A candidate has no rebind on `binding` and no unsolved rebind logged there. Each is
+    taught from zero (a fresh reader's path); one that reproduces every stored demo cell is kept with
+    `rebound_from` (the original is never touched) and, owed item 5, marked superseded by the earliest
+    live reader on `binding` that already reproduces those demos. An unsolved one keeps nothing and is
+    logged, never retried on that binding; a refused one (demos fail their digest) costs no teach and
+    is not counted. Answering never calls this. Returns (report, distinct frames read)."""
+    binding = dict(binding, features=FEATURE_SCHEMA)  # the same binding answering checks
+    report = dict(rebound=[], superseded=[], unsolved=[], refused=[], no_demos=[], pending=0)
+    done = {r.get("rebound_from") for r in held.readers if r["binding"] == binding}
+    done |= {e.get("reader") for e in held.rebind_unsolved if e.get("binding") == binding}
+    cache, tried = {}, 0
+    for rec in [r for r in held.readers if r.get("rebound_from") is None]:
+        if rec["binding"] == binding or rec["index"] in done:
+            continue
+        try:
+            demos = _stored_demos(rec)
+        except GridRefused as exc:
+            report["refused"].append([rec["index"], str(exc)])
+            continue
+        if demos is None:
+            report["no_demos"].append(rec["index"])
+            continue
+        if limit is not None and tried >= limit:
+            report["pending"] += 1
+            continue
+        tried += 1
+        demo_rows = [_demo_rows(pool, [d], "reservoir", cache) for d in demos]
+        rows = [row for rs in demo_rows for row in rs]
+        reader = GridReader(len(rows[0][0]))
+        passes, stop = _teach_rows(reader, rows)
+        if (
+            stop != "solved"
+        ):  # KEEP only what reproduces the demos; logged so no night retries it here
+            held.rebind_unsolved.append({"reader": rec["index"], "binding": binding})
+            report["unsolved"].append(rec["index"])
+            continue
+        loo = _leave_one_out(torch.zeros_like(reader.beta), demo_rows)
+        live = held.bound(binding)[0]  # every live reader on `binding` is earlier than the new one
+        new = held.keep(
+            reader, binding, rec["demo_digest"], passes, "zero", loo, demos, rec["index"]
+        )
+        report["rebound"].append([rec["index"], new])
+        by = next((i for i, r in live if _reproduced(r, rows) == len(rows)), None)  # a SELECT
+        if by is not None:
+            held.superseded[new] = by
+            report["superseded"].append([new, by])
+    return report, len(cache)
 
 
 def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None):
@@ -486,10 +605,17 @@ def main():
     row = [7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]
     (r,), _ = answer_grid_task(None, [([row], [row[:2] + row[:-2]])], [[row]], arm="percept")
     assert r["stop"] == "plateau" and r["passes"] < MAX_PASSES, r["stop"]
+    # owed 0: a reader kept on one pool is re-fit from its stored demos on another, selected there
+    held, other = HeldSet(), make_reservoir(1)
+    answer_grid_task(copy.deepcopy(pool), demos, [g], held=held, binding={"pool": 0})
+    report, _ = rebind(held, copy.deepcopy(other), {"pool": 1})
+    (hit,), _ = answer_grid_task(copy.deepcopy(other), demos, [g], held=held, binding={"pool": 1})
+    assert report["rebound"] == [[0, 1]] and hit["start"] == "selected 1", (report, hit["start"])
     print(
         f"grid_answer self-check OK: lossless frame on 12 cells, ragged grid refused, answering left "
         f"beta {before[:12]} unchanged, zeroed phi and cut frame lines each changed the answer, "
-        f"the bottleneck stopped on the plateau at pass {r['passes']}"
+        f"the bottleneck stopped on the plateau at pass {r['passes']}, a held reader rebound on "
+        f"another pool was selected there"
     )
 
 
