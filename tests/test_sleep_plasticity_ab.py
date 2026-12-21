@@ -741,6 +741,10 @@ def test_f5x_is_exploratory_equal_compute_and_leaves_f5_untouched():
         "NAIVE-NOISE-U",
         "NAIVE-NONE",
     }
+    # reviewer B: the drive arms stay pinned to runner profile v1
+    assert {m.g6_plan_profile(n for n, _ in a.stages) for a in m.FAMILIES["F5X"].values()} == {
+        "staged-bout.v1"
+    }
 
 
 @pytest.mark.pool
@@ -763,3 +767,4 @@ def test_f5x_the_naive_arm_teaches_nothing_and_its_drive_bout_runs(tmp_path, mon
     assert taught == []
     (stage,) = rec["f5"]["stages"]
     assert (stage["name"], stage["synthetic"], stage["deposits"]) == ("noise_uniform", m.F5_P, 0)
+    assert rec["f5"]["runner_profile"] == "staged-bout.v1"

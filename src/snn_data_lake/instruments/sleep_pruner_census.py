@@ -920,7 +920,7 @@ PIN_BLOBS = {
     "src/snn_data_lake/gates/dormancy_gate.py": "631bbd29e29e1f1fc94db05e137884478d8683ce",
     "src/snn_data_lake/__init__.py": "f9bfd2e69be4687e60a3c1c129d6f66e78b4eee5",
     "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
-    "src/snn_data_lake/engine/staged_sleep_bout.py": "b9c7b9319213a2205d7bea070f4a6f95a6a61d75",
+    "src/snn_data_lake/engine/staged_sleep_bout.py": "3f6067bf13becd422d836927a9e1fbc483815d78",
     "src/snn_data_lake/growth/candidate_lifecycle.py": "60c59a49427f0f467b3d968dc2fcf5c3aa693442",
     "src/snn_data_lake/instruments/growth_campaign.py": "d40797d492f8d24b737503332a0eaf5cd45ea871",
 }

@@ -23,6 +23,18 @@ section 2.7 (the runner, its carriers, G6's own (e) instruments), 2.11 (C16, C17
               (a rate-matched surrogate; starves on an empty ring). "noise_uniform": each element uniform on
               [0, 1) (no ring needed: the naive-brain control's drive). Both draw on the runner RNG only, so
               R2's redo reproduces them from the plan.
+              Deviation, recorded (reviewer B): Golden 2022 drove sleep with Poisson noise at each neuron's
+              awake rate; here the drive is a stimulus code read through the rank-order encoder, so the
+              uniform twin is iid uniform per element (a random spike order), not a rate-matched Poisson.
+              ONE-WAY DOOR (reviewer B): a lake holding a bout plan with these names cannot be redone by a
+              build that predates them (that build's `decode_bout` refuses the name); red kept.
+    "rem_v2" -- PROFILE staged-bout.v2 (docs/handoff/G6-REM-RELAX-ROW-1221.md; opt-in, NOT a default until
+              reviewers A+B both confirm): rem's presentation, but EVERY cascaded row is relaxed one step (the
+              forward argmax is computed and reported only). The relax therefore no longer depends on the
+              code: under v2, REM is a scheduled rest (red: different codes leave byte-equal weights), and
+              C19's equal presentations no longer mean equal relax work (relax steps are reported per row).
+              A plan with any v2 stage is written as staged-bout.v2; every other plan stays staged-bout.v1,
+              byte-identical, so v1 bouts redo exactly forever. The drive stages are v1 only.
   The order is a parameter (the stage-shuffle control). Every draw comes from ONE runner RNG seeded by
   `rng_seed`; no draw is conditional on wall time or another RNG, so R2's redo reproduces the bout from its
   carriers (`bout_rng_draws` counted). Pause reasons: budget | plateau | interference | wake_request (the
@@ -36,8 +48,22 @@ import json
 import random
 from dataclasses import asdict, dataclass, field
 
-STAGE_NAMES = ("nrem", "rem", "flat", "noise", "noise_uniform")
+STAGE_NAMES = ("nrem", "rem", "flat", "noise", "noise_uniform", "rem_v2")
 DRIVE_STAGES = ("noise", "noise_uniform")  # exploratory synthetic-drive controls (2026-12-21)
+V2_STAGES = ("rem_v2",)  # profile staged-bout.v2: every cascaded row relaxed (opt-in)
+PROFILES = ("staged-bout.v1", "staged-bout.v2")
+
+
+def plan_profile(names):
+    """v2 iff the plan holds a v2 stage; drive stages never mix with v2 (they stay pinned to v1)."""
+    names = list(names)
+    if any(n in V2_STAGES for n in names):
+        if any(n in DRIVE_STAGES for n in names):
+            raise ValueError("a v2 plan may not carry the v1-pinned drive stages")
+        return "staged-bout.v2"
+    return "staged-bout.v1"
+
+
 PAUSES = ("budget", "plateau", "interference", "wake_request")
 PLATEAU_CHECKS = (
     3  # sustained plateau = no validation gain over this many consecutive checks (session call)
@@ -112,6 +138,7 @@ class StageReport:
     populations: list = field(
         default_factory=list
     )  # participation census: populations whose weights changed
+    relaxed: dict = field(default_factory=dict)  # v2 stages only: {row index: relax steps}
 
 
 @dataclass
@@ -125,7 +152,12 @@ class BoutReport:
         return sum(s.presentations for s in self.stages)
 
     def to_dict(self):
-        return asdict(self)
+        # v1 records stay byte-identical: `relaxed` is written only for a v2 stage
+        d = asdict(self)
+        for st in d["stages"]:
+            if not st["relaxed"]:
+                del st["relaxed"]
+        return d
 
 
 # ---- populations for the participation census (the legacy learned circuits; born units join via `extra`) ----
@@ -185,6 +217,7 @@ def bout_payload(stages, rng_seed):
     """Owner2106, 2026-10-13: versioned deterministic plan, without synthetic items."""
     if type(rng_seed) is not int:
         raise ValueError("R2 sleep_bout seed must be an integer")
+    profile = plan_profile(name for name, _ in stages)
     plan = []
     for name, budget in stages:
         if (
@@ -203,7 +236,7 @@ def bout_payload(stages, rng_seed):
             raise ValueError("R2 sleep_bout stage plan refused")
         plan.append([name, budget["presentations"], budget["structural_candidates"]])
     return json.dumps(
-        {"profile": "staged-bout.v1", "seed": rng_seed, "stages": plan},
+        {"profile": profile, "seed": rng_seed, "stages": plan},
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -216,7 +249,7 @@ def decode_bout(payload):
         if (
             type(data) is not dict
             or set(data) != {"profile", "seed", "stages"}
-            or data["profile"] != "staged-bout.v1"
+            or data["profile"] not in PROFILES
             or type(data["stages"]) is not list
             or any(type(s) is not list or len(s) != 3 for s in data["stages"])
         ):
@@ -336,10 +369,14 @@ def _run_bout(brain, stages, *, rng_seed, validate=None, wake_request=None, extr
                     li = ixn._argmax_label(
                         ixn.encode(item.code)
                     )  # forward only: no deposit, no reward
+                    rows = range(len(ixn.neurons)) if name in V2_STAGES else (li,)
                     if stack is not None:
-                        settled = stack.relax(li, 1)
-                        if settled is not None:
-                            ixn.neurons[li].w = list(settled)
+                        for r in rows:
+                            settled = stack.relax(r, 1)
+                            if settled is not None:
+                                ixn.neurons[r].w = list(settled)
+                                if name in V2_STAGES:
+                                    rep.relaxed[r] = rep.relaxed.get(r, 0) + 1
                 rep.presentations += 1
                 carriers.append(
                     {

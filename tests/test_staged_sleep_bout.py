@@ -5,6 +5,8 @@ Pre-registration: specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.m
 The brain-backed case builds one short scratch brain under throwaway_home (never the live lake).
 """
 
+import json
+
 import pytest
 
 from snn_data_lake.engine import staged_sleep_bout as ssb
@@ -220,3 +222,92 @@ def test_red_a_labelled_drive_item_is_refused_by_the_guard(monkeypatch):
 def test_the_persistent_plan_carries_the_drive_stages_canonically():
     payload = ssb.bout_payload(NOISE, 9)
     assert ssb.decode_bout(payload) == (NOISE, 9)
+
+
+REM_V2 = [
+    ("nrem", {"presentations": 4, "structural_candidates": None}),
+    ("rem_v2", {"presentations": 3, "structural_candidates": None}),
+]
+
+
+def test_one_way_door_a_v1_only_build_refuses_a_drive_or_v2_plan(monkeypatch):
+    """Reviewer B: a build predating the new names cannot redo a lake holding them."""
+    drive = ssb.bout_payload(NOISE, 9)
+    v2 = ssb.bout_payload(REM_V2, 9)
+    monkeypatch.setattr(ssb, "STAGE_NAMES", ("nrem", "rem", "flat"))
+    monkeypatch.setattr(ssb, "PROFILES", ("staged-bout.v1",))
+    for payload in (drive, v2):
+        with pytest.raises(ValueError, match="refused"):
+            ssb.decode_bout(payload)
+
+
+def test_v1_payload_and_record_are_byte_identical():
+    assert ssb.bout_payload(STAGES, 3) == (
+        '{"profile":"staged-bout.v1","seed":3,"stages":[["nrem",8,null],["rem",4,null]]}'
+    )
+    assert all(
+        "relaxed" not in s
+        for s in ssb.run_bout(ssb._Brain(), STAGES, rng_seed=3).to_dict()["stages"]
+    )
+
+
+def test_v2_plan_is_profile_v2_and_never_mixes_with_drive_stages():
+    payload = ssb.bout_payload(REM_V2, 4)
+    assert json.loads(payload)["profile"] == "staged-bout.v2"
+    assert ssb.decode_bout(payload) == (REM_V2, 4)
+    assert ssb.plan_profile(n for n, _ in NOISE) == "staged-bout.v1"  # drive stages pinned to v1
+    with pytest.raises(ValueError, match="v1-pinned"):
+        ssb.bout_payload(REM_V2 + NOISE[1:], 4)
+    forged = payload.replace("staged-bout.v2", "staged-bout.v1")
+    with pytest.raises(ValueError, match="noncanonical"):
+        ssb.decode_bout(forged)
+
+
+def test_rem_v2_relaxes_every_row_once_per_presentation():
+    rep = ssb.run_bout(ssb._Brain(), REM_V2, rng_seed=2).stages[1]
+    rows = len(ssb._Brain().brain._ixn.neurons)
+    assert rep.synthetic == rep.presentations == 3
+    assert rep.relaxed == {r: 3 for r in range(rows)}
+    assert rep.consolidate_calls == 3 * rows and rep.deposits == 0
+
+
+_GUARD = ssb.guard
+
+
+def _weights_with_codes(stages, codes, monkeypatch):
+    it = iter(codes)
+    real = _GUARD
+
+    def swap(item):
+        if item.synthetic:
+            item.code = list(next(it))
+        return real(item)
+
+    monkeypatch.setattr(ssb, "guard", swap)
+    b = ssb._Brain()
+    ssb.run_bout(b, stages, rng_seed=2)
+    return [list(n.w) for n in b.brain._ixn.neurons]
+
+
+def test_rem_v2_is_a_scheduled_rest_different_codes_leave_equal_weights(monkeypatch):
+    a_codes, b_codes = [[1, 0, 0, 0]] * 3, [[0, 1, 0, 0]] * 3
+    assert _weights_with_codes(REM_V2, a_codes, monkeypatch) == _weights_with_codes(
+        REM_V2, b_codes, monkeypatch
+    )
+    v1 = [
+        ("nrem", REM_V2[0][1]),
+        ("rem", REM_V2[1][1]),
+    ]  # contrast: v1's relaxed row follows the code
+    assert _weights_with_codes(v1, a_codes, monkeypatch) != _weights_with_codes(
+        v1, b_codes, monkeypatch
+    )
+
+
+def test_red_a_labelled_v2_item_is_refused_before_any_relax(monkeypatch):
+    class Labelled(ssb.Item):
+        def __init__(self, code, **kw):
+            super().__init__(code, **{**kw, "label": "A"})
+
+    monkeypatch.setattr(ssb, "Item", Labelled)
+    rep = ssb.run_bout(ssb._Brain(), REM_V2, rng_seed=2).stages[1]
+    assert (rep.refused, rep.synthetic, rep.relaxed, rep.consolidate_calls) == (3, 0, {}, 0)

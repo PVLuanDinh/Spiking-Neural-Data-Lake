@@ -47,3 +47,26 @@ conflicting teaching is never relaxed, and its consolidated old memory cannot re
 - Rows within a fixed fraction of the winner's drive: needs a new constant tuned on data (P8 risk).
 - Relax rows round-robin, one step per presentation (equal compute to today): every row eventually relaxes,
   but n_rows times slower; the registered budget would no longer reach the old row on a large readout.
+
+## Built (2026-12-21, reviewer B's folds; opt-in, NOT a default until reviewers A+B both confirm)
+
+- `engine/staged_sleep_bout.py`: stage `rem_v2` (V2_STAGES); `plan_profile` writes `staged-bout.v2` iff a
+  v2 stage is present and refuses v2 mixed with the drive stages (those stay pinned to v1). `decode_bout`
+  accepts both profiles; the canonical re-encode refuses a v2 plan relabelled v1. `rem_v2` takes rem's
+  recombination path (needs >= 2 replayed) and relaxes every row one step per presentation;
+  `StageReport.relaxed` = {row: steps}, written for v2 stages only, so v1 records stay byte-identical.
+- Reds (tests/test_staged_sleep_bout.py, tests/test_r2_sleep_bout.py): v1 payload byte-identical literal and
+  no `relaxed` key in v1 records; v2 profile + v2/drive mix refused + forged-v1 refused; per-row counts =
+  presentations for every row (red 5); scheduled rest: two v2 runs with different codes leave equal weights,
+  while v1 with the same codes does not; a labelled v2 item is refused before any relax (red 4, zero relax
+  calls); one-way door: a v1-only decoder refuses drive and v2 plans; v2 crash-before-checkpoint redo exact in
+  a fresh process (red 3, pool).
+- C19 meaning shift: equal presentations no longer mean equal relax work under v2; relax steps are now
+  reported per row. Cost at scale: n_rows relax steps per presentation (a batched relax equivalence check is
+  owed, LOW, before any large readout uses v2).
+- NOT built, needs board seeds: red 2 (E5 fixture, deposits off, v2 >= v1 on A and B_priv) and B's medium red
+  (third task C taught last must not drop under v2, deposits on and off). If v2 lowers C, that trade goes to
+  Luan. Reviewer A's G2 read (via the coordinator, 06:58Z): on G2's E5 fixture v0, seeds 8000-8003, deposits
+  off, resting every row 448 steps is bit-identical to the runner relaxing every row once per presentation,
+  so G2's E5' read already is a v2 night; on fixture v1 seed 8000 with the original stack the rest leaves
+  A 0.3125 / B_priv 0.0 vs the current runner's 0.0 / 0.0 (pending G2's calibration).

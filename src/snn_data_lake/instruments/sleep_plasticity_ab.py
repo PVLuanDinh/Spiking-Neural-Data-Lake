@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import NamedTuple
 from unittest.mock import patch
 
+from snn_data_lake.engine.staged_sleep_bout import plan_profile as g6_plan_profile
 from snn_data_lake.engine.staged_sleep_bout import run_bout as g6_run_bout
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast, paired_t
 from snn_data_lake.substrate.home import lake_snapshot, live_lake_untouched
@@ -506,6 +507,8 @@ def run_bout(family, arm_name, seed, budget=None, red=None, stores=None):
     wall["enter_sleep"] = time.perf_counter() - t0
     t0 = time.perf_counter()
     f5 = _f5_bout(b, ixn, arm, seed, red, log, observers) if arm.stages else None
+    if family == "F5X" and f5 is not None:  # reviewer B: the record names the runner profile it ran
+        f5["runner_profile"] = g6_plan_profile(nm for nm, _ in arm.stages)
     for t in range(n):
         p0, dep0 = log["presentations"], b._plasticity.consolidation_calls()
         ring = ixn._replay

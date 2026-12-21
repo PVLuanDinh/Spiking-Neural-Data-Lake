@@ -67,3 +67,11 @@ thread can build both the runner stage and the arms on PR 116's line if routed h
   (rem's 64 presentations replaced by the drive), NAIVE-NOISE-U (nothing taught, 320 uniform-drive
   presentations) and NAIVE-NONE. Read beside F5's dev STAGED / FLAT / NONE. Reds: guard refuses a labelled
   drive item; noise starves on an empty ring; the naive arm teaches nothing.
+
+### Reviewer B's folds (2026-12-21)
+
+- Recorded deviation: Golden 2022 drove sleep with Poisson noise at each neuron's awake rate; here the drive
+  is a stimulus code read through the rank-order encoder, so `noise_uniform` is iid uniform per element (a
+  random spike order), not rate-matched Poisson. Also in the runner's docstring.
+- One-way door red: a build without the drive names refuses a lake plan carrying them (by name).
+- F5X records carry `f5.runner_profile` (always `staged-bout.v1`; red on config + the naive-arm pool run).

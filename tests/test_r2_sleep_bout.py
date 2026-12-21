@@ -66,6 +66,26 @@ def test_a_drive_stage_bout_redoes_exactly_after_a_crash():
         assert restarted["semantic"] == expected and restarted["redo"] == 1
 
 
+#: REM v2 (G6-REM-RELAX-ROW-1221, opt-in): every cascaded row relaxed; profile staged-bout.v2
+REM_V2 = [
+    ("nrem", {"presentations": 8, "structural_candidates": None}),
+    ("rem_v2", {"presentations": 4, "structural_candidates": None}),
+]
+
+
+@pytest.mark.pool
+def test_a_rem_v2_bout_redoes_exactly_after_a_crash():
+    with _private_brain() as (twin, _):
+        expected = _pending_bout(twin, REM_V2)
+    with _private_brain() as (brain, private):
+        assert _pending_bout(brain, REM_V2) == expected
+        brain._r2_close("constructed_crash", RuntimeError("before bout checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected and restarted["redo"] == 1
+
+
 @pytest.mark.pool
 def test_bout_checkpoints_are_not_redone_on_restart():
     with _private_brain() as (brain, private):
