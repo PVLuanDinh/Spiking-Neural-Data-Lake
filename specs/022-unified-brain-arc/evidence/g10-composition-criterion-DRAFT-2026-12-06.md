@@ -578,3 +578,57 @@ frozen text above.
   fixture seeds) before any claim.
 - **(3) Shift count per passing cell (B).** For each passing cell under (i), the result reports how many +/-1 shifts
   it was checked on (`n_shifts`, out of 9). Shifts that leave 1..12 are dropped.
+
+## Dated amendment 3 DRAFT r0 (2026-12-21): selector accuracy, growth-efficiency curve, router design line. PRE-DATA, text only, lenses A+B owed
+
+Source: research weigh /mnt/project-files/g10/research-weigh/G10-RESEARCH-WEIGH-1221.md sec 1, 2 and 4 (items 3-4).
+Nothing here is built, run, seeded or counted. Every line below is REPORT-ONLY: no arm, no primary, no alpha, no
+seeds, no stop. Section 5's co-primaries 1-4 are unchanged.
+
+**(b1) Selector accuracy (reported beside, never tested).**
+- Ground truth = the generator's DECLARED recipe, never the band certificate (a certificate-scored ROC is 1.0 by
+  construction): per id, parts vs distractors from `composition_family.proofs` (proofs 1-6), and C1 / C2 / FRESH as
+  the grow / no-grow truth.
+- "Selected" = a grown unit in the solve's `used` set AND firing (`crossed` > 0 on a solve-window read): the S1 fold
+  showed "selective" counted silent units.
+- Fields that feed it, from the E5.10 routing record (receipt field `routing`, schema `g10.routing.v1`, draft PR 138):
+  per solve-window read `touch` (the units named used), `path` and `crossed`; the scorer's `used` (union of `touch`
+  over the solve window, split CARRIED / IN-SITTING); top-level `units_present` and `units_admitted` (the grow call:
+  `units_admitted` > 0 = grew).
+- Printed: (i) right set picked = |used ∩ parts' units| / |used| and every part contributes (yes/no); (ii) the
+  grow-decision table against C1/C2/FRESH. A ROC is printed only for a scored challenger (e.g. the entropy stand-in),
+  from its continuous score.
+- NOT MEASURABLE wherever the routing record is (prereg N41 item 2: missing or malformed `routing`, `joint_only`,
+  `joint_residual`, `joint_cancel`, `baseline_mismatch`, `composite`, `no_capture`, non-empty `linked`, unsolved). It
+  then prints NOT MEASURABLE with the reason, never a number.
+- Red (into red 6): a planted SEEN problem (a part re-served) must not grow (`units_admitted` = 0).
+
+**(b2) Growth-efficiency curve (reported beside, never tested; descriptive only).**
+- Curve = units admitted per newly solved problem along the stream (`units_admitted` per sitting, joined to the
+  scorer's solved mark), plotted per arm: CARRIED beside AMNESIC (G10 rung 1) and SHAM-CARRIED. A falling curve on
+  CARRIED alone is confounded by problem difficulty and by the compute guard's units-admitted margin (G10 s14b), so it
+  is never read alone.
+- Beside it: the forward-transfer normalised area (AUC - AUC_ref)/(1 - AUC_ref) against FRESH (a small helper, owed).
+- Flat or rising growth is the label "not compounding", not a red and not a stop. Sharing amounts are never a pass.
+- Units named reused by the routing record (CARRIED part of `used`) are printed beside the curve; where the record is
+  NOT MEASURABLE, that column prints NOT MEASURABLE.
+
+**(a) Router: a DESIGN LINE only. NOT built, NOT counted, no seeds.**
+- Form: greedy union of stored sets, ranked by each set's contribution to Q's margin (not by entropy: Q uses new
+  labels, so a stored set's entropy on Q says nothing), added one at a time, stopped by the band certificate (the
+  first union that is SEPARABLE in band; s2a's rule). Grow only if no union certifies.
+- Control: ROUTER-SHAM, a random union of the same size and order length with the same certificate stop.
+- Entropy only as the s7 scale pre-filter, judged by agreement with the certificate (a TOST margin pinned before data).
+- BLOCKED on: (1) a non-floor control (G3 unit-source row, PR 58; S1's control read 0/64); (2) several carried sets on
+  one learner (s8 item 2; one composite per ledger today). Also needs the Q reader to use the composite unit. It is
+  registered as an arm only by a later dated amendment after both blockers clear, with its own A+B round.
+
+**Dates.** `composition_family`'s dormancy row reads "RETIRE CONDITION: rung C's gates open or 2026-12-31"
+(`gates/dormancy_gate.py:1357` on main); rung C's (epsilon) line also returns to A+B on 2026-12-31. Both need a ruling
+before the 31st (renew with this amendment as the consumer, or retire).
+
+**Ladder L13 pointer (dated note, 2026-12-21).** The engine test ladder's row 13 ("MISSING: no test defined",
+`engine-test-ladder-DESIGN-1215.md` row 13, design PR 106 branch) is G10 rung 3: TWO-LEVEL vs LOOP and CHOOSER-SHAM
+(G10 s1, s3, s3a, s5 row 3; arms coded in `instruments/g10_arms.py`), status "BUILT on fixture, no read; rung 3 pilot
+owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
+would change s5). The ladder file is on another thread's branch and is not edited here.
