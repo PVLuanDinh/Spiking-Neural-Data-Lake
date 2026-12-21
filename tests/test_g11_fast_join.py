@@ -123,3 +123,88 @@ def test_an_unknown_stream_layout_falls_back_to_the_loop(monkeypatch):
     want = _old_draw_join(pool, 1, 55, row)
     monkeypatch.setattr(rp, "_mt_stream", lambda _rng: None)
     assert pool.draw_join(1, 55, row) == want
+
+
+# -- G11 fast fingerprint (2026-12-21): the live edges' packed sort and per-table cache ----------
+
+
+def _lexsorted(posts, pres, qs):
+    order = np.lexsort((qs, pres, posts))
+    return posts[order], pres[order], qs[order]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_packed_sort_is_the_lexsort_and_steps_aside_when_too_wide(seed):
+    rng = np.random.default_rng(seed)
+    m, n = 5_000, int(rng.integers(1, 3_000))
+    posts, pres = rng.integers(0, n, m), rng.integers(0, n, m)
+    qs = rng.integers(-(2 ** int(rng.integers(0, 20))), 2**10, m)
+    posts[:50], pres[:50] = posts[50:100], pres[50:100]  # duplicate (post, pre) pairs, other q
+    got = rp._packed_sort(posts, pres, qs)
+    for a, b in zip(got, _lexsorted(posts, pres, qs), strict=True):
+        assert a.dtype == b.dtype and a.tobytes() == b.tobytes()
+    same = np.full(m, 7, np.int64)  # q all equal: a zero-width q field
+    for a, b in zip(rp._packed_sort(posts, pres, same), _lexsorted(posts, pres, same), strict=True):
+        assert a.tobytes() == b.tobytes()
+    wide = np.full(m, 2**40, np.int64)
+    assert rp._packed_sort(posts, pres, qs * 0 + wide) is not None  # q range 0: still fits
+    assert rp._packed_sort(posts + 2**30, pres, qs) is None  # 2 x 31 + q bits > 63
+
+
+def _old_crc(pool, syn=None, crc=0):
+    return rp._crc_arrays(pool._live_edges(syn), crc)
+
+
+def test_packed_sort_fits_pres_wider_than_posts_and_refuses_64_bits():
+    posts, pres = np.array([0, 1, 1, 0]), np.array([2**20, 3, 2**20, 5])
+    qs = np.array([4, -4, 1, 4])
+    for a, b in zip(rp._packed_sort(posts, pres, qs), _lexsorted(posts, pres, qs), strict=True):
+        assert a.tobytes() == b.tobytes()
+    n31 = np.array([2**31 - 1, 0])  # 31 bits each for post and pre
+    fits = rp._packed_sort(n31, n31, np.array([0, 1]))  # + 1 q bit = 63: packed
+    for x, y in zip(fits, _lexsorted(n31, n31, np.array([0, 1])), strict=True):
+        assert x.tobytes() == y.tobytes()
+    assert rp._packed_sort(n31, n31, np.array([0, 2])) is None  # + 2 q bits = 64: lexsort
+    assert rp._packed_sort(np.array([0, 1]), n31, np.array([0, 2])) is None  # pre's width counts
+    huge = np.array([np.iinfo(np.int64).max, np.iinfo(np.int64).min + 1, 0])
+    assert rp._packed_sort(np.zeros(3, np.int64), np.zeros(3, np.int64), huge) is None
+    assert rp._packed_sort(*(np.zeros(0, np.int64),) * 3) is None
+
+
+def test_the_edge_crc_is_the_old_value_and_misses_on_every_table_write():
+    pool = _born()
+    assert pool._edges_crc(None, 5) == _old_crc(pool, None, 5)
+    assert pool._edges_crc(None, 5) == _old_crc(pool, None, 5)  # served from the kept crcs
+    assert pool._syn in rp._EDGE_CRC
+    syn = pool._syn
+    key = sorted(syn.bundles)[0]
+    posts, q = syn.bundles[key]
+    first = pool._edges_crc()
+    syn.bundles[key] = (posts, q + 1)  # rebind one bundle
+    assert pool._edges_crc() == _old_crc(pool) != first
+    syn.bundles[(key[0], key[1], key[2] + 1)] = syn.bundles.pop(key)  # move a bundle's key
+    assert pool._edges_crc() == _old_crc(pool)
+    syn.bundles.pop((key[0], key[1], key[2] + 1))  # drop it
+    assert pool._edges_crc() == _old_crc(pool)
+    syn.bundles = dict(reversed(list(syn.bundles.items())))  # same bundles, another order
+    assert pool._edges_crc() == _old_crc(pool)
+
+
+def test_the_continuation_fingerprint_follows_joins_and_the_cache_frees_dropped_tables():
+    import gc
+    import weakref
+
+    pool = _born()
+    for j, sign in enumerate((1, -1, 1)):
+        before = pool.fingerprint()
+        pool.join(sign, 4_000 + j, _row(pool))
+        assert pool.fingerprint() != before
+        assert pool._edges_crc() == _old_crc(pool)
+        assert pool.params_fingerprint() == rp._crc_arrays(
+            pool._live_edges(), rp._crc_arrays(pool.params())
+        )
+    gone = weakref.ref(pool._syn)
+    pool._syn = pool._compile()  # the old table object is dropped
+    pool._kt.syn = pool._syn
+    gc.collect()
+    assert gone() is None  # the kept crcs held no strong reference to it

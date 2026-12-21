@@ -179,3 +179,14 @@ restore, engine/brain.py), by `table_check` after every restart replay, and by t
 absorbed into the boundary). Lost: (a) naming the join at which a table fault entered; (b) a table
 fault made after the last save and before a crash is healed at restart (rebuilt from rows) rather
 than refused. For C+D to acknowledge; no plan or record amendment (journaled values unchanged).
+
+Dated note 2026-12-21 (G11 fast fingerprint, branch claude/g11-fast-fingerprint-1221; lens A+B
+reads): the live edges' term of params_fingerprint() and fingerprint() is computed by
+`_edges_crc`, the same value as `_crc_arrays(_live_edges())`. The sort is one np.sort of a packed
+int64 (post | pre | q - min q; lexsort when over 63 bits), and the edge bodies' crc32s are kept per
+table object (a weak map, a few ints per table) and folded in by zlib.crc32_combine. A kept entry is
+served only while the table's bundles dict holds the same keys and the identical bundle objects in
+the same order. INVARIANT this rests on: bundle arrays are read-only (item (i) above), so every
+table write rebinds a bundle or adds/drops a key and misses. A future rule that writes bundle arrays
+in place (the copy-on-write note in (i)) must also drop the table's `_EDGE_CRC` entry. The only
+writable bundle arrays today are the test plants' rebound copies.

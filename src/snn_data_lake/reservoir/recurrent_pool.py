@@ -60,10 +60,12 @@ import copy
 import hashlib
 import itertools
 import json
+import operator
 import os
 import random
 import statistics
 import time
+import weakref
 import zlib
 
 import numpy as np
@@ -497,6 +499,30 @@ def join_stream(join_seed, n):
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
     so no join shares a stream with _lsm_draw's integer seeds or w_in's numpy stream."""
     return random.Random(f"{JOIN_TAG}|{int(join_seed)}|{int(n)}")
+
+
+#: table object -> (DELAY, keys, bundle objects, [(header, body crc32, nbytes)]): _edges_crc's
+_EDGE_CRC = weakref.WeakKeyDictionary()
+
+
+def _packed_sort(posts, pres, qs):
+    """The (post, pre, q) triples in lexsort order by ONE np.sort of a packed int64: post, pre and
+    q - min(q) side by side in bits (each field nonnegative and narrower than its slot, so the
+    packed order is the lexicographic order and unpacking returns the very triples). None when the
+    fields need more than 63 bits (the caller lexsorts). G11 fast fingerprint 2026-12-21."""
+    if not len(qs):
+        return None
+    q0 = int(qs.min())
+    qb = (int(qs.max()) - q0).bit_length()  # Python ints: a range past int64 never wraps
+    nb = max(int(posts.max()), int(pres.max())).bit_length()
+    if int(posts.min()) < 0 or int(pres.min()) < 0 or 2 * nb + qb > 63:
+        return None
+    packed = np.sort((posts << (nb + qb)) | (pres << qb) | (qs - q0))
+    return (
+        packed >> (nb + qb),
+        (packed >> qb) & ((1 << nb) - 1),
+        (packed & ((1 << qb) - 1)) + q0,
+    )
 
 
 def _mt_stream(rng):
@@ -1147,19 +1173,67 @@ class KernelLsmPool(LsmPool):
         """The live bundles' (post, pre, q) triples as three int64 arrays sorted by (post, pre, q):
         independent of P and of bundle order, a duplicate edge kept. `syn` stages another table."""
         syn = self._syn if syn is None else syn
-        keys = sorted(syn.bundles)
+        items = list(syn.bundles.items())
+        return self._sorted_edges([k for k, _ in items], [v for _, v in items])
+
+    def _edges_crc(self, syn=None, crc=0):
+        """_crc_arrays(self._live_edges(syn), crc), the same value, with the edge bodies' crc32s
+        kept per table object (G11 fast fingerprint 2026-12-21; lens A's form): each array's
+        header is hashed as before and its body folded in by zlib.crc32_combine. The kept crcs
+        (_EDGE_CRC, a weak map: a few ints per table, freed with it) are served again only while
+        the table's bundles dict holds the very same keys and bundle objects in the same order and
+        the pool's DELAY is the same. SOUND WHILE BUNDLE ARRAYS ARE READ-ONLY (incremental compile
+        (i)): a write must then rebind a bundle, add or drop a key, and each misses; a rule that
+        writes bundle arrays in place must also drop this entry (INCREMENTAL-COMPILE-DESIGN-1205.md,
+        dated note 2026-12-21)."""
+        syn = self._syn if syn is None else syn
+        items = list(syn.bundles.items())  # one snapshot of keys and bundles
+        keys, vals = [k for k, _ in items], [v for _, v in items]
+        try:
+            hit = _EDGE_CRC.get(syn)
+        except TypeError:  # a table stand-in with no weak reference (tests): computed each time
+            hit = None
+        if not (
+            hit is not None
+            and hit[0] == self.DELAY
+            and hit[1] == keys
+            and all(map(operator.is_, hit[2], vals))
+        ):
+            parts = []
+            for name, a in sorted(self._sorted_edges(keys, vals).items()):
+                a = np.ascontiguousarray(a)
+                head = f"{name}|{a.dtype.str}|{a.shape}".encode("ascii")
+                parts.append((head, zlib.crc32(memoryview(a).cast("B")), a.nbytes))
+            hit = (self.DELAY, keys, vals, parts)
+            try:
+                _EDGE_CRC[syn] = hit
+            except TypeError:
+                pass
+        for head, body, size in hit[3]:
+            crc = zlib.crc32_combine(zlib.crc32(head, crc), body, size)
+        return crc
+
+    def _sorted_edges(self, keys, vals):
+        """_live_edges' triples, uncached. The lexsort fixes the order, so the bundles are read in
+        dict order (no key sort) with C-level maps; equal triples are equal values either way."""
         if not keys:
             empty = np.zeros(0, dtype=np.int64)
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
-        posts = np.concatenate([syn.bundles[key][0] for key in keys])
-        sizes = np.fromiter((len(syn.bundles[key][0]) for key in keys), np.int64, len(keys))
-        pres = np.repeat(np.fromiter((key[0] for key in keys), np.int64, len(keys)), sizes)
-        qs = np.concatenate([syn.bundles[key][1] for key in keys])
-        if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
+        post_parts = list(map(operator.itemgetter(0), vals))
+        posts = np.concatenate(post_parts)
+        qs = np.concatenate(list(map(operator.itemgetter(1), vals)))
+        sizes = np.fromiter(map(len, post_parts), np.int64, len(keys))
+        pres = np.repeat(np.fromiter(map(operator.itemgetter(0), keys), np.int64, len(keys)), sizes)
+        delays = np.fromiter(map(operator.itemgetter(2), keys), np.int64, len(keys))
+        if np.all(delays == self.DELAY):  # every delay 1: today's triples, unchanged
+            wide = posts.dtype == qs.dtype == np.int64  # the table's own dtype (packing needs 64)
+            packed = _packed_sort(posts, pres, qs) if wide else None
+            if packed is not None:
+                return dict(zip(("edge_post", "edge_pre", "edge_q"), packed, strict=True))
             order = np.lexsort((qs, pres, posts))
             return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
         # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
-        ds = np.repeat(np.fromiter((key[2] for key in keys), np.int64, len(keys)), sizes)
+        ds = np.repeat(delays, sizes)
         order = np.lexsort((ds, qs, pres, posts))
         return {
             "edge_post": posts[order],
@@ -1390,7 +1464,7 @@ class KernelLsmPool(LsmPool):
         """crc32 of the parameters and the compiled table; `syn` and `params` stage a join's before
         its write (apply_join's dry run, the value a join row journals)."""
         params = self.params() if params is None else params
-        return _crc_arrays(self._live_edges(syn), _crc_arrays(params))
+        return self._edges_crc(syn, _crc_arrays(params))
 
     def _rows_fingerprint(self, params):
         """params_fingerprint of the table a full compile of `params` makes, read from its rows
@@ -2070,7 +2144,7 @@ class KernelLsmPool(LsmPool):
         crc = zlib.crc32(f"count|{self.count}|tick|{self._kt.tick_index}".encode("ascii"))
         crc = _crc_arrays(self.carriers(), crc)
         crc = _crc_arrays(self._kt.state.arrays, crc)
-        crc = _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        crc = self._edges_crc(None, _crc_arrays(self.params(), crc))
         flight = self.in_flight()
         return crc if flight is None else _crc_arrays({"in_flight": flight}, crc)
 
