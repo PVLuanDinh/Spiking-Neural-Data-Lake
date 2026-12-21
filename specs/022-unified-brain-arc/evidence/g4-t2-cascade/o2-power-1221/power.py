@@ -31,7 +31,7 @@ TAG = zlib.crc32(b"g4t2/o2power-1221/dev")
 STATES = ((128, 0), (128, 64), (128, 128), (96, 32), (64, 0), (64, 64))  # (a, b): the b sweep
 MS = (48, 64, 96)  # distinct items the unit fires on; 64 = N/4
 FS = (1.0, 0.95, 0.9, 0.85, 0.8, 0.7, 0.5)
-CHECK = 10
+CHECK = 40
 
 
 class _Unit:
@@ -59,7 +59,7 @@ def one(cell, rep, cap, floor_in_gate):
     a, b, m, f = cell
     its, tgt = items()
     n = len(its)
-    rng = np.random.default_rng([TAG, a, b, m, int(f * 100), rep])
+    rng = np.random.default_rng([TAG, a, b, m, round(f * 100), rep])
     k_items, o_items = np.flatnonzero(tgt == K), np.flatnonzero(tgt == OTHER)
     a_set = rng.choice(k_items, a, replace=False)
     b_set = rng.choice(o_items, b, replace=False)

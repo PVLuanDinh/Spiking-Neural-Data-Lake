@@ -171,6 +171,8 @@ def test_r_sel_4_no_other_module_or_script_reaches_the_o2_arm():
         "tests/test_g4_t2_o2.py",
         # the fixture read (section 14)
         "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-fixture-1218/measure.py",
+        # the planted-unit power runner (O2-POWER-RUN-DESIGN r1, dev, no learner)
+        "specs/022-unified-brain-arc/evidence/g4-t2-cascade/o2-power-1221/power.py",
     }
     hits = []
     for f in ROOT.rglob("*.py"):
