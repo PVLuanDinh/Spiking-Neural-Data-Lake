@@ -10,7 +10,9 @@ reds (lint, format, a broken changed test, a broken safety test) in minutes inst
 Stages: ruff check and ruff format --check on the changed .py files; then pytest (-n, loadgroup,
 "not timing and not pool") on the changed test files, the safety set, and the test files that
 import a changed src module directly. Exit 0 green, 1 red, 3 budget hit before every picked file
-ran (no red seen; the rest is the battery's). Pool and timing tests are the battery's, never here.
+ran (no red seen; the rest is the battery's). A budget stop after pytest's progress marks already
+showed an F or E is red (exit 1): -rfE prints the ids only at the end, so the marks are read.
+Pool and timing tests are the battery's, never here.
 """
 
 import os
@@ -18,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 BUDGET_S = 270  # pytest's share of the 5 minutes; lint and selection take seconds
@@ -60,6 +63,17 @@ def pick(changed, texts):
     return ordered
 
 
+def seen_failures(text):
+    """F and E marks in pytest's -q progress lines (they print as tests finish; the -rfE summary
+    with the ids prints only when pytest ends, so a budget stop never reaches it)."""
+    n = 0
+    for line in text.splitlines():
+        m = re.match(r"^([.sxXFE]+)\s*(\[\s*\d+%\])?$", line.strip())
+        if m:
+            n += m.group(1).count("F") + m.group(1).count("E")
+    return n
+
+
 def _git(*args):
     return subprocess.run(
         ["git", "-C", ROOT, *args], capture_output=True, text=True, check=True
@@ -79,6 +93,10 @@ def self_check():
     assert got == ["test_c.py", *SAFETY, "test_a.py"], got
     missing = [t for t in SAFETY if not os.path.isfile(os.path.join(ROOT, "tests", t))]
     assert not missing, f"safety set names files that do not exist: {missing}"
+    # a budget stop reads the progress marks: an F or E there is a red, never "no red seen"
+    progress = "........F.....E...... [ 12%]\n..s..x.. [ 20%]\nFAILED tests/test_a.py::t - x\n"
+    assert seen_failures(progress) == 2, seen_failures(progress)
+    assert seen_failures("........ [ 50%]\n....s... [100%]\n") == 0
     print("smoke_check self-check OK")
     return 0
 
@@ -108,15 +126,43 @@ def main(argv=None):
                 texts[t] = fh.read()
     files = ["tests/" + t for t in pick(changed, texts)]
     print(f"smoke: {len(changed)} changed files, {len(files)} test files picked", flush=True)
+    # unbuffered: the progress marks must reach the pipe as they print, not at exit
     env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1", MUJOCO_GL="disable", PYTHONUTF8="1")
+    env["PYTHONUNBUFFERED"] = "1"
     env["NORD_HOME"] = tempfile.mkdtemp(prefix="smoke-home-")  # never the live lake
     workers = str(min(8, os.cpu_count() or 4))
     cmd = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "--no-cov", "-q", "-rfE"]
     cmd += ["-n", workers, "--dist", "loadgroup", "-m", "not timing and not pool", *files]
+    proc = subprocess.Popen(
+        cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+    )
+    chunks = []
+
+    def pump():  # echo pytest as it runs, keep its text; raw reads: a mark has no newline yet
+        while chunk := os.read(proc.stdout.fileno(), 4096):
+            text = chunk.decode("utf-8", errors="replace")
+            sys.stdout.write(text)
+            sys.stdout.flush()
+            chunks.append(text)
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
     try:
-        r = subprocess.run(cmd, cwd=ROOT, env=env, timeout=BUDGET_S)
-        red |= r.returncode not in (0, 5)
+        rc = proc.wait(timeout=BUDGET_S)
+        reader.join()
+        red |= rc not in (0, 5)
     except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        reader.join(timeout=5)
+        print()  # the progress row was cut mid-line
+        seen = seen_failures("".join(chunks))
+        if seen:
+            print(
+                f"SMOKE RED: pytest hit the budget ({BUDGET_S} s) after {seen} failed or errored "
+                "(progress marks; the ids print only at the end: rerun the picked files to see them)"
+            )
+            return 1
         if red:
             print("SMOKE RED (lint/format) and pytest hit the budget")
             return 1
