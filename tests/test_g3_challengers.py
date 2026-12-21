@@ -39,11 +39,13 @@ N_IN, N_LABELS = 52, 9
 #: disclosed, and the platform-free red below runs everywhere. linux/x86_64 below was measured
 #: 2026-12-21 in the cloud build container (/home/claude/venv, CPython 3.14.6 free-threading, torch
 #: 2.15.0+cu132, numpy 2.5.5 with scipy-openblas 0.3.34.237.2, native 62bb43d42ca5), and re-measured
-#: the same day on a `git archive` of d4829a963 itself (r1 fold 7). OWED: the win32/AMD64 pin, from
-#: the owner's machine, measured on d4829a963 (a pin taken on a later commit would test the build
-#: against itself).
+#: the same day on a `git archive` of d4829a963 itself (r1 fold 7). win32/AMD64 measured 2026-12-21
+#: on the owner's PC by the keeper (lane pre102-1221 AT d4829a963, native key 9928c813e5e4, CPython
+#: 3.15.3, torch 2.15.0+cu132, numpy 2.5.5; empty and planted digests equal; record
+#: /mnt/project-files/g3-pin-measure-1221.txt): byte-identical to linux/x86_64.
 PRE_BUILD_DIGEST = {
     ("linux", "x86_64"): "466bae71413c0af9a0d00b697e21f51f623018d1ad71c9d0f87231642c3218e2",
+    ("win32", "AMD64"): "466bae71413c0af9a0d00b697e21f51f623018d1ad71c9d0f87231642c3218e2",
 }
 
 

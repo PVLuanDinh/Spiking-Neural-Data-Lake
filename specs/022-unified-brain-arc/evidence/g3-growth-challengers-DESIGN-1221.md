@@ -414,3 +414,8 @@ CLONE_PERM (TRAIN with 2 epochs, k = 1; spend rows seen, `solved` and `state` ne
 on planted segments; no grown size at solve was read, so (h)'s setting-half quantity is untouched. Dev seed 9016
 is now exposed to these fixtures (no family claims it). The dev smoke (D2.8 point 2) must name dev seeds outside
 `CHALLENGER_REFUSED_SEEDS`.
+
+**Dated 2026-12-21 (win32 pin).** The owed win32/AMD64 pin was measured by the PC keeper on d4829a963 (lane
+pre102-1221, native key 9928c813e5e4, CPython 3.15.3): empty and planted digests both 466bae71..., byte-identical to
+the linux/x86_64 pin. Added as a second PRE_BUILD_DIGEST row (the measured value, not a re-pin of an existing row).
+Record /mnt/project-files/g3-pin-measure-1221.txt.
