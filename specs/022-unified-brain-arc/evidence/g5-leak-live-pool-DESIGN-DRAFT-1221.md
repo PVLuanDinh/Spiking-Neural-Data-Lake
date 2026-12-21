@@ -247,7 +247,8 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
 
 **9.5 r4.1 (lens B confirm folds, dated 2026-12-21).**
 - The 9.1 M2 sentence on R is corrected in place.
-- Dev seeds 261003-261010: a dated use note goes on board line 203. Wording: "2026-12-21: 261003-261010 reused
+- Dev seeds 261003-261010: the dated use note is SEEDS.md line 206 (written by the board keeper; block stays used
+  up, no claim). Wording asked for: "2026-12-21: 261003-261010 reused
   as exposed dev-only seeds for the live-pool leak row's dev look (design g5-leak-live-pool-DESIGN-DRAFT-1221.md
   9.3); never judged, never cited as evidence."
 - The leak point was chosen on these seeds. So the slow-mean power uses the smaller of their dev slow mean and
