@@ -69,12 +69,33 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
   fix): N = 2000, M = 8000, IR1 and IR2 hold (NMI 0.959-0.975), RULE credited (t 14.4 vs RANDOM, 6.0 vs
   RANDOM-SEQ), distance term t 4.7, layer term t 0.17. Mean Q: RULE 0.351, RANDOM 0.327, RANDOM-SEQ 0.339.
   IMPOSED primary (k = 8): REFUSED by the count limit (M 8000 > 7000, share 1.14), labelled NOT RUN at the
-  engine's column size. Secondary k* = 20 (share 0.42): IMPOSED and IMPOSED-RANDOM both Q 0.99, because
-  disjoint columns are disconnected components, so Q is near 1 by construction. Q cannot tell IMPOSED from
-  its random control; the task half (G9) is the comparison that can. Wall 226 s on 4 cloud cores. Made-up
+  engine's column size. Secondary k* = 20 (share 0.42): IMPOSED and IMPOSED-RANDOM have IDENTICAL Q on all 8
+  seeds (0.98999): one allotment puts the same number of edges in each column and Louvain's partition is the
+  columns, so Q is fixed by the construction. Q cannot tell IMPOSED from
+  its random control; the task half (G9) is the comparison that can. Reviewer D's wording, binding: IMPOSED-arm Q
+  values are report-only, set by the construction (Louvain recovers the fixed columns whatever the rule does),
+  never cited as "imposed is more modular" and never set against RULE's Q (`IMPOSED_Q_NOTE` prints beside each). Wall 226 s on 4 cloud cores. The JSON was recorded at aebf63c9a, before the label wording folds. Made-up
   numbers: this measures cost and plumbing, not H01.
 - **F4.** At mean degree 8, RANDOM's Q is already 0.33 (sparse graphs are modular by chance). That is why
   2.7's red is "vs random attachment", never "vs zero". The narrow licence of a PASS (2.7) stands.
+
+## 4b. dbar as a LOWER BOUND (reviewer B, 2026-12-21; PR 123 `f4_dbar_by_z`)
+
+H01's slab is 167.6 um thick in z, so partners outside it are cut off and the measured dbar is biased low. PR
+123 writes `dbar["lower_bound"]` (central-third degree above the outer thirds) and `dbar["label"]` with the
+breakdown, and takes dbar right after `validate_planted_f4` whatever the H01 verdict. Part E still needs a
+PASS record for its kernel, so a non-PASS read leaves T4 REFUSED whatever dbar says. When `lower_bound` is
+true, Part E carries PR 123's sentence (`dbar_record_label`) and prints `DBAR_LOWER_LABEL` beside every result.
+What a lower-bound dbar does:
+- **M and the allotment:** M = round(N x dbar / 2) is a lower bound, so every arm is sparser than H01, and q =
+  M // (N - 1) is too. Sparser graphs are more modular by chance (RANDOM's Q rises), so the RULE vs RANDOM
+  margin is read at a density H01 does not have. Reported, not corrected: no correction factor is measured.
+- **k = 8 primary:** if the measured dbar is already above 7, the count-limit refusal holds at the true dbar
+  ("refusal holds at the true dbar"). If it is 7 or below, the share is a lower bound and the true dbar may
+  exceed 7, which would refuse k = 8 ("the true dbar may exceed 7 and refuse k = 8"). The "near-complete
+  columns" label (share > 0.5) stays true at the true dbar.
+- **k* secondary:** k* is sized on a lower bound, so k* - 1 >= 2 x true dbar may not hold ("the 2 x dbar
+  cap may not hold").
 
 ## 5. Reds (tests/test_g4_part_e.py)
 

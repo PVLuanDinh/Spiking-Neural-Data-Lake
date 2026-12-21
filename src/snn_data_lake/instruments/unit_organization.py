@@ -511,7 +511,9 @@ def t4_wiring_half(
         "NO-LAYER": dict(kernel=kernel, pops=None, beta=beta, pathway=pathway),
         "IMPOSED": dict(kernel=kernel, pops=pops, beta=beta, columns=columns, pathway=pathway),
         # report-only control (2026-12-21, C+D): IMPOSED's columns and allotment, uniform choice among
-        # earlier column mates; RULE vs IMPOSED differs in the rule AND in candidate set + allotment
+        # earlier column mates; RULE vs IMPOSED differs in the rule AND in candidate set + allotment.
+        # It takes no pathway: on a pooled record IMPOSED's zero-weight pathway cells shrink its
+        # candidate set and this control's do not (reviewer D; g4_part_e passes no pathway)
         "IMPOSED-RANDOM": dict(kernel=flat, pops=None, beta=0.0, columns=columns),
     }
     q, refused = {}, []

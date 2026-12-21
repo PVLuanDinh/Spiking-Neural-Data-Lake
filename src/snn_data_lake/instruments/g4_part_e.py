@@ -62,6 +62,22 @@ SUBSTRATE_SEED = 10598
 PROBLEM = "g4_t4"
 
 
+#: Printed beside every result when the record's dbar is a lower bound (H01's 168 um z slab truncates
+#: partners): M = round(N x dbar / 2) is then a lower bound too, every arm is sparser than H01.
+DBAR_LOWER_LABEL = (
+    "dbar is a LOWER BOUND (z-slab truncation): M and every IMPOSED share are lower bounds; "
+    "every arm is sparser than H01"
+)
+
+
+#: Reviewer D: IMPOSED's Q is set by the construction (every edge inside a fixed column, so Louvain
+#: recovers the columns whatever the rule does). Printed beside every IMPOSED Q.
+IMPOSED_Q_NOTE = (
+    "report-only: set by the construction; never cite as 'imposed is more modular' or set against "
+    "RULE's Q; the comparison that matters is G9's task half"
+)
+
+
 class T4Refused(ValueError):
     """T4's wiring half cannot run on this record: reported, nothing deleted."""
 
@@ -90,6 +106,8 @@ def t4_inputs(record):
     sigma = rec.get("sigma_um")
     if not (isinstance(sigma, float) and math.isfinite(sigma) and sigma > 0):
         raise T4Refused(f"no finite tangential sigma_um: {sigma!r}")
+    if rec["dbar"].get("lower_bound") not in (None, True, False):  # PR 123 f4_dbar_by_z
+        raise T4Refused(f"dbar lower_bound must be a bool: {rec['dbar'].get('lower_bound')!r}")
     fallback = rec.get("beta_fallback", True) is not False
     beta = 0.0 if fallback else float(rec["beta"])
     return kernel_shape(rec), sigma, dens, db, beta, fallback
@@ -194,9 +212,11 @@ def imposed_reading(n, m, k, q):
         return out
     out["state"] = "SCORED"
     out["q"] = {a: q[a] for a in ("IMPOSED", "IMPOSED-RANDOM") if a in q}
+    out["q_note"] = IMPOSED_Q_NOTE
     if out["share"] > 0.5:
         out["label"] = (
-            "near-complete columns: the rule chooses fewer than half the pairs in a column"
+            "near-complete columns: more than half of each column's pairs are wired; at s = 1 "
+            "every pair is, and IMPOSED is the same graph as IMPOSED-RANDOM"
         )
     return out
 
@@ -218,6 +238,8 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
         n=n_run,
         m=m,
         dbar=db,
+        dbar_bound="lower" if record["dbar"].get("lower_bound") is True else None,
+        dbar_record_label=record["dbar"].get("label"),  # PR 123's own truncation sentence, carried
         sigma_um=sigma,
         density_per_mm2=dens,
         side_um=sheet_side_um(n_run, dens),
@@ -250,13 +272,23 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
     primary = imposed_reading(n_run, m, COLUMN_K, half["q"])
     if primary["state"] == "REFUSED":
         primary["label"] = (
-            "NOT RUN at the engine's column size 8: G-R9 (vii) untested at k = 8 (owner told by name)"
+            f"NOT RUN at the engine's column size 8 ({primary['cause']}): G-R9 (vii) untested at "
+            "k = 8, to be reported to the owner by name"
+        )
+    if out["dbar_bound"] == "lower":  # z-slab truncation (PR 123 section 16, reviewer B)
+        out["dbar_label"] = DBAR_LOWER_LABEL
+        primary["dbar_lower"] = (
+            "refusal holds at the true dbar"
+            if primary["state"] == "REFUSED"
+            else "share is a lower bound; the true dbar may exceed 7 and refuse k = 8"
         )
     out["imposed_primary"] = primary
     ks = k_star(n_run, db)
     if ks is None:
         out["imposed_secondary"] = {"state": "REFUSED", "cause": "no divisor of N qualifies"}
-    elif ks != COLUMN_K:
+    elif ks == COLUMN_K:
+        out["imposed_secondary"] = {"state": "SAME AS PRIMARY", "k": COLUMN_K}
+    else:
         cols = columns(pos, ks)
         kw = {
             "IMPOSED": dict(kernel=kernel, pops=pops, beta=beta, columns=cols),
@@ -275,6 +307,8 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
                 pass
         sec = imposed_reading(n_run, m, ks, q2)
         sec["label"] = f"imposed columns of k* = {ks}, not the engine's column size; never decides"
+        if out["dbar_bound"] == "lower":
+            sec["dbar_lower"] = "k* is sized on a lower bound: the 2 x dbar cap may not hold"
         out["imposed_secondary"] = sec
     if half["rule_credited"] is None:
         return dict(out, state="REFUSED", why=f"arm(s) refused: {half['refused']}")

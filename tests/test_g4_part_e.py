@@ -112,7 +112,8 @@ def test_fixture_run_scores_and_marks_fixture():
         and sec["k"] == 20
         and "not the engine's column size" in sec["label"]
     )
-    assert set(sec["q"]) == {"IMPOSED", "IMPOSED-RANDOM"}
+    assert set(sec["q"]) == {"IMPOSED", "IMPOSED-RANDOM"} and sec["q_note"] == E.IMPOSED_Q_NOTE
+    assert "to be reported to the owner by name" in p["label"]
     # beta = 0: RULE and DIST-ONLY are the same draw, so the shared-partner term is never credited
     assert out["half"]["q"]["RULE"] == out["half"]["q"]["DIST-ONLY"]
     assert out["half"]["verdicts"]["shared-partner"]["met"] is False
@@ -123,6 +124,14 @@ def test_primary_imposed_scores_at_dbar_7_with_its_share_and_label():
     p = out["imposed_primary"]
     assert p["state"] == "SCORED" and p["share"] == 1.0 and "near-complete" in p["label"]
     assert set(p["q"]) == {"IMPOSED", "IMPOSED-RANDOM"}
+    assert E.k_star(160, 3.0) == 8  # a k* of 8 is written as such, never left absent (reviewer D)
+
+
+def test_k_star_of_8_writes_same_as_primary(monkeypatch):
+    # sparse fixtures (dbar <= 4, N <= 480) refuse at IR1 before IMPOSED is read: k* = 8 is forced
+    monkeypatch.setattr(E, "k_star", lambda n, dbar: 8)
+    same = E.run(E.synthetic_record(dbar={"dbar": 7.0}), n=160, louvain_seeds=_FAST)
+    assert same["imposed_secondary"] == {"state": "SAME AS PRIMARY", "k": 8}
 
 
 def test_k_star_rule_and_imposed_reading_boundary():
@@ -135,6 +144,26 @@ def test_k_star_rule_and_imposed_reading_boundary():
     assert r["cause"] == "count limit: M = 281 > N(k - 1)/2 = 280"
     assert E.imposed_reading(80, 200, 8, {})["cause"] == "too few positive-weight column mates"
     assert "label" not in E.imposed_reading(80, 140, 8, {"IMPOSED": [0.1]})  # share 0.5
+
+
+def test_lower_bound_dbar_is_carried_and_labelled():
+    # PR 123's f4_dbar_by_z writes dbar["lower_bound"] (bool) and dbar["label"]; both are carried
+    lab = "LOWER BOUND: degree rises toward the slab centre (fixture)"
+    with pytest.raises(E.T4Refused):
+        E.t4_inputs(E.synthetic_record(dbar={"dbar": 8.0, "lower_bound": "yes"}))
+    low8 = {"dbar": 8.0, "lower_bound": True, "label": lab}
+    out = E.run(E.synthetic_record(dbar=low8), n=160, louvain_seeds=_FAST)
+    assert out["dbar_bound"] == "lower" and out["dbar_label"] == E.DBAR_LOWER_LABEL
+    assert out["dbar_record_label"] == lab
+    assert out["imposed_primary"]["dbar_lower"] == "refusal holds at the true dbar"
+    assert "lower bound" in out["imposed_secondary"]["dbar_lower"]
+    low7 = {"dbar": 7.0, "lower_bound": True, "label": lab}
+    low = E.run(E.synthetic_record(dbar=low7), n=160, louvain_seeds=_FAST)
+    assert "may exceed 7" in low["imposed_primary"]["dbar_lower"]
+    plain = E.run(
+        E.synthetic_record(dbar={"dbar": 8.0, "lower_bound": False}), n=160, louvain_seeds=_FAST
+    )
+    assert "dbar_label" not in plain and plain["dbar_bound"] is None
 
 
 def test_refused_n_reports_why():

@@ -90,8 +90,9 @@ vs no rule, and the candidate set plus allotment.
 **Part 2 -- (A) primary, B's k* a labelled secondary (D; C joins).** k = 8 stays primary: 2.6 ties it to the
 owner-saved column contract ("roughly 8-10 excitatory neurons with shared inhibition") and T1's COL(8).
 - Primary: dbar <= 7 runs as frozen. Every IMPOSED result prints the wired share s = M / (N(k - 1)/2) (C 3).
-  When s > 0.5 (dbar > 3.5) it is labelled "near-complete columns: the rule chooses fewer than half the
-  pairs in a column" and still counts. When M > N(k - 1)/2 (dbar > 7) A8-imp's primary reads NOT RUN and
+  When s > 0.5 (dbar > 3.5) it is labelled "near-complete columns: more than half of each column's pairs are
+  wired; at s = 1 every pair is, and IMPOSED is the same graph as IMPOSED-RANDOM" (C's wording) and still
+  counts. When M > N(k - 1)/2 (dbar > 7) A8-imp's primary reads NOT RUN and
   G-R9 (vii) is reported untested at the engine's column size, to Luan by name.
 - Secondary: IMPOSED-k*, **k* = the smallest divisor of N that is >= 8 with k* - 1 >= 2 x dbar**, frozen
   now, fixed from the record before any seed (C 5). The factor 2 is a CHOSEN density cap (at most about half
@@ -105,5 +106,13 @@ NO-LAYER and RANDOM-SEQ byte-identical to digests taken on main b4480db3 before 
 refuses IMPOSED and IMPOSED-RANDOM only by count and still decides; g4_part_e's primary/secondary labels,
 share, causes and the k* rule (25 at dbar 9.8 for N 1000, 20 at 8.0 for N 2000, 8 at 3.5 for N 4000).
 
-**Owed to Luan (coordinator reports):** if H01's symmetrized dbar is above 7, T4's task-half red "below
-imposed columns" is untested at the owner's column size of 8, and only the k* secondary reads.
+**Owed to Luan (coordinator reports):** if the k = 8 primary is refused, for EITHER cause (the count limit,
+H01's symmetrized dbar above 7; or too few positive-weight column mates), T4's task-half red "below imposed
+columns" is untested at the owner's column size of 8, and only the k* secondary reads. The label names the
+cause. (C, optional, not done: `imposed_reading` re-derives the cause from M and k instead of carrying the
+sampler's message; they agree because `columns()` refuses an N that is not a multiple of k.)
+
+**IMPOSED's Q (C, D).** With one allotment, IMPOSED and IMPOSED-RANDOM put the same number of edges in each
+column, and Louvain's partition is the columns, so their Q is IDENTICAL to the last digit (the fixture shows
+it on all 8 seeds at k* = 20, Q 0.98999). IMPOSED-arm Q values are report-only, never cited as "imposed is
+more modular", never set against RULE's Q; the comparison that matters is G9's task half.
