@@ -516,15 +516,16 @@ def t4_wiring_half(
         # candidate set and this control's do not (reviewer D; g4_part_e passes no pathway)
         "IMPOSED-RANDOM": dict(kernel=flat, pops=None, beta=0.0, columns=columns),
     }
-    q, refused = {}, []
+    q, refused, why = {}, [], {}
     for name, kw in arms.items():
         try:
             q[name] = [
                 modularity(sample_exact_m(n, m, xy=xy, seed=s, **kw), n, louvain_seeds)
                 for s in seeds
             ]
-        except Infeasible:
+        except Infeasible as e:
             refused.append(name)
+            why[name] = str(e)  # the sampler's own refusal text (reviewer A, 2026-12-21)
     try:
         q["RANDOM"] = [modularity(random_graph(n, m, seed=s), n, louvain_seeds) for s in seeds]
         q["RANDOM-SEQ"] = [modularity(random_seq(n, m, seed=s), n, louvain_seeds) for s in seeds]
@@ -534,7 +535,7 @@ def t4_wiring_half(
     def diff(a, b):
         return [x - y for x, y in zip(q[a], q[b], strict=True)]
 
-    out = {"refused": refused, "q": q, "verdicts": {}, "rule_credited": None}
+    out = {"refused": refused, "why": why, "q": q, "verdicts": {}, "rule_credited": None}
     if {"RULE", "RANDOM", "RANDOM-SEQ"} & set(refused):
         return out  # the half is REFUSED, nothing is deleted
     out["verdicts"] = {

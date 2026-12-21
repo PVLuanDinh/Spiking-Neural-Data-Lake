@@ -35,7 +35,7 @@ from snn_data_lake.growth.wiring_prior import (
     LayerNotModelled,
     RecordRefused,
     _check,
-    kernel_shape,
+    mixture_shape,
     population,
     xy,
 )
@@ -58,6 +58,40 @@ DEV_SEEDS = tuple(range(13200, 13208))
 CONFIRMATORY_SEEDS = tuple(range(13210, 13218))
 #: G4's own block for the generator's development and reds (g4-wiring-prior.md 3.4); the substrate seed.
 SUBSTRATE_SEED = 10598
+#: Reviewer A (2026-12-21): 10598 is EXPOSED (fixtures, tests, the choices made with its geometry in
+#: view); the counted read takes a FRESH, keeper-claimed substrate seed. Confirmatory seeds with an
+#: exposed substrate seed are refused.
+EXPOSED_SUBSTRATE_SEEDS = frozenset({SUBSTRATE_SEED})
+#: The counted read's fresh substrate seed (keeper, SEEDS.md line 197, single use, 2026-12-21). Nothing
+#: runs on it before the counted read: no test, fixture or dev look.
+COUNTED_SUBSTRATE_SEED = 10090
+#: Bands Part B's record carries per-band densities for that T4 keeps (L2-L6 = band codes 1..5, D22).
+L26_BANDS = (1, 2, 3, 4, 5)
+#: PR 123's F4 record source (`score_h01_f4`).
+LATERAL_SOURCE = "part_b_lateral"
+#: Its frame key (agreed with PR 123's thread, 2026-12-21): F4 is lateral in a laminar frame, not tangential.
+LATERAL_FRAME = "f4_laminar_lateral"
+#: Settled choice 2 (A+B, 2026-12-21), report-only: the radial kernel mass beyond the half-side for a
+#: unit at the sheet centre. The bar is what 3 sigma leaves a pure 2-D Gaussian, e^-4.5 = 1.111 %; it
+#: holds only for this radial measure. Above it a kernel-dependent NOT MET is labelled, never a gate.
+TAIL_MEASURE = "radial kernel mass beyond the half-side for a unit at the sheet centre"
+TAIL_BAR = math.exp(-4.5)
+TAIL_LABEL = "sheet small against the kernel's tail: under-powered, not evidence against the rule"
+#: The verdicts that depend on the kernel's reach: they take TAIL_LABEL when NOT MET (a MET stands).
+KERNEL_VERDICTS = ("RULE>RANDOM", "RULE>RANDOM-SEQ", "distance")
+#: Stated pre-data (A+B): on any real mixture (c > 0) the radial tail stays above TAIL_BAR at every
+#: N <= 4000, so T4 at N <= 4000 can credit RULE but cannot count against it.
+SCOPE_LINE = (
+    "at N <= 4000 the radial tail exceeds the bar on any real mixture: T4 can credit RULE but cannot "
+    "count against it; a labelled NOT MET goes to a costed larger-N row sized by the same radial tail "
+    "measure, and if that cost is refused, the row can only credit RULE"
+)
+#: F4_OPEN items as they bear on T4 (reviewer B), reported beside every F4 read.
+F4_OPEN_FOR_T4 = {
+    "um_per_step": "does not bear on T4 (no delays in the wiring half)",
+    "density": "bears on T4: N and the realized side read the record's measured L2-L6 density",
+    "consumers": "closed for T4 by g4_part_e's own reader; T2's consumers stay closed",
+}
 #: The substrate's problem id (a fixture substrate, never a percept unit).
 PROBLEM = "g4_t4"
 
@@ -82,12 +116,55 @@ class T4Refused(ValueError):
     """T4's wiring half cannot run on this record: reported, nothing deleted."""
 
 
+def kernel_sd_um(a, sigma_um, c, lambda_um):
+    """Per-axis SD of partner offsets under the 2-D mixture kernel a exp(-d^2 / 2 s^2) + c exp(-d / l)
+    (reviewer A): sqrt((a s^4 + 3 c l^4) / (a s^2 + c l^2)); sigma for a pure Gaussian (c = 0). Reported
+    beside sigma_um as a sizing input; NOT the N gate (settled choice 2)."""
+    num = a * sigma_um**4 + 3.0 * c * lambda_um**4
+    return math.sqrt(num / (a * sigma_um**2 + c * lambda_um**2))
+
+
+def l26_density(record):
+    """Somata per mm^2 of sheet over L2-L6: the sum of the record's per-band densities for bands 1..5
+    (the units the substrate keeps; reviewer A). A Part B record carries them in `density_per_mm2`; an F4
+    (`part_b_lateral`) record in `density.per_band_per_mm2` (band 1..5 = Layers 6..2), and a refused F4
+    density (`density.refused`) refuses T4. JSON round trips turn int keys into strings."""
+    if record.get("source") == LATERAL_SOURCE:
+        d = record.get("density") or {}
+        if d.get("refused") or d.get("pooled_per_mm2") is None:
+            raise T4Refused(f"the F4 record's density is refused: {d.get('refused')!r}")
+        dens = d.get("per_band_per_mm2") or {}
+    else:
+        dens = record.get("density_per_mm2") or {}
+    vals = [dens.get(b, dens.get(str(b))) for b in L26_BANDS]
+    if not all(isinstance(v, float) and math.isfinite(v) and v > 0 for v in vals):
+        raise T4Refused(f"no measured L2-L6 per-band density (bands {L26_BANDS}): {vals!r}")
+    return float(sum(vals))
+
+
+def _lateral_check(rec):
+    """An F4 record as `h01_partb_tangential.score_h01_f4` builds it (PR 123), read for T4 only. T2's
+    consumers (`wiring_prior._check`, `grown_cascade.check_wiring`) stay closed to it: their F4_OPEN items
+    (um_per_step) do not bear on T4. Refused: any frame but LATERAL_FRAME, a degenerate fit (a width
+    beyond D_MAX / 3)."""
+    if rec.get("frame") != LATERAL_FRAME:
+        raise T4Refused(f"an F4 record must carry frame {LATERAL_FRAME!r}: {rec.get('frame')!r}")
+    if rec.get("degenerate") is not False:
+        raise T4Refused(f"the F4 fit is degenerate or unflagged: {rec.get('degenerate')!r}")
+    return rec
+
+
 def t4_inputs(record):
-    """(kernel, sigma_um, density, dbar, beta, beta_fallback) from a Part B record, or T4Refused."""
-    try:
-        rec = _check(record)
-    except RecordRefused as e:
-        raise T4Refused(str(e)) from e
+    """(kernel, sigma_um, density, dbar, beta, beta_fallback) from a Part B tangential record or an F4
+    lateral record, or T4Refused. sigma_um is the record's Gaussian width, the N rule's "tangential
+    sigma" (settled choice 2, A+B 2026-12-21); density is L2-L6's."""
+    if record.get("source") == LATERAL_SOURCE:
+        rec = _lateral_check(record)
+    else:
+        try:
+            rec = _check(record)
+        except RecordRefused as e:
+            raise T4Refused(str(e)) from e
     if rec.get("planted"):
         raise T4Refused("a planted record is a fixture, never T4's input")
     reading = rec.get("reading")
@@ -97,20 +174,57 @@ def t4_inputs(record):
         raise T4Refused(
             "a pooled Part B record: t4_wiring_half takes one global kernel (G7 (k) 3(b))"
         )
-    dens = (rec.get("density_per_mm2") or {}).get("pooled")
-    if not (isinstance(dens, float) and math.isfinite(dens) and dens > 0):
-        raise T4Refused(f"no measured pooled density_per_mm2: {dens!r}")
+    dens = l26_density(rec)
     db = (rec.get("dbar") or {}).get("dbar")
     if not (isinstance(db, float) and math.isfinite(db) and db > 0):
         raise T4Refused(f"no dbar in the record: T4 waits (D22), got {db!r}")
-    sigma = rec.get("sigma_um")
-    if not (isinstance(sigma, float) and math.isfinite(sigma) and sigma > 0):
-        raise T4Refused(f"no finite tangential sigma_um: {sigma!r}")
+    widths = [rec.get(f) for f in ("a", "sigma_um", "c", "lambda_um")]
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0 for v in widths) or not (
+        widths[1] > 0 and widths[3] > 0 and widths[0] + widths[2] > 0
+    ):
+        raise T4Refused(f"no finite kernel (a, sigma_um, c, lambda_um): {widths!r}")
+    a, sg, c, lam = (float(v) for v in widths)
     if rec["dbar"].get("lower_bound") not in (None, True, False):  # PR 123 f4_dbar_by_z
         raise T4Refused(f"dbar lower_bound must be a bool: {rec['dbar'].get('lower_bound')!r}")
     fallback = rec.get("beta_fallback", True) is not False
     beta = 0.0 if fallback else float(rec["beta"])
-    return kernel_shape(rec), sigma, dens, db, beta, fallback
+    return mixture_shape(a, c, sg, lam), sg, dens, db, beta, fallback
+
+
+def tail_mass(record, radius_um):
+    """TAIL_MEASURE at half-side `radius_um`: the share of the 2-D kernel's partner mass beyond it, each
+    part weighted by its 2-D mass (a s^2, c l^2):
+    (a s^2 exp(-R^2 / 2 s^2) + c l^2 (1 + R / l) exp(-R / l)) / (a s^2 + c l^2)."""
+    a, sg, c, lam = (float(record[f]) for f in ("a", "sigma_um", "c", "lambda_um"))
+    r = radius_um
+    num = a * sg**2 * math.exp(-(r**2) / (2.0 * sg**2)) + c * lam**2 * (1.0 + r / lam) * math.exp(
+        -r / lam
+    )
+    return num / (a * sg**2 + c * lam**2)
+
+
+def mean_partner_um(record):
+    """The kernel's untruncated mean partner distance, parts weighted by 2-D mass: Gaussian mean
+    s sqrt(pi / 2) at weight a s^2, exponential mean 2 l at weight c l^2 (c/a = 1 at the fixture
+    widths: 186.2 um)."""
+    a, sg, c, lam = (float(record[f]) for f in ("a", "sigma_um", "c", "lambda_um"))
+    wg, we = a * sg**2, c * lam**2
+    return (wg * sg * math.sqrt(math.pi / 2.0) + we * 2.0 * lam) / (wg + we)
+
+
+def n_for_tail(record, density_per_mm2):
+    """The smallest N whose sheet puts TAIL_MEASURE at or below TAIL_BAR (the costed larger-N row's
+    size; report-only, 2.7 still caps the read at N_CHOICES)."""
+    lo, hi = 1, 1
+    while tail_mass(record, sheet_side_um(hi, density_per_mm2) / 2.0) > TAIL_BAR:
+        lo, hi = hi, hi * 2
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if tail_mass(record, sheet_side_um(mid, density_per_mm2) / 2.0) > TAIL_BAR:
+            lo = mid
+        else:
+            hi = mid
+    return hi
 
 
 def sheet_side_um(n, density_per_mm2):
@@ -120,7 +234,8 @@ def sheet_side_um(n, density_per_mm2):
 
 
 def choose_n(sigma_um, density_per_mm2):
-    """The smallest N in N_CHOICES whose sheet side >= SIDE_SIGMAS x sigma; none -> T4Refused."""
+    """The smallest N in N_CHOICES whose sheet side >= SIDE_SIGMAS x the record's sigma_um; none ->
+    T4Refused (2.7 forbids a larger N; a larger N is its own costed row)."""
     for n in N_CHOICES:
         if sheet_side_um(n, density_per_mm2) >= SIDE_SIGMAS * sigma_um:
             return n
@@ -136,8 +251,10 @@ def edge_count(n, dbar):
 
 
 def substrate(n, density_per_mm2, seed=SUBSTRATE_SEED):
-    """(units, pops): the first n L2-L6 units of the smallest place_labeled cortex batch that holds n of
-    them, at the record's density, one cortex map cell (g4_part_d.SITE), centre (0, 0). L1 / white matter units are dropped."""
+    """(units, pops, area_mm2): the first n L2-L6 units of the smallest place_labeled cortex batch that
+    holds n of them, one cortex map cell (g4_part_d.SITE), centre (0, 0); L1 / white matter dropped.
+    The batch is drawn at density x total / n, so its disc area is EXACTLY n / density: the kept units
+    sit at the L2-L6 density and the realized sheet side equals the rule's (reviewer A)."""
     total = n
     while True:
         units = place_labeled(
@@ -149,7 +266,7 @@ def substrate(n, density_per_mm2, seed=SUBSTRATE_SEED):
             batch_id=0,
             seed=seed,
             centre_um=(0.0, 0.0),
-            density_per_mm2=density_per_mm2,
+            density_per_mm2=density_per_mm2 * total / n,
         )
         kept = []
         for u in units:
@@ -163,7 +280,7 @@ def substrate(n, density_per_mm2, seed=SUBSTRATE_SEED):
             require_admissible(  # G7 admission, as g4_part_d / g4_t2_cascade gate their draws
                 labels, resolve_problem=PROBLEM.__eq__, known_unit=lambda uid: False
             )
-            return labels, np.array([p for _, p in kept])
+            return labels, np.array([p for _, p in kept]), total / (density_per_mm2 * total / n)
         total += n - len(kept)
 
 
@@ -197,17 +314,17 @@ def k_star(n, dbar):
     return None
 
 
-def imposed_reading(n, m, k, q):
+def imposed_reading(n, m, k, q, why):
     """IMPOSED's report at column size k from {arm: Q list}: the wired share s = M / (N (k - 1) / 2),
-    its label, and the refusal cause by name (count limit vs too few positive-weight column mates)."""
+    its label, and on refusal the SAMPLER'S OWN message as the cause (reviewer A) with its kind:
+    "count limit" or "kernel underflow" (too few positive-weight column mates)."""
     pairs = n * (k - 1) // 2
     out = {"k": k, "share": m / pairs}
     if "IMPOSED" not in q:
         out["state"] = "REFUSED"
-        out["cause"] = (
-            f"count limit: M = {m} > N(k - 1)/2 = {pairs}"
-            if m > pairs
-            else "too few positive-weight column mates"
+        out["cause"] = why.get("IMPOSED", "")
+        out["cause_kind"] = (
+            "count limit" if out["cause"].startswith("count limit") else "kernel underflow"
         )
         return out
     out["state"] = "SCORED"
@@ -221,34 +338,71 @@ def imposed_reading(n, m, k, q):
     return out
 
 
-def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
+def run(
+    record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None, substrate_seed=SUBSTRATE_SEED
+):
     """T4's wiring half on a Part B record. Returns a dict: inputs, the IR results, and G7's
     t4_wiring_half output; `state` is REFUSED (with `why`) or SCORED. `n` overrides N for fixture
-    tests only; a run with an override is marked `fixture` and never a reading."""
-    out = {"seeds": list(seeds), "fixture": n is not None}
+    tests only; a run with an override is marked `fixture` and never a reading. Confirmatory seeds
+    need a fresh, keeper-claimed `substrate_seed`: an exposed one is refused."""
+    fixture = n is not None or bool(
+        record.get("synthetic")
+    )  # reviewer B: a synthetic record is one too
+    out = {"seeds": list(seeds), "fixture": fixture, "substrate_seed": substrate_seed}
+    if set(seeds) & set(CONFIRMATORY_SEEDS) and substrate_seed in EXPOSED_SUBSTRATE_SEEDS:
+        return dict(out, state="REFUSED", why=f"substrate seed {substrate_seed} is exposed")
     try:
         kernel, sigma, dens, db, beta, fallback = t4_inputs(record)
         n_run = n if n is not None else choose_n(sigma, dens)
     except T4Refused as e:
         return dict(out, state="REFUSED", why=str(e))
     m = edge_count(n_run, db)
-    units, pops = substrate(n_run, dens)
+    units, pops, area = substrate(n_run, dens, substrate_seed)
     pos = xy(units)
     out.update(
         n=n_run,
         m=m,
         dbar=db,
-        dbar_bound="lower" if record["dbar"].get("lower_bound") is True else None,
+        # an H01-read record (it names the artifact) is ALWAYS a lower bound: the 167.6 um slab can only
+        # bias dbar down (reviewer A), whatever PR 123's flag says until its unconditional label lands
+        dbar_bound=(
+            "lower"
+            if record["dbar"].get("lower_bound") is True
+            or record.get("artifact_sha256")
+            or record.get("source") == LATERAL_SOURCE
+            else None
+        ),
         dbar_record_label=record["dbar"].get("label"),  # PR 123's own truncation sentence, carried
-        sigma_um=sigma,
-        density_per_mm2=dens,
+        sigma_um=sigma,  # the N gate (settled choice 2)
+        kernel_sd_um=kernel_sd_um(*(float(record[f]) for f in ("a", "sigma_um", "c", "lambda_um"))),
+        density_l26_per_mm2=dens,
         side_um=sheet_side_um(n_run, dens),
+        realized_side_um=math.sqrt(area) * 1000.0,
+        # settled choice 2 (A+B): report-only, never a gate
+        tail={
+            "measure": TAIL_MEASURE,
+            "value": tail_mass(record, sheet_side_um(n_run, dens) / 2.0),
+            "bar": TAIL_BAR,
+            "inputs": {
+                **{f: float(record[f]) for f in ("a", "sigma_um", "c", "lambda_um")},
+                "half_side_um": sheet_side_um(n_run, dens) / 2.0,
+            },
+            "n_for_bar": n_for_tail(record, dens),
+            "scope": SCOPE_LINE,
+        },
+        substrate_claim="on one substrate draw",
         beta=beta,
         beta_fallback=fallback,
         shared_partner="untested (beta = 0 fallback)" if fallback else "tested",
     )
     ir1 = U.ir1(n_run, m, blocks=IR_BLOCKS, between=IR_BETWEEN, louvain_seeds=louvain_seeds)
     ir2 = U.ir2(n_run, m, louvain_seeds=louvain_seeds)
+    if record.get("source") == LATERAL_SOURCE:
+        out["depth_scope"] = record.get("depth_scope")
+        out["depth_line"] = (
+            "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated in depth beyond the shell"
+        )
+        out["f4_open_for_t4"] = dict(F4_OPEN_FOR_T4)
     out["ir"] = {"ir1_ok": ir1["ok"], "ir1_nmi": ir1["nmi"], "ir2_ok": ir2["ok"]}
     if U.t4_instruments_refuse(ir1, ir2):
         return dict(out, state="REFUSED", why="instrument red IR1 or IR2 failed")
@@ -269,19 +423,33 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
         "rule_credited": half["rule_credited"],
         "verdicts": {k: {"t": v.t, "met": v.met} for k, v in half["verdicts"].items()},
     }
-    primary = imposed_reading(n_run, m, COLUMN_K, half["q"])
+    if "RULE" not in half["refused"]:  # report-only (A+B): how much of the kernel's reach RULE uses
+        rule = U.sample_exact_m(
+            n_run, m, xy=pos, kernel=kernel, pops=pops, beta=beta, seed=seeds[0]
+        )
+        out["edge_length"] = {
+            "rule_mean_um": _mean_edge_um(rule, pos),
+            "kernel_mean_partner_um": mean_partner_um(record),
+            "seed": seeds[0],
+        }
+    primary = imposed_reading(n_run, m, COLUMN_K, half["q"], half["why"])
     if primary["state"] == "REFUSED":
         primary["label"] = (
             f"NOT RUN at the engine's column size 8 ({primary['cause']}): G-R9 (vii) untested at "
             "k = 8, to be reported to the owner by name"
         )
-    if out["dbar_bound"] == "lower":  # z-slab truncation (PR 123 section 16, reviewer B)
+    if out["dbar_bound"] == "lower":  # z-slab truncation (PR 123 section 16, reviewers A and B)
         out["dbar_label"] = DBAR_LOWER_LABEL
-        primary["dbar_lower"] = (
-            "refusal holds at the true dbar"
-            if primary["state"] == "REFUSED"
-            else "share is a lower bound; the true dbar may exceed 7 and refuse k = 8"
-        )
+        if primary["state"] == "SCORED":
+            primary["dbar_lower"] = (
+                "share is a lower bound; the true dbar may exceed 7 and refuse k = 8"
+            )
+        elif primary["cause_kind"] == "count limit":
+            primary["dbar_lower"] = "count-limit refusal holds at the true dbar"
+        else:
+            primary["dbar_lower"] = (
+                "kernel-underflow refusal: a lower-bound dbar says nothing about it"
+            )
     out["imposed_primary"] = primary
     ks = k_star(n_run, db)
     if ks is None:
@@ -294,7 +462,7 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
             "IMPOSED": dict(kernel=kernel, pops=pops, beta=beta, columns=cols),
             "IMPOSED-RANDOM": dict(kernel=lambda d: 1.0, pops=None, beta=0.0, columns=cols),
         }
-        q2 = {}
+        q2, why2 = {}, {}
         for name, a in kw.items():
             try:
                 q2[name] = [
@@ -303,21 +471,34 @@ def run(record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None):
                     )
                     for s in seeds
                 ]
-            except U.Infeasible:
-                pass
-        sec = imposed_reading(n_run, m, ks, q2)
+            except U.Infeasible as e:
+                why2[name] = str(e)
+        sec = imposed_reading(n_run, m, ks, q2, why2)
         sec["label"] = f"imposed columns of k* = {ks}, not the engine's column size; never decides"
         if out["dbar_bound"] == "lower":
             sec["dbar_lower"] = "k* is sized on a lower bound: the 2 x dbar cap may not hold"
         out["imposed_secondary"] = sec
     if half["rule_credited"] is None:
         return dict(out, state="REFUSED", why=f"arm(s) refused: {half['refused']}")
+    if out["tail"]["value"] > TAIL_BAR:  # a MET stands; a NOT MET here is under-powered (A+B)
+        out["not_met_labels"] = {
+            k: TAIL_LABEL
+            for k in KERNEL_VERDICTS
+            if k in half["verdicts"] and not half["verdicts"][k].met
+        }
     return dict(out, state="SCORED")
+
+
+def _mean_edge_um(edges, pos):
+    """Mean Euclidean length (um) of a graph's edges on the substrate's positions."""
+    d = [math.dist(pos[i], pos[j]) for i, j in edges]
+    return sum(d) / len(d)
 
 
 def synthetic_record(**over):
     """A Part B-shaped READ record for the self-check and tests: NOT planted-marked so the gates can be
-    exercised, but every number is made up (T3's 3-D widths, Dec 5's 2.7e4 projection); never a reading."""
+    exercised, but every number is made up (T3's 3-D Gaussian width with c = 0, so the per-axis SD is
+    sigma; Dec 5's 2.7e4 projection split evenly over L2-L6); no artifact sha; never a reading."""
     rec = {
         "source": "part_b",
         "frame": "tangential",
@@ -325,12 +506,13 @@ def synthetic_record(**over):
         "keep": "global",
         "a": 1.0,
         "sigma_um": 42.76,
-        "c": 1.0,
+        "c": 0.0,
         "lambda_um": 104.27,
-        "density_per_mm2": {"pooled": 2.7e4},
+        "density_per_mm2": {"pooled": 3.0e4, **{b: 5.4e3 for b in L26_BANDS}},
         "dbar": {"dbar": 8.0},
         "beta": 0.0,
         "beta_fallback": True,
+        "synthetic": True,
     }
     rec.update(over)
     return rec
@@ -340,8 +522,13 @@ def main(argv=None):
     """Self-check: the refusals, N / M / column derivation on a synthetic record (no arm is scored)."""
     rec = synthetic_record()
     _, sigma, dens, db, beta, fallback = t4_inputs(rec)
-    assert (beta, fallback) == (0.0, True)
+    assert (beta, fallback) == (0.0, True) and sigma == 42.76 and dens == 2.7e4
+    assert t4_inputs(synthetic_record(c=1.0))[1] == 42.76  # the gate is sigma_um, never the SD
     assert choose_n(sigma, dens) == 2000  # side 192 um at 1000 < 6 x 42.76 = 257 <= 272 um at 2000
+    assert (
+        round(kernel_sd_um(1.0, 42.76, 1.0, 104.27)) == 168
+    )  # reported only (reviewer A's figure)
+    assert round(mean_partner_um(synthetic_record(c=1.0)), 1) == 186.2
     assert edge_count(2000, db) == 8000
     for bad in (
         {"source": "t3"},
@@ -362,8 +549,9 @@ def main(argv=None):
         pass
     else:
         raise AssertionError("N refusal did not fire at 1.1e5 per mm^2")
-    units, pops = substrate(64, dens)
+    units, pops, area = substrate(64, dens)
     assert len(units) == 64 and len(pops) == 64
+    assert math.isclose(math.sqrt(area) * 1000.0, sheet_side_um(64, dens))
     cols = columns(xy(units))
     assert np.all(np.bincount(cols) == COLUMN_K)
     print("g4_part_e self-check OK")

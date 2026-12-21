@@ -30,23 +30,68 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
   clause is reported untested. At beta = 0 RULE and DIST-ONLY are the same draw, so that contrast has zero
   variance and reads NOT MET by ruling 9. That is the untested state, not a red.
 
-## 3. Choices 2.7 leaves open (for A + B)
+## 3. Choices 2.7 leaves open (r0 as sent; RULED by reviewer A, choice 2 settled by A + B, 2026-12-21)
 
-1. **"Sheet side".** Read as the side of the square of equal area, sqrt(N / density). `place_labeled` draws
-   a disc whose diameter is 1.128 times that, so the square side is the stricter reading.
-2. **"The tangential sigma" of a mixture kernel.** Read as the record's `sigma_um` (the Gaussian
-   component), the literal field. The exponential's `lambda_um` is not used. This choice decides the
-   outcome, see section 4.
+1. **"Sheet side".** The side of the square of equal area, sqrt(N / density). `place_labeled` draws a disc
+   whose diameter is 1.128 times that, so the square side is the stricter reading. A: CONFIRM.
+2. **"The tangential sigma" of a mixture kernel. SETTLED (A + B, 2026-12-21): B's version with A's joint
+   additions; every addition is report-only, none is a gate.** A withdrew the per-axis-SD gate.
+   - **Gate:** N reads the record's `sigma_um` (`t4_inputs` returns it; `choose_n` gates on it). The kernel's
+     per-axis SD, sqrt((a s^4 + 3 c l^4) / (a s^2 + c l^2)), is printed beside it (`kernel_sd_um`) as a sizing
+     input and gates nothing. There is no mixture-aware gate.
+   - **Tail line:** every result prints the "radial kernel mass beyond the half-side for a unit at the sheet
+     centre" (`TAIL_MEASURE`, `tail_mass`) with its inputs (a, sigma, c, lambda, half-side). The two kernel parts
+     are weighted by 2-D mass, a s^2 and c l^2. The bar is what 3 sigma leaves a pure 2-D Gaussian,
+     e^-4.5 = 1.111 % (`TAIL_BAR`), and it holds only for this radial measure. With T3's widths at N 4000 and
+     5.12e4 per mm^2 the value is 0.48 % for a pure Gaussian and 52.5 % at c / a = 1.
+   - **Label:** above the bar, every kernel-dependent NOT MET is labelled "sheet small against the kernel's tail:
+     under-powered, not evidence against the rule" (`TAIL_LABEL`). That covers RULE > RANDOM, RULE > RANDOM-SEQ
+     and the distance term (RULE vs FLAT-KERNEL) (`KERNEL_VERDICTS`, `not_met_labels`). A MET stands.
+   - **Stated pre-data (`SCOPE_LINE`):** on any real mixture the radial tail stays above 1.111 % at every
+     N <= 4000. It falls below only at N of about 20,000, 64,000 and 89,000 for c / a = 0.01, 0.1 and 1 (T3's
+     widths, 5.12e4 per mm^2). So **at N <= 4000, T4 can credit RULE but cannot count against it.** A labelled
+     NOT MET goes to a costed larger-N row, sized by the same radial measure (`n_for_tail`, printed as
+     `tail.n_for_bar`). If that cost is refused, the row says before data that it can only credit RULE.
+   - **Edge length (A, joint):** every scored result prints RULE's realised mean edge length (one draw, first arm
+     seed) beside the kernel's untruncated mean partner distance (`mean_partner_um`): s sqrt(pi / 2) at weight
+     a s^2 and 2 l at weight c l^2. At c / a = 1 with T3's widths that distance is 186.2 um, against a realised
+     90.4 um at N 4000 and 5.12e4 per mm^2 (substrate 10598, arm seed 13200; A quoted 91.7 um).
+   - **Seeds:** see item 4 (10090 counted, 10598 refused for confirmatory seeds).
 3. **IR1's planted model.** 20 blocks, 20 % between-block edges: the shape 2.7 measured at N = 1000 (2.12).
-   2.7 fixes the same N and M but no block count.
-4. **Substrate.** `place_labeled` cortex units in one map cell, centre (0, 0), at the record's pooled
-   density. Units in L1 and white matter are dropped (D22: dbar's population is L2-L6). The kept units sit at
-   the L2-L6 share of the pooled density. Substrate seed 10598, from G4's generator block 10500-10599
-   (board claim 10400-10599; needs a keeper line). Arm seeds are G7's (dev 13200-13207, confirmatory
-   13210-13217), Louvain 13900-13909, IR 13230-13237 / 13240-13247.
-5. **IMPOSED columns.** Fixed columns of exactly 8: sort by x into strips of 8 x ceil(C / s) units
-   (C = N / 8 columns, s = ceil(sqrt(C)) strips), sort each strip by y, cut into groups of 8. N is always a
-   multiple of 8.
+   2.7 fixes the same N and M but no block count. The block count stays fixed at 20 across N (B). A, B: CONFIRM.
+4. **Substrate.** `place_labeled` cortex units in one map cell (g4_part_d.SITE), centre (0, 0); L1 and white
+   matter dropped (D22). **A: the rule's side uses the record's L2-L6 density** (the sum of its per-band
+   densities, bands 1-5), the density of the units kept. The batch is drawn at that density x total / N, so
+   the disc area is exactly N / density and the realized side equals the rule's side (a red). r0 used the
+   pooled density, which made the realized sheet larger by 1 / sqrt(share). Every claim reads "on one
+   substrate draw" (B).
+   **Seeds (A, keeper):** 10598 is EXPOSED (fixtures, tests, dev; SEEDS.md line 196) and never a counted
+   read. The counted read's substrate seed is **10090** (SEEDS.md line 197, single use, nothing runs on it
+   before the read). `run()` refuses the confirmatory arm seeds with an exposed substrate seed (a red).
+   Arm seeds are G7's (dev 13200-13207, confirmatory 13210-13217), Louvain 13900-13909, IR 13230-13237 /
+   13240-13247.
+5. **IMPOSED columns.** Fixed columns of exactly k: sort by x into strips of k x ceil(C / s) units
+   (C = N / k columns, s = ceil(sqrt(C)) strips), sort each strip by y, cut into groups of k. k = 8 primary,
+   k* secondary (`IMPOSED-CONSTRUCTION-AMENDMENT-DRAFT-1221.md` section 7). A: CONFIRM.
+
+## 3b. Reading PR 123's F4 record (reviewer B; this thread owns T4's consumer change)
+
+The F4 record (`score_h01_f4`, PR 123) writes `source: "part_b_lateral"` and `density.per_band_per_mm2`.
+Agreed with PR 123's thread (2026-12-21): it also writes `frame: "f4_laminar_lateral"`, and Part E refuses an
+F4 record with any other frame (a red). `wiring_prior._check` refuses it, and T2's consumers stay closed to it: their
+F4_OPEN item `um_per_step` is still open. Part E reads it with its own checks (`_lateral_check`):
+- a degenerate fit (a width beyond D_MAX / 3), or a record with no `degenerate` flag, is refused;
+- a refused F4 density refuses T4;
+- the kernel form comes from `wiring_prior.mixture_shape`, the one home of the formula, which `kernel_shape`
+  also calls;
+- `depth_scope` is carried, with the line "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated
+  in depth beyond the shell";
+- every F4 read is labelled a dbar LOWER BOUND (PR 123 r8);
+- `f4_open_for_t4` states which F4_OPEN items bear on T4. The density does. The consumer change is closed for
+  T4 by this reader. `um_per_step` does not bear on T4.
+
+There is a cross red: a record with the keys `score_h01_f4` writes is accepted. PR 123 owes the reverse red
+once both land. A run on `synthetic_record()` is marked `fixture` (B).
 
 ## 4. Findings (fixtures only)
 
@@ -74,8 +119,12 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
   columns, so Q is fixed by the construction. Q cannot tell IMPOSED from
   its random control; the task half (G9) is the comparison that can. Reviewer D's wording, binding: IMPOSED-arm Q
   values are report-only, set by the construction (Louvain recovers the fixed columns whatever the rule does),
-  never cited as "imposed is more modular" and never set against RULE's Q (`IMPOSED_Q_NOTE` prints beside each). Wall 226 s on 4 cloud cores. The JSON was recorded at aebf63c9a, before the label wording folds. Made-up
+  never cited as "imposed is more modular" and never set against RULE's Q (`IMPOSED_Q_NOTE` prints beside each). Wall 191 s on 4 cloud cores. The JSON was re-recorded after the choice 2 build (tail 0.63 % at this pure-Gaussian fixture, under the bar, so no label; RULE mean edge 50.1 um vs kernel mean partner 53.6 um). Made-up
   numbers: this measures cost and plumbing, not H01.
+- **F5 (WITHDRAWN with the SD gate, 2026-12-21).** Under the per-axis SD a real exponential share refused at
+  N <= 4000 (SD 60, 115 and 168 um at c / a = 0.01, 0.1 and 1). The settled rule gates on `sigma_um`, so T4
+  runs; the same fact now reads as the tail line in section 3 item 2. The larger-N row is sized by the radial
+  tail (about 20k, 64k and 89k), not by 6 x SD (6.6k, 25k and 52k).
 - **F4.** At mean degree 8, RANDOM's Q is already 0.33 (sparse graphs are modular by chance). That is why
   2.7's red is "vs random attachment", never "vs zero". The narrow licence of a PASS (2.7) stands.
 
@@ -90,10 +139,14 @@ What a lower-bound dbar does:
 - **M and the allotment:** M = round(N x dbar / 2) is a lower bound, so every arm is sparser than H01, and q =
   M // (N - 1) is too. Sparser graphs are more modular by chance (RANDOM's Q rises), so the RULE vs RANDOM
   margin is read at a density H01 does not have. Reported, not corrected: no correction factor is measured.
-- **k = 8 primary:** if the measured dbar is already above 7, the count-limit refusal holds at the true dbar
-  ("refusal holds at the true dbar"). If it is 7 or below, the share is a lower bound and the true dbar may
-  exceed 7, which would refuse k = 8 ("the true dbar may exceed 7 and refuse k = 8"). The "near-complete
-  columns" label (share > 0.5) stays true at the true dbar.
+- **k = 8 primary:** a COUNT-LIMIT refusal (measured dbar already above 7) holds at the true dbar. A
+  kernel-underflow refusal is not about dbar, and the lower bound says nothing about it. If the primary
+  is scored, the share is a lower bound and the true dbar may exceed 7, which would refuse k = 8. The
+  "near-complete columns" label (share > 0.5) stays true at the true dbar. The refusal cause is the sampler's
+  own message, carried from `t4_wiring_half`'s new `why` map (reviewer A), never re-derived.
+- **Which records:** an H01-read record (one that names its artifact sha) is ALWAYS labelled a lower bound,
+  whatever its `lower_bound` flag says (reviewer A: the slab can only bias dbar down). Only a synthetic
+  fixture can lack the label.
 - **k* secondary:** k* is sized on a lower bound, so k* - 1 >= 2 x true dbar may not hold ("the 2 x dbar
   cap may not hold").
 
@@ -101,11 +154,13 @@ What a lower-bound dbar does:
 
 Each gate refuses a constructed bad record: a T3 or F3 record, a planted record, REFUSED / NOT READ / absent
 reading, a pooled record, a missing or non-positive density, dbar or sigma. Also: main's Part B record
-refuses; the N rule picks the smallest N and refuses beyond 4000 and at 1.1e5 per mm^2; the substrate holds
+refuses; the N rule picks the smallest N on `sigma_um` and refuses beyond 4000 and at 1.1e5 per mm^2; the SD
+is reported and gates nothing; the tail line, its N-for-bar sizing (20k / 64k / 89k) and the labels on
+kernel-dependent NOT MET verdicts; the substrate holds
 only L2-L6 units in one map cell and is deterministic; columns are exactly 8 and spatial; a fixture run is
 marked `fixture` and never a reading.
 
 ## 6. What it waits on
 
-A Part B READ record (PR 123 writes `dbar` on PASS), A + B on section 3, a keeper line for substrate seed 10598,
+A Part B READ record (PR 123 writes `dbar` on PASS), A + B on section 3 (choice 2 settled 2026-12-21),
 and G7 / G9 on F2 before the task half. No deciding number is produced by this build.
