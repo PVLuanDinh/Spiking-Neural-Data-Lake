@@ -1,0 +1,64 @@
+"""Engine-property read (not a task score): the pool's response phi to uniformly random frames."""
+import random
+import numpy as np
+import torch
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+pool = make_reservoir(0)
+rnd = random.Random(0)
+N = 2000
+frames, syms = [], []
+for _ in range(N):
+    s = [rnd.randrange(11) for _ in range(5)]
+    u = [0.0] * 64
+    for k, v in enumerate(s):
+        u[k * 11 + v] = 1.0
+    frames.append(u)
+    syms.append(s)
+P = []
+for u in frames:
+    pool.reset_carriers()
+    P.append(np.asarray(pool.percept(np.asarray(u, dtype=np.float64)), dtype=np.float64))
+P = np.array(P)
+U = np.array(frames)
+rate = P.mean(0)
+print("phi: n", P.shape[1], "mean active", P.sum(1).mean(), "sd", P.sum(1).std(), "min", P.sum(1).min(), "max", P.sum(1).max())
+print("unit rate: mean", rate.mean(), "sd", rate.std(), "never", (rate == 0).sum(), "always", (rate == 1).sum(),
+      ">0.9", (rate > 0.9).sum(), "<0.01", (rate < 0.01).sum())
+print("chance overlap n*pbar^2", P.shape[1] * rate.mean() ** 2, " sum p_j^2", (rate ** 2).sum(), " residual n*var(p)", P.shape[1] * rate.var())
+# overlap vs number of shared places k for random pairs
+S = np.array(syms)
+rng = np.random.default_rng(0)
+by_k = {k: [] for k in range(6)}
+by_kc = {k: [] for k in range(6)}
+by_kp = {k: [] for k in range(6)}
+Pc = P - P.mean(1, keepdims=True)
+Pu = P - rate
+for _ in range(20000):
+    i, j = rng.integers(N, size=2)
+    if i == j:
+        continue
+    k = int((S[i] == S[j]).sum())
+    by_k[k].append(P[i] @ P[j])
+    by_kc[k].append(Pc[i] @ Pc[j])
+    by_kp[k].append(Pu[i] @ Pu[j])
+print("self overlap raw", (P * P).sum(1).mean(), "per-sample centred", (Pc * Pc).sum(1).mean(), "per-unit centred", (Pu * Pu).sum(1).mean())
+for k in range(6):
+    if by_k[k]:
+        print(f"k={k} shared places: n={len(by_k[k])} raw {np.mean(by_k[k]):6.2f}+-{np.std(by_k[k]):5.2f}"
+              f"  sample-centred {np.mean(by_kc[k]):6.2f}+-{np.std(by_kc[k]):5.2f}"
+              f"  unit-centred {np.mean(by_kp[k]):6.2f}+-{np.std(by_kp[k]):5.2f}")
+# second-moment eigen-spread of the readout input over the random frames
+def spread(X, name):
+    M = X.T @ X / X.shape[0]
+    ev = np.linalg.eigvalsh(M)[::-1]
+    nz = ev[ev > 1e-9 * ev[0]]
+    print(f"{name}: top eig {ev[0]:.3f}, 2nd {ev[1]:.3f}, 3rd {ev[2]:.3f}, smallest nonzero {nz[-1]:.4f}, top/2nd {ev[0]/ev[1]:.1f}, rank {len(nz)}")
+one = np.ones((N, 1))
+spread(np.hstack([one, U, P]), "[1;u;phi]")
+spread(np.hstack([one, U, Pc]), "[1;u;phi - mean_j(phi)]")
+spread(np.hstack([one, U, Pu]), "[1;u;phi - rate]")
+spread(P, "phi")
+spread(U, "u")

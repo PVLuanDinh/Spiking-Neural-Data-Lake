@@ -1,0 +1,49 @@
+# Grid reading 1221 -- engine-property reads and the toy read (scripts and their printed output)
+
+Scripts are stored as .txt (kept out of the lint scope); copy to .py to rerun with
+`PYTHONPATH=src NORD_ALLOW_GIL=1` from the repo root. Design: `../grid-reading-DESIGN-1221.md`.
+
+## Engine properties (2026-12-21, before any task read; uniformly random frames, not tasks)
+
+`phi_stats.py.txt` (pool `make_reservoir(0)`, 2000 frames of 5 places x 11 symbols drawn by `random.Random(0)`):
+
+    phi: n 256 mean active 46.843 sd 6.043455220318919 min 27.0 max 68.0
+    unit rate: mean 0.18298046875 sd 0.08559554471338023 never 0 always 0 >0.9 0 <0.01 0
+    chance overlap n*pbar^2 8.57135409765625  sum p_j^2 10.446963  residual n*var(p) 1.87560890234375
+    self overlap raw 46.843 per-sample centred 38.1289765625 per-unit centred 36.396037
+    k=0 shared places: n=12444 raw   8.62+- 2.86  sample-centred   0.07+- 2.38  unit-centred  -1.81+- 2.29
+    k=1 shared places: n=6177 raw  12.43+- 3.43  sample-centred   3.86+- 2.72  unit-centred   1.99+- 2.57
+    k=2 shared places: n=1252 raw  17.02+- 4.08  sample-centred   8.47+- 2.98  unit-centred   6.67+- 2.78
+    k=3 shared places: n=111 raw  21.99+- 4.69  sample-centred  13.51+- 3.16  unit-centred  11.77+- 2.77
+    k=4 shared places: n=6 raw  29.00+- 6.71  sample-centred  20.46+- 4.18  unit-centred  18.65+- 3.40
+    [1;u;phi]: top eig 12.081, 2nd 1.012, 3rd 0.952, smallest nonzero 0.0050, top/2nd 11.9, rank 307
+    [1;u;phi - mean_j(phi)]: top eig 3.445, 2nd 1.009, 3rd 0.951, smallest nonzero 0.0053, top/2nd 3.4, rank 306
+    [1;u;phi - rate]: top eig 1.456, 2nd 1.023, 3rd 0.977, smallest nonzero 0.0052, top/2nd 1.4, rank 307
+    phi: top eig 10.648, 2nd 0.919, 3rd 0.860, smallest nonzero 0.0170, top/2nd 11.6, rank 256
+    u: top eig 0.457, 2nd 0.118, 3rd 0.116, smallest nonzero 0.0666, top/2nd 3.9, rank 51
+
+`feat_stats.py.txt` (the same frames; pools `make_reservoir(0)` at n = 256 and n = 512):
+
+    n=256: active 46.8+-6.0; raw [1;u;phi] energy shares bias 0.019 frame 0.095 phi 0.886
+      unit-source [1;u/|u|;c/|c|]: top eig 1.140 2nd 0.043 3rd 0.042 top/2nd 26.3
+      uncentred phi/|phi| common component along 1/sqrt(n): 0.32..0.52 mean 0.43
+      k=0 shared places (n=12444): frame block 0.000, centred-phi block 0.002+-0.063
+      k=1 shared places (n=6177): frame block 0.200, centred-phi block 0.101+-0.070
+      k=2 shared places (n=1252): frame block 0.400, centred-phi block 0.222+-0.073
+      k=3 shared places (n=111): frame block 0.600, centred-phi block 0.356+-0.069
+      k=4 shared places (n=6): frame block 0.800, centred-phi block 0.542+-0.067
+    n=512: active 93.5+-9.5; raw [1;u;phi] energy shares bias 0.010 frame 0.050 phi 0.940
+      unit-source [1;u/|u|;c/|c|]: top eig 1.140 2nd 0.040 3rd 0.038 top/2nd 28.3
+      uncentred phi/|phi| common component along 1/sqrt(n): 0.35..0.49 mean 0.43
+      k=0 shared places (n=12444): frame block 0.000, centred-phi block 0.000+-0.044
+      k=1 shared places (n=6177): frame block 0.200, centred-phi block 0.102+-0.050
+      k=2 shared places (n=1252): frame block 0.400, centred-phi block 0.221+-0.053
+      k=3 shared places (n=111): frame block 0.600, centred-phi block 0.363+-0.052
+      k=4 shared places (n=6): frame block 0.800, centred-phi block 0.549+-0.063
+
+The unit-source form's top eigenvalue is the bias line (1) plus the frame's constant-sum direction; the "top/2nd"
+ratio of differently scaled forms is not comparable, so the design cites the spread only for the raw form.
+
+## Toy read
+
+(filled after the build)

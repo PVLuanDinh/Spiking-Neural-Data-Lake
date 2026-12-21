@@ -1,0 +1,50 @@
+"""Engine-property read (not a task score): source shares and kernel of candidate reader inputs, on
+uniformly random frames (11 symbols x 5 places), pool seeds 0 (n=256) and n=512."""
+import random
+import numpy as np
+import torch
+from snn_data_lake.engine.brain import make_reservoir
+
+torch.set_num_threads(1)
+rnd = random.Random(0)
+N = 2000
+S = np.array([[rnd.randrange(11) for _ in range(5)] for _ in range(N)])
+U = np.zeros((N, 64))
+for i, s in enumerate(S):
+    for k, v in enumerate(s):
+        U[i, k * 11 + v] = 1.0
+
+def phis(pool):
+    out = []
+    for u in U:
+        pool.reset_carriers()
+        out.append(np.asarray(pool.percept(u), dtype=np.float64))
+    return np.array(out)
+
+for n in (256, 512):
+    P = phis(make_reservoir(0, n=n))
+    a = P.sum(1)
+    print(f"n={n}: active {a.mean():.1f}+-{a.std():.1f}; raw [1;u;phi] energy shares bias {1/(6+a.mean()):.3f} "
+          f"frame {5/(6+a.mean()):.3f} phi {a.mean()/(6+a.mean()):.3f}")
+    C = P - P.mean(1, keepdims=True)
+    nc = np.linalg.norm(C, axis=1, keepdims=True)
+    F = np.hstack([np.ones((N, 1)), U / np.sqrt(5.0), C / np.where(nc > 0, nc, 1.0)])
+    M = F.T @ F / N
+    ev = np.linalg.eigvalsh(M)[::-1]
+    print(f"  unit-source [1;u/|u|;c/|c|]: top eig {ev[0]:.3f} 2nd {ev[1]:.3f} 3rd {ev[2]:.3f} top/2nd {ev[0]/ev[1]:.1f}")
+    # phi-block common component along 1/sqrt(n), uncentred but normalised
+    common = (P / np.linalg.norm(P, axis=1, keepdims=True)).sum(1) / np.sqrt(P.shape[1])
+    print(f"  uncentred phi/|phi| common component along 1/sqrt(n): {common.min():.2f}..{common.max():.2f} mean {common.mean():.2f}")
+    rng = np.random.default_rng(0)
+    rows = {k: [] for k in range(6)}
+    for _ in range(20000):
+        i, j = rng.integers(N, size=2)
+        if i == j:
+            continue
+        k = int((S[i] == S[j]).sum())
+        rows[k].append((F[i, 1:65] @ F[j, 1:65], F[i, 65:] @ F[j, 65:]))
+    for k in range(5):
+        if rows[k]:
+            r = np.array(rows[k])
+            print(f"  k={k} shared places (n={len(r)}): frame block {r[:,0].mean():.3f}, centred-phi block "
+                  f"{r[:,1].mean():.3f}+-{r[:,1].std():.3f}")

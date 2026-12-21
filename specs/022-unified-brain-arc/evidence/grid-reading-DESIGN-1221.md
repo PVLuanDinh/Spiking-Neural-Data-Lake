@@ -1,0 +1,146 @@
+# Grid reading: the reservoir arm reads [1; frame; centred phi], and teaching stops on a plateau -- DESIGN r0, 2026-12-21
+
+Owner, 2026-12-21 06:19Z: "Full build of the code and all versions + suggestions based on /webgrab research"; standing
+(2026-12-15): "Do not train the brain for the benchmark but rather refine a solution using the engine to help it solve
+problems dynamically". Builds the two owed items of grid-io-DESIGN-1215.md section 8 that are the reader's own: item 4
+(few-shot reading of the reservoir) and item 3 (P4d's budget replaces `MAX_PASSES`). Research:
+`/mnt/project-files/grid-io/research-owed-1221.md` Q1 and Q3. Scope: `readout/grid_answer.py` reading and teaching, and
+the binding a held reader is checked against. Not touched: HeldSet record keys, the Brain's lake hooks, `answer_shape`,
+the percept arm, the frame code.
+
+## 1. The gap, and what the engine says about it
+
+Measured (grid-io section 4, toy, one pool seed): a delta-rule reader on the reservoir's phi reproduces 0.672 of test
+cells on 3x3 recolour where the same rule on the raw frame reproduces 0.983; ridge with 1000 samples decodes the centre
+colour from phi exactly. So phi holds the information and a few-shot delta reader cannot get it out (research Q1:
+conditioning, not capacity). The pilot's frame+phi concatenation (no bias line) read 0.733.
+
+Engine properties, measured on the pool (`make_reservoir(0)`, 2000 uniformly random frames, 11 symbols x 5 places; a
+property of the reservoir, not a task score; `grid-reading-1221/phi_stats.py.txt`, `feat_stats.py.txt`):
+
+| property | value |
+|---|---|
+| phi is a {0,1} spike vector; active units per frame | 46.8 +- 6.0 of 256 (fraction 0.183); unit rates 0.18 +- 0.09, none silent or saturated |
+| overlap phi . phi' of two frames sharing no place / self | 8.6 / 46.8: every delta step on one cell moves every other cell's scores by ~18% of the step through phi alone |
+| overlap per shared place | +4.3 per place (8.6, 12.4, 17.0, 22.0, 29.0 at 0-4 shared), SD 2.9-4.7 around it |
+| second moment of [1; u; phi]: top / second eigenvalue | 11.9 (phi's common level); 3.4 after subtracting each frame's own mean(phi) |
+| share of the input energy, raw [1; u; phi], n = 256 / 512 | frame 0.095 / 0.050, phi 0.886 / 0.940, bias 0.019 / 0.010 |
+
+Two readings follow. (a) phi is all-positive with a large common level: LeCun et al. 1998 section 4.3 (normalising the
+inputs: shift each input so its average is near zero; with all-positive inputs every update of a unit's weights has the
+same sign); Lukoševičius 2012 section 4.8 (the convergence of LMS "is unfortunately severely impaired" by a large
+eigenvalue spread of XX^T). (b) In a raw concatenation the frame's voice is an accident of the
+pool's size: OnlineReadout normalises each step by the whole input's energy, so each source takes a share of every
+correction equal to its share of the energy, and phi's energy grows with n. P4d's reservoir grows (joins; Luan
+2026-12-10: past 256), so a raw concatenation would read grids differently, frame drowned, as the brain grows.
+
+## 2. The reading (item 1)
+
+Arms (`ARMS = ("reservoir", "percept", "phi")`):
+- `reservoir` (the engine claim): s = [1; u / |u|; c / |c|], c = phi - mean(phi), width 1 + 64 + n. The echo-state
+  readout input [1; u(n); x(n)] (Jaeger 2001, GMD Report 148; Lukoševičius 2012 eq. 4, the research's Q1 top pick),
+  with two changes, each grounded above and neither fitted: (i) x is centred by the frame's own population mean
+  (reading (a); an ESN's x is a tanh state, centred on zero by its odd nonlinearity, ours is a {0,1} spike vector);
+  (ii) each source is scaled to unit norm (reading (b)): bias, frame and reservoir each take one third of every
+  correction at any n and any firing fraction. Lukoševičius 2012 (section 3.2.5) scales the bias and input channels
+  "of different nature" separately and optimises the scalings on validation data; optimising them here would be the
+  fit N-2 forbids, so they are fixed at the one ratio that needs no number. |u| = sqrt(5) for every frame; a silent c
+  stays zero.
+- `percept` (control, unchanged): s = u, the frame.
+- `phi` (control, NEW name for the incumbent): s = phi exactly as the reservoir arm read it until today, byte for byte.
+  It is the neuter of the frame and bias lines, kept so the engine claim reads three ways: reservoir vs percept (what
+  the reservoir adds to the frame), reservoir vs phi (what the frame and the form add to phi), phi vs percept.
+
+Why centring by the frame's own mean and not another mean: a running mean of phi makes a cell's features depend on what
+was read before, which the engine's scan-order invariance forbids (grid-io R11: phi depends on the frame only); a mean
+over the task's demos makes a held reader's answer to a frame depend on which task it is read in (select and warm start
+read a held reader as a fixed function of the frame under its binding); a per-unit mean needs a reference distribution
+of frames that no engine property fixes. The frame's own population mean needs none: c is a function of the frame alone
+(c is orthogonal to the all-ones line, so the bias line is the reader's only constant channel). Measured: the overlap of
+frames sharing no place goes 8.6 -> 0.07, and in the unit-source form 0.002 +- 0.063 (n = 256) and 0.000 +- 0.044 (512),
+against 0.10 per shared place: the reservoir block's noise falls as the pool grows instead of drowning the frame.
+
+The rule: ONE, the brain's surviving readout rule `OnlineReadout("delta")` (P2), unchanged; `GridReader.learn` stays the
+LOCAL row it is. Not taken, with reasons: ridge (closed form) is the rule the L1c A/B deleted (P2; `online_readout.py`
+KINDS); RLS / FORCE (Sussillo & Abbott 2009) cures exactly the eigenvalue spread that centring removes at its source,
+but it carries an inverse-correlation matrix shared by every synapse of the reader (not a local row) and is "notorious
+for numerical stability issues" (Lukoševičius 2012 section 4.8); a prototype head (Snell et al. 2017) is a second
+readout rule beside the incumbent and does not fit the demos, while select / keep read "reproduces every demo cell".
+None of these was measured to choose; the choice is by the grounds above, before any task read.
+
+Binding: `FEATURE_SCHEMA` (a constant string in `grid_answer`) names the reservoir arm's reader input. Inside
+`grid_answer.answer_grid_task`, the one place, a held set is read and kept under `dict(binding, features=FEATURE_SCHEMA)`:
+a held reader learned on another feature (every reader kept before this change: width n, no `features` key) is
+"unbound": skipped for select and warm start, counted, never moved or deleted (P4b; the same path as a changed
+reservoir, grid-engine-route section 3). The live lake holds no grid record (E8), so no live reader is unbound by this.
+
+## 3. The teach budget (item 2)
+
+A pass teaches every demo cell once, in the fixed order, then counts the demo cells the reader reproduces (learning
+off). Stop at the first pass that reproduces every demo cell ("solved", as before); else when the count has not risen
+above its own running best for `PATIENCE` consecutive passes ("plateau"); else at `MAX_PASSES` ("cap"). The first pass
+always counts as a rise (there is no count before it). Every result reports `"stop"`; a select hit is "solved" at 0
+passes. Leave-one-demo-out refits run the same rule. `teach` returns (passes, stop).
+
+PATIENCE = 2, derived from the rule's schedule (research Q3: Prechelt 1998 patience on a non-improving count; the count
+against its own running best is P1's running-baseline form, Frémaux & Gerstner 2016): the rule is cyclic, one update
+per demo cell per pass at a fixed position. A pass whose count did not rise fixed nothing, or broke a cell for each it
+fixed; a cell broken by updates later in that pass gets its own next update in the next pass, so the next pass is the
+first that can show such a swap as a rise. 2 is the smallest patience that gives every cell a flat pass broke one
+re-teach before the stop is read. It is the only value this argument fixes: a larger one would claim that a separation
+needs more than one re-teach, which depends on how much a task's cells overlap, and reading that off tasks is the fit
+N-2 forbids. Cost, disclosed: a task that would separate after two or more flat passes stops "plateau" (unsolved, not
+kept; the problem stays open, P4d), where the old rule ran on to 40.
+
+MAX_PASSES = 40 stays, as a resource cap only (no longer the budget): it binds a run whose count still rises at least
+every PATIENCE passes at pass 40, and the result says "cap". The P1 debt is narrowed to that case; replacing the cap
+by P4d's persisted running baseline (the passes the brain's own solved readers took, the held records' `passes`) is
+owed: the CLEAN arm has no held set to read it from.
+
+## 4. Fixed before any data
+
+| value | source |
+|---|---|
+| reservoir input [1; u/|u|; c/|c|], c = phi - mean(phi) | ESN readout (Jaeger 2001; Lukoševičius 2012 eq. 4); centring and unit sources by section 1's engine properties |
+| percept and phi arms | percept unchanged; phi = the incumbent reservoir arm |
+| rule | OnlineReadout delta, MU 1.0 as built (P2) |
+| FEATURE_SCHEMA in the binding | a held reader reads one input; the never-forget unbound path |
+| PATIENCE 2 | section 3's schedule argument |
+| MAX_PASSES 40 | the existing value, now a resource cap |
+| the toy read below | protocol fixed here; read once, after the reds and the build; chooses nothing |
+
+Toy read protocol (labelled toy, one pool seed, a report and never a selector): rules recolour (v+3 mod 10), identity,
+left neighbour (grid-io pilot's three); 10 tasks per rule, task t = 5 demos + 20 test grids, 3x3, uniform colours from
+`random.Random(t)`; pool `make_reservoir(0)` deep-copied per task; arms: the code before this change (reservoir = phi,
+40 passes or solved) and after (reservoir, phi, percept); reported: test cells correct, exact test grids, demos
+solved, mean passes, stop reasons. Attribution rows (computed in the same run, after the design, choosing nothing):
+the raw [1; u; phi], the centred [1; u; c] at raw scale, and [1; 0; c/|c|] (frame lines cut, retaught).
+
+## 5. Reds (each a test that can fail; `tests/test_grid_reading.py` unless named)
+
+- D1 the reservoir arm reads the frame lines: a taught reader's answers change when its frame synapses are cut.
+- D2 the reservoir input is the stated form: s[0] = 1, |frame block| = 1, |reservoir block| = 1, the reservoir block
+  sums to 0 and is c/|c| of the cached phi.
+- D3 the phi arm exists and reads phi only: its input is the pool's phi bit for bit (width n); with phi zeroed a taught
+  phi reader answers the untaught default (colour 0, confidence 0.1) everywhere.
+- D4 the feature schema unbinds an old held reader: a record kept without `features` (the old kind), and one kept under
+  another schema at the same width, are skipped, counted unbound, and byte-identical after; the new reader is kept
+  under FEATURE_SCHEMA. Same through `Brain.answer_grid_task(carry=True)`.
+- D5 plateau: the R3 bottleneck stops "plateau" before the cap on the percept arm (grid-io R3, updated) and on the
+  reservoir arm, and the replayed counts show PATIENCE passes without a rise at the stop.
+- D6 solved unchanged: a solvable task stops "solved" at the first pass that reproduces every demo cell (replayed).
+- D7 stop reported: "solved", "plateau", "cap" (cap with MAX_PASSES lowered in the test), and "solved" at 0 passes
+  on a select hit.
+- D8 determinism on all three arms.
+- Existing reds updated where the behaviour changes on purpose: R3 (plateau, not 40 passes), R4/R6/R8 and E4 (reader
+  width, binding with the schema). Everything else unchanged and passing.
+
+## 6. What this does not do
+
+It does not re-bind held readers across a feature or reservoir change (research Q2; owed), close the gap by claim (the
+toy read is a toy), grow reservoir units, choose any value on ARC or ladder tasks, change the frame code, the percept
+arm, `answer_shape`, the held-record keys or the Brain's lake hooks, or touch `brain.py`.
+
+## 7. As built
+
+(filled after the build)
