@@ -1,9 +1,22 @@
-"""Planted void cases for vrls_gate.py.txt on copies of the smoke run (used-up fixtures only)."""
-import importlib.util, json, pathlib, shutil, subprocess, sys
+"""Planted cases for vrls_gate.py.txt and run_vrls.sh.txt, on copies of the smoke run (used-up fixtures only)."""
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
 import numpy as np
 
-GATE = "/home/claude/vread/docs/handoff/readout-encoding/graded-read-1221/vrls_gate.py.txt"
-SMOKE, ROOT, PY = pathlib.Path("/tmp/vrls-smoke"), pathlib.Path("/tmp/vrls-planted"), sys.executable
+HERE = pathlib.Path("/home/claude/vread/docs/handoff/readout-encoding/graded-read-1221")
+GATE, RUNSH = HERE / "vrls_gate.py.txt", HERE / "run_vrls.sh.txt"
+SMOKE, ROOT, PY = pathlib.Path("/tmp/vrls-smoke2"), pathlib.Path("/tmp/vrls-planted"), sys.executable
+loader = importlib.machinery.SourceFileLoader("vg", str(GATE))
+vg = importlib.util.module_from_spec(importlib.util.spec_from_loader("vg", loader))
+loader.exec_module(vg)
 
 
 def npz_rewrite(p, fn):
@@ -13,8 +26,9 @@ def npz_rewrite(p, fn):
     np.savez_compressed(p, **arr)
 
 
-def swap_V(a):
-    a["carry_V"] = a["carry_V"][::-1].copy()
+def json_rewrite(p, fn):
+    j = json.loads(p.read_text())
+    p.write_text(json.dumps(fn(j)))
 
 
 def drop_row(a):
@@ -23,79 +37,116 @@ def drop_row(a):
             a[f"{m}_{f}"] = a[f"{m}_{f}"][:-1]
 
 
-def canary_spk(r):
-    j = json.loads(r.read_text())
-    j["carry"]["spk"] = 0.6875
-    r.write_text(json.dumps(j))
+def nudge(a):  # 1e-7 on one membrane value: too small to move a ridge score, enough to change the bytes
+    a["carry_V"] = a["carry_V"].copy()
+    a["carry_V"][0, 0] += 1e-7
+
+
+def set_(key, value):
+    def f(a):
+        a[key] = value(a[key])
+    return f
+
+
+def nan_at_5(v):
+    v = v.copy()
+    v.flat[5] = np.nan
+    return v
 
 
 CASES = {
     "short head": lambda r: (r / "HEAD.txt").write_text("8e4005910\n"),
+    "missing HEAD.txt": lambda r: (r / "HEAD.txt").unlink(),
     "dirty tree": lambda r: (r / "STATUS.txt").write_text(" M src/snn_data_lake/x.py\n"),
+    "missing STATUS.txt": lambda r: (r / "STATUS.txt").unlink(),
     "identity swap (judged 261018 <- 261017)": lambda r: [
         shutil.copy(r / f"dumps/i.S1C0.f16_261017.{e}", r / f"dumps/i.S1C0.f16_261018.{e}") for e in ("npz", "json")],
     "npz-only swap (f64 261018 <- 261017)": lambda r: shutil.copy(
         r / "dumps/i.S1C0.f64_261017.npz", r / "dumps/i.S1C0.f64_261018.npz"),
-    "V reversed in a judged npz, json kept": lambda r: npz_rewrite(r / "dumps/i.S1C0.f16_261010.npz", swap_V),
+    "V reversed in a judged npz, json kept": lambda r: npz_rewrite(
+        r / "dumps/i.S1C0.f16_261010.npz", set_("carry_V", lambda v: v[::-1].copy())),
     "missing npz": lambda r: (r / "dumps/i.S1C1.f64_261005.npz").unlink(),
     "empty json (failed dump)": lambda r: (r / "dumps/i.S1C1.f16_261006.json").write_text(""),
+    "json not a dict": lambda r: (r / "dumps/i.S1C1.f16_261008.json").write_text("[]"),
+    "json missing a mode": lambda r: json_rewrite(
+        r / "dumps/i.S1C0.f64_261011.json", lambda j: {k: v for k, v in j.items() if k != "neuter_carry"}),
     "truncated npz bytes": lambda r: (r / "dumps/i.S1C0.f64_261009.npz").write_bytes(
         (r / "dumps/i.S1C0.f64_261009.npz").read_bytes()[:50000]),
     "one teach row dropped, json kept": lambda r: npz_rewrite(r / "dumps/i.S1C1.f16_261007.npz", drop_row),
-    "canary json changed": lambda r: canary_spk(r / "canary/i.S1C0.f16_261003.json"),
+    "labels saved as float y": lambda r: npz_rewrite(
+        r / "dumps/i.S1C1.f64_261013.npz", set_("carry_y", lambda y: y.astype(float))),
+    "a NaN in V": lambda r: npz_rewrite(r / "dumps/i.S1C1.f64_261014.npz", set_("neuter_carry_V", nan_at_5)),
+    "1e-7 on V in a judged dumps/ npz (redump check alone)": lambda r: npz_rewrite(
+        r / "dumps/i.S1C0.f16_261015.npz", nudge),
+    "1e-7 on V in a redump npz (redump check alone)": lambda r: npz_rewrite(
+        r / "redump/i.S1C0.f16_261016.npz", nudge),
+    "1e-7 on V in the canary npz (canary check alone)": lambda r: npz_rewrite(
+        r / "canary/i.S1C0.f16_261003.npz", nudge),
+    "canary json changed": lambda r: json_rewrite(
+        r / "canary/i.S1C0.f16_261003.json", lambda j: j | {"carry": j["carry"] | {"spk": 0.6875}}),
     "canary replaced by 261004": lambda r: [shutil.copy(
         r / f"dumps/i.S1C0.f16_261004.{e}", r / f"canary/i.S1C0.f16_261003.{e}") for e in ("npz", "json")],
     "missing redump": lambda r: (r / "redump/i.S1C0.f16_261012.json").unlink(),
 }
 
 ok = True
+
+
+def report(good, line):
+    global ok
+    ok &= bool(good)
+    print(f"{'PASS' if good else 'FAIL'} {line}")
+
+
+HEAD_LINE = "VOID (no reader number was computed):"
 for i, (name, plant) in enumerate(CASES.items()):
     run = ROOT / f"case{i:02d}"
     shutil.rmtree(run, ignore_errors=True)
     shutil.copytree(SMOKE, run)
     plant(run)
     rows = ROOT / f"case{i:02d}-rows.jsonl"
-    rows.unlink(missing_ok=True)
-    p = subprocess.run([PY, "-I", GATE, str(run), str(rows), "261003"], capture_output=True, text=True)
-    good = p.returncode == 2 and p.stdout.startswith("VOID") and "JUDGED" not in p.stdout and "rls" not in p.stdout \
-        and not rows.exists()
-    ok &= good
-    print(f"{'PASS' if good else 'FAIL'} {name}: exit {p.returncode}; " + " | ".join(p.stdout.strip().splitlines()[1:]))
+    rows.write_text("stale rows from an earlier run\n")  # a void must not leave them behind
+    p = subprocess.run([PY, "-I", str(GATE), str(run), str(rows), "261003"], capture_output=True, text=True)
+    out = p.stdout.splitlines()
+    voids = [ln.strip() for ln in out[out.index(HEAD_LINE) + 1:]] if HEAD_LINE in out else []
+    good = p.returncode == 2 and voids and "JUDGED" not in p.stdout and "rls_v" not in p.stdout and not rows.exists()
+    report(good, f"{name}: exit {p.returncode}; {len(voids)} reason(s): " + " | ".join(voids))
     if p.stderr.strip():
         print("   stderr:", p.stderr.strip().splitlines()[-1])
 
 # wrong FIRST_SEED on the smoke dir: every dump is missing
-p = subprocess.run([PY, "-I", GATE, str(SMOKE), str(ROOT / "wrongseed-rows.jsonl"), "261019"], capture_output=True, text=True)
-good = p.returncode == 2 and p.stdout.startswith("VOID") and "JUDGED" not in p.stdout
-ok &= good
-print(f"{'PASS' if good else 'FAIL'} FIRST_SEED 261019 on the smoke dir: exit {p.returncode}; {len(p.stdout.splitlines()) - 1} void lines")
+p = subprocess.run([PY, "-I", str(GATE), str(SMOKE), str(ROOT / "wrongseed-rows.jsonl"), "261019"], capture_output=True, text=True)
+report(p.returncode == 2 and HEAD_LINE in p.stdout and "JUDGED" not in p.stdout,
+       f"FIRST_SEED 261019 on the smoke dir: exit {p.returncode}; {p.stdout.count('unreadable')} unreadable dumps")
 
-# the verdict path: the same dumps renamed to fixtures outside 261003-261018 (canary untouched) must print MET
+# the run script refuses any other block, before it writes anything
+p = subprocess.run(["bash", str(RUNSH), "/home/claude/pr25", str(ROOT / "refused"), "261020", PY], capture_output=True, text=True)
+report(p.returncode == 2 and not (ROOT / "refused").exists(), f"run script with FIRST_SEED 261020: exit {p.returncode}; {p.stderr.strip()}")
+
+# the same dumps renamed to 401003-401018 (canary untouched): NO VERDICT as shipped; MET with FRESH set to 401003
 run = ROOT / "renamed"
 shutil.rmtree(run, ignore_errors=True)
 shutil.copytree(SMOKE, run)
 for sub in ("dumps", "redump"):
     for f in sorted((run / sub).iterdir()):
-        cell, seed = f.stem.rsplit("_", 1)[0], int(f.name.rsplit("_", 1)[1].split(".")[0])
-        new = run / sub / f"{cell}_{seed + 140000}{f.suffix}"
-        if f.suffix == ".json":
-            j = json.loads(f.read_text())
-            j["seed"] = seed + 140000
-            new.write_text(json.dumps(j))
-            f.unlink()
-        else:
-            f.rename(new)
-p = subprocess.run([PY, "-I", GATE, str(run), str(ROOT / "renamed-rows.jsonl"), "401003"], capture_output=True, text=True)
-good = p.returncode == 0 and p.stdout.strip().endswith("\nMET")
-ok &= good
-print(f"{'PASS' if good else 'FAIL'} renamed to 401003-401018: exit {p.returncode}; last line {p.stdout.strip().splitlines()[-1]!r}")
+        stem, ext = f.name.rsplit(".", 1)
+        cell, seed = stem.rsplit("_", 1)
+        if ext == "json":
+            json_rewrite(f, lambda j: j | {"seed": j["seed"] + 140000})
+        f.rename(run / sub / f"{cell}_{int(seed) + 140000}.{ext}")
+p = subprocess.run([PY, "-I", str(GATE), str(run), str(ROOT / "renamed-rows.jsonl"), "401003"], capture_output=True, text=True)
+last = p.stdout.strip().splitlines()[-1]
+report(p.returncode == 0 and last.startswith("NO VERDICT"), f"renamed block as shipped: {last!r}")
+vg.FRESH = 401003
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    vg.main(run, ROOT / "renamed-fresh-rows.jsonl", "401003")
+vg.FRESH = 261019
+last = buf.getvalue().strip().splitlines()[-1]
+report(last == "MET (fixtures 401003-401018)", f"renamed block with FRESH set to it: {last!r}")
 
-# each clause of judge() goes red on its own
-import importlib.machinery
-loader = importlib.machinery.SourceFileLoader("vg", GATE)
-vg = importlib.util.module_from_spec(importlib.util.spec_from_loader("vg", loader))
-loader.exec_module(vg)
-R = lambda rl, rg: [{"rls_v": a, "ridge_v": b} for a, b in zip(rl, rg)]
+# each clause of judge() goes red on its own; reading() pins how a NOT MET reads
+R = lambda rl, rg: [{"rls_v": a, "ridge_v": b} for a, b in zip(rl, rg, strict=True)]
 checks = {
     "all 1.0": (R([1.0] * 16, [1.0] * 16), (True, True, True)),
     "(a) mean 0.9375": (R([0.9375] * 16, [0.9375] * 16), (False, True, True)),
@@ -105,7 +156,21 @@ checks = {
     "(b) one-sided: rls above ridge": (R([1.0] * 16, [0.9375] * 16), (True, True, True)),
 }
 for name, (rs, want) in checks.items():
-    got = tuple(bool(x) for x in vg.judge(rs)[3])
-    ok &= got == want
-    print(f"{'PASS' if got == want else 'FAIL'} judge {name}: {got}")
+    got = tuple(bool(x) for x in vg.judge(rs)[4])
+    report(got == want, f"judge {name}: {got}")
+J = lambda rl, rg: vg.judge(R(rl, rg))
+FULL = J([1.0] * 16, [1.0] * 16)
+reads = {
+    "all clauses hold": ({"carry": FULL, "neuter_carry": FULL}, "MET"),
+    "(b) fails with a tight spread": (
+        {"carry": J([0.96875] * 8 + [0.9375] * 8, [1.0] * 16), "neuter_carry": FULL}, "NOT MET: a null"),
+    "(c) fails, two fixtures 5 probes down (lens C's example)": (
+        {"carry": J([1.0] * 14 + [27 / 32] * 2, [1.0] * 16), "neuter_carry": FULL}, "NOT MET: INCONCLUSIVE"),
+    "only (a) fails, ridge below 0.95 too": (
+        {"carry": J([0.9375] * 16, [0.9375] * 16), "neuter_carry": FULL}, "NOT MET: only (a) fails"),
+    "(a) fails with the ridge at 1.0": ({"carry": J([0.9375] * 16, [1.0] * 16), "neuter_carry": FULL}, "NOT MET: a null"),
+}
+for name, (judged, want) in reads.items():
+    got = vg.reading(judged)
+    report(got.startswith(want), f"reading, {name}: {got!r}")
 print("ALL PLANTED CASES PASS" if ok else "SOME PLANTED CASE FAILED")

@@ -71,12 +71,15 @@ implementation, which matched the gate's rls() on all 384 dev scores).
 - The r0 gate script was smoke-run twice on these fixtures, with the head check added between the runs; the rows
   were identical.
 - The folded scripts were run end to end on the same fixtures (`successor-dev/vrls-smoke-261003.txt`).
-  - `run_vrls.sh.txt` made the 81 dumps in 4 min 22 s at three at a time. All 64 in dumps/ are byte-identical to
-    the dev record's, and so are the 16 redumps and the canary.
+  - `run_vrls.sh.txt` made the 81 dumps in 4 min 22 s at three at a time, and again in 4 min 46 s after the
+    re-read's folds (with a relative PYTHON). Both times all 64 in dumps/ were byte-identical to the dev record's,
+    and so were the 16 redumps and the canary. The two runs' gate rows are byte-identical.
   - The gate found no void, reproduced every number above, and printed "DEV RUN: no verdict".
-  - Twelve planted voids each printed VOID with no reader number, wrote no rows and exited 2. The same dumps renamed
-    to fixtures outside 261003-261018 printed MET. Each of (a), (b) and (c) goes red on its own
-    (`successor-dev/planted.py.txt`, output in `planted.out.txt`).
+  - 36 planted checks pass (`successor-dev/planted.py.txt`, output in `planted.out.txt`). 21 planted voids each
+    print VOID and their reasons, no reader number, remove an old rows file and exit 2; three of them fire only
+    the redump check or only the canary check. The run script refuses a third block. The same dumps renamed to
+    401003-401018 print NO VERDICT, and MET once FRESH is set to them. Each of (a), (b) and (c) goes red on its
+    own, and the four NOT MET readings come out as pinned below.
 
 ## Gate (pre-registration; FRESH fixtures)
 **Fixtures.** 261019-261034 (16), SEEDS.md line 201, claimed by the coordinator at 2026-12-21 09:49Z, single use for
@@ -94,21 +97,28 @@ line. G5 section 16, vgraded and this dev record used them, and this PR is the r
    - dumps/: 4 cells x 16 fixtures.
    - redump/: the judged cell's 16, dumped a second time.
    - canary/: i.S1C0.f16 261003.
-3. `PYTHON graded-read-1221/vrls_gate.py.txt RUN_DIR ROWS.jsonl 261019`.
+   - It refuses any first seed but 261019 and 261003, and takes PYTHON as a path, relative or absolute.
+   - It runs on the machine and venv that made the smoke, with no upgrade in between. The canary's sha256 also pins
+     the machine, the venv and zlib.
+3. `PYTHON graded-read-1221/vrls_gate.py.txt RUN_DIR ROWS.jsonl 261019`. The gate first prints its own and
+   `vdump.py.txt`'s sha256 and deletes any old rows file at that path.
 4. Commit under `graded-read-1221/vrls-gate-261019/`: the gate's stdout, its rows, HEAD.txt and STATUS.txt. Then a
    RESULT file. The npz files are not committed; each row carries its npz's sha256.
 
 **Void.** Checked first. A void computes and prints no reader number, writes no rows, and exits 2.
-- HEAD.txt is not the full 40-character sha above, or STATUS.txt is not empty.
+- HEAD.txt is missing or not the full 40-character sha above; STATUS.txt is missing or not empty.
 - A dump is missing, empty or unreadable.
-- A json's cell, seed or beta differs from its file name and beta 0.
-- An npz's arrays are not 240 teach, 32 held, 256 units and 2 labels per mode.
+- A json is not `vdump.py.txt`'s (not a dict, or a mode missing), or its cell, seed or beta differs from its file
+  name and beta 0.
+- An npz's arrays are not 240 teach, 32 held, 256 units and 2 labels per mode, with float reads, integer labels and
+  no non-finite value.
 - G5's ridge recomputed from an npz differs from its json.
 - A judged-cell redump is not byte-identical to its first dump (npz sha256 and json).
 - The canary's json differs from G5's committed row (PR 25, `g5-d1-cg-1215/pool-vread/rows.jsonl`), or its npz
   sha256 differs from the dev record's (`1c926ca0...`, the same for two dev dumps).
-- After a void, the failed dumps are re-run once, with the same seeds and code, and the gate reruns. A second void
-  stops the gate. It is reported as VOID, and a new block needs a new pre-registration. There are no reserve seeds.
+- After a void, `run_vrls.sh.txt` is re-run once, whole, into the same RUN_DIR (it rewrites every dump), with the
+  same seeds and code, and the gate reruns. A second void stops the gate. It is reported as VOID, and a new block
+  needs a new pre-registration. There are no reserve seeds.
 
 **Rule under test.** `rls()` in `graded-read-1221/vrls_gate.py.txt` as committed with this text: one pass over the
 240 teach episodes in stream order, scored on the 32 held episodes.
@@ -121,17 +131,31 @@ line. G5 section 16, vgraded and this dev record used them, and this PR is the r
 - (c) on **every fixture**, held accuracy is at most 0.125 (4 of 32 probes) below that fixture's ridge. A mean can
   hide one failed problem.
 
-**MET** if (a), (b) and (c) hold in both modes. Otherwise **NOT MET**: the candidate stops at r0, and the RESULT
-carries a NULL-RECORD line (units 256, 240 teach and 32 held episodes, seeds 16, mde from the fresh SD). If the ridge
-itself is below 0.95 in a mode, that is reported, and the verdict still follows (a)-(c).
+**MET** if (a), (b) and (c) hold in both modes: all six endpoints must pass, so no multiplicity correction applies.
+Only the block 261019-261034 gets a verdict, and the verdict line names it. A run on 261003-261018 prints
+"DEV RUN: no verdict", and any other block prints "NO VERDICT".
+
+**How a NOT MET reads** (pinned here, printed by the gate). Either way the candidate stops at r0.
+- The mde is 0.62 x the SD (ddof 1) of the per-fixture paired difference rls_v - ridge_v, in the failing mode; if
+  both modes fail, the larger mde counts.
+- mde at or below 0.03: a null for vrls. The RESULT (`graded-read-1221/RESULT-VRLS-GATE-1221.md`) carries
+  `NULL-RECORD: event.v3/vrls | units=256 | ticks=240 | seeds=16 | mde=<fresh mde> | retest=PENDING since <the
+  commit that froze this text>`.
+- mde above 0.03: INCONCLUSIVE (P1 item 3, P8 item 4), with no NULL-RECORD.
+- If only (a) fails, in each failing mode, and the ridge is below 0.95 there too, it is the cell's null, not
+  vrls's.
+- In these records, ticks counts the rule's updates, one per teach episode: the rule runs offline on the
+  episode-end reads. `docs/handoff/` is outside `null_scale_gate`'s scope, and no module or EXEMPT entry exists for
+  the rule, so the line records the scale and no gate expiry runs on it. If the rule is ever proposed for `src/`,
+  the line moves into that row's evidence file and its 10x re-test comes first.
 
 Disclosed: the 0.03 in (b) was set after the dev smoke showed a gap of 0.002. The 0.125 in (c) was set after the dev
 record's worst fixture fell 0.031 below its ridge (0.094 over ten orders). The bar of 0.95 is vgraded's.
 
 ### Sample size (P1)
 - One-shot: a fixed 16-fixture confirmation on fresh seeds, because the claim is one judged cell, read once.
-- Measured SD of per-fixture held accuracy, on the used-up fixtures: RLS 0.008 in carry and 0 in neuter_carry; the
-  vgraded deposit 0.090 in carry.
+- Measured SD (ddof 1) of the per-fixture paired difference reader - ridge, on the used-up fixtures, where the ridge
+  is 1.000 on every fixture: RLS 0.008 in carry and 0 in neuter_carry; the vgraded deposit 0.090 in carry.
 - Effect: the 0.03 of (b).
 - Target: 16 fixtures. The mde (one-sided .05, power .8) is 0.62 x SD: 0.005 for RLS and 0.056 for the deposit.
   So 16 are enough while the fresh SD stays at or below 0.048. The RESULT reports the fresh SD.
@@ -169,7 +193,8 @@ record's worst fixture fell 0.031 below its ridge (0.094 over ten orders). The b
 - Build `event.v3/vrls` behind `reader_code`, with lenses C and D.
 - P2: one online ridge in the tree. r1 reuses or merges `ReferenceReadout`, measured on identical inputs. It names
   E.S1's P2 fate on the posed path: adopt one of the two, or merge them into one reader of spikes and `v`. It names
-  its own P3 disposition: wired behind `reader_code`, or exempt with a reason and a date.
+  its own P3 disposition, per module and per learning method (P3 amendment): exempt with a reason and a date until
+  it lands on a live path, and wired + charged only once it is live and its charge is measured.
 - It declares its GRADIENT_CLAIM for `gradient_claim_gate`: a recursive direct solve, not a gradient rule.
 - Place the read on the posed path, before the episode-end reset.
 - A no-forgetting bar for one shared reader (shared W, P and statistics): after a second problem is taught, S1C0's
@@ -199,4 +224,18 @@ record's worst fixture fell 0.031 below its ridge (0.094 over ten orders). The b
 - Wording (C LOW, D LOW): the relative tie tolerance, "exact", each mode's best m, regulariser 10, the two smoke
   runs, the disclosed thresholds, and label-0 slots and half sizes in `paired_unpaired`.
 - Not adopted: reserve seeds S+16 and S+17 (C). A failed dump is re-run once and a second void stops the gate. No dev
-  dump has failed, and a failure that repeats is a pipeline bug to fix, not a seed to replace.
+  dump has failed, and a failure that repeats is a pipeline bug to fix, not a seed to replace. On the re-read, lens C
+  did not object: a seed swapped in after a failure is a choice made after seeing data.
+
+### Re-read of the folds (2026-12-21, at 55d713350; both CONFIRM WITH CHANGES, no HIGH)
+- The fresh block is pinned (D MED): only first seed 261019 gets a verdict, the verdict line names the block, and
+  the run script refuses any other first seed but the dev one.
+- How a NOT MET reads is pinned (C MED): the paired SD with ddof 1, the failing mode's mde, null against
+  INCONCLUSIVE, the cell's null, and vrls's NULL-RECORD in full. vgraded's record now gives ticks and says why it
+  sits outside the gate's scope (C MED).
+- Crash paths are now voids (C LOW, D LOW): a missing HEAD.txt or STATUS.txt, a json that is not vdump's, float
+  labels, and non-finite arrays. A void also removes an old rows file (D LOW).
+- The gate prints its own and `vdump.py.txt`'s sha256 (D LOW). The run script takes a relative PYTHON, and a
+  re-run is the whole script; the canary pins machine and venv (D LOW).
+- Planted cases where only the redump check or only the canary check fires (D LOW). MET needs all six endpoints
+  (C LOW). The P3 disposition is per module and per method (C LOW).
