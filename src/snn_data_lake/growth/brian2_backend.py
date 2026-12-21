@@ -62,8 +62,13 @@ CONTRACT = MappingProxyType(
         "rng": "none owned; deterministic given inputs",
     }
 )
+# T101 1.2/2.1 ratchet rule: EVERY module that imports this module is listed (conjunct_i greps the
+# imports), so the boundary cannot drift silently.
 MIGRATED_CALL_SITES = (
     "snn_data_lake.instruments.deep_stdp",
+    # G10 (a8e7bfc4a): imports this module only to swap `_reference_result` for a refusal during a
+    # sitting (engine_generation.in_process_growth); it runs no BrianLIF layer
+    "snn_data_lake.instruments.engine_generation",
     "snn_data_lake.instruments.snn_mnist_stdp",
 )
 # Section 1.3 actually enumerates twenty classes, plus KernelTick; retain every name.

@@ -613,7 +613,10 @@ def test_lock3_a_new_reader_of_a_placement_label_reds(tmp_path):
 
 def test_the_candidate_exemption_is_one_named_function_and_stale_checked():
     assert set(G.CANDIDATE_COMPUTATION) == {"snn_data_lake/growth/ng_snn.py::NGSNN.fit"}
-    assert G.KNOWN_UNGATED_ROW_GROWTH == {}
+    # 2026-12-15 (PR 96 merge): the debt holds only the parked library installer, never more
+    assert set(G.KNOWN_UNGATED_ROW_GROWTH) <= {
+        "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown"
+    }
     assert G.stale_known(out_of_scope={"snn_data_lake/x.py::gone": "r"}) == [
         "snn_data_lake/x.py::gone"
     ]
@@ -622,6 +625,7 @@ def test_the_candidate_exemption_is_one_named_function_and_stale_checked():
 
 
 # ---- section 10: the per-refit candidate seed ----------------------------------------------------
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_each_refit_draws_from_its_own_candidate_seed(ledger, monkeypatch):
     from snn_data_lake.growth import neurogenesis_engine as NE
 
@@ -688,6 +692,7 @@ def _seed_spy(monkeypatch):
     return seeds
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_refits_refused_after_the_fit_do_not_replay_one_stream(monkeypatch):
     """B's why-look case: a refit whose fit the slot refuses ("post") advances no batch id, so
     under the (seed, batch) key every refit until the next admission replayed ONE candidate
@@ -701,6 +706,7 @@ def test_refits_refused_after_the_fit_do_not_replay_one_stream(monkeypatch):
     assert len(set(seeds)) == len(seeds), "refits at one batch id replayed one candidate stream"
 
 
+@pytest.mark.usefixtures("landing_growth_live")  # R3: the dormant row, switched on
 def test_the_refit_seed_is_keyed_on_engine_seed_batch_and_tick(monkeypatch):
     """The key is (engine seed, batch id, refit tick) through numpy's SeedSequence, all three
     durable (seed: construction; batch: ledger / blob next_batch; tick: blob ticks), so a restart

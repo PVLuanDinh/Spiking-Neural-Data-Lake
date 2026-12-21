@@ -1330,7 +1330,9 @@ def run_feed_pilot_seed(
     `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
     floor guard fails on the bound pool."""
     from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth.growth_loop import BudgetValues, GrowthLoop, Ledger, make_admission
+    from snn_data_lake.growth.column_batch import K_PRIMARY
+    from snn_data_lake.growth.grower import Grower
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home
 
@@ -1363,12 +1365,15 @@ def run_feed_pilot_seed(
                 for uid, col in columns.items()
             }
             adapter = _pilot_bind(owner, problem_a, seed, projections, epochs * PILOT_ATTEMPTS)
-            loop = GrowthLoop(
+            # one-grower T6b/T6c: the loop is built by THE grower's one constructor (pose_arm), never
+            # here; over_ledger is the percept-less grower G3's arm runners use on a throwaway lake.
+            # BATCH9 at K_PRIMARY is PILOT_BATCH (8 E + 1 I)
+            loop = Grower.over_ledger(ledger).pose_arm(
                 adapter,
                 problem_a.id,
-                ledger,
                 adapter.grown_source(ledger),
-                PILOT_BATCH,
+                unit_arm="BATCH9",
+                k=K_PRIMARY,
                 epochs=epochs,
                 n_codes=problem_a.n_teach_codes(seed),
                 admission=make_admission(seed=seed, **site),

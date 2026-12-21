@@ -13,6 +13,7 @@ from snn_data_lake.readout.posed_problem import (
     RETIRE_RECOVERY,
     RETIRE_UNTRIALED,
     PosedRefused,
+    actor_context,
     posed_source,
     sync_actor_context,
 )
@@ -71,6 +72,16 @@ def _two_actors(brain):
     return ledger, xor, twin  # ii.twin was operated last: it is the published context
 
 
+def _named(brain, pid):
+    """Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
+    unnamed chat any more, so the context these chat-leg reds read is installed by hand, as a named
+    chat-side read does (`Brain._g9_actor_context`). Returns the installed context."""
+    assert brain.brain._ixn._g9_context is None  # P11b: the door published nothing
+    context = brain._g9_actor_context(brain._g9_actors[pid], actor_context)
+    brain.brain._ixn._g9_context = context
+    return context
+
+
 def test_a_bare_retire_source_is_refused_before_any_append():
     with _private_brain() as (brain, _):
         _, xor, _ = _two_actors(brain)
@@ -90,6 +101,7 @@ def test_a_bare_retire_source_is_refused_before_any_append():
 def test_an_unsolved_owner_retires_untrialed_and_no_other_actor_moves():
     with _private_brain() as (brain, _):
         ledger, xor, twin = _two_actors(brain)
+        _named(brain, "ii.twin")  # P11b (dated 2026-12-15): the published context, by hand
         assert xor.reader.solved is None
         gone = xor.units[1].unit_id
         kept_out = {u.unit_id: u.out for u in xor.units if u.unit_id != gone}
@@ -105,8 +117,9 @@ def test_an_unsolved_owner_retires_untrialed_and_no_other_actor_moves():
         assert gone not in {u.unit_id for u in after.units}
         # every kept unit's out weights byte-identical
         assert {u.unit_id: u.out for u in after.units} == kept_out
-        # the republished context lacks the unit, and the next chat turn's sync passes
-        context = brain.brain._ixn._g9_context
+        # the republished context lacks the unit, and the next chat turn's sync passes. P11b
+        # (dated 2026-12-15): the retire publishes none; the named read of ii.xor is installed
+        context = _named(brain, "ii.xor")
         assert context["problem_id"] == "ii.xor"
         assert gone not in {r["unit_id"] for r in context["units"]}
         sync_actor_context(brain.brain._ixn, brain._g9_actors)
@@ -119,6 +132,7 @@ def test_an_unsolved_owner_retires_untrialed_and_no_other_actor_moves():
 def test_a_unit_in_the_published_chat_context_is_refused_with_a_row():
     with _private_brain() as (brain, _):
         ledger, _, twin = _two_actors(brain)
+        _named(brain, "ii.twin")  # P11b (dated 2026-12-15): the published context, by hand
         uid, n = twin.units[0].unit_id, len(_sources())
         row = brain.retire_posed_unit("ii.twin", uid, ledger=ledger)
         assert row["kind"] == "retire_refused" and row["reason"].startswith("unit in the published")
@@ -205,7 +219,8 @@ def test_a_stale_published_context_is_refused_with_a_row():
     with _private_brain() as (brain, _):
         ledger, xor, _ = _two_actors(brain)
         uid = xor.units[0].unit_id
-        context = dict(brain.brain._ixn._g9_context, problem_id="ii.xor")  # PLANTED stale context
+        # P11b (dated 2026-12-15): ii.twin's context installed by hand, then planted stale
+        context = dict(_named(brain, "ii.twin"), problem_id="ii.xor")  # PLANTED stale context
         brain.brain._ixn._g9_context = context
         row = brain.retire_posed_unit("ii.xor", uid, ledger=ledger)
         assert row["reason"].startswith("stale published context") and ledger.events()[-1] == row

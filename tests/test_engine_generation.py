@@ -619,7 +619,10 @@ def _taught_pose(brain, problem, seed):
         "teach_schedule": tuple(
             tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 40)
         ),
-        "projections": {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(54)},
+        # ruling S (A+B 2026-12-06, 4f0852be7): the table covers the problem's LIFETIME births,
+        # 3 x 9 x (52 // 9) = 135 (test_one_grower_t6b's _pose_args); this fixture (ec695b2bf,
+        # 2026-12-05) predates the ruling and held 54, refused G9_PROJECTION_TABLE_SHORT
+        "projections": {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(135)},
         "unit_arm": "BATCH9",
         "k": 8,
         "diagnosis": False,

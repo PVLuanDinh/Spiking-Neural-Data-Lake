@@ -13,6 +13,7 @@ from test_one_grower_t6b import BRAIN_SEED, PID, _owner, _pose_args
 from snn_data_lake.readout.posed_problem import (
     RETIRE_UNTRIALED,
     PosedRefused,
+    actor_context,
     posed_source,
     unit_rows,
 )
@@ -77,6 +78,11 @@ def test_a_retire_is_journaled_by_the_common_writer_and_a_fresh_process_finds_th
             with pytest.raises(PosedRefused):
                 brain._g9_apply_source({"op": "retire", "problem_id": PID, "unit_id": gone})
             # the unit is in the published chat context: refused with a row (retire guard, chat leg)
+            # Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no
+            # context to unnamed chat any more, so the context is installed by hand as a named
+            # chat-side read does (`Brain._g9_actor_context`); the guard is unchanged.
+            assert brain.brain._ixn._g9_context is None  # P11b: the door published nothing
+            brain.brain._ixn._g9_context = brain._g9_actor_context(actor, actor_context)
             row = brain.retire_posed_unit(PID, gone, ledger=ledger)
             assert row["reason"] == "unit in the published chat context"
             assert len(_posed_sources()) == n_events
@@ -105,7 +111,11 @@ def test_a_retire_is_journaled_by_the_common_writer_and_a_fresh_process_finds_th
                 (r["source"], r["target"]): after.port.weights[i]
                 for i, r in enumerate(after.port.rows)
             } == port_before
-            assert gone not in {r["unit_id"] for r in brain.brain._ixn._g9_context["units"]}
+            # P11b (dated 2026-12-15): the retire publishes no context; the named read of the
+            # retired actor no longer holds the unit
+            assert brain.brain._ixn._g9_context is None
+            named = brain._g9_actor_context(after, actor_context)
+            assert gone not in {r["unit_id"] for r in named["units"]}
             # the birth row is immortal: still in the lake
             assert gone in brain._g9_birth_records()
             # a second retire of the same unit is refused before any append

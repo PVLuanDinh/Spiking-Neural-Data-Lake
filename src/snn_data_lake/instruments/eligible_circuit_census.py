@@ -996,6 +996,11 @@ EXCLUDED: tuple[Excluded, ...] = (
     Excluded("Brain._time_cells_restore", "Reads get() from a settings dict; a flag."),
     Excluded("Brain._persist", "Reads get() from environment; a configuration flag."),
     Excluded(
+        "Brain._boot_home",
+        "Reads get() from environment (NORD_HOME): the home path this boot was pointed at, read by "
+        "adopt_harness_settings' guard (9a3c7d2c8); a configuration value, not learned state.",
+    ),
+    Excluded(
         "Brain._r2_lock",
         "2026-10-13 Round 4: RLock is a synchronization primitive, not a neuron population; "
         "NON_POPULATION, no learned state or mask domain.",

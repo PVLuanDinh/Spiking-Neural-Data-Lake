@@ -133,7 +133,6 @@ import itertools as _it  # noqa: E402
 import math as _math  # noqa: E402
 import os as _os  # noqa: E402
 import statistics as _st  # noqa: E402
-import sys as _sys  # noqa: E402
 
 L_SEEDS = tuple(range(8))
 L_TICKS = 800
@@ -268,7 +267,7 @@ def _run_arms(arms, perms=None):
     if _os.environ.get("PYTEST_XDIST_WORKER"):
         pytest.fail(
             "a `pool` test ran beside xdist workers: "
-            "select it in the serial stage (-m 'timing or pool')",
+            "select it in the serial stage (-m 'pool and (timing or procpool)')",
             pytrace=False,
         )
     jobs = [(s, a, (perms or {}).get(s)) for a in arms for s in L_SEEDS]
@@ -288,6 +287,7 @@ def _require_the_live_packs(res):
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 @pytest.mark.xfail(
     strict=True,
@@ -329,25 +329,23 @@ def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window(
 # evidence/finding-t4-oracle-1212.md). Win32 only: the pins are platform values. The floors are the
 # relayed 3-dp readings minus 0.001 (rounding); the landing lane replaces them with the driver's
 # 6-dp values (oracle_cell.py) by a dated line, never lower.
-ORACLE_WIN32_T4OFF_FLOORS = (-0.101, -0.073, -0.018, -0.043, -0.015, -0.029, -0.045, -0.134)
+# DATED 2026-12-16 (1212 section 7; ORACLE-BLOCK3-RESULT-1216.md): the oracle claim is block 3,
+# not these floors: win32 seeds 54200-54247, main 697c0961b vs 577f7cb1b, PERCEPT_MAIN_PARITY on,
+# T5_COMMIT_LIVE off: d = 0 on 48/48, one-sided 95% LB +0.000 > -0.03, sign p 1.0, CAP1 DEAD 6
+# (main) = 6 (landing), outcome (A). The 0.04 loss above was removed by restoring main's percept
+# path, not fixed in place; T5, tie order and refit seed each owe their own row. The floors stay
+# only as a loose win32 regression guard (never lower); the 6-dp replacement is no longer owed.
+# DATED 2026-12-16 (1212 section 7 amendment, A+B; landing-batch-r3-1216 on 577f7cb1b): the per-seed
+# floors are REPLACED by block 3's bound and DEAD count (ORACLE-BLOCK3-RESULT-1216.md: one-sided 95%
+# LB +0.000 > -0.03, d = 0 on 48/48, CAP1 DEAD 6 = 6) and their test is DELETED, not re-pinned or
+# skipped. Under R3 the oracle runs main 697c0961b's path; the floors held the landing's per-seed
+# T4-off values (mean -0.056, 0.04 below main's), so main's own values fall below them on some
+# seeds. A red with no reading of the claim is deleted, not weakened (P8). The all-platform guard
+# that stays is L-R1's mean < -0.1 fail above. A future percept-path change re-runs the block.
 
 
 @pytest.mark.pool
-@pytest.mark.slow
-@pytest.mark.skipif(_sys.platform != "win32", reason="win32 regression floors (platform values)")
-def test_the_persistence_oracle_does_not_fall_below_its_win32_t4_off_floors():
-    res = _run_arms(["ORACLE_PREVCAT"])
-    _require_the_live_packs(res)
-    d = [res[(s, "ORACLE_PREVCAT")]["acc"] - res[(s, "ORACLE_PREVCAT")]["pers"] for s in L_SEEDS]
-    below = [
-        (s, round(x, 6), f)
-        for s, x, f in zip(L_SEEDS, d, ORACLE_WIN32_T4OFF_FLOORS, strict=True)
-        if x < f
-    ]
-    assert not below, f"the oracle fell below its win32 T4-off floor on (seed, diff, floor) {below}"
-
-
-@pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more():
     """L-R4 (plan Part F): a constant input carries nothing to discriminate rows, so the grower
@@ -421,6 +419,7 @@ def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more(
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_the_online_readout_beats_the_stale_one_on_the_wake_stream():
     """L1c-R1 (evidence/l1c-online-readout.md section 2.0c): paired (live_acc_L1C - live_acc_LIVE)
@@ -454,6 +453,7 @@ def test_the_online_readout_beats_the_stale_one_on_the_wake_stream():
 
 
 @pytest.mark.pool
+@pytest.mark.procpool
 @pytest.mark.slow
 def test_width_buys_next_category_accuracy_and_the_shuffled_grid_does_not():
     """SC-012a (spec.md:183; plan Phase 2, ratified under OD-5): with admission capped exogenously
