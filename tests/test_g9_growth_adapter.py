@@ -54,7 +54,7 @@ def _factory(brain, pid):
     }
 
 
-def _bind(brain, pid="ii.xor", factory=None, projections=None, feed_law=None):
+def _bind(brain, pid="ii.xor", factory=None, projections=None, feed_law=None, lifetime_batch=None):
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
@@ -79,6 +79,7 @@ def _bind(brain, pid="ii.xor", factory=None, projections=None, feed_law=None):
         teach_schedule=schedule,
         projections=projections,
         feed_law=feed_law,
+        lifetime_batch=lifetime_batch,
     )
 
 
@@ -579,7 +580,7 @@ def test_sign_violating_projection_admit_refusal_is_not_an_immortal_event():
         # law column inhibitory, so the excitatory unit still meets the admit-time sign refusal
         bad, law = fr.apply_feed_law(brain.reservoir, SEED, "ii.xor", 1, bad)
         assert all(w <= 0 for w in bad["0"]["feed"]) and any(bad["0"]["feed"])
-        adapter = _bind(brain, projections=bad, feed_law=law)
+        adapter = _bind(brain, projections=bad, feed_law=law, lifetime_batch=1)  # D2: named
         _, units, rows, ticket = _batch(brain, adapter)
         seq = brain._r2_seq
         with pytest.raises(ValueError, match="sign"):
