@@ -79,7 +79,8 @@ section 6 read: it decides no break and no MISS. With BETA None, a real sequence
 row (BWT, FWT, min_acc None): the carried READ path is unreachable first because BETA is None. Past that, the
 one-problem port blocks it only when the first problem solved WITH grown units (a second ArmLearner on that
 learner is refused at construction), and the multi-problem arm port is being built on a sibling branch (r1
-F9; r0 said "fixture-only until the multi-problem port"). On the carried path the retention commit already
+F9; r0 said "fixture-only until the multi-problem port"). r3 (lens A A4): the arm port is merged here; the
+carried route is blocked by H5 (`growth_campaign.CARRIED_CHECK_OPENED` None) and by BETA (None). On the carried path the retention commit already
 refuses any committed held loss, so BWT on committed rows cannot be negative there by construction; the
 informative part is the trial probes' minimum. The report itself now says so (r1 F5). The matrix reads the
 TEACH split; C11 reads the FUTURE split: BWT is never compared with F_bound or delta_NI.
@@ -168,7 +169,8 @@ F8 (LOW). `run_held_arm` refuses `matrix=` on a claimed run, before any row or r
 passes no `claimed`: `run_arm` takes none).
 
 F9 (LOW). Q3's line on the carried READ path corrected in place (BETA None first; the port blocks only a first
-problem solved with grown units; the arm port is on a sibling branch).
+problem solved with grown units; the arm port is on a sibling branch). r3 (A4): merged here; the carried
+route is now blocked by H5 (CARRIED_CHECK_OPENED None) and by BETA.
 
 F10 (question A4). min-ACC over committed reads only; the trial probes' minimum beside it (D6, in place).
 The two r0 assertions that read the refused trial's dip (0.75) as min_after now read it as
@@ -222,3 +224,12 @@ then the doc folds. No seed is read; nothing counts.
 - **A4 (A, stack-1 part).** Lines in sections 2 (Q3) and 5 (F9) say the arm port is "on a sibling branch".
   Intent: it is merged here; the carried route is now blocked by H5 (CARRIED_CHECK_OPENED None) and by BETA.
 - **A5 (A).** growth_campaign.py changes in this stack, so `harness_sha()` changes: stated.
+
+**As built (r3; reds 1fbe2f47d, build 11446c7c1).** `paired_statistic._tied_fpr(n, bar)` is the rule (Fraction
+compare of m^2 (n - 1) with bar^2 (1 - m^2), k = 1 .. n - 1); `tost` records it on a degenerate half and reads
+a degenerate upper half NOT MET. The r1 pin [0.05] x 8 = 8/256 is unchanged. The two r1 assertions named above
+moved (true-zero all-tied: upper NOT MET, not EQUIVALENT, with a spread true zero added that is; flat planted
+loss: upper NOT MET). `sample_size_gate`: MARGIN_RE captures the value token and `_margin_line` requires it to
+be a positive number (a trailing '.' dropped; "-" or "/" between digits refuses); the live --assert and
+--census are byte-identical to 079aa39cd (the 7 pre-existing R-NO-SECTION reds), --self-check OK. The matrix
+`note` carries A3's two sentences. `harness_sha()` changes (growth_campaign.py and growth_loop.py changed).

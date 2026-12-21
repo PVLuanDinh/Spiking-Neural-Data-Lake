@@ -233,3 +233,17 @@ Intents, by finding:
   lines.
 - **A5.** growth_campaign.py changes, so `harness_sha()` changes (as does growth_loop.py's, which gains one
   comment line under red-7): stated with the as-built lines.
+
+**As built (r3; reds 1fbe2f47d, build 11446c7c1).** `growth_campaign._solo_refusal` holds run_arm's two
+refusals; `run_arm` and `c10_pair` (both arms, first thing) call it. `sequence_outcome` sets the first arm's
+`_carry_refusal` around `make_arm` while CARRIED_CHECK_OPENED is None, and `ArmLearner.__init__` raises
+HRunnerRefused with it at the held-arm check, before any port write; the post-construction check stays. The
+uncarried branch builds `_LOOP_SOURCES["TARGETED"](second_arm, first_id=ledger.next_unit_id())`; run_arm's
+docstring names this caller. `run_held_arm` refuses claimed + `source=` first. Tests: R3, R8, the H5 red and
+the own-learner sequence red use `_Held`; a spy on `ArmLearner.held_read` over test_g3_arm_port.py now
+counts real reads only in R1 (2) and R5 (9), both disclosed in point 12. One assertion moved: the H5 red's
+"the second arm's segment is empty" became "no second arm was built" (stricter; the arm is now refused at
+construction). **Limit (B7, not fixed):** a direct `Grower.pose_arm` on a held arm still writes its nine birth
+rows before `_install` refuses; `run_arm`, `run_held_arm` and `c10_pair` refuse first (`presized_outcome`
+writes no ledger row; a held network refuses at its `_install`). **`harness_sha()` changes:** growth_campaign.py changed, and growth_loop.py gained one comment line
+(G10 red-7's pointer), so any run started before this commit voids on crossing (`void_on_crossing`).

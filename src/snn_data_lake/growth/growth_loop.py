@@ -1821,6 +1821,7 @@ class GrowthLoop:
 #: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+#: red-7 (2026-12-21): "growable" is not a posed need; canonical-adapter-problems-1205.md re-label
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 #: branch K sec 5: a CAPACITY_IN_CONE read licenses no admission until held silence is checked there
 CONE_ADMISSION_WITHHELD = (
