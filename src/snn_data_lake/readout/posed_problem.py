@@ -488,6 +488,11 @@ class OwnedPartDReader:
         self.solved = None
         #: an open learner's joined lines, [unit_id, "live" | "left"] in join order (R2, held)
         self.joined = []
+        #: an open learner's OWN units that joined (R3 owner mask: no line), in join order
+        self.masked = []
+        #: True only inside read_held on a staged pool copy (a join's or leave's trial read): the
+        #: one place an open learner reads a pool it has not yet widened for (build review A2)
+        self._staged_read = False
         self.producer = None
         #: POSED-READER RULE row: READER_TEACH_RULE when the actor's factory binds it, else None; set by
         #: PosedActor from the bind row (never saved: the bind row is the record); picks the probe form
@@ -520,25 +525,58 @@ class OwnedPartDReader:
         """The born line count: the block form's `born`, else the learner's width."""
         return getattr(self.learner, "born", self.learner.n_in)
 
-    def widen_for_join(self, unit_id, owner):
+    def widen_for_join(self, unit_id, owner, *, dry=False):
         """R2 live widening r1 (HELD while R2_LIVE is False): unit `unit_id`, grown by problem
         `owner`, joined the pool. An open learner takes one line for it in the block form (born
         lines ranked among born, joined among joined), so no old drive moves for any value of the
-        new line (red W-R5). A solved learner keeps its line set (R1) and a problem's learner takes
-        no line for its own units (R3): both return False. True when a line was added."""
+        new line (red W-R5). A solved learner keeps its line set (R1): False. A problem's learner
+        takes no line for its own units (R3): recorded in `masked`, False. True when a line was
+        added. `dry=True` (build review A1/B1): every refusal, no change; the join site runs it on
+        every open reader BEFORE its commit, so nothing can refuse after the commit."""
         from snn_data_lake.readout.block_rank import adopt_block_rank
 
         _need(R2_LIVE, "R2_HELD: live readout widening is held (R7); the join waits")
         _need(type(unit_id) is int and unit_id >= 0, "widen: a unit id")
-        if self.solved is not None or owner == self.problem_id:
+        _need(type(owner) is str, "widen: the unit's owning problem id (its birth row)")
+        if self.solved is not None:
             return False
         _need(
-            all(row[0] != unit_id for row in self.joined),
+            all(row[0] != unit_id for row in self.joined) and unit_id not in self.masked,
             "READOUT_LINE_MAP_MISMATCH: unit already holds a line",
         )
-        adopt_block_rank(self.learner).widen(1)
+        lr = self.learner
+        _need(
+            type(lr).__name__ in ("SpikingInteractionLearner", "BlockRankLearner")
+            and lr.stack is None
+            and lr.naca is None
+            and lr.delta_sink is None
+            and lr._syn_delta is None
+            and float(lr.t_post) == float(self._born),
+            "widen: no block-form widening for this learner's state",
+        )
+        if dry:
+            return owner != self.problem_id
+        if owner == self.problem_id:
+            self.masked.append(unit_id)
+            return False
+        adopt_block_rank(lr).widen(1)
         self.joined.append([unit_id, "live"])
         return True
+
+    def open_width_ok(self):
+        """An open learner may read its pool: exactly as wide (no join yet, today's rule); or, with
+        R2 live, either a staged trial copy, or every pool line past its born ones is one of its
+        joined lines or a masked own unit (the width tripwire, build review A2: a reader that
+        missed a widen refuses G9_POOL_WIDTH_CHANGED instead of reading its born prefix)."""
+        pool = self.drive._pool
+        if pool.n == self.learner.n_in and not self.joined and not self.masked:
+            return True
+        if not R2_LIVE:
+            return False
+        if self._staged_read:
+            return True
+        held = {u for u, _ in self.joined} | set(self.masked)
+        return all(pool._unit_ids.get(i) in held for i in range(self._born, pool.n))
 
     @property
     def line_map(self):
@@ -582,10 +620,15 @@ class OwnedPartDReader:
         joined = self.joined if self.solved is None else self.solved["joined"]
         if not hasattr(self.learner, "born"):  # the incumbent form: its first n_in lines, as R1
             joined = ()
+        _need(
+            self.solved is not None or self.open_width_ok(),
+            "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held, or a "
+            "join it was not widened for)",
+        )
         if not joined:
             if len(features) != n:
                 _need(
-                    (self.solved is not None or R2_LIVE) and len(features) > n,
+                    len(features) > n,
                     "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
                 )
             return list(features[:n])
@@ -620,8 +663,18 @@ class OwnedPartDReader:
         )
         # R2 live widening r1: a learner in the block form writes v5 with its line set; an older
         # build refuses v5 by schema (the one-way door). Every other learner writes v4 unchanged.
-        block = hasattr(self.learner, "born")
-        v5 = {"lines": {"born": self._born, "joined": copy.deepcopy(self.joined)}} if block else {}
+        block = hasattr(self.learner, "born") or bool(self.masked)
+        v5 = (
+            {
+                "lines": {
+                    "born": self._born,
+                    "joined": copy.deepcopy(self.joined),
+                    "masked": list(self.masked),
+                }
+            }
+            if block
+            else {}
+        )
         return {
             # v1 is refused, not upcast: a read-only byte scan of the live lake on 2026-12-05
             # (brain_lake.bin, 3456242033 bytes, mtime 2026-10-15, opened "rb" only) found 0
@@ -711,8 +764,10 @@ class OwnedPartDReader:
         _need(
             not v5
             or type(lines) is dict
-            and set(lines) == {"born", "joined"}
+            and set(lines) == {"born", "joined", "masked"}
             and type(lines["born"]) is int
+            and type(lines["masked"]) is list
+            and all(type(u) is int for u in lines["masked"])
             and type(lines["joined"]) is list
             and all(
                 type(r) is list and len(r) == 2 and type(r[0]) is int and r[1] in ("live", "left")
@@ -761,10 +816,11 @@ class OwnedPartDReader:
         staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         if v5:  # the block form, as wide as it was saved, before its weights are restored
             _need(lines["born"] == staged.learner.n_in, "READOUT_LINE_MAP_MISMATCH: born width")
-            adopt_block_rank(staged.learner)
             if lines["joined"]:
+                adopt_block_rank(staged.learner)
                 staged.learner.widen(len(lines["joined"]))
             staged.joined = copy.deepcopy(lines["joined"])
+            staged.masked = list(lines["masked"])
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
         probe = None
@@ -819,18 +875,27 @@ class OwnedPartDReader:
             "pool host is not reconstructible by this frozen factory",
         )
         solved = saved["solved"]
-        if solved is None and p["n"] != pool.n:
-            # W-R2 (R2 live widening r1): joins after the save widen an open learner in pool
-            # order, each owner-masked (R3); a unit already left is marked left. Never narrower.
+        _need(
+            solved is not None or R2_LIVE or p["n"] == pool.n,
+            "G9_POOL_WIDTH_CHANGED: an open learner, R2 is held",
+        )
+        if solved is None and not staged.open_width_ok():
+            # W-R2 (R2 live widening r1): every pool line past the born ones that the learner
+            # does not hold (joins after the save, or a crash between a join's commit and its
+            # widen) widens it in pool order, owner-masked (R3); a unit already left is marked
+            # left. Never narrower.
             _need(
-                R2_LIVE and p["n"] < pool.n and callable(owner_of),
+                R2_LIVE and staged._born <= pool.n and callable(owner_of),
                 "G9_POOL_WIDTH_CHANGED: an open learner, R2 is held",
             )
-            for i in range(p["n"], pool.n):
+            held = {u for u, _ in staged.joined} | set(staged.masked)
+            for i in range(staged._born, pool.n):
                 uid = pool._unit_ids.get(i)
                 _need(uid is not None, "G9_POOL_WIDTH_CHANGED: a later line has no unit id")
-                if all(row[0] != uid for row in staged.joined):  # a fork older than the learner
-                    staged.widen_for_join(uid, owner_of(uid))
+                if uid not in held:
+                    owner = owner_of(uid)
+                    _need(type(owner) is str, f"G9_POOL_WIDTH_CHANGED: unit {uid} has no owner")
+                    staged.widen_for_join(uid, owner)
             for uid in sorted(pool._unit_ids[i] for i in pool._left if i in pool._unit_ids):
                 staged.mark_left(uid)
         if solved is not None:
@@ -858,7 +923,7 @@ class OwnedPartDReader:
         self.structure_resumes, self.reread_owed = staged.structure_resumes, owed
         self.code_changed, self.probe = changed, probe
         self.code_crossings = saved["crossings"] + int(bool(changed))
-        self.solved, self.joined = staged.solved, staged.joined
+        self.solved, self.joined, self.masked = staged.solved, staged.joined, staged.masked
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):
@@ -875,6 +940,7 @@ class OwnedPartDReader:
             "producer": _encode_state(self.producer),
             "solved": copy.deepcopy(self.solved),
             "joined": copy.deepcopy(self.joined),
+            "masked": list(self.masked),
         }
 
     def rollback(self, saved):
@@ -891,6 +957,7 @@ class OwnedPartDReader:
         self.drive._pool = copy.deepcopy(saved["pool"])
         self.solved = copy.deepcopy(saved["solved"])
         self.joined = copy.deepcopy(saved["joined"])
+        self.masked = list(saved["masked"])
 
 
 def _stamp_digest(stamp):
@@ -2746,9 +2813,7 @@ class PosedActor:
             "port actor; eligibility row r1)",
         )
         _need(
-            self.reader.solved is not None
-            or self.reader.drive._pool.n == self.reader.learner.n_in
-            or R2_LIVE,
+            self.reader.solved is not None or self.reader.open_width_ok(),
             "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
         )
         _need(
@@ -3332,6 +3397,7 @@ class PosedActor:
         snap = self.snapshot()
         afferents = None
         try:
+            self.reader._staged_read = pool is not None
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
             self.reader.drive._pool = reservoir_fork(
@@ -3366,6 +3432,7 @@ class PosedActor:
                 ]
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
+            self.reader._staged_read = False
             self.rollback(snap)
             self.last_held_afferents = afferents
 

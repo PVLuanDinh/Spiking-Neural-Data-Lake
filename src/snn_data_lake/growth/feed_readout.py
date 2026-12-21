@@ -761,6 +761,15 @@ def join_in_transaction(
         )
     if any(not callable(getattr(r, "widen_for_join", None)) for r in open_readers):
         raise ValueError("REFUSED: an open reader bound to the pool has no widen_for_join (R2)")
+    owner = None
+    if open_readers:
+        # build review A1/B1: nothing may refuse after the commit. The owner is looked up once
+        # and every open reader's widen is dry-run here, before any trial or write.
+        owner = next((r["problem_id"] for r in ledger.units() if r["unit_id"] == unit_id), None)
+        if type(owner) is not str:
+            raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row naming its owner (R3)")
+        for r in open_readers:
+            r.widen_for_join(int(unit_id), owner, dry=True)
     _, fed, j = _feed_column(pool, w_feed, units, unit_id)
     record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
@@ -799,13 +808,14 @@ def join_in_transaction(
         order=order,
     )
     # R2 live widening r1 (held while R2_LIVE is False, so open_readers is empty here): each open
-    # reader takes one block-form line after the commit. The trial read the unwidened learners on
-    # the wider copy; by W-R5 a widened block learner drives old rows byte-identically, so that
-    # read is the widened one. A held join widens nothing.
-    if open_readers:
-        owner = next(r["problem_id"] for r in ledger.units() if r["unit_id"] == unit_id)
-        for r in open_readers:
-            r.widen_for_join(int(unit_id), owner)
+    # reader takes one block-form line after the commit; its preconditions passed the dry run
+    # above, so this loop only applies. The trial's read_held is the caller's: a posed actor's
+    # read_held(pool=copy) reads an open learner UNWIDENED on the wider copy (its staged read).
+    # That this equals the widened read rests on W-R5 and the post-widen reds, not on the trial.
+    # A held join widens nothing. A crash between the commit and this loop is repaired at
+    # restore (W-R2 widens over every journaled join the learner does not hold).
+    for r in open_readers:
+        r.widen_for_join(int(unit_id), owner)
     return out
 
 

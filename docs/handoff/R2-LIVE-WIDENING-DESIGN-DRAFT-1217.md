@@ -168,3 +168,26 @@ learns, and a solve freezes the joined line set; two open readers on one join, e
 without the hook refused; v5 round trip and the older build's refusal; restore over a join, a leave and a second
 join in pool order (and the held path still refuses it); the behaviour probe in block form; W-R5 for silent, half,
 fires, large and a tie with a born line's value; `widen_lines` firing case strict xfail.
+
+## 8. Build review (2026-12-21, lenses A and B on 30650b28e: CONFIRM WITH CHANGES), folded
+
+The deviation (widen after the commit) is accepted on these conditions, all folded:
+- **A1 = B1, nothing refuses after the commit.** `join_in_transaction` looks the owner up once from the unit's
+  birth row (refused by name if missing) and dry-runs every open reader's `widen_for_join(..., dry=True)` before the
+  trial or any write. The post-commit loop only applies. Red: two open readers, the second refuses in the dry run;
+  nothing commits, the pool digest is unchanged, no ledger row, and the first reader was never widened.
+- **A2, the width tripwire outside the trial.** `OwnedPartDReader.open_width_ok()`: an open learner may read only a
+  pool exactly as wide (no join yet, today's rule), a staged trial copy (`_staged_read`, set only inside
+  `read_held(pool=...)`), or a pool whose every line past the born ones is a joined line it holds or a masked own unit
+  (`masked`, recorded at widen and carried in v5). A reader that missed a widen refuses `G9_POOL_WIDTH_CHANGED`.
+  Red: planted skipped widen, then a read, refuses; the staged read is still allowed.
+- **A owed (a) + B (a), live equals restore and the crash red.** Restore (W-R2) now widens over every pool line past
+  born that the learner does not hold, so a crash between a join's commit and its widen is repaired at the next
+  restore. Red: carrier saved before the join, join committed with no widen, restore; line stamp and learner snapshot
+  equal the reader widened live on the same join.
+- **A owed (b).** Red: the unwidened learner's staged read on the wider copy answers the held episode as the widened
+  learner does on the live pool.
+- **B (b), what the trial reads.** `read_held` is the caller's. A posed actor's `read_held(pool=copy)` reads an open
+  learner UNWIDENED on the staged copy. The claim that this equals the widened read rests on W-R5 and the post-widen
+  reds above, not on the trial read itself.
+- **R2.1 stands** (A): a joined line sits near PSP 1e-14. This build is structure, not reach.

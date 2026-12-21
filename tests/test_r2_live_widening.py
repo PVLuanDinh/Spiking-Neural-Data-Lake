@@ -23,6 +23,11 @@ def _join_unit(brain, unit_id):
     return pool.apply_join(record)
 
 
+def _births(brain, *joined):
+    """The brain's birth records plus a row for each planted joined unit (owner "other")."""
+    return {**brain._g9_birth_records(), **{u: {"problem_id": "other"} for u in joined}}
+
+
 def _live(monkeypatch):
     monkeypatch.setattr(pp, "R2_LIVE", True)
 
@@ -96,6 +101,7 @@ def test_open_reader_widens_old_answers_hold_and_owner_is_masked(monkeypatch):
         answer = _read(brain, actor)
         # R3: the problem's own unit takes no line
         assert reader.widen_for_join(900, reader.problem_id) is False and reader.joined == []
+        assert reader.masked == [900]
         _join_unit(brain, 901)
         assert reader.widen_for_join(901, "other") is True
         assert reader.joined == [[901, "live"]] and reader.learner.n_in == 257
@@ -120,8 +126,9 @@ def test_two_open_readers_on_one_join_each_with_its_owner_mask(tmp_path, monkeyp
             super().__init__(pid, (), solved=False)
             self.widened = []
 
-        def widen_for_join(self, unit_id, owner):
-            self.widened.append((unit_id, owner))
+        def widen_for_join(self, unit_id, owner, *, dry=False):
+            if not dry:
+                self.widened.append((unit_id, owner))
             return owner != self.problem_id
 
     ledger, batch = _admitted(tmp_path)  # units 40-42 born to problem "p"
@@ -163,7 +170,7 @@ def test_v5_carrier_round_trips_and_an_older_build_refuses_it(monkeypatch):
         saved = actor.state_dict()
         r = saved["reader"]
         assert r["schema"] == pp.OWNER_SCHEMA_V5
-        assert r["lines"] == {"born": 256, "joined": [[901, "live"]]}
+        assert r["lines"] == {"born": 256, "joined": [[901, "live"]], "masked": []}
         kept = pp.PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
         assert kept.reader.joined == [[901, "live"]] and kept.reader.learner.n_in == 257
         assert kept.reader.learner._snapshot() == actor.reader.learner._snapshot()
@@ -187,7 +194,7 @@ def test_restore_widens_over_a_join_a_leave_and_a_second_join_in_pool_order(monk
         pool.apply_leave(pool.plan_leave(256))
         _join_unit(brain, 902)
         assert pool.n == 258 and 256 in pool._left
-        kept = pp.PosedActor.restore(saved, brain._g9_birth_records(), brain._reservoir_of)
+        kept = pp.PosedActor.restore(saved, _births(brain, 901, 902), brain._reservoir_of)
         assert kept.reader.joined == [[901, "left"], [902, "live"]]
         assert kept.reader.learner.n_in == 258 and kept.reader.learner.born == 256
         # the held path refuses the same carrier by name, as before
@@ -208,3 +215,94 @@ def test_the_behaviour_probe_follows_the_block_form(monkeypatch):
         assert type(after) is str and after != before
         assert actor.state_dict(bind=True)["reader"]["behaviour"] is not None
     _ = _episode
+
+
+def test_nothing_refuses_after_the_commit_a_dry_refusal_stops_the_join(tmp_path, monkeypatch):
+    """Build review A1/B1: the second open reader refuses in the dry run, so nothing commits."""
+    _live(monkeypatch)
+
+    class Ok(_Reader):
+        def __init__(self, pid):
+            super().__init__(pid, (), solved=False)
+            self.calls = []
+
+        def widen_for_join(self, unit_id, owner, *, dry=False):
+            self.calls.append(dry)
+            return True
+
+    class Refuses(Ok):
+        def widen_for_join(self, unit_id, owner, *, dry=False):
+            raise pp.PosedRefused("READOUT_LINE_MAP_MISMATCH: planted")
+
+    ledger, batch = _admitted(tmp_path)
+    pool = _born()
+    digest, n = pool.params_fingerprint(), pool.n
+    first = Ok("q")
+    with pytest.raises(pp.PosedRefused, match="planted"):
+        fr.join_in_transaction(
+            pool,
+            _feed(256, batch),
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: {"q": (), "r": ()},
+            readers=(first, Refuses("r")),
+        )
+    assert pool.n == n and pool.params_fingerprint() == digest
+    assert first.calls == [True]  # dry only: never widened
+    assert not [r for r in ledger.events() if r["kind"] in ("join", "trial_cost")]
+
+
+def test_a_reader_that_missed_a_widen_refuses_by_name(monkeypatch):
+    """Build review A2: the width tripwire outside the trial."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)  # planted: the join committed, the widen skipped
+        _reset(brain)
+        assert actor.reader.open_width_ok() is False
+        with pytest.raises(pp.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+            _read(brain, actor)
+        turns = [[t.text, t.role, None] for t in _episode()]
+        copy_pool = copy.deepcopy(brain.reservoir)
+        assert actor.read_held(turns, pool=copy_pool) in actor.reader.labels  # staged: allowed
+        assert actor.reader._staged_read is False
+
+
+def test_live_widen_equals_restore_after_a_crash_between_commit_and_widen(monkeypatch):
+    """Build review A owed (a) + B (a): a carrier saved before the join, restored after a join
+    whose widen never ran, equals the reader widened live."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        saved = actor.state_dict()
+        _join_unit(brain, 901)  # committed; the crash comes before the widen
+        restored = pp.PosedActor.restore(saved, _births(brain, 901), brain._reservoir_of)
+        actor.reader.widen_for_join(901, "other")  # the live path, on the same join
+        assert restored.reader.line_stamp() == actor.reader.line_stamp()
+        assert restored.reader.learner._snapshot() == actor.reader.learner._snapshot()
+
+
+def test_the_trial_read_equals_the_widened_read(monkeypatch):
+    """Build review A owed (b): the unwidened learner on the staged wider copy answers as the
+    widened learner on the live pool, on the same held items."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        episodes = [_episode()]
+        copy_pool = copy.deepcopy(brain.reservoir)
+        rec = dict(copy_pool.draw_join(1, 901, copy_pool.w_in[0].copy(), coin=False), unit_id=901)
+        copy_pool.apply_join(rec)
+        trial = [
+            actor.read_held([[t.text, t.role, None] for t in e], pool=copy_pool) for e in episodes
+        ]
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        live = [actor.read_held([[t.text, t.role, None] for t in e]) for e in episodes]
+        assert trial == live
