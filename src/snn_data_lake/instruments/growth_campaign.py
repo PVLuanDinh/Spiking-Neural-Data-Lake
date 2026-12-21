@@ -521,7 +521,7 @@ class ArmLearner:
             if (
                 not isinstance(arm, ArmLearner)
                 or arm.fork.committed is not learner
-                or arm.fork.trial
+                or arm.fork.trial is not None
             ):
                 raise ValueError(
                     "a held arm is an ArmLearner on this same learner with no trial open"
