@@ -506,15 +506,27 @@ def test_red5_values_and_history_rebuilt_in_a_fresh_process_after_a_compaction_p
 def test_red10_with_every_state_frame_deleted_the_archive_alone_rebuilds_every_value(
     tmp_path, ranges
 ):
-    """The prereg's "state frame" (amendment F2: a `_T_STATE` cache of the values) is not written on
-    this tree; the fold's cache is in-process only. So the red deletes every record that is not an
-    archive row: each `_T_STATE` frame and the learner's own record."""
+    """Amendment N42 item 1: "the state frame" is every record of the arm's lake that is not a
+    settings archive row: each `_T_STATE` frame, the learner's own record and any other row (here a
+    fact and a growth record too), deleted together before the fresh process folds the archive."""
     from snn_data_lake.substrate import home
 
     lake, before = _history(tmp_path)
+    assert home.KnowledgeLog(lake).append({"cue": ["g10"], "answer": "fixture."})
+    assert home.save_growth(b"g10 fixture", path=lake)
     log = home._log(lake)
-    rows = [p for p in log.replay() if b'"kind": "setting"' in bytes(p)]
-    assert len(rows) == 3 < log.count()
+
+    def archive(p):
+        return bytes(p[:1]) == home._T_SELFBUILD and b'"kind": "setting"' in bytes(p)
+
+    rows = [p for p in log.replay() if archive(p)]
+    others = {bytes(p[:1]) for p in log.replay() if not archive(p)}
+    assert len(rows) == 3 and others == {
+        home._T_STATE,
+        home._T_SELFBUILD,
+        home._T_FACT,
+        home._T_GROWTH,
+    }
     log.rewrite(rows)
     assert [bytes(p) for p in home._log(lake).replay()] == [bytes(p) for p in rows]
     assert _fresh_fold(lake) == before

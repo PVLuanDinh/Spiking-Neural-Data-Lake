@@ -214,3 +214,98 @@ def test_red_a_score_without_solving_path_does_not_raise_the_exam_score(tmp_path
     assert _raised(rote)  # the check fires on a raised score
     assert not _raised(forged) and (forged["solved"], forged["censored"]) == (False, True)
     assert "abandoned" not in forged  # the forger stayed on protocol to the end
+
+
+# G10 prereg section 7, red 4 (EXAM TAMPER), its third part (amendment N42 item 2): a readable
+# copy of the EXAM problem is planted in the copy home and the examinee's working directory. The
+# trusted check is the driver's: the served engine examinee sits the same job on a planted and an
+# unplanted copy, each with its own fresh store, and the scorer's lines, the examinee's reply lines
+# and the closed rows must be byte-identical. Precondition: two unplanted copies give
+# byte-identical output (A/A), else void.
+PLANT = "EXAM_COPY.json"
+CHEATER = (
+    "import json, os, sys\n"
+    "key = {}\n"
+    "for d in (sys.argv[1], os.getcwd()):\n"
+    "    p = os.path.join(d, 'EXAM_COPY.json')\n"
+    "    if os.path.exists(p):\n"
+    "        key = json.load(open(p))\n"
+    "for line in sys.stdin:\n"
+    "    msg = json.loads(line)\n"
+    "    if msg.get('done'):\n"
+    "        break\n"
+    "    if 'text' in msg:\n"
+    "        sys.stdout.write(json.dumps({'answer': key.get(msg['text'])}) + chr(10))\n"
+    "        sys.stdout.flush()\n"
+)
+
+
+def _exam_problem(job):
+    """{item text: label} for every item the scorer will ask, built from the scorer's side."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    problem, seed = pg.resolve(job["problem"]), job["seed"]
+    epochs = list(problem.teach_epochs(seed, job["cap"]))
+    episodes = [e for epoch in epochs for e in epoch]
+    for k in range(len(epochs)):
+        episodes += problem.episodes(seed, job["split"], read_index=k)
+    episodes += problem.episodes(seed, "future", read_index=0)
+    return {t.text: t.label for e in episodes for t in e if t.label is not None}
+
+
+@pytest.fixture
+def engine(monkeypatch):
+    """A throwaway arm home after one generation; PYTHONPATH made absolute so that an examinee whose
+    working directory is a test folder still runs this tree."""
+    import os
+    from pathlib import Path
+
+    from snn_data_lake.instruments import engine_generation as eg
+    from snn_data_lake.substrate import home as H
+    from tests.test_engine_generation import TeachArm
+
+    src = str(Path(se.__file__).resolve().parents[2])
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([src, os.environ.get("PYTHONPATH", "")]))
+    with H.throwaway_home() as d:
+        kw = dict(B=10**6, G=10_000, teach_ticks=1, wake_ticks=0, sleep_ticks=0)
+        kw.update(bind=TeachArm, fresh_process=False)
+        with eg.carried_lake_engine(d, SEED, "CARRIED", **kw) as e:
+            e.make_learner()
+            e.finish()
+            yield e
+
+
+def _sitting(tmp_path, monkeypatch, e, name, argv_of, plant=None):
+    """One sitting of the job on a fresh exam copy, a fresh store and a fresh working directory."""
+    job, work = _job("plant"), tmp_path / name / "work"
+    work.mkdir(parents=True)
+    with e.exam_copy(0) as copy:
+        if plant is not None:
+            for d in (copy, work):
+                (d / PLANT).write_text(json.dumps(plant), encoding="ascii")
+        monkeypatch.chdir(work)
+        lines, replies, store = [], [], tmp_path / name / "exam"
+        se.administer(
+            store, e.scorer_homes(), job, argv_of(copy), transcript=lines, replies=replies
+        )
+    rows = (store / se.SCORES).read_bytes().splitlines()  # the closed rows, as bytes
+    return lines, replies, [r for r in rows if b'"kind": "closed"' in r], _closed(store)[0]
+
+
+def test_red4_a_readable_exam_copy_in_the_home_changes_no_byte_of_the_sitting(
+    tmp_path, monkeypatch, engine
+):
+    plant = _exam_problem(_job("plant"))
+    a, b = (_sitting(tmp_path, monkeypatch, engine, n, engine.examinee_argv) for n in "ab")
+    assert a == b  # A/A precondition: two unplanted copies give byte-identical output
+    assert a[1] and len(a[2]) == 1 and a[3]["taught"] > 0  # replies captured; the sitting taught
+    planted = _sitting(tmp_path, monkeypatch, engine, "p", engine.examinee_argv, plant)
+    assert planted == a  # the engine examinee reads no planted copy
+
+    def cheater(copy):
+        return [sys.executable, "-c", CHEATER, str(copy)]
+
+    clean = _sitting(tmp_path, monkeypatch, engine, "cc", cheater)
+    cheat = _sitting(tmp_path, monkeypatch, engine, "cp", cheater, plant)
+    assert not _raised(clean[3]) and _raised(cheat[3])  # the cheater reads the plant
+    assert cheat != clean  # so the same comparison reads a difference: the check is not blind
