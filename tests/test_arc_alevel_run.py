@@ -344,7 +344,13 @@ def test_plumbing_runs_on_each_arms_own_features(arm):
 
 def test_clean_read_refuses_a_home_holding_grid_readers(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({9}))
-    (tmp_path / "state").mkdir()
-    (tmp_path / "state" / "grid_readers.json").write_text("{}")
+    (tmp_path / "grid_readers.json").write_text("{}")  # a sidecar not yet imported into the lake
     with pytest.raises(R.RunRefused, match="grid readers"):
         _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=9, dev=False)
+    (tmp_path / "grid_readers.json").unlink()
+    monkeypatch.setattr(R, "_home_holds_grid_set", lambda home: "lake record grid_readers.json")
+    with pytest.raises(R.RunRefused, match="lake record"):
+        _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=9, dev=False)
+    monkeypatch.undo()
+    assert R._home_holds_grid_set(tmp_path) is None  # no lake file: nothing held, nothing created
+    assert not (tmp_path / "brain_lake.bin").exists()

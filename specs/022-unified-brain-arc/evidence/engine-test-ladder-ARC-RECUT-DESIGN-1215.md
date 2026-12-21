@@ -404,3 +404,25 @@ changes the reservoir. It runs outside any sitting, on ARC-shaped demos. Propose
   design, with its sha, as fixed by design reasoning before any A-level or ARC-shaped read; the grid thread is adding
   that line and A0/A1 prereg section 18 will cite it at the next re-pin (PR 108's head is expected to move once more).
   Until then the label "interface moved after an A1-family toy" (prereg section 18) stays on every A-read.
+
+## 21. Section 20 folds (lenses A and B on 47fec4ed9, both CONFIRM WITH CHANGES; these lines win over 20)
+
+- **Condition (a) is not checkable today, so rebind is allowed only on stamped records.** `HeldSet.keep` stores no
+  source (stream, level, seed, sitting, ledger row), and `Brain.answer_grid_task(carry=True)` is open to any caller
+  (dev reads, fixtures, play, chat). So N-5 (b) ("carried only from scored reads") is not enforced. Ruling: rebind
+  counts as N-5 upkeep ONLY for held records stamped with their source and admitted from a scored stream. Owed by
+  the grid thread (routed): a source stamp on every kept record; carry refuses any task not from the scored stream;
+  rebind skips and reports (never deletes) unstamped records; a red showing a "dev" draw can never be carried. Until
+  that lands, no held set may enter a CARRIED sitting, so no CARRIED read can run.
+- **Not quite "the same act".** Per the grid lens fold H2, a rebind teaches without the plateau stop, so it can keep
+  a reader a waking answer would have stopped short of (rb16). It stays upkeep of the task's own demos, but the
+  difference is stated, and a rebound reader's later CARRIED answers are labelled "rebound (no plateau)".
+- **Where the held set lives.** It is a named-state record `grid_readers.json` inside `<home>/brain_lake.bin` (refused
+  records `grid_readers.refused.*` likewise), not a file. R3's CLEAN guard now reads the lake with an explicit path
+  (no sidecar rename) plus any unimported `<home>/grid_readers.json` sidecar; the earlier file glob could never
+  fire. The examinee's `_grid_held` check is a tripwire only: CLEAN is guaranteed by `persist=False` (no held set
+  restored) plus `carry=False` (nothing kept during the sitting).
+- **CLEAN vs CARRIED is explicit.** R3's counted reads are the CLEAN arm only; the guard is named as CLEAN's. A
+  CARRIED arm needs its own amendment and runner argument and is blocked by the first bullet.
+- **(d) red owed:** a sitting reports pending sets but never rebinds, and no night block runs mid-sitting. (b) is held
+  by the grid flush rules (head-exact); (c) by the grid red RB11.

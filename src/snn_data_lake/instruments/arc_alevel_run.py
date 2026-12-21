@@ -285,13 +285,34 @@ def _guard_seed(seed, source, dev):
         return
     if "brain_home" not in source:
         raise RunRefused("a counted read needs a brain_home (pool_seed is the development form)")
-    held = sorted(p.name for p in Path(source["brain_home"]).rglob("grid_readers*.json"))
-    if held:  # re-cut section 20: the CLEAN arm's brain holds no grid set, so it never rebinds
-        raise RunRefused(f"CLEAN read refused: the brain home holds grid readers {held}")
+    held = _home_holds_grid_set(Path(source["brain_home"]))
+    if (
+        held
+    ):  # re-cut sections 20-21: R3's counted reads are the CLEAN arm, whose brain holds no grid set
+        raise RunRefused(f"CLEAN read refused: the brain home holds grid readers ({held})")
     if seed in DEV_EXPOSED or seed not in COUNTED_SEEDS:
         raise RunRefused(
             f"seed {seed} is not a claimed counted seed (COUNTED_SEEDS; board claim + dated pin)"
         )
+
+
+GRID_READERS_STATE = (
+    "grid_readers.json"  # engine/brain.py's named-state record of the held grid set
+)
+
+
+def _home_holds_grid_set(home):
+    """Where the held set lives (lens B): a named-state record inside `<home>/brain_lake.bin`, read with an
+    EXPLICIT path so no sidecar is renamed; plus a not-yet-imported `<home>/grid_readers.json` sidecar."""
+    if (home / GRID_READERS_STATE).exists():
+        return "sidecar " + GRID_READERS_STATE
+    lake = home / "brain_lake.bin"
+    if lake.exists():
+        from snn_data_lake.substrate.home import load_named_state
+
+        if load_named_state(GRID_READERS_STATE, path=str(lake)) is not None:
+            return "lake record " + GRID_READERS_STATE
+    return None
 
 
 class _Void(Exception):

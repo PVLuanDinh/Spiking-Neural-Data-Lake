@@ -81,9 +81,9 @@ def answer(job):
         from snn_data_lake.engine.brain import make_brain
 
         brain = make_brain(seed=int(src["brain_seed"]), persist=False)
-        if (
-            getattr(brain, "_grid_held", None) is not None
-        ):  # re-cut section 20: CLEAN holds no grid set
+        # The CLEAN guarantee is persist=False (no held set is restored) plus carry=False below (nothing
+        # becomes held during the sitting); this is a tripwire for a change to either (re-cut section 21).
+        if getattr(brain, "_grid_held", None) is not None:
             raise SystemExit("REFUSED: CLEAN read on a brain that holds grid readers")
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
