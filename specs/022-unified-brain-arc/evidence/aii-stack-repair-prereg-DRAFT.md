@@ -1062,3 +1062,21 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Any other failure: (c) as written.
   - `e5_fallback` computes whether this line applies, and the A-only result. Both are written in the close line as a recommendation, never adopted.
 - Reds: `tests/test_aii_confirm.py`, 22 tests.
+
+### Fold 20 r7 (2026-12-21 ~07:20Z): E5 calibration result, which FAILS; (c) goes to Luan
+
+- **The re-read:** `aii-e5-cal/e5cal-50600-50615.reread-f99b1ec43.jsonl`, sha256 8f6f0ffecf6bd1fac5bd509bba1938eba7806b0a5af607bb1fc2a6842c42f01b.
+  - Header at f99b1ec43 with a clean tree, in the same environment as the sealed read.
+  - The byte check printed "equal": its 16 rows are identical to the sealed first read.
+- **e5_calibrate: delta = None.** Failing checks:
+  - consolidation_off_fails: N1 fails on only 6 of 16 seeds at the twin's delta of 0.375.
+  - n5_fails: 1 of 16.
+  - p1_recovers_and_keeps: 14 of 16; P1 ends at A = 0.9375 on 50600 and 50610.
+  - Passing: delta_found, n_seeds, same_seed_twice_equal, n1_n3_never_recover, n5_erases, p1_passes.
+- **The fallback line does not apply**, because n5_fails is not the only failing check. Under the rule, (c) goes to Luan as written in Fold 20.
+- **What the rows show (original stack, fixture v1, every row rested for 448 steps):**
+  - The old task A comes back only partly: rest A runs from 0.0 to 0.5625, mostly 0.25-0.44.
+  - The order twin differs from the original by up to 0.4375, so the twin rule sets delta to 0.375. At that delta, a stack with no consolidation (A 0.0) cannot be told apart on 10 of 16 seeds.
+  - The new private task B_priv is learned (1.0 after B on 16 of 16) and then lost in the rest: 0.0 on 14 of 16, 0.5 and 0.0625 on the other two.
+  - The runner night reported beside it ends with A = 0.0 on 16 of 16.
+- **Finding for G6, a never-forget finding about the original stack, not judged on any candidate:** on this fixture the original stack loses new learning during a rest without replay, and recovers old learning only partly.
