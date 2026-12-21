@@ -261,10 +261,10 @@ def test_a_missing_malformed_or_flagged_record_reads_not_measurable(routing, win
     assert got["status"] == gb.ROUTING_NOT_MEASURABLE and why in got["why"]
 
 
-def test_used_is_logged_before_a_13b_resit_and_a_resit_without_it_is_refused():
+def test_used_is_logged_before_a_13b_resit_and_a_resit_without_it_is_refused(tmp_path):
     """A fold 1: `used` and its sha256 are logged first; a re-sit with no logged NAMED set is
     refused."""
-    log = []
+    log = tmp_path / "used.jsonl"
     with pytest.raises(gb.BinderRefused, match="no logged used set"):
         gb.require_logged_used(log, 7)
     named = gb.routing_used(
@@ -361,3 +361,40 @@ def test_a_read_that_hands_out_two_start_states_names_nothing(monkeypatch):
     assert rows and all(r["no_capture"] and r["captures"] == 2 for r in rows)
     got = gb.routing_used(receipt["routing"], [rows[0]["read"]], carried={0})
     assert got["status"] == gb.ROUTING_NOT_MEASURABLE and "no_capture" in got["why"]
+
+
+def test_n41_duplicate_read_index_and_window_read_without_row_read_malformed():
+    """N41 r1 (A2, A3): two rows with one read index, or a window read with no row, never read."""
+    dup = {"schema": "g10.routing.v1", "reads": [_row(touch=(1,)), _row(touch=(1,))]}
+    got = gb.routing_used(dup, [0], carried={1})
+    assert got["status"] == gb.ROUTING_NOT_MEASURABLE and "same read index" in got["why"]
+    got = gb.routing_used({"schema": "g10.routing.v1", "reads": [_row(touch=(1,))]}, [0, 3], {1})
+    assert got["status"] == gb.ROUTING_NOT_MEASURABLE and "read 3 has no routing row" in got["why"]
+
+
+def test_n41_a_tampered_log_is_refused(tmp_path):
+    """N41 r1 (A4): require_logged_used re-hashes the logged set against its sha256."""
+    import json
+
+    log = tmp_path / "used.jsonl"
+    rec = {"schema": "g10.routing.v1", "reads": [_row(touch=(1, 2))]}
+    named = gb.routing_used(rec, [0], {1, 2})
+    gb.log_used(log, 7, named)
+    row = json.loads(log.read_text())
+    row["carried"] = [1]
+    log.write_text(json.dumps(row) + "\n")
+    with pytest.raises(gb.BinderRefused, match="does not match its sha256"):
+        gb.require_logged_used(log, 7)
+
+
+def test_n41_solve_window_is_the_stable_run_and_empty_when_unsolved():
+    """N41 r1 (A4): one named window rule; unsolved -> no window -> NOT MEASURABLE."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    k = tp.STABLE
+    ids = list(range(10, 10 + k + 2))
+    assert gb.solve_window(ids, [False, False] + [True] * k) == tuple(ids[-k:])
+    assert gb.solve_window(ids, [False] * (k + 2)) == ()
+    assert gb.routing_used({"schema": "g10.routing.v1", "reads": []}, (), {1})["why"].startswith(
+        "unsolved"
+    )

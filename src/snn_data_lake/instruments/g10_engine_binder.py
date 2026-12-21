@@ -211,6 +211,10 @@ def routing_used(routing, window, carried):
     reads = routing.get("reads")
     if type(reads) is not list or any(type(r) is not dict or "read" not in r for r in reads):
         return nm("routing missing or malformed")
+    if len({r["read"] for r in reads}) != len(
+        reads
+    ):  # N41 r1 (A3): a later row may not replace one
+        return nm("routing malformed: two rows carry the same read index")
     by = {r["read"]: r for r in reads}
     used = set()
     for k in window:
@@ -220,7 +224,7 @@ def routing_used(routing, window, carried):
         flags = [f for f in ROUTING_FLAGS if r.get(f)]
         if flags or r.get("linked"):
             return nm(f"read {k}: {', '.join(flags) or 'linked units ' + str(r['linked'])}")
-        # lens B fold 5: a row missing any key of the schema is malformed, never read as empty
+        # lens B fold 5 / N41 r1 (A2): a row missing any key of the schema is malformed, never read as empty
         if any(key not in r for key in ROUTING_ROW_KEYS) or type(r["touch"]) is not list:
             return nm(f"read {k}: routing row malformed")
         used |= set(r["touch"])
@@ -232,27 +236,60 @@ def routing_used(routing, window, carried):
     }
     if not out["carried"]:
         return {"status": ROUTING_NOT_MEASURABLE, "why": "no reused unit named", **out}
-    out["sha256"] = hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()
+    out["sha256"] = _used_sha(out)
     return {"status": "NAMED", "why": None, **out}
 
 
-def log_used(log, seed, used):
-    """A fold 1: `used` and its sha256 are logged before any 13b re-sit runs or is scored. Append-only."""
-    if any(e["seed"] == seed for e in log):
+def _used_sha(used):
+    part = {k: used[k] for k in ("used", "carried", "in_sitting")}
+    return hashlib.sha256(json.dumps(part, sort_keys=True).encode()).hexdigest()
+
+
+def solve_window(read_ids, ends):
+    """N41 r1 (A4): THE window rule, a pure function of the sealed transcript and the frozen solve
+    criterion. `ends` = the sitting's epoch-end solved reads in order, `read_ids` = their routing read
+    indices. Solved (`tp.solves_stably`): the last STABLE epoch-end reads, the run that met the
+    criterion. Unsolved: () (no `used`)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    if len(read_ids) != len(ends):
+        raise ValueError("one routing read index per epoch-end read")
+    return tuple(read_ids[-tp.STABLE :]) if tp.solves_stably(list(ends)) else ()
+
+
+def _logged(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(line) for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def log_used(path, seed, used):
+    """A fold 1 / N41 r1 (A4): `used` and its sha256 are logged before any 13b re-sit runs or is scored,
+    to an append-only file (one JSON line per seed, fsynced) that is committed before re-sit code runs."""
+    if any(e["seed"] == seed for e in _logged(path)):
         raise BinderRefused(f"ROUTING: seed {seed} already has a logged used set")
-    log.append({"seed": seed, **copy.deepcopy(used)})
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"seed": seed, **copy.deepcopy(used)}, sort_keys=True) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
 
 
-def require_logged_used(log, seed):
-    """The 13b re-sit's first call: refused unless this seed's `used` was logged first, and NAMED."""
-    rows = [e for e in log if e["seed"] == seed]
+def require_logged_used(path, seed):
+    """The 13b re-sit's first call: refused unless this seed's `used` was logged first, NAMED, and its
+    logged set still hashes to its logged sha256 (N41 r1, A4)."""
+    rows = [e for e in _logged(path) if e["seed"] == seed]
     if not rows:
         raise BinderRefused(
             f"ROUTING: no logged used set for seed {seed}: the 13b re-sit is refused"
         )
-    if rows[0]["status"] != "NAMED":
-        raise BinderRefused(f"ROUTING: seed {seed} is {rows[0]['status']}: {rows[0]['why']}")
-    return rows[0]
+    row = rows[0]
+    if row["status"] != "NAMED":
+        raise BinderRefused(f"ROUTING: seed {seed} is {row['status']}: {row['why']}")
+    if _used_sha(row) != row.get("sha256"):
+        raise BinderRefused(f"ROUTING: seed {seed}: logged used set does not match its sha256")
+    return row
 
 
 def pose_m_r(brain, labels, seed):
