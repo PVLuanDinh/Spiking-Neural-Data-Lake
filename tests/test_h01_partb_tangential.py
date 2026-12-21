@@ -1285,3 +1285,38 @@ def test_f4_units_trap_nm_coordinates_are_refused():
     _, band = pb.f4_depth(xyz_um[:, :2])
     with pytest.raises(t3.ArtifactRefused, match="units"):
         pb.make_pop_f4(xyz_um * 1000.0, band, np.ones(50))
+
+
+def _f4_sector(n=4000, seed=11, scale=1.0):
+    """Somata uniform in area in a sector about the u = 3 circle (LAYER_CIRCLES[3]), z uniform."""
+    from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+
+    (cx, cy), r3 = LAYER_CIRCLES["value"][3]
+    rng = np.random.default_rng(seed)
+    th0, th1 = math.radians(-105.0), math.radians(-25.0)  # where the circles nest (V1)
+    r = np.sqrt(rng.uniform((r3 - 150.0) ** 2, (r3 + 150.0) ** 2, n))
+    th = rng.uniform(th0, th1, n)
+    z = rng.uniform(0.0, 160.0, n)
+    xyz = np.c_[cx + r * np.cos(th), cy + r * np.sin(th), z]
+    _, band = pb.f4_depth(xyz[:, :2])
+    z_ext = z.max() - z.min()
+    truth = n / (r3 * (th1 - th0) * z_ext) * 1e6  # per mm^2 of the u = 3 sheet
+    return xyz * scale, band, rng.choice([-1, 1], n), truth
+
+
+def test_f4_density_uniform_sector_recovers_the_known_density():
+    xyz, band, sign, truth = _f4_sector()
+    rec = pb.f4_density(pb.make_pop_f4(xyz, band, sign))
+    assert abs(rec["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert rec["n_strips_interior"] == len(rec["per_strip_per_mm2"]) >= 5
+    assert abs(sum(rec["per_band_per_mm2"].values()) - rec["pooled_per_mm2"]) < 1e-6 * truth
+    assert rec["scale_factor_vs_assumed"] == pytest.approx(
+        math.sqrt(rec["assumed_per_mm2"] / rec["pooled_per_mm2"])
+    )
+    assert "z" in rec["edge_effects"] and rec["strip_um"] == 200.0
+
+
+def test_f4_density_nm_population_is_refused():
+    xyz, band, sign, _ = _f4_sector(n=200, scale=1000.0)
+    with pytest.raises(t3.ArtifactRefused, match="units"):
+        pb.make_pop_f4(xyz, band, sign)

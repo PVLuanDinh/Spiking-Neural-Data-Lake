@@ -2276,5 +2276,150 @@ def main(argv=None):
     return 0
 
 
+# -- F4 density (design draft 1217 section 6 + r1 item 7): the strip estimator along the u = 3 iso-line ----------
+F4_DENSITY_U = 3.0  # the mid-depth iso-line the arc coordinate is measured along (section 6)
+F4_DENSITY_STEP_UM = (
+    1.0  # the pinned x sampling step (and the densified polyline spacing) of the u = 3 line
+)
+F4_DENSITY_SCAN_UM = (
+    5.0  # coarse y scan step that brackets the first u = 3 crossing before bisection
+)
+F4_DENSITY_DEC5 = (
+    2.7e4  # Dec 5's projection, per mm^2 (disclosed beside the measured value, section 6)
+)
+
+
+def _f4_iso_line(xy, u0=F4_DENSITY_U, step=F4_DENSITY_STEP_UM, scan=F4_DENSITY_SCAN_UM):
+    """The u = u0 iso-line as a polyline ordered by x: x sampled every `step` um over the slab's x range widened by
+    its x-y diagonal (so every nearest-point projection lands on the line), y = the FIRST crossing of u = u0
+    scanning up from below the slab (the branch the slab lies on), bracketed on a `scan` grid and bisected to
+    1e-4 um; then densified so no segment exceeds `step`. Refused if the branch jumps (a segment > 100 um)."""
+    lo, hi = xy.min(0), xy.max(0)
+    diag = float(np.linalg.norm(hi - lo))
+    xs = np.arange(lo[0] - diag, hi[0] + diag + step / 2, step)
+    ys = np.arange(lo[1] - diag, hi[1] + diag + scan / 2, scan)
+    pts = []
+    for c0 in range(0, len(xs), 256):
+        x = xs[c0 : c0 + 256]
+        g = np.stack(np.broadcast_arrays(x[:, None], ys[None, :]), -1).reshape(-1, 2)
+        below = (f4_depth(g)[0] < u0).reshape(len(x), len(ys))
+        has = below.any(1)
+        if not has.any():
+            continue
+        k = below.argmax(1)
+        ok = has & (k > 0)
+        x, k = x[ok], k[ok]
+        a, b = ys[k - 1], ys[k]
+        while float((b - a).max()) > 1e-4:
+            m = (a + b) / 2
+            inside = f4_depth(np.c_[x, m])[0] < u0
+            b = np.where(inside, m, b)
+            a = np.where(inside, a, m)
+        pts.append(np.c_[x, (a + b) / 2])
+    if not pts:
+        raise ValueError(f"REFUSED_FRAME: no u = {u0} iso-line crosses the slab")
+    p = np.concatenate(pts)
+    seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    if float(seg.max()) > 100.0:
+        raise ValueError(
+            f"REFUSED_FRAME: the u = {u0} line jumps {seg.max():.4g} um (branch switch)"
+        )
+    n = np.maximum(np.ceil(seg / step).astype(int), 1)
+    t = np.concatenate([np.arange(m) / m for m in n])
+    i = np.repeat(np.arange(len(seg)), n)
+    dense = np.vstack([p[i] + t[:, None] * (p[i + 1] - p[i]), p[-1:]])
+    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(dense, axis=0), axis=1))])
+    return dense, s, float(seg.max())
+
+
+def f4_density(pop, strip_um=200.0):
+    """Tangential soma density per mm^2 of sheet, pooled and per F4 band (0 = WM .. 6 = L1), by the strip
+    estimator (design 1217 section 6, r1 item 7): s = the arc length along the u = 3 iso-line of the F4 depth field
+    at each soma's nearest point on that line (the F4 normal projection, to the 1 um line spacing); somata (all
+    depths, all z) are counted in consecutive `strip_um` strips of s from the smallest s; area per strip =
+    strip_um x z extent. Pooled and per-band values are means over INTERIOR strips only (the first and last strip,
+    cut by the slab ends, are reported apart). The assumed constant is NOT changed here (section 6)."""
+    try:
+        from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
+    except ImportError:  # the adopted assumed constant, if placement does not carry it
+        assumed = 1.1e5
+    xyz = np.asarray(pop.xyz, dtype=np.float64)
+    line, arc, seg_max = _f4_iso_line(xyz[:, :2])
+    nn = np.empty(len(xyz), dtype=np.int64)
+    dist = np.empty(len(xyz))
+    for c0 in range(
+        0, len(xyz), 512
+    ):  # nearest line point, brute force in chunks (no scipy dependency)
+        d2 = ((xyz[c0 : c0 + 512, None, :2] - line[None]) ** 2).sum(-1)
+        nn[c0 : c0 + 512] = d2.argmin(1)
+        dist[c0 : c0 + 512] = np.sqrt(d2.min(1))
+    s = arc[nn]
+    _, band = f4_depth(xyz[:, :2])
+    z_ext = float(xyz[:, 2].max() - xyz[:, 2].min())
+    area_mm2 = strip_um * z_ext / 1e6
+    s0 = float(s.min())
+    n_strip = int(math.floor((float(s.max()) - s0) / strip_um)) + 1
+    k = np.minimum(((s - s0) // strip_um).astype(int), n_strip - 1)
+    if n_strip < 3:
+        raise ValueError(f"REFUSED: {n_strip} strips of {strip_um} um leave no interior strip")
+    inner = slice(1, n_strip - 1)
+
+    def _stats(m):
+        per = np.bincount(k[m], minlength=n_strip) / area_mm2
+        v = per[inner]
+        return {
+            "mean": float(v.mean()),
+            "sd": float(v.std(ddof=1)) if len(v) > 1 else 0.0,
+            "per_strip": [float(x) for x in v],
+            "edge_strips": {"first": float(per[0]), "last": float(per[-1])},
+        }
+
+    pooled = _stats(np.ones(len(s), bool))
+    bands = {int(b): _stats(band == b) for b in range(7)}
+    p = pooled["mean"]
+    return {
+        "pooled_per_mm2": p,
+        "sd_across_strips_per_mm2": pooled["sd"],
+        "per_strip_per_mm2": pooled["per_strip"],
+        "edge_strips_per_mm2": pooled["edge_strips"],
+        "per_band_per_mm2": {b: v["mean"] for b, v in bands.items()},
+        "per_band": bands,
+        "band_index": "f4_depth band: 0 = white matter, 1..5 = Layers 6..2, 6 = Layer 1",
+        "n_somata": len(s),
+        "n_strips_total": n_strip,
+        "n_strips_interior": n_strip - 2,
+        "strip_um": float(strip_um),
+        "z_extent_um": z_ext,
+        "strip_area_mm2": area_mm2,
+        "arc_range_um": [s0, float(s.max())],
+        "line_u": F4_DENSITY_U,
+        "line_step_um": F4_DENSITY_STEP_UM,
+        "line_max_sample_gap_um": seg_max,
+        "projection_distance_um": {"median": float(np.median(dist)), "max": float(dist.max())},
+        "method": (
+            f"strip estimator: s = arc length along the u = {F4_DENSITY_U:g} iso-line of f4_depth (x sampled "
+            f"every {F4_DENSITY_STEP_UM:g} um, y by bisection, densified to <= {F4_DENSITY_STEP_UM:g} um), each "
+            f"soma at its nearest point on that line; count = somata (all depths, all z) per {strip_um:g} um "
+            f"strip of s; area = {strip_um:g} um x z extent ({z_ext:.4g} um); mean and sd over the "
+            f"{n_strip - 2} interior strips (first and last strip excluded, reported apart); per band = the same "
+            "count restricted to that f4_depth band. Arc length is measured at mid-depth (u = 3): deeper and "
+            "shallower somata are referred to the mid-depth sheet."
+        ),
+        "edge_effects": (
+            f"The z slab is only {z_ext:.4g} um thick: z is counted whole in every strip and no z interior exists "
+            f"at a {strip_um:g} um scale, so cut somata at both z faces enter the count as they are (no z edge "
+            "correction); the two arc-end strips, cut by the slab's x ends, are reported apart and not pooled."
+        ),
+        "assumed_per_mm2": float(assumed),
+        "dec5_projection_per_mm2": F4_DENSITY_DEC5,
+        "scale_factor_vs_assumed": math.sqrt(float(assumed) / p),
+        "scale_factor_vs_dec5": math.sqrt(F4_DENSITY_DEC5 / p),
+        "scale_factor_note": (
+            "distance scale factor sqrt(rho_ref / measured); the adopted assumed constant is not changed by this "
+            "row (a separate reviewed change)"
+        ),
+    }
+
+
 if __name__ == "__main__":
     sys.exit(main())
