@@ -16,7 +16,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from snn_data_lake.engine.brain import make_reservoir
@@ -25,6 +24,10 @@ from snn_data_lake.readout import grid_answer as ga
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 OLD = {"schema": "test", "n": 256, "pool": 0}  # the binding labels of the two fixture pools
 NEW = {"schema": "test", "n": 256, "pool": 1}
+
+
+def _f(binding):  # what answering and rebind store and check: the binding plus the reading
+    return dict(binding, features=ga.FEATURE_SCHEMA)
 
 
 @pytest.fixture(scope="module")
@@ -109,14 +112,14 @@ def test_rb2_rebind_makes_a_held_reader_usable_on_the_new_pool(pools):
     }
     assert frames > 0
     new = held.readers[1]
-    assert new["binding"] == NEW and new["rebound_from"] == 0 and new["start"] == "zero"
+    assert new["binding"] == _f(NEW) and new["rebound_from"] == 0 and new["start"] == "zero"
     assert new["demos"] == held.readers[0]["demos"]
     assert new["demo_digest"] == held.readers[0]["demo_digest"]
     assert json.dumps(held.readers[0]) == before  # the original never moves
     r = _run(pool_b, demos, t, held, NEW)
     assert r["start"] == "selected 1" and r["passes"] == 0 and r["unbound"] == 1
     # zero start (design 3.1): byte-identical to a fresh reader taught on the demos over pool b
-    fresh = ga.GridReader(pool_b.n)
+    fresh = ga.GridReader(ga._width(pool_b, "reservoir"))
     checked = [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]
     ga.teach(fresh, copy.deepcopy(pool_b), checked, "reservoir", {})
     assert hashlib.sha256(ga._beta_bytes(fresh.beta)).hexdigest() == new["sha256"]
@@ -160,25 +163,21 @@ def test_rb5_readers_without_demos_stay_valid_and_are_never_rebound(pools):
 
 
 def test_rb6_an_unsolvable_rebind_keeps_nothing_and_is_not_retried_on_that_binding(pools):
-    pool_a, pool_b = pools
-    held = _held_on_old(pool_a)
-    dead = copy.deepcopy(pool_b)
-    dead.replace_encoder(np.zeros((dead.n, 64)))  # an encoder swap that reads every frame alike
-
-    def phi(frame):
-        dead.reset_carriers()
-        return np.asarray(dead.percept(np.asarray(frame, dtype=np.float64)))
-
-    enc, g = ga.GridInputMap(), [[1, 2], [3, 4]]
-    assert np.array_equal(phi(enc.apply(g, 0, 0)), phi(enc.apply(g, 1, 1)))
-    gone = dict(NEW, encoder="zero")
-    report, _ = ga.rebind(held, dead, gone)
+    _, pool_b = pools
+    # stored demos no reader over this frame can reproduce (grid-io R3: cells 1 and 7 share a frame
+    # and need different answers); the record is planted by hand, since answering never keeps one
+    row = [1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]
+    bad = [(ga.check_grid([row]), ga.check_grid([row[:1] + [2] + row[2:7] + [3] + row[8:]]))]
+    held = ga.HeldSet()
+    held.keep(ga.GridReader(4), _f(OLD), ga.demo_digest(bad), 1, "zero", None, bad)
+    report, _ = ga.rebind(held, copy.deepcopy(pool_b), NEW)
     assert report["unsolved"] == [0] and report["rebound"] == [] and len(held.readers) == 1
-    assert held.rebind_unsolved == [{"reader": 0, "binding": gone}]
-    report, frames = ga.rebind(held, dead, gone)
+    assert held.rebind_unsolved == [{"reader": 0, "binding": _f(NEW)}]
+    report, frames = ga.rebind(held, copy.deepcopy(pool_b), NEW)
     assert report["unsolved"] == [] and report["pending"] == 0 and frames == 0  # not retried
     assert len(held.rebind_unsolved) == 1
-    assert _rebind(held, pool_b, NEW)[0]["rebound"] == [[0, 1]]  # another binding is tried
+    other = dict(NEW, pool=2)
+    assert ga.rebind(held, copy.deepcopy(pool_b), other)[0]["unsolved"] == [0]  # another is tried
 
 
 def test_rb7_rebind_is_bounded_and_goes_in_index_order(pools):
@@ -207,7 +206,7 @@ def test_rb8_a_rebind_an_earlier_live_reader_covers_is_marked_superseded(pools):
     assert report["rebound"] == [[0, 2]] and report["superseded"] == [[2, 1]]
     assert held.superseded == {2: 1} and len(held.readers) == 3  # marked, never removed
     assert [json.dumps(rec) for rec in held.readers[:2]] == before
-    assert [i for i, _ in held.bound(NEW)[0]] == [1] and held.bound(NEW)[1] == 1
+    assert [i for i, _ in held.bound(_f(NEW))[0]] == [1] and held.bound(_f(NEW))[1] == 1
     r = _run(pool_b, demos, t, held, NEW)
     assert r["start"] == "selected 1" and r["held"] == 3
     rec = json.loads(json.dumps(held.record()))
@@ -217,7 +216,9 @@ def test_rb8_a_rebind_an_earlier_live_reader_covers_is_marked_superseded(pools):
 def test_rb9_select_and_warm_start_skip_a_superseded_reader(pools):
     _, pool_b = pools
     held = ga.HeldSet()
-    held.keep(ga.GridReader(pool_b.n), NEW, "d", 1, "zero", None)  # says colour 0 everywhere
+    held.keep(
+        ga.GridReader(ga._width(pool_b, "reservoir")), _f(NEW), "d", 1, "zero", None
+    )  # says colour 0 everywhere
     a, near = _task(_recolour, 0), _task(_near, 1)
     assert _run(pool_b, a[0], a[1], held, NEW)["kept"] == 1  # reader 1 solves a
     assert _run(pool_b, a[0], a[1], copy.deepcopy(held), NEW)["start"] == "selected 1"
@@ -238,7 +239,7 @@ def test_rb10_a_mark_is_inert_while_its_superseding_reader_is_missing(pools):
     tampered = copy.deepcopy(rec["readers"][1])
     back, refused = ga.HeldSet.from_record(rec)
     assert refused == [tampered] and back.superseded == {2: 1}  # refused as it was; mark kept
-    assert [i for i, _ in back.bound(NEW)[0]] == [2]
+    assert [i for i, _ in back.bound(_f(NEW))[0]] == [2]
     assert _run(pool_b, demos, t, back, NEW)["start"] == "selected 2"
     assert back.record()["superseded"] == [[2, 1]]
 
