@@ -267,3 +267,18 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
   For example, at a paired SD of 0.06 and n = 16, one reader's false-fail chance is 0.023 at the estimate and
   0.070 at the bound.
 - **Fresh block.** It avoids all of 261003-261050.
+
+**9.7 Kernel build facts (draft PR 150, head 1b11c95b; design docs/handoff/PER-UNIT-DECAY-DESIGN-1221.md; dated
+2026-12-21).**
+- **Receipt.** The kernel thread declined to add kernel_tick.py and alif_neuron.py to the posed _source_receipt.
+  Adding them would make every saved actor on a real home refuse on a default boot, so it needs its own
+  decision. Under the 9.6 fallback, N2's flag-off reds alone guard those two files. That gap predates this build.
+- **Slow rule.** The live pool's slow set comes from SLOW_RULE: splitmix64 keyed on (recording seed, unit id),
+  read via slow_unit_mask(recording_seed, n, frac) or pool.slow_mask. The fixture row's lh.py.txt drew
+  default_rng(3000 + seed). These are different rules, so the live-pool row's slow units differ from the fixture
+  row's, even at the same frac.
+  - This row does not reuse the fixture row's per-seed slow sets or counts.
+  - Its read script recomputes the expected slow counts from slow_unit_mask before the run (as in 21.3) and pins
+    them.
+  - The parity red in PR 150 (the built vector gives the same state as the lh.py override for the same mask)
+    ties the mechanism, not the mask.
