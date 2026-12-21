@@ -1,7 +1,7 @@
-"""Dec 21 research item 2 (g3-tost-retention-matrix-DESIGN-1221.md D5-D7): the report-only
-retention matrix on scripted learners. Fixtures only: no canonical learner is taught, no seed is
-read; 9990 is a red seed (gc.RED_SEEDS) naming scripted items, and beta is a planted ledger value,
-never G3's."""
+"""Dec 21 research item 2 (g3-tost-retention-matrix-DESIGN-1221.md D5-D7, r1 folds F5, F8-F13):
+the report-only retention matrix on scripted learners. Fixtures only: no canonical learner is
+taught, no seed is read; 9990 is a red seed (gc.RED_SEEDS) naming scripted items, and beta is a
+planted ledger value, never G3's."""
 
 import json
 from types import SimpleNamespace
@@ -22,6 +22,7 @@ class _Learner:
     """Scripted: routes each text to answers[text]; its whole state is `answers`."""
 
     n_in, tau, responses = 4, 1.0, ("x", "y")
+    _g9_context = None  # merge prep (r1 F13): the arm-port branch reads the port without a getattr
 
     def __init__(self, answers=None):
         self.answers = dict(answers or {})
@@ -63,6 +64,7 @@ class _Arm:
     taught epoch, applied to the learner it currently points at (the trial when one is open)."""
 
     hold_outputs = False
+    held_arms = ()  # merge prep (r1 F13): the arm-port branch's arms carry their held arms
     held_read = gc.ArmLearner.held_read
 
     def __init__(self, pid, learner, lessons=(), kind="SEPARABLE", grow_to=0):
@@ -168,8 +170,16 @@ def test_the_reductions_on_a_known_three_problem_matrix():
     assert r["FWT"] == pytest.approx(0.25)
     assert r["min_after"] == {"A": 1.0, "B": 0.25}
     assert r["min_acc"] == pytest.approx(0.625)
+    assert r["trial_min_after"] == {} and r["trial_min_acc"] is None  # no trial was open
     kinds = [e["kind"] for e in r["events"]]
     assert kinds == ["start", "probe", "row", "probe", "probe", "row"] + ["probe"] * 2 + ["row"]
+    # r1 (B F11): a probe keeps per-column right-counts; the start and after-run rows keep items
+    assert r["events"][1]["right"] == {"A": 3, "B": 2, "C": 2}
+    for e in r["events"]:
+        if e["kind"] == "probe":
+            assert "items" not in e and all(type(v) is int for v in e["right"].values())
+        else:
+            assert "right" not in e and all(type(v) is list for v in e["items"].values())
     json.dumps(r)  # a plain record
 
 
@@ -269,7 +279,9 @@ def test_run_held_arm_with_a_matrix_adds_one_key_and_changes_nothing_else(tmp_pa
     r = on["retention_matrix"]
     assert r["R"] == [[1.0, 0.5], [1.0, 1.0]] and r["b"] == [0.0, 0.25]
     assert r["BWT"] == 0.0 and r["FWT"] == 0.25 and r["ACC"] == 1.0
-    assert r["min_after"] == {"A": 0.75} and r["min_acc"] == 0.75
+    # r1 (A F10): min-ACC over committed reads only; the discarded/trial probes' minimum beside it
+    assert r["min_after"] == {"A": 1.0} and r["min_acc"] == 1.0
+    assert r["trial_min_after"] == {"A": 0.75} and r["trial_min_acc"] == 0.75
     probes = [e for e in r["events"] if e["kind"] == "probe"]
     assert [e["trial"] for e in probes] == [True, True]  # the arm read its trial copy
 
@@ -333,7 +345,8 @@ def test_a_carried_sequence_with_a_matrix_reads_b_both_runs_and_the_refused_tria
     r = on["retention_matrix"]
     assert r["tasks"] == [FIRST, SECOND] and r["b"] == [0.0, 0.25]
     assert r["R"] == [[1.0, 0.5], [1.0, 1.0]]
-    assert r["min_after"] == {FIRST: 0.75}  # the refused trial's dip is reported
+    assert r["min_after"] == {FIRST: 1.0}  # r1 (A F10): committed reads only
+    assert r["trial_min_after"] == {FIRST: 0.75}  # the refused trial's dip, reported beside it
     assert [(e["kind"], e.get("trial")) for e in r["events"]] == [
         ("start", None),
         ("probe", False),
@@ -361,3 +374,61 @@ def test_an_h_refusal_reads_nothing(tmp_path, monkeypatch):
     with pytest.raises(gc.HRunnerRefused):
         _sequence(tmp_path, monkeypatch, 1.5, matrix=m)
     assert m.events == []
+
+
+# ---- r1 folds (lenses A and B) ----
+
+
+def test_the_report_says_bwt_is_not_the_owed_retention_read():
+    """A F5: BWT on a held column is >= 0 by construction; the matrix does not close (h) point 4."""
+    note = gc.RetentionMatrix([P["A"]], SEED).report()["note"]
+    for words in (
+        "BWT on a held column is >= 0 by construction",
+        "the retention commit's own criterion",
+        "same reader",
+        "amendment (h) point 4",
+        "section 6",
+        "section 12 item 3",
+        "must not be cited as closing it",
+    ):
+        assert words in note, words
+
+
+def test_a_foreign_arm_is_refused_before_the_matrix_binds_a_learner():
+    """B F11: the columns are checked before `watching` binds the arm's learner."""
+    m = gc.RetentionMatrix([P["A"]], SEED)
+    with pytest.raises(ValueError, match="not a column"):
+        m.watching(_Arm("B", _Learner()))
+    assert m.learner is None
+    m.read(_Learner())  # the refused arm's learner was never bound
+
+
+def test_a_problem_id_given_twice_is_refused():
+    with pytest.raises(ValueError, match="twice"):
+        gc.RetentionMatrix([P["A"], P["B"], P["A"]], SEED)
+
+
+@pytest.mark.parametrize("seed", [8999, 10000, 9990.0, True, "9990"])
+def test_a_seed_outside_g3s_block_is_refused_as_the_arm_refuses_it(seed):
+    with pytest.raises(ValueError, match="outside the allowed block"):
+        gc.RetentionMatrix([P["A"]], seed)
+
+
+def test_a_claimed_run_refuses_a_matrix_before_any_row_or_read(tmp_path):
+    learner = _Learner()
+    held, arm = _Arm("A", learner), _Arm("B", learner)
+    ledger, m = _ledger(tmp_path / "c.bin"), gc.RetentionMatrix([P["A"], P["B"]], SEED)
+    with pytest.raises(ValueError, match="retention matrix"):
+        gc.run_held_arm(
+            "C1", arm, ledger, [held], admission=_admission(), claimed=True, matrix=m, epochs=2
+        )
+    assert m.events == [] and m.learner is None and _rows(ledger) == []
+
+
+def test_the_arm_reads_its_taught_items_through_taught_items(monkeypatch):
+    """B F12: ArmLearner's construction IS taught_items (the runtime column check stays)."""
+    calls, real = [], gc.taught_items
+    monkeypatch.setattr(gc, "taught_items", lambda *a: calls.append(a) or real(*a))
+    arm = gc.ArmLearner(_Learner(), tp.PROBLEMS[FIRST], SEED)
+    assert [(c[0], c[1], c[2] is arm.reader) for c in calls] == [(tp.PROBLEMS[FIRST], SEED, True)]
+    assert (arm.texts, arm.labels) == real(tp.PROBLEMS[FIRST], SEED, tp.Reader(None))
