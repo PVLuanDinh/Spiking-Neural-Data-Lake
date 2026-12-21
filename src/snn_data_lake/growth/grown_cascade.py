@@ -175,9 +175,19 @@ SILENCING_SITES = {
     "instruments/joint_mask_search.py::_masked": False,  # G6: in the search itself, not only at save_winner
     # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
     "growth/grower.py::percept unit_retire": True,
-    # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the
-    # `kept` set or read by a unit outside its trial; the T6c owner flips this with that red
-    "growth/grower.py::taught trial unit_retire": False,
+    # T6c taught retire rows (PR 23; flipped by one-grower-t6c-unbuilt-DESIGN-1221.md D4, r2): guard 2's rollback, a
+    # refused trial and an unfinished trial write no retire row while a retired unit is still in the learner or a
+    # unit left there links to one (grower._left_behind; guard 2 also needs the restore to give back the pre-batch
+    # segment). Reds: tests/test_one_grower_t6c_unbuilt.py, the closed-mask tests of D4 and r2. The `kept` half: a
+    # trial unit can be read only by a later unit of its own trial (retired with it); once it is out, a link to it
+    # is refused at admission as unknown, never dropped
+    # (red: tests/test_grown_cascade.py::test_red2_unknown_or_later_source_is_refused_never_dropped)
+    "growth/grower.py::taught trial unit_retire": True,
+    # the Brain's retire op (DESIGN-1221 D5): a unit another unit in the carrier links to is refused with its
+    # retire_refused row, leaf first (grower._retire_readers, read strictly; r2). Reds, tests/test_one_grower_t6c_
+    # unbuilt.py: test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row, its shared-population
+    # twin ..._refuses_a_linked_unit_of_the_shared_population_with_a_row, ..._reads_links_through_the_growers_one_helper
+    "engine/brain.py::retire_posed_unit": True,
 }
 
 
