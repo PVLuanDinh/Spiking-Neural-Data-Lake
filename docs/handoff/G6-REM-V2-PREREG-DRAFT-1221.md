@@ -5,8 +5,10 @@ folded in. r1 folds both reviewers' reads of r0 (A: confirm with changes; B: con
 Where the two overlap, r1 takes the union; the one conflict is noted under "Tolerance". The `rem_v2` stage
 and its reds already exist on PR 116; this read is the only route by which v2 can become an adoption
 candidate. r2 folds A's five freeze items on r1 (A: CONFIRM FOR FREEZE once folded).
-Seeds: 50640-50647, PC board SEEDS.md line 191, claimed 2026-12-21 as "dev use" and AMENDED (before any read)
-to a COUNTED read, "G6 rem_v2 adoption screen": the block is never reused. Not read until A and B confirm.
+Seeds: 50640-50647. PC board SEEDS.md line 191 claimed them 2026-12-21 as "dev use" (kept as history); line 193
+AMENDS it, before any read, to "G6 rem_v2 adoption screen (replay-on comparison prereg, PR 116), counted,
+single use, never reused", RESERVED SINGLE-USE for this one counted read. Nothing runs on the block, not even
+a smoke run, until the frozen prereg has A's fold sha and B's confirm. Driver smoke runs use other seeds.
 
 ## Question
 
