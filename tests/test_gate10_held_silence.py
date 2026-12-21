@@ -56,7 +56,8 @@ def _value(ledger, actor, new, weight=0.2):
         "problem_id": pid,
         "units": unit_rows((*actor.units, *batch_units)),
         "birth_rows": [r for r in ledger.birth_records().values() if r["problem_id"] == pid],
-        "w_feed": [row + [0.0] for row in actor.feed],
+        # one zero column per batch unit (reviewer C R4, 2026-12-21; was one per batch)
+        "w_feed": [row + [0.0] * len(batch_units) for row in actor.feed],
         "attachments": attachments,
     }
     return value, ticket
@@ -261,3 +262,20 @@ def test_the_bound_only_count_skips_an_admission_that_a_cold_loud_unit_refuses_a
             _admit(brain, ledger, actor, (loud, edge))
         assert brain._g9_port_counts[COUNT] == 1
         assert brain._g9_port_counts["admit_refused_bound_only_session_only"] == 0
+
+
+@pytest.mark.xfail(strict=True, reason="reviewer C R4 (2026-12-21): door names a bad w_feed shape")
+def test_the_door_refuses_a_feed_matrix_without_one_column_per_unit_by_name():
+    """Reviewer C R4 (2026-12-21): a caller w_feed with too few columns for the admitted units is
+    refused by name (FEED_SHAPE) before the live feed fence indexes it, and nothing is written."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain, n=3)
+        actor = _solve(brain, actor)
+        loud = _new(actor, silent=False)
+        edge = replace(loud, unit_id=loud.unit_id + 1)
+        value, ticket = _value(ledger, actor, (loud, edge))
+        value["w_feed"] = [row[:-1] for row in value["w_feed"]]  # one column short
+        before = len(brain._g9_actors[actor.factory["problem_id"]].units)
+        with pytest.raises(PosedRefused, match="FEED_SHAPE"):
+            brain._g9_apply_source(value, ticket=ticket)
+        assert len(brain._g9_actors[actor.factory["problem_id"]].units) == before
