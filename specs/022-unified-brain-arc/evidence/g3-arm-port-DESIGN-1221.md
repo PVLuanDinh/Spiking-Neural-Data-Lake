@@ -201,3 +201,35 @@ was done:
 monkeypatching `CARRIED_CHECK_OPENED` (R5, and test_growth_campaign.py's stubbed carried-sequence test); none of
 their assertions changed. Still owed: point 4's items, decision 8's candidate-rule amendment, and A+B's dated
 line on point 5 (the only way the carried route opens). BETA and POSED_PATH_CHECK stay None.
+
+## 8. r3 lens folds (2026-12-21; lenses A and B round 2: CONFIRM WITH CHANGES on 079aa39cd)
+
+Order: the reds' intents first (this section and the reds, xfail strict, in their own commit), then the build,
+then the doc folds. No seed is read; nothing counts; BETA, POSED_PATH_CHECK and CARRIED_CHECK_OPENED stay None.
+Intents, by finding:
+- **MED (A+B).** `c10_pair` checked neither `held_arms` nor `held_by`: a held shuffled arm wrote its birth rows
+  and then refused at `_install`; a carried shuffled arm ran to SOLVED recorded as an uncarried pair (a latent
+  bypass of the retention commit). Intent: run_arm's two refusals (names held arms / is held by), in one
+  helper, applied to BOTH arms at the top of `c10_pair`, before any source is built or any row written. Reds:
+  held shuffled and carried shuffled (zero rows on both ledgers, refused by name); held true and carried true
+  are pins (run_arm already refused them before any row).
+- **B3.** H5_CARRIED_CHECK_BLOCKED was raised after `make_arm(second, first)` had joined the port and frozen the
+  first arm's outputs (`held_by` set). Intent: while CARRIED_CHECK_OPENED is None the refusal fires before the
+  join: `sequence_outcome` marks the first arm for the call of `make_arm`, and a constructor that names a
+  marked arm raises H5 at its held-arm check, before any port write. Red: the first arm untouched (`held_by`
+  None, outputs eligible, port and provenance its own; no second arm built).
+- **B4.** The uncarried branch called `targeted_source` directly, bypassing `_LOOP_SOURCES` (a scripted arm
+  with no learner raised AttributeError). Intent: built through `_LOOP_SOURCES["TARGETED"]` with `first_id`;
+  the comment "they run as before" corrected; run_arm's docstring names this `source=` caller. Red: a scripted
+  arm, `_LOOP_SOURCES` spied, `targeted_source` untouched.
+- **B5.** `run_held_arm` refused claimed + `matrix=` but accepted claimed + `source=` (fixtures only). Intent:
+  refuse it too, before any row. Red.
+- **A2.** g3-growth-loop.md (h) point 12 says "the r2 reds read nothing on a seed"; false: the carried-blocked
+  red and the own-learner sequence red solved `_Planted` arms whose solve snapshot ran one and two real held
+  reads on dev seed 9000 (R3 and R8 too). Intent: those four tests use `_Held` (a scripted held read; what each
+  asserts is unchanged), so the text becomes true; point 12 names the change.
+- **B7 (residual, a limit, not fixed).** A direct `Grower.pose_arm` on a held arm still writes its nine birth
+  rows before `_install` refuses; only the runners refuse first. Stated as a limit in this section's as-built
+  lines.
+- **A5.** growth_campaign.py changes, so `harness_sha()` changes (as does growth_loop.py's, which gains one
+  comment line under red-7): stated with the as-built lines.

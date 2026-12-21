@@ -451,3 +451,14 @@ def test_a_refused_read_binds_nothing():
     with pytest.raises(ValueError, match="read once"):
         m.read(_Learner())
     assert m.learner is learner and [e["kind"] for e in m.events] == ["start"]
+
+
+# ---- r3 (lens A finding A3): the note covers the minima too; red before the fix ----
+@pytest.mark.xfail(strict=True, reason="red before the r3 lens folds (design 1221 section 6)")
+def test_the_report_says_the_committed_minima_are_bounded_and_the_trial_minima_inform():
+    note = gc.RetentionMatrix([P["A"]], SEED).report()["note"]
+    for words in (
+        "min_after and min_acc on a held column are bounded by construction too",
+        "trial_min_after and trial_min_acc are the informative read",
+    ):
+        assert words in note, words

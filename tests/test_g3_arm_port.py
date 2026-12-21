@@ -13,7 +13,7 @@ from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.growth import grower
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grower import Grower, TaughtRefused
-from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.growth.grown_code import GrownUnit, admit_rows
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.readout import taught_problems as tp
@@ -577,3 +577,149 @@ def test_a_second_arm_on_its_own_learner_draws_ids_past_the_shared_ledgers_birth
     assert out["state"] == "READ" and out["second"]["solved"]
     assert seen == [(FIRST.id, 0), (SECOND.id, 9)]
     assert sorted(r["unit_id"] for r in _ledger(path).units()) == list(range(18))
+
+
+# ---- r3: lenses A and B round 2 (CONFIRM WITH CHANGES on 079aa39cd), reds before the fixes ----
+R3 = pytest.mark.xfail(strict=True, reason="red before the r3 lens folds (design 1221 section 8)")
+
+
+def _c10_source(arm, *, train=None, k=None, shuffle=False, first_id=0):
+    source = _source(first_id)
+    source.agreement = []
+    return source
+
+
+def _held_by_later(problem):
+    """An arm on its own learner that a later arm has named: held."""
+    learner = tp.canonical_incumbent(SEED)
+    arm = _Held(learner, problem, SEED, solve_at=9)
+    gc.ArmLearner(learner, THIRD, SEED, held_arms=(arm,))
+    return arm
+
+
+def _carried(problem):
+    """An arm that names a held arm on its learner."""
+    learner, first = _first_with()
+    return _Held(learner, problem, SEED, held_arms=(first,), solve_at=9)
+
+
+def _free(problem):
+    return _Held(tp.canonical_incumbent(SEED), problem, SEED, solve_at=9)
+
+
+# MED (lenses A+B): c10_pair applies run_arm's two refusals to BOTH arms before any row
+@pytest.mark.parametrize(
+    "case, match",
+    [
+        ("held true", "is held by"),  # pins: run_arm already refused the true arm
+        ("carried true", "names held arm"),
+        pytest.param("held shuffled", "is held by", marks=R3),
+        pytest.param("carried shuffled", "names held arm", marks=R3),
+    ],
+)
+def test_c10_refuses_a_held_or_carried_arm_on_either_side_before_any_row(
+    tmp_path, monkeypatch, case, match
+):
+    monkeypatch.setattr(gc, "targeted_source", _c10_source)
+    monkeypatch.setattr(gc, "future_score", _boom)
+    which, side = case.split()
+    bad = (_held_by_later if which == "held" else _carried)(SECOND)
+    true, shuffled = (bad, _free(SECOND)) if side == "true" else (_free(SECOND), bad)
+    paths = tmp_path / "t.bin", tmp_path / "s.bin"
+    with pytest.raises(ValueError, match=match):
+        gc.c10_pair(
+            true, shuffled, *(_ledger(p) for p in paths), admission=_admission(), epochs=1, k=1
+        )
+    assert [_ledger(p).rows() for p in paths] == [[], []]
+    assert true.segment == () and shuffled.segment == ()
+
+
+# B3: H5 refuses before the second arm joins the port: the first arm is untouched
+@R3
+def test_the_blocked_carried_sequence_leaves_the_first_arm_untouched(tmp_path):
+    path, learner, arms = tmp_path / "h5.bin", tp.canonical_incumbent(SEED), {}
+
+    def make_arm(pid, first):
+        held = () if first is None else (first,)
+        arms[pid] = _Held(learner, tp.PROBLEMS[pid], SEED, held_arms=held, solve_at=9)
+        return arms[pid]
+
+    with pytest.raises(gc.HRunnerRefused, match="H5_CARRIED_CHECK_BLOCKED"):
+        gc.sequence_outcome(
+            make_arm,
+            lambda: _ledger(path, beta=1.5),  # planted in the ledger's values (a fixture)
+            path,
+            source=_source(),
+            admission=_admission(),
+            epochs=1,
+        )
+    first = arms[FIRST.id]
+    port = learner._g9_context
+    assert first.held_by is None and SECOND.id not in arms
+    assert port["problem_id"] == FIRST.id and port["out_eligible"] == [[True] * 9] * 9
+    assert _seg(first) == list(range(9)) and _ids(learner) == list(range(9))
+
+
+class _Scripted:
+    """A scripted arm with no learner (test_g3_sequence's kind): solves at 9 admitted units."""
+
+    hold_outputs = False
+
+    def __init__(self, pid):
+        self.problem, self.seed, self.segment, self.readings = tp.PROBLEMS[pid], SEED, (), []
+
+    def diagnose(self):
+        self.readings.append({"kind": "CAPACITY", "size": len(self.segment)})
+        return "CAPACITY"
+
+    def admit(self, units, labels, ticket):
+        self.segment = admit_rows(self.segment, units, labels, ticket)
+
+    def attempt(self, epochs):
+        return len(self.segment) >= 9
+
+    def future_solved(self):
+        return True
+
+
+# B4: the uncarried second arm's source is built through _LOOP_SOURCES (no direct targeted_source)
+@R3
+def test_the_uncarried_second_source_goes_through_the_loop_sources(tmp_path, monkeypatch):
+    path, seen = tmp_path / "scripted.bin", []
+
+    def spy(arm, *, first_id=0, **kw):
+        seen.append((arm.problem.id, first_id))
+        return _source(first_id)
+
+    monkeypatch.setitem(gc._LOOP_SOURCES, "TARGETED", spy)  # targeted_source itself untouched
+    out = gc.sequence_outcome(
+        lambda pid, first: _Scripted(pid),
+        lambda: _ledger(path, beta=1.5),
+        path,
+        admission=_admission(),
+        epochs=1,
+    )
+    assert out["state"] == "READ" and out["second"]["solved"]
+    assert seen == [(FIRST.id, 0), (SECOND.id, 9)]
+
+
+# B5: a claimed held run takes no fixture source
+@R3
+def test_the_held_runner_refuses_a_claimed_run_with_a_fixture_source(tmp_path):
+    learner, ledger = tp.canonical_incumbent(SEED), _ledger(tmp_path / "c.bin")
+    first = _Held(learner, FIRST, SEED, solve_at=9)
+    gc.run_arm("TARGETED", first, ledger, source=_source(), admission=_admission(), epochs=1)
+    second = _Held(learner, SECOND, SEED, held_arms=(first,), solve_at=9)
+    rows, before = ledger.rows(), _port(learner)
+    with pytest.raises(ValueError, match="claimed run"):
+        gc.run_held_arm(
+            "C1",
+            second,
+            ledger,
+            [first],
+            claimed=True,
+            source=_source(9),
+            admission=_admission(),
+            epochs=1,
+        )
+    assert ledger.rows() == rows and _port(learner) == before and second.segment == ()
