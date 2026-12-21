@@ -311,3 +311,25 @@ def test_red_a_labelled_v2_item_is_refused_before_any_relax(monkeypatch):
     monkeypatch.setattr(ssb, "Item", Labelled)
     rep = ssb.run_bout(ssb._Brain(), REM_V2, rng_seed=2).stages[1]
     assert (rep.refused, rep.synthetic, rep.relaxed, rep.consolidate_calls) == (3, 0, {}, 0)
+
+
+def test_batched_relax_equals_single_steps_on_the_real_stack():
+    """Reviewer B (scale, LOW): k relax steps at once equal k single steps bit for bit on the real
+    cascade, so a batched every-row night is the same night."""
+    import copy
+    import random
+
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    stack = PlasticityRuleStack(n_neurons=3, seed=0)
+    rng = random.Random(1)
+    for _ in range(40):
+        for i in range(3):
+            w = [rng.uniform(-1, 1) for _ in range(6)]
+            stack.stabilize(i, w, [rng.random() for _ in range(6)])
+    batched, single = copy.deepcopy(stack), copy.deepcopy(stack)
+    for r in range(3):
+        once = batched.relax(r, 7)
+        for _ in range(7):
+            step = single.relax(r, 1)
+        assert once == step and once is not None

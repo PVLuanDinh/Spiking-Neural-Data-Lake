@@ -12,10 +12,22 @@ conflicting teaching is never relaxed, and its consolidated old memory cannot re
   (persistent bouts, invoked by instruments), R3's F5 campaign (`sleep_plasticity_ab`), `replay_hydration`,
   and the E5 probe (`learner_bout`). `Brain._sleep_tick` does not call `relax`. So the gap is in every staged
   bout's REM, not in today's nightly tick; it would become live the moment a scheduler runs staged bouts.
-- The probe's night 2 (every row relaxed) at the REGISTERED budget (7 x 64 = 448 rem presentations): A
-  recovered on 4/4 seeds (1.0, 0.75, 1.0, 1.0) and B_priv equal to the argmax runner on every seed (0.25,
-  0.5, 0.5, 0.5). B_priv eroded only on the 20x longer night (8862 steps), with deposits OFF (the probe's
-  isolation; the staged bout's nrem stages re-deposit B in a real bout).
+- CORRECTED 2026-12-21 (reviewer A's reproduction): the earlier line here quoted the probe table G2 has
+  withdrawn ("B_priv equal to the argmax runner on every seed"); it was stale. A's own read, exposed seeds
+  8000-8003 on fixture v0 plus 8000 on v1, 7 bouts / 448 REM presentations, A and B_priv after the night
+  (v1 off | v2 off | v1 on | v2 on; "on" = replay deposits on):
+  v0 8000: 0,.5 | 1,.25 | 1,.5 | 1,0; v0 8001: 0,.75 | .75,.5 | 1,.25 | 1,.25; v0 8002: 1,.5 | 1,.5 |
+  .75,.75 | .75,.25; v0 8003: 0,.5 | 1,.5 | 1,.75 | .75,.5; v1 8000: 0,0 | .3125,0 | 0,1 | 0,.6875.
+  With replay off v2 brings A back but B_priv is LOWER on 8000 and 8001. With replay on v2 never brings A
+  back where v1 did not, is lower on A once (8003), and lowers B_priv in 4 of 5 cases. What decides A is
+  NREM replay (the 64-entry ring still holding A's teaching on v0, not on v1), not REM.
+
+## Reviewer verdicts (2026-12-21)
+
+- A: finding CONFIRMED (REM's rest never reaches a pushed-down row); v2 DECLINED as an adoption candidate.
+  Bring-back route: the preregistered replay-on comparison in docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md.
+- B: CONFIRM WITH CHANGES (folds built at c4f4cc260). A and B differ, so `rem_v2` stays opt-in and
+  non-default and nothing more is built on v2 until both agree.
 
 ## Proposed row
 
