@@ -2917,9 +2917,9 @@ class PosedActor:
         learner = self.reader.learner
 
         def reread(silenced=()):
+            # the capture IS the read's own start state (taken after `_pose`'s reset): re-read it
+            # as it is, never reset again (reviewer D: a reset would move a non-zero start count)
             pool = copy.deepcopy(capture["pool"])
-            pool.reset_carriers()
-            pool.count = 0
             use = silence_units(units, silenced) if silenced else units
             return self._turn_features(pool, turns, tau, copy.deepcopy(afferents), units=use)
 

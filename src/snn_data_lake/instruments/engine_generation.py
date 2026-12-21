@@ -404,6 +404,8 @@ def examinee_session(
     `take(inp, out, route, teach, stop=(BudgetSpent,))` (sealed_exam.take) with a teach that charges
     `teach_ticks` to a fresh budget B before it teaches, so B stops the sitting and the scorer closes it
     censored. Returns {"acked", "ticks", "cpu_s"} (the examinee's own process CPU, for keep's totals).
+    On a served sitting cpu_s includes the G10 E5.10 routing re-reads (1 + |path| + up to 2 per scored
+    read), which run inside the examinee: instrument overhead, not the learner's own cost.
     `harness` is the run's saved harness sha: a crossing VOIDs the sitting before any exam is read.
     G3 (m): with `served` = {"problem_id", "job", "pose", "admission_seed"} the sitting is served
     (`_served_sitting`): the POSED actor answers and is taught, growth runs on this copy, and the
