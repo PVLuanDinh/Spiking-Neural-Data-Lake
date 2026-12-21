@@ -1431,3 +1431,12 @@ def test_f4_types_outside_neurons_fail_closed():
     pb.f4_check_types([3, 4, 7, 8])
     with pytest.raises(pb.t3.ArtifactRefused):
         pb.f4_check_types([7, 1])
+
+
+def test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact(tmp_path):
+    # A's low on r10+1: the driver's sha is the sha of the file it loaded;
+    # a different file is refused at load, before any planted check or edge read
+    other = tmp_path / "other.npz"
+    np.savez(other, xyz_nm=np.zeros((3, 3)), pre_idx=np.zeros(1, dtype=np.int64))
+    with pytest.raises(pb.t3.ArtifactRefused, match="sha256"):
+        pb.read_h01_f4(other, {"stand-in": True})

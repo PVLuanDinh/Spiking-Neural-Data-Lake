@@ -1589,6 +1589,17 @@ def f4_load_pop(path, pin=None):
     return make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
 
 
+def read_h01_f4(path, planted_record, pin=None):
+    """THE F4 H01 read driver (design 8; A's low on r10+1): ONE verified load gives the population, the edges and
+    the sha together, so the sha the read writes is the sha of the file whose pre / post it scored. Run only on
+    the coordinator's go after A+B read the planted record (seeds 10350-10357, single use)."""
+    z, sha = t3._verified(path, pin)
+    f4_check_types(z["type"])
+    pop = make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
+    edges = (np.asarray(z["pre_idx"], dtype=np.int64), np.asarray(z["post_idx"], dtype=np.int64))
+    return score_h01_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
+
+
 F4_DELAY_UM_PER_STEP = (300.0, 600.0, 900.0)  # r7/r8: T2's sensitivity values
 
 

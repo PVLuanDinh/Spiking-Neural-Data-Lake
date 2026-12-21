@@ -467,3 +467,14 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
 5. **B's LOW on r10 (done):** `edges_source="h01"` is refused unless `artifact_sha256=` equals the pinned
    artifact sha (the value `t3._verified` returned when the driver loaded the file); the record writes it.
    Planted records write `artifact_sha256: None`.
+
+## 21. r11 (2026-12-21 ~08:3xZ): A CONFIRMS at 62ecb4c1; A's two lows.
+
+1. **Owed with the consumer change:** `check_um_per_step_source` accepts any `measured: <text>` today. Once value
+   and tag come from one wiring record (section 20 item 3), a `measured: ` tag names that record by id or sha;
+   red: a `measured: ` tag with no matching record is refused.
+2. **Done now:** the H01 read driver `read_h01_f4(path, planted_record)` does ONE `t3._verified` load and takes
+   the population, pre / post and the sha from that same load, then calls `score_h01_f4(..., edges_source="h01",
+   artifact_sha256=sha)`. Red: a file that is not the pinned artifact is refused at load
+   (`test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact`). Not run; runs only on the go after A+B
+   read the planted record.
