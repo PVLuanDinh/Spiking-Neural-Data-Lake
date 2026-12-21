@@ -387,3 +387,28 @@ S1C1 are report-only.
 What a pass would mean: a graded read of state the pool already holds recovers the cue that the one-tick spike
 read drops. It is NOT a G5 arm. A v read is a reader-encoding change (owner: the T131 readout-encoding row;
 Luan's no-forgetting rule applies), and it scales as N features like E.S1. Any use needs a dated pre-registration.
+
+### 16. Graded membrane read: result (dated 2026-12-21; EXPLORATORY, fixtures 261003-261018; dev only)
+
+64 rows, `pool-vread/rows.jsonl` (no crash). Means: spike ridge / v ridge / spike+v ridge (standardized ridge,
+so the spike column differs slightly from sections 12-14's plain ridge):
+
+| cell | fixtures | carry | neuter_carry |
+|---|---|---|---|
+| S1C0 F=16 | unseen 8 (judged) | 0.707 / **1.000** / 0.973 | 0.832 / **1.000** / 1.000 |
+| S1C0 F=16 | all 16 | 0.701 / 1.000 / 0.984 | 0.803 / 1.000 / 1.000 |
+| S1C0 F=64 | all 16 | 0.602 / 0.613 / 0.641 | 0.797 / 0.807 / 0.838 |
+| S1C1 F=16 | all 16 | 0.586 / 0.625 / 0.631 | 0.646 / 0.729 / 0.705 |
+| S1C1 F=64 | all 16 | 0.609 / 0.566 / 0.572 | 0.623 / 0.654 / 0.627 |
+
+**PREDICTION MET (exploratory).** On the 8 unseen fixtures, the i.S1C0 F=16 v-read is 1.000 on every fixture in
+both modes (bar 0.95). The neuter_carry gain over its spike read is +0.168 (bar +0.10).
+**Scope:** the gain is specific to this cell. At F=64 the v read is no better than spikes (0.807 vs 0.797 in
+neuter_carry, so the trace has decayed: 0.9^65 is about 1e-3). On S1C1 it is modest (+0.08 neuter_carry at F=16)
+or absent. So within about 16 turns, the TUNED pool keeps the cue in sub-threshold charge, and a one-tick binary
+read throws it away. Beyond about 64 turns, nothing in this pool keeps it, by any read tried.
+**What follows (no claim; owner rows):** (i) T131's readout-encoding row owns any graded or multi-tick read of the
+pool (E.S1 reads spikes). A v read, or a longer T_in at the probe, is a candidate for its pre-registration, with
+no forgetting (lambda = 1) and N features. (ii) Holding a cue past about 64 turns needs a slower state. Candidates:
+a longer membrane tau on some units, or ALIF at beta of about 1 or more and tau 32-512 read through its state.
+That is a pool change, so it needs a new scratch row. (iii) G5 rows B1/B2 stay HELD: no D1 arm changes.
