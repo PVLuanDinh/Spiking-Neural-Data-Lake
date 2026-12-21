@@ -340,3 +340,11 @@ def test_plumbing_runs_on_each_arms_own_features(arm):
         pool = make_reservoir(1)
     r = R.reservoir_plumbing(tasks, pool, arm=arm, max_passes=200)
     assert r["verdict"] in ("OK", "FAIL-capacity", "VOID") and r["of"] == 2
+
+
+def test_clean_read_refuses_a_home_holding_grid_readers(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({9}))
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state" / "grid_readers.json").write_text("{}")
+    with pytest.raises(R.RunRefused, match="grid readers"):
+        _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=9, dev=False)

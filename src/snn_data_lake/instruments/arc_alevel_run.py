@@ -285,6 +285,9 @@ def _guard_seed(seed, source, dev):
         return
     if "brain_home" not in source:
         raise RunRefused("a counted read needs a brain_home (pool_seed is the development form)")
+    held = sorted(p.name for p in Path(source["brain_home"]).rglob("grid_readers*.json"))
+    if held:  # re-cut section 20: the CLEAN arm's brain holds no grid set, so it never rebinds
+        raise RunRefused(f"CLEAN read refused: the brain home holds grid readers {held}")
     if seed in DEV_EXPOSED or seed not in COUNTED_SEEDS:
         raise RunRefused(
             f"seed {seed} is not a claimed counted seed (COUNTED_SEEDS; board claim + dated pin)"
@@ -704,7 +707,9 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"
     for t in tasks:
         demos = [(GA.check_grid(d["input"]), GA.check_grid(d["output"])) for d in t["train"]]
         if GA.size_rule(demos) != GA.SAME:
-            raise RunRefused(f"plumbing reads the SAME map; task {t['id']} has size rule {GA.size_rule(demos)}")
+            raise RunRefused(
+                f"plumbing reads the SAME map; task {t['id']} has size rule {GA.size_rule(demos)}"
+            )
         pool = copy.deepcopy(base)
         cache = {}
         pairs = [(GA.check_grid(d["input"]), GA.check_grid(d["output"])) for d in t["train"]]

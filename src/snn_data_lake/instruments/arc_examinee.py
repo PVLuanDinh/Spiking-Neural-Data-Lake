@@ -81,6 +81,10 @@ def answer(job):
         from snn_data_lake.engine.brain import make_brain
 
         brain = make_brain(seed=int(src["brain_seed"]), persist=False)
+        if (
+            getattr(brain, "_grid_held", None) is not None
+        ):  # re-cut section 20: CLEAN holds no grid set
+            raise SystemExit("REFUSED: CLEAN read on a brain that holds grid readers")
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
             tests = [x["input"] for x in t["test"]]

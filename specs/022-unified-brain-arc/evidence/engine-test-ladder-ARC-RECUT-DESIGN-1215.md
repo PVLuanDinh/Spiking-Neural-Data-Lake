@@ -379,3 +379,28 @@ source: N-1 stands, no stream is taught, and the runner refuses any task whose i
 (A0 fixtures; A1 "dev" for a development read, "scored" for a counted one; red (j)). The section 17 refusal reds now
 cover "Teach", "teach ", "train", "Dev"; a new red shows the "dev" and "scored" draws share no task at seeds 0 and 7.
 Still owed: the guard at the brain's teach calls refusing generator-marked grids.
+
+## 20. Dated proposal 2026-12-21 ~10:30Z: the grid rebind under N-1/N-5 (reviewer D's read of PR 108 d5e7d724)
+
+`Brain.rebind_grid_held(limit)` (grid-held-rebind-DESIGN-1221.md) re-teaches held grid readers from their STORED demos
+when the reservoir binding changes: in sleep's night block (REBIND_PER_SLEEP per night) and after any step that
+changes the reservoir. It runs outside any sitting, on ARC-shaped demos. Proposed ruling:
+
+- **Allowed as N-5 upkeep, on N-1's allow-list by name.** Rebind teaches nothing new: it restores what the brain
+  already kept under N-5 (a set it built itself, kept by its own demo-solved check, from a scored task), using
+  exactly that task's own stored demos and size rule, never a test output, never another task's demos, never a
+  generator stream. It is the same "learn only from a task's own demos" act N-1 allows inside a sitting, repeated
+  so a kept skill survives a reservoir change (P4b: never forget). Conditions: (a) only sets admitted under N-5 are
+  ever rebound; (b) records are append-only and every rebind is logged (`state()["grid_held_rebind"]`); (c)
+  answering never triggers it; (d) a rebind is not a sitting and never produces a score.
+- **The CLEAN arm never rebinds.** A CLEAN brain holds no grid set (it carries nothing from ARC-shaped tasks;
+  section 18), so `_grid_held` is None and rebind is a no-op. Enforced twice in R3: the runner refuses a counted
+  (CLEAN) read whose brain home holds any `grid_readers*.json`, and the examinee refuses if the constructed brain
+  holds a grid set (red added).
+- **The CARRIED arm** rebinds as upkeep; its sitting records the binding it answered on and whether any held set was
+  still pending (`state()["grid_held_pending"]`). A pending set at sitting time is reported beside the CARRIED
+  score, never fixed during the sitting.
+- **N-2 for the grid pins.** SIZE_RULES (the 6-rule menu), PATIENCE 2 and MAX_PASSES 40 must be stated in the grid
+  design, with its sha, as fixed by design reasoning before any A-level or ARC-shaped read; the grid thread is adding
+  that line and A0/A1 prereg section 18 will cite it at the next re-pin (PR 108's head is expected to move once more).
+  Until then the label "interface moved after an A1-family toy" (prereg section 18) stays on every A-read.
