@@ -1834,9 +1834,10 @@ class Grower:
         are written for the batch so ledger and learner agree, one `taught_refusal` row names the reason
         and the problem takes no further batch. Where it cannot (the Brain's adapter), or where its
         restore does not give back exactly the pre-batch segment (a batch unit still held, or a unit
-        left that links to one: the closed-mask rule; DESIGN-1221 D4 and r2), NO retire row is written
-        (it would be false): the refusal row says `rolled_back: false` (and `restored: true` when the
-        restore ran) and taught growth closes on the whole grower; the home is VOID. Both are read back
+        left that links to one: the closed-mask rule; DESIGN-1221 D4 and r2; or a pre-batch unit
+        changed), NO retire row is written (it would be false): the refusal row says `rolled_back:
+        false` (and `restored: true` when the restore ran; its reason names each cause that holds and
+        the changed pre-batch units, r3) and taught growth closes on the whole grower; the home is VOID. Both are read back
         from the ledger (`taught_closed`).
         The ticket is spent and the batch's spend row STANDS (births are immortal: the budget was
         paid). Raises TaughtRefused (an AdmissionRefused and a LedgerError)."""
@@ -1862,12 +1863,20 @@ class Grower:
             # D4 and r2 (lens A 1): the batch is out only if the restore gave back exactly the
             # pre-batch segment, no batch unit held and no unit reading one (the closed-mask rule)
             now = tuple(loop.learner.segment)
-            still, readers = _left_behind(now, [u.unit_id for u in units])
+            batch = [u.unit_id for u in units]
+            still, readers = _left_behind(now, batch)
             if still or readers or now != tuple(before):
-                why = (
-                    f"{why}; restored, but not to the pre-batch segment: batch units still held "
-                    f"{still}, closed-mask rule: units {readers} link to the batch"
-                )
+                # r3 (lens A A9): name each cause only when it holds, and the pre-batch units changed
+                was, got = {u.unit_id: u for u in before}, {u.unit_id: u for u in now}
+                skip = {*batch, *readers}
+                changed = sorted(i for i in {*was, *got} - skip if was.get(i) != got.get(i))
+                causes = [
+                    f"batch units still held {still}" if still else "",
+                    f"closed-mask rule: units {readers} link to the batch" if readers else "",
+                    f"pre-batch units changed {changed}" if changed else "",
+                ]
+                causes = [c for c in causes if c] or ["the pre-batch segment's order changed"]
+                why = f"{why}; restored, but not to the pre-batch segment: {'; '.join(causes)}"
                 rolled_back, fields = False, {"restored": True}  # r2 (lens A 3): the restore ran
         self._refuse_taught(pid, units, why, rolled_back, "taught guard 2", **fields)
 

@@ -1302,12 +1302,17 @@ CHALLENGERS = {"CLONE": "best", "CLONE_PERM": "perm"}
 #: tuple of int seeds inside G3's block}. None, or any other shape, is unregistered and refused
 CHALLENGER_RECORDS = {"CLONE": None, "CLONE_PERM": None}
 CHALLENGER_P3_EXPIRES = "2027-03-31"
+#: seeds no challenger record may hold (r3, lens A A6): (h)'s setting and check halves 9000-9015, every
+#: registered family (the confirmatory block and its reserve 9400-9415 included) and the old block 9100-9115
+CHALLENGER_REFUSED_SEEDS = frozenset(range(9000, 9016)).union(*FAMILIES, EXPOSED_F32, WITHDRAWN)
 
 
 def _challenger_record(name, seed):
     """`CHALLENGER_RECORDS[name]` when it registers challenger `name` for `seed`. Refuses (PermissionError)
     an unregistered challenger, a record of any other shape than {"prereg": a non-empty path string,
-    "seeds": a non-empty tuple of int seeds inside G3's block}, and a seed outside the record's block."""
+    "seeds": a non-empty tuple of int seeds inside G3's block}, a block touching
+    `CHALLENGER_REFUSED_SEEDS` ((h)'s 9000-9015 or a registered family), and a seed outside the record's
+    block."""
     record = CHALLENGER_RECORDS[name]
     if record is None:
         raise PermissionError(
@@ -1326,6 +1331,11 @@ def _challenger_record(name, seed):
         raise PermissionError(
             f"challenger {name}'s record is not a registration (it names a pre-registration and a "
             f"seed block of G3 seeds): {record!r}"
+        )
+    refused = sorted(set(record["seeds"]) & CHALLENGER_REFUSED_SEEDS)
+    if refused:
+        raise PermissionError(
+            f"challenger {name}'s record holds seeds of (h)'s 9000-9015 or a registered family: {refused}"
         )
     if seed not in record["seeds"]:
         raise PermissionError(f"seed {seed!r} is outside challenger {name}'s registered block")
@@ -1346,8 +1356,8 @@ def run_challenger(
 ):
     """One (seed, challenger) run: `run_arm("TARGETED")` on `targeted_source(clone=CHALLENGERS[name])`,
     every door and guard TARGETED's. Refuses an unknown name (ValueError), and through the clone source an
-    unregistered one or a seed outside its registered block (PermissionError), before anything is read or
-    written. Every spend row carries fields no rule reads: the challenger's name, each slot's parent id
+    unregistered one, a record touching a refused seed or a seed outside its registered block
+    (PermissionError), before any draw, row or write (the check reads only the record and `arm.seed`). Every spend row carries fields no rule reads: the challenger's name, each slot's parent id
     (`clone_parents`, None = flat start), the batch's count of slots that took a parent (`cloned`), each
     slot's `same_as_parent` (its kept unit has its parent's validation feature; None = flat start), and
     `overrides`: the `train` and `k` values that differ from V5's and V3's ({} when none does; fixtures

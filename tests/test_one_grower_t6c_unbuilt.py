@@ -285,7 +285,6 @@ REASONS = [  # r3 (A9): the VOID reason names the actual cause, and only that
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="r3 A9 intent: built in the next commit")
 @pytest.mark.parametrize("learner, cause", REASONS, ids=[r[0].__name__ for r in REASONS])
 def test_guard_2s_void_reason_names_its_actual_cause_and_the_changed_units(
     tmp_path, learner, cause

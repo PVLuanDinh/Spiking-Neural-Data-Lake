@@ -283,7 +283,6 @@ FAMILY_SEEDS = [9000, 9008, 9015, 9400, 9407, 9408, 9415]
 FAMILY_SEEDS += [9200, 9215, 9300, 9315, 9440, 9455, 9100, 9115]
 
 
-@pytest.mark.xfail(strict=True, reason="r3 A6 intent: built in the next commit")
 @pytest.mark.parametrize("family_seed", FAMILY_SEEDS)
 def test_a_record_holding_a_registered_family_or_h_half_seed_is_refused(
     tmp_path, monkeypatch, family_seed
