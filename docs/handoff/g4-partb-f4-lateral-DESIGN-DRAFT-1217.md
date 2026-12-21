@@ -376,8 +376,9 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
      study: Olah human pyramidal (recomputed 0.65-0.76, tagged "recomputed, unpublished"; the published 0.851 is
      kept beside it), Li PV 0.46 and SST 0.38, Casale FS 0.6 and SOM 0.9. The median is 0.60.
    - **Excluded:** Micheva (room temperature). Girard (in vivo macaque horizontal connections, median 0.33) is
-     excluded from the rule because it times stimulation-to-response latency, which includes synaptic delay, not
-     axonal propagation alone. With Girard included, the median is 0.53 m/s (530 um/step).
+     excluded from the rule because its velocities come from population latencies between electrode pairs, not
+     single-axon propagation (UNVERIFIED: read from a re-analysis, Girard's own methods not read; if they are
+     antidromic single-axon latencies, Girard enters the rule and the median is 0.53). With Girard included, the median is 0.53 m/s (530 um/step).
    - **Cell types:** PV/FS and SST/SOM interneuron axons mixed with pyramidal axons. The most link-like sources,
      Olah's pyramidal axons and Girard's horizontal connections, sit at the two ends of the range.
    - **Delay rounding (as built):** `grown_cascade.delay_of` = floor(distance / um_per_step), with no one-step
