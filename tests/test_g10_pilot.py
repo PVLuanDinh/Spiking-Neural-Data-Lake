@@ -8,7 +8,7 @@ from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import g10_pilot as gp
 
 
-def _run(tmp_path, spec=None, make=None, seed=1):
+def _run(tmp_path, spec=None, make=None, seed=1, done=()):
     spec = spec or gp.fixture_spec()
     binders = {}
 
@@ -16,7 +16,9 @@ def _run(tmp_path, spec=None, make=None, seed=1):
         binders[arm] = gp.FixtureLoopBinder(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
         return binders[arm]
 
-    out = gp.run_seed(spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"))
+    out = gp.run_seed(
+        spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"), done=done
+    )
     return out, binders
 
 
@@ -157,24 +159,78 @@ def test_any_other_error_is_not_swallowed(tmp_path):
         _run(tmp_path, make=make)
 
 
-def test_red_no_carry_substrate_is_a_seed_outcome_and_the_run_goes_on(tmp_path):
-    from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
-
+def _plant(arm_at, exc, training=()):
     def make(arm, world):
         b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
-        if arm == "LOOP":
+        if arm == arm_at:
+            b.training = list(training)
 
             def boom(values, generation):
-                raise NoCarrySubstrate("NO CARRY SUBSTRATE: planted")
+                raise exc
 
             b.begin = boom
         return b
 
+    return make
+
+
+def test_red_no_carry_substrate_is_a_seed_outcome_and_the_run_goes_on(tmp_path):
+    """N40.7 item 10: decided on FROZEN (the first arm); its gen-0 TRAIN rows stay in outcome."""
+    from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
+
+    row = {"generation": 0, "problem": "p0", "solved": False}
+    make = _plant("FROZEN", NoCarrySubstrate("NO CARRY SUBSTRATE: planted"), [row])
     out, _ = _run(tmp_path, make=make)
     assert out["void"] is None and out["arms"] == {} and out["records"] == {}
-    assert out["outcome"]["arm"] == "LOOP" and out["outcome"]["what"] == gp.NO_CARRY
+    assert out["outcome"]["arm"] == "FROZEN" and out["outcome"]["what"] == gp.NO_CARRY
+    assert out["outcome"]["gen0_train"] == [row]
     nxt, _ = _run(tmp_path, seed=2)  # the next seed runs
     assert nxt["outcome"] is None and list(nxt["arms"]) == list(gp.ARMS)
+
+
+def test_red_no_carry_on_a_later_arm_after_frozen_carried_is_a_seed_void(tmp_path):
+    from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
+
+    out, _ = _run(tmp_path, make=_plant("LOOP", NoCarrySubstrate("NO CARRY SUBSTRATE: planted")))
+    assert out["outcome"] is None and out["arms"] == {} and out["records"] == {}
+    assert out["void"]["arm"] == "LOOP" and out["void"]["why"].startswith("SEED VOID: ")
+    assert "after FROZEN carried" in out["void"]["why"]
+
+
+def test_red_unequal_generation0_population_digests_void_the_seed(tmp_path):
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.gen0_population_digest = "b" * 64 if arm == "SHAM-SELECT" else "a" * 64
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == "SHAM-SELECT" and "digests differ" in out["void"]["why"]
+    assert out["arms"] == {} and out["outcome"] is None
+
+
+def test_red_the_binders_durable_engine_void_text_is_a_seed_void(tmp_path):
+    """Reviewer C O1: the binder writes "SEED VOID: " + the engine's own "VOID seed N ..." text."""
+    from snn_data_lake.instruments.g10_engine_binder import BinderRefused
+
+    why = "SEED VOID: VOID seed 1: an examinee VOID in keep"
+    out, _ = _run(tmp_path, make=_plant("SHAM-RANDOM", BinderRefused(why)))
+    assert out["void"] == {"arm": "SHAM-RANDOM", "why": why} and out["arms"] == {}
+
+
+def _done(n_no_carry):
+    return [
+        {"seed": s, "void": None, "outcome": {"what": gp.NO_CARRY} if s <= n_no_carry else None}
+        for s in gp.FIXTURE_BLOCK[:4]
+    ]
+
+
+def test_red_the_2_of_4_stop_refuses_seed_5_before_it_runs(tmp_path):
+    with pytest.raises(gp.PilotRefused, match="BLOCKED"):
+        _run(tmp_path, seed=5, done=_done(2))
+    with pytest.raises(gp.PilotRefused, match=r"first 4 run seeds' results: \[4\]"):
+        _run(tmp_path, seed=5, done=_done(1)[:3])
+    assert _run(tmp_path, seed=5, done=_done(1))[0]["void"] is None  # 1 of 4: seed 5 runs
+    assert _run(tmp_path, seed=4)[0]["void"] is None  # the first 4 need nothing before them
 
 
 def test_red_sham_random_moves_the_same_with_its_shadow_keep_on_or_off(tmp_path):

@@ -400,6 +400,16 @@ def test_red_no_carry_on_2_of_the_first_4_run_seeds_blocks_the_stream(ok):
     lines, stop = _read(rs[::-1])  # the first 4 are the run block's, whatever the order handed in
     assert stop == gp.BLOCKED and any("BLOCKED (returns to A and B)" in x for x in lines)
     assert any("E6.1 PRICE: NOT OPENED (stop at BLOCKED)" in x for x in lines)
+    rs = _results()
+    _no_carry(rs[1]), _no_carry(rs[4])  # seed 3 not handed in: seed 5 never takes its place
+    assert _read([r for r in rs if r["seed"] != 3])[1] is None
+
+
+def test_red_a_reserve_seed_never_stands_in_for_a_no_carry_seed(ok):
+    rs = _results(n=4)
+    _no_carry(rs[1])
+    with pytest.raises(gp.PilotRefused, match="reserve seed never stands in"):
+        _read([*rs, _seed_rows(17)])
 
 
 def test_planted_forgetting_rows_foreign_and_repeated_seeds_refuse(ok):

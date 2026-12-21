@@ -221,18 +221,42 @@ def _no_source_change(arm, before):
         raise PilotRefused(f"{arm}: a source file changed during the arm's run (red 8)")
 
 
-def run_seed(spec, seed, make_binder, lake_of, factor=None):
+def no_carry_first4(spec, results):
+    """N40.7 item 10: the NO CARRY seeds among the run block's first 4 (block order; VOID seeds keep their
+    places). Two of them stop the stream BLOCKED (NOT READABLE, never FAIL)."""
+    return [r["seed"] for r in results if r["seed"] in spec["block"][:4] and r.get("outcome")]
+
+
+def check_may_run(spec, seed, done):
+    """N40.7 item 10: the 2-of-4 stop, enforced before seed 5 starts. A seed past the block's first 4 runs only
+    with every one of those 4 seeds' results in `done`, and only if fewer than 2 of them are NO CARRY."""
+    if seed not in spec["block"] or spec["block"].index(seed) < 4:
+        return
+    missing = set(spec["block"][:4]) - {r["seed"] for r in done}
+    if missing:
+        raise PilotRefused(
+            f"seed {seed}: the 2-of-4 stop needs the first 4 run seeds' results: {sorted(missing)}"
+        )
+    if len(no_carry_first4(spec, done)) >= 2:
+        raise PilotRefused(f"seed {seed}: {NO_CARRY} on 2 of the first 4 run seeds: {BLOCKED}")
+
+
+def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
     "void", "outcome"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2).
     NO CARRY SUBSTRATE (N40.6 item 2) also ends the seed, as a seed outcome, never a VOID: `outcome` is {"arm",
-    "what", "why"} and no arm's rows are kept. A source file changed during an arm's run refuses (red 8)."""
+    "what", "why", "gen0_train"} (FROZEN's generation-0 TRAIN rows) and no arm's rows are kept. It is decided on
+    FROZEN; on a later arm, after an earlier arm carried, it is a SEED VOID, and so are generation-0 population
+    digests that differ across the arms (N40.7 item 10). `done` holds the run block's results so far, for the
+    2-of-4 stop (`check_may_run`). A source file changed during an arm's run refuses (red 8)."""
     check_spec(spec)
     world = world_of(spec, seed)
+    check_may_run(spec, seed, done)
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
-    out["outcome"] = None
+    out["outcome"], digests = None, {}
     with pinned(spec):
         for arm in ARMS:
             src = source_digest()
@@ -259,11 +283,21 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
                 from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
 
-                if isinstance(exc, NoCarrySubstrate):  # N40.7 item 2: a seed outcome, never a VOID
+                if isinstance(exc, NoCarrySubstrate) and arm == ARMS[0]:  # N40.7 item 2: an outcome
                     _no_source_change(arm, src)
                     out.update(arms={}, loop_reads=[], records={})
-                    out["outcome"] = {"arm": arm, "what": NO_CARRY, "why": str(exc)}
+                    # FROZEN's generation-0 TRAIN rows are kept in the outcome (N40.7 item 10)
+                    gen0 = list(getattr(inner, "training", ()))
+                    out["outcome"] = {
+                        "arm": arm,
+                        "what": NO_CARRY,
+                        "why": str(exc),
+                        "gen0_train": gen0,
+                    }
                     return out
+                # N40.7 item 10: on a later arm, after FROZEN carried, generation 0 differed: a SEED VOID
+                if isinstance(exc, NoCarrySubstrate):
+                    exc = seed_void(f"{NO_CARRY} on {arm} after {ARMS[0]} carried: {exc}")
                 if not str(exc).startswith("SEED VOID"):
                     raise
                 _no_source_change(arm, src)
@@ -271,6 +305,13 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": str(exc)})
                 return out
             _no_source_change(arm, src)
+            digests[arm] = getattr(inner, "gen0_population_digest", None)
+            if len(set(digests.values())) > 1:  # N40.7 item 10: equal generation 0 across the arms
+                why = (
+                    f"SEED VOID: generation-0 population digests differ across the arms: {digests}"
+                )
+                out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": why})
+                return out
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
                 missing = [r["generation"] for r in rows if r["id"] and "verdict" not in r]
                 if missing:
@@ -892,12 +933,16 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         foreign = set(res["arms"]) - set(ARMS)
         if foreign:  # the planted forgetting arm's rows live in their own file (design 7 A8)
             raise PilotRefused(f"seed {res['seed']}: rows of {sorted(foreign)} are not pilot arms")
+        # N40.7 item 10: a NO CARRY seed is never replaced by a reserve seed
+        if res["seed"] in (spec["reserve"] or ()):
+            raise PilotRefused(
+                f"seed {res['seed']}: outside the run block (a reserve seed never stands in for a run seed)"
+            )
         if res["seed"] not in spec["block"] or res["seed"] in seen:
             raise PilotRefused(f"seed {res['seed']}: outside the run block, or read twice")
         seen.add(res["seed"])
     no_carry = [r for r in results if r.get("outcome")]  # N40.7 item 2: out of every keep contrast
-    ran = sorted(results, key=lambda r: spec["block"].index(r["seed"]))
-    blocked = sum(bool(r.get("outcome")) for r in ran[:4]) >= 2  # the 2-of-4 seed-level stop
+    blocked = len(no_carry_first4(spec, results)) >= 2  # the 2-of-4 seed-level stop
     seeds = [r for r in results if not r["void"] and not r.get("outcome")]
     diffs = [x["aa"] for r in seeds for x in r["loop_reads"]]
     ctx = {
