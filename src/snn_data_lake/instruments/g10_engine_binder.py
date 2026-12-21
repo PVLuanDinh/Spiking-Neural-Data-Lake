@@ -516,7 +516,29 @@ def _lake_rows(copy, what):
     try:
         return path.read_bytes(), GoalStore(str(path)).events()
     except Exception as exc:  # noqa: BLE001 -- refused by name, never read as 0
-        raise BinderRefused(f"units admitted unreadable ({what}): {exc!r}") from None
+        raise BinderRefused(f"SEED VOID: units admitted unreadable ({what}): {exc!r}") from None
+
+
+def seed_void(why):
+    """Reviewer C O1 (2026-12-21): the durable text of a seed-level refusal, or None. The engine's own VOID
+    ("VOID seed N: ...", a crossing or an examinee's VOID in keep, a taught_refusal in the runner) keeps its
+    original text after the "SEED VOID: " prefix the pilot's seed classifier reads; a SEED VOID stays as it
+    is. Anything else is not seed-level (a fault, or a configuration refusal) and is None."""
+    text = str(why)
+    if text.startswith("SEED VOID"):
+        return text
+    if isinstance(why, eg.EngineRefused) and text.startswith("VOID seed "):
+        return f"SEED VOID: {text}"
+    return None
+
+
+def close_open(engine):
+    """Reviewer C L2 (2026-12-21): close a generation whose TRAIN bind or runner refused. The brain is
+    closed (no sleep, no generation receipt: the generation did not run) so no boot is left open; a close
+    fault is noted on the refusal being raised, never raised over it."""
+    brain, engine.brain = engine.brain, None
+    if brain is not None:
+        brain.close()
 
 
 def lake_baseline(copy):
@@ -542,7 +564,7 @@ def units_admitted(copy, problem, baseline):
     data, events = _lake_rows(copy, problem)
     if len(data) < n or hashlib.sha256(data[:n]).hexdigest() != sha:
         raise BinderRefused(
-            f"units admitted refused on {problem}: the copy's pre-sitting lake changed"
+            f"SEED VOID: units admitted refused on {problem}: the copy's pre-sitting lake changed"
         )
     new = events[rows:]
     void = [r for r in new if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False]
@@ -552,7 +574,9 @@ def units_admitted(copy, problem, baseline):
     spends = [r for r in mine if r.get("kind") == "problem" and r.get("op") == "spend"]
     bad = [r for r in spends if type(r.get("units")) is not int or r["units"] < 0]
     if bad:
-        raise BinderRefused(f"units admitted refused on {problem}: a malformed spend row {bad[0]}")
+        raise BinderRefused(
+            f"SEED VOID: units admitted refused on {problem}: a malformed spend row {bad[0]}"
+        )
     born = {
         r["unit_id"]
         for r in mine
@@ -716,7 +740,11 @@ class EngineBinder:
             "split": SPLIT,
             "cap": self.cap,
         }
-        check_cap4d_menu(problem, settings)  # before the examinee starts
+        try:  # before the examinee starts; reviewer C O2: a menu refusal in a sitting voids the seed
+            check_cap4d_menu(problem, settings)
+        except BinderRefused as why:
+            self.void = seed_void(why) or f"SEED VOID: {why}"
+            raise BinderRefused(self.void) from why
         if _dense(problem):  # N40.6 item 4: backstop; begin and _compare check before anything runs
             self._frozen(settings)
         argv = self.engine.examinee_argv(copy, settings)
@@ -766,9 +794,11 @@ class EngineBinder:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
                 raise BinderRefused(self.void) from why
-        grown = units_admitted(
-            copy, problem, baseline
-        )  # the examinee has exited; the copy is not gone
+        try:  # the examinee has exited; the copy is not gone. Reviewer C O2: durable like the rest
+            grown = units_admitted(copy, problem, baseline)
+        except BinderRefused as why:
+            self.void = seed_void(why) or f"SEED VOID: {why}"
+            raise BinderRefused(self.void) from why
         if served and mine["units_admitted"] != grown["units_admitted"] + grown["units_unmatched"]:
             # both read this copy's lake: the examinee counts every birth, piece P paid + unpaid ones
             self.void = (
@@ -842,7 +872,19 @@ class EngineBinder:
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in train:
-            row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
+            try:
+                row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
+            except (
+                BaseException
+            ) as why:  # reviewer C L2: a refused bind or runner leaves no boot open
+                try:
+                    close_open(e)
+                except Exception as exc:  # noqa: BLE001 -- noted on the refusal, never raised over it
+                    why.add_note(f"close after the refusal faulted: {type(exc).__name__}: {exc}")
+                if isinstance(why, Exception) and seed_void(why) is not None:  # reviewer C O1
+                    self.void = seed_void(why)
+                    raise BinderRefused(self.void) from why
+                raise
             self.training.append(dict(row, generation=generation, problem=p))
         if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
             try:  # finish first: a finish fault is a SEED VOID, never masked as the outcome (D)
@@ -889,7 +931,13 @@ class EngineBinder:
             return raw["returncode"], "", raw["stderr"]
 
         mini = [(p, e.seed) for p in self._ids("train", g + 1)]
-        got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
+        try:
+            got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
+        except eg.EngineRefused as why:  # reviewer C O1: the engine's VOID is this seed's, durably
+            if seed_void(why) is None:
+                raise
+            self.void = seed_void(why)
+            raise BinderRefused(self.void) from why
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
             self.forks.append({"generation": g, "kind": kind, "side": side, "ticks": ticks})
