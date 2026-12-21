@@ -826,6 +826,15 @@ def carry_substrate(brain, problem):
     return pop is not None and pop.learned is not None and len(pop.units) > 0
 
 
+def population_digest(state):
+    """Engine thread ask (d), 2026-12-21: sha256 over a population's saved state (GrownPopulation.state():
+    units, feed, the learned half, frozen_by), canonical JSON. The binder keeps it for the generation-0
+    founder as `gen0_population_digest`, so the arms of one run seed can be checked equal at generation
+    0. A value JSON cannot carry refuses (TypeError), never a repr that could hide a difference."""
+    text = json.dumps(state, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
 
 
@@ -873,7 +882,29 @@ def _lake_rows(copy, what):
     try:
         return path.read_bytes(), GoalStore(str(path)).events()
     except Exception as exc:  # noqa: BLE001 -- refused by name, never read as 0
-        raise BinderRefused(f"units admitted unreadable ({what}): {exc!r}") from None
+        raise BinderRefused(f"SEED VOID: units admitted unreadable ({what}): {exc!r}") from None
+
+
+def seed_void(why):
+    """Reviewer C O1 (2026-12-21): the durable text of a seed-level refusal, or None. The engine's own VOID
+    ("VOID seed N: ...", a crossing or an examinee's VOID in keep, a taught_refusal in the runner) keeps its
+    original text after the "SEED VOID: " prefix the pilot's seed classifier reads; a SEED VOID stays as it
+    is. Anything else is not seed-level (a fault, or a configuration refusal) and is None."""
+    text = str(why)
+    if text.startswith("SEED VOID"):
+        return text
+    if isinstance(why, eg.EngineRefused) and text.startswith("VOID seed "):
+        return f"SEED VOID: {text}"
+    return None
+
+
+def close_open(engine):
+    """Reviewer C L2 (2026-12-21): close a generation whose TRAIN bind or runner refused. The brain is
+    closed (no sleep, no generation receipt: the generation did not run) so no boot is left open; a close
+    fault is noted on the refusal being raised, never raised over it."""
+    brain, engine.brain = engine.brain, None
+    if brain is not None:
+        brain.close()
 
 
 def lake_baseline(copy):
@@ -899,7 +930,7 @@ def units_admitted(copy, problem, baseline):
     data, events = _lake_rows(copy, problem)
     if len(data) < n or hashlib.sha256(data[:n]).hexdigest() != sha:
         raise BinderRefused(
-            f"units admitted refused on {problem}: the copy's pre-sitting lake changed"
+            f"SEED VOID: units admitted refused on {problem}: the copy's pre-sitting lake changed"
         )
     new = events[rows:]
     void = [r for r in new if r.get("kind") == REFUSAL_KIND and r.get("rolled_back") is False]
@@ -909,7 +940,9 @@ def units_admitted(copy, problem, baseline):
     spends = [r for r in mine if r.get("kind") == "problem" and r.get("op") == "spend"]
     bad = [r for r in spends if type(r.get("units")) is not int or r["units"] < 0]
     if bad:
-        raise BinderRefused(f"units admitted refused on {problem}: a malformed spend row {bad[0]}")
+        raise BinderRefused(
+            f"SEED VOID: units admitted refused on {problem}: a malformed spend row {bad[0]}"
+        )
     born = {
         r["unit_id"]
         for r in mine
@@ -1000,6 +1033,7 @@ class EngineBinder:
         self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
         self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
         self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
+        self.gen0_population_digest = None  # ask (d): the founder population at gen 0 close
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -1028,7 +1062,7 @@ class EngineBinder:
                     f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
                 )
             self._port_rule_lr = port
-        if port is not None and type(port) is not float or port != self._port_rule_lr:
+        if (port is not None and type(port) is not float) or port != self._port_rule_lr:
             raise BinderRefused(
                 f"SEED VOID: {problem}: port rate {port!r} is not generation 0's "
                 f"{self._port_rule_lr!r}"
@@ -1072,7 +1106,11 @@ class EngineBinder:
             "split": SPLIT,
             "cap": self.cap,
         }
-        check_cap4d_menu(problem, settings)  # before the examinee starts
+        try:  # before the examinee starts; reviewer C O2: a menu refusal in a sitting voids the seed
+            check_cap4d_menu(problem, settings)
+        except BinderRefused as why:
+            self.void = seed_void(why) or f"SEED VOID: {why}"
+            raise BinderRefused(self.void) from why
         if _dense(problem):  # N40.6 item 4: backstop; begin and _compare check before anything runs
             self._frozen(settings)
         argv = self.engine.examinee_argv(copy, settings)
@@ -1122,9 +1160,11 @@ class EngineBinder:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
                 raise BinderRefused(self.void) from why
-        grown = units_admitted(
-            copy, problem, baseline
-        )  # the examinee has exited; the copy is not gone
+        try:  # the examinee has exited; the copy is not gone. Reviewer C O2: durable like the rest
+            grown = units_admitted(copy, problem, baseline)
+        except BinderRefused as why:
+            self.void = seed_void(why) or f"SEED VOID: {why}"
+            raise BinderRefused(self.void) from why
         if served and mine["units_admitted"] != grown["units_admitted"] + grown["units_unmatched"]:
             # both read this copy's lake: the examinee counts every birth, piece P paid + unpaid ones
             self.void = (
@@ -1201,23 +1241,33 @@ class EngineBinder:
         for p in train:
             try:
                 row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
-            except Exception as why:  # N40.8 item 3: an O4 / feed-law refusal voids the seed, named
-                if o4_void(why) is None:
-                    raise
-                self.void = o4_void(why)
-                raise BinderRefused(self.void) from why
+            except (
+                BaseException
+            ) as why:  # reviewer C L2: a refused bind or runner leaves no boot open
+                try:
+                    close_open(e)
+                except Exception as exc:  # noqa: BLE001 -- noted on the refusal, never raised over it
+                    why.add_note(f"close after the refusal faulted: {type(exc).__name__}: {exc}")
+                if isinstance(why, Exception):  # N40.8 item 3 (O4) / reviewer C O1 (engine VOID)
+                    void = o4_void(why) or seed_void(why)
+                    if void is not None:
+                        self.void = void
+                        raise BinderRefused(self.void) from why
+                raise
             row = dict(row, generation=generation, problem=p)
             if n40 and e._bind_arg.pose.run_admission.declaration is not None:
                 row.update(o4_report(e.brain, p), label=O4_F5_LABEL)  # read before close (R-O4-11)
             self.training.append(row)
         if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
+            try:  # finish first: a finish fault is a SEED VOID, never masked as the outcome (D)
+                e.finish()
+            except Exception as exc:
+                self.void = f"SEED VOID: generation 0 finish faulted: {type(exc).__name__}: {exc}"
+                raise BinderRefused(self.void) from exc
             self.outcome = (
                 f"NO CARRY SUBSTRATE: generation 0 founder {train[0]!r} committed no unit"
             )
-            try:
-                e.finish()
-            finally:
-                raise NoCarrySubstrate(self.outcome)
+            raise NoCarrySubstrate(self.outcome)
         if (
             generation == 0 and n40
         ):  # the founder's port rate, before any sitting (N40.7 item 4 (a))
@@ -1225,6 +1275,8 @@ class EngineBinder:
             if port is None:  # carry_substrate passed, so a learned half (and its port) exists
                 raise BinderRefused(f"SEED VOID: N40: founder {train[0]!r} has no return port")
             self._port_rule_lr = float(port.factory["rule"]["lr"])
+            founder = e.brain._g9_actors[train[0]].population  # before finish closes the brain
+            self.gen0_population_digest = population_digest(founder.state())
         e.finish()
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
@@ -1255,10 +1307,11 @@ class EngineBinder:
             got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
         except (
             Exception
-        ) as why:  # N40.8 item 3: an O4 / feed-law refusal on a fork bind voids the seed
-            if o4_void(why) is None:
+        ) as why:  # N40.8 item 3 (O4 on a fork bind) / reviewer C O1 (the engine's VOID), durably
+            void = o4_void(why) or (seed_void(why) if isinstance(why, eg.EngineRefused) else None)
+            if void is None:
                 raise
-            self.void = o4_void(why)
+            self.void = void
             raise BinderRefused(self.void) from why
         for side, fork in got["fork"].items():
             ticks = fork["receipt"]["gen_ticks"]
