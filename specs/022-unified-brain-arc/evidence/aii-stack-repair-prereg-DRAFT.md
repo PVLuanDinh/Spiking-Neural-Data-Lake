@@ -1115,3 +1115,5 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Note for Luan (A): when B_priv moves without A, the note says so. B_priv's inputs are private and get no later conflicting answer, so a B_priv gain on its own is pure retention, not a trade.
 - **#2527 narrowing,** B's text, needing Luan's own word: "A_ii returns on a stack that passes its built-in retention self-check and, on fixture v1 with B taught a fixed 64 epochs, over 30 seeds, shows no measured change from the original in what a rest does to the old task or to new learning. Any measured change holds A_ii and any live use until Luan rules. Retention on A_ii's own tasks is G6's open never-forget finding."
 - Reds: `tests/test_aii_confirm.py`, 27 tests.
+- **r9 calibration block (2026-12-21 ~07:30Z):** `E5_CAL2_SEEDS` = 50800-50815, from SEEDS.md line 194 (one-shot, single use, original tree only). Line 195 marks 50600-50615 SPENT.
+  - Procedure: `e5cal OUT` runs once, on a clean tree at this commit. Its bytes and sha256 are committed unopened. Then `e5cal2-close` computes the committed checks.

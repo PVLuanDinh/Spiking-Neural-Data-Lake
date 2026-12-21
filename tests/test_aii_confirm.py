@@ -502,7 +502,7 @@ def test_fixed_epoch_teaching_records_first_stable_and_keeps_going():
     u = U()
     assert C._e5_teach_fixed(u, [(1, "L"), (2, "L")], random.Random(0), 64) == 3 and u.n == 128
     assert C._e5_teach_fixed(U(), [(1, "X")], random.Random(0), 4) is None
-    assert C.E5_B_EPOCHS == 64 and C.E5_CAL2_SEEDS is None
+    assert C.E5_B_EPOCHS == 64 and C.E5_CAL2_SEEDS == tuple(range(50800, 50816))
 
 
 def _row64(i, orig_a=0.4, n1=0.0, twin=0.0, p1=1.0):

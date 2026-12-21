@@ -973,7 +973,9 @@ def e5_summary(pairs):
 
 #: Fold 20 r9 DRAFT: the fresh one-shot calibration block on the B-64 fixture; None until the board claims it
 #: (after Luan's ruling). Its checks below are committed before it runs.
-E5_CAL2_SEEDS = None
+E5_CAL2_SEEDS = tuple(
+    range(50800, 50816)
+)  # SEEDS.md line 194 (2026-12-21): one-shot, original tree only
 
 
 def e5_calibrate_b64(rows):
