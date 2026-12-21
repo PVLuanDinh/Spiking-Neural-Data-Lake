@@ -2948,6 +2948,8 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
                 f"SERVED: {family} serves {SERVED_N_CODES.get(family)} items per epoch"
             )
         self._schedule, self._pairs, self._pending, self._closed = schedule, {}, None, None
+        # G10 E5.10: the per-read routing records of this sitting, and the served-turn counter
+        self._routing, self._served_index = [], 0
 
     @classmethod
     def for_brain(
@@ -3009,14 +3011,45 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
             "return_neutered": False,
         }
+        index, self._served_index = self._served_index, self._served_index + 1
         if kind == "teach" and turns[-1].label is None:
             return None  # as today's teach callback: only a labelled final turn is taught
         bare = tuple(tp.Turn(t.text, t.role, None) for t in turns)
+        record = kind == "read" and self.routing_on
         with owner._r2_lock:
-            answer = owner.read_part_d_episode(self.problem.id, bare, **masks)
+            capture = []
+            # G10 E5.10: the scored read hands out its start state (design r1 Q5); `actor` is the
+            # registry's actor for this attempt (admissions come between attempts)
+            reading = actor
+            if record:
+                reading._g10_routing_capture = capture
+            try:
+                answer = owner.read_part_d_episode(self.problem.id, bare, **masks)
+            finally:
+                if record:
+                    del reading._g10_routing_capture
+            if record:  # a read that handed out no start state is recorded as such (NOT MEASURABLE)
+                self._routing.append(
+                    reading.routing_record(capture[-1], index)
+                    if capture
+                    else {"read": index, "no_capture": True}
+                )
             if kind == "teach" and teach:
                 owner.learn_part_d_episode(self.problem.id, tuple(turns), **masks)
         return answer
+
+    #: G10 E5.10: the routing record is written on every served sitting; off only in the
+    #: observer-effect red (record on and off must give the same answers)
+    routing_on = True
+
+    def routing(self, units_admitted):
+        """The receipt's `routing` field (schema g10.routing.v1, design r1 sec 3)."""
+        return {
+            "schema": "g10.routing.v1",
+            "definition": "touch.features.single_silence",
+            "units_admitted": units_admitted,
+            "reads": list(self._routing),
+        }
 
     def attempt(self, epochs):
         """One served teach epoch; ends at the first READ after its teach turns (kept for the next pull)

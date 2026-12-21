@@ -2276,6 +2276,10 @@ def _population_field(name):
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
+    #: G10 E5.10 seam: the served turn handler sets a list here for one scored read; `_pose` hands
+    #: the read's start state out through it (never serialized: not in state_dict)
+    _g10_routing_capture = None
+
     #: POSED COLD TEACH r1: which pass of a `teach_v: 2` event is running ("cold", "warm"), else None.
     #: Set only by `_cold_pass_only` / `_warm_pass_only` for the duration of one `_effect`.
     _teach_pass = None
@@ -2849,26 +2853,29 @@ class PosedActor:
                 "registered target/shuffle vocabulary",
             )
 
-    def _turn_features(self, pool, turns, tau, afferents):
+    def _turn_features(self, pool, turns, tau, afferents, units=None):
         """The posed read's features: every turn of the event in order through `pool` (already reset by
         the caller), the grown units driving it through the feed. ONE implementation, used by the
         effect and by the gate 10 key read (`posed_keys`), so the certified code is the read's code.
-        Returns (the last turn's features, its ranks, its unit crossings)."""
+        `units` (G10 E5.10 r1, B fold 1): the routing record's silenced copy of `self.units` (same ids,
+        same order); None = `self.units`. Returns (the last turn's features, its ranks, its unit
+        crossings)."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
+        units = self.units if units is None else units
         features, ranks, crossing = None, None, None
         for text, _role, _target in turns:
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
-                    (u.unit_id for u in self.units),
-                    latencies(self.units, ranks, tau, afferents=afferents),
+                    (u.unit_id for u in units),
+                    latencies(units, ranks, tau, afferents=afferents),
                     strict=True,
                 )
             )
-            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            phi = segment_psp(units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
             rows = self.feed
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
@@ -2878,6 +2885,86 @@ class PosedActor:
             feed += [0.0] * (pool.n - len(feed))
             features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
         return features, ranks, crossing
+
+    def routing_record(self, capture, read):
+        """G10 E5.10 (routing-record design r1): which grown units scored read `read` (the served
+        turn's 0-based index in the sitting) went through. `capture` is the read's own start state
+        from the `_g10_routing_capture` seam (a deep copy of its reset pool, its afferents, turns,
+        features). Every re-read runs on a fresh deep copy of that pool and returns nothing: the
+        actor is untouched. crossed = units with a latency on the last turn; path = crossed units
+        with a non-zero in-scope feed column; touch = path units whose single silencing
+        (`silence_units`) changes the read's features (exact compare). Linked units are refused by
+        name (never silenced). Holds unit ids and counts only, never a label or an answer."""
+        from threadpoolctl import threadpool_limits
+
+        from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+        if (
+            self.factory.get("answer") == COMPOSITE_ANSWER
+        ):  # sec 2.4: the out-vote route is not in v1
+            return {"read": read, "units_present": len(self.units), "composite": True}
+        units = tuple(self.units)  # feed column j is units[j] (check_feed)
+        ids = [u.unit_id for u in units]
+        turns, tau, afferents = capture["turns"], capture["tau"], capture["afferents"]
+        learner = self.reader.learner
+
+        def reread(silenced=()):
+            pool = copy.deepcopy(capture["pool"])
+            pool.reset_carriers()
+            pool.count = 0
+            use = silence_units(units, silenced) if silenced else units
+            return self._turn_features(pool, turns, tau, copy.deepcopy(afferents), units=use)
+
+        def lead(features, tgt):
+            code = learner.encode(features)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            return drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+
+        with threadpool_limits(limits=1):
+            base, _ranks, crossing = reread()
+            row = {"read": read, "units_present": len(units), "baseline_mismatch": False}
+            if (
+                base != capture["features"]
+            ):  # A fold 6: a re-read that is not the read names nothing
+                row["baseline_mismatch"] = True
+                return {**row, "crossed": 0, "path": [], "touch": [], "linked": []}
+            rows = self.feed
+            if self.population.scopes:
+                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
+            crossed = [i for i in ids if crossing.get(i) is not None]
+            column = {i: any(row[j] != 0.0 for row in rows) for j, i in enumerate(ids)}
+            path = [i for i in crossed if column[i]]
+            sources = {lk.source for u in units for lk in u.pre}
+            linked = [
+                i for i, u in zip(ids, units, strict=True) if i in path and (u.pre or i in sources)
+            ]
+            row.update(crossed=len(crossed), path=path, linked=linked)
+            if (
+                linked
+            ):  # B fold 4: an open-subtree mask is never taken; the seed reads NOT MEASURABLE
+                return {**row, "touch": [], "joint_only": False, "joint_residual": False}
+            code = learner.encode(base)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            tgt = max(range(len(drives)), key=drives.__getitem__)
+            touch, dlead = [], {}
+            for i in path:
+                moved = reread((i,))[0]
+                if moved != base:
+                    touch.append(i)
+                    dlead[str(i)] = float(lead(moved, tgt) - lead(base, tgt))
+            joint = reread(tuple(path))[0] != base if path else False
+            residual = [i for i in path if i not in touch]
+            row.update(
+                touch=touch,
+                joint_only=bool(joint and not touch),
+                joint_residual=bool(touch and residual and reread(tuple(residual))[0] != base),
+                dlead=dlead,
+                dlead_zero=sum(v == 0.0 for v in dlead.values()),
+                # sec 2.5: all of path silenced leaves the read as it was, yet a single unit moved
+                # it (exact cancellation): the record cannot name the set; NOT MEASURABLE
+                joint_cancel=bool(touch and not joint),
+            )
+        return row
 
     def _unit_credit(self, value, ranks, tau, afferents):
         """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
@@ -3167,7 +3254,12 @@ class PosedActor:
             "teach_v" not in value or self._teach_pass is not None,
             "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
         )
+        routing = self._g10_routing_capture
+        if routing is not None and value["op"] == "read":  # G10 E5.10: the read's own start state
+            routing.append({"pool": copy.deepcopy(pool), "afferents": copy.deepcopy(afferents)})
         features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
+        if routing is not None and value["op"] == "read":
+            routing[-1].update(turns=copy.deepcopy(value["turns"]), features=features, tau=tau)
         learner = self.reader.learner
         capture = learner.__dict__.get("_g9_key_capture")
         if capture is not None:  # cold teach r1 key seam: read by reds, posed_keys and the re-test

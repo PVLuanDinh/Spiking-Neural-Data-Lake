@@ -37,6 +37,7 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import inspect
@@ -168,6 +169,79 @@ def check_served_receipt(problem, mine):
             raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r} is not {value!r}")
     if mine.get("state") not in SERVED_STATES:
         raise BinderRefused(f"SEED VOID: {problem}: served state {mine.get('state')!r}")
+
+
+#: G10 E5.10 (routing-record design r1; prereg N41 DRAFT): a read with any of these flags names no set
+ROUTING_FLAGS = (
+    "baseline_mismatch",
+    "joint_only",
+    "joint_residual",
+    "joint_cancel",
+    "composite",
+    "no_capture",
+)
+ROUTING_NOT_MEASURABLE = "NOT MEASURABLE"
+
+
+def routing_used(routing, window, carried):
+    """E5.10 design r1 sec 2.3 / N41: the scorer's `used` for one solved EXAM sitting. `routing` is the
+    row's copied receipt field; `window` the read indices of the solve window (a pure function of the
+    sealed transcript and the frozen solve criterion, chosen by the caller); `carried` the grown unit
+    ids the carried home held before the sitting. Returns {"status", "used", "carried", "in_sitting",
+    "why", "sha256"}: status NOT MEASURABLE (never FAIL) on a missing or malformed record, a window
+    read missing or flagged, a linked unit, or an empty CARRIED set ("no reused unit named")."""
+
+    def nm(why):
+        return {"status": ROUTING_NOT_MEASURABLE, "why": why, "used": None}
+
+    if not window:
+        return nm("unsolved: no solve window")
+    if type(routing) is not dict or routing.get("schema") != "g10.routing.v1":
+        return nm("routing missing or malformed")
+    reads = routing.get("reads")
+    if type(reads) is not list or any(type(r) is not dict or "read" not in r for r in reads):
+        return nm("routing missing or malformed")
+    by = {r["read"]: r for r in reads}
+    used = set()
+    for k in window:
+        r = by.get(k)
+        if r is None:
+            return nm(f"read {k} has no routing row")
+        flags = [f for f in ROUTING_FLAGS if r.get(f)]
+        if flags or r.get("linked"):
+            return nm(f"read {k}: {', '.join(flags) or 'linked units ' + str(r['linked'])}")
+        if type(r.get("touch")) is not list:
+            return nm(f"read {k}: routing row malformed")
+        used |= set(r["touch"])
+    carried = set(carried)
+    out = {
+        "used": sorted(used),
+        "carried": sorted(used & carried),
+        "in_sitting": sorted(used - carried),
+    }
+    if not out["carried"]:
+        return {"status": ROUTING_NOT_MEASURABLE, "why": "no reused unit named", **out}
+    out["sha256"] = hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()
+    return {"status": "NAMED", "why": None, **out}
+
+
+def log_used(log, seed, used):
+    """A fold 1: `used` and its sha256 are logged before any 13b re-sit runs or is scored. Append-only."""
+    if any(e["seed"] == seed for e in log):
+        raise BinderRefused(f"ROUTING: seed {seed} already has a logged used set")
+    log.append({"seed": seed, **copy.deepcopy(used)})
+
+
+def require_logged_used(log, seed):
+    """The 13b re-sit's first call: refused unless this seed's `used` was logged first, and NAMED."""
+    rows = [e for e in log if e["seed"] == seed]
+    if not rows:
+        raise BinderRefused(
+            f"ROUTING: no logged used set for seed {seed}: the 13b re-sit is refused"
+        )
+    if rows[0]["status"] != "NAMED":
+        raise BinderRefused(f"ROUTING: seed {seed} is {rows[0]['status']}: {rows[0]['why']}")
+    return rows[0]
 
 
 def pose_m_r(brain, labels, seed):
@@ -914,6 +988,7 @@ class EngineBinder:
                 growth_evals=mine["growth_evals"],
                 served_state=mine.get("state"),
                 served_units_admitted=mine.get("units_admitted"),
+                routing=mine.get("routing"),  # G10 E5.10: copied as given; read by routing_used
                 port_control=mine.get("port_control"),
                 budget_rule=mine.get("budget_rule"),
             )
