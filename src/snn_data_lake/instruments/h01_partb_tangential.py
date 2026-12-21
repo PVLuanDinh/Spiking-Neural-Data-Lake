@@ -1589,15 +1589,23 @@ def f4_load_pop(path, pin=None):
     return make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
 
 
+#: where the ONE F4 H01 record is committed; read_h01_f4 refuses while it exists (single use, D r11)
+F4_H01_RECORD = t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json"
+
+
 def read_h01_f4(path, planted_record, pin=None):
     """THE F4 H01 read driver (design 8; A's low on r10+1): ONE verified load gives the population, the edges and
     the sha together, so the sha the read writes is the sha of the file whose pre / post it scored. Run only on
     the coordinator's go after A+B read the planted record (seeds 10350-10357, single use)."""
+    if F4_H01_RECORD.exists():
+        raise ExposureRefused(
+            f"10350-10357 are single use: an F4 H01 record already exists at {F4_H01_RECORD}"
+        )
     z, sha = t3._verified(path, pin)
     f4_check_types(z["type"])
     pop = make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
     edges = (np.asarray(z["pre_idx"], dtype=np.int64), np.asarray(z["post_idx"], dtype=np.int64))
-    return score_h01_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
+    return _score_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
 
 
 F4_DELAY_UM_PER_STEP = (300.0, 600.0, 900.0)  # r7/r8: T2's sensitivity values
@@ -1631,7 +1639,15 @@ def _f4_density_or_refusal(pop):
         return {"pooled_per_mm2": None, "refused": str(e)}
 
 
-def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact_sha256=None):
+def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source):
+    """Public F4 scorer for PLANTED edges only (fixtures). The H01 read goes through read_h01_f4 alone, so H01
+    edges are always tied to the file they came from (D, r11)."""
+    if edges_source == "h01":
+        raise ExposureRefused("an H01 read goes through read_h01_f4 only (one verified load)")
+    return _score_f4(pop, edges, planted_record, seeds, edges_source=edges_source)
+
+
+def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact_sha256=None):
     """F4's ONE edge read (design 8). Refuses (ExposureRefused) unless the planted record validates and the seeds are
     the registered 10350-10357. Returns {"reading", "states", "units", "record"}; "record" is built on PASS only and
     is NOT usable by T2 (usable_by_t2 False) until every F4_OPEN item is closed."""
@@ -1715,6 +1731,8 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artif
         "planted": edges_source != "h01",
         "edges_source": edges_source,
         "artifact_sha256": artifact_sha256 if edges_source == "h01" else None,
+        # D (r11): commit + harness hashes on an H01 read, as T3's record carries (A8 ledger)
+        "provenance": provenance() if edges_source == "h01" else None,
         "edges_sha256": eh.hexdigest(),
         "reading": verdict,
         "form": SCORED_KIND,
@@ -1747,6 +1765,7 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artif
         # constant (placement.DENSITY_ASSUMED_PER_MM2) is not changed by this read
         "density": _f4_density_or_refusal(pop),
         "density_source": "measured: F4 full-depth strip rule (design 16/17); record only, constant unchanged",
+        "density_scope": "neurons in the c3 graph only (types 3, 4, 7, 8); a LOWER BOUND for detection, as dbar",
         # r8 (A): pre-written delay histogram; T2's verdict sentence states the delay-0 share at its chosen value
         "delay_histogram": f4_delay_histogram(pop, census, sigma, lam, rho),
         "population_sha256": fingerprint(pop),
@@ -2491,10 +2510,8 @@ def f4_density(pop, strip_um=200.0):
     depths, all z) are counted in consecutive `strip_um` strips of s from the smallest s; area per strip =
     strip_um x z extent. Pooled and per-band values are means over INTERIOR strips only (the first and last strip,
     cut by the slab ends, are reported apart). The assumed constant is NOT changed here (section 6)."""
-    try:
-        from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
-    except ImportError:  # the adopted assumed constant, if placement does not carry it
-        assumed = 1.1e5
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
+
     xyz = np.asarray(pop.xyz, dtype=np.float64)
     line, arc, seg_max = _f4_iso_line(xyz[:, :2])
     nn = np.empty(len(xyz), dtype=np.int64)
@@ -2607,10 +2624,8 @@ def f4_density_full_depth(pop, strip_um=200.0, cover=F4_FULLDEPTH_COVER):
     own thickness). Pooled = mean over full-depth strips; per band = the same mean restricted to each band.
     Tapered interior strips (not full-depth) are reported apart and never pooled. No full-depth strip ->
     ValueError (fail closed)."""
-    try:
-        from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
-    except ImportError:
-        assumed = 1.1e5
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2 as assumed
+
     if not 0.0 < cover <= 1.0:
         raise ValueError(f"REFUSED: cover {cover} outside (0, 1]")
     u, band, k, n_strip, area_mm2, z_ext, s0, s1, seg_max = _f4_strip_coords(pop, strip_um)

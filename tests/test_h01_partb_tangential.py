@@ -1182,7 +1182,7 @@ def test_f4_score_h01_refuses_without_a_planted_record():
     edges = (np.array([0, 1]), np.array([1, 2]))
     for rec in (None, {}):
         with pytest.raises(pb.ExposureRefused):
-            pb.score_h01_f4(pop, edges, rec, edges_source="h01")
+            pb.score_h01_f4(pop, edges, rec, edges_source="planted: test")
 
 
 def test_f4_score_h01_refuses_a_tampered_planted_record():
@@ -1192,7 +1192,7 @@ def test_f4_score_h01_refuses_a_tampered_planted_record():
         pb.validate_planted_f4(rec, pop)  # untampered fake still fails later: it carries no scores
     rec["rows"]["R2b_gauss60"]["units"].pop(3)  # a row's unit removed
     with pytest.raises(pb.ExposureRefused, match="R2b_gauss60: its units are not the plan's seeds"):
-        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec, edges_source="h01")
+        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec, edges_source="planted: test")
     other = _f4_fake_record(pop)
     other["population_sha256"] = "0" * 64
     with pytest.raises(pb.ExposureRefused, match="different population"):
@@ -1241,7 +1241,10 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
         pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="synthetic")
     for sha in (None, "0" * 64):  # an H01 read must name the pinned artifact it loaded
         with pytest.raises(pb.ExposureRefused, match="artifact_sha256"):
-            pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="h01", artifact_sha256=sha)
+            pb._score_f4(pop, edges, {"stand-in": True}, edges_source="h01", artifact_sha256=sha)
+    # D (r11): the public scorer never takes "h01", even with the pinned sha and these planted edges
+    with pytest.raises(pb.ExposureRefused, match="read_h01_f4 only"):
+        pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="h01")
     out = pb.score_h01_f4(
         pop, edges, {"stand-in": True}, edges_source="planted: 60 um Gaussian test world"
     )
@@ -1263,7 +1266,8 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
     # r10 (B): a planted-edges record says so and names its edges, never reading as the H01 read
     assert rec["planted"] is True and rec["edges_source"].startswith("planted: ")
     assert rec["exposure_note"].startswith("PLANTED FIXTURE") and len(rec["edges_sha256"]) == 64
-    assert rec["artifact_sha256"] is None
+    assert rec["artifact_sha256"] is None and rec["provenance"] is None
+    assert rec["density_scope"].startswith("neurons in the c3 graph only")
     gc.check_um_per_step_source(
         rec["um_per_step_source"]
     )  # the signed tag passes check_wiring's rule
@@ -1440,3 +1444,12 @@ def test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact(tmp_path):
     np.savez(other, xyz_nm=np.zeros((3, 3)), pre_idx=np.zeros(1, dtype=np.int64))
     with pytest.raises(pb.t3.ArtifactRefused, match="sha256"):
         pb.read_h01_f4(other, {"stand-in": True})
+
+
+def test_f4_read_h01_is_single_use(tmp_path, monkeypatch):
+    # D (r11): while a committed F4 H01 record exists, the driver refuses before loading anything
+    done = tmp_path / "RECORD-f4-h01.json"
+    done.write_text("{}")
+    monkeypatch.setattr(pb, "F4_H01_RECORD", done)
+    with pytest.raises(pb.ExposureRefused, match="single use"):
+        pb.read_h01_f4(tmp_path / "never-loaded.npz", {"stand-in": True})

@@ -478,3 +478,21 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
    artifact_sha256=sha)`. Red: a file that is not the pinned artifact is refused at load
    (`test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact`). Not run; runs only on the go after A+B
    read the planted record.
+
+## 22. r12 (2026-12-21 ~08:4xZ): D's code read at fdf8a505 (CONFIRM WITH CHANGES); C queued.
+
+1. **Edges tied to the file (D medium, option a):** the public `score_h01_f4` refuses `edges_source="h01"`;
+   only `read_h01_f4` reaches the H01 branch, through the private `_score_f4`, with the population, pre / post
+   and sha of its one verified load. Red: a direct call with "h01" and planted edges refuses.
+2. **Provenance (D medium):** an H01 record carries `provenance()` (git head + harness hashes, as T3's record
+   does) so Part E can gate on it the way `check_t3_record` does. Planted records write `provenance: None`.
+3. **Single use built (D low-medium, coordinator's preference):** `read_h01_f4` refuses while
+   `F4_H01_RECORD` (`specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json`) exists. Red:
+   `test_f4_read_h01_is_single_use`.
+4. **Lows:** the `except ImportError: assumed = 1.1e5` fallbacks are gone (density reads
+   `placement.DENSITY_ASSUMED_PER_MM2` only); the record's `density_scope` reads "neurons in the c3 graph only
+   (types 3, 4, 7, 8); a LOWER BOUND for detection, as dbar". The one-wiring-record pair and the
+   `measured: ` record match stay owed with the consumer change (sections 20.3 and 21.1).
+5. **D's note for the record:** today every `SILENCING_SITES` row that is still open refuses every linked batch
+   before `check_wiring` reaches the tag check, so the um_per_step tag gate fires only in tests until those
+   sites are closed.
