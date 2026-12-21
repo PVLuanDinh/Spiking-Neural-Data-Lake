@@ -47,27 +47,32 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
    - **Label:** above the bar, every kernel-dependent NOT MET is labelled "sheet small against the kernel's tail:
      under-powered, not evidence against the rule" (`TAIL_LABEL`). That covers RULE > RANDOM, RULE > RANDOM-SEQ
      and the distance term (RULE vs FLAT-KERNEL) (`KERNEL_VERDICTS`, `not_met_labels`). A MET stands.
-   - **Stated pre-data (`SCOPE_LINE`):** on any real mixture the radial tail stays above 1.111 % at every
-     N <= 4000. It falls below only at N of about 20,000, 64,000 and 89,000 for c / a = 0.01, 0.1 and 1 (T3's
-     widths, 5.12e4 per mm^2). So **at N <= 4000, T4 can credit RULE but cannot count against it.** A labelled
+   - **Stated pre-data (`SCOPE_LINE`, printed only when the record's own tail is above the bar):** with T3's
+     widths at 5.12e4 per mm^2, the radial tail at N 4000 stays above 1.111 % for every mixture with c / a above
+     about 0.0018 (reviewer B; below that it falls under the bar). It falls below only at N of about 20,000, 64,000 and 89,000 for c / a = 0.01, 0.1 and 1 (T3's
+     widths, 5.12e4 per mm^2). So **for such a record, at N <= 4000, T4 can credit RULE but cannot count against it.** A labelled
      NOT MET goes to a costed larger-N row, sized by the same radial measure (`n_for_tail`, printed as
      `tail.n_for_bar`). If that cost is refused, the row says before data that it can only credit RULE.
    - **Edge length (A, joint):** every scored result prints RULE's realised mean edge length (one draw, first arm
      seed) beside the kernel's untruncated mean partner distance (`mean_partner_um`): s sqrt(pi / 2) at weight
      a s^2 and 2 l at weight c l^2. At c / a = 1 with T3's widths that distance is 186.2 um, against a realised
      90.4 um at N 4000 and 5.12e4 per mm^2 (substrate 10598, arm seed 13200; A quoted 91.7 um).
-   - **Seeds:** see item 4 (10090 counted, 10598 refused for confirmatory seeds).
+   - **Seeds:** see item 4 (10090 counted, 10598 exposed).
+   - **Scope line printed only where it applies (reviewer D):** `tail.scope` is written only when the record's
+     own tail is above the bar.
 3. **IR1's planted model.** 20 blocks, 20 % between-block edges: the shape 2.7 measured at N = 1000 (2.12).
    2.7 fixes the same N and M but no block count. The block count stays fixed at 20 across N (B). A, B: CONFIRM.
 4. **Substrate.** `place_labeled` cortex units in one map cell (g4_part_d.SITE), centre (0, 0); L1 and white
    matter dropped (D22). **A: the rule's side uses the record's L2-L6 density** (the sum of its per-band
    densities, bands 1-5), the density of the units kept. The batch is drawn at that density x total / N, so
-   the disc area is exactly N / density and the realized side equals the rule's side (a red). r0 used the
+   the disc area is exactly N / density and the drawn side (`drawn_side_um`, arithmetic by construction, not a
+   measurement; reviewer D) equals the rule's side (a red). r0 used the
    pooled density, which made the realized sheet larger by 1 / sqrt(share). Every claim reads "on one
    substrate draw" (B).
    **Seeds (A, keeper):** 10598 is EXPOSED (fixtures, tests, dev; SEEDS.md line 196) and never a counted
-   read. The counted read's substrate seed is **10090** (SEEDS.md line 197, single use, nothing runs on it
-   before the read). `run()` refuses the confirmatory arm seeds with an exposed substrate seed (a red).
+   read. The counted read's substrate seed is **10090** (SEEDS.md line 197, single use). Enforced both ways
+   (reviewer D, reds for each): confirmatory arm seeds run only with substrate seed 10090 and only on a
+   non-fixture record; any other run on 10090 (dev look, fixture, test) is refused.
    Arm seeds are G7's (dev 13200-13207, confirmatory 13210-13217), Louvain 13900-13909, IR 13230-13237 /
    13240-13247.
 5. **IMPOSED columns.** Fixed columns of exactly k: sort by x into strips of k x ceil(C / s) units
@@ -78,8 +83,8 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
 
 The F4 record (`score_h01_f4`, PR 123) writes `source: "part_b_lateral"` and `density.per_band_per_mm2`.
 Agreed with PR 123's thread (2026-12-21): it also writes `frame: "f4_laminar_lateral"`, and Part E refuses an
-F4 record with any other frame (a red). `wiring_prior._check` refuses it, and T2's consumers stay closed to it: their
-F4_OPEN item `um_per_step` is still open. Part E reads it with its own checks (`_lateral_check`):
+F4 record with any other frame (a red). `wiring_prior._check` refuses it, and T2's consumers stay closed to it: since PR 123 r9 its
+F4_OPEN "consumers" item keeps them closed (a red: `kernel_shape` and `attach_probabilities` refuse an F4 record). Part E reads it with its own checks (`_lateral_check`):
 - a degenerate fit (a width beyond D_MAX / 3), or a record with no `degenerate` flag, is refused;
 - a refused F4 density refuses T4;
 - the kernel form comes from `wiring_prior.mixture_shape`, the one home of the formula, which `kernel_shape`
@@ -87,8 +92,9 @@ F4_OPEN item `um_per_step` is still open. Part E reads it with its own checks (`
 - `depth_scope` is carried, with the line "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated
   in depth beyond the shell";
 - every F4 read is labelled a dbar LOWER BOUND (PR 123 r8);
-- `f4_open_for_t4` states which F4_OPEN items bear on T4. The density does. The consumer change is closed for
-  T4 by this reader. `um_per_step` does not bear on T4.
+- `f4_open_for_t4` is built from the record's own `why` list (key = text before the colon): the density bears
+  on T4; the consumer change is closed for T4 by this reader; `um_per_step` (if an older record lists it) does
+  not bear on T4. An item Part E does not know refuses T4 (reviewer B, a red).
 
 There is a cross red: a record with the keys `score_h01_f4` writes is accepted. PR 123 owes the reverse red
 once both land. A run on `synthetic_record()` is marked `fixture` (B).

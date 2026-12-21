@@ -79,17 +79,20 @@ TAIL_BAR = math.exp(-4.5)
 TAIL_LABEL = "sheet small against the kernel's tail: under-powered, not evidence against the rule"
 #: The verdicts that depend on the kernel's reach: they take TAIL_LABEL when NOT MET (a MET stands).
 KERNEL_VERDICTS = ("RULE>RANDOM", "RULE>RANDOM-SEQ", "distance")
-#: Stated pre-data (A+B): on any real mixture (c > 0) the radial tail stays above TAIL_BAR at every
-#: N <= 4000, so T4 at N <= 4000 can credit RULE but cannot count against it.
+#: Stated pre-data (A+B), printed only when the record's own tail is above TAIL_BAR: then T4 at
+#: N <= 4000 can credit RULE but cannot count against it. With T3's widths at 5.12e4 per mm^2 that is
+#: every mixture with c / a above about 0.0018 at N 4000 (reviewer B).
 SCOPE_LINE = (
-    "at N <= 4000 the radial tail exceeds the bar on any real mixture: T4 can credit RULE but cannot "
-    "count against it; a labelled NOT MET goes to a costed larger-N row sized by the same radial tail "
+    "this record's radial tail exceeds the bar at the sheet T4 may use (N <= 4000): T4 can credit RULE "
+    "but cannot count against it; a labelled NOT MET goes to a costed larger-N row sized by the same "
+    "radial tail "
     "measure, and if that cost is refused, the row can only credit RULE"
 )
-#: F4_OPEN items as they bear on T4 (reviewer B), reported beside every F4 read.
+#: How each F4_OPEN item Part E knows bears on T4 (reviewer B). The report is built from the record's
+#: own `why` list (key = text before the colon); an item Part E does not know refuses T4.
 F4_OPEN_FOR_T4 = {
     "um_per_step": "does not bear on T4 (no delays in the wiring half)",
-    "density": "bears on T4: N and the realized side read the record's measured L2-L6 density",
+    "density": "bears on T4: N and the drawn side read the record's measured L2-L6 density",
     "consumers": "closed for T4 by g4_part_e's own reader; T2's consumers stay closed",
 }
 #: The substrate's problem id (a fixture substrate, never a percept unit).
@@ -144,14 +147,27 @@ def l26_density(record):
 
 def _lateral_check(rec):
     """An F4 record as `h01_partb_tangential.score_h01_f4` builds it (PR 123), read for T4 only. T2's
-    consumers (`wiring_prior._check`, `grown_cascade.check_wiring`) stay closed to it: their F4_OPEN items
-    (um_per_step) do not bear on T4. Refused: any frame but LATERAL_FRAME, a degenerate fit (a width
-    beyond D_MAX / 3)."""
+    consumers (`wiring_prior._check`, `grown_cascade.check_wiring`) stay closed to it: its F4_OPEN
+    "consumers" item keeps them closed. Refused: any frame but LATERAL_FRAME, a degenerate fit (a width
+    beyond D_MAX / 3), a `why` item Part E does not know (F4_OPEN_FOR_T4)."""
+    _f4_open(rec)
     if rec.get("frame") != LATERAL_FRAME:
         raise T4Refused(f"an F4 record must carry frame {LATERAL_FRAME!r}: {rec.get('frame')!r}")
     if rec.get("degenerate") is not False:
         raise T4Refused(f"the F4 fit is degenerate or unflagged: {rec.get('degenerate')!r}")
     return rec
+
+
+def _f4_open(rec):
+    """{item: how it bears on T4} for each item in the F4 record's `why` list, or T4Refused."""
+    why = rec.get("why")
+    if not isinstance(why, list) or not all(isinstance(w, str) for w in why):
+        raise T4Refused(f"an F4 record must list its open items in `why`: {why!r}")
+    keys = [w.split(":", 1)[0].strip() for w in why]
+    unknown = [k for k in keys if k not in F4_OPEN_FOR_T4]
+    if unknown:
+        raise T4Refused(f"F4_OPEN item(s) Part E does not know how to weigh for T4: {unknown}")
+    return {k: F4_OPEN_FOR_T4[k] for k in keys}
 
 
 def t4_inputs(record):
@@ -343,14 +359,32 @@ def run(
 ):
     """T4's wiring half on a Part B record. Returns a dict: inputs, the IR results, and G7's
     t4_wiring_half output; `state` is REFUSED (with `why`) or SCORED. `n` overrides N for fixture
-    tests only; a run with an override is marked `fixture` and never a reading. Confirmatory seeds
-    need a fresh, keeper-claimed `substrate_seed`: an exposed one is refused."""
+    tests only; a run with an override is marked `fixture` and never a reading. Seeds (reviewer D):
+    confirmatory arm seeds need substrate_seed == COUNTED_SUBSTRATE_SEED and a non-fixture run; any
+    other run on COUNTED_SUBSTRATE_SEED is refused."""
     fixture = n is not None or bool(
         record.get("synthetic")
     )  # reviewer B: a synthetic record is one too
     out = {"seeds": list(seeds), "fixture": fixture, "substrate_seed": substrate_seed}
-    if set(seeds) & set(CONFIRMATORY_SEEDS) and substrate_seed in EXPOSED_SUBSTRATE_SEEDS:
-        return dict(out, state="REFUSED", why=f"substrate seed {substrate_seed} is exposed")
+    if set(seeds) & set(CONFIRMATORY_SEEDS):
+        if substrate_seed != COUNTED_SUBSTRATE_SEED:
+            return dict(
+                out,
+                state="REFUSED",
+                why=f"confirmatory seeds need the counted substrate seed {COUNTED_SUBSTRATE_SEED}, "
+                f"got {substrate_seed}"
+                + (" (exposed)" if substrate_seed in EXPOSED_SUBSTRATE_SEEDS else ""),
+            )
+        if fixture:
+            return dict(
+                out, state="REFUSED", why="confirmatory seeds on a fixture or synthetic run"
+            )
+    elif substrate_seed == COUNTED_SUBSTRATE_SEED:
+        return dict(
+            out,
+            state="REFUSED",
+            why=f"substrate seed {COUNTED_SUBSTRATE_SEED} is single-use for the counted read",
+        )
     try:
         kernel, sigma, dens, db, beta, fallback = t4_inputs(record)
         n_run = n if n is not None else choose_n(sigma, dens)
@@ -377,7 +411,8 @@ def run(
         kernel_sd_um=kernel_sd_um(*(float(record[f]) for f in ("a", "sigma_um", "c", "lambda_um"))),
         density_l26_per_mm2=dens,
         side_um=sheet_side_um(n_run, dens),
-        realized_side_um=math.sqrt(area) * 1000.0,
+        # arithmetic, not a measurement: the batch is drawn so its disc area is n / density (reviewer D)
+        drawn_side_um=math.sqrt(area) * 1000.0,
         # settled choice 2 (A+B): report-only, never a gate
         tail={
             "measure": TAIL_MEASURE,
@@ -388,7 +423,6 @@ def run(
                 "half_side_um": sheet_side_um(n_run, dens) / 2.0,
             },
             "n_for_bar": n_for_tail(record, dens),
-            "scope": SCOPE_LINE,
         },
         substrate_claim="on one substrate draw",
         beta=beta,
@@ -402,7 +436,7 @@ def run(
         out["depth_line"] = (
             "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated in depth beyond the shell"
         )
-        out["f4_open_for_t4"] = dict(F4_OPEN_FOR_T4)
+        out["f4_open_for_t4"] = _f4_open(record)
     out["ir"] = {"ir1_ok": ir1["ok"], "ir1_nmi": ir1["nmi"], "ir2_ok": ir2["ok"]}
     if U.t4_instruments_refuse(ir1, ir2):
         return dict(out, state="REFUSED", why="instrument red IR1 or IR2 failed")
@@ -481,6 +515,7 @@ def run(
     if half["rule_credited"] is None:
         return dict(out, state="REFUSED", why=f"arm(s) refused: {half['refused']}")
     if out["tail"]["value"] > TAIL_BAR:  # a MET stands; a NOT MET here is under-powered (A+B)
+        out["tail"]["scope"] = SCOPE_LINE  # only where the record's own tail says so (reviewer D)
         out["not_met_labels"] = {
             k: TAIL_LABEL
             for k in KERNEL_VERDICTS

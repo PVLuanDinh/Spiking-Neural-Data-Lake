@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from snn_data_lake.growth.placement import LAYER_NAMES
-from snn_data_lake.growth.wiring_prior import xy
+from snn_data_lake.growth.wiring_prior import RecordRefused, attach_probabilities, kernel_shape, xy
 from snn_data_lake.instruments import g4_part_e as E
 
 _FAST = (13900, 13901)
@@ -196,6 +196,8 @@ def test_tail_line_sizes_the_larger_n_row_and_labels_kernel_not_mets():
     t = out["tail"]
     assert t["measure"] == E.TAIL_MEASURE and t["value"] > E.TAIL_BAR
     assert "credit RULE" in t["scope"]
+    low = E.run(E.synthetic_record(), n=160, louvain_seeds=_FAST)["tail"]  # pure Gaussian, small N
+    assert ("scope" in low) == (low["value"] > E.TAIL_BAR)
     assert set(t["inputs"]) == {"a", "sigma_um", "c", "lambda_um", "half_side_um"}
     assert out["edge_length"]["kernel_mean_partner_um"] == pytest.approx(186.2, abs=0.05)
     assert 0 < out["edge_length"]["rule_mean_um"] < out["side_um"] * 2**0.5
@@ -207,22 +209,29 @@ def test_tail_line_sizes_the_larger_n_row_and_labels_kernel_not_mets():
     assert all(v == E.TAIL_LABEL for v in labelled.values())
 
 
-def test_realized_side_equals_the_rules_side_at_the_l26_density():
+def test_drawn_side_equals_the_rules_side_at_the_l26_density():
     rec = E.synthetic_record(
         density_per_mm2={"pooled": 9.9e4, **{str(b): 6.0e3 for b in E.L26_BANDS}}
     )
     assert E.t4_inputs(rec)[2] == 3.0e4  # bands 1..5 summed (JSON string keys too); pooled unused
     out = E.run(rec, n=160, louvain_seeds=_FAST)
-    assert out["realized_side_um"] == pytest.approx(out["side_um"], rel=1e-12)
+    assert out["drawn_side_um"] == pytest.approx(out["side_um"], rel=1e-12)
     with pytest.raises(E.T4Refused):
         E.t4_inputs(E.synthetic_record(density_per_mm2={"pooled": 3.0e4, 1: 6.0e3}))
 
 
-def test_confirmatory_seeds_refuse_the_exposed_substrate_seed():
-    out = E.run(E.synthetic_record(), seeds=E.CONFIRMATORY_SEEDS)
-    assert out["state"] == "REFUSED" and "exposed" in out["why"]
-    assert E.SUBSTRATE_SEED in E.EXPOSED_SUBSTRATE_SEEDS
-    # the counted read's fresh seed is board-claimed single use (SEEDS.md line 197): never run here
+def test_confirmatory_seeds_need_the_counted_substrate_seed_and_nothing_else_uses_it():
+    # reviewer D: enforced in both directions; nothing here runs on 10090 (every case refuses first)
+    rec = E.synthetic_record()
+    out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS)
+    assert out["state"] == "REFUSED" and "(exposed)" in out["why"]
+    out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS, substrate_seed=10091)  # unexposed but not counted
+    assert out["state"] == "REFUSED" and "counted substrate seed" in out["why"]
+    out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS, substrate_seed=E.COUNTED_SUBSTRATE_SEED)
+    assert out["state"] == "REFUSED" and "fixture" in out["why"]  # synthetic record = fixture
+    for kw in ({}, {"n": 160}):  # dev seeds, fixture or not
+        out = E.run(rec, substrate_seed=E.COUNTED_SUBSTRATE_SEED, **kw)
+        assert out["state"] == "REFUSED" and "single-use" in out["why"]
     assert (
         E.COUNTED_SUBSTRATE_SEED == 10090
         and E.COUNTED_SUBSTRATE_SEED not in E.EXPOSED_SUBSTRATE_SEEDS
@@ -267,7 +276,10 @@ def _f4_record(**over):
         },
         "dbar": {"dbar": 8.0, "lower_bound": True, "label": "LOWER BOUND: fixture"},
         "usable_by_t2": False,
-        "why": ["um_per_step: OPEN", "density: measured", "consumers: ..."],
+        "why": [
+            "density: measured ...",
+            "consumers: wiring_prior._check / ... (a reviewed change)",
+        ],
     }
     rec.update(over)
     return rec
@@ -281,7 +293,12 @@ def test_cross_red_part_e_reads_an_f4_record_as_score_h01_f4_builds_it():
     out = E.run(rec, n=160, louvain_seeds=_FAST)
     assert out["fixture"] is True and out["dbar_label"] == E.DBAR_LOWER_LABEL
     assert out["depth_scope"] == rec["depth_scope"] and "extrapolated in depth" in out["depth_line"]
-    assert out["f4_open_for_t4"]["um_per_step"].startswith("does not bear")
+    assert list(out["f4_open_for_t4"]) == ["density", "consumers"]  # read from the record's `why`
+    # reviewer B: T2's consumers stay closed to an F4 record; a later widening of _check fails here
+    with pytest.raises(RecordRefused):
+        kernel_shape(rec)
+    with pytest.raises(RecordRefused):
+        attach_probabilities([], [], rec)
 
 
 @pytest.mark.parametrize(
@@ -294,6 +311,8 @@ def test_cross_red_part_e_reads_an_f4_record_as_score_h01_f4_builds_it():
         {"reading": "REFUSED_NO_CONVERGENCE"},
         {"frame": None},
         {"frame": "tangential"},
+        {"why": None},
+        {"why": ["density: measured", "delays: a new F4_OPEN item"]},
     ],
 )
 def test_f4_record_refusals(bad):
