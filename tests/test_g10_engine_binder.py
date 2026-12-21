@@ -1018,3 +1018,97 @@ def test_n40_a_fork_side_reads_its_own_train_rate_an_exam_reads_its_generations(
     gb.EngineBinder._sit(me, "keep-after", 0, DENSE, "copy", dict(side))  # the fork trained at 0.3
     with pytest.raises(gb.BinderRefused, match="reader rate 0.3 is not the TRAIN rate 0.2"):
         gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(side))
+
+
+# ---- reviewer C PR 103 (2026-12-21): durable sitting refusals (O2), engine VOID (O1), L2
+def test_red_c_o2_a_sitting_refusal_after_the_examinee_or_off_the_menu_is_a_durable_seed_void(
+    root, monkeypatch
+):
+    def lake_moved(copy, problem, baseline):  # the older wording, unprefixed: still a SEED VOID
+        raise gb.BinderRefused(f"units admitted refused on {problem}: planted")
+
+    monkeypatch.setattr(gb, "units_admitted", lake_moved)
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        with pytest.raises(gb.BinderRefused, match="^SEED VOID: units admitted refused on"):
+            b.begin(INITIAL, 0)
+        assert b.void.startswith("SEED VOID: units admitted refused on")
+        with pytest.raises(gb.BinderRefused, match="^SEED VOID"):  # durable: keep refuses
+            b.keep(INITIAL, INITIAL, 0)
+
+    def off_menu(problem, settings):
+        raise gb.BinderRefused(f"{problem}: off the cap4d menu: planted")
+
+    monkeypatch.setattr(gb, "check_cap4d_menu", off_menu)
+    with _engine(root / "menu") as e:
+        b = _binder(e, root / "menu", lambda g: [IDS[0]], lambda g: [IDS[1]])
+        with pytest.raises(gb.BinderRefused, match="^SEED VOID: .*off the cap4d menu"):
+            b.begin(INITIAL, 0)
+        assert b.void and "off the cap4d menu" in b.void
+
+
+def test_red_c_o2_units_admitted_seed_level_refusals_carry_the_seed_void_prefix(root):
+    copy, store = _lake(root)
+    base = gb.lake_baseline(copy)
+    store.append_event(_spend(-1))
+    with pytest.raises(gb.BinderRefused, match="^SEED VOID: units admitted refused on .*malformed"):
+        gb.units_admitted(copy, PID, base)
+    (copy / gb.LAKE).unlink()
+    with pytest.raises(gb.BinderRefused, match="^SEED VOID: units admitted unreadable"):
+        gb.units_admitted(copy, PID, base)
+
+
+def test_red_c_o1_the_engines_void_in_keep_is_a_durable_seed_void_keeping_its_text(
+    root, monkeypatch
+):
+    assert gb.seed_void(eg.EngineRefused("VOID seed 9: generation 0: X")) == (
+        "SEED VOID: VOID seed 9: generation 0: X"
+    )
+    assert gb.seed_void(eg.EngineRefused("a sitting row must carry its 'ticks'")) is None
+    assert gb.seed_void(ValueError("VOID seed 9: not the engine's")) is None
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        b.begin(INITIAL, 0)
+
+        def fault(*a, **k):
+            raise eg.EngineRefused("a sitting row must carry its 'ticks' and 'cpu_s'")
+
+        monkeypatch.setattr(e, "keep", fault)
+        with pytest.raises(eg.EngineRefused, match="must carry"):  # a fault stays a fault
+            b.keep(INITIAL, INITIAL, 0)
+        assert b.void is None
+
+        def void(*a, **k):
+            raise eg.EngineRefused(f"VOID seed {SEED}: generation 0: O4_SERVED_EXCLUDED planted")
+
+        monkeypatch.setattr(e, "keep", void)
+        want = f"SEED VOID: VOID seed {SEED}: generation 0: O4_SERVED_EXCLUDED planted"
+        with pytest.raises(gb.BinderRefused) as got:
+            b.keep(INITIAL, INITIAL, 0)
+        assert str(got.value) == want and b.void == want  # the original text, after the prefix
+
+
+def test_red_c_l2_a_refused_train_bind_or_runner_leaves_no_boot_open(root, monkeypatch):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        seen = {}
+
+        def refused(ixn, problem, seed):
+            seen["open"] = e.brain is not None  # the generation's boot is open at the bind
+            raise gb.BinderRefused("planted refused bind")
+
+        monkeypatch.setattr(e, "bind", refused)
+        with pytest.raises(gb.BinderRefused, match="planted refused bind"):
+            b.begin(INITIAL, 0)
+        assert seen["open"] and e.brain is None and b.void is None  # closed; not seed-level
+
+    with _engine(root / "runner") as e:
+        b = _binder(e, root / "runner", lambda g: [IDS[0]], lambda g: [IDS[1]])
+
+        def void(arm, ledger):
+            raise eg.EngineRefused(f"VOID seed {SEED}: taught_refusal not rolled back: planted")
+
+        monkeypatch.setattr(e, "runner", void)
+        with pytest.raises(gb.BinderRefused, match="^SEED VOID: VOID seed"):
+            b.begin(INITIAL, 0)
+        assert e.brain is None and b.void.startswith("SEED VOID: VOID seed")

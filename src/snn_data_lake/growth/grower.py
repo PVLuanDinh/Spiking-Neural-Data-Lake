@@ -1724,7 +1724,8 @@ class Grower:
             projections=projections,
             allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
             **({} if scope is None else {"scope": scope}),
-            **({} if feed_law is None else {"feed_law": feed_law}),
+            # reviewer D2: the law's batch is pinned at the bind to this lifetime batch too
+            **({} if feed_law is None else {"feed_law": feed_law, "lifetime_batch": batch}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
