@@ -268,19 +268,24 @@ def test_a_reader_that_missed_a_widen_refuses_by_name(monkeypatch):
             _read(brain, actor)
         turns = [[t.text, t.role, None] for t in _episode()]
         copy_pool = copy.deepcopy(brain.reservoir)
-        assert actor.read_held(turns, pool=copy_pool) in actor.reader.labels  # staged: allowed
-        assert actor.reader._staged_read is False
+        # B low 4: a staged copy admits only the units under trial; 901 is not under trial
+        with pytest.raises(pp.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+            actor.read_held(turns, pool=copy_pool)
+        assert actor.reader._staged_read == frozenset()
 
 
 def test_live_widen_equals_restore_after_a_crash_between_commit_and_widen(monkeypatch):
-    """Build review A owed (a) + B (a): a carrier saved before the join, restored after a join
-    whose widen never ran, equals the reader widened live."""
+    """Build review A owed (a) + B (a), with B's low 2: the carrier is WRITTEN between the join's
+    commit and its widen (the fork already holds the join, the learner is unwidened), then
+    restored; it equals the reader widened live on the same join."""
     _live(monkeypatch)
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
-        saved = actor.state_dict()
         _join_unit(brain, 901)  # committed; the crash comes before the widen
+        _reset(brain)  # the fork now holds the join
+        saved = actor.state_dict()
+        assert saved["reader"]["pool"]["n"] == 257 and saved["reader"]["schema"].endswith("v4")
         restored = pp.PosedActor.restore(saved, _births(brain, 901), brain._reservoir_of)
         actor.reader.widen_for_join(901, "other")  # the live path, on the same join
         assert restored.reader.line_stamp() == actor.reader.line_stamp()
@@ -294,15 +299,58 @@ def test_the_trial_read_equals_the_widened_read(monkeypatch):
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
-        episodes = [_episode()]
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        episodes = [e for e, *_ in PROBLEMS["ii.xor"].teach_epochs(0, 1)][:8]
         copy_pool = copy.deepcopy(brain.reservoir)
         rec = dict(copy_pool.draw_join(1, 901, copy_pool.w_in[0].copy(), coin=False), unit_id=901)
         copy_pool.apply_join(rec)
-        trial = [
-            actor.read_held([[t.text, t.role, None] for t in e], pool=copy_pool) for e in episodes
-        ]
-        _join_unit(brain, 901)
+        drives, seen = [], []  # B low 5: drives too, and the joined line's value as read
+        drive = SpikingInteractionLearner._drive
+        lines = pp.OwnedPartDReader.lines
+
+        def firing(self, f):
+            # the joined line is read as FIRING in both arms: this fixture's joined unit stays
+            # silent on its own (recorded in the design note), so the value is planted at the read
+            f = list(f)
+            if len(f) > 256:
+                f[-1] = 1.0
+            seen.append(f[-1] if len(f) > 256 else None)
+            return lines(self, f)
+
+        monkeypatch.setattr(pp.OwnedPartDReader, "lines", firing)
+        monkeypatch.setattr(
+            SpikingInteractionLearner,
+            "_drive",
+            lambda self, n, code: drives.append(drive(self, n, code)) or drives[-1],
+        )
+
+        def held(pool=None):
+            drives.clear()
+            got = [
+                actor.read_held([[t.text, t.role, None] for t in e], pool=pool) for e in episodes
+            ]
+            return got, list(drives)
+
+        trial = held(copy_pool)
+        seen.clear()
+        brain.reservoir.apply_join(copy.deepcopy(rec))
         actor.reader.widen_for_join(901, "other")
         _reset(brain)
-        live = [actor.read_held([[t.text, t.role, None] for t in e]) for e in episodes]
-        assert trial == live
+        live = held()
+        assert trial[1] and trial == live  # answers and every drive, byte for byte
+        assert any(v for v in seen if v is not None), "the joined line never fired: no teeth"
+
+
+def test_restore_refuses_a_carrier_whose_joined_unit_is_not_in_the_pool(monkeypatch):
+    """B low 1: never narrower, refused at restore by name, not at the first read."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        saved = actor.state_dict()
+        saved["reader"]["lines"]["joined"][0][0] = 999  # a unit the rebuilt pool never took
+        with pytest.raises(pp.PosedRefused, match="READOUT_LINE_MAP_MISMATCH.*999"):
+            pp.PosedActor.restore(saved, _births(brain, 901, 999), brain._reservoir_of)

@@ -492,7 +492,7 @@ class OwnedPartDReader:
         self.masked = []
         #: True only inside read_held on a staged pool copy (a join's or leave's trial read): the
         #: one place an open learner reads a pool it has not yet widened for (build review A2)
-        self._staged_read = False
+        self._staged_read = frozenset()
         self.producer = None
         #: POSED-READER RULE row: READER_TEACH_RULE when the actor's factory binds it, else None; set by
         #: PosedActor from the bind row (never saved: the bind row is the record); picks the probe form
@@ -533,7 +533,8 @@ class OwnedPartDReader:
         takes no line for its own units (R3): recorded in `masked`, False. True when a line was
         added. `dry=True` (build review A1/B1): every refusal, no change; the join site runs it on
         every open reader BEFORE its commit, so nothing can refuse after the commit."""
-        from snn_data_lake.readout.block_rank import adopt_block_rank
+        from snn_data_lake.readout.block_rank import BlockRankLearner, adopt_block_rank
+        from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
         _need(R2_LIVE, "R2_HELD: live readout widening is held (R7); the join waits")
         _need(type(unit_id) is int and unit_id >= 0, "widen: a unit id")
@@ -546,7 +547,7 @@ class OwnedPartDReader:
         )
         lr = self.learner
         _need(
-            type(lr).__name__ in ("SpikingInteractionLearner", "BlockRankLearner")
+            type(lr) in (SpikingInteractionLearner, BlockRankLearner)  # identity, as adopt
             and lr.stack is None
             and lr.naca is None
             and lr.delta_sink is None
@@ -565,17 +566,17 @@ class OwnedPartDReader:
 
     def open_width_ok(self):
         """An open learner may read its pool: exactly as wide (no join yet, today's rule); or, with
-        R2 live, either a staged trial copy, or every pool line past its born ones is one of its
-        joined lines or a masked own unit (the width tripwire, build review A2: a reader that
-        missed a widen refuses G9_POOL_WIDTH_CHANGED instead of reading its born prefix)."""
+        R2 live, every pool line past its born ones is one of its joined lines or a masked own unit
+        (the width tripwire, build review A2: a reader that missed a widen refuses
+        G9_POOL_WIDTH_CHANGED instead of reading its born prefix). Inside a staged trial read the
+        only extra lines allowed are the units under trial: those in the staged copy and not in
+        THE reservoir (`_staged_read`, B low 4)."""
         pool = self.drive._pool
         if pool.n == self.learner.n_in and not self.joined and not self.masked:
             return True
         if not R2_LIVE:
             return False
-        if self._staged_read:
-            return True
-        held = {u for u, _ in self.joined} | set(self.masked)
+        held = {u for u, _ in self.joined} | set(self.masked) | set(self._staged_read or ())
         return all(pool._unit_ids.get(i) in held for i in range(self._born, pool.n))
 
     @property
@@ -898,6 +899,17 @@ class OwnedPartDReader:
                     staged.widen_for_join(uid, owner)
             for uid in sorted(pool._unit_ids[i] for i in pool._left if i in pool._unit_ids):
                 staged.mark_left(uid)
+        if solved is None:
+            # never narrower (B low 1): every line the carrier holds or masks is in the rebuilt pool
+            in_pool = set(pool._unit_ids.values())
+            missing = sorted(
+                u for u in [r[0] for r in staged.joined] + staged.masked if u not in in_pool
+            )
+            _need(
+                not missing,
+                f"READOUT_LINE_MAP_MISMATCH: the carrier's joined units {missing} are not in the "
+                "rebuilt pool",
+            )
         if solved is not None:
             # R1: never padded or cut. The saved line set must be the leading lines of the pool
             # as rebuilt, with the same digest, read time and rank rule.
@@ -3397,7 +3409,13 @@ class PosedActor:
         snap = self.snapshot()
         afferents = None
         try:
-            self.reader._staged_read = pool is not None
+            # the units under trial: in the staged copy, not in THE reservoir (B low 4)
+            self.reader._staged_read = (
+                frozenset()
+                if pool is None
+                else frozenset(pool._unit_ids.values())
+                - frozenset(self.reader.reservoir_of()._unit_ids.values())
+            )
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
             self.reader.drive._pool = reservoir_fork(
@@ -3432,7 +3450,7 @@ class PosedActor:
                 ]
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
-            self.reader._staged_read = False
+            self.reader._staged_read = frozenset()
             self.rollback(snap)
             self.last_held_afferents = afferents
 

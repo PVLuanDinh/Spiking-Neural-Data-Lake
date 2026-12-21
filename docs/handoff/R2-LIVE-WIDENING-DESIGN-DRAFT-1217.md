@@ -191,3 +191,23 @@ The deviation (widen after the commit) is accepted on these conditions, all fold
   learner UNWIDENED on the staged copy. The claim that this equals the widened read rests on W-R5 and the post-widen
   reds above, not on the trial read itself.
 - **R2.1 stands** (A): a joined line sits near PSP 1e-14. This build is structure, not reach.
+
+## 9. Lens B re-read of 103c0b7b6 (CONFIRM) and its six lows, folded
+
+1. Never narrower at restore: an open carrier whose joined or masked unit is not in the rebuilt pool refuses at
+   restore, `READOUT_LINE_MAP_MISMATCH` naming the units (red).
+2. The crash red now plants a carrier WRITTEN between the join's commit and its widen (the fork already holds the
+   join and the learner is unwidened, a v4 carrier at pool n 257). The 103c0b7b6 restore repairs it; the 30650b28e
+   restore read it silently through its born prefix.
+3. The dry run checks the learner class by identity, as `adopt_block_rank` does.
+4. The staged-read exemption is narrowed: inside `read_held(pool=copy)` the only extra lines allowed are the units in
+   the copy and not in THE reservoir (the units under trial). A staged copy of a pool with a missed widen refuses.
+5. The trial-read red compares answers AND every drive, over eight ii.xor episodes, with the joined line read as
+   firing in both arms. FINDING (for the pool owner, not fixed here): on this fixture a joined unit drawn by
+   `draw_join` + `apply_join` stays silent at `percept` even with its encoder row scaled 1,000x (born units fire), so
+   the joined value is planted at the read. Worth a check before any reach claim.
+6. v5 now requires `masked`, so a v5 carrier written by 30650b28e would be refused. None exists: `R2_LIVE` was False
+   on every build, so no reader ever widened or masked.
+
+Owed before `R2_LIVE` flips (lens B, not now): nothing in src calls `join_in_transaction` or `replay_reader_leaves`
+yet. When restore is wired, it must replay leaves after the posed actors restore, with a red.
