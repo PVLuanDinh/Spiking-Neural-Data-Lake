@@ -356,3 +356,24 @@ every checkpoint. Red: a reservoir flush that keeps refusing after a join counts
   row and no change.
 - (B) the strict xfail's reason says it applies the leave with no journaled row, and that when the journal route
   lands it must go through `leave_joined_unit` with THE reservoir's journal.
+
+**B's re-read of dba46988 (CONFIRM) and A's two lows, folded or recorded (2026-12-21):**
+- **Owed to T117a, before its live caller and the flip (B, correcting its condition 1; A agrees):** an abandon row
+  alone is not sound. The R2 boot replays every learning row after the checkpoint cursor through the same effect body
+  onto the pool restored from the record; a posed teach journaled between a join/leave row and the reservoir flush
+  was learned on the changed structure and would replay on the pool without it, and the carrier (from before the
+  change) leaves the "resumed on a changed reservoir" check silent. No learning row carries a pool fingerprint
+  (checked: the only one is `Brain._reservoir_fp` for state(), and the posed carrier's own binding). Rule: no learning
+  row is journaled between a structure row and its flush: the Brain's join/leave step flushes THE reservoir in the
+  same step and latches on failure, or the change rolls forward through the journal route. Red owed with it: kill
+  after a join row plus one posed teach on the widened pool, before the flush; the boot equals the unkilled twin or
+  refuses by name. No Brain caller makes a join or leave today.
+- `RESERVOIR_DEFER_LATCH` = 1: the first deferral latches R2 by name, as a failed carrier save already does. This is
+  the common all-learning latch (everything stops until restart, not only widening); the flip ask says so.
+- `check_mark_left` is part of the reader protocol (named in `leave_joined_unit`'s docstring): a reader holding the
+  unit without it is refused before any row. Red.
+- (A) any successful reservoir flush (night block, close, checkpoint) resets the deferral count, beside
+  `_reservoir_flushed_structure`. Red: fail (1), a direct flush (0), fail again (1, and latched).
+- Found while folding: the trial-on-copy static red (`test_g_r1_every_wired_kinds_mutating_call_is_inside_its_trial_or_dated_exempt`)
+  was red at 650542114 and dba46988: `brain._replay_record_leaves` calls apply_leave on restore; dated exempt row added
+  beside `_replay_record_joins`.

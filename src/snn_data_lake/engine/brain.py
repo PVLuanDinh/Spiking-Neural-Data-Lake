@@ -6431,8 +6431,9 @@ class Brain:
                 self._reservoir_carried = None
             rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
             ok = bool(save_state(RESERVOIR_STATE, rec))
-            if ok:
+            if ok:  # any successful flush (night, close, checkpoint) resets the deferrals (lens A)
                 self._reservoir_flushed_structure = self._reservoir_structure()
+                self._reservoir_checkpoint_deferrals = 0
             if self._input_map is not None:  # CI-IN: the map in front of the pool
                 ok = bool(save_state(INPUT_MAP_STATE, self._input_map.record())) and ok
             return ok
@@ -9544,7 +9545,6 @@ class Brain:
                         RuntimeError("reservoir flush"),
                     )
                     return False
-                self._reservoir_checkpoint_deferrals = 0
             if getattr(self, "_g9_bracket", None) is not None:
                 # fork r1 change 3: a checkpoint never lands inside a bracket (its prefix would
                 # end inside the bracket while the carrier holds the pre-bracket registry)

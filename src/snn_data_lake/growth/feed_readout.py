@@ -895,6 +895,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
       left_weights for the weights the leave moved aside, P4b), applied to the live pool through
       KernelLsmPool.apply_leave, then mark_left(unit_id) on each reader holding the unit live. A
       crash after the row is repaired at restore by replay_reader_leaves.
+    Reader contract (lens A + B, 2026-12-21): every reader holding the unit live provides
+    check_mark_left(unit_id), called on all of them BEFORE the row is journaled (a refusal there
+    leaves no row and no change); a reader holding the unit without it is REFUSED by name.
     While R2 is held no posed line map can hold a joined unit (steps 6-8, 18:48Z), so mark_left and
     replay_reader_leaves have no real target yet; they are built for a widened reader.
     Scale (dated owed row 2026-12-05): two whole-pool copies per leave; a delta read is owed before

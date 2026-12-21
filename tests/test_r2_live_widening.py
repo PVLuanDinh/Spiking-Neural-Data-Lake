@@ -635,6 +635,29 @@ def test_checkpoints_held_back_for_the_reservoir_are_counted_and_latch(monkeypat
         assert brain._r2_fault["phase"] == "reservoir_structure"
 
 
+def test_a_successful_reservoir_flush_anywhere_resets_the_deferrals(monkeypatch):
+    """Lens A low (dba46988): fail, a direct flush OK (the night's block or close), then fail: the
+    count is 1, not 2. With RESERVOIR_DEFER_LATCH 1 each failure latches, so the R2 latch is lifted
+    by hand between them to read the count."""
+    import snn_data_lake.engine.brain as B
+
+    with _private_brain() as (brain, _):
+        _join_unit(brain, 901)
+        real = brain._flush_reservoir
+        monkeypatch.setattr(brain, "_flush_reservoir", lambda: False)
+        assert brain._flush_interaction_learner() is False
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 1
+        brain._r2_fault = None  # read the count past the latch
+        monkeypatch.setattr(brain, "_flush_reservoir", real)
+        assert brain._flush_reservoir()  # a flush outside the checkpoint path
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 0
+        _join_unit(brain, 902)
+        monkeypatch.setattr(brain, "_flush_reservoir", lambda: False)
+        assert brain._flush_interaction_learner() is False
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 1
+        assert brain._r2_fault["phase"] == "reservoir_structure" and B.RESERVOIR_DEFER_LATCH == 1
+
+
 def test_the_live_leave_checks_every_reader_before_journaling(tmp_path):
     """Lens B low: a reader whose mark would refuse stops the leave before any row or change."""
 
