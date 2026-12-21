@@ -249,6 +249,12 @@ _OFF_CALL_SITES = {
         "writes; a writer submitted here would bypass the scope"
     ),
     ("snn_data_lake/infra/region_wiring.py", "parallel_overhead_s.once", "Thread"): "calibration",
+    # dated 2026-12-21 (reviewer C1, PR 102): the G3 (m) served sitting's scorer feed
+    ("snn_data_lake/instruments/engine_generation.py", "ServedFeed.__init__", "Thread"): (
+        "examinee scorer worker: runs the scorer's take, charges the in-memory budget B and "
+        "relays turns to main over queues; never touches the brain (main reads and teaches, on "
+        "an exam copy), so no persist=False brain's write can leave through it"
+    ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
     ("snn_data_lake/instruments/memory_diagnostic.py", "main", "ThreadPoolExecutor"): "self-check",
     ("snn_data_lake/instruments/pool_selection.py", "run_jobs", "ThreadPoolExecutor"): (

@@ -79,7 +79,8 @@ section 6 read: it decides no break and no MISS. With BETA None, a real sequence
 row (BWT, FWT, min_acc None): the carried READ path is unreachable first because BETA is None. Past that, the
 one-problem port blocks it only when the first problem solved WITH grown units (a second ArmLearner on that
 learner is refused at construction), and the multi-problem arm port is being built on a sibling branch (r1
-F9; r0 said "fixture-only until the multi-problem port"). On the carried path the retention commit already
+F9; r0 said "fixture-only until the multi-problem port"). r3 (lens A A4): the arm port is merged here; the
+carried route is blocked by H5 (`growth_campaign.CARRIED_CHECK_OPENED` None) and by BETA (None). On the carried path the retention commit already
 refuses any committed held loss, so BWT on committed rows cannot be negative there by construction; the
 informative part is the trial probes' minimum. The report itself now says so (r1 F5). The matrix reads the
 TEACH split; C11 reads the FUTURE split: BWT is never compared with F_bound or delta_NI.
@@ -168,7 +169,8 @@ F8 (LOW). `run_held_arm` refuses `matrix=` on a claimed run, before any row or r
 passes no `claimed`: `run_arm` takes none).
 
 F9 (LOW). Q3's line on the carried READ path corrected in place (BETA None first; the port blocks only a first
-problem solved with grown units; the arm port is on a sibling branch).
+problem solved with grown units; the arm port is on a sibling branch). r3 (A4): merged here; the carried
+route is now blocked by H5 (CARRIED_CHECK_OPENED None) and by BETA.
 
 F10 (question A4). min-ACC over committed reads only; the trial probes' minimum beside it (D6, in place).
 The two r0 assertions that read the refused trial's dip (0.75) as min_after now read it as
@@ -194,3 +196,40 @@ Gates at cbe490b16 (re-run at the self-review fix, the same): the 11 bookkeeping
 R-NO-SECTION files (its output differs from d4829a963 only in the LIMIT line), --census is byte-identical,
 --self-check OK. Not done: r0 question B5's inline TOST copies (metacognitive_monitor b4, sleep_pruner_census
 R4) are still not migrated; the whole-file trigger (F6) and 9a's reach (F4) wait for A+B.
+
+## 6. r3 lens folds (2026-12-21; lenses A and B round 2: CONFIRM WITH CHANGES on 079aa39cd)
+
+Order: the reds' intents first (this section and the reds, xfail strict, in their own commit), then the build,
+then the doc folds. No seed is read; nothing counts.
+- **B2 (B, LOW).** A degenerate half's "exact" FPR rode float rounding: `permutation_fpr([0.05] * 3)` is 0.125
+  where the exact figure is 0 (a flip with all signs the same has zero variance and no t, yet float spread made
+  one); [0.05] x 12 was off by 1/2^12; `tost([0.025] * 3, 0.05)` gave unequal halves for one set of flips.
+  Intent: the all-tied FPR is decided by rule: the k in {0, n} flips (zero variance) never count, and each
+  other k counts C(n, k) when its t, a function of n and k alone, exceeds the bar in exact arithmetic.
+  `contrast` and `permutation_fpr` are unchanged. Reds: equal to a fractions.Fraction brute force for n = 2 to
+  16 on several tied values, and equal halves on a symmetric input.
+- **Ruling 9a's reach (A, F4's open question): RULED here, fail closed.** 9a reads a zero-variance sample by its
+  common value for NON-INFERIORITY bars only; it is NOT extended to the upper half. A degenerate upper half
+  reads NOT MET (as ruling 9 reads superiority) until A+B rule otherwise by a dated line, so an all-tied sample
+  is never EQUIVALENT; the lower half keeps 9a (the non-inferiority reading). Red: tied samples read NOT MET on
+  the upper half, a spread sample unchanged. Two r1 assertions on a degenerate upper half (the true-zero
+  vector, the flat planted loss) move from MET to NOT MET with the build: a stricter reading, disclosed.
+- **B6 (B, LOW).** MARGIN_RE accepted "margin: 2026-12-31 (owed)", "margin: 0" and "margin: -0.03". Intent: the
+  value is a positive number and not a date (a token with "-" or "/" between digits refuses); the live
+  --assert still reds exactly the 7 pre-existing R-NO-SECTION files. Reds: dates, zero and negatives, bare and
+  named.
+- **A3 (A, LOW).** The report's `note` covers BWT only. Intent: say min_after and min_acc on held columns are
+  bounded by construction too (each committed read re-reads the retention commit's criterion), and that
+  trial_min_after / trial_min_acc are the informative read.
+- **A4 (A, stack-1 part).** Lines in sections 2 (Q3) and 5 (F9) say the arm port is "on a sibling branch".
+  Intent: it is merged here; the carried route is now blocked by H5 (CARRIED_CHECK_OPENED None) and by BETA.
+- **A5 (A).** growth_campaign.py changes in this stack, so `harness_sha()` changes: stated.
+
+**As built (r3; reds 1fbe2f47d, build 11446c7c1).** `paired_statistic._tied_fpr(n, bar)` is the rule (Fraction
+compare of m^2 (n - 1) with bar^2 (1 - m^2), k = 1 .. n - 1); `tost` records it on a degenerate half and reads
+a degenerate upper half NOT MET. The r1 pin [0.05] x 8 = 8/256 is unchanged. The two r1 assertions named above
+moved (true-zero all-tied: upper NOT MET, not EQUIVALENT, with a spread true zero added that is; flat planted
+loss: upper NOT MET). `sample_size_gate`: MARGIN_RE captures the value token and `_margin_line` requires it to
+be a positive number (a trailing '.' dropped; "-" or "/" between digits refuses); the live --assert and
+--census are byte-identical to 079aa39cd (the 7 pre-existing R-NO-SECTION reds), --self-check OK. The matrix
+`note` carries A3's two sentences. `harness_sha()` changes (growth_campaign.py and growth_loop.py changed).

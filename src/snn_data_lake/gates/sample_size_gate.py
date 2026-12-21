@@ -184,13 +184,22 @@ COUNTED_WORDS_EXEMPT = {
 }
 NEG_RE = re.compile(r"\b(?:no|not|never|none|nothing)\b", re.I)
 #: the margin field (2026-12-21; r1 F2, F6): a section naming one of these readings owes a line starting `margin:`
-#: whose value is a number, bare or named (`margin: 0.03`, `margin: delta_NI = 0.03`); OWED, TBD, "see 2.3" are not
+#: whose value is a number, bare or named (`margin: 0.03`, `margin: delta_NI = 0.03`); OWED, TBD, "see 2.3" are not.
+#: r3 (lens B B6): the number is above zero and not a date ("2026-12-31", "0", "-0.03" are not)
 EQUIVALENCE_RE = re.compile(
     r"\bTOST\b|\bequivalence\b|\bnon[- ]?inferior|\bno loss|\bloses nothing\b|\bno worse\b", re.I
 )
-MARGIN_RE = re.compile(
-    r"^\W*margin\s*:[\s*_`]*(?:[^\W\d]\w*\s*=\s*)?[-+]?(?:\d+(?:\.\d*)?|\.\d+)", re.I
-)
+MARGIN_RE = re.compile(r"^\W*margin\s*:[\s*_`]*(?:[^\W\d]\w*\s*=\s*)?([-+]?[\d.][\d.\-/]*)", re.I)
+_MARGIN_VALUE = re.compile(r"\+?(?:\d+(?:\.\d*)?|\.\d+)")
+
+
+def _margin_line(text) -> bool:
+    """A line starting `margin:` whose value (the token after it, a sentence's last '.' dropped) is a
+    positive number and not a date."""
+    m = MARGIN_RE.match(text)
+    token = m.group(1).rstrip(".") if m else ""
+    return bool(_MARGIN_VALUE.fullmatch(token)) and float(token) > 0
+
 
 _EV = "specs/022-unified-brain-arc/evidence/"
 
@@ -547,10 +556,10 @@ def _margin(lines, froze=False) -> Red | None:
     """R-MARGIN, or None: a section naming an equivalence, TOST, non-inferiority or no-loss reading owes a line
     starting `margin:` whose value is a number (`froze`: a draft's MARGIN_EXEMPT entry ended at its freeze)."""
     body = _body(lines)
-    if EQUIVALENCE_RE.search(body) and not any(MARGIN_RE.match(t) for t in body.splitlines()):
+    if EQUIVALENCE_RE.search(body) and not any(_margin_line(t) for t in body.splitlines()):
         msg = (
             "the Sample size (P1) section names an equivalence, TOST, non-inferiority or no-loss reading and has "
-            "no `margin:` line whose value is a number (accepted: a line starting `margin: 0.03` or "
+            "no `margin:` line whose value is a number above zero, not a date (accepted: a line starting `margin: 0.03` or "
             "`margin: delta_NI = 0.03`)"
         )
         if froze:

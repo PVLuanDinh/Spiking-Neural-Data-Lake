@@ -46,6 +46,7 @@ is instruments/paired_contrast.main, and its oracle tests are tests/test_paired_
 import math
 import numbers
 from bisect import bisect_left, bisect_right
+from fractions import Fraction
 from typing import NamedTuple
 
 # consolidates: instruments/prior_drift_harness.py (merge)
@@ -224,6 +225,19 @@ def contrast(name, diffs, bar=T_BAR):
     return Contrast(name, diffs, t, permutation_fpr(diffs, bar), False, t > bar)
 
 
+def _tied_fpr(n, bar):
+    """The exact sign-flip FPR of an all-tied sample of n, decided by rule, not float arithmetic (r3,
+    lens B B2): a flip with k signs negative has mean m = (n - 2k)/n (in units of the common value) and
+    t = m sqrt(n - 1) / sqrt(1 - m^2), a function of n and k alone; k in {0, n} has zero variance and no
+    t, so it never counts. Each other k counts C(n, k) when t > bar, compared in exact arithmetic."""
+    b2, hits = Fraction(bar) ** 2, 0
+    for k in range(1, n):
+        m = Fraction(n - 2 * k, n)
+        if m > 0 and m * m * (n - 1) > b2 * (1 - m * m):
+            hits += math.comb(n, k)
+    return hits / 2**n
+
+
 class Equivalence(NamedTuple):
     name: str
     margin: float
@@ -239,10 +253,12 @@ def tost(name, diffs, margin, bar=T_BAR):
     g3-tost-retention-matrix-DESIGN-1221.md D1, r1 F4). `diffs` are arm minus reference per seed (a loss is
     negative), at least two (one seed has no error control: refused). EQUIVALENT only when BOTH halves are
     MET at `bar`: lower = `contrast` on d + margin, upper = `contrast` on margin - d; NON-INFERIOR is the
-    lower half alone. Each half is decided by `contrast`, so a zero-variance half reads by its common value
-    (ruling 9a; its reach to the upper half is A+B's open question) and the record says `degenerate`; such a
-    half records its exact sign-flip FPR (`permutation_fpr`, where `contrast` records 0.0). No default
-    margin; a bool, a non-real, NaN, a margin <= 0 or inf is refused (ValueError)."""
+    lower half alone. Each half is decided by `contrast`, so a zero-variance LOWER half reads by its common
+    value (ruling 9a, a non-inferiority bar); a zero-variance UPPER half reads NOT MET (9a is not extended
+    to it, r3: fail closed until A+B rule), so an all-tied sample is never EQUIVALENT. The record says
+    `degenerate`; such a half records its exact sign-flip FPR decided by rule (`_tied_fpr`, where
+    `contrast` records 0.0). No default margin; a bool, a non-real, NaN, a margin <= 0 or inf is refused
+    (ValueError)."""
     if isinstance(margin, bool) or not isinstance(margin, numbers.Real):
         raise ValueError(f"a TOST margin is a finite real > 0 declared before data, got {margin!r}")
     margin = float(margin)
@@ -254,11 +270,13 @@ def tost(name, diffs, margin, bar=T_BAR):
             f"a TOST needs at least two seeds (one has no error control), got {len(diffs)}"
         )
 
-    def half(label, xs):
+    def half(label, xs, reach):
         c = contrast(f"{name} {label}", xs, bar)
-        return c._replace(fpr=permutation_fpr(c.diffs, bar)) if c.degenerate else c
+        return (
+            c._replace(fpr=_tied_fpr(len(c.diffs), bar), met=c.met and reach) if c.degenerate else c
+        )
 
-    lower = half("lower (d + margin > 0)", [d + margin for d in diffs])
-    upper = half("upper (margin - d > 0)", [margin - d for d in diffs])
+    lower = half("lower (d + margin > 0)", [d + margin for d in diffs], True)
+    upper = half("upper (margin - d > 0)", [margin - d for d in diffs], False)  # 9a: lower only
     degenerate = lower.degenerate or upper.degenerate
     return Equivalence(name, margin, lower, upper, degenerate, lower.met, lower.met and upper.met)

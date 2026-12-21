@@ -1647,7 +1647,8 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
       are untouched, so A+B close point 5 for the arm path only by a dated line that amends both. Fail-closed in
       code: `growth_campaign.CARRIED_CHECK_OPENED = None`, and a static red keeps the source at None;
       `sequence_outcome`'s carried branch refuses (H5_CARRIED_CHECK_BLOCKED) while it is None, after the first
-      problem's rows and before the second problem is opened. Only planted fixtures open it (monkeypatched).
+      problem's rows and before the second problem is opened (r3: at the second arm's construction, before it
+      joins the port, so the first arm is untouched). Only planted fixtures open it (monkeypatched).
     - **The freeze is wider than record section 24's line** (which freezes the units the held texts read
       through): it freezes every held unit, the posed port's S6 rule (posed_problem.py:2991, a deposit writes
       only the actor's own units). It does NOT close record section 18's loss route: on the seed-9000 fixture,
@@ -1666,10 +1667,21 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
       routes i.S0C1's taught texts through a planted unit. ii.xor's taught items are read (R1, R5), and so
       are i.S0C1's in R5's commit reports. R8 draws four c1d candidates (2-epoch trace training, selection on
       c1d's validation rows). Every solve there is scripted, so no grown size at solve was read and the
-      setting half's m and q are untouched. As built, the r2 reds read nothing on a seed (each refuses before
-      any read, or runs scripted arms; a held read there is scripted); run before the fixes to see each fail,
-      two of them (the carried-sequence red and the altered-unit guard red) read as R5 does. No seeded
-      measurement was run. **BETA stays None; POSED_PATH_CHECK stays None.**
+      setting half's m and q are untouched. Corrected 2026-12-21 (r3, lens A): "as built, the r2 reds read
+      nothing on a seed" was false at r2: the carried-blocked red and the own-learner sequence red solved
+      planted arms whose solve snapshot made one and two real held reads of a taught split on seed 9000, and
+      R3 and R8 one each. r3 gives those four tests the scripted held read (what each asserts is unchanged),
+      so the r2 and r3 reds now read nothing on a seed (each refuses before any read, or runs scripted arms;
+      a held read there is scripted); run before the fixes to see each fail, two of them (the
+      carried-sequence red and the altered-unit guard red) read as R5 does. No seeded measurement was run.
+      **BETA stays None; POSED_PATH_CHECK stays None.**
+    - **r3 (2026-12-21; lenses A and B round 2 on 079aa39cd, folded in g3-arm-port-DESIGN-1221.md section
+      8).** `c10_pair` applies run_arm's two refusals to BOTH arms before any row (a held shuffled arm had
+      written its birth rows before refusing; a carried one ran to SOLVED recorded as uncarried), so "every
+      runner refuses it before any row" now holds for C10 too. `run_held_arm` refuses a claimed run with
+      `source=`; the uncarried second arm's source is built through `_LOOP_SOURCES`. Limit, not fixed: a
+      direct `Grower.pose_arm` on a held arm still writes its nine birth rows before `_install` refuses (the
+      runners refuse first). growth_campaign.py and growth_loop.py changed, so `harness_sha()` changed.
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
@@ -1768,6 +1780,14 @@ read, or growth may be credited for the reader's gain. The contest's regression 
 being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
 through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
 stack.
+
+**Dated line 2026-12-21 (G10 red-7, lens B; before any data).** A CAPACITY verdict binds the reader it was
+read on (2.4). G2's cells, C16, C16g and (l)'s cap4d proofs were read on the 52-wide arm reader, and (h)'s m
+and q are defined there; none shows a posed-reader need. Posed need is read only from `diagnose_posed`
+(branch K) beside a BARE arm; its CAPACITY_IN_BAND is a margin shortfall in band (step 0: i.S0C1, i.S1C1
+separable in the cone, m_band < T). Red-7's one-pass separators (float LP, margin > 0) show existence, not a
+D1 solve. (m)'s sittings grow with diagnosis OFF, so a served solve never shows need. Counted posed rows
+(i.S1C0) and arm-path rows stand. POSED_PATH_CHECK stays None.
 
 **Design input (dated 2026-12-06; finding signed by A+B, relayed 04:49Z): over-growth harm from the unit
 source.** RSI's arm-path look on the capacity family was report only: PR 28 abf0b65d, seeds 9920/9921

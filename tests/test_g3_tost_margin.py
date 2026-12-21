@@ -3,6 +3,7 @@ helper on known-answer vectors, and the sample-size gate's `margin:` field. No s
 
 import math
 import re
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -27,14 +28,19 @@ def _brute_fpr(xs, bar=pc.T_BAR):
 
 
 def test_a_true_zero_is_equivalent():
+    # r3 (9a not extended to the upper half): an ALL-TIED zero is non-inferior, NOT equivalent
     out = pc.tost("zero", [0.0] * 8, M)
     assert out.lower.degenerate and out.upper.degenerate
-    assert out.lower.met and out.upper.met and out.equivalent and out.non_inferior
+    assert out.lower.met and not out.upper.met and not out.equivalent and out.non_inferior
+    assert pc.tost("zero", E, M).equivalent  # a true zero with spread passes
 
 
 def test_a_planted_loss_of_one_and_a_half_margins_is_neither_equivalent_nor_non_inferior():
     flat = pc.tost("loss", [-1.5 * M] * 8, M)
-    assert not flat.lower.met and flat.upper.met and not flat.equivalent and not flat.non_inferior
+    # r3: the degenerate upper half reads NOT MET (9a reaches the lower half only)
+    assert (
+        not flat.lower.met and not flat.upper.met and not flat.equivalent and not flat.non_inferior
+    )
     noisy = pc.tost("loss", _shift(-1.5 * M), M)
     assert noisy.lower.t == pytest.approx(-1.25 * math.sqrt(8), rel=1e-9)
     assert noisy.upper.t == pytest.approx(6.25 * math.sqrt(8), rel=1e-9)
@@ -305,3 +311,64 @@ def test_a_deferred_file_defers_its_margin_and_a_lapsed_one_names_r_margin(tmp_p
 
 def test_the_census_docstring_says_margin_exempt_still_applies():
     assert "MARGIN_EXEMPT" in (g.census.__doc__ or "")
+
+
+# ---- r3 (lens B B2, lens A on ruling 9a, lens B B6): reds in 1fbe2f47d, green from the build ----
+def _exact_tied_fpr(n, bar=pc.T_BAR):
+    """Brute force in exact arithmetic over the 2^n sign flips of an all-tied sample: the share
+    whose t exceeds the bar. A zero-variance flip (all signs the same) has no t: not counted."""
+    v, b2, hits = Fraction(1, 20), Fraction(bar) ** 2, 0
+    for mask in range(1 << n):
+        xs = [-v if mask >> i & 1 else v for i in range(n)]
+        mean = sum(xs) / n
+        var = sum((x - mean) ** 2 for x in xs) / (n - 1)
+        hits += var > 0 and mean > 0 and mean * mean * n > b2 * var
+    return Fraction(hits, 1 << n)
+
+
+def test_a_degenerate_halfs_fpr_is_exact_for_every_n_from_two_to_sixteen():
+    """B2: [0.05] x 3 read 0.125 in float (exact 0), [0.05] x 12 was off by 1/2^12."""
+    for n in range(2, 17):
+        exact = _exact_tied_fpr(n)
+        for d in (0.0, 0.025, -0.02, 0.01):
+            out = pc.tost("tied", [d] * n, M)
+            assert out.lower.fpr == out.upper.fpr == float(exact), (n, d)
+    assert _exact_tied_fpr(3) == 0 and _exact_tied_fpr(8) == Fraction(8, 256)
+
+
+def test_a_symmetric_all_tied_input_gives_equal_halves():
+    out = pc.tost("sym", [0.025] * 3, 0.05)  # halves 0.075 and 0.025: the same flips
+    assert out.lower.fpr == out.upper.fpr == 0.0
+
+
+def test_a_degenerate_upper_half_reads_not_met():
+    """Ruling 9a reads a zero-variance sample by its common value for NON-INFERIORITY bars only; it
+    is not extended to the upper half (fail closed until A+B rule): all-tied is never EQUIVALENT."""
+    for d in (0.0, 0.01, -0.01, -1.5 * M):
+        out = pc.tost("tied", [d] * 8, M)
+        assert out.upper.degenerate and not out.upper.met and not out.equivalent
+        assert out.non_inferior is (d + M > 0) and out.lower.met is (d + M > 0)
+    spread = pc.tost("tight", E, M)  # a spread sample is untouched
+    assert spread.equivalent and not spread.degenerate
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "margin: 2026-12-31 (owed)",
+        "margin: 2026/12/31",
+        "margin: 0",
+        "margin: 0.0 accuracy",
+        "margin: -0.03",
+        "margin: delta_NI = -0.03",
+        "margin: delta_NI = 0",
+    ],
+)
+def test_a_margin_line_that_is_a_date_zero_or_negative_reds(tmp_path, line):
+    """B6: the value is a positive number, not a date."""
+    assert "R-MARGIN" in _codes(tmp_path, f"Equivalence by TOST.\n{line}\n")
+
+
+@pytest.mark.parametrize("line", ["margin: +0.03", "margin: 0.03.", "margin: 2 items"])
+def test_a_positive_margin_stays_green(tmp_path, line):
+    assert not _codes(tmp_path, f"Equivalence by TOST.\n{line}\n")

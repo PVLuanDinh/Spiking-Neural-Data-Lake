@@ -130,3 +130,10 @@ is unreachable again and its exemption keeps its meaning (a call site is not a c
 `feed_law_block` and `FEED_LAW_LABEL` stay in `feed_readout` (the instrument side; the census red
 `test_g3_f5_feed_law` pins `apply_feed_law(` there). `bind_engine` was also registered in
 `feed_readout.RESERVOIR_READ_SITES` (it reads the pool's size, params and weights, read only).
+
+## PR 102 reviewer D2, intent (2026-12-21)
+
+`check_feed_law` takes the problem's LIFETIME batch and refuses a law block naming any other, or a law block
+bound with none named (FEED_LAW_BATCH), so the bind's own check holds the rule pose_taught already enforces.
+The lifetime batch is the ledger's `taught_pose` row when the problem has one, else the batch the binder
+names (`pose_taught` passes its own). Reds: tests/test_g3_f5_feed_law.py `test_d2_*`.

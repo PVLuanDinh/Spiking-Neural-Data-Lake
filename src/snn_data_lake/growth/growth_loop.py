@@ -1821,6 +1821,7 @@ class GrowthLoop:
 #: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
+#: red-7 (2026-12-21): "growable" is not a posed need; canonical-adapter-problems-1205.md re-label
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 #: branch K sec 5: a CAPACITY_IN_CONE read licenses no admission until held silence is checked there
 CONE_ADMISSION_WITHHELD = (
@@ -2032,17 +2033,32 @@ class CanonicalGrowthAdapter:
         allowed_block=SEED_BLOCK,
         scope=None,
         feed_law=None,
+        lifetime_batch=None,
     ):
         """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
         a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
         adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(
-            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
         )
         return adapter
 
     def bind_engine(
-        self, owner, factory, teach_schedule, projections, *, scope=None, feed_law=None
+        self,
+        owner,
+        factory,
+        teach_schedule,
+        projections,
+        *,
+        scope=None,
+        feed_law=None,
+        lifetime_batch=None,
     ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
@@ -2058,7 +2074,10 @@ class CanonicalGrowthAdapter:
         `feed_law` (F5 lift, f5-feed-column-lift-DESIGN-1215.md route c): a non-zero feed table
         carries a join_law_ordinal.v1 block, frozen into the binding config and RECOMPUTED here
         (feed_readout.check_feed_law); no block = every column zero. Non-zero columns are refused on
-        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter.
+        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter. The block's batch is
+        pinned to the problem's lifetime batch (reviewer D2, 2026-12-21): the ledger's taught_pose
+        row when the problem has one, else `lifetime_batch` (pose_taught passes its own); a block
+        with neither is refused (FEED_LAW_BATCH).
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2180,7 +2199,20 @@ class CanonicalGrowthAdapter:
             bound_factory["engine_binding"] = config
         from snn_data_lake.growth.feed_law import check_feed_law
 
-        check_feed_law(feed_law, projections, owner.reservoir, self.problem.id, factory["seed"])
+        if feed_law is not None and getattr(owner, "grower", None) is not None:  # 1st pose fixes it
+            from snn_data_lake.growth.grower import POSE_KIND
+
+            for r in owner.grower.ledger.events():
+                if r.get("kind") == POSE_KIND and r.get("problem_id") == self.problem.id:
+                    lifetime_batch = r["batch"]
+        check_feed_law(
+            feed_law,
+            projections,
+            owner.reservoir,
+            self.problem.id,
+            factory["seed"],
+            batch=lifetime_batch,
+        )
         posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
@@ -2961,6 +2993,7 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
         allowed_block=SEED_BLOCK,
         scope=None,
         feed_law=None,
+        lifetime_batch=None,
     ):
         adapter = cls(
             owner.brain._ixn,
@@ -2970,7 +3003,13 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             allowed_block=allowed_block,
         )
         adapter.bind_engine(
-            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
         )
         return adapter
 
