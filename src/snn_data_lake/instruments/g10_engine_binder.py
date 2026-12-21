@@ -181,6 +181,16 @@ ROUTING_FLAGS = (
     "no_capture",
 )
 ROUTING_NOT_MEASURABLE = "NOT MEASURABLE"
+#: the keys every unflagged read row carries (design r1 sec 3)
+ROUTING_ROW_KEYS = (
+    "read",
+    "units_present",
+    "baseline_mismatch",
+    "crossed",
+    "path",
+    "linked",
+    "touch",
+)
 
 
 def routing_used(routing, window, carried):
@@ -210,7 +220,8 @@ def routing_used(routing, window, carried):
         flags = [f for f in ROUTING_FLAGS if r.get(f)]
         if flags or r.get("linked"):
             return nm(f"read {k}: {', '.join(flags) or 'linked units ' + str(r['linked'])}")
-        if type(r.get("touch")) is not list:
+        # lens B fold 5: a row missing any key of the schema is malformed, never read as empty
+        if any(key not in r for key in ROUTING_ROW_KEYS) or type(r["touch"]) is not list:
             return nm(f"read {k}: routing row malformed")
         used |= set(r["touch"])
     carried = set(carried)

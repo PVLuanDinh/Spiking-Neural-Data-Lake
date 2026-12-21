@@ -2927,13 +2927,23 @@ class PosedActor:
                 base != capture["features"]
             ):  # A fold 6: a re-read that is not the read names nothing
                 row["baseline_mismatch"] = True
-                return {**row, "crossed": 0, "path": [], "touch": [], "linked": []}
-            rows = self.feed
+                return {
+                    **row,
+                    "crossed": 0,
+                    "path": [],
+                    "touch": [],
+                    "linked": [],
+                    "out_of_scope_crossed": 0,
+                }
+            raw = rows = self.feed
             if self.population.scopes:
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
             crossed = [i for i in ids if crossing.get(i) is not None]
             column = {i: any(row[j] != 0.0 for row in rows) for j, i in enumerate(ids)}
             path = [i for i in crossed if column[i]]
+            # sec 3 (lens A fold 2): crossed units whose column O4's scope removed (report-only)
+            unscoped = {i: any(row[j] != 0.0 for row in raw) for j, i in enumerate(ids)}
+            row["out_of_scope_crossed"] = sum(unscoped[i] and not column[i] for i in crossed)
             sources = {lk.source for u in units for lk in u.pre}
             linked = [
                 i for i, u in zip(ids, units, strict=True) if i in path and (u.pre or i in sources)

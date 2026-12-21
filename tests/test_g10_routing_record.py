@@ -19,6 +19,47 @@ from test_posed_trial_grower import _args, planted  # noqa: F401
 from snn_data_lake.instruments import g10_engine_binder as gb
 
 FLAGS = ("baseline_mismatch", "joint_only", "joint_residual", "joint_cancel")
+#: lens B fold 6: the only keys a routing record and its read rows may carry (design r1 sec 3)
+RECORD_KEYS = {
+    "schema",
+    "definition",
+    "units_present",
+    "units_admitted",
+    "reads",
+    "scope",
+}
+ROW_KEYS = {
+    "read",
+    "units_present",
+    "baseline_mismatch",
+    "crossed",
+    "path",
+    "linked",
+    "touch",
+    "joint_only",
+    "joint_residual",
+    "joint_cancel",
+    "dlead",
+    "dlead_zero",
+    "out_of_scope_crossed",
+    "composite",
+    "no_capture",
+    "captures",
+}
+
+
+def _row(read=0, touch=(1,), **kw):
+    """A well-formed unflagged read row (binder fixtures)."""
+    return {
+        "read": read,
+        "units_present": 2,
+        "baseline_mismatch": False,
+        "crossed": len(touch),
+        "path": list(touch),
+        "linked": [],
+        "touch": list(touch),
+        **kw,
+    }
 
 
 @contextlib.contextmanager
@@ -86,24 +127,36 @@ def _answer(twin, capture, silenced=()):
 def test_half_1_a_planted_solve_through_named_units_names_them(planted):  # noqa: F811
     """At a x10 column gain the read moves with the xor units: touch is non-empty, inside path, a
     crossing unit with a zero column is crossed but never on the path, silencing the union of touch
-    changes the answer (the read goes through them), and the scorer names them CARRIED."""
+    changes the answer on every read of the window (the read goes through them), and the scorer
+    names them CARRIED.
+    NOT asserted (lens B fold 2), and why: (i) that the unsilenced answers are CORRECT. ii.twin is
+    bound unsolved here and its reader is untaught; the fixture's solve is the `planted` marker,
+    not the scorer's criterion, so the red shows the answers DEPEND on the named units, not that
+    they are right. (ii) that `used` equals every planted unit: a path unit whose single silencing
+    leaves the features byte-equal is, by the r1 definition, not used; the red instead checks
+    `used` is inside the planted ids and that every planted path unit left out moves no feature."""
     with _twin() as (brain, twin, xor_ids, epoch):
-        rows, captures = [], []
+        rows, captures, answers = [], [], []
         with _gain(twin, xor_ids, 1.0):
             probe = twin.routing_record(_read(twin, epoch[0], 0)[1], 0)
         zero = probe["path"][0]  # a crossing law-column unit, now given a zero column
         with _gain(twin, xor_ids, 10.0, zero={zero}):
             for k, ep in enumerate(epoch):
-                _, cap = _read(twin, ep, k)
+                answer, cap = _read(twin, ep, k)
+                answers.append(answer)
                 captures.append(cap)
                 rows.append(twin.routing_record(cap, k))
             used = sorted({i for r in rows for i in r["touch"]})
-            assert used
-            for r, cap in zip(rows, captures, strict=True):
+            assert used and set(used) <= set(xor_ids) - {zero}
+            labels = twin.reader.labels
+            for r, cap, answer in zip(rows, captures, answers, strict=True):
                 assert not any(r[f] for f in FLAGS) and r["linked"] == []
                 assert set(r["touch"]) <= set(r["path"]) and zero not in r["path"]
-                assert r["crossed"] > len(r["path"]) - 1 and r["dlead_zero"] == 0
+                assert r["crossed"] > len(r["path"]) and r["dlead_zero"] == 0  # zero crosses
+                assert labels[_answer(twin, cap)] == answer  # the re-read is the read
                 assert _answer(twin, cap, tuple(used)) != _answer(twin, cap)
+                for u in set(r["path"]) - set(r["touch"]):  # left out: moves no feature
+                    assert _answer(twin, cap, (u,)) == _answer(twin, cap)
         got = gb.routing_used(
             {"schema": "g10.routing.v1", "reads": rows}, range(len(rows)), carried=xor_ids
         )
@@ -177,8 +230,8 @@ def test_a_linked_unit_on_the_path_is_refused_by_name_and_never_silenced(planted
         (None, [0], "routing missing or malformed"),
         ({"schema": "g10.routing.v0", "reads": []}, [0], "routing missing or malformed"),
         ({"schema": "g10.routing.v1", "reads": [{"touch": [1]}]}, [0], "routing missing"),
-        ({"schema": "g10.routing.v1", "reads": [{"read": 0, "touch": [1]}]}, [], "unsolved"),
-        ({"schema": "g10.routing.v1", "reads": [{"read": 0, "touch": [1]}]}, [1], "no routing row"),
+        ({"schema": "g10.routing.v1", "reads": [_row()]}, [], "unsolved"),
+        ({"schema": "g10.routing.v1", "reads": [_row()]}, [1], "no routing row"),
         (
             {"schema": "g10.routing.v1", "reads": [{"read": 0, "joint_only": True}]},
             [0],
@@ -190,7 +243,16 @@ def test_a_linked_unit_on_the_path_is_refused_by_name_and_never_silenced(planted
             "no_capture",
         ),
         ({"schema": "g10.routing.v1", "reads": [{"read": 0, "composite": True}]}, [0], "composite"),
-        ({"schema": "g10.routing.v1", "reads": [{"read": 0, "touch": [9]}]}, [0], "no reused unit"),
+        ({"schema": "g10.routing.v1", "reads": [_row(touch=(9,))]}, [0], "no reused unit"),
+        ({"schema": "g10.routing.v1", "reads": [{"read": 0, "touch": [1]}]}, [0], "malformed"),
+        (
+            {
+                "schema": "g10.routing.v1",
+                "reads": [{k: v for k, v in _row().items() if k != "path"}],
+            },
+            [0],
+            "malformed",
+        ),
     ],
 )
 def test_a_missing_malformed_or_flagged_record_reads_not_measurable(routing, window, why):
@@ -206,7 +268,7 @@ def test_used_is_logged_before_a_13b_resit_and_a_resit_without_it_is_refused():
     with pytest.raises(gb.BinderRefused, match="no logged used set"):
         gb.require_logged_used(log, 7)
     named = gb.routing_used(
-        {"schema": "g10.routing.v1", "reads": [{"read": 0, "touch": [1, 5]}]}, [0], carried={1}
+        {"schema": "g10.routing.v1", "reads": [_row(touch=(1, 5))]}, [0], carried={1}
     )
     assert named["carried"] == [1] and named["in_sitting"] == [5] and len(named["sha256"]) == 64
     gb.log_used(log, 7, named)
@@ -218,32 +280,84 @@ def test_used_is_logged_before_a_13b_resit_and_a_resit_without_it_is_refused():
         gb.require_logged_used(log, 8)
 
 
+def _planted_columns(monkeypatch):
+    """Every zero feed column of every posed actor read at 0.5 x the unit's sign (fixture): the
+    served sitting's crossing units are then on the path, so the silencing re-reads really run."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    def get(self):  # column j is units[j]; the planted weight takes the unit's sign (check_feed)
+        signs = [u.sign for u in self.units]
+        return [
+            [w if w else 0.5 * signs[j] for j, w in enumerate(r)] for r in self.__dict__["feed"]
+        ]
+
+    def put(self, v):
+        self.__dict__["feed"] = v
+
+    monkeypatch.setattr(PosedActor, "feed", property(get, put), raising=False)
+
+
 def test_a_served_sitting_carries_the_record_and_the_record_changes_no_answer(monkeypatch):
-    """Observer-effect red (A fold 5): the served sitting's answers are byte-identical with the
-    record on and off; with it on, the receipt carries `routing` (g10.routing.v1) with one row per
-    scored read, keyed by the served turn's index, holding no label string."""
+    """Observer-effect red (A fold 5, B fold 3): on a sitting whose reads have a non-empty path
+    (planted columns), the served answers and the receipt minus `routing` and the process
+    clock are byte-identical
+    (json) with the record on and off; with it on, the receipt carries `routing`
+    (g10.routing.v1) with one row per scored read, keyed by the served turn's index, and only the
+    schema's keys (B fold 6: a key whitelist, so no label or answer can ride in it)."""
+    import json
+
     from test_engine_generation import SEED
     from test_g3_served_sitting import _gen_id, _items_script, _opened, _sit
 
     from snn_data_lake.growth.growth_loop import ServedGrowthAdapter
-    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home as H
 
     _opened(monkeypatch)
+    _planted_columns(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=2)
     got = {}
     for on in (False, True):
         monkeypatch.setattr(ServedGrowthAdapter, "routing_on", on)
         with H.throwaway_home() as root:
             got[on] = _sit(root, monkeypatch, script)
-    assert got[True][1] == got[False][1]
+
+    def bare(receipt):  # minus the record and the process clock (cpu_s: the record's own cost)
+        drop = {"routing", "cpu_s", "wall_s"}
+        return json.dumps({k: v for k, v in receipt.items() if k not in drop}, sort_keys=True)
+
+    assert json.dumps(got[True][1]) == json.dumps(got[False][1])
+    assert bare(got[True][0]) == bare(got[False][0])
     routing = got[True][0]["routing"]
-    assert routing["schema"] == "g10.routing.v1"
+    assert routing["schema"] == "g10.routing.v1" and set(routing) == RECORD_KEYS
     assert routing["units_admitted"] == got[True][0]["units_admitted"]
+    assert set(routing["scope"]) == {"problem", "out_of_scope_crossed"}
     reads = [k for k, (kind, _) in enumerate(script) if kind == "read"]
     assert [r["read"] for r in routing["reads"]] == reads
-    for r in routing["reads"]:  # every scored read handed out its start state and re-read as itself
-        assert not r.get("no_capture") and not r["baseline_mismatch"]
+    assert routing["units_present"] == routing["reads"][0]["units_present"]
+    for r in routing["reads"]:  # every scored read handed out one start state and re-read as itself
+        assert set(r) <= ROW_KEYS and not r.get("no_capture") and not r["baseline_mismatch"]
+    assert any(r["path"] for r in routing["reads"])  # the silencing re-reads ran
     assert got[False][0]["routing"]["reads"] == []
-    labels = set(tp.LABELS) | {t.label for _, turns in script for t in turns if t.label}
-    assert not labels & set(repr(routing).replace("'", " ").split())
+
+
+def test_a_read_that_hands_out_two_start_states_names_nothing(monkeypatch):
+    """B fold 1: a second op-"read" inside the recorded window (here the episode read twice) would
+    leave the record describing the wrong read; the row reads no_capture (NOT MEASURABLE)."""
+    from test_engine_generation import SEED
+    from test_g3_served_sitting import _gen_id, _items_script, _opened, _sit
+
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.substrate import home as H
+
+    _opened(monkeypatch)
+    real = Brain.read_part_d_episode
+    monkeypatch.setattr(
+        Brain, "read_part_d_episode", lambda s, *a, **k: real(s, *a, **k) and real(s, *a, **k)
+    )
+    script = _items_script(_gen_id(), SEED, epochs=1)
+    with H.throwaway_home() as root:
+        receipt, _ = _sit(root, monkeypatch, script)
+    rows = receipt["routing"]["reads"]
+    assert rows and all(r["no_capture"] and r["captures"] == 2 for r in rows)
+    got = gb.routing_used(receipt["routing"], [rows[0]["read"]], carried={0})
+    assert got["status"] == gb.ROUTING_NOT_MEASURABLE and "no_capture" in got["why"]

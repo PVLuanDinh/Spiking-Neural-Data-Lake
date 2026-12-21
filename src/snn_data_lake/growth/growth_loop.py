@@ -3028,11 +3028,13 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             finally:
                 if record:
                     del reading._g10_routing_capture
-            if record:  # a read that handed out no start state is recorded as such (NOT MEASURABLE)
+            if record:  # a read that handed out not exactly one start state names nothing (NOT
+                # MEASURABLE): a second op-"read" inside the window would leave the record
+                # describing the wrong read (lens B fold 1)
                 self._routing.append(
-                    reading.routing_record(capture[-1], index)
-                    if capture
-                    else {"read": index, "no_capture": True}
+                    reading.routing_record(capture[0], index)
+                    if len(capture) == 1
+                    else {"read": index, "no_capture": True, "captures": len(capture)}
                 )
             if kind == "teach" and teach:
                 owner.learn_part_d_episode(self.problem.id, tuple(turns), **masks)
@@ -3044,11 +3046,18 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
 
     def routing(self, units_admitted):
         """The receipt's `routing` field (schema g10.routing.v1, design r1 sec 3)."""
+        reads = list(self._routing)
         return {
             "schema": "g10.routing.v1",
             "definition": "touch.features.single_silence",
+            # sec 3: grown units on the actor at the first scored read (None: no scored read)
+            "units_present": reads[0].get("units_present") if reads else None,
             "units_admitted": units_admitted,
-            "reads": list(self._routing),
+            "reads": reads,
+            "scope": {
+                "problem": self.problem.id,
+                "out_of_scope_crossed": sum(r.get("out_of_scope_crossed", 0) for r in reads),
+            },
         }
 
     def attempt(self, epochs):
