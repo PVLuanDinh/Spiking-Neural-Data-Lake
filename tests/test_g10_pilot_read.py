@@ -373,6 +373,35 @@ def test_void_seeds_enter_no_sd_or_price_and_are_counted(ok):
     assert any("VOID seeds 1" in x for x in b) and any("SEED VOID: planted" in x for x in b)
 
 
+def _no_carry(res):
+    res["arms"], res["records"], res["loop_reads"] = {}, {}, []
+    res["outcome"] = {"arm": "FROZEN", "what": gp.NO_CARRY, "why": "NO CARRY SUBSTRATE: planted"}
+    return res
+
+
+def test_red_a_no_carry_seed_leaves_every_keep_contrast_with_its_denominator(ok):
+    good = _results(n=4)
+    a = _read(good)[0]
+    b, stop = _read([*good, _no_carry(_seed_rows(5, loop_of=lambda x: x + 1000.0, cpu=99.0))])
+    assert stop is None
+    for key in ("paired SD", "keep rate", "E6.1 PRICE"):
+        assert [x for x in a if key in x] == [x for x in b if key in x], key
+    assert any("NO CARRY SUBSTRATE: 1 of 5 run seeds" in x for x in b)
+    assert not any("VOID seed 5" in x for x in b)
+
+
+def test_red_no_carry_on_2_of_the_first_4_run_seeds_blocks_the_stream(ok):
+    rs = _results()
+    _no_carry(rs[1])
+    assert _read(rs)[1] is None  # 1 of the first 4: read on
+    _no_carry(rs[4])
+    assert _read(rs)[1] is None  # the second is seed 5, outside the first 4
+    _no_carry(rs[3])
+    lines, stop = _read(rs[::-1])  # the first 4 are the run block's, whatever the order handed in
+    assert stop == gp.BLOCKED and any("BLOCKED (returns to A and B)" in x for x in lines)
+    assert any("E6.1 PRICE: NOT OPENED (stop at BLOCKED)" in x for x in lines)
+
+
 def test_planted_forgetting_rows_foreign_and_repeated_seeds_refuse(ok):
     bad = _seed_rows(1)
     bad["arms"]["PLANTED-FORGETTING"] = []

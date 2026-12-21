@@ -194,6 +194,9 @@ class LoopReads:
             )
 
 
+NO_CARRY = "NO CARRY SUBSTRATE"  # N40.6 item 2: a seed-level outcome
+
+
 def seed_void(why):
     return PilotRefused(f"SEED VOID: {why}")
 
@@ -221,13 +224,15 @@ def _no_source_change(arm, before):
 def run_seed(spec, seed, make_binder, lake_of, factor=None):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
-    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2). A source
-    file changed during an arm's run refuses (red 8)."""
+    "void", "outcome"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2).
+    NO CARRY SUBSTRATE (N40.6 item 2) also ends the seed, as a seed outcome, never a VOID: `outcome` is {"arm",
+    "what", "why"} and no arm's rows are kept. A source file changed during an arm's run refuses (red 8)."""
     check_spec(spec)
     world = world_of(spec, seed)
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
+    out["outcome"] = None
     with pinned(spec):
         for arm in ARMS:
             src = source_digest()
@@ -252,6 +257,13 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
                     shadow_keep=arm == "SHAM-RANDOM",
                 )
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
+                from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
+
+                if isinstance(exc, NoCarrySubstrate):  # N40.7 item 2: a seed outcome, never a VOID
+                    _no_source_change(arm, src)
+                    out.update(arms={}, loop_reads=[], records={})
+                    out["outcome"] = {"arm": arm, "what": NO_CARRY, "why": str(exc)}
+                    return out
                 if not str(exc).startswith("SEED VOID"):
                     raise
                 _no_source_change(arm, src)
@@ -294,7 +306,7 @@ LINE_FORM = {  # every pattern must be ADDED by the one named commit (prereg sec
         for c in ("presentations", "solved rate")
     ),
 }
-REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
+REPORT, SUPPRESS, HALT, OWED, BLOCKED = "REPORT", "SUPPRESS", "HALT", "OWED", "BLOCKED"
 NOT_READABLE = "NOT READABLE"  # N36.3: a capacity-family control on which nothing could grow
 KEEP_ROLES = (
     "keep-before",
@@ -865,8 +877,9 @@ STEPS = (
 
 def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
     """E6.1 to E6.9 in order. Returns (lines, stop): every line carries the SPEC's label; `stop` is the step
-    that ended the read (None if all nine ran). Real rows refuse until E5 is shown and every instrument exists
-    (design 7 Q2); fixture rows read up to the first OWED or HALT. VOID seeds enter no SD, quantile or price."""
+    that ended the read (None if all nine ran; BLOCKED at NO CARRY SUBSTRATE's 2-of-4 stop). Real rows refuse
+    until E5 is shown and every instrument exists (design 7 Q2); fixture rows read up to the first OWED or HALT.
+    VOID and NO CARRY SUBSTRATE seeds enter no SD, quantile or price."""
     check_spec(spec)
     if spec["block"] != FIXTURE_BLOCK and not (
         E5_SHOWN and E8_BUILT and LIVENESS_BUILT and PRICE_BUILT
@@ -882,7 +895,10 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         if res["seed"] not in spec["block"] or res["seed"] in seen:
             raise PilotRefused(f"seed {res['seed']}: outside the run block, or read twice")
         seen.add(res["seed"])
-    seeds = [r for r in results if not r["void"]]
+    no_carry = [r for r in results if r.get("outcome")]  # N40.7 item 2: out of every keep contrast
+    ran = sorted(results, key=lambda r: spec["block"].index(r["seed"]))
+    blocked = sum(bool(r.get("outcome")) for r in ran[:4]) >= 2  # the 2-of-4 seed-level stop
+    seeds = [r for r in results if not r["void"] and not r.get("outcome")]
     diffs = [x["aa"] for r in seeds for x in r["loop_reads"]]
     ctx = {
         "spec": spec,
@@ -893,11 +909,18 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         "margin": eb_aa_margin(diffs) if diffs else None,  # first: E6.4 uses it (design 8 A2)
         "suppress": False,
     }
-    out, stop = [], None
+    out = [
+        f"{NO_CARRY}: {len(no_carry)} of {len(results)} run seeds, out of every keep contrast "
+        "(never scored as not kept)"
+    ]
+    out += [f"{NO_CARRY} seed {r['seed']}: {r['outcome']['why']}" for r in no_carry]
+    stop = BLOCKED if blocked else None
+    if blocked:
+        out.append(f"{NO_CARRY} on 2 of the first 4 run seeds: {BLOCKED} (returns to A and B)")
     for n, (name, fn) in enumerate(steps, 1):
         head = f"E6.{n} {name}"
         if stop is not None:
-            out.append(f"{head}: NOT OPENED (stop at E6.{stop})")
+            out.append(f"{head}: NOT OPENED (stop at {stop if stop == BLOCKED else f'E6.{stop}'})")
             continue
         lines, status = fn(ctx)
         out += [f"{head}: {x}" for x in lines]

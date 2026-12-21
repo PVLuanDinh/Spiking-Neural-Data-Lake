@@ -157,6 +157,26 @@ def test_any_other_error_is_not_swallowed(tmp_path):
         _run(tmp_path, make=make)
 
 
+def test_red_no_carry_substrate_is_a_seed_outcome_and_the_run_goes_on(tmp_path):
+    from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        if arm == "LOOP":
+
+            def boom(values, generation):
+                raise NoCarrySubstrate("NO CARRY SUBSTRATE: planted")
+
+            b.begin = boom
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"] is None and out["arms"] == {} and out["records"] == {}
+    assert out["outcome"]["arm"] == "LOOP" and out["outcome"]["what"] == gp.NO_CARRY
+    nxt, _ = _run(tmp_path, seed=2)  # the next seed runs
+    assert nxt["outcome"] is None and list(nxt["arms"]) == list(gp.ARMS)
+
+
 def test_red_sham_random_moves_the_same_with_its_shadow_keep_on_or_off(tmp_path):
     """E3 (r11/r12): SHAM-RANDOM's verdicts are recorded, never applied."""
     spec = gp.fixture_spec()
