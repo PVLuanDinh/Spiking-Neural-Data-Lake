@@ -146,8 +146,16 @@ def ngsnn_expansion(problem, h, seed, *, history=False, lr=None):
 # Reader moved to readout/taught_problems.py (GAP7 commit 6, owner D-654); imported at the top.
 
 
+def _refuse_compose(problem):
+    # g2 2.19.7 item 5: Q's text is constant; a compose problem is posed only as a composite, so
+    # neither a campaign reader nor an attempt (nor b3_on_stream, which runs one) ever teaches it
+    if problem.kind == "compose":
+        raise ValueError(f"{problem.id}: a compose problem is never taught by the campaign")
+
+
 def make_reader(arm, problem, seed, *, h=H, lr=None, window=dc.HISTORY_WINDOW):
     """incumbent | history | presized | presized_history | ngsnn | ngsnn_history."""
+    _refuse_compose(problem)
     if arm == "incumbent":
         return Reader(learner(seed, lr=lr))
     if arm == "history":
@@ -206,6 +214,7 @@ def attempt(
     """One E-epoch teaching attempt: per episode, context turns are READ and the probe is taught; at each epoch
     end a learning-OFF validation read. Returns epoch-end solved flags and accuracies, the max accuracy, the
     first solved epoch end, and (judge_future) one final future read."""
+    _refuse_compose(problem)
     taught = _shuffled_labels(seed) if shuffled else None
     solved_ends, accuracy, read_indices = [], [], []
     for k, epoch in enumerate(problem.teach_epochs(seed, epochs)):
