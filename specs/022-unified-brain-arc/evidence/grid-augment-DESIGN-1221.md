@@ -246,3 +246,87 @@ original's attempt 1 (it would compute the views where O fits, and change R10's 
 select: a held reader is selected only on the task's own orientation. 5. Example-order permutations (CompressARC's
 fourth symmetry): the delta rule's demo order matters, but no finite set of orders is fixed by an engine property beyond
 the given one. 6. The reservoir arm's few-shot gap is untouched where the original fits.
+
+## 12. As built (2026-12-21, branch grid-d-aug-1221 on 726a971d; r0 committed as cccbfb49 before reds, build, toy)
+
+Built as sections 1-7 say. `readout/grid_answer.py`: `answer_grid_task(..., augment=False)` gains a docstring
+paragraph (inserted lines) and, as its first statement, the hand-off to `_answer_with_views`; `main()` prints a second
+verdict ("a crop the identity map cannot read answered by ['rot180', 'anti_transpose']"); no other existing line
+changed. New, after `answer_grid_task`: `VIEWS` (name, map; section 3.1's order), `_INVERSE`, `_view` / `_unview`,
+`_view_readers` (a fresh reader a view, the view's size rule from `size_rule`, taught by `teach`), `_log_probs`,
+`_combine` (the float64 sum, section 1's attempt rules on the combined ranking), `_poe`, `_answer_with_views`
+(sections 1 and 5), `_views_self_check`. `engine/brain.py`: `Brain.answer_grid_task(..., augment=False)`, a docstring
+sentence (inserted lines) and the keyword passed on its one call. The frame count adds the views' own distinct frames
+(their own cache: a frame the original and a view both read is counted in each, as the pool was driven by it in each).
+
+Three deviations from section 9, all in the fixtures:
+1. The crop fixture (V5, M2-M4, L1-L3, B1, the self-check) has 9 demos, block colours a Latin square (demo k's block
+   (k + j) mod 9 + 1, j = 0..3), test block (8, 3, 6, 1). With 4 demos (the first draft) the admitted readers fit
+   their demos at pass 1 leaning on the position lines and answered the last demo's colours: the readers' few-shot
+   reading, not the views'. Toy B kept its 4 demos (fixed in section 10 before the read).
+2. M2 asserts the exact test answer on the percept arm only, and B1 (the Brain, reservoir arm) not at all: the
+   reservoir arm still misses the unseen block (grid-reading section 7's gap). There M2 asserts the answer is the
+   admitted readers' product (`_poe`) and that the product reproduces every demo (4a).
+3. L1 scores the crop on one of its own demo inputs, so the views answer it exactly (4a) and the base scores carry a
+   True that scrambled truths must move.
+
+Reds: `tests/test_grid_augment.py` 28 (V1 1, V2 6, V3 1, V4 3, V5 2, V6 2, V7 1, M1 2, M2 2, M3 1, M4 1, L1 1, L2 2,
+L3 1, L4 1, B1 1; L3 in a child process, `NORD_HOME` a tmp dir, `SNDL_LIVE_HOME_GUARD=1`), all red before the build
+(no `VIEWS`, no keyword). M4, L2, L3 and L4 are guards in substance: a build that ignored the keyword would keep
+them; each went red on a plant below. The five existing grid files (test_grid_answer, _engine_route, _reading, _size,
+_held_rebind; 91) pass unedited beside them: 119 passed; test_sleep_fault_report 21 passed.
+
+Planted faults (each alone in the built file; the augment file and the module self-check run; files restored, sha256
+checked):
+
+| plant | caught by |
+|---|---|
+| P1 each view undone by itself | V1, V3, V7 (self-check green: its two views are their own inverses) |
+| P2 views admitted without reproducing their demos | L1, M2 x2, M3, V5 x2, V6 x2, self-check |
+| P3 the original's size rule used in every view | V2 (constant, scale_down, scale_up, tile) |
+| P4 a mixture (summed probabilities) for the product | V4 product-not-mixture, V4 attempt two |
+| P5 attempt 2 from the first expert's ranking | V4 attempt two |
+| P6 views taught although the original fits | M1 x2, M3 |
+| P7 views never taught | B1, L1, M2 x2, M3, V5 x2, V6 x2, self-check |
+| P8 the admitted views' readers kept in the held set | M3 |
+| P9 answers memoised by test input (cross-task state) | B1, L1, L2 crop, L3, M3, M4; M1, M2, V6 reservoir arm |
+| P10 the views' readers keep learning from test to test | L2 crop, M2 x2 |
+| P11 the identity view taught again from zero | V5 x2, V6 x2 |
+| P12 no map back (summed in view coordinates) | L1, M2 x2, V3, V7, self-check |
+| P13 `demo_solved` left False when the views answer | B1, M2 x2, self-check |
+| P14 the Brain drops the keyword | B1, L1 |
+| P15 test inputs, labelled by a first answer, kept as demos | L4, L1, L2 x2, M1 x2, M2 x2, M3, V6 x2, self-check |
+
+P15 (B2's outer loop wired into keep) was planted after the others, for L4, the one red none of them had moved.
+
+Gates (all green): ruff check, ruff format --check src tests tools, gradient_claim_gate, dormancy_gate,
+import_manifest (`--assert`), p4c_ratchet, red_reachability, doc_command_guard (`--assert`), citation_guard, the
+module self-check.
+
+Toy read (`grid-augment-1221/RESULTS.md`; labelled toy, one pool seed, read once after the build; it chose nothing).
+Test cells, exact grids of 200 (Toy B: of 100), demos solved of 10:
+
+| toy, arm | off | on (as built) | product, always (attribution) |
+|---|---|---|---|
+| A recolour (= identity), reservoir | 0.605, 6, 8 | 0.599, 5, 9 (views answered 1) | 0.618, 5, 9 |
+| A recolour, percept | 0.754, 18, 10 | the same (no view taught) | 0.755, 18, 10 |
+| A left neighbour, reservoir / percept | 0.394, 1 / 0.467, 0 | the same | 0.401, 0 / 0.467, 0 |
+| B crop, reservoir | 0.113, 0, 0 | 0.343, 2, 10 (views 10) | the same as on |
+| B crop, percept | 0.120, 0, 0 | 0.388, 2, 10 (views 10) | the same as on |
+
+Off reproduces grid-reading-1221's after rows exactly. The views fix the crop's demo fit on both arms but its test
+grids only twice in 100 (4 demos: deviation 1's position lines); where the original fits the build changes nothing,
+and the always-product moves cells by +0.000 to +0.013 with no exact grid gained. Toy C (shuffle): cells 0.036 to
+0.257 and 0 exact against matched 0.394 to 0.599 and 1 to 5; the answers follow the demos given.
+
+Open (for the owner or the next design; not built):
+1. Original first or always the product: section 5's select gives up the product's equivariance wherever the
+   original fits. The toy's attribution row gives no reason either way (and chose nothing); the owner's call.
+2. A strict per-reader MDL would answer from one view; the product over the copies is the stated choice (section 5).
+3. "Reproduces every demo" admits copies that read the test no better than the original (Toy A's one reservoir task:
+   0.605 -> 0.599 overall). Admission is the brain's solved predicate; grid-reading's open question 2 (a margin
+   predicate) would change it, and admission with it.
+4. Owed (section 11): colour views with a ground for a finite set, the union reader, a product record in the held
+   set, views on select, example-order views, the outer loop.
+5. `tools/arc_score.py` and every existing caller keep the default (off); a scored run with `augment=True` must say
+   so, and whether a CLEAN score should ever use it is the owner's call.
