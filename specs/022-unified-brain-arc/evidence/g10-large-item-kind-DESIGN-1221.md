@@ -160,3 +160,14 @@ stops; no words are swapped by hand.
 1. Route S accepted, with folds 1 and 2. 2. t64 and t128 as dev ids, nested (fold 6); t256 deferred (fold 7).
 3. The proof carries over; it is a red (fold 4). 4. Not sealed-scorer: G4-dev only (fold 1). 5. pg.WORDS accepted
 with fold 9.
+
+## 9. Build record (2026-12-21, draft PR into claude/project-thread-47j6si-t6o4, code b1edc66cb)
+- **Finding, word rule (for lenses A+B).** Plain first fit (sec 3) gave P {50, 36}, Q {11, 42}: the Q pair's
+  bucket interval interleaves the P pair's, and the ranks of absent buckets then break B2(b)'s exact rank
+  additivity (deviation 2; the float code stays additive and the LP stays infeasible). c1d's own words have
+  disjoint P/Q intervals. The build adds one structural clause to the rule, fixed before any data: a Q word is
+  skipped if the Q pair's interval would interleave P's. Words: P ace act; Q add ape; R1 arc ark art ash axe
+  bag bar bed; R2 beg bet big bin bit bow bud cub; R3 cue dam den. A red re-derives them by the rule.
+- `pg` (`problem_generator_pure.py`) is a capacity-table source (CAP_SOURCES), so `same_home` is untouched; the
+  sealed scorer refuses c1dw at `pg.resolve` (red). Solo-home is enforced at `Grower.pose_taught` and
+  `EngineBinder._ids` (reds each way).
