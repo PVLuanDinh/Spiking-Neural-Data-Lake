@@ -60,3 +60,31 @@ The pool must be built by make_reservoir and fed through the wake path, with joi
 1. Is carry alone the judged mode (above)?
 2. The no-harm reader list: which learners count as reading the pool on today's main?
 3. Should joins during the episode stream be fixed (a set count per seed) or left to the wake path as it is?
+
+## 6. r1: lens B folds (dated 2026-12-21; read against main b4480db3). Where 6 and sections 1-5 differ, 6 wins.
+**Mode.** Carry only. On main the posed path runs carry alone (OwnedPartDReader refuses other modes,
+posed_problem.py:440), so neuter_carry is dropped from this row. It stays a fixture-only result (section 22 of the
+follow-ups doc). The frozen carry bars are kept (slow >= 0.90, gain >= +0.10, sign rule), with no per-seed floor:
+with 32 held probes, a seed whose true rate is 0.95 falls below 0.90 with p 0.074, so 2 of 16 below is noise. If
+per-seed reliability is wanted, the pre-registration adds held probes per seed instead.
+**No-harm reader list.** It is regenerated from the pinned census RESERVOIR_READ_SITES
+(growth/feed_readout.py:950-1015) at freeze. On today's main the only live readers are the posed actors' readers
+(posed_problem.pool_readers, :787-790), each an OwnedPartDReader in arm RSTDP_D or RSTDP_BRAIN. E.S1 is not on
+main. No-harm = R in both arms on its own registered problems, with the base-minus-0.03 / 0.95 rule per arm.
+**Joins.** The count is fixed and the same in both arms, and no join happens during the judged stream (main makes
+no live joins, and R refuses joined lines, posed_problem.py:484). To cover a grown pool, the pre-registration
+names a number of joins per seed made BEFORE the stream, through join_fed_unit with the coin off and the same
+rows in both arms. Joined units take their slow bit from the same keyed rule (N3).
+**Wake feed (B LOW).** With no joins, the wake feed changes nothing a reader sees: a posed read forks the pool,
+resets the carriers and zeroes the count. The row states this. Its arms differ only in the decay vector.
+**N6, N7 (with the kernel thread).** N6: the vector survives deepcopy and reset_carriers. N7: fail closed via
+params() only when a mask exists.
+**N8 (MEDIUM, mine): cells.** The posed registry has i.S1C0 with delay_turns 1 only (taught_problems.py:293-295),
+and the reader refuses unregistered problems (posed_problem.py:416). Chosen: register the F=16 and F=64 cells
+(delay_turns 16 and 64) in the posed registry as a reviewed build item, flag-free (a registry entry changes no
+existing problem's bytes, with a red that existing entries are unchanged). Its owner is the posed-registry owner
+(T131), or me if they agree. The alternative, running off the posed path, would not test the path this row is
+about.
+**ENV (B LOW).** ENV adds neuron_models, p_parts and threads, and read.py pins them. Slow counts are recomputed
+from the keyed rule (N3) for the claimed block before the run and pinned in read.py, as in 21.3.
+**Waiting:** lens A's read of r0; vrls r1 landing (flag off); N1-N8 built.
