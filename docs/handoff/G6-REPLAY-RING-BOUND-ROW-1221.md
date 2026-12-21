@@ -1,29 +1,63 @@
-# Plan row DRAFT: sleep can only bring back what the 64-entry replay ring still holds (2026-12-21)
+# Plan row DRAFT r1: sleep can only bring back what the 64-entry replay ring still holds (2026-12-21)
 
-Routed by reviewer A (never-forget finding, to the sleep owner = this thread). For reviewers A+B; not built.
+Reviewer A routed this never-forget finding to the sleep owner, which is this thread. r1 folds A's read
+(CONFIRM) and B's read (CONFIRM WITH CHANGES). Nothing is built yet.
 
-## Finding
+## Finding (two parts; reviewers A+B)
 
-With replay on, NREM replay decides whether an older memory comes back after conflicting teaching, not REM
-(A's reproduction, docs/handoff/G6-REM-RELAX-ROW-1221.md). NREM replays only the learner's ring
-(`readout/interaction_learning.py`: `_REPLAY_CAP = 64`, the last 64 wake interactions, oldest dropped at
-`del self._replay[:-_REPLAY_CAP]`). So once 64 newer interactions have passed, sleep can no longer rehearse
-an older memory: on G2's fixture v0 A came back (the ring still held A); on v1 B's 41 epochs filled the ring
-and A never came back under either REM rule. At Luan's scale (millions of neurons, lifelong teaching) 64 is
-a vanishing window, which conflicts with never-forget (P4b).
+1. Without replay, a rest loses recent learning. On G2's fixture v1, seed 8000, with the original stack,
+   the deposits-off rest and the current runner's night both end with B_priv at 0.0.
+2. With replay on, sleep replays only the learner's ring. That ring is `_REPLAY_CAP = 64`, the last 64 wake
+   interactions, in `readout/interaction_learning.py`; older entries are dropped by
+   `del self._replay[:-_REPLAY_CAP]`.
+   - On fixture v0, A came back because the ring still held A.
+   - On v1, seed 8000, B's long teaching filled the ring. The night reinforced the newer conflicting task,
+     and A did not come back under either REM rule (A's reproduction, docs/handoff/G6-REM-RELAX-ROW-1221.md).
+   - So old knowledge outside the ring is kept only by the cascade. A fixed 64-interaction ring covers a
+     shrinking share of what a growing brain has learned. At Luan's scale (millions of neurons, lifelong
+     teaching), this conflicts with never-forget (P4b).
 
-## Row (proposed)
+## Step 1: measure first, change nothing
 
-- Name: replay coverage beyond the ring (G6 part (e) owner; touches the learner's ring, R2's ring carrier
-  and T058's history line).
-- Measure first, change nothing: a census read reporting, per taught task, the interactions since it last
-  entered the ring and whether any ring entry still carries it; the red is a planted task pushed out by 64
-  newer interactions reading "not covered".
-- Then a design choice for reviewers (no value picked here): (a) a larger fixed ring (memory cost linear,
-  window still finite); (b) a task-stratified ring (each taught label keeps a reserved share; bounded by
-  labels, not by time); (c) replay drawn from the durable lake's episodes (unbounded window, needs the
-  journal-out-of-memory path, PR 22 line, and a per-night read budget). Each needs its own redo-exact red,
-  since R2 reproduces bouts from the ring carrier.
-- Read: G2's fixture v1 with A's teaching outside the ring; success = A returns after a replay-on night
-  without B_priv or C_priv falling beyond G2's calibrated delta. Own claimed dev seeds.
-- Not touched: brainstem files; the live brain's ring size (any change there goes on Luan's restart list).
+- Census: for each taught task, report how many interactions ago it was last in the ring, and whether any
+  ring entry still carries it.
+- Planted red: a task pushed out by 64 newer interactions must read "not covered", with the right recency.
+- Runs on scratch homes or copies of a home only. Automatic replay is retired on the live brain. On the live
+  brain, the census reads only a copy of the home.
+
+## Step 2: the option (joint pick of A and B: (c), with (b) as its sampling rule; not (a))
+
+- (c) Replay drawn from the durable lake's episodes. The lake keeps every episode, so the window is the
+  whole history at no extra memory. The nightly cost is the presentation budget plus index reads.
+  Conditions:
+  - The sampled episode ids are written into the bout plan, so R2's redo reads the same episodes. Needs a
+    redo-exact red.
+  - Sampling is a pure function of `rng_seed` and a lake cursor. The lake is opened read-only.
+  - A scale line for the per-night read at 10^6 and 10^9 episodes, covering index size, reads per night and
+    wall time.
+  - It waits on journal piece 2 (the journal-out-of-memory reader, PR 22) and an episode index.
+  - The sampling rule gets its own prereg.
+  - First live use goes on Luan's restart list.
+- (b) as (c)'s sampling rule: first pick a task, then pick an episode within it. Every taught task gets
+  replay share regardless of age. A stratified ring is not built as a second store: at millions of labels it
+  becomes a second store per learner.
+- (a) Larger fixed ring: NOT chosen. It only moves the horizon, it is a tuned constant, and it copies what
+  the lake already stores.
+- Open owner question, sent to Luan via the coordinator: what (c) replays when a later teaching gave the same
+  input a different answer. The options and the recommendation are in the question; the row records the
+  answer.
+
+## The row's own read (after step 1 and the design)
+
+- Fixture: G2's fixture v1 (or v1+C), with A's teaching outside the ring.
+- Success: A returns after a replay-on night, and B_priv and C_priv do not fall by more than one code (1/16)
+  on any seed. The arms are paired. A bout-seed twin is read first, under the same noise-limited labelling
+  as docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md.
+- Report B's overlap answer beside A. On v1, every A input conflicts with B on the same input, so "A returns"
+  also means B's newer answer on those inputs is lost.
+- Uses its own claimed dev seeds.
+
+## Not touched
+
+- The brainstem files.
+- The live brain's ring size and replay schedule. Any change there goes on Luan's restart list.

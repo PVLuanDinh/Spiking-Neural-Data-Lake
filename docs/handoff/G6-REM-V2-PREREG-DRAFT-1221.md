@@ -1,45 +1,136 @@
-# G6 (e) prereg DRAFT r0: REM v2 vs v1, replay on (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
+# G6 (e) prereg DRAFT r1: REM v2 vs v1 in a replay-on night (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
 
-Route: reviewer A's verdict item 2 on docs/handoff/G6-REM-RELAX-ROW-1221.md, folded with reviewer B's
-task-C red. The `rem_v2` stage and its reds already exist (PR 116 c4f4cc260), opt-in only; this read decides
-whether v2 becomes an adoption candidate. Nothing below is run until A+B confirm this text.
+Route: reviewer A's verdict item 2 on docs/handoff/G6-REM-RELAX-ROW-1221.md, with reviewer B's task-C red
+folded in. r1 folds both reviewers' reads of r0 (A: confirm with changes; B: confirm for r1 with changes).
+Where the two overlap, r1 takes the union; the one conflict is noted under "Tolerance". The `rem_v2` stage
+and its reds already exist on PR 116; this read is the only route by which v2 can become an adoption
+candidate. Seeds 50640-50647 (PC board SEEDS.md line 191, dev use, claimed 2026-12-21) are NOT read until
+A and B confirm the frozen text.
 
 ## Question
 
-Does relaxing every cascaded row in REM (v2) recover a pushed-down older memory more often than v1 (argmax
-row only) in a REAL sleep bout (NREM replay deposits on), without costing the newest learning?
+In a real sleep night (NREM replay deposits on), does REM v2 (every cascaded row relaxed) recover the older
+task A where v1 (argmax row only) does not, without costing the newer tasks B and C?
 
-## Fixture and seeds
+## Fixture: "v1+C" (G2's fixture v1 plus a third task; NOT G2's v1)
 
-- G2's fixture v1, `aii_confirm.e5_codes` (A taught, then conflicting B for 41 epochs; B_priv held-out),
-  pinned by its blob at G2's frozen head (the sha goes here at freeze). Extended with a third task C,
-  disjoint codes, taught LAST (B's red); C's held-out read is C_priv.
-- Seeds: 50640-50647 (8 dev seeds, PC board SEEDS.md line 191, claimed 2026-12-21, nothing run). NOT 50600-50615 (G2's
-  sealed calibration), NOT 8100-8129 (G2), NOT 8000-8003 (exposed by A's reproduction).
-- One bout plan per arm, the registered budget: 7 x (nrem 64 / rem 64) presentations, same `rng_seed` per
-  seed for both arms; the arms differ ONLY in the stage name `rem` vs `rem_v2`.
+- G2's fixture v1 (`aii_confirm.e5_codes`, blob 62e8621396962bfde17e7f45cbb7739692a50fab at G2's branch head
+  05b882928) uses all 52 inputs: A's early inputs are 0-25 and B_priv's are 26-51, and together the 16 codes
+  per set cover every input (checked: the union is 26 of 26 in each half). A disjoint task C therefore does
+  not fit in 52 inputs.
+- Construction rule (frozen as code in the driver before any read):
 
-## Arms and reads
+  ```python
+  N_IN_C = 78  # 52 + a third block of 26
+  def v1c_codes():
+      xa, xp = aii_confirm.e5_codes()  # G2's v1, unchanged
+      def pad(x, name, j):              # background on 52-77, below 0.5: early ranks 0-5 unchanged
+          r = random.Random(f"e5.fixture.v1c.pad:{name}:{j}")
+          return x + [0.5 * r.random() for _ in range(26)]
+      def code_c(j):
+          r = random.Random(f"e5.fixture.v1c:C:{j}")
+          x = [0.5 * r.random() for _ in range(N_IN_C)]
+          for i in r.sample(range(52, 78), E5_EARLY):
+              x[i] = 1.0 + 0.5 * r.random()
+          return x
+      return ([pad(x, "A", j) for j, x in enumerate(xa)],
+              [pad(x, "P", j) for j, x in enumerate(xp)],
+              [code_c(j) for j in range(E5_M)])
+  ```
 
-- PRIMARY (deposits on, the informative arm per B): v1 vs v2, each from a deep copy of the same taught brain.
-- BESIDE (deposits off, report-only): the same pair with replay deposits off; expected to show loss under
-  both rules (A's v1 8000 read), so it decides nothing.
-- Reads after the bout, learning off: A, B_priv, C_priv (accuracy on their held-out codes), per seed.
-- Recorded per arm: per-row relax counts (`StageReport.relaxed`), presentations, deposits, wall time, and
-  the per-presentation cost line (v2 relax steps = n_rows per REM presentation, v1 = 1).
+  The learner is `taught_problems.canonical_incumbent(seed, n_in=78)` (same class and stack, 78 wide).
+  C has its own row: label `responses[2]`. There are 16 codes per task.
+- Disjointness red (in the driver's tests, run before any read): the early synapse sets of A, B_priv and C
+  (`_early(u.encode(x), u.t_post)`) are pairwise disjoint. The padded A and B_priv sets must equal G2's
+  unpadded v1 sets exactly.
 
-## Adoption rule (written before any read)
+## Teaching (a rule, from G2's `e5_read`)
 
-v2 becomes an adoption candidate only if ALL hold on the primary arm:
-1. A: v2 > v1 on more seeds than v2 < v1 (ties count for neither).
-2. B_priv: on no seed is v2 below v1 by more than G2's calibrated delta (the delta from G2's E5' calibration
-   once published; until then this rule cannot be applied and the read waits).
-3. C_priv (newest learning): same bound as B_priv.
-Otherwise v2 stays opt-in, recorded as "not adopted", and no second attempt on these seeds. A v2 that lowers
-C_priv beyond the delta while winning on A is a trade that goes to Luan, not settled here.
+Order stream: `random.Random(f"e5.order:{seed}")`. Each phase is capped at E5_CAP = 300 epochs.
+
+1. A: X_A -> responses[0] until stable, then 59 more epochs.
+2. B: X_A -> responses[1] and X_P -> responses[1], until stable.
+3. C: X_C -> responses[2], until stable.
+
+All reads are on TAUGHT codes, so they measure retention:
+- A = accuracy of X_A -> responses[0]
+- B_priv = accuracy of X_P -> responses[1] (taught, not held out)
+- C_priv = accuracy of X_C -> responses[2]
+
+## The night (the exact plan)
+
+- Plan: G2's STAGED plan (`E5_STAGED` = `sleep_plasticity_ab.F5_STAGES["STAGED"]`): nrem 128 / rem 64 /
+  nrem 128 per bout, 7 bouts, `learner_bout(v, stages, seed * 100 + b)` for b = 1..7. This is the plan of
+  G2's reported night and of A's table.
+- The trailing NREM re-deposits after REM, and that can undo REM's effect. This is kept on purpose: it is
+  the real night the question is about.
+- v1 arm: stage name `rem`. v2 arm: stage name `rem_v2`. Nothing else differs (red below).
+- Both arms start from deep copies of the same taught learner, with the same bout seeds (paired).
+
+## Arms
+
+| Arm | Plan | Deposits | Role |
+|---|---|---|---|
+| PRIMARY | v1 vs v2 | on | Decides adoption. |
+| TWIN | v1 with bout seeds `seed * 100 + 50 + b` (a second registered rng_seed) | on | Read before any v2 value. Report-only noise line. |
+| BESIDE | v1 vs v2 | off (`_deposit` stubbed, as G2 does) | Reported, decides nothing. |
+
+The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
+
+## Recorded per seed
+
+- Before the bout: A, B_priv and C_priv, plus the ring at bout start: how many of the 64 entries are A, B
+  and C.
+- After the bout, for each arm: A, B_priv and C_priv. Also per-row relax counts (`StageReport.relaxed`),
+  presentations, deposits and wall time.
+- The per-presentation cost line: v2 runs n_rows relax steps per REM presentation; v1 runs 1.
+
+## Reds for the read itself (built before the read)
+
+1. v1 run twice on one seed is byte-equal (weights and reads).
+2. The deposits-on arm deposits at least once. The deposits-off arm never deposits.
+3. The v1 and v2 plans differ only in the REM stage name. Same budgets, same seeds, and the payloads differ
+   only in `rem` vs `rem_v2` and the profile.
+4. Disjointness, as above.
+
+## Tolerance (written now; needs nothing from G2)
+
+- Bound: on any seed, B_priv or C_priv may fall by at most ONE code (1/16) under v2 relative to v1. This is
+  fair because the arms are paired: same taught copy, same bout seeds.
+- Twin: the v1 TWIN arm is read before any v2 value. If the twin moves B_priv or C_priv by more than 1/16
+  on two or more seeds, a "not adopted" outcome is labelled NOISE-LIMITED, not a cost.
+- A asked for a report-only v1 order twin. B asked for a calibrated tolerance not borrowed from G2's
+  deposits-off delta. B's later fixed bound plus the bout-seed twin satisfies both. There is no conflict:
+  r1 does not use G2's delta anywhere.
+
+## Adoption rule (written before any read; decides on the PRIMARY arm only)
+
+v2 becomes an adoption candidate only if ALL three hold:
+
+1. A: v2 is above v1 on at least 3 of the 8 seeds and below on none. This threshold is the builder's
+   choice. It is a screen: the record must not claim that v2 brings memories back more often.
+2. B_priv: on no seed is v2 below v1 by more than 1/16.
+3. C_priv (the newest learning): on no seed is v2 below v1 by more than 1/16.
+
+If any clause fails, v2 is NOT adopted. Then:
+- A dated line adds `rem_v2` to `NEW_PLANS_REFUSED`, so new plans are refused and held plans still redo.
+- No second attempt is made on these seeds.
+
+A v2 that wins on A but costs C_priv beyond the bound is a trade. That trade goes to Luan, not settled here.
+
+## Expectation (stated now)
+
+On fixture v1, B's long teaching fills the ring with B. Under v1+C, C's teaching does the same: more than
+four epochs of C leaves only C in the ring. So at bout start neither A nor B is likely to be in the ring on
+any seed. The likely outcome is all ties on A.
+
+All ties means "v2 does not help once the ring has lost A". It does NOT mean "inconclusive, try another
+fixture". That question belongs to docs/handoff/G6-REPLAY-RING-BOUND-ROW-1221.md.
 
 ## If adopted (then, not now)
 
-Versioning is already built (staged-bout.v2, v1 plans redo exact). Still owed then: the red where an older
-build refuses a v2 bout (built: one-way-door red), the per-presentation cost line in the census, and both
-reviewers' confirmation before any default change. v2 on the live brain goes on Luan's restart list.
+- Versioning is built: staged-bout.v2, and v1 plans redo exact.
+- The red where an older build refuses a v2 bout is built (the one-way door).
+- The per-presentation cost line goes into the census.
+- Both reviewers confirm before any default change.
+- v2 on the live brain goes on Luan's restart list.

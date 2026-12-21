@@ -21,8 +21,11 @@ frozen confirmatory read; any addition is a new dated registration on fresh, boa
   Any port would need its own pre-data tuning protocol; copying the published numbers is fitting to someone
   else's task.
 - The sources measure harm where data is plentiful (sleep alone cost 10-15% above about 10% of the data, and
-  a fine-tune epoch was needed). The brain's ring holds its own full interaction history, which is the
-  plentiful case.
+  a fine-tune epoch was needed). CORRECTED (reviewer A, 2026-12-21): this bullet said the ring holds the
+  brain's full interaction history, "the plentiful case". Wrong: the ring is the LAST 64 interactions
+  (`_REPLAY_CAP`), the scarce regime where the sources say SRC helps most. "Not now" still stands on the
+  other reasons; revisit trigger now also includes the outcome of the replay-ring row
+  (docs/handoff/G6-REPLAY-RING-BOUND-ROW-1221.md).
 - Owner ruling 2026-10-13 retired automatic replay/deposit; SRC could only ever be a registered arm.
 - Revisit when: a P2 challenger slot for sleep rules is opened, with a pre-data tuning protocol on dev seeds.
 
@@ -41,7 +44,8 @@ frozen confirmatory read; any addition is a new dated registration on fresh, boa
   until R2's carriers cover it.
 - (c) Interleaved-real-episodes upper bound. ALREADY EXISTS: `nrem`/`flat` replay the learner's own stored
   ring with recorded labels, which is real stored episodes at equal presentations. Nothing to build; the
-  registration should name FLAT as that bound.
+  registration should name FLAT as that bound, scoped (reviewer A) as the interleaved bound over the last
+  64 interactions only.
 
 ## 3. GEM retention matrix (T2) for G6(d): a reporting addition, deferred
 
@@ -75,3 +79,11 @@ thread can build both the runner stage and the arms on PR 116's line if routed h
   random spike order), not rate-matched Poisson. Also in the runner's docstring.
 - One-way door red: a build without the drive names refuses a lake plan carrying them (by name).
 - F5X records carry `f5.runner_profile` (always `staged-bout.v1`; red on config + the naive-arm pool run).
+
+### Reviewer A's verdict (2026-12-21, at 8d09fc487)
+
+CONFIRM, with the SRC-bullet correction above. Noise controls CONFIRMED as exploratory, on conditions now
+built or written: `noise` is labelled a ring-marginal surrogate (each element drawn independently from at most
+64 ring entries; neither rates nor spike orders matched); F5X conclusions are scoped to a 64-entry ring; the
+drive stages share rem_v2's LIFECYCLE (`NEW_PLANS_REFUSED`: if not adopted, new plans refused, held plans still
+redo; throwaway homes only).

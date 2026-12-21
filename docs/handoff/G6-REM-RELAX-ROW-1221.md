@@ -26,8 +26,12 @@ conflicting teaching is never relaxed, and its consolidated old memory cannot re
 
 - A: finding CONFIRMED (REM's rest never reaches a pushed-down row); v2 DECLINED as an adoption candidate.
   Bring-back route: the preregistered replay-on comparison in docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md.
-- B: CONFIRM WITH CHANGES (folds built at c4f4cc260). A and B differ, so `rem_v2` stays opt-in and
-  non-default and nothing more is built on v2 until both agree.
+- B: CONFIRM WITH CHANGES (folds built at c4f4cc260), then YES to A's ruling.
+- JOINT (A+B agree): `rem_v2` stays opt-in, never a default, and adoption only through the replay-on prereg
+  (r1). Fence built: static red that nothing in src names it but the runner (and the prereg driver, once
+  built); LIFECYCLE: if not adopted, `NEW_PLANS_REFUSED` refuses new rem_v2 plans while held plans still decode
+  and redo. FLAG for B: B's wording was "a dated line removes it"; A's refuse-new-but-keep-decode form is used
+  because removing the decoder would strand a lake that already holds a v2 bout (redo would refuse a restart).
 
 ## Proposed row
 

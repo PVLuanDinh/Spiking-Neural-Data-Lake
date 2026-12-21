@@ -333,3 +333,37 @@ def test_batched_relax_equals_single_steps_on_the_real_stack():
         for _ in range(7):
             step = single.relax(r, 1)
         assert once == step and once is not None
+
+
+#: the replay-on prereg's driver, the one src caller allowed (built after the prereg freezes)
+PREREG_DRIVER = "g6_rem_v2_prereg.py"
+
+
+def test_static_red_nothing_in_src_selects_rem_v2():
+    """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but
+    the runner may name it (removed by 2027-01-31 unless that prereg adopts it)."""
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    hits = sorted(
+        str(p.relative_to(src))
+        for p in src.rglob("*.py")
+        if "rem_v2" in p.read_text(encoding="utf-8")
+        and p.name not in ("staged_sleep_bout.py", PREREG_DRIVER)
+    )
+    assert hits == []
+
+
+@pytest.mark.parametrize("name", ["rem_v2", "noise", "noise_uniform"])
+def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_decodes(
+    name, monkeypatch
+):
+    """Reviewers A+B: not adopted -> new plans refused; a plan a lake holds still decodes."""
+    plan = [("nrem", {"presentations": 4, "structural_candidates": None})] + [
+        (name, {"presentations": 2, "structural_candidates": None})
+    ]
+    held = ssb.bout_payload(plan, 5)
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset({name}))
+    with pytest.raises(ValueError, match="retired for new plans"):
+        ssb.bout_payload(plan, 5)
+    assert ssb.decode_bout(held) == (plan, 5)

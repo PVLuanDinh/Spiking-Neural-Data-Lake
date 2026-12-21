@@ -19,22 +19,28 @@ section 2.7 (the runner, its carriers, G6's own (e) instruments), 2.11 (C16, C17
     "flat" -- the equal-compute control: nrem's unit, one stage carrying the summed presentations.
     "noise" / "noise_uniform" -- EXPLORATORY drive controls (G6-RESEARCH-1221-WEIGHING, 2026-12-21; not in any
               frozen family): rem's unit (forward only + `relax`, fabrication-guarded, never a lake event) on a
-              SYNTHETIC code. "noise": each element drawn from that element's values across the eligible ring
-              (a rate-matched surrogate; starves on an empty ring). "noise_uniform": each element uniform on
+              SYNTHETIC code. "noise": a RING-MARGINAL SURROGATE (reviewer A): each element drawn independently
+              from that element's values across the eligible ring (at most 64 entries), so neither rates nor
+              spike orders are matched; starves on an empty ring. "noise_uniform": each element uniform on
               [0, 1) (no ring needed: the naive-brain control's drive). Both draw on the runner RNG only, so
-              R2's redo reproduces them from the plan.
+              R2's redo reproduces them from the plan. Conclusions drawn with them are scoped to a 64-entry ring.
               Deviation, recorded (reviewer B): Golden 2022 drove sleep with Poisson noise at each neuron's
               awake rate; here the drive is a stimulus code read through the rank-order encoder, so the
               uniform twin is iid uniform per element (a random spike order), not a rate-matched Poisson.
               ONE-WAY DOOR (reviewer B): a lake holding a bout plan with these names cannot be redone by a
               build that predates them (that build's `decode_bout` refuses the name); red kept.
-    "rem_v2" -- PROFILE staged-bout.v2 (docs/handoff/G6-REM-RELAX-ROW-1221.md; opt-in, NOT a default until
-              reviewers A+B both confirm): rem's presentation, but EVERY cascaded row is relaxed one step (the
-              forward argmax is computed and reported only). The relax therefore no longer depends on the
-              code: under v2, REM is a scheduled rest (red: different codes leave byte-equal weights), and
-              C19's equal presentations no longer mean equal relax work (relax steps are reported per row).
-              A plan with any v2 stage is written as staged-bout.v2; every other plan stays staged-bout.v1,
-              byte-identical, so v1 bouts redo exactly forever. The drive stages are v1 only.
+    "rem_v2" -- PROFILE staged-bout.v2 (docs/handoff/G6-REM-RELAX-ROW-1221.md): ONLY the replay-on
+              prereg's arm (docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md), never a default; nothing in src but
+              this runner names it (static red; the prereg driver and tests are the only callers). Rem's
+              presentation, but EVERY cascaded row is relaxed one step (the forward argmax is computed and
+              reported only). The relax therefore no longer depends on the code: under v2, REM is a scheduled
+              rest (red: different codes leave byte-equal weights), and C19's equal presentations no longer
+              mean equal relax work (relax steps are reported per row). A plan with any v2 stage is written as
+              staged-bout.v2; every other plan stays staged-bout.v1, byte-identical, so v1 bouts redo exactly
+              forever. The drive stages are v1 only.
+  LIFECYCLE (reviewers A+B, 2026-12-21) of the opt-in stages (rem_v2 and the two drive stages): if their read
+  does not adopt them, a dated line adds them to NEW_PLANS_REFUSED: `bout_payload` then refuses a NEW plan
+  naming them, while `decode_bout` and R2's redo keep reading a plan a lake already holds. Throwaway homes only.
   The order is a parameter (the stage-shuffle control). Every draw comes from ONE runner RNG seeded by
   `rng_seed`; no draw is conditional on wall time or another RNG, so R2's redo reproduces the bout from its
   carriers (`bout_rng_draws` counted). Pause reasons: budget | plateau | interference | wake_request (the
@@ -52,6 +58,8 @@ STAGE_NAMES = ("nrem", "rem", "flat", "noise", "noise_uniform", "rem_v2")
 DRIVE_STAGES = ("noise", "noise_uniform")  # exploratory synthetic-drive controls (2026-12-21)
 V2_STAGES = ("rem_v2",)  # profile staged-bout.v2: every cascaded row relaxed (opt-in)
 PROFILES = ("staged-bout.v1", "staged-bout.v2")
+#: opt-in stages retired for NEW plans by a dated line (see LIFECYCLE); redo of a held plan is unaffected
+NEW_PLANS_REFUSED = frozenset()
 
 
 def plan_profile(names):
@@ -213,10 +221,13 @@ def _eligible_ring(ixn):
     return out
 
 
-def bout_payload(stages, rng_seed):
-    """Owner2106, 2026-10-13: versioned deterministic plan, without synthetic items."""
+def bout_payload(stages, rng_seed, *, _held=False):
+    """Owner2106, 2026-10-13: versioned deterministic plan, without synthetic items. `_held`: the canonical
+    re-encode of a plan a lake already holds (decode_bout), exempt from NEW_PLANS_REFUSED."""
     if type(rng_seed) is not int:
         raise ValueError("R2 sleep_bout seed must be an integer")
+    if not _held and any(name in NEW_PLANS_REFUSED for name, _ in stages):
+        raise ValueError("R2 sleep_bout stage retired for new plans (LIFECYCLE)")
     profile = plan_profile(name for name, _ in stages)
     plan = []
     for name, budget in stages:
@@ -257,7 +268,7 @@ def decode_bout(payload):
         stages = [
             (s[0], {"presentations": s[1], "structural_candidates": s[2]}) for s in data["stages"]
         ]
-        if bout_payload(stages, data["seed"]) != payload:
+        if bout_payload(stages, data["seed"], _held=True) != payload:
             raise ValueError("noncanonical payload")
         return stages, data["seed"]
     except (TypeError, ValueError, KeyError) as exc:
