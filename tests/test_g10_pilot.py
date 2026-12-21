@@ -208,6 +208,18 @@ def test_red_unequal_generation0_population_digests_void_the_seed(tmp_path):
     assert out["arms"] == {} and out["outcome"] is None
 
 
+def test_red_one_arm_with_no_gen0_digest_voids_the_seed(tmp_path):
+    """Reviewer D: a None digest beside a real one is never a vacuous pass."""
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.gen0_population_digest = None if arm == "LOOP" else "a" * 64
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == "LOOP" and "no gen-0 digest" in out["void"]["why"]
+
+
 def test_red_the_binders_durable_engine_void_text_is_a_seed_void(tmp_path):
     """Reviewer C O1: the binder writes "SEED VOID: " + the engine's own "VOID seed N ..." text."""
     from snn_data_lake.instruments.g10_engine_binder import BinderRefused

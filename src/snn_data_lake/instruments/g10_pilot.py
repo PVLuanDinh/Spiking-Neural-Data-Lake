@@ -306,10 +306,13 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
                 return out
             _no_source_change(arm, src)
             digests[arm] = getattr(inner, "gen0_population_digest", None)
-            if len(set(digests.values())) > 1:  # N40.7 item 10: equal generation 0 across the arms
-                why = (
-                    f"SEED VOID: generation-0 population digests differ across the arms: {digests}"
+            vals = set(digests.values())
+            if len(vals) > 1:  # N40.7 item 10: equal generation 0 across the arms
+                # reviewer D: a None beside a real digest is "no gen-0 digest", never a vacuous pass
+                what = (
+                    "no gen-0 digest" if None in vals else "generation-0 population digests differ"
                 )
+                why = f"SEED VOID: {what} across the arms: {digests}"
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": why})
                 return out
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
@@ -941,6 +944,13 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         if res["seed"] not in spec["block"] or res["seed"] in seen:
             raise PilotRefused(f"seed {res['seed']}: outside the run block, or read twice")
         seen.add(res["seed"])
+    first4 = spec["block"][:4]
+    if any(r["seed"] not in first4 for r in results) and not set(first4) <= seen:
+        # reviewer D: the 2-of-4 stop is undecidable without every first-4 seed; the run path never
+        # reaches seed 5 in that state
+        raise PilotRefused(
+            f"{NOT_READABLE}: a seed past the first 4 is read while one of {first4} is missing"
+        )
     no_carry = [r for r in results if r.get("outcome")]  # N40.7 item 2: out of every keep contrast
     blocked = len(no_carry_first4(spec, results)) >= 2  # the 2-of-4 seed-level stop
     seeds = [r for r in results if not r["void"] and not r.get("outcome")]

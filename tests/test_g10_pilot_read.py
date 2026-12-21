@@ -402,7 +402,8 @@ def test_red_no_carry_on_2_of_the_first_4_run_seeds_blocks_the_stream(ok):
     assert any("E6.1 PRICE: NOT OPENED (stop at BLOCKED)" in x for x in lines)
     rs = _results()
     _no_carry(rs[1]), _no_carry(rs[4])  # seed 3 not handed in: seed 5 never takes its place
-    assert _read([r for r in rs if r["seed"] != 3])[1] is None
+    with pytest.raises(gp.PilotRefused, match="NOT READABLE: a seed past the first 4"):
+        _read([r for r in rs if r["seed"] != 3])
 
 
 def test_red_a_reserve_seed_never_stands_in_for_a_no_carry_seed(ok):
