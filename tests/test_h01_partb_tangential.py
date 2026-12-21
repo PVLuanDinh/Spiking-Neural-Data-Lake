@@ -1182,7 +1182,7 @@ def test_f4_score_h01_refuses_without_a_planted_record():
     edges = (np.array([0, 1]), np.array([1, 2]))
     for rec in (None, {}):
         with pytest.raises(pb.ExposureRefused):
-            pb.score_h01_f4(pop, edges, rec)
+            pb.score_h01_f4(pop, edges, rec, edges_source="h01")
 
 
 def test_f4_score_h01_refuses_a_tampered_planted_record():
@@ -1192,7 +1192,7 @@ def test_f4_score_h01_refuses_a_tampered_planted_record():
         pb.validate_planted_f4(rec, pop)  # untampered fake still fails later: it carries no scores
     rec["rows"]["R2b_gauss60"]["units"].pop(3)  # a row's unit removed
     with pytest.raises(pb.ExposureRefused, match="R2b_gauss60: its units are not the plan's seeds"):
-        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec)
+        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec, edges_source="h01")
     other = _f4_fake_record(pop)
     other["population_sha256"] = "0" * 64
     with pytest.raises(pb.ExposureRefused, match="different population"):
@@ -1237,7 +1237,11 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
         return _f4_fake_unit(i, 50.0 + i % 5)
 
     monkeypatch.setattr(pb, "f4_score_unit", fake_unit)
-    out = pb.score_h01_f4(pop, edges, {"stand-in": True})
+    with pytest.raises(pb.ExposureRefused, match="edges_source"):
+        pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="synthetic")
+    out = pb.score_h01_f4(
+        pop, edges, {"stand-in": True}, edges_source="planted: 60 um Gaussian test world"
+    )
     assert out["reading"] == "PASS", (out["reading"], out.get("why"))
     rec = out["record"]
 
@@ -1253,6 +1257,9 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
     assert not any("pathway_width" in kk for kk in keys(rec))
     assert rec["usable_by_t2"] is False and rec["why"]
     assert rec["um_per_step"] == 600.0 and rec["frame"] == "f4_laminar_lateral"
+    # r10 (B): a planted-edges record says so and names its edges, never reading as the H01 read
+    assert rec["planted"] is True and rec["edges_source"].startswith("planted: ")
+    assert rec["exposure_note"].startswith("PLANTED FIXTURE") and len(rec["edges_sha256"]) == 64
     gc.check_um_per_step_source(
         rec["um_per_step_source"]
     )  # the signed tag passes check_wiring's rule

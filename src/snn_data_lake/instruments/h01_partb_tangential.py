@@ -1445,7 +1445,8 @@ F4_UM_PER_STEP_SOURCE = (
     "assumed: median of direct body-temperature axonal measurements, one value per cell class per study "
     "(Olah pyramidal recomputed 0.65-0.76 (recomputed from the published group means, unpublished; the "
     "published 0.851 gives the same median), Li PV 0.46 / SST 0.38, Casale FS 0.6 / SOM 0.9); Micheva "
-    "(room temperature) and Girard (orthodromic, includes synaptic delay) excluded; constant speed assumed"
+    "(room temperature) and Girard (orthodromic, includes synaptic delay) excluded; constant speed assumed; "
+    "median 0.60 m/s, one step = 1 ms, so 0.6 m/s = 600 um/step"
 )
 
 F4_OPEN = (
@@ -1619,7 +1620,7 @@ def _f4_density_or_refusal(pop):
         return {"pooled_per_mm2": None, "refused": str(e)}
 
 
-def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
+def score_h01_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source):
     """F4's ONE edge read (design 8). Refuses (ExposureRefused) unless the planted record validates and the seeds are
     the registered 10350-10357. Returns {"reading", "states", "units", "record"}; "record" is built on PASS only and
     is NOT usable by T2 (usable_by_t2 False) until every F4_OPEN item is closed."""
@@ -1627,8 +1628,18 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
         raise ExposureRefused("score_h01_f4 reads an F4 population only")
     if tuple(seeds) != SEEDS:
         raise ExposureRefused("H01's edges are read on the registered confirmatory seeds only")
+    # r10 (B): the record names the edges it read, so a planted-edges record never reads as the H01 read
+    if edges_source != "h01" and not (
+        isinstance(edges_source, str)
+        and edges_source.startswith("planted: ")
+        and edges_source[9:].strip()
+    ):
+        raise ExposureRefused("edges_source must be 'h01' or 'planted: <what>'")
     bands = validate_planted_f4(planted_record, pop)
     edges = (np.asarray(edges[0]), np.asarray(edges[1]))
+    eh = hashlib.sha256()
+    for a in edges:
+        eh.update(np.ascontiguousarray(a, dtype=np.int64).tobytes())
     d = f4_lat_centres(pop)
     units, agg = [], None
     # D22 dbar is taken once the planted record validates, WHATEVER the lateral verdict (r7 item 1: Part E needs
@@ -1681,7 +1692,12 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
         "exposure_note": (
             "a re-analysis of an exposed dataset (T3 fit H01's edges in 3-D) under a new frame; "
             "not independent confirmation"
-        ),
+        )
+        if edges_source == "h01"
+        else "PLANTED FIXTURE: edges are not H01's; never a reading of H01",
+        "planted": edges_source != "h01",
+        "edges_source": edges_source,
+        "edges_sha256": eh.hexdigest(),
         "reading": verdict,
         "form": SCORED_KIND,
         "form_selected": select_form(units, bands),

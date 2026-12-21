@@ -446,3 +446,21 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
    `density.pooled_per_mm2`, `density.refused`). Cross red: whichever PR lands second builds a real
    `score_h01_f4` record and feeds it to `g4_part_e.t4_inputs`; this PR will save one planted-population record
    under `tests/fixtures/` once the planted stage ends.
+
+## 20. r10 (2026-12-21 ~08:3xZ): B's r9 conditions (B CONFIRMS r9; A's narrow look pending).
+
+1. **Fixture vs real read (done in code).** `score_h01_f4(..., edges_source=)` is keyword-required and must be
+   `"h01"` or `"planted: <what>"` (else ExposureRefused). The record carries `planted` (True unless "h01"),
+   `edges_source`, and `edges_sha256` (item 2), and a planted record's exposure note reads "PLANTED FIXTURE:
+   edges are not H01's; never a reading of H01". The saved fixture will be named
+   `tests/fixtures/f4_record_PLANTED_FIXTURE.json`. Part E's cross red checks both ways: refused as saved,
+   accepted once the test strips the marker and sets `synthetic: true`. **Seed board:** 10350-10357 are F4's
+   fold-partition seeds; running them on planted edges exposes no H01 edge, so it does not spend the single
+   H01 read. It is still a use of those seed values, so the keeper gets a board note ("fixture use on planted
+   edges, H01 unread") before the fixture is built. `run_planted_f4`'s own record is a different shape, and Part E
+   never reads it.
+2. **Edges fingerprint (done):** `edges_sha256` over the int64 pre/post arrays.
+3. **Tag journaled and taken from one wiring record (owed, with the consumer change):** journal the tag or the
+   wiring record's id with the links; GrowthLoop takes value and tag from the one wiring record, not two free
+   arguments; red: a pair that differs from the record is refused.
+4. **Tag wording (done):** the 600 tag ends "median 0.60 m/s, one step = 1 ms, so 0.6 m/s = 600 um/step".
