@@ -16,7 +16,15 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 from snn_data_lake.readout.posed_problem import PosedRefused
 
-EXPIRY = datetime.date(2026, 12, 31)
+# DATED 2026-12-15 (A+B joint recommendation, multi-problem-port-P3-RECOMMENDATION-1215.md, under
+# Luan's standing rule; NOT "Adopted"): re-dated with the brain.py P3 text to Luan's answer, G10's
+# cap4d carry verdict or 2027-03-31, whichever comes first
+EXPIRY = datetime.date(2027, 3, 31)
+#: the ONLY src callers that may pass the port (A+B sign, 2026-12-15): engine_generation scratch
+#: home boots, each passing exactly `multi_problem_port=home_port(...)` (marker; live refused)
+PORT_CALLERS = {
+    "instruments/engine_generation.py": 2
+}  # _boot, the examinee; _CHILD is scanned as text
 
 
 @contextmanager
@@ -208,25 +216,62 @@ def test_an_episode_carrier_naming_a_row_the_port_lacks_is_refused():
         actor.port.load_state_dict(carrier)  # control
 
 
+def _port_kw_ok(kw):
+    """`multi_problem_port=False` (literal) or `multi_problem_port=home_port(...)` (bare name)."""
+    v = kw.value
+    if isinstance(v, ast.Constant) and v.value is False:
+        return "false"
+    if isinstance(v, ast.Call) and isinstance(v.func, ast.Name) and v.func.id == "home_port":
+        return "home_port"
+    return None
+
+
 def test_no_src_caller_turns_the_port_on():
-    """P3 census (A+B): nothing under src passes multi_problem_port=True."""
+    """P3 census (A+B; amended 2026-12-15, A+B sign): under src, `multi_problem_port=` is a literal
+    False everywhere except exactly the engine_generation boots, which pass `home_port(...)` (the
+    scratch home's marker, live home refused). Location and count are pinned; the `_CHILD` script
+    text (a string, unseen by the AST walk) is scanned too, with a planted-positive control."""
     import snn_data_lake
+    from snn_data_lake.instruments import engine_generation as eg
 
     root = Path(snn_data_lake.__file__).parent
-    hits, calls = [], 0
+    hits, marker_calls = [], {}
     for p in root.rglob("*.py"):
-        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+        rel = p.relative_to(root).as_posix()
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        local_home_port = any(
+            isinstance(n, ast.FunctionDef) and n.name == "home_port" for n in ast.walk(tree)
+        )
+        for node in ast.walk(tree):
             for kw in getattr(node, "keywords", ()) if isinstance(node, ast.Call) else ():
-                if kw.arg == "multi_problem_port":
-                    calls += 1
-                    if not (isinstance(kw.value, ast.Constant) and kw.value.value is False):
-                        hits.append(str(p.relative_to(root)))
+                if kw.arg != "multi_problem_port":
+                    continue
+                form = _port_kw_ok(kw)
+                if form == "home_port" and rel in PORT_CALLERS and local_home_port:
+                    marker_calls[rel] = marker_calls.get(rel, 0) + 1
+                elif form != "false":
+                    hits.append(rel)
     assert hits == [], hits
-    # control: the scan reads keyword arguments (a planted call is seen)
+    assert marker_calls == PORT_CALLERS
+    assert eg.home_port.__module__ == "snn_data_lake.instruments.engine_generation"
+    # the _CHILD script: its one port keyword is home_port(...)
+    child = ast.parse(eg._CHILD.format(seed=0))
+    forms = [
+        _port_kw_ok(k)
+        for n in ast.walk(child)
+        if isinstance(n, ast.Call)
+        for k in n.keywords
+        if k.arg == "multi_problem_port"
+    ]
+    assert forms == ["home_port"]
+    # controls: a planted True is seen by the AST scan, and by the text scan
     planted = ast.parse("make_brain(multi_problem_port=True)")
     assert [k.arg for n in ast.walk(planted) if isinstance(n, ast.Call) for k in n.keywords] == [
         "multi_problem_port"
     ]
+    assert [
+        _port_kw_ok(k) for n in ast.walk(planted) if isinstance(n, ast.Call) for k in n.keywords
+    ] == [None]
 
 
 def test_the_port_flag_has_not_outlived_its_expiry():

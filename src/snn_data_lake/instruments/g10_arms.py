@@ -233,6 +233,10 @@ def run_arm(
             trial = None
             values, _ = sb.fold_settings(lake, initial)
         row["values"] = values
+        if (
+            selector is not None
+        ):  # the selector's weights after this generation (section 5's spread w)
+            row["weights"] = [float(x) for x in selector.weights().values()]
         rows.append(row)
     return rows
 
@@ -244,6 +248,17 @@ def lock_in(rows, shift_at):
     ids = [r["id"] for r in rows[:shift_at] if r["id"]]
     flips = sum(a != b for a, b in zip(ids, ids[1:], strict=False))
     return (late[0] - shift_at if late else None), flips
+
+
+def weight_spread(rows, decisions):
+    """Section 5's chooser-exercised read (G10 pre-registration N31 E6'(9), N32 item 6): per decision g in
+    `decisions`, max minus min of the selector's weights after g (0 = still uniform); and the largest over
+    them. A decision with no row, or rows without weights (an arm with no selector), give None."""
+    per = {r["generation"]: r.get("weights") for r in rows if r["generation"] in decisions}
+    if set(per) != set(decisions) or any(w is None for w in per.values()):
+        return None
+    spread = {g: max(w) - min(w) for g, w in sorted(per.items())}
+    return {"per_decision": spread, "max": max(spread.values())}
 
 
 def paying_share(rows, binder, initial, width):
