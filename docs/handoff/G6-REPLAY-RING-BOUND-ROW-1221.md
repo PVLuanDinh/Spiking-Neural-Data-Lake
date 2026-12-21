@@ -79,3 +79,9 @@ only.
 
 - The brainstem files.
 - The live brain's ring size and replay schedule. Any change there goes on Luan's restart list.
+
+## Evidence from the REM v2 counted read (2026-12-21, docs/handoff/g6-rem-v2-screen-1221/RESULT.md)
+
+On seed 50647 the ring still held old A entries at bout start, and v1's own replay-on night lost B's correction
+(A 0 to .4375, B_shared 1.0 to .25; the twin the same way). One seed, but exactly the case the latest-answer
+key would remove.

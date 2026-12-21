@@ -89,7 +89,9 @@ def test_read_reds_catch_plans_that_differ_beyond_the_rem_name():
         "v1_off": off,
         "v2_off": off,
     }
-    assert all(m.read_reds(rec).values())
+    reds = m.read_reds(rec)
+    assert reds.pop("v1_twice_equal") is None  # reviewer A: no rerun = not run, never True
+    assert all(reds.values())
     rec["v2"]["payloads"] = [p2[0].replace("128", "127")]  # planted: a budget differs
     assert not m.read_reds(rec)["plans_differ_only_in_rem"]
 

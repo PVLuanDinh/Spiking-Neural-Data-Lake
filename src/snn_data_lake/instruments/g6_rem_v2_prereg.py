@@ -244,7 +244,7 @@ def read_reds(rec, rerun=None):
     """The prereg's reds for the read itself. `rerun`: a second record of the same seed (v1 byte-equal)."""
     v1, v2 = rec["v1"], rec["v2"]
     reds = {
-        "v1_twice_equal": rerun is None or rerun["v1"] == v1,
+        "v1_twice_equal": None if rerun is None else rerun["v1"] == v1,  # None = not run (A)
         "on_deposits": v1["deposit_calls"] >= 1 and v2["deposit_calls"] >= 1,
         "off_every_deposit_stubbed": all(
             rec[a]["stub_calls"] == rec[a]["deposit_calls"] for a in ("v1_off", "v2_off")
@@ -351,7 +351,7 @@ def main(argv=None):
     for s in seeds:
         rec = read_seed(s)
         rec["reds"] = read_reds(rec)
-        if not all(rec["reds"].values()):
+        if not all(v is not False for v in rec["reds"].values()):
             raise SystemExit(f"refused: read red on seed {s}: {rec['reds']}")
         recs.append(rec)
         print(
