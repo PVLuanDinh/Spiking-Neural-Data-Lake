@@ -1,6 +1,7 @@
 """G10 X1 B5 (design g10-heldout-exam-DESIGN-1215.md sec 12 A-3): the pinned board block and its
 learner-free TSHUF screen table. No sitting, no learner: the block's seeds stay unspent."""
 
+import io
 import json
 from pathlib import Path
 
@@ -8,6 +9,8 @@ import pytest
 
 from snn_data_lake.growth.growth_loop import SEED_BLOCK
 from snn_data_lake.instruments import hx_exam as hx
+from snn_data_lake.instruments import sealed_exam as se
+from snn_data_lake.readout import taught_problems as tp
 
 TABLE = (
     Path(__file__).resolve().parents[1]
@@ -38,3 +41,70 @@ def test_b5_the_committed_screen_table_equals_a_recompute():
     data = json.loads(TABLE.read_text(encoding="utf-8"))
     assert data["block"] == [list(hx.BLOCK[0]), list(hx.BLOCK[1])]
     assert data["table"] == hx.screen_table()
+    assert data["tshuf_shift"] == hx.TSHUF_SHIFT == 4  # a shift change moves every sent digest too
+
+
+def test_b5_the_reserve_order_is_pinned_9840_takes_9842():
+    assert hx.reserve_due([]) == (9840, 9842)
+    table = hx.assign(hx.BLOCK[0])
+    opened = {"kind": "opened", "problem": tp.HX_ID}
+    rows = [dict(opened, seed=9842, replaces=9840)]
+    assert hx.reserve_due(rows) is None  # 9840 replaced; no later NOT READ yet
+    late = sorted(s for s in hx.BLOCK[0] if s != 9840)[:2]
+    for s in reversed(late):  # later NOT READs take reserves in the order their closed rows land
+        rows.append({"kind": "closed", "seed": s, "rule_source": "counted", "abandoned": True})
+    rep, res = hx.reserve_due(rows)
+    assert rep == late[1]
+    assert res == min(s for s in hx.BLOCK[1] if s != 9842 and hx.tshuf_screen(s, table[late[1]]))
+
+
+def test_b5_serve_refuses_off_order_and_screened_out_seeds_on_the_real_block(tmp_path, monkeypatch):
+    store = tmp_path / "exam"
+    store.mkdir()
+    base = {"problem": tp.HX_ID, "split": "validation", "cap": 120, "tag": "a"}
+
+    def sit(**job):
+        se.serve(
+            store,
+            tmp_path / "home",
+            io.StringIO(json.dumps(dict(base, **job)) + "\n"),
+            io.StringIO(),
+        )
+
+    with pytest.raises(se.Unsealed, match="screened out"):
+        sit(seed=9840)  # the counted screen-out is never opened
+    for bad in (9844, 9850):  # screened out under NOT_X_OR_T
+        with pytest.raises(se.Unsealed, match="screened out"):
+            sit(seed=bad, replaces=9840)
+    with pytest.raises(se.Unsealed, match="pinned order"):
+        sit(seed=9843, replaces=9840)  # passes the screen but 9842 is due first
+    seen = []
+    monkeypatch.setattr(se, "_append", lambda st, row: seen.append(row))  # stop after the check
+    try:
+        sit(seed=9842, replaces=9840)
+    except (
+        Exception
+    ) as exc:  # past the reserve checks the scorer goes on to sit: any later stop is fine
+        assert not isinstance(exc, se.Unsealed), exc
+    assert seen and seen[0]["rule_source"] == "reserve" and seen[0]["rule"] == "NOT_X_OR_T"
+
+
+def test_b5_the_default_tally_counts_9840_not_read_on_the_screen():
+    reads = [
+        {
+            "seed": s,
+            "rule": r,
+            "rule_source": "counted",
+            "replaces": None,
+            "tag": "a",
+            "not_read": None,
+            "apparatus_red": False,
+        }
+        for s, r in hx.assign(hx.BLOCK[0]).items()
+        if s != 9840
+    ]
+    assert hx.tally(reads)["per_rule"]["NOT_X_OR_T"]["not_read"] == {"tshuf_screen": 1}
+
+
+def test_b5_c6_catches_a_read_of_the_screen_table():
+    assert not hx.check_c6("open('specs/x/g10-heldout-exam/b5-screen-table.json')")["ok"]
