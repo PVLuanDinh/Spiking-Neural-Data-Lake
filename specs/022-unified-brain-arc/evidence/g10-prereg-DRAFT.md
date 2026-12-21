@@ -1015,8 +1015,8 @@ restates E4 by this arithmetic, before seed 53000. E4 is never restated from a p
       baseline, observer effect, linked refusal, no_capture, NOT MEASURABLE rows, logged-before-re-sit). The
       silencing operation it uses is `silence_units` at `growth/candidate_lifecycle.py` line 126 at that build commit
       (the "line 111" above is the 2026-12-14 citation). `require_logged_used` has no 13b re-sit caller yet: no 13b
-      re-sit code exists, so the refusal is shown by its red only. The shown line is written once N41 is confirmed by
-      lens A and lens B and PR 138 lands.
+      re-sit code exists, so the refusal and the logged-before-re-sit order are shown by red only until a 13b re-sit
+      path exists. N41 r1 is confirmed by lens A and lens B (2026-12-21); the shown line is written once PR 138 lands.
 11. *(r24, reviewer B's B4.)* The code the pilot runs on, each piece with its reds green:
     - the tick counter `TickBudget` (`instruments/engine_generation.py`, draft PR 40), with red 15;
     - the binder's `aa_read`, `aa_margin` and the read of `out["fork"]` (`instruments/g10_engine_binder.py`, draft
@@ -2807,35 +2807,53 @@ unchanged.
    - A served id missing from the declaration voids the seed, through EXIT_VOID.
    - The refusal counters (per admission, session-only) and the taught_backstop rows are read before close.
 
-## 30. Dated amendment N41 (2026-12-21) DRAFT, lenses owed (PRE-DATA): 13b and 13c read the E5.10 routing record
+## 30. Dated amendment N41 (2026-12-21) (PRE-DATA): 13b and 13c read the E5.10 routing record
 
-Source: E5.10 routing-record design r1 (g10-routing-record-E5-10-DESIGN-1221.md, lens A fold 4). Not in force until
-lens A and lens B confirm it; it must be confirmed before the claim freeze. Nothing has been run on it.
+**N41 r1 (2026-12-21): lenses A+B CONFIRM WITH FOLDS, folded.**
+
+Source: E5.10 routing-record design r2 (2026-12-21; lens A+B folds on PR 138 folded at 42d650763)
+(g10-routing-record-E5-10-DESIGN-1221.md). Nothing has been run on it.
 
 1. **What 13b's reused set is.** For a seed, 13b's REUSED set (i) is the CARRIED part of `used` from the EXAM sitting's
    routing record (schema `g10.routing.v1`): the union of `touch` over the solve window, minus the units admitted
    inside that sitting. The window is a pure function of the sealed transcript and the frozen solve criterion. `used`
    and its sha256 are logged before any 13b re-sit runs or is scored; a re-sit without a logged `used` is refused.
    The equal-count draws (iii) come from the carried grown units NOT in the reused set.
+   The window is computed by one named binder function (`solve_window`), and the log is a committed file written
+   before any 13b re-sit code is launched. The 13b re-sit's first call is `require_logged_used`, which re-hashes the
+   logged set against its sha256. A 13b re-sit path without that call is a red. Until a 13b re-sit path exists, the
+   order is shown by red only (E5.10 build line).
 2. **New NOT MEASURABLE conditions for 13b** (on top of 13b's existing ones; never FAIL, HALT or a pass). A seed reads
    NOT MEASURABLE when:
    - its EXAM sitting is unsolved (no solve window, so no `used`);
-   - its row has no `routing` field, or a malformed one;
+   - its row has no `routing` field, or `routing.schema` ≠ `g10.routing.v1`, or `reads` is not a list of dicts each
+     carrying `read`; or a solve-window read index has no row ('read k has no routing row'); or two rows carry the
+     same `read` index ('malformed');
    - any solve-window read carries `joint_only`, `joint_residual`, `baseline_mismatch`, or a non-empty `linked`
      ("reuse not separable at unit level");
    - any solve-window read carries `joint_cancel` (all of path silenced leaves the read as it was, yet a single unit
      moved it), `composite` (a composite-answer actor: the out-vote route is not in v1, design r2 note), or
-     `no_capture` (the read handed out not exactly one start state), or a read row lacks any schema key
-     ("malformed"; lens A fold 1 and lens B fold 5 on PR 138);
+     `no_capture` (the read handed out not exactly one start state), or a solve-window row lacks any of `read,
+     units_present, baseline_mismatch, crossed, path, linked, touch`, or its `touch` is not a list ("malformed"; lens A fold 1 and lens B fold 5 on PR 138);
    - its CARRIED reused set is EMPTY ("no reused unit named"): no sentence may credit reuse on that seed.
    13b's rule stands: more than half the seeds NOT MEASURABLE -> any reuse sentence reads INCONCLUSIVE.
+   The one-sided test runs on MEASURABLE seeds only. The 'more than half' denominator is every claim seed at that
+   look. The claim design sizes the 13b read on the measurable share that 13c's pilot counts imply (section 14b).
+   The equal-count check (carried non-reused count ≥ reused count) is made after `require_logged_used` and before
+   any draw.
 3. **13c's counts.** Per seed and generation of the FROZEN arm: `reused` = |CARRIED part of `used`| and `not_reused` =
-   carried grown units present minus `reused`, with the total beside. NOT MEASURABLE is printed instead under the
+   |grown unit ids the carried home held before the sitting| − `reused`, with the total beside. If the arm grew no
+   units, 13c prints NOT MEASURABLE (13b). After the F5 lift, an empty CARRIED set prints 0 labelled 'no reused unit
+   named'. NOT MEASURABLE is printed instead under the
    conditions of item 2, except that an empty CARRIED set prints 0 with the N40.8 label "units fire; read with zero
-   feed weight" while every feed column is zero (before the F5 lift). Beside the two counts: the number of seeds
-   whose solve window holds a `joint_only` read, and per read |path|, |touch| and the touch units with dlead == 0
+   feed weight" while every feed column is zero (before the F5 lift). Beside the two counts: per generation, the number
+   of solved seeds whose routing rows are well-formed and whose solve window holds at least one `joint_only` row
+   (counted from the rows directly, whatever other flags those rows carry, not from `routing_used`'s first-failure
+   `why`), and per read |path|, |touch| and the touch units with dlead == 0
    (report-only).
-4. **What the record is not.** `touch` is a single-read counterfactual on the actor's state at that read; it names
+4. **Addition to 13b (dated 2026-12-21, N41; 13b reads it, its own text unchanged).** D is a claim number. If fewer
+   than D distinct equal-count sets exist, the draws are all distinct sets, and the median is taken over those.
+5. **What the record is not.** `touch` is a single-read counterfactual on the actor's state at that read; it names
    units. It is not 13b's whole-sitting silencing, which stays the costed operation.
 
 ## 31. Dated amendment N42 (2026-12-21) (PRE-DATA): the values reds 4, 7 and 10 need
