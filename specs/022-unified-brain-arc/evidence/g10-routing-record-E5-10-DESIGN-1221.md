@@ -246,3 +246,10 @@ once and redo only the feed and percept). It lands only with a red that it is by
   Nor `used` == every planted unit: a path unit whose single silencing leaves the features byte-equal is not used
   by definition; the red checks `used` lies inside the planted ids and each left-out path unit moves nothing.
 - **silence_units** is at `growth/candidate_lifecycle.py` line 126 at the build commit (A fold 3).
+
+**Reviewer D folds on PR 138 (2026-12-21).** (1) The re-read runs on a deep copy of the captured start state AS IT
+IS (the capture is taken after `_pose`'s reset, so `_pose` is matched exactly; a second reset would move a start
+state with a non-zero count or live carriers). Red: a warmed start state (count 1, features differ from a reset
+pool's) keeps its baseline; the old reset form reads baseline_mismatch on it. (2) `cpu_s` on a served sitting
+includes the routing re-reads (1 + |path| + up to 2 per scored read), which run inside the examinee: instrument
+overhead, not the learner's own cost (matters to any G9 C-COST read that shares the path).
