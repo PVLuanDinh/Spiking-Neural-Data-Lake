@@ -172,3 +172,44 @@ G3's co-budget option (a) is WITHDRAWN (PR 102 544c8c60b, `g3-co-budget-DESIGN-1
 ledger stays. L9 (reuse a solved composite) and any committed sitting holding several composites wait on amendment (h)
 OR on G3's option (b): a reuse-only Q over solved parts with no growth (the X2 follow-on; design owed by this thread,
 held-out exam design section 14). Until one lands, L7+ keep running on their own homes as section 7 says.
+
+## 11. Dated r4 proposal 2026-12-21: research-round folds (research-1221/SUMMARY-1221.md, ARC-RSI-exam.md)
+
+Proposals for the lenses; nothing here edits a frozen pre-registration, and every A-track item must pass re-cut
+N-1..N-8. Sources are the research files' own tags (full / abstract / snippet).
+
+- **L13 defined (from MISSING to DESIGNED; research T6, Darwin Goedel Machine 2505.22954).** A "generation" is the
+  brain's learning procedure frozen at a dated point (its carried lake plus any self-built selection or growth rule).
+  L13 reads generation g on a batch of problems drawn from FAMILIES generated after g froze, beside three twins at
+  matched compute: (i) generation g-1's procedure, (ii) a no-self-improvement twin (procedure never updated since
+  generation 0), (iii) a no-archive twin (same updates, no carried lake). Score = problems solved per unit of
+  compute on the fresh families, plus an L4 never-forget re-read of every earlier family. Pass = a positive slope of
+  g over g-1 over at least 3 consecutive generations, beating twins (ii) and (iii) at each, with L4 passing at each.
+  Held-out families, not only held-out tasks. The twins reuse the carried-vs-amnesic arms (PR 28/92, P2). Owner of
+  the counted test: G10's recursive rung; this thread owns the ladder row text. Not readable until L11 is.
+- **No-loss levels as equivalence, not "no loss found" (research testing item 1, Lakens TOST).** L4 (and every
+  "changes nothing" attribution check) reads as a one-sided non-inferiority test against a margin fixed in the
+  ladder prereg before any read: pass = the CI95 upper bound of (before - after) on earlier problems is below the
+  margin. The margin is a pin (N-2: not fitted to data). Beside it, the full retention matrix (every problem re-read
+  with learning off after each new one) with backward and forward transfer (research item 2).
+- **A-track leak guard, demo swap (research T4a).** Beside every A-level read: the same examinee answers each task's
+  test input given ANOTHER task's demos (a fixed derangement of the level's tasks, seeded by the read). Exact
+  matches there must not exceed the best fixed baseline's count on the same pairs; more = a leak red (task identity
+  or test outputs reaching the answer path), and the read is VOID. Scorer-side; doubles examinee cost; build owed
+  in R3 (a prereg dated line names it before any counted read).
+- **Carry leak guard (research T4c).** In the section 18 CARRIED arm: CARRIED minus CLEAN on task families never
+  practised must be within the same equivalence margin as zero; a larger gain there = the carry is leaking
+  identity, and the self-improvement gain is not credited.
+- **Beside-reports, not bars (research T3, T1).** Score vs demos used (leave-k-out of a task's own demos) and vs
+  passes per task, and exact rate along the generator's difficulty dials with the break point. Report only (N-3: no
+  sweep picks anything).
+- **Not adopted for A-levels:** RHAE (research T5) scores interactive ARC-AGI-3 games by action count; the A-levels are
+  static grids. It stays a report row for any future game rung; a grid analogue would need a reference learner pin.
+  Pretrained test-time training and HRM/TRM as published (research dead ends): both break the clean arm (N-1).
+- **Engine suggestions route by N-8, not into the exam.** Raw percept beside the reservoir with a closed-form ridge
+  readout, per-task leave-one-demo-out selection, D8/colour-permutation augmentation with voting, smallest-
+  description select (research B1-B3, CompressARC 2512.06104, Mei & Montanari) are ENGINE changes. Each enters only
+  by: a dated amendment with an engine reason; a red on an L-track problem that is not ARC-shaped (a few-shot
+  readout problem, e.g. L1 at 3 teaches) shown red first; the change; that red green; re-pin; both lenses; then one
+  A-level re-read on a fresh block. Augmentations and candidate sets are declared priors, never tuned on A-levels.
+  The grid thread holds the interface side; this thread holds the ledger and the re-read rule.
