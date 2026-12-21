@@ -51,7 +51,7 @@ import re
 import sys
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 REPO = Path(__file__).resolve().parents[3]
 SELF = Path(__file__).resolve()
@@ -224,7 +224,7 @@ _MIN_SENTENCE = 40  # a licensed sentence shorter than this is a label (CHOSEN, 
 
 def _registry_from_source(path: Path = SELF) -> dict[str, tuple]:
     """Parse CONCLUSION out of the FILE (never import it): the GRADIENT_CLAIM pattern."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = ast_cache.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign):
             targets = node.targets
@@ -331,7 +331,7 @@ def aggregate_findings(root: Path | None = None) -> list[str]:
         if "__pycache__" in path.parts or path.name == "conclusion_protocol.py":
             continue
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:
             continue
         native = refs.get(rust_facts._module_of(path, src), set())

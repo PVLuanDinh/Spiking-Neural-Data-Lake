@@ -1,0 +1,9 @@
+missing [(50170, 'i.S0C1'), (50171, 'i.S0C0'), (50171, 'i.S0C1'), (50172, 'i.S0C0'), (50172, 'i.S0C1'), (50173, 'i.S0C0'), (50173, 'i.S0C1')]
+50170 i.S0C1 RETAINED
+50171 i.S0C0 RETAINED
+50171 i.S0C1 RETAINED
+50172 i.S0C0 RETAINED
+50172 i.S0C1 held by refusing P (T1 pressure all refused)
+50173 i.S0C0 held by refusing P (T1 pressure all refused)
+50173 i.S0C1 RETAINED
+{"i.S0C0": {"verdicts": {"RETAINED": 4, "held by refusing P (T1 pressure all refused)": 4}, "p_outcomes": {"joined but unsolved": 4, "refused at bind": 4}, "void": 0, "inconclusive": false, "part_moves": 0, "digest_alarms": 0}, "i.S0C1": {"verdicts": {"RETAINED": 6, "held by refusing P (T1 pressure all refused)": 2}, "p_outcomes": {"joined but unsolved": 6, "refused at bind": 2}, "void": 0, "inconclusive": false, "part_moves": 0, "digest_alarms": 0}}

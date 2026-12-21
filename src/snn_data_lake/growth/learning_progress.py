@@ -569,6 +569,8 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         lake = str(Path(td) / "scratch_goal_lake.bin")
         gs = GoalStore(path=lake)
+        # T4 (a) 2026-12-12 (A): abstained rows (silent or all-tie, answered from the prior) stay in
+        # this accuracy's denominator; readout-DEAD is never dropped
         g0 = gs.create([1.0, 0.0, 0.0, 0.0], "snn_data_lake.engine.brain.predict_accuracy")
         g1 = gs.create([0.0, 1.0, 0.0, 0.0], "snn_data_lake.engine.brain.reasoning_accuracy")
         gs.record_lp(g0, 0.12)

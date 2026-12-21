@@ -91,6 +91,12 @@ def _state_attrs(obj):
             "_hydrated",
             "_hydration_count",
             "_hydration_refusals",
+            # POSED-READER BAND row: the band is wiring from the bind row (set again at every
+            # construct/restore), the clipped count is session only; neither is learner state
+            "_g9_reader_band",
+            "_g9_reader_clipped",
+            # POSED COLD TEACH r1: the key capture seam (reds, posed_keys' Q4 check, the re-test)
+            "_g9_key_capture",
         }
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
@@ -356,6 +362,20 @@ GRADIENT_CLAIM = {
 }
 
 
+def _reader_ratchet(w, prior, band):
+    """POSED-READER BAND row (design g10-posed-reader-band-DESIGN-1207.md r1): each synapse's magnitude
+    is capped at max(band, |its value before the deposit|), sign kept. Returns (weights, clipped)."""
+    out, clipped = [], 0
+    for x, p in zip(w, prior, strict=True):
+        cap = max(band, abs(p))
+        if abs(x) > cap:
+            out.append(math.copysign(cap, x))
+            clipped += 1
+        else:
+            out.append(x)
+    return out, clipped
+
+
 class SpikingInteractionLearner:
     """A reward-modulated spike-timing associative learner over a small fixed set of responses.
 
@@ -484,9 +504,25 @@ class SpikingInteractionLearner:
             from snn_data_lake.readout.posed_problem import chat_grown_drives
 
             drives = [a + b for a, b in zip(drives, chat_grown_drives(self, code), strict=True)]
+        posed_out = self.__dict__.get("_g9_posed_out")  # unit-to-answer path r1 (out_v1 actor)
+        if posed_out is not None:  # set only inside that actor's own posed event, never carried
+            from snn_data_lake.readout.posed_problem import grown_drives
+
+            units, ranks, t_post_g, afferents = posed_out
+            grown = grown_drives(units, ranks, self.tau, t_post_g, afferents, len(self.responses))
+            drives = [a + b for a, b in zip(drives, grown, strict=True)]
+        capture = self.__dict__.get("_g9_capture")  # held_out.v1 digest seam (read-only copy)
+        if capture is not None:
+            capture.append(list(drives))
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)
+
+    #: POSED-READER BAND row: the ratchet band of a MARKED posed reader (set only by PosedActor from its
+    #: bind row's `reader_band`); None = today's deposit byte for byte (the chat learner, every other)
+    _g9_reader_band = None
+    #: synapses the band clipped on this learner (session only: outside every state and snapshot)
+    _g9_reader_clipped = 0
 
     def _deposit(self, li, code, d):
         """One R-STDP deposit onto response neuron `li`: present the stimulus spike train, fire the
@@ -504,6 +540,8 @@ class SpikingInteractionLearner:
             if not mask[li]:
                 return [0.0] * self.n_in
         n = self.neurons[li]
+        band = self._g9_reader_band
+        prior = None if band is None else list(n.w)
         n.e = [0.0] * self.n_in  # fresh trial: clear eligibility + spike history
         n.t_pre = [None] * self.n_in
         n.t_post = None
@@ -537,6 +575,12 @@ class SpikingInteractionLearner:
             n.w = self.stack.stabilize(
                 li, list(n.w), activity
             )  #   bound the live synapses + hold the firing rate
+        if band is not None:  # the ratchet, after every writer of this deposit (band row r1)
+            w, clipped = _reader_ratchet(n.w, prior, band)
+            n.w = w
+            self._g9_reader_clipped += clipped
+            deltas = [x - p for x, p in zip(n.w, prior, strict=True)]  # the APPLIED change (Q2)
+            self._last = (li, self._last[1], list(deltas), self._last[3])
         self._record_synapse_delta(li, code)
         if self._g9_context is not None:
             from snn_data_lake.readout.posed_problem import chat_grown_deposit
@@ -816,36 +860,43 @@ class SpikingInteractionLearner:
         """One staged COMPLETE prefix; errors propagate and never install partial progress."""
         import json
 
+        from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
         from snn_data_lake.substrate.learner_events import (
+            EMPTY_PREFIX_DIGEST,
             KIND_SPECS,
             SLEEP_DIGESTS,
             SLEEP_PROGRESS,
-            prefix_digest,
+            advance_prefix_digest,
             sleep_digests,
         )
 
         if self._hydrated:
             raise ValueError("R2 hydration is once per staged learner")
         proof = json.loads(receipt)
-        ids = [e["event_id"] for e in events]
-        if not proof.get("complete") or proof.get("eligible_ids") != ids:
-            raise ValueError("R2 incomplete or mismatched same-pass receipt")
-        orders = [_event_order(eid) for eid in ids]
         saved_cursor = self._cursor
+        # Bounded boot: every check before a change comes from the reader's one verifying pass (the
+        # receipt); the ids actually applied are chained HERE, in this learner's own variables, and
+        # compared with the reader's chain at the end (Round 5, 2026-10-13, #2112: covered content
+        # is verified BEFORE caches, cursor or rearm; a staged learner that fails is discarded).
+        if not proof.get("complete"):
+            raise ValueError("R2 incomplete or mismatched same-pass receipt")
+        final = proof.get("final_cursor")
+        expected = tuple(final) if final is not None else None
         if saved_cursor is not None and (
             type(saved_cursor) is not tuple
             or len(saved_cursor) != 2
             or any(type(n) is not int or n < 0 for n in saved_cursor)
         ):
             raise ValueError("R2 malformed checkpoint cursor")
-        if saved_cursor is not None and saved_cursor not in orders:
+        if saved_cursor is not None and proof.get("cursor") != list(saved_cursor):
+            raise ValueError("R2 receipt was not taken at the checkpoint cursor")
+        at_cursor = proof.get("cursor_prefix_digest")
+        if saved_cursor is not None and at_cursor is None:
             raise ValueError("R2 checkpoint cursor is not in the eligible prefix")
         if saved_cursor is not None and checkpoint_prefix_digest is None:
             raise ValueError("R2 checkpoint canonical prefix binding missing")
-        # Round 5, 2026-10-13 (#2112): verify covered content BEFORE rebuilding caches,
-        # installing any event cursor, or allowing the Brain boundary to rearm.
-        if checkpoint_prefix_digest is not None and checkpoint_prefix_digest != prefix_digest(
-            events, saved_cursor
+        if checkpoint_prefix_digest is not None and checkpoint_prefix_digest != (
+            at_cursor if saved_cursor is not None else EMPTY_PREFIX_DIGEST
         ):
             raise ValueError("R2 checkpoint canonical prefix digest mismatch")
         self._authority.clear()
@@ -853,8 +904,10 @@ class SpikingInteractionLearner:
         self._replay_ids.clear()
         rewirer = sleep_step["rewirer"]
         observations = None
-        processed, redone = [], 0
-        for event, order in zip(events, orders, strict=True):
+        processed, n_processed, redone, digest = EMPTY_CHAIN, 0, 0, EMPTY_PREFIX_DIGEST
+        for event in events:
+            order = _event_order(event["event_id"])
+            digest = advance_prefix_digest(digest, event)
             kind = event["kind"]
             before_checkpoint = saved_cursor is not None and order <= saved_cursor
             if kind in ("teach", "turn"):
@@ -938,25 +991,29 @@ class SpikingInteractionLearner:
                 raise ValueError(f"R2 unbound effect: {kind}")
             if kind != "posed_problem" and effect_actor is not None:
                 effect_actor(self, event, before_checkpoint)
-            processed.append(event["event_id"])
+            processed, n_processed = chain_digest(processed, event["event_id"]), n_processed + 1
         live = set(self._replay_ids)
         if any(eid not in live for eid in self._replay_counts):
             raise ValueError("R2 replay counts refer outside the rebuilt ring")
-        expected = orders[-1] if orders else None
-        if self._cursor != expected or processed != ids:
+        if self._cursor != expected or (processed, n_processed) != (
+            proof.get("eligible_chain"),
+            proof.get("eligible_count"),
+        ):
             raise ValueError("R2 incomplete final cursor")
         self._hydrated = True
         self._hydration_count += 1
         return {
             "complete": True,
-            "processed_ids": processed,
-            "eligible_ids": ids,
+            "processed_chain": processed,
+            "processed_count": n_processed,
+            "eligible_chain": proof["eligible_chain"],
+            "eligible_count": proof["eligible_count"],
             "cursor": expected,
             "redone": redone,
             "rewirer": rewirer,
             "observations": observations,
             "receipt_sha": __import__("hashlib").sha256(receipt).hexdigest(),
-            "prefix_digest": prefix_digest(events, expected),
+            "prefix_digest": digest,
         }
 
     def rebuild_authority(self, events):
@@ -980,6 +1037,47 @@ class SpikingInteractionLearner:
 # --------------------------------------------------------------------------------------------------
 # self-check helpers (deterministic, ASCII)
 # --------------------------------------------------------------------------------------------------
+# distinct-from: readout_contest.widen_r (PR 46, not on this tree) -- it sets t_post = n_in, so every old
+#   drive moves; this holds t_post fixed (P9e design r1 section 8 B9). EventCodeLearner.widen (PR 46) is
+#   the E.S1 reader's own; this is the SpikingInteractionLearner (posed reader) form, GF-W's reader half.
+def widen_lines(learner, k):
+    """GF-W (P9e design r1 sections 4 and 8 B9; T131 growth row g1 section 4): append `k` input lines
+    with weight 0 on every neuron. `t_post` is held, so every old drive on a percept padded with k
+    silent (0.0) lines is unchanged and the reader's D1 (posed `reader_d1`) is unchanged. Extends every
+    per-line state: each neuron's w / e / t_pre / n, the learner's n_in, the replay ring's stimuli
+    (padded with 0.0) and the last deposit's eligibility and deltas. A NOT_A_RULE operation: it reads
+    no error or reward and moves no existing weight. Dormant: no live caller (the join that would feed
+    it is held), GUARDED_SITES["widen"] is unwired.
+    REFUSED: k not a positive int; an attached stack or naca (their per-line state is not extended
+    here); a delta sink or its writer (its baseline matrix is per-line); the chat learner's posed
+    context or carriers (GF-W widens a reader, never the chat learner); a replay ring holding any
+    stimulus value below the 0.0 pad (rank_code would rank the pad above it and move old latencies).
+    The pad value must be at or below every feature: a reader fed negative features is not widened.
+    Dated line 2026-12-14 (review fold A6): design B9 says extend `_syn_delta` and an attached stack;
+    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier)."""
+    if type(k) is not int or k < 1:
+        raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
+    if any(v < 0.0 for x, _fb, _key in learner._replay for v in x):
+        raise ValueError("REFUSED: a replay stimulus is below the 0.0 pad; widening would move it")
+    if learner.stack is not None or learner.naca is not None:
+        raise ValueError("REFUSED: widen_lines does not extend an attached stack or naca")
+    if learner.delta_sink is not None or learner._syn_delta is not None:
+        raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
+    if learner._g9_context is not None or learner._g9_carriers:
+        raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    for n in learner.neurons:
+        n.w.extend([0.0] * k)
+        n.e.extend([0.0] * k)
+        n.t_pre.extend([None] * k)
+        n.n += k
+    learner.n_in += k
+    learner._replay[:] = [(list(x) + [0.0] * k, fb, key) for x, fb, key in learner._replay]
+    if learner._last is not None:
+        li, e, deltas, d = learner._last
+        learner._last = (li, list(e) + [0.0] * k, list(deltas) + [0.0] * k, d)
+    return learner.n_in
+
+
 def _make_task(seed, responses, n_in, n_train, n_test, noise):
     """Build a separable (stimulus -> response) task: one random prototype per response, plus disjoint
     noisy TRAIN and held-out TEST samples of each prototype."""

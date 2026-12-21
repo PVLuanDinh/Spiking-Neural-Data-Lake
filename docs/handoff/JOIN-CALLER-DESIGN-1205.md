@@ -321,3 +321,33 @@ this pool's join, leave and reservoir_encoder_swap rows applied at flush, in lak
   distance, shared partners), but `KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer.** The
   join design as built and decided does not meet that owner decision. The draw is not changed here: changing it needs
   its own debated design. The coordinator reports the gap to Luan.
+- **Related, found while recording the gap:** docs/POLICIES.md:51 (P4d, owner decision C, 2026-09-25) says "growth INTO
+  the reservoir awaits an owner-ratified target". A join is growth into the reservoir. No repo text found here records
+  that ratification. If none exists, a live join also waits on it; the contrast (dev seeds, campaign homes, never the
+  live lake) does not.
+
+## r7, 2026-12-05 09:16Z: for the ask to Luan before any live join
+
+Two owner-level items stand between the decided design and a live join. Neither blocks the dev-seed contrast.
+1. docs/POLICIES.md:51 (P4d, owner decision C, 2026-09-25): "growth INTO the reservoir awaits an owner-ratified
+   target". No ratification was found in the repo.
+2. `draw_join` is layer-blind (a uniform random signed row: no layer target, distance or shared partners), against
+   P4d's wiring rules.
+Also fixed since r6: `_FloatTwin.step` (the R-b3 red's twin) now passes its drive through the same left-unit mask
+(`KernelLsmPool._masked`), so a twin of a pool with leaves cannot diverge for that reason (reviewer D).
+- dormancy_gate EXEMPT["feed_readout"] now names `leave_joined_unit` (the G3 thread declined the edit because the
+  function exists only on this branch).
+- Owed when a non-LIF model first exists on a pool (Phase B thread, PR 33): `apply_leave` rests every extra
+  KernelState field of the leaving unit, "every state array except thr, sign and model is set to the field's rest
+  value". No change now: a LIF pool has none.
+
+## r8, 2026-12-05 09:30Z: CORRECTION to r6/r7 item 1
+
+r6 and r7 said no ratification of "growth INTO the reservoir awaits an owner-ratified target" (POLICIES.md:51) was
+found. That was wrong. specs/022-unified-brain-arc/evidence/g3-growth-loop.md, DATED ADDENDUM 2026-10-29 (owner growth
+target for the N > 256 arm), records the owner's answer verbatim ("Grow steadily to build new neurons to eventually gain
+cognition and consciousness", transcript e49a47ce) and the launcher's binding reading: steady growth, no ceiling on N;
+tested N values are measurement points; the pool's determinism red re-runs at every tested N. It annotates the 2.10 arm
+"a fed unit becomes a reservoir unit". So item 1 of r7 is not an open owner item. Still owed under that addendum: the N
+values the arm measures at, named in a dated line before any seed runs, and the determinism red at each. POLICIES.md:51's
+own text was not updated to point at the addendum. Item 2 (the layer-blind draw against P4d's wiring rules) stands.

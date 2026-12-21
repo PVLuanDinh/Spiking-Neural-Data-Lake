@@ -1,0 +1,25 @@
+{
+ "label": "NO MOVEMENT",
+ "per_seed": {
+  "7": {
+   "admitted": 3,
+   "extra": 96,
+   "extra_minus_plain": 0,
+   "extra_minus_sham": 0,
+   "lower": false,
+   "plain": 96,
+   "refused": 6,
+   "sham": 96
+  },
+  "8900": {
+   "admitted": 1,
+   "extra": 72,
+   "extra_minus_plain": 0,
+   "extra_minus_sham": 0,
+   "lower": false,
+   "plain": 72,
+   "refused": 8,
+   "sham": 72
+  }
+ }
+}

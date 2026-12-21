@@ -1,0 +1,4 @@
+{"mutant": "drop G term", "red": "test_r_witness_d_g_only_nonzero", "bites": true}
+{"mutant": "drop delta term", "red": "test_r_witness_d_delta_only_nonzero", "bites": true}
+{"mutant": "flip sign of y", "red": "test_r_witness_d_matches_finite_difference_two_lines", "bites": true}
+{"mutant": "skip rollback", "red": "test_r_witness_column_restores_actor", "bites": true}

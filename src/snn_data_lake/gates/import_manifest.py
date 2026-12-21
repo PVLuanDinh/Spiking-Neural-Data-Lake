@@ -88,7 +88,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 # The tiers Policy 3 mechanizes (REGIONS keys + the top-level modules). A module here is covered by
 # brain_atlas parity, the dormancy gate, ruff and the coverage denominator.
@@ -185,9 +185,35 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     ("engine.brain", "instruments.g5_readout_cells"): 1,  # D14; commit 8: -> readout
     # growth/growth_loop.py -- 2 statements, all function-local
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
-    # readout/posed_problem.py -- 4 statements, all function-local
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
-    ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
+    # growth/grower.py -- 1 statement, function-local (one-grower T5, 2026-12-05, PR 23 e0478c56):
+    # commit_percept journals its prune through G6's own transaction (prepare / write_prepared /
+    # write_commit) instead of a second writer of those rows. The list GROWS by this pair, against
+    # "the list may only shrink": disclosed 2026-12-05 (found by the stack owner on lineages carrying
+    # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
+    # write half and joint_mask_search.mask_digest move governed-side together.
+    ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
+    # growth/feed_readout.py -- 2 statements, both function-local, both `PD_POOL_CONFIG` (the pool
+    # config constant D14 reads in engine/brain.py above). The list GROWS by this pair, against "the
+    # list may only shrink": disclosed 2026-12-15, landing batch PR 89 (found by this gate on the
+    # landing head 30725d8af; precedent: the D14, grower and posed_problem rows). Added on the PR 31
+    # lineage, none on main: 147e2003f (pool_arm, rung 5a's BORN_LARGE arm) and 647ed3bb7
+    # (posed_read_conditions, the posed read's T_in). Not moved here: growth/ code is pinned on this
+    # head by an oracle measurement, so only this declaration changes. It retires with commit 8
+    # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
+    # reds (tests/test_import_manifest_posed_counts.py).
+    ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
+    # readout/posed_problem.py -- 7 statements, all function-local. The list GROWS by 3, against
+    # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
+    # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
+    # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
+    # the probe twin) and unit-to-answer piece 1 (7a951ce3, PosedActor._effect_read_teach:
+    # g5_readout_cells). All retire with commit 8 (g5_* -> readout). A+B confirmed 2026-12-11: counts
+    # exact (3, 4), a drift either way reds (tests/test_import_manifest_posed_counts.py). Dated
+    # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
+    # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
+    # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
 
 
@@ -227,7 +253,7 @@ def manifest():
                     continue
                 p = os.path.join(dp, f)
                 try:
-                    tree = ast.parse(open(p, encoding="utf-8").read())
+                    tree = ast_cache.parse(open(p, encoding="utf-8").read())
                 except (OSError, SyntaxError):
                     continue
                 rel = os.path.relpath(p, _PKG_DIR).replace(os.sep, "/")

@@ -203,3 +203,17 @@ def test_cost_report():
     for arm in result.values():
         assert set(arm) == {"calls", "wall_s", "payload_bytes", "peak_working_set_bytes"}
         assert arm["calls"] == 5
+
+
+def test_reference_selfcheck_keeps_brian2_out_of_the_calling_process():
+    # run_selfchecks runs CORE in one process: importing brian2 there turns the GIL on and the
+    # GIL-refusing checks (brain_telemetry, cockpit, amdahl_gate, afferent_boundary) go red.
+    import subprocess
+
+    code = (
+        "import sys; from snn_data_lake.growth import brian2_reference as r; r.main(); "
+        "assert 'brian2' not in sys.modules; "
+        "assert not getattr(sys, '_is_gil_enabled', lambda: False)()"
+    )
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr

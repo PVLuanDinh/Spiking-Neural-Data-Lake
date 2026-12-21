@@ -89,6 +89,7 @@ from pathlib import Path
 
 import numpy as np
 
+from snn_data_lake.gates import ast_cache
 from snn_data_lake.growth.arealization import (
     MACRO_OF_NEUROMERE,
     NEUROMERES,
@@ -175,7 +176,7 @@ def live_growth_census(src_root=None):
         if rel.endswith("growth/placement.py") or "/reasoning/" in f"/{rel}":
             continue
         try:
-            tree = ast.parse(py.read_text(encoding="utf-8"))
+            tree = ast_cache.parse(py.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
         imported = {}  # local name -> "place" | "place_grown"

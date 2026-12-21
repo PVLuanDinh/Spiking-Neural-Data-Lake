@@ -64,7 +64,27 @@ Files are the ones git tracks (`git ls-files`), so the verdict does not depend o
 tree that is not a git checkout (a temporary test tree) is walked instead. Every run prints the scan mode
 ("scan: git ls-files", "scan: walk", or "scan: walk, git failed: <err>"), so a fallback is never silent.
 
-What it reds: R-NO-SECTION, R-FIELD, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED, R-LIST-CONFLICT.
+Two NO-CLAIM STATUSES (defined 2026-12-10, A+B compose ruling at 45a73a1f3 -> bb36e2be0). A row that is not
+sized and makes no counted claim may declare one IN ITS OWN TEXT instead of carrying the section, with the line
+`Sample-size status (dated YYYY-MM-DD): <STATUS>` and an optional scope `, section N` (default: the whole file):
+  UNSIZED_CLOSED   the row was closed by its own failed power simulation and no seed was spent. Its text cites the
+                   sim (a `*power-sim*.py` path) and says "no seed spent". Red R-UNSIZED-FIELD when either is
+                   missing; R-UNSIZED-CITED when a line of another file names the row (and its section, when
+                   scoped) with a claim word (evidence for/that, shows, confirms, supports, proves, PASS).
+  DEV_MEASUREMENT  the row measured a mechanism on dev seeds and makes no counted claim. Its text carries a dated
+                   line saying "dev seeds, no counted claim" (R-DEV-FIELD); every line of another file naming it
+                   (and its section, when scoped; `*.md` and `*.py` both) says "dev seeds" and no claim word (R-DEV-CITED): a sized row is
+                   owed before any confirmatory claim.
+Neither status may be applied to a row with a counted run (R-STATUS-COUNTED): a grandfathered (executed) file, a
+file that carries a complete Sample size (P1) section (a sized row), or a line in the status's scope saying seeds
+ran or were spent, or naming a counted read/result/seeds or a confirmatory read, un-negated.
+PER DOCUMENT: the gate reads whole files, so a status exempts the WHOLE file from R-NO-SECTION/R-FIELD. A scoped
+status (`, section N`) narrows only the counted-run scan and the citation match to that section ("section N",
+"sec N" or "§N" beside the file's name); a file whose other sections hold a sized row must carry the section
+instead, which R-STATUS-COUNTED forces.
+
+What it reds: R-NO-SECTION, R-FIELD, R-STALE-GRANDFATHER, R-DEFERRAL-EXPIRED, R-FROZEN-DEFERRED, R-LIST-CONFLICT,
+R-UNSIZED-FIELD, R-UNSIZED-CITED, R-DEV-FIELD, R-DEV-CITED, R-STATUS-COUNTED.
 What it cannot do, and says so on every run: judge whether a number is right, a simulation was run, or a
 boundary is sound (the policy-enforcer and the panel do). It cannot see who moved a date in OWES_AT_FREEZE:
 review enforces that. It checks that each field is WRITTEN. render()'s LIMIT line states all of
@@ -121,6 +141,37 @@ FIELDS = {
     "cap": r"\bcap\b",
 }
 ONE_SHOT_FIELDS = ("measured SD", "effect", "target")
+# the two no-claim statuses (defined 2026-12-10; the module docstring carries each definition and its reds)
+STATUSES = {
+    "UNSIZED_CLOSED": "2026-12-10: closed by its own failed power sim; no seed spent; never cited as evidence",
+    "DEV_MEASUREMENT": "2026-12-10: dev seeds, no counted claim; cited only as dev seeds; sized row owed first",
+}
+STATUS_RE = re.compile(
+    r"sample-size status \(dated (\d{4}-\d{2}-\d{2})\):\W*(UNSIZED_CLOSED|DEV_MEASUREMENT)"
+    r"(?:,\s*section\s+(\d+))?",
+    re.I,
+)
+POWER_SIM_RE = re.compile(r"[\w.-]*power-sim[\w.-]*\.py")
+NO_SEED_RE = re.compile(r"no seed (?:was )?spent", re.I)
+DEV_LINE_RE = re.compile(r"dev seeds, no counted claim", re.I)
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+CLAIM_RE = re.compile(
+    r"\bevidence (?:for|that)\b|\bshows?\b|\bconfirm(?:s|ed|atory)?\b|\bsupports?\b|\bproves?\b"
+    r"|\bPASS(?:ED)?\b",
+    re.I,
+)
+COUNTED_RE = re.compile(
+    r"\bseeds? (?:were |was )?(?:ran|run|spent)\b|\bcounted (?:read|result|seeds?|runs?)\b|\bconfirmatory read\b",
+    re.I,
+)
+#: the STRUCTURED field a row with a counted run carries (A+B 2026-12-10): `counted_seeds: <list or range>`
+COUNTED_FIELD_RE = re.compile(r"^\W*counted_seeds\s*:", re.I)
+#: rows whose "counted run" words name ANOTHER row's run, exempt by name AND the file's sha256 over LF line ends (any edit voids
+#: the exemption, so the words are re-read): survival-draw cites the unit-source re-cut's counted run throughout
+COUNTED_WORDS_EXEMPT = {
+    "specs/022-unified-brain-arc/evidence/g3-survival-draw-DESIGN-1208.md": "6758e458aeb25ad0dbf77c7a7c3ab114e7d9309746dfb6c6f446744ab2c6ff89",
+}
+NEG_RE = re.compile(r"\b(?:no|not|never|none|nothing)\b", re.I)
 
 _EV = "specs/022-unified-brain-arc/evidence/"
 
@@ -232,6 +283,25 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
     _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
     _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
+    # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
+    # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
+    # its own power sim or freeze owes. The forcing date matches the four rows above.
+    # "Nothing is frozen and nothing has run" (line 3)
+    "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md": "2026-12-31",
+    # "PREREG TEXT ONLY, no data" (lines 3-4)
+    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2026-12-31",
+    # "Draft only; nothing built, nothing run" (line 3)
+    _EV + "g10-posed-reader-band-DESIGN-1207.md": "2026-12-31",
+    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5)
+    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
+    # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
+    _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
+    # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
+    _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
+    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
+    _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
+    # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
+    _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
 }
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
@@ -247,6 +317,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         "research/cloud-replies/REPLY-2-FROM-CLOUD-SESSION-2026-10-28.md",  # item 4 names a branch "...-prereg-..."
         # a session record restating d1's design; the registration is d1-readout-staleness.md, which carries the section
         "research/representational-drift/SESSION-RECORD-2026-10-27.md",
+        # a code design note (encoder swap journal + replay); it says "pre-registration" only to cite G9/PR 37 rows
+        _EV + "encoder-swap-joined-rows-DESIGN-DRAFT.md",
         # the D0 Part A DEV reading (descriptive, 4 mice); the registration is d0-partA-heldout-prereg.md, which
         # carries the section (final project, 2026-11-15)
         "research/representational-drift/PARTA-DEV-2026-11-02.md",
@@ -264,6 +336,51 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "LANE-REPORT-E2.md",
         _EV + "LANE-REPORT-E2b.md",
         _EV + "LANE-REPORT-E5.md",
+        # G3 ONTO MAIN 2026-12-10, carried by the G3 tip (red there too, 3426012c3). Two say so of themselves:
+        # "a report-only look at the EXPOSED counted run ... no seed was claimed" (lines 3-4); its counted rows are registered
+        # in g3-filtered-births-DESIGN-1208.md, which carries the section
+        _EV + "g3-learnability-look-1208.md",
+        # "Measuring plan (report only; after the build; its own prereg ...)" (line 176): the measurement is registered elsewhere
+        _EV + "grown-output-band-DESIGN-1206.md",
+        # The other four only CITE a pre-registration, like the E2/E5 rows above (disclosed: not in those words of themselves):
+        # a reviewer's sign of the POOL-births counted read, quoting its "pre-registered comeback rule" (line 15)
+        _EV + "A-sign-pool-births-counted-1209.md",
+        # PR 23's battery-owed log ("Each line: part | commit(s) | checks owed", line 4); it names prereg files
+        _EV + "BATTERY-OWED-PR23.md",
+        # a reader-disposition record ("It adds no rule", line 4); its table names prereg files by path
+        _EV + "WAKE-STORE-ROTATION-READERS-1205.md",
+        # "a measured finding plus a proposed fix" (line 3); line 132 quotes "pre-registration wording" of a FAILED CONTROL
+        _EV + "topk-tie-order-DESIGN-1206.md",
+        # A+B compose ruling 2026-12-10: the row's DESIGN, not its registration. Its dated correction (line 6) says so
+        # of itself and names g3-unit-source-recut-INTENTS-1207.md as the counted run's pre-registration (seeds chosen,
+        # not derived; the INCONCLUSIVE read stands, labelled not sized)
+        _EV + "g3-unit-source-row-DESIGN-1207.md",
+        # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
+        # says so); the sizes stay the amended registrations'
+        _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
+        # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
+        # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
+        # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
+        _EV + "engine-design-review-1210/pack/EXCERPTS-after-d21-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-join-picking-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-other-branches-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-owner-answers-1211.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-sweep-1210.md",
+        # G10 pointer file: its own text says "Pointer file only: it decides nothing"; it names g10-prereg-DRAFT.md
+        # (which carries the section) and registers no run. Found R-NO-SECTION on draft PR 28 merged over main
+        # (2026-12-14, G10 freeze-ready build).
+        _EV + "g10-INDEX-after-r22-2026-12-10.md",
+        # G9 lifting amendment: names the conditions that lift the re-cut's holds; it registers no run and points at
+        # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
+        # thread's merged head (2026-12-14).
+        _EV + "LIFTING-AMENDMENT-1214.md",
+        # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
+        # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
+        # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).
+        _EV + "GROWN-CASCADE-DESIGN-1205.md",
+        # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
+        # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
+        _EV + "ORACLE-ROUTE-R3-1216.md",
     }
 )
 
@@ -377,6 +494,124 @@ def _problem(lines) -> Red | None:
     return None
 
 
+def _status(lines):
+    """(status, section number or None) from the file's own status line, or None."""
+    for ln in lines:
+        if not ln.fenced and (m := STATUS_RE.search(ln.text)):
+            return m.group(2).upper(), m.group(3)
+    return None
+
+
+def _scoped(lines, section):
+    """The lines a status covers: the whole file, or the section whose heading starts `## N.`/`## N `."""
+    if section is None:
+        return lines
+    for j, _ in _structure(lines)[0]:
+        if re.match(rf"#+\s+{section}[.\s]", lines[j].text):
+            return _section(lines, j)
+    return []
+
+
+def _sim_exists(root, rel, name) -> bool:
+    """A cited power-sim file exists in the tree: beside the row, or by its repo path."""
+    return (root / rel).parent.joinpath(name).is_file() or (root / name).is_file()
+
+
+def _status_reds(rel, lines, status, section, cites, sized, root=REPO) -> list[Red]:
+    """The reds a declared status owes (its own text, its counted-run guard, the text citing it)."""
+    reds = []
+    body = [ln.text for ln in lines if not ln.fenced]
+    sims = [m.group(0) for t in body for m in POWER_SIM_RE.finditer(t)]
+    if status == "UNSIZED_CLOSED" and not (
+        any(_sim_exists(root, rel, n) for n in sims) and any(NO_SEED_RE.search(t) for t in body)
+    ):
+        msg = 'UNSIZED_CLOSED owes a cited power sim that EXISTS in the tree and the words "no seed spent"'
+        reds.append(Red("R-UNSIZED-FIELD", rel, msg))
+    if status == "DEV_MEASUREMENT" and not any(
+        DEV_LINE_RE.search(t) and DATE_RE.search(t) for t in body
+    ):
+        reds.append(
+            Red(
+                "R-DEV-FIELD",
+                rel,
+                'DEV_MEASUREMENT owes a dated line "dev seeds, no counted claim"',
+            )
+        )
+    import hashlib
+
+    words_exempt = (
+        COUNTED_WORDS_EXEMPT.get(rel)
+        == hashlib.sha256((root / rel).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    )
+    counted = [
+        ln.text
+        for ln in _scoped(lines, section)
+        if not ln.fenced
+        and (
+            COUNTED_FIELD_RE.match(ln.text)
+            or (
+                not words_exempt
+                and (m := COUNTED_RE.search(ln.text))
+                and not NEG_RE.search(ln.text[: m.start()])
+            )
+        )
+    ]
+    counted += [ln.text for ln in lines if not ln.fenced and COUNTED_FIELD_RE.match(ln.text)]
+    if sized or counted:
+        why = (
+            "it is grandfathered or carries a sized section"
+            if sized
+            else f"its text says: {counted[0].strip()[:80]!r}"
+        )
+        reds.append(
+            Red("R-STATUS-COUNTED", rel, f"{status} applied to a row with a counted run ({why})")
+        )
+    for where, text in cites:
+        if status == "UNSIZED_CLOSED" and CLAIM_RE.search(text):
+            reds.append(
+                Red(
+                    "R-UNSIZED-CITED",
+                    rel,
+                    f"{where} cites this closed, unsized row with a claim word",
+                )
+            )
+        if status == "DEV_MEASUREMENT" and (
+            not re.search(r"dev seeds?", text, re.I) or CLAIM_RE.search(text)
+        ):
+            msg = f'{where} cites this dev measurement without "dev seeds", or as a claim'
+            reds.append(Red("R-DEV-CITED", rel, msg))
+    return reds
+
+
+def _sources(root: Path) -> list[str]:
+    """Repo-relative `*.py` paths (git's tracked view, else a walk): code comments cite rows too."""
+    if (root / ".git").exists():
+        try:
+            out = _git("ls-files", "-z", "--", "*.py", root=root)
+            return sorted(r for r in out.split("\0") if r and (root / r).is_file())
+        except (subprocess.CalledProcessError, OSError):
+            pass
+    return sorted(
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.py")
+        if not any(part.startswith(".") or part in SKIP_DIRS for part in p.relative_to(root).parts)
+    )
+
+
+def _citations(root, paths, rel, section) -> list[tuple[str, str]]:
+    """(path:line, text) of every line of another tracked file naming rel (and its section, when scoped)."""
+    name = rel.rsplit("/", 1)[-1]
+    sec = None if section is None else re.compile(rf"(?:section|sec\.?|§)\s*{section}\b", re.I)
+    out = []
+    for other in paths:
+        if other == rel:
+            continue
+        for ln in _lines(root, other):
+            if name in ln.text and (sec is None or sec.search(ln.text)):
+                out.append((f"{other}:{ln.no}", ln.text))
+    return out
+
+
 def check(
     root: Path = REPO,
     grandfathered: frozenset[str] | None = None,
@@ -403,10 +638,17 @@ def check(
         for rel in sorted(grandfathered - owed - _listed_by_list(text)):
             msg = f"{LIST_FILE} sections 3 and 4b do not list this file; a lane cannot grandfather it by editing the gate"
             report.reds.append(Red("R-LIST-CONFLICT", rel, msg))
+    statused = 0
     for rel in found:
+        lines = marked[rel]
+        if st := _status(lines):
+            statused += 1
+            sized = rel in grandfathered or _problem(lines) is None
+            cites = _citations(root, paths + _sources(root), rel, st[1])
+            report.reds += _status_reds(rel, lines, st[0], st[1], cites, sized, root)
+            continue
         if rel in grandfathered:
             continue
-        lines = marked[rel]
         problem = _problem(lines)
         carry += problem is None
         if rel in owes_at_freeze:
@@ -441,6 +683,7 @@ def check(
         "declared not a pre-registration": len(not_prereg),
         "owing the section now": len(owing),
         "carry the section": carry,
+        "declare a no-claim status (UNSIZED_CLOSED / DEV_MEASUREMENT)": statused,
     }
     return report
 
@@ -463,7 +706,8 @@ def render(report: Report) -> str:
         "  LIMIT: the gate checks that each field is WRITTEN (by its word, over all of a file's Sample size (P1) "
         "sections together); it cannot judge that a number is right, that a simulation ran, or that a boundary "
         "is sound, it cannot see who moved an OWES_AT_FREEZE date, and a grandfathered file is exempt whole. "
-        "Those stay review-enforced."
+        "A no-claim status's counted-run and citation checks read WORDS (a run named in other words, or a "
+        "citation by another name than the file's, is not seen). Those stay review-enforced."
     )
     out += [f"  RED {r.code} {r.where}: {r.message}" for r in report.reds]
     return "\n".join(out)
@@ -475,6 +719,16 @@ _SECTION = "## Sample size (P1)\n" + "\n".join(
         "Measured SD 0.3, claimed effect 0.1, fixed-sample target 50 seeds.",
         "Looks: 3 blocks. Alpha spending: O'Brien-Fleming. Futility: non-binding. Hard cap: 60.",
     ]
+)
+
+
+_UNSIZED = (
+    "Sample-size status (dated 2026-12-10): UNSIZED_CLOSED\n"
+    "Closed by `x-power-sim-1.py` (no power at n = 20); no seed spent, no claim.\n"
+)
+_DEV = (
+    "## 2. Dev row\n\nSample-size status (dated 2026-12-10): DEV_MEASUREMENT, section 2\n"
+    "2026-12-10: dev seeds, no counted claim.\n"
 )
 
 
@@ -500,6 +754,50 @@ def _planted() -> dict[str, tuple[dict[str, str], dict]]:
             },
             {"grandfathered": frozenset({f"{_EVT}a.md"})},
         ),
+        "R-UNSIZED-FIELD": ({f"{_EVT}a.md": head + _UNSIZED.replace("no seed spent", "")}, {}),
+        "R-UNSIZED-CITED": (
+            {
+                f"{_EVT}a.md": head + _UNSIZED,
+                f"{_EVT}x-power-sim-1.py": "#\n",
+                f"{_EVT}b.md": "# b\n\na.md shows the draw works.\n",
+            },
+            {},
+        ),
+        "R-DEV-FIELD": ({f"{_EVT}a.md": head + _DEV.replace("no counted claim", "")}, {}),
+        "R-DEV-CITED": (
+            {f"{_EVT}a.md": head + _DEV, "src/b.py": "# see a.md section 2.\n"},
+            {},
+        ),
+        "R-STATUS-COUNTED": (
+            {f"{_EVT}a.md": head + _DEV + "\nEight counted seeds ran, read below.\n"},
+            {},
+        ),
+        "R-STATUS-COUNTED field": (
+            {
+                f"{_EVT}a.md": head + _UNSIZED + "\ncounted_seeds: 50190-50197\n",
+                "x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        "R-STATUS-COUNTED words": (
+            {
+                f"{_EVT}a.md": head + _UNSIZED + "\nThe counted run read 6 of 8.\n",
+                "x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        # the name-and-hash exemption: the exempt row's PATH with any other content is not exempt
+        "R-STATUS-COUNTED exempt-edited": (
+            {
+                next(iter(COUNTED_WORDS_EXEMPT)): head
+                + _UNSIZED
+                + "\nThe counted run read 6 of 8.\n",
+                "specs/022-unified-brain-arc/evidence/x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        "R-UNSIZED-FIELD missing-sim": ({f"{_EVT}a.md": head + _UNSIZED}, {}),
+        "R-STATUS-COUNTED sized": ({f"{_EVT}a.md": head + _UNSIZED + "\n" + _SECTION}, {}),
         "R-LIST-CONFLICT unlisted": (
             {
                 LIST_FILE: f"## 3. Listed\n| 1 | `{_EVT}other.md` |\n",
@@ -513,7 +811,13 @@ def _planted() -> dict[str, tuple[dict[str, str], dict]]:
 def self_check() -> int:
     """Plant each red in a temporary tree; fail unless the gate reds with exactly that code, and stays green
     on the clean tree and on a grandfathered file. A gate seen only green cannot be told from one that is blind."""
-    clean = {f"{_EVT}a.md": "# t -- pre-registration\n\n" + _SECTION + "\n"}
+    clean = {
+        f"{_EVT}a.md": "# t -- pre-registration\n\n" + _SECTION + "\n",
+        f"{_EVT}u.md": "# u -- pre-registration\n\n" + _UNSIZED,
+        f"{_EVT}x-power-sim-1.py": "#\n",
+        f"{_EVT}d.md": "# d -- pre-registration\n\n" + _DEV,
+        f"{_EVT}c.md": "# c\n\nu.md is closed; d.md section 2 is dev seeds only.\n",
+    }
     old = {f"{_EVT}a.md": "# t -- pre-registration\n\nseeds 8.\n"}
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
