@@ -500,9 +500,12 @@ def _layout_pair(pair):
 
 def warm(pairs):
     """Compute the layouts of `pairs` not yet held, one worker process per CPU (a cap4d world takes minutes;
-    the result is the same as computing them one by one: each layout reads only its own draw stream)."""
+    the result is the same as computing them one by one: each layout reads only its own draw stream).
+    Under a pytest-xdist worker it starts NO pool (reviewer C, 2026-12-21: a pool started from src is
+    invisible to the battery's pool census and multiplies memory under the parallel pass); the layouts
+    are then computed lazily, one by one, by `layout`."""
     todo = [p for p in dict.fromkeys(pairs) if p not in _LAYOUT]
-    if len(todo) > 1:
+    if len(todo) > 1 and not os.environ.get("PYTEST_XDIST_WORKER"):
         with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1, 61)) as pool:
             for pair, lay in zip(todo, pool.map(_layout_pair, todo), strict=True):
                 _LAYOUT[pair] = lay
@@ -571,7 +574,8 @@ def items(pid):
     return quad_items(quad(pid))
 
 
-scoreable = pg.scoreable  # refuses a capacity id whose family is not in taught_problems.CAP_SCOREABLE
+# refuses a capacity id whose family is not in taught_problems.CAP_SCOREABLE
+scoreable = pg.scoreable
 
 
 def digest(family, world, learner=None):

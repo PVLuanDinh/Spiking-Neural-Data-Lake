@@ -596,6 +596,15 @@ def carry_substrate(brain, problem):
     return pop is not None and pop.learned is not None and len(pop.units) > 0
 
 
+def population_digest(state):
+    """Engine thread ask (d), 2026-12-21: sha256 over a population's saved state (GrownPopulation.state():
+    units, feed, the learned half, frozen_by), canonical JSON. The binder keeps it for the generation-0
+    founder as `gen0_population_digest`, so the arms of one run seed can be checked equal at generation
+    0. A value JSON cannot carry refuses (TypeError), never a repr that could hide a difference."""
+    text = json.dumps(state, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
 
 
@@ -770,6 +779,7 @@ class EngineBinder:
         self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
         self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
         self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
+        self.gen0_population_digest = None  # ask (d): the founder population at gen 0 close
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -1000,6 +1010,8 @@ class EngineBinder:
             if port is None:  # carry_substrate passed, so a learned half (and its port) exists
                 raise BinderRefused(f"SEED VOID: N40: founder {train[0]!r} has no return port")
             self._port_rule_lr = float(port.factory["rule"]["lr"])
+            founder = e.brain._g9_actors[train[0]].population  # before finish closes the brain
+            self.gen0_population_digest = population_digest(founder.state())
         e.finish()
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
