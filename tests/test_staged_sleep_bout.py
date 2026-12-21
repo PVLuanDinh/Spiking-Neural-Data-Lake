@@ -339,6 +339,16 @@ def test_batched_relax_equals_single_steps_on_the_real_stack():
 PREREG_DRIVER = "instruments/g6_rem_v2_prereg.py"
 
 
+def _names_v2(text):
+    """A v2 stage named as a string literal, or the V2_STAGES identifier (reviewer B); a module
+    whose NAME merely contains the stage name (the driver's registry rows) is not a selection."""
+    import re
+
+    return "V2_STAGES" in text or any(
+        re.search(rf"[\"']{re.escape(n)}[\"']", text) for n in ssb.V2_STAGES
+    )
+
+
 def test_static_red_nothing_in_src_selects_rem_v2():
     """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but the
     runner and the prereg driver may name a v2 stage (not adopted: new plans refused)."""
@@ -349,8 +359,7 @@ def test_static_red_nothing_in_src_selects_rem_v2():
     hits = sorted(
         p.relative_to(src).as_posix()
         for p in src.rglob("*.py")
-        if p.relative_to(src).as_posix() not in allowed
-        and any(name in p.read_text(encoding="utf-8") for name in ssb.V2_STAGES)
+        if p.relative_to(src).as_posix() not in allowed and _names_v2(p.read_text(encoding="utf-8"))
     )
     assert ssb.V2_STAGES and hits == []
 

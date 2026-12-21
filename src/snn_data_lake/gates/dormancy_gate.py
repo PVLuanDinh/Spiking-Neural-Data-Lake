@@ -1266,6 +1266,13 @@ EXEMPT = {
         "copies of the posed actors. Pre-data: tests/test_g6_posed_binding.py only; the deciding read "
         "waits on a solved population. Retires with g6_mask_binding at G6's P4",
     ),
+    "g6_rem_v2_prereg": (
+        "wire",
+        "specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (docs/handoff/"
+        "G6-REM-V2-PREREG-DRAFT-1221.md, reviewers A+B confirmed 2026-12-21): one counted read on "
+        "50640-50647, exploratory, decides nothing without Luan's conflict ruling. Pre-data: "
+        "tests/test_g6_rem_v2_prereg.py only. Retires with rem_v2 (LIFECYCLE) if not adopted",
+    ),
     "g4_part_d": (
         "permanent",
         "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "

@@ -337,7 +337,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # PR 28 G10 rows both histories hold).
     # 2026-12-17 (PR 116, G6 harness on main 55c5cf4a6): instruments.g6_mask_binding,
     # g6_legacy_adapters, g6_posed_binding (REGIONS rows): 391, measured by import on the branch.
-    assert len(S._MOVED) == 391 and "claustrum" not in S._MOVED
+    # 2026-12-21 (PR 116, G6 (e) REM v2 screen driver): instruments.g6_rem_v2_prereg: 392.
+    assert len(S._MOVED) == 392 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
