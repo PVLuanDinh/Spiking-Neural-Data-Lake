@@ -1,6 +1,7 @@
 # G2 2.22 (proposed): a wide C1-d with 256 / 512 teach items per id, for O2 earned credit (DESIGN r0, 2026-12-21)
 
-Status: r1: lenses A+B CONFIRM WITH FOLDS, folded (folds 1-10, 2026-12-21). r0 was text only, for lens A and lens B. G10 thread. Code read at PR 112 head
+Status: r1: lenses A+B CONFIRM WITH FOLDS, folded (folds 1-10, 2026-12-21). r1 amendment (build finding): the
+Q-interval word clause (sec 3), confirmed by lenses A+B on PR 140 (2026-12-21), build-review folds 1-5 folded. r0 was text only, for lens A and lens B. G10 thread. Code read at PR 112 head
 2bd73b594 (worktree t6o4).
 
 Asked by: G4 T2 r6's handoff `O2-FOR-G10-LARGER-SET-1218.md`. On c1d's 32 teach items, the only label-informative
@@ -91,6 +92,15 @@ seen. Slot order is P, Q, R1, R2, R3; each slot takes the next free distinct buc
 c1dw slot. Every word must be firewall kind `reject`. No data picks words.
 *(r1, fold 9.)* A word is skipped if `firewall_kind(word) != "reject"`. If any of the 768 texts fails B1, the build
 stops; no words are swapped by hand.
+*(r1 amendment (build finding), 2026-12-21; lenses A+B accepted it as structural and pre-data on PR 140.)* The rule
+is no longer plain first fit: a Q word is also skipped if the Q pair's bucket interval would interleave the P pair's
+(a P bucket strictly between the Q buckets, or the reverse). The clause depends only on the encoder's bucket order.
+Why: plain first fit gives P {ace 50, act 36}, Q {add 11, age 42}; the intervals interleave, and B2(b)'s exact rank
+additivity then fails with rank deviation 1 on every one of the 192 combos (worst entry 1, e.g. combo (0, 0, 0);
+re-measured 2026-12-21; the build record's "2" was wrong). The deviation sits only in the rows of the absent buckets
+between the P and Q words, where the code is exactly 0.0, so the float code stays additive and the float LP stays
+infeasible. That is not enough for CAPACITY under sec 4, which binds the certificate to C1-d's proof form (exact
+rank additivity on every combo plus a Farkas witness); the clause restores that form.
 
 ## 4. Code changes (build, after the lenses)
 
@@ -102,7 +112,8 @@ stops; no words are swapped by hand.
     PROBLEMS would fail B11: `open_budget` raises when FIRST_BUDGET 52 < 256/512 teach codes; and it would move
     `test_g10_engine_binder`'s `TRAIN(g)` and `test_problem_generator.py:47`.)
   - `n_union_codes` reads the family's combo count, not `COMBOS` (:294).
-- `delayed_cue.py`:
+- `delayed_cue.py` (*build deviation, lens B fold 4:* these checks live only as pytest reds in
+  `tests/test_c1dw_large_item_kind.py`, not in `delayed_cue.py`'s own battery, which never sees c1dw):
   - B1 for c1dw against its own buckets only (route S).
   - B2(b) additivity over all 192 combos.
   - The LP on the 768-text union, expecting "infeasible".
@@ -111,6 +122,12 @@ stops; no words are swapped by hand.
 - **Capacity:** c1dw must be certified CAPACITY for the frozen readout before any G4 use. Record it in the capacity
   certificate as C1-d's proof form (per-combo additivity + Farkas), not a new form. `instruments/capacity_family.py`
   holds the cap families only; c1dw stays out of `pg.CAPACITY` and `CAP_SOURCES`, so no capacity-table regen.
+- **CAPACITY record (lens A fold 2, 2026-12-21).** c1dw is CAPACITY for the frozen readout by C1-d's proof form:
+  exact rank additivity on all 192 combos (`test_b2b_additive_on_every_combo`: rank deviation 0, float deviation
+  within `ADDITIVITY_TOL`, four codes distinct) and the float LP on the 768-text union infeasible
+  (`test_union_float_lp_infeasible`), both in `tests/test_c1dw_large_item_kind.py` on PR 140. The record is kept
+  here, not in `growth/capacity_certificate.py`, which is a CAP_SOURCES file (a write there regenerates the
+  capacity table).
 - **Reds:** text count 768; every text 5 words with distinct buckets; additivity on every combo; LP infeasible on the
   union; partition covers every distractor word in teach; t64 / t128 sizes; the cell-feature fact (each (p, q) cell =
   exactly 1/4 of teach items, label constant on it); the solo-home refusals.
@@ -164,10 +181,11 @@ with fold 9.
 ## 9. Build record (2026-12-21, draft PR into claude/project-thread-47j6si-t6o4, code b1edc66cb)
 - **Finding, word rule (for lenses A+B).** Plain first fit (sec 3) gave P {50, 36}, Q {11, 42}: the Q pair's
   bucket interval interleaves the P pair's, and the ranks of absent buckets then break B2(b)'s exact rank
-  additivity (deviation 2; the float code stays additive and the LP stays infeasible). c1d's own words have
+  additivity (deviation 1 on all 192 combos, re-measured; first written as 2; the float code stays additive and the LP stays infeasible). c1d's own words have
   disjoint P/Q intervals. The build adds one structural clause to the rule, fixed before any data: a Q word is
   skipped if the Q pair's interval would interleave P's. Words: P ace act; Q add ape; R1 arc ark art ash axe
   bag bar bed; R2 beg bet big bin bit bow bud cub; R3 cue dam den. A red re-derives them by the rule.
-- `pg` (`problem_generator_pure.py`) is a capacity-table source (CAP_SOURCES), so `same_home` is untouched; the
-  sealed scorer refuses c1dw at `pg.resolve` (red). Solo-home is enforced at `Grower.pose_taught` and
+- `pg` (`problem_generator_pure.py`) is a capacity-table source (CAP_SOURCES), so `same_home` is untouched
+  (lenses A+B accepted). *(Build-review fold 1.)* `sealed_exam.serve` refuses any `tp.DEV_PROBLEMS` id inside its
+  refusal block, as `Unsealed`, before any row is written; the red drives `serve` itself (code fabae00ab). Solo-home is enforced at `Grower.pose_taught` and
   `EngineBinder._ids` (reds each way).
