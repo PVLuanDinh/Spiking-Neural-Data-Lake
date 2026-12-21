@@ -271,6 +271,11 @@ def test_n1_teach_stream_refused(stream):
 
 def test_dev_stream_is_not_the_scored_stream():
     """R3 lens A: a DEV read draws "dev", never "scored", so no counted task is exposed."""
-    dev = G.generate("A1", "dev", 7, 3)[0]
-    scored = G.generate("A1", "scored", 7, 3)[0]
-    assert [t["test"] for t in dev] != [t["test"] for t in scored]
+    for seed in (0, 7):
+        dev = G.generate("A1", "dev", seed, 20)[0]
+        scored = G.generate("A1", "scored", seed, 20)[0]
+        key = [repr((t["train"], t["test"])) for t in dev]
+        assert not set(key) & {
+            repr((t["train"], t["test"])) for t in scored
+        }  # no shared task at all
+        assert all(t["id"].startswith("dev-A1-") for t in dev)

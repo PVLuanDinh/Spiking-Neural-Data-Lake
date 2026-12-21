@@ -174,16 +174,28 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
     back = {v["id"]: t["id"] for v, t in zip(views, tasks, strict=True)}
     job = {"arm": arm, "source": source, "tasks": views}
     cmd = cmd or [sys.executable, "-m", "snn_data_lake.instruments.arc_examinee"]
-    env = dict(os.environ)
+    import tempfile
+
+    env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1")
     if "brain_home" in source:
         env["NORD_HOME"] = str(Path(source["brain_home"]).resolve())
-        env["SNDL_LIVE_HOME_GUARD"] = "1"
+    else:  # section 6: a scratch home for every read, the development form too
+        env["NORD_HOME"] = tempfile.mkdtemp(prefix="arc-dev-home-")
     proc = subprocess.run(
         cmd, input=json.dumps(job) + "\n", capture_output=True, text=True, timeout=timeout, env=env
     )
     if proc.returncode != 0:
         raise RunRefused(f"examinee exit {proc.returncode}: {proc.stderr.strip()[-400:]}")
-    reply = json.loads(proc.stdout.strip().splitlines()[-1])
+    lines = proc.stdout.strip().splitlines()
+    reply = json.loads(lines[-1]) if lines else None
+    ok = isinstance(reply, dict) and isinstance(reply.get("results"), dict)
+    ok = ok and isinstance(reply.get("interface", {}), dict)
+    ok = ok and all(
+        isinstance(v, list) and all(isinstance(r, dict) for r in v)
+        for v in reply["results"].values()
+    )
+    if not ok:
+        raise RunRefused(f"examinee reply malformed: {proc.stdout.strip()[-200:]!r}")
     return {back[k]: v for k, v in reply["results"].items()}, reply.get("interface", {})
 
 
@@ -279,10 +291,45 @@ def _guard_seed(seed, source, dev):
         )
 
 
+class _Void(Exception):
+    """A section 5 VOID cause found while scoring (interface refusal, scorer recount disagreement)."""
+
+
+class _Fail(Exception):
+    """A planted-control failure found while scoring (section 3.3 baseline recount)."""
+
+
+def _void_row(tag, before, cause):
+    return {
+        "kind": "summary",
+        **tag,
+        "verdict": "VOID",
+        "cause": cause,
+        "reads_ledger_before": before,
+    }
+
+
+def _check_tasks(level, tasks, dev):
+    """Red (j): only the level's own source reaches the examinee: A0 = the committed fixtures, A1 = the "dev" stream
+    for a development read and "scored" for a counted one; never "teach" or any other stream (re-cut N-1)."""
+    if level == "A0":
+        ok = [t["id"] for t in tasks] == [t["id"] for t in load_fixtures()]
+    else:
+        want = "dev-A1-" if dev else "scored-A1-"
+        ok = all(t["id"].startswith(want) for t in tasks)
+    if not ok:
+        raise RunRefused(
+            f"{level}: tasks not from the level's own source (N-1; ids {tasks[0]['id']!r}...)"
+        )
+
+
 def read_level(
     level, out, arm, source, seed, dev=True, cmd=None, tasks=None, ledger=None, controls=True
 ):
-    """One A-level read for one arm and brain seed. Returns the summary row (also written to `out`)."""
+    """One A-level read for one arm and brain seed. Returns the summary row (also written to `out`).
+
+    The ledger gets an "open" row first and ALWAYS a "close" row: any crash after the open is a VOID with its cause
+    (section 5), never an escape that leaves the read half-recorded."""
     if level not in ("A0", "A1"):
         raise RunRefused(f"level {level!r}")
     seed = int(seed)
@@ -291,41 +338,49 @@ def read_level(
         source = dict(source, brain_seed=seed)
     if tasks is None:
         tasks = load_fixtures() if level == "A0" else a1_tasks(seed, dev)[0]
+    _check_tasks(level, tasks, dev)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     ledger = Path(ledger) if ledger else _root() / LEDGER
     before = ledger_count(ledger, level, dev)
     tag = {"level": level, "arm": arm, "seed": seed, "dev": dev, "out": str(out)}
     append(ledger, {"kind": "open", **tag})
+    append(
+        out, header(level, arm, source, None, dev)
+    )  # every record has its header, a VOID one too
     try:
-        answers, interface = run_examinee(tasks, arm, source, cmd=cmd)
+        summary = _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before)
+    except _Fail as exc:
+        summary = _void_row(tag, before, f"A0.3: {exc}") | {"verdict": "FAIL A0.3"}
+    except Exception as exc:  # section 5: a crash is VOID with its cause
+        summary = _void_row(tag, before, f"{type(exc).__name__}: {exc}"[:400])
+    append(out, summary)
+    append(
+        ledger,
+        {"kind": "close", **tag, "verdict": summary["verdict"], "cause": summary.get("cause")},
+    )
+    return summary
+
+
+def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before):
+    answers, interface = run_examinee(tasks, arm, source, cmd=cmd)
+    try:
         note = check_interface(interface, dev)
-        determinism = None
-        if (
-            level == "A0"
-        ):  # A0.4: a second fresh process must give byte-identical attempts and confidences
-            again, _ = run_examinee(tasks, arm, source, cmd=cmd)
-            determinism = _answers_key(again) == _answers_key(answers)
-    except (RunRefused, subprocess.TimeoutExpired, ValueError, KeyError) as exc:
-        cause = f"{type(exc).__name__}: {exc}"[:400]
-        row = {
-            "kind": "summary",
-            **tag,
-            "verdict": "VOID",
-            "cause": cause,
-            "reads_ledger_before": before,
-        }
-        append(out, row)
-        append(ledger, {"kind": "close", **tag, "verdict": "VOID", "cause": cause})
-        return row
-    append(out, header(level, arm, source, interface, dev) | {"interface_note": note})
+    except RunRefused as exc:
+        raise _Void(str(exc)) from None
+    determinism = None
+    if (
+        level == "A0"
+    ):  # A0.4: a second fresh process must give byte-identical attempts and confidences
+        again, _ = run_examinee(tasks, arm, source, cmd=cmd)
+        determinism = _answers_key(again) == _answers_key(answers)
     exact2 = exact1 = refused = 0
     for t in tasks:
-        s = score_one(t, answers.get(t["id"], []))
+        res = answers.get(t["id"], [])
+        s = score_one(t, res)
         exact2 += s["pass2"]
         exact1 += s["pass1"]
         refused += s["refused"]
-        res = answers.get(t["id"], [])
         append(
             out,
             {
@@ -339,70 +394,97 @@ def read_level(
                 "start": [r.get("start") for r in res],
             },
         )
-    base = baseline_counts(tasks, str(seed))
+    if refused:  # section 5: an interface refusal is a VOID cause, never a scored miss
+        raise _Void(f"interface refused {refused} task(s)")
+    try:
+        base = baseline_counts(tasks, str(seed))
+    except RunRefused as exc:
+        raise _Fail(str(exc)) from None
     check = recount(tasks, answers)
     if check != exact2:
-        raise RunRefused(f"recount {check} != scorer {exact2}")
+        raise _Void(f"recount {check} != scorer {exact2}")
     n = len(tasks)
     summary = {
         "kind": "summary",
-        "level": level,
-        "arm": arm,
-        "seed": seed,
+        **tag,
         "n": n,
         "exact_pass2": exact2,
         "exact_pass1": exact1,
-        "refused": refused,
         "baselines_pass2": base,
         "recount_ok": True,
         "wilson95_pass2": wilson(exact2, n),
         "reads_ledger_before": before,
         "label": "DEV (never counted)" if dev else "COUNTED",
-        "gate": "GATE_UNMET:L0" + (",L1" if level == "A1" else "") + " (gate check not built)",
+        "interface": interface,
+        "interface_note": note,
     }
     control = run_control(tasks, arm, source) if controls else {"verdict": "NOT RUN"}
     summary["control"] = control
+    if control["verdict"] == "VOID":
+        summary |= {"verdict": "VOID", "cause": "control: " + str(control.get("cause"))}
+        return summary
+    failed = [
+        name for name, v in control.items() if isinstance(v, dict) and v.get("verdict") == "FAIL"
+    ]
     if level == "A0":
         summary["determinism"] = determinism
-        failed = [
-            x
-            for x, ok in (
-                ("A0.1/2", control["verdict"] in ("OK", "NOT RUN")),
-                ("A0.4", determinism),
-            )
-            if not ok
-        ]
-        summary["verdict"] = (
-            "VOID"
-            if control["verdict"] == "VOID"
-            else ("FAIL " + ",".join(failed) if failed else "PASS")
-        )
+        failed += [] if determinism else ["A0.4"]
+        if control.get("plumbing", {}).get("verdict") == "FAIL-capacity":
+            failed.append("FAIL-capacity")
+        score = "FAIL " + ",".join(failed) if failed else "PASS"
     else:
         rec = json.loads((_root() / P0_RECORD).read_text(encoding="ascii"))
         summary["k"] = rec["k"]
         summary["seed_pass"] = exact2 >= rec["k"]
         summary["ceilings"] = {"demo_colour_map": base.get("demo_colour_map", 0)}
-        if control["verdict"] == "VOID":
-            summary["verdict"] = "VOID"
-        elif control["verdict"] == "FAIL-capacity":
-            summary["verdict"] = "FAIL (FAIL-capacity)"
-        else:
-            summary["verdict"] = "PASS" if summary["seed_pass"] else "FAIL"
-    append(out, summary)
-    append(ledger, {"kind": "close", **tag, "verdict": summary["verdict"]})
+        if control.get("plumbing", {}).get("verdict") == "FAIL-capacity":
+            failed.append("FAIL-capacity")
+        score = (
+            "FAIL " + ",".join(failed) if failed else ("PASS" if summary["seed_pass"] else "FAIL")
+        )
+    if not controls:
+        score += " (controls not run)"
+    gate = "GATE_UNMET:L0" + (",L1" if level == "A1" else "")
+    # Sections 3.5 and 4: the gate is a condition of a pass, so an otherwise-passing seed reads GATE_UNMET.
+    summary |= {"score_verdict": score, "gate": gate + " (gate check not built)"}
+    summary["verdict"] = gate if score.startswith("PASS") else score
     return summary
 
 
 def run_control(tasks, arm, source):
-    """Section 3.1/3.2 per arm: percept -> the planted reader; reservoir -> the plumbing control on the brain's own
-    reservoir copy (counted) or make_reservoir(pool_seed) (development). A crash is VOID (section 3.2)."""
+    """Sections 3.1 and 3.2, per brain seed on every read: the planted percept reader always (3.1, cheap), and on
+    the reservoir arm the plumbing control on the brain's own reservoir copy (counted) or make_reservoir(pool_seed)
+    (development). A crash is VOID (section 3.2). A planted-reader FAIL fails the read, A1 included."""
     try:
-        if arm == "percept":
-            r = planted_percept(tasks)
-            return r | {"verdict": "OK" if r["pass"] else "FAIL"}
-        return reservoir_plumbing(tasks, _control_pool(source))
+        r = planted_percept(tasks)
+        out = {"planted": r | {"verdict": "OK" if r["pass"] else "FAIL"}}
+        if arm == "reservoir":
+            out["plumbing"] = reservoir_plumbing(tasks, _control_pool(source))
+            if out["plumbing"]["verdict"] == "VOID":
+                return out | {"verdict": "VOID", "cause": "plumbing ridge/teach disagree"}
+        return out | {"verdict": "OK"}
     except Exception as exc:  # section 3.2: a crash is VOID, with its cause
         return {"verdict": "VOID", "cause": f"{type(exc).__name__}: {exc}"[:400]}
+
+
+def _scratch_env(home):
+    """Set NORD_HOME + SNDL_LIVE_HOME_GUARD for the block; restore both after, also on error."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def cm():
+        keep = {k: os.environ.get(k) for k in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")}
+        os.environ.update(NORD_HOME=str(home), SNDL_LIVE_HOME_GUARD="1")
+        try:
+            yield
+        finally:
+            for k, v in keep.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    return cm()
 
 
 def _control_pool(source):
@@ -416,37 +498,56 @@ def _control_pool(source):
 
     from snn_data_lake.engine.brain import make_brain
 
-    keep = {k: os.environ.get(k) for k in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")}
-    with tempfile.TemporaryDirectory(prefix="arc-control-") as home:
-        os.environ.update(NORD_HOME=home, SNDL_LIVE_HOME_GUARD="1")
-        try:
-            return make_brain(seed=int(source["brain_seed"]), persist=False).reservoir
-        finally:
-            for k, v in keep.items():
-                if v is None:
-                    os.environ.pop(k, None)
-                else:
-                    os.environ[k] = v
+    with tempfile.TemporaryDirectory(prefix="arc-control-") as home, _scratch_env(home):
+        return make_brain(seed=int(source["brain_seed"]), persist=False).reservoir
 
 
-def level_verdict(rows, reserves=1):
-    """Section 4/5 level rule for ONE arm. `rows` = per-seed verdicts in run order, main seeds first then reserve
-    seeds, each {"seed", "verdict", "role": "main"|"reserve"}. A VOID main seed may be replaced by the first reserve
-    once; a second VOID -> INCONCLUSIVE; a FAIL is never replaced (red g); level PASS = 3 of the 4 counted seeds."""
+def _cause_kind(row):
+    return str(row.get("cause", "")).split(":")[0]
+
+
+def level_verdict(rows):
+    """Sections 4/5 level rule for ONE arm. `rows` = per-seed rows {"seed", "verdict", "role": "main"|"reserve"}
+    (+ "cause" on a VOID, "exact"/"n" when known), exactly 4 mains. A VOID main seed may be replaced by the first
+    reserve, once. A second VOID -> INCONCLUSIVE, except that a reserve VOID with the SAME cause as the main it
+    replaces is a FINDING (reported, counted as not passing; section 5). A FAIL is never replaced (red g). A VOID
+    with no reserve read yet -> PENDING. Level PASS = 3 of the 4 counted seeds; the pooled Wilson interval beside."""
     main = [r for r in rows if r["role"] == "main"]
     spare = [r for r in rows if r["role"] == "reserve"]
+    if len(main) != 4:
+        raise RunRefused(f"level_verdict needs exactly 4 main seeds, got {len(main)}")
     voids = [r for r in main if r["verdict"] == "VOID"]
-    if len(voids) > reserves:
+    if len(voids) > 1:
         return {"level": "INCONCLUSIVE", "why": f"{len(voids)} VOID main seeds"}
     counted = [r for r in main if r["verdict"] != "VOID"]
+    finding = None
     if voids:
         if not spare:
-            return {"level": "INCONCLUSIVE", "why": "VOID with no reserve read"}
-        if spare[0]["verdict"] == "VOID":
-            return {"level": "INCONCLUSIVE", "why": "second VOID (reserve)"}
-        counted.append(spare[0])
+            return {"level": "PENDING", "why": "VOID main seed; reserve not read yet"}
+        sub = spare[0]
+        if sub["verdict"] == "VOID":
+            if _cause_kind(sub) != _cause_kind(voids[0]):
+                return {"level": "INCONCLUSIVE", "why": "second VOID (reserve), other cause"}
+            finding = f"cause repeats on reserve seed {sub['seed']}: {sub.get('cause')}"
+            sub = dict(sub, verdict="FINDING")
+        counted.append(sub)
     passes = sum(r["verdict"] == "PASS" for r in counted)
-    return {"level": "PASS" if passes >= 3 else "FAIL", "passes": passes, "of": len(counted)}
+    out = {"level": "PASS" if passes >= 3 else "FAIL", "passes": passes, "of": len(counted)}
+    if finding:
+        out["finding"] = finding
+    if all("exact" in r and "n" in r for r in counted):
+        x, n = sum(r["exact"] for r in counted), sum(r["n"] for r in counted)
+        out["pooled_wilson95"] = wilson(x, n)
+    return out
+
+
+def level_report(reservoir, percept):
+    """Section 4's cross-arm rule on two level_verdict results: a percept FAIL makes a reservoir FAIL
+    "uninformative"; a reservoir PASS still counts; the reservoir is credited only where its own arm passes."""
+    r = dict(reservoir)
+    if percept["level"] != "PASS" and r["level"] == "FAIL":
+        r["level"] = "FAIL (uninformative: percept arm did not pass)"
+    return {"reservoir": r, "percept": percept}
 
 
 # ---- planted controls (A0/A1 prereg section 3; scorer process, discarded copies, exempt from N-1 by name) ------

@@ -30,3 +30,10 @@ two-process determinism true on both arms. A1 (dev stream): reservoir 6/20 FAIL 
 controls OK (plumbing 20/20 both fits). Every summary reads `GATE_UNMET` (gate check not built). These DEV rows are
 NOT in the repo ledger's counted count (dev reads are counted apart); a first draft of the plumbing call VOIDed on a
 wrong argument (fixed) and is not kept.
+
+## Fold check 2 (after lens round 2; DEV, never counted)
+
+`fold-check-2/`: same seeds. A0 reservoir 2/8 and percept 4/8, both `GATE_UNMET:L0` (score verdict PASS: both
+controls OK on each read, A0.4 true). A1 dev stream: reservoir 6/20 FAIL; percept 12/20 `GATE_UNMET:L0,L1` (score
+PASS). Correction to fold check 1's note: its two VOID reads (wrong plumbing argument) ARE in the repo ledger
+(`arc-reads-ledger.jsonl`) with their cause; their output files were not kept.

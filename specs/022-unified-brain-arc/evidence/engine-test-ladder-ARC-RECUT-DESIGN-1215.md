@@ -369,3 +369,13 @@ score after practising on them is reported beside it as the self-improvement gai
 real-ARC read (A6, A6b, A7, A8) runs a CLEAN arm (a brain with nothing carried from any ARC-shaped task; engine-problem
 learning from the L-track is allowed, it is not ARC-shaped) as the headline, and a CARRIED arm (keeping only what it
 built itself on scored A1-A5 tasks under N-5 (a)-(b)) reported beside; carried minus clean = the self-improvement gain.
+
+## 19. Dated amendment 2026-12-21: a "dev" generator stream (R3 lens folds)
+
+Section 17's allow-list widens by one stream: `arc_task_gen` now accepts ("scored", "predrop", "selfcheck", "dev").
+"dev" exists only so a development read of the A-level runner never exposes a scored draw (the first DEV read on
+2026-12-21 drew A1 from "scored" seed 0; that seed is DEV-EXPOSED and can never be counted). It is not a teaching
+source: N-1 stands, no stream is taught, and the runner refuses any task whose id is not from the level's own source
+(A0 fixtures; A1 "dev" for a development read, "scored" for a counted one; red (j)). The section 17 refusal reds now
+cover "Teach", "teach ", "train", "Dev"; a new red shows the "dev" and "scored" draws share no task at seeds 0 and 7.
+Still owed: the guard at the brain's teach calls refusing generator-marked grids.

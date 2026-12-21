@@ -192,3 +192,32 @@ sections 2-5 changes: k = 10, the 3-of-4 seed rule, the percept validity rule an
   board block, and a free-threaded build (PC).
 - When to spend the counted A1 read is Luan's call (asked 2026-12-21): now, expected to read "uninformative" on
   today's interface, or after an L-track change turns a red green (re-cut N-8).
+
+## 14. Dated note 2026-12-21: lens round 2 folds (no rule changes)
+
+Lenses A and B read the section 13 folds (head 5e444cc45); both CONFIRM WITH CHANGES, folded. Sections 2-5 are
+unchanged; these lines record how the code now applies them.
+
+- Verdict and gate: an otherwise-passing seed reads `GATE_UNMET:L0` (A0) or `GATE_UNMET:L0,L1` (A1), with the score
+  verdict beside (`score_verdict`), because sections 3.5 and 4 make the gate a condition of a pass.
+- Both section 3 controls run per brain seed on every read: the planted percept reader (3.1) on both arms, and the
+  plumbing control (3.2) on the reservoir arm. A planted-reader FAIL fails the read at A1 too.
+- VOID: a crash anywhere after the ledger's "open" row (malformed reply, bad attempts, scorer error), an interface
+  refusal (pin mismatch, or any task the interface refused), or a scorer/recount disagreement is VOID with its cause;
+  the ledger always gets its "close" row and every record its header. A baseline recount mismatch is a FAIL of 3.3.
+- Section 5 as applied by `level_verdict`: exactly 4 main seeds; one VOID main may be replaced by the first reserve; a
+  reserve VOID with the same cause kind as the main it replaces is a FINDING (reported, counted as not passing), not a
+  second VOID; a reserve VOID with another cause, or two VOID mains, is INCONCLUSIVE; a VOID with no reserve read yet
+  is PENDING; a FAIL is never replaced. The pooled Wilson interval is reported beside. `level_report` applies section
+  4's cross-arm rule (a reservoir FAIL beside a percept non-PASS reads "uninformative").
+- Development reads get a scratch `NORD_HOME` too; the examinee refuses to run if the scorer modules share its
+  process (red).
+- Disclosure: on the "dev" stream at seed 0 the percept arm read 12/20 (k = 10), against 8/20 on "scored" seed 0.
+  The percept arm sits either side of k between draws, so section 13's expectation that a counted read now would be
+  "uninformative" is not settled. The fold checks re-read A0/A1 on DEV-EXPOSED seed 0 after RUNNER changes, not
+  engine changes: they are instrument checks of R3, never an N-8 re-read, and all are in the repo ledger, the two
+  VOIDs from a wrong plumbing argument included.
+- Still owed before a counted read, in full: the L0/L1 gate check; red (h) (brain state identical across A1); the
+  guard at the brain's teach calls (re-cut section 17/19); random's count against its computed chance (3.3); the
+  beside-reports (cells vs echo, output size right, `arc_solver` ceiling); a claimed board block entered in
+  `COUNTED_SEEDS` by a dated line; a free-threaded build (PC). Reds (a), (c), (d), (e), (f), (g), (i), (j), (l) exist.

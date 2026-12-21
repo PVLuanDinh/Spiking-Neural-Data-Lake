@@ -122,7 +122,8 @@ def test_l_reads_ledger_counts(tmp_path):
 
 def test_a1_dev_read_uses_dev_stream_and_k(tmp_path):
     s = _read(tmp_path, level="A1", arm="percept", seed=7)
-    assert s["n"] == 20 and s["k"] == 10 and s["seed_pass"] is False and s["verdict"] == "FAIL"
+    assert s["n"] == 20 and s["k"] == 10 and s["seed_pass"] is False
+    assert s["verdict"] == "FAIL (controls not run)"
     assert s["ceilings"]["demo_colour_map"] == 20
     dev = R.a1_tasks(7, dev=True)[0]
     assert [t["test"] for t in dev] != [t["test"] for t in R.a1_tasks(7, dev=False)[0]]
@@ -136,8 +137,8 @@ def test_c_nondeterministic_stub_fails_a0_4(tmp_path):
     )
     s = _read(tmp_path, cmd=[sys.executable, "-c", flip])
     assert s["determinism"] is False and "A0.4" in s["verdict"]
-    assert _read(tmp_path)["verdict"] == "PASS"  # controls not run here; the gate is reported apart
-    assert _read(tmp_path)["gate"].startswith("GATE_UNMET:L0")
+    s = _read(tmp_path)  # an otherwise-passing seed reads GATE_UNMET (sections 3.5, 4)
+    assert s["verdict"] == "GATE_UNMET:L0" and s["score_verdict"].startswith("PASS")
 
 
 def test_examinee_crash_is_void(tmp_path):
@@ -145,9 +146,13 @@ def test_examinee_crash_is_void(tmp_path):
     assert s["verdict"] == "VOID" and "exit 3" in s["cause"]
 
 
-def _rows(*vs):
+def _rows(*vs, causes=()):
     role = ["main"] * 4 + ["reserve"] * 4
-    return [{"seed": i, "verdict": v, "role": role[i]} for i, v in enumerate(vs)]
+    rows = [{"seed": i, "verdict": v, "role": role[i]} for i, v in enumerate(vs)]
+    for r, c in zip(rows, causes, strict=False):
+        if c:
+            r["cause"] = c
+    return rows
 
 
 def test_g_fail_is_never_replaced_by_a_reserve():
@@ -158,7 +163,89 @@ def test_g_fail_is_never_replaced_by_a_reserve():
 def test_i_second_void_is_inconclusive():
     assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS", "PASS"))["level"] == "PASS"
     assert R.level_verdict(_rows("VOID", "VOID", "PASS", "PASS", "PASS"))["level"] == "INCONCLUSIVE"
-    assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS", "VOID"))["level"] == "INCONCLUSIVE"
+    other = _rows(
+        "VOID", "PASS", "PASS", "PASS", "VOID", causes=("Timeout: x", "", "", "", "Crash: y")
+    )
+    assert R.level_verdict(other)["level"] == "INCONCLUSIVE"
+
+
+def test_repeat_cause_on_reserve_is_a_finding_not_a_second_void():
+    rows = _rows(
+        "VOID", "PASS", "PASS", "PASS", "VOID", causes=("Crash: a",) + ("",) * 3 + ("Crash: b",)
+    )
+    v = R.level_verdict(rows)
+    assert v["level"] == "PASS" and v["passes"] == 3 and "finding" in v
+
+
+def test_level_rule_shape():
+    assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS"))["level"] == "PENDING"
+    with pytest.raises(R.RunRefused, match="exactly 4"):
+        R.level_verdict(_rows("PASS", "PASS", "PASS"))
+    rep = R.level_report({"level": "FAIL"}, {"level": "FAIL"})
+    assert rep["reservoir"]["level"].startswith("FAIL (uninformative")
+    assert R.level_report({"level": "PASS"}, {"level": "FAIL"})["reservoir"]["level"] == "PASS"
+
+
+def test_j_runner_refuses_tasks_from_another_stream(tmp_path):
+    from snn_data_lake.instruments import arc_task_gen as G
+
+    teach = G.generate("A1", "teach", 7, 20, _allow_teach=True)[0]
+    with pytest.raises(R.RunRefused, match="N-1"):
+        _read(tmp_path, level="A1", seed=7, tasks=teach)
+    with pytest.raises(R.RunRefused, match="N-1"):  # a development read never takes scored tasks
+        _read(tmp_path, level="A1", seed=7, tasks=R.a1_tasks(7, dev=False)[0])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "",
+        "[]",
+        "{'results': 'x'}",
+        "{'results': {}, 'interface': []}",
+        "{'results': {'a0-0': ['x']}}",
+    ],
+)
+def test_malformed_examinee_reply_is_void_and_closes_ledger(tmp_path, reply):
+    body = f"print(json.dumps({reply}))" if reply else "pass"
+    code = "import sys,json;sys.stdin.readline();" + body
+    s = _read(tmp_path, cmd=[sys.executable, "-c", code])
+    assert s["verdict"] == "VOID"
+    rows = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert [r["kind"] for r in rows] == ["open", "close"]
+
+
+def test_bad_attempts_are_void_not_an_escape(tmp_path):
+    bad = (
+        "import sys,json;j=json.loads(sys.stdin.readline());"
+        "print(json.dumps({'results':{t['id']:[{'attempts':[5]}] for t in j['tasks']},"
+        "'interface':{}}))"
+    )
+    assert _read(tmp_path, cmd=[sys.executable, "-c", bad])["verdict"] == "VOID"
+
+
+def test_refused_task_is_void(tmp_path):
+    ref = (
+        "import sys,json;j=json.loads(sys.stdin.readline());"
+        "print(json.dumps({'results':{t['id']:[{'refused':'r'}] for t in j['tasks']},"
+        "'interface':{}}))"
+    )
+    s = _read(tmp_path, cmd=[sys.executable, "-c", ref])
+    assert s["verdict"] == "VOID" and "refused" in s["cause"]
+
+
+def test_d_examinee_refuses_when_scorer_side_is_loaded():
+    # this test process has imported arc_alevel_run and arc_task_gen: the examinee must refuse here
+    with pytest.raises(SystemExit, match="sealed"):
+        E.answer({"arm": "percept", "source": {"pool_seed": 1}, "tasks": []})
+
+
+def test_a_corrupted_fixture_map_fails_the_planted_percept():
+    pytest.importorskip("snn_data_lake.readout.grid_answer")
+    tasks = R.load_fixtures()
+    assert R.planted_percept(tasks)["pass"]
+    bad = [dict(t, map=[[a, (b + 1) % 10] for a, b in t["map"]]) for t in tasks]
+    assert not R.planted_percept(bad)["pass"]
 
 
 def test_scorer_refuses_wrong_count():

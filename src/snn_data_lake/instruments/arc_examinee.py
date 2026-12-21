@@ -49,6 +49,9 @@ def _jsonable(r):
 
 
 def answer(job):
+    leaked = [m for m in SEALED if m in sys.modules]
+    if leaked:  # red (d) at run time: the scorer side must never share the examinee's process
+        raise SystemExit(f"REFUSED: sealed modules imported: {leaked}")
     arm = job["arm"]
     if arm not in ARMS:
         raise SystemExit(f"REFUSED: arm {arm!r}")
@@ -85,9 +88,6 @@ def answer(job):
             results[t["id"]] = [_jsonable(r) for r in res]
     else:
         raise SystemExit("REFUSED: source must be pool_seed or brain_home")
-    leaked = [m for m in SEALED if m in sys.modules]
-    if leaked:  # red (d) at run time: nothing on the answer path may have pulled in the scorer side
-        raise SystemExit(f"REFUSED: sealed modules imported: {leaked}")
     return {"results": results, "interface": interface_identity()}
 
 
