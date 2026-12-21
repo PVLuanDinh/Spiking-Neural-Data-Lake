@@ -1,0 +1,1 @@
+{"ticks": 22400, "sha_ok": true, "D_share_t_ge_256_equal_to_t_minus_256": 0.1343, "D_equal_ticks": 2974, "D_longest_run_ticks": 1713, "D_longest_run_first_tick": 7160, "C_runs_ge_256": 2, "C_ticks_in_runs_ge_256_repeats_only": 2289, "C_ticks_in_runs_ge_256_with_first_copy": 2801, "C_share_with_first_copy": 0.125, "C_distinct_first_7160": 7160, "distinct_all": 15418}
