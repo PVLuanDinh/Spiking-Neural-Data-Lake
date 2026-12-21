@@ -974,3 +974,36 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - **E5 probe table corrected** (A's rerun): the first table mixed in a 1-epoch-A run. The bout-7 values of v0 are 0.0/0.5, 0.0/0.75, 1.0/0.5 and 0.0/0.5 on 8000-8003 (/mnt/project-files/g2/e5-dev-probe-1221/).
 - **Still open, with A and B:** E3's scaling input (A: Delta_scaling in the E/I-off arm with tolerance tau = 1e-6 x Q_orig and x0.9 reds; B: scaling alone, +50.48, with RD-3c), and E5's night (A: E5' after a 448-step rest of every row with a calibrated delta, m = 16, on 12 or more dev seeds; B: the real-runner night). The E5 child kind raises until it is committed.
 - Reds: `tests/test_aii_confirm.py`, 13 tests.
+
+### Fold 20 r3 (2026-12-21, PRE-DATA; A + B joint picks on E3 and E5; written and committed before any fixture-v1 run)
+
+- **E3 (A + B):**
+  - Q is unchanged. Every E3 comparison has a tolerance tau = 1e-6 x Q_orig, with Q_orig = 3.2045 on the original. E3 holds iff Delta_m(candidate) >= Delta_m(original) - tau for m in E/I and BF, both neutered from the full stack, and for scaling ALONE (s1: Q with nothing on minus Q with scaling only; 50.481 on the original).
+  - Reported, deciding nothing: scaling's full-stack Delta (0.000 by design), and scaling in the E/I-off arm (s2: Q(BF) - Q(BF + scaling) = 4.907). s2 is not used to decide because it moves with BF's strength (B: 4.205 to 5.744 at BF x1.1 / x0.9).
+  - Reds, on the original, each rejected by E3: RD-3 (three off), RD-3b (all attenuated by 1e-3), RD-3c (scaling alone attenuated by 1e-3: 4.736), and E/I, BF and scaling-alone each at x0.9 (2.259, 0.220, 50.442).
+  - A further red must PASS: the 1-ulp-lowered original.
+  - Q twin on every tree (Fold 20 r2).
+- **E5' (A + B, merged with v1).**
+  - Wording, everywhere including the G2(ii) unpark line: "retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1". Never "the repaired stack retains".
+  - **Fixture v1, frozen as code** (`aii_confirm.e5_codes`, construction rule in the comment above it):
+    - 52 inputs; m = 16 codes per set.
+    - A's early synapses are inputs 0-25 and B_priv's are 26-51: each code's 6 spikes before t_post lie in its own half, so the two sets are disjoint by construction, and the read refuses if they are not.
+    - A: X_A -> responses[0], taught to stable then 59 more epochs. B: X_A -> responses[1] (the overlap) and X_P -> responses[1] (B_priv), taught to stable.
+    - v1 is the only redesign; v0 is dropped, and its control table stays in the record (/mnt/project-files/g2/e5-dev-probe-1221/).
+  - **Decisive read:** after B, every row is relaxed 448 = 7 x K x 64 steps (K = 1), deposits off. Reported on every seed, never deciding: the real-runner night (7 x K bouts of `learner_bout`, STAGED 128/64/128, seed s x 100 + b, deposits off). If G6's v2 sleep profile lands first, its night is reported too, never swapped in.
+  - **Per seed:** E5' holds iff cand A >= orig A - delta and cand B_priv >= orig B_priv - delta, on the rest read.
+  - **delta (A's written rule, `e5_calibrate`):**
+    - Read on a claimed E5 calibration block of 16 seeds (not 8100-8129, not stage A's seeds), original tree only.
+    - delta = the smallest value on the 1/16 grid at which the order twin passes on >= 90% of seeds. The order twin is the same tree with teaching order `e5.order.twin` instead of `e5.order`.
+    - Consolidation-off (N1) must then fail on >= 90% at that delta.
+    - delta is set in `E5_DELTA` by a dated line, and until then the runner refuses stage B.
+  - **Controls on every calibration seed, both reads:**
+    - P1 (oracle retainer) recovers A (1.0) and keeps B_priv (1.0), and passes E5'.
+    - N1 (consolidation off), N2 (cascades flattened after B) and N3 (2,000 more B deposits) never recover A.
+    - N5 (the B_priv eraser) takes B_priv to 0 and fails E5'.
+    - The same seed read twice is equal.
+  - **Stage-B reds:** RD-6 covers E5 (the sham's E5 rows equal the original's), and the calibration checks above.
+  - If v1 fails P1 or the calibration rule, there is no further redesign: (c) goes to Luan.
+- **Power:** section 4's power is restated at p1 x pi0 once delta is known, before stage B: pi0 is the share of calibration seeds where the order twin passes at delta.
+- **Discrepancy (A, B):** nothing differs between `e5_read` and proto.py on v0. The first probe table was wrong because it mixed in a run with A taught for 1 epoch; it was corrected at ~07:30Z.
+- Reds: `tests/test_aii_confirm.py`, 17 tests.

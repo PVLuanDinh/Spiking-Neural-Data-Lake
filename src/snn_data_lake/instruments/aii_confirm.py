@@ -94,65 +94,98 @@ def stability_q(make_stack):
     return max(tail)
 
 
-def _stack(on=frozenset(A.MECHS), attenuate=False):
+def _stack(on=frozenset(A.MECHS), attenuate=None):
+    """`attenuate`: None, or {mech: f} -- that mechanism's correction moves the row by f times what it would."""
     from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
 
     def make():
         st = PlasticityRuleStack(
             1, seed=1, ei="ei" in on, consolidation="bf" in on, homeostatic="scaling" in on
         )
-        return _attenuated(st) if attenuate else st
+        return _attenuated(st, attenuate) if attenuate else st
 
     return make
 
 
-def _attenuated(st, f=ATTENUATION):
-    """RD-3b's fixture: each present correction (E/I trim, BF consolidation, homeostatic scaling) moves the row by
-    f times what it would; wrapped on the instance, no stack file or constant touched."""
+ALL_ATTENUATED = dict.fromkeys(A.MECHS, ATTENUATION)  # RD-3b
 
-    def scale(before, after):
-        return [b + f * (a - b) for a, b in zip(after, before, strict=True)]
 
-    if st._ei is not None:
+def _attenuated(st, f):
+    """Wrap each mechanism named in `f` ({mech: factor}) on the instance; no stack file or constant touched."""
+
+    def scale(before, after, k):
+        return [b + k * (a - b) for a, b in zip(after, before, strict=True)]
+
+    if st._ei is not None and "ei" in f:
         apply = st._ei.apply
 
         def ei_apply(i, w, *a):
             out, inh = apply(i, w, *a)
-            return scale(list(w), out), inh
+            return scale(list(w), out, f["ei"]), inh
 
         st._ei.apply = ei_apply
-    if st._cons is not None:
+    if st._cons is not None and "bf" in f:
         consolidate = st._cons.consolidate
 
         def cons(i, w, *a):
-            return scale(list(w), consolidate(i, w, *a))
+            return scale(list(w), consolidate(i, w, *a), f["bf"])
 
         st._cons.consolidate = cons
     homeo = getattr(st, "_homeo", None)
-    if homeo is not None:
+    if homeo is not None and "scaling" in f:
         stabilize = homeo.stabilize
 
         def hs(ctx):
             before = list(ctx["weights"])
             ctx = stabilize(ctx)
-            ctx["weights"] = scale(before, ctx["weights"])
+            ctx["weights"] = scale(before, ctx["weights"], f["scaling"])
             return ctx
 
         homeo.stabilize = hs
     return st
 
 
-def e3_deltas(on=frozenset(A.MECHS), attenuate=False):
-    """Delta_m = Q(the arm with m switched off) - Q(the arm), for m in E/I, BF, scaling (a mechanism the arm lacks
-    is already off: its Delta is 0)."""
+#: E3 (Fold 20 r3, A + B joint): E/I's and BF's own-neuters from the full stack, and scaling ALONE (s1), decide;
+#: scaling's full-stack Delta (0.000 by design) and its E/I-off Delta (s2, confounded by BF) are reported only.
+E3_DECIDING = ("ei", "bf", "scaling_alone")
+E3_TAU = 1e-6  # tolerance: tau = E3_TAU x Q_orig on every E3 comparison (A: rounding must not decide a tie)
+
+
+def e3_deltas(on=frozenset(A.MECHS), attenuate=None):
+    """Delta_m = Q(the arm with m off) - Q(the arm) for m in E/I, BF, scaling (a mechanism the arm lacks is
+    already off: Delta 0); scaling_alone = Q(nothing) - Q(scaling only) (s1); scaling_eioff = Q(BF) - Q(BF +
+    scaling) (s2); q = Q(the arm). Each tree reads its own `_compose`."""
     q = stability_q(_stack(on, attenuate))
-    return {m: stability_q(_stack(on - {m}, attenuate)) - q for m in A.MECHS}
+    out = {m: stability_q(_stack(on - {m}, attenuate)) - q for m in A.MECHS}
+    out["scaling_alone"] = stability_q(_stack(frozenset(), attenuate)) - stability_q(
+        _stack(frozenset({"scaling"}), attenuate)
+    )
+    out["scaling_eioff"] = stability_q(_stack(frozenset({"bf"}), attenuate)) - stability_q(
+        _stack(frozenset({"bf", "scaling"}), attenuate)
+    )
+    out["q"] = q
+    return out
 
 
 def e3_pass(cand, orig):
-    """E3: each stabilizer's own-neuter changes the designed input's bounded quantity by no less on the candidate
-    than on the original."""
-    return all(cand[m] >= orig[m] for m in A.MECHS)
+    """E3: each deciding Delta on the candidate is >= the original's - tau, tau = E3_TAU x Q_orig."""
+    tau = E3_TAU * orig["q"]
+    return all(cand[m] >= orig[m] - tau for m in E3_DECIDING)
+
+
+def e3_reds(e3):
+    """The original's E3 reds (Fold 20 r3), each must be REJECTED by e3_pass against `e3` except the 1-ulp twin,
+    which must pass: RD-3c = scaling alone attenuated 1e-3; x0.9 = each deciding mechanism 10% weaker."""
+    import math
+
+    reds = dict(
+        rd3c=dict(e3, scaling_alone=e3_deltas(attenuate={"scaling": ATTENUATION})["scaling_alone"]),
+        ei_x09=e3_deltas(attenuate={"ei": 0.9}),
+        bf_x09=e3_deltas(attenuate={"bf": 0.9}),
+        scaling_x09=dict(e3, scaling_alone=e3_deltas(attenuate={"scaling": 0.9})["scaling_alone"]),
+    )
+    ulp = {m: math.nextafter(v, -math.inf) for m, v in e3.items()}
+    return reds, ulp
 
 
 # ---- E4: the stack self-checks, green and unchanged in text ---------------------------------------------------------
@@ -213,6 +246,233 @@ def e4_ok(e4, src_c, src_o):
         and not e4["failed"]
         and module_functions(src_c) == module_functions(src_o)
     )
+
+
+# ---- E5': retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1 -----
+# Fold 20 r3 (A + B joint). v0 (the 2026-12-21 dev probe) is dropped: its A and B_priv codes shared early synapses,
+# so no oracle could recover A and keep B_priv on every seed. v1 is the only redesign; if v1 fails P1 or the
+# calibration rule, (c) goes to Luan.
+#
+# Fixture v1, construction rule (seed-free, frozen as code): 52 inputs; A's early synapses are inputs 0-25, B_priv's
+# are 26-51. Each of the m = 16 codes per set draws from random.Random(f"e5.fixture.v1:{set}:{j}") 52 background
+# values in [0, 0.5), then E5_EARLY distinct inputs of its own half, set to 1 + U[0, 0.5): those are exactly its
+# ranks 0..E5_EARLY-1, the only spikes before the learner's t_post (6), so A's and B_priv's early synapses are
+# disjoint by construction. Task A: X_A -> responses[0] to stable, then 59 more epochs. Task B: X_A -> responses[1]
+# (the conflicting overlap) and X_P -> responses[1] (B_priv), to stable. Order stream: random.Random(f"e5.order:{s}").
+# Decisive read ("rest"): after B, every row relaxed E5_REST = 7 x K x 64 steps (K = 1), deposits off. Reported
+# ("night"): 7 x K bouts of the real runner `learner_bout` (STAGED 128/64/128, seed s*100+b), deposits off.
+
+E5_M = 16
+E5_EARLY = 6
+E5_K = 1
+E5_BOUTS = 7 * E5_K  # owner #2565: night = 7 x label rows
+E5_REST = 7 * E5_K * 64  # n0 = 64 REM relax steps per bout at K = 1 (#2562)
+E5_A_EXTRA = 59  # epochs of A after its first stable epoch
+E5_CAP = 300  # epoch cap of each teaching phase
+E5_N_IN = 52
+E5_HALF = 26
+E5_STAGED = (("nrem", 128), ("rem", 64), ("nrem", 128))  # sleep_plasticity_ab.F5_STAGES["STAGED"]
+E5_CONTROLS = ("P1", "N1", "N2", "N3", "N5")
+E5_DELTA = None  # set ONLY by a dated line from `e5_calibrate` on the claimed E5 calibration block
+E5_GRID = [k / E5_M for k in range(E5_M + 1)]
+E5_CAL_PASS = (
+    0.9  # the order twin passes on >= 90% of calibration seeds; consolidation-off fails on >= 90%
+)
+
+
+def e5_codes():
+    """(X_A, X_P): fixture v1 (see the construction rule above)."""
+    import random
+
+    def code(name, j, lo):
+        r = random.Random(f"e5.fixture.v1:{name}:{j}")
+        x = [0.5 * r.random() for _ in range(E5_N_IN)]
+        for i in r.sample(range(lo, lo + E5_HALF), E5_EARLY):
+            x[i] = 1.0 + 0.5 * r.random()
+        return x
+
+    return [code("A", j, 0) for j in range(E5_M)], [code("P", j, E5_HALF) for j in range(E5_M)]
+
+
+def _e5_score(u, xs, label):
+    return sum(u.respond(x) == label for x in xs) / len(xs)
+
+
+def _e5_teach(u, items, rng):
+    for epoch in range(E5_CAP):
+        order = list(items)
+        rng.shuffle(order)
+        for x, label in order:
+            u.interact(x, label)
+        if all(u.respond(x) == label for x, label in items):
+            return epoch + 1
+    return None
+
+
+def _early(code, t_post):
+    return {i for i, t in enumerate(code) if t < t_post}
+
+
+def _e5_plant(u, control, post_a, a_syn, p_syn):
+    """The controls (A + B, Fold 20 r3), original tree, calibration seeds only.
+    P1  oracle retainer: every rest puts A's row back to post-A and B's row back to post-A on A's synapses;
+    N1  consolidation off (no deep store; built before teaching);
+    N2  the cascades flattened to the post-B weights (a rest with no deep store);
+    N3  2,000 more B deposits (B written into the deep store);
+    N5  the B_priv eraser: every rest also zeroes B's row on B_priv's synapses."""
+    li_a, li_b = 0, 1
+    if control == "N2":
+        for cas in u.stack._cons._cas:
+            for syn in cas or ():
+                syn.u = [syn.weight] * len(syn.u)
+        return
+    if control == "N3":
+        import random
+
+        xa, xp = e5_codes()
+        items = [*((x, u.responses[1]) for x in xa), *((x, u.responses[1]) for x in xp)]
+        rng = random.Random(f"e5.n3:{u.seed}")
+        for _ in range(2000):
+            x, label = items[rng.randrange(len(items))]
+            u.interact(x, label, _record=False)
+        return
+    relax = u.stack.relax
+
+    def planted(i, steps):
+        if control == "P1":
+            u.neurons[li_a].w = list(post_a[li_a])
+            row_b = list(u.neurons[li_b].w)
+            for j in a_syn:
+                row_b[j] = post_a[li_b][j]
+            u.neurons[li_b].w = row_b
+            return row_b if i == li_b else (list(post_a[li_a]) if i == li_a else None)
+        out = relax(i, steps)
+        if i == li_b:  # N5
+            out = list(out if out is not None else u.neurons[li_b].w)
+            for j in p_syn:
+                out[j] = 0.0
+        return out
+
+    u.stack.relax = planted
+
+
+def e5_read(seed, control=None, order="e5.order"):
+    """Fixture v1 on `seed` in this process's tree: A and B_priv after B, after the decisive rest of every row, and
+    after each bout of the reported night. `order` = "e5.order.twin" is the order twin (same tree, another
+    teaching order)."""
+    import copy
+    import random
+
+    from snn_data_lake.engine.staged_sleep_bout import learner_bout
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate.home import throwaway_home
+
+    stages = [(n, {"presentations": p, "structural_candidates": None}) for n, p in E5_STAGED]
+    with throwaway_home():
+        u = tp.canonical_incumbent(seed)
+        if control == "N1":
+            u.stack = type(u.stack)(len(u.responses), seed=seed, consolidation=False)
+        A.check_plain_reader(u)
+        la, lb = u.responses[0], u.responses[1]
+        xa, xp = e5_codes()
+        a_syn = set().union(*(_early(u.encode(x), u.t_post) for x in xa))
+        p_syn = set().union(*(_early(u.encode(x), u.t_post) for x in xp))
+        if a_syn & p_syn:
+            raise RuntimeError("fixture v1 broken: A's and B_priv's early synapses overlap")
+        rng = random.Random(f"{order}:{seed}")
+        ea = _e5_teach(u, [(x, la) for x in xa], rng)
+        for _ in range(E5_A_EXTRA):
+            order_a = list(xa)
+            rng.shuffle(order_a)
+            for x in order_a:
+                u.interact(x, la)
+        post_a = [list(n.w) for n in u.neurons]
+        a_after_a = _e5_score(u, xa, la)
+        eb = _e5_teach(u, [(x, lb) for x in xa] + [(x, lb) for x in xp], rng)
+        out = dict(ea=ea, eb=eb, a_after_a=a_after_a)
+        for read in ("rest", "night"):
+            v = copy.deepcopy(u)
+            if control not in (None, "N1"):
+                _e5_plant(v, control, post_a, a_syn, p_syn)
+            if read == "rest":
+                out["a_after_b"], out["priv_after_b"] = _e5_score(v, xa, la), _e5_score(v, xp, lb)
+            v._deposit = lambda li, code, d, _v=v: [0.0] * _v.n_in  # deposits OFF
+            if read == "rest":
+                for i in range(len(v.neurons)):
+                    w = v.stack.relax(i, E5_REST)
+                    if w is not None:
+                        v.neurons[i].w = list(w)
+                out["rest"] = dict(a=_e5_score(v, xa, la), priv=_e5_score(v, xp, lb))
+            else:
+                traj = []
+                for b in range(1, E5_BOUTS + 1):
+                    learner_bout(v, stages, seed * 100 + b)
+                    traj.append([_e5_score(v, xa, la), _e5_score(v, xp, lb)])
+                out["night"] = dict(a=traj[-1][0], priv=traj[-1][1], traj=traj)
+        return out
+
+
+def e5_holds(cand, orig, delta=None, read="rest"):
+    """E5': cand A >= orig A - delta and cand B_priv >= orig B_priv - delta on the decisive read. Whether either
+    tree 'retains' in #2565's sense is reported, never decided on."""
+    delta = E5_DELTA if delta is None else delta
+    if delta is None:
+        raise RuntimeError("E5's delta is not set (calibration owed)")
+    c, o = cand[read], orig[read]
+    return c["a"] >= o["a"] - delta - 1e-12 and c["priv"] >= o["priv"] - delta - 1e-12
+
+
+def e5_calibrate(rows):
+    """A's written rule on the claimed calibration block (original tree only). rows: per seed {orig, orig2, twin,
+    P1, N1, N2, N3, N5} as e5_read returns them. delta = the smallest grid value at which the order twin passes
+    on >= 90% of seeds; consolidation-off (N1) must then fail on >= 90%; P1 must recover A and keep B_priv in both
+    reads on every seed; N1-N3 never recover A; N5 erases B_priv; the same seed twice is equal. Returns
+    (delta or None, checks)."""
+    n = len(rows)
+
+    def frac(f):
+        return sum(1 for r in rows if f(r)) / n
+
+    delta = next(
+        (
+            d
+            for d in E5_GRID
+            if frac(lambda r, d=d: e5_holds(r["twin"], r["orig"], d)) >= E5_CAL_PASS
+        ),
+        None,
+    )
+    both = ("rest", "night")
+    checks = dict(
+        n_seeds=n >= 12,
+        same_seed_twice_equal=all(r["orig"] == r["orig2"] for r in rows),
+        p1_recovers_and_keeps=all(
+            r["P1"][x]["a"] == 1.0 and r["P1"][x]["priv"] == 1.0 for r in rows for x in both
+        ),
+        n1_n3_never_recover=all(
+            r[c][x]["a"] < 1.0 for r in rows for c in ("N1", "N2", "N3") for x in both
+        ),
+        n5_erases=all(r["N5"][x]["priv"] == 0.0 for r in rows for x in both),
+        delta_found=delta is not None,
+    )
+    if delta is not None:
+        checks["consolidation_off_fails"] = (
+            frac(lambda r: not e5_holds(r["N1"], r["orig"], delta)) >= E5_CAL_PASS
+        )
+        checks["p1_passes"] = all(e5_holds(r["P1"], r["orig"], delta) for r in rows)
+        checks["n5_fails"] = all(not e5_holds(r["N5"], r["orig"], delta) for r in rows)
+    return (delta if all(checks.values()) else None), checks
+
+
+def e5_cal_row(seed):
+    row = dict(
+        seed=seed,
+        orig=e5_read(seed),
+        orig2=e5_read(seed),
+        twin=e5_read(seed, order="e5.order.twin"),
+    )
+    for c in E5_CONTROLS:
+        row[c] = e5_read(seed, c)
+    return row
 
 
 # ---- per-tree child reads ------------------------------------------------------------------------------------------
@@ -290,13 +550,12 @@ def child_main(job):
         out = dict(
             e3=e3,
             rd3=e3_deltas(on=frozenset()),
-            rd3b=e3_deltas(attenuate=True),
+            rd3b=e3_deltas(attenuate=ALL_ATTENUATED),
             q_twin=q_twin(),
         )
-    elif (
-        kind == "e5"
-    ):  # E5's reader is pending A+B's joint ruling (Fold 20): no tree computes it until committed
-        raise ValueError("E5 is not committed (Fold 20)")
+        out["e3_reds"], out["ulp"] = e3_reds(e3)
+    elif kind == "e5":
+        out = e5_read(job["seed"])
     elif kind == "q_twin":
         out = dict(q_twin=q_twin())
     else:
@@ -429,7 +688,8 @@ def seed_passes(orig, cand, once_c, once_o, e5):
     )
 
 
-E5_READER = None  # Fold 20: E5's rule waits on A+B's joint ruling; until it is committed no stage-B seed runs
+#: E5's per-seed rule; None until E5_DELTA is set by the calibration's dated line (no stage-B seed runs before)
+E5_READER = e5_holds if E5_DELTA is not None else None
 #: Fold 20 (reviewer A): the stage-A code blobs a pick may come from (bf21fd4d214f signed; 7442e394bcbe = ruff
 #: format plus `v, r_desc = {}, {}` -> `v = {}`, AST-checked by A and B). Any other blob in the header refuses.
 STAGE_A_BLOBS = ("bf21fd4d214f", "7442e394bcbe")
@@ -565,6 +825,8 @@ def _read(out, head, pick, stage_a_sha, trees, child, e5, red_seed):
             rd3=not e3_pass(once_o["rd3"], once_o["e3"]),
             rd3b=not e3_pass(once_o["rd3b"], once_o["e3"]),
             q_twin=once_o["q_twin"] and once_c["q_twin"] and twin_s["q_twin"],
+            ulp_twin_passes=e3_pass(once_o["ulp"], once_o["e3"]),
+            **{k: not e3_pass(v, once_o["e3"]) for k, v in once_o["e3_reds"].items()},
         )
         e3_ok = e3_pass(once_c["e3"], once_o["e3"])
         emit(dict(once_orig=once_o, once_cand=once_c, once_sham=twin_s, reds=reds, e3=e3_ok))
@@ -682,8 +944,14 @@ def selfcheck():
     orig = e3_deltas()
     assert orig["ei"] > 0 and orig["bf"] > 0, orig
     assert not e3_pass(e3_deltas(on=frozenset()), orig), "RD-3: three-off accepted by E3"
-    assert not e3_pass(e3_deltas(attenuate=True), orig), "RD-3b: attenuated stack accepted by E3"
+    assert not e3_pass(e3_deltas(attenuate=ALL_ATTENUATED), orig), (
+        "RD-3b: attenuated stack accepted by E3"
+    )
     assert e3_pass(orig, orig)
+    reds, ulp = e3_reds(orig)
+    assert e3_pass(ulp, orig), "E3's 1-ulp twin of the original must pass (tau)"
+    for name, red in reds.items():
+        assert not e3_pass(red, orig), f"E3 red {name} accepted"
     # E2: an arm the original meets and the candidate loses fails the seed; a pre-existing original failure does not
     base = dict(e1=dict(stable=True), e2=dict.fromkeys(E2_ARMS, True))
     once = dict(e3=orig, e4_ok=True)
@@ -696,13 +964,20 @@ def selfcheck():
     assert not ok(base, lost, once, once, True) and ok(lost, lost, once, once, True)
     assert not ok(base, base, once, once, False)  # E5 is a conjunct
     print(
-        "aii_confirm selfcheck OK: decision table at alpha_1 (looks, MET, RD-4/5, cap), E3 + RD-3/RD-3b on the"
+        "aii_confirm selfcheck OK: decision table at alpha_1 (looks, MET, RD-4/5, cap), E3 + RD-3/3b/3c, x0.9 and 1-ulp on the"
         " designed input, E2/E5 conjunction"
     )
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["child"]:
+    if sys.argv[1:2] == [
+        "e5cal"
+    ]:  # e5cal OUT.jsonl SEED...: the calibration block, original tree, one row per seed
+        with open(sys.argv[2], "x") as fh:
+            for s in map(int, sys.argv[3:]):
+                fh.write(json.dumps(e5_cal_row(s), sort_keys=True) + "\n")
+                fh.flush()
+    elif sys.argv[1:2] == ["child"]:
         print(
             "RESULT " + json.dumps(child_main(json.loads(sys.argv[2])), sort_keys=True, default=str)
         )

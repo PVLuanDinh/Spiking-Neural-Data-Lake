@@ -86,14 +86,25 @@ def test_q_twin_holds_on_this_tree():
     assert C.q_twin()
 
 
+_E3 = None
+
+
+def _e3():
+    global _E3
+    if _E3 is None:
+        e3 = C.e3_deltas()
+        _E3 = (e3, *C.e3_reds(e3))
+    return _E3
+
+
 def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, sham_differs=()):
-    e3 = C.e3_deltas()
+    e3, e3_reds, ulp = _e3()
 
     def child(src, job):
         kind = job["kind"]
         if kind == "once_orig":
             z = dict.fromkeys(A.MECHS, 0.0)
-            return dict(e3=e3, rd3=z, rd3b=z, q_twin=True)
+            return dict(e3=e3, rd3=z, rd3b=z, q_twin=True, e3_reds=e3_reds, ulp=ulp)
         if kind == "once":
             e4 = dict(ran=sorted(C.selfcheck_sources(REPO / "src")), failed=[])
             return dict(e3=e3, e4=e4, rd1=False, rd2=False, q_twin=True)
@@ -103,7 +114,7 @@ def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, 
             return dict(ok=True)
         s = job["seed"]
         if kind == "e5":
-            return dict(a=1.0, priv=1.0)
+            return dict(rest=dict(a=1.0, priv=1.0), night=dict(a=0.0, priv=1.0))
         e2 = dict.fromkeys(C.E2_ARMS, True)
         if kind == "seed_orig":
             e1 = dict(stable=orig_stable(s), record="r", weights="w")
@@ -260,8 +271,80 @@ def test_rd6_covers_e5(tmp_path, no_fetch, named_trees):
     def child(src, job):
         r = fake(src, job)
         if Path(src).name == "sham" and job["kind"] == "e5" and job["seed"] == 8101:
-            r = dict(r, priv=0.75)
+            r = dict(r, rest=dict(a=1.0, priv=0.75))
         return r
 
     got, lines = _read(tmp_path, child, "rd6e5.jsonl")
     assert got.startswith("VOID (RD-6") and lines[-1]["seeds_read"] == 2
+
+
+def test_e3_tolerance_and_reds():
+    e3, reds, ulp = _e3()
+    assert C.e3_pass(ulp, e3) and C.e3_pass(e3, e3)
+    assert e3["scaling"] == 0.0 and e3["scaling_alone"] > 50 and 4.9 < e3["scaling_eioff"] < 4.92
+    assert not any(C.e3_pass(r, e3) for r in reds.values())
+    tau = C.E3_TAU * e3["q"]
+    assert not C.e3_pass(dict(e3, ei=e3["ei"] - 2 * tau), e3)
+
+
+def test_fixture_v1_codes_have_disjoint_early_synapses():
+    from snn_data_lake.sensorimotor.rank_order_coding import rank_code
+
+    xa, xp = C.e5_codes()
+    assert len(xa) == len(xp) == C.E5_M and C.e5_codes() == (xa, xp)
+
+    def early(xs):
+        return set().union(*({i for i, t in enumerate(rank_code(x)) if t < C.E5_EARLY} for x in xs))
+
+    assert early(xa) <= set(range(26)) and early(xp) <= set(range(26, 52))
+    assert C.E5_REST == 448 and C.E5_BOUTS == 7 and C.E5_DELTA is None and C.E5_READER is None
+
+
+def _r(a, p, na=0.0, np=1.0):
+    return dict(rest=dict(a=a, priv=p), night=dict(a=na, priv=np))
+
+
+def test_e5_holds_reads_the_rest_within_delta():
+    o = _r(0.75, 1.0)
+    assert C.e5_holds(_r(0.75, 1.0, 0.0, 0.0), o, 0.0)  # the night is reported, never deciding
+    assert not C.e5_holds(_r(0.6875, 1.0), o, 0.0) and C.e5_holds(_r(0.6875, 1.0), o, 1 / 16)
+    assert not C.e5_holds(_r(1.0, 0.875), o, 1 / 16)
+    with pytest.raises(RuntimeError, match="delta"):
+        C.e5_holds(o, o)
+
+
+def _cal(n=12, twin_gap=(0.0,), n1=lambda i: _r(0.0, 1.0, 0.0, 1.0)):
+    rows = []
+    for i in range(n):
+        o = _r(0.875, 0.9375, 0.5, 0.75)
+        g = twin_gap[i % len(twin_gap)]
+        rows.append(
+            dict(
+                orig=o,
+                orig2=o,
+                twin=_r(0.875 - g, 0.9375),
+                P1=_r(1.0, 1.0, 1.0, 1.0),
+                N1=n1(i),
+                N2=_r(0.0, 1.0, 0.0, 1.0),
+                N3=_r(0.0, 0.0, 0.0, 0.0),
+                N5=_r(0.875, 0.0, 0.5, 0.0),
+            )
+        )
+    return rows
+
+
+def test_e5_calibration_rule():
+    assert C.e5_calibrate(_cal())[0] == 0.0
+    # twin within 1/16 on 11 of 12 and 2/16 on one: 11/12 >= 90% at 1/16
+    assert C.e5_calibrate(_cal(twin_gap=(1 / 16,) * 11 + (2 / 16,)))[0] == 1 / 16
+    d, checks = C.e5_calibrate(_cal(n1=lambda i: _r(0.875, 1.0, 0.0, 1.0)))
+    assert (
+        d is None and not checks["consolidation_off_fails"]
+    )  # consolidation-off passes: not an instrument
+    rows = _cal()
+    rows[3] = dict(rows[3], orig2=_r(0.875, 0.875, 0.5, 0.75))
+    assert C.e5_calibrate(rows)[0] is None  # the same seed twice differs
+    rows = _cal()
+    rows[0] = dict(rows[0], P1=_r(1.0, 1.0, 0.9375, 1.0))
+    assert C.e5_calibrate(rows)[1]["p1_recovers_and_keeps"] is False
+    assert C.e5_calibrate(_cal(n=11))[0] is None
