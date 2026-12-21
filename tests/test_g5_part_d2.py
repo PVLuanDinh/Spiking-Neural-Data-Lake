@@ -806,11 +806,12 @@ def test_cq_null_signatures_judge_the_planted_role():
 
 def test_born_out_plants_greet_only_and_refuses_a_non_positive_value():
     labels = ["GOAL", "GREET", "EXPLORE"]
-    assert d2._born_out(labels, None) == (0.0, 0.0, 0.0)
-    assert d2._born_out(labels, 0.2) == (0.0, 0.2, 0.0)
-    for bad in (0.0, -0.1, 1):
+    assert d2._born_out(labels, None, 4.0) == (0.0, 0.0, 0.0)
+    assert d2._born_out(labels, 0.2, 4.0) == (0.0, 0.2, 0.0)
+    assert d2._born_out(labels, 4.0, 4.0) == (0.0, 4.0, 0.0)  # the band edge is inside
+    for bad in (0.0, -0.1, 1, 4.0001):  # D 2026-12-21: above out_w_max refuses (counted birth)
         with pytest.raises(d2.D2Refused):
-            d2._born_out(labels, bad)
+            d2._born_out(labels, bad, 4.0)
 
 
 @pytest.mark.pool
