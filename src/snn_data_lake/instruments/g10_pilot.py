@@ -481,9 +481,11 @@ def e8_layout(world_base, n=16, k=E8_K):
     return [(i, tuple(world_base + (i + j) % n for j in range(k))) for i in range(n)]
 
 
-def _e8_worlds(rows, k=E8_K):
+def _e8_worlds(rows, k=E8_K, problems=None, layout=None):
     """{seed: sorted worlds}; every seed sits exactly k worlds and every (seed, world) cell holds the same
-    number of sittings (N35.7: a missing cell refuses)."""
+    number of sittings (N35.7: a missing cell refuses). With `problems` ({world: served problem ids}) the rows'
+    third field is the problem and every (seed, world, problem) cell is sat exactly once; with `layout`
+    (`e8_layout`'s) the seed at position i (seeds ascending) sits exactly layout[i]'s worlds (N43.1 item 2)."""
     worlds, cells = {}, {}
     for seed, world, _ in rows:
         worlds.setdefault(seed, set()).add(world)
@@ -491,8 +493,24 @@ def _e8_worlds(rows, k=E8_K):
     bad = {s: sorted(w) for s, w in worlds.items() if len(w) != k}
     if bad:
         raise PilotRefused(f"E8: every seed sits exactly {k} worlds, not {bad}")
-    if len(set(cells.values())) > 1:
+    if problems is not None:
+        sat = {}
+        for cell in rows:
+            sat[cell] = sat.get(cell, 0) + 1
+        dup = sorted(c for c, n in sat.items() if n > 1)
+        if dup:
+            raise PilotRefused(f"E8: a duplicate sitting {dup[0]}")
+        for s, w in sorted(cells):
+            got = {p for x, y, p in sat if (x, y) == (s, w)}
+            if got != set(problems.get(w, ())):
+                raise PilotRefused(f"E8: a missing sitting: seed {s} world {w} sat {sorted(got)}")
+    elif len(set(cells.values())) > 1:
         raise PilotRefused(f"E8: a missing sitting: cell sizes {sorted(set(cells.values()))}")
+    if layout is not None:
+        want = [set(ws) for _, ws in layout]
+        have = [worlds[s] for s in sorted(worlds)]
+        if have != want:
+            raise PilotRefused(f"E8: the world layout is not e8_layout's: {len(have)} seeds")
     return {s: tuple(sorted(w)) for s, w in sorted(worlds.items())}
 
 
@@ -611,19 +629,27 @@ def e8_check(rows, key, cap, k=E8_K):
     }
 
 
-def e8_read(sittings, key, cap, k=E8_K):
+def e8_read(sittings, key, cap, problems, layout, k=E8_K):
     """E8's run half, read side (N36.3 site 2). `sittings` = one key's fresh E8 sitting rows, each a dict with
-    `seed`, `world`, `presentations` (None for a sitting that ended in a fault), `solved` and `units_admitted`.
+    `seed`, `world`, `problem`, `presentations` (None for a sitting that ended in a fault), `solved` and
+    `units_admitted` (N43.1 item 1); `problems` = {world: its served problem ids}; `layout` = `e8_layout`'s.
 
-    A fault reads REFUSED first (N35.7); a malformed `units_admitted` refuses (N36.3's field contract). Then NOT
-    READABLE, never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted
-    zero across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
+    Every REFUSED is read first (N43.1 item 2): a row lacking a field or with a non-bool `solved`, a fault
+    (N35.7), a malformed `units_admitted` (N36.3's field contract), a missing or duplicate (seed, world,
+    problem) cell, a seed not on k worlds or not on `layout`'s worlds at its position. Then NOT READABLE,
+    never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted zero
+    across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
     presentations, an unsolved sitting censored at `cap` (N35.2, N35.5)."""
+    need = ("seed", "world", "problem", "presentations", "solved")
+    bad = [s for s in sittings if any(f not in s for f in need) or type(s["solved"]) is not bool]
+    if bad:
+        return {"status": "REFUSED", "reason": f"malformed E8 row {bad[0]!r}: needs {need}"}
     faults = sorted({(s["seed"], s["world"]) for s in sittings if s["presentations"] is None})
     if faults:
         return {"status": "REFUSED", "reason": f"fault on sittings {faults}"}
     try:
         counts = [(s["seed"], _admitted(s)) for s in sittings]
+        _e8_worlds([(s["seed"], s["world"], s["problem"]) for s in sittings], k, problems, layout)
     except PilotRefused as e:
         return {"status": "REFUSED", "reason": str(e)}
     missing = sum(c is None for _, c in counts)

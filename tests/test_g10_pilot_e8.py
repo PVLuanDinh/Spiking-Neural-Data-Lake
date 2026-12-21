@@ -172,16 +172,27 @@ def test_e8_is_still_owed_in_the_read():
     assert gp.step_crossed({})[1] == gp.OWED
 
 
+PROBLEMS = {w: [f"w{w}p{j}" for j in range(4)] for w in range(100, 116)}
+LAYOUT = gp.e8_layout(100)
+
+
 def _sittings(rows=None, admitted=1):
-    return [
+    out = [
         {"seed": s, "world": w, "presentations": c, "solved": True, "units_admitted": admitted}
         for s, w, c in (rows or _rows())
     ]
+    for i, x in enumerate(out):  # _rows gives each (seed, world) cell its 4 problems in slot order
+        x["problem"] = PROBLEMS[x["world"]][i % 4]
+    return out
+
+
+def _read(sit):
+    return gp.e8_read(sit, "cap4r", CAP, PROBLEMS, LAYOUT)
 
 
 def test_run_half_reads_clean_sittings_as_the_pure_half():
     """N36.3 site 2, clean: every sitting admitted a unit, so the read is e8_check's own."""
-    out = gp.e8_read(_sittings(), "cap4r", CAP)
+    out = _read(_sittings())
     assert out == gp.e8_check(_rows(), "cap4r", CAP) and out["status"] == "PASS"
 
 
@@ -190,7 +201,7 @@ def test_run_half_missing_units_admitted_reads_not_readable():
     never a verdict."""
     sit = _sittings()
     del sit[5]["units_admitted"]
-    out = gp.e8_read(sit, "cap4r", CAP)
+    out = _read(sit)
     assert out["status"] == gp.NOT_READABLE and "NOT RECORDED on 1 of 256" in out["reason"]
 
 
@@ -198,10 +209,10 @@ def test_run_half_zero_units_admitted_reads_not_readable():
     """N36.3 site 2, planted: every sitting at the cap with nothing admitted reads NOT READABLE,
     not VOID; one seed admitting zero across its sittings is enough."""
     capped = [(s, w, CAP) for s, w, _ in _rows()]
-    out = gp.e8_read([dict(x, solved=False) for x in _sittings(capped, admitted=0)], "cap4r", CAP)
+    out = _read([dict(x, solved=False) for x in _sittings(capped, admitted=0)])
     assert out["status"] == gp.NOT_READABLE and "seed 0, 1," in out["reason"]
     sit = [dict(x, units_admitted=0) if x["seed"] == 3 else x for x in _sittings()]
-    out = gp.e8_read(sit, "cap4r", CAP)
+    out = _read(sit)
     assert out["status"] == gp.NOT_READABLE and "no unit admitted on seed 3:" in out["reason"]
 
 
@@ -209,14 +220,55 @@ def test_run_half_zero_units_admitted_reads_not_readable():
 def test_run_half_malformed_units_admitted_refuses(bad):
     sit = _sittings()
     sit[0]["units_admitted"] = bad
-    out = gp.e8_read(sit, "cap4r", CAP)
+    out = _read(sit)
     assert out["status"] == "REFUSED" and "units_admitted" in out["reason"]
 
 
 def test_run_half_fault_refuses_first_and_unsolved_is_censored_at_the_cap():
     sit = _sittings(admitted=0)
     sit[0]["presentations"] = None
-    assert gp.e8_read(sit, "cap4r", CAP)["status"] == "REFUSED"
+    assert _read(sit)["status"] == "REFUSED"
     sit = _sittings()
     sit[0]["solved"] = False
-    assert gp.e8_read(sit, "cap4r", CAP)["censored_fraction"] == 1 / 256
+    assert _read(sit)["censored_fraction"] == 1 / 256
+
+
+def test_run_half_problem_on_the_row_and_cells_against_the_served_list():
+    """N43.1 items 1-2: a missing or a duplicate (seed, world, problem) cell refuses BEFORE NOT
+    READABLE (every sitting here admitted zero, which alone would read NOT READABLE)."""
+    clean = _sittings(admitted=0)
+    assert _read(clean)["status"] == gp.NOT_READABLE
+    out = _read(clean[1:])
+    assert out["status"] == "REFUSED" and "missing sitting: seed 0 world 100" in out["reason"]
+    dup = clean[:-1] + [dict(clean[-2])]
+    out = _read(dup)
+    assert out["status"] == "REFUSED" and "duplicate sitting" in out["reason"]
+    off = [dict(x, problem="w100p9") if i == 0 else x for i, x in enumerate(clean)]
+    assert "missing sitting" in _read(off)["reason"]
+    no_problem = [dict(x) for x in clean]
+    del no_problem[3]["problem"]
+    assert _read(no_problem)["status"] == "REFUSED"
+
+
+def test_run_half_world_layout_not_e8_layouts_refuses_before_not_readable():
+    """N43.1 item 2 (B6): every seed on 4 worlds, every cell full, but two seeds' world sets
+    swapped against e8_layout's positions: REFUSED, not NOT READABLE."""
+    sit = _sittings(admitted=0)
+    swap = {0: 1, 1: 0}
+    moved = [dict(x, seed=swap.get(x["seed"], x["seed"])) for x in sit]
+    out = _read(moved)
+    assert out["status"] == "REFUSED" and "layout is not e8_layout's" in out["reason"]
+    out = _read([x for x in sit if x["seed"] != 15])
+    assert out["status"] == "REFUSED" and "layout" in out["reason"]
+
+
+@pytest.mark.parametrize("solved", ["absent", None, 1])
+def test_run_half_row_without_a_bool_solved_refuses_not_keyerror(solved):
+    """Reviewer D low: a row with no `solved` key reads REFUSED, never a KeyError."""
+    sit = _sittings()
+    if solved == "absent":
+        del sit[7]["solved"]
+    else:
+        sit[7]["solved"] = solved
+    out = _read(sit)
+    assert out["status"] == "REFUSED" and "malformed E8 row" in out["reason"]
