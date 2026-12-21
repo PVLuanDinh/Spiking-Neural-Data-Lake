@@ -213,3 +213,44 @@ N-1..N-8. Sources are the research files' own tags (full / abstract / snippet).
   readout problem, e.g. L1 at 3 teaches) shown red first; the change; that red green; re-pin; both lenses; then one
   A-level re-read on a fresh block. Augmentations and candidate sets are declared priors, never tuned on A-levels.
   The grid thread holds the interface side; this thread holds the ledger and the re-read rule.
+
+## 12. Section 11 folds (lenses A and B on 8596aac81; both CONFIRM WITH CHANGES; applied, these lines win over 11)
+
+- **L13 who makes a generation (A1, HIGH).** The step g-1 -> g comes only from the brain's own update rule on a
+  schedule pinned before any read (every N stream problems; N a pin). It is never timed after a result. Any code
+  commit to the engine starts a new lineage at generation 0. Matched compute = equal caps on ticks + presentations +
+  units grown, per arm. Twins as built (B1): (ii) = `instruments/g10_arms.py` FROZEN arm (settings stay at
+  generation 0); (iii) = the carried arm's own settings fold replayed each generation into a fresh home with no
+  carried archive (this replay is NEW; `generation_twin.py` AMNESIC resets the procedure too, so it is not (iii)).
+  Generation g-1 must be kept: today `engine_generation.py:546` overwrites one carried directory; the freeze is a
+  copytree of home(g) + settings JSON + harness sha at `between` (:773), owed. All of it is draft scaffolding no
+  campaign calls, and L13 inherits generation_twin's block: no rung read while the grown segment fails to carry.
+- **L13 families and slope (A2, HIGH).** Families = a fixed pool declared up front, split into sealed blocks, one
+  block per generation, drawn by a seed after that generation freezes. L13 runs on the L-track (engine problems, not
+  ARC-shaped); on ARC-shaped families it is only a CARRIED-arm report (re-cut s.18), never the headline. Three
+  consecutive gains need 4 generations; each step needs a CI lower bound above 0 at an n pinned in advance, Holm
+  across the twin comparisons. Research depth: the DGM source was a search snippet [S].
+- **P4b is not weakened (A3, HIGH).** L4 stays exact and counted: no earlier solved problem lost, on any seed. A
+  margin never turns an observed loss into a pass. Equivalence (two-sided TOST, 90% CI at alpha .05) with a pinned
+  margin applies only to continuous secondary measures reported beside L4 and to "changes nothing" checks. The carry
+  leak guard has its own pinned margin on the exact-rate scale and applies to generated families only (real ARC has
+  no family labels). Build (B2): one helper reusing `growth/feed_readout.py:1104`'s margin test (P2), and a
+  `margin` field in `gates/sample_size_gate.py`'s required fields.
+- **Demo-swap guard (A4, B3, HIGH).** The derangement crosses programs/families (A2 serves sibling tasks per program;
+  same-rule pairs can be legitimately right). Each hybrid task keeps the id of the task whose test it carries. A
+  refusal on the swap pass (`answer_shape` refuses on donor demos of mixed sizes) counts as a reported non-match,
+  never VOID. Bar, per pair: a swapped-pair exact match is a leak only where no fixed baseline also solves that pair
+  (the research's "fall to chance", made exact). Any leak = leak red, read VOID; the guard pass is logged on the
+  read's own ledger row, not as a second read.
+- **N-8 route narrowed (A5, MED).** Augmentations (D8, colour permutation) only exist on grids, so they are
+  interface priors under N-2: a declared pin, with A-reads before and after reported as separate blocks; they do not
+  take the L-track route. Ridge readout, raw input beside the reservoir, leave-one-demo-out and smallest-description
+  select take the N-8 route, but the L-track red must be dated before the change and come from an engine row's own
+  need, not be built to fit an ARC-motivated fix. Ridge lambda and description weights are pins with engine grounds.
+  The re-read goes in the reads ledger. "L1 at 3 teaches" (B4) does not exist: L1's teach split is fixed at 8 and
+  "counts only go up" (`readout/taught_problems.py:105-110`); a few-shot L-track problem is a new problem with its own
+  prereg and red. Sources corrected: raw percept + ridge is the SUMMARY's G1/G5 rows; Mei & Montanari came from the
+  earlier web report, not the research files; B2 (refinement loop) is in the route list.
+- **Dials (A6, MED).** No break point on A-levels (N-3). Dial curves run on the L-track generator only, or under a
+  dated N-3 amendment with every dial point counted in the ledger. Fresh post-freeze draws (research T4b) are already
+  how counted blocks work (board claim after the pin); noted, not a new item.
