@@ -49,9 +49,15 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
 
 ## The row's own read (after step 1 and the design)
 
-- Fixture: G2's fixture v1 (or v1+C), with A's teaching outside the ring.
-- Success: A returns after a replay-on night, and B_priv and C_priv do not fall by more than one code (1/16)
-  on any seed. The arms are paired. A bout-seed twin is read first, under the same noise-limited labelling
+- The success test follows Luan's ruling on the conflict question (/mnt/project-files/g6/
+  LAKE-REPLAY-CONFLICT-QUESTION-1221.md). Under the recommended (1), latest answer only: on fixture v1 every
+  A input was re-taught with B's answer, so lake replay never rehearses A's original answer and "A returns"
+  cannot happen by design; that is the correct behaviour, not a failure (reviewer A). So under (1):
+  - Retention is tested on an old task with NO later conflicting answer: B_priv pushed out of the ring by C
+    (fixture v1+C), or A in a fixture without the overlap.
+  - On the overlap inputs, the expected result reported is "latest answer kept".
+- Success: that old task returns after a replay-on night, and the other tasks do not fall by more than one
+  code (1/16) on any seed. The arms are paired. A bout-seed twin is read first, under the same noise-limited labelling
   as docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md.
 - Report B's overlap answer beside A. On v1, every A input conflicts with B on the same input, so "A returns"
   also means B's newer answer on those inputs is lost.

@@ -341,7 +341,7 @@ PREREG_DRIVER = "g6_rem_v2_prereg.py"
 
 def test_static_red_nothing_in_src_selects_rem_v2():
     """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but
-    the runner may name it (removed by 2027-01-31 unless that prereg adopts it)."""
+    the runner and the prereg driver may name it (if not adopted: LIFECYCLE, new plans refused)."""
     from pathlib import Path
 
     src = Path(ssb.__file__).resolve().parents[1]

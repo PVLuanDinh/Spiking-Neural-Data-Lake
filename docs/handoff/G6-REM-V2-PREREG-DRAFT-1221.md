@@ -1,11 +1,12 @@
-# G6 (e) prereg DRAFT r1: REM v2 vs v1 in a replay-on night (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
+# G6 (e) prereg DRAFT r2: REM v2 vs v1 in a replay-on night (2026-12-21, for reviewers A+B; NOT frozen, nothing read)
 
 Route: reviewer A's verdict item 2 on docs/handoff/G6-REM-RELAX-ROW-1221.md, with reviewer B's task-C red
 folded in. r1 folds both reviewers' reads of r0 (A: confirm with changes; B: confirm for r1 with changes).
 Where the two overlap, r1 takes the union; the one conflict is noted under "Tolerance". The `rem_v2` stage
 and its reds already exist on PR 116; this read is the only route by which v2 can become an adoption
-candidate. Seeds 50640-50647 (PC board SEEDS.md line 191, dev use, claimed 2026-12-21) are NOT read until
-A and B confirm the frozen text.
+candidate. r2 folds A's five freeze items on r1 (A: CONFIRM FOR FREEZE once folded).
+Seeds: 50640-50647, PC board SEEDS.md line 191, claimed 2026-12-21 as "dev use" and AMENDED (before any read)
+to a COUNTED read, "G6 rem_v2 adoption screen": the block is never reused. Not read until A and B confirm.
 
 ## Question
 
@@ -44,7 +45,12 @@ task A where v1 (argmax row only) does not, without costing the newer tasks B an
   (`_early(u.encode(x), u.t_post)`) are pairwise disjoint. The padded A and B_priv sets must equal G2's
   unpadded v1 sets exactly.
 
-## Teaching (a rule, from G2's `e5_read`)
+## Teaching (a rule, from G2's `e5_read`; implemented by this prereg's driver itself)
+
+The driver implements the rule as written here; it does NOT call or pin `aii_confirm.e5_read` (G2 is about to
+change B's teaching length in that function to a fixed 64 epochs). Learner red (built before the read): the
+78-wide learner matches `canonical_incumbent(seed)` (52 wide) in class, stack class and every constructor
+argument except `n_in`.
 
 Order stream: `random.Random(f"e5.order:{seed}")`. Each phase is capped at E5_CAP = 300 epochs.
 
@@ -79,8 +85,11 @@ The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
 
 ## Recorded per seed
 
-- Before the bout: A, B_priv and C_priv, plus the ring at bout start: how many of the 64 entries are A, B
-  and C.
+- Teaching: epochs to stable per phase (A, B, C) per seed, and any phase that hit the 300-epoch cap. A capped
+  seed is still read (the arms are paired) but flagged in the record.
+- Before the bout: A, B_priv and C_priv, plus the ring at bout start, classified by code set AND taught label:
+  X_A -> responses[0] = A; X_A -> responses[1] = B's overlap; X_P -> responses[1] = B_priv;
+  X_C -> responses[2] = C; anything else counted separately.
 - After the bout, for each arm: A, B_priv and C_priv. Also per-row relax counts (`StageReport.relaxed`),
   presentations, deposits and wall time.
 - The per-presentation cost line: v2 runs n_rows relax steps per REM presentation; v1 runs 1.
@@ -98,7 +107,8 @@ The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
 - Bound: on any seed, B_priv or C_priv may fall by at most ONE code (1/16) under v2 relative to v1. This is
   fair because the arms are paired: same taught copy, same bout seeds.
 - Twin: the v1 TWIN arm is read before any v2 value. If the twin moves B_priv or C_priv by more than 1/16
-  on two or more seeds, a "not adopted" outcome is labelled NOISE-LIMITED, not a cost.
+  on two or more seeds, a "not adopted" outcome is labelled NOISE-LIMITED, not a cost. If the twin differs
+  from v1 on A on 3 or more seeds, a "candidate" outcome is labelled NOISE-LIMITED as well (reviewer A).
 - A asked for a report-only v1 order twin. B asked for a calibrated tolerance not borrowed from G2's
   deposits-off delta. B's later fixed bound plus the bout-seed twin satisfies both. There is no conflict:
   r1 does not use G2's delta anywhere.
