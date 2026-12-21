@@ -336,9 +336,11 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
     # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
     _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
-    # PR 102 (reviewer C, 2026-12-21): sec 4 registers a confirmation that never ran; the design is HELD (sec 7, "v2
-    # gain design HELD (r1)") and the v1 reach read decided no gain is designed; a section now would invent the
-    # numbers its own freeze owes. Forcing date as the rows above.
+    # PR 102 (reviewer C, 2026-12-21): sec 4 registers a confirmation that never ran; the design is HELD ("## 7. r1:
+    # HELD ... DO NOT RUN sec 4", line 102) and the v1 reach read (UNSIZED: fixed n = 8, no power before the read)
+    # decided no gain is designed; a section now would invent the numbers its own freeze owes. It will not freeze: it
+    # ends by a dated "withdrawn, never run" line in its own text and a move to NOT_PREREGISTRATIONS. Forcing date as
+    # the rows above.
     _EV + "f5-feed-gain-v2-DESIGN-1215.md": "2026-12-31",
 }
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
@@ -417,12 +419,16 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
-        # PR 102 (reviewer C, 2026-12-21): five Dec 15 G3 records that CITE G10's or G3's pre-registration and register
-        # no measurement of their own (each runs no seed):
+        # PR 102 (reviewer C, 2026-12-21): five Dec 15 G3 records that CITE G10's or G3's pre-registration and carry
+        # no counted run of their own (each runs no seed). Not listed anywhere, so noted here: the F5 v1 reach read
+        # (f5-v1-reach-read-PREREG-DRAFT-1215.md) carries a P1 section written AFTER its read (sec 9, 2026-12-21),
+        # not a pre-data sizing; it is UNSIZED (fixed n = 8, no power before the read).
         # a design answering G10 N36 r2 ("Asked by the coordinator 08:33Z for G10 amendment N36 r2 (prereg section 25", line 3)
         _EV + "g10-t6b-in-sitting-growth-DESIGN-1215.md",
-        # amendment text entered into g3-growth-loop.md, which owes the section (OWES_AT_FREEZE above); it quotes
-        # "G3's pre-registered" FIRST_BUDGET (line 67)
+        # amendment text entered into g3-growth-loop.md by reference (amendment (l), line ~1814), which owes the
+        # section (OWES_AT_FREEZE above); it quotes "G3's pre-registered" FIRST_BUDGET (line 67). It does register
+        # C16g (lines 29-38, r1 L1 98-100: 8 ids x fixture seeds 9900-9907, every-cell bar), not yet run; that
+        # sample is sized in g3-growth-loop.md's owed section (dated line there, lenses A+B 2026-12-21)
         _EV + "g3-generated-growth-AMENDMENTS-DRAFT-1215.md",
         # a build design ("Asked by G10 (prereg sec 26 N37.0", line 3)
         _EV + "g3-n37-reader-rate-path-DESIGN-1215.md",
