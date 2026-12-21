@@ -438,28 +438,24 @@ neuter_carry spike-read mean is >= 0.897 (section 16's 0.797 + 0.10). The same p
 neuter_carry v-read >= 0.95. **Falsified** if no point meets the F=64 bar. S1C1 and carry are report-only. 4
 points were tried, so a hit is a lead.
 
-### 18. Slower leak: result (dated 2026-12-21; EXPLORATORY, fixtures 261003-261018; dev only)
+### 18. Slower leak: result r1 -- VOID (script bug; dated 2026-12-21)
 
-256 rows, `pool-slowleak/rows.jsonl` (no crash). 16-fixture means, spike read / v read (section 16's frac-0
-baseline at F=64: carry 0.602 / 0.613, neuter_carry 0.797 / 0.807):
+**VOID.** The code-as-built reader found that `slow.py.txt` re-read the base leak from `kt.decay.flat[0]` on
+every tick. After the first tick of an episode that is unit 0's decay, so whenever unit 0 was a slow unit the
+whole pool ran at `lam_slow` until the next reset. That happened on 3 of 16 fixtures at frac 0.25 and 10 of 16
+at frac 0.5; 261006's rows are byte-identical across fracs. The r1 rows are kept as `rows_r1_VOID.jsonl`, and no
+reading is taken from them. Other findings from the reads:
+- No cross-episode leak: reset rebuilds the state with v = 0.
+- An ablation on 261003 at f64 / 0.25 / 0.99, with the fixed script, puts the cue in the slow units. Dropping the
+  slow columns falls to chance (carry 0.5625, neuter_carry 0.469); slow columns alone give 1.0.
+- Wording to carry into r2: "the slow units' integrated charge at the probe", not "a cue trace". Scope is
+  i.S1C0, dev fixtures, and the paired held design.
+- These 16 fixtures are now used up for this line of work. Any pre-registered row needs fresh seeds.
 
-| i.S1C0 | frac, lam_slow | carry | neuter_carry (v >= 0.95 fixtures) |
-|---|---|---|---|
-| F=64 | 0.25, 0.97 | 0.641 / 0.820 | 0.805 / **0.996** (15/16) |
-| F=64 | 0.25, 0.99 | 0.604 / 0.969 | 0.797 / **1.000** (16/16) |
-| F=64 | 0.5, 0.97 | 0.621 / 0.918 | 0.811 / **1.000** (16/16) |
-| F=64 | 0.5, 0.99 | 0.637 / 0.996 | 0.801 / **1.000** (16/16) |
-| F=16 | all four points | 0.723-0.738 / 1.000 | 0.812-0.838 / 1.000 (16/16) |
+### 19. Slower leak r2: fixed script, same prediction (dated 2026-12-21; EXPLORATORY; before the run)
 
-S1C1 (c XOR p, report-only): neuter_carry v read is 0.75-0.78 at F=16 and 0.68-0.75 at F=64 (frac 0 was
-0.729 / 0.654). Carry stays at 0.59-0.63.
-
-**PREDICTION MET (exploratory), via the v-read branch at every grid point.** On i.S1C0 F=64, the neuter_carry
-v read is 0.996-1.000 against the 0.95 bar, and F=16 stays at 1.000. The spike read does not move (0.797-0.811 vs
-0.897), so the slow units' charge is visible only through a graded read. In carry mode the v read also recovers
-(0.918-0.996 against 0.613), most at lam 0.99, so with slower units recurrence no longer scrambles the cue for the
-graded read. A slower leak on a quarter of the units turns a 16-turn store into a 64-turn store for a graded
-reader. It does not help a one-tick spike reader. S1C1's XOR stays a linear-readout limit.
-**What follows (no claim):** this is a pool change (D1 bound source `recurrent_pool` / kernel decay as one
-scalar), so any use needs its own pre-registered row (with leak heterogeneity named as a reservoir parameter),
-paired with T131's graded reader. On its own it changes nothing for spike readers. G5 B1/B2 stay HELD.
+`pool-slowleak/slow_r2.py.txt` makes one change: the fast units' leak is the pool's own `p.lam` (0.9), computed
+from the pool and never from the array. Same grid, cells and fixtures, plus **frac 0 rows from the same
+script**, so the baseline no longer crosses scripts. **The prediction and falsifier are section 17's, unchanged.**
+The r1 rows were seen, which is disclosed. The fixed reader's spot check on 3 fixtures moved spike reads but not
+v reads.
