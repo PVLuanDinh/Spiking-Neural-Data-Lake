@@ -356,3 +356,32 @@ any shell pair, 60 have >= 10,000, and those 60 hold 99.86 % of the kept pairs.
    - chosen value 600 um/step (0.6 m/s), tagged "assumed: median of direct body-temperature measurements";
    - T2 sensitivity line moves to 300 and 900 um/step (was 100 and 500);
    - at links under 1 mm this is 1-4 steps of delay.
+
+## 17. r7 (2026-12-21 ~07:3xZ): fold of B (CONFIRM WITH CHANGES) on r6. A's verdict pending. Where r7 differs, r7 wins.
+
+1. **dbar gate (B).** dbar is taken right after `validate_planted_f4` passes, **whatever the H01 lateral
+   verdict** (built: `score_h01_f4` returns `dbar` in every outcome after validation; it is also in the PASS
+   record). **Truncation (B, MEDIUM):** `f4_dbar_by_z` adds the mean symmetrised degree of L2-L6 somata in the
+   central z third against the outer thirds, and by distance to the nearest z face in three equal bins. If the
+   central value is higher, the record labels dbar **"LOWER BOUND"**, and Part E carries that label.
+2. **Density (B).** Cover sweep on positions (`density-cover-sweep.json`):
+   - at cover 0.7: 7 strips (9-15), 4.85e4 per mm^2. Strip 9 enters with its L2 span at 0.71;
+   - at cover 0.8 and 0.9: the same 6 strips (10-15), 5.12e4 per mm^2.
+   So 80 % does not decide the value. The plateau rests on 6 strips (10-15).
+   **Somata counted: neurons only.** The c3 graph's nodes are of types pyramidal, interneuron, spiny stellate and
+   atypical spiny (codes 7 / 4 / 8 / 3), with no glia, so this is a neuron density and Part E's N rule reads it as
+   one.
+3. **um_per_step (B).**
+   - **Median rule:** the median of direct axonal measurements at body temperature, one value per cell class per
+     study: Olah human pyramidal (recomputed 0.65-0.76, tagged "recomputed, unpublished"; the published 0.851 is
+     kept beside it), Li PV 0.46 and SST 0.38, Casale FS 0.6 and SOM 0.9. The median is 0.60.
+   - **Excluded:** Micheva (room temperature). Girard (in vivo macaque horizontal connections, median 0.33) is
+     excluded from the rule because it times stimulation-to-response latency, which includes synaptic delay, not
+     axonal propagation alone. With Girard included, the median is 0.53 m/s (530 um/step).
+   - **Cell types:** PV/FS and SST/SOM interneuron axons mixed with pyramidal axons. The most link-like sources,
+     Olah's pyramidal axons and Girard's horizontal connections, sit at the two ends of the range.
+   - **Delay rounding (as built):** `grown_cascade.delay_of` = floor(distance / um_per_step), with no one-step
+     minimum. At 600 um/step, links under 600 um get delay 0 and links of 600-1,000 um get 1. At 300, the delays
+     are 0-3. r6's "1-4 steps" assumed a ceiling and is corrected here.
+   - **T2 sensitivity:** T2 reports its verdict at 300, 600 and 900 um/step, and also under a ceiling-rounding
+     variant at 600. It says so if any of these flips the verdict.

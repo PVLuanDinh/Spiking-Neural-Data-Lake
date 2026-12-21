@@ -1514,6 +1514,47 @@ def f4_cell_table(census, amp_fit):
     return out
 
 
+def f4_dbar_by_z(pop, pre, post):
+    """D22 dbar (the existing `dbar`) plus r7's truncation breakdown: the mean symmetrised degree of L2-L6 somata in
+    the central z third against the outer thirds, and by distance to the nearest z face (three equal bins). If the
+    central value is higher, the record labels dbar a LOWER BOUND (the 167.6 um slab cuts partners off)."""
+    out = dict(dbar(pop.layer, pre, post))
+    lay = pop.layer
+    ok = (lay[pre] >= 1) & (lay[pre] <= 5) & (lay[post] >= 1) & (lay[post] <= 5) & (pre != post)
+    e = np.unique(np.sort(np.stack([pre[ok], post[ok]], 1), axis=1), axis=0)
+    deg = np.bincount(e.ravel(), minlength=len(lay)).astype(np.float64)
+    nodes = (lay >= 1) & (lay <= 5)
+    z = pop.xyz[:, 2]
+    lo, hi = float(z.min()), float(z.max())
+    t = (z - lo) / (hi - lo)
+    central = nodes & (t >= 1 / 3) & (t <= 2 / 3)
+    outer = nodes & ~central
+    face = np.minimum(z - lo, hi - z)
+    edges_um = np.linspace(0.0, (hi - lo) / 2.0, 4)
+    fb = np.minimum(np.searchsorted(edges_um, face, side="right") - 1, 2)
+    out["degree_central_third"] = float(deg[central].mean())
+    out["degree_outer_thirds"] = float(deg[outer].mean())
+    out["degree_by_face_distance"] = [
+        {
+            "from_um": float(edges_um[b]),
+            "to_um": float(edges_um[b + 1]),
+            "n": int((nodes & (fb == b)).sum()),
+            "mean_degree": float(deg[nodes & (fb == b)].mean()),
+        }
+        for b in range(3)
+    ]
+    out["lower_bound"] = out["degree_central_third"] > out["degree_outer_thirds"]
+    out["label"] = (
+        "LOWER BOUND: degree rises toward the slab centre, partners outside the 167.6 um slab are cut off"
+        if out["lower_bound"]
+        else "no rise toward the slab centre seen; truncation still not separated"
+    )
+    out["somata"] = (
+        "neurons only (H01 c3 types: pyramidal, interneuron, spiny stellate, atypical spiny)"
+    )
+    return out
+
+
 def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
     """F4's ONE edge read (design 8). Refuses (ExposureRefused) unless the planted record validates and the seeds are
     the registered 10350-10357. Returns {"reading", "states", "units", "record"}; "record" is built on PASS only and
@@ -1526,6 +1567,9 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
     edges = (np.asarray(edges[0]), np.asarray(edges[1]))
     d = f4_lat_centres(pop)
     units, agg = [], None
+    # D22 dbar is taken once the planted record validates, WHATEVER the lateral verdict (r7 item 1: Part E needs
+    # it either way and it does not depend on the kernel), with its truncation breakdown by soma z
+    dbar_rec = f4_dbar_by_z(pop, edges[0].astype(np.int64), edges[1].astype(np.int64))
     for s in seeds:
         h = f4_build_hists(pop, s, truth=None, edges=edges)
         if (
@@ -1541,7 +1585,7 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
         u["edges_kept"] = int(h.k_fold.sum())
         del h
         units.append(u)
-    out = {"units": units, "states": None, "record": None}
+    out = {"units": units, "states": None, "record": None, "dbar": dbar_rec}
     if not all(u["converged"] for u in units):
         out["reading"] = "REFUSED_NO_CONVERGENCE"
         out["seeds_unconverged"] = [u["seed"] for u in units if not u["converged"]]
@@ -1606,7 +1650,7 @@ def score_h01_f4(pop, edges, planted_record, seeds=SEEDS):
         "confirmatory_seeds": list(seeds),
         # D22 (amendment 2026-10-04): dbar = 2E/N of the symmetrised simple graph on L2-L6, with N, E and the
         # reciprocal pairs; an aggregate H01 edge read, so taken here, after the planted stage validates (r6)
-        "dbar": dbar(pop.layer, edges[0].astype(np.int64), edges[1].astype(np.int64)),
+        "dbar": dbar_rec,
         "dbar_disclosure": "observed directed density about 3.46e-4, far below biological short-range connection "
         "probability; dbar inherits it (reconstruction completeness not separated)",
         "usable_by_t2": False,
