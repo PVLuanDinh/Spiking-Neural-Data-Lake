@@ -579,7 +579,7 @@ frozen text above.
 - **(3) Shift count per passing cell (B).** For each passing cell under (i), the result reports how many +/-1 shifts
   it was checked on (`n_shifts`, out of 9). Shifts that leave 1..12 are dropped.
 
-## Dated amendment 3 DRAFT r0 (2026-12-21): selector accuracy, growth-efficiency curve, router design line. PRE-DATA, text only, lenses A+B owed
+## Dated amendment 3 r1 (2026-12-21): selector accuracy, growth-efficiency curve, router design line. PRE-DATA, text only. amendment 3 r1 (2026-12-21): lenses A+B CONFIRM WITH FOLDS, folded
 
 Source: research weigh /mnt/project-files/g10/research-weigh/G10-RESEARCH-WEIGH-1221.md sec 1, 2 and 4 (items 3-4).
 Nothing here is built, run, seeded or counted. Every line below is REPORT-ONLY: no arm, no primary, no alpha, no
@@ -589,26 +589,38 @@ seeds, no stop. Section 5's co-primaries 1-4 are unchanged.
 - Ground truth = the generator's DECLARED recipe, never the band certificate (a certificate-scored ROC is 1.0 by
   construction): per id, parts vs distractors from `composition_family.proofs` (proofs 1-6), and C1 / C2 / FRESH as
   the grow / no-grow truth.
-- "Selected" = a grown unit in the solve's `used` set AND firing (`crossed` > 0 on a solve-window read): the S1 fold
-  showed "selective" counted silent units.
+- Parts' units = carried units whose ledger `problem_id` ∈ {a, b} of a SERVED `proofs` verdict; distractors' units =
+  all other carried units. *(fold 2)*
+- (ii) is an instrument-consistency check on testbed rows; it is informative only where growth is not
+  certificate-driven (the served path). *(fold 6)*
+- Until rung C has a served binding, b1 and b2 use s2a's raw-contribution form on the testbed, and the routing-record
+  columns print NOT MEASURABLE. *(fold 11)*
+- C2 rows print NOT MEASURABLE (linked) by construction; b1 reads C1 only. *(fold 5)*
+- Selected = a unit in the CARRIED part of `routing_used`'s `used` (`touch` ⊆ `path` ⊆ units that crossed, so it already
+  fired). *(fold 1)*
 - Fields that feed it, from the E5.10 routing record (receipt field `routing`, schema `g10.routing.v1`, draft PR 138):
   per solve-window read `touch` (the units named used), `path` and `crossed`; the scorer's `used` (union of `touch`
   over the solve window, split CARRIED / IN-SITTING); top-level `units_present` and `units_admitted` (the grow call:
   `units_admitted` > 0 = grew).
-- Printed: (i) right set picked = |used ∩ parts' units| / |used| and every part contributes (yes/no); (ii) the
-  grow-decision table against C1/C2/FRESH. A ROC is printed only for a scored challenger (e.g. the entropy stand-in),
-  from its continuous score.
+- Printed: (i) |used.carried ∩ parts' units| / |used.carried|; every part contributes = each part has ≥1 unit in
+  used.carried *(fold 3)*; (ii) the grow-decision table against C1/C2/FRESH. A ROC is printed only for a scored
+  challenger (a challenger registered by a later amendment), from its continuous score. *(fold 7)*
 - NOT MEASURABLE wherever the routing record is (prereg N41 item 2: missing or malformed `routing`, `joint_only`,
-  `joint_residual`, `joint_cancel`, `baseline_mismatch`, `composite`, `no_capture`, non-empty `linked`, unsolved). It
-  then prints NOT MEASURABLE with the reason, never a number.
-- Red (into red 6): a planted SEEN problem (a part re-served) must not grow (`units_admitted` = 0).
+  `joint_residual`, `joint_cancel`, `baseline_mismatch`, `composite`, `no_capture`, non-empty `linked`, unsolved) and
+  `no reused unit named`, which prints as its own count (on CARRIED it may be a selector miss, not missing data)
+  *(fold 4)*. It then prints NOT MEASURABLE with the reason, never a number.
+- Red (into red 6): the grow-always variant admits >0 on a planted SEEN problem; rows carrying `units_admitted_basis`
+  (T6b NOT SHOWN) make this red, (ii) and b2 NOT READABLE. *(fold 8)*
 
 **(b2) Growth-efficiency curve (reported beside, never tested; descriptive only).**
 - Curve = units admitted per newly solved problem along the stream (`units_admitted` per sitting, joined to the
-  scorer's solved mark), plotted per arm: CARRIED beside AMNESIC (G10 rung 1) and SHAM-CARRIED. A falling curve on
+  scorer's solved mark), plotted per arm: CARRIED beside rung 1 AMNESIC rows only where already run on the same seed and stream, else NOT
+  RUN (no sitting added); SHAM-CARRIED's pre-Q totals are yoked, so only the per-problem shape and the Q row are
+  compared *(fold 9)*. A falling curve on
   CARRIED alone is confounded by problem difficulty and by the compute guard's units-admitted margin (G10 s14b), so it
   is never read alone.
-- Beside it: the forward-transfer normalised area (AUC - AUC_ref)/(1 - AUC_ref) against FRESH (a small helper, owed).
+- Beside it: the forward-transfer normalised area (AUC - AUC_ref)/(1 - AUC_ref) against FRESH (a small helper, owed). AUC = Q's accuracy versus presentations, over B, scaled to [0, 1]; AUC_ref =
+  FRESH, paired by seed; NOT MEASURABLE if AUC_ref = 1. *(fold 10)*
 - Flat or rising growth is the label "not compounding", not a red and not a stop. Sharing amounts are never a pass.
 - Units named reused by the routing record (CARRIED part of `used`) are printed beside the curve; where the record is
   NOT MEASURABLE, that column prints NOT MEASURABLE.
@@ -625,7 +637,8 @@ seeds, no stop. Section 5's co-primaries 1-4 are unchanged.
 
 **Dates.** `composition_family`'s dormancy row reads "RETIRE CONDITION: rung C's gates open or 2026-12-31"
 (`gates/dormancy_gate.py:1357` on main); rung C's (epsilon) line also returns to A+B on 2026-12-31. Both need a ruling
-before the 31st (renew with this amendment as the consumer, or retire).
+before the 31st (renew with this amendment as the consumer, or retire). Renewal: draft PR 144 (into main, 1464549cf,
+retire date 2027-01-31), lands via the test-selection battery.
 
 **Ladder L13 pointer (dated note, 2026-12-21).** The engine test ladder's row 13 ("MISSING: no test defined",
 `engine-test-ladder-DESIGN-1215.md` row 13, design PR 106 branch) is G10 rung 3: TWO-LEVEL vs LOOP and CHOOSER-SHAM
