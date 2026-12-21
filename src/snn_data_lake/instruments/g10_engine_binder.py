@@ -346,6 +346,11 @@ def silence_draws(pool, r, D, key):
     return out
 
 
+# 13b's claim draw count (OWED, prereg 14b): set by the dated line that fixes it; the read then refuses a
+# smaller D (reviewer D).
+D_CLAIM = None
+
+
 def silencing_resits(log, seed, generation, problem_id, start, segment, sit, D):
     """13b EQUAL-COUNT SILENCING (N41, N43.3) on one seed's EXAM problem. `start` = the state the EXAM sitting
     started from (its grown ids are `carried`); `segment(state)` its grown segment; `sit(state, units)` re-sits
@@ -367,7 +372,17 @@ def silencing_resits(log, seed, generation, problem_id, start, segment, sit, D):
             "13b silences by the grown-segment active flag; beta-zeroing is refused"
         )
     reused = used["carried"]
-    pool = sorted({u.unit_id for u in units} - set(reused))
+    if D_CLAIM is not None and D < D_CLAIM:
+        raise BinderRefused(f"13b: D={D} is below the pre-registered D={D_CLAIM} (14b)")
+    ids = {u.unit_id for u in units}
+    if (
+        not set(reused) <= ids
+    ):  # reviewer D: a reused id that left the segment breaks the equal count
+        return {
+            "status": ROUTING_NOT_MEASURABLE,
+            "why": "a reused unit is not in the start segment",
+        }
+    pool = sorted(ids - set(reused))
     if len(pool) < len(reused):
         return {"status": ROUTING_NOT_MEASURABLE, "why": "no equal-count unused set"}
     key = f"g10.silence-draw:{seed}:{generation}:{problem_id}:{used['sha256']}"

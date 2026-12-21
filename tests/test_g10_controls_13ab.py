@@ -243,3 +243,20 @@ def test_13b_beta_zeroing_is_refused(tmp_path):
             _log(tmp_path, (2, 5)), SEED, GEN, PROBLEM, {}, lambda s: _Model(), sit, D
         )
     assert sit.calls == []
+
+
+def test_13b_a_reused_unit_missing_from_the_start_segment_is_not_measurable(tmp_path):
+    """Reviewer D: a carried id that left the segment would silence fewer than r units."""
+    start = _start({2})
+    start["units"] = tuple(u for u in start["units"] if u.unit_id != 2)
+    out = gb.silencing_resits(_log(tmp_path, (2,)), SEED, GEN, PROBLEM, start, _segment, _Sit(), D)
+    assert out["status"] == gb.ROUTING_NOT_MEASURABLE and "not in the start segment" in out["why"]
+
+
+def test_13b_d_below_the_preregistered_claim_value_is_refused(tmp_path, monkeypatch):
+    """Reviewer D: once 14b fixes the claim's D, a smaller D is refused."""
+    monkeypatch.setattr(gb, "D_CLAIM", D + 1)
+    with pytest.raises(gb.BinderRefused, match="below the pre-registered"):
+        gb.silencing_resits(
+            _log(tmp_path, (2,)), SEED, GEN, PROBLEM, _start(()), _segment, _Sit(), D
+        )
