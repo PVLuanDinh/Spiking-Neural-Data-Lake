@@ -403,10 +403,21 @@ so the spike column differs slightly from sections 12-14's plain ridge):
 
 **PREDICTION MET (exploratory).** On the 8 unseen fixtures, the i.S1C0 F=16 v-read is 1.000 on every fixture in
 both modes (bar 0.95). The neuter_carry gain over its spike read is +0.168 (bar +0.10).
-**Scope:** the gain is specific to this cell. At F=64 the v read is no better than spikes (0.807 vs 0.797 in
-neuter_carry, so the trace has decayed: 0.9^65 is about 1e-3). On S1C1 it is modest (+0.08 neuter_carry at F=16)
-or absent. So within about 16 turns, the TUNED pool keeps the cue in sub-threshold charge, and a one-tick binary
-read throws it away. Beyond about 64 turns, nothing in this pool keeps it, by any read tried.
+**Scope (reads folded):** the gain is specific to this cell. At F=64 no linear read recovers the cue fully:
+neuter_carry holds about 0.80 by any read (0.797 / 0.807 / 0.838) and carry about 0.60. The trace is consistent
+with decay (0.9^65 is about 1e-3). On S1C1 the label is c XOR p, which a linear read cannot take unless the pool
+mixes cue and probe nonlinearly. So S1C1's low scores are mostly a limit of linear readout and do not show the cue
+is gone (at F=64 carry the v read is even below spikes, 0.566 vs 0.609). Held episodes re-present the same 8
+items with fresh fillers. Within the held set, each c=0/c=1 pair has identical fillers and probe, so only the
+cue's trace differs. That paired design is why a linear read can reach 1.000. For one fixture, 1.000 on 32
+probes has a binomial 95% lower bound of about 0.89. The all-16 result is the strong part. The cue is held in
+**membrane charge**; this script reads all of `v` after the probe tick, so sub-threshold charge and reset phase
+are not separated (section 5 r1 credits the reset phase too).
+Leakage read: no artefact. Snapshots align 1:1 with the 240 teach + 32 held episodes in order. The pool never
+sees a label (shuffled teach labels -> 0.51 / 0.56). The cue word is not in the probe. Constant `v` columns get
+zero weight.
+Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (order + unseen-only judging verified; table
+recomputed; F=64 / sub-threshold wording folded), leakage CONFIRM WITH CHANGES (all minor, folded).
 **What follows (no claim; owner rows):** (i) T131's readout-encoding row owns any graded or multi-tick read of the
 pool (E.S1 reads spikes). A v read, or a longer T_in at the probe, is a candidate for its pre-registration, with
 no forgetting (lambda = 1) and N features. (ii) Holding a cue past about 64 turns needs a slower state. Candidates:
