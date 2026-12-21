@@ -1,9 +1,10 @@
 # G3 arm path: one learner's grown port holds several problems' units (design r0, 2026-12-21)
 
-Builder: branch `b-armport` (worktree on PR 102 head d4829a963). PRE-DATA: no seed is read for this; nothing here
-sets `taught_problems.BETA` or `POSED_PATH_CHECK` (both stay None). Asked by the G3 thread to unblock the CARRIED
-half of amendment (h)'s check (g3-growth-loop.md, amendment (h) points 5, 6, 8 and 11). Lens reviews: the builder
-has no tool to start independent reviewers; lenses A and B are owed (the owner runs them).
+Builder: branch `b-armport` (worktree on PR 102 head d4829a963). PRE-DATA: no seeded measurement is run for this
+(the fixtures' use of dev seed 9000 is disclosed in (h) point 12, r2); nothing here sets `taught_problems.BETA` or
+`POSED_PATH_CHECK` (both stay None). Asked by the G3 thread to unblock the CARRIED
+half of amendment (h)'s check (g3-growth-loop.md, amendment (h) points 5, 6, 8 and 11). Lens reviews (run by the
+owner): A and B, CONFIRM WITH CHANGES on 5c62cb753; every finding is folded in r2 (section 7).
 
 ## 1. What exists today (code at d4829a963)
 
@@ -106,8 +107,9 @@ held arm, and the replacement (naming the arm is accepted, units kept and frozen
 
 The Brain's posed port and `wiring=` (the arm path has no return port: its afferents are empty). (h) point 4's
 owed items (G2's repair and C16 re-run, the O1 contest, the retention read) and draft r3 sec 13's posed-path check.
-A held arm cannot write the port once a later arm holds it (its `_install` refuses the later units as unnamed):
-e.g. C9's silencing read on a held arm after a later problem grew is refused (stated limit, fails closed).
+A held arm cannot write the port once a later arm holds it (r0: its `_install` refused the later units as unnamed;
+r2: it refuses from the moment a later arm names it, and every runner refuses it before any row). C9 refuses a
+carried port before any read (r2; stated limit, fails closed).
 
 ## 5. Questions
 
@@ -129,3 +131,73 @@ Reason: a trial that takes a committed own unit out and is then discarded would 
 orphan of its own arm (red R4 covers it). Ids are lake-unique, so a stale id matches nothing. The module
 docstrings that said the carried reading is blocked are updated; no other decision moved. Lenses A and B: still
 owed (the builder cannot start them).
+
+## 7. r2 lens folds (2026-12-21; lenses A and B: CONFIRM WITH CHANGES on 5c62cb753)
+
+Order: the reds first (862da22cc: 13 xfail strict, each run with --runxfail and seen to fail for its own reason),
+then the fixes (75db1f829, growth_campaign.py only), then this section with (h) point 12. Each finding, and what
+was done:
+
+**Lens A (claim integrity, P4b first).**
+- **A1 MED (P4b).** `run_arm` and `presized_outcome` accepted an arm naming held arms and read no held problem
+  at any commit (INCUMBENT teaches the committed learner directly). DONE: both refuse a non-empty `held_arms`
+  before anything (red: the solo runners, TARGETED, INCUMBENT and PRESIZED_FROZEN).
+- **A2 MED (record and gating).** The constructor refusal was the only code block on the carried check; with beta
+  planted in the ledger's values `sequence_outcome` computed the check-half quantity end to end (9008-9015 are
+  DEV_SEEDS; nothing calls preflight). DONE: `growth_campaign.CARRIED_CHECK_OPENED = None`, a fail-closed
+  constant like `POSED_PATH_CHECK`, with a static red that the source keeps it None; the carried branch raises
+  HRunnerRefused H5_CARRIED_CHECK_BLOCKED while it is None, after the first problem's rows and before the second
+  problem is opened (red). Point 12 and the docstring now say: "Point 5 OPEN; check half BLOCKED until A+B's
+  dated line; owed before any check-half read: point 4's items and decision 8's candidate-rule amendment".
+  Stated: the constant gates the named check-half runner; `run_held_arm` and `Grower.pose_arm` stay callable
+  directly, and a composition by hand is an unregistered run under the measurement rule.
+- **A3 LOW = B3.** `size` counts the arm's own units, so a carried arm with only held units was labelled
+  "LEARNING_RULE_DEFICIT (frozen-only witness, interim)". DONE: every reading records `port_size` (every unit
+  the certificate read); the label reads it, and a reading without it (a fixture's, or one taken before r2) is
+  a one-problem port's, whose `size` is the port's (red). C9 FIXED rather than stated: `c9_read` REFUSES a
+  carried port (the arm names held arms, or a later arm holds it) before any read, since silencing the arm's
+  own units would leave the other problems' units active (red).
+- **A4 LOW = B1 (B's probes P1, P2).** A held arm could still write the port: its own `_install` re-opened its
+  outputs and reset the provenance, and units it wrote after a later arm's construction escaped the t_post_g
+  check. DONE: an arm is marked held (`held_by`, the latest naming problem) once a later arm's construction
+  that names it succeeds; its `_install` refuses; `run_arm` and `run_held_arm` refuse it before any row (its
+  first admit would otherwise refuse after the birth rows). `_install` refuses a write that keeps held units at
+  another t_post_g; the constructor's check moved there and is reached through `_install(())` before any write.
+  test_one_grower_retention.py:411's `arm._install(())` after `named` is REORDERED, not loosened: the pre-build
+  lines run first, unchanged, then the units are installed again and the build's three assertions follow.
+  Reds: P1- and P2-shaped, and every runner on a held arm.
+- **A5 LOW.** DONE in point 12: the old same-problem drop is KEPT (R9), and an arm naming no held arm now
+  refuses at `_install` a port unit it did not write (B's P4; before, its write replaced the whole port).
+- **A6 LOW.** DONE in point 12: the seed-9000 disclosure, as point 7 (setting-half seed; what each test reads).
+- **A7 LOW.** Noted: the three assertions at test_one_grower_retention.py:408-410 (now 411-413) came with the
+  build commit 2ea7250f3, not with the reds commit; R1 and R6 had asserted their substance red-first.
+- **Answers to section 5's questions, folded into point 12.** A1: the freeze is wider than record section 24's
+  line (it is the posed port's S6 rule, posed_problem.py:2991); it does not close section 18's loss route
+  through the shared frozen readout; the column-contract cost needs its own dated design. A2: section 18 is
+  cited (all 8 held items lost at the first grow step) and decision 8's precondition is carried. A3: point 5
+  stays OPEN (an honest arm-path description, not a closure; A+B close it for the arm path only by a dated line
+  amending point 5 and section 18 line 3). A4: a problem id carrying "+" is refused at construction (red). A5:
+  `run_held_arm` runs taught guard 2 over every held arm's units against its births when the carried problem
+  is posed, before any row (TaughtRefused; red, below).
+
+**Lens B (code as built).**
+- **B1 = A4, B3 = A3** (above).
+- **B2 MED (B's probe P3).** The loop's pre-birth dry run reads the arm's own segment, so a source id equal to an
+  unborn held unit's id passed, its birth rows were written and `_install` refused: the problem was stuck with
+  unsettled births. DONE with A5's guard: `run_held_arm` refuses a held unit with no birth row on this ledger,
+  or one that differs from its birth row, before any row (red, both cases); the pose's own guard 2 already
+  refused such an own unit. So every port unit is a birth of this ledger and the built source's first id,
+  `ledger.next_unit_id()`, is past every port id. No separate maximum over port ids was added: with the
+  refusal it could never differ, so it would be untestable code.
+- **B4 LOW (B's probe P7).** `segment` filtered rows before `units_from_rows`, so an own unit linking a held unit
+  (section 24's reuse, a new unit reading an old one) raised. DONE: the whole port is parsed, then filtered
+  (red).
+- **B's answer to B2 (B's probe P9; predates, since 8afd76df9).** `sequence_outcome`'s uncarried branch ran
+  `run_arm` from id 0 on the shared ledger, so the second problem's first batch was refused "duplicate across
+  batches". Trivial, so FIXED: with no fixture source, the branch builds TARGETED's source with
+  `first_id=ledger.next_unit_id()` (red); dated in point 12.
+
+**Unchanged.** Decisions 1 to 10 otherwise stand. Two existing tests that run the carried route now opt in by
+monkeypatching `CARRIED_CHECK_OPENED` (R5, and test_growth_campaign.py's stubbed carried-sequence test); none of
+their assertions changed. Still owed: point 4's items, decision 8's candidate-rule amendment, and A+B's dated
+line on point 5 (the only way the carried route opens). BETA and POSED_PATH_CHECK stay None.
