@@ -946,6 +946,10 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
     # (outer.inner), so the nested `join` is allowed as measure_size.join only, never as any
     # function called `join` anywhere under src/.
     allowed |= {"measure_size", "measure_size.join", "_replay_record_joins"}
+    # 2026-12-21, combined engine landing (PR 118), dated and named like the line above, not in
+    # COIN_DEV_SITES: G11's scale run times draw_join + apply_join on its own worker process's pool
+    # under a scratch NORD_HOME (g11_scale_run.worker calls require_scratch first; no live path).
+    allowed |= {"worker"}
     found, live_coin = set(), []
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))

@@ -995,6 +995,16 @@ RESERVOIR_READ_SITES = {
     ),
     # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
     # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
+    "instruments/g11_scale_run.py::worker": (
+        "G11 scale-run worker on a scratch home (require_scratch): restores, ticks, times joins and "
+        "saves its own pool; not live"
+    ),
+    "instruments/g6_posed_binding.py::PosedReader.__init__": (
+        "G6 posed binding: keeps each actor's reader.reservoir_of factory (F32); reads no line"
+    ),
+    "instruments/g6_posed_binding.py::PosedReader._stage": (
+        "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",

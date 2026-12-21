@@ -260,6 +260,10 @@ G_R1_EXEMPT = {
     ("instruments.g9_recut_run", "planted_checks"): (
         "2026-12-15 merge: G9 re-cut self-check plants a join on a fixture pool; no live path"
     ),
+    ("instruments.g11_scale_run", "worker"): (
+        "2026-12-21 combined landing: G11 scale run times draw_join + apply_join on its own worker "
+        "process's pool under a scratch NORD_HOME (require_scratch); no live path"
+    ),
 }
 #: Exempt live-apply sites: every reference there must come AFTER the site's trial_on_copy call
 #: (the function-wide exemption alone would pass an unrouted build; lens A fold 1).
