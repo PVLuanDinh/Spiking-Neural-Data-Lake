@@ -662,7 +662,7 @@ class EngineBinder:
                     f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
                 )
             self._port_rule_lr = port
-        if port is not None and type(port) is not float or port != self._port_rule_lr:
+        if (port is not None and type(port) is not float) or port != self._port_rule_lr:
             raise BinderRefused(
                 f"SEED VOID: {problem}: port rate {port!r} is not generation 0's "
                 f"{self._port_rule_lr!r}"
@@ -835,13 +835,15 @@ class EngineBinder:
             row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             self.training.append(dict(row, generation=generation, problem=p))
         if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
+            try:  # finish first: a finish fault is a SEED VOID, never masked as the outcome (D)
+                e.finish()
+            except Exception as exc:
+                self.void = f"SEED VOID: generation 0 finish faulted: {type(exc).__name__}: {exc}"
+                raise BinderRefused(self.void) from exc
             self.outcome = (
                 f"NO CARRY SUBSTRATE: generation 0 founder {train[0]!r} committed no unit"
             )
-            try:
-                e.finish()
-            finally:
-                raise NoCarrySubstrate(self.outcome)
+            raise NoCarrySubstrate(self.outcome)
         if (
             generation == 0 and n40
         ):  # the founder's port rate, before any sitting (N40.7 item 4 (a))
