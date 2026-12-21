@@ -13,6 +13,9 @@ every step it checks:
     program continues on the RESTORED pool, so later joins run on a pool restored from a record;
   * a pool with a leave is refused by name at save (the record has no leave row, brain.py).
 
+Disclosed: `_same` calls structure_root(), so after any restore both pools carry maintained sums
+from then on; the root step only decides when the sums start on a pool that was never restored.
+
 Why a generator and not the Hypothesis library: installing a package on the PC wipes the battery's
 pytest-testmon data (the next battery is a full run, which only the owner may ask for; rule of
 2026-12-13), and Hypothesis >= 6.171 ships a native part with no cp315t wheel. Research basis:
@@ -37,7 +40,7 @@ STEP_KINDS = ("percept", "join+", "join-", "root", "leave", "restore")
 
 
 def _program(seed):
-    """The steps of program `seed`: STEPS kinds drawn uniformly, each restore preceded by work."""
+    """The steps of program `seed`: STEPS kinds drawn uniformly (a restore may come first)."""
     rng = np.random.default_rng([2026_12_21, seed])
     return [STEP_KINDS[i] for i in rng.integers(len(STEP_KINDS), size=STEPS)]
 
@@ -49,8 +52,8 @@ def _join(pool, sign, join_seed):
     pool.apply_join(row)
 
 
-def _leave(pool, unit):
-    row = dict(pool.plan_leave(unit), unit_id=unit, pool=TAG)
+def _leave(pool, unit, unit_id):
+    row = dict(pool.plan_leave(unit), unit_id=unit_id, pool=TAG)
     row["params"] = pool.apply_leave(row, dry=True)
     pool.apply_leave(row)
 
@@ -98,9 +101,12 @@ def _restore(pool):
 
 
 def _run(seed):
-    """Run program `seed`; returns (steps, counts of each step that did something)."""
-    steps, done = _program(seed), dict.fromkeys(STEP_KINDS, 0)
-    pool, joined, left = B.make_reservoir(SEED), [], set()
+    """Run program `seed`; returns (steps, counts of each outcome): every step kind that did
+    something, `restore_ok` (a pool holding joins came back from its record), `restore_refused`
+    (refused at save) and `join_after_restore` (a join on a pool restored with joins)."""
+    steps = _program(seed)
+    done = dict.fromkeys((*STEP_KINDS, "restore_ok", "restore_refused", "join_after_restore"), 0)
+    pool, joined, left, restored_grown = B.make_reservoir(SEED), {}, set(), False
     for i, kind in enumerate(steps):
         where = f"program {seed} step {i} ({kind}) of {steps}"
         try:
@@ -108,8 +114,10 @@ def _run(seed):
                 for x in rp.random_percepts(1000 * seed + i, 2):
                     pool.percept(x)
             elif kind in ("join+", "join-"):
-                _join(pool, 1 if kind == "join+" else -1, 100_000 + 100 * seed + i)
-                joined.append(pool.n - 1)
+                join_seed = 100_000 + 100 * seed + i
+                _join(pool, 1 if kind == "join+" else -1, join_seed)
+                joined[pool.n - 1] = join_seed  # pool index -> the join row's unit_id
+                done["join_after_restore"] += restored_grown
             elif kind == "root":
                 pool.structure_root()
             elif kind == "leave":
@@ -117,13 +125,17 @@ def _run(seed):
                 if not alive:
                     continue
                 unit = alive[i % len(alive)]
-                _leave(pool, unit)
+                _leave(pool, unit, joined[unit])
                 left.add(unit)
             elif left:  # restore of a pool with a leave: refused by name at save
                 with pytest.raises(ValueError, match="cannot carry its join rows"):
                     B.reservoir_carrier(pool, SEED, pool.count)
+                done["restore_refused"] += 1
             else:
                 pool = _restore(pool)
+                if pool.n > rp.N:
+                    done["restore_ok"] += 1
+                    restored_grown = True
             done[kind] += 1
             _check_root(pool)
         except AssertionError as e:
@@ -136,20 +148,28 @@ def test_any_history_restores_byte_for_byte_and_keeps_its_root(seed):
     _run(seed)
 
 
-def test_the_programs_reach_every_step_kind_and_a_restore_after_joins():
-    """Coverage red: the drawn programs together exercise every step, and at least one restore
-    follows a join (so a record carrying join rows is restored and then grown further)."""
-    totals = dict.fromkeys(STEP_KINDS, 0)
-    restore_after_join = False
+def test_the_programs_reach_every_step_kind_and_restore_a_grown_pool_then_grow_it():
+    """Coverage red: the drawn programs together exercise every step kind, restore a pool that
+    holds joins at least once, join onto such a restored pool at least once, and refuse a pool with
+    a leave at save at least once (a refusal never counts as a restore)."""
+    totals = {}
     for seed in range(PROGRAMS):
-        steps, done = _program(seed), _run(seed)[1]
-        for k, v in done.items():
-            totals[k] += v
-        first_join = next((i for i, s in enumerate(steps) if s.startswith("join")), None)
-        if first_join is not None and "restore" in steps[first_join:] and done["restore"]:
-            restore_after_join = True
+        for k, v in _run(seed)[1].items():
+            totals[k] = totals.get(k, 0) + v
     assert all(totals.values()), totals
-    assert restore_after_join
+
+
+def test_the_root_check_sees_one_bumped_chunk_sum():
+    """Planted: a maintained chunk sum off by one fails both the recompute check and the scrub."""
+    pool = B.make_reservoir(SEED)
+    _join(pool, 1, 100_001)
+    pool.structure_root()
+    _check_root(pool)
+    pool._chunk_sums[0] = (pool._chunk_sums[0] + 1) % rp.ROOT_MOD
+    with pytest.raises(AssertionError, match="recompute"):
+        _check_root(pool)
+    with pytest.raises(ValueError, match="scrub mismatch"):
+        pool.scrub([0])
 
 
 def test_the_comparison_sees_one_ulp_in_one_joined_weight():
