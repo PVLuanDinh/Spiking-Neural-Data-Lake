@@ -266,18 +266,18 @@ def test_used_is_logged_before_a_13b_resit_and_a_resit_without_it_is_refused(tmp
     refused."""
     log = tmp_path / "used.jsonl"
     with pytest.raises(gb.BinderRefused, match="no logged used set"):
-        gb.require_logged_used(log, 7)
+        gb.require_logged_used(log, 7, 0, "ii.twin")
     named = gb.routing_used(
         {"schema": "g10.routing.v1", "reads": [_row(touch=(1, 5))]}, [0], carried={1}
     )
     assert named["carried"] == [1] and named["in_sitting"] == [5] and len(named["sha256"]) == 64
-    gb.log_used(log, 7, named)
-    assert gb.require_logged_used(log, 7)["sha256"] == named["sha256"]
+    gb.log_used(log, 7, 0, "ii.twin", named)
+    assert gb.require_logged_used(log, 7, 0, "ii.twin")["sha256"] == named["sha256"]
     with pytest.raises(gb.BinderRefused, match="already has a logged"):
-        gb.log_used(log, 7, named)
-    gb.log_used(log, 8, gb.routing_used(None, [0], carried={1}))
+        gb.log_used(log, 7, 0, "ii.twin", named)
+    gb.log_used(log, 8, 0, "ii.twin", gb.routing_used(None, [0], carried={1}))
     with pytest.raises(gb.BinderRefused, match="NOT MEASURABLE"):
-        gb.require_logged_used(log, 8)
+        gb.require_logged_used(log, 8, 0, "ii.twin")
 
 
 def _planted_columns(monkeypatch):
@@ -379,12 +379,28 @@ def test_n41_a_tampered_log_is_refused(tmp_path):
     log = tmp_path / "used.jsonl"
     rec = {"schema": "g10.routing.v1", "reads": [_row(touch=(1, 2))]}
     named = gb.routing_used(rec, [0], {1, 2})
-    gb.log_used(log, 7, named)
+    gb.log_used(log, 7, 0, "ii.twin", named)
     row = json.loads(log.read_text())
     row["carried"] = [1]
     log.write_text(json.dumps(row) + "\n")
     with pytest.raises(gb.BinderRefused, match="does not match its sha256"):
-        gb.require_logged_used(log, 7)
+        gb.require_logged_used(log, 7, 0, "ii.twin")
+
+
+def test_n43_b3_a_second_generations_resit_reads_its_own_entry(tmp_path):
+    """N43 r1 (B3): the used log is keyed by (seed, generation, problem_id); a second generation's
+    re-sit for the same seed reads its own entry, never the first generation's."""
+    log = tmp_path / "used.jsonl"
+    g0 = gb.routing_used({"schema": "g10.routing.v1", "reads": [_row(touch=(1,))]}, [0], {1, 2})
+    g1 = gb.routing_used({"schema": "g10.routing.v1", "reads": [_row(touch=(2,))]}, [0], {1, 2})
+    gb.log_used(log, 7, 0, "ii.twin", g0)
+    with pytest.raises(gb.BinderRefused, match="no logged used set"):
+        gb.require_logged_used(log, 7, 1, "ii.twin")
+    gb.log_used(log, 7, 1, "ii.twin", g1)
+    assert gb.require_logged_used(log, 7, 0, "ii.twin")["carried"] == [1]
+    assert gb.require_logged_used(log, 7, 1, "ii.twin")["carried"] == [2]
+    with pytest.raises(gb.BinderRefused, match="no logged used set"):
+        gb.require_logged_used(log, 7, 1, "c1d")
 
 
 def test_n41_solve_window_is_the_stable_run_and_empty_when_unsolved():

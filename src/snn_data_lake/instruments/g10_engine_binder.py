@@ -265,30 +265,36 @@ def _logged(path):
         return []
 
 
-def log_used(path, seed, used):
+def _used_key(seed, generation, problem_id):
+    return {"seed": seed, "generation": generation, "problem_id": problem_id}
+
+
+def log_used(path, seed, generation, problem_id, used):
     """A fold 1 / N41 r1 (A4): `used` and its sha256 are logged before any 13b re-sit runs or is scored,
-    to an append-only file (one JSON line per seed, fsynced) that is committed before re-sit code runs."""
-    if any(e["seed"] == seed for e in _logged(path)):
-        raise BinderRefused(f"ROUTING: seed {seed} already has a logged used set")
+    to an append-only file (one JSON line per (seed, generation, EXAM problem), fsynced) that is
+    committed before re-sit code runs. N43 r1 (B3): keyed by (seed, generation, problem_id), so each
+    generation's 13b read has its own entry."""
+    key = _used_key(seed, generation, problem_id)
+    if any(all(e.get(k) == v for k, v in key.items()) for e in _logged(path)):
+        raise BinderRefused(f"ROUTING: {key} already has a logged used set")
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"seed": seed, **copy.deepcopy(used)}, sort_keys=True) + "\n")
+        f.write(json.dumps({**key, **copy.deepcopy(used)}, sort_keys=True) + "\n")
         f.flush()
         os.fsync(f.fileno())
 
 
-def require_logged_used(path, seed):
-    """The 13b re-sit's first call: refused unless this seed's `used` was logged first, NAMED, and its
-    logged set still hashes to its logged sha256 (N41 r1, A4)."""
-    rows = [e for e in _logged(path) if e["seed"] == seed]
+def require_logged_used(path, seed, generation, problem_id):
+    """The 13b re-sit's first call: refused unless this (seed, generation, problem_id)'s `used` was
+    logged first, NAMED, and its logged set still hashes to its logged sha256 (N41 r1 A4, N43 r1 B3)."""
+    key = _used_key(seed, generation, problem_id)
+    rows = [e for e in _logged(path) if all(e.get(k) == v for k, v in key.items())]
     if not rows:
-        raise BinderRefused(
-            f"ROUTING: no logged used set for seed {seed}: the 13b re-sit is refused"
-        )
+        raise BinderRefused(f"ROUTING: no logged used set for {key}: the 13b re-sit is refused")
     row = rows[0]
     if row["status"] != "NAMED":
-        raise BinderRefused(f"ROUTING: seed {seed} is {row['status']}: {row['why']}")
+        raise BinderRefused(f"ROUTING: {key} is {row['status']}: {row['why']}")
     if _used_sha(row) != row.get("sha256"):
-        raise BinderRefused(f"ROUTING: seed {seed}: logged used set does not match its sha256")
+        raise BinderRefused(f"ROUTING: {key}: logged used set does not match its sha256")
     return row
 
 
