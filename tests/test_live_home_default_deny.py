@@ -274,6 +274,10 @@ _OFF_CALL_SITES = {
     ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick._tick_phases", "ThreadPoolExecutor"): (
         "compute; pool created per call inside the calling Brain method"
     ),
+    # G11 fast restart (2026-12-21): the table check's edge digests, hashed per slice on threads
+    ("snn_data_lake/reservoir/recurrent_pool.py", "_add_edges", "ThreadPoolExecutor"): (
+        "compute; hashes bytes it is handed, never reads or writes the home"
+    ),
     ("snn_data_lake/substrate/binlog.py", "main", "Thread"): "self-check",
     ("snn_data_lake/substrate/home.py", "main", "Thread"): "self-check",
     ("snn_data_lake/substrate/proximity_index.py", "ProximityIndex._build_disk", "finalize"): (
