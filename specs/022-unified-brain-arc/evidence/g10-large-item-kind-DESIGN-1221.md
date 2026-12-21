@@ -1,6 +1,6 @@
 # G2 2.22 (proposed): a wide C1-d with 256 / 512 teach items per id, for O2 earned credit (DESIGN r0, 2026-12-21)
 
-Status: DRAFT r0, text only, nothing built or run, for lens A and lens B. G10 thread. Code read at PR 112 head
+Status: r1: lenses A+B CONFIRM WITH FOLDS, folded (folds 1-10, 2026-12-21). r0 was text only, for lens A and lens B. G10 thread. Code read at PR 112 head
 2bd73b594 (worktree t6o4).
 
 Asked by: G4 T2 r6's handoff `O2-FOR-G10-LARGER-SET-1218.md`. On c1d's 32 teach items, the only label-informative
@@ -18,7 +18,7 @@ decoys):
   `N_CODES`). A text is at most `T_POST` = 6 words (`inseparable_problem.py:28`). B1 checks ranks by position and
   the empty-bucket fillers (`delayed_cue.py:269-281`).
 - **B1 disjointness.** B1 keeps every G2 family's buckets disjoint from every other family's
-  (`delayed_cue.py:307-330`, `_others`). Only 2 buckets are still free in 8..51 (39 and 46). The other 39 are used by
+  (`delayed_cue.py:307-330`, `_others`). Only bucket 39 is free; 46 went to c1d.lead's `egg` (2.21.5). The other 39 are used by
   (i), (ii), A_ii, c1d and ac1d. 2.21.1 (`g2-taught-problems.md:962+`) then took 10, 12 and 36 for the `if` fillers.
   So **no new family of more than 2 words can be B1-disjoint.** This is the binding constraint.
 - **Distinct items.** Distinct items are distinct texts. With at most 6 words and at most 44 codes, the word-slot
@@ -54,12 +54,14 @@ a (p, q) cell carries the label.
 - It is rejected and redrawn if teach misses any R1, R2 or R3 word. `_covers_teach` (:129) is generalised to three
   slots.
 - Ruling 12, "counts only go up", holds against c1d.
+- *(r1, fold 6.)* Shuffled order is validation, future, future_d, then teach. t64's teach is a prefix of t128's.
+  Held-out evaluation splits are identical across ids.
 
 **The 1/4 feature.** A (p, q) cell detector fires on exactly 1/4 of the teach items (64 of 256, 128 of 512), and the
 cell fixes the label (XOR). This is the structure of c1d's informative relay (8 of 32, one cell), scaled up.
-- `t64` puts that unit at m = 64 of N = 256. This is the null's edge: m = 64 passes at 8.0e-5 and m = 48 fails.
-- `t128` puts it at m = 128 of 512, which passes at 1.5e-4 with room.
-- **Recommended for O2: `t128`.** `t64` is kept as the cheaper id for teach-cost dev reads.
+- Both sit at the first passing m (N = 256: m = 48 fails at 1.1e-3, m = 64 passes at 8.0e-5; N = 512: m = 96 fails
+  at the edge 3.7e-4, m = 128 passes at 1.5e-4). t64 is the O2 id without a held-out half. t128 is the id with one,
+  and its half equals t64's N, m. *(r1, fold 5.)*
 
 **Held-out half for credit (if G4 adopts it).**
 - Within `t128`'s teach combos, a seeded split `random.Random(f"g2.c1dw-half:{seed}")` gives halves A and B of 64
@@ -67,18 +69,18 @@ cell fixes the label (XOR). This is the structure of c1d's informative relay (8 
 - Both halves are taught. O2 judges a unit grown on half-A episodes by its spikes on half-B items: 256 items, and the
   cell unit is m = 64.
 - That half is back at the null's edge. If G4 wants margin with a held-out half, the id is `t256`. 256 teach combos
-  is more than 192, so R3 grows to 4 words (256 combos, 24 buckets). Proposed only if G4 asks.
+  is more than 192, so R3 = 5 (320 combos, 25 buckets) to leave 64 non-teach combos. Not registered now. *(r1, fold 7.)*
 
 ## 3. The B1 question (for the lenses)
 
-c1dw cannot be disjoint from the other families: it needs 23 buckets and 2 are free. Two routes:
+c1dw cannot be disjoint from the other families: it needs 23 buckets and 1 is free. Two routes:
 
 - **(S) Solo-home kind (recommended).**
   - c1dw is B1-checked against itself only: distinct buckets, ranks, fillers, firewall kind `reject`. It reuses
     buckets the other families use.
   - In exchange it is refused on any home that holds another registered problem, and any other problem is refused
-    on a home that holds c1dw. The guard is the shape of `same_home` (`problem_generator_pure.py:283`), with one red
-    each way.
+    on a home that holds c1dw. *(r1, fold 2.)* The solo-home refusal sits at teach admission (`grower.py` near
+    1676 and `g10_engine_binder` admission), with one red each way, plus a red in `same_home`.
   - Its use is G4's single-problem selective readout and O2. It is never in a G10 carried stream. A stream needs
     dense reuse, which cap4d already does (a separate analysis, not this kind).
 - **(R) Shrink to 2 free buckets.** Extending c1d's own words with an R3 of {39, 46} gives c1d x 2 = 32 combos =
@@ -87,21 +89,25 @@ c1dw cannot be disjoint from the other families: it needs 23 buckets and 2 are f
 Words: first fit over `pg.WORDS` (`problem_generator_pure.py:84-106`), under a fixed rule written before any word is
 seen. Slot order is P, Q, R1, R2, R3; each slot takes the next free distinct bucket >= 8 not used by an earlier
 c1dw slot. Every word must be firewall kind `reject`. No data picks words.
+*(r1, fold 9.)* A word is skipped if `firewall_kind(word) != "reject"`. If any of the 768 texts fails B1, the build
+stops; no words are swapped by hand.
 
 ## 4. Code changes (build, after the lenses)
 
 - `taught_problems.py`:
   - `COMBO_FAMILIES["c1dw"]` with an `R3` key. `combo_text` and `combo_items` handle the optional third slot.
   - `combo_partition` takes the family's combo list and per-id sizes. `_covers_teach` gets three slots.
-  - Register `c1dw.t64` and `c1dw.t128` (kind `combo`, `family="c1dw"`).
+  - *(r1, fold 1.)* c1dw ids live in `DEV_PROBLEMS` outside PROBLEMS, resolved by `tp.resolve`. They are not in
+    B11, the digest, CANONICAL_PROBLEMS or CAP_SCOREABLE. The G4 arm sets its own budget. (Registering them in
+    PROBLEMS would fail B11: `open_budget` raises when FIRST_BUDGET 52 < 256/512 teach codes; and it would move
+    `test_g10_engine_binder`'s `TRAIN(g)` and `test_problem_generator.py:47`.)
   - `n_union_codes` reads the family's combo count, not `COMBOS` (:294).
-  - PROBLEMS grows by 2. Digest and CANONICAL_PROBLEMS moves are owed to G2's author line.
 - `delayed_cue.py`:
   - B1 for c1dw against its own buckets only (route S).
   - B2(b) additivity over all 192 combos.
   - The LP on the 768-text union, expecting "infeasible".
   - B13 split checks for the new sizes.
-- The solo-home guard plus 2 reds.
+- The solo-home guard at teach admission plus one red each way and a red in `same_home` (fold 2).
 - **Capacity:** c1dw must be certified CAPACITY for the frozen readout before any G4 use. Record it in the capacity
   certificate as C1-d's proof form (per-combo additivity + Farkas), not a new form. `instruments/capacity_family.py`
   holds the cap families only; c1dw stays out of `pg.CAPACITY` and `CAP_SOURCES`, so no capacity-table regen.
@@ -118,6 +124,8 @@ c1dw slot. Every word must be firewall kind `reject`. No data picks words.
   gave 7.3 ms of features per episode. On that scale a t128 epoch is about 4 s plus learning. O2 needs a 4T = 256
   turn warm-up plus a window of 64 spikes; the cell unit gets those in one t128 epoch. Affordable on 4 cloud cores.
 - The cost that grows is G4's power run over seeds, not the kind.
+- *(r1, fold 10.)* A dev read logs wall time per epoch with growth on, and the epochs to STABLE. There is a pre-set
+  cap on epochs. (Lens B: 512 teach turns plus a 256-turn validation read per epoch; 7.3 ms/episode is features only.)
 
 ## 6. What O2 then needs (G4's, not built here)
 
@@ -129,6 +137,10 @@ c1dw slot. Every word must be firewall kind `reject`. No data picks words.
 - **Before any counted O2 use, a growth check.** Whether growth actually produces a cell detector (not per-item
   detectors, which c1d growth tends to give) is an empirical question. A G4 dev read reports the grown units'
   distinct-item counts.
+- *(r1, fold 8.)* The kind, the null at N, P_MAX (L x windows) and the floor are fixed before any growth read on
+  c1dw. If growth yields per-item or distractor-conjoined units (m ~ N/32), the result is LIMITED, not a redesign
+  trigger. The distinct-item counts are reported whatever they are. p^q is C1-d's frozen label and 1/4 is the cell
+  share of any balanced 2-bit XOR: the brain is not trained toward O2.
 
 ## 7. Open questions for the lenses
 
@@ -136,8 +148,15 @@ c1dw slot. Every word must be firewall kind `reject`. No data picks words.
    G2, given B1's disjointness was set for carried homes?
 2. The `t128` recommendation vs `t64`, and whether `t256` (R3 = 4) should be registered now so the held-out route
    doesn't need a second amendment.
-3. Whether XOR with an extra distractor slot keeps C1-d's B2(b) proof exactly. Positions shift R2 to rank 2 and add
-   R3 at rank 1; the core stays at ranks 4-3. It must be a red, not assumed.
+3. Whether XOR with an extra distractor slot keeps C1-d's B2(b) proof exactly. *(r1, fold 4.)* Ranks are P 4, Q 3,
+   R1 2, R2 1, R3 0, and the filler is bucket 0 at rank 5. The core shifts from c1d's ranks 3-2 to 4-3. B2(b) on all
+   192 combos and LP infeasibility on the 768 texts are reds. (Lens B: CAPACITY holds; one combo's Farkas witness
+   works for the union.)
 4. Whether `c1dw` ids may be scored by the sealed scorer (CAP_SCOREABLE is per cap family) or are G4-dev only.
 5. The word rule in sec 3: first fit, fixed slot order. Any objection to the words being drawn from `pg.WORDS`, which
    the generator families also use, given the kind is solo-home?
+
+## 8. r1 rulings on the open questions (lenses A+B, 2026-12-21)
+1. Route S accepted, with folds 1 and 2. 2. t64 and t128 as dev ids, nested (fold 6); t256 deferred (fold 7).
+3. The proof carries over; it is a red (fold 4). 4. Not sealed-scorer: G4-dev only (fold 1). 5. pg.WORDS accepted
+with fold 9.
