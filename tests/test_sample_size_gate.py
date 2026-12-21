@@ -335,6 +335,8 @@ def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
         ev + "g3-context-witness-DESIGN-1208.md",
         ev + "g3-newborn-window-DESIGN-1208.md",
         ev + "one-grower-d1-standing-renewal-1205.md",
+        # PR 102 (reviewer C, 2026-12-21): the HELD v2 gain design, its sec 4 confirmation never ran
+        ev + "f5-feed-gain-v2-DESIGN-1215.md",
     }
     assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
 
