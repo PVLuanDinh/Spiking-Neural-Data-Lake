@@ -9,14 +9,19 @@ input exactly. GridInputMap is the input-map hook's shape (apply / reset / recor
 holds no learned content. Named limit (the bottleneck): diagonals, anything two or more cells away and
 absolute position are not in the frame.
 
-ANSWER (GB). GridReader: ten readout neurons (colours 0-9) over the cell's features, trained by the brain's
-surviving readout rule OnlineReadout.learn (the normalised delta rule). Arm "reservoir" (the engine claim)
-reads phi, the reservoir's response to the frame with its carriers reset before every cell. Ground (design
-r2, an engine property, not a benchmark pick): a cell's answer must not depend on the order the cells are
-scanned or on which grid was read before (scan-order invariance, red R11); so phi depends only on the frame
-and is computed once per distinct frame. What the frame cannot see, carried state cannot supply either. Arm "percept" is a
-control that reads the frame itself. Teaching stops at the first pass that reproduces every demo output,
-else at MAX_PASSES (a named P1 debt, owed to P4d's running-baseline budget). Answering never learns.
+ANSWER (GB). GridReader: ten readout neurons (colours 0-9) over the cell's features, trained by the
+brain's surviving readout rule OnlineReadout.learn (the normalised delta rule). phi is the
+reservoir's response to the frame with its carriers reset before every cell. Ground (design r2, an
+engine property, not a benchmark pick): a cell's answer must not depend on the order the cells are
+scanned or on which grid was read before (scan-order invariance, red R11); so phi depends only on
+the frame and is computed once per distinct frame. What the frame cannot see, carried state cannot
+supply either. Arm "reservoir" (the engine claim; design grid-reading-DESIGN-1221.md) reads the
+echo-state readout input [1; u/|u|; c/|c|], u the frame and c = phi - mean(phi): a bias line, the
+frame and the centred phi, each at unit norm. Arm "percept" is a control that reads the frame
+itself; arm "phi" is a control that reads phi alone (the reservoir arm before 1221). Teaching stops
+at the first pass that reproduces every demo output ("solved"), else once the count of reproduced
+demo cells has not risen above its own best for PATIENCE passes ("plateau"), else at MAX_PASSES
+("cap", a resource cap). Answering never learns.
 Attempt 2 = attempt 1 with its least-confident cell set to that cell's second-ranked colour (first such
 cell in row-major order on a tie; a colour tie goes to the lower colour). Shape: every demo keeps its
 shape -> the test input's shape; else one shared demo output shape -> that shape; else refused.
@@ -48,8 +53,11 @@ OUTSIDE = 10  # the eleventh symbol: the neighbour lies outside the grid
 PLACES = ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1))  # cell, up, down, left, right
 WIDTH = 64  # the reservoir's input width (recurrent_pool.N_IN)
 MAX_SIDE = 30
-MAX_PASSES = 40  # P1 DEBT (named, not an exception): to become P4d's running-baseline teach budget
-ARMS = ("reservoir", "percept")
+MAX_PASSES = 40  # a resource cap, not the budget (design 1221 s3); P1 debt where it binds
+PATIENCE = 2  # flat passes before the plateau stop: one re-teach per broken cell (design 1221 s3)
+ARMS = ("reservoir", "percept", "phi")
+#: The reservoir arm's reader input, part of the binding a held reader is read under (design 1221).
+FEATURE_SCHEMA = "grid.read.bias-frame-cphi.unit.v1"
 
 
 class GridRefused(ValueError):
@@ -132,16 +140,28 @@ class GridReader:
         return hashlib.sha256(self.beta.numpy().tobytes()).hexdigest()
 
 
+def _width(pool, arm):
+    """The reader's width on `arm`: 64 (percept), n (phi) or 1 + 64 + n (reservoir)."""
+    return WIDTH if arm == "percept" else pool.n + (1 + WIDTH if arm == "reservoir" else 0)
+
+
 def _features(pool, arm, frame, cache):
-    """The reader's input for one frame: the frame itself (percept arm) or the reservoir's phi with its
-    carriers reset first (reservoir arm), cached by frame because phi then depends on the frame only."""
+    """The reader's input for one frame: the frame itself (percept arm), the reservoir's phi with
+    its carriers reset first (phi arm; cached by frame because phi then depends on the frame only),
+    or [1; u/|u|; c/|c|] with c = phi - mean(phi) (reservoir arm; a silent c stays zero)."""
+    u = np.asarray(frame, dtype=np.float64)
     if arm == "percept":
-        return np.asarray(frame, dtype=np.float64)
+        return u
     key = tuple(frame)
     if key not in cache:
         pool.reset_carriers()
-        cache[key] = np.asarray(pool.percept(np.asarray(frame, dtype=np.float64)), dtype=np.float64)
-    return cache[key]
+        cache[key] = np.asarray(pool.percept(u), dtype=np.float64)
+    phi = cache[key]
+    if arm == "phi":
+        return phi
+    c = phi - phi.mean()
+    norm = float(np.linalg.norm(c))
+    return np.concatenate(([1.0], u / np.linalg.norm(u), c / norm if norm else c))
 
 
 def answer_shape(demos, test_input):
@@ -174,17 +194,24 @@ def _reproduced(reader, rows):
 
 
 def _teach_rows(reader, rows):
+    """Pass by pass until every row is reproduced ("solved"), the count has not risen above its best
+    for PATIENCE passes ("plateau"), or MAX_PASSES ("cap"). Returns (passes run, stop)."""
+    best, flat = -1, 0  # the first pass always rises: there is no count before it
     for p in range(1, MAX_PASSES + 1):
         for s, colour in rows:
             reader.learn(s, colour)
-        if _reproduced(reader, rows) == len(rows):
-            return p, True
-    return MAX_PASSES, False
+        count = _reproduced(reader, rows)
+        if count == len(rows):
+            return p, "solved"
+        best, flat = (count, 0) if count > best else (best, flat + 1)
+        if flat == PATIENCE:
+            return p, "plateau"
+    return MAX_PASSES, "cap"
 
 
 def teach(reader, pool, demos, arm, cache):
-    """Teach the demos until every demo output is reproduced, else MAX_PASSES.
-    Returns (passes run, whether every demo output is reproduced)."""
+    """Teach the demos until every demo output is reproduced, the plateau, or MAX_PASSES.
+    Returns (passes run, stop: "solved" / "plateau" / "cap")."""
     return _teach_rows(reader, _demo_rows(pool, demos, arm, cache))
 
 
@@ -345,13 +372,13 @@ def _leave_one_out(start_beta, demo_rows):
 
 def _solve(pool, demos, arm, cache, width, held, binding):
     """GD's loop (select, refine, keep) or, with no held set, a fresh reader taught from zero.
-    Returns (reader, passes, solved, info)."""
+    Returns (reader, passes, stop, info)."""
     demo_rows = [_demo_rows(pool, [d], arm, cache) for d in demos]
     rows = [row for rs in demo_rows for row in rs]
     if held is None:
         reader = GridReader(width)
-        passes, solved = _teach_rows(reader, rows)
-        return reader, passes, solved, {"start": "zero"}
+        passes, stop = _teach_rows(reader, rows)
+        return reader, passes, stop, {"start": "zero"}
     bound, unbound = held.bound(binding)
     info = {"held": len(held.readers), "unbound": unbound, "kept": None}
     digest = demo_digest(demos)
@@ -359,7 +386,7 @@ def _solve(pool, demos, arm, cache, width, held, binding):
     for count, i, r in counts:  # SELECT: the earliest held reader that reproduces every demo cell
         if count == len(rows):
             held.uses.append({"task": digest, "reader": i})
-            return r, 0, True, dict(info, start=f"selected {i}", demo_cells=len(rows))
+            return r, 0, "solved", dict(info, start=f"selected {i}", demo_cells=len(rows))
     best = max(counts, key=lambda t: (t[0], -t[1]), default=None)  # REFINE: best count, earliest
     reader = GridReader(width)
     start = "zero"
@@ -369,11 +396,11 @@ def _solve(pool, demos, arm, cache, width, held, binding):
         ].beta.clone()  # a copy: learn moves beta in place, H's reader never moves
         start = f"refined from {best[1]}"
     start_beta = reader.beta.clone()
-    passes, solved = _teach_rows(reader, rows)
-    if solved:  # KEEP: only a reader that reproduces the demos, chosen by the brain's own check
+    passes, stop = _teach_rows(reader, rows)
+    if stop == "solved":  # KEEP: only a reader that reproduces the demos (the brain's check)
         loo = _leave_one_out(start_beta, demo_rows)
         info["kept"] = held.keep(reader, binding, digest, passes, start, loo)
-    return reader, passes, solved, dict(info, start=start, demo_cells=len(rows))
+    return reader, passes, stop, dict(info, start=start, demo_cells=len(rows))
 
 
 def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=None):
@@ -381,20 +408,24 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
 
     With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
-    (design grid-engine-route-DESIGN-1215.md r1). Returns (results, frames): one dict per test input
-    ({"attempts", "confidence", "shape", "passes", "demo_solved", "start", ...} or {"refused": reason})
-    and the number of distinct frames read. Drives `pool` (hand in a copy). If every test is refused, nothing
-    is taught and nothing is kept."""
+    (design grid-engine-route-DESIGN-1215.md r1); readers are read and kept under the binding plus
+    FEATURE_SCHEMA, so a reader learned on another feature is unbound (skipped, counted, never
+    deleted). Returns (results, frames): one dict per test input ({"attempts", "confidence",
+    "shape", "passes", "demo_solved", "stop", "start", ...} or {"refused": reason}) and the number
+    of distinct frames read. Drives `pool` (hand in a copy). If every test is refused, nothing is
+    taught and nothing is kept."""
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if held is not None and (arm != "reservoir" or type(binding) is not dict):
         raise GridRefused("REFUSED: a held set needs the reservoir arm and its binding")
+    if held is not None:  # the one place a held reader's binding names the feature it reads
+        binding = dict(binding, features=FEATURE_SCHEMA)
     if type(demos) not in (list, tuple) or not demos:
         raise GridRefused("REFUSED: at least one demo pair")
     demos = [(check_grid(i), check_grid(o)) for i, o in demos]
     tests = [check_grid(t) for t in tests]
     cache = {}
-    width = WIDTH if arm == "percept" else pool.n
+    width = _width(pool, arm)
     solved_by = None
     results = []
     for t in tests:
@@ -405,9 +436,9 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
             continue
         if solved_by is None:
             solved_by = _solve(pool, demos, arm, cache, width, held, binding)
-        reader, passes, solved, info = solved_by
+        reader, passes, stop, info = solved_by
         out = answer(reader, pool, t, shape, arm, cache)
-        out.update(info, shape=shape, passes=passes, demo_solved=solved)
+        out.update(info, shape=shape, passes=passes, demo_solved=stop == "solved", stop=stop)
         results.append(out)
     return results, len(cache)
 
@@ -432,10 +463,10 @@ def main():
         raise AssertionError("ragged grid accepted")
     except GridRefused:
         pass
-    # learning off on tests, both arms answer, and the reservoir arm reads the reservoir (neuter differs)
+    # learning off on tests; the reservoir arm reads phi and the frame (each neuter differs)
     pool = make_reservoir(0)
     demos = [([[v for v in row] for row in g], [[(v + 3) % 10 for v in row] for row in g])]
-    reader = GridReader(pool.n)
+    reader = GridReader(_width(pool, "reservoir"))
     cache = {}
     teach(reader, copy.deepcopy(pool), demos, "reservoir", cache)
     before = reader.sha()
@@ -443,12 +474,22 @@ def main():
     assert reader.sha() == before, "answering moved the reader"
     zero = {k: np.zeros_like(v) for k, v in cache.items()}
     b = answer(reader, pool, g, (3, 4), "reservoir", zero)
-    assert a["attempts"] != b["attempts"] or a["confidence"] != b["confidence"], (
-        "neuter changed nothing"
+    assert (a["attempts"], a["confidence"]) != (b["attempts"], b["confidence"]), (
+        "phi neuter: no change"
     )
+    reader.beta[1 : 1 + WIDTH] = 0.0
+    f = answer(reader, pool, g, (3, 4), "reservoir", cache)
+    assert (a["attempts"], a["confidence"]) != (f["attempts"], f["confidence"]), (
+        "frame neuter: no change"
+    )
+    # the bottleneck (two cells, one frame, two answers) stops on the plateau, before the cap
+    row = [7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]
+    (r,), _ = answer_grid_task(None, [([row], [row[:2] + row[:-2]])], [[row]], arm="percept")
+    assert r["stop"] == "plateau" and r["passes"] < MAX_PASSES, r["stop"]
     print(
         f"grid_answer self-check OK: lossless frame on 12 cells, ragged grid refused, answering left "
-        f"beta {before[:12]} unchanged, zeroed reservoir changed the answer"
+        f"beta {before[:12]} unchanged, zeroed phi and cut frame lines each changed the answer, "
+        f"the bottleneck stopped on the plateau at pass {r['passes']}"
     )
 
 

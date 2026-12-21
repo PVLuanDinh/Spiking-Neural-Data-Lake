@@ -10,10 +10,10 @@ the percept arm, the frame code.
 
 ## 1. The gap, and what the engine says about it
 
-Measured (grid-io section 4, toy, one pool seed): a delta-rule reader on the reservoir's phi reproduces 0.672 of test
-cells on 3x3 recolour where the same rule on the raw frame reproduces 0.983; ridge with 1000 samples decodes the centre
-colour from phi exactly. So phi holds the information and a few-shot delta reader cannot get it out (research Q1:
-conditioning, not capacity). The pilot's frame+phi concatenation (no bias line) read 0.733.
+Measured (grid-io section 4, toy, one pool seed, 40 fixed passes): a delta-rule reader on the reservoir's phi
+reproduces 0.672 of test cells on 3x3 recolour where the same rule on the raw frame reproduces 0.983; ridge with 1000
+samples decodes the centre colour from phi exactly. So phi holds the information and a few-shot delta reader cannot
+get it out (research Q1: conditioning, not capacity). The pilot's frame+phi concatenation (no bias line) read 0.733.
 
 Engine properties, measured on the pool (`make_reservoir(0)`, 2000 uniformly random frames, 11 symbols x 5 places; a
 property of the reservoir, not a task score; `grid-reading-1221/phi_stats.py.txt`, `feat_stats.py.txt`):
@@ -42,10 +42,11 @@ Arms (`ARMS = ("reservoir", "percept", "phi")`):
   with two changes, each grounded above and neither fitted: (i) x is centred by the frame's own population mean
   (reading (a); an ESN's x is a tanh state, centred on zero by its odd nonlinearity, ours is a {0,1} spike vector);
   (ii) each source is scaled to unit norm (reading (b)): bias, frame and reservoir each take one third of every
-  correction at any n and any firing fraction. Lukoševičius 2012 (section 3.2.5) scales the bias and input channels
-  "of different nature" separately and optimises the scalings on validation data; optimising them here would be the
-  fit N-2 forbids, so they are fixed at the one ratio that needs no number. |u| = sqrt(5) for every frame; a silent c
-  stays zero.
+  correction at any n and any firing fraction. Lukoševičius 2012 (sections 3.2.5 and 3.3.1-3.3.2) splits the scaling
+  of the reservoir's input weights by source (the bias column, and input channels "of different nature") and picks
+  each scale by the trained readout's training or validation error; picking the readout's source scales that way
+  here would be the fit N-2 forbids, so they are fixed at the one ratio that needs no number. |u| = sqrt(5) for
+  every frame; a silent c stays zero.
 - `percept` (control, unchanged): s = u, the frame.
 - `phi` (control, NEW name for the incumbent): s = phi exactly as the reservoir arm read it until today, byte for byte.
   It is the neuter of the frame and bias lines, kept so the engine claim reads three ways: reservoir vs percept (what
@@ -141,6 +142,68 @@ It does not re-bind held readers across a feature or reservoir change (research 
 toy read is a toy), grow reservoir units, choose any value on ARC or ladder tasks, change the frame code, the percept
 arm, `answer_shape`, the held-record keys or the Brain's lake hooks, or touch `brain.py`.
 
-## 7. As built
+## 7. As built (2026-12-21, branch grid-a-reading-1221; r0 committed as 5f3de85e before the reds, build and toy)
 
-(filled after the build)
+Built as section 2-3 say, no deviation: `readout/grid_answer.py` (`_width`, `_features` for the three arms,
+`FEATURE_SCHEMA` added to the binding inside `answer_grid_task`, `_teach_rows` with `PATIENCE` and the stop reason,
+`"stop"` in every answered result, the self-check also cuts the frame lines and runs the bottleneck). `brain.py` is
+untouched: the binding line lives in `grid_answer.answer_grid_task`, so every caller (the Brain and direct callers)
+reads held readers under the schema. `teach` returns (passes, stop); its callers ignored the old bool.
+
+Reds: `tests/test_grid_reading.py` 14 (D1-D8, parametrised), all red on the code before the build (D8 determinism
+passed before too: a guard, not a new behaviour). Updated on purpose: `test_grid_answer.py` R3 (stops "plateau"
+before the cap; was `passes == MAX_PASSES`), R4/R6/R8 (reader width from `_width`; R4 now runs all three arms),
+the solved-predicate test (asserts `stop == "solved"`); `test_grid_engine_route.py` E4 (readers kept by hand use
+the new width and the binding with the schema). The three files: 55 passed (41 before + 14), the two slow lake
+tests included. D7's select-hit case ("solved" at 0 passes) is asserted in D4's positive control.
+
+Planted faults (each in the built file, the named test run, the file restored; a no-plant control stayed green):
+
+| plant | caught by |
+|---|---|
+| frame lines zeroed in the reservoir input | D1 (the frame synapses never learn: `0.0 > 0.0` fails) |
+| phi not centred | D2 |
+| phi arm returns the reservoir input | D3 |
+| `FEATURE_SCHEMA` left out of the binding | D4 (both: kept binding lacks the schema) |
+| no plateau stop | R3 (`'cap' == 'plateau'`), D5 |
+| plateau one pass late (PATIENCE + 1) | D5 replay (reservoir arm: counts 9, 9, 9, 10 stop at 7, not 3) |
+| solved stop removed / read one pass late | the solved-predicate test, D6 |
+| stop not reported / the cap reported as plateau | D7 (`KeyError: 'stop'` / `'plateau' == 'cap'`) |
+| unseeded noise in the reservoir input | D8 |
+
+Gates (all green): ruff check, ruff format --check src tests tools, gradient_claim_gate, dormancy_gate,
+import_manifest (each `--assert`), p4c_ratchet, red_reachability, doc_command_guard (`--assert`), citation_guard,
+and the module self-check: `python -m snn_data_lake.readout.grid_answer`.
+
+Toy read (labelled toy, one pool seed; `grid-reading-1221/RESULTS.md` has the full table and both scripts; read
+once, after the build; it chose nothing). Test cells reproduced, 10 tasks x 20 grids per rule:
+
+| arm | recolour (= identity) | left neighbour | demos solved (recolour) |
+|---|---|---|---|
+| before: reservoir = phi (cc10dd56) | 0.489 | 0.334 | 10 / 10 |
+| after: reservoir [1; u/|u|; c/|c|] | 0.605 | 0.394 | 8 / 10 (2 plateau) |
+| after: phi (byte-identical to before) | 0.489 | 0.334 | 10 / 10 |
+| after: percept (identical to before) | 0.754 | 0.467 | 10 / 10 |
+| attribution: raw [1; u; phi] / centred raw-scale [1; u; c] / frame cut | 0.539 / 0.569 / 0.449 | 0.353 / 0.369 / 0.317 | |
+
+Read plainly: the reservoir arm reads better than phi alone (+0.116 and +0.060 of cells) and closes less than half of
+the gap to the percept control; with the reservoir removed the reader still wins on this toy, so P4d's engine red
+stays reversed here, by less. The cost section 3 disclosed is real: on recolour the reservoir arm stopped two tasks on
+the plateau at 44 of 45 demo cells, and both would have solved one pass later (`plateau_cost.py.txt`). PATIENCE was
+not changed after seeing this (N-2); see question 1. The phi and percept arms never reached a plateau before solving
+on this toy, so their reads did not move. The percept arm reads 0.754 here against the grid-io pilot's 0.983: the
+pilot taught 40 fixed passes, the code stops at the first pass that reproduces the demos (question 2).
+
+Open (for the owner or the next design, not built here):
+1. PATIENCE = 2 is the schedule's minimum; the toy shows two-flat-pass swaps one pass short of a solve. Choosing a
+   larger K from that would be the fit N-2 forbids. The principled alternative is a finer progress signal than the
+   count: the summed margin deficit of the wrong cells (research Q3: learning progress, Oudeyer 2007; gradient SNR,
+   Mahsereci 2017), which moves during a flat count.
+2. The "solved" stop ends teaching at zero margin, and generalisation then trails the 40-pass pilot on every arm. A
+   margin solved predicate (research Q3 row 4) with P1's case (a) fixed point on a normalised output (the taught
+   colour holds more than half of the softmax) would teach past the first reproduction; it changes "solved" (select,
+   keep), so it is its own design.
+3. Held readers kept before 1221 are unbound and never deleted; re-binding them (research Q2) stays owed. The live
+   lake holds none (E8).
+4. `Brain.answer_grid_task`'s docstring names the percept arm as the control and not the phi arm (brain.py was out of
+   this scope); the Brain carries only the reservoir arm, as before.

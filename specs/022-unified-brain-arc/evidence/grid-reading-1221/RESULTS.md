@@ -44,6 +44,45 @@ Scripts are stored as .txt (kept out of the lint scope); copy to .py to rerun wi
 The unit-source form's top eigenvalue is the bias line (1) plus the frame's constant-sum direction; the "top/2nd"
 ratio of differently scaled forms is not comparable, so the design cites the spread only for the raw form.
 
-## Toy read
+## Toy read (2026-12-21, after the design r0 commit 5f3de85e, the reds and the build; read once)
 
-(filled after the build)
+Labelled toy, one pool seed, a report: nothing was chosen from it. `toy_read.py.txt` (protocol: design section 4;
+run as `python toy_read.py OLD` with OLD = `git show cc10dd56:src/snn_data_lake/readout/grid_answer.py` saved to a
+file). Cells = test cells reproduced of 1800; exact = test grids of 200; demos solved, mean passes and stops are per
+task (10).
+
+    == recolour (10 tasks x 20 test grids, 3x3, 5 demos)
+      before (cc10dd56) reservoir = phi        cells 0.489  exact   1/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      before (cc10dd56) percept                cells 0.754  exact  18/200  demos solved 10/10  mean passes   1.9  stops {'solved': 10}
+      after reservoir [1;u/|u|;c/|c|]          cells 0.605  exact   6/200  demos solved  8/10  mean passes   3.6  stops {'plateau': 2, 'solved': 8}
+      after phi                                cells 0.489  exact   1/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      after percept                            cells 0.754  exact  18/200  demos solved 10/10  mean passes   1.9  stops {'solved': 10}
+      attribution: raw [1;u;phi]               cells 0.539  exact   4/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      attribution: centred raw-scale [1;u;c]   cells 0.569  exact   3/200  demos solved 10/10  mean passes   1.5  stops {'solved': 10}
+      attribution: frame cut [1;0;c/|c|]       cells 0.449  exact   1/200  demos solved  8/10  mean passes   5.6  stops {'plateau': 2, 'solved': 8}
+    == identity (10 tasks x 20 test grids, 3x3, 5 demos)
+      before (cc10dd56) reservoir = phi        cells 0.489  exact   1/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      before (cc10dd56) percept                cells 0.754  exact  18/200  demos solved 10/10  mean passes   1.9  stops {'solved': 10}
+      after reservoir [1;u/|u|;c/|c|]          cells 0.605  exact   6/200  demos solved  8/10  mean passes   3.6  stops {'plateau': 2, 'solved': 8}
+      after phi                                cells 0.489  exact   1/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      after percept                            cells 0.754  exact  18/200  demos solved 10/10  mean passes   1.9  stops {'solved': 10}
+      attribution: raw [1;u;phi]               cells 0.539  exact   4/200  demos solved 10/10  mean passes   2.6  stops {'solved': 10}
+      attribution: centred raw-scale [1;u;c]   cells 0.569  exact   3/200  demos solved 10/10  mean passes   1.5  stops {'solved': 10}
+      attribution: frame cut [1;0;c/|c|]       cells 0.449  exact   1/200  demos solved  8/10  mean passes   5.6  stops {'plateau': 2, 'solved': 8}
+    == left-neighbour (10 tasks x 20 test grids, 3x3, 5 demos)
+      before (cc10dd56) reservoir = phi        cells 0.334  exact   0/200  demos solved 10/10  mean passes   3.3  stops {'solved': 10}
+      before (cc10dd56) percept                cells 0.467  exact   0/200  demos solved 10/10  mean passes   3.4  stops {'solved': 10}
+      after reservoir [1;u/|u|;c/|c|]          cells 0.394  exact   1/200  demos solved 10/10  mean passes   5.3  stops {'solved': 10}
+      after phi                                cells 0.334  exact   0/200  demos solved 10/10  mean passes   3.3  stops {'solved': 10}
+      after percept                            cells 0.467  exact   0/200  demos solved 10/10  mean passes   3.4  stops {'solved': 10}
+      attribution: raw [1;u;phi]               cells 0.353  exact   0/200  demos solved 10/10  mean passes   3.2  stops {'solved': 10}
+      attribution: centred raw-scale [1;u;c]   cells 0.369  exact   0/200  demos solved 10/10  mean passes   2.4  stops {'solved': 10}
+      attribution: frame cut [1;0;c/|c|]       cells 0.317  exact   0/200  demos solved 10/10  mean passes   7.5  stops {'solved': 10}
+
+Recolour and identity read the same on every arm: the tasks share their input grids (`random.Random(t)` per task) and
+the softmax delta reader is equivariant to relabelling the output colours, so they are one toy, not two.
+
+`plateau_cost.py.txt` (the two recolour tasks the reservoir arm stopped on the plateau, retaught without the stop):
+
+    task 1: stop plateau at pass 5; counts without the stop [29, 34, 44, 44, 44, 45] of 45
+    task 6: stop plateau at pass 4; counts without the stop [42, 44, 44, 44, 45] of 45

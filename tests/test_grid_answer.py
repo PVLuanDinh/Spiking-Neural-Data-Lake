@@ -79,7 +79,8 @@ def test_r2_lossless_frame_every_cell():
 def test_r3_bottleneck_two_cells_away_is_not_representable():
     """out[r][c] = in[r][c-2] needs a cell two away. Cells 3 and 8 of this one-row grid have
     identical frames (cell 1, left 1, right 1, up/down outside) but answers 1 and 8, so no reader on
-    the percept arm can answer both: the taught reader misses at least one."""
+    the percept arm can answer both: the taught reader misses at least one. Since 1221 (design
+    grid-reading-DESIGN-1221.md section 3) the teach stops on the plateau, before the cap."""
 
     def rule(g):
         return [[row[c - 2] if c >= 2 else row[c] for c in range(len(row))] for row in g]
@@ -91,16 +92,15 @@ def test_r3_bottleneck_two_cells_away_is_not_representable():
     results, _ = ga.answer_grid_task(None, [(g, out)], [g], arm="percept")
     got = results[0]["attempts"][0][0]
     assert got[3] != out[0][3] or got[8] != out[0][8]
-    assert results[0]["passes"] == ga.MAX_PASSES  # the demo itself can never be reproduced
-    assert results[0]["demo_solved"] is False
+    assert results[0]["passes"] < ga.MAX_PASSES  # the demo itself can never be reproduced
+    assert results[0]["stop"] == "plateau" and results[0]["demo_solved"] is False
 
 
 def test_r4_planted_reader_reads_identity_on_both_arms(pool):
     """beta fitted by the same delta rule on many random cells reads a held-out grid exactly."""
     rnd = random.Random(2)
     for arm in ga.ARMS:
-        width = 64 if arm == "percept" else pool.n
-        reader = ga.GridReader(width)
+        reader = ga.GridReader(ga._width(pool, arm))
         cache = {}
         demos = [(g, g) for g in (_grid(rnd, 6, 6) for _ in range(12))]
         rows = []
@@ -127,7 +127,7 @@ def test_r5_determinism(pool):
 
 def test_r6_learning_off_on_tests(pool):
     demos, t, _ = _task(_recolour, 3, 4)
-    reader = ga.GridReader(pool.n)
+    reader = ga.GridReader(ga._width(pool, "reservoir"))
     cache = {}
     ga.teach(
         reader, pool, [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos], "reservoir", cache
@@ -169,7 +169,7 @@ def test_r7_live_reservoir_untouched_and_r9_shape():
 
 def test_r8_neuter_changes_the_reservoir_arm(pool):
     demos, t, _ = _task(_recolour, 3, 6)
-    reader = ga.GridReader(pool.n)
+    reader = ga.GridReader(ga._width(pool, "reservoir"))
     cache = {}
     ga.teach(
         reader, pool, [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos], "reservoir", cache
@@ -228,7 +228,7 @@ def test_teach_stops_at_the_solved_predicate():
     demos = [([[1, 2]], [[4, 5]])]
     results, frames = ga.answer_grid_task(None, demos, [[[1, 2]]], arm="percept")
     assert results[0]["passes"] < ga.MAX_PASSES and frames == 0
-    assert results[0]["demo_solved"] is True
+    assert results[0]["demo_solved"] is True and results[0]["stop"] == "solved"
     assert results[0]["attempts"][0] == [[4, 5]]
 
 

@@ -24,6 +24,7 @@ from snn_data_lake.readout import grid_answer as ga
 
 SRC = str(Path(__file__).resolve().parents[1] / "src")
 BIND = {"schema": "test", "n": 256}
+HELD = dict(BIND, features=ga.FEATURE_SCHEMA)  # what answer_grid_task keeps readers under (1221)
 
 
 @pytest.fixture(scope="module")
@@ -147,18 +148,19 @@ def test_e4_warm_start_from_the_best_held_reader(pool):
     assert _run(pool, demos, t, copy.deepcopy(held))["start"] == "refined from 0"
     # a held reader that reproduces no demo cell is not a start: zero
     # (it always says 3; _near never outputs 3)
-    never = ga.GridReader(pool.n)
+    never = ga.GridReader(ga._width(pool, "reservoir"))
     never.beta[:, 3] = 1.0
     nothing = ga.HeldSet()
-    nothing.keep(never, BIND, "d", 1, "zero", None)
+    nothing.keep(never, HELD, "d", 1, "zero", None)
     assert _run(pool, demos, t, nothing)["start"] == "zero"
 
 
 def test_e4_best_is_the_higher_cell_count_not_the_earliest(pool):
     solved, _, _ = _solved_held(pool)
     held = ga.HeldSet()
-    held.keep(ga.GridReader(pool.n), BIND, "d", 1, "zero", None)  # says 0 everywhere: a few cells
-    held.keep(ga._reader_from(solved.readers[0]), BIND, "d", 1, "zero", None)  # most cells
+    zero = ga.GridReader(ga._width(pool, "reservoir"))
+    held.keep(zero, HELD, "d", 1, "zero", None)  # says 0 everywhere: a few cells
+    held.keep(ga._reader_from(solved.readers[0]), HELD, "d", 1, "zero", None)  # most cells
     demos, t, _ = _task(_near, 1)
     assert _run(pool, demos, t, held)["start"] == "refined from 1"
 

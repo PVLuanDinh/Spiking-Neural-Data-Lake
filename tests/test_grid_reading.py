@@ -1,0 +1,197 @@
+"""Reds for the grid reader's input and teach budget: design grid-reading-DESIGN-1221.md section 5.
+
+Fixtures are toy recolour tasks and grid-io's R3 bottleneck; nothing here is an ARC task. Every
+brain is built with make_brain(..., persist=False).
+"""
+
+import copy
+import json
+import random
+
+import numpy as np
+import pytest
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+BIND = {"schema": "test", "n": 256}
+# grid-io R3: cells 3 and 8 share a frame and need 1 and 8 (out[c] = in[c-2]); no reader gets both
+R3_IN = [[7, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1]]
+R3 = [(R3_IN, [[7, 1, 7, 1, 1, 1, 1, 1, 8, 1, 1, 1]])]
+# grid-engine-route E3: cells 1 and 7 share a frame and need 2 and 3
+BAD = [([[1, 7, 1, 1, 1, 1, 1, 7, 1, 1, 1, 1]], [[1, 2, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1]])]
+
+
+@pytest.fixture(scope="module")
+def pool():
+    return make_reservoir(0)
+
+
+def _grid(rnd, h, w):
+    return [[rnd.randrange(10) for _ in range(w)] for _ in range(h)]
+
+
+def _task(n_demos, seed, side=3):
+    rnd = random.Random(seed)
+    demos = []
+    for _ in range(n_demos):
+        g = _grid(rnd, side, side)
+        demos.append((g, [[(v + 3) % 10 for v in row] for row in g]))
+    return demos, _grid(rnd, side, side)
+
+
+def _checked(demos):
+    return [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]
+
+
+def _taught(pool, arm, demos):
+    reader, cache = ga.GridReader(ga._width(pool, arm)), {}
+    ga.teach(reader, pool, _checked(demos), arm, cache)
+    return reader, cache
+
+
+def _replay(pool, arm, demos, passes):
+    """The reproduced-cell count after each of `passes` passes, retaught from zero by hand."""
+    rows = ga._demo_rows(pool, _checked(demos), arm, {})
+    reader, counts = ga.GridReader(ga._width(pool, arm)), []
+    for _ in range(passes):
+        for s, colour in rows:
+            reader.learn(s, colour)
+        counts.append(ga._reproduced(reader, rows))
+    return counts, len(rows)
+
+
+def _first_flat_run(counts):
+    """The first pass after which the count has not risen above its best for PATIENCE passes."""
+    for p in range(ga.PATIENCE + 1, len(counts) + 1):
+        if max(counts[: p - ga.PATIENCE]) >= max(counts[p - ga.PATIENCE : p]):
+            return p
+    return None
+
+
+def test_d1_reservoir_arm_reads_the_frame_lines(pool):
+    demos, t = _task(3, 6)
+    reader, cache = _taught(pool, "reservoir", demos)
+    frame = slice(1, 1 + ga.WIDTH)
+    assert float(reader.beta[frame].abs().sum()) > 0.0  # the frame synapses learned
+    a = ga.answer(reader, pool, ga.check_grid(t), (3, 3), "reservoir", cache)
+    cut = ga.GridReader(reader.beta.shape[0])
+    cut.beta = reader.beta.clone()
+    cut.beta[frame] = 0.0  # the frame lines neutered, phi and the bias kept
+    b = ga.answer(cut, pool, ga.check_grid(t), (3, 3), "reservoir", cache)
+    assert (a["attempts"], a["confidence"]) != (b["attempts"], b["confidence"])
+
+
+def test_d2_reservoir_input_is_bias_unit_frame_unit_centred_phi(pool):
+    g, enc, cache = _grid(random.Random(9), 3, 3), ga.GridInputMap(), {}
+    assert ga._width(pool, "reservoir") == 1 + ga.WIDTH + pool.n
+    for r, c in ((0, 0), (1, 1), (2, 1)):
+        u = enc.apply(g, r, c)
+        s = ga._features(pool, "reservoir", u, cache)
+        phi = cache[tuple(u)]  # the cache keeps the reservoir's phi itself (R8, R11 read it)
+        centred = phi - phi.mean()
+        assert s.shape == (1 + ga.WIDTH + pool.n,) and s[0] == 1.0
+        assert np.allclose(s[1 : 1 + ga.WIDTH], np.asarray(u) / np.sqrt(5.0))
+        assert np.allclose(s[1 + ga.WIDTH :], centred / np.linalg.norm(centred))
+        assert abs(float(s[1 + ga.WIDTH :].sum())) < 1e-9
+        assert np.isclose(np.linalg.norm(s[1 + ga.WIDTH :]), 1.0)
+    silent = ga._features(pool, "reservoir", u, {tuple(u): np.zeros(pool.n)})
+    assert np.all(np.isfinite(silent)) and not silent[1 + ga.WIDTH :].any()
+
+
+def test_d3_phi_arm_reads_phi_only(pool):
+    assert ga.ARMS == ("reservoir", "percept", "phi") and ga._width(pool, "phi") == pool.n
+    u = ga.GridInputMap().apply(_grid(random.Random(10), 3, 3), 1, 1)
+    p = copy.deepcopy(pool)
+    p.reset_carriers()
+    want = np.asarray(p.percept(np.asarray(u, dtype=np.float64)), dtype=np.float64)
+    assert np.array_equal(ga._features(pool, "phi", u, {}), want)  # bit for bit, width n
+    demos, t = _task(3, 6)
+    reader, cache = _taught(pool, "phi", demos)
+    t = ga.check_grid(t)
+    ga.answer(reader, pool, t, (3, 3), "phi", cache)  # caches the test grid's frames too
+    zero = {k: np.zeros_like(v) for k, v in cache.items()}
+    out = ga.answer(reader, pool, t, (3, 3), "phi", zero)
+    assert out["attempts"][0] == [[0, 0, 0]] * 3  # no bias, no frame line: nothing left to read
+    assert all(c == pytest.approx(0.1) for row in out["confidence"] for c in row)
+
+
+def test_d4_feature_schema_unbinds_old_held_readers(pool):
+    demos, t = _task(2, 11)
+    first = ga.HeldSet()
+    (r0,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=first, binding=BIND)
+    assert r0["demo_solved"]
+    assert first.readers[0]["binding"] == dict(BIND, features=ga.FEATURE_SCHEMA)
+    solved = ga._reader_from(first.readers[0])  # reproduces every demo cell of this task
+    # positive control: under the reader's own schema it is selected
+    ok = ga.HeldSet()
+    ok.keep(solved, dict(BIND, features=ga.FEATURE_SCHEMA), "d", 1, "zero", None)
+    (r1,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=ok, binding=BIND)
+    assert r1["start"] == "selected 0" and r1["passes"] == 0 and r1["stop"] == "solved"
+    # the old kind (phi only, width n, no schema) and the same bytes under another schema: unbound
+    held = ga.HeldSet()
+    old = ga.GridReader(pool.n)
+    old.beta[:, 4] = 1.0
+    held.keep(old, BIND, "old", 1, "zero", None)
+    held.keep(solved, dict(BIND, features="grid.read.other.v0"), "d", 1, "zero", None)
+    before = json.dumps(held.readers)
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], held=held, binding=BIND)
+    assert r["held"] == 2 and r["unbound"] == 2 and r["start"] == "zero"
+    assert json.dumps(held.readers[:2]) == before and r["kept"] == 2  # never moved, never deleted
+    assert held.readers[2]["binding"] == dict(BIND, features=ga.FEATURE_SCHEMA)
+
+
+def test_d4_brain_carry_skips_a_reader_of_the_old_kind():
+    from snn_data_lake.engine.brain import _reservoir_binding, make_brain
+
+    brain = make_brain(seed=0, persist=False, device="cpu")
+    res = brain.reservoir
+    reservoir_only = json.loads(json.dumps(dict(_reservoir_binding(res, brain._seed), n=res.n)))
+    brain._grid_held = ga.HeldSet()
+    old = ga.GridReader(res.n)
+    old.beta[:, 4] = 1.0
+    brain._grid_held.keep(old, reservoir_only, "old", 1, "zero", None)  # as kept before 1221
+    before = json.dumps(brain._grid_held.readers)
+    demos, t = _task(2, 11)
+    (r,) = brain.answer_grid_task(demos, [t], carry=True)
+    assert r["unbound"] == 1 and r["start"] == "zero" and r["kept"] == 1
+    assert json.dumps(brain._grid_held.readers[:1]) == before
+    assert brain._grid_held.readers[1]["binding"] == dict(
+        reservoir_only, features=ga.FEATURE_SCHEMA
+    )
+
+
+@pytest.mark.parametrize("arm, demos", [("percept", R3), ("reservoir", BAD)])
+def test_d5_plateau_stops_the_bottleneck_before_the_cap(pool, arm, demos):
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [demos[0][0]], arm=arm)
+    assert r["stop"] == "plateau" and not r["demo_solved"]
+    assert r["passes"] < ga.MAX_PASSES
+    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    assert max(counts) < cells and _first_flat_run(counts) == r["passes"]
+
+
+@pytest.mark.parametrize("arm", ga.ARMS)
+def test_d6_solved_stop_unchanged(pool, arm):
+    demos, t = _task(4, 0)
+    (r,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t], arm=arm)
+    counts, cells = _replay(copy.deepcopy(pool), arm, demos, r["passes"])
+    assert r["stop"] == "solved" and r["demo_solved"]
+    assert counts.index(cells) + 1 == r["passes"]  # the first pass that reproduces every demo cell
+    assert _first_flat_run(counts) is None  # no plateau came first
+
+
+def test_d7_stop_reason_reported(pool, monkeypatch):
+    (solved,), _ = ga.answer_grid_task(None, [([[1, 2]], [[4, 5]])], [[[1, 2]]], arm="percept")
+    (flat,), _ = ga.answer_grid_task(None, R3, [R3_IN], arm="percept")
+    assert (solved["stop"], flat["stop"]) == ("solved", "plateau")
+    monkeypatch.setattr(ga, "MAX_PASSES", 1)  # the first pass is a rise: only the cap can stop it
+    (cap,), _ = ga.answer_grid_task(None, R3, [R3_IN], arm="percept")
+    assert cap["stop"] == "cap" and cap["passes"] == 1 and not cap["demo_solved"]
+
+
+@pytest.mark.parametrize("arm", ga.ARMS)
+def test_d8_determinism(pool, arm):
+    demos, t = _task(3, 12)
+    a, fa = ga.answer_grid_task(copy.deepcopy(pool), demos, [t, BAD[0][0]], arm=arm)
+    b, fb = ga.answer_grid_task(copy.deepcopy(pool), demos, [t, BAD[0][0]], arm=arm)
+    assert a == b and fa == fb
