@@ -1453,3 +1453,26 @@ def test_f4_read_h01_is_single_use(tmp_path, monkeypatch):
     monkeypatch.setattr(pb, "F4_H01_RECORD", done)
     with pytest.raises(pb.ExposureRefused, match="single use"):
         pb.read_h01_f4(tmp_path / "never-loaded.npz", {"stand-in": True})
+
+
+def test_f4_read_h01_writes_its_record_and_the_second_read_refuses(tmp_path, monkeypatch):
+    # D (r12 low): the driver writes RECORD-f4-h01.json itself; the read is spent once it returns
+    rec_path = tmp_path / "ev" / "RECORD-f4-h01.json"
+    monkeypatch.setattr(pb, "F4_H01_RECORD", rec_path)
+    z = {
+        "type": np.array([7, 4]),
+        "xyz_nm": np.zeros((2, 3)),
+        "layer": np.array([2, 3]),
+        "sign": np.array([1, -1]),
+        "pre_idx": np.array([0]),
+        "post_idx": np.array([1]),
+    }
+    monkeypatch.setattr(pb.t3, "_verified", lambda path, pin: (z, "a" * 64))
+    monkeypatch.setattr(pb, "make_pop_f4", lambda *a: "pop")
+    monkeypatch.setattr(
+        pb, "_score_f4", lambda *a, **k: {"reading": "PASS", "sha": k["artifact_sha256"]}
+    )
+    out = pb.read_h01_f4("h01.npz", {"stand-in": True})
+    assert json.loads(rec_path.read_text()) == out == {"reading": "PASS", "sha": "a" * 64}
+    with pytest.raises(pb.ExposureRefused, match="single use"):
+        pb.read_h01_f4("h01.npz", {"stand-in": True})

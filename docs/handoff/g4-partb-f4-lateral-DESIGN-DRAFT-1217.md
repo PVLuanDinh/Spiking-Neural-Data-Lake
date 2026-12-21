@@ -496,3 +496,6 @@ The planted stage (88 units on 56000-56079) is running on code 78f55f24; nothing
 5. **D's note for the record:** today every `SILENCING_SITES` row that is still open refuses every linked batch
    before `check_wiring` reaches the tag check, so the um_per_step tag gate fires only in tests until those
    sites are closed.
+6. **D's low on r12 (built, stronger than the procedural rule):** `read_h01_f4` writes `RECORD-f4-h01.json`
+   itself (exclusive create) before it returns, so the read is spent the moment it returns; committing that file
+   is the next step, with nothing between. Red: `test_f4_read_h01_writes_its_record_and_the_second_read_refuses`.

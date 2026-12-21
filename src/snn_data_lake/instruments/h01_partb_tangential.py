@@ -1605,7 +1605,13 @@ def read_h01_f4(path, planted_record, pin=None):
     f4_check_types(z["type"])
     pop = make_pop_f4(t3.xyz_um(z["xyz_nm"]), z["layer"], z["sign"])
     edges = (np.asarray(z["pre_idx"], dtype=np.int64), np.asarray(z["post_idx"], dtype=np.int64))
-    return _score_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
+    out = _score_f4(pop, edges, planted_record, edges_source="h01", artifact_sha256=sha)
+    # D (r12 low): the read is spent the moment it returns, so the driver writes its own record (exclusive create)
+    # before handing the result back; committing that file is the next step and nothing comes between
+    F4_H01_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    with open(F4_H01_RECORD, "x", encoding="utf-8") as f:
+        json.dump(out, f, indent=1, sort_keys=True, default=float)
+    return out
 
 
 F4_DELAY_UM_PER_STEP = (300.0, 600.0, 900.0)  # r7/r8: T2's sensitivity values
