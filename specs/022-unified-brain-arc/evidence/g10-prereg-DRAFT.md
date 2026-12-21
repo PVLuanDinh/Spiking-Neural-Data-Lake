@@ -2959,10 +2959,12 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
      labels are never shuffled.
    - A red pins the first draw on one fixture id.
 4. *Yoked count source: PINNED.*
-   - The source is FROZEN's closed rows for the same seed and generation, read from the binder's TRAIN rows
-     (`g10_engine_binder`, closed row), not from the examinee's report:
-     - teach count = `closed["taught"]`, per TRAIN problem;
-     - units = the lake count `units_admitted(copy, problem, baseline)["units_admitted"]`, per TRAIN problem.
+   - The source is FROZEN's TRAIN rows for the same seed and generation, written by the binder's TRAIN loop
+     (`g10_engine_binder`), not the examinee's report. TRAIN has no closed row (correction dated 2026-12-21):
+     - teach count = the TRAIN row's `taught` = episodes actually taught (`per_epoch x epochs_taught`, from
+       `engine_generation._run_taught`); a charge that hit B is not counted;
+     - units = the TRAIN row's lake count `units_admitted`, written by the binder's TRAIN loop from
+       `units_admitted(home, problem, lake_baseline(home))` with the baseline taken before `e.runner`.
    - The twin is yoked per TRAIN problem in the same order. That is stricter than "per generation" and equal to it in
      sum.
    - Each twin TRAIN problem is taught exactly FROZEN's `taught` episodes, and its growth budget is capped at
@@ -2996,6 +2998,10 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
    - The reused set is `routing_used(...)`'s CARRIED part over `solve_window(...)` (PR 138, head 74e4dbbe9 or later).
    - The re-sit's first call is `require_logged_used`, which re-hashes the logged set (N41 A4).
    - Nothing returns to the arm (red 13).
+5. *N43.3 item 5 (dated 2026-12-21).* The pool is the sorted carried grown unit ids that are `active` in the EXAM
+   start segment and not in the reused set. The equal-count check runs on that pool. A reused unit that is inactive
+   at the start makes the seed NOT MEASURABLE ("malformed"). In 13c, `not_reused` counts active carried units only,
+   and the inactive count is printed beside it. Red: a fixture with inactive non-reused units never draws them.
 
 **N43.4 What PR 135 may build now.**
 - The E8 read side, with the row shape and order above.
@@ -3003,3 +3009,6 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
 - The 13b draw function and its order red (`require_logged_used`, then the equal-count check, then the draws, then
   the re-sits).
 - Every numeric claim value stays as section 14b lists it. D is a parameter, not a constant (A1).
+- *N43.4 addendum (dated 2026-12-21).* `D_CLAIM`, `D_MARGIN` and `LOOKS` stay None until the 14a amendment. A
+  counted (claim) 13a or 13b read refuses while any of them is None. Fixture runs pass `fixture=True` and print
+  "fixture value".
