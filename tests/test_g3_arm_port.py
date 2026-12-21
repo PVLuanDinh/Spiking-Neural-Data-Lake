@@ -214,7 +214,10 @@ def test_a_trial_discard_leaves_ownership_and_the_held_units_right():
 
 
 # ---- R5: the carried sequence constructs and runs its second arm through C1 ----
-def test_the_carried_sequence_runs_its_second_arm_held_on_the_first_arms_learner(tmp_path):
+def test_the_carried_sequence_runs_its_second_arm_held_on_the_first_arms_learner(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(gc, "CARRIED_CHECK_OPENED", "fixture: planted, not A+B's dated line")
     path, learner, arms, reads = tmp_path / "sequence.bin", tp.canonical_incumbent(SEED), {}, {}
 
     def make_arm(pid, first):
@@ -359,9 +362,6 @@ def test_a_port_of_one_problem_is_written_exactly_as_before():
 
 
 # ---- r2: the lens folds (A and B, CONFIRM WITH CHANGES on 5c62cb753), reds before the fixes ----
-R2 = pytest.mark.xfail(strict=True, reason="red before the r2 lens folds (design 1221 section 7)")
-
-
 def _boom(*args, **kwargs):
     raise AssertionError("read past the refusal")
 
@@ -374,7 +374,6 @@ class _Held(_Planted):
 
 
 # A1: a solo runner reads no held problem at any commit (INCUMBENT teaches the learner directly)
-@R2
 def test_the_solo_runners_refuse_an_arm_that_names_held_arms(tmp_path):
     learner = tp.canonical_incumbent(SEED)
     first = _Planted(learner, FIRST, SEED)
@@ -396,7 +395,6 @@ def test_the_solo_runners_refuse_an_arm_that_names_held_arms(tmp_path):
 
 
 # A2: the carried route needs A+B's dated line ((h) point 5 OPEN; the check half BLOCKED)
-@R2
 def test_the_source_keeps_the_carried_check_closed():
     """Static, on the SOURCE text (tests that run the carried route monkeypatch it at runtime)."""
     import ast
@@ -413,7 +411,6 @@ def test_the_source_keeps_the_carried_check_closed():
     assert isinstance(value, ast.Constant) and value.value is None
 
 
-@R2
 def test_the_carried_sequence_refuses_while_the_check_half_is_blocked(tmp_path):
     path, learner, arms = tmp_path / "blocked.bin", tp.canonical_incumbent(SEED), {}
 
@@ -437,7 +434,6 @@ def test_the_carried_sequence_refuses_while_the_check_half_is_blocked(tmp_path):
 
 
 # A3 = B3: the reading records the port the certificate read; the frozen-only label reads it
-@R2
 def test_readings_carry_the_port_size_and_the_frozen_only_label_reads_it(monkeypatch):
     separable = cc.Diagnosis("SEPARABLE", 0)
     monkeypatch.setattr(gc.capacity_certificate, "diagnose", lambda *a, **k: separable)
@@ -456,7 +452,6 @@ def test_readings_carry_the_port_size_and_the_frozen_only_label_reads_it(monkeyp
     )
 
 
-@R2
 def test_c9_refuses_a_carried_port_before_any_read(monkeypatch):
     """C9 silences "every grown unit": on a carried port the held units would stay active."""
     learner, first = _first_with()
@@ -469,7 +464,6 @@ def test_c9_refuses_a_carried_port_before_any_read(monkeypatch):
 
 
 # A4 = B1 (B's probes P1 and P2): a held arm never writes the port; the held read time never moves
-@R2
 def test_a_held_arm_never_writes_the_port_once_a_later_arm_names_it():
     learner, first = _first_with((0.5,) * 9)
     gc.ArmLearner(learner, SECOND, SEED, held_arms=(first,))
@@ -480,7 +474,6 @@ def test_a_held_arm_never_writes_the_port_once_a_later_arm_names_it():
     assert _port(learner) == frozen and _seg(first) == [0] and first.held_by == SECOND.id
 
 
-@R2
 def test_the_held_units_read_time_never_moves_after_construction():
     learner = tp.canonical_incumbent(SEED)
     first = gc.ArmLearner(learner, FIRST, SEED)  # t_post_g 13.0, no unit yet
@@ -495,7 +488,6 @@ def test_the_held_units_read_time_never_moves_after_construction():
     assert _port(learner) == before
 
 
-@R2
 def test_every_runner_refuses_a_held_arm_before_any_row(tmp_path):
     """Its port write would refuse after the birth rows (a problem stuck with unsettled births)."""
     learner = tp.canonical_incumbent(SEED)
@@ -514,7 +506,6 @@ def test_every_runner_refuses_a_held_arm_before_any_row(tmp_path):
 
 
 # lens A's answer A4: "+" joins the port's provenance, so no problem id carries it
-@R2
 def test_a_problem_id_carrying_the_provenance_separator_is_refused():
     plus = copy.copy(THIRD)
     plus.id = "c1d+ii.xor"
@@ -525,7 +516,6 @@ def test_a_problem_id_carrying_the_provenance_separator_is_refused():
 
 
 # B2 (B's probe P3) and lens A's answer A5: guard 2 over every held arm at the carried pose
-@R2
 @pytest.mark.parametrize("case", ["unborn", "altered"])
 def test_the_held_runner_runs_guard_two_over_every_held_arm_before_any_row(tmp_path, case):
     path, learner = tmp_path / "g2.bin", tp.canonical_incumbent(SEED)
@@ -554,7 +544,6 @@ def test_the_held_runner_runs_guard_two_over_every_held_arm_before_any_row(tmp_p
 
 
 # B4 (B's probe P7): section 24's reuse, a new unit reading a held one, keeps `segment` readable
-@R2
 def test_an_own_unit_reading_a_held_unit_keeps_the_segment_readable():
     from snn_data_lake.growth.grown_cascade import Link
 
@@ -567,7 +556,6 @@ def test_an_own_unit_reading_a_held_unit_keeps_the_segment_readable():
 
 
 # B's answer to B2 (B's probe P9; predates this build): the uncarried branch on the shared ledger
-@R2
 def test_a_second_arm_on_its_own_learner_draws_ids_past_the_shared_ledgers_births(
     tmp_path, monkeypatch
 ):

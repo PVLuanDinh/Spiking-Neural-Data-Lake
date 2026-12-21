@@ -360,6 +360,7 @@ def test_a_carried_sequence_runs_its_second_problem_with_the_first_one_held(tmp_
     monkeypatch.setattr(gc, "run_arm", first_run)
     monkeypatch.setattr(gc, "run_held_arm", held_run)
     monkeypatch.setattr(gc, "fresh_baseline", lambda p: 9)
+    monkeypatch.setattr(gc, "CARRIED_CHECK_OPENED", "fixture: planted")  # r2: the route opted in
     shared = object()
 
     def carried(pid, first):
