@@ -17,9 +17,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import wg_longwake_read as lr  # noqa: E402
 
-ORDER = ()  # filled in its own commit when the board passes the line
-PINNED = {}  # runner hashes at that commit; train_frames is checked for one value across rows
-SRC_TREE, NATIVE_SHA = None, None  # C fold 1: `git rev-parse <freeze>:src` and the machine's _native sha256
+ORDER = tuple(range(50500, 50562))  # board SEEDS.md L189, 62 fresh, disjoint from CI1 741000-743999
+PINNED = {  # runner hashes at the freeze commit; train_frames is checked for one value across rows
+    "recurrent_pool": "4e7089a0065c", "d2_sweep": "76fbcb355ece", "e1_run": "5ef8c05c1b73",
+    "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
+    "wg_longwake": "72c3c728aa1f", "wg_longwake_train": "8d76197e1dec", "ci1_stream_vendored": "1fb26a6d1ea8",
+    "shd_pack": "295eef1755e2",
+}
+SRC_TREE, NATIVE_SHA = "39ace358010bd43610be73d21693a201b88b39a6", None  # C fold 1: `git rev-parse <freeze>:src` and the machine's _native sha256
 OLD = "(long wake, 22,400 ticks; source 1a, SHD test-split pack)"
 
 

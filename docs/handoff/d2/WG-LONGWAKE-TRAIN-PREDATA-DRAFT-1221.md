@@ -128,3 +128,14 @@ it.
    before more workers start.
 
 **Seeds for the board:** 62 fresh, disjoint from 741,000-743,999.
+
+## 8. FREEZE (2026-12-21 ~06:50Z; r1 96be010de confirmed by C and D, 06:47Z)
+
+- **Seeds:** 50500-50561 (62, fresh), board SEEDS.md line 189; disjoint from CI1's 741,000-743,999 and every D3 line.
+- **Reader** `wg_longwake_train_read.py`: ORDER = those 62 seeds; PINNED = every key the runner writes (ww.FILES +
+  wg_longwake 72c3c728aa1f, wg_longwake_train 8d76197e1dec, ci1_stream_vendored 1fb26a6d1ea8, shd_pack
+  295eef1755e2; recurrent_pool 4e7089a0065c); SRC_TREE = 39ace358010bd43610be73d21693a201b88b39a6.
+  NATIVE_SHA stays None until its own commit, from the machine, before any row is read.
+- **Owed before seed 1 (D):** the NATIVE_SHA pin commit; the run note quotes `shd_frames.py`'s write loop; the clean
+  check passes on the machine. The run note also records peak RSS off seed 1 before more workers start.
+- Nothing has run on these seeds.
