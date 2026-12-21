@@ -63,10 +63,12 @@ def ordinal_law_column(pool, seed, problem_id, ordinal, batch):
     return [float(w) for w in col]
 
 
-def check_feed_law(law, projections, pool, problem_id, seed):
+def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
     """F5 lift: bind's check. No law block -> every column zero (FEED_LAW_MISSING otherwise). A law
-    block -> exactly the law's keys, name, problem, seed (the factory's) and this pool's structure
-    (FEED_LAW_POOL), and EVERY entry recomputed equal (FEED_LAW_MISMATCH)."""
+    block -> exactly the law's keys, name, problem, seed (the factory's), the problem's LIFETIME
+    `batch` (FEED_LAW_BATCH; a law block with no lifetime batch named is refused too: reviewer D2,
+    2026-12-21) and this pool's structure (FEED_LAW_POOL), and EVERY entry recomputed equal
+    (FEED_LAW_MISMATCH)."""
     from snn_data_lake.readout.posed_problem import _need
 
     if law is None:
@@ -85,6 +87,11 @@ def check_feed_law(law, projections, pool, problem_id, seed):
         and type(law["batch"]) is int
         and law["batch"] > 0,
         f"FEED_LAW_MISMATCH: law block {law!r} (name, problem, seed or batch)",
+    )
+    _need(
+        batch is not None and law["batch"] == batch,
+        f"FEED_LAW_BATCH: the law block names batch {law['batch']}; the problem's lifetime "
+        f"batch is {batch}",
     )
     _need(
         law["pool_fingerprint"] == [int(pool.n), int(pool.params_fingerprint())],
