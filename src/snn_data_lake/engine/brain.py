@@ -6150,7 +6150,11 @@ class Brain:
             # P4b/m5: carry refusals no live store superseded; a failed keep stays carried, not here
             rec.update({k: v for k, v in self._prototypes_carried.items() if k not in superseded})
             saved = bool(save_state(PROTOTYPES_STATE, rec))
-            if saved and getattr(self, "_r2_proto_flushed", None) is not None:
+            if (
+                saved
+                and getattr(self, "_r2_proto_flushed", None) is not None
+                and getattr(self, "_class_vocab", None) is None  # D: K stays K (one unit)
+            ):
                 # R2 P3 D2: the count the lake now provably holds (a percept's `proto_flushed`)
                 self._r2_proto_flushed = durable_units
             return saved
@@ -9448,6 +9452,16 @@ class Brain:
             ]
             if not after:
                 continue
+            if store == "arm" and self._class_vocab is not None:
+                # reviewer D (PR 133): under a class target a percept row's category is the CLASS
+                # label, not the arm's prototype id, so the arm cannot be rebuilt from it (and the
+                # grower's class count says nothing about arm prototypes). Named, not refused: no
+                # lineage drop, the arm stays as flushed.
+                stores[store] = {
+                    "skipped": "class target: percept rows carry class labels, not arm ids",
+                    "rows": len(after),
+                }
+                continue
             total += len(after)
             if store == "arm":
                 wake_ticks = len(after)  # every journaled wake tick since the arm's flush
@@ -9541,10 +9555,14 @@ class Brain:
                 # rebuild included: that rebuild is this boot's own adoption proof); an older crashed
                 # tail is admitted only by the accepted arm record's r2_adopted lineage entries.
                 # The durable D2 counts below stay the RECORD's.
-                adopted, failed = self._r2_adoptions(events, held)
                 vocab_n = int(self.brain.arm.learner.n_units)
                 if self._class_vocab is not None:  # categories are class labels, not prototype ids
+                    # reviewer D (PR 133): class labels are never reused ids, so the stale-recruit
+                    # proof (in arm-prototype units) does not apply; K is every row's proof
                     held = vocab_n = self._class_vocab
+                    adopted, failed = None, []
+                else:
+                    adopted, failed = self._r2_adoptions(events, held)
                 self.neuro.restore_transitions(
                     events,
                     n_units=vocab_n,
@@ -9563,7 +9581,9 @@ class Brain:
                         + ("; arm dropped back, lost-record rows included" * self._r2_adopted_drop)
                         + f"; permanent, {why})"
                     )
-                    self._r2_proto_rebuild["adopted"] = sorted(adopted)
+                    self._r2_proto_rebuild["adopted"] = (
+                        "class target: not applicable" if adopted is None else sorted(adopted)
+                    )
                 # D2: the durable prototype count, restored here and advanced only by a landed flush
                 self._r2_proto_boot = self._r2_proto_flushed = held
             except (

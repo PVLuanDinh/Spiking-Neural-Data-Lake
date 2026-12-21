@@ -67,3 +67,38 @@ def test_a_label_outside_the_vocabulary_is_refused():
             b.close()
     with pytest.raises(ValueError, match="REFUSED"):
         _brain(class_vocab=0)
+
+
+def test_a_crashed_class_target_tail_is_kept_and_the_arm_rebuild_is_not_refused():
+    """Reviewer D (PR 133, PR 55 x main): under a class target the prototype journal's proofs are
+    in arm-prototype units and the percept rows' categories are class labels. A kill before the
+    prototype flush must keep the class-labelled tail (no stale_proto), name the arm rebuild as
+    skipped (never refused for the class count, no lineage drop), and keep the durable count in
+    class units after a landed flush."""
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        b = _brain(class_vocab=20)
+        try:
+            for i in range(12):
+                b.neuro.observe(_vec(i), (17, 18, 19)[i % 3])
+            b._flush_prototypes = lambda: None  # the kill: no prototype flush
+        finally:
+            b.close()
+        b = _brain(class_vocab=20)
+        try:
+            rebuild = b._r2_proto_rebuild or {}
+            arm = rebuild.get("stores", {}).get("arm", {})
+            assert "refused" not in arm and arm.get("skipped", "").startswith("class target"), arm
+            assert not b._r2_adopted_drop
+            assert rebuild.get("adopted") == "class target: not applicable"
+            assert len(b.neuro._buf_x) == 11
+            assert not dict(b.neuro.transition_refusals)
+            assert b._r2_proto_boot == b._r2_proto_flushed == 20
+            b._real_percept, b._audio_percept = [1.0] + [0.0] * 15, None
+            b._consume_perception()  # a journaled vision recruit for the flush to write
+            assert b._flush_prototypes()
+            assert b._r2_proto_flushed == 20  # one unit: K, never the arm's prototype count
+        finally:
+            b.close()
