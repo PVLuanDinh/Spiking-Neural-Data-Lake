@@ -1117,3 +1117,8 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - Reds: `tests/test_aii_confirm.py`, 27 tests.
 - **r9 calibration block (2026-12-21 ~07:30Z):** `E5_CAL2_SEEDS` = 50800-50815, from SEEDS.md line 194 (one-shot, single use, original tree only). Line 195 marks 50600-50615 SPENT.
   - Procedure: `e5cal OUT` runs once, on a clean tree at this commit. Its bytes and sha256 are committed unopened. Then `e5cal2-close` computes the committed checks.
+- **r9 calibration result (2026-12-21 ~07:35Z): PASS.** Rows were committed unopened at c91030426 (sha256 3f974dc0…2e4a), then `e5cal2-close` appended the checks.
+  - Passing checks: n1_below, n2_below, twin_contains_zero (twin 95% interval [-0.065, +0.081]), p1_not_below (P1 [+0.512, +0.668]), and same_seed_twice_equal.
+  - Report on the original: mean rest A 0.410, with no seed at zero. Mean rest B_priv 0.0, at zero on all 16 seeds: new private learning is lost in the rest on every seed. B's first-stable epoch is 1 on 6 seeds and 43-49 on 10.
+  - Fixture v1 with B fixed at 64 epochs is a working report instrument for A. For B_priv it measures a floor the original already sits on, so a B_priv change can only show up as a gain (A's note applies).
+  - E5_RULING stays None until Luan rules on #2527.
