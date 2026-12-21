@@ -511,10 +511,27 @@ def e5_cal_read(out, seeds, repo=None, row=None):
             fh.flush()
 
 
-def e5_cal_close(out):
+#: Fold 20 r5 (A): the first, bare-row read of the block (06:57-06:58:53Z at 325ae02f1, before the hold; rows never
+#: opened, e5_calibrate never run), committed as bytes. The decision is computed only on a re-read whose 16 row
+#: lines are byte-equal to it.
+E5_SEALED = "specs/022-unified-brain-arc/evidence/aii-e5-cal/e5cal-50600-50615.sealed.jsonl"
+E5_SEALED_SHA = "3b4a57e982fa5530863fee7097836ee56e087aa07eec60b0931b8ada4e54ed7d"
+
+
+def e5_cal_close(out, sealed=None, sealed_sha=E5_SEALED_SHA):
     """Append e5_calibrate's (delta, checks) to a whole calibration file, once; returns them. Refuses a partial
-    or already closed file."""
-    lines = [json.loads(x) for x in Path(out).read_text().splitlines()]
+    or already closed file, and -- computing nothing -- a file whose row lines are not byte-equal to the sealed
+    first read (both files then go to A and B)."""
+    sealed = Path(sealed or Path(__file__).resolve().parents[3] / E5_SEALED)
+    raw = sealed.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sealed_sha:
+        raise RuntimeError(f"REFUSED: {sealed} is not the sealed read ({sealed_sha[:12]})")
+    text = Path(out).read_bytes().decode()
+    if text.splitlines(keepends=True)[1:] != raw.decode().splitlines(keepends=True):
+        raise RuntimeError(
+            f"STOP: {out}'s rows differ from the sealed first read; nothing computed, both files go to A and B"
+        )
+    lines = [json.loads(x) for x in text.splitlines()]
     rows = lines[1:]
     if [r.get("seed") for r in rows] != list(E5_CAL_SEEDS) or lines[0].get("seeds") != list(
         E5_CAL_SEEDS

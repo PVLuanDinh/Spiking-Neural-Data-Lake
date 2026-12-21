@@ -2,6 +2,7 @@
 refusal, the read's order and refusals, driven by a synthetic child (no brain, no confirmatory
 seed)."""
 
+import hashlib
 import itertools
 import json
 from pathlib import Path
@@ -387,6 +388,22 @@ def test_e5_cal_read_refuses_and_close_appends_once(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="read once"):
         C.e5_cal_read(out, C.E5_CAL_SEEDS, row=lambda s: {})
     assert len(_lines(out)) == 17
-    assert C.e5_cal_close(out)[0] == 0.0 and _lines(out)[-1]["delta"] == 0.0
-    with pytest.raises(RuntimeError, match="unclosed"):
-        C.e5_cal_close(out)
+    text = out.read_text()
+    sealed = tmp_path / "sealed.jsonl"
+    sealed.write_text("".join(text.splitlines(keepends=True)[1:]))
+    sha = hashlib.sha256(sealed.read_bytes()).hexdigest()
+    with pytest.raises(RuntimeError, match="not the sealed"):
+        C.e5_cal_close(out, sealed)
+    other = tmp_path / "other.jsonl"
+    other.write_text(text.replace('"priv": 0.9375', '"priv": 0.875', 1))
+    with pytest.raises(RuntimeError, match="nothing computed"):
+        C.e5_cal_close(other, sealed, sha)
+    assert len(_lines(other)) == 17  # nothing appended
+    assert C.e5_cal_close(out, sealed, sha)[0] == 0.0 and _lines(out)[-1]["delta"] == 0.0
+    with pytest.raises(RuntimeError, match="differ"):
+        C.e5_cal_close(out, sealed, sha)  # already closed
+
+
+def test_the_sealed_first_read_is_committed_as_bytes():
+    raw = (REPO / C.E5_SEALED).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == C.E5_SEALED_SHA and len(raw.splitlines()) == 16

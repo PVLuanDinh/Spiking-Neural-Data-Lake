@@ -1023,3 +1023,14 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - If it fails ONLY on the B_priv clauses (the original itself ends the rest with B_priv at or below delta, so the clause tests nothing): option (c) goes to Luan, recommending E5' = the A clause alone, on the same block and rule, with B_priv reported per seed. The record states that the original stack loses new learning during a rest without replay. That is a never-forget finding about the original, routed to G6, and is not judged on the candidate.
   - If anything else fails: option (c) as written in Fold 20.
 - Reds: `tests/test_aii_confirm.py`, 20 tests.
+
+### Fold 20 r5 (2026-12-21 ~07:10Z; A's four conditions on the early read)
+
+- **The sealed first read is committed as bytes.** Path: `specs/022-unified-brain-arc/evidence/aii-e5-cal/e5cal-50600-50615.sealed.jsonl`, sha256 3b4a57e982fa5530863fee7097836ee56e087aa07eec60b0931b8ada4e54ed7d, with `-text` set so no line-ending conversion applies.
+  - It was written at 325ae02f1 and finished at 06:58:53Z, before the hold arrived.
+  - Its rows were never opened, and e5_calibrate was never run on it.
+- **The row path is unchanged since 325ae02f1:** `e5_codes`, `_e5_teach`, `_e5_plant`, `e5_read` and `e5_cal_row` (see the diff 325ae02f1..this commit).
+- **The byte check is code.** `e5_cal_close` computes (delta, checks) only if the re-read's 16 row lines are byte-equal to the committed sealed file, which it checks by sha256 first. On any difference it stops, computes nothing and appends nothing, and both files go to A and B.
+- If anyone had opened a row or run e5_calibrate on the sealed file, 50600-50615 would be spent-unread and a fresh block claimed. Neither happened.
+- The close step (`e5cal-close`) runs only after both A and B accept, with B's yes or no on A's fallback line on record.
+- Reds: `tests/test_aii_confirm.py`, 21 tests.
