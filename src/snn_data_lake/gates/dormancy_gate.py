@@ -1358,7 +1358,9 @@ EXEMPT = {
         "permanent",
         "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
         "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
-        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+        "(P3); it builds no Brain and touches no lake. CONSUMER (renewed 2026-12-21): composition criterion "
+        "amendment 3 (docs PR 92 0ca68c020), whose report-only b1/b2 lines read composition_family.proofs beside the "
+        "E5.10 routing record. RETIRE CONDITION: rung C's gates open or 2027-01-31",
     ),
     "g10_design": (
         "permanent",
