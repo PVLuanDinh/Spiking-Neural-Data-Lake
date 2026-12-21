@@ -2793,3 +2793,30 @@ unchanged.
    - Each pose's scope is the declaration minus the solved ids, and a re-pose takes the frozen scope.
    - A served id missing from the declaration voids the seed, through EXIT_VOID.
    - The refusal counters (per admission, session-only) and the taught_backstop rows are read before close.
+
+## 30. Dated amendment N41 (2026-12-21) DRAFT, lenses owed (PRE-DATA): 13b and 13c read the E5.10 routing record
+
+Source: E5.10 routing-record design r1 (g10-routing-record-E5-10-DESIGN-1221.md, lens A fold 4). Not in force until
+lens A and lens B confirm it; it must be confirmed before the claim freeze. Nothing has been run on it.
+
+1. **What 13b's reused set is.** For a seed, 13b's REUSED set (i) is the CARRIED part of `used` from the EXAM sitting's
+   routing record (schema `g10.routing.v1`): the union of `touch` over the solve window, minus the units admitted
+   inside that sitting. The window is a pure function of the sealed transcript and the frozen solve criterion. `used`
+   and its sha256 are logged before any 13b re-sit runs or is scored; a re-sit without a logged `used` is refused.
+   The equal-count draws (iii) come from the carried grown units NOT in the reused set.
+2. **New NOT MEASURABLE conditions for 13b** (on top of 13b's existing ones; never FAIL, HALT or a pass). A seed reads
+   NOT MEASURABLE when:
+   - its EXAM sitting is unsolved (no solve window, so no `used`);
+   - its row has no `routing` field, or a malformed one;
+   - any solve-window read carries `joint_only`, `joint_residual`, `baseline_mismatch`, or a non-empty `linked`
+     ("reuse not separable at unit level");
+   - its CARRIED reused set is EMPTY ("no reused unit named"): no sentence may credit reuse on that seed.
+   13b's rule stands: more than half the seeds NOT MEASURABLE -> any reuse sentence reads INCONCLUSIVE.
+3. **13c's counts.** Per seed and generation of the FROZEN arm: `reused` = |CARRIED part of `used`| and `not_reused` =
+   carried grown units present minus `reused`, with the total beside. NOT MEASURABLE is printed instead under the
+   conditions of item 2, except that an empty CARRIED set prints 0 with the N40.8 label "units fire; read with zero
+   feed weight" while every feed column is zero (before the F5 lift). Beside the two counts: the number of seeds
+   whose solve window holds a `joint_only` read, and per read |path|, |touch| and the touch units with dlead == 0
+   (report-only).
+4. **What the record is not.** `touch` is a single-read counterfactual on the actor's state at that read; it names
+   units. It is not 13b's whole-sitting silencing, which stays the costed operation.
