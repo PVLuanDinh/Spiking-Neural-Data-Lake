@@ -2,7 +2,7 @@
 
 **Status:** r0. Lenses A and B NOT run on this note: the builder that wrote it cannot start reviewers, so the owner
 runs them. No seed is claimed, run or read. The only runs are fixture reds on the exposed dev seed 9000. Built
-behind this note, dormant: the CLONE and CLONE_PERM challenger arms (D2). Not built: (a) is DESIGN ONLY (D1), and
+behind this note, dormant: the CLONE and CLONE_PERM challenger arms (D2; build record in D2.12). Not built: (a) is DESIGN ONLY (D1), and
 (c) is REJECTED for G3 (D3).
 
 **Sources.** `/mnt/project-files/research-1221/SUMMARY-1221.md` and `G3-G10-growth-selection.md`: B2 SCA-SNN (read
@@ -108,6 +108,12 @@ any change to an incumbent unit during an admission.
 - Where no unit is selective (the RSI finding: about 98% of units fire on all four items or on none), CLONE
   degenerates to TARGETED. `clone_parents` on the spend rows records how often a parent was used.
 - SANE's merge is never taken (it breaks P4b).
+- Construction observation from the fixture loop of red 10 (ii.xor, exposed dev seed 9000, fixture TRAIN with
+  2 epochs, k = 1; not a reading, and no outcome was looked at). No admitted unit was ever an eligible parent.
+  Each was either dead or fired at one latency on all 16 validation presentations (a constant feature scores 0).
+  So every slot of every batch started flat, and CLONE equalled TARGETED there. Whether the registered TRAIN
+  (20 epochs, K = 4) admits any selective unit is NOT looked at. A pre-registration's dev smoke should report it
+  first, from the spend rows' `clone_parents`.
 
 **D2.7 The code** (`instruments/growth_campaign.py` only; no new module, no new import).
 - `targeted_source(..., clone=None)`. None keeps today's source byte for byte. "best" is CLONE and "perm" is
@@ -220,3 +226,11 @@ method. Nothing is written there.
 - B5. Is the docstring change to `run_arm` the only edit to a frozen runner?
 - B6. Gates: no learning-verb names, no augmented assignment on weight names, no new module or import. Do the 11
   bookkeeping gates stay green?
+
+## D2.12 Build record (2026-12-21; lenses A and B NOT run, owed)
+
+Built as D2.7 in `instruments/growth_campaign.py`: `_clone_starts`, `targeted_source(clone=)`, `CHALLENGERS`,
+`CHALLENGER_RECORDS`, `CHALLENGER_P3_EXPIRES` and `run_challenger`, plus `run_arm`'s docstring. Red 10 also
+checks that every loop draw paid for scoring the whole admitted segment, which shows the loop reaches the parent
+rule. The pre-existing red `test_r_band_sites_every_out_write_site_is_bounded_or_exempt_with_a_reason` (unlisted
+site `growth_campaign:c16g_units`) fails at d4829a963 too. It is not touched here.

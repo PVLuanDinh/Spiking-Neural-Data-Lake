@@ -25,7 +25,6 @@ from snn_data_lake.readout import taught_problems as tp
 SEED = 9000
 TRAIN = {**gc.TRAIN, "epochs": 2}  # fixture: fewer training epochs than V5's 20, for speed
 N_IN, N_LABELS = 52, 9
-INTENT = pytest.mark.xfail(strict=True, reason="intent: built in the next commit (DESIGN D2.7)")
 
 #: sha256 of the DEFAULT source's two draws (3 slots, then 2; k = 2) on this fixture, taken on the
 #: PRE-BUILD code (d4829a963, before any challenger line), with an empty segment and again with
@@ -158,7 +157,6 @@ def test_challengers_are_not_arms_and_the_frozen_runners_refuse_them(tmp_path, n
     assert list(root.iterdir()) == []
 
 
-@INTENT
 def test_the_registry_is_empty_and_the_p3_row_is_dated():
     assert gc.CHALLENGERS == {"CLONE": "best", "CLONE_PERM": "perm"}
     assert gc.CHALLENGER_RECORDS == {"CLONE": None, "CLONE_PERM": None}
@@ -166,7 +164,6 @@ def test_the_registry_is_empty_and_the_p3_row_is_dated():
     assert gc.CHALLENGER_P3_EXPIRES == "2027-03-31"
 
 
-@INTENT
 def test_run_challenger_refuses_unknown_and_unregistered_names_before_any_write(tmp_path):
     ledger = _ledger(tmp_path)
     for name, refusal in (
@@ -182,7 +179,6 @@ def test_run_challenger_refuses_unknown_and_unregistered_names_before_any_write(
     assert ledger.rows() == []
 
 
-@INTENT
 @pytest.mark.parametrize(
     "bad",
     [
@@ -206,7 +202,6 @@ def test_the_planted_segments_scores_are_the_fixtures_premise():
     assert score[96] > 0.0 and score[92] == 0.0 and score[93] == 0.0
 
 
-@INTENT
 def test_clone_starts_each_slot_from_its_signs_ranked_parent_and_selects_as_targeted():
     arm = _arm(_planted())
     source = gc.targeted_source(arm, train=TRAIN, k=2, clone="best")
@@ -222,7 +217,6 @@ def test_clone_starts_each_slot_from_its_signs_ranked_parent_and_selects_as_targ
     assert evals == 5 * 2 * (len(arm.texts) * TRAIN["epochs"] + n_val) + 5 * n_val
 
 
-@INTENT
 def test_perm_starts_from_the_same_parent_permuted_by_the_parents_own_stream():
     arm = _arm(_planted())
     source = gc.targeted_source(arm, train=TRAIN, k=2, clone="perm")
@@ -236,7 +230,6 @@ def test_perm_starts_from_the_same_parent_permuted_by_the_parents_own_stream():
         assert unit == _rebuild(arm, row, (2 * i, 2 * i + 1), gc._sign(i, 5))
 
 
-@INTENT
 @pytest.mark.parametrize("start", ["best", "perm"])
 def test_with_no_eligible_parent_the_clone_draws_the_default_units(start):
     """D2.4: an empty segment (every first batch) and a segment with no eligible parent start
@@ -249,7 +242,6 @@ def test_with_no_eligible_parent_the_clone_draws_the_default_units(start):
         assert source.parents == [[None, None, None]]
 
 
-@INTENT
 @pytest.mark.parametrize("start", ["best", "perm"])
 def test_parents_are_read_and_never_written(start):
     arm = _arm(_planted())
@@ -262,7 +254,6 @@ def test_parents_are_read_and_never_written(start):
 
 
 # ---- red 10: the spend rows of a registered run ------------------------------------------------
-@INTENT
 @pytest.mark.parametrize("name", ["CLONE", "CLONE_PERM"])
 def test_a_registered_challenger_tags_every_spend_row(tmp_path, monkeypatch, name):
     monkeypatch.setitem(gc.CHALLENGER_RECORDS, name, "fixture registration (this test only)")
@@ -275,3 +266,8 @@ def test_a_registered_challenger_tags_every_spend_row(tmp_path, monkeypatch, nam
     # the first batch: an empty segment, so TARGETED's draw
     assert spends[0]["clone_parents"] == [None] * 9
     assert sum(r["units"] for r in spends) == len(arm.segment)
+    # every draw scored the whole admitted segment for parents: the loop reaches the parent rule
+    n_val, before = len(arm.validation_rows()), 0
+    for r in spends:
+        assert r["evals"] == 9 * (len(arm.texts) * TRAIN["epochs"] + n_val) + before * n_val
+        before += r["units"]

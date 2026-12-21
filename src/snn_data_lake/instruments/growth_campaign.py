@@ -20,6 +20,10 @@ g3-growth-loop.md): `random_source` (V1), `presized_outcome` (V2), K = 4 candida
 validation (V3), gamma 0 (V4: plain `latency`, no column coupling), T_POST_G and TRAIN (V5), INCUMBENT taught the
 targeted arm's epochs (V6). Reviewers A and B owe their confirmation before a registered family runs. NOT built:
 C16, C9-C11, the literal-loop pair and the T1 / Astra / feed runners.
+
+BUILT 2026-12-21, DORMANT (g3-growth-challengers-DESIGN-1221.md D2; lenses A and B owed): the challenger arms
+CLONE and CLONE_PERM (`targeted_source(clone=)`, `run_challenger`). They are unregistered: every runner refuses
+them until a dated pre-registration enters `CHALLENGER_RECORDS`.
 """
 
 import copy
@@ -733,7 +737,41 @@ def held_filler_lines(arm, held_arms, window=TRAIN["window"]):
     )
 
 
-def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(), negatives=()):
+def _clone_starts(arm, clone, count, val, residual, tau):
+    """One draw's challenger starts (g3-growth-challengers-DESIGN-1221.md D2.2-D2.3): per slot, (parent,
+    start row), or (None, None) for V5's flat start; and the number of units scored. The parents are the
+    segment's active unlinked units (a linked unit is evaluated only by the cascade) whose Eq. 6
+    contribution on this draw's validation residual is > 0, best first, ties to the lowest unit_id. The
+    j-th slot of a Dale sign takes that sign's j-th parent, cycling, so a clone keeps its parent's sign
+    and the batch keeps 2.7's layout. "perm" permutes the parent's row over the input lines by the
+    parent's own stream (one fixed twin per parent). A parent is read, never written."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import segment_psp
+
+    pool = [u for u in arm.segment if u.active and not u.pre]
+    scores = [
+        contribution([segment_psp((u,), r[0], tau, arm.t_post_g)[0] for r in val], residual)
+        for u in pool
+    ]
+    ranked = [
+        u for s, u in sorted(zip(scores, pool), key=lambda su: (-su[0], su[1].unit_id)) if s > 0.0
+    ]
+    seen, starts = {1: 0, -1: 0}, []
+    for i in range(count):
+        sign = _sign(i, count)
+        same = [u for u in ranked if u.sign == sign]
+        parent = same[seen[sign] % len(same)] if same else None
+        seen[sign] += 1
+        row = None if parent is None else list(parent.w_in)
+        if row is not None and clone == "perm":
+            random.Random(_unit_stream("clone-perm", arm.seed, parent.unit_id)).shuffle(row)
+        starts.append((parent, row))
+    return starts, len(pool)
+
+
+def targeted_source(
+    arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(), negatives=(), clone=None
+):
     """2.5 + V3: per batch slot, `k` candidates trace-trained against the learner's CURRENT residual (re-read
     at every draw), the one with the largest Eq. 6 contribution on the validation presentations kept (ties to
     the lowest unit_id); losers are never admitted. Returns source(count) -> (units, evaluations).
@@ -741,10 +779,20 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
     before trace-training (the draw's own stream); selection still reads the TRUE validation labels.
     `masked` (the retention plan's cell (a)) and `negatives` (cell (b): rank codes of held TEXTS, never
     labels) are `trace_train`'s two optional arguments; default none, nothing changes. Every negative
-    pass of every candidate is counted in the returned evaluations."""
+    pass of every candidate is counted in the returned evaluations.
+    `clone` (the CHALLENGER arms only, `CHALLENGERS`; None = V5's flat start, byte for byte): "best"
+    starts each slot's candidates from an existing unit's input row, "perm" from that row permuted
+    (`_clone_starts`); a slot with no parent of its sign starts flat. Every unit scored for parenthood
+    is counted in the evaluations, one per validation presentation. `source.parents` holds each
+    clone draw's parent id per slot (None = flat). Refused with C10's shuffle and the retention cells:
+    no such combination is registered."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import segment_psp
 
+    if clone not in (None, "best", "perm"):
+        raise ValueError(f"clone must be None, 'best' or 'perm', got {clone!r}")
+    if clone is not None and (shuffle or masked or negatives):
+        raise ValueError("a clone start is registered with no C10 shuffle and no retention cell")
     ids, draws = itertools.count(), itertools.count()
     n_in, n_labels = arm.learner.n_in, len(arm.learner.responses)
     t = train
@@ -759,13 +807,17 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
             source.agreement.append(sum(a == b for a, b in zip(ys, true, strict=True)) / len(ys))
             items = [(row[0], y, row[2]) for row, y in zip(items, ys, strict=True)]
         residual = [[y - p for y, p in zip(row[1], row[2], strict=True)] for row in val]
+        starts, scored = [(None, None)] * count, 0
+        if clone is not None:
+            starts, scored = _clone_starts(arm, clone, count, val, residual, t["tau"])
+            source.parents.append([None if p is None else p.unit_id for p, _ in starts])
         units = []
         for i in range(count):
             best = None
             for _ in range(k):
                 uid = next(ids)
                 row = trace_train(
-                    [t["init"]] * n_in,
+                    [t["init"]] * n_in if starts[i][1] is None else starts[i][1],
                     t["threshold"],
                     t["window"],
                     t["tau"],
@@ -784,9 +836,10 @@ def targeted_source(arm, *, train=TRAIN, k=K_CANDIDATES, shuffle=False, masked=(
                 if best is None or score > best[0]:
                     best = (score, unit)
             units.append(best[1])
-        return units, count * k * ((len(items) + len(negatives)) * t["epochs"] + len(val))
+        evals = count * k * ((len(items) + len(negatives)) * t["epochs"] + len(val))
+        return units, evals + scored * len(val)
 
-    source.agreement = []
+    source.agreement, source.parents = [], []
     return source
 
 
@@ -909,8 +962,8 @@ def run_arm(
     """One (seed, arm) run of a growth or no-growth arm on a fresh `arm` and `ledger`; returns 2.8's outcome
     {solved, future_solved, size, state}. INCUMBENT is taught `incumbent_epochs` (V6: the targeted arm's total)
     as attempts of up to `epochs`; TARGETED, RANDOM and SHAM (held outputs) run the certificate-gated loop.
-    `source` overrides the arm's registered source (fixtures only). PRESIZED arms run through
-    `presized_outcome`."""
+    `source` overrides the arm's registered source (fixtures, and `run_challenger` for a registered
+    challenger). PRESIZED arms run through `presized_outcome`."""
     if arm_name not in ARMS:
         raise ValueError(f"unknown arm {arm_name!r}")
     if arm_name.startswith("PRESIZED"):
@@ -954,6 +1007,60 @@ def run_arm(
         "state": state,
         "admitted": len(arm.segment),  # addendum (g) r2: reported for unsolved arms too
     }
+
+
+#: CHALLENGER ARMS (g3-growth-challengers-DESIGN-1221.md D2): TARGETED's certificate-gated loop with a named
+#: start for its candidates (`targeted_source(clone=)`). Not in ARMS, so `run_arm` and `arm_home` refuse
+#: the names. DATED P3 ROW: dormant by design, owner G3, reason "awaiting a dated pre-registration (seeds,
+#: contrasts, the gates owed)", dated 2026-12-21, expires 2027-03-31 (registered, or deleted).
+CHALLENGERS = {"CLONE": "best", "CLONE_PERM": "perm"}
+#: each challenger's registration: the dated pre-registration that registers it (a non-empty string, as GO).
+#: None = unregistered, refused. Entered only by that pre-registration, never by hand here
+CHALLENGER_RECORDS = {"CLONE": None, "CLONE_PERM": None}
+CHALLENGER_P3_EXPIRES = "2027-03-31"
+
+
+def run_challenger(
+    name,
+    arm,
+    ledger,
+    *,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
+    admission=None,
+    epochs=EPOCHS,
+    train=TRAIN,
+    k=K_CANDIDATES,
+):
+    """One (seed, challenger) run: `run_arm("TARGETED")` on `targeted_source(clone=CHALLENGERS[name])`,
+    every door and guard TARGETED's. Refuses an unknown name (ValueError) and an unregistered one
+    (PermissionError) before anything is read or written. Every spend row carries the challenger's name
+    and each slot's parent id (`clone_parents`, None = flat start): fields no rule reads. `train` and `k`
+    are V5's and V3's; fixtures pass smaller ones. Returns run_arm's outcome."""
+    if name not in CHALLENGERS:
+        raise ValueError(f"unknown challenger {name!r}")
+    record = CHALLENGER_RECORDS[name]
+    if not isinstance(record, str) or not record.strip():
+        raise PermissionError(
+            f"challenger {name} is not registered: CHALLENGER_RECORDS is entered only by a dated "
+            "pre-registration"
+        )
+    inner = targeted_source(arm, train=train, k=k, clone=CHALLENGERS[name])
+
+    def source(count):
+        units, evals = inner(count)
+        return units, evals, {"challenger": name, "clone_parents": inner.parents[-1]}
+
+    return run_arm(
+        "TARGETED",
+        arm,
+        ledger,
+        unit_arm=unit_arm,
+        unit_k=unit_k,
+        admission=admission,
+        epochs=epochs,
+        source=source,
+    )
 
 
 #: the retention plan's loop cells that hold solved problems: candidate rule -> how its source is built
