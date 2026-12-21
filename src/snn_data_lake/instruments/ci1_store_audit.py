@@ -58,8 +58,9 @@ TABLE = {
     ),
     ("brain", "grid_readers.json"): (
         CANNOT,
-        "GD (T146): held grid readers, written and read only by answer_grid_task (readout weights over a reservoir "
-        "copy); CI1 answers no grid task, and nothing the grower or the arm learner reads",
+        "GD (T146): held grid readers, written and read only by answer_grid_task and rebind_grid_held (readout "
+        "weights over a reservoir copy; a rebind replays only the set's own stored demos); CI1 answers no grid "
+        "task, so it holds none, and nothing the grower or the arm learner reads",
     ),
     ("brain", "_cf_prev"): (
         CANNOT,

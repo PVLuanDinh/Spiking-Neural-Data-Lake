@@ -101,6 +101,7 @@ SLEEP_FAULT_SITES = (
     "enter_rose",
     "enter_lake_consolidate",
     "enter_skills",
+    "enter_grid_rebind",
     "enter_state_save",
     "enter_lm",
 )
@@ -4560,6 +4561,13 @@ class Brain:
                 self._skills_state = None
                 if not (isinstance(exc, ModuleNotFoundError) and exc.name == "numpy"):
                     self._note_sleep_fault("enter_skills", exc)
+        if self._persist and self._grid_held is not None:  # GD owed 0 + 5: bounded rebind
+            try:  # before the durable flushes, so _flush_grid_held keeps tonight's rebind
+                from snn_data_lake.readout.grid_answer import REBIND_PER_SLEEP
+
+                self.rebind_grid_held(REBIND_PER_SLEEP)
+            except Exception as exc:
+                self._note_sleep_fault("enter_grid_rebind", exc)
         if self._persist:  # DURABLE: fold the night's growth to disk (never-forget)
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
@@ -5034,6 +5042,7 @@ class Brain:
             "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
             "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
             "grid_held_flush_failed": self._grid_held_flush_failed,
+            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
@@ -6348,14 +6357,39 @@ class Brain:
             if self._grid_held is None:
                 self._grid_held = HeldSet()
             held = self._grid_held
-            binding = json.loads(
-                json.dumps(dict(_reservoir_binding(self.reservoir, self._seed), n=self.reservoir.n))
-            )
+            binding = self._grid_binding()
         results, frames = answer_grid_task(
             copy.deepcopy(self.reservoir), demos, tests, arm, held=held, binding=binding
         )
         self._grid_percepts += frames
         return results
+
+    def _grid_binding(self):
+        """GD: what a held grid reader is bound to, the whole reservoir binding plus n, JSON-plain
+        (grid-engine-route-DESIGN-1215.md r1 section 3); answering and rebinding read this one."""
+        return json.loads(
+            json.dumps(dict(_reservoir_binding(self.reservoir, self._seed), n=self.reservoir.n))
+        )
+
+    def rebind_grid_held(self, limit=None):
+        """GD owed items 0 and 5 (grid-held-rebind-DESIGN-1221.md): on a deep copy of this brain's
+        reservoir, re-fit from their stored demos the held grid readers kept on another binding (at
+        most `limit`, None = all), each from zero; a re-fit that an earlier held reader on this
+        binding already covers is marked superseded. Records are only appended. On demand, or from
+        the night block of a persisted brain (grid_answer.REBIND_PER_SLEEP); answering never calls
+        it. Returns the report, kept at `state()["grid_held_rebind"]`; None when nothing is held."""
+        import copy
+
+        from snn_data_lake.readout.grid_answer import rebind
+
+        if self._grid_held is None:
+            return None
+        report, frames = rebind(
+            self._grid_held, copy.deepcopy(self.reservoir), self._grid_binding(), limit
+        )
+        self._grid_percepts += frames
+        self._grid_held_rebind = report
+        return report
 
     def _restore_grid_held(self):
         """GD: adopt the lake's held grid readers after the reservoir. None = restored; else a note. A
@@ -6365,6 +6399,7 @@ class Brain:
         self._grid_held_restored = []  # (index, sha256) of every restored reader, in order
         self._grid_held_carried = []
         self._grid_held_flush_failed = 0
+        self._grid_held_rebind = None  # the last rebind's report (rebind_grid_held)
         self._grid_held_locked = (
             False  # True: the lake could not be read, so this brain never writes H
         )
