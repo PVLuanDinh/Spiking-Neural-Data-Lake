@@ -96,8 +96,17 @@ def test_read_reds_catch_plans_that_differ_beyond_the_rem_name():
     assert not m.read_reds(rec)["plans_differ_only_in_rem"]
 
 
+def test_after_retirement_the_driver_cannot_write_a_new_rem_v2_plan(P):
+    """2026-12-21 (A+B): the real NEW_PLANS_REFUSED refuses the driver's new v2 nights."""
+    with pytest.raises(ValueError, match="retired for new plans"):
+        m.read_seed(61000)
+
+
 @pytest.mark.pool
-def test_one_smoke_seed_reads_and_its_reds_hold(P):
+def test_one_smoke_seed_reads_and_its_reds_hold(P, monkeypatch):
+    from snn_data_lake.engine import staged_sleep_bout as ssb
+
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())  # pre-line state, test only
     rec = m.read_seed(61000)
     assert all(m.read_reds(rec, rerun=m.read_seed(61000)).values())
     assert set(rec["v2"]["relaxed"]) == {i for i in range(9)} and rec["v1"]["relaxed"] == {}

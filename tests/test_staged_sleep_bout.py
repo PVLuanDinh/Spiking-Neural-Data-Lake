@@ -230,7 +230,14 @@ REM_V2 = [
 ]
 
 
-def test_one_way_door_a_v1_only_build_refuses_a_drive_or_v2_plan(monkeypatch):
+@pytest.fixture
+def before_retirement(monkeypatch):
+    """The state before rem_v2's dated retirement line (2026-12-21): a SCOPED test-only override of
+    NEW_PLANS_REFUSED (reviewers A+B: a monkeypatch only, never a src parameter or env var)."""
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+
+
+def test_one_way_door_a_v1_only_build_refuses_a_drive_or_v2_plan(monkeypatch, before_retirement):
     """Reviewer B: a build predating the new names cannot redo a lake holding them."""
     drive = ssb.bout_payload(NOISE, 9)
     v2 = ssb.bout_payload(REM_V2, 9)
@@ -251,7 +258,7 @@ def test_v1_payload_and_record_are_byte_identical():
     )
 
 
-def test_v2_plan_is_profile_v2_and_never_mixes_with_drive_stages():
+def test_v2_plan_is_profile_v2_and_never_mixes_with_drive_stages(before_retirement):
     payload = ssb.bout_payload(REM_V2, 4)
     assert json.loads(payload)["profile"] == "staged-bout.v2"
     assert ssb.decode_bout(payload) == (REM_V2, 4)
@@ -381,6 +388,7 @@ def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_redoe
     plan = [("nrem", {"presentations": 4, "structural_candidates": None})] + [
         (name, {"presentations": 2, "structural_candidates": None})
     ]
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
     held = ssb.bout_payload(plan, 5)
     before = _held_redo(plan, 5)
     monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset({name}))
@@ -388,3 +396,53 @@ def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_redoe
         ssb.bout_payload(plan, 5)
     assert ssb.decode_bout(held) == (plan, 5)
     assert _held_redo(plan, 5) == before
+
+
+#: a rem_v2 plan as a lake would hold it, written BEFORE the retirement line (a literal built
+#: under the pre-line state): the held plan the real constant must keep decoding and redoing
+HELD_V2 = '{"profile":"staged-bout.v2","seed":5,"stages":[["nrem",4,null],["rem_v2",3,null]]}'
+
+
+def test_retirement_line_real_constant_refuses_a_new_rem_v2_plan_and_keeps_held_redo(monkeypatch):
+    """2026-12-21 (A+B): on the REAL constant a new rem_v2 plan is refused (the driver too), while
+    a held v2 plan decodes and redoes byte-equal to its pre-line redo."""
+    assert "rem_v2" in ssb.NEW_PLANS_REFUSED
+    with pytest.raises(ValueError, match="retired for new plans"):
+        ssb.bout_payload(REM_V2, 5)
+    assert ssb.decode_bout(HELD_V2) == (REM_V2[:1] + [REM_V2[1]], 5)
+    after = _held_redo(REM_V2, 5)
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+    assert ssb.bout_payload(REM_V2, 5) == HELD_V2 and _held_redo(REM_V2, 5) == after
+
+
+def test_static_red_only_decode_bout_passes_held_and_nothing_rebinds_the_retirement_set():
+    """A+B: in src, `_held=True` appears only in decode_bout; NEW_PLANS_REFUSED is bound once."""
+    import ast
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    held_sites, binds = [], []
+    for p in src.rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if "_held" not in text and "NEW_PLANS_REFUSED" not in text:
+            continue
+        tree = ast.parse(text)
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef):
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.keyword) and node.arg == "_held":
+                        held_sites.append((p.name, fn.name))
+        for node in ast.walk(tree):
+            targets = (
+                node.targets
+                if isinstance(node, ast.Assign)
+                else [node.target]
+                if isinstance(node, (ast.AugAssign, ast.AnnAssign))
+                else []
+            )
+            for t in targets:
+                name = getattr(t, "id", None) or getattr(t, "attr", None)
+                if name == "NEW_PLANS_REFUSED":
+                    binds.append(p.name)
+    assert held_sites == [("staged_sleep_bout.py", "decode_bout")]
+    assert binds == ["staged_sleep_bout.py"]

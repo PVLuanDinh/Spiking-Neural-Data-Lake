@@ -917,10 +917,10 @@ PIN_BLOBS = {
     "src/snn_data_lake/readout/interaction_learning.py": "cc8ddba9674aabf25e5286e3778fbffa3e799f6a",
     "src/snn_data_lake/substrate/learner_events.py": "ce173017f04b96b63fc9cc8fc4091087f854a9dd",
     "src/snn_data_lake/growth/grown_cascade.py": "6ee185021d4bf3d4f5d8f4c2dbfe36042b020612",
-    "src/snn_data_lake/gates/dormancy_gate.py": "e668685ff5dbc38b40b347da8d9c0c582114fc07",
+    "src/snn_data_lake/gates/dormancy_gate.py": "f996ba0240dd1944719319db461f217ceb0b0b88",
     "src/snn_data_lake/__init__.py": "395efe3ee717831dde8ab796e2d2d73cd812151b",
     "src/snn_data_lake/gates/unit_label_gate.py": "bd60872a71012c6307a0823f4587521011723fed",
-    "src/snn_data_lake/engine/staged_sleep_bout.py": "644b9631367e16aa0cfdbeaa5a3df5e1ba0e9059",
+    "src/snn_data_lake/engine/staged_sleep_bout.py": "52c435ac7bb9106cdf2b7bcf7ed1af771348b976",
     "src/snn_data_lake/growth/candidate_lifecycle.py": "60c59a49427f0f467b3d968dc2fcf5c3aa693442",
     "src/snn_data_lake/instruments/growth_campaign.py": "d40797d492f8d24b737503332a0eaf5cd45ea871",
 }

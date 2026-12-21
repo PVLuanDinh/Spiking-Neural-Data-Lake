@@ -74,7 +74,12 @@ REM_V2 = [
 
 
 @pytest.mark.pool
-def test_a_rem_v2_bout_redoes_exactly_after_a_crash():
+def test_a_rem_v2_bout_redoes_exactly_after_a_crash(monkeypatch):
+    # rem_v2 is retired for NEW plans (2026-12-21); the crash-redo red keeps its pre-line plan
+    # through a scoped test-only override (reviewers A+B)
+    from snn_data_lake.engine import staged_sleep_bout as ssb
+
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
     with _private_brain() as (twin, _):
         expected = _pending_bout(twin, REM_V2)
     with _private_brain() as (brain, private):

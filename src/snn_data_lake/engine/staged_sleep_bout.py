@@ -58,8 +58,10 @@ STAGE_NAMES = ("nrem", "rem", "flat", "noise", "noise_uniform", "rem_v2")
 DRIVE_STAGES = ("noise", "noise_uniform")  # exploratory synthetic-drive controls (2026-12-21)
 V2_STAGES = ("rem_v2",)  # profile staged-bout.v2: every cascaded row relaxed (opt-in)
 PROFILES = ("staged-bout.v1", "staged-bout.v2")
-#: opt-in stages retired for NEW plans by a dated line (see LIFECYCLE); redo of a held plan is unaffected
-NEW_PLANS_REFUSED = frozenset()
+#: opt-in stages retired for NEW plans by a dated line (see LIFECYCLE); redo of a held plan is unaffected.
+#: 2026-12-21: rem_v2 NOT ADOPTED by its counted adoption screen (prereg r2 frozen b04479c1b; record + RESULT
+#: docs/handoff/g6-rem-v2-screen-1221/ at 97f7e3d60; both branches NOT ADOPTED, confirmed by reviewers A+B).
+NEW_PLANS_REFUSED = frozenset({"rem_v2"})
 
 
 def plan_profile(names):
