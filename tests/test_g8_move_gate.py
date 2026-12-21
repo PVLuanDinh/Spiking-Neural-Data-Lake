@@ -365,7 +365,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # import on the merged tree: 391.
     # 2026-12-21, G5 stack (PR 134) merging PR 93 fix head 73be5a5b (no module added), measured by
     # import: 394.
-    assert len(S._MOVED) == 394 and "claustrum" not in S._MOVED
+    # 2026-12-21, T131 vrls r1 on PR 141 4595bccc: + readout.online_ridge, measured by import: 395.
+    assert len(S._MOVED) == 395 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

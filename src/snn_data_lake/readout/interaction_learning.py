@@ -79,12 +79,14 @@ _REPLAY_CAP = 64  # sleep-replay ring size (T058): a memory bound, not a behavio
 def _state_attrs(obj):
     """Checkpoint fields, excluding only declared wiring and lake-derived caches."""
     excluded = set()
-    # T131: the posed E.S1 reader (readout.event_code) carries the incumbent's fields and wiring
+    # T131: the posed E.S1 reader (readout.event_code) and the online ridge read (readout.online_ridge)
+    # carry the incumbent's fields and wiring
     if type(obj).__name__ in (
         "SpikingInteractionLearner",
         "EventCodeLearner",
         "TickCodeLearner",
         "Tick4CodeLearner",
+        "VrlsLearner",
     ):
         excluded = {
             "_authority",
@@ -524,6 +526,10 @@ class SpikingInteractionLearner:
         capture = self.__dict__.get("_g9_capture")  # held_out.v1 digest seam (read-only copy)
         if capture is not None:
             capture.append(list(drives))
+        return self._pick(drives)
+
+    def _pick(self, drives):
+        """The answer's index (the online ridge read overrides this seam to pick among taught labels, T131)."""
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)
@@ -1068,6 +1074,11 @@ def widen_lines(learner, k):
     this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier)."""
     if type(k) is not int or k < 1:
         raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
+    # T131 vrls r1: refused before the ring check (a membrane percept below 0.0 is normal for this reader)
+    if getattr(learner, "CODE_RULE", "") == "event.v3/vrls":
+        raise ValueError(
+            "REFUSED: widen_lines does not extend the online ridge read's P, W and running statistics"
+        )
     if any(v < 0.0 for x, _fb, _key in learner._replay for v in x):
         raise ValueError("REFUSED: a replay stimulus is below the 0.0 pad; widening would move it")
     if learner.stack is not None or learner.naca is not None:

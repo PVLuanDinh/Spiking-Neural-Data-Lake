@@ -1,0 +1,5 @@
+sha256 ab.py.txt 45e2667824e4857482a23d01061c213e8b5b82c9c9b0ee6980e06994212e0f06
+python 3.15.0b4 free-threading build (main, Jul 18 2026, 17:01:06) [Clang 22.1.3 ] | numpy 2.5.5
+256 reads (64 fixtures x 2 modes x rls_v and rls_v_permuted), 8192 probes
+A/B PASS: every rls_v and rls_v_permuted reproduced and 0 answers differ from the frozen rls()
+EXIT 0

@@ -92,6 +92,10 @@ capacity-table sources.
     at N = 1e6, P alone is 8 TB of float64.
   - Bounded pools only. No cap is added, because the posed width is fixed (`PD_H`). The G11/T142 cannot-scale row
     is raised with the coordinator.
+  - **While R2 is held the size is fixed (reviewer A, 12:32Z).** Every open posed learner is PD_H = 256 wide: an
+    open learner on a pool of another width is refused (`lines` in posed_problem.py, `G9_POOL_WIDTH_CHANGED`). So
+    P is 65,536 float64 (0.5 MiB) whatever the pool's size, and G5's live-pool row runs at born 256 with no joins.
+    The 8N^2 cost figures above belong to a later R2 grown-pool row, which cites the G11/T142 cannot-scale row.
 
 ## P2: no change to ReferenceReadout in r1 (lens D H2, lens C M1)
 - **Different jobs, different numerical contracts.**
@@ -109,7 +113,7 @@ capacity-table sources.
 - **Layering (lens C L1).** The module lives in `readout/` and imports only numpy, math and the incumbent. No
   instrument imports it, so GAP7's import manifest stays clean.
 
-## E.S1's P2 fate on the posed path: owed as its own pre-registration (lens C H2, M8)
+## E.S1's P2 fate on the posed path: owed as its own sized row (lens C H2, M8)
 - r1 does not discharge it. E.S1 and the order codes read fired masks, and vrls reads v. They are label readers on
   the same posed actors, so P2 applies, and "better" needs a measurement that exists.
 - **Owed by 2026-12-31: a frozen benchmark pre-registration with a P1 section.**
@@ -134,7 +138,9 @@ capacity-table sources.
   implementation. `posed_keys` refuses this class anyway (class check, `GATE10_REFUSED`).
 - **Bind** (posed_source, before the writer appends). The existing reader_code clause applies: a plain actor, no
   `teach_key`, `composite` or `composite_port`, and return rows at delay 0. For this code it also requires:
-  - no `reader_teach`, no `reader_band` and no `answer` (out_v1);
+  - no `reader_teach` and no `reader_band` (`VRLS_BIND`). An `answer` (out_v1) is already refused for every code by
+    the existing composite-only check ("answer: out_v1 with a finite m_out > 0 on a composite credit factory only"),
+    which runs first, so the new clause does not repeat it (as built; red 5 pins that message);
   - arm `RSTDP_D` only (lens D H3, lens C M3). `RSTDP_BRAIN` teaches by a scalar reward, which has no ridge target.
     The control arms are already unbindable through `PRODUCTION_ARMS`.
   - A shuffled-label control is a driver schedule (G5 need 5).
@@ -144,9 +150,14 @@ capacity-table sources.
   - the 6 seeded vectors (continuous and masks), each read as `twin._label_drives(twin.encode(v))`;
   - two fixed label teaches with a full mask;
   - a second read;
-  - then the vrls block.
+  - then the vrls block, as its values in a fixed key order (taught, mean, m2, p, w). Found by red 8 as built: a
+    block restored from the saved file has the file's sorted key order, so dumping the dict itself moved the digest
+    across a real restart (`G9_BEHAVIOUR_CHANGED` on an unchanged actor).
 - **`_source_receipt`** adds `readout.online_ridge`. Disclosed: this changes the receipt of every carrier, as every
   edit of posed_problem.py already does. No live posed carrier exists (DESIGN-POSED-CARRIER-BINDING-1205.md).
+  - For the landing and first-restart note: r1 edits posed_problem.py and interaction_learning.py and adds this
+    module to the receipt, so once it lands every saved posed carrier on a real home is a code crossing. The default
+    strict boot refuses those carriers; the opt-in boot keeps them while their probe is equal.
 - **New refusals by name:** `reader_d1` refuses this code (it has no deposit kernel, so no D1), and `widen_lines`
   refuses it (the statistics, P and W are per line; lens D M3).
 - **Existing refusals that already cover it**, each pinned by a red:
@@ -225,6 +236,14 @@ capacity-table sources.
     before the `_pick` seam.
 14. **Door parity.** `test_g9_posed_actor`'s door reds re-run with every bind carrying the marker in arm `RSTDP_D`.
     Exclusions are by name, with measured reasons.
+    - As built: 58 of 58 pass. Two door reds are excluded, each with its measured reason in `EXCLUDED`:
+      `test_readout_and_return_masks_freeze_actual_weights` (its partial mask is refused by `VRLS_MASK`, which red 5
+      pins) and `test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not` (return rows move
+      exactly 0 at delay 0 in `RSTDP_D`; red 11 pins it).
+    - Three door reds re-run in a vrls form under their own names, because the door's patches do not reach this
+      reader: the behaviour red patches `VrlsLearner._label_drives` (not the incumbent's `_drive`); the teach-leg
+      red doubles the solve's W step (not the incumbent's `_deposit`); and the checkpoint-probe red drops its
+      producer-arm line (`RSTDP_D` has no producer) and keeps the rest.
 15. **A/B (the honesty guard; lens D, lens C M4 and M7).** `vrls-r1/ab.py.txt` builds the reader with
     `_reader_learner` and the 9 intents, maps G5's labels by name, feeds it the spent fresh dumps' V in stream order
     and reads Vh.
@@ -234,6 +253,9 @@ capacity-table sources.
       loaded from PR 147 at 5ee8be0fe).
     - Each dump is checked against its npz sha256 in rows.jsonl. The dumps can be regenerated with
       `run_vrls.sh.txt` at PR 25 8e4005910 (PR 147's records).
+    - As built: PASS. 256 reads (64 fixture rows x 2 modes x `rls_v` and `rls_v_permuted`) and 8,192 probes; every
+      number reproduced and 0 answers differ. 6 min 56 s on one process. Output `vrls-r1/ab-out.txt` (script sha256
+      45e26678..., Python 3.15.0b4t, numpy 2.5.5).
 
 ## N8: two posed-registry cells for G5's live-pool row (coordinator 12:21Z to 12:25Z)
 - Register `i.S1C0.f16` and `i.S1C0.f64`. G5's row runs exactly these (F = 64 judged, F = 16 no-harm; PR 25
