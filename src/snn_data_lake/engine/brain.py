@@ -167,8 +167,11 @@ def make_reservoir(seed, n=None, neuron_models=None, slow_units=None):
     `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec, None = pure LIF (byte-identical to
     the K pool).
     `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
-    {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Instrument and scratch
-    homes only; live use is a separate decision."""
+    {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
+    decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
+    (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
+    dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
+    (PR 25 sec 9.7); expires 2026-12-31."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 

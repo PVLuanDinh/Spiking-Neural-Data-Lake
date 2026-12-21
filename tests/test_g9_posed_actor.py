@@ -2073,7 +2073,8 @@ def test_the_ci1_driver_listed_as_kw_persists():
 
 
 #: the main commit the per-unit decay build (2026-12-21) started from: its carriers are the ones a
-#: real home holds when this build first boots
+#: real home holds when this build first boots. Needs that commit in the clone: CI's pytest job
+#: checks out with fetch-depth 0; a shallow clone fails here at `git archive` (C, PR 150 L4)
 PRE_DECAY = "b4480db3f"
 
 

@@ -173,6 +173,37 @@ def test_the_slow_rule_is_keyed_per_unit_and_prefix_stable():
         rp.slow_unit_mask(1 << 32, 4, 0.25)
 
 
+def test_the_slow_rule_refuses_a_pool_past_its_key_width_and_chunks_and_starts_equal(monkeypatch):
+    """Reviewer C (PR 150): L1 a unit index past 2**32 would share a key; L3 the chunked pass and
+    L2 a pass from `start` give the whole pass's bits."""
+    with pytest.raises(ValueError, match="REFUSED: the slow rule keys units"):
+        rp.slow_unit_mask(SEED, (1 << 32) + 1, 0.25)
+    whole = rp.slow_unit_mask(SEED, 5000, 0.25)
+    assert np.array_equal(rp.slow_unit_mask(SEED, 5000, 0.25, start=4093), whole[4093:])
+    monkeypatch.setattr(rp, "SLOW_CHUNK", 7)
+    assert np.array_equal(rp.slow_unit_mask(SEED, 5000, 0.25), whole)
+    assert np.array_equal(rp.slow_unit_mask(SEED, 5000, 0.25, start=4093), whole[4093:])
+
+
+def test_a_join_hashes_only_its_own_new_index(monkeypatch):
+    """Reviewer C (PR 150) L2: the mask is cached as a prefix, so a join's staging and commit pass
+    SLOW_RULE over the one new unit only."""
+    from snn_data_lake.engine import brain as B
+
+    pool = B.make_reservoir(SEED, slow_units=SLOW)
+    _feed(pool, 2, 1)
+    spans, real = [], rp.slow_unit_mask
+
+    def spy(s, n, f, start=0):
+        spans.append((start, n))
+        return real(s, n, f, start)
+
+    monkeypatch.setattr(rp, "slow_unit_mask", spy)
+    _join(pool, 1, 41)
+    assert spans and all(n - start == 1 for start, n in spans), spans
+    assert np.array_equal(pool.slow_mask, real(B.reservoir_recording_seed(SEED), pool.n, 0.25))
+
+
 def test_the_record_names_slow_units_only_when_the_pool_has_them():
     from snn_data_lake.engine.brain import _reservoir_binding, make_reservoir
 
@@ -427,3 +458,29 @@ def test_a_slow_joined_unit_restarts_equal_and_its_firing_is_reported():
     _same(back, live)
     assert np.array_equal(counts[0], counts[1])
     assert counts[0][-1] > 0, f"the slow joined unit never fired: {counts[0].tolist()}"
+
+
+def test_no_src_caller_passes_slow_units_while_the_path_is_dormant():
+    """Reviewer C (PR 150) F1, P3 dormancy: until the G5 live-pool leak-mix row's instrument is the
+    first src caller (PR 25 sec 9.7; expires 2026-12-31), no call under src/ passes slow_units
+    except a function forwarding its own slow_units parameter. When that caller lands, this red
+    and the dated line in make_reservoir's docstring fall together."""
+    import ast
+    import pathlib
+
+    root = pathlib.Path(rp.__file__).resolve().parents[1]
+    callers = []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            params = {a.arg for a in fn.args.args + fn.args.kwonlyargs}
+            for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
+                for kw in call.keywords:
+                    if kw.arg != "slow_units":
+                        continue
+                    forwards = isinstance(kw.value, ast.Name) and kw.value.id in params
+                    if not forwards and not (
+                        isinstance(kw.value, ast.Constant) and kw.value.value is None
+                    ):
+                        callers.append(f"{path.relative_to(root)}:{call.lineno} {fn.name}")
+    assert callers == [], callers

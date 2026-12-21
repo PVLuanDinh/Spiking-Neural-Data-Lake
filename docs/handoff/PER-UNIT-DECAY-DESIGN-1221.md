@@ -81,9 +81,17 @@ Branch `claude/per-unit-decay-1221`, off main b4480db3f.
     receipt probe). It saves a carrier with the pre-build tree (b4480db3f, `git archive`, in a
     child) and boots this build with `posed_code_crossing=True`. The actor is kept,
     `recurrent_pool` is named as changed, and the probe reads equal.
-  - OWED (dated 2026-12-21, reviewer D): `kernel_tick.py` is missing from the posed
-    `_source_receipt`, so a kernel-only change crosses saved carriers unnamed. Adding it is its
-    own dated decision (it is itself a crossing for every saved carrier); no change here.
+  - OWED (dated 2026-12-21, reviewers D and C): `kernel_tick.py` is missing from the posed
+    `_source_receipt`. On the same host a kernel-only change is still caught whenever it moves a
+    bound carrier's behaviour probe (G9_BEHAVIOUR_CHANGED). The blind spot is a kernel-only change
+    seen at a boot on ANOTHER host: no receipt file changed, so the carrier takes "host changed"
+    with no comparison. Adding the file is its own dated decision (it is itself a crossing for
+    every saved carrier); no change here.
+  - Standing landing line (reviewer C): the crossing is not this PR's alone. Every landing that
+    edits `recurrent_pool.py` or `replay_gate.py` (G11's PRs 126/132/142 edit the pool) does the
+    same, so the first live restart after any of them needs the opt-in boot with probe equal.
+  - L4: the crossing red needs commit b4480db3f in the clone (CI checks out with fetch-depth 0;
+    a shallow cloud clone fails it at `git archive`).
 - **Leave rows (reviewer D, 12:48Z).** A leave keeps N, so its staged params carry the pool's
   current `unit_decay` (as a join carries the vector for N + 1). Red:
   `test_a_leave_journals_the_masked_pools_own_params_and_replays_to_them`.
@@ -96,9 +104,23 @@ Branch `claude/per-unit-decay-1221`, off main b4480db3f.
   seed 3's first slow joined unit (267) never fires, whatever the join sign or seed. The joined
   red therefore uses brain seed 4, whose slow joined unit 257 fires, and it compares every joined
   unit's firing count between the twins.
-- **Dormancy.** No new module. The flag is reachable only from instruments and scratch homes, and
-  `make_reservoir`'s default is None. Live use is a separate, later decision.
+- **Dormancy (P3, reviewer C F1, 2026-12-21).** No new module. No src caller passes
+  `slow_units` yet: the path is reached by tests only, and `make_reservoir`'s default is None.
+  Dated line in `make_reservoir`'s docstring: trigger = the G5 live-pool leak-mix row's
+  instrument becomes the first src caller (PR 25 sec 9.7), expiry 2026-12-31. Static red
+  `test_no_src_caller_passes_slow_units_while_the_path_is_dormant` pins zero callers (a function
+  forwarding its own `slow_units` parameter is not a caller), so the line falls when the first
+  caller lands. Live use is a separate, later decision.
+- **Scale (reviewer C L1-L3).** SLOW_RULE keys `(seed << 32) | unit`, so a pool past 2**32 units
+  is refused by name. The mask is cached as a prefix (the rule is prefix-stable): a join hashes
+  only its own new index, and a commit reuses the cache (the float32 vector is one O(n) `where`,
+  no hash). The pass runs in chunks of `SLOW_CHUNK` = 2**22 units (it peaks near 24 bytes per
+  unit), so a billion-unit mask does not hold 24 GB at once.
+- **Merge note for G11 (L5).** PRs 132/142 rework the fingerprint path: `params_fingerprint`
+  must keep hashing every params key, or a masked pool's vector drops out of the fingerprint.
+  `test_the_vector_is_in_params_only_when_masked_both_directions` catches that; keep it in those
+  lanes' batteries.
 
 ## Reds
 
-`tests/test_per_unit_decay.py` (33), plus one in `tests/test_g9_posed_actor.py`.
+`tests/test_per_unit_decay.py` (37), plus one in `tests/test_g9_posed_actor.py`.
