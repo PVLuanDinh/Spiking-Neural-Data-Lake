@@ -1079,10 +1079,10 @@ def test_red_c_o1_the_engines_void_in_keep_is_a_durable_seed_void_keeping_its_te
         assert b.void is None
 
         def void(*a, **k):
-            raise eg.EngineRefused(f"VOID seed {SEED}: generation 0: O4_SERVED_EXCLUDED planted")
+            raise eg.EngineRefused(f"VOID seed {SEED}: generation 0: an examinee VOID, planted")
 
         monkeypatch.setattr(e, "keep", void)
-        want = f"SEED VOID: VOID seed {SEED}: generation 0: O4_SERVED_EXCLUDED planted"
+        want = f"SEED VOID: VOID seed {SEED}: generation 0: an examinee VOID, planted"
         with pytest.raises(gb.BinderRefused) as got:
             b.keep(INITIAL, INITIAL, 0)
         assert str(got.value) == want and b.void == want  # the original text, after the prefix
