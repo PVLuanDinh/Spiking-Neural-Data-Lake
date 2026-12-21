@@ -39,6 +39,8 @@ import functools
 import hashlib
 import itertools
 import json
+import os
+from concurrent.futures import ProcessPoolExecutor
 
 from snn_data_lake.readout import problem_generator_pure as pg
 
@@ -48,8 +50,19 @@ WORLDS = (0, 1)  # the committed TRAIN-only worlds; a new world is a dated commi
 # Amendment 5 (dated 2026-12-14; G10 pre-registration 8e E5.8 (b)): the cap4r stream worlds 100-123 (the
 # pilot block 53000-53023), each with its block-rule role map (`block_roles`).
 STREAM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_STREAM_WORLDS.items()}
-TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}  # cap4d: worlds 0, 1 only
+# N30 18d items 2 and 4 (dated 2026-12-14; claim worlds 400-423 by N32, 2026-12-15): the cap4d stream worlds 200-223 (the cap4d pilot's block of 24
+# seeds, world = 200 + the seed's position) and 300-307 (the shift check's 8 dev seeds), each with its
+# long-stream role map (`dense_roles`) to the world's own end, the shift after generation DENSE_SHIFT.
+TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}
 STREAM_G, STREAM_K = 3, 3  # E4: G = 3 generations, K = 3 KEEP and 3 REDRAW per decision (18 ids)
+# The cap4d pilot stream (design g10-cap4d-shift-DESIGN-1214 r1): G = 20 generations and the last pre-shift
+# generation s = 6 (TRAIN 7 is the first post-shift one), the largest s at which every measured world serves
+# the pilot with REDRAW; construction numbers, not N30 18b's claim numbers. The claim stream keeps s = 6.
+DENSE_G, DENSE_SHIFT = 20, 6
+# The cap4d CLAIM worlds 400-423 (amendment N32, dated 2026-12-15): no REDRAW, K = pg.CLAIM_K, the same lever
+# and s = 6 as the pilot and the shift check (the carry rule); each world must serve CLAIM_G = 27.
+CLAIM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_CLAIM_WORLDS.items()}
+CLAIM_G, CLAIM_SHIFT = 27, DENSE_SHIFT
 SEEDS = (0, 1)  # the seeds `record` digests every split at
 MAX_TRIES = 50  # consecutive refused candidates that end a world's first-fit search
 PROOF_SEED = 11  # the incumbent whose encoder the proofs read; the keys do not depend on it (red)
@@ -360,6 +373,102 @@ def _distinct_smallest(options):
     return walk(0, frozenset())
 
 
+def labelled_met(problems, p, trains):
+    """How many of `p`'s labelled codes (a, b) the home of taught TRAIN positions `trains` has met."""
+    home = {c for t in trains for c in problems[t]}
+    return sum(c in home for c in problems[p][:2])
+
+
+def dense_phase_ok(problems, p, trains, before):
+    """The shift's lever (design g10-cap4d-shift-DESIGN-1214; 8c item 7's closed candidate "share already met"):
+    before the shift no labelled code of `p` is met on the home; from it at least one is."""
+    met = labelled_met(problems, p, trains)
+    return met == 0 if before else met >= 1
+
+
+def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True, reserve=False):
+    """The cap4d long-stream block rule (G10 pre-registration amendment N30 18d items 1 and 4): {index:
+    position}, built generation by generation in draw order, so a shorter stream is a prefix of a longer one
+    (its last generation's KEEP and REDRAW ids are defined and never used, as `pg.ids` says). One role per
+    served id.
+      TRAIN(0) = the first served position. Then for each g: EXAM(g) = the smallest unused qualifying position
+      whose context codes are all taught by TRAIN 0..g (REQUIRED, as amendment 5; under cap4d a code is taught
+      when any holder is a taught TRAIN); none: the stream ends with g generations. TRAIN(g + 1) = the first
+      unused qualifying position after TRAIN(g) (the home meets TRAIN ids in draw order). KEEP(g), REDRAW(g) =
+      the smallest unused qualifying positions, dealt KEEP, REDRAW alternately (slots 1, 4, 2, 5, 3, 6), as
+      amendment 5; with `redraw` False (the claim stream, N32) KEEP(g) only, in slots 1..k. No TRAIN(g + 1) or
+      too few decision ids: generation g is the last.
+      The shift (when `shift` = s is given): generations 0..s are "before", s + 1 on "after"
+      (`dense_phase_ok`), each problem judged on the home it meets: EXAM(g) and TRAIN(g + 1) on TRAIN 0..g,
+      KEEP(g) and REDRAW(g) on the fork (TRAIN 0..g + 1). A decision's KEEP and REDRAW take their own
+      generation's phase (8c item 15: decision s's KEEP problems keep the old shape).
+    `reserve` (amendment N33, the claim worlds 400-423 only): EXAM(g + 1) is drawn on the fork (TRAIN 0..g + 1,
+    phase g + 1) right after TRAIN(g + 1) and BEFORE KEEP(g) is dealt, so KEEP cannot take the only
+    positions a later EXAM could use (world 401 served G = 1 without it); no EXAM(g + 1): g is the last.
+    Stops at `generations` when given, else runs to the world's own end (its printed G bound). Reads no
+    learner output."""
+    served = [p for p, q in enumerate(problems) if q]
+    if not served:
+        return {}
+    par = parents(problems)
+    order = (
+        [s for pair in zip(range(1, k + 1), range(k + 1, 2 * k + 1), strict=True) for s in pair]
+        if redraw
+        else list(range(1, k + 1))
+    )
+    roles, used, trains, g = {0: served[0]}, {served[0]}, [served[0]], 0
+
+    def ok(p, home, h):
+        return p not in used and (
+            shift is None or dense_phase_ok(problems, p, home, before=h <= shift)
+        )
+
+    while True:
+        held = roles.get(10 * g + 9)  # N33: already drawn before the last decision was dealt
+        exam = (
+            held
+            if held is not None
+            else next(
+                (p for p in served if ok(p, trains, g) and _taught_class(par, p, set(trains)) == 0),
+                None,
+            )
+        )
+        if exam is None:
+            del roles[10 * g]  # TRAIN(g) without its EXAM: the stream ends at g generations, and
+            for s in order:  # decision g - 1 was judged on a fork holding TRAIN(g): it goes too
+                roles.pop(10 * (g - 1) + s, None)
+            return roles
+        roles[10 * g + 9] = exam
+        used.add(exam)
+        if generations is not None and g + 1 == generations:
+            return roles
+        nxt = next((p for p in served if p > trains[-1] and ok(p, trains, g + 1)), None)
+        if nxt is None:
+            return roles
+        fork = [*trains, nxt]
+        used.add(nxt)
+        ahead = None
+        if reserve:  # N33: the next EXAM is held before this decision's KEEP is dealt
+            ahead = next(
+                (p for p in served if ok(p, fork, g + 1) and _taught_class(par, p, set(fork)) == 0),
+                None,
+            )
+            if ahead is None:
+                used.discard(nxt)
+                return roles
+            used.add(ahead)
+        picks = [p for p in served if ok(p, fork, g)][: len(order)]
+        if len(picks) < len(order):
+            used.difference_update({nxt, ahead})
+            return roles
+        used.update(picks)
+        roles |= {10 * g + s: p for s, p in zip(order, picks, strict=True)}
+        roles[10 * (g + 1)] = nxt
+        trains, g = fork, g + 1
+        if reserve:
+            roles[10 * g + 9] = ahead
+
+
 def role_report(problems, roles):
     """Per stream world (E5.8 (a)): EXAM ids whose reused codes' parents are ALL TRAIN ids taught by then
     (through g), at least one, none; and TRAIN ids of generations 1..G-1 against the TRAIN ids taught before
@@ -375,8 +484,31 @@ def role_report(problems, roles):
     return {r: dict(zip(("all", "some", "none"), v, strict=True)) for r, v in out.items()}
 
 
-@functools.cache
+_LAYOUT = {}
+
+
 def layout(family, world):
+    """The world's layout (`_layout`), computed once per process; `warm` fills it in parallel."""
+    if (family, world) not in _LAYOUT:
+        _LAYOUT[family, world] = _layout(family, world)
+    return _LAYOUT[family, world]
+
+
+def _layout_pair(pair):
+    return _layout(*pair)
+
+
+def warm(pairs):
+    """Compute the layouts of `pairs` not yet held, one worker process per CPU (a cap4d world takes minutes;
+    the result is the same as computing them one by one: each layout reads only its own draw stream)."""
+    todo = [p for p in dict.fromkeys(pairs) if p not in _LAYOUT]
+    if len(todo) > 1:
+        with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1, 61)) as pool:
+            for pair, lay in zip(todo, pool.map(_layout_pair, todo), strict=True):
+                _LAYOUT[pair] = lay
+
+
+def _layout(family, world):
     """{problems, refused, end_refused}: the world's served problems in index order (end-refused ones as
     None), every refused candidate with its reason, and the indices refused by the end check."""
     if family not in FAMILIES:
@@ -439,7 +571,7 @@ def items(pid):
     return quad_items(quad(pid))
 
 
-scoreable = pg.scoreable  # refuses every capacity id while readout's CAP_IN_SET is False
+scoreable = pg.scoreable  # refuses a capacity id whose family is not in taught_problems.CAP_SCOREABLE
 
 
 def digest(family, world, learner=None):
@@ -532,8 +664,12 @@ TABLE_PATH = pg.CAP_TABLE_PATH
 
 
 def stream_roles(family, world):
-    """The committed role map of a stream world ({index: position}), or None when it serves too few ids."""
-    return block_roles(layout(family, world)["problems"])
+    """The committed role map of a stream world ({index: position}); falsy when it serves too few ids
+    (`block_roles` gives None, `dense_roles` {})."""
+    problems = layout(family, world)["problems"]
+    if world in CLAIM_WORLDS.get(family, ()):
+        return dense_roles(problems, k=pg.CLAIM_K, shift=CLAIM_SHIFT, redraw=False, reserve=True)
+    return dense_roles(problems, shift=DENSE_SHIFT) if family in pg.DENSE else block_roles(problems)
 
 
 def render_table(worlds=None):
@@ -543,6 +679,7 @@ def render_table(worlds=None):
 
     probe = hashlib.sha256(json.dumps(text_features("bag bet", 52)).encode()).hexdigest()
     worlds = worlds or TABLE_WORLDS
+    warm([(f, w) for f in FAMILIES for w in worlds[f]])
     doc = {
         "generated": "by `PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.capacity_family "
         "--write-table`; NEVER HAND-EDITED. table[family][world] = served quads (a, b, c, d) in index "
@@ -557,6 +694,20 @@ def render_table(worlds=None):
             "proof_seed": PROOF_SEED,
             "k": k_bound(),
             "block_rule": {"generations": STREAM_G, "keep": STREAM_K, "redraw": STREAM_K},
+            "dense_block_rule": {
+                "generations": "to the world's end",
+                "keep": STREAM_K,
+                "redraw": STREAM_K,
+                "shift": DENSE_SHIFT,
+            },
+            "claim_block_rule": {
+                "worlds": "400-423",
+                "generations": "to the world's end",
+                "keep": pg.CLAIM_K,
+                "redraw": 0,
+                "shift": CLAIM_SHIFT,
+                "exam_reserved_before_keep": "amendment N33",
+            },
         },
         "table": {f: {w: layout(f, w)["problems"] for w in worlds[f]} for f in FAMILIES},
         "roles": {
@@ -675,9 +826,18 @@ def self_check(worlds=None):
                 else:
                     assert len(set(roles.values())) == len(roles), "one role per served id"
                     rep = role_report(lay["problems"], roles)
-                    assert rep["exam"]["all"] == STREAM_G, "every EXAM parent a taught TRAIN id"
+                    gens = 1 + max((i // 10 for i in roles if i % 10 == 9), default=-1)
+                    assert rep["exam"]["all"] == gens, "every EXAM parent a taught TRAIN id"
+                    need = (
+                        STREAM_G
+                        if family not in pg.DENSE
+                        else CLAIM_G
+                        if world in CLAIM_WORLDS.get(family, ())
+                        else DENSE_G
+                    )
+                    assert gens == need if family not in pg.DENSE else gens >= need, world
                     print(
-                        f"  block rule: {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
+                        f"  block rule: G {gens}, {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
                     )
     assert check_table(), (
         "the committed capacity table is stale or hand-edited: regenerate by dated commit"
