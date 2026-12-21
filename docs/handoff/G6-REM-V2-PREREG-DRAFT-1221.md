@@ -14,7 +14,7 @@ row only) in a REAL sleep bout (NREM replay deposits on), without costing the ne
 - G2's fixture v1, `aii_confirm.e5_codes` (A taught, then conflicting B for 41 epochs; B_priv held-out),
   pinned by its blob at G2's frozen head (the sha goes here at freeze). Extended with a third task C,
   disjoint codes, taught LAST (B's red); C's held-out read is C_priv.
-- Seeds: the 8 dev seeds the PC keeper claims for this read (board line goes here). NOT 50600-50615 (G2's
+- Seeds: 50640-50647 (8 dev seeds, PC board SEEDS.md line 191, claimed 2026-12-21, nothing run). NOT 50600-50615 (G2's
   sealed calibration), NOT 8100-8129 (G2), NOT 8000-8003 (exposed by A's reproduction).
 - One bout plan per arm, the registered budget: 7 x (nrem 64 / rem 64) presentations, same `rng_seed` per
   seed for both arms; the arms differ ONLY in the stage name `rem` vs `rem_v2`.
