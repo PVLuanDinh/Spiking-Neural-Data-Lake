@@ -1,4 +1,6 @@
 {
+ "code_commit": "a7a268154858754941bc18978e2e81ecaa9f4271",
+ "wall_s": 185.7,
  "seeds": [
   13200,
   13201,
@@ -20,7 +22,7 @@
  "kernel_sd_um": 42.76,
  "density_l26_per_mm2": 27000.0,
  "side_um": 272.1655269759087,
- "realized_side_um": 272.1655269759087,
+ "drawn_side_um": 272.1655269759087,
  "tail": {
   "measure": "radial kernel mass beyond the half-side for a unit at the sheet centre",
   "value": 0.006319700738640614,
@@ -32,8 +34,7 @@
    "lambda_um": 104.27,
    "half_side_um": 136.08276348795434
   },
-  "n_for_bar": 1778,
-  "scope": "at N <= 4000 the radial tail exceeds the bar on any real mixture: T4 can credit RULE but cannot count against it; a labelled NOT MET goes to a costed larger-N row sized by the same radial tail measure, and if that cost is refused, the row can only credit RULE"
+  "n_for_bar": 1778
  },
  "substrate_claim": "on one substrate draw",
  "beta": 0.0,
