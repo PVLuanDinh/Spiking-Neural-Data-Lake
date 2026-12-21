@@ -127,3 +127,7 @@ excluded from the confirmation (sec 4).
 - **Next (recommended, not yet asked of the lenses):** a pre-registered v1 REACH read on the legal fixtures before
   any gain. Count lines differing vs the zero arm, held answers moved, and phi per seed, with the zero arm beside
   each figure, on fresh brain seeds the coordinator claims. A gain is designed only if reach at v1 proves rare.
+
+**Dated line 2026-12-21 (reviewer B).** The v1 reach read (f5-v1-reach-read-1215/, UNSIZED: fixed n = 8, no power
+before the read) closed this design: its outcome "v1 reach not rare" means no gain is designed. Sec 4 never ran and will
+not run under this text; unless revived by 2026-12-31 this file is retired as "withdrawn, never run".

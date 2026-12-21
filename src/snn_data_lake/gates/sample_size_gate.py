@@ -364,23 +364,18 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
-        # PR 102 (reviewer C, 2026-12-21): five Dec 15 G3 records that CITE G10's or G3's pre-registration and carry
-        # no counted run of their own (each runs no seed). Not listed anywhere, so noted here: the F5 v1 reach read
+        # PR 102 (reviewer C, 2026-12-21): four Dec 15 G3 records that CITE G10's or G3's pre-registration and
+        # register no measurement (each quotes its own "nothing measured" line). g3-generated-growth-AMENDMENTS-DRAFT
+        # is NOT here: it registers C16g and carries its own section (reviewer B's objection). Not listed anywhere, so noted here: the F5 v1 reach read
         # (f5-v1-reach-read-PREREG-DRAFT-1215.md) carries a P1 section written AFTER its read (sec 9, 2026-12-21),
         # not a pre-data sizing; it is UNSIZED (fixed n = 8, no power before the read).
-        # a design answering G10 N36 r2 ("Asked by the coordinator 08:33Z for G10 amendment N36 r2 (prereg section 25", line 3)
+        # a design answering G10 N36 r2: "Nothing here is built; nothing is measured" (line 7)
         _EV + "g10-t6b-in-sitting-growth-DESIGN-1215.md",
-        # amendment text entered into g3-growth-loop.md by reference (amendment (l), line ~1814), which owes the
-        # section (OWES_AT_FREEZE above); it quotes "G3's pre-registered" FIRST_BUDGET (line 67). It does register
-        # C16g (lines 29-38, r1 L1 98-100: 8 cells, id i on fixture seed 9900+i, PASS only on 8/8 with both reds
-        # 8/8; built, not run); that sample is sized beside C16 in g3-growth-loop.md's owed section, before any
-        # C16g seed (dated line there; lenses A+B, reviewers A and D, 2026-12-21)
-        _EV + "g3-generated-growth-AMENDMENTS-DRAFT-1215.md",
-        # a build design ("Asked by G10 (prereg sec 26 N37.0", line 3)
+        # a build design: "Nothing here is a measurement" (line 8)
         _EV + "g3-n37-reader-rate-path-DESIGN-1215.md",
-        # a build design ("Asked by G10 prereg N39.3 B3", line 3)
+        # a build design: "Nothing in this note is built yet" (line 4); it registers no read
         _EV + "g3-n39-b3-served-port-DESIGN-1215.md",
-        # an A+B recommendation record on the port flag ("G10 prereg N39 B3 needs a served sitting", line 3)
+        # an A+B disposition record on the port flag: it decides a flag and registers no read (no seed, no rule)
         _EV + "multi-problem-port-P3-RECOMMENDATION-1215.md",
         # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
         # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
