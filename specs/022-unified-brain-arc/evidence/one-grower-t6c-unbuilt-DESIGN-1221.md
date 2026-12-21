@@ -1,13 +1,14 @@
 # One-grower T6c, the pieces that do not wait on the taught retention read: design (r0, 2026-12-21)
 
-Status: DESIGN r1 (r0 + the builder's own self-review in both lenses, section 7) for reviewers A (claim
-integrity, never-forget / P4b first) and B (code as built). Base: d4829a963 (PR 102 head, contains main
-b4480db3), branch b-t6c. Source of truth: one-grower-t6-fold-1205.md sections 8-15 and 19; BATTERY-OWED-PR23.md
-rows of 2026-12-05; docs/handoff/GROWN-CASCADE-BATTERY-OWED.md (the SILENCING_SITES rows). Out of scope and
-untouched: lifting `Grower._refuse_live_home` (the owner's yes and the retention read), the live home, piece C
-(the code move, owner's machine), any seeded run. **No independent lens ran**: this session has no tool to
-spawn a reviewer, so lens A and lens B on this design and on the build are OWED to the owner (section 7 is the
-builder's own pass, not a review).
+Status: DESIGN r2 (r1 + the independent lenses' folds, section 8). r1 was r0 + the builder's own self-review in
+both lenses (section 7) for reviewers A (claim integrity, never-forget / P4b first) and B (code as built). Base:
+d4829a963 (PR 102 head, contains main b4480db3), branch b-t6c. Source of truth: one-grower-t6-fold-1205.md
+sections 8-15 and 19; BATTERY-OWED-PR23.md rows of 2026-12-05; docs/handoff/GROWN-CASCADE-BATTERY-OWED.md (the
+SILENCING_SITES rows). Out of scope and untouched: lifting `Grower._refuse_live_home` (the owner's yes to the
+whole live-lift ask), the live home, piece C (the code move, owner's machine), any seeded run. r2: lenses A and B
+on the build at 61e4e0328 (relayed in this builder's task), both CONFIRM WITH CHANGES; every item folded (section
+8). A lens read of the r2 folds themselves is OWED (this builder still cannot spawn a reviewer; section 7 stays
+the builder's own pass, not a review).
 
 ## 0. What is already built (read from the code at d4829a963), so it is not built again
 
@@ -103,7 +104,8 @@ it. At each of the three sites that write taught `unit_retire` rows:
 - guard 2's rollback (`_guard_taught` after `_install(before)`): an open set means the rows cannot say the
   batch is cleanly out: the refusal row says `rolled_back: false` (no retire row) and names the rule: VOID,
   the whole grower closes (the existing fail-closed for a learner that disagrees with the rows). r1: read only
-  where the learner restored; a learner with no `_install` already writes `rolled_back: false`;
+  where the learner restored; a learner with no `_install` already writes `rolled_back: false` (r2: the restore
+  must also give back exactly the pre-batch segment, and no batch unit may still be held; section 8);
 - a refused trial (`_guard_retention` after `trial_discard()`): the committed learner holds a reader of a trial
   unit, which the fork cannot produce: VOID through `_refuse_taught(..., False, "taught trial retire")`, before
   the trial row and any retire row;
@@ -130,7 +132,8 @@ its row when any unit kept in the carrier (the actor's units, or the shared popu
 fixed reason "closed-mask rule: units link to it; retire them first (leaf first)" and a `readers` field (the
 style of the other refusals: a fixed reason, values in fields). r1: a unit's links are read with a default of
 none, because a test stub (tests/test_g3_generated_growth_admission.py `_actor`) carries units without the
-field; every real carrier's units are `GrownUnit`s built by `units_from_rows` (Q8). New row
+field; every real carrier's units are `GrownUnit`s built by `units_from_rows` (Q8). **r2 (lens A 5 = B1):
+reversed**: read strictly, through `grower._retire_readers`; the stub gains `pre=()` (section 8). New row
 `"engine/brain.py::retire_posed_unit": True` with its red, which binds a real linked population through the
 posed fixture (`_bind(population=...)`), no planted state.
 
@@ -185,8 +188,10 @@ New file tests/test_one_grower_t6c_unbuilt.py, xfail(strict) where the build is 
 ## 7. The builder's own pass in both lenses (r1; NOT an independent review)
 
 - A (claim integrity): no claim of retention, solvability or measurement is made or changed; no seed is read;
-  `BETA` and `POSED_PATH_CHECK` stay None; the live home is untouched and `_refuse_live_home` stays (D1 and D2
-  are the "guard routing" its docstring names; lifting it still needs the owner's yes and the retention read).
+  `BETA` and `POSED_PATH_CHECK` stay None; the live home is untouched and `_refuse_live_home` stays (D1/D2 close
+  the map's L and 4 rows; lifting it still needs the owner's yes to the whole live-lift ask of
+  one-grower-t6-fold-1205.md sections 13 and 15. r2, lens A 2: the r1 wording here, "D1 and D2 are the 'guard
+  routing' its docstring names", overclaimed).
   Every refusal added is fail-closed and writes either no row or a row that says what is true (D4 never writes a
   retire row while a reader is held; D5 writes the row fold (2) owes). The sleep age is labelled a lower bound
   and is None when unknown. Flipping the taught retire row is backed by a runtime check at each of its sites,
@@ -197,3 +202,96 @@ New file tests/test_one_grower_t6c_unbuilt.py, xfail(strict) where the build is 
   list behaves as before. D3 adds one pass over the rows on a grower with an engine only. D4 adds one helper
   and three call sites; D5 one check. The reds were run before the build: each fails for its own reason
   (recorded in the reds commit message).
+
+## 8. r2 lens folds (2026-12-21; lenses A and B on 61e4e0328, both CONFIRM WITH CHANGES)
+
+Lens A (claim integrity, P4b first) and lens B (code as built) read the build at 61e4e0328; their findings were
+relayed in this builder's task. Every item is folded. Commits: the reds ac8eaf901 (9 xfail(strict), each failing
+on 61e4e0328 for its own reason, as its message records; 2 pins that pass there), the fixes 43fc1886d (markers
+removed), this note.
+
+1. **A 1 (MED): false retire rows were still possible** at guard 2's rollback and at a refused trial: the checks
+   looked for readers only, never that the retired units had left. Built: `grower._left_behind(segment, ids)`
+   returns (units of `ids` still held, readers), one helper at all three sites. Guard 2: after `_install(before)`
+   the segment must EQUAL `before`, with no batch unit held and no reader. A refused trial: no trial unit held and
+   no reader after the discard. Either failing is VOID, refusal row first, no trial or retire row. Reds:
+   `test_a_restore_that_does_not_give_back_the_pre_batch_segment_voids_and_says_it_ran[_RestoresNothing]` (on
+   61e4e0328: `rolled_back: true` and 9 retire rows while units 1-8 stayed in) and
+   `test_a_refused_trial_whose_discard_keeps_its_units_voids_with_no_trial_or_retire_row` (on 61e4e0328: a trial
+   row and 9 retire rows while units 0-8 stayed in). `_finish_trials` uses the same helper (its two refusals
+   unchanged).
+2. **A 2 (MED): "guard routing" overclaimed.** Section 7 reworded: D1/D2 close the map's L and 4 rows. The
+   `_refuse_live_home` and `pose_taught` docstrings point at the WHOLE live-lift ask (one-grower-t6-fold-1205.md
+   sections 13 and 15 and its later lines: the binding taught retention read, the Brain retire op, the row kinds,
+   the boot-time guard, percept on a VOID live home, `held=` mandatory on the live home, ...). Doc only.
+3. **A 3 (LOW): guard 2's VOID row after `_install` read untrue.** The row now carries `restored: true` and the
+   reason "...; restored, but not to the pre-batch segment: batch units still held [...], closed-mask rule: units
+   [...] link to the batch"; the `_guard_taught` and `taught_closed` docstrings are widened to say so. Red:
+   `...says_it_ran[_RestoresAReader]` (on 61e4e0328 the row had no such field).
+4. **A 4 (LOW): the flip's support.** The SILENCING_SITES comment cites
+   `tests/test_grown_cascade.py::test_red2_unknown_or_later_source_is_refused_never_dropped` for the `kept` half (a
+   trial unit is read only by a later unit of its own trial, retired with it; once out, a link to it is refused at
+   admission as unknown, never dropped). docs/handoff/GROWN-CASCADE-BATTERY-OWED.md: the T6c row is marked
+   DISCHARGED (dated), its stale "3 of 4" is corrected (7 rows on this base, 3 not enforcing; G6's branch flips
+   those three) and `engine/brain.py::retire_posed_unit` is listed.
+5. **A 5 (LOW) = B1: D5 failed open** (`getattr(u, "pre", ())`). Built: `retire_posed_unit` calls
+   `grower._retire_readers(carrier, [unit_id])` (lazy import; every carrier unit's `pre`, no default). The stub
+   actor in tests/test_g3_generated_growth_admission.py gains `pre=()`: a fixture field only, no assertion changed.
+   Reds: `test_the_brains_retire_op_reads_links_through_the_growers_one_helper`; and the shared-population branch
+   lens B ran (B2), `test_the_brains_retire_op_refuses_a_linked_unit_of_the_shared_population_with_a_row`
+   (`_port_brain`, ii.xor with unit 2 linking unit 0, `_bind_b` joins; readers [2], its row, nothing appended).
+   That one passes on 61e4e0328 too: committed as a pin of the branch, not as a failing red.
+6. **A 6 (LOW): the retire op's docstring claimed every refusal past the unit lookup writes a row.** Narrowed: it
+   lists the refusals that write a `retire_refused` row and those that raise with NO row (the shared population's
+   segment check, the "never unfreezes" checks, a one-actor staging failure in `actor.retired`, the append's own
+   refusals in `_g9_apply_source`). Doc only.
+7. **A 7 (LOW): a guard-4 refusal left no ledger trace** (G7 refutation 1 lapsed: the search ran, its count could
+   not be paid). Built, it was simple: one `taught_count_refused` row (`grower.COUNT_KIND`: problem id and
+   `reported`, the count's repr), written before the raise and before any birth or spend row, as the backstop
+   row is; nothing is paid and nothing reads it back. Red:
+   `test_a_refused_count_leaves_one_row_naming_what_the_source_reported` (4.5, True, -1, None). The D2 test it
+   sits beside is renamed `..._refused_before_any_birth_or_spend_row` (body unchanged).
+8. **A 8 (LOW) = B5: D1's red did not show the search paid.** The forging source reports (units, 7): the red
+   asserts `spend_evals == 7`, `spend_units == 0` and no birth row. It passes on 61e4e0328 (the loop already paid
+   a refused batch's search); the red now shows it.
+9. **B 3: site 2's VOID row dropped the trial's own reason and `lost`.** `why` and `lost` are computed before the
+   check; the VOID row's reason starts with the trial's own and the row carries `lost`. Red:
+   `test_the_void_row_of_a_refused_trial_keeps_the_trials_own_reason_and_lost`.
+10. **B 6: site 2 on the posed path.** `_guard_retention`'s docstring now says: a latched binding makes the segment
+    read after the discard raise before the trial row; the next pose's `_finish_trials` writes the rows. Disclosed:
+    they are then written as an UNFINISHED trial (its generic reason, `lost: {}`, `epochs: None`), not with the
+    trial's own reason; before D4 the trial and retire rows were written at the discard. Doc only.
+11. **B 7 (nit).** `unposed_unsettled` runs the sleep-mark pass only once a row is unsettled. No red: nothing
+    observable changes (D3's reds unchanged and green).
+
+**Answers recorded (lenses).** Q1 (A): keep section 13's ruling (no runtime digest check). Q2 (A): guard 1d stays
+"by construction", recorded as ARGUED, NOT ENFORCED: nothing at run time refuses a retire of a unit named in a
+`taught_commit` row; the three grower sites retire only units born after the last commit by their own row logic.
+Q3 (B): dropping the caller's ticket unspent is acceptable. Q4 (A): the `kept` clause is subsumed, by the
+same-segment check (item 1) with red2 (item 4). Q5 (B): VOID is right at sites 1 and 2. Q7 (A): None when the lake
+holds no mark; the lower bound is honest. Q8 is answered by item 5 (read strictly). Q6: no answer was relayed and
+no change asked; kept as built (any reader, active or not, refuses the Brain's retire).
+
+**The G10 row is NOT discharged.** one-grower-t6-fold-1205.md section 8's dated row (G10 must not read a
+units-admitted or evaluations number across the percept and taught paths as one count until T6c's routing): D2
+brings the taught evaluations under the grower's guard 4, but percept still does not journal its candidate
+evaluations (`Grower.counts()` gives percept evaluations None; the sum offers `evaluations_taught_only`). G10 still
+may not read a summed evaluations number; section 14 point 4's dated owed row (percept journals its evaluations)
+stays open.
+
+**Disclosed.** (a) `taught_count_refused` is a new taught row kind: it joins the row kinds of the live-lift ask
+(written only when a source reports a non-count). (b) Guard 2's same-segment check compares GrownUnits after the
+restore; G3's `ArmLearner._install` sorts and re-serializes, and a check run here gave back an equal segment (five
+targeted-source units of ii.xor at dev seed 9000 as a fixture; no outcome read). A future learner whose restore
+re-encodes units unequally is refused VOID (fail closed). (c) No assertion loosened, no test skipped, no pin moved;
+`_refuse_live_home` not lifted; `BETA` and `POSED_PATH_CHECK` stay None.
+
+**Owed.** A lens read of these r2 folds (A and B). Everything section 0 and the live-lift ask name as owed stays
+owed. Section 4's merge consequences stand.
+
+**Checks (cloud, -n 2, each run under 9 minutes).** The lens-named files: tests/test_one_grower_t6c_unbuilt.py,
+t6c_guard, t6c_retire, grown_cascade, t6b, one_grower_retention, g3_generated_growth_admission (163 passed);
+retire_guard, multi_problem_port_2di, 2dii (41 passed); posed_trial_grower, g9_posed_actor (71 passed). Other
+callers of the changed paths: g10_alpha_route, g3_n39_unitless_join, g3_solve_snapshot (60 passed);
+engine_generation, g3_n39_served_port, g3_served_sitting (119 passed). The 11 bookkeeping gates exit 0; ruff check
+and format clean on the touched files; grower and grown_cascade self-checks OK. Not run: the full battery.
