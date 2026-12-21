@@ -2736,6 +2736,18 @@ learned half, so that a later unit-less bind joins?
    - A served join is refused if any scoped unit excludes the served id.
    - Refusal counters are per admission and session-only, so they are read before close. The grower's
      taught_backstop ledger rows are counted beside them.
+10. **NO CARRY SUBSTRATE in the driver (dated 2026-12-21, PRE-DATA, no seed spent; lens CONFIRM WITH FOLDS on
+    the consumer, PR 148 5c04e5717).** This settles item 2's owed driver code.
+    - It is decided on the first arm in E3 order (FROZEN), at generation 0's TRAIN. The seed then ends for every
+      arm. It is counted and reported, never retaken, and never replaced by a reserve seed (E2's reserve uses
+      are unchanged).
+    - A NO CARRY on a later arm after an earlier arm carried is a SEED VOID: generation 0 differed across arms.
+      Equal generation 0 is checked by `EngineBinder.gen0_population_digest` (PR 103: sha256 of the founder's
+      population state, set at generation 0 before finish).
+    - The 2-of-4 stop reads the first 4 seeds of the run block in block order, with VOID seeds keeping their
+      places. It is enforced before seed 5 starts and again in `read()`. BLOCKED is NOT READABLE, never FAIL
+      (N36).
+    - The SD bounds use the n without VOID and NO CARRY seeds, and each count is printed.
 
 **N40.8 r1 (2026-12-15, PRE-DATA; lens A and lens B round 1 CONFIRM WITH FOLDS, folded): the O4 scope on the
 TRAIN pose.** G3 built O4 on PR 102 b094cf824 (record o4-scoped-train-DESIGN-1215.md sec 7). Gate 10 is
