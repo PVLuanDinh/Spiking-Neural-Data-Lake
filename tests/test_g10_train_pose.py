@@ -253,6 +253,32 @@ def test_no_carry_substrate_is_a_seed_outcome_before_any_sitting_never_a_void(
                 call()
 
 
+def test_a_finish_fault_after_no_carry_substrate_is_a_seed_void_not_the_outcome(
+    root, tmp_path, monkeypatch
+):
+    """Reviewer D (2026-12-21): finish runs first; a planted finish fault reads SEED VOID,
+    never masked as NO CARRY SUBSTRATE."""
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_208, CLAIM, tmp_path / "run.log")
+    monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: False)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        real_finish = e.finish
+
+        def faulty():
+            real_finish()
+            raise OSError("planted finish fault")
+
+        monkeypatch.setattr(e, "finish", faulty)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: generation 0 finish faulted") as why:
+            b.begin(INITIAL, 0)
+        assert not isinstance(why.value, gb.NoCarrySubstrate)
+        assert b.outcome is None and b.void.startswith("SEED VOID")
+        with pytest.raises(gb.BinderRefused):
+            b.begin(INITIAL, 1)
+        monkeypatch.setattr(e, "finish", real_finish)  # the context's own close finishes clean
+
+
 def test_the_rate_is_frozen_before_any_train_bind_and_before_any_fork(root, tmp_path, monkeypatch):
     _ranges(monkeypatch)
     ra = gb.RunAdmission(880_206, CLAIM, tmp_path / "run.log")
@@ -287,3 +313,32 @@ def test_a_served_binder_needs_a_float_starting_rate_one_founder_and_the_n40_pos
         b = _binder(e, ra, tmp_path)
         with pytest.raises(gb.BinderRefused, match="only under train_pose"):
             b.begin(INITIAL, 0)
+
+
+def test_n43_train_rows_carry_taught_and_the_lake_counted_units(root, tmp_path, monkeypatch):
+    """N43.2 item 4 (2026-12-21): the yoke reads a TRAIN row's `taught` (episodes actually taught)
+    and its lake-counted `units_admitted`, written by the binder's TRAIN loop after the runner. The
+    lake must hold the founder's births when the count is taken (not only after close)."""
+    from snn_data_lake.growth.grower import TAUGHT_BIRTH_FIELDS
+
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_206, CLAIM, tmp_path / "run.log")
+    monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: False)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        with pytest.raises(gb.NoCarrySubstrate):
+            b.begin(INITIAL, 0)
+        (row,) = b.training
+        assert type(row["taught"]) is int and row["taught"] >= 0
+        assert type(row["units_admitted"]) is int and row["units_admitted"] >= 0
+        _, events = gb._lake_rows(e.home(0), FOUNDER)
+        born = {
+            r["unit_id"]
+            for r in events
+            if r.get("kind") == "unit"
+            and r.get("problem_id") == FOUNDER
+            and all(f in r for f in TAUGHT_BIRTH_FIELDS)
+        }
+        assert row["units_admitted"] + row["units_unmatched"] == len(born)
+        if row["admitted"] > 0:  # net in-process growth must already be in the lake at count time
+            assert row["units_admitted"] + row["units_unmatched"] > 0

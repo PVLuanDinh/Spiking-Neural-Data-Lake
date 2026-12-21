@@ -552,6 +552,8 @@ def train_pose(run_admission):
                     "N40.7 item 5"
                 )
             from snn_data_lake.growth import grower as gr
+
+            # owed (reviewer D): import apply_feed_law from growth.feed_law (G3's file; agree w/ G3)
             from snn_data_lake.growth.feed_readout import apply_feed_law
 
             frozen = kw["factory"].get("engine_binding")
@@ -796,7 +798,7 @@ class EngineBinder:
                     f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
                 )
             self._port_rule_lr = port
-        if port is not None and type(port) is not float or port != self._port_rule_lr:
+        if (port is not None and type(port) is not float) or port != self._port_rule_lr:
             raise BinderRefused(
                 f"SEED VOID: {problem}: port rate {port!r} is not generation 0's "
                 f"{self._port_rule_lr!r}"
@@ -973,6 +975,8 @@ class EngineBinder:
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in train:
+            taught = ledger is not None  # a taught pose: the grower writes the home's lake
+            base = lake_baseline(e.home(generation)) if taught else None  # N43.2 item 4
             try:
                 row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             except Exception as why:  # N40.8 item 3: an O4 / feed-law refusal voids the seed, named
@@ -981,17 +985,21 @@ class EngineBinder:
                 self.void = o4_void(why)
                 raise BinderRefused(self.void) from why
             row = dict(row, generation=generation, problem=p)
+            if taught:  # N43.2 item 4: the yoke's lake count, from the home's lake after the runner
+                row.update(units_admitted(e.home(generation), p, base))
             if n40 and e._bind_arg.pose.run_admission.declaration is not None:
                 row.update(o4_report(e.brain, p), label=O4_F5_LABEL)  # read before close (R-O4-11)
             self.training.append(row)
         if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
+            try:  # finish first: a finish fault is a SEED VOID, never masked as the outcome (D)
+                e.finish()
+            except Exception as exc:
+                self.void = f"SEED VOID: generation 0 finish faulted: {type(exc).__name__}: {exc}"
+                raise BinderRefused(self.void) from exc
             self.outcome = (
                 f"NO CARRY SUBSTRATE: generation 0 founder {train[0]!r} committed no unit"
             )
-            try:
-                e.finish()
-            finally:
-                raise NoCarrySubstrate(self.outcome)
+            raise NoCarrySubstrate(self.outcome)
         if (
             generation == 0 and n40
         ):  # the founder's port rate, before any sitting (N40.7 item 4 (a))
