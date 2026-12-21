@@ -141,7 +141,7 @@ names (`pose_taught` passes its own). Reds: tests/test_g3_f5_feed_law.py `test_d
 **Dated 2026-12-21 (reviewer D r2, lenses A+B r3).** Pose rows that disagree on the batch are refused by
 name (FEED_LAW_BATCH_ROWS, `growth_loop._pose_batch`); no first or last row wins. A grower with no unit
 ledger skips the row scan and keeps the binder's named batch. D4's G11 cost line is recorded at
-specs/022-unified-brain-arc/evidence/g11-cost/PREREG-G11-DRAFT.md section 6, line 129 (T142's paths that
+the G11 cost draft in specs/022-unified-brain-arc/evidence/g11-cost/ (section 6, line 129) (T142's paths that
 cannot scale), not in tasks.md. Reviewer C R4: the admit door checks the w_feed columns (one per unit)
 first, FEED_SHAPE; a malformed AND loud admission now reports FEED_SHAPE and does not add to the GATE10
 session count (well-formed input keeps the GATE10 order). Too few or empty rows pass FEED_SHAPE and are
