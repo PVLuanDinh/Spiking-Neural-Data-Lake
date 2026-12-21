@@ -1,0 +1,238 @@
+{
+ "block": [
+  [
+   9830,
+   9831,
+   9832,
+   9833,
+   9834,
+   9835,
+   9836,
+   9837,
+   9838,
+   9839,
+   9840,
+   9841
+  ],
+  [
+   9842,
+   9843,
+   9844,
+   9845,
+   9846,
+   9847,
+   9848,
+   9849,
+   9850,
+   9851,
+   9852,
+   9853
+  ]
+ ],
+ "board": "SEEDS.md line 188 (9830-9853)",
+ "tshuf_shift": 4,
+ "code": {
+  "instruments/hx_exam.py": "e81b54d5dc27a57df9d0239084068286f05a56e8",
+  "readout/taught_problems.py": "df7c2411d225f4e27969c91bed04e5ce0fa729a0"
+ },
+ "code_note": "blob shas of the B5 pin commit, recorded for provenance only and not checked; the red is the recompute (tests/test_hx_exam_b5.py)",
+ "table": {
+  "tshuf_shift": 4,
+  "read": {
+   "9830": {
+    "rule": "X_AND_NOT_T",
+    "screen": true,
+    "sent": "6c191ee999f4"
+   },
+   "9831": {
+    "rule": "OR",
+    "screen": true,
+    "sent": "74737c05447a"
+   },
+   "9832": {
+    "rule": "X_OR_NOT_T",
+    "screen": true,
+    "sent": "3cf02c23163e"
+   },
+   "9833": {
+    "rule": "NOT_X_AND_T",
+    "screen": true,
+    "sent": "250676643183"
+   },
+   "9834": {
+    "rule": "OR",
+    "screen": true,
+    "sent": "51b3fdcc7051"
+   },
+   "9835": {
+    "rule": "NOT_X_OR_T",
+    "screen": true,
+    "sent": "2089c45781e3"
+   },
+   "9836": {
+    "rule": "X_AND_NOT_T",
+    "screen": true,
+    "sent": "4b303fa71e8f"
+   },
+   "9837": {
+    "rule": "X_OR_NOT_T",
+    "screen": true,
+    "sent": "35c7ab04e8d4"
+   },
+   "9838": {
+    "rule": "NOR",
+    "screen": true,
+    "sent": "ed07adc0e48b"
+   },
+   "9839": {
+    "rule": "NOT_X_AND_T",
+    "screen": true,
+    "sent": "d0b8233b4e07"
+   },
+   "9840": {
+    "rule": "NOT_X_OR_T",
+    "screen": false,
+    "sent": "080298e27fb2"
+   },
+   "9841": {
+    "rule": "NOR",
+    "screen": true,
+    "sent": "e5b1d8e8b59f"
+   }
+  },
+  "reserve": {
+   "9842": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "999a085de557"
+   },
+   "9843": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "6dc48ca18c61"
+   },
+   "9844": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": false,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": false
+    },
+    "sent": "021a17cc7b1c"
+   },
+   "9845": {
+    "screen": {
+     "OR": false,
+     "NOR": false,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "56353e3f07d6"
+   },
+   "9846": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "158faba396f7"
+   },
+   "9847": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "b2326392c2cb"
+   },
+   "9848": {
+    "screen": {
+     "OR": false,
+     "NOR": false,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "2e7ffa3c4e2c"
+   },
+   "9849": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": false,
+     "X_OR_NOT_T": false,
+     "NOT_X_OR_T": true
+    },
+    "sent": "8c99cf74af82"
+   },
+   "9850": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": false,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": false
+    },
+    "sent": "e7799bc64a08"
+   },
+   "9851": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "6736283abb8e"
+   },
+   "9852": {
+    "screen": {
+     "OR": false,
+     "NOR": false,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "75bd27468449"
+   },
+   "9853": {
+    "screen": {
+     "OR": true,
+     "NOR": true,
+     "X_AND_NOT_T": true,
+     "NOT_X_AND_T": true,
+     "X_OR_NOT_T": true,
+     "NOT_X_OR_T": true
+    },
+    "sent": "5d42cff1b254"
+   }
+  }
+ }
+}

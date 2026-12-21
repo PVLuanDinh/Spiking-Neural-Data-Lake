@@ -20,6 +20,8 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
 import copy
+import hashlib
+import json
 import random
 import re
 
@@ -82,8 +84,11 @@ TSHUF_SHIFT = (
     4  # = G5's CQ_SHIFT: pair j of the distinct held-out pairs is sent pair (j + 4)'s part episodes
 )
 ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF", "CONST")  # the held-out read arms, in read order
-#: B5's dated pin line fills this with (12 read seeds, 12 reserve seeds); None until then (dev rules only)
-BLOCK = None
+#: B5's dated pin line (2026-12-21): board claim SEEDS.md line 188, 9830-9853 inside G3's SEED_BLOCK; read
+#: 9830-9841, reserve 9842-9853 (12 + 12, sec 12 A-3). Screen table: evidence/g10-heldout-exam/b5-screen-table.json
+BLOCK = (tuple(range(9830, 9842)), tuple(range(9842, 9854)))
+
+
 PARTS_AT_X1 = "planted"  # the rung's parts (a constant of the rung, never read from the examinee)
 
 
@@ -133,6 +138,64 @@ def tshuf_screen(seed, rule):
     differs from the true label on at least one held-out pair; False = TSHUF cannot be told apart, NOT READ."""
     order, sent = tshuf_order(scorer_problem(rule), seed)
     return any(rule_label(rule, sent[it]) != rule_label(rule, it) for it in order)
+
+
+def sent_digest(seed, rule):
+    """sha256 (12 hex) of the seed's TSHUF sent map, held-out pair -> pair sent (pins TSHUF_SHIFT and the
+    held-out split stream beside the True/False screen; rule-free by C-5)."""
+    sent = sorted(tshuf_order(scorer_problem(rule), seed)[1].items())
+    return hashlib.sha256(json.dumps(sent).encode()).hexdigest()[:12]
+
+
+def screen_table(block=None):
+    """B5: the learner-free TSHUF screen of the pinned block, scorer side (no sitting, no learner): each read
+    seed under its assigned rule, each reserve seed under every counted rule (a reserve takes the rule of the
+    read seed it replaces, unknown until then), with each seed's sent-map digest."""
+    block = BLOCK if block is None else block
+    return {
+        "tshuf_shift": TSHUF_SHIFT,
+        "read": {
+            str(s): {"rule": r, "screen": tshuf_screen(s, r), "sent": sent_digest(s, r)}
+            for s, r in assign(block[0]).items()
+        },
+        "reserve": {
+            str(s): {
+                "screen": {r: tshuf_screen(s, r) for r in COUNTED},
+                "sent": sent_digest(s, COUNTED[0]),
+            }
+            for s in block[1]
+        },
+    }
+
+
+def reserve_due(hx_rows, block=None):
+    """B5 pinned reserve order (dated pin line, 2026-12-21) -> (replaced read seed, reserve seed) due next,
+    or None. Replaced read seeds: screen-outs first in seed order, then later NOT READs (abandoned,
+    parts_pre_unsolved) in the order their closed rows land; each takes the smallest reserve seed with no
+    opened row (any tag) that passes the screen under the inherited rule (None if none is left). A reserve
+    screened out under one rule stays available to others; a reserve is never itself replaced."""
+    block = BLOCK if block is None else block
+    read, reserve = (tuple(b) for b in block)
+    table = assign(read)
+    opened = [r for r in hx_rows if r["kind"] == "opened"]
+    replaced = {r.get("replaces") for r in opened} - {None}
+    used = {r["seed"] for r in opened}
+    due = [s for s in sorted(read) if not tshuf_screen(s, table[s])]
+    for r in hx_rows:
+        if (
+            r["kind"] == "closed"
+            and r.get("rule_source") == "counted"
+            and r["seed"] in read
+            and (r.get("abandoned") or r.get("not_read") == "parts_pre_unsolved")
+            and r["seed"] not in due
+        ):
+            due.append(r["seed"])
+    pending = [s for s in due if s not in replaced]
+    if not pending:
+        return None
+    rule = table[pending[0]]
+    free = [s for s in sorted(reserve) if s not in used and tshuf_screen(s, rule)]
+    return pending[0], (free[0] if free else None)
 
 
 def read_row(row):
@@ -356,6 +419,7 @@ _C6 = (
     ("imports the scorer's draw module", re.compile(r"\bhx_exam\b|\bhx_\b|hx_'")),
     ("imports by computed name", re.compile(r"\bimport_module\b|__import__")),
     ("hands a rule to G5's driver", re.compile(r"\brule\s*=|\brule_fn\b")),
+    ("reads the B5 screen table", re.compile(r"b5-screen-table|g10-heldout-exam/")),
 )
 
 

@@ -192,6 +192,14 @@ def serve(store, home, inp, out):
                 )
             if not hx_exam.tshuf_screen(seed, rule):
                 raise Unsealed(f"reserve seed {seed} is screened out under {rule}")
+            # B5 pinned reserve order: the replaced read seed and the reserve due next (a pairing
+            # already opened under another tag sits again)
+            if not any(r["seed"] == seed and r.get("replaces") == replaces for r in opened):
+                due = hx_exam.reserve_due(hx_rows)
+                if due != (replaces, seed):
+                    raise Unsealed(
+                        f"reserve {seed} for {replaces} is out of the pinned order: due {due}"
+                    )
         problem = hx_exam.scorer_problem(rule)
     if job["cap"] < tp.STABLE * len(problem.items(seed, "teach")):
         raise Unsealed(
