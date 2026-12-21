@@ -22,7 +22,7 @@ import os
 import sys
 from pathlib import Path
 
-ARMS = ("reservoir", "percept")
+ARMS = ("reservoir", "percept", "phi", "frame")
 SEALED = ("snn_data_lake.instruments.arc_task_gen", "snn_data_lake.instruments.arc_alevel_run")
 
 
@@ -69,7 +69,7 @@ def answer(job):
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
             tests = [x["input"] for x in t["test"]]
-            pool = None if arm == "percept" else copy.deepcopy(base)
+            pool = None if arm in ("percept", "frame") else copy.deepcopy(base)
             res, _frames = grid_answer.answer_grid_task(pool, demos, tests, arm)
             results[t["id"]] = [_jsonable(r) for r in res]
     elif "brain_home" in src:

@@ -256,3 +256,27 @@ unchanged; these lines record how the code now applies them.
 - A leak-red VOID is an instrument fault, not a seed fault: no reserve replaces it, and `level_verdict` returns HALT
   for the level until the leak is explained.
 - Not covered by a red yet: `main()`'s `--dev` flag and the real `Brain` path (PC only).
+
+## 17. Dated re-pin 2026-12-21 ~10:15Z: grid interface d5e7d724 (reading v1, size rules v3, augment off)
+
+The grid thread moved the interface (PR 108 head d5e7d724; designs grid-{reading,held-rebind,size,augment}-DESIGN-
+1221.md). Pin now: grid_answer.py blob dd9838b4a409b59a7e3c723438707fe3e9ed5d28 AND sha256 of
+`getsource(Brain.answer_grid_task)` d257fa1d8384f3d2a9e7c1b883f35d5230efcd9a7b8126e3f9a716149bb48d8b. A read at the
+section 10 pin (06547927) is now refused as VOID. No counted read was made at the old pin.
+
+- Arms. The reservoir arm reads [1; frame/|frame|; centred phi/|.|] (FEATURE_SCHEMA
+  "grid.read.bias-frame-cphi.unit.v1"). Every A-read runs four arms: reservoir, percept, phi (the old reservoir
+  input), frame ([1; frame/|frame|], the reservoir arm's matched control with no phi). Section 4's percept validity
+  rule stands. Engine credit (the grid reviewers' ruling, added here): the reservoir is credited only where the
+  reservoir arm passes AND the frame arm fails; reservoir minus phi is the frame block's share, reported beside
+  (`level_report`). The section 3.2 plumbing control runs on each arm's own features (reservoir, phi, frame).
+- `augment` stays False on every A-read (the runner never passes it; the header records the pin). A read with
+  augment=True is a different interface and would need its own dated pin and label. Task rows now carry the
+  interface's "stop", "short" and "size_rule".
+- N-2 question for the lenses: the reading schema and size rules v3 were designed by the grid thread on its own
+  grounds (designs above); A-level data did not choose them (this thread made no A-read to pick between them).
+- Instrument check on the new pin (DEV, DEV-EXPOSED pool seed 0, "dev" stream seed 0; never an N-8 re-read; in the
+  ledger, files in `arc-a0a1-dev-1221/repin-check/`): A0 exact reservoir 3, frame 4, phi 2, percept 4 of 8 (all
+  controls OK, A0.4 deterministic, no leak). A1: reservoir 7, frame 10, phi 6, percept 12 of 20 (k = 10). On this
+  draw the frame arm does at least as well as the reservoir arm, so under the credit rule the engine would get no
+  credit; it agrees with the grid thread's toy (frame 0.676 vs reservoir 0.605 cells).

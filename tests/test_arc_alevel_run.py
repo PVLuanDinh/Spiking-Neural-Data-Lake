@@ -181,9 +181,20 @@ def test_level_rule_shape():
     assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS"))["level"] == "PENDING"
     with pytest.raises(R.RunRefused, match="exactly 4"):
         R.level_verdict(_rows("PASS", "PASS", "PASS"))
-    rep = R.level_report({"level": "FAIL"}, {"level": "FAIL"})
+    rep = R.level_report({"reservoir": {"level": "FAIL"}, "percept": {"level": "FAIL"}})
     assert rep["reservoir"]["level"].startswith("FAIL (uninformative")
-    assert R.level_report({"level": "PASS"}, {"level": "FAIL"})["reservoir"]["level"] == "PASS"
+    rep = R.level_report({"reservoir": {"level": "PASS"}, "percept": {"level": "FAIL"}})
+    assert (
+        rep["reservoir"]["level"] == "PASS" and rep["reservoir"]["engine_credit"] is False
+    )  # no frame read
+    both = {
+        "reservoir": {"level": "PASS"},
+        "percept": {"level": "PASS"},
+        "frame": {"level": "PASS"},
+    }
+    assert R.level_report(both)["reservoir"]["engine_credit"] is False  # the frame alone does it
+    both["frame"] = {"level": "FAIL"}
+    assert R.level_report(both)["reservoir"]["engine_credit"] is True
 
 
 def test_j_runner_refuses_tasks_from_another_stream(tmp_path):

@@ -32,8 +32,8 @@ P0_RECORD = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a1-p0-draw.jso
 LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
 # A0/A1 prereg section 10 pin, in full: git blob of readout/grid_answer.py and sha256 of
 # inspect.getsource(Brain.answer_grid_task) (grid branch c8697d1d).
-PINNED_BLOB = "0654792790ad5b7c92e7bcd650916df35d7c7c14"
-PINNED_METHOD = "1487125dc56e36fb1dc2472981174138503ec2cc06efac6593b71eeb8c1c3a86"
+PINNED_BLOB = "dd9838b4a409b59a7e3c723438707fe3e9ed5d28"  # re-pin prereg sec 17 (grid d5e7d724)
+PINNED_METHOD = "d257fa1d8384f3d2a9e7c1b883f35d5230efcd9a7b8126e3f9a716149bb48d8b"
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
 # is DEV-EXPOSED (prereg section 12) and can never enter it.
 COUNTED_SEEDS = frozenset()
@@ -394,6 +394,9 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
                 "demo_solved": [r.get("demo_solved") for r in res],
                 "passes": [r.get("passes") for r in res],
                 "start": [r.get("start") for r in res],
+                "stop": [r.get("stop") for r in res],
+                "short": [r.get("short") for r in res],
+                "size_rule": [r.get("size_rule") for r in res],
             },
         )
     if refused:  # section 5: an interface refusal is a VOID cause, never a scored miss
@@ -530,8 +533,10 @@ def run_control(tasks, arm, source):
     try:
         r = planted_percept(tasks)
         out = {"planted": r | {"verdict": "OK" if r["pass"] else "FAIL"}}
-        if arm == "reservoir":
-            out["plumbing"] = reservoir_plumbing(tasks, _control_pool(source))
+        if (
+            arm != "percept"
+        ):  # every arm that reads more than the frame gets the plumbing control on its features
+            out["plumbing"] = reservoir_plumbing(tasks, _control_pool(source), arm=arm)
             if out["plumbing"]["verdict"] == "VOID":
                 return out | {"verdict": "VOID", "cause": "plumbing ridge/teach disagree"}
         return out | {"verdict": "OK"}
@@ -616,13 +621,20 @@ def level_verdict(rows):
     return out
 
 
-def level_report(reservoir, percept):
-    """Section 4's cross-arm rule on two level_verdict results: a percept FAIL makes a reservoir FAIL
-    "uninformative"; a reservoir PASS still counts; the reservoir is credited only where its own arm passes."""
-    r = dict(reservoir)
-    if percept["level"] != "PASS" and r["level"] == "FAIL":
-        r["level"] = "FAIL (uninformative: percept arm did not pass)"
-    return {"reservoir": r, "percept": percept}
+def level_report(levels):
+    """Sections 4 and 17 on per-arm level_verdict results {arm: verdict}. Percept validity (section 4): a reservoir
+    FAIL beside a percept non-PASS reads "uninformative". Engine credit (section 17, the grid reviewers' ruling): the
+    reservoir is credited only where the reservoir arm passes AND the frame arm (its matched control: the same bias
+    and frame lines, no phi) fails; reservoir minus phi is the frame block's share, reported beside."""
+    out = {arm: dict(v) for arm, v in levels.items()}
+    res = out.get("reservoir")
+    if res is None:
+        return out
+    if out.get("percept", {}).get("level") != "PASS" and res["level"] == "FAIL":
+        res["level"] = "FAIL (uninformative: percept arm did not pass)"
+    frame = out.get("frame", {}).get("level")
+    res["engine_credit"] = res["level"] == "PASS" and frame is not None and frame != "PASS"
+    return out
 
 
 # ---- planted controls (A0/A1 prereg section 3; scorer process, discarded copies, exempt from N-1 by name) ------
@@ -667,7 +679,7 @@ def _fit_map(task):
     return m.items()
 
 
-def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000):
+def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"):
     """A0.2: on a DISCARDED copy of `base` (the brain's reservoir, or make_reservoir(pool_seed) for DEV), (a) a closed-form ridge readout and (b) grid_answer.teach capped at
     `max_passes`, both fitted on demos PLUS the test pair, must reproduce every test cell. Both fit = plumbing
     OK; neither = FAIL-capacity (reported, a FAIL); they disagree = VOID."""
@@ -683,7 +695,7 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000):
         cache = {}
         pairs = [(GA.check_grid(d["input"]), GA.check_grid(d["output"])) for d in t["train"]]
         pairs += [(GA.check_grid(x["input"]), GA.check_grid(x["output"])) for x in t["test"]]
-        rows = GA._demo_rows(pool, pairs, "reservoir", cache)
+        rows = GA._demo_rows(pool, pairs, arm, cache)
         X = np.stack([s for s, _ in rows])
         Y = np.zeros((len(rows), GA.COLOURS))
         for k, (_, c) in enumerate(rows):
@@ -693,8 +705,8 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000):
         old = GA.MAX_PASSES
         GA.MAX_PASSES = max_passes
         try:
-            reader = GA.GridReader(pool.n)
-            GA._teach_rows(reader, rows)
+            reader = GA.GridReader(GA._width(pool, arm))
+            GA._teach_rows(reader, rows, plateau=False)  # capped at max_passes, no plateau stop
         finally:
             GA.MAX_PASSES = old
         b_ok = GA._reproduced(reader, rows) == len(rows)
@@ -719,7 +731,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("level", choices=["a0", "a1"])
     ap.add_argument("out")
-    ap.add_argument("--arm", choices=["reservoir", "percept"], required=True)
+    ap.add_argument("--arm", choices=["reservoir", "percept", "phi", "frame"], required=True)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pool-seed", type=int)
     g.add_argument("--brain-home")
