@@ -2,6 +2,7 @@
 refusal, the read's order and refusals, driven by a synthetic child (no brain, no confirmatory
 seed)."""
 
+import itertools
 import json
 from pathlib import Path
 
@@ -25,14 +26,64 @@ def test_r2_patch_hashes_match_the_registered_table():
         C.patch_file(REPO, "K-EI.r2.patch", "0" * 16)
 
 
-def test_the_read_refuses_without_e5_an_existing_file_and_a_bad_pick(tmp_path):
+def _stage_a(
+    tmp_path, pick="K-EI", blob="7442e394bcbe", seeds=A.STAGE_A_SEEDS, name="stage_a.jsonl"
+):
+    p = tmp_path / name
+    rows = [dict(pins=A.REGISTERED_PINS, code_blob=blob + "0" * 52)]
+    rows += [dict(seed=s) for s in seeds] + [dict(selection=pick)]
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return p
+
+
+def _yes(cand, orig):
+    return True
+
+
+def test_the_read_refuses_without_e5_an_existing_file_a_bad_stage_a_or_red_seed(tmp_path):
+    sa = _stage_a(tmp_path)
     with pytest.raises(RuntimeError, match="E5"):
-        C.read_confirm(tmp_path / "a.jsonl", "K-EI")
+        C.read_confirm(tmp_path / "a.jsonl", sa)
     (tmp_path / "b.jsonl").write_text("{}\n")
     with pytest.raises(RuntimeError, match="read once"):
-        C.read_confirm(tmp_path / "b.jsonl", "K-EI", e5=lambda s, t: True)
-    with pytest.raises(RuntimeError, match="pick"):
-        C.read_confirm(tmp_path / "c.jsonl", "K-HS", e5=lambda s, t: True)
+        C.read_confirm(tmp_path / "b.jsonl", sa, e5=_yes)
+    with pytest.raises(RuntimeError, match="RED_SEED"):
+        C.read_confirm(tmp_path / "r.jsonl", sa, e5=_yes, red_seed=8501)
+    bad = [
+        _stage_a(tmp_path, pick="K-HS", name="1"),
+        _stage_a(tmp_path, pick="VOID (RA-3)", name="2"),
+        _stage_a(tmp_path, blob="000000000000", name="3"),
+        _stage_a(tmp_path, seeds=A.STAGE_A_SEEDS[:-1], name="4"),
+        tmp_path / "missing.jsonl",
+    ]
+    for p in bad:
+        with pytest.raises(RuntimeError, match="stage-A"):
+            C.read_confirm(tmp_path / "c.jsonl", p, e5=_yes)
+    assert (
+        C.stage_a_pick(_stage_a(tmp_path, pick="K-BF", blob="bf21fd4d214f", name="5"))[0] == "K-BF"
+    )
+
+
+def test_provenance_refuses_a_shadow_package_or_another_interpreter(tmp_path):
+    src = Path(C.__file__).resolve().parents[2]
+    prov = C.provenance()
+    C.check_provenance(src, prov)
+    shadow = tmp_path / "snn_data_lake"
+    (shadow / "plasticity").mkdir(parents=True)
+    for m in C.STACK_MODULES:
+        (shadow / "plasticity" / f"{m}.py").write_bytes(
+            (src / "snn_data_lake" / "plasticity" / f"{m}.py").read_bytes()
+        )
+    with pytest.raises(RuntimeError, match="provenance"):
+        C.check_provenance(tmp_path, prov)  # same stack bytes, another import root
+    with pytest.raises(RuntimeError, match="provenance"):
+        C.check_provenance(src, dict(prov, stack=dict(prov["stack"], plasticity_rule_stack="0")))
+    with pytest.raises(RuntimeError, match="gil"):
+        C.check_provenance(src, dict(prov, gil_enabled=not prov["gil_enabled"]))
+
+
+def test_q_twin_holds_on_this_tree():
+    assert C.q_twin()
 
 
 def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, sham_differs=()):
@@ -41,12 +92,18 @@ def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, 
     def child(src, job):
         kind = job["kind"]
         if kind == "once_orig":
-            return dict(e3=e3, rd3=dict.fromkeys(A.MECHS, 0.0), rd3b=dict.fromkeys(A.MECHS, 0.0))
+            z = dict.fromkeys(A.MECHS, 0.0)
+            return dict(e3=e3, rd3=z, rd3b=z, q_twin=True)
         if kind == "once":
-            return dict(e3=e3, e4=["x"], rd1=False, rd2=False)
+            e4 = dict(ran=sorted(C.selfcheck_sources(REPO / "src")), failed=[])
+            return dict(e3=e3, e4=e4, rd1=False, rd2=False, q_twin=True)
+        if kind == "q_twin":
+            return dict(q_twin=True)
         if kind == "b8":
             return dict(ok=True)
         s = job["seed"]
+        if kind == "e5":
+            return dict(a=1.0, priv=1.0)
         e2 = dict.fromkeys(C.E2_ARMS, True)
         if kind == "seed_orig":
             e1 = dict(stable=orig_stable(s), record="r", weights="w")
@@ -59,7 +116,7 @@ def _fake(cand_stable, orig_stable=lambda s: False, bare_stable=lambda s: True, 
                 reported={},
             )
         if kind == "seed_cand":
-            return dict(e1=dict(stable=cand_stable(s)), e2=e2)
+            return dict(e1=dict(stable=cand_stable(s)), e2=e2, harness={})
         return dict(
             e1=dict(
                 stable=orig_stable(s), record="r", weights="w" + ("x" if s in sham_differs else "")
@@ -74,6 +131,9 @@ def no_fetch(monkeypatch):
     monkeypatch.setattr(
         A, "main_blobs", lambda repo: {f: A.MAIN_BLOBS[f][-1] for f in A.PINNED_FILES}
     )
+    monkeypatch.setattr(
+        A, "run_header", lambda repo, blobs, epochs: dict(dirty=False, epochs=epochs)
+    )
 
 
 def _lines(p):
@@ -82,7 +142,7 @@ def _lines(p):
 
 def test_met_at_the_first_look(tmp_path, no_fetch):
     out = tmp_path / "met.jsonl"
-    got = C.read_confirm(out, "K-EI", repo=REPO, child=_fake(lambda s: True), e5=lambda s, t: True)
+    got = C.read_confirm(out, _stage_a(tmp_path), repo=REPO, child=_fake(lambda s: True), e5=_yes)
     lines = _lines(out)
     assert got == "MET" and lines[0]["pick"] == "K-EI" and lines[0]["design"]["eff"] == [8, 10, 12]
     assert lines[-1]["seeds_read"] == 10 and [r["seed"] for r in lines[2:12]] == list(
@@ -92,17 +152,23 @@ def test_met_at_the_first_look(tmp_path, no_fetch):
 
 def test_e5_failing_everywhere_reads_not_met_at_the_cap(tmp_path, no_fetch):
     out = tmp_path / "e5.jsonl"
-    got = C.read_confirm(out, "K-BF", repo=REPO, child=_fake(lambda s: True), e5=lambda s, t: False)
+    got = C.read_confirm(
+        out,
+        _stage_a(tmp_path, "K-BF"),
+        repo=REPO,
+        child=_fake(lambda s: True),
+        e5=lambda c, o: False,
+    )
     assert got == "NOT MET, powered" and _lines(out)[-1]["seeds_read"] == 30
 
 
 def test_rd4_voids_when_the_original_solves(tmp_path, no_fetch):
     got = C.read_confirm(
         tmp_path / "v.jsonl",
-        "K-EI",
+        _stage_a(tmp_path, "K-EI"),
         repo=REPO,
         child=_fake(lambda s: True, lambda s: True),
-        e5=lambda s, t: True,
+        e5=_yes,
     )
     assert got.startswith("VOID (RD-4")
 
@@ -111,10 +177,10 @@ def test_rd6_sham_mismatch_voids_at_once(tmp_path, no_fetch):
     out = tmp_path / "s.jsonl"
     got = C.read_confirm(
         out,
-        "K-COMP",
+        _stage_a(tmp_path, "K-COMP"),
         repo=REPO,
         child=_fake(lambda s: True, sham_differs={8103}),
-        e5=lambda s, t: True,
+        e5=_yes,
     )
     assert got.startswith("VOID (RD-6") and _lines(out)[-1]["seeds_read"] == 4
 
@@ -127,5 +193,75 @@ def test_a_red_that_does_not_fire_halts_before_any_seed(tmp_path, no_fetch):
         return dict(r, rd1=True) if job["kind"] == "once" else r
 
     out = tmp_path / "h.jsonl"
-    got = C.read_confirm(out, "K-EI", repo=REPO, child=child, e5=lambda s, t: True)
+    got = C.read_confirm(out, _stage_a(tmp_path), repo=REPO, child=child, e5=_yes)
     assert got.startswith("HALT") and "rd1" in got and _lines(out)[-1]["seeds_read"] == 0
+
+
+def _failing(fake, tree_kind, seed=None):
+    """Wrap a fake child so `tree_kind` = (tree, kind) raises (at `seed`, if given)."""
+
+    def child(src, job):
+        tree = Path(src).name
+        if (tree, job["kind"]) == tree_kind and seed in (None, job.get("seed")):
+            raise RuntimeError("planted child error")
+        return fake(src, job)
+
+    return child
+
+
+@pytest.fixture
+def named_trees(monkeypatch):
+    names = itertools.cycle(("orig", "cand", "sham"))
+    monkeypatch.setattr(C, "make_tree", lambda repo, patch=None: Path("/nowhere") / next(names))
+    monkeypatch.setattr(C, "tree_pins", lambda src: {})
+    monkeypatch.setattr(C, "e4_ok", lambda e4, c, o: not e4["failed"])
+
+
+def _read(tmp_path, child, name):
+    out = tmp_path / name
+    return C.read_confirm(out, _stage_a(tmp_path), repo=REPO, child=child, e5=_yes), _lines(out)
+
+
+def test_child_error_rules(tmp_path, no_fetch, named_trees):
+    fake = _fake(lambda s: True)
+    got, lines = _read(tmp_path, _failing(fake, ("cand", "seed_cand"), 8102), "c.jsonl")
+    assert (
+        got == "MET" and not lines[4]["passed"] and "cand_error" in lines[4]
+    )  # seed 8102 does not pass
+    assert lines[-1]["x"] == 9 and lines[-1]["parts"]["e1"] == 9
+    for tree, kind, want in (
+        ("sham", "seed_sham", "VOID (RD-6"),
+        ("orig", "seed_orig", "VOID (the original"),
+        ("orig", "e5", "VOID (the original"),
+        ("cand", "b8", "VOID (B8"),
+        ("cand", "once", "HALT"),
+    ):
+        got, lines = _read(tmp_path, _failing(fake, (tree, kind)), f"{tree}-{kind}.jsonl")
+        assert got.startswith(want), (tree, kind, got)
+        assert lines[-1]["seeds_read"] == 0
+
+
+def test_e4_red_stops_before_any_seed_as_not_met(tmp_path, no_fetch, named_trees):
+    fake = _fake(lambda s: True)
+
+    def child(src, job):
+        r = fake(src, job)
+        if job["kind"] == "once":
+            r = dict(r, e4=dict(r["e4"], failed=["plasticity_rule_stack._retention_selfcheck: x"]))
+        return r
+
+    got, lines = _read(tmp_path, child, "e4.jsonl")
+    assert got == "NOT MET (fails E3/E4 on the designed input)" and lines[-1]["seeds_read"] == 0
+
+
+def test_rd6_covers_e5(tmp_path, no_fetch, named_trees):
+    fake = _fake(lambda s: True)
+
+    def child(src, job):
+        r = fake(src, job)
+        if Path(src).name == "sham" and job["kind"] == "e5" and job["seed"] == 8101:
+            r = dict(r, priv=0.75)
+        return r
+
+    got, lines = _read(tmp_path, child, "rd6e5.jsonl")
+    assert got.startswith("VOID (RD-6") and lines[-1]["seeds_read"] == 2

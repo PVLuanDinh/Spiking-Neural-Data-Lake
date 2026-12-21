@@ -943,3 +943,34 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
     - **(b) The stack's own `_retention_selfcheck` protocol** (A then a conflicting B then rest), run on each tree with rest = 7 x K x n0 relax steps. Cheaper, but deterministic (seed-free), and the old rest-400 reading was a knife edge (#2543: A at 0.0 at 400, 1.0 at 8862).
     - **(c) Drop E5 from the conjunction.** That weakens #2527 ("A_ii returns only on a stack that retains"), so it needs Luan's own word. Not recommended.
   - Until A+B rule, `aii_confirm.E5_READER` is None and the runner refuses to start stage B. Stage A does not depend on E5.
+
+### Fold 20 r2 (2026-12-21, PRE-DATA; A and B's agreed items 1, 2, 3, 6 folded; E3 and E5 wait on their joint ruling)
+
+- **Freeze order (A + B).** The freeze covers stage A. Stage A runs `aii_stage_a.py` as blob bf21fd4d214f or 7442e394bcbe, and any other blob in its header refuses (`aii_confirm.STAGE_A_BLOBS`). Fold 20's stage-B rules (E3 with its tolerance, E5, and the error rules below) are committed, with the sha in the freeze record, before stage A's pick is READ. No candidate-tree E3, E4 or E5 value is computed before that commit. Stage A may run first, but its pick stays unread. The record states the order.
+- **Forced tests (union of A and B).**
+  - The forced runs use the battery head itself: same rev-parse, a clean tree, the same platform key. They are recorded together with the battery.
+  - Selection is off inside the forced runs, and each file's collected count equals its full count. The record names how many tests `-k b8` selects.
+  - Every forced file shows at least one pass and zero skips; B8 must not skip for a missing native module.
+  - Any forced failure, or an exit code of 5, makes the battery red.
+  - Fold 20's own battery forces the same set plus `tests/test_aii_confirm.py`.
+- **Runner changes (aii_confirm.py):**
+  - The pick is read from the stage-A file by `stage_a_pick`. That needs the registered pins, a registered stage-A blob, rows 8000-8007 and the one selection line naming K-EI, K-BF or K-COMP. Otherwise the read refuses. The file's sha256 goes in stage B's header.
+  - Provenance: every child returns its `snn_data_lake.__file__`, the sha256 of both stack modules as imported, its interpreter and its GIL state. The parent VOIDs on any mismatch with the tree or the parent (`check_provenance`; red with a planted shadow package).
+  - The header carries each tree's three pinned files after patching (LF-normalised sha256). A dirty work tree refuses.
+  - Q twin, a red on every tree: E3's Q of the full stack equals `_stability_selfcheck`'s s_drive bit for bit.
+  - Self-checks are caught and named. E4 holds iff the names run equal the AST's `_*selfcheck` set, none failed, and every top-level function of the two stack modules (self-checks and the helpers they call) is unchanged in text.
+  - `make_tree` refuses a patch whose `git apply --numstat` names any file but `plasticity_rule_stack.py`. All six r2 patches name only that file, and their hunks lie inside `_EIBalance`, `_BennaFusiConsolidation` and `PlasticityRuleStack` methods (lines 174-342). They touch no module-level helper and no `_*selfcheck`.
+  - `red_seed` other than `tc.RED_SEED` refuses. Scratch trees are removed in a `finally`. E5 rows store each tree's numbers (A, B_priv), not a bool. Every look line and the outcome line give the pass count of each of E1-E5 beside x.
+  - Harness arms are read on the candidate tree too. `harness_same` is reported and decides nothing.
+- **Error rules, written before seed 8100 (A):**
+  - A child error on the candidate tree at a seed means that seed does not pass.
+  - An error on the sham is an RD-6 VOID.
+  - An error on the original (its E1, bare, arms or E5) or on B8 is a VOID under section 5.
+  - An error in a once-stage child is a HALT before any seed.
+  - E3 or E4 failing on the designed input stops before 8100 with "NOT MET (fails E3/E4 on the designed input)", leaving 8100-8129 unread.
+  - A parent that dies leaves the partial file. It is kept, and the block goes back to A and B.
+- **RD-6 extended to E5:** the sham's E5 numbers must equal the original's.
+- **Item 6 wording:** the fold-19 test's non-format change is a comment inside the `_CHILD` string. `tests/test_aii_stage_a.py` also changed (docstrings only, 6cd2e74cae22). Each record names the stage-A blob it ran.
+- **E5 probe table corrected** (A's rerun): the first table mixed in a 1-epoch-A run. The bout-7 values of v0 are 0.0/0.5, 0.0/0.75, 1.0/0.5 and 0.0/0.5 on 8000-8003 (/mnt/project-files/g2/e5-dev-probe-1221/).
+- **Still open, with A and B:** E3's scaling input (A: Delta_scaling in the E/I-off arm with tolerance tau = 1e-6 x Q_orig and x0.9 reds; B: scaling alone, +50.48, with RD-3c), and E5's night (A: E5' after a 448-step rest of every row with a calibrated delta, m = 16, on 12 or more dev seeds; B: the real-runner night). The E5 child kind raises until it is committed.
+- Reds: `tests/test_aii_confirm.py`, 13 tests.
