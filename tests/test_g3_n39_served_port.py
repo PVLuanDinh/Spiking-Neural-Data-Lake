@@ -5,6 +5,7 @@ id only; the port is read off the scratch home's marker at every engine boot; th
 limited judge off an exam copy; the live home refuses the port. Reds' intents, committed first;
 fixture units on throwaway homes; nothing measured."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -452,3 +453,109 @@ def test_o4_scoped_units_field_counts_scoped_units_and_unions_the_declared_serve
         "d": N(population=pop, factory={}),
     }
     assert eg.scoped_units_field(actors, "g") == {"count": 2, "declared_served": ["g", "h"]}
+
+
+# ---- PR 102 reviewer folds (2026-12-21): reds' intents, committed before the build ---------------
+
+
+@pytest.mark.xfail(strict=True, reason="D1 red: the limited judge is not conditioned on the port")
+def test_d1_a_port_off_served_sitting_judges_every_actor_not_only_the_served_id(root, monkeypatch):
+    """Reviewer D1 (PR 102, 2026-12-21): the B3 limited judge (`judged = {pid: old}`) is the port
+    exam copy's alone. A served sitting on a port-OFF exam copy judges each admission's held
+    silence over every actor on the home, as before B3: the TRAIN actor is in every judged set."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    _opened(monkeypatch)
+    judged = []
+    real = pp.held_silence
+
+    def spy(actors, *a, **k):
+        judged.append(sorted(actors))
+        return real(actors, *a, **k)
+
+    with _engine(root, port=False) as e:
+        e.make_learner()
+        _train(e.brain)
+        e.finish()
+        script = _items_script(_gen_id(), SEED, epochs=3)
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(pp, "held_silence", spy)
+            receipt, _ = _sitting(copy, script)
+    assert receipt["multi_problem_port"] is False and receipt["units_admitted"] > 0
+    assert judged and all("ii.xor" in j for j in judged), judged
+
+
+def test_c2_an_exam_copy_marker_on_the_live_home_is_no_exam_copy(monkeypatch):
+    """C2 census site `_g9_exam_copy_home` (2026-12-21): the marker alone is not enough; on the
+    live home (predicate monkeypatched true) the brain reads no exam copy, so the served door
+    (SERVED_PORT_EXAM_COPY) and the limited judge both refuse."""
+    from snn_data_lake.engine.brain import Brain, make_brain
+    from snn_data_lake.substrate import home as H
+
+    with H.throwaway_home():
+        brain = make_brain(seed=0, persist=True)
+        try:
+            (Path(brain._boot_home) / ".exam_copy").write_text("", "utf-8")
+            assert brain._g9_exam_copy_home() is True
+            monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+            assert brain._g9_exam_copy_home() is False
+        finally:
+            brain.close()
+
+
+#: D3 (2026-12-21): every src function that writes the `.exam_copy` marker. A new writer turns
+#: this red until a reviewer signs it: the brain door trusts the marker to mean "a discarded copy".
+_EXAM_COPY_WRITERS = {("instruments/engine_generation.py", "CarriedLakeEngine.exam_copy")}
+_WRITE_VERB = re.compile(
+    r"\b(write_text|write_bytes|touch|open|copyfile|copy2?|copytree|move|rename|replace|"
+    r"symlink_to|hardlink_to|link|mkdir|makedirs)\("
+)
+
+
+@pytest.mark.xfail(strict=True, reason="D3 red: the writer docstring states no convention")
+def test_d3_every_writer_of_the_exam_copy_marker_is_listed():
+    """Reviewer D3: grep-style census over src. A line that names the marker (the constant
+    EXAM_COPY_MARKER or the quoted ".exam_copy") and a write verb is a writer, keyed by its
+    enclosing def; the set is pinned. The writer's docstring states the convention."""
+    import ast
+
+    import snn_data_lake
+
+    root = Path(snn_data_lake.__file__).parent
+    writers, namers = set(), set()
+    for p in sorted(root.rglob("*.py")):
+        text = p.read_text(encoding="utf-8")
+        rel = p.relative_to(root).as_posix()
+        lines = text.splitlines()
+        hits = [
+            i + 1
+            for i, line in enumerate(lines)
+            if ("EXAM_COPY_MARKER" in line or '".exam_copy"' in line)
+            and not line.lstrip().startswith("#")
+        ]
+        if not hits:
+            continue
+        namers.add(rel)
+        spans = []
+
+        def walk(node, scope, spans=spans):
+            for c in ast.iter_child_nodes(node):
+                if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    inner = [*scope, c.name]
+                    if not isinstance(c, ast.ClassDef):
+                        spans.append((c.lineno, c.end_lineno, ".".join(inner)))
+                    walk(c, inner)
+                else:
+                    walk(c, scope)
+
+        walk(ast.parse(text), [])
+        for i in hits:
+            line = lines[i - 1].split("#")[0]
+            if _WRITE_VERB.search(line):
+                owner = [s for s in spans if s[0] <= i <= s[1]]
+                writers.add((rel, max(owner)[2] if owner else "<module>"))
+    assert writers == _EXAM_COPY_WRITERS, sorted(writers)
+    assert namers == {"instruments/engine_generation.py", "engine/brain.py"}, sorted(namers)
+    doc = eg.CarriedLakeEngine.exam_copy.__doc__ or ""
+    assert "only writer" in doc and "_g9_exam_copy_home" in doc, doc

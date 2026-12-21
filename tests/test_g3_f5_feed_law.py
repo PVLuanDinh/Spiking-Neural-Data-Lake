@@ -543,3 +543,61 @@ def test_f5_the_boot_scan_reads_door_admitted_columns_not_only_binding_tables(mo
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
         with pytest.raises(RuntimeError, match="FEED_COLUMN_LIVE"):
             brain._g9_refuse_live_feed_columns()
+
+
+# ---- PR 102 reviewer D2 (2026-12-21): the law's batch is the problem's LIFETIME batch ----------
+# pose_taught refuses FEED_LAW_BATCH before the bind, but check_feed_law (the bind's own check)
+# accepted any positive batch, so a direct for_brain bind with a self-consistent law at another
+# batch passed. Reds' intents, committed before the build.
+
+
+def _law_at(brain, pid, kw, batch):
+    from snn_data_lake.growth import feed_readout as fr
+
+    kw["projections"], kw["feed_law"] = fr.apply_feed_law(
+        brain.reservoir, kw["factory"]["seed"], pid, batch, kw["projections"]
+    )
+    return kw
+
+
+@pytest.mark.xfail(strict=True, reason="D2 red: check_feed_law takes no lifetime batch")
+def test_d2_check_feed_law_refuses_a_law_at_another_batch_than_the_lifetime_batch():
+    from snn_data_lake.growth.feed_law import check_feed_law
+    from snn_data_lake.growth.grower import unit_batch
+
+    with _plain() as (brain, _):
+        _, kw = _args(brain, "ii.xor")
+        lifetime = unit_batch(kw["unit_arm"], kw["k"])
+        kw = _law_at(brain, "ii.xor", kw, lifetime + 1)
+        seed = kw["factory"]["seed"]
+        args = (kw["feed_law"], kw["projections"], brain.reservoir, "ii.xor", seed)
+        with pytest.raises(PosedRefused, match="FEED_LAW_BATCH"):
+            check_feed_law(*args, batch=lifetime)
+        with pytest.raises(PosedRefused, match="FEED_LAW_BATCH"):
+            check_feed_law(*args, batch=None)  # a law block with no lifetime batch named
+        check_feed_law(*args, batch=lifetime + 1)  # the law at its own lifetime batch binds
+
+
+@pytest.mark.xfail(strict=True, reason="D2 red: a direct bind's law batch is not pinned")
+def test_d2_a_direct_bind_with_a_self_consistent_law_at_another_batch_is_refused():
+    """The direct door (for_brain, no pose): a law drawn consistently at a batch other than the
+    lifetime batch the binder names is refused, and so is a law block with no lifetime batch."""
+    from snn_data_lake.growth.grower import unit_batch
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    with _plain() as (brain, _):
+        _, kw = _args(brain, "ii.xor")
+        kw = _law_at(brain, "ii.xor", kw, unit_batch(kw["unit_arm"], kw["k"]) + 1)
+        with pytest.raises(PosedRefused, match="FEED_LAW_BATCH"):
+            _bind_direct(brain, "ii.xor", kw)  # names the lifetime batch (unit_batch)
+        assert "ii.xor" not in brain._g9_actors
+        with pytest.raises(PosedRefused, match="FEED_LAW_BATCH"):
+            CanonicalGrowthAdapter.for_brain(  # names none
+                brain,
+                _args(brain, "ii.xor")[0],
+                factory=kw["factory"],
+                teach_schedule=kw["teach_schedule"],
+                projections=kw["projections"],
+                feed_law=kw["feed_law"],
+            )
+        assert "ii.xor" not in brain._g9_actors
