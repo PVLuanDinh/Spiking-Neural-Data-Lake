@@ -447,6 +447,9 @@ REGIONS = {
         "sealed_exam",
         # GC (plan row T145): the synthetic ARC task generator for A1-A2, scorer-side only (programs never reach the examinee); no Brain, no lake
         "arc_task_gen",
+        # R3 (A0/A1 prereg): the A-level runner/scorer and its examinee process (sealed: the examinee never sees outputs)
+        "arc_alevel_run",
+        "arc_examinee",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)

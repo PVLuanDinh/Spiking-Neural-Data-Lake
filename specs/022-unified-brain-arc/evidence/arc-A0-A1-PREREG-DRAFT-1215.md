@@ -146,3 +146,13 @@ Grid branch head is now c8697d1d (main merged); `readout/grid_answer.py` blob is
 section 10 pin stands; R3 records the head it runs from. Main's reservoir record schema is now `d14.reservoir.v3`,
 and a held reader's binding includes it: readers kept under a v2 binding read as unbound (none exist outside tests).
 Not read here (A0/A1 read `carry=False` only); it matters for the later committed amendment.
+
+## 12. Dated note 2026-12-21: runner R3 built, development read (never counted)
+
+R3 = `instruments/arc_alevel_run.py` (scorer, baselines, recount, reads ledger, planted controls) +
+`instruments/arc_examinee.py` (sealed subprocess, stripped JSON, opaque ids, no generator/scorer/reasoning import);
+reds `tests/test_arc_alevel_run.py`. A0 fixtures committed (`arc-a0-fixtures/a0-fixtures.json`); the p0 draw is
+committed (`arc-a0-fixtures/a1-p0-draw.json`): best non-ceiling baseline random_palette 2/200, CP95 upper 0.0311,
+k binomial 3, k = 10 (floor). DEV read in `arc-a0a1-dev-1221/` (cloud GIL build, `make_reservoir` form): A1 seed 0
+reservoir 5/20, percept 8/20; both planted controls pass. A1 scored seed 0 and pool seed 0 are DEV-EXPOSED, never
+counted. Counted reads run the `--brain-home` form on a free-threaded build (PC), on a claimed board block.

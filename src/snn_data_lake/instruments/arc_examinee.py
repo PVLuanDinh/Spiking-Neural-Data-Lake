@@ -1,0 +1,93 @@
+"""The A-level EXAMINEE process (A0/A1 pre-registration section 6, R3): the brain's side of a sealed ARC read.
+
+It is handed stripped task JSON on stdin (demos and test inputs only, opaque ids) and answers each task through the
+grid interface with learning only on that task's own demos (re-cut N-1). It never imports the generator or the
+scorer, never sees a test output, and calls only the grid answer path, never a chat or reasoning-cortex path (N-6).
+
+  stdin : one JSON line {"arm": "reservoir"|"percept", "source": {"pool_seed": int} | {"brain_home": str},
+                         "tasks": [{"id", "train": [{"input","output"}], "test": [{"input"}]}]}
+  stdout: one JSON line {"results": {id: [result per test input]}, "interface": {...}}
+
+`pool_seed` = development form: a fresh `make_reservoir(seed)` copy per task through the module-level
+`grid_answer.answer_grid_task` (runs on the cloud's GIL build, where `Brain()` refuses). `brain_home` = the counted
+form: `make_brain` on that scratch home, `Brain.answer_grid_task(..., carry=False)` (the CLEAN read).
+"""
+
+import copy
+import hashlib
+import inspect
+import json
+import os
+import sys
+from pathlib import Path
+
+ARMS = ("reservoir", "percept")
+
+
+def interface_identity():
+    """Blob sha of readout/grid_answer.py (git's form) and sha256 of Brain.answer_grid_task's source."""
+    from snn_data_lake.readout import grid_answer
+
+    data = Path(grid_answer.__file__).read_bytes()
+    blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    try:
+        from snn_data_lake.engine.brain import Brain
+
+        method = hashlib.sha256(inspect.getsource(Brain.answer_grid_task).encode()).hexdigest()
+    except Exception as exc:  # the method is recorded as missing, never guessed
+        method = f"unavailable: {type(exc).__name__}"
+    return {"grid_answer_blob": blob, "answer_grid_task_sha256": method}
+
+
+def _jsonable(r):
+    out = dict(r)
+    if "shape" in out:
+        out["shape"] = list(out["shape"])
+    return out
+
+
+def answer(job):
+    arm = job["arm"]
+    if arm not in ARMS:
+        raise SystemExit(f"REFUSED: arm {arm!r}")
+    src = job["source"]
+    from snn_data_lake.readout import grid_answer
+
+    results = {}
+    if "pool_seed" in src:
+        from snn_data_lake.engine.brain import make_reservoir
+
+        base = make_reservoir(int(src["pool_seed"]))
+        for t in job["tasks"]:
+            demos = [(d["input"], d["output"]) for d in t["train"]]
+            tests = [x["input"] for x in t["test"]]
+            pool = None if arm == "percept" else copy.deepcopy(base)
+            res, _frames = grid_answer.answer_grid_task(pool, demos, tests, arm)
+            results[t["id"]] = [_jsonable(r) for r in res]
+    elif "brain_home" in src:
+        home = Path(src["brain_home"]).resolve()
+        if os.environ.get("NORD_HOME") and Path(os.environ["NORD_HOME"]).resolve() != home:
+            raise SystemExit("REFUSED: NORD_HOME is not the job's scratch home")
+        if os.environ.get("SNDL_LIVE_HOME_GUARD") != "1":
+            raise SystemExit("REFUSED: SNDL_LIVE_HOME_GUARD=1 is required")
+        from snn_data_lake.engine.brain import make_brain
+
+        brain = make_brain(persist=False)
+        for t in job["tasks"]:
+            demos = [(d["input"], d["output"]) for d in t["train"]]
+            tests = [x["input"] for x in t["test"]]
+            res = brain.answer_grid_task(demos, tests, arm=arm, carry=False)
+            results[t["id"]] = [_jsonable(r) for r in res]
+    else:
+        raise SystemExit("REFUSED: source must be pool_seed or brain_home")
+    return {"results": results, "interface": interface_identity()}
+
+
+def main():
+    job = json.loads(sys.stdin.readline())
+    sys.stdout.write(json.dumps(answer(job)) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

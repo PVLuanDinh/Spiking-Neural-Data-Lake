@@ -338,7 +338,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
     # 2026-12-17 (ARC exam thread, PR 106 merge of main b4480db3f): instruments.arc_task_gen: 391.
-    assert len(S._MOVED) == 391 and "claustrum" not in S._MOVED
+    # 2026-12-21 (ARC exam thread): instruments.arc_alevel_run + arc_examinee: 393.
+    assert len(S._MOVED) == 393 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
