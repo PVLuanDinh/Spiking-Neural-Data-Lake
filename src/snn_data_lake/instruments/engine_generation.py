@@ -1126,7 +1126,13 @@ class CarriedLakeEngine:
     @contextlib.contextmanager
     def exam_copy(self, g):
         """A copy of home(g), discarded afterwards; refuses while a brain holds the home, and refuses if the
-        arm's home changed while the copy was in use (red: the arm is unchanged after a sitting)."""
+        arm's home changed while the copy was in use (red: the arm is unchanged after a sitting).
+
+        The `.exam_copy` marker (EXAM_COPY_MARKER) convention (reviewer D3, 2026-12-21): this method
+        is its only writer, on the copy alone, after the copytree; it means "a discarded copy" to
+        the brain door (`Brain._g9_exam_copy_home`, which only reads it), to `_require_exam_copy`
+        and to `home_digest(exam_copy=True)`. An arm home holding one refuses to boot. The writer
+        census in tests/test_g3_n39_served_port.py pins this set."""
         if self.brain is not None:
             raise EngineRefused("an exam copy needs the arm's brain closed (between generations)")
         home = self.home(g)

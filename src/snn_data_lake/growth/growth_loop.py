@@ -1904,6 +1904,25 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     )
 
 
+def _pose_batch(ledger, problem_id, named):
+    """The lifetime batch a feed law must be drawn at (reviewer D, 2026-12-21): the problem's pose
+    rows fix it; rows that disagree are refused by name (no first or last wins); no row leaves the
+    binder's `named` batch."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.readout.posed_problem import _need
+
+    batches = {
+        r["batch"]
+        for r in ledger.events()
+        if r.get("kind") == POSE_KIND and r.get("problem_id") == problem_id
+    }
+    _need(
+        len(batches) <= 1,
+        f"FEED_LAW_BATCH_ROWS: {problem_id}'s pose rows disagree on the batch {sorted(batches)}",
+    )
+    return batches.pop() if batches else named
+
+
 def _check_o4_scope(owner, problem_id, scope, *, served):
     """G3 O4 bind refusals for a declared TRAIN scope (O4_SCOPE_REFUSED, by name)."""
     from snn_data_lake.readout.posed_problem import _need
@@ -2032,17 +2051,32 @@ class CanonicalGrowthAdapter:
         allowed_block=SEED_BLOCK,
         scope=None,
         feed_law=None,
+        lifetime_batch=None,
     ):
         """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
         a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
         adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
         adapter.bind_engine(
-            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
         )
         return adapter
 
     def bind_engine(
-        self, owner, factory, teach_schedule, projections, *, scope=None, feed_law=None
+        self,
+        owner,
+        factory,
+        teach_schedule,
+        projections,
+        *,
+        scope=None,
+        feed_law=None,
+        lifetime_batch=None,
     ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
@@ -2058,7 +2092,10 @@ class CanonicalGrowthAdapter:
         `feed_law` (F5 lift, f5-feed-column-lift-DESIGN-1215.md route c): a non-zero feed table
         carries a join_law_ordinal.v1 block, frozen into the binding config and RECOMPUTED here
         (feed_readout.check_feed_law); no block = every column zero. Non-zero columns are refused on
-        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter.
+        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter. The block's batch is
+        pinned to the problem's lifetime batch (reviewer D2, 2026-12-21): the ledger's taught_pose
+        row when the problem has one, else `lifetime_batch` (pose_taught passes its own); a block
+        with neither is refused (FEED_LAW_BATCH).
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2180,7 +2217,17 @@ class CanonicalGrowthAdapter:
             bound_factory["engine_binding"] = config
         from snn_data_lake.growth.feed_law import check_feed_law
 
-        check_feed_law(feed_law, projections, owner.reservoir, self.problem.id, factory["seed"])
+        ledger = getattr(getattr(owner, "grower", None), "ledger", None)  # None: no unit ledger
+        if feed_law is not None and ledger is not None:
+            lifetime_batch = _pose_batch(ledger, self.problem.id, lifetime_batch)
+        check_feed_law(
+            feed_law,
+            projections,
+            owner.reservoir,
+            self.problem.id,
+            factory["seed"],
+            batch=lifetime_batch,
+        )
         posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
@@ -2961,6 +3008,7 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
         allowed_block=SEED_BLOCK,
         scope=None,
         feed_law=None,
+        lifetime_batch=None,
     ):
         adapter = cls(
             owner.brain._ixn,
@@ -2970,7 +3018,13 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             allowed_block=allowed_block,
         )
         adapter.bind_engine(
-            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+            owner,
+            factory,
+            teach_schedule,
+            projections,
+            scope=scope,
+            feed_law=feed_law,
+            lifetime_batch=lifetime_batch,
         )
         return adapter
 

@@ -87,6 +87,11 @@ def test_o4_refusals_are_named_seed_voids_and_others_are_not():
         assert gb.o4_void(pp.PosedRefused(why)) == f"SEED VOID: N40.8: {why}"
     for why in ("FEED_LAW_MISMATCH: x", "GATE10: x"):  # a law fault stays a crash, never a void
         assert gb.o4_void(pp.PosedRefused(why)) is None
+    # reviewer C F1: the engine's keep wording of an examinee's VOID keeps the O4 name, whole
+    engine = eg.EngineRefused("VOID seed 7: generation 0: O4_SERVED_EXCLUDED: unit 3's scope")
+    assert gb.o4_void(engine) == f"SEED VOID: N40.8: {engine}"
+    assert gb.o4_void(eg.EngineRefused("VOID seed 7: generation 0: FEED_LAW_MISMATCH: x")) is None
+    assert gb.o4_void(ValueError("VOID seed 7: generation 0: O4_SERVED_EXCLUDED: x")) is None
 
 
 def test_an_o4_refusal_on_a_train_or_fork_bind_voids_the_binder(root, tmp_path, monkeypatch):
@@ -105,7 +110,7 @@ def test_an_o4_refusal_on_a_train_or_fork_bind_voids_the_binder(root, tmp_path, 
         assert b.void == f"SEED VOID: N40.8: {why}" and b.training == []
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
             b.begin(INITIAL, 0)  # durable
-        e.finish()  # the refused bind left generation 0's boot open
+        assert e.brain is None  # reviewer C L2 / F3: the refused bind left no boot open
         monkeypatch.undo()
         _ranges(monkeypatch)
         trains = (lambda g: [FOUNDER] if g == 0 else [SECOND], lambda g: [EXAM])
@@ -196,7 +201,9 @@ def test_a_scoped_train_pose_stamps_births_and_binds_the_law_feed(root, tmp_path
         assert (kw["projections"], kw["feed_law"]) == apply_feed_law(
             e.brain.reservoir, G10_SEED, FOUNDER, batch, bare
         )
-        check_feed_law(kw["feed_law"], kw["projections"], e.brain.reservoir, FOUNDER, G10_SEED)
+        check_feed_law(
+            kw["feed_law"], kw["projections"], e.brain.reservoir, FOUNDER, G10_SEED, batch=batch
+        )
         assert any(any(p["feed"]) for p in kw["projections"].values())  # non-zero by the law
         founder = e.brain._g9_actors[FOUNDER]
         binding = founder.factory["engine_binding"]
@@ -208,8 +215,16 @@ def test_a_scoped_train_pose_stamps_births_and_binds_the_law_feed(root, tmp_path
         e.finish()
         e.make_learner()  # restart: the re-pose takes the frozen scope, whatever the declaration
         ra.declaration = {"train": [FOUNDER], "served": []}
-        again = gb.train_pose(ra)(e.brain, e.problem_for(FOUNDER), e.seed)
+        with monkeypatch.context() as m:  # reviewer C F2: the re-pose never recomputes the table
+            from snn_data_lake.growth import feed_readout
+
+            def recomputed(*a, **k):
+                raise AssertionError("a re-pose recomputed apply_feed_law")
+
+            m.setattr(feed_readout, "apply_feed_law", recomputed)
+            again = gb.train_pose(ra)(e.brain, e.problem_for(FOUNDER), e.seed)
         assert again["scope"] == decl and again["feed_law"] == kw["feed_law"]
+        assert again["projections"] == binding["projections"] == kw["projections"]
         assert gb.o4_report(e.brain, FOUNDER) == {
             "backstop_scope_skips": 0,
             "taught_backstop_rows": 0,
@@ -256,8 +271,7 @@ def test_real_door_a_declared_scope_naming_an_id_since_solved_voids_the_binder(
         assert b.training == []
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
             b.begin(INITIAL, 0)  # durable
-        assert e.brain._g9_actors.pop(SECOND) is planted
-        e.finish()  # the refused bind left generation 0's boot open
+        assert e.brain is None  # reviewer C F3: the refused bind closed generation 0's boot
 
 
 def test_real_door_a_served_id_excluded_at_a_fork_voids_the_binder_with_its_name(
@@ -324,4 +338,59 @@ def test_real_door_a_served_id_excluded_at_a_fork_voids_the_binder_with_its_name
         assert b.void == f"SEED VOID: {door}"  # the door's text, prefix intact
         assert b.decisions == []
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 1)  # durable
+
+
+def test_red_c_f1_an_undeclared_served_id_on_a_non_served_fork_voids_with_its_name(
+    root, tmp_path, monkeypatch
+):
+    """Reviewer C F1 (2026-12-21): a NON-served KEEP sitting whose examinee exits VOID with the
+    door's O4_SERVED_EXCLUDED reaches the binder as the engine's keep wording ("VOID seed N:
+    generation g: ..."); the binder keeps it as the named N40.8 SEED VOID, the original text whole,
+    durably. Before the fold o4_void missed the name and the run crashed. Simulated: the process
+    boundary only."""
+    from snn_data_lake.instruments import sealed_exam as se
+
+    door = pp.PosedRefused("O4_SERVED_EXCLUDED: unit 0's scope ['ii.xor'] excludes the served id")
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_309, CLAIM, tmp_path / "run.log")
+    keep = "ii.xor"  # a taught id: not a served id (no served argument)
+    trains = (lambda g: [FOUNDER] if g == 0 else [SECOND], lambda g: [keep])
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = gb.EngineBinder(
+            e, tmp_path / "s", "LOOP:t", *trains, lambda g: [EXAM], 40, INITIAL, **ra.binder_kw()
+        )
+        assert not gb._dense(keep)
+        monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: True)
+        monkeypatch.setattr(b, "_sit_exam", lambda g, values: [])
+        b.begin(INITIAL, 0)
+        sessions = []
+
+        def session(*a, served=None, **k):
+            sessions.append(served)
+            raise door
+
+        def administer(store, homes, job, argv, raw=None):  # the process boundary, in-process
+            monkeypatch.setattr(eg, "examinee_session", session)
+            monkeypatch.setattr("sys.stdin", io.StringIO(""))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = eg._examinee_main(argv[argv.index("examinee") + 1 :])
+            raw.update(returncode=rc, stderr=err.getvalue())
+            return 0, {"rows": 0, "head": "", "examinee_cpu_s": 0.0}
+
+        monkeypatch.setattr(se, "administer", administer)
+        monkeypatch.setattr(
+            se, "read_scores", lambda *a, **k: [{"presentations": 1, "solved": 0, "taught": 0}]
+        )
+        with pytest.raises(gb.BinderRefused) as why:
+            b.keep(INITIAL, INITIAL, 0)
+        assert sessions == [None]  # a non-served sitting: no served argument
+        assert isinstance(why.value.__cause__, eg.EngineRefused)
+        assert isinstance(why.value.__cause__.__cause__, eg.CrossingVoid)
+        engine = str(why.value.__cause__)
+        assert engine.startswith(f"VOID seed {e.seed}: generation 0: O4_SERVED_EXCLUDED")
+        assert b.void == str(why.value) == f"SEED VOID: N40.8: {engine}"  # the name, whole
+        assert b.decisions == []
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: N40.8: VOID seed"):
             b.begin(INITIAL, 1)  # durable
