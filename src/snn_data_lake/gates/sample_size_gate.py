@@ -336,6 +336,10 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
     # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
     _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
+    # PR 102 (reviewer C, 2026-12-21): sec 4 registers a confirmation that never ran; the design is HELD (sec 7, "v2
+    # gain design HELD (r1)") and the v1 reach read decided no gain is designed; a section now would invent the
+    # numbers its own freeze owes. Forcing date as the rows above.
+    _EV + "f5-feed-gain-v2-DESIGN-1215.md": "2026-12-31",
 }
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
 # such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
@@ -413,6 +417,19 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
+        # PR 102 (reviewer C, 2026-12-21): five Dec 15 G3 records that CITE G10's or G3's pre-registration and register
+        # no measurement of their own (each runs no seed):
+        # a design answering G10 N36 r2 ("Asked by the coordinator 08:33Z for G10 amendment N36 r2 (prereg section 25", line 3)
+        _EV + "g10-t6b-in-sitting-growth-DESIGN-1215.md",
+        # amendment text entered into g3-growth-loop.md, which owes the section (OWES_AT_FREEZE above); it quotes
+        # "G3's pre-registered" FIRST_BUDGET (line 67)
+        _EV + "g3-generated-growth-AMENDMENTS-DRAFT-1215.md",
+        # a build design ("Asked by G10 (prereg sec 26 N37.0", line 3)
+        _EV + "g3-n37-reader-rate-path-DESIGN-1215.md",
+        # a build design ("Asked by G10 prereg N39.3 B3", line 3)
+        _EV + "g3-n39-b3-served-port-DESIGN-1215.md",
+        # an A+B recommendation record on the port flag ("G10 prereg N39 B3 needs a served sitting", line 3)
+        _EV + "multi-problem-port-P3-RECOMMENDATION-1215.md",
         # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
         # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
         # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
