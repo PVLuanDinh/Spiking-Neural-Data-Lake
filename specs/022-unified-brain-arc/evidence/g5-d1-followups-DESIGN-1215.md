@@ -280,3 +280,20 @@ Reads (two fresh lenses, 2026-12-21): method CONFIRM WITH CHANGES (means recompu
 6c02d0099 verified; wording + duplicate script copy folded), code-as-built CONFIRM WITH CHANGES (patch reaches
 both modes; wscale is the only recurrent gain, g scales input drive only; w_in rows = units; no leak; mechanism
 sentence and power line folded).
+
+### 11. Pool change (4), adaptive thresholds (ALIF): prediction BEFORE the run (dated 2026-12-21; EXPLORATORY)
+
+Ranked 4th by the research round, run next because (2)-(3) need a turn signal or a cue-selective gate the
+pool does not have, while (4) is the LSNN memory mechanism (Bellec et al. 2018; Salaj et al. 2021) and needs
+only per-unit state. Scratch pool `pool-alif/alif.py.txt`, wrapping `pd_pool` at run time (no D1 bound source
+edited): on a seeded 30% of units the kernel's per-unit threshold is 1.0 + a, a decays each tick by exp(-1/tau)
+(tau log-uniform 4-256 ticks; one tick per turn at T_in 1) and jumps by beta on a spike. Both carried modes
+(carry, neuter_carry) get the same adaptation; beta 0 is today's pool (smoke: reproduces section 9's 261003 row).
+Grid beta {0, 0.1, 0.2, 0.5}; cells i.S1C0 / i.S1C1 at F=16 and 64; **16 fixtures 261003-261018** (section 10
+showed 8 are underpowered); exact ridge reader.
+
+**Prediction (written before any grid row except two smoke rows on 261003, beta 0 and 0.2):** for one or more
+beta > 0, in either mode, the 16-fixture mean on i.S1C0 F=16 is at least +0.05 above the larger beta-0 mean
+of the two modes, and the same arm is at least +0.03 above it on i.S1C0 F=64. **Falsified** if no beta > 0
+in either mode reaches +0.05 on i.S1C0 F=16. S1C1 report-only. A hit is a lead for a pre-registered row, not
+evidence (8 arm-points tried).
