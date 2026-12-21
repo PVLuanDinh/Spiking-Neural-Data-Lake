@@ -4,16 +4,19 @@ subprocess) stripped JSON only, scores pass@2 / pass@1 by exact match (`arc_benc
 baselines through the same scorer, recounts independently, keeps the per-level reads ledger (N-8) and writes fsynced
 JSON lines with a header.
 
-  python -m snn_data_lake.instruments.arc_alevel_run a0  OUT --arm reservoir --pool-seed S      (development form)
-  python -m snn_data_lake.instruments.arc_alevel_run a1  OUT --arm reservoir --pool-seed S
-  python -m snn_data_lake.instruments.arc_alevel_run a0  OUT --arm reservoir --brain-home HOME  (counted form)
+  python -m snn_data_lake.instruments.arc_alevel_run a0  OUT --arm reservoir --pool-seed S --seed S  (development)
+  python -m snn_data_lake.instruments.arc_alevel_run a1  OUT --arm reservoir --pool-seed S --seed S
+  python -m snn_data_lake.instruments.arc_alevel_run a1  OUT --arm reservoir --brain-home HOME --seed S  (counted)
 
-No stream but "scored"/"predrop" is ever drawn (generator allow-list, N-1); no task is taught except through its own
-demos inside the examinee. Counted reads need seeds claimed on the board and the pinned interface; a development
-read is labelled DEV and never counted.
+A development read draws A1 from the "dev" stream and a counted read from "scored" (generator allow-list, N-1); no
+task is taught except through its own demos inside the examinee. A counted read needs its seed in COUNTED_SEEDS
+(set only by a dated pin line citing the board claim) and the full pinned interface; a development read is labelled
+DEV, never counted, and refuses a counted seed. One repo-level reads ledger (N-8) gets an "open" row before the
+examinee starts and a "close" row with the verdict after.
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -26,8 +29,21 @@ from snn_data_lake.instruments import arc_task_gen as G
 
 FIXTURES = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a0-fixtures.json"
 P0_RECORD = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a1-p0-draw.json"
-PINNED_BLOB = (
-    "06547927"  # readout/grid_answer.py, A0/A1 prereg section 10 (prefix of git's blob sha)
+LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
+# A0/A1 prereg section 10 pin, in full: git blob of readout/grid_answer.py and sha256 of
+# inspect.getsource(Brain.answer_grid_task) (grid branch c8697d1d).
+PINNED_BLOB = "0654792790ad5b7c92e7bcd650916df35d7c7c14"
+PINNED_METHOD = "1487125dc56e36fb1dc2472981174138503ec2cc06efac6593b71eeb8c1c3a86"
+# Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
+# is DEV-EXPOSED (prereg section 12) and can never enter it.
+COUNTED_SEEDS = frozenset()
+DEV_EXPOSED = frozenset({0})
+HEADER_FILES = (
+    "src/snn_data_lake/instruments/arc_task_gen.py",
+    FIXTURES,
+    P0_RECORD,
+    "tools/determinism_baseline.json",
+    "tools/kernel_partition_baseline.json",
 )
 N_A1 = 20
 K_FLOOR = 10
@@ -85,9 +101,9 @@ def load_fixtures():
     return json.loads((_root() / FIXTURES).read_text(encoding="ascii"))["tasks"]
 
 
-def a1_tasks(seed):
-    tasks, report = G.generate("A1", "scored", seed, N_A1)
-    return tasks, report
+def a1_tasks(seed, dev):
+    """A1's 20 tasks: the "dev" stream for a development read, "scored" for a counted one (lens A fold)."""
+    return G.generate("A1", "dev" if dev else "scored", seed, N_A1)
 
 
 def strip(task):
@@ -121,6 +137,18 @@ def baseline_results(task, seed_tag):
         rng = random.Random(f"arc.run.baseline:{seed_tag}:{task['id']}:{t_index}")
         for name, att in G.baselines(demos, G._tup(t["input"]), rng).items():
             out.setdefault(name, []).append({"attempts": [a for a in att if a is not None]})
+    return out
+
+
+def baseline_counts(tasks, seed_tag):
+    """Each baseline's pass@2 count by the scorer AND by the independent recount; a disagreement refuses (3.3)."""
+    out = {}
+    for name in G.NAMES:
+        res = {t["id"]: baseline_results(t, seed_tag)[name] for t in tasks}
+        scored = sum(score_one(t, res[t["id"]])["pass2"] for t in tasks)
+        if recount(tasks, res) != scored:
+            raise RunRefused(f"baseline {name}: recount != scorer {scored}")
+        out[name] = scored
     return out
 
 
@@ -160,12 +188,15 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
 
 
 def check_interface(interface, dev):
+    """Full pin (blob AND method source). A development read notes a mismatch; a counted read refuses (VOID)."""
     blob = interface.get("grid_answer_blob", "")
-    if not blob.startswith(PINNED_BLOB):
-        if dev:
-            return f"DEV: interface blob {blob[:8]} != pinned {PINNED_BLOB}"
-        raise RunRefused(f"interface blob {blob[:8]} != pinned {PINNED_BLOB} (prereg section 10)")
-    return None
+    method = interface.get("answer_grid_task_sha256", "")
+    if blob == PINNED_BLOB and method == PINNED_METHOD:
+        return None
+    msg = f"interface {blob[:12]}/{method[:12]} != pinned {PINNED_BLOB[:12]}/{PINNED_METHOD[:12]} (section 10)"
+    if dev:
+        return "DEV: " + msg
+    raise RunRefused(msg)
 
 
 # ---- records --------------------------------------------------------------------------------------------------
@@ -180,10 +211,16 @@ def _git_head():
         return "unknown"
 
 
+def _file_sha(rel):
+    p = _root() / rel
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else "missing"
+
+
 def header(level, arm, source, interface, dev):
     import numpy
 
     return {
+        "shas": {rel: _file_sha(rel) for rel in HEADER_FILES},
         "kind": "header",
         "level": level,
         "arm": arm,
@@ -204,25 +241,83 @@ def append(out, row):
         os.fsync(f.fileno())
 
 
-def ledger_count(out_dir, level):
-    p = Path(out_dir) / "reads-ledger.jsonl"
+def ledger_count(ledger, level, dev):
+    """Reads already OPENED for `level` (counted and development kept apart), parsed per JSON row."""
+    p = Path(ledger)
     if not p.exists():
         return 0
-    return sum(1 for line in p.read_text(encoding="ascii").splitlines() if f'"{level}"' in line)
+    rows = [json.loads(x) for x in p.read_text(encoding="ascii").splitlines() if x.strip()]
+    return sum(
+        1
+        for r in rows
+        if r.get("kind") == "open" and r.get("level") == level and r.get("dev") == dev
+    )
 
 
-def read_level(level, out, arm, source, seed_tag, dev=True, cmd=None, tasks=None):
+def _answers_key(answers):
+    """A0.4's comparison: attempts and repr(confidence), per task, as one canonical string."""
+    keep = {
+        k: [{"attempts": r.get("attempts"), "confidence": repr(r.get("confidence"))} for r in v]
+        for k, v in answers.items()
+    }
+    return json.dumps(keep, sort_keys=True)
+
+
+def _guard_seed(seed, source, dev):
+    pool = source.get("pool_seed")
+    if dev:
+        if seed in COUNTED_SEEDS or pool in COUNTED_SEEDS:
+            raise RunRefused(
+                f"seed {seed}/{pool} is a counted seed: a development read may not expose it"
+            )
+        return
+    if "brain_home" not in source:
+        raise RunRefused("a counted read needs a brain_home (pool_seed is the development form)")
+    if seed in DEV_EXPOSED or seed not in COUNTED_SEEDS:
+        raise RunRefused(
+            f"seed {seed} is not a claimed counted seed (COUNTED_SEEDS; board claim + dated pin)"
+        )
+
+
+def read_level(
+    level, out, arm, source, seed, dev=True, cmd=None, tasks=None, ledger=None, controls=True
+):
     """One A-level read for one arm and brain seed. Returns the summary row (also written to `out`)."""
     if level not in ("A0", "A1"):
         raise RunRefused(f"level {level!r}")
-    if not dev and "brain_home" not in source:
-        raise RunRefused("a counted read needs a brain_home (pool_seed is the development form)")
+    seed = int(seed)
+    _guard_seed(seed, source, dev)
+    if not dev:
+        source = dict(source, brain_seed=seed)
     if tasks is None:
-        tasks = load_fixtures() if level == "A0" else a1_tasks(int(seed_tag))[0]
+        tasks = load_fixtures() if level == "A0" else a1_tasks(seed, dev)[0]
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    answers, interface = run_examinee(tasks, arm, source, cmd=cmd)
-    note = check_interface(interface, dev)
+    ledger = Path(ledger) if ledger else _root() / LEDGER
+    before = ledger_count(ledger, level, dev)
+    tag = {"level": level, "arm": arm, "seed": seed, "dev": dev, "out": str(out)}
+    append(ledger, {"kind": "open", **tag})
+    try:
+        answers, interface = run_examinee(tasks, arm, source, cmd=cmd)
+        note = check_interface(interface, dev)
+        determinism = None
+        if (
+            level == "A0"
+        ):  # A0.4: a second fresh process must give byte-identical attempts and confidences
+            again, _ = run_examinee(tasks, arm, source, cmd=cmd)
+            determinism = _answers_key(again) == _answers_key(answers)
+    except (RunRefused, subprocess.TimeoutExpired, ValueError, KeyError) as exc:
+        cause = f"{type(exc).__name__}: {exc}"[:400]
+        row = {
+            "kind": "summary",
+            **tag,
+            "verdict": "VOID",
+            "cause": cause,
+            "reads_ledger_before": before,
+        }
+        append(out, row)
+        append(ledger, {"kind": "close", **tag, "verdict": "VOID", "cause": cause})
+        return row
     append(out, header(level, arm, source, interface, dev) | {"interface_note": note})
     exact2 = exact1 = refused = 0
     for t in tasks:
@@ -237,15 +332,14 @@ def read_level(level, out, arm, source, seed_tag, dev=True, cmd=None, tasks=None
                 "kind": "task",
                 "id": t["id"],
                 **s,
+                "attempts": [r.get("attempts") for r in res],
+                "confidence": [r.get("confidence") for r in res],
                 "demo_solved": [r.get("demo_solved") for r in res],
                 "passes": [r.get("passes") for r in res],
                 "start": [r.get("start") for r in res],
             },
         )
-    base = {name: 0 for name in G.NAMES}
-    for t in tasks:
-        for name, res in baseline_results(t, seed_tag).items():
-            base[name] += score_one(t, res)["pass2"]
+    base = baseline_counts(tasks, str(seed))
     check = recount(tasks, answers)
     if check != exact2:
         raise RunRefused(f"recount {check} != scorer {exact2}")
@@ -254,7 +348,7 @@ def read_level(level, out, arm, source, seed_tag, dev=True, cmd=None, tasks=None
         "kind": "summary",
         "level": level,
         "arm": arm,
-        "seed": seed_tag,
+        "seed": seed,
         "n": n,
         "exact_pass2": exact2,
         "exact_pass1": exact1,
@@ -262,20 +356,97 @@ def read_level(level, out, arm, source, seed_tag, dev=True, cmd=None, tasks=None
         "baselines_pass2": base,
         "recount_ok": True,
         "wilson95_pass2": wilson(exact2, n),
-        "reads_ledger_before": ledger_count(out.parent, level),
+        "reads_ledger_before": before,
         "label": "DEV (never counted)" if dev else "COUNTED",
+        "gate": "GATE_UNMET:L0" + (",L1" if level == "A1" else "") + " (gate check not built)",
     }
-    if level == "A1":
+    control = run_control(tasks, arm, source) if controls else {"verdict": "NOT RUN"}
+    summary["control"] = control
+    if level == "A0":
+        summary["determinism"] = determinism
+        failed = [
+            x
+            for x, ok in (
+                ("A0.1/2", control["verdict"] in ("OK", "NOT RUN")),
+                ("A0.4", determinism),
+            )
+            if not ok
+        ]
+        summary["verdict"] = (
+            "VOID"
+            if control["verdict"] == "VOID"
+            else ("FAIL " + ",".join(failed) if failed else "PASS")
+        )
+    else:
         rec = json.loads((_root() / P0_RECORD).read_text(encoding="ascii"))
         summary["k"] = rec["k"]
         summary["seed_pass"] = exact2 >= rec["k"]
         summary["ceilings"] = {"demo_colour_map": base.get("demo_colour_map", 0)}
+        if control["verdict"] == "VOID":
+            summary["verdict"] = "VOID"
+        elif control["verdict"] == "FAIL-capacity":
+            summary["verdict"] = "FAIL (FAIL-capacity)"
+        else:
+            summary["verdict"] = "PASS" if summary["seed_pass"] else "FAIL"
     append(out, summary)
-    append(
-        out.parent / "reads-ledger.jsonl",
-        {"level": level, "arm": arm, "seed": seed_tag, "dev": dev},
-    )
+    append(ledger, {"kind": "close", **tag, "verdict": summary["verdict"]})
     return summary
+
+
+def run_control(tasks, arm, source):
+    """Section 3.1/3.2 per arm: percept -> the planted reader; reservoir -> the plumbing control on the brain's own
+    reservoir copy (counted) or make_reservoir(pool_seed) (development). A crash is VOID (section 3.2)."""
+    try:
+        if arm == "percept":
+            r = planted_percept(tasks)
+            return r | {"verdict": "OK" if r["pass"] else "FAIL"}
+        return reservoir_plumbing(tasks, _control_pool(source))
+    except Exception as exc:  # section 3.2: a crash is VOID, with its cause
+        return {"verdict": "VOID", "cause": f"{type(exc).__name__}: {exc}"[:400]}
+
+
+def _control_pool(source):
+    """The reservoir the plumbing control copies: the brain's own (`brain.reservoir`, built in this scorer process
+    on a throwaway scratch home with the read's seed) for a counted read, make_reservoir(pool_seed) for DEV."""
+    if "pool_seed" in source:
+        from snn_data_lake.engine.brain import make_reservoir
+
+        return make_reservoir(int(source["pool_seed"]))
+    import tempfile
+
+    from snn_data_lake.engine.brain import make_brain
+
+    keep = {k: os.environ.get(k) for k in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")}
+    with tempfile.TemporaryDirectory(prefix="arc-control-") as home:
+        os.environ.update(NORD_HOME=home, SNDL_LIVE_HOME_GUARD="1")
+        try:
+            return make_brain(seed=int(source["brain_seed"]), persist=False).reservoir
+        finally:
+            for k, v in keep.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+
+def level_verdict(rows, reserves=1):
+    """Section 4/5 level rule for ONE arm. `rows` = per-seed verdicts in run order, main seeds first then reserve
+    seeds, each {"seed", "verdict", "role": "main"|"reserve"}. A VOID main seed may be replaced by the first reserve
+    once; a second VOID -> INCONCLUSIVE; a FAIL is never replaced (red g); level PASS = 3 of the 4 counted seeds."""
+    main = [r for r in rows if r["role"] == "main"]
+    spare = [r for r in rows if r["role"] == "reserve"]
+    voids = [r for r in main if r["verdict"] == "VOID"]
+    if len(voids) > reserves:
+        return {"level": "INCONCLUSIVE", "why": f"{len(voids)} VOID main seeds"}
+    counted = [r for r in main if r["verdict"] != "VOID"]
+    if voids:
+        if not spare:
+            return {"level": "INCONCLUSIVE", "why": "VOID with no reserve read"}
+        if spare[0]["verdict"] == "VOID":
+            return {"level": "INCONCLUSIVE", "why": "second VOID (reserve)"}
+        counted.append(spare[0])
+    passes = sum(r["verdict"] == "PASS" for r in counted)
+    return {"level": "PASS" if passes >= 3 else "FAIL", "passes": passes, "of": len(counted)}
 
 
 # ---- planted controls (A0/A1 prereg section 3; scorer process, discarded copies, exempt from N-1 by name) ------
@@ -320,18 +491,16 @@ def _fit_map(task):
     return m.items()
 
 
-def reservoir_plumbing(tasks, pool_seed, ridge=1e-3, max_passes=2000):
-    """A0.2: on a DISCARDED reservoir copy, (a) a closed-form ridge readout and (b) grid_answer.teach capped at
+def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000):
+    """A0.2: on a DISCARDED copy of `base` (the brain's reservoir, or make_reservoir(pool_seed) for DEV), (a) a closed-form ridge readout and (b) grid_answer.teach capped at
     `max_passes`, both fitted on demos PLUS the test pair, must reproduce every test cell. Both fit = plumbing
     OK; neither = FAIL-capacity (reported, a FAIL); they disagree = VOID."""
     import copy
 
     import numpy as np
 
-    from snn_data_lake.engine.brain import make_reservoir
     from snn_data_lake.readout import grid_answer as GA
 
-    base = make_reservoir(pool_seed)
     a_hits = b_hits = 0
     for t in tasks:
         pool = copy.deepcopy(base)
@@ -378,12 +547,11 @@ def main(argv=None):
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--pool-seed", type=int)
     g.add_argument("--brain-home")
-    ap.add_argument("--seed", type=int, default=0, help="task stream seed for A1 (= brain seed)")
+    ap.add_argument("--seed", type=int, required=True, help="brain seed (= A1 task stream seed)")
     a = ap.parse_args(argv)
     dev = a.brain_home is None
     source = {"pool_seed": a.pool_seed} if dev else {"brain_home": a.brain_home}
-    tag = str(a.seed if a.level == "a1" else (a.pool_seed if dev else a.seed))
-    s = read_level(a.level.upper(), a.out, a.arm, source, tag, dev=dev)
+    s = read_level(a.level.upper(), a.out, a.arm, source, a.seed, dev=dev)
     print(json.dumps(s, sort_keys=True))
     return 0
 

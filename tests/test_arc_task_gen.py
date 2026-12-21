@@ -261,9 +261,16 @@ def test_a2_round_robin():
     assert all(names.count(p) == 2 for p in G.A2_PROGRAMS)
 
 
-@pytest.mark.parametrize("stream", ["teach", "Teach", "teach ", "train", "dev"])
+@pytest.mark.parametrize("stream", ["teach", "Teach", "teach ", "train", "Dev"])
 def test_n1_teach_stream_refused(stream):
     with pytest.raises(G.GenRefused, match="no teach stream"):
         G.generate("A1", stream, 0, 1)
     with pytest.raises(G.GenRefused, match="no teach stream"):
         G.predrop_rate("A1", stream, 0, 1)
+
+
+def test_dev_stream_is_not_the_scored_stream():
+    """R3 lens A: a DEV read draws "dev", never "scored", so no counted task is exposed."""
+    dev = G.generate("A1", "dev", 7, 3)[0]
+    scored = G.generate("A1", "scored", 7, 3)[0]
+    assert [t["test"] for t in dev] != [t["test"] for t in scored]

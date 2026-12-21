@@ -286,7 +286,8 @@ def baselines(demos, test_in, rng):
 CEILINGS = {"A1": ("demo_colour_map",), "A2": ()}
 
 
-STREAMS = ("scored", "predrop", "selfcheck")  # re-cut N-1: no stream is a teaching source
+STREAMS = ("scored", "predrop", "selfcheck", "dev")  # re-cut N-1: no stream is a teaching source
+# "dev" (dated 2026-12-21, R3 lens A fold): development reads only, so a DEV read never exposes a scored draw.
 
 
 def _check_stream(stream, allow_teach=False):

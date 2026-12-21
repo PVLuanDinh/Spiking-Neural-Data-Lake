@@ -21,3 +21,12 @@ Reading (DEV, not a result): neither arm reaches k = 10 on A1 seed 0. The percep
 reservoir FAIL would read "uninformative" under prereg section 4. Exposure: A1 scored stream seed 0 and pool seed 0
 are DEV-EXPOSED and never a counted seed (reads ledger in this folder). Under N-8 this read starts no change by
 itself; any interface change needs an engine reason (an L-track red turning green), not these numbers.
+
+## Fold check 2026-12-21 (after the R3 lens folds; DEV, never counted)
+
+`fold-check/`: pool seed 0 (already DEV-EXPOSED), A1 drawn from the new "dev" stream seed 0, controls run inside
+each read. A0: reservoir 2/8, percept 4/8, planted percept 8/8, reservoir plumbing ridge 8/8 + teach 8/8 (OK), A0.4
+two-process determinism true on both arms. A1 (dev stream): reservoir 6/20 FAIL (k = 10), percept 12/20 PASS, both
+controls OK (plumbing 20/20 both fits). Every summary reads `GATE_UNMET` (gate check not built). These DEV rows are
+NOT in the repo ledger's counted count (dev reads are counted apart); a first draft of the plumbing call VOIDed on a
+wrong argument (fixed) and is not kept.

@@ -4,13 +4,14 @@ It is handed stripped task JSON on stdin (demos and test inputs only, opaque ids
 grid interface with learning only on that task's own demos (re-cut N-1). It never imports the generator or the
 scorer, never sees a test output, and calls only the grid answer path, never a chat or reasoning-cortex path (N-6).
 
-  stdin : one JSON line {"arm": "reservoir"|"percept", "source": {"pool_seed": int} | {"brain_home": str},
+  stdin : one JSON line {"arm": "reservoir"|"percept",
+                         "source": {"pool_seed": int} | {"brain_home": str, "brain_seed": int},
                          "tasks": [{"id", "train": [{"input","output"}], "test": [{"input"}]}]}
   stdout: one JSON line {"results": {id: [result per test input]}, "interface": {...}}
 
 `pool_seed` = development form: a fresh `make_reservoir(seed)` copy per task through the module-level
 `grid_answer.answer_grid_task` (runs on the cloud's GIL build, where `Brain()` refuses). `brain_home` = the counted
-form: `make_brain` on that scratch home, `Brain.answer_grid_task(..., carry=False)` (the CLEAN read).
+form: `make_brain(seed=brain_seed)` on that scratch home, `Brain.answer_grid_task(..., carry=False)` (the CLEAN read).
 """
 
 import copy
@@ -22,6 +23,7 @@ import sys
 from pathlib import Path
 
 ARMS = ("reservoir", "percept")
+SEALED = ("snn_data_lake.instruments.arc_task_gen", "snn_data_lake.instruments.arc_alevel_run")
 
 
 def interface_identity():
@@ -51,6 +53,9 @@ def answer(job):
     if arm not in ARMS:
         raise SystemExit(f"REFUSED: arm {arm!r}")
     src = job["source"]
+    import torch
+
+    torch.set_num_threads(1)  # prereg section 6: one thread, so A0.4 compares like with like
     from snn_data_lake.readout import grid_answer
 
     results = {}
@@ -72,7 +77,7 @@ def answer(job):
             raise SystemExit("REFUSED: SNDL_LIVE_HOME_GUARD=1 is required")
         from snn_data_lake.engine.brain import make_brain
 
-        brain = make_brain(persist=False)
+        brain = make_brain(seed=int(src["brain_seed"]), persist=False)
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
             tests = [x["input"] for x in t["test"]]
@@ -80,6 +85,9 @@ def answer(job):
             results[t["id"]] = [_jsonable(r) for r in res]
     else:
         raise SystemExit("REFUSED: source must be pool_seed or brain_home")
+    leaked = [m for m in SEALED if m in sys.modules]
+    if leaked:  # red (d) at run time: nothing on the answer path may have pulled in the scorer side
+        raise SystemExit(f"REFUSED: sealed modules imported: {leaked}")
     return {"results": results, "interface": interface_identity()}
 
 

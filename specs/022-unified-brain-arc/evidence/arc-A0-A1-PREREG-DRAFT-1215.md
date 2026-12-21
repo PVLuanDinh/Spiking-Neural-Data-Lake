@@ -156,3 +156,39 @@ committed (`arc-a0-fixtures/a1-p0-draw.json`): best non-ceiling baseline random_
 k binomial 3, k = 10 (floor). DEV read in `arc-a0a1-dev-1221/` (cloud GIL build, `make_reservoir` form): A1 seed 0
 reservoir 5/20, percept 8/20; both planted controls pass. A1 scored seed 0 and pool seed 0 are DEV-EXPOSED, never
 counted. Counted reads run the `--brain-home` form on a free-threaded build (PC), on a claimed board block.
+
+## 13. Dated disclosure 2026-12-21: R3 lens folds, development result, frozen inputs
+
+Lenses A (design) and B (code-as-built) read R3 at cee1e4571; both CONFIRM WITH CHANGES, folded here. Nothing in
+sections 2-5 changes: k = 10, the 3-of-4 seed rule, the percept validity rule and the VOID rules stand as written.
+
+- Development result vs section 4's expectation. The section 12 DEV read gave the percept arm 8/20 on A1 (k = 10),
+  not the 17/20 the grid thread's toy recolour suggested; the reservoir arm gave 5/20. Both planted controls passed
+  (percept 8/8, reservoir ridge 8/8 and teach 8/8), so the miss is few-shot reading, not plumbing. Section 4's
+  expectation line is a pre-data guess and is left as written; this line records that the data contradicted it.
+  Under section 4 a percept FAIL makes a reservoir FAIL "uninformative".
+- That DEV read drew A1 from the SCORED stream at seed 0. Seed 0 (pool and stream) is DEV-EXPOSED and can never be
+  a counted seed (code: `DEV_EXPOSED`). From now on a development read draws A1 from the generator's new "dev"
+  stream (allow-list widened by a dated line in arc_task_gen; red `test_dev_stream_is_not_the_scored_stream`), and a
+  counted read from "scored" only.
+- Frozen inputs (committed at cee1e4571, before any counted read; never edited again, a change = a new dated pin):
+  `a0-fixtures.json` sha256 52324267ded11078b0f9c6456e4a0bfe420488194c3ad8c8f62cd0f297a64402;
+  `a1-p0-draw.json` sha256 1d5315418d4e8bfc72878ec2acb8e3c6851a6715c4de3fe89067299e474e2ba5.
+- Interface pin in full (section 10, unchanged in substance): grid_answer.py blob
+  0654792790ad5b7c92e7bcd650916df35d7c7c14 AND sha256 of `getsource(Brain.answer_grid_task)`
+  1487125dc56e36fb1dc2472981174138503ec2cc06efac6593b71eeb8c1c3a86. A counted read with either different is VOID.
+- Runner folds (code): `--seed` required; a counted read refuses any seed not in `COUNTED_SEEDS` (empty until a
+  dated pin line cites the board claim) and a development read refuses a counted seed; the examinee builds
+  `make_brain(seed=brain_seed)` and sets `torch.set_num_threads(1)`; one repo-level reads ledger
+  `evidence/arc-reads-ledger.jsonl` with an "open" row before the examinee runs and a "close" row with the verdict
+  (the four section 12 DEV reads are carried into it); task rows record attempts and confidences; baselines are
+  recounted independently; the section 3.1/3.2 controls run inside every read (percept: planted reader; reservoir:
+  plumbing on `brain.reservoir` of a same-seed brain on a throwaway home for a counted read); a crash or interface
+  refusal is VOID with its cause; A0.4 runs the examinee twice; `level_verdict` applies section 5 (one reserve,
+  second VOID INCONCLUSIVE, FAIL never replaced). Header carries sha256 of the generator, fixtures, p0 record and
+  both tools/ baselines.
+- Still owed before a counted read: the L0/L1 gate check (every summary reads `GATE_UNMET` until built), red (h)
+  (brain state identical across A1), the beside-reports (cells vs echo, size right, arc_solver ceiling), a claimed
+  board block, and a free-threaded build (PC).
+- When to spend the counted A1 read is Luan's call (asked 2026-12-21): now, expected to read "uninformative" on
+  today's interface, or after an L-track change turns a red green (re-cut N-8).

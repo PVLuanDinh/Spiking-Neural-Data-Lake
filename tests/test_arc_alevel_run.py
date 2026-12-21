@@ -19,8 +19,22 @@ ECHO = (
 )
 
 
-def _stub(blob="06547927aaaa"):
+def _stub(blob=R.PINNED_BLOB):
     return [sys.executable, "-c", ECHO.replace("BLOB", blob)]
+
+
+def _read(tmp_path, level="A0", arm="reservoir", source=None, seed=0, **kw):
+    kw.setdefault("cmd", _stub())
+    kw.setdefault("controls", False)
+    return R.read_level(
+        level,
+        tmp_path / f"{level}.jsonl",
+        arm,
+        source or {"pool_seed": seed},
+        seed,
+        ledger=tmp_path / "ledger.jsonl",
+        **kw,
+    )
 
 
 def test_k_and_p0_match_record():
@@ -30,7 +44,7 @@ def test_k_and_p0_match_record():
 
 
 def test_b_echo_counts_match_recount(tmp_path):
-    s = R.read_level("A0", tmp_path / "a0.jsonl", "reservoir", {"pool_seed": 0}, "0", cmd=_stub())
+    s = _read(tmp_path)
     assert s["exact_pass2"] == 0 and s["recount_ok"] and s["baselines_pass2"]["echo"] == 0
 
 
@@ -41,16 +55,9 @@ def test_d_examinee_never_sees_outputs(tmp_path):
         "j=json.loads(line);"
         "print(json.dumps({'results':{t['id']:[{'attempts':[]} for x in t['test']]"
         " for t in j['tasks']},"
-        "'interface':{'grid_answer_blob':'06547927'}}))"
+        "'interface':{}}))"
     ).replace("SEEN", repr(str(seen)))
-    R.read_level(
-        "A0",
-        tmp_path / "a0.jsonl",
-        "percept",
-        {"pool_seed": 0},
-        "0",
-        cmd=[sys.executable, "-c", spy],
-    )
+    _read(tmp_path, arm="percept", cmd=[sys.executable, "-c", spy])
     job = json.loads(seen.read_text())
     assert all("output" not in x for t in job["tasks"] for x in t["test"])
     assert all(t["id"].startswith("task-") for t in job["tasks"])
@@ -71,45 +78,87 @@ def test_d_examinee_imports_neither_generator_nor_scorer():
 
 
 def test_e_record_carries_labels(tmp_path):
-    out = tmp_path / "a0.jsonl"
-    R.read_level("A0", out, "reservoir", {"pool_seed": 0}, "0", cmd=_stub())
-    rows = [json.loads(x) for x in out.read_text().splitlines()]
+    _read(tmp_path)
+    rows = [json.loads(x) for x in (tmp_path / "A0.jsonl").read_text().splitlines()]
     assert rows[0]["kind"] == "header" and rows[0]["arm"] == "reservoir" and rows[0]["dev"]
+    assert set(rows[0]["shas"]) == set(R.HEADER_FILES)
     assert rows[-1]["kind"] == "summary" and rows[-1]["label"].startswith("DEV")
+    assert rows[1]["attempts"] and "confidence" in rows[1]
 
 
-def test_f_other_interface_refused_when_counted(tmp_path):
-    with pytest.raises(R.RunRefused, match="pinned"):
-        R.read_level(
-            "A0",
-            tmp_path / "a.jsonl",
-            "reservoir",
-            {"brain_home": str(tmp_path)},
-            "0",
-            dev=False,
-            cmd=_stub("deadbeef"),
-        )
+def test_f_other_interface_is_void_when_counted(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({9}))
+    s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=9, dev=False, cmd=_stub("dead"))
+    assert s["verdict"] == "VOID" and "pinned" in s["cause"]
+    rows = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert [r["kind"] for r in rows] == ["open", "close"] and rows[1]["verdict"] == "VOID"
 
 
 def test_counted_read_needs_brain_home(tmp_path):
     with pytest.raises(R.RunRefused, match="brain_home"):
-        R.read_level(
-            "A0", tmp_path / "a.jsonl", "reservoir", {"pool_seed": 0}, "0", dev=False, cmd=_stub()
-        )
+        _read(tmp_path, dev=False)
+
+
+@pytest.mark.parametrize("seed", [0, 5])
+def test_counted_read_refuses_unclaimed_or_exposed_seed(tmp_path, monkeypatch, seed):
+    monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({0, 9}))  # even a mis-pinned 0 stays refused
+    with pytest.raises(R.RunRefused, match="claimed"):
+        _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=seed, dev=False)
+
+
+def test_dev_read_refuses_a_counted_seed(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({9}))
+    with pytest.raises(R.RunRefused, match="counted seed"):
+        _read(tmp_path, seed=9)
 
 
 def test_l_reads_ledger_counts(tmp_path):
     for _ in range(2):
-        s = R.read_level(
-            "A0", tmp_path / "a0.jsonl", "reservoir", {"pool_seed": 0}, "0", cmd=_stub()
-        )
+        s = _read(tmp_path)
     assert s["reads_ledger_before"] == 1
+    s = _read(tmp_path, level="A1")
+    assert s["reads_ledger_before"] == 0  # per level, parsed rows (not a substring match)
 
 
-def test_a1_uses_scored_stream_and_k(tmp_path):
-    s = R.read_level("A1", tmp_path / "a1.jsonl", "percept", {"pool_seed": 0}, "7", cmd=_stub())
-    assert s["n"] == 20 and s["k"] == 10 and s["seed_pass"] is False
+def test_a1_dev_read_uses_dev_stream_and_k(tmp_path):
+    s = _read(tmp_path, level="A1", arm="percept", seed=7)
+    assert s["n"] == 20 and s["k"] == 10 and s["seed_pass"] is False and s["verdict"] == "FAIL"
     assert s["ceilings"]["demo_colour_map"] == 20
+    dev = R.a1_tasks(7, dev=True)[0]
+    assert [t["test"] for t in dev] != [t["test"] for t in R.a1_tasks(7, dev=False)[0]]
+
+
+def test_c_nondeterministic_stub_fails_a0_4(tmp_path):
+    flip = (
+        "import sys,json,random;j=json.loads(sys.stdin.readline());"
+        "print(json.dumps({'results':{t['id']:[{'attempts':[x['input']],'confidence':random.random()}"
+        " for x in t['test']] for t in j['tasks']},'interface':{}}))"
+    )
+    s = _read(tmp_path, cmd=[sys.executable, "-c", flip])
+    assert s["determinism"] is False and "A0.4" in s["verdict"]
+    assert _read(tmp_path)["verdict"] == "PASS"  # controls not run here; the gate is reported apart
+    assert _read(tmp_path)["gate"].startswith("GATE_UNMET:L0")
+
+
+def test_examinee_crash_is_void(tmp_path):
+    s = _read(tmp_path, cmd=[sys.executable, "-c", "raise SystemExit(3)"])
+    assert s["verdict"] == "VOID" and "exit 3" in s["cause"]
+
+
+def _rows(*vs):
+    role = ["main"] * 4 + ["reserve"] * 4
+    return [{"seed": i, "verdict": v, "role": role[i]} for i, v in enumerate(vs)]
+
+
+def test_g_fail_is_never_replaced_by_a_reserve():
+    v = R.level_verdict(_rows("PASS", "PASS", "FAIL", "FAIL", "PASS"))
+    assert v == {"level": "FAIL", "passes": 2, "of": 4}
+
+
+def test_i_second_void_is_inconclusive():
+    assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS", "PASS"))["level"] == "PASS"
+    assert R.level_verdict(_rows("VOID", "VOID", "PASS", "PASS", "PASS"))["level"] == "INCONCLUSIVE"
+    assert R.level_verdict(_rows("VOID", "PASS", "PASS", "PASS", "VOID"))["level"] == "INCONCLUSIVE"
 
 
 def test_scorer_refuses_wrong_count():
