@@ -140,18 +140,22 @@ at --read. Red added (stub run_cell, no seed runs): 13 pass.
 
 ## 9. Sample size (P1)
 
-Dated 2026-12-21, written AFTER the read (seeds 9380-9387 SPENT 2026-12-15, evidence f5-v1-reach-read-1215/). Reviewer C
-found that this file carried no P1 section, so sample_size_gate read it as owing one (R-NO-SECTION). This section
-records the sizing as it was fixed before data in secs 2 and 4; it adds no number that was chosen after the read, and it
-changes neither the outcome nor the decision rule. Disclosed gap: no power simulation was run before the claim.
+Dated 2026-12-21, written AFTER the read (seeds 9380-9387 SPENT 2026-12-15, evidence f5-v1-reach-read-1215/). UNSIZED:
+fixed n = 8, no power computed before the read. Reviewer C found that this file carried no P1 section, so
+sample_size_gate read it as owing one (R-NO-SECTION). This section records the sizing as it was fixed before data in
+secs 2-4; it adds no number that was chosen after the read, and it changes neither the outcome nor the decision rule.
+Disclosed gap: no SD was measured and no power simulation was run before the claim. Cite the outcome as UNSIZED.
 
-- One-shot: one fixed block of 8 brain seeds read once, because the outcome only chooses whether a gain design is drafted
-  and no benefit claim rests on it (sec 4).
+- One-shot (reason reconstructed on 2026-12-21 from sec 4; not stated before data): one fixed block of 8 brain seeds read
+  once, because the outcome only chooses whether a gain design is drafted and no benefit claim rests on it.
 - Measured SD: none. The per-cell outcome is a count of seeds with REACH (a binary per seed), and no pilot measured its
   spread before the claim; the probes at 9001/9002 (sec 7.1 of the F5 record) were two seeds, not an SD.
-- Effect: REACH on at least 4 of 8 seeds in a NEVER-SEEN cell (sec 4), the smallest effect the rule reads.
-- Target: the outcome "v1 reach not rare by the pre-registered bar" when that effect holds in at least 2 of the 3
-  NEVER-SEEN cells; otherwise "rare". With 8 seeds a cell whose true per-seed reach rate is p meets the bar with
-  probability P(Binomial(8, p) >= 4); this was not computed before the read.
+- Effect: REACH on at least 4 of 8 seeds in a NEVER-SEEN cell (sec 4), the smallest effect the rule reads. Power differs
+  by cell (4 episodes per epoch for ii.xor and ii.twin, 32 for c1d; sec 3). RESULT.md discloses that c1d -> ii.xor gives
+  the same rows as c1d -> ii.twin, so only 2 of the 3 deciding cells are independent.
+- Target power: none set. Outcome rule (sec 4): "v1 reach not rare by the pre-registered bar" when that effect holds in
+  at least 2 of the 3 NEVER-SEEN cells, otherwise "rare"; an INSTRUMENT FAULT cell counts as failing, and more than one
+  faulted cell makes the read INCONCLUSIVE (0 cells faulted). With 8 seeds a cell whose true per-seed reach rate is p
+  meets the bar with probability P(Binomial(8, p) >= 4); this was not computed before the read.
 - Looks: one. Spending: none (one look, no interim). Futility: none (one look). Cap: 8 seeds, 48 runs; a crash re-runs
   the same seed and cell, never a new seed (sec 2).

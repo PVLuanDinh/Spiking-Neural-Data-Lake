@@ -1820,6 +1820,11 @@ table digest). CANONICAL_PROBLEMS, its identity check, the item-set check and `s
 resolver `admitted_problem` at every registered-id site. Acceptance is not solvability; for gen ids the solved
 predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_IN_SET line, the C16g run.
 
+**Dated line 2026-12-21 (lenses A+B, sample_size_gate registry on PR 102).** C16g's sample (8 ids, id i on fixture seed
+9900+i, every-cell bar, null arm; AMENDMENTS-DRAFT r1 L1) is registered in this file by reference. This file's owed
+Sample size (P1) section (OWES_AT_FREEZE) must size C16g before the C16g run; the AMENDMENTS file is exempt from the
+gate only on that condition.
+
 ## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
 
 Confirmed by lenses A and B (two rounds, 2026-12-15). Text: the same file's (n), (n) r1 N1-N5 and r2 N6-N9, entered
