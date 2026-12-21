@@ -79,11 +79,13 @@ TAIL_BAR = math.exp(-4.5)
 TAIL_LABEL = "sheet small against the kernel's tail: under-powered, not evidence against the rule"
 #: The verdicts that depend on the kernel's reach: they take TAIL_LABEL when NOT MET (a MET stands).
 KERNEL_VERDICTS = ("RULE>RANDOM", "RULE>RANDOM-SEQ", "distance")
+#: The two verdicts RULE's credit reads (G7 t4_rule_credited).
+CREDIT_VERDICTS = ("RULE>RANDOM", "RULE>RANDOM-SEQ")
 #: Stated pre-data (A+B), printed only when the record's own tail is above TAIL_BAR: then T4 at
 #: N <= 4000 can credit RULE but cannot count against it. With T3's widths at 5.12e4 per mm^2 that is
 #: every mixture with c / a above about 0.0018 at N 4000 (reviewer B).
 SCOPE_LINE = (
-    "this record's radial tail exceeds the bar at the sheet T4 may use (N <= 4000): T4 can credit RULE "
+    "this record's radial tail exceeds the bar at this run's N: T4 can credit RULE "
     "but cannot count against it; a labelled NOT MET goes to a costed larger-N row sized by the same "
     "radial tail "
     "measure, and if that cost is refused, the row can only credit RULE"
@@ -359,31 +361,35 @@ def run(
 ):
     """T4's wiring half on a Part B record. Returns a dict: inputs, the IR results, and G7's
     t4_wiring_half output; `state` is REFUSED (with `why`) or SCORED. `n` overrides N for fixture
-    tests only; a run with an override is marked `fixture` and never a reading. Seeds (reviewer D):
-    confirmatory arm seeds need substrate_seed == COUNTED_SUBSTRATE_SEED and a non-fixture run; any
-    other run on COUNTED_SUBSTRATE_SEED is refused."""
+    tests only; a run with an override is marked `fixture` and never a reading. Seeds (reviewers D, A):
+    COUNTED_SUBSTRATE_SEED runs only with exactly CONFIRMATORY_SEEDS and G7's Louvain seeds on a
+    non-fixture record; any confirmatory seed needs it. IR1 and IR2 run before the substrate is drawn,
+    so an instrument red never spends the counted seed. The counted seed is spent from the first call
+    that reaches the draw, whatever the final state (keeper, SEEDS.md line 197)."""
+    seeds, louvain_seeds = tuple(seeds), tuple(louvain_seeds)
     fixture = n is not None or bool(
         record.get("synthetic")
     )  # reviewer B: a synthetic record is one too
     out = {"seeds": list(seeds), "fixture": fixture, "substrate_seed": substrate_seed}
-    if set(seeds) & set(CONFIRMATORY_SEEDS):
-        if substrate_seed != COUNTED_SUBSTRATE_SEED:
+    if substrate_seed == COUNTED_SUBSTRATE_SEED:
+        if fixture:
+            return dict(
+                out, state="REFUSED", why="the counted substrate seed on a fixture or synthetic run"
+            )
+        if seeds != CONFIRMATORY_SEEDS or louvain_seeds != tuple(U.LOUVAIN_SEEDS):
             return dict(
                 out,
                 state="REFUSED",
-                why=f"confirmatory seeds need the counted substrate seed {COUNTED_SUBSTRATE_SEED}, "
-                f"got {substrate_seed}"
-                + (" (exposed)" if substrate_seed in EXPOSED_SUBSTRATE_SEEDS else ""),
+                why=f"substrate seed {COUNTED_SUBSTRATE_SEED} is single-use for the counted read: it "
+                "needs exactly the confirmatory arm seeds and G7's Louvain seeds",
             )
-        if fixture:
-            return dict(
-                out, state="REFUSED", why="confirmatory seeds on a fixture or synthetic run"
-            )
-    elif substrate_seed == COUNTED_SUBSTRATE_SEED:
+    elif set(seeds) & set(CONFIRMATORY_SEEDS):
         return dict(
             out,
             state="REFUSED",
-            why=f"substrate seed {COUNTED_SUBSTRATE_SEED} is single-use for the counted read",
+            why=f"confirmatory seeds need the counted substrate seed {COUNTED_SUBSTRATE_SEED}, "
+            f"got {substrate_seed}"
+            + (" (exposed)" if substrate_seed in EXPOSED_SUBSTRATE_SEEDS else ""),
         )
     try:
         kernel, sigma, dens, db, beta, fallback = t4_inputs(record)
@@ -391,11 +397,16 @@ def run(
     except T4Refused as e:
         return dict(out, state="REFUSED", why=str(e))
     m = edge_count(n_run, db)
+    out.update(n=n_run, m=m)
+    # reviewer A: the instruments first; they never touch the substrate, so a red spends no seed
+    ir1 = U.ir1(n_run, m, blocks=IR_BLOCKS, between=IR_BETWEEN, louvain_seeds=louvain_seeds)
+    ir2 = U.ir2(n_run, m, louvain_seeds=louvain_seeds)
+    out["ir"] = {"ir1_ok": ir1["ok"], "ir1_nmi": ir1["nmi"], "ir2_ok": ir2["ok"]}
+    if U.t4_instruments_refuse(ir1, ir2):
+        return dict(out, state="REFUSED", why="instrument red IR1 or IR2 failed")
     units, pops, area = substrate(n_run, dens, substrate_seed)
     pos = xy(units)
     out.update(
-        n=n_run,
-        m=m,
         dbar=db,
         # an H01-read record (it names the artifact) is ALWAYS a lower bound: the 167.6 um slab can only
         # bias dbar down (reviewer A), whatever PR 123's flag says until its unconditional label lands
@@ -429,17 +440,12 @@ def run(
         beta_fallback=fallback,
         shared_partner="untested (beta = 0 fallback)" if fallback else "tested",
     )
-    ir1 = U.ir1(n_run, m, blocks=IR_BLOCKS, between=IR_BETWEEN, louvain_seeds=louvain_seeds)
-    ir2 = U.ir2(n_run, m, louvain_seeds=louvain_seeds)
     if record.get("source") == LATERAL_SOURCE:
         out["depth_scope"] = record.get("depth_scope")
         out["depth_line"] = (
             "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated in depth beyond the shell"
         )
         out["f4_open_for_t4"] = _f4_open(record)
-    out["ir"] = {"ir1_ok": ir1["ok"], "ir1_nmi": ir1["nmi"], "ir2_ok": ir2["ok"]}
-    if U.t4_instruments_refuse(ir1, ir2):
-        return dict(out, state="REFUSED", why="instrument red IR1 or IR2 failed")
     half = U.t4_wiring_half(
         n_run,
         m,
@@ -521,6 +527,8 @@ def run(
             for k in KERNEL_VERDICTS
             if k in half["verdicts"] and not half["verdicts"][k].met
         }
+        if not half["rule_credited"] and set(out["not_met_labels"]) & set(CREDIT_VERDICTS):
+            out["rule_credited_label"] = TAIL_LABEL  # never a plain False (reviewer A)
     return dict(out, state="SCORED")
 
 

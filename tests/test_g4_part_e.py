@@ -5,6 +5,7 @@ at a fixture N, never the confirmatory 13210-13217 and never a reading."""
 import json
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -220,22 +221,74 @@ def test_drawn_side_equals_the_rules_side_at_the_l26_density():
         E.t4_inputs(E.synthetic_record(density_per_mm2={"pooled": 3.0e4, 1: 6.0e3}))
 
 
-def test_confirmatory_seeds_need_the_counted_substrate_seed_and_nothing_else_uses_it():
-    # reviewer D: enforced in both directions; nothing here runs on 10090 (every case refuses first)
-    rec = E.synthetic_record()
+def _no_draw(monkeypatch):
+    """Trap the substrate draw: a red that reaches it fails, so nothing is ever drawn on 10090."""
+
+    def trap(*a, **k):
+        raise AssertionError("the substrate was drawn")
+
+    monkeypatch.setattr(E, "substrate", trap)
+
+
+def test_confirmatory_seeds_need_the_counted_substrate_seed_and_nothing_else_uses_it(monkeypatch):
+    # reviewers D and A: enforced in both directions, with exact seed sets; nothing runs on 10090
+    _no_draw(monkeypatch)
+    rec, real = E.synthetic_record(), E.synthetic_record(synthetic=False)
     out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS)
     assert out["state"] == "REFUSED" and "(exposed)" in out["why"]
     out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS, substrate_seed=10091)  # unexposed but not counted
+    assert out["state"] == "REFUSED" and "counted substrate seed" in out["why"]
+    out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS[:1], substrate_seed=10091)  # one seed is enough
     assert out["state"] == "REFUSED" and "counted substrate seed" in out["why"]
     out = E.run(rec, seeds=E.CONFIRMATORY_SEEDS, substrate_seed=E.COUNTED_SUBSTRATE_SEED)
     assert out["state"] == "REFUSED" and "fixture" in out["why"]  # synthetic record = fixture
     for kw in ({}, {"n": 160}):  # dev seeds, fixture or not
         out = E.run(rec, substrate_seed=E.COUNTED_SUBSTRATE_SEED, **kw)
-        assert out["state"] == "REFUSED" and "single-use" in out["why"]
+        assert out["state"] == "REFUSED"
+    for kw in (  # reviewer A's partial sets, on a non-fixture record
+        {"seeds": E.CONFIRMATORY_SEEDS[:1]},
+        {"seeds": E.DEV_SEEDS[:4] + E.CONFIRMATORY_SEEDS[:4]},
+        {"seeds": E.CONFIRMATORY_SEEDS, "louvain_seeds": _FAST},
+        {"seeds": E.DEV_SEEDS},
+    ):
+        out = E.run(real, substrate_seed=E.COUNTED_SUBSTRATE_SEED, **kw)
+        assert out["state"] == "REFUSED" and "single-use" in out["why"], kw
     assert (
         E.COUNTED_SUBSTRATE_SEED == 10090
         and E.COUNTED_SUBSTRATE_SEED not in E.EXPOSED_SUBSTRATE_SEEDS
     )
+
+
+def test_an_instrument_red_refuses_before_the_counted_substrate_is_drawn(monkeypatch):
+    # reviewer A: IR1 / IR2 run first, so a failing instrument never spends 10090 (stubs only)
+    _no_draw(monkeypatch)
+    monkeypatch.setattr(E.U, "ir1", lambda *a, **k: {"ok": False, "nmi": [0.0]})
+    monkeypatch.setattr(E.U, "ir2", lambda *a, **k: {"ok": True})
+    out = E.run(
+        E.synthetic_record(synthetic=False),
+        seeds=E.CONFIRMATORY_SEEDS,
+        substrate_seed=E.COUNTED_SUBSTRATE_SEED,
+    )
+    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+
+
+def test_a_labelled_failing_credit_verdict_labels_rule_credited(monkeypatch):
+    # reviewer A: rule_credited is never a plain False beside a labelled credit NOT MET
+    real_half = E.U.t4_wiring_half
+
+    def planted(*a, **k):
+        half = real_half(*a, **k)
+        half["verdicts"]["RULE>RANDOM"] = SimpleNamespace(t=-1.0, met=False)
+        half["rule_credited"] = False
+        return half
+
+    monkeypatch.setattr(E.U, "t4_wiring_half", planted)
+    out = E.run(E.synthetic_record(c=1.0), n=160, louvain_seeds=_FAST)
+    assert out["half"]["rule_credited"] is False
+    assert out["rule_credited_label"] == E.TAIL_LABEL
+    assert out["not_met_labels"]["RULE>RANDOM"] == E.TAIL_LABEL
+    monkeypatch.undo()  # unplanted: at n=160, c/a = 1 both credit verdicts are MET (reviewer A)
+    assert "rule_credited_label" not in E.run(E.synthetic_record(c=1.0), n=160, louvain_seeds=_FAST)
 
 
 def test_kernel_underflow_cause_is_carried_not_inferred():

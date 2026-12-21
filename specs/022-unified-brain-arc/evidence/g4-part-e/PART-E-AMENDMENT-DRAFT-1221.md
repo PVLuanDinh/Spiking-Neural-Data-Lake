@@ -46,7 +46,9 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
      5.12e4 per mm^2 the value is 0.48 % for a pure Gaussian and 52.5 % at c / a = 1.
    - **Label:** above the bar, every kernel-dependent NOT MET is labelled "sheet small against the kernel's tail:
      under-powered, not evidence against the rule" (`TAIL_LABEL`). That covers RULE > RANDOM, RULE > RANDOM-SEQ
-     and the distance term (RULE vs FLAT-KERNEL) (`KERNEL_VERDICTS`, `not_met_labels`). A MET stands.
+     and the distance term (RULE vs FLAT-KERNEL) (`KERNEL_VERDICTS`, `not_met_labels`). A MET stands. When RULE
+     is not credited and a failing credit verdict carries the label, `rule_credited_label` carries it too, so the
+     credit never reads as a plain False (reviewer A, a planted red).
    - **Stated pre-data (`SCOPE_LINE`, printed only when the record's own tail is above the bar):** with T3's
      widths at 5.12e4 per mm^2, the radial tail at N 4000 stays above 1.111 % for every mixture with c / a above
      about 0.0018 (reviewer B; below that it falls under the bar). It falls below only at N of about 20,000, 64,000 and 89,000 for c / a = 0.01, 0.1 and 1 (T3's
@@ -71,8 +73,11 @@ the record does not carry. It runs IR1 and IR2 first and refuses on either faili
    substrate draw" (B).
    **Seeds (A, keeper):** 10598 is EXPOSED (fixtures, tests, dev; SEEDS.md line 196) and never a counted
    read. The counted read's substrate seed is **10090** (SEEDS.md line 197, single use). Enforced both ways
-   (reviewer D, reds for each): confirmatory arm seeds run only with substrate seed 10090 and only on a
-   non-fixture record; any other run on 10090 (dev look, fixture, test) is refused.
+   (reviewers D and A, reds for each): 10090 runs only with exactly the confirmatory arm seeds 13210-13217 and
+   G7's Louvain seeds, on a non-fixture record; one confirmatory seed, a dev + confirmatory mix or a Louvain
+   override on 10090 is refused, and any confirmatory seed on another substrate seed is refused. IR1 and IR2 run
+   before the substrate is drawn, so an instrument red spends no seed (a red). 10090 counts as spent from the
+   first call that reaches the draw, whatever the run's final state (keeper note on SEEDS.md line 197).
    Arm seeds are G7's (dev 13200-13207, confirmatory 13210-13217), Louvain 13900-13909, IR 13230-13237 /
    13240-13247.
 5. **IMPOSED columns.** Fixed columns of exactly k: sort by x into strips of k x ceil(C / s) units
