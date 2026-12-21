@@ -18,8 +18,11 @@ and is computed once per distinct frame. What the frame cannot see, carried stat
 control that reads the frame itself. Teaching stops at the first pass that reproduces every demo output,
 else at MAX_PASSES (a named P1 debt, owed to P4d's running-baseline budget). Answering never learns.
 Attempt 2 = attempt 1 with its least-confident cell set to that cell's second-ranked colour (first such
-cell in row-major order on a tie; a colour tie goes to the lower colour). Shape: every demo keeps its
-shape -> the test input's shape; else one shared demo output shape -> that shape; else refused.
+cell in row-major order on a tie; a colour tie goes to the lower colour). Shape v2
+(grid-size-DESIGN-1221.md): the first of an ordered list of size rules (same, constant,
+transpose, scale_up, tile, scale_down) that gives every demo output its shape, else refused; the
+reader is taught and answers through that rule's cell map (the input cell each output cell reads).
+scale_up and tile share one shape, so the demos' contents choose between them.
 
 The work runs on a pool the caller hands in; Brain.answer_grid_task hands in a copy of its own reservoir,
 so answering leaves the live brain unchanged (no trace in the lake: test-time scratch, P4b owed).
@@ -144,25 +147,104 @@ def _features(pool, arm, frame, cache):
     return cache[key]
 
 
-def answer_shape(demos, test_input):
-    """GB's shape rule v1, or GridRefused('shape not supported')."""
-    if all(len(o) == len(i) and len(o[0]) == len(i[0]) for i, o in demos):
-        return len(test_input), len(test_input[0])
-    shapes = {(len(o), len(o[0])) for _, o in demos}
-    if len(shapes) == 1:
-        return shapes.pop()
+#: GB's size rules v2, tried in this order (grid-size-DESIGN-1221.md section 2). A rule is named
+#: by its cell map; the two in one group give every input one shape: the demos' contents choose.
+SIZE_RULES = (("same",), ("constant",), ("transpose",), ("scale_up", "tile"), ("scale_down",))
+SAME = ("same", 1, 1)  # (map, a, b); v1's map: output cell (r, c) reads input cell (r, c)
+
+
+def _label(rule):
+    name, a, b = rule
+    return name if name in ("same", "transpose") else f"{name} {a}x{b}"
+
+
+def _integers(name, i, o):
+    """The rule's a, b read off one demo (in, out); 0 where a side does not divide."""
+    if name == "constant":
+        return len(o), len(o[0])
+    if name in ("scale_up", "tile"):
+        return len(o) // len(i), len(o[0]) // len(i[0])
+    if name == "scale_down":
+        return len(i) // len(o), len(i[0]) // len(o[0])
+    return 1, 1
+
+
+def _out_shape(rule, h, w):
+    """The output shape `rule` gives an h x w input, or None (scale_down: a side not divisible)."""
+    name, a, b = rule
+    if name == "same":
+        return h, w
+    if name == "constant":
+        return a, b
+    if name == "transpose":
+        return w, h
+    if name in ("scale_up", "tile"):
+        return a * h, b * w
+    return (h // a, w // b) if h % a == 0 and w % b == 0 else None  # scale_down
+
+
+def _reads(rule, grid, r, c):
+    """The input cell that output cell (r, c) reads through `rule`'s cell map."""
+    name, a, b = rule
+    if name == "transpose":
+        return c, r
+    if name == "scale_up":
+        return r // a, c // b
+    if name == "tile":
+        return r % len(grid), c % len(grid[0])
+    if name == "scale_down":
+        return r * a, c * b  # the top-left cell of its a x b block
+    return r, c  # same, constant: past the input's edge every place reads OUTSIDE
+
+
+def _refuted(rule, demos):
+    """True when two demo output cells read one frame through `rule`'s map but are taught different
+    colours: no reader can answer both, its features being a function of the frame alone (R11)."""
+    enc, taught = GridInputMap(), {}
+    for i, o in demos:
+        for r, c in _cells((len(o), len(o[0]))):
+            if taught.setdefault(tuple(enc.apply(i, *_reads(rule, i, r, c))), o[r][c]) != o[r][c]:
+                return True
+    return False
+
+
+def size_rule(demos):
+    """GB's size rule v2: (map, a, b) of the first group in SIZE_RULES whose shape, with a, b read
+    off demo 1, is every demo output's shape; in that group, the first map the demos do not refute
+    (else its first). No group: GridRefused('shape not supported')."""
+    for group in SIZE_RULES:
+        a, b = _integers(group[0], *demos[0])
+        if min(a, b) < 1 or any(
+            _out_shape((group[0], a, b), len(i), len(i[0])) != (len(o), len(o[0])) for i, o in demos
+        ):
+            continue
+        rules = [(name, a, b) for name in group]
+        if len(rules) > 1:  # one shape, two maps: the demos' contents choose
+            rules = [rule for rule in rules if not _refuted(rule, demos)] or rules
+        return rules[0]
     raise GridRefused("REFUSED: shape not supported")
+
+
+def answer_shape(demos, test_input, rule=None):
+    """The shape the task's size rule (size_rule(demos) unless given) gives `test_input`; a shape
+    that is not whole or is past MAX_SIDE a side is GridRefused('shape not supported')."""
+    rule = size_rule(demos) if rule is None else rule
+    shape = _out_shape(rule, len(test_input), len(test_input[0]))
+    if shape is None or max(shape) > MAX_SIDE:
+        raise GridRefused("REFUSED: shape not supported")
+    return shape
 
 
 def _cells(shape):
     return [(r, c) for r in range(shape[0]) for c in range(shape[1])]
 
 
-def _demo_rows(pool, demos, arm, cache):
-    """[(features, taught colour)] for every demo output cell, row-major, demo by demo."""
+def _demo_rows(pool, demos, arm, cache, rule=SAME):
+    """[(features, taught colour)] for every demo output cell, row-major, demo by demo, each read at
+    the input cell `rule`'s map names."""
     enc = GridInputMap()
     return [
-        (_features(pool, arm, enc.apply(i, r, c), cache), o[r][c])
+        (_features(pool, arm, enc.apply(i, *_reads(rule, i, r, c)), cache), o[r][c])
         for i, o in demos
         for r, c in _cells((len(o), len(o[0])))
     ]
@@ -182,22 +264,22 @@ def _teach_rows(reader, rows):
     return MAX_PASSES, False
 
 
-def teach(reader, pool, demos, arm, cache):
-    """Teach the demos until every demo output is reproduced, else MAX_PASSES.
-    Returns (passes run, whether every demo output is reproduced)."""
-    return _teach_rows(reader, _demo_rows(pool, demos, arm, cache))
+def teach(reader, pool, demos, arm, cache, rule=SAME):
+    """Teach the demos (read through `rule`'s map) until every demo output is reproduced, else
+    MAX_PASSES. Returns (passes run, whether every demo output is reproduced)."""
+    return _teach_rows(reader, _demo_rows(pool, demos, arm, cache, rule))
 
 
-def answer(reader, pool, test_input, shape, arm, cache):
-    """Read one test input with learning off: {"attempts": [g1, g2], "confidence": rows of floats}."""
+def answer(reader, pool, test_input, shape, arm, cache, rule=SAME):
+    """Read one test input through `rule`'s map with learning off: {"attempts": [g1, g2],
+    "confidence": rows of floats}."""
     enc = GridInputMap()
     g1 = [[0] * shape[1] for _ in range(shape[0])]
     conf = [[0.0] * shape[1] for _ in range(shape[0])]
     second, weakest = {}, None
     for r, c in _cells(shape):
-        p = torch.softmax(
-            reader.scores(_features(pool, arm, enc.apply(test_input, r, c), cache)), 0
-        )
+        frame = enc.apply(test_input, *_reads(rule, test_input, r, c))
+        p = torch.softmax(reader.scores(_features(pool, arm, frame, cache)), 0)
         p = p.tolist()
         rank = sorted(
             range(COLOURS), key=lambda k: (-p[k], k)
@@ -343,10 +425,10 @@ def _leave_one_out(start_beta, demo_rows):
     return {"exact": exact, "of": len(demo_rows)}
 
 
-def _solve(pool, demos, arm, cache, width, held, binding):
-    """GD's loop (select, refine, keep) or, with no held set, a fresh reader taught from zero.
-    Returns (reader, passes, solved, info)."""
-    demo_rows = [_demo_rows(pool, [d], arm, cache) for d in demos]
+def _solve(pool, demos, arm, cache, width, held, binding, rule=SAME):
+    """GD's loop (select, refine, keep) or, with no held set, a fresh reader taught from zero, on
+    the demos read through `rule`'s map. Returns (reader, passes, solved, info)."""
+    demo_rows = [_demo_rows(pool, [d], arm, cache, rule) for d in demos]
     rows = [row for rs in demo_rows for row in rs]
     if held is None:
         reader = GridReader(width)
@@ -382,9 +464,9 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     With no held set: a fresh reader taught from zero (FRESH / CLEAN). With `held` (a HeldSet; reservoir arm
     only) and `binding` (the reservoir binding the readers are learned on): GD's select / refine / keep loop
     (design grid-engine-route-DESIGN-1215.md r1). Returns (results, frames): one dict per test input
-    ({"attempts", "confidence", "shape", "passes", "demo_solved", "start", ...} or {"refused": reason})
-    and the number of distinct frames read. Drives `pool` (hand in a copy). If every test is refused, nothing
-    is taught and nothing is kept."""
+    ({"attempts", "confidence", "shape", "size_rule", "passes", "demo_solved", "start", ...} or
+    {"refused": reason}) and the number of distinct frames read. Drives `pool` (hand in a copy).
+    If every test is refused, nothing is taught and nothing is kept."""
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if held is not None and (arm != "reservoir" or type(binding) is not dict):
@@ -399,15 +481,16 @@ def answer_grid_task(pool, demos, tests, arm="reservoir", held=None, binding=Non
     results = []
     for t in tests:
         try:
-            shape = answer_shape(demos, t)
+            rule = size_rule(demos)  # from the demos alone: the same rule for every test
+            shape = answer_shape(demos, t, rule)
         except GridRefused as exc:
             results.append({"refused": str(exc)})
             continue
         if solved_by is None:
-            solved_by = _solve(pool, demos, arm, cache, width, held, binding)
+            solved_by = _solve(pool, demos, arm, cache, width, held, binding, rule)
         reader, passes, solved, info = solved_by
-        out = answer(reader, pool, t, shape, arm, cache)
-        out.update(info, shape=shape, passes=passes, demo_solved=solved)
+        out = answer(reader, pool, t, shape, arm, cache, rule)
+        out.update(info, shape=shape, size_rule=_label(rule), passes=passes, demo_solved=solved)
         results.append(out)
     return results, len(cache)
 
@@ -446,9 +529,19 @@ def main():
     assert a["attempts"] != b["attempts"] or a["confidence"] != b["confidence"], (
         "neuter changed nothing"
     )
+    # size rule v2: the demos refute scale_up's map, so a tile task is read through tile's map
+    tiled = [(((1, 2),), ((1, 2, 1, 2),)), (((3,), (4,)), ((3, 3), (4, 4)))]
+    rule = size_rule(tiled)
+    copier = GridReader(WIDTH)
+    for k in range(COLOURS):
+        copier.beta[k, k] = 1.0  # answers the colour of the cell it reads
+    got = answer(copier, None, ((5, 6),), (1, 4), "percept", {}, rule)["attempts"][0]
+    assert rule == ("tile", 1, 2) and got == [[5, 6, 5, 6]], (rule, got)
+    assert answer(copier, None, ((5, 6),), (1, 4), "percept", {})["attempts"][0] != got
     print(
         f"grid_answer self-check OK: lossless frame on 12 cells, ragged grid refused, answering left "
-        f"beta {before[:12]} unchanged, zeroed reservoir changed the answer"
+        f"beta {before[:12]} unchanged, zeroed reservoir changed the answer, a tile task read "
+        f"through the {_label(rule)} map"
     )
 
 
