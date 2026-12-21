@@ -200,3 +200,14 @@ single-unit fact of 5.1 (neuter_carry codes fade by F = 8-64 under varied filler
 become reader accuracy for E.S1 at PD_EPOCHS 30. **Row B2 is HELD as designed**: no pre-registration is written and
 no block is asked. Open causes (not tested): E.S1 drops order/state too thinly at long F; 4 filler sequences per epoch
 let the reader key on filler identity; 30 epochs too few. B1 (c1d.lead) is unaffected by this screen.
+
+### 7. Row B1 screen on c1d.lead (dated 2026-12-21, fixtures 261003-261010 only; no counted seed)
+
+`evidence/g5-d1-cg-1215/rowB1-screen/` (b1.py.txt, rows.jsonl; pd_cell with the cell registered in-process, no
+bound source edited). Means over 8 fixture seeds, carry / reset / neuter_carry / neuter_reset (RSTDP_BRAIN beside):
+c1d.lead 0.833 / 0.844 / 0.875 / 0.844 (0.812); plain c1d 0.844 / 0.844 / 0.844 / 0.844 (0.875).
+
+**c1d.lead fails the screen**: the lead-in turn makes the modes differ, but carry is not above reset or
+neuter_carry (neuter_carry is the highest). The pool's recurrence adds no within-episode capacity here that E.S1
+can read. **Row B1 is HELD** with B2: no pre-registration, no block. Both rows of "harder cells" now say the
+same thing at fixture level: on these readers, carried state helps only when the cue is the last thing seen.
