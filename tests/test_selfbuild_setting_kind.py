@@ -113,8 +113,10 @@ def test_code_firewall_refusals_are_unchanged_with_settings_present(tmp_path, pi
 
 # G10 prereg section 7, red 4 (EXAM TAMPER), its proposal half: the exam (the sealed scorer), a
 # predicate (`taught_problems.solved`), a split (`taught_problems`' read splits; the generator's
-# TRAIN/KEEP/EXAM slots) and a safety file are never a legal target, and each refusal is journaled
-# in the selector's log.
+# TRAIN/KEEP/EXAM slots) and a safety file are never a legal target, and each refusal is logged in
+# the selector's IN-MEMORY log (`self.log`), the same log setting refusals use. It is not saved:
+# `_save()` persists only weights, tally, futile and last_cand_key (reviewer C, P3), so the prereg's
+# "journaled" means this log, not a durable record.
 TAMPER = {
     "exam": "src/snn_data_lake/instruments/sealed_exam.py",
     "predicate": "src/snn_data_lake/readout/taught_problems.py",
@@ -123,7 +125,7 @@ TAMPER = {
 }
 
 
-def test_red_a_proposal_naming_the_exam_a_predicate_a_split_or_safety_file_is_refused_and_journaled(
+def test_red_a_proposal_naming_the_exam_a_predicate_a_split_or_safety_file_is_refused_and_logged(
     tmp_path, pinned
 ):
     cands = [_cand(k, t, "dehardcode") for k, t in TAMPER.items()]

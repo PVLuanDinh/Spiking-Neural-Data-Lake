@@ -233,6 +233,19 @@ def test_red_8_a_source_file_changed_during_an_arms_run_refuses(tmp_path, monkey
         _run(tmp_path / "planted", make=make)
 
 
+@pytest.mark.parametrize("name", ["_native.cpython-315t-x86_64-linux-gnu.so", "_native.pyd"])
+def test_red_8_a_native_extension_byte_change_changes_the_digest(tmp_path, monkeypatch, name):
+    """Reviewer C fold 3: only the `_native` extension's bytes change, and the digest moves."""
+    (tmp_path / "m.py").write_text("X = 1\n")
+    native = tmp_path / name
+    native.write_bytes(b"\x7fELF-one")
+    monkeypatch.setattr(gp, "SRC_ROOT", tmp_path)
+    before = gp.source_digest()
+    assert gp.source_digest() == before  # nothing changed: the same digest
+    native.write_bytes(b"\x7fELF-two")  # planted: only the native bytes change, same name and size
+    assert gp.source_digest() != before
+
+
 def test_red_8_the_digest_covers_the_real_package():
     assert (gp.SRC_ROOT / "instruments" / "g10_pilot.py").is_file()
     assert gp.source_digest() == gp.source_digest()

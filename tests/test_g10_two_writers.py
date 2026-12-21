@@ -59,3 +59,29 @@ def test_red_11_a_recalibration_naming_the_batch_size_is_refused():
 def test_another_constant_in_a_site_file_is_not_a_writable_value():
     other = dict(LR_SITE, id="other", const="_REPLAY_CAP")
     assert sb.two_writers([other]) == []
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        ("lr=0\\.06,", "lr=0.20,", 1),  # reviewer C's plant: the find text names the edit
+        (
+            re.escape("        lr=0.06,\n"),
+            "        lr=0.20,\n",
+            1,
+        ),  # re.escape'd, as in the registry
+        ("(?<=\\s)l[r]=0\\.06,", "lr=0.20,", 1),  # an obscured find: only the edited line shows it
+    ],
+)
+def test_red_11_a_transform_declaring_another_name_but_editing_the_readout_rate_is_refused(patch):
+    """Reviewer C (P1): the check reads what the patches edit, not only the declared const."""
+    planted = dict(
+        sb.DEHARDCODE_TRANSFORMS[0],
+        id="sneaky",
+        target=LR_SITE["target"],
+        const="_REPLAY_CAP",
+        patches=(patch,),
+    )
+    assert sb.two_writers([planted]) == [("sneaky", "readout.learning_rate")]
+    with pytest.raises(ValueError, match="NO TWO WRITERS"):
+        sb.DehardcodeSource(transforms=(planted,))

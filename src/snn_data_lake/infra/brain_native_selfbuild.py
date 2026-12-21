@@ -270,10 +270,38 @@ def _site_rel(target):
     return os.path.relpath(full, root).replace(os.sep, "/")
 
 
+def _edited_sites(rel, patches):
+    """The census-site constants of file `rel` that the patches really edit (reviewer C): a site const is
+    edited when it is assigned in a patch's find or replace text (backslashes dropped, so a re.escape'd
+    find reads plain) or in a line of the file the find matches."""
+    consts = {k for f, k in _SETTING_SITES if f == rel}
+    if not consts or not patches:
+        return set()
+    try:
+        text = open(os.path.join(_repo_root(), rel), encoding="utf-8", newline="").read()
+    except OSError:
+        text = ""
+    seen = []
+    for find, repl, _n in patches:
+        seen += [str(find).replace("\\", ""), str(repl)]
+        for m in re.finditer(find, text, re.M):
+            end = text.find("\n", m.end())
+            seen.append(text[text.rfind("\n", 0, m.start()) + 1 : end if end >= 0 else len(text)])
+    return {
+        k for k in consts if any(re.search(rf"(?<![\w.]){re.escape(k)}\s*=(?!=)", t) for t in seen)
+    }
+
+
 def two_writers(specs):
-    """[(spec id, writable value)] for each code-edit target (file, const) at a census site; [] if none."""
-    sites = ((s["id"], (_site_rel(s["target"]), s["const"])) for s in specs)
-    return [(i, _SETTING_SITES[k]) for i, k in sites if k in _SETTING_SITES]
+    """[(spec id, writable value)] for each code-edit target at a census site, by the const it declares
+    AND by what its patches really edit (reviewer C, P1); [] if none."""
+    out = []
+    for s in specs:
+        rel = _site_rel(s["target"])
+        for k in sorted({s["const"]} | _edited_sites(rel, s.get("patches", ()))):
+            if (rel, k) in _SETTING_SITES:
+                out.append((s["id"], _SETTING_SITES[(rel, k)]))
+    return out
 
 
 # THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
