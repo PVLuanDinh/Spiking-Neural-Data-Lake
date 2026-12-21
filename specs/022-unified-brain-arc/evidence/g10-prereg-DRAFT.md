@@ -2913,7 +2913,9 @@ i.S0C0, i.S1C1, c1d, ac1d, ii.twin, c1dw.t64, c1dw.t128; D_lb > 1000 on ii.xor a
 teach_cap 1600). D_lb = 1 means a solution exists within one pass's reach, not that pa1_band_v1 finds it in one pass. Revisit before seed 53000: either a multi-pass family turns up, or a re-scope (b) comes as a dated
 amendment with lenses A+B then.
 
-## 32. Dated amendment N43 (2026-12-21) (PRE-DATA, r0 DRAFT, for lens A and lens B): E8's read side, 13a's and 13b's mechanical values
+## 32. Dated amendment N43 (2026-12-21) (PRE-DATA): E8's read side, 13a's and 13b's mechanical values
+
+**N43 r1 (2026-12-21): lenses A+B CONFIRM WITH FOLDS, folded** (A1-A3, B1-B7).
 
 **Status.** Pre-data. No E8, SHUFFLED-TWIN or silencing sitting has run; no seed is spent. Asked by the engine thread
 for draft PR 135 (head 31d29198c, `g10_pilot.e8_read`). Where this section and N35 (section 24), N36.3, 13a (lines
@@ -2926,10 +2928,11 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
    PR 135's row has no `problem`. N35.1 defines a sitting as one (seed, world, problem), N35.7 reruns a missing
    sitting by (seed, world, problem), and REFUSES unless every seed sits every world's full problem list. That needs
    the problem id on the row. `presentations` is None only for a fault. A B (tick) stop is `solved` False, censored
-   at the cap (N35.5).
+   at the cap (N35.5). N35.7's rerun count is printed by the runner, not carried on the row (B7).
 2. *Order: CONFIRMED, made explicit.* Every REFUSED condition is read before NOT READABLE: a fault; a malformed
    `units_admitted` (N36.3: any value other than a non-negative int refuses); a missing or duplicate
-   (seed, world, problem) cell against the served problem list; a seed not on k worlds. Then NOT READABLE (any row
+   (seed, world, problem) cell against the served problem list; a seed not on k worlds; a seed whose world set
+   differs from `e8_layout` at its position (N35.1) (B6). Then NOT READABLE (any row
    lacks `units_admitted`; then any seed admitted zero). Then N35.7's FAIL, VOID, PASS. Reason: a broken or
    incomplete instrument reads REFUSED whatever growth did (N35.7: "REFUSED first"); NOT READABLE is a statement
    about growth and needs a complete, fault-free sitting set. PR 135 checks missing cells inside `e8_check`, after
@@ -2947,9 +2950,10 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
    (14b: `g10_design.py` on the pilot's SDs). The presentation cap is the family cap E6.7 sets.
 3. *Shuffle key: PINNED.*
    - The key is `random.Random(f"g10.shuffled-twin:{seed}:{generation}:{problem_id}")`, where `generation` is the TRAIN
-     problem's own generation. So the same TRAIN problem carries the same shuffle whichever later generation is
+     problem's own generation (the generation in which that id was first served as TRAIN; a re-teach in a later
+     generation keeps that key) (A2). So the same TRAIN problem carries the same shuffle whichever later generation is
      examined.
-   - Draw: take the problem's teach items in served order with their labels as a list L, call `rng.shuffle(L)`
+   - Draw: take the problem's teach items in the problem's canonical order (sorted item id) with their labels (B1) as a list L, call `rng.shuffle(L)`
      once, and give item i the label L[i]. Label counts are unchanged and every label stays in the pair.
    - The map is fixed for the whole problem: every epoch, KEEP or REDRAW re-teach of that TRAIN id uses it. EXAM
      labels are never shuffled.
@@ -2967,27 +2971,28 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
      missing or VOID is VOID ("yoke source missing").
 
 **N43.3 13b EQUAL-COUNT SILENCING.**
-1. *D = 5: PINNED.*
-   - Section 14b lists D as "authored (proposed 5)", which is not a pilot number.
-   - N41's rule (fewer than D distinct equal-count sets -> all distinct sets, median over those) covers a shortage,
-     so nothing the pilot shows can change D.
-   - 13b's own "(a claim number, owed after the pilot)" is read as "confirmed at the claim freeze". A change to D after
-     any 13c count is read is post-data.
+1. *D: OWED (14a; 14b row 'authored (proposed 5)').* The code takes D as a parameter. Reds use fixture D = 5. D is
+   pinned by the post-pilot claim amendment (A1).
 2. *Draw seeding: PINNED.*
    - Draw `rng = random.Random(f"g10.silence-draw:{seed}:{generation}:{problem_id}:{used_sha256}")` only after
-     `require_logged_used` has returned (N41 A4). `used_sha256` is the logged sha of the CARRIED reused set
-     (PR 138 `log_used`).
+     `require_logged_used` has returned (N41 A4). `used_sha256` is the `sha256` field `log_used` wrote (`_used_sha` over used,
+     carried and in_sitting) (B2).
    - The key holds no score, and the draws are made before any re-sit is opened.
    - Pool = sorted carried grown unit ids not in the reused set (N41 Q4). r = |reused|.
-   - Draws j = 0..D-1: `rng.sample(pool, r)`, sorted, kept if not already drawn. Stop at D distinct sets, or after
-     100·D attempts. In the second case, if C(|pool|, r) <= 100·D, enumerate every r-subset in lexicographic order
-     instead (N41's shortage rule).
+   - c = C(|pool|, r), computed before any draw. If c <= D: every r-subset of sorted(pool), lexicographic (N41
+     shortage). Else: repeat `sorted(rng.sample(pool, r))`, keeping new sets, until D distinct sets. This always
+     terminates because c > D (B4).
    - The equal-count check (|pool| >= r) runs before any draw (N41 B1).
 3. *Look: PINNED as text, numbers OWED.* Same look as rung 1, intersection-union, no extra alpha (13b's reading
    rule). The look count and seeds are section 6's (owed). Unsolved re-sits are censored at the family cap (E6.7).
 4. *Re-sit mechanics: PINNED.*
-   - Each re-sit runs on a further discarded deepcopy of the generation's closed state and silences via
-     `silence_units` (candidate_lifecycle.py:126) for the whole sitting.
+   - Each re-sit runs on its own fresh deepcopy, never chained, of the state the EXAM sitting started from (the
+     state whose grown ids are `carried`) (A3), and silences via `silence_units` (candidate_lifecycle.py:126) for
+     the whole sitting.
+   - Silencing uses the grown-segment `active`-flag route. The beta-zeroing branch is refused for 13b. Red: each
+     silenced unit's output is 0 at every read of the re-sit (B5).
+   - The used log is keyed by (seed, generation, problem_id) (PR 138 `log_used` / `require_logged_used`). Red: a
+     second generation's re-sit for the same seed reads its own entry (B3).
    - The reused set is `routing_used(...)`'s CARRIED part over `solve_window(...)` (PR 138, head 74e4dbbe9 or later).
    - The re-sit's first call is `require_logged_used`, which re-hashes the logged set (N41 A4).
    - Nothing returns to the arm (red 13).
@@ -2997,4 +3002,4 @@ mechanical parts (key strings, seeding, where a count is read from) are pinned h
 - The 13a shuffle, key and yoke reader, with their reds, at fixture d = 0.
 - The 13b draw function and its order red (`require_logged_used`, then the equal-count check, then the draws, then
   the re-sits).
-- Every numeric claim value stays as section 14b lists it.
+- Every numeric claim value stays as section 14b lists it. D is a parameter, not a constant (A1).
