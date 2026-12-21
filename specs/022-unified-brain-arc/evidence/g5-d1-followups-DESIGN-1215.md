@@ -541,3 +541,50 @@ carry), without loss at 16. This is one cell, with the paired held design and de
 a benefit claim for spike readers, not live use, and not a G5 arm."
 **Owner limits.** The slow leak is a pool change. Any adoption is a separate pre-registered row: P4d, D1 bound
 sources unchanged until then. G5 B1/B2 stay HELD whatever this row reads.
+
+#### 21.1 r1: lens C + D folds (dated 2026-12-21). Where 21.1 and 21 differ, 21.1 wins.
+
+**Block.** Fixture seeds **261035-261050** (16), SEEDS.md **line 204**, claimed through the coordinator on
+2026-12-21. Single use; nothing has been run on it. The runner refuses any other seed without `--dev`, and
+refuses the block with `--dev`.
+**Pinned blobs (sha256).**
+- runner `leak-het-row/lh.py.txt`: dd80149ab86074cac0d17d853acef220839406b74e7ad149779d6f2535e30502
+- reader copy `leak-het-row/vrls_gate.py.txt`: e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b
+  (PR 147 c03274f82)
+- the leak code it reproduces, `pool-slowleak/slow_r2.py.txt`: e94304e4fe07036aa0c049d28882c57d64026c7dce8dc8faafc0a0c6ea1d9937
+
+**Runner folds (lens D).**
+- It asserts 240 teach and 32 held episodes.
+- It execs the exact bytes it hashed.
+- It restores `pd_pool` in a finally block.
+- It records the realized slow share.
+- It checks that the base arm's spikes are byte-identical to the plain pool's.
+
+**Rules r1 (judged on i.S1C0.f64; paired by seed; gain = slow minus base; reader rls):**
+- **UNINFORMATIVE (lens C, ceiling).** If the base rls mean is >= 0.90 in a mode, that mode is UNINFORMATIVE and
+  the row reads UNINFORMATIVE. That is not NOT MET, and no claim follows. On dev, neuter_carry base was already
+  1.0 on 4 of 16 seeds.
+- **R1 (neuter_carry):**
+  - slow mean >= 0.95;
+  - mean gain >= +0.10;
+  - an exact one-sided sign test over the non-tied seeds gives p < 0.05, with at least 6 non-tied seeds. This
+    replaces the t bound, because scores are k/32 and slow sits at the ceiling.
+- **R2 (carry):** the same rules, with slow mean >= 0.90.
+- **No harm (relative):** on i.S1C0.f16, slow rls mean >= min(0.95, base rls mean - 0.03) in both modes.
+- **MET** = R1 and R2 and no harm.
+- **R1 or R2 alone** reads NOT MET and gives no claim for either mode alone.
+- **VOID** if any of these happens:
+  - a job crashes or a row is missing;
+  - the vrls sha check fails;
+  - on the judged cell, the shuffled control's mean is > 0.625 in either arm or mode;
+  - any fixture's realized slow share is outside 0.1875-0.3125;
+  - any base arm is not byte-identical to the plain pool.
+- One read. Nothing is re-run under a VOID without a dated line.
+
+**Dev reference (exposed 261003-261018, ridge v-read, section 20 rows).** Sign test: carry 16+/0-, neuter_carry
+12+/0- with 4 ties. Both pass on dev.
+**Claim if MET (r1 wording):** "On fixture-factory pools at 16 fresh seeds (261035-261050), giving a quarter of
+units a 0.99 leak lets T131's vrls reader, run offline, read the i.S1C0 cue from the slow units' integrated charge
+after 64 filler turns, in neuter_carry and carry, with no loss at 16 beyond 0.03. The scope is one cell, the
+paired held design, and a parameter point chosen on dev after all 4 grid points met. It is not a benefit claim for
+spike readers, not live use, and not a G5 arm."

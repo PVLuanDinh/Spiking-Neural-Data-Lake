@@ -1,7 +1,9 @@
 """G5 leak-heterogeneity row (PRE-REGISTERED, section 21): one named slow-leak point vs the TUNED pool, read
 by T131's online ridge `rls()` (event.v3/vrls, PR 147 c03274f82, run offline from a sha-checked byte copy).
 
-usage: python lh.py.txt CELL SEED  -> one json line on stdout
+usage: python lh.py.txt CELL SEED [--dev]  -> one json line on stdout
+The block is 261035-261050 (SEEDS.md line 204); any other seed is refused unless --dev, and 261035-261050 are
+refused WITH --dev (a dev look on the block would expose it).
 Arms: base (every unit leaks at the pool's own lam) and slow (a seeded FRAC of units leaks at LAM_SLOW).
 Per arm x mode (carry, neuter_carry): membrane v snapshotted at each episode end (after the probe tick);
 rls on the full teach stream in stream order; batch ridge (ceiling, report); rls on teach labels shuffled by a
@@ -23,13 +25,17 @@ from snn_data_lake.substrate import home
 FRAC, LAM_SLOW = 0.25, 0.99
 VRLS = pathlib.Path(__file__).with_name("vrls_gate.py.txt")
 VRLS_SHA = "e0a62adc362c3dae6d935942fa970203bb65df3c3aaa46ac76f6220b6c0d727b"
-if hashlib.sha256(VRLS.read_bytes()).hexdigest() != VRLS_SHA:
+_VRLS_BYTES = VRLS.read_bytes()
+if hashlib.sha256(_VRLS_BYTES).hexdigest() != VRLS_SHA:
     raise SystemExit("VOID: vrls_gate.py.txt is not PR 147 c03274f82's bytes")
 _spec = importlib.util.spec_from_loader("vrls_gate", loader=None)
 vg = importlib.util.module_from_spec(_spec)
-exec(compile(VRLS.read_text(), str(VRLS), "exec"), vg.__dict__)
+exec(compile(_VRLS_BYTES, str(VRLS), "exec"), vg.__dict__)  # the bytes that were hashed
 
-cell, seed = sys.argv[1], int(sys.argv[2])
+BLOCK = range(261035, 261051)  # SEEDS.md line 204, single use
+cell, seed, dev = sys.argv[1], int(sys.argv[2]), sys.argv[3:] == ["--dev"]
+if (seed in BLOCK) == dev or sys.argv[3:] not in ([], ["--dev"]):
+    raise SystemExit(f"REFUSED: seed {seed} with dev={dev} (block {BLOCK.start}-{BLOCK.stop - 1} only without --dev)")
 real = rc.pd_pool
 SNAP = {}
 
@@ -38,7 +44,7 @@ def make_pool(frac):
     def pool(s, mode):
         p = real(s, mode)
         slow = np.random.default_rng(3000 + s).random(p.n) < frac
-        st = {"dirty": False, "snaps": []}
+        st = {"dirty": False, "snaps": [], "slow_share": float(slow.mean())}
         step0, reset0 = p.step, p.reset_carriers
 
         def step(u):
@@ -67,25 +73,36 @@ held = list(problem.episodes(seed, "future"))
 labels = sorted({ep[-1].label for ep in teach})
 k = len(labels)
 perm = np.random.default_rng(4000 + seed).permutation(len(teach))
-out = {"cell": cell, "seed": seed, "frac": FRAC, "lam_slow": LAM_SLOW, "vrls_sha": VRLS_SHA}
+out = {"cell": cell, "seed": seed, "dev": dev, "frac": FRAC, "lam_slow": LAM_SLOW, "vrls_sha": VRLS_SHA}
 with home.throwaway_home():
-    for arm, frac in (("base", 0.0), ("slow", FRAC)):
-        rc.pd_pool = make_pool(frac)
-        for mode in ("carry", "neuter_carry"):
-            SNAP.clear()
-            tpath, hpath = pc._path(seed, mode, problem, teach, held)
-            sn = SNAP[mode]["snaps"]
-            nt = len(tpath)
-            assert len(sn) == nt + len(hpath), (len(sn), nt, len(hpath))
-            y = np.array([labels.index(t[-1].label) for t in tpath])
-            yh = np.array([labels.index(t[-1].label) for t in hpath])
-            V, Vh = np.array(sn[:nt]), np.array(sn[nt:])
-            out[f"{arm}_{mode}"] = {
-                "rls": vg.rls(V, y, Vh, yh, k),
-                "ridge": vg.ridge(V, y, Vh, yh, k),
-                "rls_shuffled": vg.rls(V, y[perm], Vh, yh, k),
-                "n_teach": nt,
-                "n_held": len(yh),
-            }
-    rc.pd_pool = real
+    plain = {m: pc._path(seed, m, problem, teach, held) for m in ("carry", "neuter_carry")}
+    try:
+        for arm, frac in (("base", 0.0), ("slow", FRAC)):
+            rc.pd_pool = make_pool(frac)
+            for mode in ("carry", "neuter_carry"):
+                SNAP.clear()
+                tpath, hpath = pc._path(seed, mode, problem, teach, held)
+                sn = SNAP[mode]["snaps"]
+                nt = len(tpath)
+                assert nt == 240 and len(hpath) == 32, (nt, len(hpath))
+                assert len(sn) == nt + len(hpath), (len(sn), nt, len(hpath))
+                if arm == "base":  # VOID check: the base arm's spikes equal the plain pool's
+                    same = all(
+                        np.array_equal(a[-1].x, b[-1].x)
+                        for a, b in zip(tpath + hpath, plain[mode][0] + plain[mode][1], strict=True)
+                    )
+                    out[f"base_{mode}_equals_plain"] = bool(same)
+                y = np.array([labels.index(t[-1].label) for t in tpath])
+                yh = np.array([labels.index(t[-1].label) for t in hpath])
+                V, Vh = np.array(sn[:nt]), np.array(sn[nt:])
+                out[f"{arm}_{mode}"] = {
+                    "rls": vg.rls(V, y, Vh, yh, k),
+                    "ridge": vg.ridge(V, y, Vh, yh, k),
+                    "rls_shuffled": vg.rls(V, y[perm], Vh, yh, k),
+                    "slow_share": SNAP[mode]["slow_share"],
+                    "n_teach": nt,
+                    "n_held": len(yh),
+                }
+    finally:
+        rc.pd_pool = real
 print(json.dumps(out))
