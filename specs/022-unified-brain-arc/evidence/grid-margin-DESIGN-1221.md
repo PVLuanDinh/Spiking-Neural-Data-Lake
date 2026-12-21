@@ -66,6 +66,11 @@ nine rivals tie at the runner-up: a lead of ln(COLOURS - 1) guarantees the major
 fall, and no smaller lead does. At COLOURS = 2 it is ln 1 = 0, argmax: the margin makes a ten-way answer as decided as a
 two-way answer at zero lead. It reads no task, no score and no pass count (N-2).
 
+N-2 disclosure (reviewer D, PR 152): the value ln 9 is derived above, not picked on grid data; the decision to add a
+margin at all was prompted by a toy observation (section 1: generalisation trailing the 40-pass pilot on every arm);
+no alternative margin was tried on any grid. Behaviour change, beside it: on the toy, demos solved fall from 8/10 to
+2/10 on the left-neighbour frame row (section 10.5), so fewer readers are kept and select hits fewer held readers.
+
 2.3 Not taken, with reasons:
 - The majority itself (p_c > 1/2) as the predicate: with the other eight rivals far below, it passes a runner-up at
   any lead above 0, so the runner-up's margin (the research's Novikoff form) is not bounded, and the predicate turns on
@@ -119,6 +124,9 @@ two-way answer at zero lead. It reads no task, no score and no pass count (N-2).
   the rebind's select-first: a select, no teach, when a live reader still covers the task at the margin.
 - Records: a reader of the task on the binding (kept by the wake loop or a rebind) still counts as done for the
   rebind; a record is itself a reader, and select re-checks it whenever its task is met (named limit, section 9).
+- Readers kept under the argmax predicate (a PR 108 v4 set, or any set written before this design) stay bound and are
+  re-checked by select at the margin, so some old keeps that select hit before may now miss it (reviewer D, PR 152);
+  they are kept, never moved, and refine can still start from them.
 - `grid.held.v4`: a covered entry may hold `solved`. v3, v2 and v1 records are read as they are; nothing is moved.
 
 ## 5. The plateau's progress measure: the margin deficit
@@ -386,3 +394,11 @@ pending count up). Runs on the merged tree: 327 passed (the eight grid files, te
 files the merge brief names); every gate of the brief is green (listed in the vote design's merge section). The toy
 read (10.5), re-run once on the merged code with d5e7d724's module as BEFORE, printed every row of
 `grid-margin-1221/RESULTS.md` unchanged (3be1d7fc touches no path without a held set); no file was rewritten.
+
+## Review folds (reviewer D on PR 152, f81b7fb4; CONFIRM WITH CHANGES)
+
+1. N-2 disclosure added under section 2: ln 9 is derived; adding a margin at all was prompted by the toy's
+   generalisation gap; no alternative margin was tried on any grid; the behaviour change (toy demos solved 8/10 -> 2/10
+   on the left-neighbour frame row, so fewer keeps and select hits) is stated beside it.
+2. Low: section 4 now says readers kept under the argmax (a v4 set's old keeps) stay bound and are re-checked by select
+   at the margin, so some may now miss select; they are kept and refine can start from them.

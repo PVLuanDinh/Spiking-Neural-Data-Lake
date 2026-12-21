@@ -1162,7 +1162,8 @@ def _vote_weights(voters, rows):
     3be1d7fc); its weight exp(-rate (m - min m)), normalised; rate = sqrt(8 ln N / T), N
     candidates, T demo cells: the rate that makes the regret bound of the exponentially weighted
     forecaster least (Cesa-Bianchi & Lugosi 2006, Theorem 2.2). Returns (weights, counts, rate,
-    hits), hits[k][j] True when candidate k reproduces row j."""
+    hits), hits[k][j] True when candidate k reproduces row j. Precondition: `rows` is not empty (a
+    task has at least one demo cell; `answer_grid_task` refuses a task with no demos)."""
     hits = [[not _shortfalls(r, [row]) for row in rows] for _, r in voters]
     counts = [len(rows) - sum(h) for h in hits]
     rate = math.sqrt(8 * math.log(len(voters)) / len(rows))

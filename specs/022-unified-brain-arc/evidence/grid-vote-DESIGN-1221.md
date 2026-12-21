@@ -391,3 +391,12 @@ Open (none built here):
    review folds, not-folded item 2), the vote, which reads select's list, should follow. `unstamped` makes them
    visible meanwhile.
 3. Items 1-4 of this design's open list stand; item 5 is closed by this section (counts and check read the margin).
+
+## Review folds (reviewer D on PR 152, f81b7fb4; CONFIRM WITH CHANGES)
+
+1. Owed guard, built: red W14 (`tests/test_grid_vote.py`) scans `src/` and `tools/` for any read of a result's
+   `"vote"` (subscript, `.get`, `.pop`, `.setdefault`) and pins the allowed files to `readout/grid_answer.py` alone.
+   A scorer cannot pick the vote up quietly; the first caller that reads it (rung C) arrives as its own design and adds
+   itself to `VOTE_READERS` there. Planted `tools/_plant_vote.py` reading `["vote"]`: W14 red; removed: green.
+2. Low: `_vote_weights` divides by the demo cell count; its docstring names the precondition (at least one demo cell;
+   `answer_grid_task` refuses a task with no demos).

@@ -437,3 +437,31 @@ def test_w13_unstamped_held_readers_vote_and_are_named(pool):
     (r,), _ = _run(pool, N1[0], [N1[1]], held, True)
     assert list(r["vote"]["readers"])[:3] == ["held 0", "held 1", "held 2"]
     assert r["vote"]["unstamped"] == ["held 0", "held 1"]
+
+
+#: The files allowed to read a result's "vote" (reviewer D, PR 152): the vote is report only, so
+#: no scorer, tool or engine path may pick it up quietly. The first caller that reads it (rung C)
+#: arrives as its own design and is added here with that design's name.
+VOTE_READERS = {"src/snn_data_lake/readout/grid_answer.py"}
+
+
+def test_w14_vote_read_only_where_listed():
+    import ast
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    readers = set()
+    for path in [*root.joinpath("src").rglob("*.py"), *root.joinpath("tools").rglob("*.py")]:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            sub = isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant)
+            get = (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("get", "pop", "setdefault")
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+            )
+            key = node.slice.value if sub else node.args[0].value if get else None
+            if key == "vote":
+                readers.add(path.relative_to(root).as_posix())
+    assert readers == VOTE_READERS
