@@ -251,3 +251,44 @@ def test_a_corrupted_fixture_map_fails_the_planted_percept():
 def test_scorer_refuses_wrong_count():
     t = R.load_fixtures()[0]
     assert R.score_one(t, [])["refused"]
+
+
+def test_demo_swap_is_a_derangement_keeping_the_test_id():
+    tasks = R.load_fixtures()
+    hyb = R.swap_tasks(tasks, 3)
+    assert [h["id"] for h in hyb] == [t["id"] for t in tasks]
+    assert all(
+        h["test"] == t["test"] and h["train"] != t["train"] for h, t in zip(hyb, tasks, strict=True)
+    )
+
+
+def test_leak_red_on_an_examinee_that_knows_the_test_outputs(tmp_path):
+    from snn_data_lake.instruments import arc_task_gen as G
+
+    # a leaky examinee: answers by task identity from an outside table of test outputs
+    truth = {G.examinee_view(t)["id"]: t["test"][0]["output"] for t in R.load_fixtures()}
+    cheat = (
+        "import sys,json;j=json.loads(sys.stdin.readline());T=TRUTH;"
+        "print(json.dumps({'results':{t['id']:[{'attempts':[T[t['id']]]}]"
+        " for t in j['tasks']},'interface':{}}))"
+    ).replace("TRUTH", repr(truth))
+    s = _read(tmp_path, cmd=[sys.executable, "-c", cheat])
+    assert s["exact_pass2"] == 8  # the plain read alone cannot see this leak
+    assert s["verdict"] == "VOID" and "leak red" in s["cause"]
+
+
+def test_echo_has_no_leak_and_refusals_on_the_swap_are_non_matches(tmp_path):
+    assert _read(tmp_path)["leak_guard"]["leaks"] == 0
+    tasks = R.load_fixtures()
+    ref = (
+        "import sys,json;j=json.loads(sys.stdin.readline());"
+        "print(json.dumps({'results':{t['id']:[{'refused':'r'}] for t in j['tasks']},"
+        "'interface':{}}))"
+    )
+    g = R.demo_swap_guard(tasks, "percept", {"pool_seed": 1}, 1, cmd=[sys.executable, "-c", ref])
+    assert g["refused"] == len(tasks) and g["leaks"] == 0
+
+
+def test_brain_home_dev_form_needs_no_claimed_seed(tmp_path):
+    s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=5)
+    assert s["label"].startswith("DEV")

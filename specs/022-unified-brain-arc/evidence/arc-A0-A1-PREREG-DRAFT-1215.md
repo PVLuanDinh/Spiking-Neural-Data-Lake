@@ -221,3 +221,25 @@ unchanged; these lines record how the code now applies them.
   guard at the brain's teach calls (re-cut section 17/19); random's count against its computed chance (3.3); the
   beside-reports (cells vs echo, output size right, `arc_solver` ceiling); a claimed board block entered in
   `COUNTED_SEEDS` by a dated line; a free-threaded build (PC). Reds (a), (c), (d), (e), (f), (g), (i), (j), (l) exist.
+
+## 15. Dated note 2026-12-21 ~07:10Z: leak guard built; the counted-read timing stays with Luan
+
+- Demo-swap leak guard built in R3 (ladder design section 12): every read also answers each task's test with another
+  task's demos (seeded cyclic shift, A0/A1 only), the hybrid keeping the test task's id. A swapped-pair pass@2 that
+  no fixed baseline also solves on that pair is a leak red and the read is VOID; a refusal on the swap pass is a
+  reported non-match. Reds: a derangement keeping the test id; an examinee answering from an outside table of test
+  outputs is caught (it scores 8/8 on the plain read); echo and all-refusal show no leak. Instrument check (pool
+  seed 0, dev stream 0, percept arm): A0 4/8, A1 12/20, no swapped-pair match, in the repo ledger.
+- `--dev` with `--brain-home`: the counted path (`make_brain(seed)` on a scratch home, `Brain.answer_grid_task`) as
+  a DEV read on a seed outside `COUNTED_SEEDS`, so the counted path can be run end to end on the PC before any
+  counted read (lens B's condition).
+- Counted-read timing (card to Luan, 2026-12-21): the two lenses split. Lens A: holding complies with every rule,
+  but recommends SPEND-WHEN-READY (a counted before-block on today's pin; a post-change read goes on a fresh block
+  under N-8; the DEV numbers are on another build and cannot stand in). Lens B: HOLD (the verdict cannot read PASS
+  until the gate check exists; the counted path has never run end to end; the pin can stay the same while engine
+  behaviour changes, so a same-pin "before" is weak; first run the `--brain-home --dev` form on the PC). Because the
+  lenses do not agree, the Dec 11 "as recommended" rule does not settle it: the card stays with Luan. Either way the
+  next steps are the same: the gate check, red (h), the beside-reports, and a `--brain-home --dev` run on the PC.
+- The L0/L1 gate check is the ladder runner's L0 (G0a, `g0a-chat-correction.md`) and L1 (`ii.twin`, posed-reader
+  release) reads on the same build; it needs the ladder prereg (held) and the PC. Until then every summary reads
+  `GATE_UNMET`.

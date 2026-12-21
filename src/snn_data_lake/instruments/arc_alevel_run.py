@@ -334,7 +334,7 @@ def read_level(
         raise RunRefused(f"level {level!r}")
     seed = int(seed)
     _guard_seed(seed, source, dev)
-    if not dev:
+    if "brain_home" in source:  # counted, or the PC development form of the counted path
         source = dict(source, brain_seed=seed)
     if tasks is None:
         tasks = load_fixtures() if level == "A0" else a1_tasks(seed, dev)[0]
@@ -403,10 +403,12 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
     check = recount(tasks, answers)
     if check != exact2:
         raise _Void(f"recount {check} != scorer {exact2}")
+    leak = demo_swap_guard(tasks, arm, source, seed, cmd)
     n = len(tasks)
     summary = {
         "kind": "summary",
         **tag,
+        "leak_guard": leak,
         "n": n,
         "exact_pass2": exact2,
         "exact_pass1": exact1,
@@ -418,6 +420,11 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
         "interface": interface,
         "interface_note": note,
     }
+    if leak[
+        "leaks"
+    ]:  # ladder design section 12: a swapped-pair match no baseline explains is a leak red
+        summary |= {"verdict": "VOID", "cause": f"leak red: demo swap matched {leak['leak_ids']}"}
+        return summary
     control = run_control(tasks, arm, source) if controls else {"verdict": "NOT RUN"}
     summary["control"] = control
     if control["verdict"] == "VOID":
@@ -449,6 +456,48 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
     summary |= {"score_verdict": score, "gate": gate + " (gate check not built)"}
     summary["verdict"] = gate if score.startswith("PASS") else score
     return summary
+
+
+def swap_tasks(tasks, seed):
+    """Ladder design sections 11-12 (research T4a): each task's TEST with ANOTHER task's demos, by a seeded cyclic
+    shift (a derangement). The hybrid keeps the id of the task whose test it carries, so an answer keyed on task
+    identity is caught. A0/A1 tasks are each their own colour map (no shared-program siblings); A2's sibling tasks
+    would need a cross-program derangement, so A2 is refused here until that is built."""
+    import random
+
+    if any(not t["id"].startswith(("a0-", "dev-A1-", "scored-A1-")) for t in tasks):
+        raise RunRefused("demo swap built for A0/A1 only (A2 needs a cross-program derangement)")
+    n = len(tasks)
+    shift = random.Random(f"arc.run.demo_swap:{seed}").randrange(1, n)
+    return [
+        {"id": t["id"], "train": tasks[(i + shift) % n]["train"], "test": t["test"]}
+        for i, t in enumerate(tasks)
+    ]
+
+
+def demo_swap_guard(tasks, arm, source, seed, cmd=None):
+    """Run the examinee on the swapped tasks. A refusal there (e.g. answer_shape on donor demos of another size) is a
+    reported non-match, never VOID. A leak = a swapped pair the examinee solves (pass@2) that NO fixed baseline
+    solves on that same pair (per pair, so a donor map that happens to fit is not a leak)."""
+    if len(tasks) < 2:
+        return {"leaks": 0, "leak_ids": [], "matches": 0, "refused": 0}
+    hybrid = swap_tasks(tasks, seed)
+    answers, _ = run_examinee(hybrid, arm, source, cmd=cmd)
+    matches, refused, leak_ids = 0, 0, []
+    for t in hybrid:
+        res = answers.get(t["id"], [])
+        if any("refused" in r for r in res):
+            refused += 1
+            continue
+        if not score_one(t, res)["pass2"]:
+            continue
+        matches += 1
+        explained = any(
+            score_one(t, r)["pass2"] for r in baseline_results(t, f"swap:{seed}").values()
+        )
+        if not explained:
+            leak_ids.append(t["id"])
+    return {"leaks": len(leak_ids), "leak_ids": leak_ids, "matches": matches, "refused": refused}
 
 
 def run_control(tasks, arm, source):
@@ -649,9 +698,12 @@ def main(argv=None):
     g.add_argument("--pool-seed", type=int)
     g.add_argument("--brain-home")
     ap.add_argument("--seed", type=int, required=True, help="brain seed (= A1 task stream seed)")
+    ap.add_argument(
+        "--dev", action="store_true", help="with --brain-home: the counted path as a DEV read"
+    )
     a = ap.parse_args(argv)
-    dev = a.brain_home is None
-    source = {"pool_seed": a.pool_seed} if dev else {"brain_home": a.brain_home}
+    dev = a.brain_home is None or a.dev
+    source = {"pool_seed": a.pool_seed} if a.brain_home is None else {"brain_home": a.brain_home}
     s = read_level(a.level.upper(), a.out, a.arm, source, a.seed, dev=dev)
     print(json.dumps(s, sort_keys=True))
     return 0
