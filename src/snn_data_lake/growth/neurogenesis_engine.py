@@ -666,7 +666,10 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
     iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
     previous percept. No decoded x is held beyond one row. The full-history refit's archive read
     (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
-    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
+    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set.
+    2026-12-21 (reviewer C, PR 55 x main merge): it takes no `adopted`, so that pin holds only
+    without a prototype-journal adoption proof. No src caller yet; wiring it into Brain must pass
+    the same `adopted` map (None under a class target) or it admits less than hydration does."""
     from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
 
     slots = ("proto_boot", "proto_flushed")

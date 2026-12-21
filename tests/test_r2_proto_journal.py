@@ -590,12 +590,26 @@ def test_c_a_malformed_or_too_wide_record_entry_is_refused_by_name(session1, tmp
     assert b4["hyd"]["buf_y"], "a bad entry must not refuse hydration of every percept"
 
 
-OLD_SRC = os.environ.get("R2PJ_OLD_SRC", "/home/claude/pin-a92c/src")  # a92ccd42 + its _native
+def _old_build_src(dest, rev=OLD_BUILD):
+    """The older build's tree by `git archive` (src + tools, which its boot reads), with THIS
+    build's compiled `_native` copied in (it is not tracked). Reviewer C 2026-12-21: the round trip
+    used to skip wherever a hand-made checkout was absent, i.e. on the PC battery."""
+    import glob
+    import io
+    import tarfile
+
+    from snn_data_lake.substrate import home
+
+    tar = subprocess.run(["git", "archive", rev, "src", "tools"], capture_output=True, check=True)
+    tarfile.open(fileobj=io.BytesIO(tar.stdout)).extractall(dest, filter="data")
+    here = os.path.dirname(home.__file__)
+    for so in glob.glob(os.path.join(here, "..", "_native*")):
+        shutil.copy(so, os.path.join(dest, "src", "snn_data_lake"))
+    return os.path.join(dest, "src")
 
 
 @pytest.mark.slow
 @pytest.mark.pool
-@pytest.mark.skipif(not os.path.isdir(OLD_SRC), reason="needs an a92ccd42 checkout with _native")
 def test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded(session1, tmp_path):
     """(c') A: an older build loads the record, recruits, flushes without r2_adopted (and without
     r2_cursor); the next newer boot finds no proof, admits nothing and names the exclusion."""
@@ -604,7 +618,8 @@ def test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded(se
     tail = k2["session"]
     b3 = _run(h, {"mode": "close_now", "tail_session": tail})
     assert int(tail) in b3["adopted"] and b3["rec_adopted"]
-    old = _run(h, {"mode": "old_session"}, src=OLD_SRC)
+    old_src = os.environ.get("R2PJ_OLD_SRC") or _old_build_src(tmp_path / "old")
+    old = _run(h, {"mode": "old_session"}, src=old_src)
     assert old["ok"] and "r2_adopted" not in old["keys"] and "r2_cursor" not in old["keys"], old
     b5 = _run(h, {"mode": "restore", "tail_session": tail})
     assert b5["adopted"] == [] and not b5["rec_adopted"], b5["adopted"]
@@ -655,10 +670,6 @@ def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recr
     the child runs the old Python tree with THIS build's compiled `_native` (it is not tracked).
     Mutant R2PJ_MUTANT=new_reader runs the child on HEAD's tree, skipping the old-build
     precondition, and must fail at the missing REFUSED (the new reader accepts the kind)."""
-    import glob
-    import io
-    import tarfile
-
     from snn_data_lake.substrate import home
 
     mutant = os.environ.get("R2PJ_MUTANT") == "new_reader"
@@ -670,11 +681,7 @@ def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recr
         check=True,
     ).stdout
     assert mutant or kind not in src
-    tar = subprocess.run(["git", "archive", rev, "src"], capture_output=True, check=True).stdout
-    tarfile.open(fileobj=io.BytesIO(tar)).extractall(tmp_path / "old", filter="data")
-    here = os.path.dirname(home.__file__)
-    for so in glob.glob(os.path.join(here, "..", "_native*")):  # the compiled core is not tracked
-        shutil.copy(so, tmp_path / "old" / "src" / "snn_data_lake")
+    _old_build_src(tmp_path / "old", rev)
     row = {
         "kind": kind,
         "event_id": "1-1",

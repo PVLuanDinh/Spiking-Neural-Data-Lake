@@ -158,7 +158,8 @@ def test_a_degraded_vision_learner_is_read_only_and_flushes_byte_equal(no_assets
     saved = load_state(PROTOTYPES_STATE, default=None)
     # PR 55 merge: the flush adds the prototype journal's `r2_cursor` (no row taken: None); the
     # learner state itself stays byte-equal
-    assert saved["vis"].pop("r2_cursor", None) is None
+    assert "r2_cursor" in saved["vis"], "R2 closed: the flush wrote no journal cursor"
+    assert saved["vis"].pop("r2_cursor") is None
     assert json.dumps(saved["vis"], sort_keys=True) == json.dumps(restored, sort_keys=True)
 
 
@@ -315,7 +316,8 @@ def test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment(no_assets):
         assert (eng.transitions_buffered, len(eng._buf_x), eng.grown_units) == grower_before
         # PR 55 merge: the record carries the prototype journal's `r2_cursor`, which is not learner
         # state; the frozen boot took no new arm row, so its live cursor is the record's
-        cursor = arm.pop("r2_cursor", None)
+        assert "r2_cursor" in arm, "R2 closed: the healthy boot's flush wrote no journal cursor"
+        cursor = arm.pop("r2_cursor")
         assert b._r2_cursor_live.get("arm") == cursor
         assert json.dumps(b.brain.arm.learner.state_dict(), sort_keys=True) == json.dumps(
             arm, sort_keys=True

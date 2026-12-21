@@ -1,8 +1,8 @@
 """Merge-time red owed by PR 61/63 (perception freeze) and PR 55 (prototype journal r1), for
 whichever lands second (PERCEPTION-BOOT-NAMING-1208.md owed list). On a boot where vision is
 FROZEN (home prototypes, no real vision percepts):
-  (1) the frozen kind writes no `proto_recruit` row, and the arm writes no `percept` row (its
-      grower feed is refused);
+  (1) the frozen kind writes no `proto_recruit` row, and on wake ticks over a home with arm units
+      (so classify reaches the grower feed) the arm writes no `percept` row (the feed is refused);
   (2) the healthy kind (audio, nothing at home) still journals its own recruits;
   (3) after a kill before the prototype flush, the next boot's rebuild re-adds the healthy kind's
       recruits exactly and recruits nothing for the frozen kind.
@@ -79,5 +79,40 @@ def test_a_frozen_kind_journals_nothing_and_a_kill_rebuilds_only_the_healthy_kin
     finally:
         c.close()
     saved = load_state(PROTOTYPES_STATE, default=None)
-    assert saved["vis"].pop("r2_cursor", None) is None
+    assert "r2_cursor" in saved["vis"], "R2 closed: the flush wrote no journal cursor"
+    assert saved["vis"].pop("r2_cursor") is None
     assert saved["vis"] == restored
+
+
+def _wake(b, n):
+    for _ in range(n):
+        b.clock.phase = 0.25
+        b.tick()
+
+
+def test_a_frozen_boot_journals_no_percept_row_on_wake_ticks(no_assets):
+    """(1), percept half with teeth (reviewer C 2026-12-21): the home has arm prototypes, so a
+    frozen boot's wake ticks reach the grower feed; with the wake-tick freeze off this boot
+    journals one percept row per tick."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.growth.growing_learner import GrowingLearner
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=SEED, persist=True, device="cpu")
+    _wake(a, 6)  # a healthy boot: arm prototypes and percept rows
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    vis = GrowingLearner(vigilance=0.86, dim=8)
+    vis.observe([0.5] * 8)
+    save_state(PROTOTYPES_STATE, dict(rec, vis=vis.state_dict()))
+    b = make_brain(seed=SEED, persist=True, device="cpu")
+    try:
+        assert b._perception_frozen == {"vision"}
+        assert b.brain.arm.learner.n_units > 0  # restored arm units: classify reaches the feed
+        before = _kinds()
+        _wake(b, 6)
+        rows = _kinds() - before
+        assert rows[("percept", "")] == 0, rows
+        assert b._perception_refused["grower_observe"] > 0
+    finally:
+        b.close()

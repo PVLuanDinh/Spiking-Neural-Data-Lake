@@ -214,3 +214,21 @@ Cloud: test_perception_boot_named 20 passed; test_growing_learner_restart 3 pass
 A+B CLOSED PR 63 at 1ab57975 (2026-12-10 09:02Z). Note (A, non-blocking): `_frozen_rows` is
 boot-scoped, since the freeze is decided at boot and never lifts mid-process. Any future mid-process
 unfreeze must clear or re-admit those rows.
+
+## Landing merges (2026-12-21)
+
+- PR 131 (PR 61+63 + main): one conflict in `_wake_tick`, union. Reviewer D fold 104478ae: a frozen
+  boot refuses `set_class_target` and `set_percept_origin("replay")` by name (+ red). C+D confirmed.
+- PR 133 (PR 55 prototype journal on PR 131): the owed proto_recruit merge-time red is
+  tests/test_perception_freeze_proto_journal.py. D folds: under a class target no arm-unit proofs
+  (adopted None, arm rebuild named "lost, not rebuilt (N rows)" with the residuals, durable count
+  stays K). C folds: wake-tick percept red over a home with arm units; r2_cursor presence asserted;
+  the older-build round trip archives a92ccd42 itself (no skip); dated line on
+  `stream_transition_pairs` (must take `adopted` when wired). C+D confirmed a0aa2a06.
+
+### Open item (reviewer C, not from this merge)
+
+Nothing in src stops one home booting with and then without `class_vocab`: the second boot would
+read class labels in the percept rows as arm prototype ids. The CI1 driver always passes 20, so no
+live path does it today. Proposed fix (own small row, not built): persist `class_vocab` in the lake
+beside the input-map record and refuse a boot whose value differs, as `_restore_input_map` does.
