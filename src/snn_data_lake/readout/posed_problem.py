@@ -586,6 +586,21 @@ class OwnedPartDReader:
         s = self.solved
         return s and ((None, "live"),) * s["born"] + tuple((u, state) for u, state in s["joined"])
 
+    def check_mark_left(self, unit_id):
+        """The solved stamp's rows of `unit_id`, after the check mark_left makes before it changes
+        anything: a solved reader's own rows and its stamp never disagree (lens B low; an R1
+        incumbent-form reader holds no own joined rows, its stamp alone is its line set). The live
+        leave calls it on every reader before anything is journaled or left."""
+        if self.solved is None:
+            return []
+        rows = [row for row in self.joined if row[0] == unit_id]
+        stamped = [row for row in self.solved.get("joined", ()) if row[0] == unit_id]
+        _need(
+            not rows or [list(r) for r in rows] == [list(r) for r in stamped],
+            f"READOUT_LINE_MAP_MISMATCH: unit {unit_id}'s joined row and the solved stamp disagree",
+        )
+        return stamped
+
     def mark_left(self, unit_id):
         """R4: mark joined line `unit_id` left (never removed). True only if it is one of this
         learner's lines; False, and nothing changes, otherwise. A solved reader's line is the
@@ -594,12 +609,7 @@ class OwnedPartDReader:
         whose own row and stamp row disagree is REFUSED by name before anything changes (lens B)."""
         rows = [row for row in self.joined if row[0] == unit_id]
         if self.solved is not None:
-            stamped = [row for row in self.solved.get("joined", ()) if row[0] == unit_id]
-            _need(  # lens B low: a solved reader's own rows and its stamp never disagree (an R1
-                # incumbent-form reader holds no own joined rows: its stamp alone is its line set)
-                not rows or [list(r) for r in rows] == [list(r) for r in stamped],
-                f"READOUT_LINE_MAP_MISMATCH: unit {unit_id}'s joined row and the solved stamp disagree",
-            )
+            stamped = self.check_mark_left(unit_id)
             if not stamped:
                 return False
             rows += stamped

@@ -939,6 +939,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         "w_in_row": None if pool.w_in is None else [float(v) for v in pool.w_in[unit]],
         "incoming": [[i, c, float(pool.w[i, c])] for i, c in incoming],
     }
+    for r in readers:  # lens B low: every reader's mark is checked before the row is journaled
+        if (unit_id, "live") in _lines(r) and callable(getattr(r, "check_mark_left", None)):
+            r.check_mark_left(unit_id)
     ledger.record_event({"kind": "leave", **record})
     applied = pool.apply_leave(record)
     for r in readers:

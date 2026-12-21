@@ -278,7 +278,8 @@ so no reader is half-marked. (b) Accessor, as folded above.
 
 B's items, against the build after section 11:
 1. **Durable leave: leave rows in the record, lake order** (section 11). Chosen over the v4 writer + journal replay
-   because it needs no one-way door and the Brain's only restore path is record-only (`_restore_reservoir` passes no
+   because the Brain's only restore path is record-only (CORRECTED in section 13: it IS a one-way door for
+   rollback) (`_restore_reservoir` passes no
    journal rows). Limit, named: a leave is durable at the next reservoir flush, not at its write-ahead row. Equal to
    the unkilled twin after a kill between the leave and that flush needs the journal route (v4 writer + boot journal
    replay; a one-way door, joint A+B recommendation, reported to Luan). Landed as a strict xfail naming it.
@@ -311,3 +312,47 @@ made feed_readout reachable and its T117a EXEMPT row stale (the dormancy gate re
 now lives in posed_problem (`mark_reader_leaves`, `reader_lines`; feed_readout delegates), so the posed restore does
 not reach the join seam's module and the row stays T117a's. If A+B prefer retiring the row instead, that is a
 one-line change plus the expiry tests.
+
+## 13. A + B re-reads of 0ad919f30 (2026-12-21): both CONFIRM the draft; lows and B's bounds folded
+
+**Correction to section 12 item 1 (B item 3): the leave record is a one-way door for rollback.** Any build before
+650542114 reads a reservoir record carrying `leaves` as malformed (`restore_reservoir` at f4f64abca:
+`keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"joins"} if carried else set())`, then `if set(rec) != keys:
+REFUSED: malformed reservoir record`), loudly: `_restore_reservoir` boots a fresh pool and `_flush_reservoir` keeps the
+record aside as a refused copy before its first overwrite. A newer build does not pick that copy back up. So after
+the first live leave, rolling the build back loses the grown pool. Listed beside the v5 posed-carrier door.
+
+**Three lines for Luan's first-live-leave / R2_LIVE flip ask (A):**
+1. One-way door: builds before 650542114 refuse a reservoir record with leave rows as malformed, boot a fresh pool
+   and keep the record only as a refused copy (beside the v5 carrier door).
+2. Durability: a leave is lost if the brain is killed before the next reservoir flush; pool and readers stay
+   consistent (both come back before the leave).
+3. Scale: the record route rewrites every join and leave row at each flush; at millions of units the v4 journal
+   route is the answer for size as well as durability.
+
+**B's condition 1 (MEDIUM), owed to T117a, not built here:** the live join/leave journals its row before applying
+it, but the record route makes it durable only at the next reservoir flush. After a kill between them, pool and
+readers roll back together, but the ledger keeps a row for a change that never stuck. The owed record-against-fed-
+ledger check must cover leave rows and settle it: roll the row forward (journal route) or close it with an abandon
+row the adopting boot writes. Red owed with it: kill between row and flush, boot; the row is applied or closed, and
+named; a later journal replay never applies it. No live caller writes such a row today (T117a blocked).
+
+**B's condition 2 (MEDIUM), built.** `state()["reservoir_checkpoint_deferrals"]` counts learner checkpoints held back
+because THE reservoir's changed structure would not flush (reset on the next success). After
+`RESERVOIR_DEFER_LATCH` (3) in a row, R2 latches by name (phase `reservoir_structure`): loud, never a silent stall of
+every checkpoint. Red: a reservoir flush that keeps refusing after a join counts 1, 2, 3 and latches.
+
+**Lows, folded.**
+- (A1) `_recordable_joins` compares WHICH units left (`{r["unit"] for r in pool.leaves} == set(pool._left)`). Red.
+- (A2) a leave row that is not a dict is refused by name at restore (malformed reservoir leave rows). Red.
+- (A3) THE reservoir's left units are read once per restore; a pool-level fault refuses each actor naming the pool
+  ("THE reservoir's left units: ..."). Red.
+- (A4 / B older) the R2 boot's early pool now carries the brain's `neuron_models`: before, a persisted brain with
+  neuron models on a fresh home kept a pure-LIF pool and its next boot refused that record. Red (fails without
+  the fix, checked).
+- (B) `_reservoir_structure`'s docstring says counts suffice only because both histories are append-only.
+- (B) the live `leave_joined_unit` calls every reader's `check_mark_left` (OwnedPartDReader: the stamp/own-row check
+  mark_left makes) before anything is journaled or left. Red: a reader that would refuse stops the leave with no
+  row and no change.
+- (B) the strict xfail's reason says it applies the leave with no journaled row, and that when the journal route
+  lands it must go through `leave_joined_unit` with THE reservoir's journal.

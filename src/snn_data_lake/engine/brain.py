@@ -139,6 +139,9 @@ RESERVOIR_SCHEMA_V3 = RESERVOIR_SCHEMA
 RESERVOIR_SCHEMA_V4 = "d14.reservoir.v4"
 RESERVOIR_V4_MEMBERS = ("models", "structure_watermark", "in_flight")
 _RESERVOIR_STATE_KEYS = {"ticks", "count", "boundary", "fired", "kernel_hex", "fingerprint"}
+#: Lens B (2026-12-21): learner checkpoints deferred in a row because THE reservoir's changed
+#: structure would not flush, before R2 latches by name (a faulted kernel stays latched until restart)
+RESERVOIR_DEFER_LATCH = 3
 #: Ported from claude/d14-build (its PREREG A1.5): the reservoir's recording seed is the brain
 #: seed offset into [RESERVOIR_SEED_BASE, RESERVOIR_SEED_BASE + RESERVOIR_SEED_MAX], a range above
 #: every seed constant in src (tests/test_reservoir_default_tick.py enumerates them), so the brain's
@@ -249,7 +252,7 @@ def _recordable_joins(pool):
     joins = list(getattr(pool, "joins", ()))
     whole = bool(joins) and len(joins) == pool.n - pool.n0
     left = getattr(pool, "_left", ())
-    if left and not (whole and len(pool.leaves) == len(left)):
+    if left and not (whole and {r["unit"] for r in pool.leaves} == set(left)):
         raise ValueError(
             "REFUSED: a reservoir with a leave whose join or leave history is not whole cannot be "
             "recorded (owed: the v4 structure watermark places it from the journal)"
@@ -552,7 +555,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
     if type(carried) is not list or ("joins" in rec and not carried):
         raise ValueError("REFUSED: malformed reservoir join rows (an empty list is never written)")
     leaves = rec.get("leaves", [])
-    if type(leaves) is not list or ("leaves" in rec and not (leaves and carried)):
+    if (
+        type(leaves) is not list
+        or ("leaves" in rec and not (leaves and carried))
+        or not all(isinstance(r, dict) for r in leaves)
+    ):
         raise ValueError(
             "REFUSED: malformed reservoir leave rows (never empty, never without join rows)"
         )
@@ -1032,7 +1039,7 @@ class Brain:
                 # R2 flip owed (lens A, 2026-12-21): the lake's record is restored BEFORE the boot
                 # replay, so the posed actors restore (and their leaves replay) against THE
                 # reservoir as it was saved, joins and leaves included, not a fresh pool
-                self.reservoir = make_reservoir(self._seed)
+                self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
                 self._boot_reservoir()
                 self._r2_boot()
 
@@ -5065,6 +5072,7 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
+            "reservoir_checkpoint_deferrals": self._reservoir_checkpoint_deferrals,
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
@@ -6301,9 +6309,13 @@ class Brain:
         self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
         self._reservoir_flushed_structure = self._reservoir_structure()  # as the lake holds it
+        self._reservoir_checkpoint_deferrals = 0  # learner checkpoints held back for it (lens B)
 
     def _reservoir_structure(self):
-        """(join rows, leave rows) THE reservoir has applied: what a durable record must carry."""
+        """(join rows, leave rows) THE reservoir has applied: what a durable record must carry.
+        Counts suffice only because both histories are append-only (apply_join / apply_leave append
+        on their full path; nothing removes or rewrites a row): a changed structure is a longer
+        history (lens B low)."""
         pool = self.reservoir
         return len(getattr(pool, "joins", ())), len(getattr(pool, "leaves", ()))
 
@@ -6691,11 +6703,17 @@ class Brain:
         # report names it. A leave is durable at the next reservoir flush, not at its row (journal
         # route owed: v4 writer + boot journal replay, one-way door).
         self._g9_leaves_replayed = []
+        try:  # once per restore (lens A low): a pool-level fault is named as the pool's
+            left_units, pool_fault = self._reservoir_left_units(), None
+        except ValueError as exc:
+            left_units, pool_fault = None, f"THE reservoir's left units: {exc}"
         for pid in sorted(actors):
             try:
+                if pool_fault is not None:
+                    raise ValueError(pool_fault)
                 self._g9_leaves_replayed += mark_reader_leaves(
                     actors[pid].reader,
-                    self._reservoir_left_units(),
+                    left_units,
                     source="leave in THE reservoir as restored (the pool never left them)",
                 )
             except ValueError as exc:
@@ -9505,11 +9523,25 @@ class Brain:
                 # leave rows) reaches the lake before any posed carrier that reflects it; a failed
                 # reservoir flush writes no carrier (a restart would restore a pool behind them)
                 if not self._flush_reservoir():
+                    # bounded (lens B, 2026-12-21): counted in state(); after
+                    # RESERVOIR_DEFER_LATCH deferrals in a row R2 latches by name, never a silent
+                    # stall of every learner checkpoint
+                    self._reservoir_checkpoint_deferrals += 1
+                    if self._reservoir_checkpoint_deferrals >= RESERVOIR_DEFER_LATCH:
+                        self._r2_close(
+                            "reservoir_structure",
+                            RuntimeError(
+                                f"THE reservoir's structure failed to flush "
+                                f"{self._reservoir_checkpoint_deferrals} times in a row; no "
+                                "posed carrier may reach the lake ahead of it"
+                            ),
+                        )
                     self._report_ixn_refusal(
                         "R2 checkpoint deferred: the reservoir's structure is not durable",
                         RuntimeError("reservoir flush"),
                     )
                     return False
+                self._reservoir_checkpoint_deferrals = 0
             if getattr(self, "_g9_bracket", None) is not None:
                 # fork r1 change 3: a checkpoint never lands inside a bracket (its prefix would
                 # end inside the bracket while the carrier holds the pre-bracket registry)
