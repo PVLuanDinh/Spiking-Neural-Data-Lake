@@ -32,8 +32,12 @@ N_IN, N_LABELS = 52, 9
 #: sha256 of the DEFAULT source's two draws (3 slots, then 2; k = 2) on this fixture, taken on the
 #: PRE-BUILD code (d4829a963, before any challenger line), with an empty segment and again with
 #: `_planted()`. Float bytes are platform-keyed (port-golden rule): an unpinned platform skips,
-#: disclosed, and the platform-free red below runs everywhere. The win32 pin is owed from the
-#: owner's machine.
+#: disclosed, and the platform-free red below runs everywhere. linux/x86_64 below was measured
+#: 2026-12-21 in the cloud build container (/home/claude/venv, CPython 3.14.6 free-threading, torch
+#: 2.15.0+cu132, numpy 2.5.5 with scipy-openblas 0.3.34.237.2, native 62bb43d42ca5), and re-measured
+#: the same day on a `git archive` of d4829a963 itself (r1 fold 7). OWED: the win32/AMD64 pin, from
+#: the owner's machine, measured on d4829a963 (a pin taken on a later commit would test the build
+#: against itself).
 PRE_BUILD_DIGEST = {
     ("linux", "x86_64"): "466bae71413c0af9a0d00b697e21f51f623018d1ad71c9d0f87231642c3218e2",
 }
@@ -216,7 +220,6 @@ def test_a_registration_does_not_admit_an_unregistered_combination(monkeypatch, 
 
 
 # ---- r1 fold 1: the registry guards the mechanism, not only the name ---------------------------
-@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
 @pytest.mark.parametrize("start", ["best", "perm"])
 def test_the_clone_source_itself_refuses_an_unregistered_challenger(tmp_path, start):
     """r0's hole (lenses A and B): `run_arm("TARGETED", source=targeted_source(arm, clone=...))`
@@ -251,7 +254,6 @@ NOT_REGISTRATIONS = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
 @pytest.mark.parametrize("record", NOT_REGISTRATIONS, ids=range(len(NOT_REGISTRATIONS)))
 def test_a_record_that_does_not_name_a_prereg_and_a_seed_block_is_refused(
     tmp_path, monkeypatch, record
@@ -270,7 +272,6 @@ def test_a_record_that_does_not_name_a_prereg_and_a_seed_block_is_refused(
     assert ledger.rows() == []
 
 
-@pytest.mark.xfail(strict=True, reason="intent r1 fold 1: built in the next commit")
 def test_a_registered_challenger_runs_only_on_its_registered_seed_block(tmp_path, monkeypatch):
     _register(monkeypatch, "CLONE", "CLONE_PERM", seeds=(SEED + 1, SEED + 2))
     ledger = _ledger(tmp_path)
@@ -295,7 +296,6 @@ def test_the_challenger_p3_row_has_not_outlived_its_expiry():
 
 
 # ---- r1 fold 5: the note is declared not a pre-registration -----------------------------------
-@pytest.mark.xfail(strict=True, reason="intent r1 fold 5: built in the next commit")
 def test_the_design_note_is_declared_not_a_pre_registration_and_the_gate_is_quiet_on_it():
     assert NOTE in sg.NOT_PREREGISTRATIONS and NOTE not in sg.GRANDFATHERED
     assert [r for r in sg.check().reds if r.where == NOTE] == []
@@ -365,7 +365,6 @@ def test_parents_are_read_and_never_written(monkeypatch, start):
     assert gc.TrialFork.digest(arm.learner) == digest and arm.learner._g9_context == port
 
 
-@pytest.mark.xfail(strict=True, reason="intent r1 fold 4: built in the next commit")
 @pytest.mark.parametrize("start", ["best", "perm"])
 def test_each_slot_records_whether_its_kept_unit_has_its_parents_feature(monkeypatch, start):
     """r1 fold 4 (lens B): specialisation can leave a clone with its parent's validation feature
@@ -387,7 +386,6 @@ def test_each_slot_records_whether_its_kept_unit_has_its_parents_feature(monkeyp
 
 
 # ---- red 10: the spend rows of a registered run ------------------------------------------------
-@pytest.mark.xfail(strict=True, reason="intent r1 folds 1, 3, 4 and 6: built in the next commit")
 @pytest.mark.parametrize("name", ["CLONE", "CLONE_PERM"])
 def test_a_registered_challenger_tags_every_spend_row(tmp_path, monkeypatch, name):
     _register(monkeypatch, name)

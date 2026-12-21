@@ -3,7 +3,8 @@
 **Status:** r0. Lenses A and B NOT run on this note: the builder that wrote it cannot start reviewers, so the owner
 runs them. No seed is claimed, run or read. The only runs are fixture reds on the exposed dev seed 9000. Built
 behind this note, dormant: the CLONE and CLONE_PERM challenger arms (D2; build record in D2.12). Not built: (a) is DESIGN ONLY (D1), and
-(c) is REJECTED for G3 (D3).
+(c) is REJECTED for G3 (D3). This note is not a pre-registration: it registers no run (D2.8 names what a
+pre-registration of the challengers must do).
 
 **Sources.** `/mnt/project-files/research-1221/SUMMARY-1221.md` and `G3-G10-growth-selection.md`: B2 SCA-SNN (read
 **full**), B3 SANE (read at **passage** depth, sec. 4.1-4.2.3) with SENN (**snippet** only), B4 HLOP (read at

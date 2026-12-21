@@ -381,6 +381,10 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
         # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
         _EV + "ORACLE-ROUTE-R3-1216.md",
+        # G3 challengers design note (CLONE / CLONE_PERM built dormant, unregistered); its status line says it
+        # "is not a pre-registration: it registers no run", and it says "pre-registration" only to name what a
+        # future one must do (D2.8). Found R-NO-SECTION by the r0 lenses (2026-12-21), the GROWN-CASCADE precedent.
+        _EV + "g3-growth-challengers-DESIGN-1221.md",
     }
 )
 
