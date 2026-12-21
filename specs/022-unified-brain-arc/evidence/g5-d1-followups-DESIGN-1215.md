@@ -252,3 +252,23 @@ x infrac {0.25, 0.5, 1.0} (12 points; 1.0/1.0 = section 8's baseline) on cells i
 +0.05, with |carry - neuter_carry| <= 0.05 on i.S1C0 F=64. **Falsified** if no grid point gives
 carry - neuter_carry >= +0.05 on i.S1C0 F=16. S1C1 is report-only. With 12 points a hit is a lead for a
 pre-registered row (fresh seeds, one named point), not evidence; every point is reported.
+
+### 10. Pool change (1): result (dated 2026-12-21; EXPLORATORY, fixtures 261003-261010; dev only)
+
+384 rows, `pool-sweep1/rows.jsonl` (no crash). 8-fixture means, carry / neuter_carry (carry - neuter_carry), ridge:
+
+| i.S1C0 F=16 | infrac 0.25 | infrac 0.5 | infrac 1.0 |
+|---|---|---|---|
+| wscale 0.25 | 0.645 / 0.703 (-0.059) | 0.660 / 0.707 (-0.047) | 0.680 / 0.785 (-0.105) |
+| wscale 0.5 | 0.660 / 0.703 (-0.043) | 0.707 / 0.707 (+0.000) | 0.660 / 0.785 (-0.125) |
+| wscale 0.75 | 0.578 / 0.703 (-0.125) | 0.664 / 0.707 (-0.043) | 0.645 / 0.785 (-0.141) |
+| wscale 1.0 | 0.602 / 0.703 (-0.102) | 0.699 / 0.707 (-0.008) | 0.707 / 0.785 (-0.078) |
+
+i.S1C0 F=64: carry - neuter_carry is -0.08 to -0.22 at every point. S1C1 (report): -0.10 to +0.05 everywhere,
+largest +0.047 (F=64, 0.25/0.5), carry never above 0.62. The 1.0/1.0 point reproduces section 8 (0.707 / 0.785).
+
+**PREDICTION FALSIFIED.** No grid point gives carry - neuter_carry >= +0.05 on i.S1C0 F=16 (best +0.000), and
+carry never reaches 0.785. Lowering the recurrent gain to a quarter does not make carried state help: even weak
+recurrence costs the cue, and sparse input costs neuter_carry more than it helps carry. So the loss is not
+"past the edge of chaos" at TUNED gain alone; change (1) is dropped. Changes (2)-(3) (a turn-clocked chain,
+gated latch units) hold the cue by construction rather than by tuning dynamics, and are the next candidates.
