@@ -2,6 +2,8 @@
 
 Status: design and dev gate only. No board seed is used, and nothing here changes a live default or any G5 arm.
 
+**Result, dated 2026-12-21: dev gate NOT MET (0.885 carry, 0.961 neuter_carry; bar 0.95). The candidate stops at r0.** See `graded-read-1221/RESULT-DEV-GATE-1221.md`.
+
 ## Why
 G5 D1 follow-ups section 16 is on PR 25 at 8e400591, in `specs/022-unified-brain-arc/evidence/g5-d1-followups-DESIGN-1215.md`, with rows in `g5-d1-cg-1215/pool-vread/`. It is exploratory and was read by two lenses.
 - A standardized batch ridge over the pool's membrane `v` at the episode end (after the probe tick) scores **1.000** on i.S1C0 at F=16 on all 16 fixtures 261003-261018, in both carry and neuter_carry.

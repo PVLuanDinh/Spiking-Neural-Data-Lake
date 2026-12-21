@@ -1,0 +1,61 @@
+"""POST-HOC diagnostics for the graded-read dev gate (NOT pre-declared in r0; exposed fixtures; no claim).
+
+usage: python posthoc.py.txt DUMP_DIR GATE_SCRIPT
+Judged cell only. Asks why the r0 rule falls short of the ridge:
+- before: the other statistics order (standardize with the stats BEFORE this percept, then count it);
+- oracle1 / oracle3: the same deposit with the final batch statistics from the start, 1 or 3 passes.
+"""
+
+import sys
+
+import numpy as np
+
+CELL = "i.S1C0.f16"
+
+
+def online_before(X, y, Xh, yh, k):
+    m, m2, W = np.zeros(X.shape[1]), np.zeros(X.shape[1]), np.zeros((k, X.shape[1]))
+    for t, (x, target) in enumerate(zip(X, y), 1):
+        z = (x - m) / (np.sqrt(m2 / (t - 1)) + 1e-9) if t > 1 else np.zeros_like(m)
+        answer = int(np.argmax(W @ z))
+        W[target] += z
+        if answer != target:
+            W[answer] -= z
+        d = x - m
+        m += d / t
+        m2 += d * (x - m)
+    zh = (Xh - m) / (np.sqrt(m2 / len(X)) + 1e-9)
+    return float((np.argmax(zh @ W.T, 1) == yh).mean())
+
+
+def online_oracle(X, y, Xh, yh, k, passes):
+    mu, sd = X.mean(0), X.std(0) + 1e-9
+    W = np.zeros((k, X.shape[1]))
+    for _ in range(passes):
+        for z, target in zip((X - mu) / sd, y):
+            answer = int(np.argmax(W @ z))
+            W[target] += z
+            if answer != target:
+                W[answer] -= z
+    return float((np.argmax(((Xh - mu) / sd) @ W.T, 1) == yh).mean())
+
+
+def main(dump_dir, gate_script):
+    gate = {}
+    exec(compile(open(gate_script).read(), gate_script, "exec"), gate)
+    for mode in ("carry", "neuter_carry"):
+        res = {"r0": [], "before": [], "oracle1": [], "oracle3": []}
+        for seed in range(261003, 261019):
+            d = np.load(f"{dump_dir}/{CELL}_{seed}.npz")
+            k = len(d["labels"])
+            V, y, Vh, yh = d[f"{mode}_V"], d[f"{mode}_y"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+            res["r0"].append(gate["online"](V, y, Vh, yh, k))
+            res["before"].append(online_before(V, y, Vh, yh, k))
+            res["oracle1"].append(online_oracle(V, y, Vh, yh, k, 1))
+            res["oracle3"].append(online_oracle(V, y, Vh, yh, k, 3))
+        print(mode, {k_: round(float(np.mean(v)), 3) for k_, v in res.items()})
+        print("  r0 per seed:", [round(v, 3) for v in res["r0"]])
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:3])

@@ -1,0 +1,85 @@
+"""Graded-read dev gate (design r0, GRADED-READ-DESIGN-R0-1221.md). Offline over vdump.py.txt's dumps.
+
+usage: python gate.py.txt DUMP_DIR G5_ROWS_JSONL OUT_ROWS_JSONL
+Each dump is CELL_SEED.npz + CELL_SEED.json. The json must equal G5's row, or the gate is void.
+"""
+
+import json
+import pathlib
+import sys
+
+import numpy as np
+
+JUDGED, BAR = "i.S1C0.f16", 0.95
+SEEDS = range(261003, 261019)
+CELLS = ("i.S1C0.f16", "i.S1C0.f64", "i.S1C1.f16", "i.S1C1.f64")
+MODES = ("carry", "neuter_carry")
+
+
+def online(X, y, Xh, yh, k):
+    """The r0 rule: Welford mean + population sd over the teach stream (this percept counted first),
+    z = (x - m) / (s + 1e-9); w0 = 0, no bias; answer = argmax (ties to the lowest index);
+    W[target] += z, and W[answer] -= z when wrong. One pass in stream order. The final statistics
+    standardize the held reads."""
+    m, m2, W = np.zeros(X.shape[1]), np.zeros(X.shape[1]), np.zeros((k, X.shape[1]))
+    for t, (x, target) in enumerate(zip(X, y), 1):
+        d = x - m
+        m += d / t
+        m2 += d * (x - m)
+        z = (x - m) / (np.sqrt(m2 / t) + 1e-9)
+        answer = int(np.argmax(W @ z))
+        W[target] += z
+        if answer != target:
+            W[answer] -= z
+    zh = (Xh - m) / (np.sqrt(m2 / len(X)) + 1e-9)
+    return float((np.argmax(zh @ W.T, 1) == yh).mean())
+
+
+def main(dump_dir, g5_rows, out_path):
+    dump_dir = pathlib.Path(dump_dir)
+    g5 = {(r["cell"], r["seed"]): r for r in map(json.loads, open(g5_rows))}
+    rows, void = [], []
+    for cell in CELLS:
+        for seed in SEEDS:
+            got = json.loads((dump_dir / f"{cell}_{seed}.json").read_text())
+            if got != g5[(cell, seed)]:
+                void.append((cell, seed))
+            d = np.load(dump_dir / f"{cell}_{seed}.npz")
+            k = len(d["labels"])
+            row = {"cell": cell, "seed": seed}
+            for mode in MODES:
+                X, V, y = d[f"{mode}_X"], d[f"{mode}_V"], d[f"{mode}_y"]
+                Xh, Vh, yh = d[f"{mode}_Xh"], d[f"{mode}_Vh"], d[f"{mode}_yh"]
+                # shuffled teach labels: NOT pre-declared in r0, reported only (a leak check)
+                ys = np.random.default_rng(seed).permutation(y)
+                row[mode] = {
+                    "ridge_spk": got[mode]["spk"],
+                    "ridge_v": got[mode]["v"],
+                    "online_v": online(V, y, Vh, yh, k),
+                    "online_spk": online(X, y, Xh, yh, k),
+                    "online_v_shuffled": online(V, ys, Vh, yh, k),
+                    "n_teach": len(y),
+                    "n_held": len(yh),
+                }
+            rows.append(row)
+    with open(out_path, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    print(f"void (dump differs from G5's row): {void or 'none'}")
+    keys = ("ridge_spk", "ridge_v", "online_v", "online_spk", "online_v_shuffled")
+    print("cell mode " + " ".join(keys) + " min_online_v")
+    for cell in CELLS:
+        for mode in MODES:
+            rs = [r[mode] for r in rows if r["cell"] == cell]
+            means = " ".join(f"{np.mean([r[k_] for r in rs]):.3f}" for k_ in keys)
+            print(f"{cell} {mode} {means} {min(r['online_v'] for r in rs):.3f}")
+    judged = {
+        mode: float(np.mean([r[mode]["online_v"] for r in rows if r["cell"] == JUDGED]))
+        for mode in MODES
+    }
+    met = not void and all(v >= BAR for v in judged.values())
+    print(f"JUDGED {JUDGED} online_v means {judged} bar >= {BAR}: {'MET' if met else 'NOT MET'}")
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:4])
