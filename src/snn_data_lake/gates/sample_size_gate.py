@@ -374,6 +374,10 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).
         _EV + "LIFTING-AMENDMENT-1214.md",
+        # G9 item-4 values draft: the values the campaign pre-registration's section 6 item 4 will register; it
+        # registers no run and points at g9-campaign-prereg-DRAFT.md section 4, which carries the section. Found
+        # R-NO-SECTION by the selected battery 1217c (2026-12-21).
+        _EV + "g9-item4-values-DRAFT-1217.md",
         # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
         # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
         # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).

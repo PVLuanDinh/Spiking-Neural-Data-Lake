@@ -32,7 +32,7 @@ Built arms (each refuses by name when its switch did not take):
          attempts a growing budget could make (`GrowthLoop._run_presized`). Red: a unit admitted after
          the presize refuses `G9_A5_GREW`; fewer than N refuses `G9_A5_SHORT` (a partial presize already
          refuses `G9_A5_PRESIZE_PARTIAL` at the loop's next run). Its
-         control (SC-012b's equal-count silencing) is a read-side check, not built here.
+         control (SC-012b's equal-count silencing) is read in the fresh process: `g9_recut_run.sc012b`.
   * A7   A0 with single-neuron growth (`unit_arm="SINGLE"`) at the same budget. Built; NOT READ until a
          unit source that reads history exists (R1.20).
   * A10  sleep OFF: the same ticks with the consolidation gate answering False (`sleep_pressure.gate_from`,

@@ -1081,6 +1081,19 @@ def posed_source(value):
         form = [k for k in ("part_events", "part_reads") if k in value]
         composite = "delivered" in value and len(form) == 1
         extra = {"delivered", *form, "part_solved"} if composite else set()
+        if op == "read" and "silenced" in value:
+            # G9 SC-012b (A5's control, C 2026-12-21): a read with these grown units silenced for
+            # the read alone; absent on every other read, so older rows replay unchanged
+            extra.add("silenced")
+            ids = value["silenced"]
+            need(
+                type(ids) is list
+                and ids
+                and all(type(u) is int and not isinstance(u, bool) for u in ids)
+                and ids == sorted(set(ids))
+                and value.get("read_v") == 2,  # a cold read only: the port is restored after it
+                "silenced: a sorted non-empty list of distinct unit ids, on a read_v 2 read",
+            )
         base = set(value) - extra
         need(
             base == pose
@@ -2641,6 +2654,15 @@ class PosedActor:
             and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
+        _need(
+            set(value.get("silenced", ())) <= set(self.segment_ids()),
+            "G9_SILENCED_OUTSIDE_SEGMENT: a silenced read names only this actor's own units",
+        )
+        off = set(value.get("silenced", ()))
+        _need(  # before the append: a silencer that leaves a unit active never reads as silenced
+            all(not u.silenced().active for u in self.units if u.unit_id in off),
+            "G9_SILENCE_NOT_APPLIED: a listed unit stays active when silenced",
+        )
         comp = self.factory.get("composite")
         if comp is None:
             _need("delivered" not in value, "delivered packets on a non-composite actor")
@@ -2960,9 +2982,14 @@ class PosedActor:
             # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
             self.port.pre.clear()
             self.port.post.clear()
+        units = self.units
+        if value["op"] == "read" and "silenced" in value:  # SC-012b: for this read alone
+            off = set(value["silenced"])
+            self.units = tuple(u.silenced() if u.unit_id in off else u for u in units)
         try:
             return self._pose(value, event_id=event_id)
         finally:
+            self.units = units
             if cold is not None:
                 self.port.load_state_dict(cold[0])
                 self.clock = cold[1]

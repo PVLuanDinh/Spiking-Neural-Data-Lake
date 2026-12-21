@@ -103,6 +103,10 @@ def test_a_built_arm_runs_the_e_ret_row_on_the_real_posed_path(arm_id):
     assert read["problem"] == "ii.xor" and read["kind"] == "recall" and read["n"] > 0
     # C-COST is collected on every row (lifting amendment section 6): teach cost and read cost
     assert taught["cost"]["cpu_s"] > 0 and taught["cost"]["wall_s"] > 0 and read["cpu_s"] >= 0
+    # SC-012b: the same problem read again with every kept unit silenced, after the intact read
+    (off,) = row["silenced_reads"]
+    assert row["arm"] == arm_id and off["problem"] == "ii.xor"
+    assert off["silenced"] == len(taught["unit_ids"]) and off["n"] == read["n"]
 
 
 def test_the_arms_fixture_seed_is_registered_and_others_still_refuse():
@@ -216,3 +220,45 @@ def test_a_partial_presize_refuses_at_the_next_run():
         grower.ledger.new_teaching("ii.xor")
         with pytest.raises(LedgerError, match="G9_A5_PRESIZE_PARTIAL"):
             grower.run("ii.xor")
+
+
+def test_a_silenced_read_silences_only_its_own_units_for_that_read(monkeypatch):
+    from snn_data_lake.growth import grown_code
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        ids = a0.taught[0]["unit_ids"]
+        actor = brain._g9_actors["ii.xor"]
+        before = actor.units
+        off = eret_read(brain, "ii.xor", SEED, silenced=ids)
+        assert off["silenced"] == len(ids) and actor.units is before  # restored after the read
+        assert all(u.active for u in actor.units)
+        with pytest.raises(PosedRefused, match="G9_SILENCED_OUTSIDE_SEGMENT"):
+            eret_read(brain, "ii.xor", SEED, silenced=[max(ids) + 1000])
+        # planted: a silencer that leaves the unit active must refuse, not read as silenced
+        monkeypatch.setattr(grown_code.GrownUnit, "silenced", lambda u: u)
+        with pytest.raises(PosedRefused, match="G9_SILENCE_NOT_APPLIED"):
+            eret_read(brain, "ii.xor", SEED, silenced=ids)
+
+
+@pytest.mark.pool  # spawns two brain children
+def test_a0_then_a5_pair_into_the_sc012b_control_at_equal_counts():
+    from snn_data_lake.instruments.g9_recut_run import run_row, sc012b
+
+    a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+    r0 = run_row(("ii.xor",), a0, seed=SEED)
+    n = len(a0.taught[0]["unit_ids"])
+
+    def presized(brain, problem, arm_id):
+        return {**_pose()(brain, problem, arm_id), "presize": n}
+
+    a5 = G9Arm("A5", pose=presized, sleep_ticks=S)
+    r5 = run_row(("ii.xor",), a5, seed=SEED)
+    assert r0["void"] is None and r5["void"] is None
+    (pair,) = sc012b(r0, r5).values()
+    assert pair["silenced"] == n == len(a5.taught[0]["unit_ids"])
+    assert pair["n"] > 0 and {"a0_drop", "a5_drop"} <= set(pair)

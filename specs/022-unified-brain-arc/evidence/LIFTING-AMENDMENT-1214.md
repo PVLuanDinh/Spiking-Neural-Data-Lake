@@ -491,3 +491,7 @@ arm `A5` in `g9_arms.py` (N = A0's kept units on the same seed and problem; valu
 COLLECTED on every row (values draft V5), superseding section 6's "cannot be built"; it is still not READ until
 its metric and direction (proposed in V5) are confirmed, so the HELD tie rule above stands. Unbuilt: A5's SC-012b
 silencing control; no route for R1.11's descriptive 4B A5 run.
+
+**A5's control built, 2026-12-21 (dated line; C ruled, D CONFIRM WITH FOLDS, folded).** SC-012b's equal-count
+silencing is read cross-arm in the fresh process (A0's kept grown units vs A5's presized units, all N silenced,
+`g9_recut_run.sc012b`), a REPORTED contrast that gates nothing; values draft V6 carries its pre-data reading.

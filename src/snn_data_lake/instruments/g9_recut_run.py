@@ -142,9 +142,10 @@ def eret_split(problem, seed):
     return "future", "held-out"
 
 
-def eret_read(brain, problem_id, seed):
+def eret_read(brain, problem_id, seed, silenced=None):
     """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
-    journals a durable `posed_problem` read event in the scratch home; it moves no weight."""
+    journals a durable `posed_problem` read event in the scratch home; it moves no weight. With
+    `silenced` (unit ids) those grown units are silenced for this read alone (SC-012b)."""
     from snn_data_lake.readout import taught_problems as tp
 
     problem = tp.PROBLEMS[problem_id]
@@ -160,6 +161,7 @@ def eret_read(brain, problem_id, seed):
             neuron_mask=[True] * len(actor.reader.learner.neurons),
             return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
             return_neutered=False,
+            silenced=silenced,
         )
 
     spent = []
@@ -180,7 +182,56 @@ def eret_read(brain, problem_id, seed):
         "right": right,
         "n": len(reads),
         "cpu_s": cpu_s,
+        **({"silenced": len(silenced)} if silenced else {}),
     }
+
+
+def sc012b(engine_row, presized_row):
+    """A5's control (SC-012b, cross-arm, C 2026-12-21): per problem, the fresh read's right count
+    intact and with every kept unit silenced, for A0 (grown units) and A5 (presized units) on the
+    same seed. A REPORTED contrast (PLAN-FINAL: engine against presized "gates nothing"); this pairs
+    the rows and refuses an unpaired or unequal read, it decides nothing."""
+    _need_run(
+        engine_row.get("arm") == "A0" and presized_row.get("arm") == "A5",
+        "G9_SC012B_ARMS: an A0 row and an A5 row",
+    )
+    _need_run(engine_row["seed"] == presized_row["seed"], "G9_SC012B_SEED: one seed")
+    _need_run(engine_row["order"] == presized_row["order"], "G9_SC012B_ORDER: one order")
+    for row in (engine_row, presized_row):
+        _need_run(row["reads"] is not None, f"G9_SC012B_VOID: {row['arm']}: {row.get('void')}")
+    out = {}
+    for pid in engine_row["order"]:
+        pair = []
+        for row in (engine_row, presized_row):
+            intact = [r for r in row["reads"] if r["problem"] == pid]
+            off = [r for r in row["silenced_reads"] if r["problem"] == pid]
+            _need_run(len(intact) == len(off) == 1, f"G9_SC012B_UNREAD: {pid} on {row['arm']}")
+            pair.append((intact[0], off[0]))
+        (a0, a0_off), (a5, a5_off) = pair
+        bad = [r for r in (a0_off, a5_off) if "empty" in r or "refused" in r]
+        if bad:  # named per problem, never a silent drop
+            out[pid] = {"unread": [r.get("refused", "no kept units") for r in bad]}
+            continue
+        _need_run(
+            a0_off["silenced"] == a5_off["silenced"],
+            f"G9_SC012B_COUNT_MISMATCH: {pid} A0 {a0_off['silenced']} A5 {a5_off['silenced']}",
+        )
+        _need_run(
+            a0["n"] == a5["n"] == a0_off["n"] == a5_off["n"],
+            f"G9_SC012B_N_MISMATCH: {pid}",
+        )
+        out[pid] = {
+            "silenced": a0_off["silenced"],
+            "n": a0["n"],
+            "a0_drop": a0["right"] - a0_off["right"],
+            "a5_drop": a5["right"] - a5_off["right"],
+        }
+    return out
+
+
+def _need_run(ok, msg):
+    if not ok:
+        raise G9RunRefused(msg)
 
 
 def _check_seed(seed):
@@ -214,7 +265,7 @@ def _save(brain):
         raise G9RunRefused("G9_SAVE_FAILED: a checkpoint or the reservoir record was not written")
 
 
-def run_row(order, arm, *, seed=0, timeout=600):
+def run_row(order, arm, *, seed=0, timeout=1200):
     """E-RET for one arm and seed. `arm.teach(brain, pid)` teaches one problem (solved or paused at
     its budget) and `arm.sleep(brain)` is its sleep; the driver saves after each. Returns the row:
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
@@ -244,6 +295,10 @@ def run_row(order, arm, *, seed=0, timeout=600):
         env = dict(os.environ, NORD_HOME=str(private), NORD_PERSIST="1", SNDL_LIVE_HOME_GUARD="1")
         child = [sys.executable, "-B", "-X", "utf8", "-m", MODULE, "--read", ",".join(order)]
         child += ["--seed", str(seed), "--saved", json.dumps(saved)]
+        silence = {
+            t["problem"]: t["unit_ids"] for t in getattr(arm, "taught", ()) if t.get("unit_ids")
+        }
+        child += ["--silence", json.dumps(silence)]
         try:
             done = subprocess.run(
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
@@ -257,10 +312,17 @@ def run_row(order, arm, *, seed=0, timeout=600):
             f"stderr tail {done.stderr.decode()[-400:]!r}"
         )
     fresh = json.loads(lines[0][len(ROW_PREFIX) :])
-    return {"seed": seed, "order": list(order), "widths": widths, "saved": saved, **fresh}
+    return {
+        "seed": seed,
+        "arm": getattr(arm, "id", None),
+        "order": list(order),
+        "widths": widths,
+        "saved": saved,
+        **fresh,
+    }
 
 
-def fresh_read(order, seed, saved):
+def fresh_read(order, seed, saved, silence=None):
     """The fresh-process half: boot the saved scratch brain, check (a) and the booted state, read
     every problem once in the registered order with (b) (the first is E-RET's headline), close."""
     from snn_data_lake.engine.brain import make_brain
@@ -278,7 +340,21 @@ def fresh_read(order, seed, saved):
             if booted != {k: saved[k] for k in booted}:
                 void = f"E_RET_VOID_STATE: saved {saved}, booted {booted} (regrowth or teaching)"
         reads = None if void is not None else [eret_read(brain, pid, seed) for pid in order]
-        return {"fresh_width": width, "void": void, "reads": reads}
+        # SC-012b: after every intact read (the headline stays the first), each problem with kept
+        # units is read again with all of them silenced
+        silence = silence or {}
+        off = None
+        if void is None:
+            off = []
+            for p in order:
+                if not silence.get(p):
+                    off.append({"problem": p, "empty": True})
+                    continue
+                try:  # a refused silenced read is recorded; it never voids the intact headline
+                    off.append(eret_read(brain, p, seed, silence[p]))
+                except (ValueError, RuntimeError) as e:
+                    off.append({"problem": p, "refused": f"{type(e).__name__}: {e}"})
+        return {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
     finally:
         brain.close()
 
@@ -374,6 +450,67 @@ def planted_checks():
             refuses(lambda: _check_seed(12345), "G9_SEED_UNREGISTERED"),
         )
     )
+
+    def row(arm, right, off, k=9):  # one problem's intact and all-silenced fresh reads
+        read = {"problem": "c1d", "right": right, "n": 10}
+        return {
+            "arm": arm,
+            "seed": 9900,
+            "order": ["c1d"],
+            "reads": [read],
+            "silenced_reads": [{**read, "right": off, "silenced": k}],
+        }
+
+    paired = sc012b(row("A0", 10, 4), row("A5", 9, 9))["c1d"]
+    checks += [
+        ("SC-012b pairs A0 and A5", True, paired["a0_drop"] == 6 and paired["a5_drop"] == 0),
+        (
+            "SC-012b unequal silenced counts refuse",
+            True,
+            refuses(lambda: sc012b(row("A0", 10, 4), row("A5", 9, 9, 18)), "G9_SC012B_COUNT"),
+        ),
+        (
+            "SC-012b wrong arms refuse",
+            True,
+            refuses(lambda: sc012b(row("A0", 10, 4), row("A7", 9, 9)), "G9_SC012B_ARMS"),
+        ),
+        (
+            "SC-012b unread silenced problem refuses",
+            True,
+            refuses(
+                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "silenced_reads": []}),
+                "G9_SC012B_UNREAD",
+            ),
+        ),
+        (
+            "SC-012b void row refuses",
+            True,
+            refuses(
+                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "reads": None}),
+                "G9_SC012B_VOID",
+            ),
+        ),
+        (
+            "SC-012b unequal item counts refuse",
+            True,
+            refuses(
+                lambda: sc012b(
+                    row("A0", 10, 4),
+                    {**row("A5", 9, 9), "reads": [{"problem": "c1d", "right": 9, "n": 11}]},
+                ),
+                "G9_SC012B_N_MISMATCH",
+            ),
+        ),
+        (
+            "SC-012b names a refused silenced read per problem",
+            True,
+            "unread"
+            in sc012b(
+                row("A0", 10, 4),
+                {**row("A5", 9, 9), "silenced_reads": [{"problem": "c1d", "refused": "x"}]},
+            )["c1d"],
+        ),
+    ]
     return checks
 
 
@@ -384,9 +521,12 @@ def main(argv=None):
     )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--saved", help="the saved pool binding (JSON)")
+    ap.add_argument("--silence", default="{}", help="SC-012b: {problem: unit ids} (JSON)")
     a = ap.parse_args(argv)
     if a.read:
-        row = fresh_read(tuple(a.read.split(",")), a.seed, json.loads(a.saved))
+        row = fresh_read(
+            tuple(a.read.split(",")), a.seed, json.loads(a.saved), json.loads(a.silence)
+        )
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)
         return 0
     bad, checks = 0, planted_checks()

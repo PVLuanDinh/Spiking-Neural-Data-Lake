@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r2 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r3 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -117,13 +117,39 @@ Per arm:
 - **Still held.** The lifting amendment's "C-COST cannot be built or read yet" (G11 PARKED, D2.8 P16) now reads
   "collected, not read" until this metric is confirmed; no tie reads before that.
 
+## V6. A5's control: SC-012b equal-count silencing (built 2026-12-21, r3)
+
+- **Reading (C 2026-12-21): cross-arm, k = N.** In the fresh-process E-RET read, after every intact read, each
+  problem is read again with ALL its kept units silenced (`unit_ids`, `silenced` on a `read_v 2` read): A0's grown
+  units, A5's presized units. N is equal by construction (A5's presize = len(A0's `unit_ids`)). `g9_recut_run.sc012b`
+  pairs the A0 and A5 rows of one seed and reports, per problem, `a0_drop` and `a5_drop` (intact minus silenced
+  right count). The within-engine reading (pool's born lines) has no built route (the posed read masks reader
+  neurons and return rows only); the `resource_receipt` constructed-copy comparator is a different SC-012b form.
+- **A REPORTED contrast, gates nothing** (PLAN-FINAL: engine against presized "gates nothing"; the prereg row's
+  bar wording yields to it, settled as recommended under the owner's standing rule).
+- **Pre-data reading.** A0 drops and A5 does not: the answers depend on growth's units. Both drop: the answers
+  need those units however they arrived (a width effect, not a growth effect; read with L2 and the tie rule).
+  Neither drops: the units carry no answer (the reservoir or reader does). A5 drops and A0 does not: reported
+  as found, no claim.
+- **Reds.** Ids outside the actor's segment (`G9_SILENCED_OUTSIDE_SEGMENT`) and a silencer that leaves a unit
+  active (`G9_SILENCE_NOT_APPLIED`) refuse before the append; a silenced read on the live home refuses
+  (`SILENCED_READ_LIVE`, first live use is Luan's); `silenced` needs `read_v 2`; a silenced answer is never a
+  composite part's answer; a refused silenced read is recorded per problem and never voids the headline; the
+  pairing refuses wrong arms, seeds, orders, void rows, unequal counts or item counts.
+
+## Suggestions from the 2026-12-21 research round (not adopted; for C+D before freeze)
+
+- A full retention matrix (read every earlier problem after each problem's teach and sleep; backward transfer
+  per arm), beside E-RET's single headline. Costs one fresh read per stage.
+- A dev rehearsal of `run_row` on G3's planted witness units (C16 cells), so the read path is checked on a
+  known-solved actor before any counted seed.
+
 ## Still missing (owed before freeze)
 
 - G-R9 (v)'s regression bound, which E-RET's score reads against (PLAN row G9, "the bound (v) names").
 - The dev block (V3) and its run; B fixed after it.
 - G3's BETA; i.S0C1 admitted as canonical (R1.22).
-- What this does not lift: R1.21, R1.22, item 12, item 14a; A5's control (SC-012b's equal-count silencing, a read
-  over `unit_ids`) is unbuilt; R1.11's descriptive 4B run of A5 has no route (`new_teaching` caps at k_max = 3).
+- What this does not lift: R1.21, R1.22, item 12, item 14a; R1.11's descriptive 4B run of A5 has no route (`new_teaching` caps at k_max = 3).
 
 ## Review
 
@@ -139,3 +165,7 @@ disclosure, diagnosis refused, presized ids on the row, exact-attempt red; C-COS
 WITH FOLDS (partial presize red, presize on the pose row, held= refused, budget rows disclosed, read-only cost
 span, `>= 0` on CPU, presize checked before binding, stop rule per attempt). All folded. Declined: none. The
 re-pose red (D2) is in code (grower pose row) without its own restart test.
+
+r3, 2026-12-21 (A5's SC-012b control built): C ruled the reading (cross-arm, k = N, reported); D CONFIRM WITH
+FOLDS (headline never voided by a silenced read, pairing gaps, read_v 2 only, live-home guard, no composite
+answer, real A0-A5 pair test). All folded. Declined: none.
