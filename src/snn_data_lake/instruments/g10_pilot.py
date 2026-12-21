@@ -465,7 +465,8 @@ def step_positive(ctx):
 
 
 # ---- E8: the crossed check's statistic, null and plants (prereg 8e E8 as amended by N35, section 24) ------------
-# The pure half: rows in, verdict out. The fresh sittings that produce the rows are the run half (owed).
+# The pure half: rows in, verdict out. The run half: `e8_read` (N36.3 site 2's guard) is built; the fresh sittings that
+# produce its rows are owed.
 # N35: k = 4 cyclic worlds per seed, a uniform within-seed permutation null, plants on every world, outcomes read
 # REFUSED, FAIL, VOID, PASS in that order.
 E8_DRAWS = 2000
@@ -608,6 +609,41 @@ def e8_check(rows, key, cap, k=E8_K):
         "hard_for_every_seed": sorted(w for w, a in above.items() if all(a)),
         "seed_means": seed_means,
     }
+
+
+def e8_read(sittings, key, cap, k=E8_K):
+    """E8's run half, read side (N36.3 site 2). `sittings` = one key's fresh E8 sitting rows, each a dict with
+    `seed`, `world`, `presentations` (None for a sitting that ended in a fault), `solved` and `units_admitted`.
+
+    A fault reads REFUSED first (N35.7); a malformed `units_admitted` refuses (N36.3's field contract). Then NOT
+    READABLE, never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted
+    zero across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
+    presentations, an unsolved sitting censored at `cap` (N35.2, N35.5)."""
+    faults = sorted({(s["seed"], s["world"]) for s in sittings if s["presentations"] is None})
+    if faults:
+        return {"status": "REFUSED", "reason": f"fault on sittings {faults}"}
+    try:
+        counts = [(s["seed"], _admitted(s)) for s in sittings]
+    except PilotRefused as e:
+        return {"status": "REFUSED", "reason": str(e)}
+    missing = sum(c is None for _, c in counts)
+    if missing:
+        return {
+            "status": NOT_READABLE,
+            "reason": f"units admitted NOT RECORDED on {missing} of {len(counts)} sittings (N36.3)",
+        }
+    zero = [s for s in sorted({s for s, _ in counts}) if not sum(c for x, c in counts if x == s)]
+    if zero:
+        return {
+            "status": NOT_READABLE,
+            "reason": f"no unit admitted on seed {', '.join(map(str, zero))}: a capacity family cannot"
+            " be solved without growth (E5.2, T6b)",
+        }
+    rows = [
+        (s["seed"], s["world"], min(s["presentations"], cap) if s["solved"] else cap)
+        for s in sittings
+    ]
+    return e8_check(rows, key, cap, k)
 
 
 def step_crossed(ctx):
