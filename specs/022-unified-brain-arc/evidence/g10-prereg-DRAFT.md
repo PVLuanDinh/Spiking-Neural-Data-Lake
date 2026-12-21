@@ -2746,7 +2746,8 @@ learned half, so that a later unit-less bind joins?
       population state, set at generation 0 before finish).
     - The 2-of-4 stop reads the first 4 seeds of the run block in block order, with VOID seeds keeping their
       places. It is enforced before seed 5 starts and again in `read()`. BLOCKED is NOT READABLE, never FAIL
-      (N36).
+      (N36). `read()` refuses NOT READABLE when a later seed is present without every block[:4] seed
+      (reviewer D, 2026-12-21).
     - The SD bounds use the n without VOID and NO CARRY seeds, and each count is printed.
 
 **N40.8 r1 (2026-12-15, PRE-DATA; lens A and lens B round 1 CONFIRM WITH FOLDS, folded): the O4 scope on the
