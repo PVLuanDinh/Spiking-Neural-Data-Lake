@@ -335,6 +335,8 @@ def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
         ev + "g3-context-witness-DESIGN-1208.md",
         ev + "g3-newborn-window-DESIGN-1208.md",
         ev + "one-grower-d1-standing-renewal-1205.md",
+        # combined landing 2026-12-21: G9 item 4 values, pre-data draft, owed at freeze by 2026-12-31
+        ev + "g9-item4-values-DRAFT-1217.md",
     }
     assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
 
