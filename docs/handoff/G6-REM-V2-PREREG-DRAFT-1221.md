@@ -112,8 +112,8 @@ The BESIDE arm is expected to show loss under both rules (A's v1 8000 read).
 
 - Bound: on any seed, B_priv or C_priv may fall by at most ONE code (1/16) under v2 relative to v1. This is
   fair because the arms are paired: same taught copy, same bout seeds.
-- Twin: the v1 TWIN arm is read before any v2 value. If the twin moves B_priv or C_priv by more than 1/16
-  on two or more seeds, a "not adopted" outcome is labelled NOISE-LIMITED, not a cost. If the twin differs
+- Twin: the v1 TWIN arm is read before any v2 value. If the twin moves B_priv, B_shared or C_priv by more
+  than 1/16 on two or more seeds, a "not adopted" outcome is labelled NOISE-LIMITED, not a cost. If the twin differs
   from v1 on A on 3 or more seeds, a "candidate" outcome is labelled NOISE-LIMITED as well (reviewer A).
 - A asked for a report-only v1 order twin. B asked for a calibrated tolerance not borrowed from G2's
   deposits-off delta. B's later fixed bound plus the bout-seed twin satisfies both. There is no conflict:
