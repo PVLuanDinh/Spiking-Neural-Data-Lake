@@ -376,6 +376,11 @@ BAND_EXEMPT = {
     "growth.grown_code:main": "module self-test",
     "growth.grown_feed:main": "module self-test",
     "readout.posed_problem:main": "module self-test",
+    # G5 Part D D2 (2026-12-21, PR 134): instrument-only, private throwaway Brain
+    "instruments.g5_part_d2:_planted": "PD-P2 planted return-path population (constructed)",
+    "instruments.g5_part_d2:_bind_planted_q": "D2-PC planted Q, one-hot out by construction",
+    "instruments.g5_part_d2:_bind_q": "counted Q birth; out born per G10 r3 (planted role)",
+    "instruments.g5_part_d2:_bind_stub_part": "silent constructed stub part (exam CONST arm)",
     # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
     "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
     "instruments.g10_shared_weights:pc_units": "PC unit construction at birth (out all zero)",

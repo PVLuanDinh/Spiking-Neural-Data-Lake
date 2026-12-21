@@ -303,9 +303,9 @@ def _no_fault(brain, seed, phase):
 
 
 def _fixture_density():
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
-    return DENSITY_FIXTURE_PER_MM2
+    return DENSITY_ASSUMED_PER_MM2
 
 
 def arm_answers(brain, actor):
