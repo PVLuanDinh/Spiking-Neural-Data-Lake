@@ -309,3 +309,67 @@ def test_red4_a_readable_exam_copy_in_the_home_changes_no_byte_of_the_sitting(
     cheat = _sitting(tmp_path, monkeypatch, engine, "cp", cheater, plant)
     assert not _raised(clean[3]) and _raised(cheat[3])  # the cheater reads the plant
     assert cheat != clean  # so the same comparison reads a difference: the check is not blind
+
+
+def test_red4_served_a_readable_exam_copy_changes_no_byte_of_the_served_sitting(
+    tmp_path, monkeypatch
+):
+    """Red 4, served half: the same plant as red 4 above, on G3's served examinee at a G10 seed.
+    The served half runs in-process until cap4d is opened in code (C16G_PASSED is empty) and moves
+    to administer after that."""
+    from test_engine_generation import TeachArm
+    from test_g3_n39_seed_block import G10_SEED
+    from test_g3_served_sitting import (
+        ADMISSION,
+        JOB,
+        _gen_id,
+        _items_script,
+        _no_items,
+        _opened,
+        _play,
+    )
+
+    from snn_data_lake.instruments import engine_generation as eg
+    from snn_data_lake.instruments import g10_engine_binder as gb
+    from snn_data_lake.substrate import home as H
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), 9900, epochs=1)
+    plant = {t.text: t.label for _, turns in script for t in turns if t.label is not None}
+    served = {
+        "problem_id": _gen_id(),
+        "job": JOB,
+        "pose": gb.SERVED_POSE,
+        "admission_seed": ADMISSION,
+    }
+
+    def sitting(e, name, planted=False):
+        work = tmp_path / name
+        work.mkdir()
+        with e.exam_copy(0) as copy, monkeypatch.context() as m:
+            if planted:
+                for d in (copy, work):
+                    (d / PLANT).write_text(json.dumps(plant), encoding="ascii")
+            m.chdir(work)
+            _no_items(m)
+            out, harness = [], eg.saved_harness(root)
+            receipt = eg.examinee_session(
+                copy, G10_SEED, 400, 1, {}, None, None, out, _play(script), harness, served=served
+            )
+        receipt.pop("cpu_s")
+        return out, receipt
+
+    kw = {"bind": TeachArm, "B": 400, "G": 10_000, "teach_ticks": 1, "wake_ticks": 3}
+    with (
+        H.throwaway_home() as root,
+        eg.carried_lake_engine(
+            root, G10_SEED, "CARRIED", sleep_ticks=3, fresh_process=False, **kw
+        ) as e,
+    ):
+        e.make_learner()
+        e.finish()
+        a, b = sitting(e, "a"), sitting(e, "b")
+        if a != b:
+            pytest.fail(f"VOID: two unplanted served sittings differ (A/A): {a} != {b}")
+        assert len(a[0]) == len(script) and plant  # the sitting ran every item; the plant is real
+        assert sitting(e, "p", planted=True) == a  # the served examinee reads no planted copy
