@@ -6,6 +6,7 @@ already checked the table does not check it a second time. Build fixtures only (
 
 import hashlib
 import json
+import random
 
 import numpy as np
 import pytest
@@ -175,3 +176,20 @@ def test_a_numpy_bound_or_size_takes_the_loops_values():
     want = rp._lsm_draw_loop(4, 100, 8, np.float32(0.25))
     got = rp._lsm_draw(4, np.int64(100), 8, np.float32(0.25))
     assert got[2].dtype == want[2].dtype and got[2].tobytes() == want[2].tobytes()
+
+
+@pytest.mark.parametrize("n", [2**31, 2**31 + 12_345, 2**32 - 1])
+def test_the_word_rule_at_bit_length_32_is_randrange(n):
+    # a born draw at n >= 2**31 is out of reach (n * k slots), so this holds the rule the bulk
+    # draw applies there: shift 32 - 32 = 0, accept a whole word while it is < n (reviewer D, low)
+    rng = random.Random(7)
+    gen = np.random.MT19937()
+    state = rng.getstate()[1]
+    gen.state = {
+        "bit_generator": "MT19937",
+        "state": {"key": np.array(state[:-1], dtype=np.uint32), "pos": state[-1]},
+    }
+    words = gen.random_raw(4_000).astype(np.uint32)
+    bits = n.bit_length()
+    kept = words[(words >> np.uint32(32 - bits)) < n][:500]
+    assert len(kept) == 500 and [rng.randrange(n) for _ in range(500)] == kept.tolist()
