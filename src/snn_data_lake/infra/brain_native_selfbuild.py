@@ -246,6 +246,23 @@ def _setting_refusal(c):
     return None
 
 
+# NO TWO WRITERS (G10 prereg section 3, red 11): no code-edit source names a writable value as a target. The
+# sites are the census's (`rsi-policy-constants-census-2026-12-05.md` section 3, read on main `f37dd1bf`), by
+# file and symbol; `sleep.teach_replay_ratio` and `selfbuild.step_size` have no code site there.
+_SETTING_SITES = {
+    ("src/snn_data_lake/growth/column_batch.py", "K_PRIMARY"): "growth.batch_size",
+    ("src/snn_data_lake/readout/interaction_learning.py", "lr"): "readout.learning_rate",
+    (_SELF_REL, "_SELECT_LR"): "selfbuild.select_lr",
+    (_SELF_REL, "_W0"): "the chooser's own values",
+}
+
+
+def two_writers(specs):
+    """[(spec id, writable value)] for each code-edit target (file, const) at a census site; [] if none."""
+    sites = ((s["id"], (str(s["target"]).replace("\\", "/"), s["const"])) for s in specs)
+    return [(i, _SETTING_SITES[k]) for i, k in sites if k in _SETTING_SITES]
+
+
 # THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
 # list of kind-"setting" rows under _T_SELFBUILD; the current values are a FOLD of it, nothing else. The
 # fold's cache (below, `_FOLD_CACHE`) only saves re-reading frames already folded.
@@ -456,6 +473,9 @@ class DehardcodeSource(SelfBuildSource):
                 raise ValueError(
                     f"FIREWALL: transform {s['id']} targets an illegal file {s['target']}"
                 )
+        named = two_writers(self._specs)
+        if named:
+            raise ValueError(f"NO TWO WRITERS: {named} name a writable value as a target")
 
     def candidates(self, repo):
         out = []
@@ -559,6 +579,9 @@ class ThresholdRecalibrationSource(SelfBuildSource):
                 raise ValueError(
                     f"FIREWALL: recalib {r['id']} targets an illegal file {r['target']}"
                 )
+        named = two_writers(self._recalibs)
+        if named:
+            raise ValueError(f"NO TWO WRITERS: {named} name a writable value as a target")
 
     def candidates(self, repo):
         from snn_data_lake.substrate.signal_calibrator import SignalCalibrator

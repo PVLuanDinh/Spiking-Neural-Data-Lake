@@ -206,3 +206,33 @@ def test_the_wrapper_checks_void_before_its_forks_and_forwards_the_rest(tmp_path
     with pytest.raises(gp.PilotRefused, match="SEED VOID: taught_refusal"):
         w.begin({gp.RATE: 0.07}, 1)
     assert ("aa", 0) not in b.calls
+
+
+def test_red_8_a_source_file_changed_during_an_arms_run_refuses(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "m.py").write_text("X = 1\n")
+    monkeypatch.setattr(gp, "SRC_ROOT", src)
+    out, _ = _run(tmp_path)  # clean: nothing written to the source tree, every arm runs
+    assert list(out["arms"]) == list(gp.ARMS)
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        if arm == "SHAM-SELECT":
+            cost = b.cost
+
+            def edit(values, g):  # the planted violation: a source file changes mid-run
+                (src / "m.py").write_text(f"X = {g + 2}\n")
+                return cost(values, g)
+
+            b.cost = edit
+        return b
+
+    (tmp_path / "planted").mkdir()
+    with pytest.raises(gp.PilotRefused, match="SHAM-SELECT: a source file changed.*red 8"):
+        _run(tmp_path / "planted", make=make)
+
+
+def test_red_8_the_digest_covers_the_real_package():
+    assert (gp.SRC_ROOT / "instruments" / "g10_pilot.py").is_file()
+    assert gp.source_digest() == gp.source_digest()

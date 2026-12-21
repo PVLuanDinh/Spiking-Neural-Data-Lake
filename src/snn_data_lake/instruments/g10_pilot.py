@@ -24,9 +24,11 @@ Bare invocation: the refusals and the wrapper's order on a fixture binder. Deter
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import math
 import re
 import sys
+from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import g10_arms as ga
@@ -195,10 +197,28 @@ def seed_void(why):
     return PilotRefused(f"SEED VOID: {why}")
 
 
+SRC_ROOT = Path(sb.__file__).resolve().parents[1]  # the package every arm runs (src/snn_data_lake)
+
+
+def source_digest():
+    """sha256 over every .py file under the package, by relative path and bytes (red 8)."""
+    root, h = Path(SRC_ROOT), hashlib.sha256()
+    for f in sorted(root.rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def _no_source_change(arm, before):
+    """Red 8, NO SOURCE CHANGE (prereg section 7): no source file changes during any arm's run."""
+    if source_digest() != before:
+        raise PilotRefused(f"{arm}: a source file changed during the arm's run (red 8)")
+
+
 def run_seed(spec, seed, make_binder, lake_of, factor=None):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
-    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2)."""
+    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2). A source
+    file changed during an arm's run refuses (red 8)."""
     check_spec(spec)
     world = world_of(spec, seed)
     initial = initial_values(spec)
@@ -206,6 +226,7 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
     with pinned(spec):
         for arm in ARMS:
+            src = source_digest()
             inner = make_binder(arm, world)
             if getattr(inner, "margin", 0.0) != 0.0:  # E3 (r24, A4): margin 0, strict "lower"
                 raise PilotRefused(f"{arm}: the pilot decides with margin 0, not {inner.margin}")
@@ -229,9 +250,11 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
                 if not str(exc).startswith("SEED VOID"):
                     raise
+                _no_source_change(arm, src)
                 # the whole seed is VOID, every arm: no row of it is kept for any reading (E2, design 7)
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": str(exc)})
                 return out
+            _no_source_change(arm, src)
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
                 missing = [r["generation"] for r in rows if r["id"] and "verdict" not in r]
                 if missing:
@@ -871,8 +894,6 @@ def fixture_spec():
 
 
 def _selfcheck(tmp):
-    from pathlib import Path
-
     spec = fixture_spec()
     binders = {}
 
