@@ -256,7 +256,7 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
-    out["outcome"], digests = None, {}
+    out["outcome"], digests, paths = None, {}, {}
     with pinned(spec):
         for arm in ARMS:
             src = source_digest()
@@ -306,13 +306,22 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
                 return out
             _no_source_change(arm, src)
             digests[arm] = getattr(inner, "gen0_population_digest", None)
+            # PR 103 final: the binder's n40_path (set at generation 0) tells a None digest off the N40 path
+            # apart from a missing one; every arm of a seed runs the same path
+            paths[arm] = getattr(inner, "n40_path", None)
             vals = set(digests.values())
-            if len(vals) > 1:  # N40.7 item 10: equal generation 0 across the arms
+            why = None
+            if len(set(paths.values())) > 1:
+                why = f"SEED VOID: the arms disagree on the N40 path: {paths}"
+            elif paths[arm] and digests[arm] is None:  # an N40 arm with no digest: never vacuous
+                why = f"SEED VOID: no gen-0 digest on {arm}, an N40 arm: {digests}"
+            elif len(vals) > 1:  # N40.7 item 10: equal generation 0 across the arms
                 # reviewer D: a None beside a real digest is "no gen-0 digest", never a vacuous pass
                 what = (
                     "no gen-0 digest" if None in vals else "generation-0 population digests differ"
                 )
                 why = f"SEED VOID: {what} across the arms: {digests}"
+            if why is not None:
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": why})
                 return out
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict

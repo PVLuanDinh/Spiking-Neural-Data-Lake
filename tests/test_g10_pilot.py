@@ -220,6 +220,48 @@ def test_red_one_arm_with_no_gen0_digest_voids_the_seed(tmp_path):
     assert out["void"]["arm"] == "LOOP" and "no gen-0 digest" in out["void"]["why"]
 
 
+def test_red_an_n40_arm_with_no_gen0_digest_voids_even_when_every_arm_has_none(tmp_path):
+    """PR 103 final: an N40 binder (n40_path True) with a None gen-0 digest is "no gen-0
+    digest", even when every arm's digest is None (equal Nones are never a vacuous pass)."""
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.n40_path, b.gen0_population_digest = True, None
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == gp.ARMS[0] and "no gen-0 digest" in out["void"]["why"]
+    assert out["void"]["why"].startswith("SEED VOID: ")
+    assert out["arms"] == {} and out["records"] == {} and out["outcome"] is None
+
+
+def test_red_arms_that_disagree_on_the_n40_path_void_the_seed(tmp_path):
+    """PR 103 final: every arm of one seed runs the same path; arms that disagree on n40_path are a
+    SEED VOID, even with equal digests."""
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.n40_path, b.gen0_population_digest = arm != "LOOP", "a" * 64
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == "LOOP" and "disagree on the N40 path" in out["void"]["why"]
+    assert out["void"]["why"].startswith("SEED VOID: ")
+    assert out["arms"] == {} and out["outcome"] is None
+
+
+def test_an_off_n40_seed_with_no_digest_on_every_arm_runs(tmp_path):
+    """The control: binders off the N40 path (n40_path False) hold no digest and the seed runs."""
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.n40_path, b.gen0_population_digest = False, None
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"] is None and list(out["arms"]) == list(gp.ARMS)
+
+
 def test_red_the_binders_durable_engine_void_text_is_a_seed_void(tmp_path):
     """Reviewer C O1: the binder writes "SEED VOID: " + the engine's own "VOID seed N ..." text."""
     from snn_data_lake.instruments.g10_engine_binder import BinderRefused
