@@ -282,3 +282,13 @@ kernel build (N1-N7, 7.7 as amended by 8.2). Then the dev look, the block claim 
     them.
   - The parity red in PR 150 (the built vector gives the same state as the lh.py override for the same mask)
     ties the mechanism, not the mask.
+
+**9.8 Filler word (dated 2026-12-22).** PR 149 (9921315cb) re-drew the bucket-10 filler: "ash" became "auk"
+(bucket 46, not a generator word), so the filler no longer shares bucket 10 with the cq cue "rum". The draws
+are unchanged. The fixture row's copy on PR 25 still says "ash". It is spent and pinned, so it is not edited.
+
+The 7.4 stream red changes to match: each seed's posed item stream must equal the fixture cell's stream with
+"ash" mapped to "auk", byte for byte. PR 149 states that with 2.21's words put back the streams hash equal.
+
+The fixture result therefore holds for "ash"; the live row reads "auk". This is a disclosed input difference
+(one filler word, a different bucket), and the result note states it.
