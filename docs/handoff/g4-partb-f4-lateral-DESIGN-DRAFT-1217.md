@@ -507,3 +507,28 @@ then links it into place with `os.link` (atomic; refuses an existing record) and
 or killed write leaves no record and no temp file, so the read is not spent. Red:
 `test_f4_read_h01_a_failed_write_does_not_spend_the_read` (a failed link leaves nothing; the next read runs and
 writes its record).
+
+## 24. RECORD: the F4 planted stage (2026-12-22 ~03:45Z). For the A+B read.
+
+Run on code 78f55f24 (planted path unchanged since), H01 positions only (no edge read), 88 units on seeds
+56000-56079 (board line 183), 4 cloud workers, 2026-12-21 06:21Z to 2026-12-22 03:4xZ (restarted after container
+stops; units are resumable and deterministic). Record: `evidence/g4-partb-f4/planted-f4.json`
+(sha256 076434f5c2ed...), assembled by `/mnt/project-files/g4-partb-f4/aggregate_f4.py`, which reads every row
+with the instrument's own `read_partb_f4` / `f4_row_holds` and then `validate_planted_f4` (passes).
+
+**ALL ROWS HOLD.** Calibration (16 seeds) bands: G-F neuron 7.17, interior 7.26, region 1.49-3.18.
+
+| row | reading | fitted sigma per seed (um) |
+|---|---|---|
+| R1 radial only (flat) | RED_LATERAL_FLAT (the red fires) | - |
+| R2a gauss 30 | PASS | 29.9-30.1 |
+| R2b gauss 60 | PASS | 59.8-60.1 |
+| R2c gauss 100 | PASS | 99.8-100.4 |
+| R3 mixture (sigma 42.757) | PASS | 42.4-42.8 |
+| R4 gauss 60 vs 80 (same seeds) | PASS, resolved | 59.7-60.1 vs 79.7-80.2 |
+| R5 gauss 60 planted in the one-centre frame | PASS (15 % bar) | 60.3-60.6 |
+| R6 split radial (100/300 um by band pair) gauss 60 | PASS (10 % bar) | 59.7-60.2 |
+
+Next, each on its gate: the A+B read of this record; the planted fixture
+(`tests/fixtures/f4_record_PLANTED_FIXTURE.json`, board line 199); then the one H01 read on 10350-10357 on the
+coordinator's go, via `read_h01_f4` and the job note.
