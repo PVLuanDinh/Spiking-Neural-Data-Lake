@@ -1525,13 +1525,29 @@ def test_f4_degenerate_judges_only_parts_carrying_one_percent():
     assert pb.f4_degenerate_parts(pop, census, 1.5 * bar, 100.0, 0.35)["degenerate"] is True
 
 
+def _planted_census():
+    import types
+
+    r = json.loads(
+        (
+            pb.t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb-f4/planted-f4.json"
+        ).read_text()
+    )
+    c = r["shell_census"]
+    return types.SimpleNamespace(nl=len(c["shell_by_bin"]), d_max=r["d_max_um"]), c
+
+
 def test_f4_export_drops_a_part_that_is_not_identified():
-    # r15 (B, pre-data): a Gaussian world whose mixture fit lands on a spike (rho > 1,
-    # lambda < 2 um) exports c = 0: the kernel is the true Gaussian within 10 % at 20 and 50 um;
-    # R3 keeps c = rho
-    sigma, lam, rho = 60.0, 1.0, 3590.0
-    spike = {"parts_judged": ["gauss"], "parts_not_identified": ["exp"]}
-    a, c = pb.f4_export_weights(spike, rho)
+    # r15/r16 (B, pre-data), on the planted record's shell census:
+    # (a) a real planted spike, R4_gauss80 seed 56060's fold fit (sigma 80.1, lambda 0.115, rho 3589):
+    #     exponential part not identified, c = 0, the true Gaussian within 10 % at 20 and 50 um
+    #     (c = rho would serve under 1 %);
+    # (b) the sigma 60 / lambda 1 / rho 3590 spike IS judged (share 0.66) and reads DEGENERATE
+    pop, census = _planted_census()
+    sigma, lam, rho = 80.1, 0.115, 3589.0
+    parts = pb.f4_degenerate_parts(pop, census, sigma, lam, rho)
+    assert parts["parts_not_identified"] == ["exp"] and parts["degenerate"] is False
+    a, c = pb.f4_export_weights(parts, rho)
     assert (a, c) == (1.0, 0.0)
 
     def shape(d, a, c):
@@ -1541,5 +1557,8 @@ def test_f4_export_drops_a_part_that_is_not_identified():
         true = np.exp(-(d**2) / (2 * sigma**2))
         assert abs(shape(d, a, c) / true - 1.0) < 0.10
         assert shape(d, 1.0, rho) / true < 0.01  # what exporting c = rho would have served
+    spike = pb.f4_degenerate_parts(pop, census, 60.0, 1.0, 3590.0)
+    assert spike["parts_judged"] == ["gauss", "exp"] and spike["degenerate"] is True
+    assert pb.f4_degenerate_parts(pop, census, 42.757, 104.266, 0.352)["degenerate"] is False  # R3
     assert pb.f4_export_weights({"parts_judged": ["gauss", "exp"]}, 0.352) == (1.0, 0.352)
     assert pb.f4_export_weights({"parts_judged": ["exp"]}, 0.352) == (0.0, 0.352)

@@ -584,3 +584,24 @@ coordinator's go, via `read_h01_f4` and the job note.
 6. **Which form is exported (B low 5), dated line:** the record exports the mixture fit (`SCORED_KIND`, the form
    the verdict was earned by), whatever `form_selected` says; `form_selected` is disclosed only. Section 4's
    "the record carries the lateral pick" means it is disclosed, not exported.
+
+## 27. r16 (2026-12-22 ~04:4xZ): A CONFIRMS r15; B CONFIRMS r15 with one more change. Dated pre-data; H01 edges and 10350-10357 still unread.
+
+1. **A judged part narrower than one lateral bin is DEGENERATE (B, medium).** Under 2 um only
+   rho x exp(-1/lambda) reaches the data, through the first bin, so rho and lambda are not measured apart and the
+   exported c would be arbitrary while it still sets T2's scale through 1/(a + c). `f4_degenerate_parts` now
+   reads DEGENERATE when a judged part's width is under `F4_LAT_BIN_UM` (2 um) as well as over D_MAX / 3. Planted
+   readings are unaffected (narrowest judged part in all 320 mixture fold fits: 13.7 um, per B). Reds, both on
+   the planted record's own shell census (`test_f4_export_drops_a_part_that_is_not_identified`): (a) R4_gauss80
+   seed 56060's fold fit (sigma 80.1, lambda 0.115, rho 3589): exponential share 0.0004, not identified, c = 0,
+   served kernel within 10 % of truth at 20 and 50 um; (b) the sigma 60 / lambda 1 / rho 3590 spike: share 0.66,
+   judged, DEGENERATE. R3's widths read not degenerate. r15's red no longer hard-codes `parts_judged`.
+2. **Delay histogram on the exported weights (A).** `f4_delay_histogram` is fed (a, c) from `f4_export_weights`,
+   the kernel T2 is served, not the fitted rho.
+3. **Numbers (A, B):** with unidentified parts dropped, all 280 Gaussian-world fold fits serve 0.916-1.019 of the
+   true kernel; the low end (R2a) comes from the 26 fits whose spurious exponential part carries 1-3.5 % and is
+   still exported, about 3 % in width terms, inside the 10 % bar. Section 26 item 1 should read: the served kernel
+   at 50 um fell as low as 0.0003 of the true value (median 0.0059).
+4. **Where the kernel is normalised (B), for T2 and the consumer change:** T2 puts CONN_PROB at d = 0, so the
+   served shape is divided by (a + c); even a measured short-range part with large rho shrinks every distance by
+   1 / (1 + rho). T2's record states the exported (a, c) and this scale.

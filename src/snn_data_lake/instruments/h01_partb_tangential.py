@@ -1646,13 +1646,15 @@ def f4_part_shares(pop, census, sigma_um, lambda_um, rho):
 
 
 def f4_degenerate_parts(pop, census, sigma_um, lambda_um, rho):
-    """r14 (A, pre-data): DEGENERATE iff a JUDGED part's width exceeds D_MAX / 3; a part carrying < 1 % of the
-    kernel is "not identified" and never judged (the empty exponential of a Gaussian-only world)."""
+    """r14 (A, pre-data): DEGENERATE iff a JUDGED part's width exceeds D_MAX / 3 or (r16, B) is under one lateral
+    bin; a part carrying < 1 % of the kernel is "not identified" and never judged (the empty exponential of a
+    Gaussian-only world)."""
     shares = f4_part_shares(pop, census, sigma_um, lambda_um, rho)
     width = {"gauss": sigma_um, "exp": lambda_um}
     judged = [k for k, v in shares.items() if v >= F4_PART_MIN_SHARE]
     return {
-        "degenerate": any(width[k] > pop.d_max / 3.0 for k in judged),
+        # r16 (B, pre-data): a judged part narrower than one lateral bin is not measured apart from its weight
+        "degenerate": any(width[k] > pop.d_max / 3.0 or width[k] < F4_LAT_BIN_UM for k in judged),
         "part_shares": shares,
         "parts_judged": judged,
         "parts_not_identified": [k for k in shares if k not in judged],
@@ -1669,7 +1671,7 @@ def f4_export_weights(parts, rho):
     )
 
 
-def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4):
+def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4, a=1.0):
     """r8 (A): share of expected links at each delay, floor (THE rule, grown_cascade.delay_of) at 300 / 600 / 900
     um/step and the ceiling variant at 600. Links weighted by kept shell pairs per lateral bin times the measured
     kernel (link distance = lateral, the declared tangential law). Positions + the kernel only."""
@@ -1677,7 +1679,7 @@ def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4):
     pairs = np.asarray(census["shell_by_bin"], dtype=np.float64) - np.asarray(
         census["excluded_by_bin"], dtype=np.float64
     )
-    w = pairs * (np.exp(-(d**2) / (2.0 * sigma_um**2)) + rho * np.exp(-d / lambda_um))
+    w = pairs * (a * np.exp(-(d**2) / (2.0 * sigma_um**2)) + rho * np.exp(-d / lambda_um))
     w = w / w.sum()
     out = {}
     for ups, rule in [(u, "floor") for u in F4_DELAY_UM_PER_STEP] + [(600.0, "ceil")]:
@@ -1835,7 +1837,15 @@ def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact
         "density_source": "measured: F4 full-depth strip rule (design 16/17); record only, constant unchanged",
         "density_scope": "neurons in the c3 graph only (types 3, 4, 7, 8); a LOWER BOUND for detection, as dbar",
         # r8 (A): pre-written delay histogram; T2's verdict sentence states the delay-0 share at its chosen value
-        "delay_histogram": f4_delay_histogram(pop, census, sigma, lam, rho),
+        # r16 (A): fed the EXPORTED weights (a, c), the kernel T2 is served
+        "delay_histogram": f4_delay_histogram(
+            pop,
+            census,
+            sigma,
+            lam,
+            f4_export_weights(parts, rho)[1],
+            a=f4_export_weights(parts, rho)[0],
+        ),
         "population_sha256": fingerprint(pop),
         "confirmatory_seeds": list(seeds),
         # D22 (amendment 2026-10-04): dbar = 2E/N of the symmetrised simple graph on L2-L6, with N, E and the
