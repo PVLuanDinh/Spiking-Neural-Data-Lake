@@ -18,6 +18,21 @@ def test_self_check_runs(P):
     assert m.main([]) == 0
 
 
+def test_the_pinned_blob_is_in_heads_own_tree():
+    """Reviewer C F1: the counted read's aii_confirm bytes live in this repo's tree (the record
+    folder), so main alone reproduces it; the blob id is the one the counted read used."""
+    import subprocess
+
+    tree = subprocess.run(
+        ["git", "ls-tree", "-r", "HEAD", "docs/handoff/g6-rem-v2-screen-1221/"],
+        cwd=m._repo_root(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert f"blob {m.AII_BLOB}\t" in tree
+
+
 def test_the_pinned_blob_refuses_a_different_hash(monkeypatch):
     monkeypatch.setattr(m, "AII_BLOB", "0" * 40)
     with pytest.raises(RuntimeError, match="absent|mismatch"):

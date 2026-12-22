@@ -427,11 +427,16 @@ def test_static_red_only_decode_bout_passes_held_and_nothing_rebinds_the_retirem
         if "_held" not in text and "NEW_PLANS_REFUSED" not in text:
             continue
         tree = ast.parse(text)
+        in_fn = set()
         for fn in ast.walk(tree):
-            if isinstance(fn, ast.FunctionDef):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for node in ast.walk(fn):
                     if isinstance(node, ast.keyword) and node.arg == "_held":
                         held_sites.append((p.name, fn.name))
+                        in_fn.add(id(node))
+        for node in ast.walk(tree):  # reviewer C L1: module-level keywords count too
+            if isinstance(node, ast.keyword) and node.arg == "_held" and id(node) not in in_fn:
+                held_sites.append((p.name, "<module>"))
         for node in ast.walk(tree):
             targets = (
                 node.targets
@@ -444,6 +449,15 @@ def test_static_red_only_decode_bout_passes_held_and_nothing_rebinds_the_retirem
                 name = getattr(t, "id", None) or getattr(t, "attr", None)
                 if name == "NEW_PLANS_REFUSED":
                     binds.append(p.name)
+            if (  # reviewer C L1: setattr(..., "NEW_PLANS_REFUSED", ...) rebinds too
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", None) == "setattr"
+                and any(
+                    isinstance(a, ast.Constant) and a.value == "NEW_PLANS_REFUSED"
+                    for a in node.args
+                )
+            ):
+                binds.append(p.name)
     assert held_sites == [("staged_sleep_bout.py", "decode_bout")]
     assert binds == ["staged_sleep_bout.py"]
 
