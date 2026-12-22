@@ -1,0 +1,2 @@
+# the sealed calibration rows are compared byte for byte (Fold 20 r5): no eol conversion
+*.jsonl -text

@@ -357,6 +357,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # g6_posed_binding + g9_arms + g11_scale_run.
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
+    # 2026-12-17 G2 A_ii repair branch (PR 19 line) merged with origin/main b4480db3:
+    # instruments.aii_stage_a,
+    # one REGIONS-only row, measured by import on the merged tree: 391.
+    # 2026-12-21 (same branch, Fold 20): instruments.aii_confirm, one more REGIONS-only row: 392.
     # 2026-12-17 (engine combined landing on the tools landing b4480db3): measured by import on
     # the merged tree: 395 = 390 + the five engine rows above (three G6, g9_arms, g11_scale_run).
     # 2026-12-21 (PR 116, G6 (e) REM v2 screen driver): instruments.g6_rem_v2_prereg.
@@ -386,7 +390,13 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-22, landing C (landing B 1eb649ea + G10 X1 B1/B2 940b3440): + the X1 hx modules,
     # measured by import on the merged tree: 399.
     # 2026-12-22 (landing batch 3 on batch 2): measured by import on the merged tree: 401.
-    assert len(S._MOVED) == 401 and "claustrum" not in S._MOVED
+    # 2026-12-22 (G2 branch merging main 28dfb9291): recounted from both sides and measured by
+    # import on the merged tree: 397 = 390 + G2's two (aii_stage_a, aii_confirm) + main's five
+    # engine rows.
+    # 2026-12-22 (PR 125 on landing batch 2): measured by import on the merged tree: 399.
+    # 2026-12-22 (landing batch 3 on batch 2 with PR 125): measured by import on the merged tree:
+    # 403.
+    assert len(S._MOVED) == 403 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

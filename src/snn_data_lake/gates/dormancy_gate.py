@@ -1451,6 +1451,23 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
+    "aii_stage_a": (
+        "permanent",
+        "Stage A of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md 2.3, O-3, Fold 11): "
+        "the per-mechanism loss decomposition instrument, ported from the round-6 row (P4c). It captures each POST "
+        "stage by wrapping the stack instance (no stack file edited) and is run by the pre-registered stage-A read, "
+        "never on the live tick (P3). RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (stage A "
+        "and the confirmatory block have a recorded verdict, or the pre-registration is withdrawn); then the module "
+        "is deleted with its reds",
+    ),
+    "aii_confirm": (
+        "permanent",
+        "Stage B of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md sections 3-5, "
+        "Fold 20): the confirmatory runner over seeds 8100-8129, run once by the pre-registered read "
+        "(`python -m snn_data_lake.instruments.aii_confirm` is its self-check), never on the live tick (P3). "
+        "RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (the confirmatory block has a recorded "
+        "verdict, or the pre-registration is withdrawn); then the module is deleted with its reds",
+    ),
     "gap4_cap_printer": (
         "permanent",
         "GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 section 9.2a, OPEN-9): the entrypoint-only "

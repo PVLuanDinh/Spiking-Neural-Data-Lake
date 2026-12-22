@@ -316,16 +316,23 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
 
     # -- POST: base sandwich, then E/I trim, then Benna-Fusi consolidation --------------------------
     def stabilize(self, neuron_id, weights, activity):
-        i = int(neuron_id)
-        w = super().stabilize(i, weights, activity)  # base: bounded + rate-homeostatic
+        return self._compose(int(neuron_id), weights, activity)[0]
+
+    def _compose(self, i, weights, activity):
+        """THE one post-update composition (A_ii repair fold 6, O-16): the live path (stabilize) and the
+        self-check / K-ulp path (learning_step) both run it, so a change here reaches both and the two cannot
+        diverge. Returns (weights, ctx); ctx carries the base drive/rate and the E/I inhibition."""
+        ctx = self._post_ctx(i, weights, activity)  # base: bounded + rate-homeostatic
+        w = ctx["weights"]
         drive = sum(wi * ai for wi, ai in zip(w, activity))
         if self._ei is not None:
-            w, _ = self._ei.apply(i, w, drive)
+            w, ctx["ei_inhibition"] = self._ei.apply(i, w, drive)
         if self._cons is not None:
             w = self._cons.consolidate(i, w)  # deep-anchored effective weights
         if self._meta is not None:
             self._meta.observe(i, drive)  # slide theta for the NEXT pre_gain
-        return w
+        ctx["weights"] = w
+        return w, ctx
 
     def relax(self, neuron_id, steps):
         """Rest phase: diffuse the consolidation cascades without new plasticity (no-op if consolidation
@@ -379,27 +386,31 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
             prev[c] = float(weights[c])
         return len(changed)
 
-    # -- full superset sandwich, for the self-check: metaplastic gate folded into the live update ----
+    # -- full superset sandwich, for the self-check: PRE, the live R-STDP update, then THE composition ---
     def learning_step(self, neuron_id, weights, activity, rstdp_update):
+        """PRE (short-term gain x metaplastic brake), the caller's R-STDP update, then `_compose` -- the
+        same composition stabilize() runs (fold 6, O-16: before this, the tail was a second copy that
+        observed the post-consolidation drive). Logs the order touched for the ordering proof."""
         i = int(neuron_id)
         mg = self._meta.gate(i) if self._meta is not None else 1.0
-
-        def _gated(gain, w):
-            return rstdp_update(gain * mg, w)  # metaplastic brake on the effective LR
-
-        w, ctx = super().learning_step(i, weights, activity, _gated)
-        drive = sum(wi * ai for wi, ai in zip(w, activity))
-        if self._ei is not None:
-            w, inhibition = self._ei.apply(i, w, drive)
-            ctx["ei_inhibition"] = inhibition
-        if self._cons is not None:
-            w = self._cons.consolidate(i, w)
-            drive = sum(wi * ai for wi, ai in zip(w, activity))
+        self._global_t += 1
+        trace = []
+        pre = {"neuron_id": i, "gain": 1.0, "tick": self._global_t}
+        for a in self._pre:  # PRE: short-term dynamic gain
+            pre = a.stabilize(pre)
+            trace.append(a.name)
+        w = list(
+            rstdp_update(pre["gain"] * mg, list(weights))
+        )  # metaplastic brake on the effective LR
+        trace.append(self._UPDATE)
+        w, ctx = self._compose(i, w, activity)
+        trace.extend(a.name for a in self._post)
+        self._order_log.append(tuple(trace))
+        ctx["gain"] = pre["gain"]
+        ctx["tick"] = pre["tick"]
         if self._meta is not None:
-            self._meta.observe(i, drive)
             ctx["meta_gate"] = mg
             ctx["theta"] = self._meta.theta(i)
-        ctx["weights"] = w
         return w, ctx
 
 
