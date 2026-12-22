@@ -1115,6 +1115,17 @@ EXCLUDED: tuple[Excluded, ...] = (
         "refuses a set whose logs no longer start with them (never forget, grid lens B L2); "
         "NON_POPULATION integrity bookkeeping, no neurons or learned mask domain.",
     ),
+    # Perception boot record (PR 61, through PR 133; landing batch 1, 2026-12-22).
+    Excluded(
+        "Brain._perception_home",
+        "The home's last flushed perception record (tier, asset sha256s), popped from the prototypes "
+        "journal and read by _name_perception_boot; provenance, no neurons or learned mask domain.",
+    ),
+    Excluded(
+        "Brain._perception_boot",
+        "The record _name_perception_boot returns: this boot's perception tier, asset sha256s and "
+        "missing assets; a boot reading, not a population.",
+    ),
 )
 
 #: Method-call handles. A CALL-kind site (`self.X = obj.method(...)`) MIGHT construct an
