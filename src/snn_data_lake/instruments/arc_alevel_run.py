@@ -27,6 +27,15 @@ from pathlib import Path
 
 from snn_data_lake.instruments import arc_task_gen as G
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "_fit_map": (
+        "NOT_A_RULE",
+        "reads a fixture's colour map off its grids (scorer side) for the planted control's hand-set weights; "
+        "a lookup, not a learning rule: it updates no weight",
+    ),
+}
+
 FIXTURES = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a0-fixtures.json"
 P0_RECORD = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a1-p0-draw.json"
 LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
@@ -245,7 +254,7 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
     views = [strip(t) for t in tasks]
     back = {v["id"]: t["id"] for v, t in zip(views, tasks, strict=True)}
     job = {"arm": arm, "source": source, "tasks": views}
-    cmd = cmd or [sys.executable, "-m", "snn_data_lake.instruments.arc_examinee"]
+    cmd = cmd or [sys.executable, "-m", "snn_data_lake.instruments.arc_examinee", "--job"]
     import tempfile
 
     env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1")

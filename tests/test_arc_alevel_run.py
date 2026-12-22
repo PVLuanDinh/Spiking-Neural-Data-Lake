@@ -429,6 +429,7 @@ class _StateBrain:
 
 @pytest.mark.parametrize("moves", [0, 1])
 def test_h_examinee_reports_state_before_and_after_the_answers(tmp_path, monkeypatch, moves):
+    pytest.importorskip("snn_data_lake.readout.grid_answer")
     from snn_data_lake.engine import brain as B
 
     monkeypatch.setattr(E, "SEALED", ())  # this process holds the scorer

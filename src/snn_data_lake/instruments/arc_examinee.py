@@ -105,7 +105,24 @@ def answer(job):
     return {"results": results, "interface": interface_identity(), "state": state}
 
 
+def selfcheck():
+    """Red (h)'s state reading on a stand-in brain: a reservoir tick shows, a grid percept does not. No Brain."""
+    from types import SimpleNamespace as NS
+
+    res = NS(fingerprint=lambda: 7, count=0)
+    brain = NS(reservoir=res, _reservoir_ticks=0, _reservoir_fp=None, _grid_percepts=0)
+    first = brain_state(brain)
+    brain._grid_percepts = 1
+    assert brain_state(brain) == first
+    brain._reservoir_ticks = 1
+    assert brain_state(brain) != first
+    print("arc_examinee OK: brain state reads the reservoir, not the percept counter")
+    return 0
+
+
 def main():
+    if sys.argv[1:] != ["--job"]:  # the runner passes --job; a bare run is the self-check
+        return selfcheck()
     job = json.loads(sys.stdin.readline())
     sys.stdout.write(json.dumps(answer(job)) + "\n")
     return 0

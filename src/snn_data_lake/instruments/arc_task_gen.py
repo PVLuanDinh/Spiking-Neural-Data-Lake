@@ -44,6 +44,15 @@ from snn_data_lake.reasoning.arc_solver import (
     _tup,
 )
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "_fit": (
+        "NOT_A_RULE",
+        "tabulates the demos' cell map for the fixed scorer-side baselines and task checks; "
+        "a lookup, not a learning rule: it updates no weight",
+    ),
+}
+
 LEVELS = ("A1", "A2")
 DEMOS = 3
 REDRAW_CAP = 10_000
