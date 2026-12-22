@@ -334,3 +334,15 @@ credit rule stand. A read at d5e7d724's pin is now refused as VOID.
   so the match is by those keys); (iv) the held set comes only from a home the runner built itself, with no imports
   or sidecars; (v) no record from the task being answered. The stamp is caller-asserted, so (iii)-(iv) carry the
   weight.
+
+## 21. Dated note 2026-12-22: beside-reports built; counted-read timing still Luan's
+
+- Section 4's beside-reports are in every summary (`beside`), never bars: cells right at attempt 1 vs echo's, output
+  size right at attempt 1, random_palette's observed count against its computed chance (section 3.3; exact per task:
+  one attempt matches with probability P^-cells when every target colour is in the demo-output palette; pass@2 =
+  1 - (1 - that)^2), and the full-DSL `arc_solver` ceiling (`symbolic_ceiling`, N-6; a ceiling that cannot run is
+  reported, never VOID). A0 fixtures: ceiling 8/8, random expected 0.055.
+- Luan's Dec 21 15:08Z "I approve all as recommended" did not settle the counted-read timing: the lenses were split,
+  so there was no single recommendation (coordinator's reading). The read stays held; holding spends nothing.
+- Still owed before a counted read: the L0/L1 gate check (ladder runner, PC), red (h) (PC), a claimed board block,
+  a `--brain-home --dev` run of the counted path on the PC, and Luan's call on timing.

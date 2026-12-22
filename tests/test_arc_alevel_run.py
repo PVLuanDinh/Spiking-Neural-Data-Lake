@@ -354,3 +354,20 @@ def test_clean_read_refuses_a_home_holding_grid_readers(tmp_path, monkeypatch):
     monkeypatch.undo()
     assert R._home_holds_grid_set(tmp_path) is None  # no lake file: nothing held, nothing created
     assert not (tmp_path / "brain_lake.bin").exists()
+
+
+def test_beside_reports_echo_and_chance(tmp_path):
+    s = _read(tmp_path)
+    b = s["beside"]
+    assert b["cells_right_attempt1"] == b["cells_right_echo"]  # the stub answers the input
+    assert b["size_right_attempt1"] == 8 and b["cells_total"] > 0
+    assert 0 <= b["random_palette"]["expected"] < 1 and b["random_palette"]["observed"] == 0
+    assert "solved" in b["arc_solver_ceiling"] or "error" in b["arc_solver_ceiling"]
+
+
+def test_random_chance_is_exact_on_a_tiny_task():
+    t = {
+        "train": [{"input": [[0]], "output": [[1]]}, {"input": [[2]], "output": [[3]]}],
+        "test": [{"input": [[4]], "output": [[1]]}],
+    }
+    assert R.random_chance([t]) == pytest.approx(1 - 0.5**2)

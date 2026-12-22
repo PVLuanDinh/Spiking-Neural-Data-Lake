@@ -152,6 +152,67 @@ def baseline_counts(tasks, seed_tag):
     return out
 
 
+def random_chance(tasks):
+    """Section 3.3: random_palette's expected pass@2 count. Each attempt draws every cell uniformly from the demo
+    outputs' palette, so one attempt matches with probability P^-cells when every target colour is in the palette."""
+    expect = 0.0
+    for t in tasks:
+        colours = {c for d in t["train"] for row in d["output"] for c in row}
+        q = 1.0
+        for x in t["test"]:
+            cells = [c for row in x["output"] for c in row]
+            if not set(cells) <= colours:
+                q = 0.0
+                break
+            one = len(colours) ** -len(cells)
+            q *= 1 - (1 - one) ** 2
+        expect += q
+    return expect
+
+
+def _cells_right(att, want):
+    if (
+        att is None
+        or len(att) != len(want)
+        or any(len(a) != len(w) for a, w in zip(att, want, strict=True))
+    ):
+        return 0
+    return sum(
+        a == w for ra, rw in zip(att, want, strict=True) for a, w in zip(ra, rw, strict=True)
+    )
+
+
+def beside_reports(tasks, answers, base):
+    """Section 4's beside-reports (never bars): cells right at attempt 1 vs echo's, output size right, random's
+    count against its computed chance (3.3), and the full-DSL arc_solver ceiling (N-6: a ceiling only)."""
+    cells = echo = size = total = 0
+    for t in tasks:
+        res = answers.get(t["id"], [])
+        for r, x in zip(res, t["test"], strict=False):
+            want = [list(row) for row in x["output"]]
+            att = (r.get("attempts") or [None])[0]
+            att = [list(row) for row in att] if att is not None else None
+            cells += _cells_right(att, want)
+            echo += _cells_right([list(row) for row in x["input"]], want)
+            size += att is not None and len(att) == len(want) and len(att[0]) == len(want[0])
+            total += sum(len(row) for row in want)
+    try:
+        ceiling = G.symbolic_ceiling(tasks)
+    except Exception as exc:  # a ceiling that cannot run is reported, never a VOID
+        ceiling = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    return {
+        "cells_right_attempt1": cells,
+        "cells_right_echo": echo,
+        "cells_total": total,
+        "size_right_attempt1": size,
+        "random_palette": {
+            "observed": base.get("random_palette"),
+            "expected": random_chance(tasks),
+        },
+        "arc_solver_ceiling": ceiling,
+    }
+
+
 def recount(tasks, answers):
     """Independent recount from the task JSON (no shared scoring code): pass@2 count."""
     n = 0
@@ -454,6 +515,7 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
     ]:  # ladder design section 12: a swapped-pair match no baseline explains is a leak red
         summary |= {"verdict": "VOID", "cause": f"leak red: demo swap matched {leak['leak_ids']}"}
         return summary
+    summary["beside"] = beside_reports(tasks, answers, base)
     control = run_control(tasks, arm, source) if controls else {"verdict": "NOT RUN"}
     summary["control"] = control
     if control["verdict"] == "VOID":
