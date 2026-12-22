@@ -1,0 +1,22 @@
+#!/bin/bash
+# PY=<python> bash run.sh.txt FIRST_SEED N OUT_DIR   (from the repo root; 4 jobs at a time)
+# One job per seed and arm. A second call runs only the jobs that left no rows, once more each, and keeps their old log.
+FIRST=${1:?first seed} N=${2:?seed count} OUT=${3:?output dir} PY=${PY:?python}
+B=docs/handoff/readout-encoding/g2ii-order-code-1222
+mkdir -p "$OUT/logs" "$OUT/homes"
+export PYTHONUTF8=1 PYTHONPATH=src SNDL_LIVE_HOME_GUARD=1 PY B OUT
+job() {
+  local rows="$OUT/rows-$1-$2.jsonl" log="$OUT/logs/$1-$2.txt"
+  [ -e "$rows" ] && return
+  [ -e "$log.1" ] && { echo "$1 $2 already restarted once" >> "$OUT/done.txt"; return; }
+  [ -e "$log" ] && mv "$log" "$log.1"
+  mkdir -p "$OUT/homes/$1-$2"
+  NORD_HOME="$OUT/homes/$1-$2" "$PY" -P $B/g2ii.py.txt "$1" "$2" "$rows" > "$log" 2>&1
+  echo "$1 $2 exit $?" >> "$OUT/done.txt"
+}
+export -f job
+for arm in ordrem shuf today main shared presized; do
+  for ((s = FIRST; s < FIRST + N; s++)); do echo "$s $arm"; done
+done | xargs -P 4 -L 1 bash -c 'job "$0" "$1"'
+cat "$OUT"/rows-*.jsonl > "$OUT/rows.jsonl"
+echo "$(ls "$OUT"/rows-*.jsonl | wc -l) of $((6 * N)) jobs left rows"

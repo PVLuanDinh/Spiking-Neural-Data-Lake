@@ -1,0 +1,190 @@
+"""The judge of the G2(ii) order-code read. Usage: python read.py.txt ROWS FIRST_SEED N SRC_TREE | --self-check
+ROWS = g2ii.py.txt rows. The first reading that applies decides: VOID, HALT (a control), NOT MET, HALT (the re-ask's
+plant), NOT KEPT, MET. Every failure found is listed, whatever the reading."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+PIDS = ("ii.twin", "ii.xor")
+STABLE, EPOCHS = 10, 400
+BUDGET = {"main": 400, "ordrem": 400, "shuf": 400, "today": 400, "presized": 400, "shared": 200}
+TICKS4 = ["Tick4CodeLearner", "event.v2/ticks4", "label_margin_v1"]
+READER = dict.fromkeys(BUDGET, TICKS4) | {
+    "today": ["SpikingInteractionLearner", None, "label_margin_v1"],
+    "presized": ["Frozen", 64, None],
+}
+
+
+def order(seed):
+    return PIDS if seed % 2 == 0 else PIDS[::-1]
+
+
+def longest(acc):
+    best = run = 0
+    for a in acc:
+        run = run + 1 if a == 16 else 0
+        best = max(best, run)
+    return best
+
+
+def sound(r, src, driver):
+    """The row is what its arm must write: pins, reader, no growth, a full or solved attempt, a complete re-ask."""
+    arm, acc, n = r["arm"], r["acc"], r["epochs_run"]
+    solved = len(acc) >= STABLE and all(a == 16 for a in acc[-STABLE:])
+    ok = [
+        (r["src_tree"], r["driver"], r["reader"]) == (src, driver, READER[arm]),
+        n == len(acc) <= BUDGET[arm] and all(type(a) is int and 0 <= a <= 16 for a in acc),
+        r["stable"] is solved and (n == BUDGET[arm] or (solved and arm not in ("ordrem", "shuf"))),
+    ]
+    if arm != "presized":
+        ok.append(r["growth"] == [0, 1, 0.0] and r["texts_read_apart"] in (1, 2, 3, 4))
+        ok.append(arm != "main" or not solved or r["texts_read_apart"] > 1)
+        ok.append(r["teaches"] == 4 * n or (arm == "shared" and r["teaches"] > 4 * n))
+    if arm in ("main", "shared") and r["problem"] == order(r["seed"])[1]:
+        held = r["reask"]["held"]
+        ok.append(r["reask"]["problem"] == order(r["seed"])[0] and len(held) == 2)
+        ok.append(all(yes is (right == 16) for yes, right in held))
+    return all(ok)
+
+
+def judge(rows, seeds, src, driver):
+    got, why = {}, {k: [] for k in ("VOID", "HALT", "NOT MET", "HALT (re-ask)", "NOT KEPT")}
+    want = {(s, a, p) for s in seeds for a in BUDGET for p in PIDS}
+    if not want:
+        why["VOID"].append("no seeds")
+    for i, r in enumerate(rows):
+        try:
+            key = (r["seed"], r["arm"], r["problem"])
+            if key in got or key not in want or not sound(r, src, driver):
+                why["VOID"].append(f"row {i} {key}: doubled, not registered or not sound")
+            got[key] = r
+        except (KeyError, TypeError, ValueError) as e:
+            why["VOID"].append(f"row {i}: {e!r}")
+    why["VOID"] += [f"{k} missing" for k in sorted(want - set(got))]
+    if why["VOID"]:
+        return "VOID", why
+    for s in seeds:
+        first, second = order(s)
+        for p in PIDS:
+            if not got[s, "presized", p]["stable"]:
+                why["HALT"].append(f"{s} {p}: the presized control did not solve")
+            o = got[s, "ordrem", p]
+            if o["texts_read_apart"] != 1 or not set(o["acc"]) <= {0, 8}:
+                why["HALT"].append(f"{s} {p}: the order-removed reader told the texts apart")
+            if longest(got[s, "shuf", p]["acc"]) >= STABLE:
+                why["HALT"].append(f"{s} {p}: solved on shuffled labels")
+            if not got[s, "main", p]["stable"]:
+                why["NOT MET"].append(f"{s} {p}: not solved")
+        if all(got[s, "main", p]["stable"] for p in PIDS):  # else NOT MET decides
+            plant = got[s, "shared", second]
+            lost = [right for _, right in plant["reask"]["held"]] == [8, 8]
+            if not (got[s, "shared", first]["stable"] and plant["stable"] and lost):
+                why["HALT (re-ask)"].append(f"{s}: the shared reader did not solve both in turn and lose the first")
+            if not all(yes for yes, _ in got[s, "main", second]["reask"]["held"]):
+                why["NOT KEPT"].append(f"{s} {first}: not solved when asked again")
+    return next((k for k in why if why[k]), "MET"), why
+
+
+def planted(seeds):
+    """Rows that read MET; each red below spoils one thing."""
+    rows = []
+    for s in seeds:
+        for a in BUDGET:
+            for p in order(s):
+                acc = [8] * 400 if a in ("ordrem", "shuf", "today") else [8] * 7 + [16] * 10
+                r = {"seed": s, "arm": a, "problem": p, "acc": acc, "epochs_run": len(acc), "src_tree": "tree",
+                     "driver": "sha", "stable": acc[-1] == 16, "reader": READER[a], "growth": [0, 1, 0.0],
+                     "texts_read_apart": 1 if a == "ordrem" else 4, "teaches": 4 * len(acc)}
+                if a in ("main", "shared") and p == order(s)[1]:
+                    r["reask"] = {"problem": order(s)[0], "held": [[True, 16]] * 2 if a == "main" else [[False, 8]] * 2}
+                    r["teaches"] *= 1 if a == "main" else 2
+                rows.append(r)
+    return rows
+
+
+def self_check():
+    seeds = [2, 3]
+
+    def reads(*changes):
+        """(arm, problem, change) on seed 2, where ii.twin is taught first."""
+        rows = planted(seeds)
+        for arm, problem, change in changes:
+            change(next(r for r in rows if (r["seed"], r["arm"], r["problem"]) == (2, arm, problem)))
+        return judge(rows, seeds, "tree", "sha")[0]
+
+    def put(**kw):
+        return lambda r: r.update(kw)
+
+    def unsolved(r):
+        n = BUDGET[r["arm"]]
+        r.update(acc=[8] * n, epochs_run=n, stable=False, teaches=4 * n + (r["teaches"] > 4 * r["epochs_run"]))
+
+    def asked(*held, problem="ii.twin"):
+        return put(reask={"problem": problem, "held": [list(h) for h in held]})
+
+    twin, xor, kept, lost = "ii.twin", "ii.xor", (True, 16), (False, 8)
+    assert reads() == "MET"
+    rows = planted(seeds)
+    voids = [judge(x, seeds, "tree", "sha")[0] for x in (rows[1:], rows + rows[:1], rows + [{}], [])]
+    voids.append(judge([], [], "tree", "sha")[0])
+    voids += [
+        reads(c)
+        for c in (
+            ("main", xor, put(src_tree="other")),
+            ("main", xor, put(driver="other")),
+            ("main", xor, put(growth=[1, 2, 0.0])),
+            ("main", xor, put(reader=READER["today"])),
+            ("main", xor, put(teaches=0)),
+            ("main", xor, put(texts_read_apart=1)),
+            ("main", xor, put(acc=[8] * 20, epochs_run=20, stable=False, teaches=80)),
+            ("main", xor, put(acc=[8] * 890 + [16] * 10, epochs_run=900, teaches=3600)),
+            ("today", xor, put(acc=[8] * 20, epochs_run=20, teaches=80)),
+            ("shuf", xor, put(acc=[8] * 17, epochs_run=17, teaches=68)),
+            ("main", xor, asked()),
+            ("main", xor, asked(kept)),
+            ("main", xor, asked((True, 8), (True, 8))),
+            ("main", xor, asked(kept, kept, problem=xor)),
+            ("shared", xor, asked()),
+            ("main", xor, lambda r: r.pop("reask")),
+        )
+    ]
+    assert set(voids) == {"VOID"}, voids
+    halts = [
+        reads(("presized", twin, unsolved)),
+        reads(("ordrem", twin, put(texts_read_apart=4))),
+        reads(("ordrem", twin, put(acc=[8] * 399 + [12]))),
+        reads(("shuf", twin, put(acc=[16] * 10 + [8] * 390))),
+    ]
+    assert set(halts) == {"HALT"}, halts
+    assert reads(("ordrem", twin, put(acc=[8] * 399 + [0]))) == "MET"  # one answer outside the labels is no leak
+    # a real failure is NOT MET, also when the shared plant fails with it (the same computation on the first problem)
+    for p in PIDS:
+        assert reads(("main", p, unsolved)) == "NOT MET"
+        assert reads(("main", p, unsolved), ("shared", p, unsolved)) == "NOT MET"
+    assert reads(("shared", xor, asked(kept, kept))) == "HALT (re-ask)"
+    assert reads(("shared", twin, unsolved)) == "HALT (re-ask)"
+    assert reads(("main", xor, asked(kept, lost))) == "NOT KEPT"
+    print(f"read self-check OK: 2 MET, {len(voids)} VOID, {len(halts)} HALT, 4 NOT MET, 2 HALT (re-ask), 1 NOT KEPT")
+
+
+def main():
+    path, first, n, src = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+    driver = hashlib.sha256((Path(__file__).parent / "g2ii.py.txt").read_bytes()).hexdigest()
+    rows = []
+    for line in Path(path).read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            rows.append({})  # reads VOID
+    reading, why = judge(rows, range(first, first + n), src, driver)
+    today = {p: sum(r["stable"] for r in rows if r and (r["arm"], r["problem"]) == ("today", p)) for p in PIDS}
+    same = [r["reask"]["drives_identical"] for r in rows if r and r["arm"] == "main" and "reask" in r]
+    out = {"reading": reading, "why": {k: v for k, v in why.items() if v}, "today_solved_seeds": today,
+           "reask_drives_identical": [sum(same), len(same)], "seeds": [first, n], "src_tree": src, "driver": driver}
+    print(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    self_check() if sys.argv[1:] == ["--self-check"] else main()

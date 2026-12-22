@@ -1,0 +1,205 @@
+"""G2(ii) word order on the posed path with the order-code reader. One job = SEED ARM OUT; one JSON row per cell.
+
+G2's own attempt loop (`taught_campaign.attempt`: its epochs, splits, shuffled labels, `solved` and the ten-in-a-row
+rule) runs unchanged; only the reader differs, through the adapter `Posed` below. Arms:
+  main      ticks4 actor per problem, both in ONE brain: first problem to 10 solved reads in a row, then the second,
+            then the first problem is asked again (first = ii.twin on even seeds, ii.xor on odd ones)
+  ordrem    ticks4, each text's words sorted before the door, so all four texts are one text; full budget
+  shuf      ticks4, G2's shuffled labels (each epoch re-dealt, never the true deal); full budget
+  today     the posed path's default reader (no reader_code: the rank code), same rule, band and cap
+  presized  G2's presized nonlinear control (taught_campaign, H 64), no brain
+  shared    the re-ask's plant: ONE ticks4 actor taught the first problem, then the second (half the budget each, the
+            actor's teach cap), then asked the first
+"""
+
+import gc
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.instruments import taught_campaign as tc
+from snn_data_lake.readout import posed_problem as pp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate import home
+
+PIDS = ("ii.twin", "ii.xor")
+CODE = pp.READER_CODE_TICKS4
+
+
+def bind(brain, pid, seed, code):
+    """The release check's bind (order-code-k4-1215/exp4.py.txt, mode rule): one constructed silent unit, no feed."""
+    labels = list(brain.brain._ixn.responses)
+    unit = GrownUnit(900, (0.0,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+    f = {
+        "problem_id": pid,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": pp.unit_rows((unit,)),
+        "birth_rows": [],
+        "w_feed": [[0.0] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [
+            {"source": lab, "target": 900, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3" * 64}
+            for lab in labels
+        ],
+        "out_eligible": [[True] * len(labels)],
+        "reader_teach": pp.READER_TEACH_RULE,
+        "m_r": pp.reader_d1(pp._reader_learner(labels, seed, code)),
+        "teach_cap": pp.teach_cap_for(pid, seed),
+        "reader_band": {"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), seed)},
+    }
+    if code is not None:
+        f["reader_code"] = code
+    brain.bind_part_d_reader(f)
+
+
+class Posed:
+    """G2's reader interface over one posed actor: `route` = the held read (learning off), `teach` = the door."""
+
+    def __init__(self, brain, pid, *, sort_words=False):
+        self.brain, self.pid, self.sort_words = brain, pid, sort_words
+
+    @property
+    def actor(self):
+        return self.brain._g9_actors[self.pid]
+
+    def _turns(self, turns, label=None):
+        def text(t):
+            return " ".join(sorted(t.split())) if self.sort_words else t
+
+        last = turns[-1]
+        return [tp.Turn(text(t.text), t.role, None) for t in turns[:-1]] + [
+            tp.Turn(text(last.text), last.role, label)
+        ]
+
+    def route(self, turns):
+        return self.actor.read_held([tuple(t) for t in self._turns(turns)])
+
+    def teach(self, turns, label):
+        a = self.actor
+        self.brain.learn_part_d_episode(
+            self.pid,
+            self._turns(turns, label),
+            neuron_mask=[True] * len(a.reader.learner.neurons),
+            return_mask=[True] * len(a.port.rows),
+            return_neutered=False,
+        )
+        if self.brain._r2_fault is not None:
+            raise RuntimeError(f"brain faulted: {self.brain._r2_fault}")
+
+
+def longest(flags):
+    best = run = 0
+    for f in flags:
+        run = run + 1 if f else 0
+        best = max(best, run)
+    return best
+
+
+def cell(seed, arm, pid, out, reader=None):
+    row = {
+        "seed": seed,
+        "arm": arm,
+        "problem": pid,
+        "epochs_run": out["epochs_run"],
+        "first_solved": out["first_solved_end"],
+        "stable": out["stable"],
+        "never": out["never"],
+        "longest_run": longest(out["solved_ends"]),
+        "acc": [round(16 * a) for a in out["accuracy_ends"]],
+    }
+    if isinstance(reader, Posed):
+        a = reader.actor
+        row["reader"] = [type(a.reader.learner).__name__, a.reader.code, a.factory["reader_teach"]]
+        row["teaches"] = a.teaches
+        row["growth"] = [len(a.factory["birth_rows"]), len(a.units), max(abs(w) for line in a.feed for w in line)]
+        items = a.held_output([reader._turns(e) for e in tp.PROBLEMS[pid].episodes(seed, "validation")[:4]])
+        row["texts_read_apart"] = len({tuple(d) for _, d in items})
+    return row
+
+
+def held(reader, pid, seed):
+    """[solved, right of 16] on both held splits."""
+    out = []
+    for split in ("validation", "future"):
+        reads = tp.read_split(tp.PROBLEMS[pid], seed, split, reader.route)
+        out.append([tp.solved(tp.PROBLEMS[pid], seed, split, reads), sum(a == b for a, b in reads)])
+    return out
+
+
+def run(seed, arm):
+    order = PIDS if seed % 2 == 0 else PIDS[::-1]
+    if arm == "presized":
+        rows = []
+        for p in PIDS:
+            reader = tc.make_reader("presized", tp.PROBLEMS[p], seed)
+            out = tc.attempt(tp.PROBLEMS[p], reader, seed, tc.EPOCHS, stop_when_stable=True)
+            rows.append(cell(seed, arm, p, out))
+            rows[-1]["reader"] = [type(reader.unit).__name__, reader.unit.unit.n_in, None]
+        return rows
+    rows = []
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            if arm == "shared":
+                first = order[0]
+                bind(brain, first, seed, CODE)
+                reader = Posed(brain, first)
+                for p in order:
+                    out = tc.attempt(tp.PROBLEMS[p], reader, seed, tc.EPOCHS // 2, stop_when_stable=True)
+                    rows.append(cell(seed, arm, p, out, reader))
+                rows[-1]["reask"] = {"problem": first, "held": held(reader, first, seed)}
+                return rows
+            for p in order:
+                code = None if arm == "today" else CODE
+                bind(brain, p, seed, code)
+                reader = Posed(brain, p, sort_words=arm == "ordrem")
+                full = arm in ("ordrem", "shuf")
+                out = tc.attempt(tp.PROBLEMS[p], reader, seed, tc.EPOCHS, stop_when_stable=not full,
+                                 shuffled=arm == "shuf")
+                rows.append(cell(seed, arm, p, out, reader))
+                if arm == "main" and p == order[0]:
+                    before = reader.actor.held_output([reader._turns(e) for e in tp.PROBLEMS[p].episodes(seed, "future")])
+            if arm == "main":
+                first = Posed(brain, order[0])
+                after = first.actor.held_output(
+                    [first._turns(e) for e in tp.PROBLEMS[order[0]].episodes(seed, "future")]
+                )
+                rows[-1]["reask"] = {"problem": order[0], "held": held(first, order[0], seed),
+                                     "drives_identical": before == after}
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    return rows
+
+
+if __name__ == "__main__":
+    seed, arm, out = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+    t0 = time.time()
+    if subprocess.check_output(["git", "status", "--porcelain", "src"]):
+        raise SystemExit("src differs from its commit")
+    src = subprocess.check_output(["git", "rev-parse", "HEAD:src"], text=True).strip()
+    with open(__file__, "rb") as fh:
+        driver = hashlib.sha256(fh.read()).hexdigest()
+    rows = run(seed, arm)
+    for r in rows:
+        r["driver"], r["python"] = driver, platform.python_version()
+        r["src_tree"] = src
+        r["job_s"] = round(time.time() - t0, 1)
+    if os.path.exists(out):
+        raise SystemExit("this job already has rows")
+    with open(out + ".part", "w") as fh:  # rows appear whole or not at all
+        fh.writelines(json.dumps(r) + "\n" for r in rows)
+    os.replace(out + ".part", out)
+    print(json.dumps([{k: v for k, v in r.items() if k != "acc"} for r in rows]))
