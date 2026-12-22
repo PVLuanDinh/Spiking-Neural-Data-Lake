@@ -1616,6 +1616,8 @@ def test_f4_fit_world_one_readings():
     assert _fit_read()["two_part"] == "RECOVERED"
     for bad in ({"sigma": 1.2}, {"lam": 0.8}, {"rho": 1.2}, {"gap": -1.0}):
         assert _fit_read([_fit_unit(k, **bad) for k in range(12)])["two_part"] == "NOT_RECOVERED"
+    # ahead only through the cells with no training edge
+    assert _fit_read([_fit_unit(k, unlit=301.0) for k in range(12)])["two_part"] == "NOT_RECOVERED"
     # right on average but too scattered to say so
     loose = [_fit_unit(k, rho=1.4 if k % 2 else 0.6) for k in range(12)]
     assert _fit_read(loose)["two_part"] == "INCONCLUSIVE"
@@ -1628,10 +1630,52 @@ def test_f4_fit_world_two_readings():
     assert _fit_read()["exp_only"] == "NO_MIXTURE_GAIN"
     ok = [_fit_unit(k, gap=-1.0) for k in range(7)]
     assert _fit_read(exp=ok + [_fit_unit(7, gap=33.0)])["exp_only"] == "MIXTURE_GAINS"
-    # past the bar only through cells with no training edge: neither a pass nor a gain
+    # a real gain hidden by the cells with no training edge (B: 10 = 60 - 50, 60 elsewhere)
+    hidden = ok + [_fit_unit(7, gap=10.0, unlit=-50.0)]
+    assert _fit_read(exp=hidden)["exp_only"] == "MIXTURE_GAINS"
+    # past the bar only through those cells: neither a pass nor a gain
     only_unlit = ok + [_fit_unit(7, gap=68.0, unlit=69.0)]
     assert _fit_read(exp=only_unlit)["exp_only"] == "INCONCLUSIVE"
     assert _fit_read(exp=ok)["exp_only"] == "INCONCLUSIVE"
+
+
+def test_f4_fit_record_refuses_mixed_dirty_or_unplanned_units(monkeypatch):
+    pop, census = _planted_census()
+    zero = {"G-F": 1.0}
+    bands = {"neuron": zero, "interior": zero, "region": [zero] * pb.NB_REG}
+    monkeypatch.setattr(pb, "validate_planted_f4", lambda rec, pop: bands)
+    monkeypatch.setattr(pb, "fingerprint", lambda pop: "pop")
+
+    def units():
+        out = {
+            "W1_two_parts": [_fit_unit(s) for s in pb.F4_FIT_SEEDS[0]],
+            "W2_exp_only": [_fit_unit(s, gap=-1.0) for s in pb.F4_FIT_SEEDS[1]],
+        }
+        for u in out["W1_two_parts"] + out["W2_exp_only"]:
+            u |= {"git_head": "abc", "git_dirty": False}
+        return out
+
+    planted = {"shell_census": census}
+    rec = pb.f4_fit_record(units(), planted, pop)
+    assert (rec["reading"]["two_part"], rec["reading"]["exp_only"]) == (
+        "RECOVERED",
+        "NO_MIXTURE_GAIN",
+    )
+    for field, bad in (
+        ("git_head", "def"),
+        ("git_head", None),
+        ("git_dirty", True),
+        ("git_dirty", None),
+        ("seed", 56032),
+    ):
+        u = units()
+        u["W2_exp_only"][3][field] = bad
+        with pytest.raises(pb.ExposureRefused):
+            pb.f4_fit_record(u, planted, pop)
+    short = units()
+    short["W1_two_parts"].pop()
+    with pytest.raises(pb.ExposureRefused):
+        pb.f4_fit_record(short, planted, pop)
 
 
 def test_f4_unlit_share_is_the_cells_with_no_training_edge(monkeypatch):

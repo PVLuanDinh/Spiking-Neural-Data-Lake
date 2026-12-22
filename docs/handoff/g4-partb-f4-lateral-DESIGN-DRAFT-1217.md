@@ -699,25 +699,30 @@ rule for region blocks is only mean > band, and the four blocks are fixed, so al
 number, not eight. The mde at power .8 for one value (band + 0.84 SD) is 2.5 / 4.1 / 2.1 / 4.4 nats for blocks 0-3, a little
 larger than section 29 states. Each H01 block exceeds its value by more than 6,000 times, so no reading changes.
 
-## 31. ROW (2026-12-22, POST-DATA): two planted worlds at the H01 fit. DRAFT for A and B; no seed is claimed or drawn.
+## 31. ROW (2026-12-22, POST-DATA): two planted worlds at the H01 fit. A and B CONFIRM at 1de4e32e with changes, folded here; no seed drawn yet.
 
 Chosen after the H01 read was opened, because of what it showed. It cannot change section 30's PASS. It decides only
 what may be said about the kernel's parameters and form. New record `evidence/g4-partb-f4/planted-f4-h01fit.json`;
-`planted-f4.json`, `PLAN_F4` and `RECORD-f4-h01.json` are not edited. Code: `f4_fit_plan` (refuses until the seeds are
-claimed), `f4_fit_errors`, `read_f4_fit_worlds`, runner `run_fit_worlds.py.txt`.
+`planted-f4.json`, `PLAN_F4` and `RECORD-f4-h01.json` are not edited. Code: `f4_fit_plan`, `f4_fit_errors`,
+`read_f4_fit_worlds`, `f4_fit_record` (refuses units from different commits, a dirty tree or seeds outside the plan);
+scripts `run_fit_worlds.py.txt` and `build_fit_record.py.txt`.
 
 | | World 1: two parts | World 2: one exponential |
 |---|---|---|
 | truth | sigma 21.219, lambda 54.104, rho 2.832 | lambda 50.2 (H01's lone-exponential fit) |
-| seeds | 12 fresh | 8 fresh |
-| passes when | the 90 % interval of the mean error is inside +/-10 % for sigma, lambda, rho and the exported curve at 20, 50, 100 and 200 um; the mixture beats both single forms on every seed; the frozen verdict reads PASS | the mixture's gain over the lone exponential is under 32 nats on every seed |
-| fails when | an interval is wholly outside +/-10 %, or either other condition fails | a seed gains 32 nats or more, not counting cells with no training edge |
-| INCONCLUSIVE when | an interval straddles the bar, or a unit does not converge | the bar is passed only through those cells, or a unit does not converge |
-| a pass allows | "the instrument recovers a kernel of this size and form in planted data" | "a single exponential does not describe this kernel"; nothing about two parts |
+| seeds | 12: 261118-261129 | 8: 261130-261137 |
+| passes when | the 90 % interval of the mean error is inside +/-10 % for sigma, lambda, rho and the exported curve at 20, 50, 100 and 200 um; the mixture beats both single forms on every seed, with and without the cells with no training edge; the frozen verdict reads PASS | the mixture's gain over the lone exponential is under 32 nats on every seed, with and without those cells |
+| fails when | an interval is wholly outside +/-10 %, or either other condition fails | checked first: any seed gains 32 nats or more without those cells (they can also hide a gain) |
+| INCONCLUSIVE when | an interval straddles the bar, or a unit does not converge | every seed is under 32 without those cells but not with them, or a unit does not converge |
+| a pass allows | "the instrument recovers a kernel of this size and form in planted data, without average error above 10 %", followed by the spread of single fits (`single_fit_sd`) | "one pooled exponential, with edges treated as independent, does not describe this kernel"; nothing about two parts |
 
 **How A's and B's versions were joined.** World 1 takes B's count and mean-error bar and applies it to A's and B's curve
 check too; A's "7 of 8 within 10 %" is dropped because a sound fit would often fail it. World 2 is A's bar and count.
 rho has a bar, as B asks. A asked for none, but A's objection was to a per-seed bar. Per-seed errors are all reported.
+
+**Before world 2's sentence is applied to H01 (B):** H01's stored fits are scored once, report only, for the share of its
+322-336 nats that comes from cells with no training edge. No refit, no change to the verdict. Not done yet; until it is,
+the sentence must say that this share is unknown.
 
 **Same as the planted stage:** fold scoring, frozen bands, radial factor exp(-d_rad / 200), 70,001 drawn edges. With
 that count the expected kept edges are 55,141 and 55,132, against H01's 55,156, so nothing is re-tuned. H01's own
@@ -728,7 +733,7 @@ predict a held-out pair near certainty, and each such pair costs 34.5 nats. In t
 steep Gaussian and spares the mixture: replaying exposed seed 56034, 412.8 of the mixture's 413.1-nat gain comes from
 such cells. This is a cause of the wrong form picks that `form_note` discloses. The G-against-F verdict is far above
 it. For exponential kernels both forms pay the same cost, so it cancels (below). Each unit now also reports these
-cells' share (`forms_unlit`). The scoring is unchanged. H01's record has no such share, and it is not re-read for one.
+cells' share (`forms_unlit`). The scoring is unchanged. H01's record has no such share, and only the one report-only scoring above may supply it.
 
 ### Sample size (P1)
 
@@ -763,12 +768,14 @@ The no-training-edge cells cost 208-240 nats in each form here, and differ betwe
 World 1's two gains sit around H01's 322-336 nats, so H01's margin is about what a two-part kernel of this fit gives.
 Units took 16-28 minutes on four workers, so about 2 hours for the 20. Every unit stores its git head and a dirty flag, and the runner refuses a dirty tree.
 
-## 32. The record's two open items (2026-12-22, DRAFT for A and B).
+## 32. The record's two open items (2026-12-22). A and B CONFIRM at 1de4e32e with changes, folded here.
 
-**1. Density: propose KEEP the assumed 1.1e5 per mm^2; use the record's own density with the record's kernel.** The
-record's 5.12e4 counts only neurons kept in the c3 graph, so it is a lower bound on tissue density. Moving the constant
-to it would replace a tissue estimate with a detection count. A consumer that wires with this kernel must read
-`density.pooled_per_mm2` from the same record, as Part E does. On A's and B's yes this item is closed with no code change.
+**1. Density: KEEP the assumed 1.1e5 per mm^2; use the record's own density with the record's kernel.** The
+constant is an average over the whole neocortex, and one sample should not move it. Missed neurons do not explain the
+gap (A's correction of this section's first text): the graph keeps 14,215 of the paper's 16,087 neurons, 88 %, which
+would give about 5.8e4. **H01 falls below the constant's stated range of 0.8 to 1.2e5.** A consumer that wires with this
+kernel reads the same record's density for the layers its units are placed in: Part E sums Layers 2 to 6, 48,020 per
+mm^2, not the pooled 51,187. This item is closed with no code change.
 
 **2. Consumers: built, fail closed.**
 - `wiring_prior._check` now reads a (`part_b_lateral`, `f4_laminar_lateral`) record, only if it states
@@ -780,5 +787,9 @@ to it would replace a tissue estimate with a detection count. A consumer that wi
 
 **What turns `usable_by_t2` True.** Not an edit of the spent record. After section 31 passes and item 1 is ruled, a
 separate clearance file naming the record's sha is proposed for A and B, together with the entry in
-`MEASURED_PLACEMENT_SOURCES`. Until then nothing is registered. Still owed with that change: journaling the tag, a
+`MEASURED_PLACEMENT_SOURCES`. Until then nothing is registered.
+
+**Conditions for that clearance:** (1) a test that refuses this kernel on units placed at any density other than the
+record's for their layers (A and B); (2) wiring is limited to within 200 um of depth, or the extrapolation is stated (B).
+Still owed with that change: journaling the tag, a
 "measured:" tag that names its record, and (a, c) stated in T2's record.

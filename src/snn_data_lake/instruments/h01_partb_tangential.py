@@ -1689,7 +1689,7 @@ F4_FIT_EXP = {
     "form": "exp",
     "lambda": 50.2,
 }  # H01's lone-exponential fit (mean of its 40 fold fits)
-F4_FIT_SEEDS = None  # (12 seeds, 8 seeds) once A and B confirm section 31 and the keeper's claim is on the board
+F4_FIT_SEEDS = (tuple(range(261118, 261130)), tuple(range(261130, 261138)))  # worlds 1 and 2
 F4_FIT_N = (12, 8)
 F4_FIT_TOL = 0.10
 F4_FIT_T90 = 1.796  # t(0.95, 11): the 90 % interval of a mean over 12 worlds
@@ -1724,6 +1724,11 @@ def f4_fit_errors(pop, census, unit, truth=F4_FIT_TWO):
     return out | {f"curve_{x:g}um": float(e) for x, e in zip(d[1:], curve[1:], strict=True)}
 
 
+def f4_lit_gap(u, single):
+    """`form_gap` without the cells that had no training edge (section 31)."""
+    return form_gap(u, single) - (u["forms_unlit"]["mix"] - u["forms_unlit"][single])
+
+
 def read_f4_fit_worlds(two, exp, bands, pop, census):
     """Section 31's two readings, recomputed from the units."""
     out = {"two_part": "INCONCLUSIVE", "exp_only": "INCONCLUSIVE"}
@@ -1734,9 +1739,13 @@ def read_f4_fit_worlds(two, exp, bands, pop, census):
             v = np.array([e[k] for e in errs])
             half = F4_FIT_T90 * v.std(ddof=1) / math.sqrt(len(v))
             ci[k] = [float(v.mean() - half), float(v.mean() + half)]
-        ahead = all(form_gap(u, "gauss") > 0 and form_gap(u, "exp") > 0 for u in two)
+        ahead = all(
+            g(u, fm) > 0 for u in two for g in (form_gap, f4_lit_gap) for fm in ("gauss", "exp")
+        )
+        sd = {k: float(np.std([e[k] for e in errs], ddof=1)) for k in errs[0]}
         passed = read_partb_f4(states(two, bands, contrasts=F4_CONTRASTS)) == "PASS"
-        out |= {"errors": errs, "interval90": ci, "mixture_ahead": ahead, "kernel_pass": passed}
+        out |= {"errors": errs, "single_fit_sd": sd, "interval90": ci}
+        out |= {"mixture_ahead": ahead, "kernel_pass": passed}
         outside = any(lo > F4_FIT_TOL or hi < -F4_FIT_TOL for lo, hi in ci.values())
         if outside or not (ahead and passed):
             out["two_part"] = "NOT_RECOVERED"
@@ -1744,13 +1753,42 @@ def read_f4_fit_worlds(two, exp, bands, pop, census):
             out["two_part"] = "RECOVERED"
     if len(exp) == F4_FIT_N[1] and all(u["converged"] for u in exp):
         gap = [form_gap(u, "exp") for u in exp]
-        unlit = [u["forms_unlit"]["mix"] - u["forms_unlit"]["exp"] for u in exp]
-        out |= {"exp_only_gap": gap, "exp_only_gap_unlit": unlit}
-        if all(g < F4_FIT_GAP_MAX for g in gap):
-            out["exp_only"] = "NO_MIXTURE_GAIN"
-        elif any(g - x >= F4_FIT_GAP_MAX for g, x in zip(gap, unlit, strict=True)):
+        lit = [f4_lit_gap(u, "exp") for u in exp]
+        out |= {"exp_only_gap": gap, "exp_only_gap_lit": lit}
+        if any(g >= F4_FIT_GAP_MAX for g in lit):  # first: the other cells can hide a gain
             out["exp_only"] = "MIXTURE_GAINS"
+        elif all(g < F4_FIT_GAP_MAX for g in gap):
+            out["exp_only"] = "NO_MIXTURE_GAIN"
     return out
+
+
+def f4_fit_record(units, planted_record, pop):
+    """Section 31's record from {row name: units}: the plan's seeds in order, one clean commit, nothing else."""
+    plan = f4_fit_plan()
+    if set(units) != {r.name for r in plan}:
+        raise ExposureRefused("the units are not section 31's two worlds")
+    for r in plan:
+        if [u.get("seed") for u in units[r.name]] != list(r.seeds):
+            raise ExposureRefused(f"{r.name}: its units are not the plan's seeds")
+    every = [u for r in plan for u in units[r.name]]
+    heads = {u.get("git_head") for u in every}
+    if len(heads) != 1 or not all(heads):
+        raise ExposureRefused(f"the units come from different commits: {heads}")
+    if any(u.get("git_dirty") is not False for u in every):
+        raise ExposureRefused("a unit was drawn on a dirty tree")
+    bands = validate_planted_f4(planted_record, pop)
+    return {
+        "scope": "POST-DATA (design 1217 section 31): never part of the H01 verdict",
+        "plan": plan_dicts(plan),
+        "git_head": heads.pop(),
+        "population_sha256": fingerprint(pop),
+        "n_edges_target": t3.N_EDGES,
+        "bands": bands,
+        "units": units,
+        "reading": read_f4_fit_worlds(
+            *(units[r.name] for r in plan), bands, pop, planted_record["shell_census"]
+        ),
+    }
 
 
 def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4, a=1.0):
