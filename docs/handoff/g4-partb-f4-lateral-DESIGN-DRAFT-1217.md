@@ -660,3 +660,41 @@ interval is at most 0.43 %; it is not a calibrated CI (section 26 item 3). A wro
 **Absent, stated as absent:** the SD of any of these on real H01 edges; the power for kernels weaker than the planted
 amplitude; the effect of real edges being clustered by neuron (planted edges are independent draws, so the true
 uncertainty is larger than the numbers above); and any between-subject SD.
+
+## 30. RECORD: the one H01 read (2026-12-22 06:19:25Z to 14:04:21Z). For the A+B read. Seeds 10350-10357 are SPENT.
+
+`evidence/g4-partb-f4/RECORD-f4-h01.json`, committed at 026bc3c1 and pushed before it was opened. One run, no crash,
+all 8 units converged. **Reading: PASS** (every gating scope at state +1), not degenerate. `usable_by_t2` stays False.
+The record's git_head is 576d5d91 because the driver stamps it at the end; the code was loaded at dbb6f392 and
+only section 29 was committed in between.
+
+| scope | mean gain (nats) | band |
+|---|---|---|
+| neuron folds | 170,296.8 (SD 197.2 over partitions) | 7.17 |
+| interior | 69,795.4 (SD 93.8) | 7.26 |
+| region blocks 0-3 | 26,938 / 40,229 / 44,236 / 28,879 | 1.77 / 3.10 / 1.49 / 3.18 |
+
+**Kernel (all pairs):** Gaussian sigma 21.2 um plus rho 2.83 x exponential lambda 54.1 um. Relative to d = 0 it is 0.68
+at 20 um, 0.31 at 50, 0.116 at 100, 0.018 at 200. Fold-interval half-widths, largest over the 8 seeds: sigma 7.2 %,
+lambda 1.4 %, rho 10.2 %. All are under section 29's proposed 14.3 % bar. 60 of 196 cells have a measured amplitude.
+dbar 10.12 (LOWER BOUND; central third 12.11, outer thirds 9.11). Density 5.12e4 per mm^2.
+
+**Limits to rule on before any use:**
+1. **The exponential part carries 92.4 % of the kernel's expected links, the Gaussian 7.6 %.** No planted world looks
+   like this: they had sigma 30-100 um, and R3 had rho 0.352. So the instrument is validated for seeing a lateral
+   kernel, but its recovery of THESE parameters (sigma 21, rho 2.8) has not been tested. A planted world at the H01
+   fit, on fresh planted seeds, would test it. That would be post-data and must be labelled so.
+2. **Two parts or one?** The mixture beats a lone exponential by 322-336 nats (band 5.5); the lone exponential beats
+   a lone Gaussian by about 9,900. No exponential-only world was planted, so whether that margin can arise without
+   a second part is unknown. `form_note` stands.
+3. **Part E's N rule reads sigma_um only.** 6 x sigma = 127 um fits its 289 um sheet, but the main part's 6 x lambda =
+   325 um does not. The rule was written for a Gaussian-dominated kernel, so passing it here would mislead.
+4. **T2 tests wiring, not timing:** delay-0 share is 0.995 at 300 um/step, 1.000 at 600 and 900, and 0 under the
+   600 ceiling variant (every link then gets delay 1).
+5. Scope as in sections 14-16: one tissue sample, a re-analysis of exposed data, not independent confirmation, within
+   200 um of depth, circle-fit laminar frame.
+
+**Correction to section 29 (made after opening the record).** Its region-block rows applied the t-test, but the frozen
+rule for region blocks is only mean > band, and the four blocks are fixed, so all 8 seeds give the same value: one
+number, not eight. The mde at power .8 for one value (band + 0.84 SD) is 2.5 / 4.1 / 2.1 / 4.4 nats for blocks 0-3, a little
+larger than section 29 states. Each H01 block exceeds its value by more than 6,000 times, so no reading changes.
