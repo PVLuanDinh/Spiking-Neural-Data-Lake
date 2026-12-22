@@ -1,0 +1,29 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_c_arm_exact_and_vision_refused_admit_the_same_set_on_two_boots ______
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-125/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-125/test_c_arm_exact_and_vision_re0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_arm_exact_and_vision_refused_admit_the_same_set_on_two_boots(session1, tmp_path):
+        """A+B 15:00Z (per-store drop) and C/D M1: the arm rebuilds exactly while vision refuses.
+        The arm's tail is admitted on both boots (own rebuild, then the carried entry), the hydrated
+        buffer and excluded total are equal, and vision's refused tail is named on the boot line."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "vis": 2, "arm": 1, "tamper_vis": 1})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+        vis = b3["rebuild"]["stores"]["vis"]
+        assert vis["refused"].startswith("id/count mismatch") and vis["rows"] > 0, vis
+        assert "refused" not in b3["rebuild"]["stores"]["arm"] and b3["arm"]["n"] > k2["start_arm"]
+        b4 = _run(h, {"mode": "restore", "tail_session": tail})
+>       assert int(tail) in b3["adopted"] and int(tail) in b4["adopted"] and b3["rec_adopted"]
+E       AssertionError: assert (2 in [2] and 2 in [])
+E        +  where 2 = int('2')
+E        +  and   2 = int('2')
+
+tests/test_r2_proto_journal.py:485: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_arm_exact_and_vision_refused_admit_the_same_set_on_two_boots

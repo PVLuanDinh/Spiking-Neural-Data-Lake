@@ -178,13 +178,19 @@ LIVE_ONLY_CENSUS = {
         "PART_UNSOLVED",
         "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
     ),
+    # grid review folds (Dec 21, reviewer D item 3, E8): carry never keeps a grid reader on the
+    # live home; the lake red (rb30) reads the shared guard end to end
+    "answer_grid_task carry": (
+        "GRID_CARRY_LIVE",
+        "test_grid_held_rebind::test_rb29_carry_is_refused_on_the_live_home_and_nothing_is_kept",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
-    name the refusals those sites gate), every refusal text exists in src, and every covering red
-    exists as a test function."""
+    """B condition 1: src reads `_g9_on_live_home` at exactly 10 call sites (the census's 12 lines
+    name the refusals those sites gate; the 10th, Dec 21, is the grid carry's), every refusal text
+    exists in src, and every covering red exists as a test function."""
     import ast
     import importlib
     import pathlib
@@ -198,7 +204,7 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
-    assert len(calls) == 9, len(calls)
+    assert len(calls) == 10, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
