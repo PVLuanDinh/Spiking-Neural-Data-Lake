@@ -1539,7 +1539,7 @@ def _planted_census():
 
 def test_f4_export_drops_a_part_that_is_not_identified():
     # r15/r16 (B, pre-data), on the planted record's shell census:
-    # (a) a real planted spike, R4_gauss80 seed 56060's fold fit (sigma 80.1, lambda 0.115, rho 3589):
+    # (a) a real planted spike, R4_gauss80 seed 56060 (sigma 80.1, lambda 0.115, rho 3589):
     #     exponential part not identified, c = 0, the true Gaussian within 10 % at 20 and 50 um
     #     (c = rho would serve under 1 %);
     # (b) the sigma 60 / lambda 1 / rho 3590 spike IS judged (share 0.66) and reads DEGENERATE
