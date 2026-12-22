@@ -917,8 +917,9 @@ E5_READER = e5_holds if E5_DELTA is not None else None
 #: #2527 narrowing in the prereg's Fold 20 r9 entry); dated line in the prereg.
 E5_RULING = "report"
 E5_REPORT_LABEL = (
-    "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815), rest A = lost corrections under the Dec 21 "
-    "latest-answer ruling, rest B_priv = retention, report only, decides nothing"
+    "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815) after r7's failed (50600-50615); A is scored on "
+    "inputs B corrected, so an A return is a lost correction (Luan 2026-12-21); B_priv = retention; report only, "
+    "decides nothing"
 )
 
 
@@ -961,6 +962,11 @@ def e5_summary(pairs):
         orig=sum(1 for _, o in pairs if o.get("eb") is None),
     )
     out["measured_change"] = changed
+    out["reading"] = dict(  # 2026-12-22, A + B, under Luan's Dec 21 latest-answer ruling
+        a="lost corrections: X_A was re-taught B's answer, so A returning after the rest undoes a correction; "
+        "cand - orig < 0 = the candidate loses fewer (controls: P1 undoes every correction, N1/N2 none)",
+        priv="retention: B_priv's inputs get no later conflicting answer; cand - orig > 0 = keeps more",
+    )
 
     def moved(k):
         ci = out[k]["ci95"]

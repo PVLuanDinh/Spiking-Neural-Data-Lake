@@ -532,3 +532,16 @@ def test_r9_calibration_checks():
     assert not ok and not checks["twin_contains_zero"]
     ok, checks, _ = C.e5_calibrate_b64([_row64(i, p1=0.0) for i in range(16)])
     assert not ok and not checks["p1_not_below"]
+
+
+def test_e5_summary_names_the_lost_correction_reading():
+    o = _r(0.5, 0.5)
+    s = C.e5_summary([(_r(0.5, 0.5), o) for _ in range(3)])
+    assert s["reading"]["a"].startswith("lost corrections") and s["reading"]["priv"].startswith(
+        "retention"
+    )
+    assert (
+        "lost correction" in s["label"]
+        and "B_priv = retention" in s["label"]
+        and "r7" in s["label"]
+    )
