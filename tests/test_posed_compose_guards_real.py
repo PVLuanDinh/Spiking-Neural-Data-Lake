@@ -178,7 +178,9 @@ def test_a_real_compose_q_solve_mark_records_its_paired_probe(pid, monkeypatch):
         _parts(brain)
         brain.bind_part_d_reader(_q(brain, pid))
         for part in PARTS:
-            monkeypatch.setattr(brain._g9_actors[part].reader, "solved", {"planted": True})
+            monkeypatch.setattr(
+                brain._g9_actors[part].reader, "solved", {"planted": True, "joined": []}
+            )
         value = brain._g9_composite_solved({"op": "solved", "problem_id": pid})
         assert len(value["composite_solved"]["probe"]) == 8
 
