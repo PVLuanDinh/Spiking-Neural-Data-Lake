@@ -3,8 +3,11 @@ refusal, the read's order and refusals, driven by a synthetic child (no brain, n
 seed)."""
 
 import hashlib
+import importlib.util
 import itertools
 import json
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -161,6 +164,31 @@ def no_fetch(monkeypatch):
     monkeypatch.setattr(
         A, "run_header", lambda repo, blobs, epochs: dict(dirty=False, epochs=epochs)
     )
+    monkeypatch.setattr(A, "file_pins", lambda: A.REGISTERED_PINS)  # runner logic, not live bytes
+
+
+def test_a_changed_pinned_file_or_main_is_refused(tmp_path, monkeypatch):
+    """DATED 2026-12-22 (A and B): stage B's live pin and main checks still fire (planted copy)."""
+    live = Path(A.__file__).resolve().parents[1]
+    root = tmp_path / "snn_data_lake"
+    for f in A.PINNED_FILES:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes((live / f).read_bytes())
+    monkeypatch.setattr(A, "__file__", str(root / "instruments" / "aii_stage_a.py"))
+    monkeypatch.setattr(A, "REGISTERED_PINS", A.file_pins())
+    A.assert_pins(A.REGISTERED_PINS)  # the unchanged copy passes
+    out, sa = tmp_path / "x.jsonl", _stage_a(tmp_path)
+    for f in A.PINNED_FILES:
+        was = (root / f).read_bytes()
+        (root / f).write_bytes(was + b"# planted\n")
+        with pytest.raises(RuntimeError, match="differ from the registered pins"):
+            C.read_confirm(out, sa, repo=REPO, e5=_yes)
+        (root / f).write_bytes(was)
+        moved = {g: A.MAIN_BLOBS[g][-1] for g in A.PINNED_FILES} | {f: "0" * 12}
+        monkeypatch.setattr(A, "main_blobs", lambda repo, moved=moved: moved)
+        with pytest.raises(RuntimeError, match="VOID .main moved a pinned file"):
+            C.read_confirm(out, sa, repo=REPO, e5=_yes)
+    assert not out.exists()
 
 
 def _lines(p):
@@ -545,3 +573,19 @@ def test_e5_summary_names_the_lost_correction_reading():
         and "B_priv = retention of the newest task" in s["label"]
         and "r7" in s["label"]
     )
+
+
+def test_b8_runs_in_every_scratch_tree():
+    """Fold 21: the tree held only src/, so every Brain build in it raised (two baselines missing)
+    and B8 would have VOIDed the block at its first seed. Exposed dev seed 8000; needs the native
+    module and no GIL."""
+    if sys._is_gil_enabled() or importlib.util.find_spec("snn_data_lake._native") is None:
+        pytest.skip("a full Brain needs the native module on a free-threaded interpreter")
+    trees = [C.make_tree(REPO)]
+    try:
+        trees += [C.make_tree(REPO, C.patch_file(REPO, r[0], r[1])) for r in C.R2.values()]
+        for t in trees:
+            assert C.run_child(t, dict(kind="b8", seed=8000))["ok"]
+    finally:
+        for t in trees:
+            shutil.rmtree(t.parent, ignore_errors=True)
