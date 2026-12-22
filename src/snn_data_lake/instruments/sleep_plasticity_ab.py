@@ -212,7 +212,9 @@ def heldout(intents):
     return [(line, lab) for lab in intents for line in _CONV_TEST[lab]]
 
 
-def _digest(obj):
+def canonical_digest(obj):
+    """sha256 hex of the canonical compact JSON (sorted keys, separators (",", ":")); public in place
+    for G6's commit-row state digest (ruling #7706 O10 (a))."""
     return hashlib.sha256(
         json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
@@ -221,7 +223,7 @@ def _digest(obj):
 def state_digest(b):
     """PreSleepDigest: the learner's whole G0(c) continuation state (weights, ring, rng, the plasticity stack
     it carries) plus `_rewirer is None` (2.2)."""
-    return _digest({"ixn": b.brain._ixn.state_dict(), "rewirer_none": b._rewirer is None})
+    return canonical_digest({"ixn": b.brain._ixn.state_dict(), "rewirer_none": b._rewirer is None})
 
 
 # distinct-from: faculties/quality_diversity.py -- run() is a QD search loop; also read:
@@ -230,12 +232,12 @@ def state_digest(b):
 #   two only HASH the interaction learner's state for the checks.
 def weights_digest(ixn):
     """The learner's synaptic weights alone (K1's post-bout twin equality, K6's plasticity-free arms)."""
-    return _digest({"w": ixn.weights()})
+    return canonical_digest({"w": ixn.weights()})
 
 
 def eval_digest(ixn):
     """Weights AND the learner rng (K4: an evaluation must move neither)."""
-    return _digest({"w": ixn.weights(), "rng": repr(ixn.rng.getstate())})
+    return canonical_digest({"w": ixn.weights(), "rng": repr(ixn.rng.getstate())})
 
 
 def score(ixn, items):
@@ -273,7 +275,7 @@ def chrono(b):
 
 # --------------------------------------------------------------------------------------- the bout child
 def _ring_digest(ixn):
-    return _digest([[list(e[0]), e[1], e[2]] for e in ixn._replay])
+    return canonical_digest([[list(e[0]), e[1], e[2]] for e in ixn._replay])
 
 
 # distinct-from: staged_sleep_bout.py::run_bout -- G6's runner EXECUTES a staged bout; this wraps one call of
@@ -288,7 +290,7 @@ def _f5_bout(b, ixn, arm, seed, red, log, observers):
     g6_stages = [(nm, {"presentations": n, "structural_candidates": None}) for nm, n in stages]
     home = os.environ["NORD_HOME"]
     ring_pre = _ring_digest(ixn)
-    ring_stims = {_digest(list(e[0])) for e in ixn._replay}
+    ring_stims = {canonical_digest(list(e[0])) for e in ixn._replay}
     lake0 = lake_snapshot(home)
     from snn_data_lake.substrate import home as durable
 
@@ -402,7 +404,7 @@ def run_bout(family, arm_name, seed, budget=None, red=None, stores=None):
         if not _record:
             log["drawn"].append(_key)
             out = guarded(real_interact, stimulus, feedback, _record, _key)
-            log["istim"].append(_digest(list(stimulus)))
+            log["istim"].append(canonical_digest(list(stimulus)))
             n_first = arm.stages[0][1] if arm.stages else -1
             if red == "K10b" and len(log["istim"]) == n_first:  # the red: a synthetic ring entry
                 ixn._replay.append((list(stimulus), feedback, "r3-planted-synthetic"))
