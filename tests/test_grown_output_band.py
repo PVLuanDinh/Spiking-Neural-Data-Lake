@@ -357,6 +357,13 @@ BAND_EXEMPT = {
     "growth.grown_cascade:_cost_population": "red 8 cost fixture population (out all zero)",
     "growth.grown_cascade:main": "module self-test",
     "instruments.g4_t2_cascade:_checked": "T2 link-only unit construction at birth (out all zero)",
+    # combined engine landing 2026-12-21 (PR 116's G6 instruments)
+    "instruments.g6_mask_binding:_birth_rows": (
+        "copies planted units' RECORDED out into GrownUnits for G3 admission labels; never admitted"
+    ),
+    "instruments.g6_posed_binding:_planted_registry": (
+        "self-check fixture population at birth (out all zero) on a throwaway home"
+    ),
     "growth.column_batch:as_column": "Dale sign at column build (birth; out all zero)",
     "growth.grower:admit_percept": "percept unit construction at birth (out empty)",
     "growth.growth_loop:trace_train": "label-free probe unit (out empty), never admitted",

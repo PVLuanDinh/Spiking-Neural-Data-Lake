@@ -273,7 +273,9 @@ def test_the_record_redraw_takes_each_rows_own_coin():
 
     stripped = json.loads(json.dumps(rec))
     stripped["joins"][0].pop("repoint")
-    with pytest.raises(ValueError, match="REFUSED: reservoir join row: .*not the draw of its join"):
+    with pytest.raises(
+        ValueError, match="REFUSED: reservoir join row: .*re-pointed entries are not its draw"
+    ):
         B.restore_reservoir(stripped, SEED)
 
     live, _ = _grown()  # coin-on rows
@@ -282,5 +284,7 @@ def test_the_record_redraw_takes_each_rows_own_coin():
     assert B.restore_reservoir(rec, SEED)[0].fingerprint() == live.fingerprint()
     added = json.loads(json.dumps(rec))
     added["joins"][0]["repoint"] = REPOINT_RULE
-    with pytest.raises(ValueError, match="REFUSED: reservoir join row: .*not the draw of its join"):
+    with pytest.raises(
+        ValueError, match="REFUSED: reservoir join row: .*re-pointed entries are not its draw"
+    ):
         B.restore_reservoir(added, SEED)
