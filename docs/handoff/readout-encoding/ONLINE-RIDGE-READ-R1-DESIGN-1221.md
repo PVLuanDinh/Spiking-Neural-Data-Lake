@@ -293,10 +293,26 @@ capacity-table sources.
 16. **Dormancy (P3, reviewer D item 1, 2026-12-22).** No module under `src/` binds `reader_code` to the vrls code (a
     keyword or default, a dict key, a subscript store or a setdefault-style call, whose value names the literal,
     `READER_CODE_VRLS`, `VrlsLearner` or `online_ridge`), and no module outside the reader's own three files
-    (online_ridge.py, posed_problem.py, interaction_learning.py) names the code at all, so an alias cannot carry it
-    past the bind check. Each form is pinned by its own case, and a forwarded `reader_code` parameter or another
-    code passes. A planted src caller fails it (measured). It falls with the docstring's dated line when the first
-    src caller lands.
+    (online_ridge.py, posed_problem.py, interaction_learning.py) names the code at all. Each form is pinned by its
+    own case, and a forwarded `reader_code` parameter or another code passes. A planted src caller fails it
+    (measured). It falls with the docstring's dated line when the first src caller lands.
+    - **Aliases (reviewer C low, dated 2026-12-22).** C planted an alias inside the three files and the red stayed
+      green: the bind check saw only the four names, and naming was allowed there. Two closures. (a) A bind also
+      counts when its value names an alias: a name bound, to a fixed point, by an assignment, walrus or loop to a
+      value that can carry the code (the code, a literal or comprehension holding it, a branch, a subscript, a
+      pass-through builtin or a dict view; not a comparison, arithmetic or another call, so a flag such as
+      `vrls = code == READER_CODE_VRLS` is no alias), or by an import of the code or the reader's module. The three
+      files' module-level aliases (`READER_CODES`, online_ridge's `CODE_RULE`) carry the code anywhere, imported or
+      as an attribute. (b) Inside the three files every naming of the code is pinned per enclosing def (15 today),
+      so a new one, the source of any alias and a helper that takes the code by position included, turns the red.
+    - Measured on the tree (no alias outside the three files; posed_problem's are `READER_CODES`, the constant,
+      `VrlsLearner` and the class its dispatch picks; online_ridge's is `CODE_RULE`) and on four plants, each
+      reverted: an alias in posed_problem.py (C's kind), a bind through online_ridge's existing `CODE_RULE`, a new
+      instrument looping over `pp.READER_CODES`, and a posed_problem helper passing the code by position. All four
+      fail it, the first three as a bind and the fourth on the pin.
+    - Not seen, said plainly: a code built from strings or read from data, `getattr` by a string, and a code reached
+      by an expression that is neither a bind nor an assignment (for example passed by position, from outside the
+      three files, as an element of `READER_CODES`).
 
 ## N8: two posed-registry cells for G5's live-pool row (coordinator 12:21Z to 12:25Z)
 - Register `i.S1C0.f16` and `i.S1C0.f64`. G5's row runs exactly these (F = 64 judged, F = 16 no-harm; PR 25
@@ -451,3 +467,10 @@ capacity-table sources.
   Low 2, the taught-problems file outside the receipt: "Owed".
 - **Bucket 10 (coordinator 04:11Z, from G5):** re-drawn, N8 r2. Reviewer D confirmed the fold at 9921315cb
   (04:33Z) and asked for the one-table owed line in "Owed", a doc line with no new review round.
+- **Reviewer C, confirm with folds (04:58Z, at eb33823f6).** Held as built: the solve is plain recursive least squares
+  and matches the self-check, D's three items are in, the door and reader reds pass, and the gates match the base.
+  F1, must land before the PC battery: the rule census self-check failed on this branch (the reader's two
+  GRADIENT_CLAIM entries had no census rows) and passed on its base. Folded by the sanctioned edit path,
+  `rule_composer --regen-census`: exactly two rows, `online_ridge.py::VrlsLearner.interact` and `::main`, both
+  DIRECT_SOLVE (rows 115 to 117, undispositioned 58 unchanged); the self-check now passes. Low, the dormancy red's
+  alias gap: red 16 "Aliases". C's capacity table check was still running when C reported.

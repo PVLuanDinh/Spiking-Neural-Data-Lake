@@ -655,28 +655,165 @@ _VRLS_FILES = {
     "readout/interaction_learning.py",
 }
 _VRLS_NAMES = {"READER_CODE_VRLS", "VrlsLearner", "online_ridge"}
+_VRLS_MODULES = {f.split("/")[-1].removesuffix(".py") for f in _VRLS_FILES}
+_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_PASS = {"list", "tuple", "set", "frozenset", "sorted", "reversed", "iter", "next", "min", "max"}
+_VIEWS = {"items", "keys", "values", "copy"}
+#: every node of the reader's own three files that names the code, counted per enclosing def or
+#: class ("" = module level; lens C low, dated 2026-12-22): a new one, an alias's source or a helper
+#: that takes the code by position included, turns red 16 until it is re-pinned here by a dated line
+_VRLS_PIN = {
+    "readout/interaction_learning.py": {"widen_lines": 1},
+    "readout/online_ridge.py": {"": 1, "main": 1},
+    "readout/posed_problem.py": {
+        "": 3,
+        "PosedActor._effect_read_teach": 1,
+        "PosedActor._turn_features": 1,
+        "PosedActor.validate_effect": 1,
+        "_reader_learner": 3,
+        "behaviour_digest": 1,
+        "posed_source": 1,
+        "reader_d1": 1,
+    },
+}
 
 
-def _vrls_sites(tree):
+def _names(node):
+    """Whether one node names the vrls code: the literal, the constant, the reader's class or
+    module, or an import of one."""
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        parts = {q for a in node.names for q in a.name.split(".")}
+        return bool(_VRLS_NAMES & (parts | set((getattr(node, "module", "") or "").split("."))))
+    return (
+        (isinstance(node, ast.Constant) and node.value == posed_problem.READER_CODE_VRLS)
+        or (isinstance(node, ast.Name) and node.id in _VRLS_NAMES)
+        or (isinstance(node, ast.Attribute) and node.attr in _VRLS_NAMES)
+    )
+
+
+def _hits(tree, aliases, exported):
+    """Whether a subtree names the code, one of its module's aliases of it, or (as an attribute) a
+    module-level alias of the reader's own three files."""
+    return any(
+        _names(n)
+        or (isinstance(n, ast.Name) and n.id in aliases)
+        or (isinstance(n, ast.Attribute) and n.attr in aliases | exported)
+        for n in ast.walk(tree)
+    )
+
+
+def _carries(node, aliases, exported):
+    """Whether an expression's value can be the code itself or a container that holds it: a naming
+    of it or of an alias, a literal holding one, a branch, a subscript, a comprehension, or a
+    pass-through builtin or dict view of one. A comparison, arithmetic or any other call yields
+    something else, so a flag such as `vrls = code == READER_CODE_VRLS` is no alias."""
+    if (
+        _names(node)
+        or (isinstance(node, ast.Name) and node.id in aliases)
+        or (isinstance(node, ast.Attribute) and node.attr in aliases | exported)
+    ):
+        return True
+    parts = []
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        parts = node.elts
+    elif isinstance(node, ast.Dict):
+        parts = [k for k in node.keys if k is not None] + node.values
+    elif isinstance(node, ast.IfExp):
+        parts = [node.body, node.orelse]
+    elif isinstance(node, ast.BoolOp):
+        parts = node.values
+    elif isinstance(node, (ast.Subscript, ast.Starred, ast.NamedExpr)):
+        parts = [node.value]
+    elif isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+        parts = [node.elt]
+    elif isinstance(node, ast.DictComp):
+        parts = [node.key, node.value]
+    elif isinstance(node, ast.Call) and getattr(node.func, "id", None) in _PASS:
+        parts = node.args
+    elif isinstance(node, ast.Call) and getattr(node.func, "attr", None) in _VIEWS:
+        parts = [node.func.value]
+    return any(_carries(q, aliases, exported) for q in parts)
+
+
+def _bound(target):
+    """The names an assignment target binds: a name, an attribute, a subscript's base, and each of
+    these inside a tuple, a list or a star."""
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, ast.Attribute):
+        return {target.attr}
+    if isinstance(target, (ast.Subscript, ast.Starred)):
+        return _bound(target.value)
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return set().union(*map(_bound, target.elts))
+    return set()
+
+
+def _aliases(tree, exported=frozenset()):
+    """Every name a module binds to a value that can carry the code (`_carries`), to a fixed point
+    (lens C low, dated 2026-12-22): assignment, walrus and loop targets, and the binding name of an
+    import of the code, of the reader's module, or of a module-level alias of the reader's own
+    three files (`exported`). An over-reach (a table holding the code, a class picked from one)
+    only widens what the bind check sees."""
+    out = set()
+    while True:
+        new = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if node.value is not None and _carries(node.value, out, exported):
+                    new |= set().union(*map(_bound, targets))
+            elif isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+                if _carries(node.iter, out, exported):
+                    new |= _bound(node.target)
+            elif isinstance(node, ast.ImportFrom):
+                mod = (node.module or "").split(".")[-1]
+                new |= {
+                    a.asname or a.name
+                    for a in node.names
+                    if mod == "online_ridge"
+                    or a.name in _VRLS_NAMES
+                    or (mod in _VRLS_MODULES and a.name in exported)
+                }
+            elif isinstance(node, ast.Import):
+                new |= {
+                    a.asname
+                    for a in node.names
+                    if a.asname and _VRLS_NAMES & set(a.name.split("."))
+                }
+        if new <= out:
+            return out
+        out |= new
+
+
+def _exported():
+    """The module-level aliases of the reader's own three files (a table that holds the code, the
+    reader module's CODE_RULE): an import of one, or an attribute of that name, carries the code."""
+    root = Path(posed_problem.__file__).resolve().parents[1]
+    tops = [
+        ast.Module(
+            [
+                s
+                for s in ast.parse((root / f).read_text(encoding="utf-8")).body
+                if not isinstance(s, _DEFS)
+            ],
+            [],
+        )
+        for f in sorted(_VRLS_FILES)
+    ]
+    return frozenset().union(*map(_aliases, tops))
+
+
+def _vrls_sites(tree, exported=frozenset()):
     """(line, kind) for every place a module names the vrls code ("name": the literal, the
     constant, the reader's class or module, or an import of one) and every reader_code bind whose
-    value names it ("bind": a `reader_code=` keyword or default, a "reader_code" dict key, a
-    `x["reader_code"] = v` store, or a call taking "reader_code" as an argument such as setdefault;
-    `get`/`pop` reads are not binds)."""
-
-    def names(node):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            parts = {q for a in node.names for q in a.name.split(".")}
-            return bool(_VRLS_NAMES & (parts | set((getattr(node, "module", "") or "").split("."))))
-        return (
-            (isinstance(node, ast.Constant) and node.value == posed_problem.READER_CODE_VRLS)
-            or (isinstance(node, ast.Name) and node.id in _VRLS_NAMES)
-            or (isinstance(node, ast.Attribute) and node.attr in _VRLS_NAMES)
-        )
-
+    value names it or an alias of it ("bind": a `reader_code=` keyword or default, a "reader_code"
+    dict key, a `x["reader_code"] = v` store, or a call taking "reader_code" as an argument such as
+    setdefault; `get`/`pop` reads are not binds)."""
+    aliases = _aliases(tree, exported)
     key = "reader_code"
     for node in ast.walk(tree):
-        if names(node):
+        if _names(node):
             yield node.lineno, "name"
         values = []
         if isinstance(node, ast.keyword) and node.arg == key:
@@ -708,23 +845,46 @@ def _vrls_sites(tree):
             if isinstance(first, ast.Constant) and first.value == key and fn not in ("get", "pop"):
                 values = [node.args[1]]
         for v in values:
-            if v is not None and any(names(n) for n in ast.walk(v)):
+            if v is not None and _hits(v, aliases, exported):
                 yield v.lineno, "bind"
+
+
+def _vrls_census(tree):
+    """{enclosing def or class ("" = module level): how many nodes in it name the code}."""
+    out = {}
+
+    def visit(node, qual):
+        for child in ast.iter_child_nodes(node):
+            q = f"{qual}.{child.name}".lstrip(".") if isinstance(child, _DEFS) else qual
+            if _names(child):
+                out[q] = out.get(q, 0) + 1
+            visit(child, q)
+
+    visit(tree, "")
+    return out
 
 
 def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
     """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
-    docstring line, expiry 2026-12-31), no module under src/ binds reader_code event.v3/vrls, and
-    no module outside the reader's own three files names the code at all, so an alias cannot carry
-    it past the bind check. When that caller lands, this red and the dated line fall together."""
+    docstring line, expiry 2026-12-31), no module under src/ binds reader_code event.v3/vrls, by
+    name or through an alias (lens C low, 2026-12-22: an assignment, loop or import chain, or a
+    module-level alias of the reader's own three files such as READER_CODES); no module outside
+    those three files names the code at all; and inside them every naming is pinned per def, so a
+    new one turns this red too. When the caller lands, this red and the dated line fall together.
+    Not seen: a code built from strings or read from data, and getattr by a string."""
     root = Path(posed_problem.__file__).resolve().parents[1]
-    found = []
+    exported = _exported()
+    found, census = [], {}
     for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(root).as_posix()
-        for line, kind in _vrls_sites(ast.parse(path.read_text(encoding="utf-8"))):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for line, kind in _vrls_sites(tree, exported):
             if kind == "bind" or rel not in _VRLS_FILES:
                 found.append(f"{rel}:{line} {kind}")
+        if rel in _VRLS_FILES:
+            census[rel] = _vrls_census(tree)
     assert found == [], found
+    assert census == _VRLS_PIN
 
 
 @pytest.mark.parametrize(
@@ -736,6 +896,29 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
         ("def f(fac):\n    fac.setdefault('reader_code', VrlsLearner.CODE_RULE)", "bind"),
         ("def f(*, reader_code=online_ridge.CODE_RULE):\n    return reader_code", "bind"),
         ("g = lambda: make(**{'reader_code': 'event.v3/vrls'})", "bind"),
+        ("_V = READER_CODE_VRLS\ndef f(fac):\n    fac['reader_code'] = _V", "bind"),
+        ("A = 'event.v3/vrls'\nB = A\nbind(reader_code=B)", "bind"),
+        (
+            "def f(self, fac):\n    self._c = pp.READER_CODE_VRLS\n"
+            "    fac['reader_code'] = self._c",
+            "bind",
+        ),
+        ("if (c := pp.READER_CODE_VRLS):\n    bind(reader_code=c)", "bind"),
+        (
+            "from snn_data_lake.readout.online_ridge import CODE_RULE\nbind(reader_code=CODE_RULE)",
+            "bind",
+        ),
+        (
+            "from snn_data_lake.readout import online_ridge as orr\n"
+            "bind(reader_code=orr.CODE_RULE)",
+            "bind",
+        ),
+        ("for code in pp.READER_CODES:\n    bind(reader_code=code)", "bind"),
+        (
+            "from snn_data_lake.readout.posed_problem import READER_CODES\n"
+            "codes = [c for c in READER_CODES]\nbind(reader_code=codes[-1])",
+            "bind",
+        ),
         ("CODE = 'event.v3/vrls'", "name"),
         ("from snn_data_lake.readout.posed_problem import READER_CODE_VRLS as CODE", "name"),
         ("from snn_data_lake.readout.online_ridge import CODE_RULE", "name"),
@@ -743,7 +926,7 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
     ],
 )
 def test_16_the_dormancy_red_sees_each_form(src, kind):
-    assert kind in {k for _line, k in _vrls_sites(ast.parse(src))}, src
+    assert kind in {k for _line, k in _vrls_sites(ast.parse(src), _exported())}, src
 
 
 @pytest.mark.parametrize(
@@ -753,7 +936,19 @@ def test_16_the_dormancy_red_sees_each_form(src, kind):
         "bind({'reader_code': READER_CODE_TICKS4})",
         "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks4'",
         "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls) has no live caller'",
+        "for code in (READER_CODE_EVENT, READER_CODE_TICKS4):\n    bind(reader_code=code)",
+        "from snn_data_lake.readout.event_code import CODE_RULE\nbind(reader_code=CODE_RULE)",
     ],
 )
 def test_16_the_dormancy_red_passes_another_code_and_a_forwarded_parameter(src):
-    assert list(_vrls_sites(ast.parse(src))) == [], src
+    assert list(_vrls_sites(ast.parse(src), _exported())) == [], src
+
+
+def test_16_the_pin_sees_a_helper_that_takes_the_code_by_position():
+    """Lens C low: inside the reader's own files a helper may take the code by position and bind
+    its own parameter, which no bind check sees; planted, it moves the pinned count."""
+    src = Path(posed_problem.__file__).read_text(encoding="utf-8")
+    pin = _VRLS_PIN["readout/posed_problem.py"]
+    assert _vrls_census(ast.parse(src)) == pin
+    plant = "\n\ndef _plant(fac):\n    _forward(fac, READER_CODE_VRLS)\n"
+    assert _vrls_census(ast.parse(src + plant)) == {**pin, "_plant": 1}
