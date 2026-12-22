@@ -138,8 +138,51 @@ def test_main_void_rule_accepts_registered_blobs_and_the_own_landing():
     assert A.main_void(bad).startswith("VOID")
 
 
-def test_registered_pins_hold_on_this_tree():
-    A.assert_pins(A.REGISTERED_PINS)
+# DATED 2026-12-22 (A and B; the stage-A read is recorded): the pins below are the RECORD's. Main's
+# learner file moves on, so no test here asks the live file to equal them; both runners still do,
+# before any read (test_a_changed_pinned_file_or_main_is_refused, here and in test_aii_confirm.py).
+RECORD = "specs/022-unified-brain-arc/evidence/aii-reads/stage-a-8000-8007.jsonl"
+RECORD_SHA = "f5d7027223172ba92230129c8475764920d4f01e43aad6d6311cbd6521174108"
+
+
+def test_the_stage_a_record_is_the_committed_read_on_the_registered_pins():
+    import hashlib
+    import json
+    from pathlib import Path
+
+    raw = (Path(A.__file__).resolve().parents[3] / RECORD).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == RECORD_SHA
+    lines = [json.loads(x) for x in raw.splitlines()]
+    assert lines[0]["pins"] == A.REGISTERED_PINS
+    assert tuple(r["seed"] for r in lines[1:-1]) == A.STAGE_A_SEEDS
+    assert lines[-1] == {"selection": A.select(lines[1:-1])}
+
+
+def test_a_changed_pinned_file_or_main_is_refused(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import pytest
+
+    live = Path(A.__file__).resolve().parents[1]
+    root = tmp_path / "snn_data_lake"
+    for f in A.PINNED_FILES:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes((live / f).read_bytes())
+    monkeypatch.setattr(A, "__file__", str(root / "instruments" / "aii_stage_a.py"))
+    monkeypatch.setattr(A, "REGISTERED_PINS", A.file_pins())
+    A.assert_pins(A.REGISTERED_PINS)  # the unchanged copy passes
+    out = tmp_path / "x.jsonl"
+    for f in A.PINNED_FILES:
+        was = (root / f).read_bytes()
+        (root / f).write_bytes(was + b"# planted\n")
+        with pytest.raises(RuntimeError, match="differ from the registered pins"):
+            A.read_stage_a(out)
+        (root / f).write_bytes(was)
+        moved = {g: A.MAIN_BLOBS[g][-1] for g in A.PINNED_FILES} | {f: "0" * 12}
+        monkeypatch.setattr(A, "main_blobs", lambda repo, moved=moved: moved)
+        with pytest.raises(RuntimeError, match="VOID .main moved a pinned file"):
+            A.read_stage_a(out)
+    assert not out.exists()
 
 
 def test_stage_a_read_refuses_an_existing_file_other_seeds_and_other_epochs(tmp_path):
@@ -170,6 +213,7 @@ def test_stage_a_read_writes_the_header_first_and_a_crash_leaves_the_partial_fil
     monkeypatch.setattr(
         A, "main_blobs", lambda repo: {f: A.MAIN_BLOBS[f][-1] for f in A.PINNED_FILES}
     )
+    monkeypatch.setattr(A, "file_pins", lambda: A.REGISTERED_PINS)  # runner logic, not live bytes
     row = dict(
         v_full=4.0,
         raw_sum=1.0,

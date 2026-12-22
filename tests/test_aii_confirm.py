@@ -164,6 +164,31 @@ def no_fetch(monkeypatch):
     monkeypatch.setattr(
         A, "run_header", lambda repo, blobs, epochs: dict(dirty=False, epochs=epochs)
     )
+    monkeypatch.setattr(A, "file_pins", lambda: A.REGISTERED_PINS)  # runner logic, not live bytes
+
+
+def test_a_changed_pinned_file_or_main_is_refused(tmp_path, monkeypatch):
+    """DATED 2026-12-22 (A and B): stage B's live pin and main checks still fire (planted copy)."""
+    live = Path(A.__file__).resolve().parents[1]
+    root = tmp_path / "snn_data_lake"
+    for f in A.PINNED_FILES:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes((live / f).read_bytes())
+    monkeypatch.setattr(A, "__file__", str(root / "instruments" / "aii_stage_a.py"))
+    monkeypatch.setattr(A, "REGISTERED_PINS", A.file_pins())
+    A.assert_pins(A.REGISTERED_PINS)  # the unchanged copy passes
+    out, sa = tmp_path / "x.jsonl", _stage_a(tmp_path)
+    for f in A.PINNED_FILES:
+        was = (root / f).read_bytes()
+        (root / f).write_bytes(was + b"# planted\n")
+        with pytest.raises(RuntimeError, match="differ from the registered pins"):
+            C.read_confirm(out, sa, repo=REPO, e5=_yes)
+        (root / f).write_bytes(was)
+        moved = {g: A.MAIN_BLOBS[g][-1] for g in A.PINNED_FILES} | {f: "0" * 12}
+        monkeypatch.setattr(A, "main_blobs", lambda repo, moved=moved: moved)
+        with pytest.raises(RuntimeError, match="VOID .main moved a pinned file"):
+            C.read_confirm(out, sa, repo=REPO, e5=_yes)
+    assert not out.exists()
 
 
 def _lines(p):
