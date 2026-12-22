@@ -909,7 +909,9 @@ E5_READER = e5_holds if E5_DELTA is not None else None
 #: A + B recommendation -- E5 leaves the conjunction (x counts E1-E4), fixture v1 is read on every confirmatory
 #: seed as a report-only row ("failed calibration (Fold 20 r7), decides nothing"), on all 30 seeds even after MET,
 #: and `e5_summary` routes a shortfall to Luan (a hold, not a gate).
-E5_RULING = None
+#: RULED 2026-12-21 15:08Z, Luan "I approve all as recommended" on the A + B joint recommendation (report, the
+#: #2527 narrowing in the prereg's Fold 20 r9 entry); dated line in the prereg.
+E5_RULING = "report"
 E5_REPORT_LABEL = "fixture v1, failed calibration (Fold 20 r7), decides nothing"
 
 

@@ -51,7 +51,10 @@ def _yes(cand, orig):
     return True
 
 
-def test_the_read_refuses_without_e5_an_existing_file_a_bad_stage_a_or_red_seed(tmp_path):
+def test_the_read_refuses_without_e5_an_existing_file_a_bad_stage_a_or_red_seed(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(C, "E5_RULING", None)  # the pre-ruling (gate) mode, kept as record
     sa = _stage_a(tmp_path)
     with pytest.raises(RuntimeError, match="E5"):
         C.read_confirm(tmp_path / "a.jsonl", sa)
@@ -174,7 +177,8 @@ def test_met_at_the_first_look(tmp_path, no_fetch):
     )
 
 
-def test_e5_failing_everywhere_reads_not_met_at_the_cap(tmp_path, no_fetch):
+def test_e5_failing_everywhere_reads_not_met_at_the_cap(tmp_path, no_fetch, monkeypatch):
+    monkeypatch.setattr(C, "E5_RULING", None)  # the pre-ruling (gate) mode, kept as record
     out = tmp_path / "e5.jsonl"
     got = C.read_confirm(
         out,
@@ -480,8 +484,9 @@ def test_e5_summary_interval():
     assert up["note"] is None
 
 
-def test_undecided_e5_refuses_stage_b(tmp_path):
-    assert C.E5_RULING is None
+def test_undecided_e5_refuses_stage_b(tmp_path, monkeypatch):
+    assert C.E5_RULING == "report"  # Luan's ruling, 2026-12-21 15:08Z
+    monkeypatch.setattr(C, "E5_RULING", None)
     with pytest.raises(RuntimeError, match="undecided"):
         C.read_confirm(tmp_path / "u.jsonl", _stage_a(tmp_path))
 

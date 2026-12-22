@@ -1122,3 +1122,7 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Report on the original: mean rest A 0.410, with no seed at zero. Mean rest B_priv 0.0, at zero on all 16 seeds: new private learning is lost in the rest on every seed. B's first-stable epoch is 1 on 6 seeds and 43-49 on 10.
   - Fixture v1 with B fixed at 64 epochs is a working report instrument for A. For B_priv it measures a floor the original already sits on, so a B_priv change can only show up as a gain (A's note applies).
   - E5_RULING stays None until Luan rules on #2527.
+- **DATED 2026-12-22 ~03:05Z: Luan RULED on #2527.** Luan's own words, Dec 21 15:08Z, replying to the coordinator's 07:33Z post that put E5 to them (A + B jointly recommend report on the 30 counted seeds, not pass/fail, with any measured change holding A_ii and live use until Luan rules; alternatives: drop E5, or hold G2 until G6 has a retention test): "I approve all as recommended".
+  - So r9 is adopted as written: `E5_RULING = "report"` in `aii_confirm.py`, and #2527 is narrowed to B's text quoted above.
+  - E5 leaves the conjunction (x counts E1-E4); paired E5 rows run on all 30 confirmatory seeds; `e5_summary` routes any measured change, either direction, to a hold until Luan rules.
+  - Stage B still needs the freeze and the stage-A pick first; this line does not run any counted seed.
