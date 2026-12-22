@@ -605,3 +605,12 @@ coordinator's go, via `read_h01_f4` and the job note.
 4. **Where the kernel is normalised (B), for T2 and the consumer change:** T2 puts CONN_PROB at d = 0, so the
    served shape is divided by (a + c); even a measured short-range part with large rho shrinks every distance by
    1 / (1 + rho). T2's record states the exported (a, c) and this scale.
+
+## 28. The planted fixture for Part E (2026-12-22 ~06:2xZ). H01 edges still unread.
+
+`tests/fixtures/f4_record_PLANTED_FIXTURE.json`, built by `fixture_f4.py` (section 25) through the public
+`score_h01_f4` at the r16 code: H01 positions, 69,960 edges drawn from the R2b world (sigma 60 um), seeds
+10350-10357 as fold seeds only (board line 199). It carries `planted: true` and its `edges_source`. Reads PASS:
+sigma 60.11 um, exponential part not identified (share 0.6 %), so a = 1, c = 0; not degenerate; density
+5.12e4 per mm^2. Delay-0 share is 1.000 at 300, 600 and 900 um/step (floor) and 0 under the 600 ceiling variant,
+so for a kernel this narrow T2 tests wiring, not timing.
