@@ -145,6 +145,11 @@ nothing (P8 item 4).
    networkx, sizes N, runs IR1 and IR2 on the fresh seeds and only then draws. It saves each graph as it finishes.
    10090 counts as spent from the first call that reaches the draw.
 
-**DATED RULE, 2026-12-22, before the run (asked by B).** If the machine stops after the draw, resuming with the same code,
-inputs and seeds is the same read, not a second one. The runner refuses to resume on other code, another networkx or other
-input files, and dates every draw in `draws.txt`.
+**DATED RULE, 2026-12-22, before the run (asked by B).** If the machine stops after the draw, resuming with the same commit,
+inputs and seeds is the same read, not a second one. The runner refuses to resume on another commit, another networkx or
+other input files, and dates every draw in `draws.txt`. It draws the sheet again on each pass, so one read leaves several
+lines; every line must show the same arguments, and 10090 is spent at the first (A and B).
+
+**Run note.** The output folder is outside the checkout, on storage that outlives the machine. If a worker is killed (out
+of memory, say) the run hangs: stop it and give the same command again. A stopped run must be finished, and nobody opens
+the saved graphs before it is.

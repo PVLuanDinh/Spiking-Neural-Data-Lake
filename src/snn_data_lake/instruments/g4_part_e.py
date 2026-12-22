@@ -747,6 +747,14 @@ def _score(key):
     os.replace(tmp, path / f"{key}.pkl")
 
 
+def _git(*a):
+    """One git command's output in this module's checkout."""
+    repo = str(Path(__file__).resolve().parents[3])
+    return subprocess.run(
+        ["git", "-C", repo, *a], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
 def pooled(call, path, *, tag, workers=4):
     """(call()'s own result, number of graphs scored now) for `call`, a run(..., larger_n=True).
 
@@ -755,11 +763,12 @@ def pooled(call, path, *, tag, workers=4):
     them with G7's own functions, and the next pass reads them back by the call's content. The substrate is
     never drawn while a graph is a placeholder, so IR1 and IR2 are decided on real graphs first and a red
     never reaches the draw. Every scored graph is saved in `path` as it finishes and every draw is dated in
-    draws.txt. A stopped run is resumed by the same call; other code, networkx or `tag` is refused."""
+    draws.txt. A stopped run is resumed by the same call; another commit, networkx or `tag`
+    is refused."""
     path = Path(path)
     path.mkdir(parents=True, exist_ok=True)
     code = _sha(Path(__file__).read_bytes() + Path(U.__file__).read_bytes())
-    head = {"tag": tag, "networkx": _networkx(), "code": code}
+    head = {"tag": tag, "networkx": _networkx(), "commit": _git("rev-parse", "HEAD"), "code": code}
     meta = path / "run.json"
     if meta.exists() and json.loads(meta.read_text()) != head:
         raise SystemExit(f"{path} belongs to another run: {meta.read_text()}")
@@ -834,16 +843,9 @@ def counted(argv):
     if len(argv) not in (3, 4):
         raise SystemExit("counted DIR RECORD FIT_WORLDS [WORKERS]")
     path, record, worlds = map(Path, argv[:3])
-    repo = Path(__file__).resolve().parents[3]
-
-    def git(*a):
-        return subprocess.run(
-            ["git", "-C", str(repo), *a], capture_output=True, text=True, check=True
-        ).stdout.strip()
-
-    if git("status", "--porcelain"):
+    if _git("status", "--porcelain"):
         raise SystemExit("the tree is dirty")
-    shas = {"record_sha256": _sha(record.read_bytes()), "git_head": git("rev-parse", "HEAD")}
+    shas = {"record_sha256": _sha(record.read_bytes()), "git_head": _git("rev-parse", "HEAD")}
     rec = json.loads(record.read_bytes())["record"]  # as score_h01_f4 writes it
     out, _ = pooled(
         lambda: run(

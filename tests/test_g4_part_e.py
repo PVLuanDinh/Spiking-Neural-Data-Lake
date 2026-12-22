@@ -574,7 +574,7 @@ def _call():
     return E.run(E.synthetic_record(dbar={"dbar": 10.12}), n=400, larger_n=True)
 
 
-def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path):
+def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path, monkeypatch):
     before = {k: getattr(E.U, k) for k in (*E.GRAPHS, "best_partitions")} | {"s": E.substrate}
     plain = _call()
     assert plain["state"] == "SCORED" and plain["imposed_secondary"]["state"] == "SCORED"
@@ -589,6 +589,10 @@ def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path):
     assert "10598" in (tmp_path / "draws.txt").read_text()
     with pytest.raises(SystemExit, match="another run"):
         E.pooled(_call, tmp_path, tag="u")
+    # A + B: another commit is another run, whichever file it changed
+    monkeypatch.setattr(E, "_git", lambda *a: "0" * 40)
+    with pytest.raises(SystemExit, match="another run"):
+        E.pooled(_call, tmp_path, tag="t")
 
 
 def test_an_instrument_red_never_reaches_the_draw(tmp_path, monkeypatch):
