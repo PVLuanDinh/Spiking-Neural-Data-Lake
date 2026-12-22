@@ -325,6 +325,13 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--counted", action="store_true")
     args = ap.parse_args(argv)
+    from snn_data_lake.engine.staged_sleep_bout import NEW_PLANS_REFUSED
+
+    if args.seeds and "rem_v2" in NEW_PLANS_REFUSED:  # reviewer D: a named refusal before any work
+        raise SystemExit(
+            "refused: rem_v2 retired (NEW_PLANS_REFUSED, not adopted); counted block 50640-50647 spent "
+            "(record docs/handoff/g6-rem-v2-screen-1221/ at 97f7e3d60)"
+        )
     RUN["P"] = load_pinned()
     if not args.seeds:
         P = RUN["P"]

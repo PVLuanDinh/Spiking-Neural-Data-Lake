@@ -446,3 +446,33 @@ def test_static_red_only_decode_bout_passes_held_and_nothing_rebinds_the_retirem
                     binds.append(p.name)
     assert held_sites == [("staged_sleep_bout.py", "decode_bout")]
     assert binds == ["staged_sleep_bout.py"]
+
+
+def test_static_red_only_the_runner_and_f5x_name_a_drive_stage():
+    """Reviewer D: drive stages are exploratory (throwaway homes only; a one-way door for older
+    builds). In src, a module that reaches the runner (imports staged_sleep_bout or calls
+    _r2_run_bout) may write a stage tuple headed by a drive-stage name only if it is the runner or
+    R3's F5X family; a "noise_uniform" stage tuple may appear nowhere else at all."""
+    import ast
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    allowed = {"engine/staged_sleep_bout.py", "instruments/sleep_plasticity_ab.py"}
+    hits = []
+    for p in src.rglob("*.py"):
+        rel = p.relative_to(src).as_posix()
+        text = p.read_text(encoding="utf-8")
+        if rel in allowed:
+            continue
+        reaches = "staged_sleep_bout" in text or "_r2_run_bout" in text
+        names = {  # a stage is written as a tuple/list headed by its name: ("noise", {...})
+            n.elts[0].value
+            for n in ast.walk(ast.parse(text))
+            if isinstance(n, (ast.Tuple, ast.List))
+            and n.elts
+            and isinstance(n.elts[0], ast.Constant)
+            and n.elts[0].value in ssb.DRIVE_STAGES
+        }
+        if "noise_uniform" in names or (reaches and names) or "DRIVE_STAGES" in text:
+            hits.append(rel)
+    assert sorted(hits) == []

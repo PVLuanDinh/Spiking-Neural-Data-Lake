@@ -96,6 +96,14 @@ def test_read_reds_catch_plans_that_differ_beyond_the_rem_name():
     assert not m.read_reds(rec)["plans_differ_only_in_rem"]
 
 
+def test_after_retirement_any_seeded_run_is_refused_by_name_before_work(monkeypatch):
+    """Reviewer D: rem_v2 retired + counted block spent -> main refuses any --seeds first."""
+    monkeypatch.setattr(m, "load_pinned", lambda: pytest.fail("work started"))
+    for argv in (["--seeds", "61000"], ["--seeds", "50640-50647", "--counted"]):
+        with pytest.raises(SystemExit, match="rem_v2 retired.*spent"):
+            m.main(argv)
+
+
 def test_after_retirement_the_driver_cannot_write_a_new_rem_v2_plan(P):
     """2026-12-21 (A+B): the real NEW_PLANS_REFUSED refuses the driver's new v2 nights."""
     with pytest.raises(ValueError, match="retired for new plans"):
