@@ -381,6 +381,12 @@ capacity-table sources.
   items crosses no saved carrier. Until it is added, the byte-identity reds (every earlier id, and the two N8 ids
   against their pin) guard the registered streams. Adding it makes every registry entry a crossing for every
   carrier; the narrower form, a digest of the carried problem's own streams, is the row's call.
+- **One `if` kind, one filler table (reviewer D on N8 r2, dated 2026-12-22).** N8 is no longer a straight port of
+  G2 2.21 (PR 105): the registry holds "auk" where 2.21 holds "ash". If PR 105, or any branch carrying 2.21's
+  code, later lands its own `if` kind with "ash", whichever lands second takes the other's filler table or names
+  the split in a dated line, so the repo never holds one kind with two tables. 2.21's own text owes a dated line
+  naming the bucket-10 collision with the compose cue "rum" (G2's document). No seed has read these ids, so the
+  change was free when made.
 
 ## Ambition (raising-ambition, self-applied)
 - Axis: reach. Rung picked: the judged rule as a posed reader, exact and machine-independent, dormant on the live
@@ -443,4 +449,5 @@ capacity-table sources.
   refusal and the checkpoint cost: "New refusals by name", red 5, "Scale" and "Owed". Measured while folding it: a
   grown pool never reaches the learner's width check on the posed path (an open reader is refused by name first).
   Low 2, the taught-problems file outside the receipt: "Owed".
-- **Bucket 10 (coordinator 04:11Z, from G5):** re-drawn, N8 r2.
+- **Bucket 10 (coordinator 04:11Z, from G5):** re-drawn, N8 r2. Reviewer D confirmed the fold at 9921315cb
+  (04:33Z) and asked for the one-table owed line in "Owed", a doc line with no new review round.
