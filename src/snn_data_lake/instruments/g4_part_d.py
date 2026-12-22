@@ -37,6 +37,7 @@ from snn_data_lake.growth.wiring_prior import (
     RecordRefused,
     _check,
     attach_probabilities,
+    check_lateral_density,
     is_lateral,
     kernel_shape,
     pathway_cell,
@@ -236,6 +237,8 @@ def twin_weights(new, existing, record):
         for s in (1, -1)
     }
     ua, ud, ux, uy, _ = new["position"]
+    if is_lateral(rec):
+        check_lateral_density([*existing, new], rec)
     out = np.zeros(len(existing))
     for j, v in enumerate(existing):
         va, vd, vx, vy, _ = v["position"]

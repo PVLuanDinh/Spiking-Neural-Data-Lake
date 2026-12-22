@@ -14,7 +14,7 @@
  "may_say": [
   "in this tissue sample, connection probability falls with lateral distance, within 200 um of depth",
   "in this tissue sample, one pooled exponential, with edges treated as independent, does not describe this kernel",
-  "on planted data the instrument recovers a kernel of this size and form without average error above 10 %; the exported curve is within about 3 % in every single fit at 20, 50, 100 and 200 um"
+  "on planted data the instrument recovers a kernel of this size and form without average error above 10 %; the exported curve is within about 3 % in every single fit at 20, 50, 100 and 200 um; single fits spread (SD) by 2.7 % for sigma, 0.7 % for lambda and 6.8 % for rho"
  ],
  "may_not_say": [
   "that the kernel has two biological parts",
@@ -26,7 +26,7 @@
   "timing": "nearly every link has delay 0 at the assumed 600 um/step, so T2 on this kernel tests wiring, not timing",
   "depth": "EXTRAPOLATED IN DEPTH. The kernel was measured within 200 um of depth; placed units carry depth as a share of neurons from pia to white matter, not a length, so the 200 um limit cannot be checked and is not applied",
   "radial_factor": "LEFT OUT. Connection falls to 0.27 of its nearest-depth value by 175-200 um in H01, but it needs a depth in um, which placed units do not have. Pairs far apart in depth are therefore wired as if only their layers mattered, which overstates them against pairs close in depth",
-  "density": "used only on units placed within 15 % of this record's density for the same layers (Layers 2-6: 48,020 per mm^2)"
+  "density": "used only on units placed within 15 % of this record's density for the same layers (Layers 2-6: 48,020 per mm^2). The check does not look at the mix of layers, and it counts old and new units together"
  },
  "t2": {
   "may_run": false,

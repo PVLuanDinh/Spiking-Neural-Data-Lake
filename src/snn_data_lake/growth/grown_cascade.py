@@ -182,7 +182,8 @@ def wiring_um_per_step(record):
     rec = _check(record)
     value, tag = rec.get("um_per_step"), rec.get("um_per_step_source")
     check_um_per_step_source(tag)
-    if tag.startswith("measured:") and str(rec.get("edges_sha256") or "none")[:12] not in tag:
+    sha = rec.get("edges_sha256")
+    if tag.startswith("measured:") and not (sha and sha[:12] in tag):
         raise ValueError(
             f"a 'measured:' um_per_step_source must name its record's edges_sha256: {tag!r}"
         )

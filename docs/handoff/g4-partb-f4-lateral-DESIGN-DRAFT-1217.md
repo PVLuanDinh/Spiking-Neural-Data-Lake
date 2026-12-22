@@ -835,7 +835,7 @@ flaw. The dated rule's condition (at least 32 nats on every split) is met.
 sample. Planted edges are independent and real ones are not, so H01's own uncertainty is larger than these spreads.
 `usable_by_t2` stays False; section 32's clearance and its two conditions are still open.
 
-## 34. The clearance (2026-12-22, DRAFT for A and B). Nothing is registered and the kernel is still refused.
+## 34. The clearance (2026-12-22, A and B CONFIRM at 5b6cd03f with changes, folded here). Nothing is registered and the kernel is still refused.
 
 A and B confirmed section 33 at 770962d2 and allowed this draft. The file is `evidence/g4-partb-f4/CLEARANCE-f4-lateral.json`.
 It names the H01 record, the planted record, section 31's record and the no-training-edge file by sha256. It also
@@ -845,14 +845,17 @@ holds the sentences that may and may not be said, and the limits in words.
 field, the record the clearance names, every named file has the stated sha256, and `confirmed` holds both A's and B's
 entry. Both entries are empty now. The record's own `usable_by_t2` flag opens nothing and stays False for good, so the
 spent record is never edited. Tests: a copy with the flag set True, a changed number, the planted fixture, a wrong or
-missing sha, and one missing confirmation are all refused.
+missing sha, and one missing confirmation are all refused. The old Part B path refuses any record that carries
+`usable_by_t2`, so the H01 record relabelled as "part_b" / "tangential" cannot skip the clearance (A).
 
 **2. Density.** `attach_probabilities` refuses this kernel unless the placed units' density is within **15 %** of the
 record's, summed over the layers those units are in (Layers 2-6: 48,020 per mm^2). The placed density is
-n / (2 pi x mean squared distance from their centre), which is exact for the disc `place_labeled` draws and 5 % high for
-a square. The tolerance is fixed here, before any use. At the 100-unit minimum the estimator's SE is 6.0 % (simulated, 20,000 discs), so a
+n / (2 pi x mean squared distance from their centre), which is exact for the disc `place_labeled` draws and about 4 % low
+for a square (corrected by B). The tolerance is fixed here, before any use. At the 100-unit minimum the estimator's SE is 6.0 % (simulated, 20,000 discs), so a
 correct sheet is refused about 2 % of the time there and never in 20,000 at 400 units. 15 % is also wider than the 5.5 % spread across H01's own strips. The assumed 1.1e5 and the old 2.7e4 are refused by
 test. **Limit:** 15 % cannot tell 48,020 from the pooled 51,187. Units over more than one site are refused.
+The check does not look at the mix of layers, and it counts old and new units together. `g4_part_d.twin_weights`
+makes the same check.
 
 **3. Depth: stated as extrapolated.** No cortical thickness is stated, because it would not help. A placed unit's depth is
 a share of neurons from pia to white matter (`placement._depth_bands`), not a length, so multiplying it by a thickness
@@ -872,8 +875,15 @@ positive control passes at this kernel and density, and its prereg with a sample
 - A "measured:" tag must contain the first 12 characters of its record's `edges_sha256`.
 - The clearance lists what T2's record must state: a = 1, c = 2.832, scale 1 / (a + c) = 0.261, and every limit.
 
-**After both confirm,** one commit fills in the two confirmations and adds "part_b_lateral" to
-`MEASURED_PLACEMENT_SOURCES`. Linked units still stay refused after that, because `SILENCING_SITES` has open rows.
+**After both confirm,** one commit fills in the two confirmations, each naming its commit and date, and nothing else.
+`MEASURED_PLACEMENT_SOURCES` **stays empty**: `check_wiring` compares only the name, so units placed at 1.1e5 could pass
+as measured. "part_b_lateral" is registered with the first code that places units at the record's density, with a test
+that refuses the label at another density. That commit also moves the test in `test_g4_t2_cascade.py`, and a live home
+still needs Luan's own yes. Linked units stay refused until then, and `SILENCING_SITES` has open rows besides.
+
+**For T2's own row (noted, not built):** it must plan for growth, since 64 units added at the centre of a 1,000-unit sheet
+fail the density check 18 % of the time (the reviewers' figure). It must also say which density it means: its sheet is all
+excitatory, while 48,020 counts every neuron.
 
 ### Sample size (P1)
 

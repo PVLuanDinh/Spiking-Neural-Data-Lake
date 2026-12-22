@@ -546,7 +546,8 @@ def test_um_per_step_and_its_tag_come_from_one_record():
     named = dict(rec, edges_sha256="abcdef0123456789")
     ok = "measured: axon recordings, edges abcdef012345"
     assert gc.wiring_um_per_step(dict(named, um_per_step_source=ok)) == (600.0, ok)
-    for r, tag_ in ((named, "measured: axon recordings"), (rec, ok)):
+    unnamed = "measured: none of the record's edges are named"
+    for r, tag_ in ((named, "measured: axon recordings"), (rec, ok), (rec, unnamed)):
         with pytest.raises(ValueError, match="must name its record"):
             gc.wiring_um_per_step(dict(r, um_per_step_source=tag_))
     # the loop takes the record, never a value and a tag apart

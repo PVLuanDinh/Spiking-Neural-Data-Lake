@@ -82,7 +82,8 @@ def lateral_clearance(path):
 def check_lateral_density(units, record):
     """The kernel is used only at the density it was measured at: the placed units' density against the record's,
     summed over the layers those units are in. Density = n / (2 pi x mean squared distance from their centre),
-    exact for a disc (place_labeled's shape), 5 % high for a square."""
+    exact for a disc (place_labeled's shape), about 4 % low for a square. Not looked at: the mix of layers. Old and
+    new units are counted together."""
     units = list({u["unit_id"]: u for u in units}.values())
     if len(units) < DENSITY_MIN_UNITS:
         raise RecordRefused(f"{len(units)} placed units: too few to check their density")
@@ -109,6 +110,8 @@ def _check(record):
         if record != lateral_clearance(LATERAL_CLEARANCE)[1]:
             raise RecordRefused("this Part B-L record is not the one its clearance names")
         return record
+    if "usable_by_t2" in record:  # a Part B-L record relabelled as Part B would skip its clearance
+        raise RecordRefused("a Part B-L record is served under its own source and frame only")
     if record.get("source") != "part_b" or record.get("frame") != "tangential":
         raise RecordRefused("a Part B tangential record is required (T3's 3-D record is not one)")
     return record
