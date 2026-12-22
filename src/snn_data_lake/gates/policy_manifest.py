@@ -448,16 +448,19 @@ def certification_fresh(
 
 def record_verdict(result: str, head: str) -> int:
     """The battery's last step: write how it ended into the record `--certify` wrote at its start.
-    Only a GREEN verdict on passing gates certifies. Returns 1, record untouched, when the record is
-    for another head, already has its verdict, or cannot be GREEN."""
+    Only a GREEN verdict on passing gates and a clean tree certifies, and only over PENDING. RED and
+    HALTED always replace what is there: a re-run that failed before its own `--certify` must not
+    leave the last run's GREEN standing. Returns 1, record untouched, when it refuses."""
     record = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
-    verdict = record.get("verdict") or {}
-    reasons = record.get("refusal_reasons") or []
+    tree, now = record["tree"], (record.get("verdict") or {}).get("result")
+    reasons = [r for r in record.get("refusal_reasons") or [] if not r.startswith("battery: ")]
     why = None
-    if head != record["tree"]["commit"] or head != verdict.get("head"):
-        why = f"the record is for {record['tree']['commit'][:8]}, the verdict for {head[:8]}"
-    elif verdict.get("result") != PENDING:
-        why = f"the record already has its verdict: {verdict.get('result')}"
+    if head != tree["commit"]:
+        why = f"the record is for {tree['commit'][:8]}, the verdict for {head[:8]}"
+    elif result == "GREEN" and now != PENDING:
+        why = f"GREEN needs a record this battery's --certify wrote; its verdict is already {now}"
+    elif result == "GREEN" and tree.get("dirty"):
+        why = "GREEN over a record written on a DIRTY tree"
     elif result == "GREEN" and reasons:
         why = f"GREEN over a refused certification: {'; '.join(reasons)}"
     if why:
@@ -906,14 +909,14 @@ def run_assert() -> int:
     heads, reason = _git_heads()
     if not heads:
         print(f"policy_manifest: certification freshness NOT checked -- {reason} (disclosed)")
-    else:
+    if heads or reason.startswith("shallow"):  # the verdict needs no parent commit to be read
         try:
             record = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             print(f"POLICY_MANIFEST ASSERT FAILED: no readable certification record ({e})")
             return 1
-        state = _verdict_state(str((record.get("tree") or {}).get("commit") or ""))
-        fresh, why = certification_fresh(record, heads, *state)
+        commit = str((record.get("tree") or {}).get("commit") or "")
+        fresh, why = certification_fresh(record, heads or [commit], *_verdict_state(commit))
         if not fresh:
             print(f"POLICY_MANIFEST ASSERT FAILED: {why}")
             return 1

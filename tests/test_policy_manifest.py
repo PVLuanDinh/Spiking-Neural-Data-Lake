@@ -351,6 +351,9 @@ def test_green_path_positive_control_certificate_is_issuable(monkeypatch, tmp_pa
             "self_disposition": pm.SELF_DISPOSITION,
         },
     )
+    assert isinstance(pm._tree_state()["dirty"], bool)
+    # the real tree is dirty in the middle of a battery, and a dirty record can never be GREEN
+    monkeypatch.setattr(pm, "_tree_state", lambda: {"commit": "c" * 40, "dirty": False})
     fixture = [
         _stub("PA"),
         pm.Policy(id="PR", title="fixture", kind="review-only"),
@@ -368,7 +371,6 @@ def test_green_path_positive_control_certificate_is_issuable(monkeypatch, tmp_pa
     assert record["certified"] is True
     assert record["review_only"] == ["PR"]
     assert record["commands_run"] and all("seconds" in c for c in record["commands_run"])
-    assert isinstance(record["tree"]["dirty"], bool)
 
 
 def test_refusing_certificate_is_recorded_not_just_printed(monkeypatch, tmp_path):
@@ -451,7 +453,47 @@ def test_a_battery_that_did_not_end_green_is_refused(battery, result):
     assert not check()[0]
     ok, why = close()
     assert not ok and f"ended {result}" in why
-    assert pm.record_verdict("GREEN", head) == 1  # a verdict is written once
+    assert pm.record_verdict("GREEN", head) == 1  # only over PENDING
+
+
+@pytest.mark.parametrize("result", ["RED", "HALTED"])
+def test_a_failed_rerun_replaces_an_old_green(battery, result):
+    """Reviewer D: a re-run that fails before its own --certify finds the last run's GREEN."""
+    head, cert, _, close = battery
+    assert pm.record_verdict("GREEN", head) == 0
+    assert pm.record_verdict(result, head) == 0
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+    ok, why = close()
+    assert not ok and f"ended {result}" in why
+
+
+def test_a_green_verdict_over_a_dirty_tree_record_is_refused(battery):
+    import json as _json
+
+    head, cert, _, _ = battery
+    record = _json.loads(cert.read_text(encoding="utf-8"))
+    pm._write_record({**record, "tree": {"commit": head, "dirty": True}})
+    assert pm.record_verdict("GREEN", head) == 1
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("result, rc", [("GREEN", 0), ("RED", 1), (pm.PENDING, 1)])
+def test_a_shallow_clone_still_checks_the_verdict(
+    battery, monkeypatch, tmp_path, capsys, result, rc
+):
+    """Reviewer C: --assert left before reading the record when the parents cannot resolve."""
+    head, _, _, close = battery
+    if result != pm.PENDING:
+        assert pm.record_verdict(result, head) == 0
+    close()
+    repo, clone = pm.REPO, tmp_path / "shallow"
+    _git(tmp_path, "clone", "-q", "--depth=1", repo.as_uri(), str(clone))
+    monkeypatch.setattr(pm, "REPO", clone)
+    monkeypatch.setattr(pm, "CERTIFICATION_JSON", clone / "tools" / "policy_certification.json")
+    monkeypatch.setattr(pm, "__file__", str(clone / Path(pm.__file__).relative_to(repo)))
+    assert pm.run_assert() == rc
+    out = capsys.readouterr().out
+    assert "NOT checked -- shallow" in out and ("ASSERT FAILED: the battery at" in out) == bool(rc)
 
 
 def test_a_battery_cut_before_its_verdict_is_refused(battery):
