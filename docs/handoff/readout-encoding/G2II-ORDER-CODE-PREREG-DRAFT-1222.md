@@ -136,8 +136,11 @@ fields but no computation of the other arms.
   d0c967e51ee, these four cells are run again first and must match, or the read does not start.
 - **Command:** `PY=<python 3.15t> bash docs/handoff/readout-encoding/g2ii-order-code-1222/run.sh.txt 261108 10 OUT`, then
   `python docs/handoff/readout-encoding/g2ii-order-code-1222/read.py.txt OUT/rows.jsonl 261108 10 SRC_TREE`, once.
-- **Where and how long:** cloud, 60 jobs, 4 at a time, about 2 hours. Throwaway homes, `SNDL_LIVE_HOME_GUARD=1`. The live
+- **Where and how long:** cloud, 60 jobs, 4 at a time, about 2 to 3 hours. Throwaway homes, `SNDL_LIVE_HOME_GUARD=1`. The live
   brain and the real lake are not touched.
+- **Rehearsed end to end** on exposed seed 9902 with these scripts and the full budgets: six jobs, all exit 0, the judge
+  reads MET (one seed, no claim), and every arm repeats its sizing row score for score, so the sizing shortcut held at
+  full length too (`rows-rehearsal-9902.jsonl`). The two 400-epoch ticks4 arms took 22 minutes each.
 
 ## 6. What a MET does and does not show
 
