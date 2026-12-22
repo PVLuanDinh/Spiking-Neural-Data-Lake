@@ -159,7 +159,7 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed, n=None, neuron_models=None, slow_units=None):
+def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
     `reservoir_recording_seed(seed)`. `n` is the born size (None: make_pool's N = 256, the size
