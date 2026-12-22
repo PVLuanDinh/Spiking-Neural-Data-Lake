@@ -7,7 +7,8 @@ scorer, never sees a test output, and calls only the grid answer path, never a c
   stdin : one JSON line {"arm": "reservoir"|"percept",
                          "source": {"pool_seed": int} | {"brain_home": str, "brain_seed": int},
                          "tasks": [{"id", "train": [{"input","output"}], "test": [{"input"}]}]}
-  stdout: one JSON line {"results": {id: [result per test input]}, "interface": {...}}
+  stdout: one JSON line {"results": {id: [result per test input]}, "interface": {...},
+           "state": {"before", "after"} on a brain_home (red (h)), null on a pool_seed}
 
 `pool_seed` = development form: a fresh `make_reservoir(seed)` copy per task through the module-level
 `grid_answer.answer_grid_task` (runs on the cloud's GIL build, where `Brain()` refuses). `brain_home` = the counted
@@ -48,6 +49,22 @@ def _jsonable(r):
     return out
 
 
+def brain_state(brain, home):
+    """Red (h), prereg section 6: the R7 tuple (test_grid_answer.py) plus a hash of the home's file tree. Everything
+    but `_grid_percepts`, the one counter a read may move."""
+    res = brain.reservoir
+    tree = hashlib.sha256()
+    for f in sorted(p for p in Path(home).rglob("*") if p.is_file()):
+        tree.update(f"{f.relative_to(home).as_posix()}\0".encode())
+        tree.update(hashlib.sha256(f.read_bytes()).digest())
+    return {
+        "reservoir": repr(
+            (res.fingerprint(), res.count, brain._reservoir_ticks, brain._reservoir_fp)
+        ),
+        "home_tree": tree.hexdigest(),
+    }
+
+
 def answer(job):
     leaked = [m for m in SEALED if m in sys.modules]
     if leaked:  # red (d) at run time: the scorer side must never share the examinee's process
@@ -61,7 +78,7 @@ def answer(job):
     torch.set_num_threads(1)  # prereg section 6: one thread, so A0.4 compares like with like
     from snn_data_lake.readout import grid_answer
 
-    results = {}
+    results, state = {}, None
     if "pool_seed" in src:
         from snn_data_lake.engine.brain import make_reservoir
 
@@ -85,14 +102,16 @@ def answer(job):
         # becomes held during the sitting); this is a tripwire for a change to either (re-cut section 21).
         if getattr(brain, "_grid_held", None) is not None:
             raise SystemExit("REFUSED: CLEAN read on a brain that holds grid readers")
+        before = brain_state(brain, home)
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
             tests = [x["input"] for x in t["test"]]
             res = brain.answer_grid_task(demos, tests, arm=arm, carry=False)
             results[t["id"]] = [_jsonable(r) for r in res]
+        state = {"before": before, "after": brain_state(brain, home)}
     else:
         raise SystemExit("REFUSED: source must be pool_seed or brain_home")
-    return {"results": results, "interface": interface_identity()}
+    return {"results": results, "interface": interface_identity(), "state": state}
 
 
 def main():

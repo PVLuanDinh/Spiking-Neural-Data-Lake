@@ -37,7 +37,7 @@ PINNED_METHOD = "a4c31023144e0a26b7b71d51dee4c7eff5fb9affc4d86ddbaf11e39cb7b9915
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
 # is DEV-EXPOSED (prereg section 12) and can never enter it.
 COUNTED_SEEDS = frozenset()
-DEV_EXPOSED = frozenset({0})
+DEV_EXPOSED = frozenset({0, 5})  # 5: the brain_home practice reads (prereg section 23)
 HEADER_FILES = (
     "src/snn_data_lake/instruments/arc_task_gen.py",
     FIXTURES,
@@ -258,6 +258,13 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
     )
     if not ok:
         raise RunRefused(f"examinee reply malformed: {proc.stdout.strip()[-200:]!r}")
+    if "brain_home" in source:  # red (h): a read leaves the brain and its home as it found them
+        state = reply.get("state") or {}
+        if not state.get("before") or not state.get("after"):
+            raise RunRefused("red (h): the examinee reported no brain state")
+        moved = sorted(k for k, v in state["before"].items() if state["after"].get(k) != v)
+        if moved:
+            raise RunRefused(f"red (h): the read changed the brain's {moved}")
     return {back[k]: v for k, v in reply["results"].items()}, reply.get("interface", {})
 
 
@@ -410,12 +417,23 @@ def _check_tasks(level, tasks, dev):
 
 
 def read_level(
-    level, out, arm, source, seed, dev=True, cmd=None, tasks=None, ledger=None, controls=True
+    level,
+    out,
+    arm,
+    source,
+    seed,
+    dev=True,
+    cmd=None,
+    tasks=None,
+    ledger=None,
+    controls=True,
+    gate=None,
 ):
     """One A-level read for one arm and brain seed. Returns the summary row (also written to `out`).
 
     The ledger gets an "open" row first and ALWAYS a "close" row: any crash after the open is a VOID with its cause
-    (section 5), never an escape that leaves the read half-recorded."""
+    (section 5), never an escape that leaves the read half-recorded. `gate` = the row `gate_check` wrote for this
+    seed on this build; without it an otherwise-passing seed reads GATE_UNMET."""
     if level not in ("A0", "A1"):
         raise RunRefused(f"level {level!r}")
     seed = int(seed)
@@ -435,7 +453,9 @@ def read_level(
         out, header(level, arm, source, None, dev)
     )  # every record has its header, a VOID one too
     try:
-        summary = _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before)
+        summary = _score_read(
+            level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before, gate
+        )
     except _Fail as exc:
         summary = _void_row(tag, before, f"A0.3: {exc}") | {"verdict": "FAIL A0.3"}
     except Exception as exc:  # section 5: a crash is VOID with its cause
@@ -450,7 +470,7 @@ def read_level(
     return summary
 
 
-def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before):
+def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, before, gate):
     answers, interface = run_examinee(tasks, arm, source, cmd=cmd)
     try:
         note = check_interface(interface, dev)
@@ -543,11 +563,125 @@ def _score_read(level, out, arm, source, seed, dev, cmd, tasks, controls, tag, b
         )
     if not controls:
         score += " (controls not run)"
-    gate = "GATE_UNMET:L0" + (",L1" if level == "A1" else "")
     # Sections 3.5 and 4: the gate is a condition of a pass, so an otherwise-passing seed reads GATE_UNMET.
-    summary |= {"score_verdict": score, "gate": gate + " (gate check not built)"}
-    summary["verdict"] = gate if score.startswith("PASS") else score
+    unmet, why = gate_unmet(level, gate, seed)
+    unmet = "GATE_UNMET:" + ",".join(unmet) if unmet else None
+    summary |= {"score_verdict": score, "gate": f"{unmet} ({why})" if unmet else "MET"}
+    summary["verdict"] = unmet if unmet and score.startswith("PASS") else score
     return summary
+
+
+# ---- the L0/L1 gate (engine-test-ladder prereg sections 3 and 4; A0/A1 prereg section 23) -----------------------
+
+L0_TESTS = (
+    "tests/test_g0_correction.py",
+    "tests/test_g0b_route_consumption.py",
+    "tests/test_g0c_learner_persists.py",
+)
+
+
+def _build_id():
+    """What "the same build" means for a gate: the committed src and tests trees, with nothing edited in them, and
+    the interpreter."""
+
+    def git(*args):
+        p = subprocess.run(["git", *args], capture_output=True, text=True, cwd=_root())
+        if p.returncode != 0:
+            raise RunRefused(f"git {args[0]}: {p.stderr.strip()[-200:]}")
+        return p.stdout.strip()
+
+    return {
+        "src": git("rev-parse", "HEAD:src"),
+        "tests": git("rev-parse", "HEAD:tests"),
+        "dirty": bool(git("status", "--porcelain", "--", "src", "tests")),
+        "env": f"{platform.system()}|py{sys.version}",
+    }
+
+
+def gate_l0(cmd=None):
+    """L0: the three G0 test files all pass, with at least one test run and none skipped, failed or in error."""
+    import tempfile
+    import xml.etree.ElementTree as ET
+
+    with tempfile.TemporaryDirectory(prefix="arc-gate-l0-") as tmp:
+        xml = Path(tmp) / "l0.xml"
+        cmd = cmd or [sys.executable, "-m", "pytest", "-q", "-o", "addopts=", *L0_TESTS]
+        env = dict(os.environ, NORD_HOME=tmp, SNDL_LIVE_HOME_GUARD="1")
+        proc = subprocess.run(
+            [*cmd, f"--junitxml={xml}"], capture_output=True, text=True, cwd=_root(), env=env
+        )
+        suites = list(ET.parse(xml).getroot().iter("testsuite")) if xml.exists() else []
+    n = {
+        k: sum(int(s.get(k, 0)) for s in suites) for k in ("tests", "failures", "errors", "skipped")
+    }
+    ok = proc.returncode == 0 and n["tests"] > 0
+    ok = ok and not (n["failures"] or n["errors"] or n["skipped"])
+    return {"pass": ok, "exit": proc.returncode, **n, "tail": proc.stdout.strip()[-300:]}
+
+
+class _BrainReader:
+    """The B8 path (`taught_campaign.b8_twin`): teach through `brain.correct`, read through `brain.brain.route`."""
+
+    def __init__(self, brain):
+        self.brain = brain
+
+    def teach(self, turns, label):
+        self.brain.correct(turns[-1].text, label)
+
+    def route(self, turns):
+        return self.brain.brain.route(turns[-1].text)
+
+
+def gate_l1(seed, make=None):
+    """L1: one committed Brain in a throwaway home learns `i.S0C0` and still solves it on `future`, by G2's own
+    `attempt` (predicates `solves_stably` and `solved`, never re-implemented here)."""
+    from snn_data_lake.instruments import taught_campaign as TC
+    from snn_data_lake.substrate.home import throwaway_home
+
+    if make is None:
+        from snn_data_lake.engine.brain import make_brain
+
+        def make(s):
+            return make_brain(seed=s, persist=True)
+
+    with throwaway_home():
+        r = TC.attempt(
+            TC.tp.PROBLEMS["i.S0C0"],
+            _BrainReader(make(seed)),
+            seed,
+            TC.EPOCHS,
+            judge_future=True,
+            stop_when_stable=True,
+        )
+    keep = ("stable", "future_solved", "future_accuracy", "first_solved_end", "epochs_run")
+    return {"pass": bool(r["stable"] and r["future_solved"]), **{k: r[k] for k in keep}}
+
+
+def gate_check(seed, out):
+    """Run L0 and L1 for one sitting (seed) and append the gate row to `out`. A crash is a gate not met."""
+    row = {"kind": "gate", "label": "ladder.exploratory.v1", "seed": int(seed)}
+    row["build"] = _build_id()
+    for name, run in (("L0", gate_l0), ("L1", lambda: gate_l1(int(seed)))):
+        try:
+            row[name] = run()
+        except Exception as exc:
+            row[name] = {"pass": False, "error": f"{type(exc).__name__}: {exc}"[:400]}
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    append(out, row)
+    return row
+
+
+def gate_unmet(level, gate, seed):
+    """(gates not met, why). A gate row counts only for its own seed, on this same clean build."""
+    need = ["L0"] + (["L1"] if level == "A1" else [])
+    if gate is None:
+        return need, "no gate row given"
+    if gate.get("kind") != "gate" or gate.get("seed") != seed:
+        return need, "the gate row is another sitting's"
+    build = _build_id()
+    if build["dirty"] or gate.get("build") != build:
+        return need, "the gate row is another build's, or src/tests are edited"
+    return [g for g in need if (gate.get(g) or {}).get("pass") is not True], "gate failed"
 
 
 def swap_tasks(tasks, seed):
@@ -831,6 +965,15 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"
 def main(argv=None):
     if argv is None and len(sys.argv) == 1:
         return selfcheck()
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["gate"]:
+        gp = argparse.ArgumentParser(prog="arc_alevel_run gate")
+        gp.add_argument("out")
+        gp.add_argument("--seed", type=int, required=True)
+        a = gp.parse_args(argv[1:])
+        row = gate_check(a.seed, a.out)
+        print(json.dumps(row, sort_keys=True))
+        return 0 if row["L0"]["pass"] and row["L1"]["pass"] else 1
     ap = argparse.ArgumentParser()
     ap.add_argument("level", choices=["a0", "a1"])
     ap.add_argument("out")
@@ -842,10 +985,14 @@ def main(argv=None):
     ap.add_argument(
         "--dev", action="store_true", help="with --brain-home: the counted path as a DEV read"
     )
+    ap.add_argument("--gate", help="file the gate command wrote; its last row is used")
     a = ap.parse_args(argv)
+    gate = None
+    if a.gate:
+        gate = json.loads(Path(a.gate).read_text(encoding="ascii").splitlines()[-1])
     dev = a.brain_home is None or a.dev
     source = {"pool_seed": a.pool_seed} if a.brain_home is None else {"brain_home": a.brain_home}
-    s = read_level(a.level.upper(), a.out, a.arm, source, a.seed, dev=dev)
+    s = read_level(a.level.upper(), a.out, a.arm, source, a.seed, dev=dev, gate=gate)
     print(json.dumps(s, sort_keys=True))
     return 0
 

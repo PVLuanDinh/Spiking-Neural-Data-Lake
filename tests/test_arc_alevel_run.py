@@ -23,6 +23,14 @@ def _stub(blob=R.PINNED_BLOB):
     return [sys.executable, "-c", ECHO.replace("BLOB", blob)]
 
 
+def _brain_stub(after="s", blob=R.PINNED_BLOB):
+    before = {"reservoir": "s", "home_tree": "t"}
+    state = {"before": before, "after": before | {"reservoir": after}}
+    code = ECHO.replace("BLOB", blob)
+    assert code.endswith("}))")
+    return [sys.executable, "-c", f"{code[:-3]},'state':{state!r}}}))"]
+
+
 def _read(tmp_path, level="A0", arm="reservoir", source=None, seed=0, **kw):
     kw.setdefault("cmd", _stub())
     kw.setdefault("controls", False)
@@ -88,7 +96,13 @@ def test_e_record_carries_labels(tmp_path):
 
 def test_f_other_interface_is_void_when_counted(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "COUNTED_SEEDS", frozenset({9}))
-    s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=9, dev=False, cmd=_stub("dead"))
+    s = _read(
+        tmp_path,
+        source={"brain_home": str(tmp_path)},
+        seed=9,
+        dev=False,
+        cmd=_brain_stub(blob="dead"),
+    )
     assert s["verdict"] == "VOID" and "pinned" in s["cause"]
     rows = [json.loads(x) for x in (tmp_path / "ledger.jsonl").read_text().splitlines()]
     assert [r["kind"] for r in rows] == ["open", "close"] and rows[1]["verdict"] == "VOID"
@@ -301,7 +315,7 @@ def test_echo_has_no_leak_and_refusals_on_the_swap_are_non_matches(tmp_path):
 
 
 def test_brain_home_dev_form_needs_no_claimed_seed(tmp_path):
-    s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=5)
+    s = _read(tmp_path, source={"brain_home": str(tmp_path)}, seed=5, cmd=_brain_stub())
     assert s["label"].startswith("DEV")
 
 
@@ -379,3 +393,117 @@ def test_random_chance_is_zero_when_shapes_differ():
         "test": [{"input": [[0, 1, 0], [1, 0, 1]], "output": [[1, 0], [0, 1], [1, 0]]}],
     }
     assert R.random_chance([t]) == 0.0
+
+
+def test_h_a_read_that_moves_the_brain_or_hides_its_state_is_void(tmp_path):
+    src = {"brain_home": str(tmp_path)}
+    s = _read(tmp_path, source=src, seed=5, cmd=_brain_stub(after="moved"))
+    assert s["verdict"] == "VOID" and "changed the brain's ['reservoir']" in s["cause"]
+    s = _read(tmp_path, source=src, seed=5)  # a brain read that reports no state
+    assert s["verdict"] == "VOID" and "no brain state" in s["cause"]
+
+
+def test_h_brain_state_sees_the_reservoir_and_every_file(tmp_path):
+    class Res:
+        count = 0
+
+        def fingerprint(self):
+            return 7
+
+    class Brain:
+        reservoir, _reservoir_ticks, _reservoir_fp, _grid_percepts = Res(), 0, None, 0
+
+    b = Brain()
+    (tmp_path / "lake.bin").write_bytes(b"a")
+    first = E.brain_state(b, tmp_path)
+    b._grid_percepts = 5  # the one counter a read may move
+    assert E.brain_state(b, tmp_path) == first
+    b._reservoir_ticks = 1
+    assert E.brain_state(b, tmp_path)["reservoir"] != first["reservoir"]
+    (tmp_path / "lake.bin").write_bytes(b"b")
+    changed = E.brain_state(b, tmp_path)["home_tree"]
+    (tmp_path / "new.json").write_text("{}")
+    assert len({first["home_tree"], changed, E.brain_state(b, tmp_path)["home_tree"]}) == 3
+
+
+BUILD = {"src": "a", "tests": "b", "dirty": False, "env": "e"}
+
+
+def _gate(**kw):
+    ok = {"pass": True}
+    return {"kind": "gate", "seed": 5, "build": dict(BUILD), "L0": ok, "L1": ok} | kw
+
+
+def test_gate_counts_only_for_its_own_seed_and_clean_build(monkeypatch):
+    monkeypatch.setattr(R, "_build_id", lambda: dict(BUILD))
+    assert R.gate_unmet("A1", _gate(), 5)[0] == []
+    assert R.gate_unmet("A1", None, 5)[0] == ["L0", "L1"]
+    assert R.gate_unmet("A1", _gate(), 6)[0] == ["L0", "L1"]
+    assert R.gate_unmet("A1", _gate(build=BUILD | {"src": "x"}), 5)[0] == ["L0", "L1"]
+    assert R.gate_unmet("A1", _gate(L1={"pass": False}), 5)[0] == ["L1"]
+    assert R.gate_unmet("A0", _gate(L1={"pass": False}), 5)[0] == []  # A0 needs L0 only
+    dirty = BUILD | {"dirty": True}
+    monkeypatch.setattr(R, "_build_id", lambda: dict(dirty))
+    assert R.gate_unmet("A0", _gate(build=dirty), 5)[0] == ["L0"]
+
+
+def test_a_met_gate_lets_the_score_stand(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "_build_id", lambda: dict(BUILD))
+    s = _read(tmp_path, gate=_gate(seed=0))
+    assert s["gate"] == "MET" and s["verdict"] == s["score_verdict"]
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        ("def test_a(): pass", True),
+        ("def test_a(): assert 0", False),
+        ("import pytest\ndef test_a(): pytest.skip('x')", False),
+        ("", False),
+    ],
+)
+def test_gate_l0_needs_every_test_run_and_green(tmp_path, body, ok):
+    f = tmp_path / "test_x.py"
+    f.write_text(body)
+    cmd = [sys.executable, "-m", "pytest", "-q", "-o", "addopts=", "--noconftest"]
+    r = R.gate_l0([*cmd, "-p", "no:cacheprovider", str(f)])
+    assert r["pass"] is ok
+
+
+def test_gate_l0_names_real_files():
+    assert all((R._root() / f).is_file() for f in R.L0_TESTS)
+
+
+class _FakeBrain:
+    """The canonical learner behind the Brain's two doors; `deaf` drops every correction."""
+
+    def __init__(self, seed, deaf=False):
+        from snn_data_lake.readout import taught_problems as tp
+
+        self.unit, self.deaf, self.brain = tp.canonical_incumbent(seed), deaf, self
+
+    def correct(self, text, label):
+        if not self.deaf:
+            self.unit.learn_turn(text, None, feedback=label)
+
+    def route(self, text):
+        return self.unit.route_text(text)
+
+
+def test_gate_l1_passes_a_learner_and_fails_a_deaf_one(monkeypatch):
+    from snn_data_lake.instruments import taught_campaign as TC
+
+    assert R.gate_l1(8900, make=_FakeBrain)["pass"]
+    monkeypatch.setattr(TC, "EPOCHS", 12)
+    assert not R.gate_l1(8900, make=lambda s: _FakeBrain(s, deaf=True))["pass"]
+
+
+def test_gate_check_records_a_crash_as_not_met(tmp_path, monkeypatch):
+    def boom(*a):
+        raise ValueError("x")
+
+    monkeypatch.setattr(R, "gate_l0", lambda: {"pass": True})
+    monkeypatch.setattr(R, "gate_l1", boom)
+    row = R.gate_check(5, tmp_path / "g.jsonl")
+    assert row["L0"]["pass"] and row["L1"] == {"pass": False, "error": "ValueError: x"}
+    assert json.loads((tmp_path / "g.jsonl").read_text()) == row
