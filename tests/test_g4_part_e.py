@@ -364,6 +364,7 @@ def test_cross_red_part_e_reads_an_f4_record_as_score_h01_f4_builds_it():
         {"reading": "REFUSED_NO_CONVERGENCE"},
         {"frame": None},
         {"frame": "tangential"},
+        {"a": 0.0, "c": 0.4},  # reviewer B: an unidentified Gaussian part exported as a = 0
         {"why": None},
         {"why": ["density: measured", "delays: a new F4_OPEN item"]},
     ],

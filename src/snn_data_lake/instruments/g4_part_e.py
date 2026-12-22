@@ -202,6 +202,12 @@ def t4_inputs(record):
     ):
         raise T4Refused(f"no finite kernel (a, sigma_um, c, lambda_um): {widths!r}")
     a, sg, c, lam = (float(v) for v in widths)
+    if (
+        a == 0.0
+    ):  # reviewer B (2026-12-22): no Gaussian part, so sigma_um sizes nothing (PR 123 exports 0)
+        raise T4Refused(
+            "the kernel has no Gaussian part (a = 0): the N gate's sigma_um is not identified"
+        )
     if rec["dbar"].get("lower_bound") not in (None, True, False):  # PR 123 f4_dbar_by_z
         raise T4Refused(f"dbar lower_bound must be a bool: {rec['dbar'].get('lower_bound')!r}")
     fallback = rec.get("beta_fallback", True) is not False

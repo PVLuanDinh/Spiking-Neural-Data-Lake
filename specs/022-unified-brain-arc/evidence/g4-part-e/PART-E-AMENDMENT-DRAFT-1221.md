@@ -92,6 +92,8 @@ F4 record with any other frame (a red). `wiring_prior._check` refuses it, and T2
 F4_OPEN "consumers" item keeps them closed (a red: `kernel_shape` and `attach_probabilities` refuse an F4 record). Part E reads it with its own checks (`_lateral_check`):
 - a degenerate fit (a width beyond D_MAX / 3), or a record with no `degenerate` flag, is refused;
 - a refused F4 density refuses T4;
+- a kernel with no Gaussian part (a = 0; PR 123 exports a part under 1 % of the kernel as weight 0, fitted value
+  in `rho_fitted`) is refused: the N gate's `sigma_um` is then not identified (reviewer B, 2026-12-22, a red);
 - the kernel form comes from `wiring_prior.mixture_shape`, the one home of the formula, which `kernel_shape`
   also calls;
 - `depth_scope` is carried, with the line "T4 applies the in-shell kernel to every L2-L6 pair: extrapolated
