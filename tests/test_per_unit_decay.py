@@ -312,6 +312,25 @@ def test_a_leave_journals_the_masked_pools_own_params_and_replays_to_them():
     assert np.array_equal(back.unit_decay, live.unit_decay)
 
 
+def test_a_masked_record_that_carries_a_leave_row_restarts_equal():
+    """Landing batch 5: PR 150's vector and landing batch 2's record leave rows on one restore."""
+    from snn_data_lake.engine import brain as B
+
+    live = B.make_reservoir(SEED, slow_units=SLOW)
+    _feed(live, 4, 1)
+    _join(live, 1, 41)
+    _feed(live, 3, 2)
+    _leave(live, rp.N)
+    _join(live, -1, 42)
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))
+    assert len(rec["joins"]) == 2 and len(rec["leaves"]) == 1 and "slow" in rec
+    back, _ = B.restore_reservoir(rec, SEED, slow_units=SLOW)
+    _same(back, live)
+    _feed(live, 5, 3)
+    _feed(back, 5, 3)
+    _same(back, live)
+
+
 def test_a_slow_record_is_refused_without_its_spec_and_with_another():
     from snn_data_lake.engine import brain as B
 

@@ -102,6 +102,33 @@ GRADIENT_CLAIM = {
         "beta: geometry for the F2 frame check (|grad depth| near somata) and pair angles. No loss "
         "is differentiated, no gradient is transported to any weight, nothing is mutated",
     ),
+    # Declared 2026-12-22 at landing batch 5 (PR 123 brought the five functions undeclared)
+    "f4_fit": (
+        "NOT_A_RULE",
+        "Part B-L's lateral kernel ESTIMATOR (as fit_global): a grid start, then derivative-free "
+        "Nelder-Mead on the profiled binomial NLL of connection counts. Returns three kernel "
+        "parameters (log sigma, log lambda, log rho) for an evidence record; no weight is set",
+    ),
+    "f4_fit_plan": (
+        "NOT_A_RULE",
+        "Section 31's two planted-world plan rows (truth, seeds, expected reading), or a refusal "
+        "when the seeds are not claimed. Fits nothing and mutates nothing",
+    ),
+    "f4_fit_errors": (
+        "NOT_A_RULE",
+        "Relative errors of one planted world's finished fit against its planted truth (three "
+        "parameters and the exported curve). Arithmetic on a record; no fit, no weight",
+    ),
+    "read_f4_fit_worlds": (
+        "NOT_A_RULE",
+        "Section 31's reading of finished units: t intervals of f4_fit_errors and held-out gaps "
+        "against fixed bars. A verdict reader; no fit, no weight",
+    ),
+    "f4_fit_record": (
+        "NOT_A_RULE",
+        "Assembles section 31's evidence record and refuses units off the plan or from a dirty or "
+        "mixed commit. Fits nothing and mutates nothing",
+    ),
 }
 
 
