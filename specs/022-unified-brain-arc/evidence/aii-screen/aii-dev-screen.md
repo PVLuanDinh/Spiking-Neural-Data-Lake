@@ -69,3 +69,28 @@ Done so far, none of it teaching a candidate A_ii:
 
 Known limit: K-BF's corrections ride on the returned weight for that step only and do not accumulate (Addendum 0's
 disclosure); K-EI-BF inherits this. E3 and E4 are the guard.
+
+## RESULT (2026-12-22, run once, finished 13:04Z at head c21214ac14ac): PARK, not shown
+
+File: screen-8000-8007.jsonl (sha256 d2123e742fde). No instrument fault. Original 0 of 8, bare learner 8 of 8 (first
+stable epoch 101-141).
+
+| Arm | Learned, of 8 | Arms lost / gained | E3 | E4 |
+|---|---|---|---|---|
+| K-EI | 0 | none / none | holds | holds |
+| K-BF | 0 | none / none | fails | fails |
+| K-COMP | 0 | none / none | fails | fails |
+| K-EI-BF | 0 | none / none | fails | fails |
+
+All eleven E2 and harness arms are met on 8 of 8 seeds by the original and by every candidate. No candidate learned 6 or
+more seeds, so none is named under rule 5.
+
+- **By rule 3 the A_ii repair is parked. 8100-8129 stay unread, no alpha is spent, and the patches stay.**
+- **Not close.** No arm but the bare learner was ever stable for 10 epochs in a row. Tail accuracy is 0.50 for K-EI on
+  every seed. The best tail is K-COMP's 0.85 on seed 8001; that arm also solved the future read on 8001, 8003 and 8007,
+  K-BF and K-EI-BF on 8003 only. Those are single reads of answers that keep flipping (descriptive).
+- **The three that move Benna-Fusi off the corrections also weaken the stabilizers.** On the runaway fixture the drive
+  settles at 8.57 (K-BF, K-EI-BF) or 7.37 (K-COMP) against the original's 3.20, and E/I's effect falls from 2.53 to 0.22
+  or 0.39. They fail E4 on the tick-charge self-check. This is the known limit above: their corrections do not accumulate.
+- **My prediction** that each single edit learns 0-2 of 8 held. The combination, the only one I thought could pass, did
+  not: changing both stages that each cancel the deposit alone was not enough. Why is not known, and this screen does not say.

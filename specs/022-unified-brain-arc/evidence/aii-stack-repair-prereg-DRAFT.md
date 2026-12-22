@@ -1206,3 +1206,4 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - New in each file: `test_a_changed_pinned_file_or_main_is_refused` plants a change in each of the three pinned files, then a moved main blob, and the runner must refuse before writing anything.
   - None is skipped or marked as an expected failure. The 15 identity tests still run on live code.
   - **Recorded 2026-12-22 (B's low item):** both files pass (48 tests, 0 skips) with batch 1's `interaction_learning.py` (6a9a1993715f, PR 156 bdb988499) in place, cloud, Python 3.15.3 free-threaded. A and B both confirm the change (af3e5515e).
+- **DATED 2026-12-22 13:04Z: the development screen reads PARK (not shown).** K-EI, K-BF, K-COMP and K-EI-BF each learned A_ii on 0 of 8 exposed seeds; the original 0, the bare learner 8. No instrument fault. The A_ii repair is parked, 8100-8129 stay unread and no alpha is spent. Text, runner, rows and result: aii-screen/aii-dev-screen.md.
