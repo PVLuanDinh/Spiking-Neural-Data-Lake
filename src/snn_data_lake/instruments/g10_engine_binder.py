@@ -37,6 +37,7 @@ settings archive both refuse the live home.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import hmac
 import inspect
@@ -168,6 +169,237 @@ def check_served_receipt(problem, mine):
             raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r} is not {value!r}")
     if mine.get("state") not in SERVED_STATES:
         raise BinderRefused(f"SEED VOID: {problem}: served state {mine.get('state')!r}")
+
+
+#: G10 E5.10 (routing-record design r1; prereg N41 DRAFT): a read with any of these flags names no set
+ROUTING_FLAGS = (
+    "baseline_mismatch",
+    "joint_only",
+    "joint_residual",
+    "joint_cancel",
+    "composite",
+    "no_capture",
+)
+ROUTING_NOT_MEASURABLE = "NOT MEASURABLE"
+#: the keys every unflagged read row carries (design r1 sec 3)
+ROUTING_ROW_KEYS = (
+    "read",
+    "units_present",
+    "baseline_mismatch",
+    "crossed",
+    "path",
+    "linked",
+    "touch",
+)
+
+
+def routing_used(routing, window, carried):
+    """E5.10 design r1 sec 2.3 / N41: the scorer's `used` for one solved EXAM sitting. `routing` is the
+    row's copied receipt field; `window` the read indices of the solve window (a pure function of the
+    sealed transcript and the frozen solve criterion, chosen by the caller); `carried` the grown unit
+    ids the carried home held before the sitting. Returns {"status", "used", "carried", "in_sitting",
+    "why", "sha256"}: status NOT MEASURABLE (never FAIL) on a missing or malformed record, a window
+    read missing or flagged, a linked unit, or an empty CARRIED set ("no reused unit named")."""
+
+    def nm(why):
+        return {"status": ROUTING_NOT_MEASURABLE, "why": why, "used": None}
+
+    if not window:
+        return nm("unsolved: no solve window")
+    if type(routing) is not dict or routing.get("schema") != "g10.routing.v1":
+        return nm("routing missing or malformed")
+    reads = routing.get("reads")
+    if type(reads) is not list or any(type(r) is not dict or "read" not in r for r in reads):
+        return nm("routing missing or malformed")
+    if len({r["read"] for r in reads}) != len(
+        reads
+    ):  # N41 r1 (A3): a later row may not replace one
+        return nm("routing malformed: two rows carry the same read index")
+    by = {r["read"]: r for r in reads}
+    used = set()
+    for k in window:
+        r = by.get(k)
+        if r is None:
+            return nm(f"read {k} has no routing row")
+        flags = [f for f in ROUTING_FLAGS if r.get(f)]
+        if flags or r.get("linked"):
+            return nm(f"read {k}: {', '.join(flags) or 'linked units ' + str(r['linked'])}")
+        # lens B fold 5 / N41 r1 (A2): a row missing any key of the schema is malformed, never read as empty
+        if any(key not in r for key in ROUTING_ROW_KEYS) or type(r["touch"]) is not list:
+            return nm(f"read {k}: routing row malformed")
+        used |= set(r["touch"])
+    carried = set(carried)
+    out = {
+        "used": sorted(used),
+        "carried": sorted(used & carried),
+        "in_sitting": sorted(used - carried),
+    }
+    if not out["carried"]:
+        return {"status": ROUTING_NOT_MEASURABLE, "why": "no reused unit named", **out}
+    out["sha256"] = _used_sha(out)
+    return {"status": "NAMED", "why": None, **out}
+
+
+def _used_sha(used):
+    part = {k: used[k] for k in ("used", "carried", "in_sitting")}
+    return hashlib.sha256(json.dumps(part, sort_keys=True).encode()).hexdigest()
+
+
+def solve_window(read_ids, ends):
+    """N41 r1 (A4): THE window rule, a pure function of the sealed transcript and the frozen solve
+    criterion. `ends` = the sitting's epoch-end solved reads in order, `read_ids` = their routing read
+    indices. Solved (`tp.solves_stably`): the last STABLE epoch-end reads, the run that met the
+    criterion. Unsolved: () (no `used`)."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    if len(read_ids) != len(ends):
+        raise ValueError("one routing read index per epoch-end read")
+    return tuple(read_ids[-tp.STABLE :]) if tp.solves_stably(list(ends)) else ()
+
+
+def _logged(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return [json.loads(line) for line in f if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def _used_key(seed, generation, problem_id):
+    return {"seed": seed, "generation": generation, "problem_id": problem_id}
+
+
+def log_used(path, seed, generation, problem_id, used):
+    """A fold 1 / N41 r1 (A4): `used` and its sha256 are logged before any 13b re-sit runs or is scored,
+    to an append-only file (one JSON line per (seed, generation, EXAM problem), fsynced) that is
+    committed before re-sit code runs. N43 r1 (B3): keyed by (seed, generation, problem_id), so each
+    generation's 13b read has its own entry."""
+    key = _used_key(seed, generation, problem_id)
+    if any(all(e.get(k) == v for k, v in key.items()) for e in _logged(path)):
+        raise BinderRefused(f"ROUTING: {key} already has a logged used set")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps({**key, **copy.deepcopy(used)}, sort_keys=True) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def require_logged_used(path, seed, generation, problem_id):
+    """The 13b re-sit's first call: refused unless this (seed, generation, problem_id)'s `used` was
+    logged first, NAMED, and its logged set still hashes to its logged sha256 (N41 r1 A4, N43 r1 B3)."""
+    key = _used_key(seed, generation, problem_id)
+    rows = [e for e in _logged(path) if all(e.get(k) == v for k, v in key.items())]
+    if not rows:
+        raise BinderRefused(f"ROUTING: no logged used set for {key}: the 13b re-sit is refused")
+    row = rows[0]
+    if row["status"] != "NAMED":
+        raise BinderRefused(f"ROUTING: {key} is {row['status']}: {row['why']}")
+    if _used_sha(row) != row.get("sha256"):
+        raise BinderRefused(f"ROUTING: {key}: logged used set does not match its sha256")
+    return row
+
+
+def shuffled_twin_labels(seed, generation, problem_id, items):
+    """13a SHUFFLED-TWIN (N43.2 item 3): the fixed label map of one TRAIN problem. `items` = {item id: label};
+    `generation` = the generation the id was first served as TRAIN (a later re-teach keeps it). The labels in
+    sorted item-id order are ONE `rng.shuffle`d list L and item i gets L[i]: label counts are unchanged. Used
+    for every epoch, KEEP or REDRAW re-teach of that id; EXAM labels are never shuffled."""
+    import random
+
+    ids = sorted(items)
+    labels = [items[i] for i in ids]
+    random.Random(f"g10.shuffled-twin:{seed}:{generation}:{problem_id}").shuffle(labels)
+    return dict(zip(ids, labels))
+
+
+def twin_yoke(frozen_train, generation, train_ids):
+    """13a's yoke (N43.2 item 4): per TRAIN problem of `generation`, in `train_ids` order, FROZEN's closed
+    `taught` and lake `units_admitted` from its TRAIN rows (same seed). The twin teaches exactly `taught`
+    episodes and grows at most `units` (fewer is recorded, never padded). A missing, repeated or malformed
+    source row makes the twin generation VOID ("yoke source missing")."""
+    rows = [r for r in frozen_train if r.get("generation") == generation]
+    out = []
+    for p in train_ids:
+        mine = [r for r in rows if r.get("problem") == p]
+        vals = [mine[0].get(f) for f in ("taught", "units_admitted")] if len(mine) == 1 else [None]
+        if any(type(v) is not int or v < 0 for v in vals):
+            return {"status": "VOID", "why": f"yoke source missing: generation {generation} {p!r}"}
+        out.append({"problem": p, "taught": vals[0], "units": vals[1]})
+    return {"status": "YOKED", "yoke": out}
+
+
+def silence_draws(pool, r, D, key):
+    """13b (N43.3 item 2): D equal-count sets of `r` units from `pool` (carried grown ids not reused). If
+    C(|pool|, r) <= D: every r-subset of sorted(pool), lexicographic (N41 item 4). Else repeat
+    `sorted(rng.sample(pool, r))` from ONE `random.Random(key)`, keeping new sets, until D distinct sets."""
+    import itertools
+    import math
+    import random
+
+    pool = sorted(pool)
+    if math.comb(len(pool), r) <= D:
+        return [list(c) for c in itertools.combinations(pool, r)]
+    rng, out = random.Random(key), []
+    while len(out) < D:
+        draw = sorted(rng.sample(pool, r))
+        if draw not in out:
+            out.append(draw)
+    return out
+
+
+# 13b's claim draw count (OWED, prereg 14b): set by the dated line that fixes it; the read then refuses a
+# smaller D (reviewer D).
+D_CLAIM = None
+
+
+def silencing_resits(log, seed, generation, problem_id, start, segment, sit, D):
+    """13b EQUAL-COUNT SILENCING (N41, N43.3) on one seed's EXAM problem. `start` = the state the EXAM sitting
+    started from (its grown ids are `carried`); `segment(state)` its grown segment; `sit(state, units)` re-sits
+    the EXAM problem on `state` with `units` as its grown segment for the whole sitting and returns
+    presentations, unsolved censored at the cap. `D` is the claim's draw count (OWED, 14b; a parameter).
+
+    Order: `require_logged_used` first; the equal-count check; every draw, before any re-sit opens; then the
+    re-sits, each on its own fresh deepcopy of `start`, never chained, silenced by the grown segment's
+    `active` flag (`silence_units`; a W/beta model is refused). Nothing returns to the arm. Returns the
+    reused re-sit's and each draw's presentations and cost = reused minus the draws' median."""
+    import statistics
+
+    from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+    used = require_logged_used(log, seed, generation, problem_id)
+    units = segment(start)
+    if hasattr(units, "beta") and hasattr(units, "W"):
+        raise BinderRefused(
+            "13b silences by the grown-segment active flag; beta-zeroing is refused"
+        )
+    reused = used["carried"]
+    if D_CLAIM is not None and D < D_CLAIM:
+        raise BinderRefused(f"13b: D={D} is below the pre-registered D={D_CLAIM} (14b)")
+    ids = {u.unit_id for u in units}
+    if (
+        not set(reused) <= ids
+    ):  # reviewer D: a reused id that left the segment breaks the equal count
+        return {
+            "status": ROUTING_NOT_MEASURABLE,
+            "why": "a reused unit is not in the start segment",
+        }
+    pool = sorted(ids - set(reused))
+    if len(pool) < len(reused):
+        return {"status": ROUTING_NOT_MEASURABLE, "why": "no equal-count unused set"}
+    key = f"g10.silence-draw:{seed}:{generation}:{problem_id}:{used['sha256']}"
+    draws = silence_draws(pool, len(reused), D, key)
+
+    def resit(ids):
+        state = copy.deepcopy(start)
+        return sit(state, silence_units(segment(state), ids))
+
+    mine, theirs = resit(reused), [resit(d) for d in draws]
+    return {
+        "status": "MEASURED",
+        "reused": reused,
+        "draws": draws,
+        "presentations": {"reused": mine, "draws": theirs},
+        "cost": mine - statistics.median(theirs),
+    }
 
 
 def pose_m_r(brain, labels, seed):
@@ -970,6 +1202,7 @@ class EngineBinder:
                 growth_evals=mine["growth_evals"],
                 served_state=mine.get("state"),
                 served_units_admitted=mine.get("units_admitted"),
+                routing=mine.get("routing"),  # G10 E5.10: copied as given; read by routing_used
                 port_control=mine.get("port_control"),
                 budget_rule=mine.get("budget_rule"),
             )

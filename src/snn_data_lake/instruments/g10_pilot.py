@@ -194,6 +194,9 @@ class LoopReads:
             )
 
 
+NO_CARRY = "NO CARRY SUBSTRATE"  # N40.6 item 2: a seed-level outcome
+
+
 def seed_void(why):
     return PilotRefused(f"SEED VOID: {why}")
 
@@ -218,16 +221,42 @@ def _no_source_change(arm, before):
         raise PilotRefused(f"{arm}: a source file changed during the arm's run (red 8)")
 
 
-def run_seed(spec, seed, make_binder, lake_of, factor=None):
+def no_carry_first4(spec, results):
+    """N40.7 item 10: the NO CARRY seeds among the run block's first 4 (block order; VOID seeds keep their
+    places). Two of them stop the stream BLOCKED (NOT READABLE, never FAIL)."""
+    return [r["seed"] for r in results if r["seed"] in spec["block"][:4] and r.get("outcome")]
+
+
+def check_may_run(spec, seed, done):
+    """N40.7 item 10: the 2-of-4 stop, enforced before seed 5 starts. A seed past the block's first 4 runs only
+    with every one of those 4 seeds' results in `done`, and only if fewer than 2 of them are NO CARRY."""
+    if seed not in spec["block"] or spec["block"].index(seed) < 4:
+        return
+    missing = set(spec["block"][:4]) - {r["seed"] for r in done}
+    if missing:
+        raise PilotRefused(
+            f"seed {seed}: the 2-of-4 stop needs the first 4 run seeds' results: {sorted(missing)}"
+        )
+    if len(no_carry_first4(spec, done)) >= 2:
+        raise PilotRefused(f"seed {seed}: {NO_CARRY} on 2 of the first 4 run seeds: {BLOCKED}")
+
+
+def run_seed(spec, seed, make_binder, lake_of, factor=None, done=()):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
-    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2). A source
-    file changed during an arm's run refuses (red 8)."""
+    "void", "outcome"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2).
+    NO CARRY SUBSTRATE (N40.6 item 2) also ends the seed, as a seed outcome, never a VOID: `outcome` is {"arm",
+    "what", "why", "gen0_train"} (FROZEN's generation-0 TRAIN rows) and no arm's rows are kept. It is decided on
+    FROZEN; on a later arm, after an earlier arm carried, it is a SEED VOID, and so are generation-0 population
+    digests that differ across the arms (N40.7 item 10). `done` holds the run block's results so far, for the
+    2-of-4 stop (`check_may_run`). A source file changed during an arm's run refuses (red 8)."""
     check_spec(spec)
     world = world_of(spec, seed)
+    check_may_run(spec, seed, done)
     initial = initial_values(spec)
     factor = spec["chooser"]["factor"] if factor is None else factor
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
+    out["outcome"], digests, paths = None, {}, {}
     with pinned(spec):
         for arm in ARMS:
             src = source_digest()
@@ -252,6 +281,23 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
                     shadow_keep=arm == "SHAM-RANDOM",
                 )
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
+                from snn_data_lake.instruments.g10_engine_binder import NoCarrySubstrate
+
+                if isinstance(exc, NoCarrySubstrate) and arm == ARMS[0]:  # N40.7 item 2: an outcome
+                    _no_source_change(arm, src)
+                    out.update(arms={}, loop_reads=[], records={})
+                    # FROZEN's generation-0 TRAIN rows are kept in the outcome (N40.7 item 10)
+                    gen0 = list(getattr(inner, "training", ()))
+                    out["outcome"] = {
+                        "arm": arm,
+                        "what": NO_CARRY,
+                        "why": str(exc),
+                        "gen0_train": gen0,
+                    }
+                    return out
+                # N40.7 item 10: on a later arm, after FROZEN carried, generation 0 differed: a SEED VOID
+                if isinstance(exc, NoCarrySubstrate):
+                    exc = seed_void(f"{NO_CARRY} on {arm} after {ARMS[0]} carried: {exc}")
                 if not str(exc).startswith("SEED VOID"):
                     raise
                 _no_source_change(arm, src)
@@ -259,6 +305,25 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": str(exc)})
                 return out
             _no_source_change(arm, src)
+            digests[arm] = getattr(inner, "gen0_population_digest", None)
+            # PR 103 final: the binder's n40_path (set at generation 0) tells a None digest off the N40 path
+            # apart from a missing one; every arm of a seed runs the same path
+            paths[arm] = getattr(inner, "n40_path", None)
+            vals = set(digests.values())
+            why = None
+            if len(set(paths.values())) > 1:
+                why = f"SEED VOID: the arms disagree on the N40 path: {paths}"
+            elif paths[arm] and digests[arm] is None:  # an N40 arm with no digest: never vacuous
+                why = f"SEED VOID: no gen-0 digest on {arm}, an N40 arm: {digests}"
+            elif len(vals) > 1:  # N40.7 item 10: equal generation 0 across the arms
+                # reviewer D: a None beside a real digest is "no gen-0 digest", never a vacuous pass
+                what = (
+                    "no gen-0 digest" if None in vals else "generation-0 population digests differ"
+                )
+                why = f"SEED VOID: {what} across the arms: {digests}"
+            if why is not None:
+                out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": why})
+                return out
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
                 missing = [r["generation"] for r in rows if r["id"] and "verdict" not in r]
                 if missing:
@@ -294,7 +359,7 @@ LINE_FORM = {  # every pattern must be ADDED by the one named commit (prereg sec
         for c in ("presentations", "solved rate")
     ),
 }
-REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
+REPORT, SUPPRESS, HALT, OWED, BLOCKED = "REPORT", "SUPPRESS", "HALT", "OWED", "BLOCKED"
 NOT_READABLE = "NOT READABLE"  # N36.3: a capacity-family control on which nothing could grow
 KEEP_ROLES = (
     "keep-before",
@@ -481,9 +546,11 @@ def e8_layout(world_base, n=16, k=E8_K):
     return [(i, tuple(world_base + (i + j) % n for j in range(k))) for i in range(n)]
 
 
-def _e8_worlds(rows, k=E8_K):
+def _e8_worlds(rows, k=E8_K, problems=None, layout=None):
     """{seed: sorted worlds}; every seed sits exactly k worlds and every (seed, world) cell holds the same
-    number of sittings (N35.7: a missing cell refuses)."""
+    number of sittings (N35.7: a missing cell refuses). With `problems` ({world: served problem ids}) the rows'
+    third field is the problem and every (seed, world, problem) cell is sat exactly once; with `layout`
+    (`e8_layout`'s) the seed at position i (seeds ascending) sits exactly layout[i]'s worlds (N43.1 item 2)."""
     worlds, cells = {}, {}
     for seed, world, _ in rows:
         worlds.setdefault(seed, set()).add(world)
@@ -491,8 +558,24 @@ def _e8_worlds(rows, k=E8_K):
     bad = {s: sorted(w) for s, w in worlds.items() if len(w) != k}
     if bad:
         raise PilotRefused(f"E8: every seed sits exactly {k} worlds, not {bad}")
-    if len(set(cells.values())) > 1:
+    if problems is not None:
+        sat = {}
+        for cell in rows:
+            sat[cell] = sat.get(cell, 0) + 1
+        dup = sorted(c for c, n in sat.items() if n > 1)
+        if dup:
+            raise PilotRefused(f"E8: a duplicate sitting {dup[0]}")
+        for s, w in sorted(cells):
+            got = {p for x, y, p in sat if (x, y) == (s, w)}
+            if got != set(problems.get(w, ())):
+                raise PilotRefused(f"E8: a missing sitting: seed {s} world {w} sat {sorted(got)}")
+    elif len(set(cells.values())) > 1:
         raise PilotRefused(f"E8: a missing sitting: cell sizes {sorted(set(cells.values()))}")
+    if layout is not None:
+        want = [set(ws) for _, ws in layout]
+        have = [worlds[s] for s in sorted(worlds)]
+        if have != want:
+            raise PilotRefused(f"E8: the world layout is not e8_layout's: {len(have)} seeds")
     return {s: tuple(sorted(w)) for s, w in sorted(worlds.items())}
 
 
@@ -611,19 +694,27 @@ def e8_check(rows, key, cap, k=E8_K):
     }
 
 
-def e8_read(sittings, key, cap, k=E8_K):
+def e8_read(sittings, key, cap, problems, layout, k=E8_K):
     """E8's run half, read side (N36.3 site 2). `sittings` = one key's fresh E8 sitting rows, each a dict with
-    `seed`, `world`, `presentations` (None for a sitting that ended in a fault), `solved` and `units_admitted`.
+    `seed`, `world`, `problem`, `presentations` (None for a sitting that ended in a fault), `solved` and
+    `units_admitted` (N43.1 item 1); `problems` = {world: its served problem ids}; `layout` = `e8_layout`'s.
 
-    A fault reads REFUSED first (N35.7); a malformed `units_admitted` refuses (N36.3's field contract). Then NOT
-    READABLE, never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted
-    zero across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
+    Every REFUSED is read first (N43.1 item 2): a row lacking a field or with a non-bool `solved`, a fault
+    (N35.7), a malformed `units_admitted` (N36.3's field contract), a missing or duplicate (seed, world,
+    problem) cell, a seed not on k worlds or not on `layout`'s worlds at its position. Then NOT READABLE,
+    never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted zero
+    across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
     presentations, an unsolved sitting censored at `cap` (N35.2, N35.5)."""
+    need = ("seed", "world", "problem", "presentations", "solved")
+    bad = [s for s in sittings if any(f not in s for f in need) or type(s["solved"]) is not bool]
+    if bad:
+        return {"status": "REFUSED", "reason": f"malformed E8 row {bad[0]!r}: needs {need}"}
     faults = sorted({(s["seed"], s["world"]) for s in sittings if s["presentations"] is None})
     if faults:
         return {"status": "REFUSED", "reason": f"fault on sittings {faults}"}
     try:
         counts = [(s["seed"], _admitted(s)) for s in sittings]
+        _e8_worlds([(s["seed"], s["world"], s["problem"]) for s in sittings], k, problems, layout)
     except PilotRefused as e:
         return {"status": "REFUSED", "reason": str(e)}
     missing = sum(c is None for _, c in counts)
@@ -839,8 +930,9 @@ STEPS = (
 
 def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
     """E6.1 to E6.9 in order. Returns (lines, stop): every line carries the SPEC's label; `stop` is the step
-    that ended the read (None if all nine ran). Real rows refuse until E5 is shown and every instrument exists
-    (design 7 Q2); fixture rows read up to the first OWED or HALT. VOID seeds enter no SD, quantile or price."""
+    that ended the read (None if all nine ran; BLOCKED at NO CARRY SUBSTRATE's 2-of-4 stop). Real rows refuse
+    until E5 is shown and every instrument exists (design 7 Q2); fixture rows read up to the first OWED or HALT.
+    VOID and NO CARRY SUBSTRATE seeds enter no SD, quantile or price."""
     check_spec(spec)
     if spec["block"] != FIXTURE_BLOCK and not (
         E5_SHOWN and E8_BUILT and LIVENESS_BUILT and PRICE_BUILT
@@ -853,10 +945,24 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         foreign = set(res["arms"]) - set(ARMS)
         if foreign:  # the planted forgetting arm's rows live in their own file (design 7 A8)
             raise PilotRefused(f"seed {res['seed']}: rows of {sorted(foreign)} are not pilot arms")
+        # N40.7 item 10: a NO CARRY seed is never replaced by a reserve seed
+        if res["seed"] in (spec["reserve"] or ()):
+            raise PilotRefused(
+                f"seed {res['seed']}: outside the run block (a reserve seed never stands in for a run seed)"
+            )
         if res["seed"] not in spec["block"] or res["seed"] in seen:
             raise PilotRefused(f"seed {res['seed']}: outside the run block, or read twice")
         seen.add(res["seed"])
-    seeds = [r for r in results if not r["void"]]
+    first4 = spec["block"][:4]
+    if any(r["seed"] not in first4 for r in results) and not set(first4) <= seen:
+        # reviewer D: the 2-of-4 stop is undecidable without every first-4 seed; the run path never
+        # reaches seed 5 in that state
+        raise PilotRefused(
+            f"{NOT_READABLE}: a seed past the first 4 is read while one of {first4} is missing"
+        )
+    no_carry = [r for r in results if r.get("outcome")]  # N40.7 item 2: out of every keep contrast
+    blocked = len(no_carry_first4(spec, results)) >= 2  # the 2-of-4 seed-level stop
+    seeds = [r for r in results if not r["void"] and not r.get("outcome")]
     diffs = [x["aa"] for r in seeds for x in r["loop_reads"]]
     ctx = {
         "spec": spec,
@@ -867,11 +973,18 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         "margin": eb_aa_margin(diffs) if diffs else None,  # first: E6.4 uses it (design 8 A2)
         "suppress": False,
     }
-    out, stop = [], None
+    out = [
+        f"{NO_CARRY}: {len(no_carry)} of {len(results)} run seeds, out of every keep contrast "
+        "(never scored as not kept)"
+    ]
+    out += [f"{NO_CARRY} seed {r['seed']}: {r['outcome']['why']}" for r in no_carry]
+    stop = BLOCKED if blocked else None
+    if blocked:
+        out.append(f"{NO_CARRY} on 2 of the first 4 run seeds: {BLOCKED} (returns to A and B)")
     for n, (name, fn) in enumerate(steps, 1):
         head = f"E6.{n} {name}"
         if stop is not None:
-            out.append(f"{head}: NOT OPENED (stop at E6.{stop})")
+            out.append(f"{head}: NOT OPENED (stop at {stop if stop == BLOCKED else f'E6.{stop}'})")
             continue
         lines, status = fn(ctx)
         out += [f"{head}: {x}" for x in lines]

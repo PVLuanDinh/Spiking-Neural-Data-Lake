@@ -344,6 +344,26 @@ def test_n43_train_rows_carry_taught_and_the_lake_counted_units(root, tmp_path, 
             assert row["units_admitted"] + row["units_unmatched"] > 0
 
 
+def test_red_13a_twin_yoke_reads_the_binders_real_train_rows_not_void(root, tmp_path, monkeypatch):
+    """N43.2 item 4 end to end (the loss the PR 103-head merge into PR 148 caused): 13a's twin
+    generation reads its yoke source from the binder's own TRAIN rows, as the binder writes them
+    (`taught` and the lake-counted `units_admitted`), through `twin_yoke`; it reads YOKED, never
+    "yoke source missing"."""
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_210, CLAIM, tmp_path / "run.log")
+    monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: False)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        with pytest.raises(gb.NoCarrySubstrate):
+            b.begin(INITIAL, 0)
+    got = gb.twin_yoke(b.training, 0, [FOUNDER])
+    assert got["status"] == "YOKED", got
+    (row,) = b.training
+    assert got["yoke"] == [
+        {"problem": FOUNDER, "taught": row["taught"], "units": row["units_admitted"]}
+    ]
+
+
 def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, monkeypatch):
     """Engine thread ask (d), 2026-12-21: two arms of one run seed close generation 0 on equal
     founder populations (equal `gen0_population_digest`); a planted extra unit changes it."""
