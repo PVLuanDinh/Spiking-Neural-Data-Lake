@@ -346,3 +346,6 @@ credit rule stand. A read at d5e7d724's pin is now refused as VOID.
   so there was no single recommendation (coordinator's reading). The read stays held; holding spends nothing.
 - Still owed before a counted read: the L0/L1 gate check (ladder runner, PC), red (h) (PC), a claimed board block,
   a `--brain-home --dev` run of the counted path on the PC, and Luan's call on timing.
+- Lens fold (combined A+B read, CONFIRM WITH CHANGES): random_palette draws in the test INPUT's shape, so the
+  computed chance is 0 where input and output shapes differ (fixed, red added; A0/A1 keep shape today). A leak-red
+  VOID returns before the beside-reports are computed: that VOID is the one summary without them.

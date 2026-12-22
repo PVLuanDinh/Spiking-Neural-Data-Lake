@@ -371,3 +371,11 @@ def test_random_chance_is_exact_on_a_tiny_task():
         "test": [{"input": [[4]], "output": [[1]]}],
     }
     assert R.random_chance([t]) == pytest.approx(1 - 0.5**2)
+
+
+def test_random_chance_is_zero_when_shapes_differ():
+    t = {
+        "train": [{"input": [[0, 1]], "output": [[1, 0]]}],
+        "test": [{"input": [[0, 1, 0], [1, 0, 1]], "output": [[1, 0], [0, 1], [1, 0]]}],
+    }
+    assert R.random_chance([t]) == 0.0

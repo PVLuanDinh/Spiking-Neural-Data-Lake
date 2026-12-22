@@ -161,7 +161,8 @@ def random_chance(tasks):
         q = 1.0
         for x in t["test"]:
             cells = [c for row in x["output"] for c in row]
-            if not set(cells) <= colours:
+            same = len(x["input"]) == len(x["output"]) and len(x["input"][0]) == len(x["output"][0])
+            if not same or not set(cells) <= colours:  # random_palette draws in the INPUT's shape
                 q = 0.0
                 break
             one = len(colours) ** -len(cells)
