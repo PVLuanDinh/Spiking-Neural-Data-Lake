@@ -66,6 +66,10 @@ N 25,000, M 126,511 (H01's sizes; T3's widths with c = 0.0125, never H01's kerne
 10 restarts). On the seed looked at closely it had the right number of groups with about 12 % of units in the wrong
 one. The loss grows with N: NMI 0.99 at 1000 and 2000, 0.95 at 4000, 0.8 at 8000 (one graph each, 1-2 restarts).
 
+**Version.** G7 2.7 names networkx 3.6.1; the cloud runs above used 3.7, whose Louvain file differs. Re-checked on 3.6.1:
+one planted graph at N 25,000, one restart, NMI 0.767 and Q 0.650 against 0.750. The failure is the same. The full
+IR sets have not been run on 3.6.1; the counted run and its fresh-seed instrument checks must use 3.6.1.
+
 ## 4b. PROPOSED repair (not built; A + B, and C for G7's scorer)
 
 After each Louvain restart, repeat Louvain's own single-unit move step on the finished partition until no move raises
