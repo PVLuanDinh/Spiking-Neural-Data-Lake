@@ -1,6 +1,7 @@
-# A_ii STACK REPAIR -- make the CANONICAL brain learn A_ii (DRAFT pre-registration)
+# A_ii STACK REPAIR -- make the CANONICAL brain learn A_ii (pre-registration)
 
-> **Status: DRAFT, pre-data, NOT frozen.** Lane aii-prereg (thread AII-PREREG), 2026-10-29, written on
+> **Status: FROZEN 2026-12-22 at 3cf06f57a; see the FREEZE RECORD at the end** (the file name keeps DRAFT so
+> that cites resolve). As first written: DRAFT, pre-data. Lane aii-prereg (thread AII-PREREG), 2026-10-29, written on
 > `claude/aii-prereg-1029` off `c4c10b28`. Docs only: no brain, no battery, no run of any kind went into this file.
 > Every number below is quoted from a cited record; none was measured here. The only arithmetic computed here is the
 > sample-size design in section 4 (stdlib python, exact binomial lattice plus a Monte Carlo check, no brain).
@@ -1148,3 +1149,18 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
 - **Stage-B rules re-pinned:** `aii_confirm.py` git blob `746ee0e2a52e` (sha256 `8ffd71f818e1`), replacing 3d6a3781a6e4. Two changes only: B's label wording, and `STAGE_A_BLOBS` gains 718f5d537dac. `E5_RULING = "report"` is unchanged.
 - **Stage A on fff0a021b:** this thread never requested a stage-A read on any head, and none is known to have run. The keeper confirms this in the freeze record; any rows found stay sealed and unread, and the record names them.
 
+## FREEZE RECORD (2026-12-22; stage A, and the stage-B rules committed before its pick is read)
+
+- **Frozen at 3cf06f57a** (commit 3cf06f57aab19886ddcc9e407122f9e3e2566084, tree e208f042bd62, branch claude/project-thread-4g8fbm, PR 125, base main 28dfb9291). Scope: sections 1-5, Folds 1-19 with the 2026-12-22 pin move, and Fold 20 r2 (d7c18622a) and r3 (325ae02f1).
+- **Freeze battery g2-freeze-1221b on 3cf06f57a: GREEN** (battery-20261222-024407, mode selected, selection key py3.15.3t-win32, 8 selected batteries since the last full).
+  - Record tools/policy_certification.json: git blob fceda64f3901, sha256 8e7642f5f99e; tree.commit 3cf06f57a, dirty false, certified true, no refusal reasons. Platform key win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2. It is kept as g2-freeze-1221b-closing-policy_certification.json in the project files, not committed here.
+  - Disclosure: under "failing ids" the keeper's result file prints two lines, "FAILED for: nmnist" and "FAILED for: shd", with no test id, beside verdict GREEN. The keeper is asked to say what printed them.
+- **Forced set on 3cf06f57a: FORCED GREEN** (fixed harness, no selection inside; pass counts, 0 skipped and 0 failed in each): test_aii_stage_a 17, test_aii_o6_design 27, test_plasticity_one_composition 3, test_aii_fold19_identity 15, test_aii_confirm 28, test_stack_on_certificate 13, test_g8_move_gate 22, and test_taught_campaign -k b8 4 of 4 collected. The plasticity.rule_composer self-check, owed since 09a68ecf9, returned rc 0.
+- **Pre-merge record (fff0a021b):** g2-freeze-1221 GREEN (battery-20261221-064906, record blob 489aefb9b2f5). Its first forced summary read "FORCED RED" because the harness counted the -k b8 collect as 0; the real collect was 4, all passed. The fixed-harness rerun was FORCED GREEN.
+- **Blobs:** stage-A runner aii_stage_a.py sha256 718f5d537dac; stage-B runner aii_confirm.py git 746ee0e2a52e, sha256 8ffd71f818e1; pins b142de508231, 947b8ef99112, 9fb506c17fb5.
+- **Certificate:** FORMS re-pinned at fff0a021b (ca565629 -> 9288bb20); A and B re-opened section 2 and confirmed it holds.
+- **Stage-B rules, committed before stage A's pick is read (Fold 20 r2's order):** the blob above, with E5_RULING = "report" (Luan, 2026-12-21 15:08Z). So r9's E5 part is adopted by its dated line. The other Fold 20 r4-r9 sections carried over 325ae02f1 (1a884bdd3, f9e229ac8, f99b1ec43, 05b882928, 4c53424ea, 1186abba8, 3d9085160; calibration 2: 81b2d8095, c91030426, cfadbcd08) stay DRAFT record and are not frozen by this marker.
+  - E5 needs no re-run for the Dec 21 latest-answer ruling: (i) that replay is ruled but not built (c9e832357 is docs only); (ii) the rest read relaxes rows and replays nothing; (iii) the night replays the 64-entry ring, which after B's 64 epochs holds only B's answers on all 32 inputs.
+  - Both E5 calibrations ran in the cloud before the merge, and their decisive rest read does not call learner_bout. Block 1 (50600-50615) was read before the coordinator's HOLD arrived, was sealed, and re-read byte-equal; A and B accepted that.
+- **No stage-A or confirmatory read has run.** The keeper confirmed that no G2 read of any kind ran on the PC.
+- **Order from here:** this record, then the stage-A read, then its pick, then stage B. Each read fetches origin/main and VOIDs under Folds 12/15/17/19 if a pinned file there is not a registered blob.
