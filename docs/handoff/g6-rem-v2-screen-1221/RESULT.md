@@ -11,6 +11,9 @@ records None when there is no rerun (red in tests/test_g6_rem_v2_prereg.py; driv
 
 ## Verdicts (by the frozen rule, clause by clause; reviewers A+B CONFIRMED both)
 
+Added 2026-12-22 (reviewers A+B): NOT ADOPTED is the frozen rule's outcome. On whether v2 has a benefit the read
+is INCONCLUSIVE (P1 amendment item 3, P8 item 4), because its seed count was never sized; see "Sample size (P1)".
+
 - Branch R (#2565 retention): NOT ADOPTED (noise-limited). Gain clause MET (A up on 5 seeds, down on none;
   the twin differs from v1 on A on only 1 seed); B_priv bound FAILS on all 8 (2-6 codes down); C_priv holds.
   Since r1 only a C_priv cost is a trade for Luan, so this is NOT ADOPTED, not a trade.
@@ -82,7 +85,9 @@ record's verdict stands.
 Not adopted: the dated line adding `rem_v2` to `NEW_PLANS_REFUSED` LANDED (reviewers A+B confirmed): new plans
 refused (the driver too), held plans still decode and redo byte-equal (reds on the real constant); tests that
 need a new v2 plan use a scoped monkeypatch only; a static red keeps decode_bout the only `_held=True` caller
-and NEW_PLANS_REFUSED bound once; the driver's dormancy row is now "retire". Board: 50640-50647 marked spent
+and NEW_PLANS_REFUSED bound once; the driver's dormancy row is "permanent" (a kept
+measurement harness; corrected 2026-12-22 by reviewers A+B from "retire", because P8 item 4 allows no deletion on
+an INCONCLUSIVE read and held plans need the stage to redo). Board: 50640-50647 marked spent
 (keeper), with a note that the reproduction above may follow.
 
 ## Owner ruling (after the read)
@@ -102,4 +107,10 @@ Added 2026-12-22, after the read; the full statement is the same section of the 
 - One-shot: 8 seeds on a block reserved single-use, read once and whole, with a single look.
 - Smallest effect the frozen rule acts on: a gain on at least 3 of 8 seeds; a cost bound of 1 code (1/16).
 - Measured SD: none was fixed before the read. Target power: none was fixed. The count of 8 was never sized.
-- So NOT ADOPTED is the frozen rule's outcome, not a powered null; it does not show that v2 has no benefit.
+- This BREACHES P1 amendment items 1 and 3. `sample_size_gate` passes because the words are here; a green gate is
+  not compliance.
+- Worked out AFTER the read, from five mixed-fixture dev pairs that predate the freeze (prereg, same section):
+  paired SD 3.3 codes on B_priv, so 8 seeds could detect only a mean change of about 3.2 codes (one-sided .05,
+  power .8), while the rule acts on 1 code.
+- So: NOT ADOPTED by the frozen rule, INCONCLUSIVE on benefit. Not a powered null, and not a measured harm (the
+  frozen label is noise-limited). rem_v2 stays refused for new plans; the stage and driver are not to be deleted.

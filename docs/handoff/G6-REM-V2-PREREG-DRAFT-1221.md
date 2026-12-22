@@ -183,7 +183,7 @@ fixture". That question belongs to docs/handoff/G6-REPLAY-RING-BOUND-ROW-1221.md
 ## Sample size (P1)
 
 ADDED 2026-12-22, AFTER the counted read. The frozen text had no such section: an omission, found by
-`sample_size_gate` when the landing batch was composed. This records what was and was not fixed before the read.
+`sample_size_gate` when the landing batch was composed. It is a BREACH of P1 amendment items 1 and 3. This records what was and was not fixed before the read.
 It changes no rule, threshold or verdict, and nothing below was computed from the counted data.
 
 Fixed before the read (freeze b04479c1b):
@@ -194,11 +194,26 @@ Fixed before the read (freeze b04479c1b):
   (1/16) on any seed. Both were chosen by the builder and reviewers; neither came from a power calculation.
 
 NOT fixed before the read, and not filled in now:
-- Measured SD: none. No SD of the paired v2 - v1 difference was measured on dev seeds. The v1 twin arm gauges
-  bout-seed noise, but it was read inside the counted run, so it is not a prior SD.
+- Measured SD: none was computed. CORRECTED 2026-12-22 (reviewer B; the first version of this line said no paired
+  difference had been measured on dev seeds): five paired dev values did exist before the freeze, in
+  docs/handoff/G6-REM-RELAX-ROW-1221.md, and nobody took their SD. The v1 twin arm gauges bout-seed noise, but
+  it was read inside the counted run, so it is not a prior SD.
 - Target power or error rate: none. No power simulation was run, so 8 seeds is an unsized count.
 
-What follows: this read did not meet the P1 amendment's sizing rule. NOT ADOPTED stands as the outcome of the
-frozen decision rule. It is not a powered null, and it does not show that v2 has no benefit. The gate checks that
-the field words are written, so it passes on this section although two fields are absent; how that should be
-treated is for reviewers A+B to rule.
+Worked out AFTER the read, from those five dev pairs only (never the counted data): v2 - v1 on B_priv with replay
+on is -8, 0, -8, -4, -5 codes of 16 (fixture v0 seeds 8000-8003, fixture v1 seed 8000), mean -5.0, SD 3.3. At that
+SD a paired t-test on 8 seeds detects a mean change of about 3.2 codes (one-sided .05, power .8). The rule acts on
+1 code, which would need about 70 seeds. This is a rough guide: five values, from mixed fixtures, neither of them
+the screen's v1+C.
+
+What follows (reviewers A+B, 2026-12-22): NOT ADOPTED stands as the frozen rule's outcome, and the read is
+INCONCLUSIVE on benefit (P1 amendment item 3, P8 item 4). It is not a powered null and does not show that v2 has
+no benefit. `sample_size_gate` checks only that the field words are written, so its green here is not compliance.
+rem_v2 stays in NEW_PLANS_REFUSED; its stage and driver are kept, since P8 item 4 allows no deletion on an
+INCONCLUSIVE read and held plans need the stage to redo.
+
+If v2 ever returns, it needs a new pre-registration with:
+- fresh seeds (50640-50647 are spent);
+- a paired SD measured on dev seeds of its own fixture, and a count derived from it;
+- a fixture that leaves B out of the replay ring at bout start;
+- a cost bound on the AVERAGE change, not on any one seed, a rule that v1's own noise twin breaks.

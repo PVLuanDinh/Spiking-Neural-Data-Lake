@@ -916,7 +916,7 @@ PIN_EXEMPT = (
 PIN_BLOBS = {
     "src/snn_data_lake/__init__.py": "599279bb2d172501bb3333a04c14fbd679e7b5bf",
     "src/snn_data_lake/engine/staged_sleep_bout.py": "52c435ac7bb9106cdf2b7bcf7ed1af771348b976",
-    "src/snn_data_lake/gates/dormancy_gate.py": "ca37bdc3310fe899beea8884169a55a906b02340",
+    "src/snn_data_lake/gates/dormancy_gate.py": "b72aaedab0065c9ed6bd9fbe494d9c7aeff30553",
 }
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)
