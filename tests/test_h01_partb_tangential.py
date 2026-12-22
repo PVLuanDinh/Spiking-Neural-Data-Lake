@@ -1526,8 +1526,9 @@ def test_f4_degenerate_judges_only_parts_carrying_one_percent():
 
 
 def test_f4_export_drops_a_part_that_is_not_identified():
-    # r15 (B, pre-data): a Gaussian world whose mixture fit lands on a spike (rho > 1, lambda < 2 um)
-    # exports c = 0: the exported kernel is the true Gaussian within 10 % at 20 and 50 um; R3 keeps c = rho
+    # r15 (B, pre-data): a Gaussian world whose mixture fit lands on a spike (rho > 1,
+    # lambda < 2 um) exports c = 0: the kernel is the true Gaussian within 10 % at 20 and 50 um;
+    # R3 keeps c = rho
     sigma, lam, rho = 60.0, 1.0, 3590.0
     spike = {"parts_judged": ["gauss"], "parts_not_identified": ["exp"]}
     a, c = pb.f4_export_weights(spike, rho)
