@@ -487,8 +487,9 @@ def test_a_restart_replay_checks_the_table_and_the_maintained_sums_follow_live_j
 
 
 def test_a_restart_refuses_a_table_that_disagrees_with_its_rows():
-    """A stray entry the rows never list: the restart's check refuses it by name (with a join row,
-    the params fingerprint, which chains the live edges, refuses first)."""
+    """A stray entry the rows never list: the restart's check refuses it by name. (Until the G11
+    fast join, 2026-12-17, a join row's params fingerprint read the staged table and refused first;
+    it now reads the rows, so the table check after the replay is the one that refuses.)"""
     pool = _make()
     _corrupt_table(pool._syn)
     with pytest.raises(ValueError, match="disagrees with the rows"):
@@ -497,7 +498,7 @@ def test_a_restart_refuses_a_table_that_disagrees_with_its_rows():
     row = _join_row(trial, +1, 1)
     row = dict(row, params=trial.apply_join(row, dry=True))
     _corrupt_table(trial._syn)
-    with pytest.raises(ValueError, match="journaled fingerprint"):
+    with pytest.raises(ValueError, match="disagrees with the rows"):
         trial.replay_structure([{"kind": "join", **row}], pool_tag=TAG, batch=False)
 
 

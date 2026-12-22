@@ -499,6 +499,19 @@ def join_stream(join_seed, n):
     return random.Random(f"{JOIN_TAG}|{int(join_seed)}|{int(n)}")
 
 
+def _mt_stream(rng):
+    """A numpy RandomState at `rng`'s exact MT19937 state: its random_sample(m) is the next m
+    rng.random() values bit for bit (both take a 53-bit float from two 32-bit words, a >> 5 and
+    b >> 6). For a vectorised draw of a stream nothing reads again afterwards (it does not advance
+    `rng`). None when the state is not CPython's version-3 MT19937 layout (the caller loops)."""
+    version, state, _gauss = rng.getstate()
+    if version != 3 or len(state) != 625 or not 0 <= state[-1] <= 624:
+        return None
+    out = np.random.RandomState()
+    out.set_state(("MT19937", np.array(state[:-1], dtype=np.uint32), state[-1], 0, 0.0))
+    return out
+
+
 def _draw_row(rng, n, k, bound, signs):
     """Row N of a join (B1): k pairs (randrange(N+1), uniform(-w, w)) from the join stream, an entry
     whose pre is a signed unit (self included) weighted s_pre * |u| (AMENDMENT 1). The stream's
@@ -513,9 +526,16 @@ def _draw_row(rng, n, k, bound, signs):
 
 def _coin_cells(rng, matched, chance):
     """The coin after row N: every sign-matched entry (`matched`, n x k), rows then slots in order,
-    moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins."""
-    cells = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-    return [cell for cell in cells if rng.random() < chance]
+    moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins. Drawn as
+    one array by numpy's MT19937 from the stream's state, bit-identical to the per-cell loop (G11
+    fast join); the coin must stay the stream's LAST read: _mt_stream does not advance rng."""
+    rows, slots = np.nonzero(matched)
+    stream = _mt_stream(rng)
+    if stream is None:
+        hit = np.array([rng.random() < chance for _ in range(len(rows))], dtype=bool)
+    else:
+        hit = stream.random_sample(len(rows)) < chance
+    return [[int(i), int(c)] for i, c in zip(rows[hit], slots[hit], strict=True)]
 
 
 def _dale(sign):
@@ -1399,6 +1419,29 @@ class KernelLsmPool(LsmPool):
         params = self.params() if params is None else params
         return _crc_arrays(self._live_edges(syn), _crc_arrays(params))
 
+    def _rows_fingerprint(self, params):
+        """params_fingerprint of the table a full compile of `params` makes, read from its rows
+        (G11 fast join 2026-12-17): with no self-edges every unit's incoming edges are exactly its
+        k row entries at delay DELAY, so the (post, pre, q) triples sorted by post are each row's
+        (pre, q) pairs sorted within the row, O(n k log k) with no lexsort over all n k edges. The
+        same value as the compiled table's (parity red, tests/test_g11_fast_join.py). The journaled
+        value is the rows', so a patch or a stray write that broke the live table is caught by the
+        reservoir record's params_crc (read from the table at save, checked at restore), by
+        table_check after a restart replay, and by the diagnostic frozen(); no longer at the join
+        itself (INCREMENTAL-COMPILE-DESIGN-1205.md, dated note 2026-12-17). None when `params`
+        has self-edges or a ring size (delays 2-3: the caller reads the staged table)."""
+        if "self_w" in params or "max_delay" in params or self.DELAY != 1:
+            return None  # _live_edges adds edge_delay only past delay 1; k-table edges are DELAY
+        pre = np.asarray(params["pre"], dtype=np.int64)
+        q = _quantise(params["w"], self.frac_bits).reshape(pre.shape)
+        order = np.lexsort((q, pre), axis=-1)
+        edges = {
+            "edge_post": np.repeat(np.arange(len(pre), dtype=np.int64), pre.shape[1]),
+            "edge_pre": np.take_along_axis(pre, order, axis=-1).ravel(),
+            "edge_q": np.take_along_axis(q, order, axis=-1).ravel(),
+        }
+        return _crc_arrays(edges, _crc_arrays(params))
+
     # -- a fed unit joins as unit N (RULING.md items 1-6, AMENDMENT 1) -----------------------------
 
     @property
@@ -1591,7 +1634,9 @@ class KernelLsmPool(LsmPool):
         if self_w is not None:
             staged_params["self_w"] = self_w
             staged_params["max_delay"] = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
-        staged = self.params_fingerprint(syn, staged_params)
+        staged = self._rows_fingerprint(staged_params)
+        if staged is None:  # self-edges: the staged table's own triples
+            staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")

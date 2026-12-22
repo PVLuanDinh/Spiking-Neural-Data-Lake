@@ -167,3 +167,15 @@ Wiring (619ec98f, C+D confirmed): live joins and leaves patch; a restart replay 
 vs rows check and starts the maintained edge sums. A pool that has never been restarted carries no
 maintained edge sums (`_edge_sums` is None until a replay), so until then its joins and leaves are
 checked only by the params fingerprint.
+
+Dated note 2026-12-17 (G11 fast join, branch claude/g11-fast-join-1217; lens A+B reads): a live
+join's staged params fingerprint is now read from the ROWS (`_rows_fingerprint`: each row's (pre, q)
+pairs sorted in the row), not by a lexsort over the patched table's n k edges; same value, same
+journaled `params` (parity reds, tests/test_g11_fast_join.py). Pools with self-edges and every leave
+still read the staged table. So the join no longer reads the table: a wrong patch or a stray table
+write is caught by the reservoir record's `params_crc` (read from the table at save, checked at
+restore, engine/brain.py), by `table_check` after every restart replay, and by the diagnostic
+`frozen()` (its boundary is now the rows' value, so a table fault shows there; before, it was
+absorbed into the boundary). Lost: (a) naming the join at which a table fault entered; (b) a table
+fault made after the last save and before a crash is healed at restart (rebuilt from rows) rather
+than refused. For C+D to acknowledge; no plan or record amendment (journaled values unchanged).
