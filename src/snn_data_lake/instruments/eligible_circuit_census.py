@@ -194,6 +194,44 @@ RECORDS: tuple[Record, ...] = (
         line=5349,
         lazy=True,
     ),
+    # GD held grid readers (PR 108). Census fold 2, 2026-12-21, reviewer D on 3be1d7fc (adopted): a
+    # Record, no longer a retention exclusion; grid-held-rebind-DESIGN-1221.md, "Review folds 2".
+    Record(
+        owner_path="Brain._grid_held",
+        storage="HeldSet.readers: the kept betas, one ten-neuron readout beta (width x 10) per "
+        "record, bound to its reservoir binding and size rule. Each record's stored demos and N-5 "
+        "source stamp are retention content inside it (what a rebind re-fits from; whose task it "
+        "is), not mask elements; the superseded marks and the rebind logs ride the same record.",
+        identity="RECORD_INDEX -- the held record's own integer index, minted by next_index (kept "
+        "in the record) and never reused: from_record counts refused readers' indexes too. Not a "
+        "G7 born unit_id.",
+        boundary="the grid_readers.json writer, Brain._flush_grid_held (HeldSet.record; read back "
+        "by _restore_grid_held through HeldSet.from_record). It refuses a set whose head is not "
+        "exactly the restored records, whose marks drop a restored mark, or whose logs do not "
+        "start with the restored logs.",
+        disposition="REQUIRED_UNMAPPED",
+        reason="Each record's beta is a readout learned by the delta rule (GridReader delegates to "
+        "OnlineReadout.learn) on a reservoir copy: the form of Brain.neuro.online_readout and of "
+        "the posed actors' Part D readout neurons. Sleep touches it: the night block calls "
+        "rebind_grid_held(REBIND_PER_SLEEP), which writes new learned readers, and a kept "
+        "superseded mark changes which reader answers (HeldSet.bound). Its reversible mask adapter "
+        "is instruments/g6_legacy_adapters.GridHeldOverlay (main merge, 2026-12-22): unit = one "
+        "record, a zero beta for the overlay, every byte restored, the night flush refused while "
+        "it is open; no JUDGED_BY old task yet. P4b is unaffected: a mask only silences readers "
+        "inside the overlay, never moves or deletes one.",
+        sites=("Brain._grid_held",),
+        file="src/snn_data_lake/readout/grid_answer.py",
+        line=539,
+        lazy=True,
+        notes=(
+            "two construction sites: HeldSet() in answer_grid_task, and HeldSet.from_record in "
+            "_restore_grid_held (a tuple target this discovery pass does not see)",
+            "named limit: who touches the set is known by a static read only, "
+            "tests/test_grid_held_rebind.py rb31 (exactly seven brain.py methods and the G6 "
+            "adapter builder name it; a new toucher is red there until this row is revisited); a toucher reached through an "
+            "alias or a getattr by string is not seen",
+        ),
+    ),
     # ---- the four named minimums (map section 3.1) ----
     Record(
         owner_path="Brain.brain._ixn",
@@ -1063,6 +1101,31 @@ EXCLUDED: tuple[Excluded, ...] = (
         "writer plumbing, not a population.",
     ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
+    # GD held grid readers (PR 108; census folds 2026-12-21, reviewer D): the set itself,
+    # Brain._grid_held, is a Record (REQUIRED_UNMAPPED, fold 2 on 3be1d7fc); these two companions
+    # hold no learned state.
+    Excluded(
+        "Brain._grid_held_note",
+        "The status string _restore_grid_held returns for state() (the flush appends the names it "
+        "kept); a restore reading, not a population. Same rule as _reservoir_restore_note.",
+    ),
+    Excluded(
+        "Brain._grid_held_restored_logs",
+        "A deep copy of the restored held set's unsolved and covered logs, kept so _flush_grid_held "
+        "refuses a set whose logs no longer start with them (never forget, grid lens B L2); "
+        "NON_POPULATION integrity bookkeeping, no neurons or learned mask domain.",
+    ),
+    # Perception boot record (PR 61, through PR 133; landing batch 1, 2026-12-22).
+    Excluded(
+        "Brain._perception_home",
+        "The home's last flushed perception record (tier, asset sha256s), popped from the prototypes "
+        "journal and read by _name_perception_boot; provenance, no neurons or learned mask domain.",
+    ),
+    Excluded(
+        "Brain._perception_boot",
+        "The record _name_perception_boot returns: this boot's perception tier, asset sha256s and "
+        "missing assets; a boot reading, not a population.",
+    ),
 )
 
 #: Method-call handles. A CALL-kind site (`self.X = obj.method(...)`) MIGHT construct an

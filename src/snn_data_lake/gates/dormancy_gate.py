@@ -1291,6 +1291,14 @@ EXEMPT = {
         "copies of the posed actors. Pre-data: tests/test_g6_posed_binding.py only; the deciding read "
         "waits on a solved population. Retires with g6_mask_binding at G6's P4",
     ),
+    "g6_rem_v2_prereg": (
+        "permanent",
+        "specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (docs/handoff/"
+        "G6-REM-V2-PREREG-DRAFT-1221.md, reviewers A+B confirmed 2026-12-21): one counted read on "
+        "50640-50647, spent. A measurement harness, kept: NOT ADOPTED and INCONCLUSIVE on benefit (unsized "
+        "read, record docs/handoff/g6-rem-v2-screen-1221/), so P8 item 4 allows no deletion. rem_v2 stays "
+        "refused for new plans (LIFECYCLE) and waits for a sized pre-registration; held plans still redo",
+    ),
     "g4_part_d": (
         "permanent",
         "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
@@ -1390,7 +1398,13 @@ EXEMPT = {
         "permanent",
         "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
         "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
-        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+        "(P3); it builds no Brain and touches no lake. CONSUMER (renewed 2026-12-21): composition criterion "
+        "amendment 3 r1 (draft, docs PR 92, unmerged; 0ca68c020 / 49df99828), whose b1 line takes ground truth from "
+        "composition_family.proofs beside the E5.10 routing record; report-only; NOT MEASURABLE until rung C's served "
+        "binding. RETIRE CONDITION: tasks.md T147 (the b1/b2 reader is built, or rung C's gates open) ticks; the "
+        "commit that ticks T147 must rewrite or remove this row (a tick reds the gate either way). Target "
+        "2027-01-31 is prose only: nothing turns red on that date",
+        "T147",
     ),
     "g10_design": (
         "permanent",

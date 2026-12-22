@@ -768,6 +768,13 @@ _CENSUS_ADJUDICATED = (
         "no independent arithmetic, hidden error or forward-weight transport",
     ),
     (
+        "readout/grid_answer.py",
+        "GridReader.learn",
+        "delegated -- GA/GB grid reading (PR 108, 2026-12-21): forwards to readout/online_readout.py::"
+        "OnlineReadout.learn, the existing single-sample output-local delta rule, on the grid reader's "
+        "own ten outputs; no independent arithmetic, hidden error or forward-weight transport",
+    ),
+    (
         "readout/online_readout.py",
         "OnlineReadout.learn",
         "expressed -- L1c (2026-09-06): a single-sample output-layer delta / error-sign step on beta; "
