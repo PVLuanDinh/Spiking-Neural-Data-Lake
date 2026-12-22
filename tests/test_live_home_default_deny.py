@@ -250,6 +250,10 @@ _OFF_CALL_SITES = {
     ),
     ("snn_data_lake/infra/region_wiring.py", "parallel_overhead_s.once", "Thread"): "calibration",
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
+    ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
+        "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "
+        "SNDL_LIVE_HOME_GUARD=1 (combined landing 2026-12-21)"
+    ),
     ("snn_data_lake/instruments/memory_diagnostic.py", "main", "ThreadPoolExecutor"): "self-check",
     ("snn_data_lake/instruments/pool_selection.py", "run_jobs", "ThreadPoolExecutor"): (
         "campaign driver: each worker's brains scope their own calls"
