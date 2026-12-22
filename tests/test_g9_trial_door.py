@@ -775,6 +775,7 @@ def test_every_common_writer_caller_holds_the_r2_lock():
     assert found == {
         "_g9_door": True,
         "_g9_mark_append": False,
+        "_journal_recruit": True,  # PR 55: the vision/audio write-ahead recruit row
         "_record_percept": True,
         "_record_learner_event": True,
         "_r2_run_bout": True,
