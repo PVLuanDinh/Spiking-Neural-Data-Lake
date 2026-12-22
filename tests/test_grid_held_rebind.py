@@ -379,7 +379,7 @@ if tasks:
     (r,) = b.answer_grid_task(tasks[0][0], [tasks[0][1]], carry=True, source=src)
     out["start"] = r["start"]
 b._enter_sleep()
-out["rebind"] = b.state()["grid_held_rebind"]
+out["rebind"] = b.state().get("grid_held_rebind")  # no key while nothing is held (rb32)
 out["holds"] = b._grid_held is not None
 b.close()
 out["flush_failed"] = b._grid_held_flush_failed
