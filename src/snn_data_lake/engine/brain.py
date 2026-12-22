@@ -1316,6 +1316,7 @@ class Brain:
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
+        self._reservoir_flush_refused_faulted = 0  # of those, refused because the kernel is faulted
         self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
         self._grid_held_note = self._restore_grid_held()  # GD: after the reservoir it is bound to
@@ -5072,6 +5073,11 @@ class Brain:
             # since the last flush then wait a night, and this shows it
             "grid_held_flush_skipped": self._grid_held_flush_skipped,
             "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
+            # a tick raised part way: the pool is torn and no save lands until a restart (C+D)
+            "reservoir_faulted": bool(
+                getattr(getattr(self.reservoir, "_kt", None), "faulted", False)
+            ),
+            "reservoir_flush_refused_faulted": self._reservoir_flush_refused_faulted,
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
@@ -6621,8 +6627,15 @@ class Brain:
     def _flush_reservoir(self):
         """Write the reservoir's carrier (`reservoir_carrier`) to the ONE lake: in the night's
         persist block and at close(), like the clock. A carried refused record is kept first; a
-        failed keep writes nothing. Failures counted at `state()["reservoir_flush_failed"]`."""
+        failed keep writes nothing. Failures counted at `state()["reservoir_flush_failed"]`. A
+        faulted kernel (a tick raised part way) refuses every save: counted again at
+        `reservoir_flush_refused_faulted` and named at `reservoir_faulted`; the lake keeps the last
+        good record, and the next boot restores it (the recovery; C+D on 34180b03)."""
         if not self._persist:
+            return False
+        if getattr(getattr(self.reservoir, "_kt", None), "faulted", False):
+            self._reservoir_flush_failed += 1
+            self._reservoir_flush_refused_faulted += 1
             return False
         try:
             from snn_data_lake.substrate.home import save_state

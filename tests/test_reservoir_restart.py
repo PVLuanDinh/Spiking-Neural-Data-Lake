@@ -147,3 +147,33 @@ def test_a_tampered_record_is_refused(plant):
     plant(rec)
     with pytest.raises(ValueError, match="REFUSED"):
         B.restore_reservoir(rec, 0)
+
+
+def test_a_faulted_kernel_is_named_and_its_refused_saves_counted(monkeypatch, tmp_path):
+    """C+D on 34180b03: a tick that raised part way latches `faulted`; every later carrier refuses
+    and `_flush_reservoir` would swallow that, so the brain would silently never save its reservoir
+    again. The latch is named in state(), each refused save is counted, and the stated recovery
+    holds: the lake keeps the last good record and the next boot restores it."""
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.substrate.home import load_state
+
+    b = B.make_brain(seed=0, persist=True)
+    st = b.state()
+    assert st["reservoir_faulted"] is False and st["reservoir_flush_refused_faulted"] == 0
+    for x in np.random.default_rng(3).uniform(0, 1, (4, 64)):
+        b._drive_reservoir(x)
+    assert b._flush_reservoir() is True
+    good = load_state(B.RESERVOIR_STATE, default=None)
+    b.reservoir._kt.faulted = True  # the plant: the latch a raising tick sets
+    assert b._flush_reservoir() is False
+    assert b._flush_reservoir() is False
+    st = b.state()
+    assert st["reservoir_faulted"] is True
+    assert st["reservoir_flush_refused_faulted"] == 2
+    assert st["reservoir_flush_failed"] == 2
+    assert load_state(B.RESERVOIR_STATE, default=None) == good  # the last good record is kept
+    b2 = B.make_brain(seed=0, persist=True)
+    assert b2.state()["reservoir_restore"] is None
+    assert b2.state()["reservoir_ticks"] == 4
+    assert b2.state()["reservoir_faulted"] is False  # a rebuilt kernel starts clean
