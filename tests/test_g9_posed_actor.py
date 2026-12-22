@@ -1764,9 +1764,15 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         s + "instruments/g5_readout_cells.py": ("env", False),
         # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): run_row and
         # fresh_read, both make_brain(persist=True) on a throwaway home; the fresh process reads
-        # the saved scratch brain. NO_CAMPAIGN: only the nondeciding seed 0 is accepted before the
-        # freeze (SEEDS), so it reads no G9 campaign numbers across the restart today.
+        # the saved scratch brain. NO_CAMPAIGN: only the nondeciding fixture seeds 0 and 9900 (G3's
+        # RED_SEEDS block) are accepted before the freeze (SEEDS), so it reads no G9 campaign
+        # numbers across the restart today.
         s + "instruments/g9_recut_run.py": ("true", NO_CAMPAIGN),
+        # PR 118 G11 scale run (combined landing 2026-12-17): worker() make_brain(persist=True)
+        # in a chain of fresh processes on one scratch home (require_scratch refuses an unset
+        # NORD_HOME, an unset SNDL_LIVE_HOME_GUARD, or a live home); reads only its own
+        # reservoir record, no G9 campaign numbers.
+        s + "instruments/g11_scale_run.py": ("true", NO_CAMPAIGN),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),

@@ -191,6 +191,13 @@ EXEMPT = {
         "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
         "Retire with CI1's terminal record.",
     ),
+    "g11_scale_run": (
+        "permanent",
+        "G11 scale run (evidence/g11-cost/SCALE-RUN-DESIGN-1216.md): a scratch brain whose reservoir is planted at n units "
+        "through the brain's own restore path, timed through ticks, joins, saves and fresh-process restarts. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_scale_run.py "
+        "and run_selfchecks.",
+    ),
     "g11_cost": (
         "permanent",
         "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
@@ -202,6 +209,12 @@ EXEMPT = {
         "G9 re-cut run driver (evidence/LIFTING-AMENDMENT-1214.md s3, s5): the pilot-row G9_POOL_WIDTH_CHANGED check, "
         "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
         "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
+    ),
+    "g9_arms": (
+        "permanent",
+        "G9 re-cut arms (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A0, A7, A10 and A10's transparency twin teach on the "
+        "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
     "p9e_ab": (
         "permanent",

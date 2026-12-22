@@ -613,9 +613,10 @@ def test_lock3_a_new_reader_of_a_placement_label_reds(tmp_path):
 
 def test_the_candidate_exemption_is_one_named_function_and_stale_checked():
     assert set(G.CANDIDATE_COMPUTATION) == {"snn_data_lake/growth/ng_snn.py::NGSNN.fit"}
-    # 2026-12-15 (PR 96 merge): the debt holds only the parked library installer, never more
+    # 2026-12-15 (PR 96 merge): the debt holds only the parked library installer, never more;
+    # 2026-12-16: that row is now the restart's one-pass rebuild (G11 design (c))
     assert set(G.KNOWN_UNGATED_ROW_GROWTH) <= {
-        "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown"
+        "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.rebuild_joins"
     }
     assert G.stale_known(out_of_scope={"snn_data_lake/x.py::gone": "r"}) == [
         "snn_data_lake/x.py::gone"
