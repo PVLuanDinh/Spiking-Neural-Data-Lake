@@ -265,6 +265,8 @@ def test_a_restart_after_a_join_equals_the_live_twin_bit_for_bit():
     rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))
     back, ticks = B.restore_reservoir(rec, SEED, slow_units=SLOW)
     assert ticks == 7
+    # main 28dfb929 (G11): the record joins rebuild in one pass; its params checks carry the vector
+    assert back.batch_log[0] == {"route": "one pass", "reason": ""}, back.batch_log
     _same(back, live)
     _feed(live, 6, 3)
     _feed(back, 6, 3)
@@ -460,27 +462,87 @@ def test_a_slow_joined_unit_restarts_equal_and_its_firing_is_reported():
     assert counts[0][-1] > 0, f"the slow joined unit never fired: {counts[0].tolist()}"
 
 
+def _slow_units_passes(tree):
+    """Every place a module passes a slow_units value on: a `slow_units=` keyword, a "slow_units"
+    dict-literal key, a `x["slow_units"] = v` store, or a call taking "slow_units" as an argument
+    (setdefault and the like; `get`/`pop` reads are not passes). Yields (node, value, scope params):
+    the params of the nearest enclosing def or lambda, empty at module level."""
+    import ast
+
+    parent = {c: n for n in ast.walk(tree) for c in ast.iter_child_nodes(n)}
+
+    def params(node):
+        while node in parent:
+            node = parent[node]
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                a = node.args
+                return {x.arg for x in a.posonlyargs + a.args + a.kwonlyargs}
+        return set()
+
+    key = "slow_units"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == key:
+            yield node, node.value, params(node)
+        elif isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values, strict=True):
+                if isinstance(k, ast.Constant) and k.value == key:
+                    yield node, v, params(node)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                sl = getattr(t, "slice", None)
+                if (
+                    isinstance(t, ast.Subscript)
+                    and isinstance(sl, ast.Constant)
+                    and sl.value == key
+                ):
+                    yield node, node.value, params(node)
+        elif isinstance(node, ast.Call) and len(node.args) > 1:
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            first = node.args[0]
+            if (
+                isinstance(first, ast.Constant)
+                and first.value == key
+                and name not in ("get", "pop")
+            ):
+                yield node, node.args[1], params(node)
+
+
 def test_no_src_caller_passes_slow_units_while_the_path_is_dormant():
     """Reviewer C (PR 150) F1, P3 dormancy: until the G5 live-pool leak-mix row's instrument is the
-    first src caller (PR 25 sec 9.7; expires 2026-12-31), no call under src/ passes slow_units
-    except a function forwarding its own slow_units parameter. When that caller lands, this red
-    and the dated line in make_reservoir's docstring fall together."""
+    first src caller (PR 25 sec 9.7; expires 2026-12-31), nothing under src/ passes a slow_units
+    value except a function forwarding its own slow_units parameter (or None). When that caller
+    lands, this red and the dated line in make_reservoir's docstring fall together. Tightened per
+    C's low (2026-12-22): every pass form of _slow_units_passes, module level and lambdas too."""
     import ast
     import pathlib
 
     root = pathlib.Path(rp.__file__).resolve().parents[1]
     callers = []
     for path in sorted(root.rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
-            params = {a.arg for a in fn.args.args + fn.args.kwonlyargs}
-            for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
-                for kw in call.keywords:
-                    if kw.arg != "slow_units":
-                        continue
-                    forwards = isinstance(kw.value, ast.Name) and kw.value.id in params
-                    if not forwards and not (
-                        isinstance(kw.value, ast.Constant) and kw.value.value is None
-                    ):
-                        callers.append(f"{path.relative_to(root)}:{call.lineno} {fn.name}")
+        for node, value, scope in _slow_units_passes(ast.parse(path.read_text(encoding="utf-8"))):
+            forwards = isinstance(value, ast.Name) and value.id == "slow_units" in scope
+            if not forwards and not (isinstance(value, ast.Constant) and value.value is None):
+                callers.append(f"{path.relative_to(root)}:{node.lineno}")
     assert callers == [], callers
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "make_reservoir(0, slow_units={'frac': 0.2, 'decay': 0.9})",
+        "def f(x):\n    return make_reservoir(0, slow_units=x)",
+        "host = {'slow_units': SPEC}",
+        "def f():\n    host = {}\n    host['slow_units'] = SPEC",
+        "def f(host):\n    host.setdefault('slow_units', SPEC)",
+        "g = lambda: make_pool(**{'slow_units': SPEC})",
+    ],
+)
+def test_the_dormancy_red_sees_each_pass_form(src):
+    import ast
+
+    found = [
+        v
+        for _n, v, scope in _slow_units_passes(ast.parse(src))
+        if not (isinstance(v, ast.Name) and v.id == "slow_units" in scope)
+    ]
+    assert found, src

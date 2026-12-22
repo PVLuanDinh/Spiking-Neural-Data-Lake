@@ -110,7 +110,15 @@ Branch `claude/per-unit-decay-1221`, off main b4480db3f.
   instrument becomes the first src caller (PR 25 sec 9.7), expiry 2026-12-31. Static red
   `test_no_src_caller_passes_slow_units_while_the_path_is_dormant` pins zero callers (a function
   forwarding its own `slow_units` parameter is not a caller), so the line falls when the first
-  caller lands. Live use is a separate, later decision.
+  caller lands. Tightened 2026-12-22 (C's low): the red reads every pass form (keyword, dict key,
+  subscript store, setdefault-style call; module level and lambdas too), each form pinned by
+  `test_the_dormancy_red_sees_each_pass_form`. Expiry (D): by 2026-12-31 the G5 leak-mix
+  instrument is the first src caller, or the date is renewed with a reason. Live use is a
+  separate, later decision.
+- **Main 28dfb929 merge (G11 one-pass restart).** `rebuild_joins` checks the first and last
+  rows' params; on a masked pool both now carry the vector, as `apply_join` stages it (without
+  that, a masked record with joins is refused at restart). The restart red asserts the one-pass
+  route was taken.
 - **Scale (reviewer C L1-L3).** SLOW_RULE keys `(seed << 32) | unit`, so a pool past 2**32 units
   is refused by name. The mask is cached as a prefix (the rule is prefix-stable): a join hashes
   only its own new index, and a commit reuses the cache (the float32 vector is one O(n) `where`,
@@ -123,4 +131,4 @@ Branch `claude/per-unit-decay-1221`, off main b4480db3f.
 
 ## Reds
 
-`tests/test_per_unit_decay.py` (37), plus one in `tests/test_g9_posed_actor.py`.
+`tests/test_per_unit_decay.py` (43), plus one in `tests/test_g9_posed_actor.py`.

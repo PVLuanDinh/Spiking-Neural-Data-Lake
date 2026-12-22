@@ -2125,11 +2125,16 @@ class KernelLsmPool(LsmPool):
             applied.append(dict(row, n=n, sign=sign, rows_touched=touched))
             if j == 0 and J > 1:  # lens A fold: the first row's params too (one compile at n0+1)
                 first = {"pre": pre[: n + 1].copy(), "w": w[: n + 1].copy()}
+                if self._slow is not None:  # as apply_join stages it (PR 150)
+                    first["unit_decay"] = self._decay_vector(n + 1)
                 got = self.params_fingerprint(self._compile(first["pre"], first["w"]), first)
                 if row["params"] != got or type(row["params"]) is not int:
                     raise ValueError("REFUSED: the first join row makes other params than its own")
         syn = self._compile(pre, w)  # staged: a refusal writes nothing
-        staged = self.params_fingerprint(syn, {"pre": pre, "w": w})
+        params = {"pre": pre, "w": w}
+        if self._slow is not None:  # as apply_join stages it (PR 150)
+            params["unit_decay"] = self._decay_vector(n_end)
+        staged = self.params_fingerprint(syn, params)
         if rows[-1]["params"] != staged or type(rows[-1]["params"]) is not int:
             raise ValueError("REFUSED: the rebuilt pool makes other params than the last row's")
         lif = np.uint8(self._spec.registry_names.index("lif"))
