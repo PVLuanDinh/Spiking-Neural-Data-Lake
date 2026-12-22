@@ -264,13 +264,36 @@ def test_an_instrument_red_refuses_before_the_counted_substrate_is_drawn(monkeyp
     _no_draw(monkeypatch)
     monkeypatch.setattr(E.U, "ir1", lambda *a, **k: {"ok": False, "nmi": [0.0]})
     monkeypatch.setattr(E.U, "ir2", lambda *a, **k: {"ok": True})
+    _counted_ready(monkeypatch)
     out = E.run(
-        E.synthetic_record(c=1.0, synthetic=False),
+        _h01_shaped(synthetic=False),
         seeds=E.CONFIRMATORY_SEEDS,
         substrate_seed=E.COUNTED_SUBSTRATE_SEED,
         larger_n=True,
+        fit_worlds=_fit_worlds(),
     )
     assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+
+
+def _counted_ready(monkeypatch):
+    """All the counted seed needs: made-up IR seeds, never drawn (ir1, ir2 are stubs)."""
+    monkeypatch.setattr(E, "_networkx", lambda: E.NETWORKX)
+    monkeypatch.setattr(E, "COUNTED_IR_SEEDS", tuple(range(1, 9)))
+    monkeypatch.setattr(E, "COUNTED_IR_TWIN_SEEDS", tuple(range(11, 19)))
+
+
+def _fit_worlds(reading="RECOVERED", errors=None, **truth):
+    """PR 123's planted-f4-h01fit.json, the fields Part E reads (made-up errors)."""
+    flat = {"sigma": 0.0, "lambda": 0.0, "rho": 0.0}
+    return {
+        "plan": [
+            {"truth": {"form": "mix", "width": 21.219, "lambda": 54.104, "rho": 2.832, **truth}}
+        ],
+        "reading": {
+            "two_part": reading,
+            "errors": [flat | e for e in (errors or [{}])] + [flat] * (12 - len(errors or [{}])),
+        },
+    }
 
 
 def _h01_shaped(**over):
@@ -314,6 +337,113 @@ def test_the_counted_seed_is_kept_for_the_larger_n_row(monkeypatch):
         substrate_seed=E.COUNTED_SUBSTRATE_SEED,
     )
     assert out["state"] == "REFUSED" and "larger-N row" in out["why"]
+
+
+def test_the_counted_read_needs_its_networkx_its_own_ir_seeds_and_the_planted_check(monkeypatch):
+    # A + B, 2026-12-22: each missing piece refuses before any graph is drawn
+    _no_draw(monkeypatch)
+    seen = []
+    monkeypatch.setattr(E.U, "ir1", lambda *a, **k: seen.append(k) or {"ok": False, "nmi": [0.0]})
+    monkeypatch.setattr(E.U, "ir2", lambda *a, **k: seen.append(k) or {"ok": True})
+
+    def go(**kw):
+        return E.run(
+            _h01_shaped(synthetic=False),
+            seeds=E.CONFIRMATORY_SEEDS,
+            substrate_seed=E.COUNTED_SUBSTRATE_SEED,
+            larger_n=True,
+            **{"fit_worlds": _fit_worlds(), **kw},
+        )
+
+    with monkeypatch.context() as mp:
+        _counted_ready(mp)
+        for version in ("3.7", "3.6", "3.6.1rc0"):
+            mp.setattr(E, "_networkx", lambda v=version: v)
+            assert "needs networkx 3.6.1" in go()["why"]
+    with monkeypatch.context() as mp:
+        _counted_ready(mp)
+        mp.setattr(E, "COUNTED_IR_TWIN_SEEDS", None)
+        assert "not claimed" in go()["why"]
+    _counted_ready(monkeypatch)
+    assert "planted check" in go(fit_worlds=None)["why"]
+    for reading in ("INCONCLUSIVE", "NOT_RECOVERED"):
+        assert reading in go(fit_worlds=_fit_worlds(reading))["why"]
+    assert not seen
+    out = go()
+    assert "instrument red" in out["why"] and out["n"] == 25000
+    assert [k["seeds"] for k in seen] == [E.COUNTED_IR_SEEDS] * 2
+    assert seen[1]["twin_seeds"] == E.COUNTED_IR_TWIN_SEEDS
+    assert all(k["finish"] for k in seen)
+
+
+def test_networkx_version_is_the_imported_one():
+    assert E._networkx() == pytest.importorskip("networkx").__version__
+
+
+def test_counted_ir_seeds_are_unclaimed_or_fresh():
+    if E.COUNTED_IR_SEEDS is not None:
+        both = set(E.COUNTED_IR_SEEDS) | set(E.COUNTED_IR_TWIN_SEEDS)
+        assert len(both) == 16 and not both & (set(E.U.IR_SEEDS) | set(E.U.IR_TWIN_SEEDS))
+
+
+@pytest.mark.parametrize(
+    "error, n",  # B's own figures: a true lambda 5 % / 10 % above the fit gives 26,000 / 29,000
+    [
+        ({}, 25000),
+        ({"lambda": 0.10}, 25000),  # an overestimate never lowers N
+        ({"lambda": 1 / 1.05 - 1}, 26000),
+        ({"lambda": 1 / 1.10 - 1}, 29000),
+        (
+            {"sigma": 0.3, "lambda": 1 / 1.10 - 1, "rho": 0.5},
+            29000,
+        ),  # B: lambda alone is not offset
+        ({"rho": -0.3, "lambda": 1 / 1.05 - 1}, 27000),  # A: the three together
+    ],
+)
+def test_planted_errors_only_ever_raise_n(error, n):
+    rec = _h01_shaped()
+    dens = E.t4_inputs(rec)[2]
+    assert E.n_after_planted_check(rec, dens, _fit_worlds(errors=[{}, error]), 25000) == n
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        {},
+        _fit_worlds("INCONCLUSIVE"),
+        _fit_worlds(width=30.0),
+        _fit_worlds(**{"lambda": 50.2}),
+        {**_fit_worlds(), "reading": {"two_part": "RECOVERED", "errors": []}},
+    ],
+)
+def test_a_planted_check_that_does_not_fit_the_record_refuses(bad):
+    with pytest.raises(E.T4Refused):
+        E.n_after_planted_check(_h01_shaped(), 48020.0, bad, 25000)
+
+
+@pytest.mark.parametrize("larger_n", [True, False])
+def test_one_switch_reaches_every_graph_the_run_scores(monkeypatch, larger_n):
+    # IR1 (8 planted + 8 random), IR2 (16), 8 arms x 8, the k* secondary (2 x 8)
+    real, seen = E.U.best_partitions, []
+
+    def spy(edges, n, seeds=(), finish=False):
+        seen.append(finish)
+        return real(edges, n, seeds, finish)
+
+    monkeypatch.setattr(E.U, "best_partitions", spy)
+    rec = E.synthetic_record(dbar={"dbar": 7.0})
+    out = E.run(rec, n=160, louvain_seeds=_FAST[:1], larger_n=larger_n)
+    assert out["imposed_primary"]["state"] == out["imposed_secondary"]["state"] == "SCORED"
+    assert seen == [larger_n] * (16 + 16 + 64 + 16)
+    new = {"search", "search_labels", "layer_claimed"}
+    assert (new <= set(out)) is larger_n and (larger_n or not new & set(out))
+    assert ("plain" in out["half"]) is larger_n
+    assert ("q_plain" in out["imposed_secondary"]) is larger_n
+    if larger_n:
+        assert set(out["half"]["plain"]["q"]) == set(out["half"]["q"])
+        assert out["layer_claimed"] or out["layer_label"] == E.LAYER_LABEL
+    json.dumps(out)
 
 
 def test_a_labelled_failing_credit_verdict_labels_rule_credited(monkeypatch):
