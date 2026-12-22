@@ -39,12 +39,13 @@ World 1 of PR 123's design section 31 plants H01's fit 12 times. For each of the
 B asked for the largest amount by which true lambda exceeds the fitted one. A's form does not always cover that, because
 errors in sigma and rho can offset it, so lambda alone is scaled as well and the larger N is taken. **N never drops below
 25,000.** A true lambda 5 % above the fit gives 26,000; 10 % gives 29,000. If N changes, IR1 and IR2 run at the new N
-before the draw. If world 1 does not read RECOVERED, Part E does not run, and a larger N does not rescue it.
+before the draw. If world 1 does not read RECOVERED, or world 2 does not read NO_MIXTURE_GAIN, Part E does not run and a larger N does not
+rescue it: it waits for A's and B's ruling.
 
 The row is refused when the settled rule's own N already meets the bar. Seed 10090 now runs only with
 `larger_n=True`, on top of the earlier guards (exact confirmatory and Louvain seeds, non-fixture record). It is also
-refused on any networkx but 3.6.1, without the claimed fresh IR seeds, and without the planted check's record. Each has a
-red.
+refused on any networkx but 3.6.1 and without the planted check's record, and it always takes the claimed fresh IR
+seeds. Each has a red. The sha256 of the planted check's file goes in the output.
 
 ## 3. What is unchanged
 
@@ -102,8 +103,12 @@ Full IR1 and IR2 at N 25,000, same seeds and 10 restarts:
 This table is the prototype's (networkx 3.7, gains in floats). The repair was found after IR1 failed, on IR1's own dev
 seeds, before any T4 graph was drawn on H01's kernel. IR1's bar and blocks stay as they are.
 
-**Fresh seeds, one attempt.** The counted run takes 8 new seeds for IR1, and those 8 plus 8 new twins for IR2
-(`COUNTED_IR_SEEDS`, None until the keeper has claimed them). They run inside the counted call, before the draw. A failure
+**Rehearsed on the built code (reviewer A, head 8b452bee).** N 25,000, networkx 3.6.1, development seeds, all 10
+restarts: IR1 passes (NMI 0.994-0.996; 0.774-0.777 without the step) and IR2 passes (t 0.29; 0.16 without). It is
+repeated only if the scorer changes.
+
+**Fresh seeds, one attempt.** The counted run takes 8 new seeds for IR1, and those 8 plus 8 new twins for IR2:
+**13300-13307 and 13310-13317** (`COUNTED_IR_SEEDS`; claimed 2026-12-22, SEEDS.md line 210, single use). They run inside the counted call, before the draw. A failure
 refuses the run with 10090 unspent and goes back to A and B; no new seeds unless both agree. **IR2 fails by chance about 1
 time in 20** even when nothing is wrong.
 
@@ -124,15 +129,22 @@ the 8 dev arm seeds, substrate 10598, a made-up kernel (sigma 30, c / a 1, lambd
 values and verdicts were withheld. On H01's kernel the SD is not known.
 
 RULE's expected lead over RANDOM, RANDOM-SEQ and the flat kernel is 0.17 to 0.18 (A), far above these SDs.
-**The layer term is the weak one.** If the effect really is 0.01 with this SD, power is about 0.99; at 0.005 it is only about 0.62. A NOT MET layer result, or one that is MET in only one of the two searches, is
-INCONCLUSIVE and deletes nothing (P8 item 4).
+**The layer term is the weak one.** If the effect really is 0.01 with this SD, power is about 0.99; at 0.005 it is only
+about 0.62. Those figures are for the finished search alone; the claim needs both searches to agree, so its real power is
+somewhat lower. A NOT MET layer result, or one that is MET in only one of the two searches, is INCONCLUSIVE and deletes
+nothing (P8 item 4).
 
 **Not covered:** variation between substrate draws and between tissue samples. Every claim stays "on one substrate draw".
 
 ## 5. Order before the counted run
 
-1. The G4 instrument thread's two planted-world checks pass (PR 123 design section 31). The code enforces world 1
-   (RECOVERED); world 2 is checked by the coordinator before the go.
-2. A and B confirm this text and code, C confirms the scorer change, and the keeper claims the 16 IR seeds.
-3. One go from the coordinator. The counted call checks networkx, sizes N, runs IR1 and IR2 on the fresh seeds and only
-   then draws. 10090 counts as spent from the first call that reaches the draw.
+1. The G4 instrument thread's two planted worlds pass (PR 123 design section 31). The code refuses unless world 1 reads
+   RECOVERED and world 2 NO_MIXTURE_GAIN; any other reading waits for A and B.
+2. A and B confirm the follow-up diff. C confirmed the scorer and A and B the row at 8b452bee.
+3. One go from the coordinator, then `python -m snn_data_lake.instruments.g4_part_e counted`. It calls `run()`, so every refusal applies: it checks
+   networkx, sizes N, runs IR1 and IR2 on the fresh seeds and only then draws. It saves each graph as it finishes.
+   10090 counts as spent from the first call that reaches the draw.
+
+**DATED RULE, 2026-12-22, before the run (asked by B).** If the machine stops after the draw, resuming with the same code,
+inputs and seeds is the same read, not a second one. The runner refuses to resume on other code, another networkx or other
+input files, and dates every draw in `draws.txt`.

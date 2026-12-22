@@ -22,10 +22,19 @@ DRAFT amendment specs/022-unified-brain-arc/evidence/g4-part-e/PART-E-AMENDMENT-
 No Brain, no lake, no H01 file. Bare invocation is the self-check (synthetic record, no arm is run).
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g4_part_e        (self-check)
+  ... -m snn_data_lake.instruments.g4_part_e counted DIR RECORD FIT_WORLDS [WORKERS]   (only on the go)
 """
 
+import datetime
+import hashlib
+import json
 import math
+import multiprocessing
+import os
+import pickle
+import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -97,13 +106,13 @@ SCOPE_LINE = (
 LARGER_N_LAMBDA = 1.028
 LARGER_N_STEP = 1000
 #: The counted read's IR seeds (A + B, 2026-12-22): 8 for IR1, those 8 plus 8 twins for IR2. One attempt:
-#: a red goes back to A and B, and no new seeds unless both agree. None until the keeper has claimed
-#: them on the board; the counted substrate seed is refused until then.
-COUNTED_IR_SEEDS = None
-COUNTED_IR_TWIN_SEEDS = None
+#: a red goes back to A and B, and no new seeds unless both agree. Claimed 2026-12-22 (keeper, SEEDS.md
+#: line 210, single use): nothing but the counted read draws them.
+COUNTED_IR_SEEDS = tuple(range(13300, 13308))
+COUNTED_IR_TWIN_SEEDS = tuple(range(13310, 13318))
 #: The networkx the counted read needs (G7 2.7): another version's Louvain file differs.
 NETWORKX = "3.6.1"
-#: The planted check at the record's own fit (PR 123 design section 31, world 1).
+#: The planted check at the record's own fit (PR 123 design section 31): world 1's count.
 FIT_WORLDS = 12
 SEARCH_LABEL = "depends on the search: the verdict differs with and without the finishing step"
 LAYER_LABEL = (
@@ -311,10 +320,13 @@ def n_after_planted_check(record, density_per_mm2, worlds, n):
     """N after the planted check at the record's fit (A + B, 2026-12-22): never below `n`. For each planted
     world the record's sigma, lambda and rho are scaled by true / recovered (A), and lambda alone is too
     (B, in case the other two errors offset it); the largest N any of them needs, by the same tail bar and
-    step. `worlds` is PR 123's planted-f4-h01fit.json; T4 does not run unless it reads RECOVERED."""
+    step. `worlds` is PR 123's planted-f4-h01fit.json; T4 does not run unless world 1 reads
+    RECOVERED and world 2 NO_MIXTURE_GAIN; any other reading goes to A and B."""
     reading = (worlds or {}).get("reading", {})
     if reading.get("two_part") != "RECOVERED":
         raise T4Refused(f"the planted check at this fit reads {reading.get('two_part')!r}")
+    if reading.get("exp_only") != "NO_MIXTURE_GAIN":
+        raise T4Refused(f"the planted check's world 2 reads {reading.get('exp_only')!r}")
     truth, errors = worlds["plan"][0]["truth"], reading["errors"]
     fit = {
         "width": float(record["sigma_um"]),
@@ -449,8 +461,8 @@ def run(
     that reaches the draw, whatever the final state (keeper, SEEDS.md line 197). `larger_n` sizes N by
     the larger-N row (`choose_larger_n`) and not the settled sigma rule; the counted seed is kept for it. It
     also turns the scorer's finishing step on, for IR1, IR2, every arm and the k* secondary alike.
-    `fit_worlds` is the planted check's record (`n_after_planted_check`); the counted seed needs it, networkx
-    NETWORKX and the claimed COUNTED_IR_SEEDS."""
+    `fit_worlds` is the path of the planted check's record (`n_after_planted_check`), whose sha256 goes in
+    the output; the counted seed needs it, networkx NETWORKX and COUNTED_IR_SEEDS."""
     seeds, louvain_seeds = tuple(seeds), tuple(louvain_seeds)
     fixture = n is not None or bool(
         record.get("synthetic")
@@ -481,8 +493,6 @@ def run(
                 state="REFUSED",
                 why=f"the counted read needs networkx {NETWORKX}, this is {_networkx()}",
             )
-        if COUNTED_IR_SEEDS is None or COUNTED_IR_TWIN_SEEDS is None:
-            return dict(out, state="REFUSED", why="the counted read's IR seeds are not claimed")
         if fit_worlds is None:
             return dict(
                 out, state="REFUSED", why="the counted read needs the planted check's record"
@@ -505,7 +515,9 @@ def run(
             out["n_row"] = {"row": "larger-N row, 2026-12-22", "lambda_bound": LARGER_N_LAMBDA}
             if fit_worlds is not None:
                 out["n_row"]["n_before_planted_check"] = n_run
-                n_run = n_after_planted_check(record, dens, fit_worlds, n_run)
+                raw = Path(fit_worlds).read_bytes()
+                out["n_row"]["planted_check_sha256"] = hashlib.sha256(raw).hexdigest()
+                n_run = n_after_planted_check(record, dens, json.loads(raw), n_run)
         else:
             n_run = choose_n(sigma, dens)
     except T4Refused as e:
@@ -693,6 +705,163 @@ def _networkx():
     return networkx.__version__
 
 
+GRAPHS = ("sample_exact_m", "random_graph", "planted_blocks")
+PROBE_UM = np.array([0.0, 10.0, 50.0, 200.0])  # tells the row's kernels apart in a graph's key
+_JOBS = {}  # inherited by the forked workers: a kernel is a closure and does not pickle
+
+
+class _NotYet(Exception):
+    """run() reached the substrate draw while a graph was still a placeholder."""
+
+
+class _Graph(list):
+    key = None
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _key(name, n, m, kw):
+    kw = dict(kw)
+    if name == "sample_exact_m":
+        if kw.pop("pathway", None) is not None:
+            raise ValueError("Part E passes no pathway")
+        shape = np.broadcast_to(np.asarray(kw["kernel"](PROBE_UM), dtype=float), PROBE_UM.shape)
+        kw["kernel"] = shape.tolist()
+        for k in ("xy", "pops", "columns"):
+            kw[k] = None if kw.get(k) is None else _sha(np.asarray(kw[k]).tobytes())
+        kw.setdefault("beta", 0.0)
+    return _sha(json.dumps([name, n, m, kw], sort_keys=True).encode())
+
+
+def _score(key):
+    draw, n, m, kw, score, path = _JOBS[key]
+    try:
+        g = draw(n, m, **kw)
+        found = (g, score(g, n, U.LOUVAIN_SEEDS, True), None)
+    except U.Infeasible as e:
+        found = (None, None, str(e))
+    tmp = path / f"{key}.tmp"
+    tmp.write_bytes(pickle.dumps(found))
+    os.replace(tmp, path / f"{key}.pkl")
+
+
+def pooled(call, path, *, tag, workers=4):
+    """(call()'s own result, number of graphs scored now) for `call`, a run(..., larger_n=True).
+
+    run() is called repeatedly, so every refusal in it applies. A pass lists the graphs it needs that are
+    not scored yet; placeholders stand in and that pass's result is thrown away. The pool draws and scores
+    them with G7's own functions, and the next pass reads them back by the call's content. The substrate is
+    never drawn while a graph is a placeholder, so IR1 and IR2 are decided on real graphs first and a red
+    never reaches the draw. Every scored graph is saved in `path` as it finishes and every draw is dated in
+    draws.txt. A stopped run is resumed by the same call; other code, networkx or `tag` is refused."""
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    code = _sha(Path(__file__).read_bytes() + Path(U.__file__).read_bytes())
+    head = {"tag": tag, "networkx": _networkx(), "code": code}
+    meta = path / "run.json"
+    if meta.exists() and json.loads(meta.read_text()) != head:
+        raise SystemExit(f"{path} belongs to another run: {meta.read_text()}")
+    meta.write_text(json.dumps(head))
+    real = {k: getattr(U, k) for k in (*GRAPHS, "best_partitions")}
+    draw, done, scored = substrate, {}, 0
+
+    def ask(name):
+        def graph(n, m, **kw):
+            key = _key(name, n, m, kw)
+            saved = path / f"{key}.pkl"
+            if key not in done and saved.exists():
+                done[key] = pickle.loads(saved.read_bytes())
+            if key not in done:
+                _JOBS[key] = (real[name], n, m, kw, real["best_partitions"], path)
+                g = _Graph([(0, 1)])
+            elif done[key][2] is not None:
+                raise U.Infeasible(done[key][2])
+            else:
+                g = _Graph(done[key][0])
+            g.key = key
+            return g
+
+        return graph
+
+    def partitions(g, n, seeds=U.LOUVAIN_SEEDS, finish=False):
+        if not finish or tuple(seeds) != tuple(U.LOUVAIN_SEEDS):
+            raise ValueError("the pool scores the larger-N row only")
+        if g.key in done:
+            return done[g.key][1]
+        return ((int(g.key[:8], 16) / 2**32, [0] * n),) * 2
+
+    def dated_draw(*a, **kw):
+        if _JOBS:
+            raise _NotYet
+        with open(path / "draws.txt", "a") as f:
+            f.write(f"{datetime.datetime.now(datetime.UTC).isoformat()} substrate{a}{kw or ''}\n")
+        return draw(*a, **kw)
+
+    try:
+        for k in GRAPHS:
+            setattr(U, k, ask(k))
+        U.best_partitions, globals()["substrate"] = partitions, dated_draw
+        while True:
+            _JOBS.clear()
+            try:
+                out = call()
+            except _NotYet:
+                pass
+            if not _JOBS:
+                return out, scored
+            # the workers score with the real functions; the sampler's helpers call each other by name
+            for k, f in real.items():
+                setattr(U, k, f)
+            with multiprocessing.get_context("fork").Pool(workers) as pool:
+                for i, _ in enumerate(pool.imap_unordered(_score, list(_JOBS)), 1):
+                    print(f"{i} of {len(_JOBS)} graphs", flush=True)
+            scored += len(_JOBS)
+            for k in GRAPHS:
+                setattr(U, k, ask(k))
+            U.best_partitions = partitions
+    finally:
+        _JOBS.clear()
+        globals()["substrate"] = draw
+        for k, f in real.items():
+            setattr(U, k, f)
+
+
+def counted(argv):
+    """The larger-N row's counted run, ONLY on the coordinator's go: past the IR checks it draws seed 10090.
+    argv = DIR, H01's F4 record file, the planted check's file, optional worker count."""
+    if len(argv) not in (3, 4):
+        raise SystemExit("counted DIR RECORD FIT_WORLDS [WORKERS]")
+    path, record, worlds = map(Path, argv[:3])
+    repo = Path(__file__).resolve().parents[3]
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", str(repo), *a], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    if git("status", "--porcelain"):
+        raise SystemExit("the tree is dirty")
+    shas = {"record_sha256": _sha(record.read_bytes()), "git_head": git("rev-parse", "HEAD")}
+    rec = json.loads(record.read_bytes())["record"]  # as score_h01_f4 writes it
+    out, _ = pooled(
+        lambda: run(
+            rec,
+            seeds=CONFIRMATORY_SEEDS,
+            substrate_seed=COUNTED_SUBSTRATE_SEED,
+            larger_n=True,
+            fit_worlds=worlds,
+        ),
+        path,
+        tag=f"counted {shas['record_sha256']} {_sha(worlds.read_bytes())}",
+        workers=int(argv[3]) if len(argv) == 4 else 4,
+    )
+    (path / "RESULT.json").write_text(json.dumps(out | shas, indent=1))
+    print(out["state"], out.get("why", ""))
+    return 0
+
+
 def _mean_edge_um(edges, pos):
     """Mean Euclidean length (um) of a graph's edges on the substrate's positions."""
     d = [math.dist(pos[i], pos[j]) for i, j in edges]
@@ -723,7 +892,10 @@ def synthetic_record(**over):
 
 
 def main(argv=None):
-    """Self-check: the refusals, N / M / column derivation on a synthetic record (no arm is scored)."""
+    """Self-check: the refusals, N / M / column derivation on a synthetic record (no arm is scored).
+    `counted ...` is the larger-N row's counted run instead."""
+    if argv and argv[0] == "counted":
+        return counted(argv[1:])
     rec = synthetic_record()
     _, sigma, dens, db, beta, fallback = t4_inputs(rec)
     assert (beta, fallback) == (0.0, True) and sigma == 42.76 and dens == 2.7e4
