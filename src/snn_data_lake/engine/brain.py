@@ -170,17 +170,25 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed, n=None, neuron_models=None):
+def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
     `reservoir_recording_seed(seed)`. `n` is the born size (None: make_pool's N = 256, the size
     Part D tuned at); the pool grows past it by joins, and its record carries both.
     `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec, None = pure LIF (byte-identical to
-    the K pool)."""
+    the K pool).
+    `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
+    {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
+    decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
+    (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
+    dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
+    (PR 25 sec 9.7); expires 2026-12-31."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    if slow_units is not None:
+        host["slow_units"] = slow_units
     if neuron_models is not None:
         from snn_data_lake.growth.neuron_zoo import refuse_unchecked
 
@@ -215,6 +223,9 @@ def _reservoir_binding(pool, seed):
     }
     if pool.n0 != N:  # a pool born at 256 keeps the record it always had
         binding["born"] = pool.n0
+    slow = pool.slow_record()
+    if slow is not None:  # a pool with no slow units keeps the record it always had
+        binding["slow"] = slow
     return binding
 
 
@@ -520,7 +531,7 @@ def _check_record_joins(carried, rows, pool_tag, later=()):
             )
 
 
-def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None):
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
     """(pool, ticks) from `rec`. Two sources of a grown pool's structure, never mixed silently:
 
     * the record's own join rows (PR 79, P4b), when the journal rows given hold no structure row of
@@ -579,6 +590,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
+    if ("slow" in rec) != (slow_units is not None):  # per-unit decay (2026-12-21), named
+        raise ValueError(
+            "REFUSED: the reservoir record and this restore disagree on slow units "
+            f"(record {'has' if 'slow' in rec else 'has none'}; restore gives {slow_units})"
+        )
     born, carried = rec.get("born", N), rec.get("joins", [])
     if type(born) is not int or born < 1 or ("born" in rec and born == N):
         raise ValueError("REFUSED: malformed reservoir born size")
@@ -609,11 +625,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         if foreign:  # named before any pool is built or any join replayed
             raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
         _replay_record_joins(pool, carried, leaves)
         later = []
     else:  # PR 31/80: the journal's rows of pool_tag rebuild it (a record without join rows)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
         point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
         later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
