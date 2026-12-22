@@ -387,10 +387,14 @@ pre-change development score at the pin then in force (lens B's condition; never
 
   Outputs in `arc-a0a1-dev-1222/`; the ledger rows' `out` paths are the cloud scratch paths they were written to.
   Disclosed: the same eight reads ran once before the folds with identical counts, and two A0 reads before that
-  (reservoir 2, frame 4), all outside the repo ledger. Seed 5 is now in `DEV_EXPOSED`. An A0 `PASS` in these rows is
+  (reservoir 2, frame 4), and one A0 reservoir read after a later start-flag change (`--job`) again gave 2, all
+  outside the repo ledger. Seed 5 is now in `DEV_EXPOSED`. An A0 `PASS` in these rows is
   the instrument's (A0's bars are plumbing), not a learning score.
 - What it shows: the reservoir ties its matched control (frame) on A1 on this draw, so it would earn no engine credit.
   One seed, disclosure only; it chooses nothing.
 - Still not shown: a run on the PC's Windows stack, which a counted read needs first. Still owed besides: the claimed
   board block, the teach-call guard on generator-marked grids, and a re-pin through A+B when PR 108 lands. The
   section 22 hold stands.
+- Repository checks, first run on this branch in a free-threaded cloud Python: two older reds of this thread's code
+  found and fixed (undeclared `_fit_map` / `_fit` in the gradient-claim gate; `arc_examinee` in no self-check tier).
+  Not a battery: the selected battery is still owed before main.
