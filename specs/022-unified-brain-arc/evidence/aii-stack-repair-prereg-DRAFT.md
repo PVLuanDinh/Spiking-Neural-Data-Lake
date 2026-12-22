@@ -985,6 +985,7 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - Q twin on every tree (Fold 20 r2).
 - **E5' (A + B, merged with v1).**
   - Wording, everywhere including the G2(ii) unpark line: "retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1". Never "the repaired stack retains".
+  - SUPERSEDED FOR REST A by the dated line of 2026-12-22 below (lost corrections under the Dec 21 latest-answer ruling); rest B_priv keeps the retention wording.
   - **Fixture v1, frozen as code** (`aii_confirm.e5_codes`, construction rule in the comment above it):
     - 52 inputs; m = 16 codes per set.
     - A's early synapses are inputs 0-25 and B_priv's are 26-51: each code's 6 spikes before t_post lie in its own half, so the two sets are disjoint by construction, and the read refuses if they are not.
@@ -1126,3 +1127,8 @@ Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze no
   - So r9 is adopted as written: `E5_RULING = "report"` in `aii_confirm.py`, and #2527 is narrowed to B's text quoted above.
   - E5 leaves the conjunction (x counts E1-E4); paired E5 rows run on all 30 confirmatory seeds; `e5_summary` routes any measured change, either direction, to a hold until Luan rules.
   - Stage B still needs the freeze and the stage-A pick first; this line does not run any counted seed.
+- **DATED 2026-12-22 ~03:10Z (reviewer A; no rule change, E5 stays report-only): rest A reads LOST CORRECTIONS.** Under Luan's Dec 21 15:08Z ruling on G6's question (when an input was taught two answers, sleep replays the latest answer only; recorded on PR 116 c9e832357), fixture v1's X_A is such an input: A teaches responses[0] and B re-teaches responses[1] ("the conflicting overlap"). The disjoint early synapses are A's and B_priv's, not A's and B's.
+  - So an old answer returning after the rest is a lost correction. Rest A counts lost corrections: a candidate below the original loses fewer. The E5' "retention" wording above is superseded for rest A. Rest B_priv stays a retention read.
+  - On rest A the controls now mean the opposite: P1 undoes every correction, and N1/N2 undo none. The r9 rows (cfadbcd08) on the original read 0.000 right after B, 0.410 after the 448-step rest (range 0.125-0.688), with N1 and N2 at 0.000 and P1 at 1.000; B_priv went from 0.984 to 0.000 on all 16 seeds.
+  - `E5_REPORT_LABEL` now names this: "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815), rest A = lost corrections under the Dec 21 latest-answer ruling, rest B_priv = retention, report only, decides nothing".
+  - No re-run: c9e832357 only records the ruling in two docs; no replay code implementing it is in PR 116 or on main, and E5's decisive rest read does no replay.

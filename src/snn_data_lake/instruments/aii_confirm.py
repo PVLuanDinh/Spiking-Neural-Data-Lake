@@ -261,6 +261,10 @@ def e4_ok(e4, src_c, src_o):
 # (the conflicting overlap) and X_P -> responses[1] (B_priv), to stable. Order stream: random.Random(f"e5.order:{s}").
 # Decisive read ("rest"): after B, every row relaxed E5_REST = 7 x K x 64 steps (K = 1), deposits off. Reported
 # ("night"): 7 x K bouts of the real runner `learner_bout` (STAGED 128/64/128, seed s*100+b), deposits off.
+# SUPERSEDED FOR REST A (dated 2026-12-22, reviewer A, under Luan's Dec 21 latest-answer ruling on #2565): X_A is
+# taught two answers (responses[0] in A, responses[1] in B), so an old answer returning after the rest is a LOST
+# CORRECTION, not retention. Rest A counts lost corrections (a candidate below the original loses fewer); on rest A
+# the controls mean the opposite (P1 undoes every correction, N1/N2 none). Rest B_priv stays a retention read.
 
 E5_M = 16
 E5_EARLY = 6
@@ -912,7 +916,10 @@ E5_READER = e5_holds if E5_DELTA is not None else None
 #: RULED 2026-12-21 15:08Z, Luan "I approve all as recommended" on the A + B joint recommendation (report, the
 #: #2527 narrowing in the prereg's Fold 20 r9 entry); dated line in the prereg.
 E5_RULING = "report"
-E5_REPORT_LABEL = "fixture v1, failed calibration (Fold 20 r7), decides nothing"
+E5_REPORT_LABEL = (
+    "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815), rest A = lost corrections under the Dec 21 "
+    "latest-answer ruling, rest B_priv = retention, report only, decides nothing"
+)
 
 
 def _ci95(d):
