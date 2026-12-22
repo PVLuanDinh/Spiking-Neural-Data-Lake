@@ -144,6 +144,38 @@ def test_3_the_answer_is_a_taught_label_and_ties_go_to_the_lowest_index():
     assert all(lr.respond(x) in ("GREET", "GOAL") for x in negative)
 
 
+def _near_tie(margin, scale):
+    """A constructed state: GREET and GOAL taught once each, mean 0 and population sd 1 on both
+    lines, GOAL's row `margin` (relative) above GREET's, both rows times `scale`."""
+    lr = VrlsLearner(LABELS, 2, seed=0)
+    v = lr._vrls
+    v["taught"][GREET] = v["taught"][GOAL] = 1
+    v["m2"] = [2.0, 2.0]
+    v["w"][GREET] = [scale, 0.0]
+    v["w"][GOAL] = [scale * (1.0 + margin), 0.0]
+    return lr
+
+
+def test_3_a_near_tie_inside_the_tolerance_goes_to_the_lowest_index_and_both_plants_fail(
+    monkeypatch,
+):
+    """Lens C MED-1: the 1e-9 tie tolerance is relative and has its own red. GOAL above GREET by
+    1e-11 is a tie (GREET, the lower index); by 1e-7 it is not (GOAL); the same at scale 1e6, where
+    an absolute 1e-9 would not tie. Planted tolerances 0 and 1e-3 each fail it."""
+
+    def answers():
+        return [
+            _near_tie(margin, scale).respond([1.0, 0.0])
+            for scale in (1.0, 1e6)
+            for margin in (1e-11, 1e-7)
+        ]
+
+    assert answers() == ["GREET", "GOAL", "GREET", "GOAL"]
+    for plant, want in ((0.0, ["GOAL"] * 4), (1e-3, ["GREET"] * 4)):
+        monkeypatch.setattr(online_ridge, "EPS", plant)
+        assert answers() == want, plant
+
+
 def test_4_bits_do_not_depend_on_the_thread_count_and_the_module_has_no_blas_call():
     from threadpoolctl import threadpool_limits
 

@@ -19,8 +19,9 @@ EXCLUDED = {
         "red pins the refusal"
     ),
     "test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not": (
-        "measured 2026-12-21: return rows move exactly 0 on a marked actor (the marker requires "
-        "delay 0, and the arm is RSTDP_D); R-PLAIN-INERT on a vrls actor (red 11) pins it"
+        "measured 2026-12-21: return rows move exactly 0 in arm RSTDP_D; the incumbent bound "
+        "RSTDP_D without the marker fails the same assert (lens C, 2026-12-22), so the arm is the "
+        "cause; R-PLAIN-INERT on a vrls actor (red 11) pins it"
     ),
 }
 

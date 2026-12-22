@@ -213,6 +213,9 @@ capacity-table sources.
 2. **Statistics.** Counted first, population sd; a read moves nothing; the first teach gives z = 0.
 3. **Vocabulary.** GREET before any teach; GREET-only teaching answers GREET; an exact tie answers GREET; a percept
    whose taught scores are both negative answers a taught label.
+   - Added after the build (lens C MED-1): the 1e-9 tolerance gets its own red. On a constructed state, GOAL above
+     GREET by 1e-11 (relative) is a tie and answers GREET, and by 1e-7 answers GOAL, at scale 1 and at scale 1e6
+     (where an absolute 1e-9 would not tie). Planted tolerances of 0 and 1e-3 each fail it.
 4. **Determinism.** P, W and score bits are identical under `threadpool_limits(1)` and `(4)`, and an AST check
    finds no `@`, dot, einsum, matmul or linalg in the module.
 5. **Refusals.** Scalar reward; a partial mask (learner and `validate_effect`); `_drive`, `_deposit` and `replay`;
@@ -225,7 +228,10 @@ capacity-table sources.
    - A malformed block (wrong shape, negative m2, asymmetric P, a nonzero state at zero teaches) is refused whole,
      and the learner is unchanged.
    - Rollback: teach, read, restore the pre-teach snapshot, read: the pre-teach scores come back.
-8. **Real restart (lens C M4).** Held answers and drives (float hex) are equal after a restart in a new process.
+8. **Real restart (lens C M4).** As built it has two parts (lens C LOW-3 corrected this line):
+   - a marked actor's carrier survives a restart in a new process with the same R2 semantic state;
+   - held answers and drives (float hex) are bit-equal on a second Brain built from the saved home in the same
+     process (`make_brain`). The held reads are not repeated in the child.
 9. **Behaviour digest (lens C H3).** A planted lambda = 1 + 1e-12 restores as `G9_BEHAVIOUR_CHANGED`, and a 1e-12 change
    in a saved statistic moves the digest.
 10. **Percept point.** A posed teach's percept equals the fork's `v` after the last turn; a plant that reads spikes
@@ -236,10 +242,14 @@ capacity-table sources.
     before the `_pick` seam.
 14. **Door parity.** `test_g9_posed_actor`'s door reds re-run with every bind carrying the marker in arm `RSTDP_D`.
     Exclusions are by name, with measured reasons.
-    - As built: 58 of 58 pass. Two door reds are excluded, each with its measured reason in `EXCLUDED`:
+    - As built: 58 of 58 pass. Counted in the pytest process (lens C LOW-1, 2026-12-22): 45 of the 58 bind a vrls
+      actor, and 42 of those teach and read through it; 3 build one and never teach or read (two failure-path reds
+      and a carrier-guard red); 13 bind no actor (unit-row, census and pool-refusal reds).
+    - Two door reds are excluded, each with its measured reason in `EXCLUDED`:
       `test_readout_and_return_masks_freeze_actual_weights` (its partial mask is refused by `VRLS_MASK`, which red 5
       pins) and `test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not` (return rows move
-      exactly 0 at delay 0 in `RSTDP_D`; red 11 pins it).
+      exactly 0 in arm `RSTDP_D`: the incumbent bound `RSTDP_D` without the marker fails the same assert, so the arm
+      is the cause, not the marker; red 11 pins it on a vrls actor).
     - Three door reds re-run in a vrls form under their own names, because the door's patches do not reach this
       reader: the behaviour red patches `VrlsLearner._label_drives` (not the incumbent's `_drive`); the teach-leg
       red doubles the solve's W step (not the incumbent's `_deposit`); and the checkpoint-probe red drops its
@@ -281,6 +291,9 @@ capacity-table sources.
     wrote them. `DELAYS`, the history control (`history_if`, `history_select`, `check_b1_if`), the G2 campaign's
     `if` arms and `c1d.lead` are not ported: nothing registered or posed uses them, and no G2 campaign arm names an
     `if` id.
+  - Also not ported (lens C MED-2): PR 105's `BUCKETS_V` lives only in the test, and its `_family_buckets` join is
+    not ported, so the problem generator does not see the fillers' buckets. Its census still lists 10, 12 and 36 as
+    free (the docstring there now says who uses them).
   - Unchanged, measured: the two ids' 30 teach epochs and both held-out splits at dev seeds 0, 8000 and 8001 hash
     equal to PR 25's instruments copy at 8e4005910 (G5's fixture generator; digest bced4e47...). The 17 earlier
     ids' episodes and labels hash equal to the base's (a0f0e13f..., seeds 0 and 8000, every split, two teach
@@ -292,10 +305,12 @@ capacity-table sources.
     "rum" both encode to bucket 10. PR 105 was built on a base without the compose kind, and the compose cue has no
     bucket table, so neither B1 saw the other. Pinned by a strict xfail. G5's fixtures used "ash", so the port keeps
     it; the fix (if any) is G2's amendment.
+  - **Second finding (lens C MED-2, routed to G2 with the first):** "ash" and "axe" are also the generator's own
+    first-fit words for buckets 10 and 12 (`pg.WORDS`). Pinned by a second strict xfail.
   - `check_b11` passes with the new entries (floors 8 each; reviewer B, 12:32Z).
   - Reviewer B also noted that `taught_problems.py` is not in the posed actors' source receipt, so a later edit to
     an existing problem would not cross a saved carrier's receipt; the byte-identity red above is that guard.
-  - A vrls posed actor binds on each id and learns one F + 2 turn teach episode (pool red).
+  - A vrls posed actor binds on each id and takes one F + 2 turn teach episode (taught count 1; pool red).
   - In this base `CAP_SOURCES` lists four files and not `taught_problems.py`, so the one regen is owed to the
     `interaction_learning.py` edit.
   - Census tests updated: the registry's id set and floors, its ordered list, and the count 17 -> 19.
@@ -309,6 +324,9 @@ capacity-table sources.
 - G5's live-pool row (PR 25 section 6) pairs on its own seeds and pre-registration.
 - The live default (Luan's).
 - A G11/T142 cannot-scale row for quadratic readers (raised with the coordinator).
+- **The P3 expiry has no gate row (lens C LOW-4).** The method gate does not scan `interact` (not one of its
+  learning verbs), so no `EXEMPT_METHOD` row was written and nothing reds on the date. It stands here: by
+  2026-12-31, or at the benchmark verdict, the reader is renewed by a dated line or retired.
 
 ## Ambition (raising-ambition, self-applied)
 - Axis: reach. Rung picked: the judged rule as a posed reader, exact and machine-independent, dormant on the live
@@ -344,7 +362,8 @@ capacity-table sources.
   - M5 P1: "Constants".
   - M6 GRADIENT_CLAIM and P3 expiry: "P3".
   - M7 A/B data and stack depth: "Base", red 15.
-  - M8: "E.S1's P2 fate".
+  - M8: "E.S1's P2 fate". That heading said "pre-registration" until the build; it was renamed because the
+    sample-size gate reads any such heading as a pre-registration, which owes a P1 section.
   - Lows: L1 layering; L2 the not-covered list; L3 L1c; L4 t_post; L5 state size; L6 messages; L7 resume; L8
     widen; L11 G5 terms and the SD warning.
 - **G5.**

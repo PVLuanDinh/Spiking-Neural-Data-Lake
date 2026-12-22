@@ -8,6 +8,7 @@ import hashlib
 import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
+from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.readout import taught_problems as tp
 
 NEW = ("i.S1C0.f16", "i.S1C0.f64")
@@ -122,6 +123,16 @@ def test_b1_the_filler_buckets_are_distinct_and_outside_every_other_family():
 def test_b1_the_filler_buckets_are_outside_the_compose_cue():
     cue = {dc.bucket(w) for w in tp.CQ_CUE.split()}
     assert not {dc.bucket(w) for w in tp.FILLERS_V} & cue
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="'ash' and 'axe' are also the generator's own words for buckets 10 and 12 (pg.WORDS, "
+    "first fit), and PR 105's _family_buckets join is not ported, so the generator does not see "
+    "the fillers; lens C, measured 2026-12-21, routed to G2 with bucket 10",
+)
+def test_the_fillers_are_not_generator_words():
+    assert not set(tp.FILLERS_V) & set(pg.WORDS)
 
 
 def test_b11_holds_with_the_new_entries():
