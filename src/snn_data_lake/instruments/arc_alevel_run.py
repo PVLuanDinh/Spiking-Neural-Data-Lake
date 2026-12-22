@@ -40,7 +40,7 @@ FIXTURES = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a0-fixtures.jso
 P0_RECORD = "specs/022-unified-brain-arc/evidence/arc-a0-fixtures/a1-p0-draw.json"
 LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
 # A0/A1 prereg section 10 pin, in full: git blob of readout/grid_answer.py and sha256 of
-# inspect.getsource(Brain.answer_grid_task) (grid branch c8697d1d).
+# inspect.getsource(Brain.answer_grid_task) (on main since 84ad400c0).
 PINNED_BLOB = "5ca6e978198aac6d4673e61b5f16e2130129a61d"  # re-pin prereg sec 25 (main 84ad400c0)
 PINNED_METHOD = "6c886a53cb73a81557857f217e2fe46afe66938d5115e6e65a7ce0333fd88d83"
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
@@ -996,7 +996,8 @@ def reservoir_plumbing(tasks, base, ridge=1e-3, max_passes=2000, arm="reservoir"
             GA._teach_rows(reader, rows, plateau=False)  # capped at max_passes, no plateau stop
         finally:
             GA.MAX_PASSES = old
-        b_ok = GA._reproduced(reader, rows) == len(rows)
+        # section 3.2: by argmax, as (a) is; the interface's own check asks a ln 9 lead (section 25)
+        b_ok = all(int(np.argmax(reader.scores(s).numpy())) == c for s, c in rows)
         a_hits += a_ok
         b_hits += b_ok
     n = len(tasks)

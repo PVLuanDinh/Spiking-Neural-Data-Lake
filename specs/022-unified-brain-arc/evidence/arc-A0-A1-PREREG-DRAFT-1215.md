@@ -452,3 +452,43 @@ of 13, frame 11 of 13), so the misses are mainly on the test grid. These reads d
 stops at the first pass that reproduces the demos. One seed, disclosure only; it chooses nothing (N-3).
 
 Review: one combined A+B read, both CONFIRM WITH CHANGES, all seven findings folded; the folds had no second read.
+
+## 25. Dated re-pin 2026-12-22 ~21:00Z: grid interface on main 84ad400c0 (margin "solved", vote report off)
+
+PR 108 and PR 152 landed on main (landing batch 1, selected battery green). Pin now: grid_answer.py blob
+5ca6e978198aac6d4673e61b5f16e2130129a61d AND sha256 of `getsource(Brain.answer_grid_task)`
+6c886a53cb73a81557857f217e2fe46afe66938d5115e6e65a7ce0333fd88d83. A read at section 19's pin (3be1d7fc0) is now
+refused as VOID. R3 runs on this branch directly; no grid merge is needed. The gate drivers' blobs (section 23) are
+unchanged.
+
+- What changed for an A-read: a demo cell now counts as reproduced when its taught colour leads every other by
+  ln 9, not when it is merely first, and the plateau is read on the summed shortfall. So teaching runs longer. `vote`
+  and `augment` are off by default and the runner passes neither. Arms, credit rule and k stand. Section 3.2's plumbing control had moved with it: its teach fit was read by
+  the interface's own check, which now asks the lead. It is again read by argmax, as section 3.2 says (red added);
+  its teach still runs to the margin.
+- N-2 (grid-margin-DESIGN-1221.md sections 1-2): engine reason: ln 9 is the least lead at which the colour holds half
+  the softmax whatever the other scores. The value is derived and no other margin was tried, but both halves (the
+  margin and the shortfall plateau) were prompted by the grid toy, which includes a recolour rule, an A1-family
+  rule. Section 18's label "interface moved after an A1-family toy" stays on every A-read, and matters more here
+  because this move raises A1. Reads at earlier pins are a separate block.
+- Instrument check (DEV, never counted, brain seed 5, dev stream 5, cloud 3.15.0b4t; the SAME tasks as sections
+  23-24; ledger rows appended, files in `arc-a0a1-dev-1222/repin-main/`): gate MET, controls OK, A0 deterministic, no
+  leak, no VOID, brain and home unchanged.
+
+  | exact at pass@2, old pin -> this pin | reservoir | percept | phi | frame |
+  |---|---|---|---|---|
+  | A0 (of 8) | 2 -> 6 | 4 -> 6 | 1 -> 4 | 4 -> 6 |
+  | A1 DEV (of 20, k = 10, `demo_colour_map` 20) | 7 -> 13 | 9 -> 14 | 7 -> 12 | 7 -> 14 |
+
+  A1 is an entry check: a colour lookup table solves every task.
+- What it shows: on this one DEV seed every arm reaches k (not a level result, which needs 3 of 4 seeds), the no-reservoir frame arm (14) at least as high as the
+  reservoir arm (13). Under the credit rule the engine would still get no credit. If the frame arm keeps passing, A1
+  cannot credit the reservoir whatever the reservoir scores. The percept and frame arms, which read no
+  pool, gained too (+5 and +7 on A1), so the gain is not specific to the reservoir.
+- DEV reads on the ledger so far: A0 28, A1 24, plus section 23's disclosed unledgered ones.
+- Not an N-8 re-read and not the section 22 release: the grid reader's stopping rule is not an engine change that
+  turned a non-ARC (L-track) red green, and no other PR in landing batch 1 (136, 33, 133, 116) is titled as one. The hold stands, `COUNTED_SEEDS` stays empty. These scores choose nothing.
+- Section 24's DEV table and its "case on seed 5" are at the old pin; its wording on what a pass and a fail show
+  stands.
+- Review: one combined A+B read, both CONFIRM WITH CHANGES, all five findings folded; the folds had no second read. The
+  reads above were made before the plumbing fix; their controls were OK under the stricter check, so they stay OK.

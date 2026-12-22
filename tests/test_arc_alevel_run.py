@@ -535,3 +535,11 @@ def test_gate_refuses_a_driver_off_its_pin(tmp_path, monkeypatch):
     with pytest.raises(R.RunRefused, match="pinned blob"):
         R.gate_check(5, tmp_path / "g.jsonl")
     assert set(R.L0_TESTS) <= set(pins)
+
+
+def test_plumbing_teach_fit_is_read_by_argmax_not_by_the_margin(monkeypatch):
+    from snn_data_lake.readout import grid_answer as GA
+
+    monkeypatch.setattr(GA, "MARGIN", 1e9)  # no reader ever "solves"; the argmax fit still counts
+    r = R.reservoir_plumbing(R.load_fixtures()[:2], None, arm="frame", max_passes=200)
+    assert (r["ridge_fit"], r["teach_fit"], r["verdict"]) == (2, 2, "OK")

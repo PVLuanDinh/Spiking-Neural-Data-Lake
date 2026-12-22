@@ -86,3 +86,19 @@
 {"arm": "phi", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "D:\\AI-project\\lanes\\arc-dev-1222-out\\a1-phi.jsonl", "seed": 5, "verdict": "FAIL"}
 {"arm": "frame", "dev": true, "kind": "open", "level": "A1", "out": "D:\\AI-project\\lanes\\arc-dev-1222-out\\a1-frame.jsonl", "seed": 5}
 {"arm": "frame", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "D:\\AI-project\\lanes\\arc-dev-1222-out\\a1-frame.jsonl", "seed": 5, "verdict": "FAIL"}
+{"arm": "frame", "dev": true, "kind": "open", "level": "A0", "out": "/tmp/smoke3/dev/a0-frame.jsonl", "seed": 5}
+{"arm": "phi", "dev": true, "kind": "open", "level": "A0", "out": "/tmp/smoke3/dev/a0-phi.jsonl", "seed": 5}
+{"arm": "reservoir", "dev": true, "kind": "open", "level": "A0", "out": "/tmp/smoke3/dev/a0-reservoir.jsonl", "seed": 5}
+{"arm": "percept", "dev": true, "kind": "open", "level": "A0", "out": "/tmp/smoke3/dev/a0-percept.jsonl", "seed": 5}
+{"arm": "percept", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A0", "out": "/tmp/smoke3/dev/a0-percept.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "frame", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A0", "out": "/tmp/smoke3/dev/a0-frame.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "phi", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A0", "out": "/tmp/smoke3/dev/a0-phi.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "reservoir", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A0", "out": "/tmp/smoke3/dev/a0-reservoir.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "reservoir", "dev": true, "kind": "open", "level": "A1", "out": "/tmp/smoke3/dev/a1-reservoir.jsonl", "seed": 5}
+{"arm": "frame", "dev": true, "kind": "open", "level": "A1", "out": "/tmp/smoke3/dev/a1-frame.jsonl", "seed": 5}
+{"arm": "phi", "dev": true, "kind": "open", "level": "A1", "out": "/tmp/smoke3/dev/a1-phi.jsonl", "seed": 5}
+{"arm": "percept", "dev": true, "kind": "open", "level": "A1", "out": "/tmp/smoke3/dev/a1-percept.jsonl", "seed": 5}
+{"arm": "percept", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "/tmp/smoke3/dev/a1-percept.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "frame", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "/tmp/smoke3/dev/a1-frame.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "phi", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "/tmp/smoke3/dev/a1-phi.jsonl", "seed": 5, "verdict": "PASS"}
+{"arm": "reservoir", "cause": null, "dev": true, "kind": "close", "leak_guard": {"leak_ids": [], "leaks": 0, "matches": 0, "refused": 0, "uninformative": false}, "level": "A1", "out": "/tmp/smoke3/dev/a1-reservoir.jsonl", "seed": 5, "verdict": "PASS"}
