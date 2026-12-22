@@ -800,3 +800,37 @@ separate clearance file naming the record's sha is proposed for A and B, togethe
 record's for their layers (A and B); (2) wiring is limited to within 200 um of depth, or the extrapolation is stated (B).
 Still owed with that change: journaling the tag, a
 "measured:" tag that names its record, and (a, c) stated in T2's record.
+
+## 33. RECORD: section 31's worlds and H01's no-training-edge share (2026-12-22, 16:36Z to 18:5xZ). For the A+B read.
+
+Seeds 261118-261137 are SPENT. All 20 units converged, all at 033801ec on a clean pinned tree; none was dropped or
+rerun. Record: `evidence/g4-partb-f4/planted-f4-h01fit.json`. Post-data; section 30's PASS is not affected.
+
+**World 1: RECOVERED** (12 of 12 worlds).
+
+| quantity | 90 % interval of the mean error | spread of single fits (SD) |
+|---|---|---|
+| sigma | -1.3 % to +1.4 % | 2.7 % |
+| lambda | -0.3 % to +0.4 % | 0.7 % |
+| rho | -2.8 % to +4.2 % | 6.8 % |
+| curve at 20 / 50 / 100 / 200 um | all inside -0.7 % to +1.1 % | 0.6 / 1.6 / 1.1 / 1.6 % |
+
+The largest single-fit errors were 5.6 % for sigma, 1.6 % for lambda and 14.8 % for rho (2 of 12 worlds missed rho by more
+than 10 %). The mixture beat both single forms in every world; over the exponential by 256-414 nats, a range that holds
+H01's 322-336.
+
+**World 2: NO_MIXTURE_GAIN** (8 of 8 worlds). The mixture lost to the lone exponential in every world, by 0.9-5.2 nats,
+with and without the cells with no training edge.
+
+**H01's share, scored once, report only** (`h01-unlit-share.json`). All eight splits reproduced their stored scores. Without
+those cells the mixture's gain is 322.2-335.7 nats, against 322.1-335.5 with them, so none of H01's margin comes from the
+flaw. The dated rule's condition (at least 32 nats on every split) is met.
+
+**What may now be said:**
+- The instrument recovers a kernel of this size and form in planted data, without average error above 10 %; single
+  fits spread by 2.7 % (sigma), 0.7 % (lambda) and 6.8 % (rho).
+- One pooled exponential, with edges treated as independent, does not describe H01's kernel.
+
+**What still may not be said:** that the kernel has two biological parts, or that any of this holds beyond this one tissue
+sample. Planted edges are independent and real ones are not, so H01's own uncertainty is larger than these spreads.
+`usable_by_t2` stays False; section 32's clearance and its two conditions are still open.
