@@ -962,6 +962,9 @@ RESERVOIR_READ_SITES = {
     ),
     "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
+    "engine/brain.py::Brain.state": (
+        "report: reads only the kernel's fault flag (reservoir_faulted); reads no line; no held items"
+    ),
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
