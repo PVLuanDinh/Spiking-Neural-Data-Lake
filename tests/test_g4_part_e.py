@@ -2,8 +2,10 @@
 columns, and one small fixture run. Synthetic records only; the run uses G7's dev seeds 13200-13207
 at a fixture N, never the confirmatory 13210-13217 and never a reading."""
 
+import hashlib
 import json
 import math
+import pickle
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -259,17 +261,200 @@ def test_confirmatory_seeds_need_the_counted_substrate_seed_and_nothing_else_use
     )
 
 
-def test_an_instrument_red_refuses_before_the_counted_substrate_is_drawn(monkeypatch):
+def test_an_instrument_red_refuses_before_the_counted_substrate_is_drawn(monkeypatch, tmp_path):
     # reviewer A: IR1 / IR2 run first, so a failing instrument never spends 10090 (stubs only)
     _no_draw(monkeypatch)
     monkeypatch.setattr(E.U, "ir1", lambda *a, **k: {"ok": False, "nmi": [0.0]})
     monkeypatch.setattr(E.U, "ir2", lambda *a, **k: {"ok": True})
+    _counted_ready(monkeypatch)
     out = E.run(
-        E.synthetic_record(synthetic=False),
+        _h01_shaped(synthetic=False),
+        seeds=E.CONFIRMATORY_SEEDS,
+        substrate_seed=E.COUNTED_SUBSTRATE_SEED,
+        larger_n=True,
+        fit_worlds=_saved(tmp_path, _fit_worlds()),
+    )
+    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+
+
+def _counted_ready(monkeypatch):
+    """The version guard met. The claimed IR seeds are never drawn: ir1 and ir2 are stubs."""
+    monkeypatch.setattr(E, "_networkx", lambda: E.NETWORKX)
+
+
+def _saved(tmp_path, worlds):
+    path = tmp_path / "planted.json"
+    path.write_text(json.dumps(worlds))
+    return path
+
+
+def _fit_worlds(reading="RECOVERED", errors=None, exp_only="NO_MIXTURE_GAIN", **truth):
+    """PR 123's planted-f4-h01fit.json, the fields Part E reads (made-up errors)."""
+    flat = {"sigma": 0.0, "lambda": 0.0, "rho": 0.0}
+    return {
+        "plan": [
+            {"truth": {"form": "mix", "width": 21.219, "lambda": 54.104, "rho": 2.832, **truth}}
+        ],
+        "reading": {
+            "two_part": reading,
+            "exp_only": exp_only,
+            "errors": [flat | e for e in (errors or [{}])] + [flat] * (12 - len(errors or [{}])),
+        },
+    }
+
+
+def _h01_shaped(**over):
+    """H01's F4 sizing fields (PR 123, RECORD-f4-h01.json at 026bc3c1): arithmetic only."""
+    return E.synthetic_record(
+        **{
+            "sigma_um": 21.219307359094067,
+            "c": 2.8320442652458593,
+            "lambda_um": 54.10372016214192,
+            "density_per_mm2": {b: 48020.42508515423 / 5 for b in E.L26_BANDS},
+            "dbar": {"dbar": 10.120886602617444},
+            **over,
+        }
+    )
+
+
+def test_larger_n_row_sizes_by_the_tail_at_the_lambda_bound_and_leaves_the_sigma_rule_alone():
+    rec = _h01_shaped()
+    _, sigma, dens, db, *_ = E.t4_inputs(rec)
+    assert E.choose_n(sigma, dens) == 1000  # the settled rule, not edited
+    assert E.n_for_tail(rec, dens) == 23437
+    n = E.choose_larger_n(rec, sigma, dens)
+    assert n == 25000 and n % E.COLUMN_K == 0 and n % E.IR_BLOCKS == 0
+    half = E.sheet_side_um(n, dens) / 2.0
+    at_bound = dict(rec, lambda_um=rec["lambda_um"] * E.LARGER_N_LAMBDA)
+    assert E.tail_mass(at_bound, half) <= E.TAIL_BAR
+    assert E.edge_count(n, db) > n * 7 // 2  # IMPOSED at k = 8 is over its count limit at any N
+    # a kernel the settled sizes hold gets no larger row
+    pure = E.synthetic_record()
+    with pytest.raises(E.T4Refused, match="does not apply"):
+        E.choose_larger_n(pure, 42.76, 2.7e4)
+    # where the settled rule finds no N at all, the row still applies
+    assert E.choose_larger_n(E.synthetic_record(sigma_um=65.0), 65.0, 2.7e4) == 5000
+
+
+def test_the_counted_seed_is_kept_for_the_larger_n_row(monkeypatch):
+    _no_draw(monkeypatch)
+    out = E.run(
+        _h01_shaped(synthetic=False),
         seeds=E.CONFIRMATORY_SEEDS,
         substrate_seed=E.COUNTED_SUBSTRATE_SEED,
     )
-    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+    assert out["state"] == "REFUSED" and "larger-N row" in out["why"]
+
+
+def test_the_counted_read_needs_its_networkx_its_own_ir_seeds_and_the_planted_check(
+    monkeypatch, tmp_path
+):
+    # A + B, 2026-12-22: each missing piece refuses before any graph is drawn
+    _no_draw(monkeypatch)
+    seen = []
+    monkeypatch.setattr(E.U, "ir1", lambda *a, **k: seen.append(k) or {"ok": False, "nmi": [0.0]})
+    monkeypatch.setattr(E.U, "ir2", lambda *a, **k: seen.append(k) or {"ok": True})
+
+    good = _fit_worlds()
+
+    def go(worlds=good):
+        return E.run(
+            _h01_shaped(synthetic=False),
+            seeds=E.CONFIRMATORY_SEEDS,
+            substrate_seed=E.COUNTED_SUBSTRATE_SEED,
+            larger_n=True,
+            fit_worlds=worlds and _saved(tmp_path, worlds),
+        )
+
+    with monkeypatch.context() as mp:
+        _counted_ready(mp)
+        for version in ("3.7", "3.6", "3.6.1rc0"):
+            mp.setattr(E, "_networkx", lambda v=version: v)
+            assert "needs networkx 3.6.1" in go()["why"]
+    _counted_ready(monkeypatch)
+    assert "planted check" in go(None)["why"]
+    for reading in ("INCONCLUSIVE", "NOT_RECOVERED"):
+        assert reading in go(_fit_worlds(reading))["why"]
+    for reading in ("INCONCLUSIVE", "MIXTURE_GAINS"):  # A: world 2 beside world 1
+        assert reading in go(_fit_worlds(exp_only=reading))["why"]
+    assert not seen
+    out = go()
+    assert "instrument red" in out["why"] and out["n"] == 25000
+    raw = (tmp_path / "planted.json").read_bytes()
+    assert out["n_row"]["planted_check_sha256"] == hashlib.sha256(raw).hexdigest()  # B, C
+    assert [k["seeds"] for k in seen] == [E.COUNTED_IR_SEEDS] * 2
+    assert seen[1]["twin_seeds"] == E.COUNTED_IR_TWIN_SEEDS
+    assert all(k["finish"] for k in seen)
+
+
+def test_networkx_version_is_the_imported_one():
+    assert E._networkx() == pytest.importorskip("networkx").__version__
+
+
+def test_counted_ir_seeds_are_the_claimed_block():
+    assert E.COUNTED_IR_SEEDS == tuple(range(13300, 13308))  # SEEDS.md line 210, single use
+    assert E.COUNTED_IR_TWIN_SEEDS == tuple(range(13310, 13318))
+
+
+@pytest.mark.parametrize(
+    "error, n",  # B's own figures: a true lambda 5 % / 10 % above the fit gives 26,000 / 29,000
+    [
+        ({}, 25000),
+        ({"lambda": 0.10}, 25000),  # an overestimate never lowers N
+        ({"lambda": 1 / 1.05 - 1}, 26000),
+        ({"lambda": 1 / 1.10 - 1}, 29000),
+        (
+            {"sigma": 0.3, "lambda": 1 / 1.10 - 1, "rho": 0.5},
+            29000,
+        ),  # B: lambda alone is not offset
+        ({"rho": -0.3, "lambda": 1 / 1.05 - 1}, 27000),  # A: the three together
+    ],
+)
+def test_planted_errors_only_ever_raise_n(error, n):
+    rec = _h01_shaped()
+    dens = E.t4_inputs(rec)[2]
+    assert E.n_after_planted_check(rec, dens, _fit_worlds(errors=[{}, error]), 25000) == n
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        {},
+        _fit_worlds("INCONCLUSIVE"),
+        _fit_worlds(exp_only="INCONCLUSIVE"),
+        _fit_worlds(width=30.0),
+        _fit_worlds(**{"lambda": 50.2}),
+        {**_fit_worlds(), "reading": {**_fit_worlds()["reading"], "errors": []}},
+    ],
+)
+def test_a_planted_check_that_does_not_fit_the_record_refuses(bad):
+    with pytest.raises(E.T4Refused):
+        E.n_after_planted_check(_h01_shaped(), 48020.0, bad, 25000)
+
+
+@pytest.mark.parametrize("larger_n", [True, False])
+def test_one_switch_reaches_every_graph_the_run_scores(monkeypatch, larger_n):
+    # IR1 (8 planted + 8 random), IR2 (16), 8 arms x 8, the k* secondary (2 x 8)
+    real, seen = E.U.best_partitions, []
+
+    def spy(edges, n, seeds=(), finish=False):
+        seen.append(finish)
+        return real(edges, n, seeds, finish)
+
+    monkeypatch.setattr(E.U, "best_partitions", spy)
+    rec = E.synthetic_record(dbar={"dbar": 7.0})
+    out = E.run(rec, n=160, louvain_seeds=_FAST[:1], larger_n=larger_n)
+    assert out["imposed_primary"]["state"] == out["imposed_secondary"]["state"] == "SCORED"
+    assert seen == [larger_n] * (16 + 16 + 64 + 16)
+    new = {"search", "search_labels", "layer_claimed"}
+    assert (new <= set(out)) is larger_n and (larger_n or not new & set(out))
+    assert ("plain" in out["half"]) is larger_n
+    assert ("q_plain" in out["imposed_secondary"]) is larger_n
+    if larger_n:
+        assert set(out["half"]["plain"]["q"]) == set(out["half"]["q"])
+        assert out["layer_claimed"] or out["layer_label"] == E.LAYER_LABEL
+    json.dumps(out)
 
 
 def test_a_labelled_failing_credit_verdict_labels_rule_credited(monkeypatch):
@@ -379,3 +564,52 @@ def test_synthetic_record_runs_are_fixtures_and_tail_line():
     # reviewer B: 52 % of T3's c/a = 1 mixture lies beyond a 140 um half-side; 3 sigma leaves 1.1 %
     assert E.tail_mass(E.synthetic_record(c=1.0), 140.0) == pytest.approx(0.524, abs=1e-3)
     assert E.tail_mass(E.synthetic_record(), 3 * 42.76) == pytest.approx(E.TAIL_BAR, abs=2e-4)
+
+
+# ---- the counted run's pool: dev seeds and made-up records only ----------------------------------
+
+
+def _call():
+    # H01's dbar: IMPOSED at k = 8 is refused and k* = 25 scores, as in the counted run
+    return E.run(E.synthetic_record(dbar={"dbar": 10.12}), n=400, larger_n=True)
+
+
+def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path, monkeypatch):
+    before = {k: getattr(E.U, k) for k in (*E.GRAPHS, "best_partitions")} | {"s": E.substrate}
+    plain = _call()
+    assert plain["state"] == "SCORED" and plain["imposed_secondary"]["state"] == "SCORED"
+    out, scored = E.pooled(_call, tmp_path, tag="t", workers=2)
+    assert json.dumps(out) == json.dumps(plain) and scored > 80
+    assert before == {k: getattr(E.U, k) for k in before if k != "s"} | {"s": E.substrate}
+    # stopped before one graph was saved: only that graph is scored again, same result
+    lost = next(p for p in tmp_path.glob("*.pkl") if pickle.loads(p.read_bytes())[2] is None)
+    lost.unlink()
+    again, scored = E.pooled(_call, tmp_path, tag="t", workers=2)
+    assert json.dumps(again) == json.dumps(plain) and scored == 1
+    assert "10598" in (tmp_path / "draws.txt").read_text()
+    with pytest.raises(SystemExit, match="another run"):
+        E.pooled(_call, tmp_path, tag="u")
+    # A + B: another commit is another run, whichever file it changed
+    monkeypatch.setattr(E, "_git", lambda *a: "0" * 40)
+    with pytest.raises(SystemExit, match="another run"):
+        E.pooled(_call, tmp_path, tag="t")
+
+
+def test_an_instrument_red_never_reaches_the_draw(tmp_path, monkeypatch):
+    monkeypatch.setattr(E, "IR_BETWEEN", 0.9)
+    out, scored = E.pooled(_call, tmp_path, tag="t", workers=2)
+    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+    assert scored == 24 and not (tmp_path / "draws.txt").exists()  # IR1 8 + 8, IR2's 8 twins
+
+
+def test_the_counted_command_keeps_runs_refusals(tmp_path, monkeypatch):
+    # the wrong networkx on the counted seed: run() refuses, no graph is asked for
+    monkeypatch.setattr(E, "_networkx", lambda: "3.7")
+    monkeypatch.setattr(E.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": ""}))
+    record, worlds = tmp_path / "r.json", tmp_path / "w.json"
+    record.write_text(json.dumps({"record": E.synthetic_record(synthetic=False)}))
+    worlds.write_text("{}")
+    assert E.main(["counted", str(tmp_path / "out"), str(record), str(worlds)]) == 0
+    got = json.loads((tmp_path / "out" / "RESULT.json").read_text())
+    assert got["state"] == "REFUSED" and "networkx 3.6.1" in got["why"]
+    assert not list((tmp_path / "out").glob("*.pkl"))
