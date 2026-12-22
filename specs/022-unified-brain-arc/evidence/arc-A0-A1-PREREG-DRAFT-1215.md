@@ -349,3 +349,11 @@ credit rule stand. A read at d5e7d724's pin is now refused as VOID.
 - Lens fold (combined A+B read, CONFIRM WITH CHANGES): random_palette draws in the test INPUT's shape, so the
   computed chance is 0 where input and output shapes differ (fixed, red added; A0/A1 keep shape today). A leak-red
   VOID returns before the beside-reports are computed: that VOID is the one summary without them.
+
+## 22. RULING 2026-12-22 07:11:52Z (Luan, decision card): "Hold until an engine fix lands"
+
+Card question: "When should the one counted A1 read of the brain be spent?" So the counted A1 read waits until an
+engine change has turned a non-ARC (L-track) red green, by the N-8 route of ladder design section 12. This settles
+the lens split in sections 15 and 21. `COUNTED_SEEDS` stays empty and no board block is claimed until then. Still to
+build meanwhile: the L0/L1 gate check, red (h), and a `--brain-home --dev` run on the PC, which also records a
+pre-change development score at the pin then in force (lens B's condition; never a counted before-block).
