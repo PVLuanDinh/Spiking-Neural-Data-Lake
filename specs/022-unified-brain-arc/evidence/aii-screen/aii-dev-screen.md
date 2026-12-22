@@ -33,7 +33,7 @@ parts run here alone on the same seeds. K-COMP keeps the multiplicative E/I trim
    median first stable epoch (a seed that never gets there counts as 400); then K-EI, K-BF, K-COMP.
 5. A child error stops the screen with no outcome. The partial file is kept and goes to A and B before any second run.
 
-**Why 6 of 8.** At the original's upper bound (p0 0.2209) one candidate passes with probability 0.0022, any of four with
+**Why 6 of 8.** At the original's upper bound (p0 0.2209) one candidate passes with probability 0.0021, any of four with
 about 0.009. A repair that learns 90% of seeds passes with 0.96, 80% with 0.80, 60% with 0.32, and p1 = 0.4729 with
 0.11. So a weak repair is likely to be parked, on purpose: a pass spends the only unread block. (Learning alone; E2 can
 only lower these.)
