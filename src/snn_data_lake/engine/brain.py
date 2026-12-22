@@ -5068,6 +5068,9 @@ class Brain:
             else sum(r.get("demos") is None for r in self._grid_held.readers),
             "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
             "grid_held_flush_failed": self._grid_held_flush_failed,
+            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
+            # since the last flush then wait a night, and this shows it
+            "grid_held_flush_skipped": self._grid_held_flush_skipped,
             "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
@@ -6494,6 +6497,7 @@ class Brain:
         self._grid_held_restored_marks = {}  # the restored superseded marks (lens B L2)
         self._grid_held_restored_logs = ([], [])  # the restored unsolved and covered logs
         self._grid_held_flush_failed = 0
+        self._grid_held_flush_skipped = 0
         self._grid_held_rebind = None  # the last rebind's report (rebind_grid_held)
         self._grid_held_locked = (
             False  # True: the lake could not be read, so this brain never writes H
@@ -6543,7 +6547,10 @@ class Brain:
         if not self._persist or self._grid_held_locked:
             return False
         held = self._grid_held
-        if getattr(held, "overlay_open", False):  # a G6 mask overlay holds zero betas (D low 1)
+        if getattr(
+            held, "overlay_open", 0
+        ):  # open G6 mask overlays hold zero betas (D low 1, C F1)
+            self._grid_held_flush_skipped += 1
             return False
         if (
             not self._grid_held_carried

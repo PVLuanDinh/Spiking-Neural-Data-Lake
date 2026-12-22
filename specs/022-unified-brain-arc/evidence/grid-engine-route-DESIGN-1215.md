@@ -255,3 +255,9 @@ rb6, plus the platform-pin and shallow-clone reds) fail identically on main b448
    (2) the write check digests the whole `HeldSet.record()` (uses, marks, logs too; red: a use appended inside is
    refused). Also: rb31's toucher set and the census row's reason/note now name the G6 adapter builder (rb31 had gone
    red at 019ccc8f; the census reason no longer says no adapter exists).
+8. Reviewer C F1 + reviewer D very low (6d11f6ba): `held.overlay_open` is a count, not a flag, so a second overlay
+   on the same held set closing while the first is open leaves the flush refused (C's planted case wrote a zeroed
+   beta through the single flag); every flush skipped for an open overlay counts at
+   `state()["grid_held_flush_skipped"]`, so a night that kept nothing shows. Red (tests/test_g6_legacy_adapters.py):
+   the nested case refuses with the zero beta in place and the skip count reads 1 then 2; planted single-flag reset:
+   red.

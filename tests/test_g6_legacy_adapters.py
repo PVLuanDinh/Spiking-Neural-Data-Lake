@@ -200,8 +200,19 @@ def test_the_night_flush_writes_nothing_while_a_grid_overlay_is_open(tmp_path, m
         brain.answer_grid_task(demos, [[[1, 1], [2, 2]]], carry=True, source=stamp)
         ad = la.adapters_for(brain)["Brain._grid_held"]
         assert ad.elements()
-        with ad.overlay({ad.elements()[0]}):
+        first = ad.elements()[0]
+        with ad.overlay({first}):
             assert brain._flush_grid_held() is False
+        assert brain.state()["grid_held_flush_skipped"] == 1  # D: a skipped night shows
+        # C F1: a second overlay on the same set closing while the first is open leaves it closed
+        # to the flush (a single flag would have let the zero beta through)
+        other = la.adapters_for(brain)["Brain._grid_held"]
+        with ad.overlay({first}):
+            with other.overlay(()):
+                pass
+            assert brain._flush_grid_held() is False
+            assert brain._grid_held.readers[0]["beta_hex"].strip("0") == ""
+        assert brain.state()["grid_held_flush_skipped"] == 2
         assert brain._flush_grid_held() is True
     finally:
         brain.close()
