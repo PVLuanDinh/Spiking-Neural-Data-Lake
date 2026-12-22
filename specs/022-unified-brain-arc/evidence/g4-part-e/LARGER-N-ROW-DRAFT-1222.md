@@ -153,3 +153,19 @@ lines; every line must show the same arguments, and 10090 is spent at the first 
 **Run note.** The output folder is outside the checkout, on storage that outlives the machine. If a worker is killed (out
 of memory, say) the run hangs: stop it and give the same command again. A stopped run must be finished, and nobody opens
 the saved graphs before it is.
+
+**DATED LINE, 2026-12-22 19:23Z, committed before the counted run.** 10090 and the claimed IR seeds are unspent.
+
+| what | value |
+|---|---|
+| code | commit 6fa61dfd2c66b049cef20c72f6143e30f129846e; the run's own commit adds only this line, and `run.json` records it |
+| H01 record | `RECORD-f4-h01.json` (PR 123, 770962d2), sha256 `54ddb657fd5b2da7e5ded2bb7b938803da13d67df3291e8a06cd6925762180df` |
+| planted check | `planted-f4-h01fit.json` (PR 123, 770962d2): RECOVERED, NO_MIXTURE_GAIN; sha256 `0593ba20b73784335463316ff1a72584f16014d0ebcf355d4021110a09495a65` |
+| size | N 25,000 before and after the planted check, M 126,511, k* 25 |
+| networkx, machine | 3.6.1; cloud container, Linux x86_64, 4 cores, Python 3.15 free-threaded, 4 workers |
+| output folder | `/mnt/project-files/g4-part-e/counted-10090/` |
+| seeds | substrate 10090; arms 13210-13217; IR 13300-13307, twins 13310-13317; Louvain 13900-13909 |
+
+Driver rehearsal at full size on that commit (made-up kernel, 10598, dev seeds, networkx 3.6.1): killed after the draw with 32 of
+96 graphs saved, resumed with the other 64, and finished SCORED. The 32 were unchanged and all 3 draw lines show the
+same arguments. Q values and verdicts were not looked at.
