@@ -265,11 +265,55 @@ def test_an_instrument_red_refuses_before_the_counted_substrate_is_drawn(monkeyp
     monkeypatch.setattr(E.U, "ir1", lambda *a, **k: {"ok": False, "nmi": [0.0]})
     monkeypatch.setattr(E.U, "ir2", lambda *a, **k: {"ok": True})
     out = E.run(
-        E.synthetic_record(synthetic=False),
+        E.synthetic_record(c=1.0, synthetic=False),
+        seeds=E.CONFIRMATORY_SEEDS,
+        substrate_seed=E.COUNTED_SUBSTRATE_SEED,
+        larger_n=True,
+    )
+    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+
+
+def _h01_shaped(**over):
+    """H01's F4 sizing fields (PR 123, RECORD-f4-h01.json at 026bc3c1): arithmetic only."""
+    return E.synthetic_record(
+        **{
+            "sigma_um": 21.219307359094067,
+            "c": 2.8320442652458593,
+            "lambda_um": 54.10372016214192,
+            "density_per_mm2": {b: 48020.42508515423 / 5 for b in E.L26_BANDS},
+            "dbar": {"dbar": 10.120886602617444},
+            **over,
+        }
+    )
+
+
+def test_larger_n_row_sizes_by_the_tail_at_the_lambda_bound_and_leaves_the_sigma_rule_alone():
+    rec = _h01_shaped()
+    _, sigma, dens, db, *_ = E.t4_inputs(rec)
+    assert E.choose_n(sigma, dens) == 1000  # the settled rule, not edited
+    assert E.n_for_tail(rec, dens) == 23437
+    n = E.choose_larger_n(rec, sigma, dens)
+    assert n == 25000 and n % E.COLUMN_K == 0 and n % E.IR_BLOCKS == 0
+    half = E.sheet_side_um(n, dens) / 2.0
+    at_bound = dict(rec, lambda_um=rec["lambda_um"] * E.LARGER_N_LAMBDA)
+    assert E.tail_mass(at_bound, half) <= E.TAIL_BAR
+    assert E.edge_count(n, db) > n * 7 // 2  # IMPOSED at k = 8 is over its count limit at any N
+    # a kernel the settled sizes hold gets no larger row
+    pure = E.synthetic_record()
+    with pytest.raises(E.T4Refused, match="does not apply"):
+        E.choose_larger_n(pure, 42.76, 2.7e4)
+    # where the settled rule finds no N at all, the row still applies
+    assert E.choose_larger_n(E.synthetic_record(sigma_um=65.0), 65.0, 2.7e4) == 5000
+
+
+def test_the_counted_seed_is_kept_for_the_larger_n_row(monkeypatch):
+    _no_draw(monkeypatch)
+    out = E.run(
+        _h01_shaped(synthetic=False),
         seeds=E.CONFIRMATORY_SEEDS,
         substrate_seed=E.COUNTED_SUBSTRATE_SEED,
     )
-    assert out["state"] == "REFUSED" and "instrument red" in out["why"]
+    assert out["state"] == "REFUSED" and "larger-N row" in out["why"]
 
 
 def test_a_labelled_failing_credit_verdict_labels_rule_credited(monkeypatch):

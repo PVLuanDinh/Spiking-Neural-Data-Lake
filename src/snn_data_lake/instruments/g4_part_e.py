@@ -90,6 +90,12 @@ SCOPE_LINE = (
     "radial tail "
     "measure, and if that cost is refused, the row can only credit RULE"
 )
+#: The larger-N row (A + B, 2026-12-22, LARGER-N-ROW-DRAFT-1222.md): chosen after H01's kernel was read
+#: and before any T4 graph was drawn. N = n_for_tail at lambda x LARGER_N_LAMBDA, rounded up to a
+#: multiple of LARGER_N_STEP (8-unit columns and IR1's 20 blocks divide it). The bound is twice the
+#: largest fold-interval half-width of lambda (1.4 %, PR 123 design section 30).
+LARGER_N_LAMBDA = 1.028
+LARGER_N_STEP = 1000
 #: How each F4_OPEN item Part E knows bears on T4 (reviewer B). The report is built from the record's
 #: own `why` list (key = text before the colon); an item Part E does not know refuses T4.
 F4_OPEN_FOR_T4 = {
@@ -269,6 +275,24 @@ def choose_n(sigma_um, density_per_mm2):
     )
 
 
+def choose_larger_n(record, sigma_um, density_per_mm2):
+    """The larger-N row's N. Refused when the settled sigma rule's own N already meets TAIL_BAR: the
+    row is only for a kernel the settled sizes cannot hold."""
+    try:
+        settled = choose_n(sigma_um, density_per_mm2)
+    except T4Refused:
+        settled = None
+    if (
+        settled is not None
+        and tail_mass(record, sheet_side_um(settled, density_per_mm2) / 2.0) <= TAIL_BAR
+    ):
+        raise T4Refused(
+            f"the larger-N row does not apply: N = {settled} already meets the tail bar"
+        )
+    bound = dict(record, lambda_um=float(record["lambda_um"]) * LARGER_N_LAMBDA)
+    return LARGER_N_STEP * math.ceil(n_for_tail(bound, density_per_mm2) / LARGER_N_STEP)
+
+
 def edge_count(n, dbar):
     """M = round(N x dbar / 2) (D22), the same in every arm."""
     return round(n * dbar / 2.0)
@@ -363,7 +387,13 @@ def imposed_reading(n, m, k, q, why):
 
 
 def run(
-    record, *, seeds=DEV_SEEDS, louvain_seeds=U.LOUVAIN_SEEDS, n=None, substrate_seed=SUBSTRATE_SEED
+    record,
+    *,
+    seeds=DEV_SEEDS,
+    louvain_seeds=U.LOUVAIN_SEEDS,
+    n=None,
+    substrate_seed=SUBSTRATE_SEED,
+    larger_n=False,
 ):
     """T4's wiring half on a Part B record. Returns a dict: inputs, the IR results, and G7's
     t4_wiring_half output; `state` is REFUSED (with `why`) or SCORED. `n` overrides N for fixture
@@ -371,7 +401,8 @@ def run(
     COUNTED_SUBSTRATE_SEED runs only with exactly CONFIRMATORY_SEEDS and G7's Louvain seeds on a
     non-fixture record; any confirmatory seed needs it. IR1 and IR2 run before the substrate is drawn,
     so an instrument red never spends the counted seed. The counted seed is spent from the first call
-    that reaches the draw, whatever the final state (keeper, SEEDS.md line 197)."""
+    that reaches the draw, whatever the final state (keeper, SEEDS.md line 197). `larger_n` sizes N by
+    the larger-N row (`choose_larger_n`) and not the settled sigma rule; the counted seed is kept for it."""
     seeds, louvain_seeds = tuple(seeds), tuple(louvain_seeds)
     fixture = n is not None or bool(
         record.get("synthetic")
@@ -389,6 +420,12 @@ def run(
                 why=f"substrate seed {COUNTED_SUBSTRATE_SEED} is single-use for the counted read: it "
                 "needs exactly the confirmatory arm seeds and G7's Louvain seeds",
             )
+        if not larger_n:
+            return dict(
+                out,
+                state="REFUSED",
+                why=f"substrate seed {COUNTED_SUBSTRATE_SEED} is kept for the larger-N row",
+            )
     elif set(seeds) & set(CONFIRMATORY_SEEDS):
         return dict(
             out,
@@ -399,7 +436,13 @@ def run(
         )
     try:
         kernel, sigma, dens, db, beta, fallback = t4_inputs(record)
-        n_run = n if n is not None else choose_n(sigma, dens)
+        if n is not None:
+            n_run = n
+        elif larger_n:
+            n_run = choose_larger_n(record, sigma, dens)
+            out["n_row"] = {"row": "larger-N row, 2026-12-22", "lambda_bound": LARGER_N_LAMBDA}
+        else:
+            n_run = choose_n(sigma, dens)
     except T4Refused as e:
         return dict(out, state="REFUSED", why=str(e))
     m = edge_count(n_run, db)
