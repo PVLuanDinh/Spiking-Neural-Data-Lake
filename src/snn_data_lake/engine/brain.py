@@ -5274,6 +5274,8 @@ class Brain:
             ),
             "reservoir_flush_refused_faulted": self._reservoir_flush_refused_faulted,
             "reservoir_checkpoint_deferrals": self._reservoir_checkpoint_deferrals,
+            # why all learning is stopped until a restart ({phase, cause}), or None
+            "r2_fault": getattr(self, "_r2_fault", None),
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,

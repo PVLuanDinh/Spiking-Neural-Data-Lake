@@ -658,6 +658,43 @@ def test_a_successful_reservoir_flush_anywhere_resets_the_deferrals(monkeypatch)
         assert brain._r2_fault["phase"] == "reservoir_structure" and B.RESERVOIR_DEFER_LATCH == 1
 
 
+@pytest.mark.parametrize("joined", [True, False])
+def test_a_faulted_reservoir_with_an_unsaved_join_stops_learning_until_a_restart(joined, capsys):
+    """Landing batch 2 (PR 108/152 x PR 137): a faulted kernel refuses its save, so a join the lake
+    does not hold latches all learning, named in state() and on stderr; the restart restores the
+    pool as saved and learns again. With no unsaved join the fault alone latches nothing."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        assert brain._flush_reservoir() and brain.state()["r2_fault"] is None
+        n = brain.reservoir.n
+        if joined:
+            _join_unit(brain, 901)
+        brain.reservoir._kt.faulted = True  # the plant: the latch a raising tick sets
+        assert brain._flush_interaction_learner() is not joined
+        st = brain.state()
+        assert st["reservoir_faulted"] is True
+        assert (st["r2_fault"] or {}).get("phase") == ("reservoir_structure" if joined else None)
+        assert st["reservoir_flush_refused_faulted"] == int(joined)
+        assert ("the reservoir's structure is not durable" in capsys.readouterr().err) is joined
+        if not joined:
+            return
+        refused = brain.brain._ixn._unjournaled_refused
+        ixn = brain.brain._ixn
+        brain._record_learner_event("teach", "k", ixn.responses[0], [0.5] * ixn.n_in)
+        assert brain.brain._ixn._unjournaled_refused == refused + 1  # answered, not learned
+        brain.close()
+        brain._r2_draft_closed = True
+        again = make_brain(seed=0, persist=True)
+        try:
+            st = again.state()
+            assert st["r2_fault"] is None and st["reservoir_faulted"] is False
+            assert again.reservoir.n == n and st["reservoir_restore"] is None
+            assert again._flush_interaction_learner() is True
+        finally:
+            again.close()
+
+
 def test_the_live_leave_checks_every_reader_before_journaling(tmp_path):
     """Lens B low: a reader whose mark would refuse stops the leave before any row or change."""
 
