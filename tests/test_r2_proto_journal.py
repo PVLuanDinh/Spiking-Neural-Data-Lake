@@ -184,13 +184,16 @@ if spec["mode"] == "restore":
     if spec.get("no_rebuild"):
         brain_mod.Brain._r2_rebuild_prototypes = lambda self, events: None
     before, k0 = lake_sha(), kinds()
+    walks, real_walk = [], home.strict_episode_replay
+    home.strict_episode_replay = lambda *a, **k: walks.append(1) or real_walk(*a, **k)
     b = brain_mod.make_brain(seed=spec["seed"], persist=True, device="cpu")
+    home.strict_episode_replay = real_walk
     appended = dict(kinds() - k0)
     st = b.state()
     fields = {k: hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()
               for k, v in st.items()}
     done(dict(snap(b), lake_before=before, lake_after=lake_sha(), fields=fields,
-              appended=appended, note=b._prototypes_restore_note, **boot_line(b)))
+              appended=appended, walks=len(walks), note=b._prototypes_restore_note, **boot_line(b)))
 
 b = brain_mod.make_brain(seed=spec["seed"], persist=True, device="cpu")
 if spec["mode"] == "close_now":  # construct (rebuild, adopt), flush at once, no new percept
@@ -397,6 +400,7 @@ def test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail(sessio
     added = with_r["rebuild"]["stores"]["arm"]["added"]
     assert added == at_kill["arm"]["n"] - at_kill["start_arm"] and added >= 3
     assert int(at_kill["session"]) in with_r["adopted"]
+    assert with_r["walks"] == 3, "the rebuild and the adoptions ride the strict pass (2026-12-22)"
     moved = {k for k in with_r["fields"] if with_r["fields"][k] != without["fields"].get(k)}
     assert moved <= {"r2_proto_rebuild", "neurogenesis"}, f"other state moved: {sorted(moved)}"
     assert with_r["arm"] != without["arm"]
@@ -641,6 +645,103 @@ def test_c_crashed_tail_rows_are_kept_across_two_more_boots(session1, tmp_path):
     # (c'): the lineage proof b3's flush wrote is carried by b4's flush and admits the tail at b5
     assert b3["rec_adopted"] and b4["rec_adopted"] == b3["rec_adopted"], b4["rec_adopted"]
     assert int(tail) in b5["adopted"] and "rows kept" in b5["stale_line"], b5["stale_line"]
+
+
+def _tail_events(rng):
+    """A lake-ordered mix of both journal kinds and others, over a few sessions."""
+    out = []
+    for s in range(1, 6):
+        for q in range(1, rng.randrange(1, 9)):
+            kind = rng.choice(["percept", "percept", "proto_recruit", "teach"])
+            row = {"kind": kind, "session": str(s), "seq": str(q), "event_id": f"{s}-{q}"}
+            if kind == "proto_recruit":
+                row["store"] = rng.choice(["vis", "aud"])
+            out.append(row)
+    return out
+
+
+def test_the_ridden_tail_equals_the_walks_it_replaced():
+    """2026-12-22: `_ProtoTail` against the four list reads it replaced (kept here as the oracle),
+    over cursors at, between, before and past the rows, and lineage ranges inside one session."""
+    import random
+
+    from snn_data_lake.engine.brain import _ProtoTail
+
+    rng = random.Random(7)
+    pick = lambda: [rng.randrange(1, 7), rng.randrange(0, 9)]  # noqa: E731
+    for _ in range(400):
+        events = _tail_events(rng)
+        cursors = {}
+        for store in ("arm", "vis", "aud"):
+            cur = rng.choice(["start", "absent", "refused", None, pick(), pick(), "missing"])
+            if cur != "missing":
+                cursors[store] = cur + [1] if isinstance(cur, list) and store == "arm" else cur
+        entries = [dict(zip(("from", "to"), sorted([pick(), pick()]), strict=True)) for _ in "ab"]
+        entries.append({"from": "x"})  # malformed: skipped here, named by _r2_adoptions
+        tail = _ProtoTail(cursors, entries)
+        for e in events:
+            tail.step(e)
+        assert tail.error is None
+        for store in ("arm", "vis", "aud"):
+            rows = [
+                e
+                for e in events
+                if (e["kind"] == "percept" if store == "arm" else e.get("store") == store)
+            ]
+            cur = cursors.get(store, "start")
+            after = [
+                r
+                for r in rows
+                if cur in ("start", None)
+                or (isinstance(cur, list) and [int(r["session"]), int(r["seq"])] > cur[:2])
+            ]
+            assert tail.last[store] == (rows[-1] if rows else None)
+            assert tail.rows[store] == after
+        for e in entries[:2]:
+            lo, hi = tuple(e["from"]), tuple(e["to"])
+            want = {
+                int(r["session"])
+                for r in events
+                if r["kind"] == "percept" and lo <= (int(r["session"]), int(r["seq"])) <= hi
+            }
+            assert tail.spans[lo, hi] == want
+
+
+def test_the_tail_is_read_again_only_when_another_record_was_adopted():
+    """The rows ride the strict pass against the record as saved. A kept record adopted instead has
+    another cursor: one walk of its own, with that cursor. A failed reading is walked again too and
+    raises there, never inside the strict pass."""
+    import random
+    from types import SimpleNamespace
+
+    from snn_data_lake.engine.brain import Brain, _ProtoTail
+
+    events, walks = _tail_events(random.Random(3)), []
+
+    class Lake:
+        def __iter__(self):
+            walks.append(1)
+            return iter(events)
+
+    def boot(saved, used):
+        tail = _ProtoTail(saved, [])
+        for e in events:
+            tail.step(e)
+        b = SimpleNamespace(_r2_cursor_rec=used, _r2_adopted_rec=[], _r2_tail=tail)
+        walks.clear()
+        first = Brain._r2_proto_tail(b, Lake())
+        assert Brain._r2_proto_tail(b, Lake()) is first
+        return first, len(walks)
+
+    assert boot({"arm": [3, 1, 1]}, {"arm": [3, 1, 1]})[1] == 0
+    assert boot({"arm": [3, 1, 1]}, {"arm": "refused"})[1] == 0  # its last row is enough
+    kept, n = boot({"arm": [3, 1, 1]}, {"arm": [2, 1, 1]})
+    want = _ProtoTail({"arm": [2, 1, 1]}, [])
+    for e in events:
+        want.step(e)
+    assert n == 1 and kept.rows == want.rows and kept.rows["arm"]
+    with pytest.raises(TypeError):
+        boot({"arm": ["x", 1]}, {"arm": ["x", 1]})
 
 
 def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():

@@ -826,6 +826,75 @@ def _regions_for(arm, res, ensemble_live):
     return regions
 
 
+class _ProtoTail:
+    """What the prototype journal's boot reads of the learner events, collected one event at a time
+    so it rides a walk instead of making four (2026-12-22): per store the last journal row and the
+    rows after its record's cursor (`Brain._r2_rebuild_prototypes`), and per lineage entry of the arm
+    record the sessions with a percept in its range (`Brain._r2_adoptions`). Holds the rows since
+    the last flush, never the lake. A failure is kept in `error`, so it cannot abort the pass."""
+
+    def __init__(self, cursors, entries):
+        self.cursors, self.entries, self.error = dict(cursors), list(entries), None
+        self.last = dict.fromkeys(("arm", "vis", "aud"))
+        self.rows = {"arm": [], "vis": [], "aud": []}
+        self.spans = {}
+        for e in self.entries:
+            try:
+                span = tuple(tuple(int(v) for v in e[k]) for k in ("from", "to"))
+            except (TypeError, KeyError, ValueError):
+                continue  # malformed: _r2_adoptions names it
+            self.spans[span] = set()
+
+    def serves(self, cursors, entries):
+        """True when these rows are the ones the records in use need. A refused or absent record
+        needs its last row only; a voided lineage needs no entry."""
+        return (
+            self.error is None
+            and all(
+                cursors.get(s, "start") in ("absent", "refused")
+                or cursors.get(s, "start") == self.cursors.get(s, "start")
+                for s in self.rows
+            )
+            and (not entries or entries == self.entries)
+        )
+
+    def step(self, event):
+        kind = event.get("kind")
+        if self.error is not None or kind not in ("percept", "proto_recruit"):
+            return
+        store = "arm" if kind == "percept" else event.get("store")
+        if store not in self.rows:
+            return
+        try:
+            self.last[store] = event
+            at = (int(event["session"]), int(event["seq"]))
+            cur = self.cursors.get(store, "start")
+            if cur not in ("absent", "refused") and (cur in ("start", None) or list(at) > cur[:2]):
+                self.rows[store].append(event)
+            if store == "arm":
+                for (lo, hi), sessions in self.spans.items():
+                    if lo <= at <= hi:
+                        sessions.add(at[0])
+        except Exception as exc:  # raised by the caller's own walk, never inside the strict pass
+            self.error = exc
+
+
+def _peek_proto_tail():
+    """A `_ProtoTail` against the prototype record as saved, read before `Brain` restores it. An
+    unreadable record is read as none here; the restore itself names it."""
+    from snn_data_lake.substrate.home import load_state
+
+    try:
+        rec = load_state(PROTOTYPES_STATE, default=None) or {}
+        cursors = {
+            k: rec[k].get("r2_cursor", "absent") for k in ("arm", "vis", "aud") if rec.get(k)
+        }
+        entries = (rec.get("arm") or {}).get("r2_adopted", [])
+        return _ProtoTail(cursors, entries if isinstance(entries, list) else [])
+    except Exception:
+        return _ProtoTail({}, [])
+
+
 class Brain:
     """The whole integrated brain driven on a circadian cycle, with a self-model narrator.
 
@@ -9061,6 +9130,7 @@ class Brain:
         self._session = None
         self._r2_receipt = None
         self._r2_percept_events = []  # P3: shared events/prototype evidence, handed to the grower once
+        self._r2_tail = None  # prototype journal: its rows, collected on the strict pass
         self._r2_pseq = 0  # P3: per-session percept counter, consumed on every write ATTEMPT
         self._g9_actors = {}
         self._g9_refused = {}  # problem id -> a saved carrier restore refused, kept untouched
@@ -9160,8 +9230,10 @@ class Brain:
                 # rides the strict pass below (A+B 2026-12-10: no walk of its own); its first refusal
                 # is held and raised after that pass, where the list form raised.
                 brackets, bracket_error = BracketScan(), []
+                tail = _peek_proto_tail()
 
                 def bracket_step(event):
+                    tail.step(event)
                     if bracket_error:
                         return
                     try:
@@ -9255,6 +9327,7 @@ class Brain:
                     self._r2_receipt = receipt
                     self._r2_prefix_digest = report["prefix_digest"]
                     self._r2_percept_events = events  # A9: chat records also carry prototype proof
+                    self._r2_tail = tail
                 except BaseException:
                     self._r2_restore(live, before)
                     self._g9_actors = old_actors
@@ -9661,13 +9734,11 @@ class Brain:
         adopted, failed = {}, []
         cur = self._r2_cursor_rec.get("arm")
         cur = tuple(cur[:2]) if isinstance(cur, list) else None
-        percepts = [e for e in events if e.get("kind") == "percept"]
+        tail = self._r2_proto_tail(events)
 
-        def prove(lo, hi, count):
-            for r in percepts:
-                if lo <= _event_order(r["event_id"]) <= hi:
-                    s = int(r["session"])
-                    adopted[s] = max(adopted.get(s, 0), count)
+        def prove(sessions, count):
+            for s in sessions:
+                adopted[s] = max(adopted.get(s, 0), count)
 
         entries = [] if self._r2_adopted_drop else list(self._r2_adopted_rec)
         for e in entries:
@@ -9683,10 +9754,12 @@ class Brain:
             if not ok:
                 failed.append(f"record entry {e!r} (malformed, past the record cursor or not held)")
                 continue
-            prove(lo, hi, count)
+            prove(tail.spans[lo, hi], count)
         mine = self._r2_adopted_own
-        if mine is not None:
-            prove(tuple(mine["from"]), tuple(mine["to"]), int(mine["n_protos"]))
+        if mine is not None:  # its rows are held: they lie after the arm record's cursor
+            lo, hi = tuple(mine["from"]), tuple(mine["to"])
+            held_rows = (r for r in tail.rows["arm"] if lo <= _event_order(r["event_id"]) <= hi)
+            prove({int(r["session"]) for r in held_rows}, int(mine["n_protos"]))
         return adopted, failed
 
     def _r2_adopted_flushed(self):
@@ -9696,6 +9769,21 @@ class Brain:
             return None
         own = [self._r2_adopted_own] if self._r2_adopted_own is not None else []
         return list(self._r2_adopted_rec) + own
+
+    def _r2_proto_tail(self, events):
+        """The boot's `_ProtoTail`. Its rows rode the strict pass, read against the prototype record
+        as saved. Only when an older kept record was adopted instead (another cursor), or that
+        reading failed, are the events walked once more against the record in use."""
+        cursors, entries = self._r2_cursor_rec, self._r2_adopted_rec
+        tail = self._r2_tail
+        if tail is None or not tail.serves(cursors, entries):
+            tail = _ProtoTail(cursors, entries)
+            for e in events:
+                tail.step(e)
+            if tail.error is not None:
+                raise tail.error
+            self._r2_tail = tail
+        return tail
 
     def _r2_rebuild_prototypes(self, events):
         """Prototype journal r1 (R2 F2 owed item, reviewers A-D 2026-12-07): rebuild the prototypes a
@@ -9715,33 +9803,24 @@ class Brain:
 
         t0 = time.perf_counter()
         stores, total, wake_ticks, arm_lost = {}, 0, 0, None
+        tail = self._r2_proto_tail(events)
         for store, attr in (("arm", None), ("vis", "_vis_learner"), ("aud", "_aud_learner")):
-            kind = "percept" if store == "arm" else "proto_recruit"
-            rows = [
-                e
-                for e in events
-                if e.get("kind") == kind and (store == "arm" or e.get("store") == store)
-            ]
+            last = tail.last[store]
             cur = self._r2_cursor_rec.get(store, "start")
             # from here the live learner has taken every row this boot saw (rebuilt or refused,
             # named below); None = no such row exists. Unset (R2 closed) -> the flush omits it.
             live = cur if isinstance(cur, list) else None
-            if rows:
-                last = rows[-1]
+            if last is not None:
                 live = [int(last["session"]), int(last["seq"])]
                 live += [int(last["pseq"])] if store == "arm" else []
             self._r2_cursor_live[store] = live
             if cur in ("absent", "refused"):
-                if rows:
+                if last is not None:
                     stores[store] = {"refused": f"record {cur}: rows not rebuilt", "rows": 0}
                     # (c') A+B 15:00Z: the drop is per store; only the arm's ids feed the grower
                     self._r2_adopted_drop |= store == "arm"
                 continue
-            after = [
-                r
-                for r in rows
-                if cur in ("start", None) or [int(r["session"]), int(r["seq"])] > cur[:2]
-            ]
+            after = tail.rows[store]
             if not after:
                 continue
             if store == "arm" and self._class_vocab is not None:
@@ -9836,6 +9915,7 @@ class Brain:
         if self._persist and getattr(self, "_r2_fault", True) is None:
             self._r2_rebuild_prototypes(events)
         if not self._persist or self.neuro is None:
+            self._r2_tail = None
             return False
         from snn_data_lake.substrate.learner_events import KIND_SPECS
 
@@ -9885,6 +9965,7 @@ class Brain:
             ) as exc:  # never block construction; the sink refuses, so no chain forms
                 self._r2_percept_refused = True  # percepts only: no latch, but no unjournaled pair
                 self._report_ixn_refusal("R2 percept hydration refused", exc)
+        self._r2_tail = None  # its rows are held for construction only
         self.neuro.transition_sink = self._record_percept
         return True
 
