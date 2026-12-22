@@ -7,6 +7,7 @@ brain is built persist=False or, for the lake reds, in a child process under a s
 with SNDL_LIVE_HOME_GUARD=1 (E8).
 """
 
+import ast
 import copy
 import hashlib
 import json
@@ -368,15 +369,31 @@ def test_lake_refuses_a_replaced_reader_and_carries_a_corrupt_record(tmp_path):
     assert len(after["kept_refused"]) == 1 and after["answers"][0]["kept"] == 0
 
 
-#: Callers allowed to pass `carry` or `augment` truthy to answer_grid_task (reviewer C on PR 108,
-#: P3 disposition dated 2026-12-22 in Brain.answer_grid_task): the module's own self-check only.
-#: The first live caller (the exam's carried arm, or a pre-registered views arm) adds itself here
-#: under its own design.
-CARRY_AUGMENT_CALLERS = {"src/snn_data_lake/readout/grid_answer.py::_views_self_check"}
+#: Callers allowed to carry or augment through answer_grid_task (reviewer C on PR 108, P3
+#: disposition dated 2026-12-22 in Brain.answer_grid_task; reviewer D lows: positional arguments,
+#: and `held` not None as the module-level form of carrying): the module's own self-checks and the
+#: two forwards (the Brain method handing its held set and `augment` to the module function, and
+#: the views path handing its held set on). The first live caller (the exam's carried arm, or a
+#: pre-registered views arm) adds itself here under its own design.
+CARRY_AUGMENT_CALLERS = {
+    "src/snn_data_lake/readout/grid_answer.py::_views_self_check",
+    "src/snn_data_lake/readout/grid_answer.py::main",
+    "src/snn_data_lake/readout/grid_answer.py::_answer_with_views",
+    "src/snn_data_lake/engine/brain.py::answer_grid_task",
+}
+#: The flagged parameters by position: the module function (pool, demos, tests, arm, held, binding,
+#: augment, ...) called by name or through the module; the Brain method (demos, tests, arm, carry,
+#: augment, ...) called on a brain.
+_MODULE_POS = {4: "held", 6: "augment"}
+_METHOD_POS = {3: "carry", 4: "augment"}
+_MODULE_NAMES = {"ga", "grid_answer"}
+
+
+def _off(value):
+    return isinstance(value, ast.Constant) and value.value in (False, None)
 
 
 def test_carry_and_augment_have_no_live_caller():
-    import ast
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[1]
@@ -387,16 +404,22 @@ def test_carry_and_augment_have_no_live_caller():
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for node in ast.walk(fn):
-                if not (
-                    isinstance(node, ast.Call)
-                    and getattr(node.func, "attr", getattr(node.func, "id", None))
-                    == "answer_grid_task"
-                ):
+                if not isinstance(node, ast.Call):
                     continue
-                for kw in node.keywords:
-                    off = isinstance(kw.value, ast.Constant) and kw.value.value in (False, None)
-                    if kw.arg in ("carry", "augment") and not off:
-                        found.add(f"{path.relative_to(root).as_posix()}::{fn.name}")
-    # Brain.answer_grid_task forwards its own `augment` keyword: the forward is the method itself
-    found.discard("src/snn_data_lake/engine/brain.py::answer_grid_task")
+                f = node.func
+                if isinstance(f, ast.Name) and f.id == "answer_grid_task":
+                    pos = _MODULE_POS
+                elif isinstance(f, ast.Attribute) and f.attr == "answer_grid_task":
+                    module = isinstance(f.value, ast.Name) and f.value.id in _MODULE_NAMES
+                    pos = _MODULE_POS if module else _METHOD_POS
+                else:
+                    continue
+                flagged = [a for i, a in enumerate(node.args) if i in pos and not _off(a)]
+                flagged += [
+                    k
+                    for k in node.keywords
+                    if k.arg in ("carry", "augment", "held") and not _off(k.value)
+                ]
+                if flagged:
+                    found.add(f"{path.relative_to(root).as_posix()}::{fn.name}")
     assert found == CARRY_AUGMENT_CALLERS

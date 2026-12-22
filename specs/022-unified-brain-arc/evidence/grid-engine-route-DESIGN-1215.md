@@ -236,3 +236,8 @@ passes cannot show warm-start help there; the read belongs to the ladder (held-o
    solve counts labels them so, and a new map needs an engine reason, not a task score (N-2).
 The other eight cloud reds of the sensed run (grower_gram_refit S1, kernel_recflag t1 and golden e/f, memory_diagnostic
 rb6, plus the platform-pin and shallow-clone reds) fail identically on main b4480db3 in the cloud: not this PR's.
+5. Reviewer D lows on item 3's red (folded in the same red): it also reads positional arguments (module function:
+   `held` 5th, `augment` 7th; Brain method: `carry` 4th, `augment` 5th) and flags `held` not None (the module-level
+   form of carrying); the allowed set names the self-checks (`_views_self_check`, `main`) and the two forwards
+   (`Brain.answer_grid_task`, `_answer_with_views`). Planted method-positional carry, module-positional augment and
+   module-positional held in tools/arc_score.py: each red; removed: green.
