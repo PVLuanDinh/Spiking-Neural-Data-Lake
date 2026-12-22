@@ -366,3 +366,37 @@ def test_lake_refuses_a_replaced_reader_and_carries_a_corrupt_record(tmp_path):
     after = _child(tmp_path, "run", [a])
     assert after["note"].startswith("refused: unreadable grid readers record")
     assert len(after["kept_refused"]) == 1 and after["answers"][0]["kept"] == 0
+
+
+#: Callers allowed to pass `carry` or `augment` truthy to answer_grid_task (reviewer C on PR 108,
+#: P3 disposition dated 2026-12-22 in Brain.answer_grid_task): the module's own self-check only.
+#: The first live caller (the exam's carried arm, or a pre-registered views arm) adds itself here
+#: under its own design.
+CARRY_AUGMENT_CALLERS = {"src/snn_data_lake/readout/grid_answer.py::_views_self_check"}
+
+
+def test_carry_and_augment_have_no_live_caller():
+    import ast
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    found = set()
+    for path in [*root.joinpath("src").rglob("*.py"), *root.joinpath("tools").rglob("*.py")]:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if not (
+                    isinstance(node, ast.Call)
+                    and getattr(node.func, "attr", getattr(node.func, "id", None))
+                    == "answer_grid_task"
+                ):
+                    continue
+                for kw in node.keywords:
+                    off = isinstance(kw.value, ast.Constant) and kw.value.value in (False, None)
+                    if kw.arg in ("carry", "augment") and not off:
+                        found.add(f"{path.relative_to(root).as_posix()}::{fn.name}")
+    # Brain.answer_grid_task forwards its own `augment` keyword: the forward is the method itself
+    found.discard("src/snn_data_lake/engine/brain.py::answer_grid_task")
+    assert found == CARRY_AUGMENT_CALLERS

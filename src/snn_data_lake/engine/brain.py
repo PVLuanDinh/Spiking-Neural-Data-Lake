@@ -6378,7 +6378,14 @@ class Brain:
         "scored" (N-5 (b): carried only from scored reads), and a brain that persists to the live
         home (GRID_CARRY_LIVE, E8; no flag lifts it). `source` is read only with `carry`. Answering
         never rebinds: a set a reservoir change left owed is reported at
-        `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`)."""
+        `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`).
+        P3 DISPOSITION, dated 2026-12-22 (reviewer C on PR 108): no non-test caller passes
+        `carry=True` or `augment=True` (tools/arc_score.py --engine passes carry=False and no augment);
+        the static red tests/test_grid_engine_route.py::test_carry_and_augment_have_no_live_caller
+        lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
+        arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
+        scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
+        the red. Expires 2026-12-31: on lapse the unused keyword is removed, with history kept."""
         import copy
 
         from snn_data_lake.readout.grid_answer import (

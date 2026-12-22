@@ -993,6 +993,19 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._g9_restore_carriers": (
         "posed readers (PR 30 2019e255 restore path): judged via posed_problem.pool_readers"
     ),
+    # GD grid reading (PR 108): held grid readers are bound to _grid_binding (the reservoir's
+    # binding + n); they are NOT in read_held, so a join or leave does not judge them: a step that
+    # changes the reservoir must call Brain.rebind_grid_held(None) (owed: the live G3 join's call)
+    "engine/brain.py::Brain.answer_grid_task": (
+        "grid answer on a deep copy of the pool (live pool untouched); held readers bound to "
+        "_grid_binding, not in read_held: a join/leave owes rebind_grid_held(None)"
+    ),
+    "engine/brain.py::Brain._grid_binding": "binding of held grid readers: pool binding + n; reads no line",
+    "engine/brain.py::Brain.rebind_grid_held": (
+        "re-fits held grid readers on a deep copy of the pool after a binding change; the call a "
+        "join/leave owes (not wired yet)"
+    ),
+    "engine/brain.py::Brain._grid_held_pending": "counts owed grid rebinds; reads the pool's size only",
     # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): every site reads
     # the pool's size/params on a throwaway home, or plants one in the self-check; no held items
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
