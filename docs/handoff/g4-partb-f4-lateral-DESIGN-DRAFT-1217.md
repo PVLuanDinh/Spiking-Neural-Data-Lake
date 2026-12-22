@@ -720,9 +720,16 @@ scripts `run_fit_worlds.py.txt` and `build_fit_record.py.txt`.
 check too; A's "7 of 8 within 10 %" is dropped because a sound fit would often fail it. World 2 is A's bar and count.
 rho has a bar, as B asks. A asked for none, but A's objection was to a per-seed bar. Per-seed errors are all reported.
 
-**Before world 2's sentence is applied to H01 (B):** H01's stored fits are scored once, report only, for the share of its
-322-336 nats that comes from cells with no training edge. No refit, no change to the verdict. Not done yet; until it is,
-the sentence must say that this share is unknown.
+**DATED RULE, 2026-12-22 15:2xZ, committed before the scoring runs (asked by B, agreed by A).** H01's stored fits are
+scored once, report only, by `score_h01_unlit.py.txt`:
+- the stored fold fits only, on the same eight splits (10350-10357), with no refit;
+- each split must first reproduce its stored score for all three forms (within 0.001 nats), or the scorer stops and
+  writes nothing;
+- the output is the share from cells with no training edge, per form and split, in `h01-unlit-share.json`. The spent
+  record is not edited and the PASS cannot change;
+- world 2's sentence applies to H01 only if the mixture's gain over the lone exponential, without those cells, is at least
+  32 nats on every split. Otherwise it is not used for H01.
+The scorer was checked on two exposed rehearsal units and reproduced their form scores and shares.
 
 **Same as the planted stage:** fold scoring, frozen bands, radial factor exp(-d_rad / 200), 70,001 drawn edges. With
 that count the expected kept edges are 55,141 and 55,132, against H01's 55,156, so nothing is re-tuned. H01's own

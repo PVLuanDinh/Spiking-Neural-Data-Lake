@@ -1,6 +1,6 @@
 """Section 31's worlds, one JSON per unit, resumable. argv: worker n_workers out_dir [rehearse]."""
 import json, os, subprocess, sys, time
-SRC = "/home/user/sndl-g4b"
+SRC = os.environ.get("SNDL_SRC", "/home/user/sndl-g4b")  # a pinned worktree for the counted run
 sys.path.insert(0, SRC + "/src")
 import numpy as np
 from snn_data_lake.instruments import h01_distance_kernel as t3
