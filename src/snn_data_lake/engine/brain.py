@@ -5204,19 +5204,7 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
-            "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
-            "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
-            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
-            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
-            "grid_held_no_demos": 0
-            if self._grid_held is None
-            else sum(r.get("demos") is None for r in self._grid_held.readers),
-            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
-            "grid_held_flush_failed": self._grid_held_flush_failed,
-            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
-            # since the last flush then wait a night, and this shows it
-            "grid_held_flush_skipped": self._grid_held_flush_skipped,
-            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
+            **self._grid_held_state(),  # GD: empty for a brain with no held grid readers
             # a tick raised part way: the pool is torn and no save lands until a restart (C+D)
             "reservoir_faulted": bool(
                 getattr(getattr(self.reservoir, "_kt", None), "faulted", False)
@@ -6693,6 +6681,31 @@ class Brain:
 
         width = _width(self.reservoir, "reservoir")  # reads the pool's size only
         return rebind_pending(self._grid_held, self._grid_binding(), width)
+
+    def _grid_held_state(self):
+        """GD: the held grid readers' part of `state()`. Empty while there is nothing to report (none
+        held, none refused, the lake read, no flush failed or skipped), so a brain that never held a
+        grid reader has the state it had before grid reading; else all seven keys."""
+        held = self._grid_held
+        failed, skipped = self._grid_held_flush_failed, self._grid_held_flush_skipped
+        if held is None and not (
+            self._grid_held_carried or self._grid_held_locked or failed or skipped
+        ):
+            return {}
+        readers = [] if held is None else held.readers
+        return {
+            "grid_held_restore": self._grid_held_note,  # None = restored from the lake
+            "grid_held_readers": len(readers),
+            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
+            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
+            "grid_held_no_demos": sum(r.get("demos") is None for r in readers),
+            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
+            "grid_held_flush_failed": failed,
+            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
+            # since the last flush then wait a night, and this shows it
+            "grid_held_flush_skipped": skipped,
+            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
+        }
 
     def _restore_grid_held(self):
         """GD: adopt the lake's held grid readers after the reservoir. None = restored; else a note. A
