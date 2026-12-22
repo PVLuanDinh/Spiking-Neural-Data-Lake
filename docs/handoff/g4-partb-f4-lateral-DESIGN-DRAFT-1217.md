@@ -614,3 +614,49 @@ coordinator's go, via `read_h01_f4` and the job note.
 sigma 60.11 um, exponential part not identified (share 0.6 %), so a = 1, c = 0; not degenerate; density
 5.12e4 per mm^2. Delay-0 share is 1.000 at 300, 600 and 900 um/step (floor) and 0 under the 600 ceiling variant,
 so for a kernel this narrow T2 tests wiring, not timing.
+
+## 29. Sample size (P1)
+
+**When this was written.** 2026-12-22T07:40Z, LATE: the one H01 read started at 2026-12-22T06:19:25Z and was still running, so this
+section was not part of what A and B signed before the read. No output of the read existed or had been seen: no
+record file, and the only log line looked at was "READ START". What was already known about H01's edges is T3's
+earlier exposed fit (its mixture is row R3's planted world). Every number below comes from the planted record
+(`planted-f4.json`). Reviewer B asked for the section; A and B rule on it together with the result.
+
+**One-shot design: this is a fixed count of 8 units because H01 is one tissue sample and its edges may be read only once.**
+Looks: one. There is no spending function, no futility stop and no added seeds.
+
+**What the 8 units are.** Seeds 10350-10357 are eight fold partitions of the SAME edge set. Their spread measures
+partition noise only. They are not eight samples of tissue: across people or cortical areas, n = 1.
+
+**Measured SD** (held-out log-likelihood gain G - F, in nats per unit; the larger SD of the two flat worlds,
+calibration n = 16 and R1 n = 8), and the smallest effect (mde) the frozen rule detects at 8 units. The rule is
+mean > calibration band AND paired one-sided t > 1.895 (alpha .05, 7 d.f.); the mde is simulated with 200,000
+normal draws.
+
+| scope | null SD | band | mde at power .8 | mde if all five gating scopes must pass at joint power .8 (independence assumed) |
+|---|---|---|---|---|
+| neuron folds | 2.98 | 7.17 | 8.06 | 8.97 |
+| region block 0 | 0.85 | 1.77 | 2.02 | 2.28 |
+| region block 1 | 1.15 | 3.10 | 3.44 | 3.79 |
+| region block 2 | 0.76 | 1.49 | 1.72 | 1.95 |
+| region block 3 | 1.48 | 3.18 | 3.62 | 4.08 |
+
+**Effect the claim needs, and the target.** The claim is a lateral kernel as strong as the planted ones. The weakest
+planted neuron-fold gain is 134,642 nats (R2c, 100 um), about 15,000 times the mde. In every planted kernel row the
+smallest gain is at least 147 times that row's SD. The fixed-sample target at power .8 is therefore the smallest
+count that gives an SD, 2 units; 8 are used to match the 7-d.f. bar.
+
+**Precision of the width.** Between planted worlds, sigma's SD is 0.17-0.35 %. The half-width of the neuron-fold
+interval is at most 0.43 %; it is not a calibrated CI (section 26 item 3). A wrong frame adds +0.86 % (R5).
+
+**Outcomes that read INCONCLUSIVE** (proposed here; the frozen verdict code is unchanged):
+- `REFUSED_NO_CONVERGENCE`, `NOT_READ_BOUNDARY`, `NOT_READ_DISAGREE`, or a PASS that is DEGENERATE.
+- `RED_LATERAL_FLAT` or `RED_LATERAL_FLAT_REGION`, for any kernel weaker than the planted ones. A flat reading rules
+  out a kernel of the planted strength and form, not a weak one.
+- The width of a PASS whose neuron-fold interval has a half-width above 14.3 % of its centre: 60 and 80 um could
+  then no longer be told apart (60 x 1.143 = 80 x 0.857).
+
+**Absent, stated as absent:** the SD of any of these on real H01 edges; the power for kernels weaker than the planted
+amplitude; the effect of real edges being clustered by neuron (planted edges are independent draws, so the true
+uncertainty is larger than the numbers above); and any between-subject SD.
