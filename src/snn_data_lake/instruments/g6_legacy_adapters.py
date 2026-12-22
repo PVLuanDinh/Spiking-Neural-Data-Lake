@@ -26,6 +26,7 @@ POPULATIONS (census owner paths), unit = the census's own identity unit:
   LiveBrain._pc                level-1 cause j: w1[:, j], w2[j, :]; level-2 cause k: w2[:, k]
   AutonomousArm.jepa           latent l: We[l], be[l], Wz[l, :], Wz[:, l], Wa[l], b[l], Wt[l], bt[l]
   Brain._episode_consolidator  neuron i: W[i, :], W[:, i] (and _mask's, when wired)
+  Brain._grid_held             held grid reader i: its record's beta (zeroed, sha recomputed)
 ALIASES (one population under two handles; the census forbids double counting):
   Brain._plasticity -> Brain.brain._ixn; Brain.neuro.online_readout -> Brain.neuro._model (it writes
   NGSNN's beta rows and holds no matrix of its own).
@@ -220,6 +221,62 @@ class DictUnitOverlay:
             )
 
 
+class GridHeldOverlay:
+    """The brain's held grid readers (Brain._grid_held, census identity = record index; PR 108 merge
+    with main 28dfb929): unit = one held reader, coupled = its own beta (width x 10, <f4 hex with its
+    sha256). An off reader's record carries a zero beta (its sha256 recomputed, so the record stays
+    valid and reads as a silent reader) for the overlay; the record dict itself is kept (identity) and
+    its bytes restored after. No held set = ZERO units. While open it counts in `held.overlay_open` and
+    Brain._flush_grid_held writes nothing (a zero beta must never reach grid_readers.json: P4b).
+    """
+
+    def __init__(self, path, held):
+        self.path, self.held = path, held
+
+    def _recs(self):
+        return [] if self.held is None else self.held.readers
+
+    def elements(self):
+        return [("reader", r["index"]) for r in self._recs()]
+
+    def digest(self):
+        """The whole held set's record (readers, uses, marks, rebind logs: reviewer D low 2), so a
+        carried answer's use or a rebind's log entry inside the overlay is seen as a write."""
+        return canonical_digest(None if self.held is None else self.held.record())
+
+    def cost(self, off):
+        off = {i for _, i in off}
+        live = [r for r in self._recs() if r["index"] not in off]
+        raw = [np.frombuffer(bytes.fromhex(r["beta_hex"]), dtype="<f4") for r in live]
+        return len(live) + int(sum(np.count_nonzero(b) for b in raw))
+
+    @contextlib.contextmanager
+    def overlay(self, off):
+        import hashlib
+
+        off = {i for _, i in off}
+        before = self.digest()
+        saved = [(r, r["beta_hex"], r["sha256"]) for r in self._recs() if r["index"] in off]
+        for r, hx, _ in saved:
+            zero = bytes(len(hx) // 2)
+            r["beta_hex"], r["sha256"] = zero.hex(), hashlib.sha256(zero).hexdigest()
+        entered = self.digest()
+        if self.held is not None:  # a count, so a nested overlay's close leaves it set (C F1);
+            self.held.overlay_open = getattr(self.held, "overlay_open", 0) + 1  # flush refuses
+        try:
+            yield self
+        finally:
+            written = self.digest() != entered
+            for r, hx, sha in saved:
+                r["beta_hex"], r["sha256"] = hx, sha
+            if self.held is not None:
+                self.held.overlay_open -= 1
+        if written or self.digest() != before:
+            raise AdapterRefused(
+                f"{self.path}: state changed inside the overlay (learning was not OFF)"
+            )
+
+
 # ---- the population table ------------------------------------------------------------------------------
 def _ixn(brain):
     ixn = brain.brain._ixn
@@ -299,6 +356,10 @@ def _episodes(brain):
     return UnitOverlay("Brain._episode_consolidator", [("neuron", int(e.W.shape[0]), coupled)])
 
 
+def _grid_held(brain):
+    return GridHeldOverlay("Brain._grid_held", brain._grid_held)
+
+
 BUILDERS = {
     "Brain.brain._ixn": _ixn,
     "Brain.neuro._model": _ngsnn,
@@ -308,6 +369,7 @@ BUILDERS = {
     "LiveBrain._pc (brain.brain._pc)": _pc,
     "AutonomousArm.jepa (brain.brain.arm.jepa)": _jepa,
     "Brain._episode_consolidator": _episodes,
+    "Brain._grid_held": _grid_held,
 }
 
 

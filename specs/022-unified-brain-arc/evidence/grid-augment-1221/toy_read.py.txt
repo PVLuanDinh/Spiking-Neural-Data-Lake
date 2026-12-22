@@ -1,0 +1,128 @@
+"""Toy read, grid-augment-DESIGN-1221.md section 10 (labelled toy, one pool seed; a report, chooses nothing).
+
+Toy A: grid-reading-DESIGN-1221's toy (recolour v+3 mod 10, identity, left neighbour; 10 tasks a rule; task t = 5
+demos + 20 test grids, 3x3, colours from random.Random(t)). Toy B: bottom-right 2x2 crop of a 4x4 grid, background
+0, block colours 1-9 from random.Random(t); 10 tasks, 4 demos + 10 test grids. Toy C: Toy A's task t with rule X's
+demos and rule Y's test grids (X != Y), reservoir arm, augment on, scored against Y's truths. Pool make_reservoir(0),
+deep-copied per task. Rows: augment off; augment on (as built); attribution: the product over the admitted views of
+all 8 views, always (the identity view's fresh reader is the original reader here: carry off). Lens folds 2 (Dec 21,
+L2): Toys A and B also read the frame arm [1; u/|u|] (the matched control), and each toy prints reservoir minus frame
+per row (cells, exact): with views, the reservoir's own share.
+Run from the repo root: PYTHONPATH=src NORD_ALLOW_GIL=1 python toy_read.py (after copying this file to .py).
+"""
+
+import copy
+import random
+import time
+
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+RULES = {
+    "recolour": lambda g: [[(v + 3) % 10 for v in row] for row in g],
+    "identity": lambda g: [row[:] for row in g],
+    "left-neighbour": lambda g: [[row[c - 1] if c > 0 else row[c] for c in range(len(row))] for row in g],
+}
+
+
+def toy_a(rule, t):
+    rnd = random.Random(t)
+    grid = lambda: [[rnd.randrange(10) for _ in range(3)] for _ in range(3)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(5))]
+    tests = [grid() for _ in range(20)]
+    return demos, tests, [rule(g) for g in tests]
+
+
+def toy_b(t):
+    rnd = random.Random(t)
+
+    def pair():
+        block = [rnd.randrange(1, 10) for _ in range(4)]
+        g = [[0] * 4 for _ in range(4)]
+        g[2][2], g[2][3], g[3][2], g[3][3] = block
+        return g, [block[:2], block[2:]]
+
+    demos = [pair() for _ in range(4)]
+    tests = [pair() for _ in range(10)]
+    return demos, [g for g, _ in tests], [o for _, o in tests]
+
+
+def always_product(pool, demos, tests, arm):
+    """The attribution row: the product over every admitted view of all 8, whether or not the original fits."""
+    checked = [(ga.check_grid(i), ga.check_grid(o)) for i, o in demos]
+    cache = {}
+    taught = ga._view_readers(pool, checked, arm, cache, range(len(ga.VIEWS)))
+    experts = [(v, reader, rule) for v, reader, rule, _, stop in taught if stop == "solved"]
+    if not experts:  # nothing admitted: the original's answer, as built
+        return ga.answer_grid_task(pool, demos, tests, arm)[0], 0
+    return [ga._poe(experts, pool, ga.check_grid(t), arm, cache) for t in tests], len(experts)
+
+
+READ = {}  # (label, arm, mode) -> (cells, exact), for the reservoir-minus-frame lines
+
+
+def read(label, tasks, pool, arm, mode):
+    cells = n = exact = solved = by_views = admitted = 0
+    for demos, tests, truths in tasks:
+        p = copy.deepcopy(pool) if arm == "reservoir" else None
+        if mode == "product":
+            results, k = always_product(p, demos, tests, arm)
+            admitted += k
+            solved += k > 0
+        else:
+            results, _ = ga.answer_grid_task(p, demos, tests, arm, augment=mode == "on")
+            solved += bool(results[0]["demo_solved"])
+            aug = results[0].get("augment")
+            if aug:
+                by_views += aug["chosen"] == "views"
+                admitted += len(aug["views"]) if aug["chosen"] == "views" else 0
+        for r, truth in zip(results, truths, strict=True):
+            got = r["attempts"][0]
+            cells += sum(a == b for x, y in zip(got, truth, strict=True) for a, b in zip(x, y, strict=True))
+            n += sum(len(row) for row in truth)
+            exact += got == truth
+    READ[label, arm, mode] = (cells / n, exact)
+    extra = {"off": "", "on": f"  views answered {by_views:2d}/{len(tasks)}", "product": ""}[mode]
+    extra += f"  admitted views {admitted:3d}" if mode != "off" else ""
+    print(f"  {label:9s} {arm:9s} {mode:8s} cells {cells / n:.3f}  exact {exact:3d}/{n // len(truth) // len(truth[0])}"
+          f"  demos solved {solved:2d}/{len(tasks)}{extra}", flush=True)
+
+
+def minus_frame(label):
+    """Lens folds 2, L2: reservoir minus frame, row by row (cells, exact grids)."""
+    for mode in ("off", "on", "product"):
+        (rc, rx), (fc, fx) = READ[label, "reservoir", mode], READ[label, "frame", mode]
+        print(f"  {label:9s} reservoir minus frame  {mode:8s} cells {rc - fc:+.3f}  exact {rx - fx:+d}")
+
+
+ARMS = ("reservoir", "percept", "frame")
+start = time.time()
+pool = make_reservoir(0)
+print("== Toy A (3x3, 5 demos, 20 tests a task, 10 tasks a rule)")
+for name, rule in RULES.items():
+    tasks = [toy_a(rule, t) for t in range(10)]
+    for arm in ARMS:
+        for mode in ("off", "on", "product"):
+            read(name, tasks, pool, arm, mode)
+    minus_frame(name)
+print("== Toy B (bottom-right 2x2 crop of 4x4, 4 demos, 10 tests a task, 10 tasks)")
+tasks = [toy_b(t) for t in range(10)]
+for arm in ARMS:
+    for mode in ("off", "on", "product"):
+        read("crop", tasks, pool, arm, mode)
+minus_frame("crop")
+print("== Toy C (shuffle control: rule X's demos, rule Y's tests and truths; reservoir arm, augment on)")
+for x, rx in RULES.items():
+    for y, ry in RULES.items():
+        if x == y:
+            continue
+        tasks = []
+        for t in range(10):
+            demos, _, _ = toy_a(rx, t)
+            _, tests, truths = toy_a(ry, t)
+            tasks.append((demos, tests, truths))
+        read(f"{x[:4]}>{y[:4]}", tasks, pool, "reservoir", "on")
+print(f"(wall {time.time() - start:.0f} s)")

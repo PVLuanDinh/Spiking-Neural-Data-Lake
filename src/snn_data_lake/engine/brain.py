@@ -101,6 +101,7 @@ SLEEP_FAULT_SITES = (
     "enter_rose",
     "enter_lake_consolidate",
     "enter_skills",
+    "enter_grid_rebind",
     "enter_state_save",
     "enter_lm",
 )
@@ -126,6 +127,10 @@ RESERVOIR_STATE = "reservoir_pool.json"
 INPUT_MAP_STATE = "ci_in_input_map.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
+#: GD (T146): the held grid readers (readout/grid_answer.HeldSet.record()), written only by a brain that
+#: kept one; a default brain neither writes nor needs it (grid-engine-route-DESIGN-1215.md r1 section 3).
+GRID_READERS_STATE = "grid_readers.json"
+GRID_READERS_REFUSED_PREFIX = f"{GRID_READERS_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = (
     "d14.reservoir.v3"  # v3: + `models` alone (D4 Phase B A22.4); the watermark is v4 (PR 38)
 )
@@ -1307,11 +1312,13 @@ class Brain:
             self.reservoir = make_reservoir(self._seed, neuron_models=self._neuron_models)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._grid_percepts = 0  # GA: grid frames read on a reservoir COPY, never wake ticks
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
         self._reservoir_leave_digests = []  # leave rows whose dropped-charge digest differed at boot
         self._reservoir_restore_note = self._restore_reservoir()
+        self._grid_held_note = self._restore_grid_held()  # GD: after the reservoir it is bound to
         # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
         self.reservoir.swap_requires_journal = True
         self._restore_input_map()  # CI-IN: before the first tick; raises on a conflicting map
@@ -4574,10 +4581,18 @@ class Brain:
                 self._skills_state = None
                 if not (isinstance(exc, ModuleNotFoundError) and exc.name == "numpy"):
                     self._note_sleep_fault("enter_skills", exc)
+        if self._persist and self._grid_held is not None:  # GD owed 0 + 5: bounded rebind
+            try:  # before the durable flushes, so _flush_grid_held keeps tonight's rebind
+                from snn_data_lake.readout.grid_answer import REBIND_PER_SLEEP
+
+                self.rebind_grid_held(REBIND_PER_SLEEP)
+            except Exception as exc:
+                self._note_sleep_fault("enter_grid_rebind", exc)
         if self._persist:  # DURABLE: fold the night's growth to disk (never-forget)
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
             self._flush_reservoir()  # D14: beside the clock, so a restart's pool and step agree
+            self._flush_grid_held()  # GD: the grid readers bound to that pool
             self._flush_growth()
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
@@ -5044,6 +5059,19 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
+            "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
+            "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
+            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
+            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
+            "grid_held_no_demos": 0
+            if self._grid_held is None
+            else sum(r.get("demos") is None for r in self._grid_held.readers),
+            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
+            "grid_held_flush_failed": self._grid_held_flush_failed,
+            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
+            # since the last flush then wait a night, and this shows it
+            "grid_held_flush_skipped": self._grid_held_flush_skipped,
+            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
@@ -6335,6 +6363,237 @@ class Brain:
         if self._input_map is not None:  # the encoder's recurrent state is per recording too
             self._input_map.reset()
         self._grower_target = None
+
+    def answer_grid_task(
+        self, demos, tests, arm="reservoir", carry=False, augment=False, source=None, vote=False
+    ):
+        """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
+        grid-io-DESIGN-1215.md r2, and the 1221 designs grid-reading / grid-size). `demos` = [(in, out),
+        ...], `tests` = [grid, ...]; one result per test grid, {"attempts": [g1, g2], "confidence",
+        "shape", "size_rule" (the rule that gave the shape and the cell map read), "passes",
+        "demo_solved", "stop" ("solved", "plateau", "cap", or "conflict": the demos refute the map, so
+        no reader reproduces them, yet the reader is taught to the plateau for the answer), "short"
+        (demo cells the answer does not reproduce at the stop), "start", ...} or {"refused":
+        reason}. Learning is off on the tests. The sweep runs on a deep copy of this brain's one
+        reservoir, so the live reservoir, its wake counters and its fingerprint are left unchanged.
+        `augment` (default off; grid-augment-DESIGN-1221.md): a task whose own reader does not reproduce
+        its demos is answered, test by test, by the product of its admitted symmetric views whose
+        size rules give that test the original's shape (then `demo_solved` True, `short` 0), on the
+        same reservoir copy; the views are never kept (with `carry`, the held set sees the original
+        reader only).
+        `vote` (default off; grid-vote-DESIGN-1221.md): report only; every answered result gains
+        "vote", the Hedge-weighted vote of the held readers select could pick (with `carry`; a
+        carry-off call reads none) and the task's own reader, weighted by their demo cells not
+        reproduced on this task. The answer, the held set and the percept count are unchanged.
+        GD (T146, grid-engine-route-DESIGN-1215.md r1): on the reservoir arm with `carry`, the task goes
+        through the brain's held readers (select one that reproduces every demo cell, else refine a copy of
+        the best, keep the new reader if it reproduces the demos); on a persisted brain they reach the lake
+        at the night flush and close. `carry=False` (the default) = a fresh reader and the held set
+        untouched (FRESH / CLEAN): a caller asks to carry, so no default call writes a grid record (the
+        live lake's first one is Luan's own yes, design E8). The arm "reservoir" reads [1; frame; centred
+        phi]; the controls never carry: "frame" reads [1; frame] (phi cut: the matched control, so the
+        reservoir's own share is reservoir minus frame), "phi" reads phi alone and "percept" the frame
+        alone.
+        Review folds (Dec 21, grid-held-rebind-DESIGN-1221.md): `carry` needs `source`, the task's N-5
+        stamp {"stream", "level", "seed", "sitting"} (sitting = the sitting or its ledger row id), kept
+        on every record the task keeps; it refuses (GridRefused, before anything is read, taught or
+        kept: the held set byte-identical) a missing or malformed stamp, a stream other than
+        "scored" (N-5 (b): carried only from scored reads), and a brain that persists to the live
+        home (GRID_CARRY_LIVE, E8; no flag lifts it). `source` is read only with `carry`. Answering
+        never rebinds: a set a reservoir change left owed is reported at
+        `state()["grid_held_pending"]` and restored outside the sitting (`rebind_grid_held`).
+        P3 DISPOSITION, dated 2026-12-22 (reviewer C on PR 108): no non-test caller passes
+        `carry=True` or `augment=True` (tools/arc_score.py --engine passes carry=False and no augment);
+        the static red tests/test_grid_engine_route.py::test_carry_and_augment_have_no_live_caller
+        lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
+        arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
+        scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
+        the red. Expires 2026-12-31: on lapse the unused keyword is removed, with history kept."""
+        import copy
+
+        from snn_data_lake.readout.grid_answer import (
+            SCORED,
+            GridRefused,
+            HeldSet,
+            _stamp,
+            answer_grid_task,
+        )
+
+        held = binding = None
+        if carry:
+            if self._g9_on_live_home():  # the brain's one live-home reading (the shared guard)
+                raise GridRefused(
+                    "REFUSED: GRID_CARRY_LIVE: carry keeps grid readers in this brain's lake, and "
+                    "this brain persists to the live home; the first live grid record is Luan's own "
+                    "yes (grid-engine-route E8), never a flag or an earlier approval"
+                )
+            source = _stamp(source)
+            if source["stream"] != SCORED:
+                raise GridRefused(
+                    f"REFUSED: carry keeps tasks of the {SCORED!r} stream only (N-5 (b)); this "
+                    f"task's stream is {source['stream']!r}"
+                )
+        if carry and arm == "reservoir":
+            if self._grid_held is None:
+                self._grid_held = HeldSet()
+            held = self._grid_held
+            binding = self._grid_binding()
+        results, frames = answer_grid_task(
+            copy.deepcopy(self.reservoir),
+            demos,
+            tests,
+            arm,
+            held,
+            binding,
+            augment=augment,
+            source=source,
+            vote=vote,
+        )
+        self._grid_percepts += frames
+        return results
+
+    def _grid_binding(self):
+        """GD: what a held grid reader is bound to, the whole reservoir binding plus n, JSON-plain
+        (grid-engine-route-DESIGN-1215.md r1 section 3); answering and rebinding read this one."""
+        return json.loads(
+            json.dumps(dict(_reservoir_binding(self.reservoir, self._seed), n=self.reservoir.n))
+        )
+
+    def rebind_grid_held(self, limit=None):
+        """GD owed items 0 and 5 (grid-held-rebind-DESIGN-1221.md and its lens folds): on a deep copy
+        of this brain's reservoir, re-fit from their stored demos and size rules the held grid tasks
+        that hold no reader on this binding (at most `limit`, None = all): a task a live reader here
+        already reproduces is logged covered (no teach); the rest are taught from zero until solved
+        or the cap. Records are only appended. From the night block of a persisted brain, sleep's
+        share (grid_answer.REBIND_PER_SLEEP); a step that changes the reservoir (a G3 join, an
+        encoder swap) must call `rebind_grid_held(None)` itself, and `state()["grid_held_pending"]`
+        counts what is still owed. Answering never calls it. Returns the report, kept at
+        `state()["grid_held_rebind"]`; None when nothing is held."""
+        import copy
+
+        from snn_data_lake.readout.grid_answer import rebind
+
+        if self._grid_held is None:
+            return None
+        report, frames = rebind(
+            self._grid_held, copy.deepcopy(self.reservoir), self._grid_binding(), limit
+        )
+        self._grid_percepts += frames
+        self._grid_held_rebind = report
+        return report
+
+    def _grid_held_pending(self):
+        """GD (lens fold, ruling 3): the held grid tasks a rebind on the current binding still owes
+        (grid_answer.rebind_pending: no frame read, no teach); 0 when nothing is held."""
+        if self._grid_held is None:
+            return 0
+        from snn_data_lake.readout.grid_answer import _width, rebind_pending
+
+        width = _width(self.reservoir, "reservoir")  # reads the pool's size only
+        return rebind_pending(self._grid_held, self._grid_binding(), width)
+
+    def _restore_grid_held(self):
+        """GD: adopt the lake's held grid readers after the reservoir. None = restored; else a note. A
+        refused reader (sha mismatch, malformed) is carried and kept by `_flush_grid_held` under its own
+        name before the first overwrite; a refused whole record is carried the same way. Never raises."""
+        self._grid_held = None
+        self._grid_held_restored = []  # (index, sha256) of every restored reader, in order
+        self._grid_held_carried = []
+        self._grid_held_restored_marks = {}  # the restored superseded marks (lens B L2)
+        self._grid_held_restored_logs = ([], [])  # the restored unsolved and covered logs
+        self._grid_held_flush_failed = 0
+        self._grid_held_flush_skipped = 0
+        self._grid_held_rebind = None  # the last rebind's report (rebind_grid_held)
+        self._grid_held_locked = (
+            False  # True: the lake could not be read, so this brain never writes H
+        )
+        if not self._persist:
+            return "not persisted: no held grid readers"
+        try:
+            from snn_data_lake.substrate.home import load_named_state
+
+            blob = load_named_state(GRID_READERS_STATE)
+        except Exception as e:
+            self._grid_held_locked = True
+            return f"read raised: grid readers locked, never written by this brain ({e})"
+        if blob is None:
+            return "absent: the lake holds no grid readers"
+        try:
+            from snn_data_lake.readout.grid_answer import HeldSet
+
+            rec = json.loads(blob.decode("ascii"))
+        except Exception as e:  # corrupt bytes: carried as they are, never read as "absent"
+            self._grid_held_carried = [{"unparsed_hex": blob.hex()}]
+            return f"refused: unreadable grid readers record ({e})"
+        try:
+            self._grid_held, refused = HeldSet.from_record(rec)
+        except Exception as e:
+            self._grid_held_carried = [rec]
+            return f"refused: no held grid readers ({e})"
+        held = self._grid_held
+        self._grid_held_restored = [(r["index"], r["sha256"]) for r in held.readers]
+        self._grid_held_restored_marks = dict(held.superseded)
+        self._grid_held_restored_logs = copy.deepcopy((held.rebind_unsolved, held.rebind_covered))
+        self._grid_held_carried = refused
+        if not refused:
+            return None
+        entries = sum(type(r) is dict and set(r) == {"entry", "value"} for r in refused)
+        note = f"refused {len(refused) - entries} reader(s)"
+        return f"{note}, {entries} mark or log entries" if entries else note
+
+    def _flush_grid_held(self):
+        """GD: write the held grid readers to the ONE lake beside the reservoir (night block, close).
+        Writes nothing when none are held and none were restored (a default brain writes no grid
+        record); refuses a held set whose head is not exactly the restored readers, whose marks do not
+        hold every restored mark, or whose unsolved or covered log does not start with the restored
+        one (never forget: none dropped or replaced, lens B L2); keeps carried refused records first,
+        and a failed keep writes nothing. A brain whose lake read raised never writes. Failures
+        counted at `state()["grid_held_flush_failed"]`."""
+        if not self._persist or self._grid_held_locked:
+            return False
+        held = self._grid_held
+        if getattr(
+            held, "overlay_open", 0
+        ):  # open G6 mask overlays hold zero betas (D low 1, C F1)
+            self._grid_held_flush_skipped += 1
+            return False
+        if (
+            not self._grid_held_carried
+            and (held is None or not held.readers)
+            and not self._grid_held_restored
+        ):
+            return False
+        try:
+            from snn_data_lake.substrate.home import save_state
+
+            for rec in list(self._grid_held_carried):
+                name = self._keep_refused("grid", rec, GRID_READERS_REFUSED_PREFIX)
+                if not name:
+                    self._grid_held_flush_failed += 1
+                    return False
+                self._grid_held_note = f"{self._grid_held_note}; kept: {[name]}"
+                self._grid_held_carried.remove(rec)
+            if held is None:
+                return False
+            head = [
+                (r["index"], r["sha256"]) for r in held.readers[: len(self._grid_held_restored)]
+            ]
+            marks = self._grid_held_restored_marks.items() <= held.superseded.items()
+            logs = all(
+                log[: len(old)] == old
+                for log, old in zip(
+                    (held.rebind_unsolved, held.rebind_covered),
+                    self._grid_held_restored_logs,
+                    strict=True,
+                )
+            )
+            if head != self._grid_held_restored or not marks or not logs:
+                self._grid_held_flush_failed += 1
+                return False
+            return bool(save_state(GRID_READERS_STATE, held.record()))
+        except Exception:
+            self._grid_held_flush_failed += 1
+            return False
 
     def _restore_input_map(self):
         """CI-IN (T128, P4b): a persisted brain adopts the lake's input-map record when it was built
@@ -9587,6 +9846,7 @@ class Brain:
         # clock-first order is not needed here
         self._flush_circadian()
         self._flush_reservoir()  # D14
+        self._flush_grid_held()  # GD
         self._flush_coverage()  # T038
         self._flush_interaction_learner()
         try:
