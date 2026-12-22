@@ -917,6 +917,7 @@ def test_rb31_only_the_grid_methods_touch_the_held_set():
             ):
                 users.add((path.relative_to(src).as_posix(), fn.name))
     brain = "engine/brain.py"
+    # + the G6 mask adapter's builder (main merge 2026-12-22): GridHeldOverlay over the set
     assert users == {
         (brain, name)
         for name in (
@@ -928,7 +929,7 @@ def test_rb31_only_the_grid_methods_touch_the_held_set():
             "state",
             "_enter_sleep",
         )
-    }, users
+    } | {("instruments/g6_legacy_adapters.py", "_grid_held")}, users
     rows = [r for r in ecc.RECORDS if "Brain._grid_held" in r.sites]
     assert [r.disposition for r in rows] == ["REQUIRED_UNMAPPED"], rows
     assert any("rb31" in note for note in rows[0].notes), rows[0].notes  # its named limit

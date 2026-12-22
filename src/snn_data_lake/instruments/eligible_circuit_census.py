@@ -214,9 +214,11 @@ RECORDS: tuple[Record, ...] = (
         "OnlineReadout.learn) on a reservoir copy: the form of Brain.neuro.online_readout and of "
         "the posed actors' Part D readout neurons. Sleep touches it: the night block calls "
         "rebind_grid_held(REBIND_PER_SLEEP), which writes new learned readers, and a kept "
-        "superseded mark changes which reader answers (HeldSet.bound). No reversible mask adapter "
-        "exists. P4b is unaffected: a mask could only leave readers out of selection, never move "
-        "or delete one.",
+        "superseded mark changes which reader answers (HeldSet.bound). Its reversible mask adapter "
+        "is instruments/g6_legacy_adapters.GridHeldOverlay (main merge, 2026-12-22): unit = one "
+        "record, a zero beta for the overlay, every byte restored, the night flush refused while "
+        "it is open; no JUDGED_BY old task yet. P4b is unaffected: a mask only silences readers "
+        "inside the overlay, never moves or deletes one.",
         sites=("Brain._grid_held",),
         file="src/snn_data_lake/readout/grid_answer.py",
         line=539,
@@ -225,8 +227,8 @@ RECORDS: tuple[Record, ...] = (
             "two construction sites: HeldSet() in answer_grid_task, and HeldSet.from_record in "
             "_restore_grid_held (a tuple target this discovery pass does not see)",
             "named limit: who touches the set is known by a static read only, "
-            "tests/test_grid_held_rebind.py rb31 (exactly seven brain.py methods name it; a new "
-            "toucher is red there until this row is revisited); a toucher reached through an "
+            "tests/test_grid_held_rebind.py rb31 (exactly seven brain.py methods and the G6 "
+            "adapter builder name it; a new toucher is red there until this row is revisited); a toucher reached through an "
             "alias or a getattr by string is not seen",
         ),
     ),

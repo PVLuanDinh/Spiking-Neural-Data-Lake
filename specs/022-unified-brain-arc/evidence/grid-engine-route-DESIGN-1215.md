@@ -249,3 +249,9 @@ rb6, plus the platform-pin and shallow-clone reds) fail identically on main b448
    all-eligible arm refuses (as for any unjudged population with units); the live lake holds none. Reds:
    `tests/test_g6_legacy_adapters.py` (builder coverage; the real-brain overlay test now carries one toy grid task on
    a scratch home; a constructed overlay test).
+7. Reviewer D lows on GridHeldOverlay (019ccc8f): (1) while an overlay is open it sets `held.overlay_open` and
+   `Brain._flush_grid_held` writes nothing, so a zero beta never reaches grid_readers.json (red: a persisted scratch
+   brain carries a toy task, flush inside the overlay returns False, after it True; planted guard removed: red);
+   (2) the write check digests the whole `HeldSet.record()` (uses, marks, logs too; red: a use appended inside is
+   refused). Also: rb31's toucher set and the census row's reason/note now name the G6 adapter builder (rb31 had gone
+   red at 019ccc8f; the census reason no longer says no adapter exists).
