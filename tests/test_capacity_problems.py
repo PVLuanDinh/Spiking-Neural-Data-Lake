@@ -16,14 +16,17 @@ from snn_data_lake.readout import taught_problems as tp
 GOLDEN_TABLE = {
     "cap4r": "bbc685daf4de2e83111ea273a16cde3a21a6a0f36e4d24836206d685c82ccf5d",
     "cap4": "770dbcaf09d9427af794fb313b57e0acfdb68082c73c19b0e9624e8a04357801",
+    "cap4d": "aeddf41b5966a06f7ced55eb1e29949c4d694db8bd124501c47e4fdf42131c84",
 }
 GOLDEN_SET = {
     "cap4r": "498f3c199fc82391cbadf44e16e6dbe0050a6ed57701d96106729c03b3b3d8a0",
     "cap4": "5ad62a6629952deab4f9b053ed31decde45493c0fbe76a132a183ab5ac2ab690",
+    # GOLDEN_SET_CAP4D (G2 line section 8)
+    "cap4d": "0de74e08ce1374ec5e4f6acc9589c71c47f6a1af5719cb47248a277ad2660844",
 }
 
 
-@pytest.mark.parametrize("family", ["cap4r", "cap4"])
+@pytest.mark.parametrize("family", ["cap4r", "cap4", "cap4d"])
 def test_golden_table_and_set_digests_are_rebuildable(family):
     r = cf.record(family)
     assert r["table_content_digest"] == GOLDEN_TABLE[family]
@@ -136,7 +139,7 @@ def test_the_instrument_draws_through_readouts_one_mechanism():
 
 
 def test_b1_holds_on_every_served_capacity_id_and_a_shared_bucket_is_caught(monkeypatch):
-    for family in pg.CAPACITY:
+    for family in pg.CAP_ALL:  # cap4d added for G2 section 8 (F on cap4d ids)
         for world in cf.WORLDS:
             assert all(cf.check_b1(pid)["ok"] for pid in pg.all_ids(family, world))
     pid = pg.all_ids("cap4", 0)[0]
@@ -158,12 +161,41 @@ def test_b1_refuses_a_text_whose_firewall_kind_is_not_reject(monkeypatch):
 
 def test_b12_a_learning_off_read_on_a_capacity_id_leaves_the_learner_byte_identical():
     unit = tp.canonical_incumbent(0)
-    for family in pg.CAPACITY:
+    for family in pg.CAP_ALL:  # cap4d added for G2 section 8
         assert tp.check_b12(unit, pg.resolve(pg.all_ids(family, 0)[0]), 0)["ok"]
 
 
 def test_every_capacity_id_stays_unscoreable_until_g2s_line():
-    assert pg.CAP_IN_SET is False
+    from snn_data_lake.readout import taught_problems as tp
+
+    for family in pg.CAP_ALL:
+        if family not in tp.CAP_SCOREABLE:
+            with pytest.raises(pg.Refused, match="outside the registered set"):
+                pg.scoreable(pg.all_ids(family, 0)[0])
+
+
+def test_the_committed_switch_is_exactly_g2s_line():
+    """G2 section 8, at SHA_FLIP, no monkeypatch: the committed set is the line's one family, and
+    its ids pass; a family added without a dated line fails here."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    assert tp.CAP_SCOREABLE == frozenset({"cap4d"})
+    pg.scoreable(pg.all_ids("cap4d", 0)[0])
+    for family in ("cap4r", "cap4"):
+        with pytest.raises(pg.Refused, match="outside the registered set"):
+            pg.scoreable(pg.all_ids(family, 0)[0])
+
+
+def test_the_switch_is_per_family_and_outside_the_table_sources(monkeypatch):
+    """G2 section 8: one family in, the others still refused; new4 always refused; the switch's file
+    is not a table source, so moving it leaves the committed table fresh."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    assert not any("taught_problems" in s for s in pg.CAP_SOURCES)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))
+    pg.scoreable(pg.all_ids("cap4d", 0)[0])
     for family in pg.CAPACITY:
         with pytest.raises(pg.Refused, match="outside the registered set"):
             pg.scoreable(pg.all_ids(family, 0)[0])
+    with pytest.raises(pg.Refused, match="testbed-only"):
+        pg.scoreable("gen.new4.v1.w0.i0")

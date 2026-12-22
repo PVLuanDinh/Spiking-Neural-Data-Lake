@@ -7,7 +7,7 @@ from snn_data_lake.gates import import_manifest as im
 
 PAIRS = {
     # 2026-12-15, PR 93 (T131): +1, posed_problem._reader_learner (gates/import_manifest.py line)
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 5,  # + 2026-12-17 PR 102 N37 helpers
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,
     # 2026-12-15, landing batch PR 89: the disclosed feed_readout pair (PR 31), pinned the same way
     ("growth.feed_readout", "instruments.g5_readout_cells"): 2,

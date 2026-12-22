@@ -161,7 +161,8 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # g5_part_d_cells 4 and learner_events -> sleep_mask_apply): measured on the merged tree, 15
     # statements in 6 files across 7 pairs reaching 4 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 15
+    # 2026-12-22 (landing batch 4: PR 93's and PR 102's lines both in): measured on the merged tree.
+    assert sum(allow.values()) == 16
     assert len({k[0] for k in allow}) == 6
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []

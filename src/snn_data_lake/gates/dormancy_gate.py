@@ -140,7 +140,9 @@ EXEMPT = {
         "before G9's first pilot and gates it; launcher D-92). RETIRE CONDITION: the module is "
         "reachable when T117a ticks (GrowthLoop's admission calls the join and its restart "
         "rebuilds the joined pool and feed), otherwise the seam is DELETED. A call site proves "
-        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B.",
+        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B. "
+        "2026-12-17 PR 102 (lens A+B): the F5 join law moved to growth/feed_law.py (live through "
+        "bind_engine's check_feed_law; feed_readout re-exports it); the T117a seam stays here, unreachable.",
         "T117a",
     ),
     "rpe_charge": (
@@ -1329,12 +1331,19 @@ EXEMPT = {
         "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
     ),
+    "g10_pilot": (
+        "permanent",
+        "G10 pre-registration 8e E5.11 (design g10-pilot-runner-DESIGN-1215 r2): the stream pilot runner. Reached only "
+        "by the pilot's command line, no live path by design (P3); it composes g10_arms with a binder on throwaway "
+        "homes. RETIRE CONDITION: the G10 pre-registration is withdrawn or the pilot is superseded by amendment",
+    ),
     "g10_engine_binder": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
         "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
         "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
-        "(prereg 2b): that method and the Brain._harness_settings field have no live consumer (P3), dated "
+        "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
+        "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
         "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),

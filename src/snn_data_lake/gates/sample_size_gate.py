@@ -305,6 +305,12 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
     # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
     _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
+    # PR 102 (reviewer C, 2026-12-21): sec 4 registers a confirmation that never ran; the design is HELD ("## 7. r1:
+    # HELD ... DO NOT RUN sec 4", line 102) and the v1 reach read (UNSIZED: fixed n = 8, no power before the read)
+    # decided no gain is designed; a section now would invent the numbers its own freeze owes. It will not freeze: if
+    # nobody revives it by 2026-12-31 it is retired by a dated "withdrawn, never run" line in its own text and moved to
+    # NOT_PREREGISTRATIONS; the date is not pushed (reviewer A). Forcing date as the rows above.
+    _EV + "f5-feed-gain-v2-DESIGN-1215.md": "2026-12-31",
 }
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
@@ -361,6 +367,19 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
+        # PR 102 (reviewer C, 2026-12-21): four Dec 15 G3 records that CITE G10's or G3's pre-registration and
+        # register no measurement (each quotes its own "nothing measured" line). g3-generated-growth-AMENDMENTS-DRAFT
+        # is NOT here: it registers C16g and carries its own section (reviewer B's objection). Not listed anywhere, so noted here: the F5 v1 reach read
+        # (f5-v1-reach-read-PREREG-DRAFT-1215.md) carries a P1 section written AFTER its read (sec 9, 2026-12-21),
+        # not a pre-data sizing; it is UNSIZED (fixed n = 8, no power before the read).
+        # a design answering G10 N36 r2: "Nothing here is built; nothing is measured" (line 7)
+        _EV + "g10-t6b-in-sitting-growth-DESIGN-1215.md",
+        # a build design: "Nothing here is a measurement" (line 8)
+        _EV + "g3-n37-reader-rate-path-DESIGN-1215.md",
+        # a build design: "Nothing in this note is built yet" (line 4); it registers no read
+        _EV + "g3-n39-b3-served-port-DESIGN-1215.md",
+        # an A+B disposition record on the port flag: it decides a flag and registers no read (no seed, no rule)
+        _EV + "multi-problem-port-P3-RECOMMENDATION-1215.md",
         # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
         # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
         # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
