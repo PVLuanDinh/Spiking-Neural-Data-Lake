@@ -1245,9 +1245,10 @@ def cq_parts_exact(brain, seed, problem):
     return out
 
 
-def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
+def teach_q_compose(brain, seed, problem, n=Q_TEACHES, on_epoch=None):
     """Teach Q `n` episodes of its own teach stream; each Q episode is paired with the parts' label-free
-    episodes of ITS item (`items_in_order`, 2.19.1), never by index modulo length. -> (actor, items)."""
+    episodes of ITS item (`items_in_order`, 2.19.1), never by index modulo length. -> (actor, items).
+    `on_epoch(actor)` (exam B0's stable-read regime) is called after each completed teach epoch."""
     import math
 
     from snn_data_lake.growth.grown_code import _drive
@@ -1308,6 +1309,8 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
             )
             _no_fault(brain, seed, "teach Q")
             q = brain._g9_actors[problem.id]
+            if on_epoch is not None and (i + 1) % len(problem.items(seed, "teach")) == 0:
+                on_epoch(q)
             steps += [
                 abs(q.port.weights[k] - w)
                 for (k, _s, _t), w in zip(_keyed(q), before, strict=True)
@@ -1330,17 +1333,17 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
     return brain._g9_actors[problem.id], items[:n]
 
 
-def cq_read(brain, actor, seed, problem, *, weights=None, shift=None):
+def cq_read(brain, actor, seed, problem, *, weights=None, shift=None, split="future"):
     """Q's posed re-attempt on the future split, learning OFF, cold held reads (rolled back), with the
     parts' cold answers delivered PER ITEM. `shift` (TSHUF): pair j of the distinct pairs in first-pass
     read order is delivered pair (j + shift)'s answers, the same pairing on every pass (r2 item 2).
     -> {"pairs", "labels", "delivered", "answers" (one per distinct pair), "consistent", "events"}."""
     from snn_data_lake.readout.taught_problems import Turn, part_episode
 
-    episodes = list(problem.episodes(seed, "future"))
-    items = problem.items_in_order(seed, "future")
+    episodes = list(problem.episodes(seed, split))
+    items = problem.items_in_order(seed, split)
     if len(episodes) != len(items):
-        raise D2Refused("items_in_order and the future episodes disagree in length")
+        raise D2Refused(f"items_in_order and the {split} episodes disagree in length")
     order = list(dict.fromkeys(items))  # the distinct pairs, first-pass read order
     delivered = {
         it: tuple(
@@ -1433,7 +1436,12 @@ def compose_dev(
 
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth.growth_loop import LedgerError
-    from snn_data_lake.readout.taught_problems import PROBLEMS, compose_preflight, cq_cell
+    from snn_data_lake.readout.taught_problems import (
+        PROBLEMS,
+        compose_preflight,
+        cq_cell,
+        solves_stably,
+    )
     from snn_data_lake.substrate import home
 
     if problem_id not in CQ_PROBLEMS or n_units != 1:
@@ -1504,7 +1512,17 @@ def compose_dev(
                 out_step=out_step,
             )
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
-            q, taught_items = teach_q_compose(brain, seed, problem, teaches)
+            demo = []
+
+            def demo_read(a, _brain=brain):
+                r = cq_read(_brain, a, seed, problem, split="validation")
+                demo.append(list(r["answers"]) == list(r["labels"]))
+
+            on_epoch = None if rule is None else demo_read
+            q, taught_items = teach_q_compose(brain, seed, problem, teaches, on_epoch=on_epoch)
+            if rule is not None:  # B-M3: a label-free demo read after every teach epoch
+                rec["demo_solved_per_epoch"] = demo
+                rec["demo_stable"] = solves_stably(demo)
             rec["credit_step"] = teach_q_compose.last_credit_step
             rec["teach_trace"] = teach_q_compose.last_trace
             rec["taught_cells"] = sorted({cq_cell(it) for it in taught_items})
@@ -1881,7 +1899,8 @@ D2_PC_PIN = "89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f"
 
 
 def _bind_stub_part(brain, problem_id, seed, unit_id):
-    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind; nothing reads its answer."""
+    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind. Its own (unplanted) answer
+    is read only as the exam's CONST arm (hx_examinee, B3b): a constant delivery."""
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.readout.posed_problem import unit_rows
 
@@ -2094,6 +2113,41 @@ def cq_tshuf_screen(seed, problem_id="cq.and", rule=None):
     ]
     labels = [fn(*d) for d in delivered]
     return [fn(*d) for d in cq_tshuf_delivery(delivered)] != labels
+
+
+# ---- exam X1 B0 (G10 design sec 11 A4, 12 A-4 / B-6): the planted 6-rule pre-estimate on exposed fixtures ----
+HX_B0_SEEDS = (9901, 9902, 9903, 9991)  # exposed fixtures inside G3's SEED_BLOCK; in no block
+
+
+def hx_b0_read(records):
+    """records: {rule: [compose_dev planted records, one per fixture seed]} -> per rule: seeds that miss the
+    stable demo solve or any held-out item, FAIL iff more than 1 of its seeds miss; and the MEASURED
+    per-part dw signature per seed (+-1 at >= 2 credit steps, else 0). Any FAIL returns the design to the
+    lenses (post-data); no per-rule retuning."""
+    out = {}
+    for rule, recs in records.items():
+        miss = [
+            r["seed"]
+            for r in recs
+            if not r.get("demo_stable") or list(r["answers"]["INTACT"]) != list(r["labels"])
+        ]
+        sig = []
+        for r in recs:
+            step = r.get("credit_step") or 0.0
+            sig.append(
+                {
+                    p: (0 if not step or abs(d) < 2 * step else (1 if d > 0 else -1))
+                    for p, d in r["dw"].items()
+                }
+            )
+        out[rule] = {
+            "seeds": [r["seed"] for r in recs],
+            "missed": miss,
+            "fail": len(miss) > 1,
+            "signatures": sig,
+            "verdicts": [r.get("verdict") for r in recs],
+        }
+    return out
 
 
 CQ_PLANTED_ROLE = "NOT_AND"  # G10 r3.1: Q's out is born on GREET, so the role is planted NOT_AND

@@ -10,14 +10,20 @@ from snn_data_lake.readout import taught_problems as tp
 G, R = tp.GOAL, tp.GREET
 B = {G: True, R: False}
 L = {True: G, False: R}
-#: the six exam rules over the parts' LABELS (sec 11), as the scorer would pass them in
+
+
+def _scorer_rule(name):
+    """The scorer's rule (instruments.hx_exam, G10 B1) as (name, fn over the parts' LABELS)."""
+    from snn_data_lake.instruments import hx_exam
+
+    fn = hx_exam.RULES[name]
+    return name, lambda x, t: L[fn(B[x], B[t])]
+
+
+#: the six exam rules over the parts' LABELS (sec 11), as the scorer passes them in
 RULES = {
-    "OR": lambda x, t: L[B[x] or B[t]],
-    "NOR": lambda x, t: L[not (B[x] or B[t])],
-    "X_AND_NOT_T": lambda x, t: L[B[x] and not B[t]],
-    "NOT_X_AND_T": lambda x, t: L[not B[x] and B[t]],
-    "X_OR_NOT_T": lambda x, t: L[B[x] or not B[t]],
-    "NOT_X_OR_T": lambda x, t: L[not B[x] or B[t]],
+    name: _scorer_rule(name)[1]
+    for name in ("OR", "NOR", "X_AND_NOT_T", "NOT_X_AND_T", "X_OR_NOT_T", "NOT_X_OR_T")
 }
 
 
@@ -110,6 +116,7 @@ def test_planted_hx_runs_under_each_rule_on_one_fixture(hx, name):
     assert "refused" not in rec and "void" not in rec, rec.get("refused") or rec.get("void")
     assert rec["rule"] == name and rec["verdict"] in ("MET", "NOT MET", "NOT READ")
     assert rec["parts_exact"]
+    assert len(rec["demo_solved_per_epoch"]) == d2.CQ_TEACHES // 8 and "demo_stable" in rec
     truth = [RULES[name](*d) for d in rec["delivered"]]
     assert rec["labels"] == truth
     if tp.PROBLEMS["hx.draw"].labelling is _raises:  # the stub: cq.and's 8 pairs, no RR cell
@@ -117,3 +124,32 @@ def test_planted_hx_runs_under_each_rule_on_one_fixture(hx, name):
         # B3a acceptance is re-run on B1's real registration (fixture switches over) before B0.
         assert (rec["verdict"] == "NOT READ") == (name in ("OR", "NOR"))
     print(name, rec["verdict"], rec["verdict_reasons"], rec["role"], rec["dw"], rec["accuracy"])
+
+
+def test_ruled_view_equals_the_scorer_copy(hx):
+    from snn_data_lake.instruments import hx_exam
+
+    assert set(RULES) == set(hx_exam.COUNTED)
+    for name in hx_exam.COUNTED:
+        mine, theirs = d2._ruled(hx, _scorer_rule(name)), hx_exam.scorer_problem(name)
+        for split in ("teach", "future"):
+            for it in hx.items(9901, split):
+                assert mine.label(9901, it) == theirs.label(9901, it)
+
+
+def test_b0_read_rule():
+    rec = {
+        "seed": 1,
+        "demo_stable": True,
+        "answers": {"INTACT": [G, R]},
+        "labels": [G, R],
+        "credit_step": 0.1,
+        "dw": {"ii.xor": -0.3, "ii.twin": 0.1},
+        "verdict": "MET",
+    }
+    bad = {**rec, "seed": 2, "demo_stable": False}
+    wrong = {**rec, "seed": 3, "answers": {"INTACT": [R, R]}}
+    r = d2.hx_b0_read({"OR": [rec, bad, rec, rec], "NOR": [rec, bad, wrong, rec]})
+    assert not r["OR"]["fail"] and r["OR"]["missed"] == [2]
+    assert r["NOR"]["fail"] and r["NOR"]["missed"] == [2, 3]
+    assert r["OR"]["signatures"][0] == {"ii.xor": -1, "ii.twin": 0}
