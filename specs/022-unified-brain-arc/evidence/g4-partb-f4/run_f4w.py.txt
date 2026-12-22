@@ -1,0 +1,17 @@
+import sys, os, json, time, numpy as np
+sys.path.insert(0,'/home/user/wt-f4run/src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+W, NW = int(sys.argv[1]), int(sys.argv[2]); OUT='/home/user/runs/f4/units'; os.makedirs(OUT, exist_ok=True)
+z=np.load('/mnt/project-files/h01_c3_graph.npz')  # positions, layer, sign only
+pop=pb.make_pop_f4(t3.xyz_um(z['xyz_nm']), z['layer'], z['sign']); lc=pb.f4_split_cells(pop)
+jobs=[(r,s) for r in pb.PLAN_F4 for s in r.seeds]
+scales={}
+for n,(row,seed) in enumerate(jobs):
+    if n % NW != W: continue
+    f=f'{OUT}/{row.name}_{seed}.json'
+    if os.path.exists(f): continue
+    if row.name not in scales: scales[row.name]=pb.f4_planted_scale(pop,row.truth,t3.N_EDGES,lc)
+    t=time.time(); u=pb.f4_unit(pop,seed,row.truth,scales[row.name],lc); u['scale']=scales[row.name]; u['secs']=time.time()-t
+    json.dump(u,open(f+'.tmp','w')); os.replace(f+'.tmp',f); print(row.name,seed,round(u['secs']),flush=True)
+print('DONE',flush=True)

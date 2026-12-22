@@ -1287,9 +1287,9 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
         else:
             assert e["source"] == "measured"
     assert rec["sigma_um"] > 0 and rec["lambda_um"] > 0 and rec["a"] == 1.0
-    assert rec["degenerate"] == (
-        rec["sigma_um"] > pop.d_max / 3 or rec["lambda_um"] > pop.d_max / 3
-    )
+    width = {"gauss": rec["sigma_um"], "exp": rec["lambda_um"]}
+    assert rec["degenerate"] == any(width[k] > pop.d_max / 3 for k in rec["parts_judged"])
+    assert "form_note" in rec
     assert len(rec["excluded_share_by_lat_bin"]) == pop.nl
     assert abs(rec["sigma_um"] - 60.0) < 15.0  # the real all-pairs fit sees the planted width
     # the measured branch, on a census where one cell clears the 10,000-pair minimum
@@ -1509,3 +1509,16 @@ def test_f4_read_h01_a_failed_write_does_not_spend_the_read(tmp_path, monkeypatc
         "reading": "PASS"
     }  # not spent: it runs again
     assert json.loads(rec_path.read_text()) == {"reading": "PASS"}
+
+
+def test_f4_degenerate_judges_only_parts_carrying_one_percent():
+    # r14 (A, pre-data): an empty exponential part (Gaussian-only world) is "not identified",
+    # never DEGENERATE; a part that carries the kernel is judged on its width
+    pop = _f4_small_pop(n=300)
+    census = pb.f4_shell_census(pop)
+    bar = pop.d_max / 3.0
+    empty = pb.f4_degenerate_parts(pop, census, 60.0, 5.0 * bar, 1e-9)
+    assert empty["degenerate"] is False and empty["parts_not_identified"] == ["exp"]
+    wide = pb.f4_degenerate_parts(pop, census, 60.0, 1.5 * bar, 0.35)
+    assert wide["degenerate"] is True and wide["parts_judged"] == ["gauss", "exp"]
+    assert pb.f4_degenerate_parts(pop, census, 1.5 * bar, 100.0, 0.35)["degenerate"] is True

@@ -532,3 +532,29 @@ with the instrument's own `read_partb_f4` / `f4_row_holds` and then `validate_pl
 Next, each on its gate: the A+B read of this record; the planted fixture
 (`tests/fixtures/f4_record_PLANTED_FIXTURE.json`, board line 199); then the one H01 read on 10350-10357 on the
 coordinator's go, via `read_h01_f4` and the job note.
+
+## 25. r14 (2026-12-22 ~04:2xZ): DATED PRE-DATA AMENDMENT, A's read of the planted record (A SIGNED: it holds). Before the H01 read; H01 edges and 10350-10357 still unread.
+
+1. **Degenerate is judged per part (A, medium).** The H01 record's two-part kernel (Gaussian + rho x
+   exponential) flagged DEGENERATE if either width exceeded D_MAX / 3. On the 7 Gaussian-only planted worlds the
+   exponential part has no data, and A found the flag firing on 48 of 280 fits, each carrying under 1.7e-7 of
+   the kernel. Now (`f4_degenerate_parts`): each part's share of the kernel's expected links over the scored
+   domain (kept shell pairs per lateral bin x the part, the delay histogram's weights) is computed; a part with
+   share < 1 % (`F4_PART_MIN_SHARE`) is "not identified" and never judged; DEGENERATE iff a judged part's width
+   exceeds D_MAX / 3. The record writes `degenerate` (still a real bool for Part E), `part_shares`,
+   `parts_judged`, `parts_not_identified`, `part_min_share`. Red:
+   `test_f4_degenerate_judges_only_parts_carrying_one_percent`. The planted rows' own check (`f4_degenerate` in
+   `f4_row_holds`, signed record) is not changed; A's latent low on it (it reads lambda although a Gaussian fit
+   has no use for it) is disclosed here: it can only over-flag, and no planted row was flagged.
+2. **Form label (A, medium-low).** The record carries `form_note`: on 3 of the 7 Gaussian-only planted worlds
+   form selection picked the two-part form, so a two-part form on H01 is not evidence for a second part, nor for
+   agreement with T3.
+3. **Provenance of the planted verdicts (A, low).** Units were computed by code at 78f55f24 (the first 15 from the
+   branch tree at 78f55f24-110fb3b5, the rest from a worktree pinned at 78f55f24; the planted path did not change
+   between them). Bands and row verdicts were computed by `aggregate_f4.py` importing the branch at 3e9dd4ba.
+   Run scripts committed beside the record, sha256 prefixes: run_f4w ff7d4bbd09a6, run_f4rev e01091a972b3,
+   run_f4mid 2731a4813d2e, run_f4low c6d74a7f5f5e, run_f4one 5556d8329219 (single-unit helpers for the tail),
+   aggregate_f4 f86fd55bbe02, fixture_f4 e9991393e035.
+4. **R-less sham (A, low): not run, owed, report-only.** The agreed sham (R1's world fitted with the radial factor
+   removed, to show what R buys) is planted-only and gates nothing; it can run after the H01 read without
+   touching the read's rules. It needs a fixed-R option in the fit, built with its own small review.

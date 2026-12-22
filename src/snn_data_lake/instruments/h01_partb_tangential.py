@@ -1628,6 +1628,38 @@ def read_h01_f4(path, planted_record, pin=None):
 F4_DELAY_UM_PER_STEP = (300.0, 600.0, 900.0)  # r7/r8: T2's sensitivity values
 
 
+F4_PART_MIN_SHARE = (
+    0.01  # r14 (A, pre-data): a kernel part is judged only if it carries >= 1 % of the kernel
+)
+
+
+def f4_part_shares(pop, census, sigma_um, lambda_um, rho):
+    """r14 (A, pre-data): each kernel part's share of the kernel's expected links over the scored domain (kept
+    shell pairs per lateral bin x the part), the same weights as f4_delay_histogram."""
+    d = f4_lat_centres(pop)
+    pairs = np.asarray(census["shell_by_bin"], dtype=np.float64) - np.asarray(
+        census["excluded_by_bin"], dtype=np.float64
+    )
+    g = float((pairs * np.exp(-(d**2) / (2.0 * sigma_um**2))).sum())
+    e = float((pairs * rho * np.exp(-d / lambda_um)).sum())
+    return {"gauss": g / (g + e), "exp": e / (g + e)}
+
+
+def f4_degenerate_parts(pop, census, sigma_um, lambda_um, rho):
+    """r14 (A, pre-data): DEGENERATE iff a JUDGED part's width exceeds D_MAX / 3; a part carrying < 1 % of the
+    kernel is "not identified" and never judged (the empty exponential of a Gaussian-only world)."""
+    shares = f4_part_shares(pop, census, sigma_um, lambda_um, rho)
+    width = {"gauss": sigma_um, "exp": lambda_um}
+    judged = [k for k, v in shares.items() if v >= F4_PART_MIN_SHARE]
+    return {
+        "degenerate": any(width[k] > pop.d_max / 3.0 for k in judged),
+        "part_shares": shares,
+        "parts_judged": judged,
+        "parts_not_identified": [k for k in shares if k not in judged],
+        "part_min_share": F4_PART_MIN_SHARE,
+    }
+
+
 def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4):
     """r8 (A): share of expected links at each delay, floor (THE rule, grown_cascade.delay_of) at 300 / 600 / 900
     um/step and the ceiling variant at 600. Links weighted by kept shell pairs per lateral bin times the measured
@@ -1759,7 +1791,12 @@ def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact
         "sigma_um": sigma,
         "lambda_um": lam,
         "theta": [float(x) for x in th],
-        "degenerate": sigma > pop.d_max / 3.0 or lam > pop.d_max / 3.0,
+        # r14 (A, pre-data): judged per part, only parts carrying >= 1 % of the kernel
+        **f4_degenerate_parts(pop, census, sigma, lam, rho),
+        "form_note": (
+            "on 3 of the 7 Gaussian-only planted worlds form selection picked the two-part form, so a two-part "
+            "form here is not evidence for a second part, nor for agreement with T3"
+        ),
         "degenerate_bar_um": pop.d_max / 3.0,
         "radial_factor": {"values_rmax1": [float(x) for x in rad], "bin_um": F4_RAD_BIN_UM},
         "cell_amplitudes": f4_cell_table(census, amp),
