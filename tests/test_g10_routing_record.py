@@ -113,8 +113,6 @@ def _answer(twin, capture, silenced=()):
 
     learner = twin.reader.learner
     pool = copy.deepcopy(capture["pool"])
-    pool.reset_carriers()
-    pool.count = 0
     units = silence_units(tuple(twin.units), silenced) if silenced else tuple(twin.units)
     feats = twin._turn_features(
         pool, capture["turns"], capture["tau"], capture["afferents"], units=units
@@ -192,6 +190,23 @@ def test_the_record_leaves_the_actor_as_it_was_and_reads_its_own_read(planted): 
         assert row["baseline_mismatch"] and row["touch"] == [] and row["path"] == []
         got = gb.routing_used({"schema": "g10.routing.v1", "reads": [row]}, [0], carried=xor_ids)
         assert got["status"] == gb.ROUTING_NOT_MEASURABLE
+
+
+def test_a_start_state_with_a_non_zero_count_is_re_read_as_it_is(planted):  # noqa: F811
+    """Reviewer D item 1: the re-read uses the captured start state as it is. A capture whose pool
+    has run one read already (count 1, live carriers: its features differ from a reset pool's)
+    keeps its baseline; a re-read that reset the pool again would read baseline_mismatch."""
+    with _twin() as (brain, twin, xor_ids, epoch), _gain(twin, xor_ids, 10.0):
+        _, cap = _read(twin, epoch[0], 0)
+        warm = copy.deepcopy(cap["pool"])
+        twin._turn_features(warm, cap["turns"], cap["tau"], copy.deepcopy(cap["afferents"]))
+        assert warm.count != 0
+        feats = twin._turn_features(
+            copy.deepcopy(warm), cap["turns"], cap["tau"], copy.deepcopy(cap["afferents"])
+        )[0]
+        assert feats != cap["features"]  # the start state matters on this fixture
+        row = twin.routing_record(dict(cap, pool=warm, features=feats), 0)
+        assert row["baseline_mismatch"] is False
 
 
 def test_a_linked_unit_on_the_path_is_refused_by_name_and_never_silenced(planted):  # noqa: F811
