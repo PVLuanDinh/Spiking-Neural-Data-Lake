@@ -964,6 +964,7 @@ class KernelLsmPool(LsmPool):
                 )
         self.n0 = self.n  # the born size, recorded once at birth; joins never change it
         self.joins = []  # every applied join row, in order: what a restart replays (P4b)
+        self.leaves = []  # every applied leave row, in order (its `n` places it among the joins)
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -1687,6 +1688,14 @@ class KernelLsmPool(LsmPool):
             "self_w_zeroed": [float(v) for v in np.atleast_1d(self._self_w[unit])],
         }
 
+    def left_unit_ids(self):
+        """The ledger unit ids of the joined units that left, sorted. REFUSED by name: a left
+        index with no unit id (a leave the ledger cannot name)."""
+        missing = sorted(i for i in self._left if i not in self._unit_ids)
+        if missing:
+            raise ValueError(f"REFUSED: left pool indices {missing} have no unit id")
+        return sorted(self._unit_ids[i] for i in self._left)
+
     def apply_leave(self, record, *, dry=False):
         """Apply one leave row (the live leave and a restart's rebuild): the restored entries take
         their prior sources back (weights kept), the unit's own row and encoder row are zeroed, and
@@ -1767,6 +1776,9 @@ class KernelLsmPool(LsmPool):
         self._reroot(old_digests, touched)
         if self.boundary is not None and not self._deferring:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
+        if not self._deferring:  # R2 flip owed (lens A, 2026-12-21): the record's leave rows,
+            # full-apply path only, as `joins`; a caller's later edit never rewrites history
+            self.leaves.append(copy.deepcopy(dict(record, params=staged)))
         return dict(plan, boundary=self.boundary, params=staged, rows_touched=touched)
 
     #: True only inside a batched replay (replay_structure / feed_readout.rebuild_joined_pool):

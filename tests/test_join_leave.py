@@ -407,6 +407,11 @@ class _Reader:
         self.solved = solved
         self.state_mark = mark
 
+    def check_mark_left(
+        self, unit_id
+    ):  # the reader protocol (lens B, 2026-12-21): nothing to check
+        return []
+
     def mark_left(self, unit_id):
         self.line_map = tuple((u, "left" if u == unit_id else s) for u, s in self.line_map)
         self.marked.append(unit_id)

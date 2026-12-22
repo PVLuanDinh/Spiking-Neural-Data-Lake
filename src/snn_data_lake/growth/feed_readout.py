@@ -459,8 +459,11 @@ def _mark(reader):
 
 
 def _lines(reader):
-    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z)."""
-    return tuple(reader.line_map or ())
+    """A reader's line map as a tuple (posed_problem.reader_lines: an open reader's None is no lines,
+    except the joined lines it holds under R2 live widening)."""
+    from snn_data_lake.readout.posed_problem import reader_lines
+
+    return reader_lines(reader)
 
 
 def _state_digest(before, readers, params):
@@ -892,6 +895,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
       left_weights for the weights the leave moved aside, P4b), applied to the live pool through
       KernelLsmPool.apply_leave, then mark_left(unit_id) on each reader holding the unit live. A
       crash after the row is repaired at restore by replay_reader_leaves.
+    Reader contract (lens A + B, 2026-12-21): every reader holding the unit live provides
+    check_mark_left(unit_id), called on all of them BEFORE the row is journaled (a refusal there
+    leaves no row and no change); a reader holding the unit without it is REFUSED by name.
     While R2 is held no posed line map can hold a joined unit (steps 6-8, 18:48Z), so mark_left and
     replay_reader_leaves have no real target yet; they are built for a widened reader.
     Scale (dated owed row 2026-12-05): two whole-pool copies per leave; a delta read is owed before
@@ -936,6 +942,16 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         "w_in_row": None if pool.w_in is None else [float(v) for v in pool.w_in[unit]],
         "incoming": [[i, c, float(pool.w[i, c])] for i, c in incoming],
     }
+    for r in readers:  # lens B low: every reader's mark is checked before the row is journaled;
+        # check_mark_left is part of the reader protocol: a reader holding the unit without it is
+        # refused here, before any row (lens B re-read at dba46988)
+        if (unit_id, "live") in _lines(r):
+            if not callable(getattr(r, "check_mark_left", None)):
+                raise ValueError(
+                    f"REFUSED: reader {getattr(r, 'problem_id', None)!r} holds unit {unit_id!r} "
+                    "and has no check_mark_left (the reader protocol)"
+                )
+            r.check_mark_left(unit_id)
     ledger.record_event({"kind": "leave", **record})
     applied = pool.apply_leave(record)
     for r in readers:
@@ -944,31 +960,32 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     return applied
 
 
-def replay_reader_leaves(readers, ledger, *, pool_tag):
+def replay_reader_leaves(readers, ledger, *, pool_tag, left_units=None):
     """R4 fold item 2: at restore, every reader's line map is brought to the ledger's leave rows of
     `pool_tag` (lake order): a unit a leave row removed that a reader restored from an older
     checkpoint still holds live is marked left through the reader's own mark_left (the crash
     between a leave row and its mark_left). A line marked left with no leave row is REFUSED (a
     reader ahead of the lake). Assumes a unit id never rejoins after leaving (true today; an
     un-leave row would need lake-order reading). No real target while R2 is held (no posed line
-    map holds a joined unit). Returns [(problem_id, unit_id), ...] marked."""
-    left = [
-        r["unit_id"]
-        for r in ledger.events()
-        if r.get("kind") == "leave" and r.get("pool") == pool_tag
-    ]
+    map holds a joined unit). Returns [(problem_id, unit_id), ...] marked.
+    `left_units` (R2 flip owed, lens B 2026-12-21): the left unit ids from another source in place
+    of the ledger's rows. The Brain's boot does not call this: it calls the per-reader step
+    (posed_problem.mark_reader_leaves) with THE reservoir's left units as restored from its record,
+    which carries its leave rows from 2026-12-21 (lens A + B HIGH; before that no record could)."""
+    left = (
+        [
+            r["unit_id"]
+            for r in ledger.events()
+            if r.get("kind") == "leave" and r.get("pool") == pool_tag
+        ]
+        if left_units is None
+        else list(left_units)
+    )
+    from snn_data_lake.readout.posed_problem import mark_reader_leaves
+
     marked = []
     for reader in readers:
-        states = dict(_lines(reader))
-        ahead = [u for u, st in states.items() if st == "left" and u not in left]
-        if ahead:
-            raise ValueError(
-                f"REFUSED: reader {reader.problem_id!r} has lines left with no row: {ahead}"
-            )
-        for u in left:
-            if states.get(u) == "live":
-                reader.mark_left(u)
-                marked.append((reader.problem_id, u))
+        marked += mark_reader_leaves(reader, left)
     return marked
 
 
@@ -990,6 +1007,14 @@ RESERVOIR_READ_SITES = {
         "report: reads only the kernel's fault flag (reservoir_faulted); reads no line; no held items"
     ),
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
+    "engine/brain.py::Brain._reservoir_structure": (
+        "persistence: counts THE reservoir's join and leave rows so the posed carriers never reach "
+        "the lake ahead of its record; no held items"
+    ),
+    "engine/brain.py::Brain._reservoir_left_units": (
+        "restore: reads the restored pool's left unit ids for the posed leave replay "
+        "(posed_problem.mark_reader_leaves); no held items"
+    ),
     "engine/brain.py::Brain._g9_door": (
         "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
         "judged via posed_problem.pool_readers"

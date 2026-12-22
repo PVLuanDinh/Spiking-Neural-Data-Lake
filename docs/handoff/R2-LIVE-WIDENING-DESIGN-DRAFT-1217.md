@@ -211,3 +211,169 @@ The deviation (widen after the commit) is accepted on these conditions, all fold
 
 Owed before `R2_LIVE` flips (lens B, not now): nothing in src calls `join_in_transaction` or `replay_reader_leaves`
 yet. When restore is wired, it must replay leaves after the posed actors restore, with a red.
+
+## 10. Stacked draft (2026-12-21): what the R2_LIVE flip owes, built; finding 5 corrected
+
+**Finding 5 corrected (section 9 item 5).** The joined unit was not silent because of the pool. Its encoder row
+times the percept gave a NEGATIVE drive (-690 at 1,000x on an all-ones percept); scaling a row only magnifies its
+sign. With a positive row (|row| x 3, drive +17.0) the joined unit fires at `percept` (feature 1.0) beside the born
+units. So nothing for the pool owner to explain; the trial-read red still plants the firing value so its teeth do not
+depend on a fixture's drive sign.
+
+**Built (lens B's list before the flip).**
+- `feed_readout._lines` sees an open reader's joined lines, so `replay_reader_leaves` reaches them.
+- `replay_reader_leaves(..., left_units=)`: the left unit ids from another source in place of ledger rows.
+- `Brain._g9_restore_carriers`: after every posed actor restores, each actor's leaves are replayed from THE
+  reservoir as restored (CORRECTED in section 11: at 4cf0e2db the record could NOT carry a leave; the brain
+  journals no tagged leave rows today).
+  A reader ahead of the pool is refused alone, its carrier kept. `Brain._reservoir_left_units` is registered in
+  `RESERVOIR_READ_SITES`.
+- `OwnedPartDReader.mark_left` keeps the learner's own `joined` rows in step with the solved stamp (found by the red:
+  a solved widened reader's carrier otherwise restored with a line map that disagreed with its stamp).
+- Reds: `_lines` + replay on an open widened reader; a solved widened reader saved before its joined unit left is
+  marked left at restore with the stamp re-digested; a reader ahead of the pool is refused alone.
+
+**Not built, still blocked (named for Luan on 2026-12-17):** a src caller of `join_in_transaction` (T117a). No sleep
+review keeps a taught or fed unit, no taught problem solves (NOCOIN contrast unread), and taught growth is refused
+on the live home until T6c's routing.
+
+## 11. Lens A re-read of 4cf0e2db (2026-12-21): three pieces CONFIRM, one HIGH owed before the flip, folded
+
+**HIGH (A): the reservoir's record could not carry a leave.** At 4cf0e2db `reservoir_carrier` refused any pool with
+a leave (`_recordable_joins`: "the record has no leave row"); `_flush_reservoir` caught it and only counted
+`reservoir_flush_failed`. So after a joined unit left, the reservoir never flushed again, and the next boot brought
+the pool back from the last record before the leave, with `_left` empty: a silent pool rollback, then every reader
+whose carrier recorded the leave refused as "ahead of the pool". Section 10's red missed it: it ran in one process
+on the in-memory pool. Folded:
+- `KernelLsmPool.leaves`: every leave row applied on the full path (never dry, never inside a batched replay), in
+  order, with its staged `params`; the twin of `joins`.
+- `reservoir_carrier` writes `leaves` beside `joins` when the join AND leave histories are whole; a pool with a leave
+  and a partial history is still REFUSED at the write (never a joinless record). Each leave row's `n` (the pool's
+  size at the leave) places it among the join rows, so no new position field is needed.
+- `restore_reservoir` (record-only path): `_replay_record_joins` applies each leave row when the pool reaches its
+  `n`, through `apply_leave` (which refuses a row that is not the plan the pool's joins make, or whose params are not
+  the staged ones); a leave row with no place is REFUSED by name. A record carrying leaves beside journal structure
+  rows is REFUSED (the v4 structure watermark is owed for the journal path; unchanged).
+- **Second finding, found by A's fresh-boot red:** the boot restored the posed actors (`_r2_boot`) BEFORE the
+  reservoir's lake record (`_restore_reservoir`), so the actors restored, and their leaves replayed, against a
+  FRESH factory pool. A solved reader came back with its line still "live". Folded: `Brain._boot_reservoir`
+  (counters + record restore) now runs before `_r2_boot`; a brain without the R2 boot restores it where it did.
+  This also means posed forks taken during the boot replay read the pool as saved, joins included.
+- Swap rows are not added: an encoder swap still restores as a refused record (`input_crc`, loud, not silent).
+- Reds: a pool with a leave flushes without counting a failure, its record carries the leave and alone restores the
+  same fingerprint, a misplaced leave row and one with no place are refused; leave -> flush -> fresh boot from the
+  lake -> the saved solved, widened reader comes back marked left with its stamp re-digested;
+  `test_reservoir_joined_restore`'s leave-refusal test replaced by a whole-history round trip plus the partial and
+  journal refusals.
+
+**Lows (A), folded.** `mark_left` looks the row up before changing anything (a solved reader whose unit is in its
+joined rows but not its stamp returns False, nothing changed; red added). `_lines` tests `line_map is None`.
+`RecurrentPool.left_unit_ids()` is the accessor at both sites (`Brain._reservoir_left_units`, still the registered
+read site, and the posed restore); a left index with no unit id is refused, never dropped.
+
+**A's answers.** (a) Refusing only the actor is right: `replay_reader_leaves` checks "ahead" lines before marking,
+so no reader is half-marked. (b) Accessor, as folded above.
+
+## 12. Lens B re-read of 4cf0e2db (2026-12-21, CONFIRM WITH CHANGES): same HIGH; items folded
+
+B's items, against the build after section 11:
+1. **Durable leave: leave rows in the record, lake order** (section 11). Chosen over the v4 writer + journal replay
+   because the Brain's only restore path is record-only (CORRECTED in section 13: it IS a one-way door for
+   rollback) (`_restore_reservoir` passes no
+   journal rows). Limit, named: a leave is durable at the next reservoir flush, not at its write-ahead row. Equal to
+   the unkilled twin after a kill between the leave and that flush needs the journal route (v4 writer + boot journal
+   replay; a one-way door, joint A+B recommendation, reported to Luan). Landed as a strict xfail naming it.
+2. **Commit order, built.** `_flush_interaction_learner` (the one disk writer of posed carriers) first flushes THE
+   reservoir when its structure (join rows, leave rows) differs from what the lake holds
+   (`_reservoir_flushed_structure`, set at boot and on each successful reservoir flush); if that flush fails, no
+   carrier is written and the refusal is reported. So a carrier never reaches disk ahead of the pool it reflects,
+   for a join as for a leave, whatever step (sleep or wake) applied it.
+3. **Refuse a leave on THE reservoir until item 1 lands:** not needed, item 1 landed.
+4. **End-to-end reds through the real writer and boot** (join, widen, solve, checkpoint, leave, mark_left, then a
+   new Brain on the same home): after a graceful close, and after a carrier checkpoint followed by a kill: the pool
+   holds the leave, the reader is in step ("left"), nothing refused, `reservoir_flush_failed` 0. A kill before any
+   flush: pool and reader both come back before the leave (consistent, never ahead), nothing refused. A kill after
+   the leave equal to the unkilled twin: strict xfail (item 1's limit). The "carrier flushed, reservoir not" kill
+   point cannot be reached any more (item 2).
+5. **Wording corrected:** the brain.py comment, the `replay_reader_leaves` docstring, and section 10.
+
+(a) Low: the refusal reason now names the source ("no leave in THE reservoir as restored (the pool never left
+them)"); the boot's existing refusal report (`_g9_report_refusals`) lists every refused actor, these included.
+(b) `RecurrentPool.left_unit_ids()`: no getattr default at either site; refuses a left index with no unit id
+(red added). A missing `_left` is an AttributeError by name.
+Lows: `_lines` also makes the live `leave_joined_unit` mark an OPEN reader's joined line left (red added).
+`mark_left` refuses by name (READOUT_LINE_MAP_MISMATCH) when a solved reader's own row and its stamp disagree; a
+unit in neither is False with nothing changed (red). No journaled row pins a solved stamp's digest: the digest lives
+only in the posed carrier (checked at restore, posed_problem `_stamp_digest`) and in `state_mark`'s transient retry
+key, so re-digesting it at a leave breaks no lake row.
+
+**Also found and fixed (dormancy gate):** at 4cf0e2db the boot imported `feed_readout.replay_reader_leaves`, which
+made feed_readout reachable and its T117a EXEMPT row stale (the dormancy gate red at that head). The per-reader step
+now lives in posed_problem (`mark_reader_leaves`, `reader_lines`; feed_readout delegates), so the posed restore does
+not reach the join seam's module and the row stays T117a's. If A+B prefer retiring the row instead, that is a
+one-line change plus the expiry tests.
+
+## 13. A + B re-reads of 0ad919f30 (2026-12-21): both CONFIRM the draft; lows and B's bounds folded
+
+**Correction to section 12 item 1 (B item 3): the leave record is a one-way door for rollback.** Any build before
+650542114 reads a reservoir record carrying `leaves` as malformed (`restore_reservoir` at f4f64abca:
+`keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"joins"} if carried else set())`, then `if set(rec) != keys:
+REFUSED: malformed reservoir record`), loudly: `_restore_reservoir` boots a fresh pool and `_flush_reservoir` keeps the
+record aside as a refused copy before its first overwrite. A newer build does not pick that copy back up. So after
+the first live leave, rolling the build back loses the grown pool. Listed beside the v5 posed-carrier door.
+
+**Three lines for Luan's first-live-leave / R2_LIVE flip ask (A):**
+1. One-way door: builds before 650542114 refuse a reservoir record with leave rows as malformed, boot a fresh pool
+   and keep the record only as a refused copy (beside the v5 carrier door).
+2. Durability: a leave is lost if the brain is killed before the next reservoir flush; pool and readers stay
+   consistent (both come back before the leave).
+3. Scale: the record route rewrites every join and leave row at each flush; at millions of units the v4 journal
+   route is the answer for size as well as durability.
+
+**B's condition 1 (MEDIUM), owed to T117a, not built here:** the live join/leave journals its row before applying
+it, but the record route makes it durable only at the next reservoir flush. After a kill between them, pool and
+readers roll back together, but the ledger keeps a row for a change that never stuck. The owed record-against-fed-
+ledger check must cover leave rows and settle it: roll the row forward (journal route) or close it with an abandon
+row the adopting boot writes. Red owed with it: kill between row and flush, boot; the row is applied or closed, and
+named; a later journal replay never applies it. No live caller writes such a row today (T117a blocked).
+
+**B's condition 2 (MEDIUM), built.** `state()["reservoir_checkpoint_deferrals"]` counts learner checkpoints held back
+because THE reservoir's changed structure would not flush (reset on the next success). After
+`RESERVOIR_DEFER_LATCH` (3) in a row, R2 latches by name (phase `reservoir_structure`): loud, never a silent stall of
+every checkpoint. Red: a reservoir flush that keeps refusing after a join counts 1, 2, 3 and latches.
+
+**Lows, folded.**
+- (A1) `_recordable_joins` compares WHICH units left (`{r["unit"] for r in pool.leaves} == set(pool._left)`). Red.
+- (A2) a leave row that is not a dict is refused by name at restore (malformed reservoir leave rows). Red.
+- (A3) THE reservoir's left units are read once per restore; a pool-level fault refuses each actor naming the pool
+  ("THE reservoir's left units: ..."). Red.
+- (A4 / B older) the R2 boot's early pool now carries the brain's `neuron_models`: before, a persisted brain with
+  neuron models on a fresh home kept a pure-LIF pool and its next boot refused that record. Red (fails without
+  the fix, checked).
+- (B) `_reservoir_structure`'s docstring says counts suffice only because both histories are append-only.
+- (B) the live `leave_joined_unit` calls every reader's `check_mark_left` (OwnedPartDReader: the stamp/own-row check
+  mark_left makes) before anything is journaled or left. Red: a reader that would refuse stops the leave with no
+  row and no change.
+- (B) the strict xfail's reason says it applies the leave with no journaled row, and that when the journal route
+  lands it must go through `leave_joined_unit` with THE reservoir's journal.
+
+**B's re-read of dba46988 (CONFIRM) and A's two lows, folded or recorded (2026-12-21):**
+- **Owed to T117a, before its live caller and the flip (B, correcting its condition 1; A agrees):** an abandon row
+  alone is not sound. The R2 boot replays every learning row after the checkpoint cursor through the same effect body
+  onto the pool restored from the record; a posed teach journaled between a join/leave row and the reservoir flush
+  was learned on the changed structure and would replay on the pool without it, and the carrier (from before the
+  change) leaves the "resumed on a changed reservoir" check silent. No learning row carries a pool fingerprint
+  (checked: the only one is `Brain._reservoir_fp` for state(), and the posed carrier's own binding). Rule: no learning
+  row is journaled between a structure row and its flush: the Brain's join/leave step flushes THE reservoir in the
+  same step and latches on failure, or the change rolls forward through the journal route. Red owed with it: kill
+  after a join row plus one posed teach on the widened pool, before the flush; the boot equals the unkilled twin or
+  refuses by name. No Brain caller makes a join or leave today.
+- `RESERVOIR_DEFER_LATCH` = 1: the first deferral latches R2 by name, as a failed carrier save already does. This is
+  the common all-learning latch (everything stops until restart, not only widening); the flip ask says so.
+- `check_mark_left` is part of the reader protocol (named in `leave_joined_unit`'s docstring): a reader holding the
+  unit without it is refused before any row. Red.
+- (A) any successful reservoir flush (night block, close, checkpoint) resets the deferral count, beside
+  `_reservoir_flushed_structure`. Red: fail (1), a direct flush (0), fail again (1, and latched).
+- Found while folding: the trial-on-copy static red (`test_g_r1_every_wired_kinds_mutating_call_is_inside_its_trial_or_dated_exempt`)
+  was red at 650542114 and dba46988: `brain._replay_record_leaves` calls apply_leave on restore; dated exempt row added
+  beside `_replay_record_joins`.

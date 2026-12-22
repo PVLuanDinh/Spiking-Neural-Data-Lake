@@ -19,7 +19,11 @@ from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 def _join_unit(brain, unit_id):
     pool = brain.reservoir
-    record = dict(pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False), unit_id=unit_id)
+    record = dict(  # the live row's coin marker (feed_readout): a record replay redraws coin-off
+        pool.draw_join(1, unit_id, pool.w_in[0].copy(), coin=False),
+        unit_id=unit_id,
+        repoint=fr.REPOINT_RULE,
+    )
     return pool.apply_join(record)
 
 
@@ -354,3 +358,363 @@ def test_restore_refuses_a_carrier_whose_joined_unit_is_not_in_the_pool(monkeypa
         saved["reader"]["lines"]["joined"][0][0] = 999  # a unit the rebuilt pool never took
         with pytest.raises(pp.PosedRefused, match="READOUT_LINE_MAP_MISMATCH.*999"):
             pp.PosedActor.restore(saved, _births(brain, 901, 999), brain._reservoir_of)
+
+
+def test_open_readers_joined_lines_reach_replay_reader_leaves(monkeypatch):
+    """R2 flip owed (lens B): `_lines` sees an open reader's joined lines, so the leave replay
+    marks them; a line left with no leave is refused as before."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        assert fr._lines(actor.reader) == ((901, "live"),)
+        assert fr.replay_reader_leaves([actor.reader], None, pool_tag=None, left_units=[901]) == [
+            (actor.reader.problem_id, 901)
+        ]
+        assert actor.reader.joined == [[901, "left"]]
+        with pytest.raises(ValueError, match="left with no row"):
+            fr.replay_reader_leaves([actor.reader], None, pool_tag=None, left_units=[])
+
+
+def test_leaves_replay_after_the_posed_actors_restore(monkeypatch):
+    """R2 flip owed (lens B): a solved reader that holds a joined line, saved before that unit
+    left THE reservoir, has the line marked left at restore (leaves replayed after the actors),
+    and the solved stamp is re-digested; a reader ahead of the pool is refused alone."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert actor.reader.line_map[-1] == (901, "live")
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))  # unit 901 leaves after the save
+        actors, refused = brain._g9_restore_carriers(carriers)
+        assert not refused and actors["ii.xor"].reader.line_map[-1] == (901, "left")
+        assert brain._g9_leaves_replayed == [("ii.xor", 901)]
+        s = actors["ii.xor"].reader.solved
+        assert s["digest"] == pp._stamp_digest({k: v for k, v in s.items() if k != "digest"})
+        # a carrier that holds 901 left while the pool never left it: refused alone, kept
+        ahead = brain._g9_carrier_map(actors)
+        brain2_pool_left = set(pool._left)
+        pool._left.clear()
+        try:
+            actors2, refused2 = brain._g9_restore_carriers(ahead)
+        finally:
+            pool._left |= brain2_pool_left
+        assert "ii.xor" in refused2 and "no leave in THE reservoir" in refused2["ii.xor"]["reason"]
+        assert refused2["ii.xor"]["carrier"] == ahead["ii.xor"]
+
+
+def test_a_pool_with_a_leave_flushes_and_its_record_carries_the_leave():
+    """R2 flip owed (lens A HIGH, 2026-12-21): a joined unit's leave no longer stops the reservoir
+    flushing; the record carries the leave row, and the record alone restores the pool with it."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    with _private_brain() as (brain, _):
+        _join_unit(brain, 901)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))
+        _join_unit(brain, 902)
+        failed = brain._reservoir_flush_failed
+        assert brain._flush_reservoir() and brain._reservoir_flush_failed == failed
+        rec = reservoir_carrier(pool, brain._seed, brain._reservoir_ticks)
+        assert [r["unit"] for r in rec["leaves"]] == [256] and rec["leaves"][0]["n"] == 257
+        again, _ = restore_reservoir(rec, brain._seed)
+        assert again.left_unit_ids() == [901] and again.fingerprint() == pool.fingerprint()
+        assert len(again.joins) == 2 and len(again.leaves) == 1
+        forged = copy.deepcopy(rec)
+        forged["leaves"][0]["n"] = 258  # misplaced after the second join: its redraw differs
+        with pytest.raises(ValueError, match="REFUSED"):
+            restore_reservoir(forged, brain._seed)
+        pool.apply_leave(pool.plan_leave(257))  # 902 leaves too: a leave row after every join
+        forged = copy.deepcopy(reservoir_carrier(pool, brain._seed, brain._reservoir_ticks))
+        forged["leaves"][1]["n"] = 300  # no place among the join rows
+        with pytest.raises(ValueError, match="no place among its join rows"):
+            restore_reservoir(forged, brain._seed)
+
+
+def test_a_leave_reaches_the_reader_through_a_fresh_boot(monkeypatch):
+    """R2 flip owed (lens A HIGH): leave -> flush -> fresh boot from the lake: the saved solved,
+    widened reader comes back with its line marked left and its stamp re-digested."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.engine.brain import make_brain
+
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert brain._flush_interaction_learner()
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))  # unit 901 leaves after the reader was saved
+        assert brain._flush_reservoir()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._reservoir_restore_note is None
+            assert again.reservoir.left_unit_ids() == [901]
+            assert not again._g9_refused, again._g9_refused
+            reader = again._g9_actors["ii.xor"].reader
+            assert again._g9_leaves_replayed == [("ii.xor", 901)], again._g9_leaves_replayed
+            assert reader.line_map[-1] == (901, "left")
+            s = reader.solved
+            assert s["digest"] == pp._stamp_digest({k: v for k, v in s.items() if k != "digest"})
+        finally:
+            again.close()
+
+
+def test_mark_left_on_a_solved_reader_refuses_a_disagreeing_stamp():
+    """Lens A + B lows: a solved reader whose unit is in its joined rows but not in its stamp is
+    REFUSED by name and nothing changes; a unit in neither is False, nothing changed."""
+    reader = pp.OwnedPartDReader.__new__(pp.OwnedPartDReader)
+    reader.joined = [[901, "live"]]
+    reader.solved = {"joined": [], "digest": "x"}
+    with pytest.raises(Exception, match="READOUT_LINE_MAP_MISMATCH"):
+        reader.mark_left(901)
+    assert reader.mark_left(902) is False
+    assert reader.joined == [[901, "live"]] and reader.solved == {"joined": [], "digest": "x"}
+
+
+def test_left_unit_ids_refuses_a_left_index_with_no_unit_id():
+    """Lens B (b): the pool's accessor refuses a left index with no unit id, never drops it."""
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(0)
+    pool.apply_join(dict(pool.draw_join(1, 5, pool.w_in[0].copy(), coin=False)))  # no unit_id
+    pool.apply_leave(pool.plan_leave(256))
+    with pytest.raises(ValueError, match="have no unit id"):
+        pool.left_unit_ids()
+
+
+def _leave_and_boot(monkeypatch, point):
+    """Lens B item 4: through the real writer and boot. Join, widen, solve, checkpoint; then unit
+    901 leaves THE reservoir and the reader marks it (as leave_joined_unit does); then, by `point`,
+    a carrier checkpoint or a graceful close, or neither, and a new Brain on the same home without
+    closing the first (a kill). Returns (left unit ids, reader line state of 901, refused, flush
+    failures of the first brain)."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.engine.brain import make_brain
+
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _join_unit(brain, 901)
+        actor.reader.widen_for_join(901, "other")
+        _reset(brain)
+        _solve(brain)
+        assert brain._flush_interaction_learner()  # the join reaches the lake first (item 2)
+        pool = brain.reservoir
+        pool.apply_leave(pool.plan_leave(256))
+        assert actor.reader.mark_left(901)
+        if point == "carrier":
+            assert brain._flush_interaction_learner()  # the reservoir's leave is written first
+        failed = brain._reservoir_flush_failed
+        if point == "close":
+            _close_for_restart(brain)
+        else:
+            brain._r2_draft_closed = True  # a kill: the first brain is never closed
+        again = make_brain(seed=0, persist=True)
+        try:
+            line = dict(again._g9_actors["ii.xor"].reader.line_map).get(901)
+            return again.reservoir.left_unit_ids(), line, dict(again._g9_refused), failed
+        finally:
+            again.close()
+
+
+@pytest.mark.parametrize("point", ["close", "carrier"])
+def test_a_leave_survives_the_real_writer_and_boot(monkeypatch, point):
+    left, line, refused, failed = _leave_and_boot(monkeypatch, point)
+    assert (left, line, refused, failed) == ([901], "left", {}, 0)
+
+
+def test_a_kill_before_any_flush_restores_the_pool_and_reader_before_the_leave(monkeypatch):
+    """Consistent, never ahead: neither the pool nor the reader holds the leave."""
+    left, line, refused, failed = _leave_and_boot(monkeypatch, "kill")
+    assert (left, line, refused, failed) == ([], "live", {}, 0)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="OWED (lens B item 1, journal route): a leave is durable at the next reservoir flush, "
+    "not at its write-ahead row; equal-to-the-unkilled-twin after a kill needs the v4 writer and "
+    "the boot replaying the reservoir's journaled join and leave rows (one-way door, A+B). This "
+    "test applies the leave with no journaled row: when the journal route lands it must go "
+    "through leave_joined_unit with THE reservoir's journal",
+)
+def test_a_kill_after_the_leave_restores_the_unkilled_twin(monkeypatch):
+    left, line, refused, _ = _leave_and_boot(monkeypatch, "kill")
+    assert (left, line, refused) == ([901], "left", {})
+
+
+def test_the_live_leave_marks_an_open_readers_joined_line(tmp_path):
+    """Lens B low: through `_lines`, the live leave_joined_unit also marks an OPEN reader's joined
+    line left (before R2 an open reader's None line map held no line)."""
+
+    class Open:
+        problem_id, line_map, state_mark, solved = "open", None, 0, None
+
+        def __init__(self):
+            self.joined = [[40, "live"]]
+
+        def check_mark_left(self, unit_id):
+            return []
+
+        def mark_left(self, unit_id):
+            for row in self.joined:
+                if row[0] == unit_id:
+                    row[1] = "left"
+            return True
+
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    reader = Open()
+    held = lambda _pool, _left: {"open": (True,)}  # noqa: E731 - nothing lost
+    fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(reader,))
+    assert reader.joined == [[40, "left"]]
+
+
+def test_the_record_refuses_leave_rows_that_are_not_the_pools_left_units():
+    """Lens A lows 1 and 2: which units left (not how many) must match; a leave row that is not a
+    row is refused by name at restore."""
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
+
+    pool = make_reservoir(0)
+    pool.apply_join(
+        dict(pool.draw_join(1, 5, pool.w_in[0].copy(), coin=False), repoint=fr.REPOINT_RULE)
+    )
+    pool.apply_leave(pool.plan_leave(256))
+    rec = copy.deepcopy(reservoir_carrier(pool, 0, 0))
+    pool.leaves[0]["unit"] = 999
+    with pytest.raises(ValueError, match="history is not whole"):
+        reservoir_carrier(pool, 0, 0)
+    rec["leaves"] = ["not a row"]
+    with pytest.raises(ValueError, match="malformed reservoir leave rows"):
+        restore_reservoir(rec, 0)
+
+
+def test_a_pool_level_fault_is_named_as_the_pools(monkeypatch):
+    """Lens A low 3: the left units are read once; a pool fault refuses each actor naming THE
+    reservoir, not as a reader's own fault."""
+    _live(monkeypatch)
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        carriers = brain._g9_carrier_map(brain._g9_actors)
+
+        def broken():
+            raise ValueError("REFUSED: left pool indices [300] have no unit id")
+
+        monkeypatch.setattr(brain.reservoir, "left_unit_ids", broken)
+        _, refused = brain._g9_restore_carriers(carriers)
+        assert "THE reservoir's left units" in refused["ii.xor"]["reason"]
+
+
+def test_checkpoints_held_back_for_the_reservoir_are_counted_and_latch(monkeypatch):
+    """Lens B item 2: a reservoir that keeps refusing after a join defers the learner checkpoint,
+    counted in state(); after RESERVOIR_DEFER_LATCH in a row R2 latches by name."""
+    import snn_data_lake.engine.brain as B
+
+    with _private_brain() as (brain, _):
+        _join_unit(brain, 901)
+        monkeypatch.setattr(brain, "_flush_reservoir", lambda: False)
+        for i in range(1, B.RESERVOIR_DEFER_LATCH + 1):
+            assert brain._flush_interaction_learner() is False
+            assert brain.state()["reservoir_checkpoint_deferrals"] == i
+        assert brain._r2_fault["phase"] == "reservoir_structure"
+
+
+def test_a_successful_reservoir_flush_anywhere_resets_the_deferrals(monkeypatch):
+    """Lens A low (dba46988): fail, a direct flush OK (the night's block or close), then fail: the
+    count is 1, not 2. With RESERVOIR_DEFER_LATCH 1 each failure latches, so the R2 latch is lifted
+    by hand between them to read the count."""
+    import snn_data_lake.engine.brain as B
+
+    with _private_brain() as (brain, _):
+        _join_unit(brain, 901)
+        real = brain._flush_reservoir
+        monkeypatch.setattr(brain, "_flush_reservoir", lambda: False)
+        assert brain._flush_interaction_learner() is False
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 1
+        brain._r2_fault = None  # read the count past the latch
+        monkeypatch.setattr(brain, "_flush_reservoir", real)
+        assert brain._flush_reservoir()  # a flush outside the checkpoint path
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 0
+        _join_unit(brain, 902)
+        monkeypatch.setattr(brain, "_flush_reservoir", lambda: False)
+        assert brain._flush_interaction_learner() is False
+        assert brain.state()["reservoir_checkpoint_deferrals"] == 1
+        assert brain._r2_fault["phase"] == "reservoir_structure" and B.RESERVOIR_DEFER_LATCH == 1
+
+
+def test_the_live_leave_checks_every_reader_before_journaling(tmp_path):
+    """Lens B low: a reader whose mark would refuse stops the leave before any row or change."""
+
+    class Bad:
+        problem_id, line_map, state_mark, solved = "bad", ((40, "live"),), 0, {}
+
+        def check_mark_left(self, unit_id):
+            raise ValueError("READOUT_LINE_MAP_MISMATCH: planted")
+
+        def mark_left(self, unit_id):
+            raise AssertionError("never reached")
+
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    held = lambda _pool, _left: {"bad": (True,)}  # noqa: E731 - nothing lost
+    with pytest.raises(ValueError, match="planted"):
+        fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Bad(),))
+    assert not [r for r in ledger.events() if r["kind"] == "leave"] and not live._left
+
+
+def test_a_persisted_brain_with_neuron_models_boots_its_own_pool_again():
+    """Lens A low 4 / B (older finding): the R2 boot's early pool carries the brain's neuron
+    models, so the next boot restores its record instead of refusing it."""
+    from test_r2_replay_hydration import _close_for_restart
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.neuron_zoo import NeuronSpec
+    from snn_data_lake.substrate import home
+
+    spec = NeuronSpec(("lif", "alif"), "mixed_r")
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=0, persist=True, neuron_models=spec)
+        assert brain._flush_reservoir()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True, neuron_models=spec)
+        try:
+            assert again._reservoir_restore_note is None, again._reservoir_restore_note
+        finally:
+            again.close()
+
+
+def test_the_live_leave_refuses_a_reader_without_the_check(tmp_path):
+    """Lens B re-read low: a reader holding the unit with no check_mark_left is refused before any
+    row is journaled."""
+
+    class Old:
+        problem_id, line_map, state_mark, solved = "old", ((40, "live"),), 0, {}
+
+        def mark_left(self, unit_id):
+            raise AssertionError("never reached")
+
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    fr.join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    held = lambda _pool, _left: {"old": (True,)}  # noqa: E731 - nothing lost
+    with pytest.raises(ValueError, match="no check_mark_left"):
+        fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Old(),))
+    assert not [r for r in ledger.events() if r["kind"] == "leave"] and not live._left

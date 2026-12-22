@@ -586,21 +586,39 @@ class OwnedPartDReader:
         s = self.solved
         return s and ((None, "live"),) * s["born"] + tuple((u, state) for u, state in s["joined"])
 
+    def check_mark_left(self, unit_id):
+        """The solved stamp's rows of `unit_id`, after the check mark_left makes before it changes
+        anything: a solved reader's own rows and its stamp never disagree (lens B low; an R1
+        incumbent-form reader holds no own joined rows, its stamp alone is its line set). The live
+        leave calls it on every reader before anything is journaled or left."""
+        if self.solved is None:
+            return []
+        rows = [row for row in self.joined if row[0] == unit_id]
+        stamped = [row for row in self.solved.get("joined", ()) if row[0] == unit_id]
+        _need(
+            not rows or [list(r) for r in rows] == [list(r) for r in stamped],
+            f"READOUT_LINE_MAP_MISMATCH: unit {unit_id}'s joined row and the solved stamp disagree",
+        )
+        return stamped
+
     def mark_left(self, unit_id):
         """R4: mark joined line `unit_id` left (never removed). True only if it is one of this
-        learner's lines; False, and nothing changes, otherwise (today always: no line set holds
-        a joined unit while R2 is held)."""
-        for row in (self.solved or {}).get("joined", ()):
-            if row[0] == unit_id:
-                row[1] = "left"
-                stamp = {k: v for k, v in self.solved.items() if k != "digest"}
-                self.solved["digest"] = _stamp_digest(stamp)
-                return True
-        for row in self.joined if self.solved is None else ():
-            if row[0] == unit_id:
-                row[1] = "left"
-                return True
-        return False
+        learner's lines; False, and nothing changes, otherwise. A solved reader's line is the
+        stamp's: its own joined row and the stamp's row move together, the stamp re-digested
+        (lens A low, 2026-12-21: rows are looked up before anything changes); a solved reader
+        whose own row and stamp row disagree is REFUSED by name before anything changes (lens B)."""
+        rows = [row for row in self.joined if row[0] == unit_id]
+        if self.solved is not None:
+            stamped = self.check_mark_left(unit_id)
+            if not stamped:
+                return False
+            rows += stamped
+        for row in rows:
+            row[1] = "left"
+        if self.solved is not None:
+            stamp = {k: v for k, v in self.solved.items() if k != "digest"}
+            self.solved["digest"] = _stamp_digest(stamp)
+        return bool(rows)
 
     def state_mark(self):
         """A digest of every weight this reader's answer depends on, for a caller's retry key:
@@ -897,7 +915,7 @@ class OwnedPartDReader:
                     owner = owner_of(uid)
                     _need(type(owner) is str, f"G9_POOL_WIDTH_CHANGED: unit {uid} has no owner")
                     staged.widen_for_join(uid, owner)
-            for uid in sorted(pool._unit_ids[i] for i in pool._left if i in pool._unit_ids):
+            for uid in pool.left_unit_ids():
                 staged.mark_left(uid)
         if solved is None:
             # never narrower (B low 1): every line the carrier holds or masks is in the rebuilt pool
@@ -970,6 +988,39 @@ class OwnedPartDReader:
         self.solved = copy.deepcopy(saved["solved"])
         self.joined = copy.deepcopy(saved["joined"])
         self.masked = list(saved["masked"])
+
+
+def reader_lines(reader):
+    """A reader's line map as a tuple; an open reader's None is no lines (PR 48 C+D 19:05Z), except
+    the joined lines an open reader holds under R2 live widening (its `joined`, in join order).
+    (feed_readout._lines delegates here.)"""
+    return tuple(
+        reader.line_map
+        if reader.line_map is not None
+        else (tuple(r) for r in getattr(reader, "joined", ()))
+    )
+
+
+def mark_reader_leaves(reader, left, *, source="row"):
+    """One reader's lines brought to the left unit ids `left` (feed_readout.replay_reader_leaves'
+    per-reader step; the Brain's boot calls it with THE reservoir's left units): a line marked left
+    that is not in `left` is REFUSED before anything is marked (a reader ahead of the pool); every
+    unit in `left` the reader still holds live is marked left through its own mark_left. `source`
+    names where `left` came from in that refusal (lens B low). Returns
+    [(problem_id, unit_id), ...] marked. Here, not in feed_readout, so the posed restore does not
+    reach the join seam's module (its dormancy row stays T117a's)."""
+    states = dict(reader_lines(reader))
+    ahead = [u for u, st in states.items() if st == "left" and u not in left]
+    if ahead:
+        raise ValueError(
+            f"REFUSED: reader {reader.problem_id!r} has lines left with no {source}: {ahead}"
+        )
+    marked = []
+    for u in left:
+        if states.get(u) == "live":
+            reader.mark_left(u)
+            marked.append((reader.problem_id, u))
+    return marked
 
 
 def _stamp_digest(stamp):

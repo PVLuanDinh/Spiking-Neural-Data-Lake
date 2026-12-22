@@ -254,6 +254,10 @@ G_R1_EXEMPT = {
     ("engine.brain", "_replay_record_joins"): (
         "2026-12-15 merge: restore replays the record's own join rows (each its seed's redraw)"
     ),
+    ("engine.brain", "_replay_record_leaves"): (
+        "2026-12-21 R2 flip owed (lens A HIGH fold): restore replays the record's own leave rows "
+        "(each checked against the plan the pool's joins make and its journaled params)"
+    ),
     ("instruments.g11_cost", "measure_size.join"): (
         "2026-12-15 merge: G11 cost instrument times a join on its own built pool; no live path"
     ),
