@@ -1,7 +1,8 @@
 """T131 N8 (2026-12-21): G2 2.21's varied-filler delayed cue (kind `if`, PR 105 e2b94fe9b),
-ported unchanged into readout/taught_problems.py and registered only at the two cells G5's
-live-pool row runs: i.S1C0 at delay_turns 16 (no-harm) and 64 (judged), PR 25 1960a5d2 section 6.
-Seeds 0, 8000 and 8001 are dev seeds, used only as generator inputs; no board block is read."""
+ported into readout/taught_problems.py and registered only at the two cells G5's live-pool row
+runs: i.S1C0 at delay_turns 16 (no-harm) and 64 (judged), PR 25 1960a5d2 section 6. One filler
+word re-drawn on 2026-12-22 (N8 r2: "ash" -> "auk", off the compose cue's bucket 10). Seeds 0,
+8000 and 8001 are dev seeds, used only as generator inputs; no board block is read."""
 
 import hashlib
 
@@ -17,8 +18,12 @@ OLD = sorted(set(tp.PROBLEMS) - set(NEW))
 OLD_DIGEST = "a0f0e13f8c821e8bd509054c967263843185108fed44d35d2690cbc223e3f6a3"
 #: the new ids' streams as PR 25's instruments copy (8e4005910, G5's fixtures) generates them
 PR25_DIGEST = "bced4e47f5126f351e81b7330da76a03d0da0c8fb11e812ac9cd98db64cef59e"
-#: G2 2.21's filler buckets (PR 105's BUCKETS_V), read off the encoder
-BUCKETS_V = {"ash": 10, "axe": 12, "fun": 36}
+#: the same streams with the re-drawn filler (N8 r2, 2026-12-22)
+IF_DIGEST = "7e38bb23f4406d5cf264e52a3764d4e806d037a21325e37db81dd92d32244d77"
+#: G2 2.21's own filler words (PR 105 and PR 25's copy hold "ash")
+FILLERS_2_21 = (tp.FILLER, "ash", "axe", "fun")
+#: the registry's filler buckets (PR 105's BUCKETS_V with "ash": 10 re-drawn), read off the encoder
+BUCKETS_V = {"auk": 46, "axe": 12, "fun": 36}
 
 
 def _split(p, seed, name):
@@ -68,7 +73,12 @@ def test_every_existing_problem_is_byte_identical():
     assert _registry_digest(OLD) == OLD_DIGEST
 
 
-def test_the_port_generates_what_g5s_fixture_generator_generates():
+def test_the_port_generates_what_g5s_fixture_generator_generates_but_one_word(monkeypatch):
+    """N8 r2: the re-draw changes one filler word and nothing else. With 2.21's words put back the
+    streams hash equal to PR 25's copy; as registered they hash to their own pin."""
+    assert [w for w, old in zip(tp.FILLERS_V, FILLERS_2_21, strict=True) if w != old] == ["auk"]
+    assert _if_digest() == IF_DIGEST
+    monkeypatch.setattr(tp, "FILLERS_V", FILLERS_2_21)
     assert _if_digest() == PR25_DIGEST
 
 
@@ -115,21 +125,19 @@ def test_b1_the_filler_buckets_are_distinct_and_outside_every_other_family():
     assert result["ok"], result["conditions"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="bucket 10 is allocated twice: G2 2.21's filler 'ash' and 2.19.8's compose cue word "
-    "'rum' (PR 105 was built without the compose kind); measured 2026-12-21, routed to G2",
-)
 def test_b1_the_filler_buckets_are_outside_the_compose_cue():
+    """N8 r2 (2026-12-22): 2.21's "ash" and 2.19.8's cue word "rum" both encoded to bucket 10
+    (PR 105 was built without the compose kind); "auk" takes bucket 46, the last free one."""
     cue = {dc.bucket(w) for w in tp.CQ_CUE.split()}
     assert not {dc.bucket(w) for w in tp.FILLERS_V} & cue
+    assert {dc.bucket(w) for w in FILLERS_2_21} & cue == {10}  # the red this fixed, still reachable
 
 
 @pytest.mark.xfail(
     strict=True,
-    reason="'ash' and 'axe' are also the generator's own words for buckets 10 and 12 (pg.WORDS, "
-    "first fit), and PR 105's _family_buckets join is not ported, so the generator does not see "
-    "the fillers; lens C, measured 2026-12-21, routed to G2 with bucket 10",
+    reason="'axe' is also the generator's own word for bucket 12 (pg.WORDS, first fit; 'ash' for "
+    "10 was, until N8 r2 re-drew it), and PR 105's _family_buckets join is not ported, so the "
+    "generator does not see the fillers; lens C, measured 2026-12-21, routed to G2",
 )
 def test_the_fillers_are_not_generator_words():
     assert not set(tp.FILLERS_V) & set(pg.WORDS)

@@ -82,10 +82,14 @@ def label_i(cell, item):
     return LABELS[CELLS[cell](*item)]
 
 
-# ---- (i) with varied fillers (G2 2.21, PR 105 e2b94fe9b; ported unchanged for G5's live-pool row, T131 N8) ----
+# ---- (i) with varied fillers (G2 2.21, PR 105 e2b94fe9b; ported for G5's live-pool row, T131 N8) ----
 # F filler turns drawn per episode from FILLERS_V, keyed WITHOUT the cue, so the j-th episode of (0, p, q) and of
 # (1, p, q) get the same fillers in every stream: cue-independence is exact (2.21.3).
-FILLERS_V = (FILLER, "ash", "axe", "fun")
+# One word re-drawn, 2026-12-22 (T131 N8 r2, G5's suggestion via the coordinator): 2.21's "ash" encodes to bucket
+# 10, which the frozen compose cue "rum" (2.19.8) already holds, so "auk" takes bucket 46, the last free one, and
+# is no generator word. That is 2.21's own B1 (fillers outside every other family's words) applied to this
+# registry; the draws are unchanged, so every stream is PR 25's copy with "ash" read as "auk".
+FILLERS_V = (FILLER, "auk", "axe", "fun")
 
 
 def filler_draw(delay, seed, stream, item, j):

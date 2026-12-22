@@ -86,7 +86,9 @@ capacity-table sources.
   fixtures: lambda = 1 (P0 = I), the 1e-9 in z and the 1e-9 tie tolerance. They are constants of default-off code with no
   live caller. Changing any of them makes a new rule, which needs its own gate.
 - **Scale (G5 need 4).**
-  - Memory is O(N^2): P is 65,536 floats at N = 256. The checkpointed state is about 1.4 MB of JSON.
+  - Memory is O(N^2): P is 65,536 floats at N = 256. The checkpoint carries P whole: measured 2026-12-22
+    (reviewer D low 1, for the G11 cost row), the vrls block is 1.53 MB of JSON at N = 256 after three teaches
+    (1.61 MB the whole learner), 0.39 MB at 128 and 0.10 MB at 64, so quadratic in width.
   - Work is O(N^2) per teach and O(kN) per read.
   - Being quadratic in its line count, it cannot reach the millions-of-neurons goal as one reader over a whole pool:
     at N = 1e6, P alone is 8 TB of float64.
@@ -166,6 +168,10 @@ capacity-table sources.
     strict boot refuses those carriers; the opt-in boot keeps them while their probe is equal.
 - **New refusals by name:** `reader_d1` refuses this code (it has no deposit kernel, so no D1), and `widen_lines`
   refuses it (the statistics, P and W are per line; lens D M3).
+  - Added 2026-12-22 (reviewer D low 1): `encode` names a percept of another width `VRLS_WIDTH` (it carried the
+    incumbent's plain "stimulus has N dims"). Measured on the posed path, a pool grown by a join never reaches it:
+    `lines` refuses an open reader by name (`G9_POOL_WIDTH_CHANGED`, nothing applied) and cuts a solved reader's
+    read to the 256 lines it was solved at, as for the incumbent. A wider reader is the widening line in "Owed".
 - **Existing refusals that already cover it**, each pinned by a red:
   - `READER_CODE_LIVE` on all three routes: a bind at apply, the replay of a bind row, and a saved carrier at boot.
     The apply message now names event.v3/vrls.
@@ -200,6 +206,9 @@ capacity-table sources.
   from the posed effect, but every reader code is refused on the live home, so this is a dormant landing like
   E.S1's. If the method gate lists it, `EXEMPT_METHOD` gets a `wire` row with that reason. The row expires on
   2026-12-31 or at the benchmark verdict, and is renewed or retired then (lens C M6).
+  - As built, the method gate does not scan `interact`, so no row was possible (lens C LOW-4). Carried instead in
+    PR 150's form (reviewer D item 1, 2026-12-22): a dated line in `VrlsLearner`'s docstring (dormant, trigger =
+    the first src caller, expiry 2026-12-31 or the benchmark verdict) and red 16, which pins zero src callers.
 - **GRADIENT_CLAIM.** Declared unconditionally (lens C M6), in DIRECT_SOLVE wording as at
   growth/feed_readout.py:31-45: recursive least squares is an exact online solve of the ridge normal equations, not
   a gradient rule. Every def the gate enumerates is declared, and there are no phantom keys.
@@ -230,6 +239,8 @@ capacity-table sources.
    `widen_lines`; `reader_d1`; the capacity certificate; `posed_keys`; consolidate; a percept of the wrong width, a
    non-finite one or one that is not flat (lens D D5), refused before the append; the bind forms reader_teach, band, teach_key, composite, answer,
    RSTDP_BRAIN and delay != 0.
+   - Added 2026-12-22 (reviewer D low 1): the width refusal is `VRLS_WIDTH`; and after a join an open vrls reader
+     is refused by name (`G9_POOL_WIDTH_CHANGED`, nothing applied) while a solved one reads its own 256 lines.
 6. **Live home.** `READER_CODE_LIVE` on all three routes.
 7. **Checkpoint.**
    - Snapshot, restore and answer give identical scores.
@@ -279,12 +290,19 @@ capacity-table sources.
     - As built: PASS. 256 reads (64 fixture rows x 2 modes x `rls_v` and `rls_v_permuted`) and 8,192 probes; every
       number reproduced and 0 answers differ. 6 min 56 s on one process. Output `vrls-r1/ab-out.txt` (script sha256
       45e26678..., Python 3.15.0b4t, numpy 2.5.5).
+16. **Dormancy (P3, reviewer D item 1, 2026-12-22).** No module under `src/` binds `reader_code` to the vrls code (a
+    keyword or default, a dict key, a subscript store or a setdefault-style call, whose value names the literal,
+    `READER_CODE_VRLS`, `VrlsLearner` or `online_ridge`), and no module outside the reader's own three files
+    (online_ridge.py, posed_problem.py, interaction_learning.py) names the code at all, so an alias cannot carry it
+    past the bind check. Each form is pinned by its own case, and a forwarded `reader_code` parameter or another
+    code passes. A planted src caller fails it (measured). It falls with the docstring's dated line when the first
+    src caller lands.
 
 ## N8: two posed-registry cells for G5's live-pool row (coordinator 12:21Z to 12:25Z)
 - Register `i.S1C0.f16` and `i.S1C0.f64`. G5's row runs exactly these (F = 64 judged, F = 16 no-harm; PR 25
   1960a5d2 section 6). Nothing else is registered: no S1C1 cells and no F = 4.
-- Port G2 2.21's varied-filler kind `if` unchanged into `readout/taught_problems.py`. It was registered on PR 105,
-  and PR 25 holds an instruments copy. The port has:
+- Port G2 2.21's varied-filler kind `if` unchanged into `readout/taught_problems.py` (r2 re-drew one filler word,
+  below). It was registered on PR 105, and PR 25 holds an instruments copy. The port has:
   - `FILLERS_V`;
   - `filler_draw`, keyed without the cue;
   - `episode_if`;
@@ -307,17 +325,17 @@ capacity-table sources.
   - Also not ported (lens C MED-2): PR 105's `BUCKETS_V` lives only in the test, and its `_family_buckets` join is
     not ported, so the problem generator does not see the fillers' buckets. Its census still lists 10, 12 and 36 as
     free (the docstring there now says who uses them).
-  - Unchanged, measured: the two ids' 30 teach epochs and both held-out splits at dev seeds 0, 8000 and 8001 hash
-    equal to PR 25's instruments copy at 8e4005910 (G5's fixture generator; digest bced4e47...). The 17 earlier
-    ids' episodes and labels hash equal to the base's (a0f0e13f..., seeds 0 and 8000, every split, two teach
-    epochs, refusals included).
+  - Unchanged, measured (r1; since r2, with 2.21's words put back): the two ids' 30 teach epochs and both held-out
+    splits at dev seeds 0, 8000 and 8001 hash equal to PR 25's instruments copy at 8e4005910 (G5's fixture generator;
+    digest bced4e47...). The 17 earlier ids' episodes and labels hash equal to the base's (a0f0e13f..., seeds 0 and
+    8000, every split, two teach epochs, refusals included).
   - `check_b3_if` passes on both ids at seeds 0 and 8000, and fires on each planted defect alone (cue-keyed
     fillers, a cue word as filler, F - 1 fillers).
   - B1: the `if` words take distinct buckets, outside every other family's table (G2's `check_b1`).
   - **Finding (routed to G2): bucket 10 is allocated twice.** G2 2.21's filler "ash" and 2.19.8's compose cue word
     "rum" both encode to bucket 10. PR 105 was built on a base without the compose kind, and the compose cue has no
     bucket table, so neither B1 saw the other. Pinned by a strict xfail. G5's fixtures used "ash", so the port keeps
-    it; the fix (if any) is G2's amendment.
+    it; the fix (if any) is G2's amendment. *Superseded by r2 below.*
   - **Second finding (lens C MED-2, routed to G2 with the first):** "ash" and "axe" are also the generator's own
     first-fit words for buckets 10 and 12 (`pg.WORDS`). Pinned by a second strict xfail.
   - `check_b11` passes with the new entries (floors 8 each; reviewer B, 12:32Z).
@@ -327,6 +345,20 @@ capacity-table sources.
   - In this base `CAP_SOURCES` lists four files and not `taught_problems.py`, so the one regen is owed to the
     `interaction_learning.py` edit.
   - Census tests updated: the registry's id set and floors, its ordered list, and the count 17 -> 19.
+- **r2 (2026-12-22): one filler word re-drawn, "ash" -> "auk".**
+  - Why. The frozen cq cue "rum ten" (2.19.8) is the only registered use of buckets 10 and 39 and cannot move. The
+    collision arrived with this port's "ash", so the i.S1C0 cells shared input bucket 10 with the cq cue: a
+    cross-problem input overlap, not a change to any cq read. G5 (the compose landing's owner and the live-pool
+    row's consumer) suggested re-drawing the filler here; G2 said it touches no A_ii row; the coordinator left the
+    call to T131, which owns the posed registry, with the reviewers.
+  - What. "auk" encodes to bucket 46, the last free bucket, is in no registered text and is not a generator word.
+    It is 2.21's own B1 (filler buckets outside every other family's words) applied to this registry. The draws are
+    unchanged (`filler_draw` picks by position), so every stream is PR 25's copy with "ash" read as "auk": with
+    2.21's words put back the two ids hash equal to PR 25's copy (bced4e47...), and as registered they hash to a new
+    pin (7e38bb23...). The bucket-10 red is now a plain red, and it still fires on 2.21's words.
+  - Not changed. "axe" is still the generator's own word for bucket 12; that strict xfail stays, routed to G2 with
+    the unported `_family_buckets` join. G5's instruments copy on PR 25 still holds "ash"; the live-pool row reads
+    the registry's cells. Nothing counted has run on these cells.
 
 ## Owed after r1 (not built here)
 - The P2 benchmark pre-registration above, by 2026-12-31, and E.S1's fate from it.
@@ -336,10 +368,19 @@ capacity-table sources.
   - Every row carries a shuffled-label control and the reader's sha (G5 need 5).
 - G5's live-pool row (PR 25 section 6) pairs on its own seeds and pre-registration.
 - The live default (Luan's).
-- A G11/T142 cannot-scale row for quadratic readers (raised with the coordinator).
-- **The P3 expiry has no gate row (lens C LOW-4).** The method gate does not scan `interact` (not one of its
-  learning verbs), so no `EXEMPT_METHOD` row was written and nothing reds on the date. It stands here: by
-  2026-12-31, or at the benchmark verdict, the reader is renewed by a dated line or retired.
+- A G11/T142 cannot-scale row for quadratic readers (raised with the coordinator). Its cost note: the checkpoint
+  carries P whole, 1.53 MB of JSON per actor at N = 256 (measured, "Scale"), quadratic in width.
+- **Widening is owed with R2 (held).** `widen_lines` refuses this reader, `encode` names a wrong width
+  (`VRLS_WIDTH`), and a grown pool is read only by a solved reader over its own lines. A widened reader (P, W and
+  the statistics extended) is built with R2's row and costs the quadratic figures above.
+- **The P3 expiry (lens C LOW-4, reviewer D item 1).** The method gate does not scan `interact`, so it has no gate
+  row. Carried since 2026-12-22 by `VrlsLearner`'s dated docstring line and red 16: by 2026-12-31, or at the
+  benchmark verdict, the reader is renewed by a dated line or retired, and the first src caller reds red 16.
+- **`taught_problems.py` into the posed source receipt (reviewer D low 2, dated 2026-12-22).** The N8 ids live
+  there, and the file is in neither `_source_receipt` nor `CAP_SOURCES`, so a later edit to a carried problem's
+  items crosses no saved carrier. Until it is added, the byte-identity reds (every earlier id, and the two N8 ids
+  against their pin) guard the registered streams. Adding it makes every registry entry a crossing for every
+  carrier; the narrower form, a digest of the carried problem's own streams, is the row's call.
 
 ## Ambition (raising-ambition, self-applied)
 - Axis: reach. Rung picked: the judged rule as a posed reader, exact and machine-independent, dormant on the live
@@ -395,3 +436,11 @@ capacity-table sources.
   red: red 9. D3 the no-BLAS list and the smoke-check note: red 4. D4 red 9's wording. D5 a percept that is not flat
   is refused in `encode`, before anything is remembered: red 5. D6 wording: "t_post", red 14 and the
   `_label_drives` docstring. Lens D also reran the A/B (PASS, 0 of 8,192 answers differ).
+
+## Reviewer reads (through the coordinator, 2026-12-22)
+- **Reviewer D, confirm with changes (04:10Z).** Verified as built: the incumbent unchanged, the determinism
+  claim, the gated bind, and the digest's reads. Item 1, the P3 expiry carried now: P3 and red 16. Low 1, the width
+  refusal and the checkpoint cost: "New refusals by name", red 5, "Scale" and "Owed". Measured while folding it: a
+  grown pool never reaches the learner's width check on the posed path (an open reader is refused by name first).
+  Low 2, the taught-problems file outside the receipt: "Owed".
+- **Bucket 10 (coordinator 04:11Z, from G5):** re-drawn, N8 r2.

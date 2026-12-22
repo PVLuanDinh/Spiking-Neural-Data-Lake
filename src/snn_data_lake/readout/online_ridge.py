@@ -60,7 +60,13 @@ class VrlsLearner(SpikingInteractionLearner):
     """The posed label reader over the pool's membrane v: running-z, RLS (P0 = I), no bias, no forgetting.
 
     The incumbent's label neurons are kept untouched: the posed emission times its return packet with one of them.
-    No R-STDP weight answers for this reader, so `_drive`, `_deposit` and `replay` refuse."""
+    No R-STDP weight answers for this reader, so `_drive`, `_deposit` and `replay` refuse.
+
+    Dormant (P3, dated 2026-12-22, reviewer D item 1): no src caller binds reader_code event.v3/vrls, and a live
+    bind is refused (READER_CODE_LIVE). Trigger: the first src caller (the owed pre-registered posed read or G5's
+    live-pool row instrument). Expiry 2026-12-31, or the benchmark verdict if sooner: renewed by a dated line with
+    a reason, or retired. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
+    this line fall together when the first caller lands."""
 
     CODE_RULE = CODE_RULE
 
@@ -80,7 +86,12 @@ class VrlsLearner(SpikingInteractionLearner):
         """-> the percept (one membrane value per line) as float64. Refuses a wrong width or shape, or a non-finite
         value, so a teach that is refused changes nothing (lens D D5)."""
         if len(stimulus) != self.n_in:
-            raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
+            # on the posed path a pool grown by a join never gets here: `lines` refuses an open learner
+            # (G9_POOL_WIDTH_CHANGED) and cuts a solved one's read to its own lines (reviewer D low 1)
+            raise ValueError(
+                f"VRLS_WIDTH: the percept has {len(stimulus)} lines, this reader {self.n_in}; a wider "
+                "reader is R2, held (design 'Owed')"
+            )
         x = np.array(stimulus, dtype=np.float64)
         if x.ndim != 1:
             raise ValueError("VRLS_PERCEPT: a percept is one value per line")

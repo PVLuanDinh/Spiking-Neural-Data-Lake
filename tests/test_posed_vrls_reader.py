@@ -1,5 +1,5 @@
 """T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls" (design
-docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13; red 14 is
+docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14 is
 test_posed_vrls_reader_door.py, red 15 the A/B vrls-r1/ab.py.txt). Fixtures only: every reader code
 is refused on the live home (READER_CODE_LIVE)."""
 
@@ -225,7 +225,7 @@ def test_5_the_learner_refuses_by_name():
     with pytest.raises(ValueError, match="rank code only"):
         item_ranks(lr, ["dog cat"])
     before = (json.dumps(lr._vrls), len(lr._replay))
-    with pytest.raises(ValueError, match="expected 4"):
+    with pytest.raises(ValueError, match="VRLS_WIDTH"):  # reviewer D low 1: named
         lr.interact([0.0] * 3, "GREET")
     with pytest.raises(ValueError, match="VRLS_PERCEPT"):
         lr.interact([0.0, float("nan"), 0.0, 0.0], "GREET")
@@ -455,6 +455,43 @@ def test_5_a_refused_percept_is_refused_before_the_append(monkeypatch):
 
 
 @pytest.mark.pool
+def test_5_after_a_join_an_open_reader_is_refused_by_name_and_a_solved_one_reads_its_lines(
+    monkeypatch,
+):
+    """Reviewer D low 1, measured: a pool grown by a join never reaches VRLS_WIDTH on the posed
+    path. `lines` refuses an open reader by name (G9_POOL_WIDTH_CHANGED, nothing applied) and
+    cuts a solved reader's read to the 256 lines it was solved at (the incumbent's R1 red is in
+    test_r1_solved_line_set.py)."""
+    from test_r1_solved_line_set import _join_one, _read, _reset, _solve
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_vrls(brain, monkeypatch)
+        _teach(brain, actor)
+        _join_one(brain)
+        _reset(brain)
+        before = (brain._r2_seq, json.dumps(actor.reader.learner._vrls))
+        for op in (_teach, _read):
+            with pytest.raises(posed_problem.PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+                op(brain, actor)
+        assert (brain._r2_seq, json.dumps(actor.reader.learner._vrls)) == before
+        assert brain._r2_fault is None
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_vrls(brain, monkeypatch)
+        _teach(brain, actor)
+        _solve(brain)
+        _join_one(brain)
+        _reset(brain)
+        assert brain.reservoir.n == 257
+        widths, encode = [], VrlsLearner.encode
+        monkeypatch.setattr(
+            VrlsLearner, "encode", lambda self, s: widths.append(len(s)) or encode(self, s)
+        )
+        assert _read(brain, actor) in actor.reader.labels
+        assert widths and set(widths) == {256}
+
+
+@pytest.mark.pool
 def test_6_the_live_home_refuses_the_marker_on_all_three_routes(monkeypatch):
     """READER_CODE_LIVE: a bind at apply, the replay of a journaled bind row, a carrier at boot."""
     from snn_data_lake.engine.brain import Brain, make_brain
@@ -608,3 +645,115 @@ def test_11_r_plain_inert_label_teaches_move_no_return_weight(monkeypatch):
             _teach(brain, actor)
         assert sum(actor.reader.learner._vrls["taught"]) == 6
         assert list(actor.port.weights) == before
+
+
+#: the reader's own three files may name the vrls code (definition, dispatch, digest, emission and
+#: the widen refusal); a bind is a caller in any file
+_VRLS_FILES = {
+    "readout/online_ridge.py",
+    "readout/posed_problem.py",
+    "readout/interaction_learning.py",
+}
+_VRLS_NAMES = {"READER_CODE_VRLS", "VrlsLearner", "online_ridge"}
+
+
+def _vrls_sites(tree):
+    """(line, kind) for every place a module names the vrls code ("name": the literal, the
+    constant, the reader's class or module, or an import of one) and every reader_code bind whose
+    value names it ("bind": a `reader_code=` keyword or default, a "reader_code" dict key, a
+    `x["reader_code"] = v` store, or a call taking "reader_code" as an argument such as setdefault;
+    `get`/`pop` reads are not binds)."""
+
+    def names(node):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            parts = {q for a in node.names for q in a.name.split(".")}
+            return bool(_VRLS_NAMES & (parts | set((getattr(node, "module", "") or "").split("."))))
+        return (
+            (isinstance(node, ast.Constant) and node.value == posed_problem.READER_CODE_VRLS)
+            or (isinstance(node, ast.Name) and node.id in _VRLS_NAMES)
+            or (isinstance(node, ast.Attribute) and node.attr in _VRLS_NAMES)
+        )
+
+    key = "reader_code"
+    for node in ast.walk(tree):
+        if names(node):
+            yield node.lineno, "name"
+        values = []
+        if isinstance(node, ast.keyword) and node.arg == key:
+            values = [node.value]
+        elif isinstance(node, ast.arguments):
+            pos = node.posonlyargs + node.args
+            pairs = zip(pos[len(pos) - len(node.defaults) :], node.defaults, strict=True)
+            values = [d for a, d in pairs if a.arg == key]
+            values += [
+                d for a, d in zip(node.kwonlyargs, node.kw_defaults, strict=True) if a.arg == key
+            ]
+        elif isinstance(node, ast.Dict):
+            values = [
+                v
+                for k, v in zip(node.keys, node.values, strict=True)
+                if isinstance(k, ast.Constant) and k.value == key
+            ]
+        elif isinstance(node, ast.Assign):
+            values = [
+                node.value
+                for t in node.targets
+                if isinstance(t, ast.Subscript)
+                and isinstance(t.slice, ast.Constant)
+                and t.slice.value == key
+            ]
+        elif isinstance(node, ast.Call) and len(node.args) > 1:
+            fn = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            first = node.args[0]
+            if isinstance(first, ast.Constant) and first.value == key and fn not in ("get", "pop"):
+                values = [node.args[1]]
+        for v in values:
+            if v is not None and any(names(n) for n in ast.walk(v)):
+                yield v.lineno, "bind"
+
+
+def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
+    """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
+    docstring line, expiry 2026-12-31), no module under src/ binds reader_code event.v3/vrls, and
+    no module outside the reader's own three files names the code at all, so an alias cannot carry
+    it past the bind check. When that caller lands, this red and the dated line fall together."""
+    root = Path(posed_problem.__file__).resolve().parents[1]
+    found = []
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(root).as_posix()
+        for line, kind in _vrls_sites(ast.parse(path.read_text(encoding="utf-8"))):
+            if kind == "bind" or rel not in _VRLS_FILES:
+                found.append(f"{rel}:{line} {kind}")
+    assert found == [], found
+
+
+@pytest.mark.parametrize(
+    "src,kind",
+    [
+        ("bind({'reader_code': 'event.v3/vrls'})", "bind"),
+        ("def f(pp):\n    return dict(reader_code=pp.READER_CODE_VRLS)", "bind"),
+        ("def f(fac):\n    fac['reader_code'] = READER_CODE_VRLS", "bind"),
+        ("def f(fac):\n    fac.setdefault('reader_code', VrlsLearner.CODE_RULE)", "bind"),
+        ("def f(*, reader_code=online_ridge.CODE_RULE):\n    return reader_code", "bind"),
+        ("g = lambda: make(**{'reader_code': 'event.v3/vrls'})", "bind"),
+        ("CODE = 'event.v3/vrls'", "name"),
+        ("from snn_data_lake.readout.posed_problem import READER_CODE_VRLS as CODE", "name"),
+        ("from snn_data_lake.readout.online_ridge import CODE_RULE", "name"),
+        ("import snn_data_lake.readout.online_ridge", "name"),
+    ],
+)
+def test_16_the_dormancy_red_sees_each_form(src, kind):
+    assert kind in {k for _line, k in _vrls_sites(ast.parse(src))}, src
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "def f(fac, reader_code=None):\n    fac['reader_code'] = reader_code",
+        "bind({'reader_code': READER_CODE_TICKS4})",
+        "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks4'",
+        "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls) has no live caller'",
+    ],
+)
+def test_16_the_dormancy_red_passes_another_code_and_a_forwarded_parameter(src):
+    assert list(_vrls_sites(ast.parse(src))) == [], src
