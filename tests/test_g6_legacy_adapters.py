@@ -134,6 +134,11 @@ def test_real_brain_adapters_mask_one_unit_each_and_restore_exactly(tmp_path, mo
         )
         for _ in range(60):
             brain.tick()
+        # the held grid readers fill only when a grid task is carried (a toy recolour task, scored
+        # stamp: toy values; a scratch home, so the live-home refusal does not apply)
+        demos = [([[1, 2], [2, 1]], [[3, 4], [4, 3]]), ([[2, 1], [1, 1]], [[4, 3], [3, 3]])]
+        stamp = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "g6-test"}
+        brain.answer_grid_task(demos, [[[1, 1], [2, 2]]], carry=True, source=stamp)
         ads = la.adapters_for(brain)
         assert set(ads) == set(la.BUILDERS)
         before = {p: a.digest() for p, a in ads.items()}
@@ -145,3 +150,32 @@ def test_real_brain_adapters_mask_one_unit_each_and_restore_exactly(tmp_path, mo
         assert {p: a.digest() for p, a in ads.items()} == before
     finally:
         brain.close()
+
+
+def test_grid_held_overlay_masks_a_reader_and_restores_it():
+    """Brain._grid_held (main merge into PR 108): unit = held reader; an off reader reads as a
+    zero beta with a matching sha256 inside the overlay, every byte back after; no held set = zero
+    units."""
+    import hashlib
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    def rec(i, vals):
+        raw = np.asarray(vals, dtype="<f4").tobytes()
+        return {"index": i, "beta_hex": raw.hex(), "sha256": hashlib.sha256(raw).hexdigest()}
+
+    held = SimpleNamespace(readers=[rec(0, [1.0, 0.0, 2.0]), rec(1, [0.0, 3.0, 0.0])])
+    ad = la.GridHeldOverlay("Brain._grid_held", held)
+    assert ad.elements() == [("reader", 0), ("reader", 1)]
+    before, first = ad.digest(), held.readers[0]
+    assert ad.cost(()) == 2 + 3 and ad.cost({("reader", 0)}) == 1 + 1
+    with ad.overlay({("reader", 0)}):
+        r = held.readers[0]
+        assert r is first and bytes.fromhex(r["beta_hex"]) == bytes(12)
+        assert hashlib.sha256(bytes(12)).hexdigest() == r["sha256"]
+    assert ad.digest() == before
+    with pytest.raises(la.AdapterRefused):
+        with ad.overlay({("reader", 1)}):
+            held.readers[0]["beta_hex"] = "00" * 12  # a write while masked
+    assert la.GridHeldOverlay("Brain._grid_held", None).elements() == []

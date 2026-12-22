@@ -241,3 +241,11 @@ rb6, plus the platform-pin and shallow-clone reds) fail identically on main b448
    form of carrying); the allowed set names the self-checks (`_views_self_check`, `main`) and the two forwards
    (`Brain.answer_grid_task`, `_answer_with_views`). Planted method-positional carry, module-positional augment and
    module-positional held in tools/arc_score.py: each red; removed: green.
+6. Main 28dfb929 merged (Dec 22, clean; main's tools/policy_certification.json kept). Main's G6 legacy adapters
+   (`instruments/g6_legacy_adapters.py`) mask every REQUIRED_UNMAPPED population, and the census now holds
+   `Brain._grid_held` as one: `GridHeldOverlay` masks a held reader (unit = record index) by giving its record a zero
+   beta with its sha256 recomputed for the overlay, the record dict kept and its bytes restored after (a write inside
+   refused); no held set = zero units. It has no JUDGED_BY old task, so with held readers present main's
+   all-eligible arm refuses (as for any unjudged population with units); the live lake holds none. Reds:
+   `tests/test_g6_legacy_adapters.py` (builder coverage; the real-brain overlay test now carries one toy grid task on
+   a scratch home; a constructed overlay test).
