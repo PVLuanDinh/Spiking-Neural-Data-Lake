@@ -3,15 +3,17 @@ a false from a block it is not assigned to, or an unexplained false tally, is re
 recorded counted verdicts."""
 
 import copy
+import importlib.machinery
 import importlib.util
 from pathlib import Path
 
 import pytest
 
 E = Path(__file__).resolve().parents[1] / "specs/022-unified-brain-arc/evidence/r2-dev-1206"
-_spec = importlib.util.spec_from_file_location("t103_aggregate", E / "t103_aggregate.py")
-agg = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(agg)
+# kept as .py.txt: an evidence script, not a build (P4c), so the loader is named
+_loader = importlib.machinery.SourceFileLoader("t103_aggregate", str(E / "t103_aggregate.py.txt"))
+agg = importlib.util.module_from_spec(importlib.util.spec_from_loader("t103_aggregate", _loader))
+_loader.exec_module(agg)
 DIRS = [E / f"counted-{p}-cloud" for p in ("P1", "P2", "P3")]
 
 
