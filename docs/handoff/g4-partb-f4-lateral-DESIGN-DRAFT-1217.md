@@ -548,7 +548,9 @@ coordinator's go, via `read_h01_f4` and the job note.
    has no use for it) is disclosed here: it can only over-flag, and no planted row was flagged.
 2. **Form label (A, medium-low).** The record carries `form_note`: on 3 of the 7 Gaussian-only planted worlds
    form selection picked the two-part form, so a two-part form on H01 is not evidence for a second part, nor for
-   agreement with T3.
+   agreement with T3. (A, r14 follow-up, pre-read:) it also says that on 26 of the 280 Gaussian-world fits the
+   exponential part carried 1-3.5 % of the kernel and so was judged, so a judged exponential part is no evidence
+   of one either.
 3. **Provenance of the planted verdicts (A, low).** Units were computed by code at 78f55f24 (the first 15 from the
    branch tree at 78f55f24-110fb3b5, the rest from a worktree pinned at 78f55f24; the planted path did not change
    between them). Bands and row verdicts were computed by `aggregate_f4.py` importing the branch at 3e9dd4ba.
@@ -557,4 +559,5 @@ coordinator's go, via `read_h01_f4` and the job note.
    aggregate_f4 f86fd55bbe02, fixture_f4 e9991393e035.
 4. **R-less sham (A, low): not run, owed, report-only.** The agreed sham (R1's world fitted with the radial factor
    removed, to show what R buys) is planted-only and gates nothing; it can run after the H01 read without
-   touching the read's rules. It needs a fixed-R option in the fit, built with its own small review.
+   touching the read's rules. It needs a fixed-R option in the fit, built after the read with its own small review
+   and kept off on the H01 path, with a test that the H01 path is unchanged.

@@ -1795,7 +1795,9 @@ def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact
         **f4_degenerate_parts(pop, census, sigma, lam, rho),
         "form_note": (
             "on 3 of the 7 Gaussian-only planted worlds form selection picked the two-part form, so a two-part "
-            "form here is not evidence for a second part, nor for agreement with T3"
+            "form here is not evidence for a second part, nor for agreement with T3; and on 26 of 280 "
+            "Gaussian-world fits the exponential part carried 1-3.5 % of the kernel and so was judged, so a "
+            "judged exponential part is no evidence of one either"
         ),
         "degenerate_bar_um": pop.d_max / 3.0,
         "radial_factor": {"values_rmax1": [float(x) for x in rad], "bin_um": F4_RAD_BIN_UM},
