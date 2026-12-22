@@ -1,0 +1,176 @@
+{
+ "problem": "i.S1C0",
+ "arm": "RSTDP_D",
+ "licence": {
+  "kind": "CAPACITY_IN_BAND",
+  "margin": 0.10081381644695282,
+  "T": 0.21124869985126793,
+  "support_items": [
+   1,
+   3,
+   6,
+   7
+  ],
+  "support_texts": [
+   "elm owl",
+   "oak fox",
+   "oak owl"
+  ]
+ },
+ "k_star": "none",
+ "lifting_subset": null,
+ "reads": [
+  {
+   "step": "subset:0",
+   "size": 1,
+   "texts": [
+    "elm owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10081381644695282,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 73.88990310200097
+  },
+  {
+   "step": "subset:1",
+   "size": 1,
+   "texts": [
+    "oak fox"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10081380812212364,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 70.92324839600042
+  },
+  {
+   "step": "subset:2",
+   "size": 1,
+   "texts": [
+    "oak owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10081380464048302,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 68.66260245600279
+  },
+  {
+   "step": "subset:0,1",
+   "size": 2,
+   "texts": [
+    "elm owl",
+    "oak fox"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10081380812212364,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 66.86504805100049
+  },
+  {
+   "step": "subset:0,2",
+   "size": 2,
+   "texts": [
+    "elm owl",
+    "oak owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10081380464048302,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 70.40536469599829
+  },
+  {
+   "step": "subset:1,2",
+   "size": 2,
+   "texts": [
+    "oak fox",
+    "oak owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.100813796311916,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 65.20580468700064
+  },
+  {
+   "step": "subset:0,1,2",
+   "size": 3,
+   "texts": [
+    "elm owl",
+    "oak fox",
+    "oak owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.100813796311916,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 66.11623817900181
+  }
+ ]
+}

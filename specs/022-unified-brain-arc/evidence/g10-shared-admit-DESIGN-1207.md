@@ -1,0 +1,214 @@
+# SHARED-ADMIT ROW (y): admission onto a multi-problem port's shared population (DESIGN r0, 2026-12-07)
+
+Owner: G3 (PR 23). Draft only; no build until A+B confirm. It was raised by A's finding on the (a) re-run
+(1f800e04): on the port Brain today, a new problem near a solved composite cannot grow. 40/40 forced admits
+were refused by the door rule below. The unit-source row (selective units) comes after this row, because a
+selective unit cannot be admitted on a port Brain until shared admit exists.
+
+## 1. Today (code at 581850f4)
+
+`Brain._g9_door` (brain.py ~6987-6996): on a port Brain with a population, every `admit` is refused with
+"multi-problem port: admit on a shared population waits for its own step". The comment gives the reason:
+"every unit drives every actor's reads, so neither may change the population yet". Retire got its own
+transaction in 2d-ii (brain.py ~6707-6740). Admit did not.
+
+The private admit path below that guard already does the following:
+- gate 10 held silence against every SOLVED actor (`held_silence`, worst-case warm bound);
+- counters, including the composite pressure counter (step 3);
+- G7 ticket, birth rows and `admit_rows` equality.
+
+## 2. Form: mirror the 2d-ii retire transaction (stage, judge every solved actor, install the staged objects)
+
+An admit on a port Brain becomes one transaction (R-NO-GAP, as retire):
+1. Stage: a new population object with the admitted units appended to the ADMITTING actor's segment (its
+   factory `units` grows by the new rows), its feed columns, and its port rows as the join appends them
+   (`_join`'s order and prefix rules). Every actor is restaged on it. The live registry is untouched until
+   commit.
+2. Silence, before any read:
+   - today's `held_silence` against every solved actor;
+   - the step 3 composite branch (cold for unkeyed units, worst-case bound for keyed);
+   - the step 3 assertion that no cold-path unit holds a keyed row.
+   Refusals are counted as today. The refusal names the actor.
+3. Retention read, on the STAGED objects, for every solved actor:
+   - the held items item by item (as 2d-ii: lost = right before, wrong after);
+   - `held_out_check` against a record taken on the live objects just before staging. Same key: the record
+     must be unchanged, so no drive moves.
+   - every solved composite's probe (`_g9_composite_probe`, R-PART-CHANGE form: any answer change refuses).
+   Any loss refuses: "shared admit: held items lost" with the per-actor items.
+4. Commit: the staged population and actors are installed. The row records
+   `"trial": {"judged": [...], "items": n, "lost": 0, "held_out": "unchanged"}`.
+5. The ticket, birth rows and `admit_rows` checks are unchanged. The admitting actor must be UNSOLVED (a solved
+   actor's learner is frozen; an admit onto it stays refused as today).
+
+Why both the silence check and the retention read (B's outputs form): silence is the worst-case bound on the
+unit's own firing. The staged read sees any other channel, for example arrivals through the port, which the
+code comment says can reach every actor's reads.
+
+## 3. Freeze sets, ledger, replay
+
+- The new units belong to the admitting actor's segment. They are frozen only when that actor is solved
+  (its freeze set), as today.
+- Ledger: the same G7 ticket and birth rows as a private admit; unit ids are lake-unique (`next_unit_id`).
+  The population id order follows `_join` (append at the end).
+- Replay: the admit row gains `"population_admit": "shared_v1"`, a one-way door; an older build refuses the
+  row by field set (git-show red). Replay applies what was decided (no re-judging, as private admit).
+
+## 4. Counters and starvation (A+B 06:17Z line)
+
+- New counters:
+  - `admit_shared_refused_silent_session_only` {actor: n} (refused at step 2);
+  - `admit_shared_refused_retention_session_only` {actor: n} (refused at step 3);
+  - `admit_shared_ok_session_only`.
+- Starvation rule: if refusals dominate (> 80% of offers over a run, pre-data), the vocabulary/cue narrowing
+  row is triggered, not a looser check.
+
+## 5. Where the EMPTY-CUE line plugs in (B's owed design line)
+
+Starvation comes from step 2. In the (a) re-run, all 6 bind refusals were P's unit firing on c1d's held items.
+Q's held items are its cue texts, which share tokens with other actors' texts. An empty or reserved-token cue
+for composites would make Q's held texts silent for every unit drawn from other problems' tokens by
+construction.
+- It plugs in at step 2's composite branch (the cue turns judged) and at join.
+- It does not change step 3.
+- It is its own row, after this one. This row records the refusal split (cue vs part texts) so the cue row
+  can size its effect.
+
+## 6. Reds (written first)
+
+1. A unit silent on every solved actor, with no staged change in any held item or held_out record, is
+   admitted. The population, segment, feed and port rows grow exactly as `_join` appends.
+2. A unit loud on a solved plain actor's text is refused at step 2, naming it; nothing is installed.
+3. A unit loud on a solved composite's cue is refused at step 2, naming the composite; the composite counter
+   moves.
+4. A planted channel that moves a solved actor's staged held read (silence passes) is refused at step 3
+   ("held items lost"). The live objects are untouched.
+5. A staged drive move with no answer flip is refused by `held_out_check` (moved), same key.
+6. An admit onto a solved actor stays refused.
+7. R-NO-GAP: the objects judged are the objects installed (identity check).
+8. Replay of a shared admit row reproduces the population byte-identical. An older build refuses the row
+   (git show).
+9. A non-port Brain's admit path is byte-identical (golden rows unchanged).
+10. The refusal split (cue vs part text) is recorded on every step 2 refusal.
+
+## 7. Scale line
+
+Step 3 re-reads every solved actor's held items per admit: sum over solved actors of (epoch length +
+held_out record). With S solved actors of about 8 items, that is about 16 S held reads per admit. This is
+linear in solved actors, not in population size. At millions of units with thousands of solved problems it
+needs a reach filter (only actors the new unit's port rows or feed can reach), owed as its own row; this r0
+judges every solved actor.
+
+## 8. Open for A+B
+
+- Q1. Judge EVERY solved actor at step 3 (recommended for r0; it is safe), or only actors the new unit can
+  reach (cheaper; needs a proven reach rule)?
+- Q2. held_out record compare at step 3 (exact, same key), or held items only? Recommended: both. Items are
+  the retention claim; held_out catches margin moves.
+- Q3. Starvation trigger: 80% of offers refused, pre-data (proposed), or another value?
+- Q4. Should (a) re-run with forced admits right after this lands (fresh seeds), or wait for the unit-source
+  row? Recommended: right after, as the T1 test; label "forced growth".
+
+## 9. r1 (A CONFIRMS for build, B CONFIRMS for r1 with changes; 08:32Z)
+
+### MEDIUM 1 (B): numeric false refusals
+Red 1 runs at realistic widths: the 256-line pool (the port fixture's pool; Check A at 85ad7b89 already showed
+held_out.v1 bit-identical across a JOIN at n = 256) and at 2,048 lines if the fixture accepts that width. After
+a silent admit, every solved actor's held_out.v1 must be BIT-identical. If it is not, the cause is written down
+and the remedy is fixed-order summation, or per-segment held reads summed in a fixed order. Never a tolerance.
+
+Step 3 refusals with every answer unchanged and only drives moved are counted apart
+(`admit_shared_refused_drive_only_session_only`), so a numeric false refusal is visible as such.
+
+### MEDIUM 2 (B): order and crash behaviour
+The order is judge (stage, silence, staged retention read), then write the admit row (common writer append),
+then install the staged objects, then consume the ticket last. This is the door's existing order: the append
+precedes the effect, and `ticket.consume` is the last statement (brain.py ~7176).
+- A crash before the row: nothing written, nothing installed, the ticket unconsumed.
+- A crash after the row: boot replays the row and installs. Replay applies what was decided and never
+  re-judges.
+- A refusal writes NO posed row. It raises before the append and moves only the session counters.
+- Inside an open trial bracket, the admit carries the bracket tag (mode "trial"/"bracket"): it is staged on the
+  trial's registry only. Red: admit inside a trial, then discard: the live population, segment, feed, port
+  rows and every held_out record are byte-unchanged.
+
+### LOW (B): ids, ordinals, ticket
+- Refused units spend their ordinal and unit id (ruling (b), grower.py ~1507). Their birth and spend rows are
+  written by the caller before the door and stand.
+- R-TRIAL-EQ's no-fork path carries the same refused births.
+- A refused admit does NOT consume the held ticket. The ticket is consumed exactly once, at commit, as the last
+  step. A ticket is bound to its birth rows by the `admit_rows` equality, so it cannot pay for different units.
+  Red: refuse, then admit the same units with the same ticket (consumed once); a second commit with it is
+  refused ("actual unconsumed G7 ticket required").
+
+### Q answers (both)
+- Q1: judge every solved actor now. The reach filter is its own later row, owed before any large-population
+  run. It must be sound: a red that a planted reachable actor is never skipped (A), and a red that a skipped
+  actor keeps a byte-identical staged read (B).
+- Q2: held_out + items at step 3.
+- Q3: the starvation trigger is pre-data: refusals > 80% over the last 20 offers, firing only after at least 10
+  offers in the run. It is reported per admitting actor and per refusal kind (silent / retention /
+  drive-only), with the cue vs part-text split. It only opens the narrowing/cue row. It never stops a run and
+  never loosens a check.
+- Q4: (a) re-runs right after this lands, on fresh claimed seeds, criteria first, labelled "forced growth /
+  starvation baseline", carrying the earlier (a) lines.
+  - A's prediction goes in pre-data: most admits refused at step 2 or 3, P unsolved in most runs.
+  - If P still never learns, retention stays "without pressure" and the result says so.
+  - If P learns with Q held, that is the headline.
+
+### Reds added in r1 (to section 6)
+11. Red 1 at n = 256, and 2,048 if feasible: held_out bit-identical after a silent admit.
+12. A drive-only step 3 refusal is counted apart.
+13. Order: a crash injected after the append replays the install; a crash before it leaves nothing.
+14. Admit inside a trial, then discard: the live state is byte-unchanged.
+15. Ticket: unconsumed on refusal; consumed exactly once at commit; reuse is refused.
+
+## 10. Build record (A+B confirmed r1 for build 08:35Z, with B's crash add)
+
+Reds first, in their own commit: f7bd202b (`tests/test_g10_shared_admit.py`, 14 tests covering reds 1-16;
+10/11/12 sit inside 2/3, 1 and 5). Fixture plumbing fixed after that commit, disclosed: the admit helper's
+port attachment weight is 0.001 (at 0.2 the warm afferent bound refused the quiet unit at silence); the plant
+is `Brain._g9_held` (the transaction's per-item check), not `read_held`, because held_out.v1 reads through
+`read_held` and a planted read gives the capture seam no drives; the crash plant raises only on the door's own
+final `consume` (the `admit_rows` check consumes a deep copy first); one older-module instance per red.
+
+What was built:
+- `posed_problem`: `SHARED_ADMIT = "shared_v1"`; the admit field set accepts `population_admit` + `trial`
+  {judged, items, lost 0, held_out "unchanged"} only together (older build at dca7473f refuses: red 8b);
+  `PosedActor.admit_factory` (the factory edit, now shared with `expanded`, behaviour unchanged);
+  `PosedActor.admitted_onto` (restage on the grown population: reader, out_stats, episode entries by
+  (source, target); new rows start empty); `_with_units` (copy of the population plus the new units' rows,
+  feed columns, learned rows + weights, factory entries; new ids above every held id; no new source).
+- `brain`: the blanket guard is gone; a port admit still refuses while any actor is refused (condition 1). In
+  the admit branch: admitting actor solved -> `SHARED_ADMIT` refusal; step 2 = today's `held_silence`, plus
+  per-actor counter and the cue / part / other split; ticket checks with the segment (not the population) for
+  `admit_rows`; `G7_TICKET_PAID` when the ticket names units the population already holds (consumption derived
+  from the admit rows: B's add); then `_g9_shared_admit_judge` (stage via `_g9_population_admit`, held items or
+  composite probe, held_out.v1 record per solved actor exact vs a live record taken just before staging);
+  then the row (with the fields), install of the judged staged registry (R-NO-GAP), ticket consumed last.
+  Replay: a `population_admit` row restages every actor as decided. Counters live in
+  `_g9_shared_admit_counts` (apart from `_g9_port_counts`, so spent drivers' reports stay byte-identical).
+  `held_output_record(pid, actors=None)` reads a staged registry.
+- Crash (B): a raise between install and ticket closes the latch and rolls memory back; the row stands; the
+  restart replays it once; the same ticket is then refused `G7_TICKET_PAID` (red 16).
+
+Disclosed limits:
+- 2,048 lines: `make_brain` has no pool-width argument, so red 11 runs at the fixture's 256 only. 2,048 is
+  owed with a widened port fixture.
+- Replaying a shared admit row whose OWNER is refused at a later boot needs the owner's factory from its
+  refused carrier: not built. The boot refuses by name (`SHARED_ADMIT_REPLAY_OWNER_REFUSED`) instead of
+  skipping a population-changing row. Owed, dated 2026-12-07.
+- The old red `test_multi_problem_port_2di::test_admission_on_a_shared_population_is_refused` pinned the
+  blanket guard this row lifts. Its helper names the whole population as the segment, so it is still refused,
+  now by "full actual segment differs from G7 ticket admission"; the match string was changed to that, no row
+  written still asserted.
+
+Runs: 14/14 reds; 298 related tests pass (the /tmp/rel.txt list + the new file), 0 fail after the one
+re-pointed match above.
+
+### 10.1 A+B confirmed the build (08:52Z, relayed). First-use list (owed before any live use, not before (a))
+- (1, TOP, A 08:53Z) Owner refused at a later boot: today the boot refuses by name
+  (`SHARED_ADMIT_REPLAY_OWNER_REFUSED`), which is not acceptable for live use. It must refuse only that actor's
+  replay or put the port in a NAMED degraded state, and never stop the whole brain from booting. Red: the other
+  actors still boot.
+- (2) The 2,048 bit-identity red with a widened port fixture. It also closes before any 2,048 run or any scale
+  claim.

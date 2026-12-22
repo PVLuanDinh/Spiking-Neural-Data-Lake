@@ -1,0 +1,46 @@
+{
+ "after_answers": [
+  "GOAL",
+  "GREET",
+  "GREET",
+  "GREET"
+ ],
+ "before_answers": [
+  "GOAL",
+  "GREET",
+  "GREET",
+  "GREET"
+ ],
+ "fields": [
+  "cold_read_answers",
+  "cold_read_grown_terms",
+  "cold_read_reader_drives",
+  "parts_held",
+  "pool_live_fingerprint",
+  "pool_n",
+  "pool_reset_fork_fingerprint",
+  "q_feed",
+  "q_held_digest",
+  "q_reader_snapshot",
+  "q_state_mark",
+  "q_unit_rows"
+ ],
+ "moved": [],
+ "planted_red_moved": [
+  "q_feed",
+  "q_held_digest"
+ ],
+ "pool_live": [
+  2528801775,
+  2528801775
+ ],
+ "pool_n": [
+  256,
+  256
+ ],
+ "taught_events": {
+  "i.S0C0": 320,
+  "i.S0C1": 320
+ },
+ "verdict": "NOTHING MOVES"
+}

@@ -54,6 +54,8 @@ import re
 import sys
 from pathlib import Path
 
+from snn_data_lake.gates import ast_cache
+
 REPO = Path(__file__).resolve().parents[3]
 SELF = Path(__file__).resolve()
 
@@ -196,7 +198,7 @@ _QUOTE = chr(34)
 
 def _registry_from_source(path: Path = SELF) -> dict[str, tuple]:
     """Parse CAPABILITY_BAR out of the FILE (never import it): the GRADIENT_CLAIM pattern."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    tree = ast_cache.parse(path.read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign):
             targets = node.targets

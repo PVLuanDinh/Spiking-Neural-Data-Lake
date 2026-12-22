@@ -2,7 +2,8 @@
 `git ls-files`) must be keyed to the tree surface (lane carryfix, Opus B3 review M1).
 
 Pre-registered reds (rows/carryfix-REPORT.md): R1-R3 FAIL on 682c54fe's selfcheck_cache.py --
-the impact_analysis override left replication_guard / native_ratchet unchanged, the lib.rs
+the impact_analysis override left replication_guard /
+growth_coverage_gate (native_ratchet until 2026-12-02) unchanged, the lib.rs
 override left rust_facts unchanged -- and pass after the fail-closed derivation. C1 / C2 are the
 key-invariance controls that must hold on both sides. The subjects are the module's own red (n)
 constants; like red (i) / (n), the real-tree reds need git (without it every scanner key is a
@@ -72,7 +73,7 @@ def test_r3_rust_surface_flips_rust_facts_readers(base, store, mod):
 
 
 def test_rust_facts_readers_carry_the_native_and_rsfacts_rows(base, store, probe, tmp_path):
-    assert base.describe("gates.native_ratchet")["native"], "a rust_facts reader keys native:"
+    assert base.describe(sc._RUST_FACTS_READER)["native"], "a rust_facts reader keys native:"
     rsfacts = tmp_path / "rsfacts"
     (rsfacts / "target").mkdir(parents=True)
     fixture = rsfacts / "fixture.rs"
@@ -81,11 +82,11 @@ def test_rust_facts_readers_carry_the_native_and_rsfacts_rows(base, store, probe
     built.write_bytes(b"\0")
     kw = dict(store_path=store, env=ENV, rsfacts_root=str(rsfacts))
     plain = sc.SelfcheckCache(**kw)
-    k = plain.closure_key("gates.native_ratchet")
+    k = plain.closure_key(sc._RUST_FACTS_READER)
     flipped = sc.SelfcheckCache(**kw, file_hash_overrides={str(fixture): "0" * 64})
-    assert flipped.closure_key("gates.native_ratchet") != k, "tools/rsfacts/** is not keyed"
+    assert flipped.closure_key(sc._RUST_FACTS_READER) != k, "tools/rsfacts/** is not keyed"
     target = sc.SelfcheckCache(**kw, file_hash_overrides={str(built): "0" * 64})
-    assert target.closure_key("gates.native_ratchet") == k, "rsfacts target/ must not key"
+    assert target.closure_key(sc._RUST_FACTS_READER) == k, "rsfacts target/ must not key"
     assert flipped.closure_key(probe) == plain.closure_key(probe)
 
 

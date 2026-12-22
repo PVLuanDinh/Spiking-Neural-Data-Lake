@@ -1,0 +1,23 @@
+{
+ "diagnosed": 24,
+ "kinds": {
+  "CAPACITY": 0,
+  "DATA": 0,
+  "SEPARABLE": 24,
+  "STATE": 0,
+  "STATE+CAPACITY": 0,
+  "UNRESOLVED": 0
+ },
+ "label": "DOES NOT SAY CAPACITY",
+ "sentence": "the diagnosis as built does not see this protection (held lines invisible to the certificate); so a DOES NOT SAY CAPACITY cannot clear the protection either",
+ "table": {
+  "capacity": {
+   "solved": 0,
+   "unsolved": 0
+  },
+  "other": {
+   "solved": 24,
+   "unsolved": 0
+  }
+ }
+}

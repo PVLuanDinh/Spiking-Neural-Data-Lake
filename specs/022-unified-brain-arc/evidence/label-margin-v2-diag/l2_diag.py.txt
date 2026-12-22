@@ -1,0 +1,108 @@
+"""label_margin_v2 row, step (1) DIAGNOSIS (report-only, A+B 16:47Z): label_margin_v1 from dev seed 0's
+staged state (PR 58 02f46ea5, rows cut after draw:2, 'oak fox' admitted), epochs 51-400, same band and
+cap. Per epoch: stuck coordinates (|w| on the band with sign opposite the band-clipped separator's),
+Frobenius distance and cosine to that separator, and which items the error-gated step fires on.
+Usage: PYTHONPATH=src:tests python l2_diag.py CUT_ROWS OUT.json [v1|centred]"""
+
+import json
+import math
+import sys
+
+import posed_reader_rule_run as rr
+import unit_source_preclaim_checks as pc
+import unit_source_recut as R
+
+from snn_data_lake.growth import capacity_certificate as cc
+from snn_data_lake.readout import interaction_learning as il
+from snn_data_lake.readout import posed_problem as pp
+
+BAND, TOL = 4.0, 1e-12
+OUT = {"rule": sys.argv[3] if len(sys.argv) > 3 else "v1"}
+
+
+class Done(Exception):
+    pass
+
+
+def hook(brain, seed):
+    a = brain._g9_actors[R.P]
+    d1 = a.factory["m_r"]
+    _, episodes, labels = R._episodes(seed)
+    r = a.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        a.reader.learner, r["keys"], r["turns"], tuple(labels), units=tuple(a.units),
+        digests=r["digests"], arm=a.reader.arm, teach_mask=[True] * len(a.reader.learner.neurons),
+    )
+    sep = d.separator
+    w = sep.weights if hasattr(sep, "weights") else sep[0]
+    star = [[max(-BAND, min(BAND, float(v))) for v in row] for row in w]
+    learner = a.reader.learner
+    OUT.update({"kind": d.kind, "margin": (d.log or {}).get("margin"), "d1": d1,
+                "labels": list(learner.responses), "n_syn": len(star[0])})
+
+    def geo():
+        W = [list(n.w) for n in learner.neurons]
+        dist = math.sqrt(sum((x - y) ** 2 for a_, b_ in zip(W, star) for x, y in zip(a_, b_)))
+        dot = sum(x * y for a_, b_ in zip(W, star) for x, y in zip(a_, b_))
+        nw = math.sqrt(sum(x * x for r_ in W for x in r_))
+        ns = math.sqrt(sum(x * x for r_ in star for x in r_))
+        on_band = sum(abs(abs(x) - BAND) <= TOL for r_ in W for x in r_)
+        stuck = sum(
+            abs(abs(x) - BAND) <= TOL and abs(s) > 1e-9 and (x > 0) != (s > 0)
+            for a_, b_ in zip(W, star) for x, s in zip(a_, b_)
+        )
+        per_label = [
+            sum(abs(abs(x) - BAND) <= TOL and abs(s) > 1e-9 and (x > 0) != (s > 0)
+                for x, s in zip(a_, b_))
+            for a_, b_ in zip(W, star)
+        ]
+        return {"dist": dist, "cos": dot / (nw * ns) if nw and ns else None, "on_band": on_band,
+                "stuck": stuck, "stuck_per_label": per_label,
+                "max_abs": max(abs(x) for r_ in W for x in r_)}
+
+    OUT["start"] = geo()
+    OUT["separator_on_band"] = sum(abs(abs(x) - BAND) <= TOL for r_ in star for x in r_)
+    fired, real_inter = [], il.SpikingInteractionLearner.interact
+
+    def spy(self, stimulus, feedback, *x, **k):
+        if self is learner:
+            fired.append(k.get("_key"))
+        return real_inter(self, stimulus, feedback, *x, **k)
+
+    il.SpikingInteractionLearner.interact = spy
+    real_step = pp.PosedActor._reader_label_1a
+    if OUT["rule"] == "centred":
+        _, step = pc.centred_label_1a()
+        pp.PosedActor._reader_label_1a = step
+    rows, epoch = [], 50
+    try:
+        while epoch < 400:
+            n0 = len(fired)
+            rr._teach(brain, a, R.P, seed, 1, start=epoch)
+            epoch += 1
+            keys = fired[n0:]
+            now = R._read_p(brain, seed, d1)
+            rows.append({"epoch": epoch, "steps": len(keys), "keys": sorted(map(str, keys)),
+                         "right": now["right"], "min_lead": now["min_lead"],
+                         "floors": now["floors"], **geo()})
+            if epoch % 25 == 0:
+                print(epoch, {k: rows[-1][k] for k in ("steps", "right", "dist", "stuck")},
+                      flush=True)
+    finally:
+        il.SpikingInteractionLearner.interact = real_inter
+        pp.PosedActor._reader_label_1a = real_step
+    counts = {}
+    for row in rows:
+        for k in row["keys"]:
+            counts[k] = counts.get(k, 0) + 1
+    OUT["rows"] = rows
+    OUT["step_counts_by_item"] = counts
+    json.dump(OUT, open(sys.argv[2], "w"), indent=1, default=str)
+    raise Done
+
+
+if __name__ == "__main__":
+    try:
+        R.run(0, "GROWTH", sys.argv[1], hooks={"certificate": hook})
+    except Done:
+        print("DONE")

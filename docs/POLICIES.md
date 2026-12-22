@@ -43,12 +43,12 @@ compressed clause.
 | **P7 any dependency that helps** | **BUILT AND ASSERTING** — `tools/dependency_ledger.py --assert` and `--self-check` (lint CI job) | yes (the judgement half; see P7 guard (b)) |
 | **P8 invent the method** | **BUILT AND ASSERTING** — `tools/red_reachability.py --assert` (lint CI job); the null-scale amendment (2026-10-23): `gates/null_scale_gate.py` (`--assert` + `--self-check`, lint CI job) | yes (whether a criterion measures the RIGHT thing; whether a STRUCTURAL null's argument holds and the named scaling axis is the right one) |
 | e-prop not backprop | **PARTIALLY — TWO gates: `gates/eprop_transport_gate.py`** (CORE) asserts no GOVERNED module reads a weight transposed into a weight update, and reports the ungoverned tier without asserting on it — it is NOT a `.backward()` tripwire, and `mlp_q`'s single-row-indexing spelling evades both its rules, printed on every run; **and `gates/gradient_claim_gate.py`** (scope/census) asserts every governed learning rule is classified as owing a cosine or not, ratcheting MISSING_DECLARATION and UNDETERMINABLE, plus the ALL-scope PHANTOM_DECLARATION bound (`--assert` + `--self-check`, lint CI job) | yes (everything the static rule cannot reach: whether a second matrix is transported or independently maintained is semantic, and the cosine bar itself) |
-| *(cross-cutting, owner 2026-11-07, D-434)* push per part (provisional) | — | yes: the change-scoped selector is UNBUILT (gate spec in the cross-cutting amendment); selection by hand |
+| *(cross-cutting, owner 2026-12-13)* a selected battery closes a landing | the PC selected-battery runner (evidence file) | yes: selection misses (miss log, read at an owner-ordered full battery) |
 | *(not a policy — the safety envelope's own gate)* ONE envelope definition, five brainstem files | `gates/safety_envelope.py` (bare = assert, in run_selfchecks; envelope EDITS stay approval-gated) | — |
 | *(not a policy — repo hygiene)* standing docs keep their word ceilings | `gates/doc_budget_gate.py` (bare = assert, in run_selfchecks) | — |
 | *(not a policy — repo hygiene)* outside data passes license + injection gates before the brain keeps it | `sensorimotor/ingest_guard.py` (bare = assert, in run_selfchecks) | — |
 | *(not a policy — repo hygiene)* citations resolve | `tools/citation_guard.py` (step in the `lint` CI job) | — |
-| *(not a policy — a spec instrument, invention register row 7)* growth coverage counted before any rule lands. *DATED 2026-09-25 (P4d, owner decision C; the vocabulary a session call under the 2026-09-05 authorization):* all sixteen `REGION_COORDS` names are the LABEL vocabulary of the anatomical map, read from a grown neuron's position; only the ten owner-ratified growable names (2026-08-19) are admitted, and a SCAFFOLD name, neuromodulation, or a position the map cannot tell apart from theirs is refused; growth INTO the reservoir awaits an owner-ratified target | `gates/growth_coverage_gate.py` (`--assert` + `--self-check`, `lint` CI job). The coverage red is REPORTED every run; asserted: the identity-pinned ratchet, scaffold/undeclared refusals, unresolved-site reds. Green never means coverage is adequate | — |
+| *(spec instrument, invention row 7)* growth coverage counted before any rule lands. *DATED 2026-09-25 (P4d, owner decision C; vocabulary = a session call, 2026-09-05 authorization):* sixteen `REGION_COORDS` names LABEL a grown neuron's map position; only the ten owner-ratified growable names (2026-08-19) pass; SCAFFOLD names, neuromodulation, or map-indistinct positions are refused; growth INTO reservoir: owner target = steady growth, no ceiling (launcher's reading of the owner's words, g3-growth-loop.md DATED ADDENDUM 2026-10-29; Luan 2026-12-10 21:03Z: may grow past 256); paced per problem by the P4d budget, which pauses growth and is not a ceiling | `gates/growth_coverage_gate.py` (`--assert`/`--self-check`, `lint` CI job). Coverage red REPORTED each run; asserted: identity-pinned ratchet, scaffold/undeclared refusals, unresolved-site reds. Green never means adequate coverage | — |
 | *(not a policy — repo hygiene)* documented `python -m` commands run | `tools/doc_command_guard.py --assert` -- in run_selfchecks's tools stage, which the self-checks CI job runs (no lint step); policy_manifest's census counts it CI-reachable through that stage | — |
 | *(not a policy — P0's honesty guard, owner-adopted 2026-09-02, specs/022 OD-5)* a unit COUNT is reported as **admitted**, never as growth, until SC-012a fires ("provisional" = time-bound) | `tests/test_units_admitted_wording.py` (every battery): label bound to the value, PROVENANCE key on the row; red counted pre-change (3 of 3) | — |
 
@@ -1270,7 +1270,7 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   `completed / failure`). **How to check it, because a status badge cannot tell you:** a
   billing-blocked run reports failure exactly like a real one; the distinguishing signal is DURATION
   and JOB COUNT — `gh run list` for the duration, `gh run view <id>` for jobs that actually ran,
-  never the pass/fail word alone. **What does NOT change:** the full local gate is still required
+  never the pass/fail word alone. **What does NOT change:** the local gate is still required
   whenever CI is not demonstrably green on the change — before a merge to `main`, on any change to
   the safety envelope, and any time the CI/local torch-build skew could bite. "CI will catch it" is
   a claim about a run that has EXECUTED, the same way *"it persists"* is a claim about a new process
@@ -1304,17 +1304,47 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   diff or a map not measured on this code, runs every other stage in full, and runs pytest only on the files
   the map shows reading the changed docs. Every full battery rebuilds the map. The gate and its count:
   `specs/022-unified-brain-arc/evidence/docs-only-battery.md`.
-  **AMENDED 2026-11-07, owner: PUSH PER PART — PROVISIONAL** (D-434): "push build upon positive testing and integration
-  of parts to the main build to avoid long wait time for batteries". A part may push to `main` before the arc's full
-  battery when, on the exact head: (1) its compose gate is GREEN; (2) its code AGREE(s) and the enforcer's gate-log AGREE
-  are cited; (3) a change-scoped shard run (the tests reading the files changed against `origin/main`, with its
-  derivation and a known positive) is green with skips reported; (4) `policy_manifest --certify` records that head,
-  `--assert` accepts it, and that record is the last commit pushed; (5) after the push, `origin/main` read back equals
-  the pushed head, with a negative control. PROVISIONAL until the change-scoped selector is built and counted; until
-  then the selection is made by hand and says so. A bad push is undone by a revert commit, never a force-push; the push
-  go stays the owner's. Unchanged: one change per commit; lane branches never push; the arc's panel and full shard
-  coverage (D-348); the safety envelope. Incident, rationale and the selector's gate spec (reds, count):
-  `specs/022-unified-brain-arc/evidence/d434-push-per-part-2026-11-07.md`.
+  **AMENDED 2026-12-13, owner: A SELECTED BATTERY CLOSES A LANDING; ONLY THE OWNER ORDERS A FULL ONE** (Luan:
+  "Test selection replace it there too", 2026-12-09; "I am the only one who can request a full re run, after the last
+  run to main today, all pushes to main should use test-selection only", 2026-12-13). It supersedes D-434's provisional
+  push per part. A head lands on `main` on a selected battery: pytest runs the tests pytest-testmon selects against the
+  last full battery's data on an ancestor, plus the always-run set (the five brainstem files' tests, boot,
+  journal, lake, home guard, E-STOP, and every test starting a child process or non-Python build). Ruff,
+  `run_selfchecks.py`, the gate commands and `policy_manifest --assert`/`--certify` run in full, and the closing record
+  names the battery mode and its selection data. A full battery runs only when the owner asks for one. When the data
+  cannot serve a head (missing, or written under another interpreter or package set) the runner refuses selection and
+  the landing waits for the owner; it never falls back to a full run by itself. Runner, refusals, miss log, counts:
+  `specs/022-unified-brain-arc/evidence/selected-battery.md`.
+  **AMENDED 2026-12-17, owner: A GREEN SELECTED BATTERY REFRESHES THE SELECTION DATA** (Luan: "Do all those
+  changes", 2026-12-17). The selected pytest stage collects on a copy of the data, so every test it runs gets a fresh
+  fingerprint; a GREEN selected battery promotes the copy, stamped with its head, and a red one, or a delta re-run,
+  never does. The last five promoted sets are kept, and selection reads the newest whose stamped head is an ancestor
+  of the head under test; this replaces "the last full battery's data" above. A landing therefore keeps its battery's
+  head as an ancestor of `main` (fast-forward or merge, never squash). Each selected battery also runs a seeded 2%
+  sample of the tests it deselected; a failure there is a MISS. A package or interpreter change still empties the
+  data, and the landing waits for the owner. A selected battery may carry a self-check PASS on an unchanged
+  carry-cache key under the same runtime key (`run_selfchecks.py --battery --carry --carry-store=<dir>`, refused in
+  the live home); the record names the carried count and refuses one above zero on a full battery, and a carried run
+  that goes red re-runs without `--carry` before it counts. A battery stops at its first red stage and lists the rest
+  NOT RUN. Child-spawning test files stay always-run. Evidence: the same record.
+  **AMENDED 2026-12-17, owner: ONE BUILD PER LANDING** (Luan: "Close all the gaps", 2026-12-17, on the workflow
+  research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
+  two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
+  combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
+  D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
+  The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
+  composed before this rule, PR 89 is an owner-ordered combined landing: it lands on a fresh owner order naming its push (the 2026-12-13 order does not count), or
+  split into stacks of two or fewer. Every landing
+  record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
+  build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
+  test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
+  tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a
+  test file (not `conftest.py`, `fixtures/`, `instruments/`), Markdown or `specs/**/evidence/*.json`, and the runtime key
+  matches, `gates/delta_battery.py` replaces that battery's pytest with the chain's RED ids and the tests the change can
+  reach; every other stage runs in full. At most three deltas per selected battery. Its map is STATIC, which the owner
+  passed over for the docs-only battery on 2026-10-02: `specs/022-unified-brain-arc/evidence/delta-battery.md`.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is

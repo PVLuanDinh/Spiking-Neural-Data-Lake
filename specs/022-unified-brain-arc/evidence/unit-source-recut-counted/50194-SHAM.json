@@ -1,0 +1,557 @@
+{
+ "seed": 50194,
+ "arm": "SHAM",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "x86_64|py3.14|numpy2.5.5|scipy-openblas|blas1",
+ "tier": "NOT SOLVED",
+ "solved_at": null,
+ "stop_read": {
+  "right": 7,
+  "n": 8,
+  "min_lead": -0.49601819854065,
+  "all_right": false,
+  "floors": false
+ },
+ "held_read": null,
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    6,
+    -0.20502601069226323,
+    1.5243331001977651
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.20502601069226323,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10035604009163535,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     0,
+     3,
+     5,
+     6
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 1,
+     "uid": 51,
+     "item": null,
+     "fires_on_support": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "column_seconds": 20.260595877000014,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "CAPACITY_IN_BAND",
+      "why": null,
+      "margin": 0.0394558378976522,
+      "T": 0.21124869985126793,
+      "split": {
+       "CAPACITY_IN_BAND": 14
+      },
+      "support": [
+       2,
+       3,
+       4
+      ]
+     },
+     "judged": {
+      "lift": false,
+      "column": "capacity",
+      "y_fails": false
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 50,
+   "teach": [
+    5,
+    -0.22466244614885156,
+    2.7421788257645066
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.22466244614885156,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03945335439361486,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     2,
+     3,
+     4
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 2,
+     "uid": 52,
+     "item": null,
+     "fires_on_support": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "column_seconds": 31.02938230399741,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "SEPARABLE_IN_CONE",
+      "why": null,
+      "margin": 2.6387088343400724,
+      "T": 0.21124869985126793,
+      "split": {
+       "SEPARABLE_IN_CONE": 14
+      },
+      "support": []
+     },
+     "judged": {
+      "lift": true,
+      "column": "lift",
+      "y_fails": false
+     },
+     "jitter": {
+      "label": "enumerated",
+      "texts": [
+       "oak fox",
+       "elm owl",
+       "oak owl"
+      ],
+      "distinct_key_sets": 1,
+      "reading": "robust"
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 75,
+   "teach": [
+    7,
+    -0.14002275433008293,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.14002275433008293,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.6401535428448257,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 100,
+   "teach": [
+    7,
+    -0.11053460100148627,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.11053460100148627,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.640381164621282,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 125,
+   "teach": [
+    7,
+    -0.22699963292824066,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.22699963292824066,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.6419841081911084,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 150,
+   "teach": [
+    5,
+    -0.21863157499451802,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.21863157499451802,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.648056844008341,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 175,
+   "teach": [
+    7,
+    -0.11246487496507385,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.11246487496507385,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.6543413039314623,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 200,
+   "teach": [
+    4,
+    -0.1763343878345438,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.1763343878345438,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.66080525669152,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 225,
+   "teach": [
+    5,
+    -0.498324240622086,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.498324240622086,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.6647802286396027,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 250,
+   "teach": [
+    7,
+    -0.3475213530549013,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.3475213530549013,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.669688395111429,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 275,
+   "teach": [
+    4,
+    -0.22554725464813785,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.22554725464813785,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "SEPARABLE_IN_CONE",
+    "why": null,
+    "margin": 2.6724699819198348,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 14
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 300,
+   "teach": [
+    7,
+    -0.35914434695457587,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.35914434695457587,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.676845839522179,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 325,
+   "teach": [
+    7,
+    -0.4183278053692945,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.4183278053692945,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.680026232053679,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 350,
+   "teach": [
+    7,
+    -0.49755225832667094,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.49755225832667094,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.6834178617170923,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 375,
+   "teach": [
+    7,
+    -0.49548620589490255,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.49548620589490255,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.6857531135448434,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  },
+  {
+   "epoch": 400,
+   "teach": [
+    7,
+    -0.49601819854065,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.49601819854065,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "UNRESOLVED",
+    "why": "UNRESOLVED-SENSITIVE",
+    "margin": 2.687946957853793,
+    "T": 0.21124869985126793,
+    "split": {
+     "SEPARABLE_IN_CONE": 12,
+     "UNRESOLVED": 1
+    },
+    "support": []
+   },
+   "offers": []
+  }
+ ],
+ "nights": [
+  {
+   "night": 1,
+   "offers": [],
+   "seconds": 232.007,
+   "outcome": "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)"
+  },
+  {
+   "night": 2,
+   "offers": [],
+   "seconds": 242.751,
+   "outcome": "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)"
+  }
+ ],
+ "install_night": "none",
+ "night_stop": "early stop: no draw and the state digest equals night 1's",
+ "provenance": null,
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": false,
+ "loop": {
+  "epoch": 400,
+  "draws": 2,
+  "admitted": 2,
+  "offers_licensed": 0,
+  "ordinal": 2,
+  "stopped": "judged lift"
+ },
+ "held_moved": [],
+ "max_abs_w": 4.0,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": "SHAM y/p: P's reader drives on its posed key per item (random-feedback form)",
+ "guard_label": "fixture plants by live identity"
+}

@@ -23,6 +23,7 @@ Run: pytest tests/test_cockpit_actuation.py
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
@@ -120,9 +121,17 @@ def test_serve_forwards_the_queue_so_the_buttons_actually_reach_it(brain):
     acts = Acts()
     srv = serve(brain, port=0, acts=acts, block=False)
     try:
-        url = f"http://127.0.0.1:{srv.server_address[1]}/api/act"
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        url = f"{base}/api/act"
+        # 12-11: a ticket must carry the token the served page embeds (the page's own fetch)
+        with urllib.request.urlopen(base + "/", timeout=5) as resp:
+            page = resp.read().decode()
+        token = re.search(r"'X-SNDL-Act':'([0-9a-f]{32})'", page).group(1)
         req = urllib.request.Request(
-            url, data=json.dumps({"command": "EMERGENCY_STOP"}).encode(), method="POST"
+            url,
+            data=json.dumps({"command": "EMERGENCY_STOP"}).encode(),
+            method="POST",
+            headers={"X-SNDL-Act": token},
         )
         with urllib.request.urlopen(req, timeout=5) as resp:
             body = json.loads(resp.read())

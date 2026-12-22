@@ -1,0 +1,89 @@
+{
+ "cap4.SHAM": {
+  "excess_over_kstar1": {
+   "17": 3,
+   "26": 8,
+   "44": 4,
+   "8": 7
+  },
+  "harm_runs_over_4": 22,
+  "lifting_and_selective_units": 0,
+  "lifting_units": 0,
+  "runs": 22,
+  "runs_with_a_lifting_unit": 0,
+  "set_size_histogram": {
+   "0": 245,
+   "1": 0,
+   "2": 0,
+   "3": 0,
+   "4": 268
+  },
+  "units": 513
+ },
+ "cap4.TARGETED": {
+  "excess_over_kstar1": {
+   "17": 6,
+   "26": 3,
+   "35": 2,
+   "44": 4,
+   "8": 7
+  },
+  "harm_runs_over_4": 22,
+  "lifting_and_selective_units": 2,
+  "lifting_units": 2,
+  "runs": 22,
+  "runs_with_a_lifting_unit": 2,
+  "set_size_histogram": {
+   "0": 255,
+   "1": 1,
+   "2": 5,
+   "3": 1,
+   "4": 242
+  },
+  "units": 504
+ },
+ "cap4r.SHAM": {
+  "excess_over_kstar1": {
+   "17": 1,
+   "26": 9,
+   "35": 3,
+   "44": 14,
+   "8": 15
+  },
+  "harm_runs_over_4": 42,
+  "lifting_and_selective_units": 0,
+  "lifting_units": 0,
+  "runs": 42,
+  "runs_with_a_lifting_unit": 0,
+  "set_size_histogram": {
+   "0": 545,
+   "1": 0,
+   "2": 0,
+   "3": 0,
+   "4": 589
+  },
+  "units": 1134
+ },
+ "cap4r.TARGETED": {
+  "excess_over_kstar1": {
+   "17": 11,
+   "26": 4,
+   "35": 1,
+   "44": 11,
+   "8": 15
+  },
+  "harm_runs_over_4": 42,
+  "lifting_and_selective_units": 0,
+  "lifting_units": 0,
+  "runs": 42,
+  "runs_with_a_lifting_unit": 0,
+  "set_size_histogram": {
+   "0": 499,
+   "1": 0,
+   "2": 3,
+   "3": 0,
+   "4": 470
+  },
+  "units": 972
+ }
+}

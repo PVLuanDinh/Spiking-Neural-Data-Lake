@@ -26,14 +26,19 @@ def _run(seed, readout, gate=None, n=600):
     return eng
 
 
-@pytest.mark.parametrize("kind", ["delta"])
-def test_under_a_closed_gate_the_online_readout_beats_the_stale_one(kind):
-    for seed in (0, 1):
-        base = _run(seed, None, ClosingGate(3))
-        live = _run(seed, OnlineReadout(kind), ClosingGate(3))
-        b, acc_live = base.state()["live_accuracy"], live.state()["live_accuracy"]
-        assert acc_live > b + 0.05, (kind, seed, acc_live, b)
-        assert live.online_readout.steps > 0 and live.state()["readout_charge"] > 0.0
+def test_under_a_closed_gate_the_online_readout_beats_the_stale_one():
+    """L1c Amendment 5 (dated 2026-12-05, pre-data; l1c-online-readout.md section 7): the powered
+    re-measure over seeds 3000-3079 replaces the two-seed form; this evidence check reads the
+    recorded margins through the runner's fixed summary step (it does not re-run the seeds)."""
+    import pathlib
+
+    from snn_data_lake.readout.online_readout import margin_summary
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    out = root / "specs/022-unified-brain-arc/evidence/l1c-a5/margins.jsonl"
+    verdict = margin_summary(str(out))
+    assert verdict["n"] == 80 and verdict["errors"] == 0
+    assert verdict["L"] > 0.05 and verdict["outcome"] == "MET", verdict
 
 
 def test_the_sign_flipped_rule_reads_below_under_a_closed_gate():
@@ -117,3 +122,15 @@ def test_the_instrument_survives_a_restart_as_a_tensor_distinct_from_the_online_
     assert old.restore_growth_state(buf.getvalue()) and torch.equal(
         old._batch_beta, old._model.beta
     )
+
+
+def test_t4_sign_ab_reads_no_regression_on_the_recorded_pairs():
+    """One-grower T4's A/B (one-grower-t4-sign-1205.md): the recorded 40 paired seeds through the
+    fixed summary step (an evidence check; it does not re-run the seeds)."""
+    import pathlib
+
+    from snn_data_lake.readout.online_readout import sign_ab_summary
+
+    root = pathlib.Path(__file__).resolve().parents[1]
+    verdict = sign_ab_summary(str(root / "specs/022-unified-brain-arc/evidence/t4-ab/ab.jsonl"))
+    assert verdict["n"] == 40 and verdict["outcome"] == "NO REGRESSION", verdict

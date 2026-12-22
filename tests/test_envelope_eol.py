@@ -17,7 +17,10 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FIVE = ("reflex", "serial_arm", "so101_arm", "arm_config", "interpreter")
-_APPROVED_AT = "c9d0c097"
+#: The last approved envelope tree. c9d0c097 was the line-ending fix; 8869bee4e moved so101_arm.py
+#: (PR 72, the operator E-STOP latch: owner option B and "approve everything", 2026-12-11; reviewers
+#: A+B in operator-estop-latch-DESIGN-1211.md). The other four are unchanged since c9d0c097.
+_APPROVED_AT = "8869bee4e"
 
 
 def _git(*args):

@@ -313,7 +313,7 @@ def test_strict_same_pass_rejects_complete_noncanonical_episode_and_unbound_perc
             return_receipt=True,
         )
         proof = json.loads(receipt)
-        assert events == []
+        assert list(events) == []
         assert proof["complete"] is False
         assert proof["critical_ordinals"], "R2 complete malformed episode must be critical"
     with home.throwaway_home():
@@ -325,7 +325,7 @@ def test_strict_same_pass_rejects_complete_noncanonical_episode_and_unbound_perc
             return_receipt=True,
         )
         assert session == 8, "all-session boot numbering includes the actual unbound row"
-        assert events == []
+        assert list(events) == []
         assert json.loads(receipt)["complete"] is False
 
 

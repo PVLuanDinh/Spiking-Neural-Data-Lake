@@ -1,0 +1,15 @@
+{
+ "artifact_sha256": "a1d0491ac486bf194a479a8c6aab419df90c7f05d2ba643d6b16ed3c3d4a0549",
+ "git_head": "2cc4d76d56297a55ea8631c100866689942762dc",
+ "harness_sha256": {
+  "src/snn_data_lake/growth/wiring_prior.py": "e65fc9fecebfd290a6d26fc8abd3c686c3b0f91708329181c9cc88919eeeb57b",
+  "src/snn_data_lake/infra/paired_statistic.py": "a944246d656459d53b3f1bc6971bbf72e973378272ac05eefcb4bef72213f052",
+  "src/snn_data_lake/instruments/h01_distance_kernel.py": "c82f6a2fd43fe4b5bc0efa6cfdfc6e2e669df63d4287aec52859ecc569587d71",
+  "src/snn_data_lake/instruments/h01_partb_tangential.py": "6f3c3d138b16a966a20bcce2080b8c1dbac04fd523617c0fba1adfbe684324ec",
+  "src/snn_data_lake/instruments/paired_contrast.py": "110876cb87ba691df6845afd7b5b2756ab82deb5abd3e5ee056c0baa713ba843",
+  "tests/test_h01_partb_tangential.py": "42a7abfffb6883f9f33f96262ffbdee890288e4be366c1344f849a4d50fcd410",
+  "tests/test_wiring_prior.py": "f308a8f3f6a711d86f0e9eb01a5ef6597a90fc2844c30cfc74b9b7aed7bc1cfc"
+ },
+ "reading": "REFUSED_FRAME",
+ "wall_s": 0.041684627532958984
+}

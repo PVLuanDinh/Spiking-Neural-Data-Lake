@@ -1135,6 +1135,8 @@ def t077_record_brain(seed, n_ticks=T077_N_TICKS, lesion=False):
         kind = b.tick()
         ng = b.neuro
         outcome = persist = None
+        # T4 (a) 2026-12-12 (A): abstained rows (silent or all-tie, answered from the prior) stay in
+        # this accuracy's denominator; readout-DEAD is never dropped
         if ng is not None and ng.live_n > prev_n:  # exactly one prequential score this tick
             outcome = int(ng.live_correct - prev_ok)
             persist = int(ng.live_persist - prev_persist)

@@ -51,6 +51,7 @@ import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
+from snn_data_lake.gates import ast_cache
 from snn_data_lake.gates import rust_facts as rf
 from snn_data_lake.gates.method_dormancy_gate import is_learn_verb
 
@@ -211,7 +212,7 @@ def _py_idents(src, dotted):
     base = Path(src, *dotted.split("."))
     for p in (base.with_suffix(".py"), base / "__init__.py"):
         if p.exists():
-            nodes = list(ast.walk(ast.parse(p.read_text(encoding="utf-8"))))
+            nodes = list(ast.walk(ast_cache.parse(p.read_text(encoding="utf-8"))))
             loads = {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
             for n in nodes:
                 if isinstance(n, ast.ImportFrom):

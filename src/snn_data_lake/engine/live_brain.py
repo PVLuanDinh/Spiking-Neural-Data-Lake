@@ -103,6 +103,8 @@ class LiveBrain:
         develop_env=False,
         reasoning=True,
         persist=False,
+        percept_source=None,
+        learner_dim=None,
     ):
         # reasoning=True (DEFAULT) enables the TWO-WORLD BRIDGE: converse falls through to the research
         # LakeChat (contradiction/Gf/retrieval) for turns the grounded intents don't claim. The bridge
@@ -133,6 +135,8 @@ class LiveBrain:
             agency_monitor=agency_monitor,
             contrastive=contrastive,
             develop_env=develop_env,
+            percept_source=percept_source,  # CI-IN (T128); None = the default arm
+            learner_dim=learner_dim,
         )
         self._nl = NLInterface()  # the NL safety firewall for chat arm commands
         self._seed = seed
@@ -514,7 +518,15 @@ class LiveBrain:
         # tell a command from a question. A system that debates whether you really meant it is the
         # wrong system to put in front of an emergency stop.
         if words & {"stop", "halt", "freeze", "abort", "estop", "e-stop"}:
-            st = self.arm.arm.apply("EMERGENCY_STOP")  # gated path; the latch is idempotent
+            # gated path; the latch is idempotent. A HUMAN's stop is the operator's (owner option
+            # B, 12-11): it holds until a human's HOME. Ingested text stays a reflex stop, which
+            # self-clears -- else any page containing "stop" could hold the arm unseen.
+            st = self.arm.arm.apply("EMERGENCY_STOP", deliberate=human)
+            if st.get("latch_source") == "operator":
+                return (
+                    "EMERGENCY STOP engaged -- operator stop held: the arm will not move until "
+                    "you press HOME (cockpit) or type 'home'."
+                )
             return (
                 "EMERGENCY STOP engaged -- the arm is latched and will not move. "
                 f"(stopped={bool(st.get('stopped'))}) It re-arms itself once the proximity reading "
@@ -838,6 +850,11 @@ class LiveBrain:
             was_restored = (self.arm.arm.state() or {}).get("latch_source") == "restored"
             st = self.arm.apply_observed(intent["command"], deliberate=True)
             if st.get("stopped"):
+                if st.get("latch_source") == "operator":
+                    return (
+                        f"'{intent['command']}' -> operator stop held: press HOME to clear; "
+                        "no motion."
+                    )
                 return f"'{intent['command']}' -> the arm is frozen (E-STOP holds); no motion."
             effector = "closed" if st.get("effector") else "open"
             if was_restored:
@@ -866,10 +883,10 @@ class LiveBrain:
         correction, fluid-intelligence puzzles, and KB retrieval. LAZY + guarded. Now that the reasoning
         builds are FOLDED INTO the package (snn_data_lake.reasoning), this works from a packaged wheel too
         -- no research/ sys.path bootstrap. Any import/runtime failure -> None -> LiveBrain's own reply
-        (no crash). Off by default (reasoning=False); conversational entrypoints
-        opt in. Arm commands never reach here (gated ABOVE); this path is read-only reasoning, no motor
+        (no crash). ON by default (reasoning=True, the constructor default; Brain builds LiveBrain
+        without overriding it, so the live chat reaches here); reasoning=False turns it off. Arm commands never reach here (gated ABOVE); this path is read-only reasoning, no motor
         route. Returns a reply string, or None to let the generic reply stand."""
-        if not self._reasoning_bridge:  # OFF by default -> core never imports numpy/research
+        if not self._reasoning_bridge:  # reasoning=False -> core never imports numpy/research
             return None
         try:
             if getattr(self, "_lakechat", None) is None:

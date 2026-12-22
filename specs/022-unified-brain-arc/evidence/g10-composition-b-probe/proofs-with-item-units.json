@@ -1,0 +1,66 @@
+{
+ "AND": {
+  "fresh": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "union A+B": {
+   "kind": "SEPARABLE",
+   "box_contact": true,
+   "why": null
+  },
+  "A only": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "B only": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "sham C": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "A+C (B dropped)": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  }
+ },
+ "XOR": {
+  "fresh": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "union A+B": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "A only": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "B only": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "sham C": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  },
+  "A+C (B dropped)": {
+   "kind": "CAPACITY",
+   "box_contact": null,
+   "why": null
+  }
+ }
+}

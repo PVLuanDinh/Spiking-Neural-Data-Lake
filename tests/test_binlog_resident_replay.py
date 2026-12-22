@@ -1,8 +1,9 @@
-"""BinLog.replay() served from the resident copy (Phase 1a, 2026-10-17): the stored objects in
-order and no disk pass while stat + tail frame find the file unchanged -- and the disk again the
-moment another writer changes it, even when the change keeps the size, the inode or the mtime tick
-(Codex B1 p1a MAJOR 1+2 and two review folds, 2026-10-18). Races are injected at their exact window
-by monkeypatching the I/O call that opens it (open, fsync, replace, replay, the instance's stat)."""
+"""BinLog.replay() and stale() under the races the Phase 1a resident copy was reviewed against
+(Codex B1 p1a MAJOR 1+2 and two review folds, 2026-10-18). Since piece 2 (2026-12-05) nothing is
+resident: replay() always reads the disk, so every check here asserts it yields exactly the disk and
+that stale() still sees each change, even one that keeps the size, the inode or the mtime tick.
+Races are injected at their exact window by monkeypatching the I/O call that opens it (open, fsync,
+replace, replay, the instance's stat)."""
 
 import builtins
 import os
@@ -19,9 +20,8 @@ def _disk(p):
 
 
 def _served_resident(log):
-    """True only if replay() yielded the resident objects (a disk pass yields new bytes objects)."""
-    got = list(log.replay())
-    return got == log._payloads and all(x is y for x, y in zip(got, log._payloads, strict=True))
+    """Piece 2: nothing is resident; replay() must yield exactly what a fresh disk pass yields."""
+    return not hasattr(log, "_payloads") and list(log.replay()) == _disk(log.path)
 
 
 def _overwrite_in_place_same_tick(p, offset, data):
@@ -77,9 +77,9 @@ def test_undedup_instance_is_never_served_resident(tmp_path):
     a.append(b"A")
     BinLog(p).rewrite([b"B"])
     a.extend([b"C"])
-    assert a._payloads is None and list(a.replay()) == [b"B", b"C"] == _disk(p)
+    assert not hasattr(a, "_payloads") and list(a.replay()) == [b"B", b"C"] == _disk(p)
     a.rewrite([b"D"])
-    assert a._payloads is None and list(a.replay()) == [b"D"] == _disk(p)
+    assert not hasattr(a, "_payloads") and list(a.replay()) == [b"D"] == _disk(p)
 
 
 def test_external_append_is_not_served_resident(tmp_path):
@@ -233,16 +233,17 @@ def test_identical_tail_append_racing_a_local_append_is_not_served_resident(tmp_
 
 def test_construction_racing_a_same_tail_rewrite_is_not_served_resident(tmp_path, monkeypatch):
     BinLog(p := str(tmp_path / "lake.bin")).extend([b"A", b"Z"])
-    real_replay, raced = BinLog.replay, []
+    real_pass, raced = BinLog._repair_torn_tail, []
 
-    def racing_replay(self):  # an equal-size, same-tail replacement lands as the boot pass finishes
-        yield from real_replay(self)
+    def racing_pass(self, end):  # an equal-size, same-tail rewrite lands as the boot pass finishes
+        got = real_pass(self, end)
         if not raced:
             raced.append(1)
             BinLog(p).rewrite([b"B", b"Z"])
+        return got
 
     with monkeypatch.context() as m:
-        m.setattr(BinLog, "replay", racing_replay)
+        m.setattr(BinLog, "_repair_torn_tail", racing_pass)
         a = BinLog(p)
     assert raced and a.stale()  # stamped before the pass: a mid-pass change is never blessed
     assert list(a.replay()) == [b"B", b"Z"] == _disk(p)
@@ -406,33 +407,25 @@ def test_overlapping_rewrites_publish_from_separate_temp_files(tmp_path, monkeyp
     assert b.stale() and list(b.replay()) == [b"AA"]
 
 
-def test_rewrite_racing_a_resident_replay_is_not_served_the_old_list(tmp_path, monkeypatch):
-    """Codex B2 p1a-fix MAJOR 1: replay() took the resident list, then stale() judged whatever
-    generation was current. A rewrite landing in that window swapped BOTH the list and the stamp, so
-    stale() blessed the NEW pair and replay yielded the OLD list -- records already gone before this
-    replay began (b's rewrite below), i.e. neither the whole old log nor the whole new one. The race
-    is injected at stale()'s first I/O (the instance's stat); the rewrite runs on another thread so
-    a validation that held `_lock` would show up as a timeout, not a pass."""
+def test_rewrite_racing_a_walk_raises_instead_of_mixing_files(tmp_path, monkeypatch):
+    """Successor of the Codex B2 p1a-fix MAJOR 1 race (a rewrite between replay's snapshot and its
+    check). With nothing resident the risk is a walk that reads part of the old file and part of the
+    new one. The walk holds no lock between chunks, so the rewrite (another thread) must not block,
+    and the walk must raise LakeChanged at its next chunk rather than yield the new file's bytes."""
+    import snn_data_lake.substrate.binlog as bl
+
+    monkeypatch.setattr(bl, "_CHUNK", 16)  # several chunks for a few records
     a = BinLog(p := str(tmp_path / "lake.bin"))
-    a.extend([b"AAAA", b"ZZZZ"])
-    BinLog(p).rewrite([b"BBBB", b"ZZZZ"])  # AAAA is gone from the log before a's replay starts
-    real = a._fingerprint
-    fired = []
-
-    def racing_fingerprint():  # immediately before replay's validity check
-        if not fired:
-            fired.append(True)
-            t = threading.Thread(target=a.rewrite, args=([b"CCCC", b"ZZZZ"],))
-            t.start()
-            t.join(timeout=5)
-            assert not t.is_alive(), "rewrite blocked: replay validates while holding the lock"
-        return real()
-
-    monkeypatch.setattr(a, "_fingerprint", racing_fingerprint)
-    got = list(a.replay())
-    assert fired
-    assert got == [b"CCCC", b"ZZZZ"] == _disk(p), got  # never [AAAA, ZZZZ]: that log is gone
-    assert list(a.replay()) == [b"CCCC", b"ZZZZ"] and _served_resident(a)  # control: current again
+    a.extend([b"AAAAAAAA", b"BBBBBBBB", b"CCCCCCCC", b"ZZZZZZZZ"])
+    walk = a.replay()
+    assert next(walk) == b"AAAAAAAA"
+    t = threading.Thread(target=a.rewrite, args=([b"XXXXXXXX", b"YYYYYYYY"],))
+    t.start()
+    t.join(timeout=5)
+    assert not t.is_alive(), "rewrite blocked: a walk holds the lock between chunks"
+    with pytest.raises(bl.LakeChanged):
+        list(walk)
+    assert list(a.replay()) == [b"XXXXXXXX", b"YYYYYYYY"] == _disk(p)  # control: a new walk
 
 
 def test_replay_is_served_resident_under_the_callers_held_lock(tmp_path):

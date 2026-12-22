@@ -378,11 +378,11 @@ def test_the_state_class_carries_its_stated_exemption_and_the_prune_reads_it():
         )
 
     probe = [frame("n", 1, b"v1"), frame("n", 2, b"v2"), b"\x04foreign"]
-    assert len(home_mod._prune_state_history(probe)) == 2  # superseded frame dropped, foreign kept
+    assert len(list(home_mod._prune_state_history(probe))) == 2  # superseded dropped, foreign kept
     was = le.RETENTION[0x07]
     le.RETENTION[0x07] = (was[0], False, "no exemption stated here")
     try:
-        assert len(home_mod._prune_state_history(probe)) == 3  # the label stops it dead
+        assert len(list(home_mod._prune_state_history(probe))) == 3  # the label stops it dead
     finally:
         le.RETENTION[0x07] = was
 

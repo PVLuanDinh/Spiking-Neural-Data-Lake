@@ -1,0 +1,786 @@
+[
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_BRAIN",
+  "feed": 0.0,
+  "targets": [
+   "GREET",
+   "GOAL",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS"
+    ],
+    "right": 0,
+    "label_neuron_w_norm": {
+     "GREET": 76.27596743590814,
+     "INTEROCEPT": 76.16323129379909,
+     "GOAL": 77.04788116296793,
+     "MEMORY": 76.36337650705448,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.1594367596801,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.5257091393185,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.52570937251711,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_BRAIN",
+  "feed": 0.5,
+  "targets": [
+   "GREET",
+   "GOAL",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS"
+    ],
+    "right": 0,
+    "label_neuron_w_norm": {
+     "GREET": 76.27596743590814,
+     "INTEROCEPT": 76.16323129379909,
+     "GOAL": 77.04788116296793,
+     "MEMORY": 76.36337650705448,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.1594367596801,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.5257091393185,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 75.82534259860805,
+     "INTEROCEPT": 75.86028522817897,
+     "GOAL": 78.52570937251711,
+     "MEMORY": 75.91275166975437,
+     "ATTENTION": 76.70502143864627,
+     "SAFETY": 76.2680091926615,
+     "CONSCIOUS": 75.53396064459686,
+     "ARM": 76.54484159470994,
+     "EXPLORE": 75.31454347272653
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_D",
+  "feed": 0.0,
+  "targets": [
+   "GREET",
+   "GOAL",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_D",
+  "feed": 0.5,
+  "targets": [
+   "GREET",
+   "GOAL",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 76.72659227320825,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_BRAIN",
+  "feed": 0.0,
+  "targets": [
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS"
+    ],
+    "right": 0,
+    "label_neuron_w_norm": {
+     "GREET": 76.27596743590814,
+     "INTEROCEPT": 76.16323129379909,
+     "GOAL": 77.04788116296793,
+     "MEMORY": 76.36337650705448,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.02230488440479,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.60782351994348,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.60782389273204,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_BRAIN",
+  "feed": 0.5,
+  "targets": [
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": null,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS",
+     "CONSCIOUS"
+    ],
+    "right": 0,
+    "label_neuron_w_norm": {
+     "GREET": 76.27596743590814,
+     "INTEROCEPT": 76.16323129379909,
+     "GOAL": 77.04788116296793,
+     "MEMORY": 76.36337650705448,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.02230488440479,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.60782351994348,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 78.60782389273204,
+     "INTEROCEPT": 75.40966039087886,
+     "GOAL": 76.14663148836772,
+     "MEMORY": 75.47997157601135,
+     "ATTENTION": 76.25439660134617,
+     "SAFETY": 75.83522909891848,
+     "CONSCIOUS": 75.38628187291687,
+     "ARM": 76.11206150096692,
+     "EXPLORE": 74.86391863542642
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_D",
+  "feed": 0.0,
+  "targets": [
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": 116,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 77.17721711050835,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 80.7822158089092,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 81.55412953596898,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 98.8072093009134,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 99.74144143082276,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GOAL"
+    ],
+    "right": 4,
+    "label_neuron_w_norm": {
+     "GREET": 168.65405908242977,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 171.2301319790357,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   }
+  ]
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_D",
+  "feed": 0.5,
+  "targets": [
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GOAL"
+  ],
+  "first_all_right": 116,
+  "marks": [
+   {
+    "epoch": 1,
+    "answers": [
+     "GREET",
+     "GREET",
+     "GREET",
+     "GREET"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 77.17721711050835,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 77.49850600026804,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 10,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 80.7822158089092,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 81.55412953596898,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 50,
+    "answers": [
+     "GOAL",
+     "GOAL",
+     "GOAL",
+     "GOAL"
+    ],
+    "right": 2,
+    "label_neuron_w_norm": {
+     "GREET": 98.8072093009134,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 99.74144143082276,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   },
+   {
+    "epoch": 200,
+    "answers": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GOAL"
+    ],
+    "right": 4,
+    "label_neuron_w_norm": {
+     "GREET": 168.65405908242977,
+     "INTEROCEPT": 76.61385613109918,
+     "GOAL": 171.2301319790357,
+     "MEMORY": 76.81400134435458,
+     "ATTENTION": 77.15564627594638,
+     "SAFETY": 76.71863402996159,
+     "CONSCIOUS": 76.28753154751708,
+     "ARM": 76.99546643201005,
+     "EXPLORE": 75.74732356646955
+    }
+   }
+  ]
+ }
+]

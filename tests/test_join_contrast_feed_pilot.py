@@ -20,6 +20,25 @@ def test_the_grid_is_the_frozen_one_and_the_schedule_holds_every_attempt():
     assert fr.PILOT_ATTEMPTS >= -(-52 // fr.PILOT_BATCH) + A_MAX
 
 
+def test_the_pilot_loop_is_posed_through_the_grower_at_the_pilot_batch():
+    """One-grower T6b/T6c: the pilot builds no GrowthLoop itself; it poses A through
+    Grower.over_ledger(...).pose_arm as BATCH9 at K_PRIMARY, whose batch is PILOT_BATCH."""
+    import ast
+    import inspect
+
+    from snn_data_lake.growth.column_batch import K_PRIMARY
+    from snn_data_lake.growth.grower import unit_batch
+
+    assert unit_batch("BATCH9", K_PRIMARY) == fr.PILOT_BATCH
+    tree = ast.parse(inspect.getsource(fr.run_feed_pilot_seed))
+    calls = [
+        getattr(c.func, "id", getattr(c.func, "attr", None))
+        for c in ast.walk(tree)
+        if isinstance(c, ast.Call)
+    ]
+    assert "GrowthLoop" not in calls and calls.count("pose_arm") == 1
+
+
 def test_unit_sign_follows_grown_sources_batch_shape():
     signs = [fr.pilot_unit_sign(uid) for uid in range(2 * fr.PILOT_BATCH)]
     assert signs == ([1] * (fr.PILOT_BATCH - 1) + [-1]) * 2

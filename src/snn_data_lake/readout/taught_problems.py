@@ -40,6 +40,7 @@ import zlib
 from collections import namedtuple
 
 from snn_data_lake.readout import inseparable_problem as im
+from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout.inseparable_problem import GOAL, GREET
 
 # distinct-from: instruments/inseparable_mapping.py -- (ii)'s generator and A1-A5, wrapped here as a Problem,
@@ -179,6 +180,7 @@ PASSES = 4
 STABLE = im.STABLE  # A4's stability: `solved` at each of the last 10 epoch-end reads
 SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999_999}
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
+BETA_UNSET = "BETA is unset until the dated pre-data amendment enters G3's value"
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
 
@@ -202,6 +204,8 @@ class Problem:
         return self._items(seed, split)
 
     def _items(self, seed, split):
+        if self.kind == "gen":
+            return pg.items(self.id)
         if self.kind == "combo":
             parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
@@ -210,6 +214,8 @@ class Problem:
         return im.UV  # (ii) and A_ii
 
     def _episode(self, item, label):
+        if self.kind == "gen":
+            return (Turn(pg.text(item), "probe", label),)
         if self.kind in ("i", "u", "us"):
             *context, probe = episode_i(item)
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
@@ -219,6 +225,8 @@ class Problem:
         return (Turn(texts[item], "probe", label),)
 
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
+        if self.kind == "gen":
+            return pg.label(item)
         if self.kind == "i":
             return label_i(self.cell, item)
         if self.kind == "combo":
@@ -386,7 +394,7 @@ def budget(problem, solved_spends, beta=None):
         return FIRST_BUDGET
     beta = BETA if beta is None else beta
     if beta is None:
-        raise ValueError("BETA is unset until the dated pre-data amendment enters G3's value")
+        raise ValueError(BETA_UNSET)
     return beta * statistics.median(positive)
 
 

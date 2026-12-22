@@ -258,6 +258,139 @@ def fresh_encoder(recording_seed, w_random):
     return rescale_rows(stream.standard_normal((random.shape[0], N_IN)) / 8, mean_row_norm(random))
 
 
+# ---- the encoder swap journal (encoder-swap-joined-rows-DESIGN-DRAFT.md r2) ------------------------
+
+SWAP_ROW, BLOCK_ROW = "reservoir_encoder_swap", "reservoir_encoder_block"
+SWAP_KINDS = ("block", "fresh")
+
+
+def born_units(pool):
+    """n0: the pool's born units, recorded at birth (KernelLsmPool.n0), never inferred from signs.
+    Joined units append after them, each with its sign; REFUSED if a signed unit sits below n0, or
+    if a pool with joined units recorded no n0. A pool that cannot join has n0 = n."""
+    n0, signs = getattr(pool, "n0", None), getattr(pool, "signs", None)
+    signed = signs is not None and bool(np.any(signs))
+    if n0 is None:  # a pool that cannot join (plain LsmPool) is all born; a grown one must say n0
+        if signed:
+            raise ValueError("REFUSED: this pool recorded no born size (n0) at birth")
+        return int(pool.n)
+    if signed and np.any(np.asarray(signs)[:n0]):
+        raise ValueError(f"REFUSED: a signed (joined) unit sits below the born size n0 {n0}")
+    return int(n0)
+
+
+def committed_sleeps(rows):
+    """The sleep ids with a `sleep_mask_commit` row in `rows`. A swap row counts on replay only if
+    its sleep committed (the mask's A12 rule): an uncommitted sleep's swap is rolled back."""
+    return {str(r.get("sleep_id")) for r in rows if r.get("kind") == "sleep_mask_commit"}
+
+
+def swapped_encoder(pool, w):
+    """The encoder a swap of `w` would install, nothing written: the n0 x 64 born-row block (rows
+    n0.. kept from the pool) or a full n x 64 matrix whose joined rows equal the pool's bit for bit.
+    REFUSED: another shape, a non-finite entry, or a full matrix that rewrites a joined row."""
+    w = np.asarray(w, dtype=np.float64)
+    n0 = born_units(pool)
+    if n0 < pool.n and w.shape == (n0, N_IN) and pool.w_in is not None:
+        w = np.concatenate([w, pool.w_in[n0:]])
+    w = _encoder_shaped(w, "the encoder", pool.n)
+    if not np.all(np.isfinite(w)):
+        raise ValueError("REFUSED: the encoder holds a non-finite entry")
+    if n0 < pool.n:
+        moved = np.flatnonzero(np.any(w[n0:] != pool.w_in[n0:], axis=1))
+        if moved.size:
+            raise ValueError(f"REFUSED: a swap may not rewrite joined row {n0 + int(moved[0])}")
+    return np.array(w, dtype=np.float64)
+
+
+def block_sha256(block):
+    """sha256 of a base block's float64 little-endian C-order bytes (the lake key, not a crc)."""
+    return hashlib.sha256(np.ascontiguousarray(block, dtype="<f8").tobytes()).hexdigest()
+
+
+def encoder_block_row(block):
+    """The IMMORTAL lake row that holds an installed base block, keyed by its sha256."""
+    block = _encoder_shaped(block, "the base block")
+    if not np.all(np.isfinite(block)):
+        raise ValueError("REFUSED: the base block holds a non-finite entry")
+    return {
+        "kind": BLOCK_ROW,
+        "sha256": block_sha256(block),
+        "rows": int(block.shape[0]),
+        "cols": N_IN,
+        "values": block.ravel().tolist(),
+    }
+
+
+def block_from_row(row):
+    """The block a BLOCK_ROW holds; REFUSED if its bytes do not hash to its key."""
+    block = np.asarray(row["values"], dtype=np.float64).reshape(int(row["rows"]), int(row["cols"]))
+    if block_sha256(block) != row["sha256"]:
+        raise ValueError(f"REFUSED: block {row['sha256'][:12]} does not hash to its key")
+    return block
+
+
+def _swap_base(pool, row, blocks):
+    n0 = born_units(pool)
+    if row["swap"] == "block":
+        if row["block_sha256"] not in blocks:
+            raise ValueError(f"REFUSED: block {row['block_sha256'][:12]} is not journaled")
+        return _encoder_shaped(blocks[row["block_sha256"]], "the base block", n0)
+    return fresh_encoder(row["recording_seed"], pool.w_in[:n0])
+
+
+def draw_swap(pool, swap, *, block=None, recording_seed=None, sleep_id=None):
+    """(the swap row, its base block) for a swap on `pool`, never applied (apply_swap's input; a
+    caller journals it first). `swap` "block" installs `block` (n0 x 64) as the born rows; "fresh"
+    redraws them by fresh_encoder(recording_seed, born rows), so it needs no stored block."""
+    if swap not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: a swap is one of {SWAP_KINDS}, got {swap!r}")
+    if pool.w_in is None:
+        raise ValueError("REFUSED: this pool was built without an encoder")
+    if swap == "fresh" and type(recording_seed) is not int:
+        raise ValueError("REFUSED: a fresh swap names its int recording seed")
+    n0 = born_units(pool)
+    sha = None
+    if swap == "block":
+        block = _encoder_shaped(block, "the base block", n0)
+        sha = block_sha256(block)
+    row = {
+        "kind": SWAP_ROW,
+        "swap": swap,
+        "block_sha256": sha,
+        "recording_seed": recording_seed if swap == "fresh" else None,
+        "tag": SWAP_TAG if swap == "fresh" else None,
+        "n0": n0,
+        "n": int(pool.n),
+        "prior_input_crc": _crc_arrays({"w_in": pool.w_in}),
+        "sleep_id": sleep_id,
+    }
+    base = _swap_base(pool, row, {sha: block} if sha else {})
+    row["input_crc"] = _crc_arrays({"w_in": swapped_encoder(pool, base)})
+    return row, base
+
+
+def apply_swap(pool, row, blocks, *, dry=False):
+    """Apply one swap row (the live swap and a restart's replay are this one path; neither draws a
+    block). REFUSED, before any write: a row for another N or n0, a pool whose encoder is not the
+    one the row swapped from, an unjournaled block, or a result whose crc is not the journaled one."""
+    if row.get("kind") != SWAP_ROW or row.get("swap") not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: not a swap row: {row.get('kind')!r}")
+    if int(row["n"]) != pool.n or int(row["n0"]) != born_units(pool):
+        raise ValueError(f"REFUSED: the swap row is for n {row['n']} / n0 {row['n0']}")
+    if pool.w_in is None or _crc_arrays({"w_in": pool.w_in}) != row["prior_input_crc"]:
+        raise ValueError("REFUSED: the pool's encoder is not the one this swap replaced")
+    new = swapped_encoder(pool, _swap_base(pool, row, blocks))
+    if _crc_arrays({"w_in": new}) != row["input_crc"]:
+        raise ValueError("REFUSED: the swap makes another encoder than its journaled crc")
+    if not dry:
+        pool.w_in = new
+        restart = getattr(pool, "_restart_root", None)  # v5 sums, on a hosted pool only
+        if restart is not None:
+            restart()
+    return row
+
+
 # ---- the grids and the manifest (section 2.4) ----------------------------------------------------
 
 
@@ -364,6 +497,25 @@ def join_stream(join_seed, n):
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
     so no join shares a stream with _lsm_draw's integer seeds or w_in's numpy stream."""
     return random.Random(f"{JOIN_TAG}|{int(join_seed)}|{int(n)}")
+
+
+def _draw_row(rng, n, k, bound, signs):
+    """Row N of a join (B1): k pairs (randrange(N+1), uniform(-w, w)) from the join stream, an entry
+    whose pre is a signed unit (self included) weighted s_pre * |u| (AMENDMENT 1). The stream's
+    first 2k draws; draw_join and the one-pass rebuild (rebuild_joins) both draw it here."""
+    pre_row, w_row = [], []
+    for _ in range(k):
+        p, u = rng.randrange(n + 1), rng.uniform(-bound, bound)
+        pre_row.append(p)
+        w_row.append(u if signs[p] == 0 else int(signs[p]) * abs(u))
+    return pre_row, w_row
+
+
+def _coin_cells(rng, matched, chance):
+    """The coin after row N: every sign-matched entry (`matched`, n x k), rows then slots in order,
+    moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins."""
+    cells = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
+    return [cell for cell in cells if rng.random() < chance]
 
 
 def _dale(sign):
@@ -512,13 +664,17 @@ class _Pool:
     # distinct-from: gates/selfcheck_cache.py::closure_key -- a sha256 carry key for a module closure
     # distinct-from: plasticity/eprop_kernel.py::EpropLIFBase -- the recurrent-LIF forward of the two trained perception encoders
     def replace_encoder(self, w):
-        """Swap the input matrix W_in for `w` (n x 64, finite). W_in is no part of the pool's
-        state: its count, carriers, parameters and fingerprints are as they were, which is why a
-        replay's binding records the swapped matrix's own crc."""
-        w = _encoder_shaped(w, "the encoder", self.n)
-        if not np.all(np.isfinite(w)):
-            raise ValueError("REFUSED: the encoder holds a non-finite entry")
-        self.w_in = np.array(w, dtype=np.float64)
+        """Swap the input matrix W_in for `w` (n x 64 finite, or the n0 x 64 born-row block when
+        units have joined). W_in is no part of the pool's state: its count, carriers, parameters
+        and fingerprints are as they were, which is why a replay's binding records the swapped
+        matrix's own crc. Joined rows are KEPT (a swap rewriting one is refused by name), and a
+        brain's own reservoir (`swap_requires_journal`) takes a swap only through
+        growth/feed_readout.journal_swap (encoder-swap-joined-rows-DESIGN-DRAFT.md r2)."""
+        if getattr(self, "swap_requires_journal", False):
+            raise ValueError(
+                "REFUSED: this pool is a brain's reservoir; an encoder swap goes through journal_swap"
+            )
+        self.w_in = swapped_encoder(self, w)
         restart = getattr(self, "_restart_root", None)  # v5 sums, on a hosted pool only
         if restart is not None:
             restart()
@@ -675,7 +831,11 @@ ROOT_WRITERS = {
     "reservoir/recurrent_pool.py::apply_join": "updates the touched rows' digests",
     "reservoir/recurrent_pool.py::apply_leave": "updates the touched rows' digests",
     "reservoir/recurrent_pool.py::replace_encoder": "rewrites every w_in row: restarts the sums",
+    "reservoir/recurrent_pool.py::apply_swap": "a journaled swap rewrites w_in rows: restarts the sums",
     "reservoir/recurrent_pool.py::lesion": "zeroes every w: restarts the sums",
+    "reservoir/recurrent_pool.py::rebuild_joins": (
+        "a restart's one-pass rebuild on a freshly born pool rewrites pre/w/w_in: restarts the sums"
+    ),
     "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
     "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
 }
@@ -802,6 +962,8 @@ class KernelLsmPool(LsmPool):
                     "REFUSED: the matched scales have a band check only for "
                     f"{MATCHED_CONFIG} at {MATCHED_UNITS} units (D4 A25.4)"
                 )
+        self.n0 = self.n  # the born size, recorded once at birth; joins never change it
+        self.joins = []  # every applied join row, in order: what a restart replays (P4b)
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -996,13 +1158,14 @@ class KernelLsmPool(LsmPool):
             empty = np.zeros(0, dtype=np.int64)
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
-        pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
+        sizes = np.fromiter((len(syn.bundles[key][0]) for key in keys), np.int64, len(keys))
+        pres = np.repeat(np.fromiter((key[0] for key in keys), np.int64, len(keys)), sizes)
         qs = np.concatenate([syn.bundles[key][1] for key in keys])
         if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
             order = np.lexsort((qs, pres, posts))
             return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
         # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
-        ds = np.concatenate([np.full(len(syn.bundles[key][0]), key[2], np.int64) for key in keys])
+        ds = np.repeat(np.fromiter((key[2] for key in keys), np.int64, len(keys)), sizes)
         order = np.lexsort((ds, qs, pres, posts))
         return {
             "edge_post": posts[order],
@@ -1280,11 +1443,7 @@ class KernelLsmPool(LsmPool):
         n, k = self.n, self.pre.shape[1]
         rng = self._join_stream(join_seed)
         signs = np.append(self.signs, np.int8(sign))
-        pre_row, w_row = [], []
-        for _ in range(k):
-            p, u = rng.randrange(n + 1), rng.uniform(-float(bound), float(bound))
-            pre_row.append(p)
-            w_row.append(u if signs[p] == 0 else int(signs[p]) * abs(u))
+        pre_row, w_row = _draw_row(rng, n, k, float(bound), signs)
         matched = np.sign(self.w) == sign
         m = self._matched(sign)
         chance = self._retarget_p(m) if m else 0.0  # fixture-only: nothing to re-point
@@ -1292,8 +1451,9 @@ class KernelLsmPool(LsmPool):
             raise ValueError(
                 f"REFUSED: the coin would need p = {chance:.3f} > 1 ({m} matched entries at N = {n})"
             )
-        retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-        retargeted = [cell for cell in retargeted if rng.random() < chance] if coin else []
+        retargeted = []
+        if coin:  # coin OFF draws nothing more, so it never lists the n x k matched cells
+            retargeted = _coin_cells(rng, matched, chance)
         record = {
             "schema": JOIN_SCHEMA,
             "n": n,
@@ -1461,9 +1621,12 @@ class KernelLsmPool(LsmPool):
         self._resum(old_edges, new_edges)
         if self.boundary is not None:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
-        return dict(
+        applied = dict(
             record, n=n, sign=sign, boundary=self.boundary, params=staged, rows_touched=touched
         )
+        # PR 79 (P4b): the full-apply path only (never dry, never inside a batched replay)
+        self.joins.append(copy.deepcopy(applied))  # a caller's later edit never rewrites history
+        return applied
 
     def _check_in_flight_staged(self, syn):
         """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
@@ -1752,6 +1915,151 @@ class KernelLsmPool(LsmPool):
             )
         return rest, last
 
+    def rebuild_joins(self, rows):
+        """A restart's one-pass rebuild from a record's own join rows (G11
+        RESTART-CHECKPOINT-ROW-1214 "design (c)", 2026-12-16): on this freshly born pool, every
+        row is checked against its own join seed and written straight into arrays of the final
+        size, with no join applied one at a time (apply_join copies the n x k arrays and recompiles
+        per join: ~7.4 us per unit per join). Per row, in join order, for unit N = n0 + j:
+          * row N (`pre_row`, `w_row`) is redrawn from join_stream(seed, N) in O(k) and must equal
+            the row's (draw_join's row-N draw, the same helper);
+          * `matched` must equal the count of sign-matched weights, kept from the weights in O(k)
+            per row (a re-point keeps its weight, so only row N changes the count);
+          * a coin-on row (no `repoint` marker) is fully redrawn: the coin walks every sign-matched
+            entry at p = N k / ((N + 1) M) from the same stream, O(n k), and `retargeted` must be
+            that draw; a coin-off row must list no entry, O(k);
+          * `prior` must be the working table's sources of the retargeted entries;
+          * `unit_crc` must be the digest of its sign/encoder row, the encoder row N_IN finite
+            values (with an encoder), `rows_touched` (when journaled) the rows it changes;
+        then one compile, one start and the params checks: the pool's params fingerprint must equal
+        the last row's journaled `params`, and the first row's (one extra compile at n0 + 1; lens A
+        fold). The rows between keep their journaled `params` (and `boundary`) unchecked: they
+        are carried into `self.joins` as the per-row replay would write them when it accepts the
+        row (disclosed; the row-by-row route, brain._replay_record_joins(one_pass=False), checks
+        every row and is the audit). Values compared exactly, ints typed (lens B fold). Eligible: a freshly born, unlesioned,
+        un-matched-scales pool with no autapse self-weights, every row a v2 LIF row (no other
+        `model`); `eligible(rows)` says so, and brain._replay_record_joins replays the rest row by
+        row. REFUSED by name, before any write: a pool or row that is not eligible, or any check
+        above. Returns the applied rows (what `self.joins` now holds)."""
+        reason = self.rebuild_ineligible(rows)
+        if reason:
+            raise ValueError(f"REFUSED: one-pass rebuild: {reason}")
+        n0, k, J = self.n0, self.pre.shape[1], len(rows)
+        n_end, bound = n0 + J, float(self.config["w"])
+        pre = grow_array(self.pre.astype(np.int64), n_end)
+        w = grow_array(self.w.astype(np.float64), n_end)
+        signs = np.zeros(n_end, dtype=np.int8)
+        enc = []
+        count = {1: int(np.count_nonzero(self.w > 0)), -1: int(np.count_nonzero(self.w < 0))}
+        joined, unit_ids, applied = {}, {}, []
+        for j, row in enumerate(rows):
+            n = n0 + j
+            if row["n"] != n or type(row["n"]) is not int:
+                raise ValueError(f"REFUSED: join row {j} makes unit {row['n']}, this pool's is {n}")
+            sign = _dale(row["sign"])
+            signs[n] = sign
+            rng = join_stream(row["seed"], n)
+            pre_row, w_row = _draw_row(rng, n, k, bound, signs)
+            if pre_row != list(row["pre_row"]) or w_row != list(row["w_row"]):
+                raise ValueError(f"REFUSED: join row {j}'s row N is not its seed's draw")
+            m = count[sign]
+            if row["matched"] != m or type(row["matched"]) is not int:
+                raise ValueError(
+                    f"REFUSED: join row {j}'s matched count {row['matched']} is not the pool's {m}"
+                )
+            chance = n * k / ((n + 1) * m) if m else 0.0  # _retarget_p, draw_join's guard
+            if chance > 1:
+                raise ValueError(f"REFUSED: join row {j}'s coin would need p = {chance:.3f} > 1")
+            if row.get("repoint") is None:  # coin on: the whole draw, from the same stream
+                cells = _coin_cells(rng, np.sign(w[:n]) == sign, chance)
+            else:
+                cells = []
+            if row["retargeted"] != cells or any(
+                type(v) is not int for cell in row["retargeted"] for v in cell
+            ):
+                raise ValueError(f"REFUSED: join row {j}'s re-pointed entries are not its draw")
+            prior = [int(pre[i, c]) for i, c in cells]
+            if row["prior"] != prior or any(type(p) is not int for p in row["prior"]):
+                raise ValueError(f"REFUSED: join row {j}'s prior sources are not the pool's")
+            encoder_row = row["encoder_row"]
+            if int(row["unit_crc"]) != unit_crc(sign, encoder_row, row.get("model")):
+                raise ValueError(f"REFUSED: join row {j}'s unit digest breaks its sign/encoder row")
+            if (encoder_row is None) != (self.w_in is None):
+                raise ValueError(
+                    "REFUSED: an encoder row joins a pool with an encoder, and only one"
+                )
+            if encoder_row is not None:
+                e = np.asarray(encoder_row, dtype=np.float64)
+                if e.shape != (N_IN,) or not np.all(np.isfinite(e)):
+                    raise ValueError(f"REFUSED: join row {j}'s encoder row is not {N_IN} values")
+                enc.append(e)
+            touched = sorted({i for i, _ in cells} | {n})
+            if "rows_touched" in row and row["rows_touched"] != touched:
+                raise ValueError(
+                    f"REFUSED: join row {j}'s rows_touched are not the rows it changes"
+                )
+            pre[n], w[n] = pre_row, w_row
+            for i, c in cells:
+                pre[i, c] = n
+            count[1] += sum(1 for u in w_row if u > 0)
+            count[-1] += sum(1 for u in w_row if u < 0)
+            joined[n] = {(i, c): p for (i, c), p in zip(map(tuple, cells), prior, strict=True)}
+            if "unit_id" in row:
+                unit_ids[n] = row["unit_id"]
+            applied.append(dict(row, n=n, sign=sign, rows_touched=touched))
+            if j == 0 and J > 1:  # lens A fold: the first row's params too (one compile at n0+1)
+                first = {"pre": pre[: n + 1].copy(), "w": w[: n + 1].copy()}
+                got = self.params_fingerprint(self._compile(first["pre"], first["w"]), first)
+                if row["params"] != got or type(row["params"]) is not int:
+                    raise ValueError("REFUSED: the first join row makes other params than its own")
+        syn = self._compile(pre, w)  # staged: a refusal writes nothing
+        staged = self.params_fingerprint(syn, {"pre": pre, "w": w})
+        if rows[-1]["params"] != staged or type(rows[-1]["params"]) is not int:
+            raise ValueError("REFUSED: the rebuilt pool makes other params than the last row's")
+        lif = np.uint8(self._spec.registry_names.index("lif"))
+        self.pre, self.w, self.n, self._signs = pre, w, n_end, signs
+        self._model_ids = np.append(self._model_ids, np.full(J, lif, dtype=np.uint8))
+        if self.w_in is not None:
+            self.w_in = np.concatenate([self.w_in, np.array(enc).reshape(-1, N_IN)])
+        self._joined.update(joined)
+        self._unit_ids.update(unit_ids)
+        self._syn = syn
+        self._start()
+        self._restart_root()
+        if self.boundary is not None:
+            self.boundary = staged
+        for row in applied:  # the per-row replay writes boundary = its checked params
+            row["boundary"] = None if self.boundary is None else row["params"]
+        self.joins = copy.deepcopy(applied)
+        return copy.deepcopy(applied)
+
+    def rebuild_ineligible(self, rows):
+        """Why `rebuild_joins` cannot take `rows` on this pool ("" when it can): a pool that is not
+        freshly born (grown, ticked, counted or with a leave), lesioned, matched-scales, with autapse
+        self-weights or no "lif" in its spec, no weight bound, or a row that is not a v2 LIF row with
+        journaled params and the keys the check reads."""
+        if self.n != self.n0 or self.joins or self.count or self._kt.tick_index or self._left:
+            return "the pool is not freshly born"
+        if (
+            not self._at_rest()
+        ):  # lens B fold: one pass starts the state fresh, row by row carries it
+            return "the pool is not at rest"
+        if self.lesion_record is not None or self._spec.scales == "matched":
+            return "a lesioned or matched-scales pool"
+        if self._self_w is not None or "lif" not in self._spec.registry_names:
+            return "an autapse pool, or a spec without lif"
+        if self.config.get("w") is None or type(rows) is not list or not rows:
+            return "no weight bound, or no join rows"
+        need = {"n", "sign", "seed", "pre_row", "w_row", "retargeted", "prior", "matched"}
+        for j, row in enumerate(rows):
+            if not isinstance(row, dict) or not need | {"encoder_row", "unit_crc"} <= set(row):
+                return f"join row {j} lacks a drawn key"
+            if row.get("schema") != JOIN_SCHEMA or row.get("params") is None:
+                return f"join row {j} is not a v2 row with journaled params"
+            if row.get("model", "lif") != "lif" or type(row["seed"]) is not int:
+                return f"join row {j} is not a LIF row with an int seed"
+        return ""
+
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
         tick index, the carriers (v float32, the last fired mask, the summed accumulators), EVERY
@@ -1883,17 +2191,21 @@ def make_pool(
     *,
     window=WINDOW,
     s_settle=S_SETTLE,
+    n=N,
     **host_options,
 ):
     """A pool from (candidate, config, recording seed): W_in from the recording seed, the random
     structure from realization_seed, drawn in spiking_ssm's exact call order. `canonical` raises for
     any candidate or configuration outside section 2.3's g1 grid. The pool is KernelLsmPool, whose
-    options (frac_bits, p_parts, threads) default to the lineage's record."""
+    options (frac_bits, p_parts, threads) default to the lineage's record. `n` is the born size:
+    N = 256 is the size the g1 grid was tuned and measured at, not a cap (joins grow past it)."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"REFUSED: a pool's born size is a positive int, got {n!r}")
     config = canonical(candidate, config)
     seed = realization_seed(candidate, recording_seed)
-    encoder = w_in(recording_seed)
+    encoder = w_in(recording_seed, n)
     kwargs = {"window": window, "s_settle": s_settle}
-    _, pre, weights = _lsm_draw(seed, N, config["k"], config["w"])
+    _, pre, weights = _lsm_draw(seed, n, config["k"], config["w"])
     if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
         host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)

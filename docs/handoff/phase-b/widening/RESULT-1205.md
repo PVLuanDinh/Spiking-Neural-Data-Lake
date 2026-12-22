@@ -1,7 +1,7 @@
 # Widening diagnostics and the one placement attempt: RESULT (2026-12-05)
 
 Frozen text: PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md at 82cd7797, confirmed by C and D before the placement run. Data:
-diag_47400-47404.json, place_47410-47419.json (this folder). Runner widening_runs.py as frozen. **The freeze was not
+diag_47400-47404.json, place_47410-47419.json (this folder). Runner widening_runs.py as frozen (pinned at f517a617fbc7; promoted 2026-12-10 to snn_data_lake.instruments.widening_runs). **The freeze was not
 blind:** one pre-freeze look on the exposed seed 7300 pointed toward failure (k = 4 accuracy 0.47); no bar changed.
 Both reviewers predicted, before the run, that the reachable bar fails.
 

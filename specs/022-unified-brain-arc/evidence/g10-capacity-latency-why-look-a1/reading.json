@@ -1,0 +1,36 @@
+{
+ "SHAM": {
+  "lift_present_not_learned": 46,
+  "lifting_firing_set": 0,
+  "lifting_latency": 58,
+  "not_identical": 0,
+  "not_read": 0,
+  "runs_read": 64,
+  "runs_set_lifts_firing": 0,
+  "runs_set_lifts_latency": 46,
+  "runs_with_firing_lift": 0,
+  "runs_with_latency_lift": 46,
+  "set_lift_firing": 0,
+  "set_lift_latency": 0,
+  "solved_faults": 0,
+  "solved_reader_misses": 0,
+  "units": 1647
+ },
+ "TARGETED": {
+  "lift_present_not_learned": 48,
+  "lifting_firing_set": 2,
+  "lifting_latency": 67,
+  "not_identical": 0,
+  "not_read": 0,
+  "runs_read": 64,
+  "runs_set_lifts_firing": 2,
+  "runs_set_lifts_latency": 51,
+  "runs_with_firing_lift": 2,
+  "runs_with_latency_lift": 51,
+  "set_lift_firing": 0,
+  "set_lift_latency": 0,
+  "solved_faults": 0,
+  "solved_reader_misses": 0,
+  "units": 1476
+ }
+}

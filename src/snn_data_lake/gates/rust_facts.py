@@ -63,6 +63,8 @@ import sys
 import tempfile
 from pathlib import Path, PurePath
 
+from snn_data_lake.gates import ast_cache
+
 ROOT = Path(__file__).resolve().parents[3]
 NATIVE_DIR = "native"
 RSFACTS = Path("tools") / "rsfacts"
@@ -591,7 +593,7 @@ def python_native_refs(src: Path = ROOT / "src") -> dict[str, set[str]]:
     pkg, _, leaf = NATIVE_MODULE.rpartition(".")
     for py in sorted(Path(src).rglob("*.py")):
         try:
-            tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
+            tree = ast_cache.parse(py.read_text(encoding="utf-8"), filename=str(py))
         except (SyntaxError, UnicodeDecodeError):
             continue
         here = _module_of(py, Path(src))

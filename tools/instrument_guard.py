@@ -153,7 +153,7 @@ import ast
 import pathlib
 import sys
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -410,7 +410,7 @@ def scan(native=None):
                 continue
             rel = path.relative_to(ROOT).as_posix()
             try:
-                tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+                tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
             except SyntaxError as exc:
                 violations.append((rel, exc.lineno or 0, "SYNTAX", str(exc)))
                 continue

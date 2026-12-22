@@ -1,0 +1,1 @@
+{"budget": 64, "cell": "PORT", "censored": false, "future_solved": true, "k": 2, "link_rule": "keep", "links": [1], "multi_link_units": 0, "n_sheet": 1000, "reach_any": 1, "reach_any_drawn": 1, "rule": "keep", "seed": 10584, "sources": [[0]], "state": "SOLVED", "u": 1, "u_reach": null, "wall_s": 8.3, "witness_draws": [[0]], "witness_kept": [[0]]}

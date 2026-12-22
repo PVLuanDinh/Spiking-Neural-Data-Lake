@@ -1,0 +1,12 @@
+{
+ "counts": {
+  "BOTH": 22,
+  "DISTANCE": 2,
+  "NEITHER": 0,
+  "STEP": 0
+ },
+ "label": "STEP SIZE IS THE CAUSE",
+ "model_off": 12,
+ "model_warning": false,
+ "rows": 24
+}

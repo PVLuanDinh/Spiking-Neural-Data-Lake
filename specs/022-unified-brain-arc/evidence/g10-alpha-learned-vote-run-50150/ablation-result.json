@@ -1,0 +1,904 @@
+{
+ "recorded": "specs/022-unified-brain-arc/evidence/g10-alpha-learned-vote-run-50150/result.json",
+ "runs": [
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.3998606444916559,
+      -0.3998606444916559,
+      -0.3998606444916559,
+      -0.3998606444916559
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.3998606444916559,
+      0.20475848185774748,
+      0.20475848185774748,
+      0.20475848185774748
+     ],
+     "max_drive_spread_across_combos": 0.33118773790330636,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": false,
+     "leads": [
+      0.3998606444916559,
+      -0.3998606444916559,
+      -0.3998606444916559,
+      -0.3998606444916559
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.3998606444916559,
+     0.20475848185774748,
+     0.20475848185774748,
+     0.20475848185774748
+    ],
+    "max_drive_spread_across_combos": 0.33118773790330636,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50150,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.22199926945468018,
+      -0.22199926945468018,
+      -0.22199926945468018,
+      -0.22199926945468018
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.22199926945468018,
+      0.20454028453445794,
+      0.20454028453445794,
+      0.20454028453445794
+     ],
+     "max_drive_spread_across_combos": 0.2712609212405628,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.22199926945468018,
+      -0.22199926945468018,
+      -0.22199926945468018,
+      -0.22199926945468018
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.22199926945468018,
+     0.20454028453445794,
+     0.20454028453445794,
+     0.20454028453445794
+    ],
+    "max_drive_spread_across_combos": 0.2712609212405628,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50151,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.2071907284320753,
+      -0.2071907284320753,
+      -0.2071907284320753,
+      -0.2071907284320753
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.2071907284320753,
+      0.3666162191161959,
+      0.3666162191161959,
+      0.3666162191161959
+     ],
+     "max_drive_spread_across_combos": 0.30863152014700823,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.2071907284320753,
+      -0.2071907284320753,
+      -0.2071907284320753,
+      -0.2071907284320753
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.2071907284320753,
+     0.3666162191161959,
+     0.3666162191161959,
+     0.3666162191161959
+    ],
+    "max_drive_spread_across_combos": 0.30863152014700823,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50152,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.2683701942764234,
+      -0.2683701942764234,
+      -0.2683701942764234,
+      -0.2683701942764234
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.2683701942764234,
+      0.20302793400233643,
+      0.20302793400233643,
+      0.20302793400233643
+     ],
+     "max_drive_spread_across_combos": 0.2808392533604609,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.2683701942764234,
+      -0.2683701942764234,
+      -0.2683701942764234,
+      -0.2683701942764234
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.2683701942764234,
+     0.20302793400233643,
+     0.20302793400233643,
+     0.20302793400233643
+    ],
+    "max_drive_spread_across_combos": 0.2808392533604609,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50153,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.21035658123895828,
+      -0.21035658123895828,
+      -0.21035658123895828,
+      -0.21035658123895828
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.21035658123895828,
+      0.32957863694974154,
+      0.32957863694974154,
+      0.32957863694974154
+     ],
+     "max_drive_spread_across_combos": 0.2912385250907814,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.21035658123895828,
+      -0.21035658123895828,
+      -0.21035658123895828,
+      -0.21035658123895828
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.21035658123895828,
+     0.32957863694974154,
+     0.32957863694974154,
+     0.32957863694974154
+    ],
+    "max_drive_spread_across_combos": 0.2912385250907814,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50154,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.210036844244617,
+      -0.210036844244617,
+      -0.210036844244617,
+      -0.210036844244617
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.210036844244617,
+      0.23851669005138199,
+      0.23851669005138199,
+      0.23851669005138199
+     ],
+     "max_drive_spread_across_combos": 0.2579827928219727,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.210036844244617,
+      -0.210036844244617,
+      -0.210036844244617,
+      -0.210036844244617
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.210036844244617,
+     0.23851669005138199,
+     0.23851669005138199,
+     0.23851669005138199
+    ],
+    "max_drive_spread_across_combos": 0.2579827928219727,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50155,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.23325763965561475,
+      -0.23325763965561475,
+      -0.23325763965561475,
+      -0.23325763965561475
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.23325763965561475,
+      0.20799503764312988,
+      0.20799503764312988,
+      0.20799503764312988
+     ],
+     "max_drive_spread_across_combos": 0.2832150422799131,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.23325763965561475,
+      -0.23325763965561475,
+      -0.23325763965561475,
+      -0.23325763965561475
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.23325763965561475,
+     0.20799503764312988,
+     0.20799503764312988,
+     0.20799503764312988
+    ],
+    "max_drive_spread_across_combos": 0.2832150422799131,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50156,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  },
+  {
+   "ablated": {
+    "A1_out_and_feed": {
+     "all_right": false,
+     "leads": [
+      0.20940182607768243,
+      -0.20940182607768243,
+      -0.20940182607768243,
+      -0.20940182607768243
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GOAL",
+      "GOAL",
+      "GOAL"
+     ],
+     "right": [
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    "A2_out_only": {
+     "all_right": true,
+     "leads": [
+      0.20940182607768243,
+      0.28851812987666836,
+      0.28851812987666836,
+      0.28851812987666836
+     ],
+     "max_drive_spread_across_combos": 0.2936353407982324,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    },
+    "A3_feed_only": {
+     "all_right": true,
+     "leads": [
+      0.20940182607768243,
+      -0.20940182607768243,
+      -0.20940182607768243,
+      -0.20940182607768243
+     ],
+     "max_drive_spread_across_combos": 0.0,
+     "reads": [
+      "GOAL",
+      "GREET",
+      "GREET",
+      "GREET"
+     ],
+     "right": [
+      true,
+      true,
+      true,
+      true
+     ]
+    }
+   },
+   "combos": [
+    [
+     "GOAL",
+     "GOAL"
+    ],
+    [
+     "GOAL",
+     "GREET"
+    ],
+    [
+     "GREET",
+     "GOAL"
+    ],
+    [
+     "GREET",
+     "GREET"
+    ]
+   ],
+   "identity": {
+    "leads": true,
+    "out_end": true,
+    "reads": true,
+    "x_end": true
+   },
+   "normal": {
+    "leads": [
+     0.20940182607768243,
+     0.28851812987666836,
+     0.28851812987666836,
+     0.28851812987666836
+    ],
+    "max_drive_spread_across_combos": 0.2936353407982324,
+    "reads": [
+     "GOAL",
+     "GREET",
+     "GREET",
+     "GREET"
+    ]
+   },
+   "restore_equal": true,
+   "seed": 50157,
+   "verdict": "UNIT NEEDED (A1 fails a combo)"
+  }
+ ],
+ "verdicts": {
+  "UNIT NEEDED (A1 fails a combo)": 8
+ }
+}

@@ -933,7 +933,18 @@ def _filtered_hydrate(drop):
     def hydrate(learner, events, *, receipt, **kw):
         kept = [e for e in events if not drop(learner, e)]
         proof = json.loads(receipt)
-        proof["eligible_ids"] = [e["event_id"] for e in kept]
+        from snn_data_lake.substrate.home import EMPTY_CHAIN, chain_digest
+        from snn_data_lake.substrate.learner_events import prefix_digest
+
+        chain = EMPTY_CHAIN
+        for e in kept:
+            chain = chain_digest(chain, e["event_id"])
+        proof["eligible_chain"], proof["eligible_count"] = chain, len(kept)
+        if proof.get("cursor") is not None:  # the digest at the cursor, over what is kept
+            try:
+                proof["cursor_prefix_digest"] = prefix_digest(kept, tuple(proof["cursor"]))
+            except ValueError:
+                proof["cursor_prefix_digest"] = None
         new = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
         return real(learner, kept, receipt=new, **kw)
 
@@ -1050,14 +1061,17 @@ def _patch_restore(role):
     elif role == "O_hyd":
 
         def no_hydration(learner, events, *, receipt, sleep_step, **kw):
+            from snn_data_lake.substrate.home import EMPTY_CHAIN
             from snn_data_lake.substrate.learner_events import EMPTY_PREFIX_DIGEST
 
             learner._hydrated = True  # ring left empty, redo off, the clean report returned
             learner._hydration_count += 1
             return {
                 "complete": True,
-                "processed_ids": [],
-                "eligible_ids": [],
+                "processed_chain": EMPTY_CHAIN,
+                "processed_count": 0,
+                "eligible_chain": EMPTY_CHAIN,
+                "eligible_count": 0,
                 "cursor": None,
                 "redone": 0,
                 "rewirer": sleep_step["rewirer"],
@@ -1090,7 +1104,15 @@ def _patch_restore(role):
             learner._cursor = max(wake) if wake else None
             binding = prefix_digest(events, learner._cursor)
             probe.update(saved_cursor=cur, mutated_cursor=learner._cursor, binding_valid=True)
-            return real_hydrate(learner, events, **{**kw, "checkpoint_prefix_digest": binding})
+            proof = json.loads(kw["receipt"])  # the receipt agrees with the mutated cursor too
+            proof["cursor"] = list(learner._cursor) if learner._cursor is not None else None
+            proof["cursor_prefix_digest"] = binding if learner._cursor is not None else None
+            receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            return real_hydrate(
+                learner,
+                events,
+                **{**kw, "receipt": receipt.encode(), "checkpoint_prefix_digest": binding},
+            )
 
         Learner.hydrate = wake_cursor
     elif role == "O_sleepskip":
@@ -1193,7 +1215,7 @@ def _reader_view():
         )
         return {
             "refusals": refusals,
-            "eligible": len(events),
+            "eligible": json.loads(receipt)["eligible_count"],
             "complete": json.loads(receipt)["complete"],
         }
     except Exception as exc:  # noqa: BLE001 - reported, never raised: it is evidence

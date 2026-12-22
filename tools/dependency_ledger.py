@@ -99,6 +99,8 @@ import sys
 import tempfile
 import tomllib
 
+from snn_data_lake.gates import ast_cache
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 PYPROJECT = ROOT / "pyproject.toml"
@@ -336,7 +338,7 @@ def _imported(roots=USE_ROOTS):
             files.extend(sorted(d.rglob("*.py")))
     for path in files:
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:
             continue
         guarded_nodes = set()

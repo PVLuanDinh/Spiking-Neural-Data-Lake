@@ -1,0 +1,96 @@
+"""A+B check 1 (17:52Z, report-only, dev seed 0 staged state): certify what is TAUGHT. Teach v1 over
+epochs 51-400 as built, capturing the reader's own encode of every teach event's features (before the
+gate); dedupe; compare with the held keys (posed_keys, cold read); run the exact certificate on the
+union (held + taught, same band and T) and on a fixed window if the union is large.
+Usage: PYTHONPATH=src:tests python l2_check1.py CUT_ROWS OUT.json [WINDOW_EPOCHS]"""
+
+import json
+import sys
+
+import posed_reader_rule_run as rr
+import unit_source_recut as R
+
+from snn_data_lake.growth import capacity_certificate as cc
+from snn_data_lake.readout import posed_problem as pp
+
+WINDOW = int(sys.argv[3]) if len(sys.argv) > 3 else 25
+OUT = {"window_epochs": WINDOW}
+
+
+class Done(Exception):
+    pass
+
+
+def diag(a, keys, labels, digests):
+    d = cc.diagnose_posed(
+        a.reader.learner,
+        keys,
+        [None] * len(keys),
+        tuple(labels),
+        units=tuple(a.units),
+        digests=digests,
+        arm=a.reader.arm,
+        teach_mask=[True] * len(a.reader.learner.neurons),
+    )
+    lg = d.log or {}
+    return {"kind": d.kind, "margin": lg.get("margin"), "n": len(keys)}
+
+
+def hook(brain, seed):
+    a = brain._g9_actors[R.P]
+    _, episodes, labels = R._episodes(seed)
+    r = a.posed_keys(episodes)
+    held = [tuple(k) for k in r["keys"]]
+    OUT["held_n"] = len(held)
+    OUT["held_distinct"] = len(set(held))
+    OUT["held_cert"] = diag(a, [list(k) for k in held], labels, r["digests"])
+    print("HELD", OUT["held_cert"], flush=True)
+    taught, real = [], pp.PosedActor._reader_label_1a
+
+    def spy(self, value, event_id, features, answer, label):
+        if self is a:
+            taught.append((tuple(self.reader.learner.encode(features)), label, len(rows)))
+        return real(self, value, event_id, features, answer, label)
+
+    pp.PosedActor._reader_label_1a = spy
+    rows, epoch = [], 50
+    try:
+        while epoch < 400:
+            rr._teach(brain, a, R.P, seed, 1, start=epoch)
+            epoch += 1
+            rows.append(epoch)
+    finally:
+        pp.PosedActor._reader_label_1a = real
+    hs = set(zip(held, labels))
+    dist = {}
+    for code, lab, _ in taught:
+        dist.setdefault((code, lab), 0)
+        dist[(code, lab)] += 1
+    OUT["taught_events"] = len(taught)
+    OUT["taught_distinct"] = len(dist)
+    OUT["taught_equal_to_a_held_key"] = sum(1 for k in dist if k in hs)
+    OUT["taught_events_on_held_keys"] = sum(v for k, v in dist.items() if k in hs)
+    codes = {}
+    for code, lab in dist:
+        codes.setdefault(code, set()).add(lab)
+    OUT["taught_codes_with_two_labels"] = sum(1 for v in codes.values() if len(v) > 1)
+    print({k: OUT[k] for k in OUT if k.startswith("taught")}, flush=True)
+    # the union (held + every distinct taught key); the window form if the union is large
+    union = list(hs | set(dist))
+    OUT["union_n"] = len(union)
+    if len(union) <= 400:
+        OUT["union_cert"] = diag(a, [list(c) for c, _ in union], [lab for _, lab in union], {})
+    win = {(c, lab) for c, lab, e in taught if e < WINDOW}
+    wu = list(hs | win)
+    OUT["window_n"] = len(wu)
+    OUT["window_cert"] = diag(a, [list(c) for c, _ in wu], [lab for _, lab in wu], {})
+    print("CERTS", OUT.get("union_cert"), OUT["window_cert"], flush=True)
+    json.dump(OUT, open(sys.argv[2], "w"), indent=1, default=str)
+    raise Done
+
+
+if __name__ == "__main__":
+    try:
+        R.run(0, "GROWTH", sys.argv[1], hooks={"certificate": hook})
+    except Done:
+        print("DONE")

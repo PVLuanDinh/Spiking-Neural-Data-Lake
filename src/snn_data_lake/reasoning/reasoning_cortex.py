@@ -289,73 +289,6 @@ class WordRelationExpert:
         )
 
 
-class ArcExpert:
-    """arc_solver.py -- ARC-domain TEST-TIME PROGRAM SYNTHESIS over 2-D grids: object perception +
-    a grid-transformation DSL + iterative-deepening search for the SMALLEST program consistent with
-    every training pair (the gf.induce_program idiom on grids). The task is presented as text:
-    'arc: <in> -> <out> ; <in> -> <out> ; test <grid>' -- rows separated by '|', cells digits 0-9.
-    score() is pure-regex/cheap; the solver imports LAZILY on first answer (build cost unchanged).
-    Honest gap when no program in the DSL reproduces all the training pairs -- never a guessed grid."""
-
-    name, module, source, uses = "arc-grid", "arc_solver", "gf", "stdlib"
-
-    def __init__(self, seed=0):
-        self._synth = None  # lazy: arc_solver.synthesize on first use
-
-    @staticmethod
-    def _grid(txt):
-        rows = [[int(v) for v in re.findall(r"[0-9]", part)] for part in txt.split("|")]
-        rows = [r for r in rows if r]
-        if not rows or any(len(r) != len(rows[0]) for r in rows):
-            return None
-        return rows
-
-    def _parse(self, q):
-        m = re.search(r"\barc\b\s*:?(.*)$", q.low, re.S)
-        if not m:
-            return None
-        pairs, test = [], None
-        for seg in m.group(1).split(";"):
-            seg = seg.strip()
-            if "->" in seg:
-                a, _, b = seg.partition("->")
-                gi, go = self._grid(a), self._grid(b)
-                if gi is None or go is None:
-                    return None
-                pairs.append((gi, go))
-            elif seg.startswith("test"):
-                test = self._grid(seg[4:])
-        if not pairs or test is None:
-            return None
-        return pairs, test
-
-    def score(self, q):
-        return 0.95 if self._parse(q) else 0.0
-
-    def answer(self, q):
-        pairs, test = self._parse(q)
-        if self._synth is None:
-            from snn_data_lake.reasoning.arc_solver import synthesize
-
-            self._synth = synthesize
-        cands, progs = self._synth(pairs, test, attempts=1, node_budget=1500, time_budget=2.0)
-        if not cands:
-            return (
-                "[honest gap] no program in my grid DSL (<=3 steps, including the primitives "
-                "minted from this task's own training pairs) reproduces all %d training "
-                "pairs of this arc task -- no bluffed grid." % len(pairs),
-                False,
-            )
-        names, closer = progs[0]
-        grid_txt = "|".join("".join(str(v) for v in row) for row in cands[0])
-        return (
-            "[arc] induced a grid program at test time -> %s (program: %s+%s, the smallest "
-            "consistent with all %d train pairs). a synthesized program, not a stored fact."
-            % (grid_txt, ">".join(names) if names else "id", closer, len(pairs)),
-            True,
-        )
-
-
 class BindingExpert:
     """mcr_hdc.py -- Modular Composite Representation (HDC): bind role=filler pairs into ONE
     hypervector, then unbind a queried role to recover its filler. Wraps mcr_hv/bind/bundle/unbind/sim.
@@ -992,15 +925,17 @@ class ReasoningCortex:
 def build_default_cortex(
     seed=0, triples=None, enable_recognizer_bank=False, enable_abduction=False, enable_rpm=False
 ):
-    """Register the twelve live reasoning experts (each a thin adapter over one reasoning/ study --
-    incl. the ARC grid expert, inert unless the query is an explicit 'arc:' grid task, the pair- and
-    word-relation inducers, inert unless the query carries explicit example pairs/analogies, and the
+    """Register the eleven live reasoning experts (each a thin adapter over one reasoning/ study --
+    incl. the pair- and word-relation inducers, inert unless the query carries explicit example pairs/analogies, and the
     relational structure-mapping solver, inert unless the query carries two 'rel(a,b) :: rel(c,d)'
     proposition sets).
     With `triples` (the caller's OWN stored (head, relation, tail) KB facts), also register the
     RelationalCompletionExpert: LEARNED link prediction (kb_ranking.DistMult) over those triples --
-    generalized relational inference past exact lookup. triples=None/empty -> the 12-expert cortex,
-    byte-identical to before (the extra expert is skipped, numpy is never touched)."""
+    generalized relational inference past exact lookup. triples=None/empty -> the 11-expert cortex,
+    byte-identical to before (the extra expert is skipped, numpy is never touched).
+    The ARC grid expert (ArcExpert over arc_solver's symbolic DSL search) was RETIRED 2026-12-15: it
+    answered 'arc:' chat turns as the brain's own reply without the engine (owner: "Do not train the
+    brain for the benchmark"). arc_solver stays as a benchmark harness for tools/arc_*."""
     cortex = ReasoningCortex()
     for expert_cls in (
         NumberSeriesExpert,
@@ -1013,7 +948,6 @@ def build_default_cortex(
         AssociativeRecallExpert,
         ClusterExpert,
         PlasticityExpert,
-        ArcExpert,
         StructureMappingSolver,
     ):
         cortex.register(expert_cls(seed=seed))
@@ -1137,19 +1071,13 @@ def main():
     for q, _we, _wa, o in results:
         assert cortex.route(q) == o, "routing must be deterministic for %r" % q
 
-    # ---- ARC grid tasks: test-time program synthesis over 2-D grids (arc_solver) ---------------------
+    # ---- ARC grid tasks: the retired ArcExpert must stay off the roster (2026-12-15) ---------------
+    # A chat 'arc:' task is NOT answered by a symbolic solver dressed as the brain's own reply.
     arcq = "arc: 12|30 -> 03|21 ; 56|70 -> 07|65 ; test 89|10"
-    arc_hit = cortex.route(arcq)
-    assert arc_hit["expert"] == "arc-grid" and arc_hit["known"] and arc_hit["source"] == "gf", (
-        arc_hit
-    )
-    assert "01|98" in arc_hit["reply"], arc_hit["reply"]  # rot180 of the test grid, induced
-    arc_gap = cortex.route("arc: 11|11 -> 12|34 ; 22|22 -> 56|78 ; test 33|33")
-    assert arc_gap["expert"] == "arc-grid" and not arc_gap["known"], arc_gap
-    assert cortex.route(arcq) == arc_hit, "arc routing must be deterministic"
-    print("arc grid expert (arc_solver test-time program synthesis over 2-D grids):")
-    print("  induced     : %s" % arc_hit["reply"])
-    print("  honest gap  : %s" % arc_gap["reply"])
+    assert "arc-grid" not in [r[0] for r in roster], roster
+    arc_off = cortex.route(arcq)
+    assert arc_off["expert"] != "arc-grid" and not arc_off["known"], arc_off
+    print("arc grid task (ArcExpert retired): %s" % arc_off["reply"])
 
     # ---- relational completion: LEARNED link prediction over the brain's OWN triples -----------------
     import sys

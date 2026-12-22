@@ -101,6 +101,8 @@ def main():
     # single sys.path.insert and no chdir (grep: zero column-0 os.chdir/os.environ in either file).
     # A stale reason for a correct line is still a defect: the next reader deletes the deferral
     # because the chdir it names is gone, and takes the sys.path ordering with it.
+    # The frozen app IS the live brain: the one opt-in to the default-deny live home (2026-12-11).
+    os.environ["SNDL_LIVE_HOME_OK"] = "1"
     import learn_daemon
 
     learn_daemon.main()

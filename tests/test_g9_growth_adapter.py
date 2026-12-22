@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 import test_module_home_isolation
 
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
 SEED = 9900
 
 _post_test_homes = test_module_home_isolation.post_test_homes
@@ -89,7 +91,10 @@ def _batch(brain, adapter, *, birth=True):
     ledger.open_problem(pid, adapter.problem.n_teach_codes(SEED))
     unit = GrownUnit(0, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(brain.brain._ixn.responses))
     admission = make_admission(
-        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=SEED
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=SEED,
     )
     rows, ticket = admission(
         (unit,),
@@ -380,7 +385,10 @@ def test_restart_refuses_to_rearm_an_actor_whose_population_is_unreconciled():
 
         second = GrownUnit(1, (0.1,) * 52, 0.5, 12, -1, (0.0,) * len(brain.brain._ixn.responses))
         admission = make_admission(
-            site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=SEED
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=SEED,
         )
         pid, batch = adapter.problem.id, ledger.next_batch_id()
         labels, _ = admission(

@@ -4,7 +4,8 @@ Three solvers, weakest interface to strongest, so the resulting number cannot be
 "you just asked it the wrong way":
 
   1. live-brain    -- serialise the task as text and ask Brain.respond, exactly as a user would.
-  2. reasoning-cortex -- same text, routed straight at build_default_cortex (skips chat intent routing).
+  2. arc_solver     -- the grid DSL program search called directly (a benchmark harness, not the brain;
+                      until 2026-12-15 reached through the cortex's now-retired ArcExpert).
   3. gf-direct     -- hand the FLATTENED grid to gf.py's test-time program inducer, i.e. the strongest
                       existing Gf mechanism in the repo, pointed at ARC by hand.
 
@@ -99,20 +100,15 @@ def live_brain_solver(train, test_input, attempts=2):
     return [g] if g else []
 
 
-# --- 2. the reasoning cortex directly --------------------------------------------------------
-_CORTEX = None
+# --- 2. arc_solver directly (benchmark harness, NOT the brain) ------------------------------
+# Until 2026-12-15 this arm routed through build_default_cortex, whose ArcExpert wrapped arc_solver.
+# ArcExpert is retired (the live chat answered 'arc:' tasks with this symbolic search as if it were
+# the brain), so the arm calls the solver itself, with the retired adapter's budget.
+def arc_solver_direct(train, test_input, attempts=2):
+    from snn_data_lake.reasoning.arc_solver import synthesize
 
-
-def cortex_solver(train, test_input, attempts=2):
-    global _CORTEX
-    if _CORTEX is None:
-        from snn_data_lake.reasoning.reasoning_cortex import build_default_cortex
-
-        _CORTEX = build_default_cortex(seed=0)
-    out = _CORTEX.route(_as_task_text(train, test_input))
-    reply = out.get("reply") if isinstance(out, dict) else out
-    g = _parse_grid(reply)
-    return [g] if g else []
+    cands, _progs = synthesize(train, test_input, attempts=1, node_budget=1500, time_budget=2.0)
+    return list(cands[:1])
 
 
 # --- 3. gf.py's program inducer, pointed at ARC by hand --------------------------------------
@@ -162,7 +158,7 @@ def main(argv=None):
     print(f"ARC-AGI baseline of the CURRENT brain -- evaluation split, first {n} tasks, pass@2\n")
     for name, solv in (
         ("gf-direct (best existing mechanism)", gf_direct_solver),
-        ("reasoning-cortex", cortex_solver),
+        ("arc_solver direct (not the brain)", arc_solver_direct),
         ("live-brain Brain.respond", live_brain_solver),
     ):
         try:

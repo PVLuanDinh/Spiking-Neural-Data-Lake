@@ -1,0 +1,50 @@
+preflight {'baseline': 'CONSCIOUS', 'planted_reads': {'GOAL': 'GOAL', 'GREET': 'GREET'}, 'unit_fired': True, 'ok': True, 'b_red_mismatches': 0}
+50126 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50126 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50126 S-high 1b UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50126 S-low plain DEADLOCK None None False
+50126 S-low 1a DEADLOCK None None False
+50126 S-low 1b DEADLOCK None None False
+50127 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50127 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50127 S-high 1b NOT SHOWN None 1 False
+50127 S-low plain DEADLOCK None None False
+50127 S-low 1a DEADLOCK None None False
+50127 S-low 1b DEADLOCK None None False
+50128 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50128 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50128 S-high 1b UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50128 S-low plain DEADLOCK None None False
+50128 S-low 1a DEADLOCK None None False
+50128 S-low 1b DEADLOCK None None False
+50129 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50129 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50129 S-high 1b NOT SHOWN None 1 False
+50129 S-low plain DEADLOCK None None False
+50129 S-low 1a DEADLOCK None None False
+50129 S-low 1b DEADLOCK None None False
+50130 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50130 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50130 S-high 1b NOT SHOWN None 1 False
+50130 S-low plain DEADLOCK None None False
+50130 S-low 1a DEADLOCK None None False
+50130 S-low 1b DEADLOCK None None False
+50131 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50131 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50131 S-high 1b UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50131 S-low plain DEADLOCK None None False
+50131 S-low 1a DEADLOCK None None False
+50131 S-low 1b DEADLOCK None None False
+50132 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50132 S-high 1a NOT SHOWN None 1 False
+50132 S-high 1b UNIT LEARNABLE, PATH NOT SHOWN GOAL 1 False
+50132 S-low plain DEADLOCK None None False
+50132 S-low 1a DEADLOCK None None False
+50132 S-low 1b DEADLOCK None None False
+50133 S-high plain UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50133 S-high 1a UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50133 S-high 1b UNIT LEARNABLE, PATH NOT SHOWN GREET 1 False
+50133 S-low plain DEADLOCK None None False
+50133 S-low 1a DEADLOCK None None False
+50133 S-low 1b DEADLOCK None None False
+{"overall": "UNIT LEARNABLE, PATH NOT SHOWN", "per_arm": {"plain": {"label": "UNIT LEARNABLE, PATH NOT SHOWN", "roles": ["GREET"]}, "1a": {"label": "NOT SHOWN", "roles": ["GOAL", "GREET", "None"]}, "1b": {"label": "NOT SHOWN", "roles": ["GOAL", "GREET", "None"]}}}

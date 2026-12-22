@@ -58,6 +58,10 @@ REM ^ AUTONOMOUS self-build ON: every 8 nights the brain gate-verifies + applies
 REM   (sandbox-verified, arm-safety firewalled, rolled back byte-exact on any gate failure). Comment out
 REM   this line to make the daemon learn-only. The self-build pauses the tick for minutes when it fires.
 
+set SNDL_LIVE_HOME_OK=1
+REM ^ THE ONE OPT-IN to the live home (2026-12-11): home() refuses ~/.snn_data_lake in every other
+REM   process. Without this line the daemon refuses to start, by design; it never falls back to a scratch home.
+
 set NORD_ESTOP_SELF_CLEAR=1
 REM ^ THE BRAIN MAY RE-ARM ITSELF after an emergency stop, but ONLY while the breach condition
 REM   reads clear, and every clear is counted into `estop_self_clears`. Owner-authorised 2026-08-03.

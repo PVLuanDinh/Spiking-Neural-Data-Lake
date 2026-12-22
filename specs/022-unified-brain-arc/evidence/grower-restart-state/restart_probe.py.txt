@@ -1,0 +1,46 @@
+"""Dev probe: flag-off restart vs uninterrupted twin on PR 23 (engine level, slot harness)."""
+import sys, copy, shutil, pathlib, tempfile, itertools
+sys.path[:0] = ["src", "tests"]
+from snn_data_lake.growth import grower as GR
+real = GR.percept_reading
+GR.percept_reading = lambda e: GR.UNMATCHED if real(e) == GR.UNMATCHED else GR.UNSOLVED
+from test_gap4_step11_resync import _Run
+from test_gap4_fold_count import N_UNITS, SEED, _feats
+from snn_data_lake.growth.growth_loop import Ledger
+from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+FIELDS = ("_prev_cat","live_n","live_correct","live_persist","transitions_buffered","_unit_labels","last_admission","_sleep_n","_appended","_pending","last_commit","refit_records","_prev","observed","baselines","_heldout_n","_zero_rows","_sign_solve_s","_pruned")
+T, NEXT = int(sys.argv[1]), int(sys.argv[2])
+def model_bytes(e):
+    m = e._model
+    return None if m is None else (m.W.numpy().tobytes(), m.b.numpy().tobytes(), m.beta.numpy().tobytes(), tuple(e._unit_ids))
+def run(copy_fields):
+    tmp = pathlib.Path(tempfile.mkdtemp())
+    a = _Run(tmp, "a").drive(T)
+    blob, events = a.eng.growth_state_bytes(), list(a.events)
+    shutil.copy(a.led._store._bin.path, tmp / "b.bin")
+    snap = {k: copy.deepcopy(getattr(a.eng, k)) for k in copy_fields}
+    led = Ledger(str(tmp / "b.bin"), None)
+    e = NeurogenesisSelfImprove(seed=SEED, device="cpu"); e.unit_ledger = led
+    e.transition_sink = lambda f, c: True
+    e.restore_transitions(events, n_units=N_UNITS, current_session=a.session + 1)
+    ok = e.restore_growth_state(blob)
+    for k, v in snap.items(): setattr(e, k, v)
+    GR.PerceptProblem(e).install()
+    diffs = {k: (repr(getattr(a.eng, k, None)) != repr(getattr(e, k, None))) for k in FIELDS if k not in copy_fields}
+    for i in range(NEXT):
+        n = T + 1 + i
+        a.eng.observe(_feats(n), n % 4); a.eng.tick()
+        e.observe(_feats(n), n % 4); e.tick()
+    return ok, model_bytes(a.eng) == model_bytes(e), (a.eng._model.n_units, e._model.n_units), diffs
+ok, eq, units, diffs = run(())
+print("restored", ok, "next refit equal:", eq, "units", units)
+print("fields differing at restart:", [k for k, d in diffs.items() if (d if isinstance(d, bool) else True)])
+ok, eq, units, _ = run(FIELDS)
+print("all 19 copied -> equal:", eq, units)
+need = []
+for k in FIELDS:
+    ok, eq, units, _ = run(tuple(f for f in FIELDS if f != k))
+    if not eq: need.append(k)
+print("needed (leave-one-out breaks):", need)
+ok, eq, units, _ = run(tuple(need))
+print("only needed copied -> equal:", eq)

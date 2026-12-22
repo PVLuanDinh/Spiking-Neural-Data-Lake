@@ -51,10 +51,12 @@ WHY CHAT GOES THROUGH A QUEUE AND NOT THE REQUEST THREAD
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import queue
 import re
+import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -62,6 +64,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from snn_data_lake.brainstem.serial_arm import is_valid_command
 from snn_data_lake.infra.brain_telemetry import snapshot, verify_contract
 from snn_data_lake.infra.device import decisions
+
+# Owner option B / reviewer B (12-11): an arm ticket is a HUMAN's act only when it comes from the
+# page this process served. The server binds loopback, but any local process (an agent session's
+# diagnostic POST included) could otherwise clear an operator stop. A fresh random token per boot
+# is embedded in the served page; /api/act refuses a POST without it.
+_ACT_TOKEN = secrets.token_hex(16)
+_ACT_HEADER = "X-SNDL-Act"
+
+
+def _page():
+    return COCKPIT_HTML.replace("__SNDL_ACT_TOKEN__", _ACT_TOKEN)
+
 
 # The longest an allow-listed command token can be. Not a policy choice -- the allow-list itself is
 # the policy, and this only stops an unbounded string from being copied before it is rejected.
@@ -89,10 +103,24 @@ class Acts:
        and the clamp all apply exactly as they do to the brain's own commands. A latched arm ignores
        these; MEASURED, a gated command moves 0.000000 deg while stopped.
     4. BOUNDED. One command per tick by default, so a client cannot starve the loop by flooding it.
+    5. A QUEUED E-STOP GOES FIRST, AND STALE MOTION NEVER RUNS (design r1.1,
+       estop-queue-order-DESIGN-1211-r1.md). The latch cannot guarantee this: a stop this process
+       tripped clears on HOME from anyone, and the daemon's NORD_ESTOP_SELF_CLEAR applies HOME on
+       its own. So the pump applies the earliest queued EMERGENCY_STOP first, DROPS every entry
+       queued before it, folds later stops in as no-ops, and, when a stop it has seen clears,
+       DROPS everything still queued (submitted while stopped). A dropped entry never reaches
+       `apply_observed`, and its ticket says why. The pump sees every stop because the daemon
+       pumps every tick and a self-clear needs a later tick than the stop it clears.
     """
 
     def __init__(self):
-        self._q = queue.Queue()
+        # A deque under _lock, not a queue.Queue: the E-STOP scan-and-flush must be atomic with
+        # submit, and a queue.Queue cannot be scanned safely.
+        self._q = collections.deque()
+        self._in_stop = False  # the pump has seen the arm stopped since the last clear
+        # The stop epoch: +1 at each stop and each clear the tick thread sees, so it is odd while
+        # stopped. `Turns` stamps each chat turn with it (r1.2: chat motion gets the same rule).
+        self._epoch = 0
         self._done = {}
         # BOUNDED, like Turns. `_done` was written on every pump and never trimmed, so an
         # always-on daemon accumulated one record per arm command for the life of the process --
@@ -117,7 +145,7 @@ class Acts:
         with self._lock:
             self._n += 1
             tid = self._n
-        self._q.put((tid, cmd))
+            self._q.append((tid, cmd))
         return tid, None
 
     def result(self, tid):
@@ -125,16 +153,86 @@ class Acts:
             return self._done.get(int(tid))
 
     def pending(self):
-        return self._q.qsize()
+        with self._lock:
+            return len(self._q)
+
+    def has_estop(self):
+        """True while an EMERGENCY_STOP is queued (the daemon then pumps acts before turns)."""
+        with self._lock:
+            return any(c == "EMERGENCY_STOP" for _, c in self._q)
+
+    def _record(self, tid, rec):
+        with self._lock:
+            self._done[tid] = rec
+            self._order.append(tid)
+            while len(self._order) > _REPLY_KEEP:
+                self._done.pop(self._order.pop(0), None)
+
+    def epoch(self):
+        with self._lock:
+            return self._epoch
+
+    def observe(self, brain):
+        """Track the arm's latch on the tick thread; at a clear, drop everything still queued.
+
+        The daemon calls this right after `b.tick()` and before the chat turn (r1.2), so a stop the
+        tick set is seen even when the chat turn clears it in the same tick."""
+        if brain.brain.arm.arm.stopped:
+            if not self._in_stop:
+                self._in_stop = True
+                with self._lock:
+                    self._epoch += 1
+            return
+        if not self._in_stop:
+            return
+        self._in_stop = False
+        with self._lock:
+            self._epoch += 1
+            stale, self._q = list(self._q), collections.deque()
+        for t, c in stale:
+            self._record(
+                t,
+                {
+                    "command": c,
+                    "applied": False,
+                    "reason": f"dropped: submitted while stopped (ticket {t})",
+                },
+            )
+
+    def _next(self):
+        """Take the next entry: the earliest E-STOP if one is queued (dropping what is ahead of it
+        and folding later stops in), else the head. Returns (entry, [(tid, record), ...])."""
+        with self._lock:
+            if not self._q:
+                return None, []
+            items = list(self._q)
+            first = next((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), None)
+            if first is None:
+                return self._q.popleft(), []
+            ts = items[first][0]
+            rest = items[first + 1 :]
+            self._q = collections.deque((t, c) for t, c in rest if c != "EMERGENCY_STOP")
+        why = f"dropped: superseded by E-STOP ticket {ts}"
+        fold = f"folded into E-STOP ticket {ts}; no-op"
+        side = [(t, {"command": c, "applied": False, "reason": why}) for t, c in items[:first]]
+        side += [
+            (t, {"command": c, "applied": False, "reason": fold})
+            for t, c in rest
+            if c == "EMERGENCY_STOP"
+        ]
+        return items[first], side
 
     def pump(self, brain, budget=1):
         """Drain up to `budget` commands ON THE CALLING THREAD -- the owner of the tick loop."""
         n = 0
         while n < budget:
-            try:
-                tid, cmd = self._q.get_nowait()
-            except queue.Empty:
+            self.observe(brain)
+            entry, side = self._next()
+            for t, r in side:
+                self._record(t, r)
+            if entry is None:
                 break
+            tid, cmd = entry
             n += 1
             try:
                 if not is_valid_command(cmd):  # defence in depth: never trust the queue
@@ -162,6 +260,8 @@ class Acts:
                             (
                                 "E-STOP latched (restored at boot; HOME resets); no motion"
                                 if restored
+                                else "operator stop held: press HOME to clear; no motion"
+                                if st.get("latch_source") == "operator"
                                 else "E-STOP latched; no motion"
                             )
                             if st.get("stopped")
@@ -171,11 +271,8 @@ class Acts:
             except Exception as e:  # a malformed command must not stop the daemon's loop
                 self.refused += 1
                 rec = {"command": cmd, "applied": False, "reason": str(e)}
-            with self._lock:
-                self._done[tid] = rec
-                self._order.append(tid)
-                while len(self._order) > _REPLY_KEEP:
-                    self._done.pop(self._order.pop(0), None)
+            self._record(tid, rec)
+            self.observe(brain)  # a cockpit HOME that just cleared drops what queued behind it
         return n
 
 
@@ -187,11 +284,14 @@ class Turns:
     blocked handler thread holding a slow reply is how a dashboard takes down the daemon it watches.
     """
 
-    def __init__(self):
+    def __init__(self, acts=None):
         self._q = queue.Queue()
         self._done = {}
         self._order = []
         self._texts = {}
+        # r1.2: the arm queue whose stop epoch stamps each turn. A turn typed while the arm was
+        # stopped whose arm intent would only run after the clear is refused, never deferred.
+        self.acts = acts
         self._lock = threading.Lock()
         self._n = 0
 
@@ -204,7 +304,8 @@ class Turns:
             self._texts[tid] = text
             while len(self._texts) > _REPLY_KEEP:
                 del self._texts[next(iter(self._texts))]
-            self._q.put(("say", tid, text))
+            ep = self.acts.epoch() if self.acts is not None else 0
+            self._q.put(("say", tid, text, ep))
         return tid
 
     def submit_correction(self, tid, intent):
@@ -218,6 +319,46 @@ class Turns:
             cid = self._n
             self._q.put(("correct", cid, self._texts[tid], intent))
         return cid, None
+
+    def _stale(self, ep):
+        """r1.3 (B): the stop epoch moved between submit and run -- a stop, a clear, or both."""
+        return self.acts is not None and self.acts.epoch() != ep
+
+    @staticmethod
+    def _is_arm(brain, text):
+        """An arm MOTION intent. A stop intent is not one: an E-STOP always reaches the gate."""
+        it = brain.brain._nl.interpret(text)
+        return it.get("kind") == "arm" and it.get("command") != "EMERGENCY_STOP"
+
+    @staticmethod
+    def _respond_without_motion(brain, text):
+        """r1.3 (A): the refusal sits WHERE MOTION IS APPLIED, not only where intent is
+        classified. For this one respond(), the arm's tapped passage (`apply_observed`, the one
+        path chat motion takes) refuses MOTION: it records the command and returns the current
+        state, unmoved. EMERGENCY_STOP, the one latch-setting command, passes straight through to
+        the real passage (r1.4, A+B HIGH: a swap must never swallow a stop). A turn whose intent
+        was misclassified as non-arm still keeps its non-arm reply.
+
+        Single-threaded for the whole swap: every `apply_observed` caller (AutonomousArm.step,
+        LiveBrain.chat, Acts.pump) runs on the daemon's tick thread, and this respond() holds that
+        thread, so nothing else can call the swapped method meanwhile. The cockpit's HTTP thread
+        never touches the arm (Acts and Turns exist for exactly that reason)."""
+        arm = brain.brain.arm
+        real = arm.apply_observed
+        refused = []
+
+        def refuse(cmd, deliberate=False):
+            if cmd == "EMERGENCY_STOP":
+                return real(cmd, deliberate=deliberate)
+            refused.append(cmd)
+            return arm.arm.state()
+
+        arm.apply_observed = refuse
+        try:
+            out = brain.respond(text, human=True)
+        finally:
+            del arm.apply_observed  # the class method is the passage again
+        return out, refused
 
     def result(self, tid):
         """The finished reply dict for a ticket, or None while it is still queued."""
@@ -248,14 +389,29 @@ class Turns:
                         "provenance": out["provenance"],
                         "t": time.time(),
                     }
+                elif self._stale(feedback[0]) and self._is_arm(brain, text):
+                    rec = {
+                        "reply": "Refused: an arm command typed before an E-STOP or its clear is not "
+                        "run afterwards. No motion; send it again if you still want it.",
+                        "route": "act (refused: submitted while stopped)",
+                        "t": time.time(),
+                    }
                 else:
-                    out = brain.respond(text, human=True)  # T037a: a person typed this
+                    refused = []
+                    if self._stale(feedback[0]):
+                        out, refused = self._respond_without_motion(brain, text)
+                    else:
+                        out = brain.respond(text, human=True)  # T037a: a person typed this
                     rec = {
                         "reply": out.get("reply", ""),
                         "route": out.get("route", ""),
                         "somatic_recall": out.get("somatic_recall"),
                         "t": time.time(),
                     }
+                    if refused:
+                        rec["motion_refused"] = (
+                            f"{refused}: typed before an E-STOP or its clear; not run, no motion"
+                        )
             except Exception as e:
                 rec = {
                     "reply": "",
@@ -339,7 +495,7 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
             path, _, qs = self.path.partition("?")
             try:
                 if path in ("/", "/index.html"):
-                    return self._send(200, COCKPIT_HTML, "text/html; charset=utf-8")
+                    return self._send(200, _page(), "text/html; charset=utf-8")
                 if path == "/api/geom":
                     return self._send(200, json.dumps(_geometry()))
                 if path == "/api/intents":
@@ -438,6 +594,8 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
                 # 404 when no queue was supplied, so a cockpit served without one cannot actuate.
                 if acts is None:
                     return self._send(404, json.dumps({"error": "actuation not enabled"}))
+                if not secrets.compare_digest(self.headers.get(_ACT_HEADER) or "", _ACT_TOKEN):
+                    return self._send(403, json.dumps({"error": "not from the cockpit page"}))
                 try:
                     n = min(int(self.headers.get("Content-Length") or 0), _MAX_CMD_CHARS * 8)
                     body = json.loads(self.rfile.read(n) or b"{}")
@@ -645,6 +803,7 @@ canvas{display:block}
  grid-template-rows:28px 1fr 220px 110px}}
 </style>
 <div id="app">
+<div id="estopBanner" role="alert" style="display:none;background:#b00020;color:#fff;font-weight:700;padding:10px 14px;font-size:18px;text-align:center"></div>
  <div id="brand"><b>SNDL</b><span id="bver">--</span><span id="bcirc">--</span>
    <span id="btick">--</span><span id="bnight">--</span><div id="prog"><i></i></div>
    <span id="berr" style="color:var(--red)"></span></div>
@@ -1026,6 +1185,13 @@ function paint(d){
  $('bStab').innerHTML=big(dv.recoveries,0,gt?'var(--org)':'var(--grn)')+sub('postural recoveries')
    +row('ground ticks',gt)+row('collision',b.collision||'clear')
    +row('E-STOP',b.stopped?('STOPPED'+(b.latch_source==='restored'?' (restored at boot from '+String(b.latch_restored_from||'?').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))+'; HOME resets)':'')):'clear');
+ /* owner option B (12-11): a HELD stop is the human's to clear, so it is shown LOUDLY, above
+    everything, with the one control that clears it */
+ const held=b.stopped&&(b.latch_source==='operator'||b.latch_source==='restored');
+ $('estopBanner').style.display=held?'block':'none';
+ $('estopBanner').textContent=b.latch_source==='restored'
+   ?'STOP restored from last run: held until you press HOME'
+   :'OPERATOR STOP held: the arm will not move until you press HOME';
  $('bVA').innerHTML=row('emotion',s.emotion)+row('V / A',
    (dv.valence===undefined?EM:fmt(dv.valence,2))+' / '+(dv.arousal===undefined?EM:fmt(dv.arousal,2)));
  drawVA(dv.valence,dv.arousal);
@@ -1173,7 +1339,7 @@ document.querySelectorAll('#armCtl button').forEach(function(btn){
   btn.addEventListener('click',function(){
     const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg');
     msg.textContent='...';
-    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},
+    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
       body:JSON.stringify({command:cmd})})
       .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
       .then(function(res){
@@ -1271,6 +1437,16 @@ def _http_get(brain, path):
 
 
 def main():
+    """Self-check, under a throwaway home (2026-12-11): it builds a brain, and a brain appends to
+    home()'s lake even with persist=False, so `python -m snn_data_lake.infra.cockpit` run by hand
+    with NORD_HOME unset wrote coalition records into the live lake. Same rule as brain.main."""
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        _main()
+
+
+def _main():
     """Self-check: the page is served, the contract holds, and a chat turn round-trips via the queue."""
     import urllib.request
 
@@ -1300,6 +1476,8 @@ def main():
     # distinct-from: brainstem/so101_arm.py -- the REAL apply; this is the self-check's
     #   inert stand-in for the eviction-bound test, motion-free by construction. Read.
     class _StubArm:
+        stopped = False  # Acts.observe reads the gate's latch (E-STOP queue order r1.1)
+
         @staticmethod
         def apply(cmd):
             return {"stopped": False, "theta_deg": []}

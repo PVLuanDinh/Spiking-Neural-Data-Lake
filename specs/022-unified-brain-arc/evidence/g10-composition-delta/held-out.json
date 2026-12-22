@@ -1,0 +1,552 @@
+{
+ "family": {
+  "fallback": "(c) two-read: COMBINES EARLIER ANSWERS (parts presented separately)",
+  "finding": "part units do not carry to unseen contexts at this fit, under the frozen code",
+  "k_of_5": "1 of 5",
+  "m": 3,
+  "passing_reported": [
+   [
+    "gen.cap4.v1.w0.i60",
+    "gen.cap4.v1.w0.i70"
+   ]
+  ],
+  "proceeds": false,
+  "served": []
+ },
+ "rows": [
+  {
+   "drop": {
+    "gen.cap4.v1.w0.i0": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    },
+    "gen.cap4.v1.w0.i10": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    }
+   },
+   "fresh": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "lookup_ok": true,
+   "pair": [
+    "gen.cap4.v1.w0.i0",
+    "gen.cap4.v1.w0.i10"
+   ],
+   "per_unit": [
+    {
+     "fire": "0/4",
+     "item": "bit dig",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1000
+    },
+    {
+     "fire": "0/4",
+     "item": "bit hay",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1001
+    },
+    {
+     "fire": "0/4",
+     "item": "beg dig",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1002
+    },
+    {
+     "fire": "0/4",
+     "item": "beg hay",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1003
+    },
+    {
+     "fire": "4/4",
+     "item": "hid oil",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2000
+    },
+    {
+     "fire": "4/4",
+     "item": "hid bud",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2001
+    },
+    {
+     "fire": "4/4",
+     "item": "axe oil",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2002
+    },
+    {
+     "fire": "4/4",
+     "item": "axe bud",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2003
+    }
+   ],
+   "sham": {
+    "band": null,
+    "box_contact": null,
+    "holds_part": false,
+    "ids": [
+     "gen.cap4.v1.w0.i100",
+     "gen.cap4.v1.w0.i20"
+    ],
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "union": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "verdict": "REFUSED: proof 2 (union reads CAPACITY)"
+  },
+  {
+   "drop": {
+    "gen.cap4.v1.w0.i20": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    },
+    "gen.cap4.v1.w0.i30": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    }
+   },
+   "fresh": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "lookup_ok": true,
+   "pair": [
+    "gen.cap4.v1.w0.i20",
+    "gen.cap4.v1.w0.i30"
+   ],
+   "per_unit": [
+    {
+     "fire": "0/4",
+     "item": "tea ale",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1000
+    },
+    {
+     "fire": "0/4",
+     "item": "tea dry",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1001
+    },
+    {
+     "fire": "0/4",
+     "item": "den ale",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1002
+    },
+    {
+     "fire": "0/4",
+     "item": "den dry",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1003
+    },
+    {
+     "fire": "4/4",
+     "item": "guy bow",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2000
+    },
+    {
+     "fire": "4/4",
+     "item": "guy act",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2001
+    },
+    {
+     "fire": "4/4",
+     "item": "bet bow",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2002
+    },
+    {
+     "fire": "4/4",
+     "item": "bet act",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2003
+    }
+   ],
+   "sham": {
+    "band": null,
+    "box_contact": null,
+    "holds_part": false,
+    "ids": [
+     "gen.cap4.v1.w0.i100",
+     "gen.cap4.v1.w0.i0"
+    ],
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "union": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "verdict": "REFUSED: proof 2 (union reads CAPACITY)"
+  },
+  {
+   "drop": {
+    "gen.cap4.v1.w0.i40": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    },
+    "gen.cap4.v1.w0.i50": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    }
+   },
+   "fresh": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "lookup_ok": true,
+   "pair": [
+    "gen.cap4.v1.w0.i40",
+    "gen.cap4.v1.w0.i50"
+   ],
+   "per_unit": [
+    {
+     "fire": "0/4",
+     "item": "fix cub",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1000
+    },
+    {
+     "fire": "0/4",
+     "item": "fix art",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1001
+    },
+    {
+     "fire": "0/4",
+     "item": "fab cub",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1002
+    },
+    {
+     "fire": "0/4",
+     "item": "fab art",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1003
+    },
+    {
+     "fire": "4/4",
+     "item": "ape arc",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2000
+    },
+    {
+     "fire": "4/4",
+     "item": "ape big",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2001
+    },
+    {
+     "fire": "4/4",
+     "item": "bed arc",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2002
+    },
+    {
+     "fire": "4/4",
+     "item": "bed big",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2003
+    }
+   ],
+   "sham": {
+    "band": null,
+    "box_contact": null,
+    "holds_part": false,
+    "ids": [
+     "gen.cap4.v1.w0.i100",
+     "gen.cap4.v1.w0.i0"
+    ],
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "union": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "verdict": "REFUSED: proof 2 (union reads CAPACITY)"
+  },
+  {
+   "drop": {
+    "gen.cap4.v1.w0.i60": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    },
+    "gen.cap4.v1.w0.i70": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    }
+   },
+   "fresh": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "lookup_ok": true,
+   "pair": [
+    "gen.cap4.v1.w0.i60",
+    "gen.cap4.v1.w0.i70"
+   ],
+   "per_unit": [
+    {
+     "fire": "4/4",
+     "item": "doe gap",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1000
+    },
+    {
+     "fire": "4/4",
+     "item": "doe hen",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1001
+    },
+    {
+     "fire": "0/4",
+     "item": "bag gap",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1002
+    },
+    {
+     "fire": "0/4",
+     "item": "bag hen",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1003
+    },
+    {
+     "fire": "0/4",
+     "item": "bar log",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2000
+    },
+    {
+     "fire": "4/4",
+     "item": "bar ash",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2001
+    },
+    {
+     "fire": "0/4",
+     "item": "age log",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2002
+    },
+    {
+     "fire": "4/4",
+     "item": "age ash",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2003
+    }
+   ],
+   "sham": {
+    "band": null,
+    "box_contact": null,
+    "holds_part": false,
+    "ids": [
+     "gen.cap4.v1.w0.i100",
+     "gen.cap4.v1.w0.i0"
+    ],
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "union": {
+    "band": {
+     "box10_move": 3.608863208270918e-10,
+     "box_contact_c": true,
+     "box_contact_c_binding": false,
+     "lp_status": 0,
+     "margin": 0.5056791916462628,
+     "margin_box10": 0.5056791920071492,
+     "margin_labels_held": 0.0,
+     "max_out_current": 0.0,
+     "max_out_reached": 10000.0,
+     "normalised": 0.1432523984405115,
+     "note": "negative sizes compare across runs only as `normalised`, and only at equal `scale`",
+     "over_band_current": 0,
+     "over_band_fixed": 0,
+     "scale": 0.8824969025845955,
+     "separable": true,
+     "stack_w_max_equal": true,
+     "usable": true,
+     "w_max": 4.0
+    },
+    "box_contact": true,
+    "in_band": true,
+    "kind": "SEPARABLE"
+   },
+   "verdict": "SERVED"
+  },
+  {
+   "drop": {
+    "gen.cap4.v1.w0.i80": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    },
+    "gen.cap4.v1.w0.i90": {
+     "band": null,
+     "box_contact": null,
+     "in_band": null,
+     "kind": "CAPACITY"
+    }
+   },
+   "fresh": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "lookup_ok": true,
+   "pair": [
+    "gen.cap4.v1.w0.i80",
+    "gen.cap4.v1.w0.i90"
+   ],
+   "per_unit": [
+    {
+     "fire": "0/4",
+     "item": "bin ace",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1000
+    },
+    {
+     "fire": "0/4",
+     "item": "bin air",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1001
+    },
+    {
+     "fire": "0/4",
+     "item": "add ace",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1002
+    },
+    {
+     "fire": "0/4",
+     "item": "add air",
+     "position": "first",
+     "silent": "16/16",
+     "unit_id": 1003
+    },
+    {
+     "fire": "4/4",
+     "item": "ear oar",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2000
+    },
+    {
+     "fire": "4/4",
+     "item": "ear lab",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2001
+    },
+    {
+     "fire": "4/4",
+     "item": "hue oar",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2002
+    },
+    {
+     "fire": "4/4",
+     "item": "hue lab",
+     "position": "last",
+     "silent": "16/16",
+     "unit_id": 2003
+    }
+   ],
+   "sham": {
+    "band": null,
+    "box_contact": null,
+    "holds_part": false,
+    "ids": [
+     "gen.cap4.v1.w0.i100",
+     "gen.cap4.v1.w0.i0"
+    ],
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "union": {
+    "band": null,
+    "box_contact": null,
+    "in_band": null,
+    "kind": "CAPACITY"
+   },
+   "verdict": "REFUSED: proof 2 (union reads CAPACITY)"
+  }
+ ]
+}

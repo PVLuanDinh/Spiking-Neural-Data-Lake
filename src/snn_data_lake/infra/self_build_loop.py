@@ -237,6 +237,9 @@ class SelfBuildLoop:
             rel = str(p.get("target") or "").replace("\\", "/")
             edit_fn = p.get("edit_fn")
             summary = {"param": p.get("param"), "rel": rel, "proposed": p.get("proposed")}
+            if p.get("kind") == "setting":  # SETTING_KIND: a lake value, never code
+                outcomes.append({**summary, "status": "refused", "reason": "setting: not code"})
+                continue
             if not rel or edit_fn is None:
                 outcomes.append({**summary, "status": "skipped", "reason": "no target/edit_fn"})
                 continue
