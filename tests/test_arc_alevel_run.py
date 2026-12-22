@@ -23,12 +23,13 @@ def _stub(blob=R.PINNED_BLOB):
     return [sys.executable, "-c", ECHO.replace("BLOB", blob)]
 
 
-def _brain_stub(after="s", blob=R.PINNED_BLOB):
-    before = {"reservoir": "s", "home_tree": "t"}
-    state = {"before": before, "after": before | {"reservoir": after}}
+def _brain_stub(after="s", blob=R.PINNED_BLOB, write=False):
     code = ECHO.replace("BLOB", blob)
     assert code.endswith("}))")
-    return [sys.executable, "-c", f"{code[:-3]},'state':{state!r}}}))"]
+    code = f"{code[:-3]},'state':{{'before':'s','after':{after!r}}}}}))"
+    if write:  # a write into the home after the reply, as an atexit hook would
+        code += ";import os;open(os.environ['NORD_HOME']+'/late','w').close()"
+    return [sys.executable, "-c", code]
 
 
 def _read(tmp_path, level="A0", arm="reservoir", source=None, seed=0, **kw):
@@ -398,32 +399,46 @@ def test_random_chance_is_zero_when_shapes_differ():
 def test_h_a_read_that_moves_the_brain_or_hides_its_state_is_void(tmp_path):
     src = {"brain_home": str(tmp_path)}
     s = _read(tmp_path, source=src, seed=5, cmd=_brain_stub(after="moved"))
-    assert s["verdict"] == "VOID" and "changed the brain's ['reservoir']" in s["cause"]
+    assert s["verdict"] == "VOID" and "brain's reservoir" in s["cause"]
+    s = _read(tmp_path, source=src, seed=5, cmd=_brain_stub(write=True))
+    assert s["verdict"] == "VOID" and "brain's home" in s["cause"]
     s = _read(tmp_path, source=src, seed=5)  # a brain read that reports no state
     assert s["verdict"] == "VOID" and "no brain state" in s["cause"]
 
 
-def test_h_brain_state_sees_the_reservoir_and_every_file(tmp_path):
-    class Res:
-        count = 0
+class _Res:
+    count = 0
 
-        def fingerprint(self):
-            return 7
+    def fingerprint(self):
+        return 7
 
-    class Brain:
-        reservoir, _reservoir_ticks, _reservoir_fp, _grid_percepts = Res(), 0, None, 0
 
-    b = Brain()
-    (tmp_path / "lake.bin").write_bytes(b"a")
-    first = E.brain_state(b, tmp_path)
-    b._grid_percepts = 5  # the one counter a read may move
-    assert E.brain_state(b, tmp_path) == first
-    b._reservoir_ticks = 1
-    assert E.brain_state(b, tmp_path)["reservoir"] != first["reservoir"]
-    (tmp_path / "lake.bin").write_bytes(b"b")
-    changed = E.brain_state(b, tmp_path)["home_tree"]
-    (tmp_path / "new.json").write_text("{}")
-    assert len({first["home_tree"], changed, E.brain_state(b, tmp_path)["home_tree"]}) == 3
+class _StateBrain:
+    """Counts its grid percepts, as the real one does; `moves` ticks the reservoir too."""
+
+    _reservoir_ticks, _reservoir_fp, _grid_percepts, _grid_held = 0, None, 0, None
+
+    def __init__(self, moves):
+        self.reservoir, self.moves = _Res(), moves
+
+    def answer_grid_task(self, demos, tests, arm, carry):
+        self._grid_percepts += 1
+        self._reservoir_ticks += self.moves
+        return [{"attempts": []} for _ in tests]
+
+
+@pytest.mark.parametrize("moves", [0, 1])
+def test_h_examinee_reports_state_before_and_after_the_answers(tmp_path, monkeypatch, moves):
+    from snn_data_lake.engine import brain as B
+
+    monkeypatch.setattr(E, "SEALED", ())  # this process holds the scorer
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    monkeypatch.setenv("SNDL_LIVE_HOME_GUARD", "1")
+    monkeypatch.setattr(B, "make_brain", lambda **kw: _StateBrain(moves))
+    src = {"brain_home": str(tmp_path), "brain_seed": 5}
+    tasks = [R.strip(t) for t in R.load_fixtures()[:1]]
+    state = E.answer({"arm": "frame", "source": src, "tasks": tasks})["state"]
+    assert (state["before"] == state["after"]) is (moves == 0)
 
 
 BUILD = {"src": "a", "tests": "b", "dirty": False, "env": "e"}
@@ -431,7 +446,8 @@ BUILD = {"src": "a", "tests": "b", "dirty": False, "env": "e"}
 
 def _gate(**kw):
     ok = {"pass": True}
-    return {"kind": "gate", "seed": 5, "build": dict(BUILD), "L0": ok, "L1": ok} | kw
+    row = {"label": R.GATE_LABEL, "seed": 5, "build": dict(BUILD), "L0": ok, "L1": ok}
+    return [row | kw]
 
 
 def test_gate_counts_only_for_its_own_seed_and_clean_build(monkeypatch):
@@ -442,6 +458,9 @@ def test_gate_counts_only_for_its_own_seed_and_clean_build(monkeypatch):
     assert R.gate_unmet("A1", _gate(build=BUILD | {"src": "x"}), 5)[0] == ["L0", "L1"]
     assert R.gate_unmet("A1", _gate(L1={"pass": False}), 5)[0] == ["L1"]
     assert R.gate_unmet("A0", _gate(L1={"pass": False}), 5)[0] == []  # A0 needs L0 only
+    fail_then_pass = _gate(L0={"pass": False}) + _gate()  # a repeat never replaces a FAIL
+    assert R.gate_unmet("A0", fail_then_pass, 5)[0] == ["L0"]
+    assert R.gate_unmet("A0", _gate(label="other"), 5)[0] == ["L0"]
     dirty = BUILD | {"dirty": True}
     monkeypatch.setattr(R, "_build_id", lambda: dict(dirty))
     assert R.gate_unmet("A0", _gate(build=dirty), 5)[0] == ["L0"]
@@ -507,3 +526,11 @@ def test_gate_check_records_a_crash_as_not_met(tmp_path, monkeypatch):
     row = R.gate_check(5, tmp_path / "g.jsonl")
     assert row["L0"]["pass"] and row["L1"] == {"pass": False, "error": "ValueError: x"}
     assert json.loads((tmp_path / "g.jsonl").read_text()) == row
+
+
+def test_gate_refuses_a_driver_off_its_pin(tmp_path, monkeypatch):
+    pins = R.GATE_DRIVERS | {"tests/test_g0_correction.py": "0" * 40}
+    monkeypatch.setattr(R, "GATE_DRIVERS", pins)
+    with pytest.raises(R.RunRefused, match="pinned blob"):
+        R.gate_check(5, tmp_path / "g.jsonl")
+    assert set(R.L0_TESTS) <= set(pins)

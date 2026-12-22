@@ -230,6 +230,16 @@ def recount(tasks, answers):
 # ---- examinee process -----------------------------------------------------------------------------------------
 
 
+def _home_tree(home):
+    """Hash of every file under `home` (path and bytes): taken around the examinee's whole life, so a write at
+    construction or at exit is seen too."""
+    tree = hashlib.sha256()
+    for f in sorted(p for p in Path(home).rglob("*") if p.is_file()):
+        tree.update(f"{f.relative_to(home).as_posix()}\0".encode())
+        tree.update(hashlib.sha256(f.read_bytes()).digest())
+    return tree.hexdigest()
+
+
 def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
     """Send stripped tasks to the examinee subprocess; return answers keyed by the TRUE id, and its interface."""
     views = [strip(t) for t in tasks]
@@ -241,6 +251,7 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
     env = dict(os.environ, SNDL_LIVE_HOME_GUARD="1")
     if "brain_home" in source:
         env["NORD_HOME"] = str(Path(source["brain_home"]).resolve())
+        tree = _home_tree(source["brain_home"])
     else:  # section 6: a scratch home for every read, the development form too
         env["NORD_HOME"] = tempfile.mkdtemp(prefix="arc-dev-home-")
     proc = subprocess.run(
@@ -262,9 +273,10 @@ def run_examinee(tasks, arm, source, timeout=3600, cmd=None):
         state = reply.get("state") or {}
         if not state.get("before") or not state.get("after"):
             raise RunRefused("red (h): the examinee reported no brain state")
-        moved = sorted(k for k, v in state["before"].items() if state["after"].get(k) != v)
-        if moved:
-            raise RunRefused(f"red (h): the read changed the brain's {moved}")
+        if state["before"] != state["after"]:
+            raise RunRefused("red (h): the read changed the brain's reservoir")
+        if _home_tree(source["brain_home"]) != tree:
+            raise RunRefused("red (h): the read changed the brain's home")
     return {back[k]: v for k, v in reply["results"].items()}, reply.get("interface", {})
 
 
@@ -432,8 +444,8 @@ def read_level(
     """One A-level read for one arm and brain seed. Returns the summary row (also written to `out`).
 
     The ledger gets an "open" row first and ALWAYS a "close" row: any crash after the open is a VOID with its cause
-    (section 5), never an escape that leaves the read half-recorded. `gate` = the row `gate_check` wrote for this
-    seed on this build; without it an otherwise-passing seed reads GATE_UNMET."""
+    (section 5), never an escape that leaves the read half-recorded. `gate` = the rows `gate_check` wrote for
+    this seed on this build; without it an otherwise-passing seed reads GATE_UNMET."""
     if level not in ("A0", "A1"):
         raise RunRefused(f"level {level!r}")
     seed = int(seed)
@@ -578,22 +590,32 @@ L0_TESTS = (
     "tests/test_g0b_route_consumption.py",
     "tests/test_g0c_learner_persists.py",
 )
+# Ladder prereg section 3: a driver at any other sha is refused. Git blobs, re-pinned at main 28dfb9291 (A0/A1
+# prereg section 23); a change here is a dated re-pin line, never a silent edit.
+GATE_DRIVERS = {
+    "tests/test_g0_correction.py": "359a22db5b75549e98f850fdfc67738abe1c0dcb",
+    "tests/test_g0b_route_consumption.py": "23a62464d4e7ca6909336108284af0361ceee559",
+    "tests/test_g0c_learner_persists.py": "efe2c0a8d1c4ca22640c4ecba09d8295a323901a",
+    "src/snn_data_lake/instruments/taught_campaign.py": "5e1a1f7cca39431e2b4c4723760df554b704b993",
+    "src/snn_data_lake/readout/taught_problems.py": "d279ad3f229082d2ffdffd770f7f04c8830a1538",
+}
+GATE_LABEL = "ladder.exploratory.v1"
+
+
+def _git(*args):
+    p = subprocess.run(["git", *args], capture_output=True, text=True, cwd=_root())
+    if p.returncode != 0:
+        raise RunRefused(f"git {args[0]}: {p.stderr.strip()[-200:]}")
+    return p.stdout.strip()
 
 
 def _build_id():
     """What "the same build" means for a gate: the committed src and tests trees, with nothing edited in them, and
     the interpreter."""
-
-    def git(*args):
-        p = subprocess.run(["git", *args], capture_output=True, text=True, cwd=_root())
-        if p.returncode != 0:
-            raise RunRefused(f"git {args[0]}: {p.stderr.strip()[-200:]}")
-        return p.stdout.strip()
-
     return {
-        "src": git("rev-parse", "HEAD:src"),
-        "tests": git("rev-parse", "HEAD:tests"),
-        "dirty": bool(git("status", "--porcelain", "--", "src", "tests")),
+        "src": _git("rev-parse", "HEAD:src"),
+        "tests": _git("rev-parse", "HEAD:tests"),
+        "dirty": bool(_git("status", "--porcelain", "--", "src", "tests")),
         "env": f"{platform.system()}|py{sys.version}",
     }
 
@@ -605,8 +627,19 @@ def gate_l0(cmd=None):
 
     with tempfile.TemporaryDirectory(prefix="arc-gate-l0-") as tmp:
         xml = Path(tmp) / "l0.xml"
-        cmd = cmd or [sys.executable, "-m", "pytest", "-q", "-o", "addopts=", *L0_TESTS]
+        cmd = cmd or [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "-o",
+            "addopts=",
+            "-p",
+            "no:nengo",
+            *L0_TESTS,
+        ]
         env = dict(os.environ, NORD_HOME=tmp, SNDL_LIVE_HOME_GUARD="1")
+        env.pop("PYTEST_ADDOPTS", None)  # an inherited -k would pass L0 on a subset
         proc = subprocess.run(
             [*cmd, f"--junitxml={xml}"], capture_output=True, text=True, cwd=_root(), env=env
         )
@@ -644,7 +677,7 @@ def gate_l1(seed, make=None):
         def make(s):
             return make_brain(seed=s, persist=True)
 
-    with throwaway_home():
+    with throwaway_home(), _scratch_env(os.environ["NORD_HOME"]):
         r = TC.attempt(
             TC.tp.PROBLEMS["i.S0C0"],
             _BrainReader(make(seed)),
@@ -659,8 +692,11 @@ def gate_l1(seed, make=None):
 
 def gate_check(seed, out):
     """Run L0 and L1 for one sitting (seed) and append the gate row to `out`. A crash is a gate not met."""
-    row = {"kind": "gate", "label": "ladder.exploratory.v1", "seed": int(seed)}
-    row["build"] = _build_id()
+    drivers = {f: _git("rev-parse", f"HEAD:{f}") for f in GATE_DRIVERS}
+    if drivers != GATE_DRIVERS:
+        raise RunRefused(f"gate driver not at its pinned blob: {drivers}")
+    row = {"kind": "gate", "label": GATE_LABEL, "seed": int(seed), "build": _build_id()}
+    row |= {"drivers": drivers, "L4a": "N/A (A0/A1 stateless, re-cut section 15)"}
     for name, run in (("L0", gate_l0), ("L1", lambda: gate_l1(int(seed)))):
         try:
             row[name] = run()
@@ -671,17 +707,22 @@ def gate_check(seed, out):
     return row
 
 
-def gate_unmet(level, gate, seed):
-    """(gates not met, why). A gate row counts only for its own seed, on this same clean build."""
+def gate_unmet(level, rows, seed):
+    """(gates not met, why). Gate rows count only for their own seed, on this same clean build; of those, EVERY one
+    must pass, so a repeat run never replaces a FAIL."""
     need = ["L0"] + (["L1"] if level == "A1" else [])
-    if gate is None:
+    if not rows:
         return need, "no gate row given"
-    if gate.get("kind") != "gate" or gate.get("seed") != seed:
-        return need, "the gate row is another sitting's"
     build = _build_id()
-    if build["dirty"] or gate.get("build") != build:
-        return need, "the gate row is another build's, or src/tests are edited"
-    return [g for g in need if (gate.get(g) or {}).get("pass") is not True], "gate failed"
+    mine = [
+        r
+        for r in rows
+        if r.get("label") == GATE_LABEL and r.get("seed") == seed and r.get("build") == build
+    ]
+    if build["dirty"] or not mine:
+        return need, "no gate row for this seed on this build, or src/tests are edited"
+    failed = [g for g in need if any((r.get(g) or {}).get("pass") is not True for r in mine)]
+    return failed, "gate failed"
 
 
 def swap_tasks(tasks, seed):
@@ -985,11 +1026,12 @@ def main(argv=None):
     ap.add_argument(
         "--dev", action="store_true", help="with --brain-home: the counted path as a DEV read"
     )
-    ap.add_argument("--gate", help="file the gate command wrote; its last row is used")
+    ap.add_argument("--gate", help="file the gate command wrote")
     a = ap.parse_args(argv)
     gate = None
     if a.gate:
-        gate = json.loads(Path(a.gate).read_text(encoding="ascii").splitlines()[-1])
+        lines = Path(a.gate).read_text(encoding="ascii").splitlines()
+        gate = [json.loads(x) for x in lines if x.strip()]
     dev = a.brain_home is None or a.dev
     source = {"pool_seed": a.pool_seed} if a.brain_home is None else {"brain_home": a.brain_home}
     s = read_level(a.level.upper(), a.out, a.arm, source, a.seed, dev=dev, gate=gate)

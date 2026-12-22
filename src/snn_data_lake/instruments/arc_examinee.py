@@ -49,20 +49,11 @@ def _jsonable(r):
     return out
 
 
-def brain_state(brain, home):
-    """Red (h), prereg section 6: the R7 tuple (test_grid_answer.py) plus a hash of the home's file tree. Everything
-    but `_grid_percepts`, the one counter a read may move."""
+def brain_state(brain):
+    """Red (h), prereg section 6: the R7 tuple (test_grid_answer.py). `_grid_percepts` is left out: it is the one
+    counter a read may move. The runner hashes the home's files itself, around this whole process."""
     res = brain.reservoir
-    tree = hashlib.sha256()
-    for f in sorted(p for p in Path(home).rglob("*") if p.is_file()):
-        tree.update(f"{f.relative_to(home).as_posix()}\0".encode())
-        tree.update(hashlib.sha256(f.read_bytes()).digest())
-    return {
-        "reservoir": repr(
-            (res.fingerprint(), res.count, brain._reservoir_ticks, brain._reservoir_fp)
-        ),
-        "home_tree": tree.hexdigest(),
-    }
+    return repr((res.fingerprint(), res.count, brain._reservoir_ticks, brain._reservoir_fp))
 
 
 def answer(job):
@@ -102,13 +93,13 @@ def answer(job):
         # becomes held during the sitting); this is a tripwire for a change to either (re-cut section 21).
         if getattr(brain, "_grid_held", None) is not None:
             raise SystemExit("REFUSED: CLEAN read on a brain that holds grid readers")
-        before = brain_state(brain, home)
+        before = brain_state(brain)
         for t in job["tasks"]:
             demos = [(d["input"], d["output"]) for d in t["train"]]
             tests = [x["input"] for x in t["test"]]
             res = brain.answer_grid_task(demos, tests, arm=arm, carry=False)
             results[t["id"]] = [_jsonable(r) for r in res]
-        state = {"before": before, "after": brain_state(brain, home)}
+        state = {"before": before, "after": brain_state(brain)}
     else:
         raise SystemExit("REFUSED: source must be pool_seed or brain_home")
     return {"results": results, "interface": interface_identity(), "state": state}
