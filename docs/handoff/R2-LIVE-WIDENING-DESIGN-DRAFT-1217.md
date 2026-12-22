@@ -1,0 +1,213 @@
+# R2 in the live path: widening an open posed reader when a join commits (design r1, 2026-12-17; lenses A+B CONFIRM WITH CHANGES, option A; built)
+
+Status: design only, pre-build. Base main b4480db3f. Branch claude/project-thread-0m8ks7. For reviewers A and B
+via the coordinator. Nothing here changes a pinned number.
+
+Sources read on main: docs/handoff/READOUT-WIDENING-LAW-DESIGN-1205.md (r2 law, R2.1 build result, R7 rulings);
+specs/022-unified-brain-arc/evidence/p9e-one-reader-one-growth/P9E-UNBUILT-PARTS-DESIGN-DRAFT-1214.md (section 4
+GF-W, fold B9); specs/022-unified-brain-arc/evidence/LIFTING-AMENDMENT-1214.md section 1 (R1.21);
+growth/feed_readout.py `join_in_transaction` and `GUARDED_SITES`; readout/interaction_learning.py `widen_lines`;
+readout/block_rank.py; readout/posed_problem.py `lines`, `line_stamp`, restore at the open-learner check.
+
+## 0. The question and why it matters
+
+Today `join_in_transaction` raises `JoinWaits` whenever any unsolved posed reader is bound to the pool, because an
+open learner on a wider pool refuses `G9_POOL_WIDTH_CHANGED` (posed_problem.py `lines` and the restore check:
+"an open learner, R2 is held"). So while any posed problem is open, the reservoir cannot grow by a join. R2 is the
+rule that lets an open reader follow the pool's width.
+
+This note is narrow on purpose. R2 alone does NOT make the join live. Three other blockers stay (named for Luan
+on 2026-12-17): no sleep review keeps a taught or fed unit (the join's decided trigger), no taught problem solves,
+so the NOCOIN contrast is unread (C+D: no live join before it), and taught growth is refused on the live home until
+one-grower T6c's guard routing.
+
+## 1. What is already on main
+
+| piece | where | state |
+|---|---|---|
+| Law r2 R1: a solved learner keeps its born line set; restore checks it by name | posed_problem.py `line_stamp`, restore `READOUT_LINE_MAP_MISMATCH` | built, live |
+| Law r2 R2: block rank rule (born among born, joined block from zero, `t_post` pinned at the born width) | readout/block_rank.py `BlockRankLearner` | built, dormant (dormancy row "block_rank", expires when the readout-encoding row decides) |
+| GF-W: `widen_lines(learner, k)` on the posed reader class, `t_post` held | interaction_learning.py | built, dormant; `GUARDED_SITES["widen"]` is None; W-R2 (save, widen, load) owed |
+| Join through `trial_on_copy` (zero scope), JoinWaits on open readers | feed_readout.py | built, no src caller |
+
+## 2. A finding: GF-W's `widen_lines` is neutral only while the joined unit is silent
+
+`widen_lines` keeps the incumbent `rank_code`. Its reds pad old percepts with a silent (0.0) line, and under that pad
+every old drive is unchanged. But a joined unit that FIRES has a value above the silent born lines, so `rank_code`
+ranks it ahead of them and every lower born line moves one rank later. This is law r2's R0 finding again.
+
+Measured today on main (32-line learner, 200 teaching turns, 50 test percepts, 2 labels, seed 3; a throwaway script,
+not a test yet): drives that change after widening by one line:
+
+| learner | joined line silent (0.0) | joined line fires (1.0) |
+|---|---|---|
+| incumbent + `widen_lines` | 0 of 100 | 100 of 100 |
+| `BlockRankLearner.widen` | 0 of 100 | 0 of 100 |
+
+So `widen_lines` cannot be the live widening as built: on the first tick the joined unit fires, every open reader's
+old answers can move. The block rule is the neutral one. Proposed red W-R5: drives on old percepts are byte-identical
+after widening for the joined line's value in {0.0, 0.5, 1.0, a large value}.
+
+## 3. What still holds R2 (recorded rulings, not mine to lift)
+
+- R7 (C+D, 2026-12-05): "HELD: the widened learner (R2) and R5", until the readout-encoding row decides.
+- R2.1: the reachable red FAILS. A joined block ranked from zero sits at the earliest ranks, where the PSP is about
+  1e-14, so an open learner can never earn weight on a joined line. The law reads: "W1 is not neutral; every join is
+  judged by the transaction alone."
+- R1.21: the readout-encoding row decides through the P9e stage-1 adoption line (a reader named by commit). The reader
+  row (P9b) is held for a fix, with a dated end: "if no fix is pinned by 2026-12-31, part B runs on E.S1 as built".
+
+So any widening built now widens a reader that cannot use the new line. That is honest only as structure: the pool
+grows and old answers stay put, but the joined unit adds nothing to any open reader until the encoding row adopts a
+reader that can reach it.
+
+## 4. Options
+
+- **(A) Build the live wiring now, neutral and inert, behind the one recorded hold. RECOMMENDED.**
+  The open reader widens with the BLOCK rule inside the join's trial. One constant names the hold,
+  `R2_LIVE = False`, with a dated dormancy row that expires on the P9e adoption line. While False, `JoinWaits`
+  stands exactly as today, so this build changes no live behaviour. Flipping it is the reviewers' call once the
+  encoding row decides, or earlier if they rule that a neutral, inert widening is enough to let joins proceed
+  (question Q1).
+- (B) Lift R7 for neutral widening now, on the incumbent reader. Losing as a default: it overrides a recorded C+D
+  hold, and the reader may change at adoption (R1.22 fold 3: "Any change to the reader ... reopens them").
+  Offered as Q1.
+- (C) Wait for the encoding row and build nothing. Losing: the wiring and its reds are the same under any rank rule
+  that keeps a born block, and building them now removes a step from the critical path.
+
+## 5. Build list for (A)
+
+1. **Learner.** An open posed reader that may widen is a `BlockRankLearner`. With no joined line it equals the
+   incumbent byte for byte (R2.1 k = 0 check, PASS), so no pinned number moves. `RANK_RULE` gains a second value,
+   `"block_rank v1"`, stamped only once a learner holds a joined line. Folding `widen_lines` (GF-W) and
+   `BlockRankLearner.widen` into one operation: OWED to the GF-W owner. This build calls the block form only and
+   leaves `widen_lines` untouched.
+2. **Join.** In `join_in_transaction`, when `R2_LIVE` is True: the staged trial widens every OPEN reader bound to the
+   pool by one line, in the same copy, before the transaction read. Solved readers are untouched (R1). The join row
+   records `widened: [problem_id, ...]`. `GUARDED_SITES["widen"]` names this site. When `R2_LIVE` is False, nothing
+   changes (JoinWaits).
+3. **Line map.** `line_stamp` and `line_map` carry `joined: [[unit_id, "live" | "left"], ...]` in join order for a
+   widened open reader. The owner mask (R3: a problem's learner gets no line for its own units) is applied at widen
+   time, with a red.
+4. **Carrier and restore (W-R2).** The posed carrier records `born` and `joined`. On restore onto a pool of n + k
+   with k journaled joins after the flush: widen by the joins in journal order, then check the line-map digest.
+   Any other gap refuses by name, as today. A carrier never restores onto a narrower pool.
+5. **Reds.** W-R5 (section 2); W-R2 (save at n, restore onto n + k, drives unchanged); join with an open reader
+   commits and every old answer is byte-identical (fires and silent); owner mask; `R2_LIVE = False` keeps
+   JoinWaits (pins today's behaviour); the R2.1 reachable red stays a strict xfail citing this note.
+
+Size: about 150 lines of src and 200 of tests. No pinned number moves; no brainstem file is touched.
+
+## 6. Questions for the reviewers
+
+- Q1. May joins proceed with a neutral, inert widening (option B's reading, `R2_LIVE = True`) before the encoding
+  row decides, given that every join is already "judged by the transaction alone"? Recommended: no, keep R7's hold.
+  It would not make joins live anyway (section 0).
+- Q2. Section 2: is `widen_lines` (GF-W) withdrawn for live use in favour of the block rule, or does GF-W's owner
+  fold the block rule into it?
+- Q3. Is `RANK_RULE "block_rank v1"` the right stamp, or does a widened learner need its own rule version even at
+  k = 0?
+
+## 7. r1 (2026-12-17): lens A and lens B rulings, folded; what was built
+
+Both lenses: CONFIRM WITH CHANGES, option A. Where this section and sections 0-6 differ, this section stands.
+
+**Rulings.**
+- Q1 (A and B): No. R7's hold stays, `R2_LIVE = False`. A joined line ranked from zero sits where the PSP is about
+  1e-14, so flipping it needs its own ruling after the P9e adoption line.
+- Q2 (A and B): one widening mechanism, the block rule. GF-W's `widen_lines` (incumbent rank) is WITHDRAWN FOR LIVE
+  USE: a dated line in its docstring, the firing case kept as a strict xfail (tests/test_r2_widen_neutrality.py), and
+  a static red that the live site reaches only the block form. Folding the two into one operation stays OWED to the
+  GF-W owner.
+- Q3 (A and B): stamp `"block_rank v1"` only once a joined line exists, with a one-way door: a carrier of a learner
+  in the block form is schema `g9.part_d.owner.v5`, which an older build (v4 only) refuses by name.
+
+**Rework risk (lens B, MEDIUM).** R1.21's fallback runs part B on E.S1 as built if no fix is pinned by 2026-12-31.
+E.S1 uses an event code, not `rank_code`. If P9e adopts E.S1, the block form (item 1) is moot and the reader's
+`widen_for_join` is reimplemented for that reader. Items 2-5 (join site, line map, carrier, restore) go through the
+hook and stay. Option C's losing reason in section 4 ("the same under any rank rule") was overstated.
+
+**Hold and its calendar.** `R2_LIVE` (posed_problem.py) carries the dated hold: it lifts only by its own ruling after
+the P9e stage-1 adoption line; if no adoption line exists by 2026-12-31, the hold goes back to the reviewers. The
+dormancy gate is module-level, so the hold lives at the constant, and the old `block_rank` EXEMPT row is retired:
+the module is now reachable (the gate reds a stale exemption).
+
+**Scale (lens A, change 4).** One join widens every OPEN posed reader bound to the pool, one line each: per reader,
+L label neurons x 4 per-line fields appended, plus the replay ring padded (at most `_REPLAY_CAP` = 64 stimuli, each
+copied, O(64 x width)). So a join costs O(R x (L + 64 x N)) for R open readers on a pool of N units. R is bounded by
+the open posed problems bound to the pool; nothing bounds it today beyond that. The larger cost wall is unchanged
+from the 1205 law's section 6: each open reader's per-trial Python loop is O(L x N). Both must be measured by G11
+before any live join past fixture sizes.
+
+**What was built (behind `R2_LIVE = False`; no pinned number moves while it is False).**
+- `readout/block_rank.py`: `BlockRankLearner.widen` also pads the replay ring and the last deposit and refuses the
+  synapse-delta writer; `adopt_block_rank(learner)` turns an incumbent learner into the block form in place (k = 0:
+  same state, only the codec's class name and `born` differ).
+- `readout/interaction_learning.py`: the checkpoint codec treats `BlockRankLearner` as the incumbent (same excluded
+  wiring fields); `widen_lines` dated withdrawal line.
+- `readout/posed_problem.py`: `R2_LIVE`, `BLOCK_RULE`, `OWNER_SCHEMA_V5`; `OwnedPartDReader.joined` and
+  `widen_for_join(unit_id, owner)` (refuses `R2_HELD` while held; False for a solved reader (R1) and for the
+  problem's own unit (R3)); `line_stamp` carries `joined` and the block rule; `lines` reads born lines plus each
+  joined unit's pool line in join order (incumbent learners keep the R1 prefix read byte for byte); `mark_left`
+  covers open joined lines; `state_dict` writes v5 with `lines` for the block form; `load_state_dict` restores the
+  block form at its saved width before the weights, and (W-R2) widens an open learner over joins made after the
+  save in pool order, owner-masked, marking units already left; the behaviour probe builds its twin in the same
+  form (joined values from their own stream, so no unwidened digest moves); snapshot/rollback carry `joined`.
+- `growth/feed_readout.py` `join_in_transaction`: while held, JoinWaits exactly as before. When live, each open
+  reader must offer `widen_for_join` (else refused by name), and after the commit each one widens with the unit's
+  owner from its birth row. Deviation from section 5 item 2, disclosed: the widen runs after the commit, not inside
+  the trial copy. The trial reads the unwidened learner on the wider copy, which by W-R5 drives old rows exactly as
+  the widened block learner does; a held join widens nothing.
+- `gates/dormancy_gate.py`: stale `block_rank` exemption retired.
+- `instruments` capacity table regenerated (`--write-table`; interaction_learning.py's blob changed).
+
+**Reds** (tests/test_r2_live_widening.py, tests/test_r2_widen_neutrality.py): R2 held as built (constant, R2_HELD,
+JoinWaits); the live site reaches only the block form (static); k = 0 block form saves and restores as the
+incumbent; open reader widens, old answer holds at the actor, own unit masked, duplicate line refused, it still
+learns, and a solve freezes the joined line set; two open readers on one join, each told the owner; an open reader
+without the hook refused; v5 round trip and the older build's refusal; restore over a join, a leave and a second
+join in pool order (and the held path still refuses it); the behaviour probe in block form; W-R5 for silent, half,
+fires, large and a tie with a born line's value; `widen_lines` firing case strict xfail.
+
+## 8. Build review (2026-12-21, lenses A and B on 30650b28e: CONFIRM WITH CHANGES), folded
+
+The deviation (widen after the commit) is accepted on these conditions, all folded:
+- **A1 = B1, nothing refuses after the commit.** `join_in_transaction` looks the owner up once from the unit's
+  birth row (refused by name if missing) and dry-runs every open reader's `widen_for_join(..., dry=True)` before the
+  trial or any write. The post-commit loop only applies. Red: two open readers, the second refuses in the dry run;
+  nothing commits, the pool digest is unchanged, no ledger row, and the first reader was never widened.
+- **A2, the width tripwire outside the trial.** `OwnedPartDReader.open_width_ok()`: an open learner may read only a
+  pool exactly as wide (no join yet, today's rule), a staged trial copy (`_staged_read`, set only inside
+  `read_held(pool=...)`), or a pool whose every line past the born ones is a joined line it holds or a masked own unit
+  (`masked`, recorded at widen and carried in v5). A reader that missed a widen refuses `G9_POOL_WIDTH_CHANGED`.
+  Red: planted skipped widen, then a read, refuses; the staged read is still allowed.
+- **A owed (a) + B (a), live equals restore and the crash red.** Restore (W-R2) now widens over every pool line past
+  born that the learner does not hold, so a crash between a join's commit and its widen is repaired at the next
+  restore. Red: carrier saved before the join, join committed with no widen, restore; line stamp and learner snapshot
+  equal the reader widened live on the same join.
+- **A owed (b).** Red: the unwidened learner's staged read on the wider copy answers the held episode as the widened
+  learner does on the live pool.
+- **B (b), what the trial reads.** `read_held` is the caller's. A posed actor's `read_held(pool=copy)` reads an open
+  learner UNWIDENED on the staged copy. The claim that this equals the widened read rests on W-R5 and the post-widen
+  reds above, not on the trial read itself.
+- **R2.1 stands** (A): a joined line sits near PSP 1e-14. This build is structure, not reach.
+
+## 9. Lens B re-read of 103c0b7b6 (CONFIRM) and its six lows, folded
+
+1. Never narrower at restore: an open carrier whose joined or masked unit is not in the rebuilt pool refuses at
+   restore, `READOUT_LINE_MAP_MISMATCH` naming the units (red).
+2. The crash red now plants a carrier WRITTEN between the join's commit and its widen (the fork already holds the
+   join and the learner is unwidened, a v4 carrier at pool n 257). The 103c0b7b6 restore repairs it; the 30650b28e
+   restore read it silently through its born prefix.
+3. The dry run checks the learner class by identity, as `adopt_block_rank` does.
+4. The staged-read exemption is narrowed: inside `read_held(pool=copy)` the only extra lines allowed are the units in
+   the copy and not in THE reservoir (the units under trial). A staged copy of a pool with a missed widen refuses.
+5. The trial-read red compares answers AND every drive, over eight ii.xor episodes, with the joined line read as
+   firing in both arms. FINDING (for the pool owner, not fixed here): on this fixture a joined unit drawn by
+   `draw_join` + `apply_join` stays silent at `percept` even with its encoder row scaled 1,000x (born units fire), so
+   the joined value is planted at the read. Worth a check before any reach claim.
+6. v5 now requires `masked`, so a v5 carrier written by 30650b28e would be refused. None exists: `R2_LIVE` was False
+   on every build, so no reader ever widened or masked.
+
+Owed before `R2_LIVE` flips (lens B, not now): nothing in src calls `join_in_transaction` or `replay_reader_leaves`
+yet. When restore is wired, it must replay leaves after the posed actors restore, with a red.
