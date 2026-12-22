@@ -926,6 +926,8 @@ def write_table(work):
         root = _table_file().parent
         return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.strip()
 
+    commit = git("rev-parse", "HEAD")
+    modified = git("status", "--porcelain", "--untracked-files=no").splitlines()  # before any write
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     pairs = [(f, w) for f in FAMILIES for w in reversed(TABLE_WORLDS[f])]
@@ -945,10 +947,12 @@ def write_table(work):
         keys |= doc["parts"]["functions"].keys()
         seconds[f"{f} w{w}"] = doc["seconds"]
     _table_file().write_text(render_table(), encoding="ascii", newline="\n")
+    if faults := cheap_faults():
+        raise Refused(f"the table just built fails its own checks, no record written: {faults}")
     parts = {"table": _table_sha(), **code_parts(sorted(keys))}
     run = {
-        "commit": git("rev-parse", "HEAD"),
-        "modified": git("status", "--porcelain", "--untracked-files=no").splitlines(),
+        "commit": commit,
+        "modified": modified,
         "python": f"{platform.python_version()} {sys.platform}",
         "numpy": numpy.__version__,
         "scipy": scipy.__version__,
@@ -986,7 +990,8 @@ def pin_faults():
 
 def cheap_faults():
     """Every committed world, rebuilt or not, from its committed ROWS (seconds): the world list, the probe,
-    the draw and text rules, the encoder's key digests and the role maps recomputed."""
+    the draw and text rules, B1 on every served row, the encoder's key digests and the role maps recomputed.
+    B1's own code is not part of the build, so the record cannot stand in for it."""
     doc = _table_doc()
     out = [] if doc["provenance"]["text_features_probe"] == _probe() else ["text_features_probe"]
     for f in FAMILIES:
@@ -998,6 +1003,8 @@ def cheap_faults():
             served = [q for q in rows if q]
             if check_draw(f, served) or check_texts(served):
                 out.append(f"{f} w{w}: draw or text rule")
+            if not all(_b1(pg.cap_items(q))["ok"] for q in served):
+                out.append(f"{f} w{w}: B1")
             if digest(f, w, problems=rows) != doc["provenance"]["encoder_keys_digest"][f][w]:
                 out.append(f"{f} w{w}: key digest")
             stream = w in STREAM_WORLDS.get(f, ())
@@ -1062,9 +1069,12 @@ def record(family, worlds=WORLDS, seeds=SEEDS):
 def check_b1(pid):
     """G2's B1 on one capacity id's texts: distinct buckets at or above 8, at most six words, ranks by position,
     exact fillers, every text's firewall kind `reject` (delayed_cue.check_b1)."""
+    return _b1(pg.items(pid))
+
+
+def _b1(its):
     from snn_data_lake.instruments import delayed_cue as dc
 
-    its = pg.items(pid)
     words = sorted({w for it in its for w in it[:2]})
     b1 = dc.check_b1(words, [pg.text(it) for it in its])
     return {"ok": b1["ok"] and len(words) <= 6, "words": len(words), "b1": b1["conditions"]}
@@ -1132,9 +1142,6 @@ def self_check(worlds=None):
     assert check_table(worlds), (
         "the committed capacity table is stale or hand-edited: regenerate by dated commit"
     )
-    for family in FAMILIES:
-        for world in worlds[family]:
-            assert all(check_b1(pid)["ok"] for pid in all_ids(family, world)), (family, world)
     n = {k: sum(map(len, ws.values())) for k, ws in (("here", worlds), ("tests", CHECK_WORLDS))}
     pinned = ", ".join(f"{f} w{w}" for f, ws in PINNED_WORLDS.items() for w in ws)
     print(

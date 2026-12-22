@@ -208,6 +208,16 @@ def test_red_a_hand_edited_row_in_a_world_no_battery_rebuilds(monkeypatch, tmp_p
     assert cf.cheap_faults() == ["cap4d w201: key digest"]
 
 
+def test_red_a_changed_b1_rule_reaches_every_world(monkeypatch):
+    """B1's own code is not part of the build: the record cannot see it, the cheap checks must."""
+    from snn_data_lake.instruments import delayed_cue as dc
+
+    monkeypatch.setattr(dc, "firewall_kind", lambda text: "arm")
+    assert cf.pin_faults() == []
+    want = [f"{f} w{w}: B1" for f in cf.FAMILIES for w in cf.TABLE_WORLDS[f]]
+    assert sorted(cf.cheap_faults()) == sorted(want) and len(want) == 86
+
+
 def test_red_a_source_hash_updated_by_hand_without_a_rebuild(monkeypatch, tmp_path):
     def stamp(doc):
         doc["provenance"]["source_blob"][pg.CAP_SOURCES[1]] = "0" * 40
