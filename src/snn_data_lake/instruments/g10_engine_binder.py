@@ -639,12 +639,21 @@ def o4_report(brain, problem_id):
     }
 
 
+O4_NAMES = ("O4_SCOPE_", "O4_SERVED_EXCLUDED")
+
+
 def o4_void(why):
-    """N40.8 item 3: an O4 refusal on a TRAIN or fork bind is a SEED VOID (named), never a crash."""
-    if str(why).startswith(
-        ("O4_SCOPE_", "O4_SERVED_EXCLUDED")
-    ):  # FEED_LAW_* stays a crash (a fault)
-        return f"SEED VOID: N40.8: {why}"
+    """N40.8 item 3: an O4 refusal on a TRAIN or fork bind is a SEED VOID (named), never a crash.
+    Reviewer C F1 (2026-12-21): on a non-served fork the examinee's VOID reaches here as the engine's
+    keep wording, "VOID seed N: generation g: O4_...": still this SEED VOID, the original text kept
+    whole after the prefix so the O4 name survives. FEED_LAW_* stays a crash (a fault), either way."""
+    text = str(why)
+    if text.startswith(O4_NAMES):
+        return f"SEED VOID: N40.8: {text}"
+    if isinstance(why, eg.EngineRefused) and text.startswith("VOID seed "):
+        inner = text.split(": ", 2)[-1]  # after "VOID seed N: generation g: "
+        if inner.startswith(O4_NAMES):
+            return f"SEED VOID: N40.8: {text}"
     return None
 
 
@@ -784,24 +793,30 @@ def train_pose(run_admission):
                     "N40.7 item 5"
                 )
             from snn_data_lake.growth import grower as gr
+
+            # owed (reviewer D): import apply_feed_law from growth.feed_law (G3's file; agree w/ G3)
             from snn_data_lake.growth.feed_readout import apply_feed_law
 
             frozen = kw["factory"].get("engine_binding")
-            if frozen is not None:  # a re-pose takes the frozen scope (bind refuses any drift)
-                if "scope" not in frozen:
+            if frozen is not None:  # a re-pose takes the frozen binding (bind refuses any drift)
+                if "scope" not in frozen or "feed_law" not in frozen:
                     raise BinderRefused(
                         f"N40.8: {problem.id!r}'s restored binding predates the declaration"
                     )
                 kw["scope"] = copy.deepcopy(frozen["scope"])
+                # reviewer C F2 (2026-12-21): the frozen feed table and law block, never recomputed on
+                # today's reservoir; the bind's check_feed_law refuses them if the pool has moved
+                kw["projections"] = copy.deepcopy(frozen["projections"])
+                kw["feed_law"] = copy.deepcopy(frozen["feed_law"])
             else:
                 kw["scope"] = o4_scope(brain, ra.declaration)
-            kw["projections"], kw["feed_law"] = apply_feed_law(
-                brain.reservoir,
-                seed,
-                problem.id,
-                gr.unit_batch(SERVED_UNIT_ARM, SERVED_K),
-                kw["projections"],
-            )
+                kw["projections"], kw["feed_law"] = apply_feed_law(
+                    brain.reservoir,
+                    seed,
+                    problem.id,
+                    gr.unit_batch(SERVED_UNIT_ARM, SERVED_K),
+                    kw["projections"],
+                )
         return kw
 
     pose.n40_train = True  # begin() checks the carry substrate only under this pose
@@ -1034,6 +1049,7 @@ class EngineBinder:
         self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
         self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
         self.gen0_population_digest = None  # ask (d): the founder population at gen 0 close
+        self.n40_path = None  # reviewer D: set at gen 0; tells a None digest off N40 apart
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -1231,6 +1247,8 @@ class EngineBinder:
         )
         if isinstance(e._bind_arg, eg.TaughtPose) and not n40 and any(map(_dense, train)):
             raise BinderRefused("N40: a dense TRAIN id binds only under train_pose (n40_train)")
+        if generation == 0:
+            self.n40_path = n40
         if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
             raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
         e.settings = {FROM_RECORD: True, **values}
@@ -1239,22 +1257,26 @@ class EngineBinder:
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in train:
+            taught = ledger is not None  # a taught pose: the grower writes the home's lake
+            base = lake_baseline(e.home(generation)) if taught else None  # N43.2 item 4
             try:
                 row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
-            except (
-                BaseException
-            ) as why:  # reviewer C L2: a refused bind or runner leaves no boot open
+                row = dict(row, generation=generation, problem=p)
+                if (
+                    taught
+                ):  # N43.2 item 4: the yoke's lake count, from the home's lake after the runner
+                    row.update(units_admitted(e.home(generation), p, base))
+            except BaseException as why:  # reviewer C L2 / PR 112 F3: no boot is left open
                 try:
                     close_open(e)
                 except Exception as exc:  # noqa: BLE001 -- noted on the refusal, never raised over it
                     why.add_note(f"close after the refusal faulted: {type(exc).__name__}: {exc}")
-                if isinstance(why, Exception):  # N40.8 item 3 (O4) / reviewer C O1 (engine VOID)
-                    void = o4_void(why) or seed_void(why)
-                    if void is not None:
-                        self.void = void
-                        raise BinderRefused(self.void) from why
-                raise
-            row = dict(row, generation=generation, problem=p)
+                # N40.8 item 3: an O4 refusal voids the seed, named; reviewer C O1: the engine's VOID
+                void = (o4_void(why) or seed_void(why)) if isinstance(why, Exception) else None
+                if void is None or isinstance(why, BinderRefused) and self.void == str(why):
+                    raise  # not seed-level, or this binder's own durable SEED VOID already
+                self.void = void
+                raise BinderRefused(self.void) from why
             if n40 and e._bind_arg.pose.run_admission.declaration is not None:
                 row.update(o4_report(e.brain, p), label=O4_F5_LABEL)  # read before close (R-O4-11)
             self.training.append(row)
@@ -1305,12 +1327,10 @@ class EngineBinder:
         mini = [(p, e.seed) for p in self._ids("train", g + 1)]
         try:
             got = e.keep(g, self._ids(role, g), before, after, sit, mini=mini)
-        except (
-            Exception
-        ) as why:  # N40.8 item 3 (O4 on a fork bind) / reviewer C O1 (the engine's VOID), durably
-            void = o4_void(why) or (seed_void(why) if isinstance(why, eg.EngineRefused) else None)
-            if void is None:
-                raise
+        except Exception as why:  # N40.8 item 3 (O4, named) and reviewer C O1 (the engine's VOID)
+            void = o4_void(why) or seed_void(why)
+            if void is None or isinstance(why, BinderRefused) and self.void == str(why):
+                raise  # not seed-level, or a sitting's durable SEED VOID already (its cause kept)
             self.void = void
             raise BinderRefused(self.void) from why
         for side, fork in got["fork"].items():

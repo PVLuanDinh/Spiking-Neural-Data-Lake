@@ -315,6 +315,35 @@ def test_a_served_binder_needs_a_float_starting_rate_one_founder_and_the_n40_pos
             b.begin(INITIAL, 0)
 
 
+def test_n43_train_rows_carry_taught_and_the_lake_counted_units(root, tmp_path, monkeypatch):
+    """N43.2 item 4 (2026-12-21): the yoke reads a TRAIN row's `taught` (episodes actually taught)
+    and its lake-counted `units_admitted`, written by the binder's TRAIN loop after the runner. The
+    lake must hold the founder's births when the count is taken (not only after close)."""
+    from snn_data_lake.growth.grower import TAUGHT_BIRTH_FIELDS
+
+    _ranges(monkeypatch)
+    ra = gb.RunAdmission(880_206, CLAIM, tmp_path / "run.log")
+    monkeypatch.setattr(gb, "carry_substrate", lambda brain, problem: False)
+    with _engine(root, ra, settings=dict(INITIAL), apply_settings=gb.HOOK) as e:
+        b = _binder(e, ra, tmp_path)
+        with pytest.raises(gb.NoCarrySubstrate):
+            b.begin(INITIAL, 0)
+        (row,) = b.training
+        assert type(row["taught"]) is int and row["taught"] >= 0
+        assert type(row["units_admitted"]) is int and row["units_admitted"] >= 0
+        _, events = gb._lake_rows(e.home(0), FOUNDER)
+        born = {
+            r["unit_id"]
+            for r in events
+            if r.get("kind") == "unit"
+            and r.get("problem_id") == FOUNDER
+            and all(f in r for f in TAUGHT_BIRTH_FIELDS)
+        }
+        assert row["units_admitted"] + row["units_unmatched"] == len(born)
+        if row["admitted"] > 0:  # net in-process growth must already be in the lake at count time
+            assert row["units_admitted"] + row["units_unmatched"] > 0
+
+
 def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, monkeypatch):
     """Engine thread ask (d), 2026-12-21: two arms of one run seed close generation 0 on equal
     founder populations (equal `gen0_population_digest`); a planted extra unit changes it."""
@@ -336,8 +365,9 @@ def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, 
                     real_finish()
 
                 monkeypatch.setattr(e, "finish", finish)
-                assert b.gen0_population_digest is None
+                assert b.gen0_population_digest is None and b.n40_path is None
                 b.begin(INITIAL, 0)
+                assert b.n40_path is True
                 monkeypatch.setattr(e, "finish", real_finish)
                 digests.append(b.gen0_population_digest)
     assert len(digests[0]) == 64 and digests[0] == digests[1]
