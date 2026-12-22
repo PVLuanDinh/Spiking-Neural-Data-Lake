@@ -1,9 +1,9 @@
-# G2(ii) word order on the posed path, order-code reader: pre-registration DRAFT r1 (2026-12-22)
+# G2(ii) word order on the posed path, order-code reader: pre-registration DRAFT r2 (2026-12-22)
 
 Owner: T131 thread. Asked for by reviewers A and B jointly, through the coordinator (2026-12-22 13:10Z). Status: DRAFT for
 A and B. No fresh seed has been used. The read waits for (1) both reviewers' yes, (2) batch 3 (PR 158, which carries the
 reader) on main, (3) PR 160 (the plan's amendment that moves (ii) here) on main, (4) the coordinator's claim of the block
-on SEEDS.md, (5) a dated line here with the pins. r1 folds two fresh reviews (section 8).
+on SEEDS.md, (5) a dated line here with the pins. r2 folds A's and B's reads of r1, both CONFIRM WITH CHANGES (section 8).
 
 ## 1. Question
 
@@ -48,7 +48,7 @@ change rolled back.
 | `main` | nothing. Both problems in one brain: first to solved, then the second, then **the first is asked again**. ii.twin is first on even seeds, ii.xor on odd seeds | solve both; still solve the first when asked again |
 | `ordrem` | order removed: each text's words are sorted before the door, so all four texts become one text | fail both: the four texts read as one, and every one of 400 reads scores 8 of 16 (or 0, if its one answer is neither label) |
 | `shuf` | G2's shuffled labels: re-dealt each epoch, never the true deal | fail both: never 10 solved reads in a row in 400 |
-| `today` | the posed path's default reader (rank code), with the same rule, band and cap | reported only |
+| `onetick` | the one-tick reader `event.v1/raw` (which units fired at one tick, 256 lines), with the same rule, band and cap | reported only |
 | `presized` | G2's presized nonlinear control (`presized_expansion`, H = 64, canonical learner), no brain | solve both |
 | `shared` | plant for the re-ask: ONE order-code reader is taught the first problem, then the second, 200 epochs at most for each (its teach cap is 400) | solve each in turn, then fail the first when asked again |
 
@@ -74,13 +74,19 @@ change rolled back.
 | NOT KEPT | the first problem is not solved when asked again on any seed | (ii) stays open: a lesson lost to the next one is a never-forget failure (P4b) |
 | MET | none of the above | **G2(ii) closes on the posed path**, with section 6's limits |
 
+- **If a VOID or HALT block also lists a `main` failure, that failure is reported and carried into any later read.** The
+  judge prints `main_failed` whatever the reading.
+- **A failed read is reported as "k of 10"** (`main_solved_both`), never only as "failed".
+- **A seed whose drives are not bit-identical** at the re-ask cannot be called "kept by separation". The judge lists such
+  seeds as `reask_drives_moved`; the re-ask clause itself still reads right or wrong answers.
 - **A real failure must read NOT MET.** `shared` teaches the first problem by the same computation as `main`, so if one
   fails, both do. That is why its clause counts only on seeds where `main` solved both.
-- The judge lists every failure it finds, whatever the reading.
-- **`today` never changes the reading, and its failure proves little.** On the exposed seeds it failed the separable twin
-  too, so it fails for some reason other than word order being inseparable. If it fails both problems, the result says
-  "the default reader learned neither", and does not say that the order code was needed. If it solves one, the result says
-  so.
+- **`onetick` never changes the reading.** It speaks to whether four ticks are needed. On the exposed seeds it solved
+  ii.twin on 3 of 3 and ii.xor on 1 of 3 (9901, after 94 epochs), so one tick is sometimes enough. The result gives its
+  count for each problem beside `main`'s and says no more than that: "the tick code is needed" is not claimed.
+- **Background on the default reader (rank code), which this arm replaced.** In sizing, the default reader, bound with one
+  silent unit, learned neither problem on 3 of 3 seeds. That says little about it: with two active units and the same
+  rule and band it solved ii.twin on 8 of 8 seeds (50198-50205, `posed-reader-band-stageB-50198`), and ii.xor on none.
 - `python read.py.txt --self-check` builds rows for each reading and checks that each fires (2 MET, 21 VOID, 4 HALT, 4 NOT
   MET, 2 HALT (re-ask), 1 NOT KEPT).
 
@@ -91,9 +97,9 @@ deterministic, so a restart cannot pick a better result.
 ## Sample size (P1)
 
 This pays (ii)'s owed section (g2-taught-problems.md 2.18.2, row P1). All sizing used exposed seeds and makes no claim:
-fixtures 9901-9903 and the spent blocks 50452-50467 (dev-use note, SEEDS.md line 207), at src of 9aea2e22e (batch 3).
-Rows: `g2ii-order-code-1222/rows-dev.jsonl`, made before the review folds, which changed `shared`'s budget and the row
-fields but no computation of the other arms.
+fixtures 9901-9903 and the spent blocks 50452-50467 (dev-use note, SEEDS.md line 207). `main`, `shuf`, `ordrem` and the
+default reader ran at src of 9aea2e22e (`rows-dev.jsonl`). The 16-seed controls and `onetick` ran at batch 3's newer src
+tree df67ebd774bf (`rows-dev16-controls.jsonl`, `rows-dev-onetick.jsonl`), with the final driver and full budgets.
 
 | measured on exposed seeds | seeds | result |
 |---|---|---|
@@ -101,18 +107,20 @@ fields but no computation of the other arms.
 | `main` ii.xor | 19 | solved on 19. Mean 23.5, **SD 4.7**, max 38 |
 | `main` re-ask | 19 | first problem still 16 of 16 on both splits, drives bit-identical, on 19 |
 | `shuf`, 400 epochs | 3 | no solved read in 2,400 (mean 6.2 of 16) |
-| `today`, 400 epochs | 3 | no solved read in 2,400 (always 8 of 16) |
+| `onetick` ii.twin | 3 | solved on 3, in 13 to 34 epochs |
+| `onetick` ii.xor | 3 | solved on 1 (9901, 94 epochs); no solved read in 400 epochs on the other 2 |
+| default reader (background), 400 epochs | 3 | no solved read in 2,400 (always 8 of 16) |
 | `ordrem`, 30 epochs | 3 | always 8 of 16; the four texts read as one |
-| `presized` | 3 | solved on 3, in 10 epochs |
-| `shared` | 3 | solved each in turn, then 8 of 16 on the first, on 3 |
+| `presized` | 19 | solved both on 19, in at most 11 epochs |
+| `shared` | 19 | solved each in turn (at most 35 epochs), then exactly 8 of 16 on the first on both splits, on 19 |
 
 - **One-shot:** one fixed count and one look, because success needs every seed, so no early success is possible. All
   seeds are run even after a failure, so that the record says how many fail. No looks are spent.
 - **Measured SD and the budget:** the slowest cell took 38 epochs. The 400-epoch budget is 80 SDs above ii.xor's mean, so
   running out of epochs is not the likely way to fail. The likely way is a seed whose reservoir gives two orders nearly
   the same spikes, which is a yes-or-no event per seed.
-- **Effect:** the claim is that the reader solves (ii) on well over 7 in 10 seeds. **The 0.7 is this session's choice**,
-  for A and B to accept or change; no earlier record sets it. If the true rate were 0.7 or less, all n seeds would pass
+- **Effect:** the claim is that the reader solves (ii) on more than 7 in 10 seeds. **The 0.7 is this session's choice**
+  (2026-12-22, accepted by A and B the same day); no earlier record sets it. If the true rate were 0.7 or less, all n seeds would pass
   with probability at most 0.7^n.
 - **Target: n = 10.** The smallest n with 0.7^n below .05 is 9 (.040). One more makes the two teaching orders balanced
   (5 seeds each) and gives .028. G2's registered 8 would give .058. If all 10 pass, rates of 0.74 or less are excluded at
@@ -129,25 +137,32 @@ fields but no computation of the other arms.
 
 ## 5. Running it
 
-- **Pins (dated line before any row):** the main commit, its `src` tree, and the sha256 of the driver, judge and runner. The driver
-  refuses a changed `src` and writes the tree, its own sha256 and the Python version into each row. Src must include batch 3.
-- **Equivalence before the block:** at 9aea2e22e the release check's 50460 cells (both problems, true and shuffled labels)
-  reproduce the release rows exactly, 20 of 20 (`eqv-50460-9aea2e22e.jsonl`). If the pinned `src` tree is not
-  d0c967e51ee, these four cells are run again first and must match, or the read does not start.
+- **Pins (dated line before any row):** the main commit, its `src` tree, the Python version, and the sha256 of the driver,
+  judge and runner. The driver refuses a changed `src` and writes the tree, its own sha256 and the Python version into
+  each row. Src must include batch 3. After the read, a reviewer checks the driver hash that the judge prints, and the
+  Python version in the rows, against that dated line.
+- **Equivalence before the block:** the release check's 50460 cells (both problems, true and shuffled labels) reproduce the
+  release rows exactly, 20 of 20, at 9aea2e22e and again at batch 3's src tree df67ebd774bf (`eqv-50460-*.jsonl`, Python
+  3.15.0b4). If the pinned `src` tree is not df67ebd774bf, or Python is not 3.15.0b4, the four cells are run again first
+  and must match, or the read does not start.
+- **Rehearsal match before the seed claim (B):** at the pinned main, 9902 `main`, `shared` and `presized` are run again and
+  must match the rehearsal rows in every field but the src tree, the driver hash and the run time. At df67ebd774bf they
+  do (`rows-rehearsal-r2-9902.jsonl`).
 - **Command:** `PY=<python 3.15t> bash docs/handoff/readout-encoding/g2ii-order-code-1222/run.sh.txt 261108 10 OUT`, then
   `python docs/handoff/readout-encoding/g2ii-order-code-1222/read.py.txt OUT/rows.jsonl 261108 10 SRC_TREE`, once.
 - **Where and how long:** cloud, 60 jobs, 4 at a time, about 2 to 3 hours. Throwaway homes, `SNDL_LIVE_HOME_GUARD=1`. The live
   brain and the real lake are not touched.
-- **Rehearsed end to end** on exposed seed 9902 with these scripts and the full budgets: six jobs, all exit 0, the judge
-  reads MET (one seed, no claim), and every arm repeats its sizing row score for score, so the sizing shortcut held at
-  full length too (`rows-rehearsal-9902.jsonl`). The two 400-epoch ticks4 arms took 22 minutes each.
+- **Rehearsed end to end** on exposed seed 9902 with these final scripts, full budgets, at df67ebd774bf: six jobs, all
+  exit 0, the judge reads MET (one seed, no claim). All five arms that r1 also had match r1's rehearsal rows
+  (`rows-rehearsal-9902.jsonl`) in every field but the src tree, the driver hash and the run time
+  (`rows-rehearsal-r2-9902.jsonl`). The two longest arms took about 22 minutes each in r1.
 
 ## 6. What a MET does and does not show
 
 - It shows that word order can be taught on the posed path, on all 10 fresh seeds, with **no growth step**. It closes
   G2(ii) on this path only.
 - **It does not show that growth is needed.** On this path the fixed reservoir already separates the four texts, so (ii) is
-  not a capacity problem here. **G3 C11 and G9 need another problem for that.**
+  not a capacity problem here. **S0C1 (G3 C11) and c1d (G9) must be shown to need growth separately.**
 - **It does not show that an answer survives more teaching.** Teaching stops at the tenth solved read in a row. On the
   exposed seeds, 17 of 38 cells had solved at least once earlier and lost it again before they settled.
 - **The kept first problem is not never-forget evidence.** It is kept because each problem has its own learner.
@@ -171,4 +186,10 @@ fields but no computation of the other arms.
   `shared` fails with it. Fixed in the driver, the judge and section 4.
 - Also folded: the judge accepted incomplete re-asks and cut attempts; the runner could not do the one allowed restart;
   `today` was given more weight than it can carry; 0.7 was not marked as a choice; PR 160 was missing from the conditions.
-- A and B: not yet read.
+- r1 was read by reviewers A and B (2026-12-22, through the coordinator), both CONFIRM WITH CHANGES; ten seeds, all
+  passing, stays. All folded in r2: the wording changes, the carried `main` failure, "k of 10", the Python pin, the
+  driver-hash check, and B's runs. **B's 16-seed condition is met:** `shared` and `presized` did what they must on all 16.
+- **B's recommendation adopted:** `today` is replaced by `onetick`, reported only. In the driver only that arm's reader
+  changed; in the judge only its name and expected reader, and the printed report. The verdict code is unchanged (same
+  syntax tree). **One correction to its reason:** B expected ii.xor on 0 of 3 seeds. Under this read's rule and budget it is
+  1 of 3: 9901 reads 12 of 16 at epoch 60 and is solved at 94.

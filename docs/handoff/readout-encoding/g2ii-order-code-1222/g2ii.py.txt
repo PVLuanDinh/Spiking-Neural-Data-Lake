@@ -6,7 +6,7 @@ rule) runs unchanged; only the reader differs, through the adapter `Posed` below
             then the first problem is asked again (first = ii.twin on even seeds, ii.xor on odd ones)
   ordrem    ticks4, each text's words sorted before the door, so all four texts are one text; full budget
   shuf      ticks4, G2's shuffled labels (each epoch re-dealt, never the true deal); full budget
-  today     the posed path's default reader (no reader_code: the rank code), same rule, band and cap
+  onetick   the one-tick reader (event.v1/raw), same rule, band and cap; reported only
   presized  G2's presized nonlinear control (taught_campaign, H 64), no brain
   shared    the re-ask's plant: ONE ticks4 actor taught the first problem, then the second (half the budget each, the
             actor's teach cap), then asked the first
@@ -161,7 +161,7 @@ def run(seed, arm):
                 rows[-1]["reask"] = {"problem": first, "held": held(reader, first, seed)}
                 return rows
             for p in order:
-                code = None if arm == "today" else CODE
+                code = pp.READER_CODE_EVENT if arm == "onetick" else CODE
                 bind(brain, p, seed, code)
                 reader = Posed(brain, p, sort_words=arm == "ordrem")
                 full = arm in ("ordrem", "shuf")

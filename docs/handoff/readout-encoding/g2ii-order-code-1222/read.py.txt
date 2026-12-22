@@ -9,10 +9,10 @@ from pathlib import Path
 
 PIDS = ("ii.twin", "ii.xor")
 STABLE, EPOCHS = 10, 400
-BUDGET = {"main": 400, "ordrem": 400, "shuf": 400, "today": 400, "presized": 400, "shared": 200}
+BUDGET = {"main": 400, "ordrem": 400, "shuf": 400, "onetick": 400, "presized": 400, "shared": 200}
 TICKS4 = ["Tick4CodeLearner", "event.v2/ticks4", "label_margin_v1"]
 READER = dict.fromkeys(BUDGET, TICKS4) | {
-    "today": ["SpikingInteractionLearner", None, "label_margin_v1"],
+    "onetick": ["EventCodeLearner", "event.v1/raw", "label_margin_v1"],
     "presized": ["Frozen", 64, None],
 }
 
@@ -93,7 +93,7 @@ def planted(seeds):
     for s in seeds:
         for a in BUDGET:
             for p in order(s):
-                acc = [8] * 400 if a in ("ordrem", "shuf", "today") else [8] * 7 + [16] * 10
+                acc = [8] * 400 if a in ("ordrem", "shuf", "onetick") else [8] * 7 + [16] * 10
                 r = {"seed": s, "arm": a, "problem": p, "acc": acc, "epochs_run": len(acc), "src_tree": "tree",
                      "driver": "sha", "stable": acc[-1] == 16, "reader": READER[a], "growth": [0, 1, 0.0],
                      "texts_read_apart": 1 if a == "ordrem" else 4, "teaches": 4 * len(acc)}
@@ -135,12 +135,12 @@ def self_check():
             ("main", xor, put(src_tree="other")),
             ("main", xor, put(driver="other")),
             ("main", xor, put(growth=[1, 2, 0.0])),
-            ("main", xor, put(reader=READER["today"])),
+            ("main", xor, put(reader=READER["onetick"])),
             ("main", xor, put(teaches=0)),
             ("main", xor, put(texts_read_apart=1)),
             ("main", xor, put(acc=[8] * 20, epochs_run=20, stable=False, teaches=80)),
             ("main", xor, put(acc=[8] * 890 + [16] * 10, epochs_run=900, teaches=3600)),
-            ("today", xor, put(acc=[8] * 20, epochs_run=20, teaches=80)),
+            ("onetick", xor, put(acc=[8] * 20, epochs_run=20, teaches=80)),
             ("shuf", xor, put(acc=[8] * 17, epochs_run=17, teaches=68)),
             ("main", xor, asked()),
             ("main", xor, asked(kept)),
@@ -166,7 +166,31 @@ def self_check():
     assert reads(("shared", xor, asked(kept, kept))) == "HALT (re-ask)"
     assert reads(("shared", twin, unsolved)) == "HALT (re-ask)"
     assert reads(("main", xor, asked(kept, lost))) == "NOT KEPT"
+    # a VOID block still lists its `main` failures
+    rows = [*planted(seeds)[1:], {}]
+    unsolved(next(r for r in rows if (r["seed"], r["arm"], r["problem"]) == (2, "main", xor)))
+    out = report(rows, *judge(rows, seeds, "tree", "sha"), seeds[0], len(seeds))
+    assert out["reading"] == "VOID" and out["main_failed"] == {twin: [], xor: [2]}, out
+    assert out["main_solved_both"] == "1 of 2", out
     print(f"read self-check OK: 2 MET, {len(voids)} VOID, {len(halts)} HALT, 4 NOT MET, 2 HALT (re-ask), 1 NOT KEPT")
+
+
+def report(rows, reading, why, first, n):
+    """What is printed beside the reading. `main` failures are listed even when the block reads VOID or HALT."""
+    def seeds(arm, pid, stable):
+        return {r.get("seed") for r in rows if (r.get("arm"), r.get("problem"), r.get("stable")) == (arm, pid, stable)}
+
+    asked = [r for r in rows if r.get("arm") == "main" and r.get("reask")]
+    moved = [r.get("seed") for r in asked if r["reask"].get("drives_identical") is not True]
+    return {
+        "reading": reading,
+        "why": {k: v for k, v in why.items() if v},
+        "main_solved_both": f"{len(seeds('main', PIDS[0], True) & seeds('main', PIDS[1], True))} of {n}",
+        "main_failed": {p: sorted(seeds("main", p, False)) for p in PIDS},
+        "reask_drives_moved": moved,  # these seeds may not be called "kept by separation"
+        "onetick_solved_seeds": {p: len(seeds("onetick", p, True)) for p in PIDS},
+        "seeds": [first, n],
+    }
 
 
 def main():
@@ -179,11 +203,7 @@ def main():
         except ValueError:
             rows.append({})  # reads VOID
     reading, why = judge(rows, range(first, first + n), src, driver)
-    today = {p: sum(r["stable"] for r in rows if r and (r["arm"], r["problem"]) == ("today", p)) for p in PIDS}
-    same = [r["reask"]["drives_identical"] for r in rows if r and r["arm"] == "main" and "reask" in r]
-    out = {"reading": reading, "why": {k: v for k, v in why.items() if v}, "today_solved_seeds": today,
-           "reask_drives_identical": [sum(same), len(same)], "seeds": [first, n], "src_tree": src, "driver": driver}
-    print(json.dumps(out, indent=1))
+    print(json.dumps(report(rows, reading, why, first, n) | {"src_tree": src, "driver": driver}, indent=1))
 
 
 if __name__ == "__main__":
