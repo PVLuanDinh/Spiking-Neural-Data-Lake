@@ -216,3 +216,23 @@ the live brain. Code-as-built lens (B) read: CONFIRM WITH CHANGES, all folded:
 E4's empirical prediction on its fixture (6 x 6 recolour, 4 demos, one recolour away; one pool seed, toy, not a
 measurement): from the held start 1 pass vs 2 from zero. On 3 x 3 grids every task fits in 1-2 passes from zero, so
 passes cannot show warm-start help there; the read belongs to the ladder (held-out exact headline).
+
+## Review folds (Dec 22: red predictor sensed run on 80fc5cb6; reviewer C on 80fc5cb6, CONFIRMS WITH FOLDS)
+
+1. Reservoir site registry (tests/test_join_leave.py static red, found by the sensed run): the four Brain sites
+   that touch the reservoir for grid reading (`answer_grid_task`, `_grid_binding`, `rebind_grid_held`,
+   `_grid_held_pending`) are listed in `growth/feed_readout.py::RESERVOIR_READ_SITES` with their dispositions:
+   held grid readers are bound to `_grid_binding` and are NOT in `read_held`, so a join or leave does not judge
+   them; a reservoir change owes `rebind_grid_held(None)` (the live G3 join's call, owed).
+2. Rule census (rule_composer self-check, found by the sensed run): `GridReader.learn` (GRADIENT_CLAIM LOCAL)
+   joins `_CENSUS_ADJUDICATED` as "delegated" (it forwards to `OnlineReadout.learn`); `tools/rule_census.json`
+   regenerated through `--regen-census` (116 rows, 58 undispositioned, unchanged).
+3. Reviewer C, P3: `carry=True` and `augment=True` have no non-test caller. Dated P3 DISPOSITION in
+   `Brain.answer_grid_task` (trigger: the exam thread's carried arm / a pre-registered views arm; expires
+   2026-12-31, removed on lapse with history kept); static red
+   `tests/test_grid_engine_route.py::test_carry_and_augment_have_no_live_caller` (allowed: the module's own
+   `_views_self_check`; planted `carry=True` in tools/arc_score.py: red; removed: green).
+4. Reviewer C, note (no code): the six size maps (grid-size-DESIGN-1221.md) are hand-written priors; any report of
+   solve counts labels them so, and a new map needs an engine reason, not a task score (N-2).
+The other eight cloud reds of the sensed run (grower_gram_refit S1, kernel_recflag t1 and golden e/f, memory_diagnostic
+rb6, plus the platform-pin and shallow-clone reds) fail identically on main b4480db3 in the cloud: not this PR's.
