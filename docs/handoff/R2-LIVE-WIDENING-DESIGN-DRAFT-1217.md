@@ -377,3 +377,12 @@ every checkpoint. Red: a reservoir flush that keeps refusing after a join counts
 - Found while folding: the trial-on-copy static red (`test_g_r1_every_wired_kinds_mutating_call_is_inside_its_trial_or_dated_exempt`)
   was red at 650542114 and dba46988: `brain._replay_record_leaves` calls apply_leave on restore; dated exempt row added
   beside `_replay_record_joins`.
+
+**Owed before the first live join and before `R2_LIVE` is turned on (reviewers C and D on PR 157, 2026-12-22):**
+the boot replays the ledger's join AND leave rows onto the restored pool, before any new join. A join or leave is
+journaled before the pool is saved, so after a restart the ledger can say "joined" while the pool does not hold the
+unit. Until the replay exists, that unit can join again and the ledger then holds two join rows for it, which
+`rebuild_joined_pool` refuses. This adds joins to the leave replay already owed above. Red owed with it: kill between
+the join row and the flush, boot; the unit is in the pool once, and the ledger holds one join row for it. Guards built
+now: `apply_join` and `apply_leave` refuse a faulted pool before any write, and `leave_joined_unit` refuses when the
+pool's unit at the journaled index is another unit.

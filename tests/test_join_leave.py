@@ -989,3 +989,41 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
                     live_coin.append((path.name, name))
     assert found <= allowed, sorted(found - allowed)
     assert live_coin == [], live_coin
+
+
+def test_a_faulted_pool_takes_no_join_and_no_leave_and_journals_neither(tmp_path):
+    """C+D on PR 157 (2026-12-22): fault first, then join. The rebuilt kernel dropped the fault
+    flag, so the torn state passed the save guard. Both refuse, dry too, before any ledger row."""
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(256, batch)
+    w, batch, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    live._kt.faulted = True  # the plant: the latch a raising tick sets
+    rows, n, kt = len(list(ledger.events())), live.n, live._kt
+    join = live.draw_join(1, 41, _row(live))
+    for dry in (True, False):
+        with pytest.raises(ValueError, match="a join on a faulted pool"):
+            live.apply_join(join, dry=dry)
+        with pytest.raises(ValueError, match="a leave on a faulted pool"):
+            live.apply_leave(live.plan_leave(256), dry=dry)
+    with pytest.raises(ValueError, match="a join on a faulted pool"):
+        join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+    with pytest.raises(ValueError, match="a leave on a faulted pool"):
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
+    assert len(list(ledger.events())) == rows
+    assert live.n == n and live._kt is kt and kt.faulted and not live._left
+
+
+def test_a_leave_refuses_when_another_unit_sits_at_the_journaled_index(tmp_path):
+    """C on PR 157 (2026-12-22): unit 40's join is journaled, the pool is not saved, and after the
+    restart unit 41 joins at the same index. A leave of 40 must not remove 41."""
+    ledger, batch = _admitted(tmp_path)
+    lost, w = _born(), _feed(256, batch)
+    join_fed_unit(lost, w, batch, 40, _row(lost), ledger, pool_tag="t")
+    back = _born()  # the pool as last saved
+    join_fed_unit(back, w, batch, 41, _row(back), ledger, pool_tag="t")
+    rows = len(list(ledger.events()))
+    with pytest.raises(ValueError, match="pool index 256 holds unit 41, not 40"):
+        leave_joined_unit(back, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
+    assert len(list(ledger.events())) == rows and not back._left
+    leave_joined_unit(back, 41, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
+    assert back.left_unit_ids() == [41]

@@ -1488,6 +1488,10 @@ class KernelLsmPool(LsmPool):
         journaled `params` is not the staged one (a rebuild that diverges from the live pool,
         enforcer #7299 MINOR-1). `dry` runs every refusal, writes nothing and returns the staged
         params (a write-ahead journal checks, and records the value, before it writes)."""
+        # C+D (PR 157, 2026-12-22): before any write, dry too. The rebuilt kernel would drop the flag
+        # and the next flush would save the torn state over the lake's good record
+        if self._kt.faulted:
+            raise ValueError("REFUSED: a join on a faulted pool (a tick raised part way)")
         n, k = self.n, self.pre.shape[1]
         sign = _dale(record["sign"])
         if int(record["n"]) != n:
@@ -1705,6 +1709,10 @@ class KernelLsmPool(LsmPool):
         is recompiled and the boundary re-anchored. REFUSED, before any write: a row for another N,
         a bundle in flight, a row that is not the plan this pool's history makes, or journaled
         `params` that are not the staged ones. `dry` returns the staged params fingerprint."""
+        # C+D (PR 157, 2026-12-22): before any write, dry too. The faulted pool cannot be
+        # saved, so a journaled leave would never be durable
+        if self._kt.faulted:
+            raise ValueError("REFUSED: a leave on a faulted pool (a tick raised part way)")
         if int(record["n"]) != self.n:
             raise ValueError(
                 f"REFUSED: the leave row is for N = {record['n']}, this pool has {self.n}"

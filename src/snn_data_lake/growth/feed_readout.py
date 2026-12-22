@@ -910,6 +910,12 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
     if not joins:
         raise ValueError(f"REFUSED: unit {unit_id!r} never joined pool {pool_tag!r}")
     unit = joins[0]["n"]
+    # C (PR 157, 2026-12-22): the ledger can be ahead of a restarted pool, so the index alone may
+    # name another unit; an index with no unit id cannot be checked and refuses too
+    if unit in pool._joined and pool._unit_ids.get(unit) != unit_id:
+        raise ValueError(
+            f"REFUSED: pool index {unit} holds unit {pool._unit_ids.get(unit)!r}, not {unit_id!r}"
+        )
     plan = pool.plan_leave(unit)
     record = dict(plan, unit_id=unit_id, pool=pool_tag, params=pool.apply_leave(plan, dry=True))
 
