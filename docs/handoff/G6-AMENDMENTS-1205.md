@@ -319,6 +319,15 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   SNDL_LIVE_HOME_GUARD=1 per run.
 - **Disclosed:** the provisional P-DP dev read of 2026-12-05 (scratch merge at 469c7678) carries over no number.
 
+
+- **Re-point, dated 2026-12-22 (the step this amendment named for after the combined landing):** the combined
+  engine landing carrying PR 116 at a83af1b46 landed; main = **28dfb9291d64636bb6fc270803023e4a69a9e74e**
+  (7dc5353b8 + its closing record). `LANDING_PIN` now names it. PIN_BLOBS was emptied of everything that landed
+  and now holds ONLY PR 116's edits after a83af1b46 that are not instrument-allowlisted, each at its blob on PR
+  116's merged head: `__init__.py` (REGIONS row g6_rem_v2_prereg), `engine/staged_sleep_bout.py` (rem_v2 stage,
+  opt-in and RETIRED for new plans; v1 plans byte-identical; LIFECYCLE; drive-stage labels) and
+  `gates/dormancy_gate.py` (the driver's retire row). All are behaviour-neutral on every v1 / live path
+  (reds on PR 116). A G6 freeze written before this line is void against the new pin; none was written.
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
