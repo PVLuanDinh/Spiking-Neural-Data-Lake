@@ -1,0 +1,19 @@
+diff --git a/src/snn_data_lake/plasticity/homeostatic_plasticity_stack.py b/src/snn_data_lake/plasticity/homeostatic_plasticity_stack.py
+index 70ee0a6f..6be8b5ae 100644
+--- a/src/snn_data_lake/plasticity/homeostatic_plasticity_stack.py
++++ b/src/snn_data_lake/plasticity/homeostatic_plasticity_stack.py
+@@ -133,7 +133,13 @@ class _HomeostaticScaling:
+             self._target[i] = max(self.ceiling_factor * abs(y), 1e-3)
+         cell.target = self._target[i]
+         if y > cell.target:  # only trim genuine runaway (never boost a loser)
+-            cell.stabilize(x)  # REUSE the real multiplicative synaptic scaling
++            w0 = list(cell.w)
++            cell.stabilize(x)  # REUSE the real multiplicative synaptic scaling: the target drive
++            # identity sham: the K-HS code path along the row itself, == the multiplicative rescale up to rounding (A_ii repair Addendum 0)
++            y_new = cell.output(x)
++            d = list(w0)
++            c = (y - y_new) / sum(dk * xk for dk, xk in zip(d, x))  # y > target >= 1e-3, so d . x != 0
++            cell.w = [wk - c * dk for wk, dk in zip(w0, d)]
+             ctx["weights"] = list(cell.w)
+             ctx["drive"] = cell.output(x)  # bounded drive after scaling
+         return ctx

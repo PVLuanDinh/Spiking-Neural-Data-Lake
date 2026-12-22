@@ -175,6 +175,7 @@ FORMS = (
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:_IntrinsicPlasticity.stabilize",
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack.pre_gain",
     "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack.stabilize",
+    "snn_data_lake.plasticity.homeostatic_plasticity_stack:HomeostaticPlasticityStack._post_ctx",
     "snn_data_lake.plasticity.homeostatic_scaling:HomeostaticNeuron.stabilize",
     "snn_data_lake.plasticity.plasticity_rule_stack:_BCMMetaGate.gate",
     "snn_data_lake.plasticity.plasticity_rule_stack:_EIBalance.apply",
@@ -182,6 +183,7 @@ FORMS = (
     "snn_data_lake.plasticity.plasticity_rule_stack:_BennaFusiConsolidation.relax",
     "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack.pre_gain",
     "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack.stabilize",
+    "snn_data_lake.plasticity.plasticity_rule_stack:PlasticityRuleStack._compose",
     "snn_data_lake.plasticity.benna_fusi:BennaFusiSynapse.deposit",
     "snn_data_lake.plasticity.benna_fusi:BennaFusiSynapse.diffuse",
     "snn_data_lake.plasticity.r_stdp:RSTDPNeuron.reward",
@@ -200,7 +202,17 @@ FORMS = (
 # so no input that reached the old form contains None: for every read section 2 derived the deposit
 # is the same arithmetic. The new branch runs only on an event-code reader (reader_code, dormant on
 # the live home: READER_CODE_LIVE).
-FORMS_DIGEST = "bbe55099aa095c1d7153145c97bffe432d667c15988072c6ffca42e5106157fa"
+# DATED 2026-12-21 (PR 125, G2 freeze battery red; A+B to re-open section 2 and confirm): re-pinned
+# ca565629 -> 9288bb20. Cause: G2's O-16 fold-6 one-composition refactor (09a68ecf9) moved the rule
+# bodies out of the pinned stabilize methods into HomeostaticPlasticityStack._post_ctx and
+# PlasticityRuleStack._compose; both are now in FORMS so the pin still covers the rule text. On the
+# live path the derivation is unchanged: stabilize = _post_ctx then E/I, Benna-Fusi, meta observe,
+# the same steps in the same order. learning_step (not in FORMS) now composes through _compose;
+# its parity with stabilize is pinned by tests/test_plasticity_one_composition.py.
+# DATED 2026-12-22 (landing batch 3: both changes above in one tree; C+D to confirm): 7a059d06. Read
+# form by form: _deposit is PR 139's (af0370f0), the two stabilize forms, _post_ctx and _compose are
+# PR 125's, every other form is as before. The two changes share no form, so both notes hold.
+FORMS_DIGEST = "7a059d06b0a1492f0d5e77108fdd7848ef6e78e9ab33db810d350300b10e9f66"
 
 
 def _forms_digest():
