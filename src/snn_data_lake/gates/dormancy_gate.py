@@ -363,19 +363,10 @@ EXEMPT = {
         "EXEMPT wire row pending G3's/G4's campaign import -- DATED 2026-10-10 stack "
         "correction. Revisit this row when the campaign record lands.",
     ),
-    "wiring_prior": (
-        "wire",
-        "specs/022 T112 (G4) Part C, DATED 2026-10-07: the anatomical attachment rule "
-        "(layer target from CONN_PROB x a Part B tangential kernel x shared-partner bonus), built "
-        "on fixtures (tests/test_wiring_prior.py). Consumers: G3's grown-unit wiring "
-        "(growth_campaign attachment arms) and G7's T4 RULE generator -- which IMPORTS "
-        "layer_term_sym at instruments/unit_organization.py:40 and uses it at :272 (DATED "
-        "2026-10-10 stack correction); no deciding use before T3 READ (met 2026-10-07) AND "
-        "Part B's tangential record (2.14 A13). It refuses T3's 3-D record and any non-Part-B "
-        "record, so no hand width can reach a consumer. Retire this row when G3's arm imports "
-        "it -- note G7's arm already does (see above); the honest state today is a real import "
-        "inside a not-yet-charged pair, not a charged consumer and not a bare module.",
-    ),
+    # wiring_prior's "wire" row RETIRED 2026-12-22 (landing batch 5): PR 123's growth_loop reads the
+    # wiring record through grown_cascade.wiring_um_per_step, which imports this module's _check. It is
+    # REACHABLE, not charged: no live caller passes a wiring_record yet, and _check still refuses T3's
+    # 3-D record and any Part B-L record its clearance does not name.
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
@@ -681,20 +672,10 @@ EXEMPT = {
     # 847c5f6a (the engine imported it; NGSNN.fit read the map through a candidate hook), its
     # paired A/B at 24 seeds was a NULL, and the module was DELETED in the following commit per
     # its own pre-registered disposition. Record: specs/022 evidence/s1-genome-fanin-ab.md.
-    "cortical_microcircuit": (
-        "permanent",
-        "REFERENCE MODEL: Potjans-Diesmann 2014 validation dynamics. CORRECTED 2026-08-16 -- this "
-        "reason read 'with no input port' and that was FALSE: `thalamic_drive(thalamic_hz)` IS an "
-        "input port, added 2026-08-04, and `simulate(..., thalamic_hz=)` carries a caller's drive "
-        "into it. It is anatomically targeted (CONN_PROB_TH is nonzero for L4e/L4i/L6e/L6i ONLY, so "
-        "a caller cannot inject into L2/3 or L5 -- the stimulus must travel the intracortical "
-        "route), it contributes EXACTLY 0.0 at 0 Hz so an undriven run stays bit-identical, and it "
-        "refuses a negative rate. The TRUE reason for the exemption is that NOTHING DRIVES IT: zero "
-        "references to `thalamic_drive` or `CorticalMicrocircuit` exist outside this module. The "
-        "port carries a SCALAR rate, so a caller can modulate drive intensity but not inject a "
-        "spatial pattern -- that, not the port, is what specs/011 Phase A should be scoped against. "
-        "Wiring a live driver is specs/019 [B2.08], and this exemption is retired the day it lands",
-    ),
+    # cortical_microcircuit's "permanent" row RETIRED 2026-12-22 (landing batch 5) on THIS GATE'S OWN BAR
+    # ONLY: wiring_prior, now reachable, imports its CONN_PROB table. The model itself is still a
+    # REFERENCE MODEL that nothing drives: thalamic_drive has no live caller, so specs/019 [B2.08]
+    # (wire a live driver) stays OPEN.
     # NOTE: plasticity_rule_stack + homeostatic_plasticity_stack + bcm_plasticity + inhibitory_stdp +
     # homeostatic_scaling + intrinsic_plasticity + short_term_plasticity are WIRED (Brain.__init__ attaches
     # PlasticityRuleStack to the live intent learner; _sleep_tick relaxes the cascades) -> exemptions retired.

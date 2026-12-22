@@ -1,0 +1,89 @@
+{
+ "scope": "REPORT ONLY (design 1217 section 31); the PASS and RECORD-f4-h01.json are unchanged",
+ "git_head": "033801ecad45a1034543e0acb584c99dcc4dcf77",
+ "artifact_sha256": "a1d0491ac486bf194a479a8c6aab419df90c7f05d2ba643d6b16ed3c3d4a0549",
+ "tolerance_nats": 0.001,
+ "units": [
+  {
+   "seed": 10350,
+   "forms_unlit": {
+    "gauss": -275.901181629942,
+    "exp": -211.00094880172549,
+    "mix": -211.0815611301877
+   },
+   "mix_minus_exp": 330.5401877252152,
+   "mix_minus_exp_lit": 330.62080005367744
+  },
+  {
+   "seed": 10351,
+   "forms_unlit": {
+    "gauss": -169.2699240701195,
+    "exp": -101.69037418032921,
+    "mix": -101.63104641500895
+   },
+   "mix_minus_exp": 334.3497038388159,
+   "mix_minus_exp_lit": 334.2903760734956
+  },
+  {
+   "seed": 10352,
+   "forms_unlit": {
+    "gauss": -164.47774758777166,
+    "exp": -96.89065493485259,
+    "mix": -96.82275481547615
+   },
+   "mix_minus_exp": 333.95840649481397,
+   "mix_minus_exp_lit": 333.89050637543755
+  },
+  {
+   "seed": 10353,
+   "forms_unlit": {
+    "gauss": -128.631099477463,
+    "exp": -128.88403714184298,
+    "mix": -129.06227833811508
+   },
+   "mix_minus_exp": 322.0691673788242,
+   "mix_minus_exp_lit": 322.2474085750963
+  },
+  {
+   "seed": 10354,
+   "forms_unlit": {
+    "gauss": -177.00091551310513,
+    "exp": -110.45414262487762,
+    "mix": -110.57211365723589
+   },
+   "mix_minus_exp": 335.53577394853346,
+   "mix_minus_exp_lit": 335.6537449808917
+  },
+  {
+   "seed": 10355,
+   "forms_unlit": {
+    "gauss": -245.75458651169095,
+    "exp": -109.89466979251051,
+    "mix": -109.56417158411436
+   },
+   "mix_minus_exp": 334.29382450995035,
+   "mix_minus_exp_lit": 333.9633263015542
+  },
+  {
+   "seed": 10356,
+   "forms_unlit": {
+    "gauss": -169.8728142174476,
+    "exp": -101.90237744097908,
+    "mix": -101.73885342488013
+   },
+   "mix_minus_exp": 323.469714975683,
+   "mix_minus_exp_lit": 323.30619095958406
+  },
+  {
+   "seed": 10357,
+   "forms_unlit": {
+    "gauss": -335.6891125040411,
+    "exp": -130.06869702764476,
+    "mix": -129.92215688088092
+   },
+   "mix_minus_exp": 325.4590982373338,
+   "mix_minus_exp_lit": 325.31255809056995
+  }
+ ],
+ "world2_sentence_may_apply": true
+}
