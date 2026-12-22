@@ -226,7 +226,7 @@ class GridHeldOverlay:
     with main 28dfb929): unit = one held reader, coupled = its own beta (width x 10, <f4 hex with its
     sha256). An off reader's record carries a zero beta (its sha256 recomputed, so the record stays
     valid and reads as a silent reader) for the overlay; the record dict itself is kept (identity) and
-    its bytes restored after. No held set = ZERO units. While open it sets `held.overlay_open` and
+    its bytes restored after. No held set = ZERO units. While open it counts in `held.overlay_open` and
     Brain._flush_grid_held writes nothing (a zero beta must never reach grid_readers.json: P4b).
     """
 
@@ -261,8 +261,8 @@ class GridHeldOverlay:
             zero = bytes(len(hx) // 2)
             r["beta_hex"], r["sha256"] = zero.hex(), hashlib.sha256(zero).hexdigest()
         entered = self.digest()
-        if self.held is not None:  # Brain._flush_grid_held refuses while set (reviewer D low 1)
-            self.held.overlay_open = True
+        if self.held is not None:  # a count, so a nested overlay's close leaves it set (C F1);
+            self.held.overlay_open = getattr(self.held, "overlay_open", 0) + 1  # flush refuses
         try:
             yield self
         finally:
@@ -270,7 +270,7 @@ class GridHeldOverlay:
             for r, hx, sha in saved:
                 r["beta_hex"], r["sha256"] = hx, sha
             if self.held is not None:
-                self.held.overlay_open = False
+                self.held.overlay_open -= 1
         if written or self.digest() != before:
             raise AdapterRefused(
                 f"{self.path}: state changed inside the overlay (learning was not OFF)"
