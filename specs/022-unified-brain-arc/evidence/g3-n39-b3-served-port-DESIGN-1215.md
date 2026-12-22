@@ -212,3 +212,13 @@ and growth suites). Folds:
   its stub admit value was `{}`; B3 part 1's judge reads `value["problem_id"]` (the door always passes one),
   so the stub now passes `{"problem_id": pid}`; the assertions are unchanged.
 - Regression (port, admit, served, engine suites): 393 pass before folds; after the folds only the 5 known taught-binding reds in test_engine_generation fail (they fail at 248df83f4). Found by the regression, not the lens: B3 part 1's .exam_copy marker made test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting red (copy digest != arm). Fixed by home_digest(path, exam_copy=True): requires the marker, leaves it alone out; the test now also pins that the plain digest differs and that an arm home refuses exam_copy=True.
+
+## PR 102 reviewer folds, intents (2026-12-21; reviewer D = code as built, reviewer C = census reds)
+
+Reds committed before the build (tests/test_g3_n39_served_port.py):
+- D1: the door's limited judge (`judged = {pid: old}`) runs only where B3 says it may, a port Brain on an
+  exam copy (`self._g9_port_mode and self._g9_exam_copy_home()`); a served actor anywhere else is judged over
+  every actor, as before B3. Red: a port-OFF served sitting on an exam copy judges the TRAIN actor too.
+- D3: `CarriedLakeEngine.exam_copy` is the only writer of `.exam_copy`, and says so in its docstring; a static
+  census of every src writer (keyed by enclosing def) pins the set, so a new writer is red until signed.
+- C2: `_g9_exam_copy_home` is a reader of the live predicate (a marker on the live home is no exam copy); red.
