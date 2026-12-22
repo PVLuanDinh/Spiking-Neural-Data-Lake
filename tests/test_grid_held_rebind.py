@@ -588,8 +588,7 @@ def test_rb22_state_counts_readers_without_demos_and_the_tasks_a_rebind_still_ow
     from snn_data_lake.engine.brain import _reservoir_binding, make_brain
 
     brain = make_brain(seed=0, persist=False, device="cpu")
-    st = brain.state()
-    assert (st["grid_held_no_demos"], st["grid_held_pending"]) == (0, 0)
+    assert not [k for k in brain.state() if k.startswith("grid_held")]  # none held: rb32
     a, b = _task(_recolour, 0), _task(_near, 1)
     for d, t, _ in (a, b):
         assert brain.answer_grid_task(d, [t], carry=True, source=SCORED)[0]["kept"] is not None
@@ -926,7 +925,7 @@ def test_rb31_only_the_grid_methods_touch_the_held_set():
             "_grid_held_pending",
             "_restore_grid_held",
             "_flush_grid_held",
-            "state",
+            "_grid_held_state",
             "_enter_sleep",
         )
     } | {("instruments/g6_legacy_adapters.py", "_grid_held")}, users
@@ -934,3 +933,50 @@ def test_rb31_only_the_grid_methods_touch_the_held_set():
     assert [r.disposition for r in rows] == ["REQUIRED_UNMAPPED"], rows
     assert any("rb31" in note for note in rows[0].notes), rows[0].notes  # its named limit
     assert "Brain._grid_held" not in {e.site for e in ecc.EXCLUDED}
+
+
+def test_rb32_a_brain_with_no_held_grid_reader_reports_no_grid_held_key(tmp_path, monkeypatch):
+    """PC battery red on batch 1 (tests/test_grower.py::test_brain_five_arm_matches_t0): seven
+    grid_held_* keys in the state of a brain that never held a grid reader. Its state carries none,
+    not persisted or on an empty lake; anything to report (a refused record, a lake that could not
+    be read, a failed or skipped flush) still shows all seven."""
+    from snn_data_lake.engine.brain import make_brain
+
+    names = "restore readers no_demos pending flush_failed flush_skipped rebind"
+    keys = set(names.split())
+
+    def shown(brain):
+        return {k[len("grid_held_") :] for k in brain.state() if k.startswith("grid_held_")}
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    for persist in (False, True):
+        brain = make_brain(seed=0, persist=persist, device="cpu")
+        try:
+            assert shown(brain) == set(), persist
+            for attr, value in (
+                ("_grid_held_carried", [{"unparsed_hex": "00"}]),
+                ("_grid_held_locked", True),
+                ("_grid_held_flush_failed", 1),
+                ("_grid_held_flush_skipped", 1),
+            ):
+                with monkeypatch.context() as m:
+                    m.setattr(brain, attr, value)
+                    assert shown(brain) == keys, attr
+            assert shown(brain) == set()
+        finally:
+            brain.close()
+    # a whole record that cannot be read (reviewer D): the flush keeps a copy and empties the
+    # carried list with no failure counted, and the refusal still shows
+    from snn_data_lake.engine.brain import GRID_READERS_STATE
+
+    (tmp_path / GRID_READERS_STATE).write_bytes(b"{not json")
+    brain = make_brain(seed=0, persist=True, device="cpu")
+    try:
+        assert shown(brain) == keys and brain._grid_held_carried
+        brain._flush_grid_held()
+        assert not brain._grid_held_carried and brain._grid_held_flush_failed == 0
+        assert shown(brain) == keys
+        note = brain.state()["grid_held_restore"]
+        assert note.startswith("refused: unreadable") and "; kept: " in note
+    finally:
+        brain.close()

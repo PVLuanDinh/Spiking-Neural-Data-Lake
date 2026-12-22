@@ -18,6 +18,8 @@ goes on. Reds:
        drop-back (hole/drop-back, carried across flushes, crash before the first flush, older
        build round trip).
 Recruitment is PLANTED through the real wake path (one-hot percepts), never seed-dependent.
+Every brain here boots the real perception tier on the untrained encoders of
+tests/synthetic_perception.py, so its vision and audio learners already hold real units.
 Dev seed 15000 (R2's block)."""
 
 import json
@@ -27,6 +29,8 @@ import subprocess
 import sys
 
 import pytest
+
+from tests.synthetic_perception import synthetic_assets
 
 SEED = 15000
 OLD_BUILD = "a92ccd42"  # PR 55 before the prototype journal
@@ -62,6 +66,7 @@ def snap(b):
         b.neuro._refit()
     m = getattr(b.neuro, "_model", None) if b.neuro is not None else None
     return {"arm": learner(b.brain.arm.learner), "vis": learner(b._vis_learner),
+            "aud": learner(b._aud_learner),
             "m_out": int(m.m) if m is not None else None, "fault": getattr(b, "_r2_fault", None),
             **({"grower": grower(b)} if spec.get("sleep") else {})}
 
@@ -225,6 +230,7 @@ if spec["mode"] == "s1":
 # session 2: plant recruits through the real wake path, then run to the night's flush
 arm = b.brain.arm.learner
 start_arm = arm.n_units
+start_vis = b._vis_learner.n_units
 cnt = {"arm": 0, "vis": 0}
 real_obs = arm.observe
 
@@ -239,19 +245,17 @@ def obs(p):  # the arm's percept becomes a fresh one-hot: a recruit, journaled o
 arm.observe = obs
 real_vis = b._perceive_real
 
-def vis():  # the vision percept becomes a fresh 16-wide one-hot for the planted ticks
+def vis():  # the vision percept becomes a fresh one-hot for the planted ticks, none after
     if cnt["vis"] < spec.get("vis", 0):
         j = cnt["vis"]
         cnt["vis"] += 1
-        return [1.0 if i == j else 0.0 for i in range(16)]
+        return [1.0 if i == j else 0.0 for i in range(spec.get("vis_width", b._vis_learner.dim))]
     return None
 
 if spec.get("vis"):
     b._perceive_real = vis
 if spec.get("tamper_vis"):  # J red: an unjournaled vision prototype, before the planted ones
-    from snn_data_lake.growth.growing_learner import GrowingLearner
-    b._vis_learner = GrowingLearner(vigilance=0.86, dim=16)
-    b._vis_learner.prototypes.append([0.5] * 16)
+    b._vis_learner.prototypes.append([0.5] * b._vis_learner.dim)
 if spec.get("vig"):  # R2: an unjournaled rule change; its recruits cannot be re-observed
     vig = arm.vigilance
     arm.vigilance = 1.01
@@ -269,7 +273,7 @@ if spec.get("nokill"):  # run through the night's flush and close cleanly
     while b._nights == nights:
         b.tick()
     b.close()
-    done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, **boot_line(b)))
+    done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, start_vis=start_vis, **boot_line(b)))
 real_p, real_g = b._flush_prototypes, b._flush_growth
 
 def protos(*a, **k):
@@ -277,7 +281,8 @@ def protos(*a, **k):
         if spec.get("order") == "old":  # a lake the old order left: growth landed, prototypes not
             b.neuro._refit()  # planted: a refit whose output names this session's recruits
             real_g()
-        done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, session=b._session,
+        done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, start_vis=start_vis,
+                  session=b._session,
                   **boot_line(b)))
     return real_p(*a, **k)
 
@@ -322,6 +327,14 @@ def _run(home, spec, threads=None, src=None):
         if line.startswith("RESULT "):
             return json.loads(line[len("RESULT ") :])
     raise RuntimeError(f"child produced no RESULT.\nstderr:{proc.stderr[-3000:]}")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def real_tier(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as mp:
+        for var, path in synthetic_assets(tmp_path_factory.mktemp("r2pj-ckpt")).items():
+            mp.setenv(var, path)
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -402,7 +415,12 @@ def test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail(sessio
     assert int(at_kill["session"]) in with_r["adopted"]
     assert with_r["walks"] == 3, "the rebuild and the adoptions ride the strict pass (2026-12-22)"
     moved = {k for k in with_r["fields"] if with_r["fields"][k] != without["fields"].get(k)}
-    assert moved <= {"r2_proto_rebuild", "neurogenesis"}, f"other state moved: {sorted(moved)}"
+    # the count of vision and audio units is what the rebuild restores (real recruits, no plant)
+    for store in ("vis", "aud"):
+        assert with_r[store]["n"] == at_kill[store]["n"], store
+    assert moved <= {"r2_proto_rebuild", "neurogenesis", "real_perception_units"}, (
+        f"other state moved: {sorted(moved)}"
+    )
     assert with_r["arm"] != without["arm"]
 
 
@@ -421,9 +439,34 @@ def test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on(session1,
 @pytest.mark.pool
 def test_j_vision_recruits_are_re_added_after_a_kill(session1, tmp_path):
     twin, restored = _kill_and_restore(session1, tmp_path, {"vis": 3})
-    assert twin["vis"]["n"] == 3
+    assert twin["start_vis"] > 0 and twin["vis"]["n"] == twin["start_vis"] + 3
     assert restored["vis"] == twin["vis"]
     assert restored["rebuild"]["stores"]["vis"] == {"rows": 3, "added": 3}
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_j_recruits_of_a_widened_percept_are_re_added_after_a_kill(session1, tmp_path):
+    """A wider percept grows the live vision learner in place (`_consume_perception`), so its
+    recruits are wider than the flushed record: the rebuild grows its copy the same way."""
+    twin, restored = _kill_and_restore(session1, tmp_path, {"vis": 3, "vis_width": 128})
+    assert twin["vis"]["n"] == twin["start_vis"] + 3, "setup: grown in place, nothing dropped"
+    assert {len(p) for p in twin["vis"]["protos"]} == {128}
+    assert restored["vis"] == twin["vis"]
+    assert restored["rebuild"]["stores"]["vis"] == {"rows": 3, "added": 3}
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_j_recruits_of_a_narrowed_percept_are_refused_by_name(session1, tmp_path):
+    """A narrower percept makes the live brain drop the store and start again. The rebuild never
+    drops flushed units on a journal row: it refuses by name and the store stays as flushed."""
+    flushed = _run(shutil.copytree(session1, tmp_path / "s1"), {"mode": "restore"})
+    twin, restored = _kill_and_restore(session1, tmp_path, {"vis": 2, "vis_width": 16})
+    assert twin["vis"]["n"] == 2, "setup: the live learner was dropped and re-grown"
+    refused = restored["rebuild"]["stores"]["vis"]["refused"]
+    assert refused.startswith("width 16 != 64 at "), refused
+    assert restored["vis"] == flushed["vis"]
 
 
 @pytest.mark.slow
@@ -538,7 +581,9 @@ def test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected(sessi
     tail = k2["session"]
     b3 = _run(h, {"mode": "s2", "vis": 2, "nokill": 1, "tail_session": tail})
     assert b3["rebuild"]["stores"]["vis"]["refused"].startswith("id/count mismatch")
-    assert b3["vis"]["n"] == 2, "setup: new vision recruits take the refused tail's ids"
+    assert b3["vis"]["n"] == b3["start_vis"] + 2 and b3["start_vis"] == k2["start_vis"], (
+        "setup: new vision recruits take the refused tail's ids"
+    )
     b4 = _run(h, {"mode": "restore", "tail_session": tail})
     assert b4["vis"] == b3["vis"], "the refused vision tail came back"
     assert "vis" not in b4["rebuild"]["stores"], b4["rebuild"]["stores"]
