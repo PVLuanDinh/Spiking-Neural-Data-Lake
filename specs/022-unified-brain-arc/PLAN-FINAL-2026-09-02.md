@@ -1816,11 +1816,11 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   - *DATED 2026-12-22 (reviewers A and B jointly; the text above is not edited):* **G2(ii): OPEN. The A_ii stack repair is
     PARKED, not shown (0 of 8 for four candidates, 2026-12-22; bare learner 8 of 8). (ii) is now to be shown on the posed
     path with the order-code reader (event.v2/ticks4), by its own counted read. G3 C11 and G9 no longer wait on
-    the stack repair. They wait on that read's ii.twin result: ii.twin is G3 C11's first task and, in the draft order,
-    G9's second. C11 also needs both tasks on one shared learner, which this read does not have. The read uses no growth
-    step, so it can close (ii) but does not show that growth is needed. The growth problems stay S0C1 for G3 C11 and c1d
-    for G9. Each must first be shown to still need growth with the reader adopted for that row. Known limit: the live chat
-    learner, which carries the stack, has not learned word order (A_ii, 0 of 8 seeds).**
+    the stack repair. They wait on that read's ii.twin result: ii.twin is the first task for G3 C11 on S0C1 and, in the
+    draft order, G9's second. C11 also needs both tasks on one shared learner, which this read does not have. The read
+    uses no growth step, so it can close (ii) but does not show that growth is needed. The growth problems stay S0C1 for
+    G3 C11 on S0C1 and c1d for G9. Each must first be shown to still need growth with the reader adopted for that row.
+    Known limit: the live chat learner, which carries the stack, has not learned word order (A_ii, 0 of 8 seeds).**
     *What this replaces:* the owner's own answer of 2026-10-13 to Q-AII, "Fix the stack first" (board #2134/#2135;
     `evidence/g2-taught-problems.md`, dated note of that day), which kept (ii) waiting for the stack repair. *On whose
     authority:* A's and B's joint recommendation, under Luan's standing rule of 2026-12-11 ("I approve of any decision as
