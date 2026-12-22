@@ -1063,16 +1063,16 @@ EXCLUDED: tuple[Excluded, ...] = (
         "writer plumbing, not a population.",
     ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
-    # PR 61 (perception named at boot), registered on the main merge 2026-12-22.
+    # Perception boot record (PR 61, through PR 133; landing batch 1, 2026-12-22).
     Excluded(
         "Brain._perception_home",
-        "The home's last flushed `perception` record, popped from the carried records; a boot "
-        "record, not learned weights.",
+        "The home's last flushed perception record (tier, asset sha256s), popped from the prototypes "
+        "journal and read by _name_perception_boot; provenance, no neurons or learned mask domain.",
     ),
     Excluded(
         "Brain._perception_boot",
-        "_name_perception_boot(): the tier, asset hashes and missing kinds this boot landed on; a "
-        "boot record, not learned weights.",
+        "The record _name_perception_boot returns: this boot's perception tier, asset sha256s and "
+        "missing assets; a boot reading, not a population.",
     ),
 )
 
