@@ -5,6 +5,7 @@ at a fixture N, never the confirmatory 13210-13217 and never a reading."""
 import hashlib
 import json
 import math
+import multiprocessing
 import pickle
 from pathlib import Path
 from types import SimpleNamespace
@@ -569,11 +570,18 @@ def test_synthetic_record_runs_are_fixtures_and_tail_line():
 # ---- the counted run's pool: dev seeds and made-up records only ----------------------------------
 
 
+# the pool forks (a kernel is a closure and does not pickle): Linux only; run() works anywhere
+_NEEDS_FORK = pytest.mark.skipif(
+    "fork" not in multiprocessing.get_all_start_methods(), reason="the counted pool needs fork"
+)
+
+
 def _call():
     # H01's dbar: IMPOSED at k = 8 is refused and k* = 25 scores, as in the counted run
     return E.run(E.synthetic_record(dbar={"dbar": 10.12}), n=400, larger_n=True)
 
 
+@_NEEDS_FORK
 def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path, monkeypatch):
     before = {k: getattr(E.U, k) for k in (*E.GRAPHS, "best_partitions")} | {"s": E.substrate}
     plain = _call()
@@ -595,6 +603,7 @@ def test_pooled_equals_run_and_a_stopped_run_resumes(tmp_path, monkeypatch):
         E.pooled(_call, tmp_path, tag="t")
 
 
+@_NEEDS_FORK
 def test_an_instrument_red_never_reaches_the_draw(tmp_path, monkeypatch):
     monkeypatch.setattr(E, "IR_BETWEEN", 0.9)
     out, scored = E.pooled(_call, tmp_path, tag="t", workers=2)
