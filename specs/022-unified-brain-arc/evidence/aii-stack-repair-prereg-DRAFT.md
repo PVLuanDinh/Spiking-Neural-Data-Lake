@@ -1,6 +1,7 @@
-# A_ii STACK REPAIR -- make the CANONICAL brain learn A_ii (DRAFT pre-registration)
+# A_ii STACK REPAIR -- make the CANONICAL brain learn A_ii (pre-registration)
 
-> **Status: DRAFT, pre-data, NOT frozen.** Lane aii-prereg (thread AII-PREREG), 2026-10-29, written on
+> **Status: FROZEN 2026-12-22 at 3cf06f57a; see the FREEZE RECORD at the end** (the file name keeps DRAFT so
+> that cites resolve). As first written: DRAFT, pre-data. Lane aii-prereg (thread AII-PREREG), 2026-10-29, written on
 > `claude/aii-prereg-1029` off `c4c10b28`. Docs only: no brain, no battery, no run of any kind went into this file.
 > Every number below is quoted from a cited record; none was measured here. The only arithmetic computed here is the
 > sample-size design in section 4 (stdlib python, exact binomial lattice plus a Monte Carlo check, no brain).
@@ -493,3 +494,673 @@ Folds the policy-enforcer's #7019 on `c275b299`. One row per item in `lanes/engi
 - **NIT:** vacuous `joint(0) == 0` replaced by a lax-boundary red on the joint lattice; a failing-bare-arm (RD-5) red and a VOID-before-MET red added; the Monte Carlo now covers the joint lattice; `_fixed_sample` and `--looks` raise ValueError (CLI exits with a usage error).
 
 - **MOVED (2026-11-01, ARC 6 P4c):** the script `tools/aii_o6_design.py` is now `src/snn_data_lake/instruments/aii_o6_design.py` (registered in the governed tree, stdlib-only and brain-free as before); the `@sha` paths cited above name its location at those commits and are unchanged.
+
+## Addendum 0 (2026-12-04, PRE-DATA) -- the four candidate diffs, frozen (O-14)
+
+Written before any stage-A run. Nothing in this addendum was run: no candidate, no sham, no seed. The diffs are against
+`origin/main` @ `7b1d7053`; `plasticity_rule_stack.py` and `homeostatic_plasticity_stack.py` are byte-unchanged from
+`c4c10b28`, so section 2.1's line cites still hold. Each file applies cleanly to that base (`git apply --check`, the only
+thing checked). Files under `evidence/aii-addendum0/`, sha256 prefixes:
+
+| Candidate | Diff | sha256 | Identity sham | sha256 |
+|---|---|---|---|---|
+| K-EI | `K-EI.patch` | `2d88320bdc407dc4` | `K-EI-sham.patch` | `d2b08ae9af41243b` |
+| K-HS | `K-HS.patch` | `a7db7e9abc59f077` | `K-HS-sham.patch` | `43e50175f2185c90` |
+| K-BF | `K-BF.patch` | `33717e2a352850c6` | `K-BF-sham.patch` | `803dbeb735071901` |
+| K-COMP | `K-COMP.patch` | `5e5b465ce49d812c` | `K-COMP-sham.patch` | `bf50acbce40cc5aa` |
+
+**The shapes as written (section 2.3, no free parameter, no new constant).**
+- K-EI: `_EIBalance.apply` keeps `f`, and returns `w - c * a` with `c = (1 - f) * drive / (a . a)`, so the drive after the
+  trim is `f * drive` exactly. Sham: the same code along `d = w` (the row itself), which is `w * f` up to rounding.
+- K-HS: inside `_HomeostaticScaling.stabilize`, the reused `HomeostaticNeuron.stabilize` still runs and sets the target
+  drive `y_new`; the row is then `w0 - c * x` with `c = (y - y_new) / (x . x)`. Sham: along `d = w0`.
+- K-BF: `consolidate(i, weights, entry)` deposits `entry - prev` (the row as it entered `stabilize`) and returns
+  `fast beaker + (weights - entry)`; `prev` is that return. Sham: `entry` = the corrected row, which is the original
+  call exactly.
+- K-COMP: `stabilize` runs Benna-Fusi on the deposited row first, then the base sandwich, then E/I. Sham: a
+  comment-only diff; a reordering has no non-trivial identity form (disclosed).
+
+**Predicted sign of R on dev seeds 8000 / 8001 / 8002 / 8003** (R = net/raw contrast ratio over correct-single deposits,
+section 2.2 item 4; the original reads +0.0016 / +0.0070 / +0.0075 / -0.0012). Predictions, not evidence:
+- K-HS: **+ / + / + / -**, and bit-identical to the original. Scaling never fires inside the full stack on A_ii
+  (max drive/ceiling 0.43-0.46 < 1, section 2.2 item 6), so the K-HS branch is never entered. A K-HS run that
+  differs from the original at all on these seeds falsifies item 6, not K-HS.
+- K-EI: **+ / + / + / +**. The trim no longer scales the stored contrast; it removes drive only along the current
+  input.
+- K-BF: **+ / + / + / +**. The deep store no longer receives the trims, so the pull toward it stops undoing the deposit.
+- K-COMP: **+ / + / + / +**, low confidence: E/I still scales the whole row after the reorder, so this prediction is
+  the weakest of the four.
+- Every sham: R equal to the original's on every seed (K-EI and K-HS within float rounding; K-BF and K-COMP exactly).
+
+**Disclosures found while writing the diffs (for the O-10 review round, not resolved here).**
+1. **K-EI touches three lines outside `apply`.** `apply` needs the activity vector, so both call sites pass it:
+   `stabilize` and `learning_step`. The math changes in one method only; the reviewers rule whether this meets
+   stage B's "one existing method is edited".
+2. **A second composition path exists today.** `PlasticityRuleStack.learning_step` (the self-check sandwich) composes
+   the stages separately from `stabilize`. K-BF keeps the original semantics there (`entry` = `w`), and K-COMP
+   reorders `stabilize` only. So under K-BF or K-COMP the self-check path and the live path disagree. This predates
+   the repair (P2 hazard, unfiled until now); the review decides whether stage B must also edit `learning_step`.
+3. **K-BF makes the base and E/I trims transient.** As section 2.3 words it, a correction rides on the returned
+   weight for one step and never enters the cascade. At the next deposit the beaker carries only R-STDP events, so
+   trims do not accumulate across steps. That may be the repair, or it may disable E/I and scaling as stabilizers.
+   E3 liveness (O-4) would read it. Flagged so the reviewers can rule on it before data, rather than stage B finding it.
+4. **K-EI's sham differs from the original at zero drive.** When `w . a = 0` the sham returns `w` and the original
+   returns `w * f`. This applies to rows with zero drive only.
+5. Docstrings that say "multiplicative" (`_EIBalance`, `_HomeostaticScaling`) are left as they are in the diffs, and
+   stage B updates them for the one candidate it confirms.
+
+## Fold 5 (2026-12-04, thread "Prepare engine steps 6 to 8"; two independent reviews of Addendum 0, both CHALLENGE; text only, no run, no candidate changed)
+
+Status updates to section 6: **O-8 DONE** (g2 2.18.5 and its fold 1; re-run on the freeze branch owed); **O-14 DONE** (Addendum 0, `ddc41f09`), but see O-18 to O-20; **O-12 RULED** (D-78). Cite fix: `tools/aii_o6_design.py` above means `src/snn_data_lake/instruments/aii_o6_design.py` (moved 2026-11-01, P4c).
+
+New owed items, each BLOCKS FREEZE unless marked:
+- **O-16 Two composition paths (P2/P3).** `PlasticityRuleStack.learning_step` (`plasticity_rule_stack.py:383`, also called from `rule_composer.py`) composes R-STDP, E/I and Benna-Fusi separately from `stabilize` (`:318`). A candidate edited in one path leaves the self-check certifying a composition the live path does not run. Resolve before stage A: merge (`learning_step` delegates to `stabilize`) as its own pre-data change, or every candidate edits both, with a red that fails when the two paths diverge.
+- **O-17 K-HS has no reachable red on A_ii (P8 item 1).** By Addendum 0's own prediction it is bit-identical to the original here (every change sits inside the never-entered `if y > cell.target`), and its sham is indistinguishable from it; it can never be selected by the both-shares rule. Proposed disposition: strike K-HS from the stage-A menu (deleted, not weakened), unless a designed input where scaling fires (the O-4 runaway fixture) is added to stage A.
+- **O-18 RD-6 vs the shams.** RD-6 requires sham final weights bit-identical to the original and VOIDs on any mismatch; the K-EI sham (`w - ((1-f)*drive/drive)*w`) rounds differently from `w*f` (reviewer float test: 16,481 of 100,000 rows differ), and the K-HS sham likewise when its branch fires. Fix before stage A: exact shams (the original body, with only the call-site/signature change), or amend RD-6 to a stated ulp tolerance.
+- **O-19 K-COMP still feeds the trims into the cascade, one step late.** `_prev` is set to Benna-Fusi's output before the base and E/I corrections, but the learner stores the corrected row (`interaction_learning.py:558`), so the next deposit carries the previous step's corrections. The default pick's mechanism is not what Addendum 0 states. Fix the patch (set `_prev` after the corrections) and its prediction, pre-data.
+- **O-20 K-BF first-call leak (MINOR, fix with O-19).** `_ensure(i, weights)` seeds `prev` from the corrected row, so the first deposit is minus the first step's corrections.
+- **O-21 Rule Addendum 0 disclosures 1-3 before the first stage-A run:** K-EI's three-line edit as "one method"; whether stage B also edits `learning_step` (folds into O-16); whether K-BF's transient trims are allowed. Ruled after stage A, the pick would decide the ruling.
+- **Not blocking, recorded:** the sign predictions are a weak red (original already "+" on 3 of 4 seeds, |R| <= 0.0075, no noise floor; K-EI and K-BF predictions contradict item 2's "each alone blocks learning") and no disposition consumes them; K-EI and K-HS can flip weight signs where the multiplicative original cannot; K-COMP leaves `rule_order` and the `learning_step` ordering proof describing the old order; the K-COMP sham is comment-only, so the paired original is its real control; the DRAFT still lacks its "measured SD" field (sample_size_gate deferral to 2026-12-31).
+
+Blocking freeze after this fold: O-1, O-2 (hold check), O-3, O-4, O-5/O-10 (a re-review of the fold and revised patches), O-16 to O-19, O-21. O-11's numbers block (ii)'s and A_ii's freezes, not this arc's. O-7 binds the confirmatory record. O-9 is an owner question.
+
+### Addendum 0 r1 (2026-12-04, fold 5; PRE-DATA, nothing run on the brain)
+
+Four patches revised; each SUPERSEDES its Addendum 0 file for stage A (the originals stay in the tree as history). All four pass `git apply --check` on `7b1d7053` (plasticity files byte-unchanged since `c4c10b28`) and compile.
+
+| File | sha256 (first 16) | Closes | Change |
+|---|---|---|---|
+| aii-addendum0/K-EI-sham.r1.patch | 82968986bf2d8cc2 | O-18 (K-EI part) | the sham keeps K-EI's call-site and signature change (`apply(..., activity)`) and the ORIGINAL body `[w * f for w in weights]`: bit-identical to the original by construction, so RD-6 can hold. It now controls for the signature change only; the K-EI-vs-original contrast is the method's test |
+| aii-addendum0/K-BF.r1.patch | 60ea23bc22952bad | O-20 | `_ensure(i, entry)`: the cascade is seeded from the entry row, so the first deposit is 0 and every later deposit is the R-STDP event. Stdlib check (direct on `_BennaFusiConsolidation`, 6 steps, random rows): first deposit max 0.0; later max abs(deposit - R-STDP event) 5.6e-17 (rounding) |
+| aii-addendum0/K-BF-sham.r1.patch | 8f6825ab803ca4d1 | O-20 | the same `_ensure` change; with entry = the corrected row it is the original's seeding. Disclosed edge: `s.weight + 0.0` maps a -0.0 weight to +0.0, a bit difference RD-6 would see only if a weight is exactly -0.0 |
+| aii-addendum0/K-COMP.r1.patch | 14503fad1400e7d3 | O-19 | after the base and E/I stages, `_prev[i]` is set to the row actually returned (and stored by the learner), so the next deposit is the R-STDP event only. Consequence, disclosed: as in K-BF, the trims no longer enter the cascade and are re-applied each step rather than consolidated |
+
+Not changed: K-EI, K-HS, K-HS-sham, K-COMP-sham. The K-HS sham stays inexact (O-18's K-HS part) and is tied to O-17's proposal to strike K-HS. Prediction for K-COMP r1 withdrawn (no sign predicted): the reviewed mechanism changed and no disposition consumes predictions. Still blocking before stage A: O-16, O-17, O-21, and a re-review of this r1 table (O-10).
+
+## Fold 6 (2026-12-04, PRE-DATA; measurements for O-16 and O-19, the B1 re-read, the missing SD field, PROPOSED dispositions)
+
+Nothing here rules an item: every disposition below is PROPOSED by this prereg's author and is accepted or rejected by the O-10 re-review or a D-692 debate.
+
+**O-16 measured (twin stacks, self-check fixture `HPS._drive_code(10)`, R-STDP neuron seed 1, `PlasticityRuleStack(1, seed=1)`, head `08fc8107`, plasticity files byte-unchanged since `c4c10b28`).** Path L = `learning_step`; path S = the live order `pre_gain` -> R-STDP update -> `stabilize`. Over 300 steps the returned rows are BIT-IDENTICAL, but the BCM theta differs from step 1 (end 0.000949 vs 0.000977): `stabilize` observes the drive before E/I and consolidation, `learning_step` after consolidation. The rows agree only because the metaplastic gate sits at 1.0 on this fixture, so the divergence is real but latent; on a fixture where the gate leaves 1.0 the rows would diverge. Output: `lanes\tickets\ENGINE-STEPS-6-8-1203\o16-path-divergence.txt`. Callers of `learning_step`: the two stack self-checks and `rule_composer`'s K-ulp counting (`_k_ulp`, `_rec_upd`); the A_ii teach path (`interaction_learning`) uses `pre_gain` / `stabilize` only, so stage-A validity does not hinge on it.
+- PROPOSED: its own pre-data commit, before stage A, making `learning_step` run the live path's composition (the live path wins: observe the pre-E/I drive), with the stack and `rule_composer` module self-checks run and any moved pinned number disclosed; the candidates then edit `stabilize` only and the patch set is regenerated ONCE together with O-17. Alternative if the re-review prefers no behaviour change: every candidate edits both paths and a parity red on the returned row is added.
+
+**O-19 checked.** K-COMP r1 on the live order (50 steps, same fixture, scratch worktree at `7b1d7053` + `K-COMP.r1.patch`): max |deposit - R-STDP event| over steps 2-50 = 0.0. Output: `kcomp-r1-deposit-check.txt` (same ticket folder).
+
+**O-8 re-read on the freeze branch.** B1 (`check_b1(WORDS_AII, TEXTS_AII, _others("aii"), BUCKETS_AII)`) passes, all conditions true, module path printed from this worktree. Output committed: `aii-addendum0/b1-read-g2-branch.txt`.
+
+**O-17 sweep.** Text keyed to four candidates: lines 37, 146-148, 401, 414 and the Addendum 0 table. Row C3 (line 220) already admits K-HS ONLY if stage A gives scaling a share, and scaling is inert on A_ii (2.2 item 6), so the selection rule already excludes it. PROPOSED: strike K-HS and its sham from stage A, rewrite "four" to "three" at those lines, and keep the files as history.
+
+**O-21 PROPOSED dispositions.** (1) K-EI's three-line edit is one method: the call-site arguments are plumbing, the subtractive trim is the method, and the r1 sham controls the plumbing exactly. (2) Whether stage B edits `learning_step`: follows O-16. (3) K-BF's and K-COMP r1's transient trims are allowed: keeping the trims out of the consolidation cascade IS the hypothesis under test, and stage B measures learning, not trim persistence; disclosed in the record.
+
+### Sample size (P1) -- supplement (fold 6): the measured SD field
+
+Section 4's design is exact-binomial on a per-seed binary outcome, so the measured SD enters only through p: SD = sqrt(p(1-p)) = 0.415 at p0 = 0.2209 (the historical bound section 4 takes as H0, measured on the original incumbent) and 0.499 at p1 = 0.4729 (the effect). Target, looks (10/20/30), spending (Lan-DeMets O'Brien-Fleming), futility (1 at L1, 5 at L2) and cap (30) are section 4's, unchanged. Without this field the file would red R-FIELD the moment a freeze marker ends its OWES_AT_FREEZE deferral; that item therefore BLOCKS FREEZE until this supplement is accepted (moved from fold 5's not-blocking list).
+
+### Addendum 0 r2 (2026-12-04, fold 7; PRE-DATA, nothing run on the brain) -- SUPERSEDES Addendum 0 and r1 for stage A
+
+Base: `09a68ecf` (the O-16 commit: `stabilize` and `learning_step` now both run `PlasticityRuleStack._compose` over the base's new `_post_ctx`; parity red `tests/test_plasticity_one_composition.py` green there and red on `7b1d7053`, on theta; both stack module self-checks pass; `rule_composer`'s K-ulp numbers are re-run in the end battery, not here). Every candidate now edits `_compose` (or the class it calls) ONCE, and reaches both paths. K-HS is struck (O-17, accepted by the O-10 re-review): three candidates, three shams. Generated by `aii-addendum0/make_r2_patches.py` from `09a68ecf`; each compiles.
+
+| File | sha256 (first 16) | lines |
+|---|---|---|
+| aii-addendum0/K-EI.r2.patch | dfddbf8078190441 | +9/-3 |
+| aii-addendum0/K-EI-sham.r2.patch | a5e9bc82567c1d76 | +3/-2 (signature + original body: bit-identical) |
+| aii-addendum0/K-BF.r2.patch | b0146747d43ed093 | +7/-7 (seeded from entry) |
+| aii-addendum0/K-BF-sham.r2.patch | e8117b56e0644305 | +7/-7 (entry = the corrected row) |
+| aii-addendum0/K-COMP.r2.patch | 33b7b109e4f1b752 | +8/-2 (consolidate first; reference = row returned) |
+| aii-addendum0/K-COMP-sham.r2.patch | bc489baf0b92472f | +1/-0 (comment only; the paired original is the real control) |
+
+Checks (scratch worktree at `09a68ecf` + each patch; `aii-addendum0/deposit_check.py`, 50 live-order steps on the self-check fixture): K-BF r2 and K-COMP r2 max |deposit - R-STDP event| = 0.0; K-EI r2 0.0243 (K-EI leaves the original consolidation, so the trims still enter the cascade, as designed). The parity red passes under all three candidates, so each candidate's composition is the one `learning_step` runs.
+
+## Fold 7 (2026-12-04; the O-10 re-review: CHALLENGE, folded)
+
+- **E3 BLOCKER, resolved structurally.** E3's fixture (`_stability_selfcheck`) drives `learning_step`; after `09a68ecf` that runs `_compose`, the candidate's composition. So E3 reads stabilizer liveness ON the candidate, and the "stage-A validity does not hinge on it" sentence (fold 6) is withdrawn as incomplete.
+- **O-16 DONE** (`09a68ecf`), accepted by the re-review on the delegation condition, which the commit meets. **O-17 DONE**: K-HS struck. Wherever this file says "four candidates" (lines 37, 146-148, 401, 414 and the Addendum 0 table), read "three: K-EI, K-BF, K-COMP"; text above is not edited (append-only). **O-18 DONE** for the three remaining shams. **O-19, O-20 DONE** in r2.
+- **O-21(1), (2) ACCEPTED** by the re-review. **O-21(3) rewritten:** transient trims under K-BF and K-COMP are allowed BECAUSE E3 now reads the candidate composition: a candidate that "wins" by disabling stabilization reds E3. Still for the O-4 ruling: E3's designed input.
+- **Fold 6 wording fixed:** p0 = 0.2209 is the exact upper bound on 0 of 12 seeds solved by the original incumbent (measured rate 0), not a measured rate. The per-look mde from this SD is owed with O-5.
+- **New MAJOR for O-5 (not ruled here):** section 4's non-binding futility stops at L1 (10 seeds) and L2 (20), before the fixed-sample target 27, are read "NOT MET, powered"; the P1 amendment item 2 allows a futility stop only at a look whose pre-registered mde is at or below the claimed effect. The enforcer rules on this.
+- **Scripts committed:** `aii-addendum0/deposit_check.py`, `aii-addendum0/make_r2_patches.py`.
+
+Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check, now also `homeostatic_plasticity_stack.py` and `plasticity_rule_stack.py` at `09a68ecf`), O-3 (instrument location, graph-exists), O-4 (E3 designed input), O-5 (enforcer on section 4 incl. the futility conflict), one fresh O-10 review of r2, the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`).
+
+## Fold 8 (2026-12-04, PRE-DATA; O-5 futility ruling implemented, fourth review's minors)
+
+**O-5, the futility conflict (Fold 7's new MAJOR), resolved by the rule, not by a judgement.** `aii_o6_design.py` now applies P1 amendment item 2 in code: an interim futility stop exists only at a look whose pre-registered mde (fixed n, exact test at alpha_1, power 0.80) is at or below p1 = 0.4729. Per-look mde: **0.673 at L1 (10), 0.519 at L2 (20), 0.460 at L3 (30)**. L1 and L2 fail, so **there is no futility stop at L1 or L2**; the campaign runs to the cap unless efficacy or VOID stops it. Commit `bfefdcd1`; red `test_p1_item2_keeps_futility_only_where_mde_reaches_p1` (a look with mde <= p1 keeps its count, one above loses it), and every pin in `tests/test_aii_o6_design.py` re-derived from the patched instrument at its old tolerance (26/26 green).
+
+This supersedes, in section 4 and section 5 (text above is append-only and not edited):
+- **Futility row (line 325):** read "none at L1 or L2 (P1 amendment item 2: mde 0.673 and 0.519 exceed p1). At the cap: x <= 9 of 30 (upper bound below p1)." The former counts 1 and 5 are kept by the script as `fut_uncapped`, for the record only.
+- **Section 4 bullet "A futility stop at L1 or L2" (lines 336-337):** struck. The mde at the cap with futility obeyed is now p = **0.459** (was 0.462).
+- **NOT MET, powered (line 349):** read "x <= 9 at the cap", only.
+- **Cap row (line 326):** cap 30, looks 10/20/30 and efficacy counts 8/10/12 are UNCHANGED, and 30 is still the smallest passing cap: caps 27 / 28 / 29 give 0.7963 / 0.7393 / 0.7864, **30 gives 0.8277**, 31 gives 0.8610, 32 gives 0.8163. Power at the cap 0.8400 with futility ignored and obeyed alike (the only remaining futility is at the cap, where it cannot cost a crossing).
+- **Operating characteristics (line 327), guard idle, no VOID:** P(MET) p 0 -> 0.000; p0 -> 0.022 (0.0221); 0.35 -> 0.352; p1 -> 0.840; 0.6 -> 0.992; 0.8, 0.9, 1.0 -> 1.000. Expected seeds read: 29.9 at p0, 24.7 at p1, 10.7 at 0.9, 10.0 at 1.0.
+- **Joint worst case (line 328), original p0 and bare p1, guard on:** candidate at p0 -> MET 0.0216, VOID 0.0164; 0.35 -> 0.3447, 0.0156; **p1 -> 0.8277, 0.0132**; 0.6 -> 0.9817, 0.0101; 0.9 -> 0.9962, 0.0038. Expected seeds under the null (candidate at p0, worst case) 29.8.
+- **Drift row (line 323), P(MET) / P(VOID):** 0.0218 / 0.0077 at q = p0, 0.0513 / 0.0192 at 0.25, 0.1465 / 0.0677 at 0.30, 0.2717 / 0.1699 at 0.35. The drift caveat stands unchanged and slightly worse: without early futility, a drifted original runs to more looks.
+- **Monte Carlo (line 329), 200,000 reps, seed 20261029:** candidate alone P(MET) 0.0222 at p0, 0.8403 at p1 (exact 0.0221, 0.8400); joint lattice MET 0.8266, VOID 0.0135 (exact 0.8277, 0.0132).
+
+Cost disclosed: under the null the block now reads about 30 seeds where the old futility stop read about 19. That is the price of reading a NOT MET only where it is powered.
+
+**The fourth review's minors.**
+- **BCM first crossing:** the comment `First crossing on this drive: step ~1251` in `rule_composer.py` (the E3 warm loop, `_warm_n`) is stale after `09a68ecf`; the measured first crossing is step 1202. The loop is derived from the substrate (`while gate >= 1.0`), so no number depends on the comment. The comment fix is owed to the integrator (held path, O-2), not made here.
+- **K-EI's `da == 0` edge (disclosed):** when the activity row is all zero, K-EI r2 returns the weights unchanged, while the original trims them by f (the iSTDP inhibition still develops). So on zero-activity steps K-EI and the original differ even with no drive. NOT yet checked whether A_ii's input stream ever presents an all-zero row (`deposit_check.py` uses one fixed nonzero row); owed with O-4, and until then this edge is part of the candidate as registered.
+- **Selection rule (section 3, "Pick"):** after O-17 a pick of "scaling" names no candidate (K-HS is struck). Read: **a scaling pick halts stage A, to the integrator; no candidate is selected** (as the contradiction guard does).
+- **No r3 after stage A's first run.** Once any stage-A read has been taken, the candidate set and its patches (r2, hashes above) are frozen; a further revision is a later candidate in the series (Arc budget), never an r3 of this one.
+
+Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check at `09a68ecf`, both stack files, plus the `rule_composer.py` comment above), O-3 (instrument location, graph-exists), O-4 (E3 designed input), a final 2-lens O-10 AGREE on r2 + this fold, the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`). **O-5 is DONE** pending that O-10 AGREE.
+
+## Fold 9 (2026-12-04, PRE-DATA; fifth review, reviewer B: AGREE, minors folded)
+
+Reviewer B verified the four file hashes at `12058256`, the 26 green tests, both directions of the new red by planted mutation, every Fold 8 number against the instrument's output, and caps 27-30. Minors, folded:
+- **Further supersessions Fold 8 missed** (append-only, so read as replaced): line 373's "non-binding futility" reads "futility only at the cap (P1 amendment item 2, Fold 8)"; line 198's "scaling -> K-HS" reads "scaling -> halt stage A, to the integrator (K-HS struck, O-17)"; line 220's C3 row ("K-HS is admitted ONLY if ...") is void, since K-HS is struck.
+- **Instrument path:** lines 320 and 329 cite `tools/aii_o6_design.py`; the instrument is `src/snn_data_lake/instruments/aii_o6_design.py` (run as `python -m snn_data_lake.instruments.aii_o6_design`). Stays under O-3.
+- **"No r3 after stage A" made enforceable:** before each stage-A or confirmatory read, the runner asserts that the patch applied is the r2 file whose sha256 (first 16) is in Addendum 0 r2's table, and refuses any other. The runner does not exist yet; this assert is a requirement on it, checked at the integrator's freeze review (O-3).
+
+## Fold 10 (2026-12-04, PRE-DATA; fifth review, reviewer A: AGREE, minors folded)
+
+Reviewer A verified the hashes at `12058256`, 26 green tests, both directions of the new red, and an off-by-one plant in `mde_at`'s critical count (5 tests red). Minors, folded:
+- **Cap futility now tested by the rule (code, `aii_o6_design.py` `_design`):** the P1 item-2 filter now runs on every look, the cap included, so a design whose cap mde exceeds p1 has no futility count at the cap and a non-crossing there reads INCONCLUSIVE, never "NOT MET, powered". The registered design does not change (cap mde 0.460 <= p1 0.4729, futility count 9). Red: `test_underpowered_cap_has_no_futility`, which fails on the previous code.
+- **"Expected seeds under the null, worst case 29.8" is now instrument output:** the joint worst-case rows print E[n] (29.8 at p0, 28.6 at 0.35, 24.6 at p1, 19.6 at 0.6, 10.7 at 0.9).
+- **Further stale line superseded:** section 6's O-6 text (line 378) "P(MET) at p1 = 0.8199" at the measured point rates reads **0.8400** (Fold 8). Line 373 was superseded in Fold 9.
+- **Disclosed reading:** the interim mde is computed at the full design alpha, not the alpha spent by that look. The stricter per-look reading gives larger mdes, so the same two looks drop out; the cap uses the full alpha either way.
+- **"No r3":** both reviewers asked for the same assert, recorded in Fold 9: the stage-A and confirmatory runners check each applied patch's sha256 against Addendum 0 r2's table and refuse any other.
+
+Fifth review outcome: **O-10 AGREE from both lenses on O-5.** Blocking freeze now: O-1 (claim 8100-8129), O-2 (held-paths check at `09a68ecf`, both stack files, and the `rule_composer.py` comment), O-3 (instrument location, graph-exists, and the runner's r2 hash assert), O-4 (E3 designed input, and the K-EI all-zero-row check), the full gate green on the branch (end battery), and at freeze the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (`sample_size_gate.py`).
+
+## Fold 11 (2026-12-04, PRE-DATA; O-1, O-2, O-3 checked, read-only)
+
+- **O-1 seeds.** The live board (`sndl-board-live`, 134 claims, read-only) holds no claim on 8100-8129, and no other record in the repo or `lanes/tickets` assigns them. The block is free; the integrator records the claim at freeze.
+- **O-2 held paths.** No live board claim on `plasticity/plasticity_rule_stack.py`, `plasticity/homeostatic_plasticity_stack.py`, `readout/interaction_learning.py` or `plasticity/rule_composer.py`. Unmerged branches that change them, measured by `git log origin/main..<branch> -- <file>` over every local and origin branch:
+  - The landing branch `claude/project-thread-1sesx2` (and the int3 lineage it carries) changes `interaction_learning.py` and `rule_composer.py` without touching the A_ii learner path: an import move for the sleep bout, a new `declare_ports`, and one path string in `_CENSUS_ADJUDICATED`. Not a conflict.
+  - `origin/engine-cycle-integration` (`26501ed3`, another author, "NOT VERIFIED BY A BATTERY", not on main) changes both stack files: a pre-deposit cold baseline for the scaling ceiling (`prepare_update`, `_HomeostaticScaling.calibrate`) and Benna-Fusi beakers initialized at current weights. That is the ground K-BF and the scaling stage measure. If it lands before the read, the original arm is no longer the stack whose 0/12 sets p0. The disposition is put to the owner (O-2 ruling, pending).
+- **O-3 instrument location.** graph-exists finds no existing implementation of the contrast/bias panel coordinate, the PRE/RAW/POST deposit logger, or `half_separation` / `label_bias`, and no branch carries a port. The instrument is ported (P4c) to `src/snn_data_lake/instruments/` from round 6 (`round6.py` `panel`, `coordinates`, `child`) and round 5 (`Instrument`, `factory`), read-only from the round-6 row. Arms other than the 8 on/off subsets, norm60, seals and delivery are not ported.
+  - **Capture by wrapping, not by editing:** the four POST positions are captured by wrapping the stack's bound callables (`_post` adapters for base scaling and intrinsic, `_ei.apply`, `_cons.consolidate`) inside `_compose` at `09a68ecf`; the line cites in stage A (`:318-329` and the others) predate `09a68ecf` and are read by symbol. No stack file is edited, so RA-3 (bit-identical without a stage changed) tests the wrapper.
+  - **Pin by file hash (supersedes Fold 9's patch-hash assert for stage A, where no patch is applied):** before each stage-A or confirmatory read, the runner hashes the imported `plasticity_rule_stack.py`, `homeostatic_plasticity_stack.py` and `interaction_learning.py` and refuses any value other than the one registered at freeze (plus, in stage B, the r2 patch hash). One assert covers "no r3" and the O-2 void rule.
+  - **Pre-data discipline for the port:** RA-1, RA-2 and RA-3 are fired on the stack's own fixture only. No brain run prints a per-stage or Shapley share before the freeze marker; seeds 8004-8007 and 8100-8129 are not touched. Any brain smoke uses an exposed dev seed (8000-8003), is short, prints the RA checks only, and is disclosed in a fold.
+
+## Fold 12 (2026-12-04, PRE-DATA; O-3 instrument built)
+
+- **Instrument:** `src/snn_data_lake/instruments/aii_stage_a.py` (`fcf8d977`), registered in REGIONS, `run_selfchecks.py` and the dormancy gate's EXEMPT (retire with this pre-registration); reds `tests/test_aii_stage_a.py`. It ports round 6's coordinate (`panel`, `coordinates`, the PRE/RAW/POST deposit capture) and round 5's read capture, adds one capture after each POST stage of `PlasticityRuleStack._compose` by wrapping the stack instance, and carries the 8 on/off subsets, the Shapley share, the selection rule (`select`, with Fold 9's scaling halt) and Fold 11's file-hash pin (`file_pins`, `assert_pins`).
+- **RA checks on the stack fixture (self-check, no brain):** RA-1 holds to 1e-12 and reds when one stage is left uncaptured; RA-2 attributes a planted contrast-zeroing stage exactly the row's whole contrast at each of the four positions, and charges no other stage; RA-3 is bit-identical over 200 steps.
+- **Disclosed brain smoke:** exposed dev seed 8000, 3 epochs, full stack, RA checks only (no share, no V(S), no pick printed): final weights bit-identical to an uninstrumented run (RA-3), RA-1 worst 5.7e-19, all four stages captured on every deposit, 20 deposits (4 correct-single, 8 error pairs). Seeds 8001-8007 and 8100-8129 untouched.
+- **Turn types:** taken from `interact` (one deposit = correct-single; two = error-pair target, then loser), not from the reward sign.
+- **Definition to rule before freeze (the empty subset):** section 2.3 says "the bare learner is the empty subset". The bare learner has no stack at all, so V(bare) also lacks short-term gain, intrinsic plasticity and the BCM brake, which are on in every other subset. Using it as the empty subset charges those three rules' effect to whichever of {E/I, BF, scaling} the Shapley sums assign it. The instrument therefore builds the empty subset as the stack with E/I, BF and scaling off (round 6's "three_off" arm), so differences between subsets isolate the three mechanisms; the bare learner is read beside it, descriptively. This is a change to registered text and goes to the O-10 reviewers with this fold.
+- **P4c:** the two Addendum 0 r2 scripts under `specs/` (`deposit_check.py`, `make_r2_patches.py`) reddened `tools/p4c_ratchet.py --assert` and are retired (`f970f969`); they stay readable at `eb3ca3ef`, and their outputs are in Addendum 0 r2. The K-EI all-zero-row check owed with O-4 is not run yet; it needs a read of the A_ii input stream, not these scripts.
+
+## Fold 13 (2026-12-04, PRE-DATA; sixth review folded)
+
+- **Sixth review (reviewers A and B, independent, read-only, at `88344dcb`):** both AGREE on the empty subset (Fold 12's three-off arm, the stack with E/I, BF and scaling off and intrinsic plus BCM left on); both CHALLENGE freeze until a noise floor is registered. Folded in `5560bbd9`.
+- **Supersession (A):** section 2.3's words "the bare learner is the empty subset" are SUPERSEDED. Throughout this pre-registration, the empty subset means the three-off stack. The bare learner (no stack) is read beside it, descriptively, and enters no V(S), Shapley sum or pick. Fold 12's "Definition to rule" bullet is now ruled this way.
+- **Noise floor (registered here, before data; combines A's and B's forms).** These constants are frozen in `aii_stage_a.py`:
+  - RA1_BOUND = 1e-9
+  - NOISE_K = 10
+  - V_FLOOR = 2.0
+  - FRAC = 1.0
+
+  Per seed, over the full-stack run's correct-single deposits in the last 50 epochs (n_cs deposits), floor = NOISE_K x n_cs x RA1_BOUND. `select()` applies these steps in order:
+  1. **VOID (RA-1):** any deposit's RA-1 residual exceeds RA1_BOUND (B #5).
+  2. **Contradiction guard:** unchanged.
+  3. **HALT (non-informative):** on any seed, V(full) < V_FLOOR (A), or the summed stage loss above the floor is < max(FRAC x raw_sum, floor) (A's fraction, B's absolute floor). This step HALTs; it never reaches K-COMP.
+  4. **Pick:** unchanged, except that a stage whose L_s <= floor takes sequential share 0 (B).
+
+  FRAC = 1.0 is implied by V(full) >= 2 whenever RA-1 holds, because the stage losses telescope to the stabilization loss. It is therefore a consistency check, not an extra threshold. The Shapley values carry no separate floor: a pick needs both shares above 0.5, so the sequential floor binds the pick.
+- **Reds (self-check, fixture only):**
+  - a near-zero stack (V(full) = 1 + 1e-5) HALTs;
+  - planted float-noise losses on a tiny raw deposit (positive total 4e-7, below a floor of 2e-6) HALT;
+  - a 1e-6 stage loss takes share 0;
+  - losses below FRAC x raw_sum HALT;
+  - an RA-1 residual of 2e-9 VOIDs.
+- **Hash basis (B #2, A minor):** `file_pins()` now hashes LF-normalised bytes, which equals sha256 of the git blob content on any core.autocrlf setting. A test checks this against `git show HEAD:`. Every hash in this pre-registration from Fold 13 on is named by its form. Correction to my sixth-review request: the prefixes sent there (b0c0855b for aii_stage_a.py, abffd7b7 for this DRAFT) were CRLF working-tree bytes; the git-blob forms at `88344dcb` are 247d214d and 3f0260fd (B's figures). Pins at `5560bbd9`, git-blob form:
+  - plasticity_rule_stack.py b142de508231
+  - homeostatic_plasticity_stack.py 947b8ef99112
+  - interaction_learning.py f75fd677ca89
+- **Minors folded:**
+  - RA-3's exit check covers every wrapped attribute (B #3).
+  - `_classify` VOIDs a group of 3+ deposits, and an error pair whose d signs are not (+, -) (A, B #4). This is a consistency check; the turn type still comes from `interact` grouping.
+  - New RA-4: the constructed {E/I, BF, scaling} stack is identical to the incumbent's default stack on the fixture (B #6).
+- **Disclosures:**
+  - Sequential shares include intrinsic, a stage but not a Shapley player. A seed where intrinsic dominates the loss therefore routes to K-COMP, not HALT. This is consistent with the registered rule.
+  - The K-EI all-zero-row check owed with O-4 lived in `deposit_check.py` (cited in Fold 8), which `f970f969` retired. It is still owed. It will be built as a self-check in `instruments/` with K-EI's frozen candidate diff, not as a `specs/` script.
+- **Disclosed smoke:** exposed dev seed 8000, 3 epochs, full stack, RA checks only: RA-1 worst 5.7e-19 (under RA1_BOUND), and `_classify` passes on 20 deposits (8 error pairs). No share, V(S) or pick was printed. Seeds 8001-8007 and 8100-8129 are untouched.
+
+## Fold 14 (2026-12-04, PRE-DATA; seventh review: both reviewers ACK e51ffe07)
+
+- **Re-ack:** reviewers A and B, independent and read-only, both ACK Fold 13 at `e51ffe07`. Git-blob hashes at that commit: aii_stage_a.py 0638e4f6ca36, DRAFT d6ade7008e41. The noise-floor challenge is closed.
+- **Stated roles (B's note, A's note), not new rules:**
+  - Informativeness rests on V_FLOOR = 2.0, a pre-data margin below round 7's ~4.
+  - The absolute floor (NOISE_K x n_cs x RA1_BOUND, about 1e-6 at n_cs = 100) is only a float-noise guard.
+  - The "losses below FRAC x raw_sum" red is a CONSISTENCY red. On a live run it is unreachable unless RA-1 fails (which VOIDs first) or stages are floor-dropped. It tests the branch, not a live path. Its self-check comment now says so; the change is a comment only.
+- **If the 400-epoch runs land near the smoke's magnitudes, stage A HALTs as non-informative, and no candidate is selected by noise (A).**
+- **Still owed before freeze:**
+  - O-1 (seed claim 8100-8129, recorded at freeze);
+  - O-2 and O-4 (with Luan; O-4 includes the K-EI all-zero-row check);
+  - the end battery.
+
+## Fold 15 (2026-12-04, PRE-DATA; O-2 and O-4 ruled by the owner)
+
+- **Owner ruling, verbatim (Luan, 2026-12-04 20:51 UTC, project chat, replying to the coordinator's post of the two G2 questions):** "Both as recommended". The recommended options it adopts:
+  - **O-2 (held paths; the unlanded `origin/engine-cycle-integration`, 26501ed3, "NOT VERIFIED BY A BATTERY"):** freeze against main as it is. Any change to the pinned files that lands on main before the stage-A or confirmatory read VOIDs the block, which is then re-measured by addendum. Luan did not say whether that branch is live work to coordinate with; that stays unanswered and does not block the freeze.
+  - **O-4 (E3's designed input):** E3 is read on the stabilizers' own runaway test fixture (`plasticity_rule_stack._stability_selfcheck`), which is what the code already does. Since `09a68ecf`, that fixture drives `_compose`, so E3 reads the candidate's own composition (Fold 7).
+- **What "main as it is" means here (disclosed):** the frozen base is origin/main `7b1d7053` (PR 15 merge; `f37dd1bf` is a record-only commit on top) plus this pre-registration's own O-16 commit `09a68ecf`, which leaves live `stabilize` unchanged (Addendum 0 r2's base). The original under test is therefore main's live behaviour.
+- **The VOID rule, operational.** At each read, the runner fetches origin/main and compares `git show origin/main:src/snn_data_lake/<f> | sha256sum` with these registered main blobs (git-blob form, at `7b1d7053`):
+  - plasticity_rule_stack.py e9b2b5929747
+  - homeostatic_plasticity_stack.py 1e07811ca1df
+  - interaction_learning.py f75fd677ca89
+
+  Any difference VOIDs the block. The exception is a main that carries exactly this branch's own landing; that case is checked instead against the branch pins of Fold 13 (b142de508231, 947b8ef99112, f75fd677ca89). The two stack hashes differ from main's because of `09a68ecf`.
+- **K-EI's all-zero-row check (owed with O-4 since Fold 8; Fold 13 placed it in `instruments/`):** built in `e4723b04` as `StageCapture.zero_rows`, the number of all-zero activity rows reaching `_compose`. `run()` returns it on every stage-A seed. A self-check red counts one zero row among two calls exactly once. Disclosed probe, exposed dev seed 8000, 20 epochs, count only: 0 of 132 `_compose` calls carried an all-zero row. So on this scale K-EI's `da == 0` edge (unchanged weights where the original trims by f) is not reached. Every stage-A seed reports the full 400-epoch count descriptively.
+- **Instrument at `e4723b04`:** aii_stage_a.py, git-blob form 7a5b6bf1a0c2. The reviewers ACKed `e51ffe07` (0638e4f6ca36). Since then only two changes were made: Fold 14's comment-only label, and this counter with its red. Selection, floors and pins are untouched.
+- **Still owed before freeze:**
+  - O-1 (claim 8100-8129, recorded at freeze);
+  - the end battery (full gate green on the branch, with policy_manifest certify first);
+  - the freeze marker line, together with deleting the DRAFT's OWES_AT_FREEZE entry.
+
+## Fold 16 (2026-12-04, PRE-DATA; both reviewers ACK cb4f4033)
+
+- **Re-ack:** reviewers A and B, independent, both ACK the delta `e51ffe07` -> `cb4f4033`. Git-blob hashes: aii_stage_a.py 7a5b6bf1a0c2, DRAFT 548925424040. Both verified that the registered main blobs (e9b2b5929747, 1e07811ca1df, f75fd677ca89) hold at `7b1d7053` and at current origin/main `f37dd1bf`, so the block is not VOID today.
+- **Runtime check of the base (B):** B archived the branch's source, swapped in main's two stack files, and drove `PlasticityRuleStack.stabilize` for 400 steps in each of four subsets (full, E/I off, BF off, three off), with about 10% zero activity entries. The output hash was identical on both bases (0db6f7ad025bab6b). This confirms by measurement that `09a68ecf` leaves live `stabilize` unchanged.
+- **Stated as a reading (A):** Fold 15's "main as it is = `7b1d7053` plus this pre-registration's own `09a68ecf`" is MY READING of the owner's "Both as recommended", not the owner's words. If the owner meant main alone, this is corrected by addendum before any read. B's runtime check above shows the two bases give identical live `stabilize` output.
+- **Zero-row count, two disclosures:**
+  - (A) `not any(activity)` misses a row that is non-zero but makes K-EI's `da` underflow to 0 (entries below about 1e-154). This is irrelevant at rate scale, and the count is not adjusted.
+  - (B) The rule: the confirmatory candidate runs report the same all-zero-row count per seed as stage A, descriptively. It is not a gate.
+- **Still owed before freeze:**
+  - O-1 (claim 8100-8129, recorded at freeze);
+  - the end battery (policy_manifest certify first; HEAVY-RUN lock assigned by the coordinator after the widening's stage 1; budget 90 min);
+  - the freeze marker line, together with deleting the OWES_AT_FREEZE entry.
+
+## Fold 17 (2026-12-05, PRE-DATA; a named exception to Fold 12's VOID rule for interaction_learning.py; needs A+B re-ack before any read)
+
+- **Why.** Fold 12 VOIDs the block on any change to a pinned file that lands on main before the stage-A or confirmatory read. Two changes to `readout/interaction_learning.py` are now waiting to land, and neither touches what this block measures. Luan's ruling of 2026-12-05 17:36Z ("Yes" to "Delete the unused readout_zoo code and retire G8 arm (ii) with a retirement note on the Phase B draft branch?") makes the second one certain. Without this fold the first landing voids a block for a reason that moves no number.
+- **The exception, by blob.** At each read, origin/main's `interaction_learning.py` (sha256 of the git blob content, Fold 13's form) may equal exactly one of:
+  - `f75fd677ca89` -- main today (`f37dd1bf`), the blob Folds 12, 13 and 16 register;
+  - `2ed213cb1310` -- main after the engine landing (draft PR 18 at `fae307ec`). Two hunks against main: inside `hydrate`, the import of the sleep-bout helpers moves from `instruments.staged_sleep_bout` to `engine.staged_sleep_bout`; and a module-level `declare_ports` registrant is appended before `main`.
+  - `36fa5ef447da` -- that file plus the readout_zoo retirement (draft PR 33 at `31515fd4`). Four more hunks: the two constructor arguments `readout_zoo` / `readout_kinds` are deleted; both attributes are kept and fixed at None with a dated comment (a saved learner checkpoint stores every attribute, so deleting them would refuse every saved checkpoint); `_drive`'s opt-in branch becomes `return v`; `load_state_dict` refuses a saved tree whose `readout_zoo` or `readout_kinds` is not None.
+  Any other blob VOIDs as before. The two stack files keep Fold 12's rule unchanged. Fold 12's own exception (a main that carries exactly this branch's landing) stands, read against whichever of the three blobs main then holds.
+- **The branch pin (Fold 11's `assert_pins`).** The registered pin for `readout/interaction_learning.py` stays `f75fd677ca89` while this branch is based where it is. If the branch is rebased onto a main that holds one of the other two blobs, the registered pin becomes that blob, entered by a dated line with the rebase commit, before any read. No other value is accepted.
+- **Why no number moves (each a checkable statement).**
+  - `declare_ports` is called by the wiring manifest only; no learner method calls it (`grep -n declare_ports` in the file shows the definition alone).
+  - The moved import sits in `hydrate`, the restart path. Stage A and the confirmatory arms build a fresh reader with `taught_campaign.make_reader` and never hydrate.
+  - No path of this block passes `readout_zoo` or `readout_kinds`: the only constructor call that does on this branch is `gates/move_gate.py`'s own fixture (cited by symbol: `fresh(readout_zoo=True)`). With both None, the deleted `_drive` branch was never entered, and `return v` is what remained.
+  - The new refusal fires only on a saved tree with a non-None zoo field. This block loads no checkpoint.
+- **Before/after check, fixture only (run 2026-12-05, no brain, no problem seed).** The three file versions were loaded side by side as modules on this branch. On each: `SpikingInteractionLearner(["GREET", "GOAL", "STATUS"], 52, seed=100)` with the default constructor, 40 `interact` steps on vectors from `random.Random(100)` with the label cycling, the drive of every neuron on each vector after its step, then all weights, compared as float hex. One sha256 over the record per version: `d9c22e9951a686ee` on all three. Phase B reports its own 40-probe check as bit-identical between `2ed213cb1310` and `36fa5ef447da`; I did not rerun theirs.
+  - **Disclosed limit:** the fixture is the bare learner's default construction, not the A_ii reader with its stack restricted by subset. It shows the three files agree where this block's learner code runs; it is not a stage-A read and decides nothing.
+- **Line cites restated by symbol.** Other threads own the remaining readers of the retired field: `engine/brain.py`'s check in the posed-carrier restore (`ixn.readout_zoo is not None`), `readout/posed_problem.py`'s reader guard (`self.learner.readout_zoo is None`), `tests/test_g0c_learner_persists.py`'s parametrised attribute list and `tests/test_r2_sleep_redo.py`'s planted `readout_zoo`. None is a pinned file of this block. The first two are mine on the posed draft branch and are taken at its rebase.
+- **Still owed before freeze:** unchanged from Fold 16, plus A+B's re-ack of this fold.
+- **Fold 17, checked after writing (2026-12-05, same day; count only).** "Never hydrate" was stated before it was checked. Check: `SpikingInteractionLearner.hydrate` wrapped with a call counter, then `aii_stage_a.run(8000, subset, epochs=2)` for subsets `full` and `bare` (exposed dev seed 8000, the seed Fold 12's disclosed probe used). Hydrate calls: 0. Nothing else was read from the run.
+
+- **Fold 17, re-ack folds (2026-12-05, reviewers A and B at `ae62326f`, PRE-DATA).** The three-blob pin is confirmed by both (each hashed the file at main, at PR 18 `fae307ec` and at PR 33 `31515fd4`, and read the hunks). Three lines are added, none moves a number.
+  1. (A) The two later blobs are draft heads, not landed code. If what lands on main differs from the pinned blob by one byte, the block is VOID under Fold 12 as before. A further blob may be added only by a dated fold written before any read of the block, never after one.
+  2. (A) The fixture limit stays part of the freeze text. The evidence that no number moves is the hunk-by-hunk diff of the three blobs; the 40-step fixture digest is a spot check on one fixture and proves nothing beyond it.
+  3. (B) The same call counter was run on `SpikingInteractionLearner.load_state_dict`, where Phase B's new refusal lives: `aii_stage_a.run(8000, subset, epochs=2)` for `full` and `bare`, exposed dev seed 8000. Calls: `load_state_dict` 0, `hydrate` 0. Positive control in the same run, so the zero is not a dead counter: `__init__` 2, `encode` 112. Nothing else was read from the run.
+
+- **Fold 18 (2026-12-05, PRE-DATA; O-1 discharged on the board, doc only).** The integrator recorded the seed lines on the live board's `SEEDS.md` at 2026-12-05 18:40Z. As relayed at claim time the file had 90 lines, sha256 `0e14ee33...cd7`; read again for this fold it has 95 lines, sha256 `d5382416aeceecb063926cc02d56d1a9f0051b5c6abd27e4fd23dae4f7c02760` (other threads appended after line 90; lines 88-90 are as below).
+  1. Line 88, `8000-8003`: EXPOSED. G2 (T110) development seeds, also this prereg's generator check. Recorded, not newly claimed; nothing new runs from this line.
+  2. Line 89, `8004-8007`: CLAIMED as dev, stage A, from G2's further-development range 8004-8099. The board's census found no seed-context use outside G2's own docs and no other claim.
+  3. Line 90, `8100-8129` (30 seeds): CLAIMED as confirmatory, stage B, read once, at freeze, inside G2's held range 8100-8199. The census found only floats, byte counts, a DANDI uuid and G2's own prereg text on every origin ref; G1C2 moved its seeds out of 8100-8103 earlier; no run is recorded.
+  - O-1 leaves the "still owed before freeze" list. Nothing here starts a run: the freeze, stage A and the confirmatory read wait for Luan's answer on timing and the heavy-run lock.
+
+## Fold 19 (2026-12-17, PRE-DATA; the branch is merged with origin/main `b4480db3`; a fourth registered blob for interaction_learning.py and a new instrument blob; needs A+B re-ack before any read)
+
+- **Why.** Draft PR 19 sat on `7b1d7053` while main moved about 2,400 commits (the held engine landing batch PR 89 and PRs 119-121 landed on 2026-12-17). No stage-A or confirmatory read has been taken (Folds 12-18 disclose only short dev-seed-8000 smokes; seeds 8001-8007 and 8100-8129 are untouched). So under section 5's VOID row and Fold 17 item 1, the fix is a dated fold before any read, on the same seeds.
+- **What was done.** Merge `45a694852` brings origin/main `b4480db3` into this line (a merge, not a rebase, so every sha this file cites stays reachable). Three conflicts, none in a pinned file: `gates/dormancy_gate.py` (EXEMPT keeps main's rows plus `aii_stage_a`), `tests/test_g8_move_gate.py` (moved-name pin 391, measured by import on the merged tree), `tools/policy_certification.json` (main's record taken). Then `368421e6c` changes three import lines in `instruments/aii_stage_a.py`: main's GAP7 commit 6 (owner D-654, "a RELOCATION only") moved `taught_problems` from `instruments/` to `readout/`. Selection, floors, pins and capture are untouched.
+- **The VOID rule's main blobs, today (sha256 of git-blob content, first 12).**
+  - `plasticity_rule_stack.py` on main: `e9b2b5929747` (unchanged since `7b1d7053`; zero commits touch it).
+  - `homeostatic_plasticity_stack.py` on main: `1e07811ca1df` (unchanged; zero commits).
+  - `interaction_learning.py` on main: **`5422d455fec6`**, which is none of Fold 17's three blobs. Under Fold 17 alone the block is VOID. This fold adds `5422d455fec6` as a fourth accepted blob, written before any read, as Fold 17 item 1 allows.
+- **Branch pins after the merge (Fold 11's `assert_pins`, git-blob form).** `plasticity_rule_stack.py` `b142de508231` and `homeostatic_plasticity_stack.py` `947b8ef99112` are unchanged (Fold 13's values; the O-16 commit `09a68ecf` is carried by the merge). `readout/interaction_learning.py` becomes **`5422d455fec6`** (main's file; this branch never edited it). Instrument `aii_stage_a.py` becomes **`4bb4e20bdd43`** (was `7a5b6bf1a0c2`; the delta is the three import lines above). The Addendum 0 candidate patches are unchanged and all eight (`*.r2.patch`, `K-HS*.patch`) still `git apply --check` cleanly on the merged tree.
+- **Why no number moves, hunk by hunk (`f75fd677ca89` -> `5422d455fec6`, 15 hunks).** Every new path is gated by a field this block never sets.
+  - The readout_zoo retirement and the `hydrate` import move are Fold 17's own hunks (blobs `2ed213cb1310` / `36fa5ef447da`), already argued there.
+  - `hydrate` now checks a bounded-boot receipt (chained digests instead of id lists). It is the restart path; this block never hydrates (counted 0 below).
+  - `_deposit`: a POSED-READER BAND ratchet runs only when `_g9_reader_band` is not None. That is a class attribute defaulting to None, set only by `PosedActor` from a bind row. With None the deposit is byte for byte the old one.
+  - `_argmax_label`: `_g9_posed_out` and `_g9_capture` are read with `__dict__.get` and are set only inside the out_v1 posed actor and the held_out.v1 digest seam. Neither is set by `taught_campaign.make_reader`.
+  - `_state_attrs` excludes three session-only fields from the saved state; it touches no weight.
+  - `widen_lines` (P9e GF-W) is a new module function with no caller on this path. `declare_ports` is the wiring-manifest registrant.
+  - `load_state_dict`'s zoo refusal fires only on a saved tree; this block loads none (counted 0 below).
+- **Before/after check (2026-12-17, exposed dev seed 8000 only; hashes and call counts printed, no share, V(S), pick or coordinate).** `aii_stage_a.run(8000, subset, epochs=E)` for subsets `full` and `bare`, once on the old head `e7ca0b123` and once on the merged tree, with a sha256 over the final weights (float hex) and over the returned record. It used cloud CPython 3.13 with `NORD_ALLOW_GIL=1`, a scratch `NORD_HOME` and `SNDL_LIVE_HOME_GUARD=1`. That is not the PC's free-threaded interpreter, so it is a same-machine A/B only.
+  - E = 5: full weights `a02fdf34f1b8a7d9`, record `6da7e2124f73edca`; bare weights `1b1d6c433d4520db`, record `42c72d9a6b972e36`, identical on both trees.
+  - E = 40: full weights `676435e3d3059ff2`, record `6fc5f3e6b60fe139`; bare weights `44cc61c68b1a047d`, record `f523e2683d6daf40`, identical on both trees.
+  - Call counts on both trees: `hydrate` 0, `load_state_dict` 0, `__init__` 2 (a positive control, so the zeros are not a dead counter).
+  - **Disclosed limits:** a short spot check on one exposed seed and two subsets, not a stage-A read. It decides nothing. The hunk list above is the evidence. The B8 twin (`taught_campaign.b8_twin`, which builds a full Brain) could not run in the cloud, because the brain needs the native `_native` extension. It runs in the PC battery.
+- **Other files main changed that this block reads but does not pin (disclosed, not pinned).** `readout/taught_problems.py` (relocated, D-654), `instruments/taught_campaign.py` (22 lines) and `engine/brain.py` (about 3,500 lines, the landed batch). The bit-identity above covers the incumbent the block builds through `tc.make_reader`. B8 in the PC battery covers its equality to the live Brain's learner. Fold 12's three-file pin set is not widened here.
+- **Base, restated (a reading, as in Fold 16).** The original under test is main's live behaviour at `b4480db3`: the two stack files are byte-identical to `7b1d7053`, and `09a68ecf` still leaves live `stabilize` unchanged (Fold 16's runtime check holds because those files did not move).
+- **The end battery (flagged for A+B).** Folds 15-16 say "the full gate green on the branch". Luan's standing rule of 2026-12-13 09:21Z ("all pushes to main should use test-selection only"; a full re-run only when Luan asks) applies to main pushes. It does not name a freeze battery on a draft branch. Proposed reading: the freeze gate is the PC's selected battery on this branch's head, plus the always-run set and `tests/test_aii_stage_a.py`, `tests/test_aii_o6_design.py`, `tests/test_plasticity_one_composition.py` and the B8 tests named explicitly. A and B are asked to accept or reject this reading. A full battery stays possible only on Luan's own request.
+- **Deadline.** `sample_size_gate.OWES_AT_FREEZE` gives this file `2026-12-31`. Past that date, the gate reds unless the file freezes or the date is renewed.
+- **Still owed before freeze:** A+B re-ack of this fold (the fourth blob, the new instrument blob, the battery reading); the end battery on the branch head; then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry. O-1 is discharged (Fold 18): the PC keeper re-confirms on the live board that lines 89-90 (8004-8007, 8100-8129) still stand and that nothing ran on them since 2026-12-05.
+
+- **Fold 19, re-ack folds (2026-12-17, reviewers A and B at `3db6ef578`, PRE-DATA).** A: CONFIRM WITH CHANGES on all three asks. B: CONFIRM, with one addition. Each change is folded below; none of them moves a number.
+  1. **(A) Both-trees red, every arm, before the freeze.** `tests/test_aii_fold19_identity.py` (`745062a51`, git-blob `e37c339b250a`) reads 15 arms. Nine are the stage-A subsets through `aii_stage_a.run`: full, bare, three-off, and the six one- and two-mechanism subsets. Six are the Addendum 0 r2 patches K-EI, K-BF, K-COMP and their shams, each applied to a scratch copy of `src/` and read uninstrumented through `taught_campaign.attempt` on the full stack. The stage-A capture wraps the unpatched stage signatures, so a patched arm cannot run through it. K-HS is struck (Fold 9) and is not read.
+     - Each arm runs on dev seeds 8000-8003 at 5 and 40 epochs and gives a weight hash and a record hash, together with hydrate and load_state_dict call counts, which must be 0.
+     - GOLDEN was printed by the file's own generator on the pre-merge tree `e7ca0b123` (Fold 17's blob `f75fd677ca89`). The merged tree gives the same 120 hash pairs; the test asserts it.
+     - Positive controls in the same table: the three candidate patches differ from `full` on the weight hash, and the three shams equal it.
+     - Any later difference keeps the block VOID under Fold 17, and the drift needs its own fold.
+     - Disclosed: hashes only were printed. The run used cloud CPython 3.13 with `NORD_ALLOW_GIL=1`, not the PC's interpreter. The test also runs in the PC battery.
+  2. **(A, B) The instrument's exact diff against the ACKed blob `7a5b6bf1a0c2`, and both shas.** Two changes.
+     - Three import lines, the same line in `make_reader`, `run` and `ReadCapture.__enter__`: `from snn_data_lake.instruments import taught_problems as tp` becomes `from snn_data_lake.readout import taught_problems as tp`. This gave blob `4bb4e20bdd43` at `368421e6c`.
+     - B's addition: a new function `check_plain_reader(unit)`, called once in `make_reader` right after the incumbent is built. It raises `VOID` if the learner's `_g9_reader_band` is not None, or if `_g9_posed_out` or `_g9_capture` is in its instance `__dict__`. Its red is `tests/test_aii_stage_a.py::test_fold19_reader_with_a_posed_path_on_is_refused`: it sets each of the three fields in turn and must see VOID, and the default learner must pass.
+     - Resulting blob: **`6dab821b6754`** at `745062a51`. Nothing else in the file changed: selection, floors, constants, capture and pins are as ACKed.
+  3. **(A, B) The freeze battery, dated amendment to Folds 15-16's "the full gate green on the branch".** Luan's rule of 2026-12-13 09:21Z governs: only Luan orders a full run. The freeze gate is now:
+     - the PC's **selected battery** on the branch head, plus the always-run set;
+     - **forced in regardless of selection:** `tests/test_aii_stage_a.py`, `tests/test_aii_o6_design.py`, `tests/test_plasticity_one_composition.py`, `tests/test_aii_fold19_identity.py`, and the B8 tests (`tests/test_taught_campaign.py -k b8`, which need the native extension and so must be green on the PC before the freeze marker);
+     - `tests/test_aii_fold19_identity.py` starts child processes and is a new child-starting file, added to the PC's always_run.txt under Luan's 2026-12-17 18:33Z rule.
+     - The freeze record states the battery mode and the selection key.
+     - If selection cannot serve the head (no 3.15t selection data, or a package change), the freeze waits for Luan and does not fall back to any other battery.
+  4. **A fifth blob, registered before any read (the coordinator's note).** The engine landing battery now on the PC (head `77bff78bf` on `claude/project-thread-6o3uf8`, label engine-combined-1217c) changes `interaction_learning.py` again if it lands, to blob **`9fb506c17fb5`**.
+     - The hunks: `_event_order` is renamed `event_order`, and the old name is kept as an alias. A shared `check_cursor` replaces `hydrate`'s inline cursor-shape check. The learn path calls the renamed function with the same body.
+     - That head keeps both stack files at main's `e9b2b5929747` / `1e07811ca1df`.
+     - Check: the 15-arm table above, generated on that head with this branch's three files (`aii_stage_a.py`, both stack files) copied over, equals GOLDEN byte for byte.
+     - So `9fb506c17fb5` is accepted as a fifth main blob, **only if what lands is exactly that blob**. If it lands, the branch pin moves to it by a dated line with the merge commit, and the identity test must pass on that merge before any read. Any other blob VOIDs as before.
+  5. **Board (PC keeper, read-only, 2026-12-17 23:41Z).** SEEDS.md lines 89 (8004-8007) and 90 (8100-8129) stand unchanged. No later line (184 now) amends, spends, moves or re-claims them, and no repo file uses them as seeds. The keeper's disclosure: line 331's "exposed, development only" for 8000-8007 is a label, and runs made off the repo cannot be seen, so a dev use of 8004-8007 elsewhere cannot be excluded. 8100-8129 shows no sign of use. Stage A's 8004-8007 are dev seeds, uncounted (section 4), so this moves no claim.
+- **Still owed before freeze:** the selected battery on the PC at this branch's head (item 3); then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (deadline 2026-12-31). A and B's ACK of these folds is recorded by the coordinator relay of 2026-12-17 23:40Z, on the condition that items 1-3 are done. They are done at `745062a51`.
+
+- **Fold 19, the stage-A runner (2026-12-17, PRE-DATA; needs A+B review before the freeze).** O-3 and Folds 9/11/12/15 require a runner, and none existed. It is built in `aii_stage_a.py` at `1cb239004` (git-blob **`fb7bc8f7e4c6`**; the diff against `6dab821b6754` adds the code below and changes no existing line). Run with `python -m snn_data_lake.instruments.aii_stage_a read OUT.jsonl`; bare invocation stays the self-check. `read_stage_a`, in order:
+  1. Refuses an existing OUT, because stage A is read once. Refuses any seed set other than 8000-8007.
+  2. `assert_pins(REGISTERED_PINS)`, with the full sha256 of Fold 19's branch pins `b142de508231`, `947b8ef99112` and `5422d455fec6`.
+  3. Fetches origin/main and hashes the three pinned files there. It VOIDs unless each is in `MAIN_BLOBS`, which holds Folds 15/17/19's accepted blobs: the stack files `e9b2b5929747` / `1e07811ca1df`, and interaction_learning `f75fd677ca89`, `2ed213cb1310`, `36fa5ef447da`, `5422d455fec6` and `9fb506c17fb5`. The one exception is a main that equals the branch pins (Fold 15's own-landing exception).
+  4. Runs `selfcheck()`, so RA-2 and the fixture reds fire before any brain run.
+  5. Per seed:
+     - the full run (capture, tail, RA-1, zero rows);
+     - the seven other subsets for V(S) = 1 - R_single(S), with the empty set as the three-off stack (Fold 13) and the full set as the incumbent's own stack (RA-4);
+     - the bare learner, descriptively (`v_bare`);
+     - RA-3, the uninstrumented `plain_run`, whose final weights must equal the instrumented full run's.
+     A subset whose raw sum is <= 0 makes V undefined. The runner then REFUSES to the integrator: it adds no rule and picks nothing.
+  6. Writes one JSON line per seed, then `{"selection": ...}`: `VOID (RA-3)` if RA-3 failed on any seed, otherwise `select()` unchanged. It prints only the selection.
+  - Reds (`tests/test_aii_stage_a.py`): the main VOID rule (accepted blobs, the fifth blob, the own landing, a moved stack file VOIDs); the registered pins hold on this tree; the read refuses a second read and other seeds; and a synthetic runner (no brain) wires V, Shapley and the selection inputs through to K-EI.
+  - Disclosed smoke: exposed dev seed 8000, 60 epochs, `seed_summary` and `plain_run`. Printed: the row's key names, and RA-3 True. No share, V, pick or coordinate was printed. Seeds 8001-8007 and 8100-8129 are untouched.
+  - **The confirmatory runner (stage B) is still not built.** It depends on stage A's pick (one r2 patch), and Folds 9/11/12 already list what it must assert: file pins plus the r2 patch hash, and the main VOID fetch. It is built after stage A's selection, under its own review, before any confirmatory seed.
+
+- **Fold 19, runner review folds (2026-12-17, reviewers A and B at `60ae567aa`, PRE-DATA).** Both reviewers: CONFIRM WITH CHANGES. Items (1)-(3) above are confirmed. The fifth blob `9fb506c17fb5` is accepted only if exactly that blob lands, and only once the 15-arm table is re-run on the landed head. `check_plain_reader` is accepted. The runner changes are at `c42df904e` (`aii_stage_a.py` git-blob **`bf21fd4d214f`**):
+  1. **(B) The epochs value is refused like the seed list.** `STAGE_A_EPOCHS = 400` (section 2.3). Any other value is REFUSED before any file is written.
+  2. **(A, B) Crash rule.** A offered two forms: resume under the same digest, or VOID with a replacement block. B's rule is stricter and fits inside A's VOID option, so it is written here in B's form. Unless A objects on this re-read:
+     - An existing output file, finished or partial, is REFUSED by the same command. A partial file is kept and committed as evidence.
+     - Any re-run goes back to reviewers A and B. There is no resume path in the code.
+     - Seeds 8004-8007 are uncounted dev seeds (section 4), so a crash spends no confirmatory seed.
+     - Red: a crash after seed 8002 leaves exactly the header plus three rows, and the re-run is refused.
+  3. **(A, B) The first line of the output is the run header.** It holds:
+     - the code blob of `aii_stage_a.py` (git-blob form, full sha256);
+     - the three registered pins;
+     - the fetched origin/main sha and the three blobs the VOID rule read there;
+     - the branch head sha, the tree sha, and whether the work tree is dirty;
+     - the epochs;
+     - the run environment: the Python version string, whether the GIL is enabled, and the platform.
+     Red: the header is line 1 and carries those keys.
+  4. **(A, low) Tie rule.**
+     - `select()` picks a mechanism only when BOTH its sequential and its Shapley share are > 0.5 on every seed. Section 2.3 already says this: "a strict majority, so two mechanisms can never tie". Each share set sums to at most 1, so no two mechanisms can both pass.
+     - An exact 0.5/0.5 split falls to K-COMP.
+     - A mechanism with a negative Shapley value gets share 0, so its sequential share alone cannot pick it, and it falls to K-COMP.
+     - Reds cover the tie, the sign flip (a constructed game where E/I's phi < 0 and BF takes share 1), and the RA-3 VOID.
+- **Still owed before freeze:** A's re-read of the crash rule in item 2; the selected freeze battery on the PC at this branch's head (the item 3 battery amendment above); then the freeze marker line together with deleting this file's OWES_AT_FREEZE entry (deadline 2026-12-31).
+- **Fold 19, crash rule re-read (2026-12-17 23:47Z).** A CONFIRMS item 2, so A and B have both signed the runner. A's stated expectation is recorded: after a crash, the committed partial rows are never read for selection; they are only disclosed.
+
+## Fold 20 (2026-12-21, PRE-DATA DRAFT; stage B's runner, E3's statistic, and E5's lost instrument; needs A+B)
+
+- **Freeze order (proposed).** The freeze battery runs on `dea5d0468` (PC lane pr125-1221, queued after PR 124's battery). Stage A needs nothing in this fold. Proposal: the freeze marker goes on the green `dea5d0468` line and covers stage A. This fold then lands as a dated PRE-DATA amendment for stage B. It gets its own selected battery, plus forced `tests/test_aii_confirm.py`, before any seed in 8100-8129 is read. No stage-B number exists before either step.
+- **Forced tests (keeper's disclosure, 2026-12-21).** The PC runner has no force-in switch. After the selected battery, the keeper runs the four named aii files as one pytest run and `tests/test_taught_campaign.py -k b8` as a second, under the heavy lock, with a scratch NORD_HOME and the guard. Reading: this meets Fold 19 item 3 ("the named tests run explicitly whatever selection picks"). A and B are asked to confirm.
+- **Format-only changes since the signed blobs.**
+  - `aii_stage_a.py` was `bf21fd4d214f` and is now `7442e394bcbe` at `53ef88140`. The change is `ruff format`, plus the removal of an unused `r_desc` local that ruff flagged. Its AST equals the signed blob's after that one-line removal (checked).
+  - `tests/test_aii_fold19_identity.py` was `e37c339b250a` and is now `a32bde0a0eba`: docstring rewrap and ruff format only. GOLDEN is unchanged.
+- **The stage-B runner** is `src/snn_data_lake/instruments/aii_confirm.py` at `53ef88140` (git-blob `764cbd332514`; registered in REGIONS, run_selfchecks and the dormancy EXEMPT; move-gate pin 392). The ordering below is written down before data.
+  1. **Refusals.** It refuses with no E5 reader, an existing output file (crash rule as stage A), or a pick other than K-EI / K-BF / K-COMP.
+  2. **Pin and VOID checks.** It runs stage A's `assert_pins` and the main VOID fetch. Each r2 patch's sha256 (first 16) is checked against Addendum 0 r2's table before `git apply`, so there is no r3.
+  3. **Three scratch trees**: the original, the candidate and its sham. Each is read in an isolated child process with that tree's `src` first on `sys.path`.
+  4. **The design.** Looks, efficacy counts, RD-4/RD-5 and the cap are read off `aii_o6_design.derive()` at alpha_1, not retyped: looks 10/20/30, efficacy 8/10/12, RD-4 7/10/14, RD-5 1/4/8, no interim futility (Fold 8), fut_cap 9. `decide()` follows `joint()`'s order: VOID, then MET with the paired guard (x > x_orig), then futility, then the cap.
+  5. **Once, before any seed:**
+     - E3 on both trees;
+     - E4 on the candidate tree: every `_*selfcheck` of both stack modules runs green, and their source text equals the original's;
+     - RD-1 (lr 0) and RD-2 (shuffled labels) on the candidate at `taught_campaign.RED_SEED` (8500, the planted-reds block);
+     - RD-3 (three-off presented as a candidate) and RD-3b (each correction attenuated 1e-3, wrapped on the instance) through E3.
+     A red that does not fire HALTs before any seed.
+  6. **Per seed, in ascending order:**
+     - B8 on the candidate tree, which needs the native extension;
+     - the original: E1 for full, bare and three-off; E2's five stack arms; the six harness arms and two reported arms;
+     - the candidate: E1 and E2's five stack arms;
+     - the sham: E1 (RD-6 compares the sham's attempt-record hash and final-weight hash with the original's);
+     - E5.
+     The seed passes iff E1(candidate), E2, E3, E4 and E5 all hold. x counts passing seeds, x_orig the original's E1 and x_bare the bare learner's E1. B8 or RD-6 failing is an immediate VOID. `decide()` runs at each look.
+  - **E2 operationalised:** for each of inc.S0C0, inc.S1C0, inc.S0C1, inc.S1C1 and inc.ac1d (`taught_campaign.run_arm`), the candidate must meet wherever the original meets. A pre-existing original failure is not charged (section 3.1).
+  - Reds: `tests/test_aii_confirm.py` (8). They cover MET at L1, NOT MET at the cap when E5 fails everywhere, RD-4 VOID, RD-6 VOID at seed 8103, a HALT when RD-1 does not fire, the patch-hash refusal, and the refusals in item 1. The self-check covers the decision table at alpha_1 and E3 with RD-3/RD-3b.
+  - Disclosed smoke (original tree only, nothing on a candidate):
+    - `once_orig` and `once` at red seed 8500: RD-1 and RD-2 both fire on the original (not stable), and E4 ran 7 self-checks;
+    - `seed_orig` on exposed dev seed 8000: about 40 s.
+    Only booleans and key names were printed.
+- **E3's statistic (section 3.1 left it open; proposed).** Q is the maximum drive over the last 50 of the 300 steps of `_stability_selfcheck`'s loop. Delta_m = Q(m switched off) - Q(as built), for each m in E/I, BF and scaling. E3 holds iff Delta_m(candidate) >= Delta_m(original) for all three. The original's values on the fixture (no seed): Delta_ei +2.526, Delta_bf +0.250, **Delta_scaling 0.000**.
+  - **FLAG for A+B:** scaling is inert on its own designed input, as section 2.2 item 6 found on A_ii. So E3's scaling conjunct is vacuous (>= 0 always holds against 0), and scaling's liveness rests on E4 (its self-checks green and unchanged). Rule whether to accept that, or to name a scaling-specific input.
+  - RD-3 and RD-3b are rejected under this statistic (self-check).
+- **E5: the registered instrument is lost (PC keeper, 2026-12-21).**
+  - What is lost: `rows/retention-2026-10-14` (#2529/#2530) is on no branch, tag, stash, history, lane, worktree or WSL path of the PC, and on no GitHub ref.
+  - What survives: the board trail, copied to project files as retention-1014-board-msg-{2529,2530,2543,2552,2562,2565}.json. It shows the instrument's shape:
+    - the real runner `learner_bout`, schedule STAGED = (nrem 128, rem 64, nrem 128) per bout (`sleep_plasticity_ab.py`);
+    - the measurement valid on the deposit-OFF REM-isolation arm only (the NREM-replay arm VOIDed by its own N1 control);
+    - relax steps counted per row; K = 1 gives n0 = 64 per bout and b* = 7; K = 2 gives n0 of about 30 per bout and 14-15 bouts;
+    - controls: P1 crosses (1.0); N1, N2, N3 and N5 never cross; N5 drives B_priv to 0.0;
+    - owner #2565: night = 7 x K bouts.
+  - The fixture's A/B construction, its scoring, and step0/r3/r4 are not recoverable.
+  - So E5 cannot be read as registered. Options for A+B (their joint recommendation settles it, under Luan's standing rule):
+    - **(a) Rebuild #2562's shape as a new, explicitly defined fixture** (recommended):
+      - learner: the canonical incumbent unit of each tree;
+      - task A: one or K label rows of fixed codes taught to stable;
+      - task B: a conflicting overlap on A's codes, plus private codes B_priv;
+      - the night: 7 x K bouts of `learner_bout` with the deposit-OFF REM-isolation arm;
+      - reads: A recovered, B_priv kept;
+      - controls rebuilt: P1, the retainer, at 1.0; overwriters N1-N3 (the base stack without consolidation, and similar) never cross; N5's B_priv red;
+      - rng_seed = the confirmatory seed; candidate paired against the original, which must retain on the same seed (else VOID, the analogue of RD-4).
+      It is new, so it needs its own dev calibration on exposed seeds before freeze of this fold, and its own reds (P8).
+    - **(b) The stack's own `_retention_selfcheck` protocol** (A then a conflicting B then rest), run on each tree with rest = 7 x K x n0 relax steps. Cheaper, but deterministic (seed-free), and the old rest-400 reading was a knife edge (#2543: A at 0.0 at 400, 1.0 at 8862).
+    - **(c) Drop E5 from the conjunction.** That weakens #2527 ("A_ii returns only on a stack that retains"), so it needs Luan's own word. Not recommended.
+  - Until A+B rule, `aii_confirm.E5_READER` is None and the runner refuses to start stage B. Stage A does not depend on E5.
+
+### Fold 20 r2 (2026-12-21, PRE-DATA; A and B's agreed items 1, 2, 3, 6 folded; E3 and E5 wait on their joint ruling)
+
+- **Freeze order (A + B).** The freeze covers stage A. Stage A runs `aii_stage_a.py` as blob bf21fd4d214f or 7442e394bcbe, and any other blob in its header refuses (`aii_confirm.STAGE_A_BLOBS`). Fold 20's stage-B rules (E3 with its tolerance, E5, and the error rules below) are committed, with the sha in the freeze record, before stage A's pick is READ. No candidate-tree E3, E4 or E5 value is computed before that commit. Stage A may run first, but its pick stays unread. The record states the order.
+- **Forced tests (union of A and B).**
+  - The forced runs use the battery head itself: same rev-parse, a clean tree, the same platform key. They are recorded together with the battery.
+  - Selection is off inside the forced runs, and each file's collected count equals its full count. The record names how many tests `-k b8` selects.
+  - Every forced file shows at least one pass and zero skips; B8 must not skip for a missing native module.
+  - Any forced failure, or an exit code of 5, makes the battery red.
+  - Fold 20's own battery forces the same set plus `tests/test_aii_confirm.py`.
+- **Runner changes (aii_confirm.py):**
+  - The pick is read from the stage-A file by `stage_a_pick`. That needs the registered pins, a registered stage-A blob, rows 8000-8007 and the one selection line naming K-EI, K-BF or K-COMP. Otherwise the read refuses. The file's sha256 goes in stage B's header.
+  - Provenance: every child returns its `snn_data_lake.__file__`, the sha256 of both stack modules as imported, its interpreter and its GIL state. The parent VOIDs on any mismatch with the tree or the parent (`check_provenance`; red with a planted shadow package).
+  - The header carries each tree's three pinned files after patching (LF-normalised sha256). A dirty work tree refuses.
+  - Q twin, a red on every tree: E3's Q of the full stack equals `_stability_selfcheck`'s s_drive bit for bit.
+  - Self-checks are caught and named. E4 holds iff the names run equal the AST's `_*selfcheck` set, none failed, and every top-level function of the two stack modules (self-checks and the helpers they call) is unchanged in text.
+  - `make_tree` refuses a patch whose `git apply --numstat` names any file but `plasticity_rule_stack.py`. All six r2 patches name only that file, and their hunks lie inside `_EIBalance`, `_BennaFusiConsolidation` and `PlasticityRuleStack` methods (lines 174-342). They touch no module-level helper and no `_*selfcheck`.
+  - `red_seed` other than `tc.RED_SEED` refuses. Scratch trees are removed in a `finally`. E5 rows store each tree's numbers (A, B_priv), not a bool. Every look line and the outcome line give the pass count of each of E1-E5 beside x.
+  - Harness arms are read on the candidate tree too. `harness_same` is reported and decides nothing.
+- **Error rules, written before seed 8100 (A):**
+  - A child error on the candidate tree at a seed means that seed does not pass.
+  - An error on the sham is an RD-6 VOID.
+  - An error on the original (its E1, bare, arms or E5) or on B8 is a VOID under section 5.
+  - An error in a once-stage child is a HALT before any seed.
+  - E3 or E4 failing on the designed input stops before 8100 with "NOT MET (fails E3/E4 on the designed input)", leaving 8100-8129 unread.
+  - A parent that dies leaves the partial file. It is kept, and the block goes back to A and B.
+- **RD-6 extended to E5:** the sham's E5 numbers must equal the original's.
+- **Item 6 wording:** the fold-19 test's non-format change is a comment inside the `_CHILD` string. `tests/test_aii_stage_a.py` also changed (docstrings only, 6cd2e74cae22). Each record names the stage-A blob it ran.
+- **E5 probe table corrected** (A's rerun): the first table mixed in a 1-epoch-A run. The bout-7 values of v0 are 0.0/0.5, 0.0/0.75, 1.0/0.5 and 0.0/0.5 on 8000-8003 (/mnt/project-files/g2/e5-dev-probe-1221/).
+- **Still open, with A and B:** E3's scaling input (A: Delta_scaling in the E/I-off arm with tolerance tau = 1e-6 x Q_orig and x0.9 reds; B: scaling alone, +50.48, with RD-3c), and E5's night (A: E5' after a 448-step rest of every row with a calibrated delta, m = 16, on 12 or more dev seeds; B: the real-runner night). The E5 child kind raises until it is committed.
+- Reds: `tests/test_aii_confirm.py`, 13 tests.
+
+### Fold 20 r3 (2026-12-21, PRE-DATA; A + B joint picks on E3 and E5; written and committed before any fixture-v1 run)
+
+- **E3 (A + B):**
+  - Q is unchanged. Every E3 comparison has a tolerance tau = 1e-6 x Q_orig, with Q_orig = 3.2045 on the original. E3 holds iff Delta_m(candidate) >= Delta_m(original) - tau for m in E/I and BF, both neutered from the full stack, and for scaling ALONE (s1: Q with nothing on minus Q with scaling only; 50.481 on the original).
+  - Reported, deciding nothing: scaling's full-stack Delta (0.000 by design), and scaling in the E/I-off arm (s2: Q(BF) - Q(BF + scaling) = 4.907). s2 is not used to decide because it moves with BF's strength (B: 4.205 to 5.744 at BF x1.1 / x0.9).
+  - Reds, on the original, each rejected by E3: RD-3 (three off), RD-3b (all attenuated by 1e-3), RD-3c (scaling alone attenuated by 1e-3: 4.736), and E/I, BF and scaling-alone each at x0.9 (2.259, 0.220, 50.442).
+  - A further red must PASS: the 1-ulp-lowered original.
+  - Q twin on every tree (Fold 20 r2).
+- **E5' (A + B, merged with v1).**
+  - Wording, everywhere including the G2(ii) unpark line: "retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1". Never "the repaired stack retains".
+  - SUPERSEDED FOR REST A by the dated line of 2026-12-22 below (lost corrections under the Dec 21 latest-answer ruling); rest B_priv keeps the retention wording.
+  - **Fixture v1, frozen as code** (`aii_confirm.e5_codes`, construction rule in the comment above it):
+    - 52 inputs; m = 16 codes per set.
+    - A's early synapses are inputs 0-25 and B_priv's are 26-51: each code's 6 spikes before t_post lie in its own half, so the two sets are disjoint by construction, and the read refuses if they are not.
+    - A: X_A -> responses[0], taught to stable then 59 more epochs. B: X_A -> responses[1] (the overlap) and X_P -> responses[1] (B_priv), taught to stable.
+    - v1 is the only redesign; v0 is dropped, and its control table stays in the record (/mnt/project-files/g2/e5-dev-probe-1221/).
+  - **Decisive read:** after B, every row is relaxed 448 = 7 x K x 64 steps (K = 1), deposits off. Reported on every seed, never deciding: the real-runner night (7 x K bouts of `learner_bout`, STAGED 128/64/128, seed s x 100 + b, deposits off). If G6's v2 sleep profile lands first, its night is reported too, never swapped in.
+  - **Per seed:** E5' holds iff cand A >= orig A - delta and cand B_priv >= orig B_priv - delta, on the rest read.
+  - **delta (A's written rule, `e5_calibrate`):**
+    - Read on a claimed E5 calibration block of 16 seeds (not 8100-8129, not stage A's seeds), original tree only.
+    - delta = the smallest value on the 1/16 grid at which the order twin passes on >= 90% of seeds. The order twin is the same tree with teaching order `e5.order.twin` instead of `e5.order`.
+    - Consolidation-off (N1) must then fail on >= 90% at that delta.
+    - delta is set in `E5_DELTA` by a dated line, and until then the runner refuses stage B.
+  - **Controls on every calibration seed, both reads:**
+    - P1 (oracle retainer) recovers A (1.0) and keeps B_priv (1.0), and passes E5'.
+    - N1 (consolidation off), N2 (cascades flattened after B) and N3 (2,000 more B deposits) never recover A.
+    - N5 (the B_priv eraser) takes B_priv to 0 and fails E5'.
+    - The same seed read twice is equal.
+  - **Stage-B reds:** RD-6 covers E5 (the sham's E5 rows equal the original's), and the calibration checks above.
+  - If v1 fails P1 or the calibration rule, there is no further redesign: (c) goes to Luan.
+- **Power:** section 4's power is restated at p1 x pi0 once delta is known, before stage B: pi0 is the share of calibration seeds where the order twin passes at delta.
+- **Discrepancy (A, B):** nothing differs between `e5_read` and proto.py on v0. The first probe table was wrong because it mixed in a run with A taught for 1 epoch; it was corrected at ~07:30Z.
+- Reds: `tests/test_aii_confirm.py`, 17 tests.
+
+### Fold 20 r4 (2026-12-21 ~07:05Z, PRE-DATA for the decision; A's verdict on r2 + r3 folded)
+
+- **E3 is joint**: s1 decides and s2 is reported (A re-ran it: s1 50.481165; x0.9 scaling 50.442013 is rejected; s2 4.907026 moves with BF and s1 does not).
+- **r2 change (A)**: `once_orig` also runs `run_selfchecks()` on the original. `orig_selfchecks_green` is a red that must hold: every AST-named self-check ran and none failed. Otherwise the read HALTs before any seed, so an environment failure is never booked against the candidate.
+- **E5 calibration file (A item 1)**:
+  - `e5cal OUT` writes a header line: head, tree, the aii_confirm blob, platform, Python and GIL, the claimed seeds, the fixture, the rest and the grid. A dirty tree refuses.
+  - It then writes one row per claimed seed, and refuses any seed list other than SEEDS.md line 190 (50600-50615).
+  - The decision is a separate recorded step: `e5cal-close OUT` appends e5_calibrate's (delta, checks) once, and only after A and B accept. The dated E5_DELTA line cites the closed file's sha256.
+- **Red (A item 2)**: when the original's B_priv is 0 on the seeds, the calibration returns None and names n5_fails.
+- **Disclosure.** The block was first read at 06:57-06:58:53Z, on 325ae02f1 with a clean tree, through the earlier bare-row CLI, before A's hold reached the thread. File: /mnt/project-files/g2/e5-cal-1221/e5cal-50600-50615.jsonl, 16 rows, sha256 3b4a57e982fa5530863fee7097836ee56e087aa07eec60b0931b8ada4e54ed7d. Its rows were never opened and e5_calibrate was never run on them. It is sealed and kept.
+  - The block is re-read through the header CLI at this fold's commit. Its 16 rows must be byte-equal to the sealed file's lines (the rows come from the same e5_cal_row code). If they differ, both files go to A and B before any reading.
+- **Recommendation if the calibration fails, written before the decision (A's line; B's yes or no to be recorded):**
+  - If it fails ONLY on the B_priv clauses (the original itself ends the rest with B_priv at or below delta, so the clause tests nothing): option (c) goes to Luan, recommending E5' = the A clause alone, on the same block and rule, with B_priv reported per seed. The record states that the original stack loses new learning during a rest without replay. That is a never-forget finding about the original, routed to G6, and is not judged on the candidate.
+  - If anything else fails: option (c) as written in Fold 20.
+- Reds: `tests/test_aii_confirm.py`, 20 tests.
+
+### Fold 20 r5 (2026-12-21 ~07:10Z; A's four conditions on the early read)
+
+- **The sealed first read is committed as bytes.** Path: `specs/022-unified-brain-arc/evidence/aii-e5-cal/e5cal-50600-50615.sealed.jsonl`, sha256 3b4a57e982fa5530863fee7097836ee56e087aa07eec60b0931b8ada4e54ed7d, with `-text` set so no line-ending conversion applies.
+  - It was written at 325ae02f1 and finished at 06:58:53Z, before the hold arrived.
+  - Its rows were never opened, and e5_calibrate was never run on it.
+- **The row path is unchanged since 325ae02f1:** `e5_codes`, `_e5_teach`, `_e5_plant`, `e5_read` and `e5_cal_row` (see the diff 325ae02f1..this commit).
+- **The byte check is code.** `e5_cal_close` computes (delta, checks) only if the re-read's 16 row lines are byte-equal to the committed sealed file, which it checks by sha256 first. On any difference it stops, computes nothing and appends nothing, and both files go to A and B.
+- If anyone had opened a row or run e5_calibrate on the sealed file, 50600-50615 would be spent-unread and a fresh block claimed. Neither happened.
+- The close step (`e5cal-close`) runs only after both A and B accept, with B's yes or no on A's fallback line on record.
+- Reds: `tests/test_aii_confirm.py`, 21 tests.
+
+### Fold 20 r6 (2026-12-21 ~07:15Z; B's verdict on r2/r3 and A + B's joint conditions on the early read; written before the decision is computed)
+
+- **B's condition 1, seal.**
+  - The first read ran from 06:57:12Z to 06:58:53Z, at 325ae02f1 with a clean tree.
+  - Environment: interpreter 3.13.18 (main, Oct 26 2026) [Clang 23.1.3], GIL enabled (NORD_ALLOW_GIL=1), platform Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39.
+  - The bare-row CLI wrote no header. These values come from the same container and session, read just now, and nothing in it changed between the two reads.
+  - No row was opened, and e5_calibrate was not run.
+  - The bytes and sha256 were committed in r5 (f9e229ac8). The project-files copy is left untouched.
+- **B's condition 2, no rule or row change.**
+  - The following are text-equal (AST source segments) to 325ae02f1: e5_codes, _e5_score, _e5_teach, _early, _e5_plant, e5_read, e5_cal_row, e5_holds, e5_calibrate and every E5_ constant.
+  - The per-check seed counts and failing-seed lists come from the separate function `e5_check_detail`, which sits beside e5_calibrate.
+  - A's red (the original's B_priv is 0, so the calibration returns None and names n5_fails) needs no change to e5_calibrate. It holds on the 325ae02f1 text.
+- **B's condition 3:** the re-read's header records platform, interpreter and GIL state. It must match the values above.
+- **B's condition 4:** `e5_cal_close` prints only "equal", or "unequal: [seeds]", before anything is computed. On "unequal" it computes nothing, and both files go to A and B.
+- **B's stage-A low, with A's precision:** `stage_a_pick` recomputes the selection by calling stage A's own `select` (the `aii_stage_a` module in this tree, blob 7442e394bcbe) on the file's rows, after the RA-3 rule (VOID unless every ra3 holds), and refuses any mismatch.
+- **B's adds:**
+  - The close line carries `detail`: each check's seed count and failing seeds.
+  - It also carries `b_priv`: B_priv after B beside the rest value, per seed, for the original, so a loss reads "learned, then lost".
+- **Fallback line (joint A + B, dated here before the decision):**
+  - If the calibration fails ONLY on the B_priv clauses, option (c) goes to Luan, recommending E5' = the A clause alone, on the same block and rule, with B_priv reported per seed.
+  - "Fails only on the B_priv clauses" means n5_fails is the only failing check, and on every seed where N5 passes E5', the original's rest B_priv is at or below delta.
+  - Under the A-only E5', delta is recomputed by the same rule on the same rows. All of these must still hold: the twin (a delta is found), N1 failing on at least 90% of seeds, P1 at A = 1.0 in both reads, N1-N3 never recovering A, and the same seed read twice being equal.
+  - Wording: "old-task retention no worse than the original, within delta, after a 448-step rest of every row on fixture v1". Nothing is claimed about recent learning, which the original itself loses in that rest.
+  - The record states it as a never-forget finding about the original, routed to G6, and not judged on the candidate.
+  - Any other failure: (c) as written.
+  - `e5_fallback` computes whether this line applies, and the A-only result. Both are written in the close line as a recommendation, never adopted.
+- Reds: `tests/test_aii_confirm.py`, 22 tests.
+
+### Fold 20 r7 (2026-12-21 ~07:20Z): E5 calibration result, which FAILS; (c) goes to Luan
+
+- **The re-read:** `aii-e5-cal/e5cal-50600-50615.reread-f99b1ec43.jsonl`, sha256 8f6f0ffecf6bd1fac5bd509bba1938eba7806b0a5af607bb1fc2a6842c42f01b.
+  - Header at f99b1ec43 with a clean tree, in the same environment as the sealed read.
+  - The byte check printed "equal": its 16 rows are identical to the sealed first read.
+- **e5_calibrate: delta = None.** Failing checks:
+  - consolidation_off_fails: N1 fails on only 6 of 16 seeds at the twin's delta of 0.375.
+  - n5_fails: 1 of 16.
+  - p1_recovers_and_keeps: 14 of 16; P1 ends at A = 0.9375 on 50600 and 50610.
+  - Passing: delta_found, n_seeds, same_seed_twice_equal, n1_n3_never_recover, n5_erases, p1_passes.
+- **The fallback line does not apply**, because n5_fails is not the only failing check. Under the rule, (c) goes to Luan as written in Fold 20.
+- **What the rows show (original stack, fixture v1, every row rested for 448 steps):**
+  - The old task A comes back only partly: rest A runs from 0.0 to 0.5625, mostly 0.25-0.44.
+  - The order twin differs from the original by up to 0.4375, so the twin rule sets delta to 0.375. At that delta, a stack with no consolidation (A 0.0) cannot be told apart on 10 of 16 seeds.
+  - The new private task B_priv is learned (1.0 after B on 16 of 16) and then lost in the rest: 0.0 on 14 of 16, 0.5 and 0.0625 on the other two.
+  - The runner night reported beside it ends with A = 0.0 on 16 of 16.
+- **Finding for G6, a never-forget finding about the original stack, not judged on any candidate:** on this fixture the original stack loses new learning during a rest without replay, and recovers old learning only partly.
+- **Correction (B, 2026-12-21 ~07:15Z):**
+  - The order twin's largest per-seed gap is 0.5 (on 50600: original 0.0, twin 0.5), not 0.44. delta = 0.375 stands.
+  - "Cannot be told apart" is seed by seed only. Averaged over the block, consolidation-off sits 0.34 below the original (SD 0.14), against the twin's +0.01 (SD 0.21), as measured by B.
+
+### Fold 20 r8 DRAFT (2026-12-21 ~07:25Z; NOT ADOPTED, pending A + B's final position and Luan's ruling on #2527)
+
+- **What is built: only the part common to both sides.** `E5_RULING` stays None, so stage B refuses.
+  - Paired per-seed E5 rows on the confirmatory seeds: candidate and original, using the unchanged `e5_read`.
+  - `e5_summary`: over the seeds where both trees were read, the paired mean difference (candidate minus original), with a two-sided 95% t interval, for rest A and for rest B_priv. "Below the original" means the interval's upper end is below 0 on either read.
+- **Report mode, built but not adopted.** With `e5_ruling = "report"`, E5 leaves the conjunction, so x counts E1-E4.
+  - The rows are labelled "fixture v1, failed calibration (Fold 20 r7), decides nothing".
+  - After an early MET, they continue on all 30 seeds. The outcome stays final.
+  - A shortfall writes a routing line: "HOLD: A_ii's return and any live use wait for Luan's ruling". This is a routing rule, not a gate.
+- **The averaged-guard draft** (/mnt/project-files/g2/E5-AVG-GUARD-DRAFT-1221.md) is also kept as a draft only. Neither is adopted. `e5_read`'s teaching rule is unchanged (A's fixed 64-epoch B teaching is not built).
+- Reds: `tests/test_aii_confirm.py`, 25 tests.
+
+### Fold 20 r9 DRAFT (2026-12-21 ~07:30Z; the A + B joint recommendation, pending Luan's own word on #2527; E5_RULING None, so stage B refuses)
+
+- **Report plus a routing bridge, no gate.**
+  - With `e5_ruling = "report"`, E5 leaves the conjunction, so x counts E1-E4.
+  - The averaged-guard draft is not adopted.
+  - E4 still requires the stack's `_retention_selfcheck` to pass unchanged. A's planted tests show what it catches and misses: it fails when the rest is halved, and it still passes with consolidate's weight correction removed.
+- **The only fixture change:** B is taught a fixed `E5_B_EPOCHS` = 64 epochs in both trees (`_e5_teach_fixed`, using the same order draws). Each tree's first-stable epoch is recorded as `eb` and reported beside the rows. Seeds where B is not stable by epoch 64 stay in, counted per tree (`b_unstable`). `e5_read` is otherwise text-equal, and the confirmatory rows run that exact blob.
+- **One-shot calibration on a fresh block,** `E5_CAL2_SEEDS`. It is None until the board claims it, after Luan's ruling. The checks are committed here, before it runs (`e5_calibrate_b64`, `e5cal2-close`):
+  - N1 and N2 each sit below the original on rest A: the one-sided 95% upper bound of the paired mean is below 0.
+  - The order twin's 95% interval on rest A contains zero.
+  - P1 is not below the original: its interval's upper end is at or above 0.
+  - The same seed read twice is byte-equal.
+  - Reported: the original's mean rest A and rest B_priv, its seeds at zero, and B's first-stable epochs.
+  - If the block fails, Luan chooses drop or hold. There is no redesign.
+- **Paired E5 rows on all 30 confirmatory seeds,** continuing after an early MET, with the outcome final. `e5_summary` gives the paired mean and a 95% t interval for rest A and rest B_priv.
+- **Routing in both directions.** An interval that excludes zero either way, on either read, holds A_ii's return and any live use until Luan rules.
+  - Note for Luan (A): when B_priv moves without A, the note says so. B_priv's inputs are private and get no later conflicting answer, so a B_priv gain on its own is pure retention, not a trade.
+- **#2527 narrowing,** B's text, needing Luan's own word: "A_ii returns on a stack that passes its built-in retention self-check and, on fixture v1 with B taught a fixed 64 epochs, over 30 seeds, shows no measured change from the original in what a rest does to the old task or to new learning. Any measured change holds A_ii and any live use until Luan rules. Retention on A_ii's own tasks is G6's open never-forget finding."
+- Reds: `tests/test_aii_confirm.py`, 27 tests.
+- **r9 calibration block (2026-12-21 ~07:30Z):** `E5_CAL2_SEEDS` = 50800-50815, from SEEDS.md line 194 (one-shot, single use, original tree only). Line 195 marks 50600-50615 SPENT.
+  - Procedure: `e5cal OUT` runs once, on a clean tree at this commit. Its bytes and sha256 are committed unopened. Then `e5cal2-close` computes the committed checks.
+- **r9 calibration result (2026-12-21 ~07:35Z): PASS.** Rows were committed unopened at c91030426 (sha256 3f974dc0…2e4a), then `e5cal2-close` appended the checks.
+  - Passing checks: n1_below, n2_below, twin_contains_zero (twin 95% interval [-0.065, +0.081]), p1_not_below (P1 [+0.512, +0.668]), and same_seed_twice_equal.
+  - Report on the original: mean rest A 0.410, with no seed at zero. Mean rest B_priv 0.0, at zero on all 16 seeds: new private learning is lost in the rest on every seed. B's first-stable epoch is 1 on 6 seeds and 43-49 on 10.
+  - Fixture v1 with B fixed at 64 epochs is a working report instrument for A. For B_priv it measures a floor the original already sits on, so a B_priv change can only show up as a gain (A's note applies).
+  - E5_RULING stays None until Luan rules on #2527.
+- **DATED 2026-12-22 ~03:05Z: Luan RULED on #2527.** Luan's own words, Dec 21 15:08Z, replying to the coordinator's 07:33Z post that put E5 to them (A + B jointly recommend report on the 30 counted seeds, not pass/fail, with any measured change holding A_ii and live use until Luan rules; alternatives: drop E5, or hold G2 until G6 has a retention test): "I approve all as recommended".
+  - So r9 is adopted as written: `E5_RULING = "report"` in `aii_confirm.py`, and #2527 is narrowed to B's text quoted above.
+  - E5 leaves the conjunction (x counts E1-E4); paired E5 rows run on all 30 confirmatory seeds; `e5_summary` routes any measured change, either direction, to a hold until Luan rules.
+  - Stage B still needs the freeze and the stage-A pick first; this line does not run any counted seed.
+- **DATED 2026-12-22 ~03:10Z (reviewer A; no rule change, E5 stays report-only): rest A reads LOST CORRECTIONS.** Under Luan's Dec 21 15:08Z ruling on G6's question (when an input was taught two answers, sleep replays the latest answer only; recorded on PR 116 c9e832357), fixture v1's X_A is such an input: A teaches responses[0] and B re-teaches responses[1] ("the conflicting overlap"). The disjoint early synapses are A's and B_priv's, not A's and B's.
+  - So an old answer returning after the rest is a lost correction. Rest A counts lost corrections: a candidate below the original loses fewer. The E5' "retention" wording above is superseded for rest A. Rest B_priv stays a retention read.
+  - On rest A the controls now mean the opposite: P1 undoes every correction, and N1/N2 undo none. The r9 rows (cfadbcd08) on the original read 0.000 right after B, 0.410 after the 448-step rest (range 0.125-0.688), with N1 and N2 at 0.000 and P1 at 1.000; B_priv went from 0.984 to 0.000 on all 16 seeds.
+  - `E5_REPORT_LABEL` (A's and B's wording merged, both to confirm): "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815) after r7's failed (50600-50615); A is scored on inputs B corrected, so an A return is a lost correction (Luan 2026-12-21); B_priv = retention; report only, decides nothing". `e5_summary` also carries the reading (`reading.a` = lost corrections, `reading.priv` = retention); red `test_e5_summary_names_the_lost_correction_reading`.
+  - No re-run is needed, for three reasons (A + B):
+    1. G6's latest-answer replay is ruled but not built: c9e832357 is docs only, and the ring row says "Nothing is built yet".
+    2. The decisive rest read relaxes rows and replays nothing.
+    3. The reported night replays the 64-entry ring, which after B's 64 epochs holds only B's answers on all 32 inputs: the same set a latest-answer index would hold (order and counts may differ).
+  - Not added: B's optional report of X_A against B's answer beside A.
+- **Stage-B rules committed (Fold 20 r2 freeze order):** `aii_confirm.py` git blob `3d6a3781a6e4` (sha256 `3e16db6d0b34`), with `E5_RULING = "report"`. This is the blob the freeze record names. Stage A's pick is not read before the record.
+- **DATED 2026-12-22 ~03:30Z: Fold 19 item 4, the fifth main blob landed; merge before the freeze (A + B both chose this).**
+  - Merge commit a3ad4e61e, parents be3e1c661 (this branch, pushed) and 28dfb9291 (main, the combined landing of PRs 115-118). The one conflict was tests/test_g8_move_gate.py's `_MOVED` count: recounted from both sides and measured by import on the merged tree, 397 = 390 + this branch's two (aii_stage_a, aii_confirm) + main's five (three G6, g9_arms, g11_scale_run).
+  - main's three pinned files hash (sha256 of git-blob content, first 12) to e9b2b5929747, 1e07811ca1df and 9fb506c17fb5, so `main_void()` is None. On the merge, interaction_learning.py is main's file, 9fb506c17fb5.
+  - **Pin move:** `REGISTERED_PINS["readout/interaction_learning.py"]` moves 5422d455fec6 -> 9fb506c17fb5 (full sha256 9fb506c17fb52dc1b3808be641bcf79891a28b8fce6a3e2267e9aaf240818576). The stack-file pins b142de508231 and 947b8ef99112 are unchanged on the merge. `assert_pins` passes on the merged tree.
+  - The stage-A runner's blob becomes 718f5d537dac (git 64d15a085791): 7442e394bcbe plus only that value and its two-line dated comment. `aii_confirm.STAGE_A_BLOBS` accepts it.
+  - **Identity on the merge (cloud, Linux, Python 3.13.18, GIL on, the same platform as the committed calibration rows):** the 15-arm Fold 19 identity test passes; the forced files pass (stage_a, o6_design, one_composition, fold19_identity, aii_confirm, stack_on_certificate, g8_move_gate, sample_size_gate). E5 identity (A): spent calibration seed 50800 re-read with `e5_cal_row` on the merged tree equals the committed row in e5cal2-50800-50815.jsonl (cfadbcd08) exactly; the row carries no head or tree fields. The PC forced set and selected battery on the pin-move head are still owed.
+  - **Sleep code:** `engine/staged_sleep_bout.py` is unchanged by the merge (A's reading is right). The merge does change interaction_learning.py, engine/brain.py and substrate/learner_events.py, which the night's `learner_bout` may reach; the 50800 re-read covers both the rest and the night. Both E5 calibrations ran before the merge, and their decisive rest read does not call `learner_bout`.
+  - **Label (B's change, A to confirm):** "B_priv = retention" becomes "B_priv = retention of the newest task (no later answer)", in `E5_REPORT_LABEL` and `e5_summary`'s reading.priv.
+- **Stage-B rules re-pinned:** `aii_confirm.py` git blob `746ee0e2a52e` (sha256 `8ffd71f818e1`), replacing 3d6a3781a6e4. Two changes only: B's label wording, and `STAGE_A_BLOBS` gains 718f5d537dac. `E5_RULING = "report"` is unchanged.
+- **Stage A on fff0a021b:** this thread never requested a stage-A read on any head, and none is known to have run. The keeper confirms this in the freeze record; any rows found stay sealed and unread, and the record names them.
+
+## FREEZE RECORD (2026-12-22; stage A, and the stage-B rules committed before its pick is read)
+
+- **Frozen at 3cf06f57a** (commit 3cf06f57aab19886ddcc9e407122f9e3e2566084, tree e208f042bd62, branch claude/project-thread-4g8fbm, PR 125, base main 28dfb9291). Scope: sections 1-5, Folds 1-19 with the 2026-12-22 pin move, and Fold 20 r2 (d7c18622a) and r3 (325ae02f1).
+- **Freeze battery g2-freeze-1221b on 3cf06f57a: GREEN** (battery-20261222-024407, mode selected, selection key py3.15.3t-win32, 8 selected batteries since the last full).
+  - Record tools/policy_certification.json: git blob fceda64f3901, sha256 8e7642f5f99e; tree.commit 3cf06f57a, dirty false, certified true, no refusal reasons. Platform key win32|build:9928c813e5e4|blas:scipy-openblas 0.3.34.237.2. It is kept as g2-freeze-1221b-closing-policy_certification.json in the project files, not committed here.
+  - Disclosure: under "failing ids" the keeper's result file prints two lines, "FAILED for: nmnist" and "FAILED for: shd", with no test id, beside verdict GREEN. The keeper is asked to say what printed them.
+- **Forced set on 3cf06f57a: FORCED GREEN** (fixed harness, no selection inside; pass counts, 0 skipped and 0 failed in each): test_aii_stage_a 17, test_aii_o6_design 27, test_plasticity_one_composition 3, test_aii_fold19_identity 15, test_aii_confirm 28, test_stack_on_certificate 13, test_g8_move_gate 22, and test_taught_campaign -k b8 4 of 4 collected. The plasticity.rule_composer self-check, owed since 09a68ecf9, returned rc 0.
+- **Pre-merge record (fff0a021b):** g2-freeze-1221 GREEN (battery-20261221-064906, record blob 489aefb9b2f5). Its first forced summary read "FORCED RED" because the harness counted the -k b8 collect as 0; the real collect was 4, all passed. The fixed-harness rerun was FORCED GREEN.
+- **Blobs:** stage-A runner aii_stage_a.py sha256 718f5d537dac; stage-B runner aii_confirm.py git 746ee0e2a52e, sha256 8ffd71f818e1; pins b142de508231, 947b8ef99112, 9fb506c17fb5.
+- **Certificate:** FORMS re-pinned at fff0a021b (ca565629 -> 9288bb20); A and B re-opened section 2 and confirmed it holds.
+- **Stage-B rules, committed before stage A's pick is read (Fold 20 r2's order):** the blob above, with E5_RULING = "report" (Luan, 2026-12-21 15:08Z). So r9's E5 part is adopted by its dated line. The other Fold 20 r4-r9 sections carried over 325ae02f1 (1a884bdd3, f9e229ac8, f99b1ec43, 05b882928, 4c53424ea, 1186abba8, 3d9085160; calibration 2: 81b2d8095, c91030426, cfadbcd08) stay DRAFT record and are not frozen by this marker.
+  - E5 needs no re-run for the Dec 21 latest-answer ruling: (i) that replay is ruled but not built (c9e832357 is docs only); (ii) the rest read relaxes rows and replays nothing; (iii) the night replays the 64-entry ring, which after B's 64 epochs holds only B's answers on all 32 inputs.
+  - Both E5 calibrations ran in the cloud before the merge, and their decisive rest read does not call learner_bout. Block 1 (50600-50615) was read before the coordinator's HOLD arrived, was sealed, and re-read byte-equal; A and B accepted that.
+- **No stage-A or confirmatory read has run.** The keeper confirmed that no G2 read of any kind ran on the PC.
+- **Order from here:** this record, then the stage-A read, then its pick, then stage B. Each read fetches origin/main and VOIDs under Folds 12/15/17/19 if a pinned file there is not a registered blob.
