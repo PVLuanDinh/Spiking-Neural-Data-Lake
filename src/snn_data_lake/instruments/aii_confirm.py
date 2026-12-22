@@ -845,12 +845,20 @@ def patch_file(repo, name, want):
     return path
 
 
+#: Fold 21: the only repo files outside src/ that B8's full Brain reads (traced by audit hook, 2026-12-22)
+BRAIN_FILES = ("tools/determinism_baseline.json", "tools/kernel_partition_baseline.json")
+
+
 def make_tree(repo, patch=None):
-    """A scratch copy of `src/` with one r2 patch applied; returns its src path (None patch: the original)."""
+    """A scratch copy of `src/` (and BRAIN_FILES) with one r2 patch applied; returns its src path (None patch: the
+    original)."""
     tmp = Path(tempfile.mkdtemp(prefix="aii_confirm_"))
     shutil.copytree(
         Path(repo) / "src", tmp / "src", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
     )
+    (tmp / "tools").mkdir()
+    for f in BRAIN_FILES:
+        shutil.copy2(Path(repo) / f, tmp / f)
     if patch is not None:
         patch = Path(patch).resolve()
         touched = subprocess.run(

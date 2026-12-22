@@ -3,8 +3,11 @@ refusal, the read's order and refusals, driven by a synthetic child (no brain, n
 seed)."""
 
 import hashlib
+import importlib.util
 import itertools
 import json
+import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -545,3 +548,19 @@ def test_e5_summary_names_the_lost_correction_reading():
         and "B_priv = retention of the newest task" in s["label"]
         and "r7" in s["label"]
     )
+
+
+def test_b8_runs_in_every_scratch_tree():
+    """Fold 21: the tree held only src/, so every Brain build in it raised (two baselines missing)
+    and B8 would have VOIDed the block at its first seed. Exposed dev seed 8000; needs the native
+    module and no GIL."""
+    if sys._is_gil_enabled() or importlib.util.find_spec("snn_data_lake._native") is None:
+        pytest.skip("a full Brain needs the native module on a free-threaded interpreter")
+    trees = [C.make_tree(REPO)]
+    try:
+        trees += [C.make_tree(REPO, C.patch_file(REPO, r[0], r[1])) for r in C.R2.values()]
+        for t in trees:
+            assert C.run_child(t, dict(kind="b8", seed=8000))["ok"]
+    finally:
+        for t in trees:
+            shutil.rmtree(t.parent, ignore_errors=True)
