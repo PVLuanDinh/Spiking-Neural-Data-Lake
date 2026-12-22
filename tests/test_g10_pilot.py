@@ -206,3 +206,56 @@ def test_the_wrapper_checks_void_before_its_forks_and_forwards_the_rest(tmp_path
     with pytest.raises(gp.PilotRefused, match="SEED VOID: taught_refusal"):
         w.begin({gp.RATE: 0.07}, 1)
     assert ("aa", 0) not in b.calls
+
+
+def test_red_8_a_source_file_changed_during_an_arms_run_refuses(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "m.py").write_text("X = 1\n")
+    monkeypatch.setattr(gp, "SRC_ROOT", src)
+    out, _ = _run(tmp_path)  # clean: nothing written to the source tree, every arm runs
+    assert list(out["arms"]) == list(gp.ARMS)
+
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        if arm == "SHAM-SELECT":
+            cost = b.cost
+
+            def edit(values, g):  # the planted violation: a source file changes mid-run
+                (src / "m.py").write_text(f"X = {g + 2}\n")
+                return cost(values, g)
+
+            b.cost = edit
+        return b
+
+    (tmp_path / "planted").mkdir()
+    with pytest.raises(gp.PilotRefused, match="SHAM-SELECT: a source file changed.*red 8"):
+        _run(tmp_path / "planted", make=make)
+
+
+@pytest.mark.parametrize("name", ["_native.cpython-315t-x86_64-linux-gnu.so", "_native.pyd"])
+def test_red_8_a_native_extension_byte_change_changes_the_digest(tmp_path, monkeypatch, name):
+    """Reviewer C fold 3: only the `_native` extension's bytes change, and the digest moves."""
+    (tmp_path / "m.py").write_text("X = 1\n")
+    native = tmp_path / name
+    native.write_bytes(b"\x7fELF-one")
+    monkeypatch.setattr(gp, "SRC_ROOT", tmp_path)
+    before = gp.source_digest()
+    assert gp.source_digest() == before  # nothing changed: the same digest
+    native.write_bytes(b"\x7fELF-two")  # planted: only the native bytes change, same name and size
+    assert gp.source_digest() != before
+
+
+def test_red_8_the_digest_covers_the_real_package():
+    assert (gp.SRC_ROOT / "instruments" / "g10_pilot.py").is_file()
+    assert gp.source_digest() == gp.source_digest()
+
+
+def test_red_cap4d_block_is_the_board_claim_and_avoids_the_other_blocks():
+    """N31 E2' / E5.7' (dated 2026-12-21): SEEDS.md line 192 = 51200-51223, run 16 + reserve 8,
+    outside the cap4r pilot block 53000-53023 and the shift check's dev seeds 54048-54055."""
+    spec = gp.SPECS["cap4d"]
+    assert spec["block"] == tuple(range(51200, 51216))
+    assert spec["reserve"] == tuple(range(51216, 51224))
+    taken = set(range(53000, 53024)) | set(range(54048, 54056))
+    assert not taken & set(spec["block"] + spec["reserve"])

@@ -170,3 +170,53 @@ def test_realistic_plants_are_reported():
 def test_e8_is_still_owed_in_the_read():
     assert gp.E8_BUILT is False
     assert gp.step_crossed({})[1] == gp.OWED
+
+
+def _sittings(rows=None, admitted=1):
+    return [
+        {"seed": s, "world": w, "presentations": c, "solved": True, "units_admitted": admitted}
+        for s, w, c in (rows or _rows())
+    ]
+
+
+def test_run_half_reads_clean_sittings_as_the_pure_half():
+    """N36.3 site 2, clean: every sitting admitted a unit, so the read is e8_check's own."""
+    out = gp.e8_read(_sittings(), "cap4r", CAP)
+    assert out == gp.e8_check(_rows(), "cap4r", CAP) and out["status"] == "PASS"
+
+
+def test_run_half_missing_units_admitted_reads_not_readable():
+    """N36.3 site 2, planted: one sitting with no record reads NOT READABLE (NOT RECORDED),
+    never a verdict."""
+    sit = _sittings()
+    del sit[5]["units_admitted"]
+    out = gp.e8_read(sit, "cap4r", CAP)
+    assert out["status"] == gp.NOT_READABLE and "NOT RECORDED on 1 of 256" in out["reason"]
+
+
+def test_run_half_zero_units_admitted_reads_not_readable():
+    """N36.3 site 2, planted: every sitting at the cap with nothing admitted reads NOT READABLE,
+    not VOID; one seed admitting zero across its sittings is enough."""
+    capped = [(s, w, CAP) for s, w, _ in _rows()]
+    out = gp.e8_read([dict(x, solved=False) for x in _sittings(capped, admitted=0)], "cap4r", CAP)
+    assert out["status"] == gp.NOT_READABLE and "seed 0, 1," in out["reason"]
+    sit = [dict(x, units_admitted=0) if x["seed"] == 3 else x for x in _sittings()]
+    out = gp.e8_read(sit, "cap4r", CAP)
+    assert out["status"] == gp.NOT_READABLE and "no unit admitted on seed 3:" in out["reason"]
+
+
+@pytest.mark.parametrize("bad", [0.9, -1, True, "3"])
+def test_run_half_malformed_units_admitted_refuses(bad):
+    sit = _sittings()
+    sit[0]["units_admitted"] = bad
+    out = gp.e8_read(sit, "cap4r", CAP)
+    assert out["status"] == "REFUSED" and "units_admitted" in out["reason"]
+
+
+def test_run_half_fault_refuses_first_and_unsolved_is_censored_at_the_cap():
+    sit = _sittings(admitted=0)
+    sit[0]["presentations"] = None
+    assert gp.e8_read(sit, "cap4r", CAP)["status"] == "REFUSED"
+    sit = _sittings()
+    sit[0]["solved"] = False
+    assert gp.e8_read(sit, "cap4r", CAP)["censored_fraction"] == 1 / 256

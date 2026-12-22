@@ -144,6 +144,10 @@ _SELFBUILD_OFF_LIMITS = frozenset(
         os.path.basename(_SELF_REL),  # this proposer itself -- DERIVED, so a move cannot stale it
         "improvement_proposer.py",  # the retired tuner (never a target, even if re-created)
         "self_improvement_suite.py",  # the census scorer
+        # G10 prereg section 7, red 4 (EXAM TAMPER): the exam, its predicate and its splits
+        "sealed_exam.py",  # the sealed exam's scorer and store
+        "taught_problems.py",  # the problem contract: `solved`, `solves_stably` and the read splits
+        "problem_generator_pure.py",  # the generator's TRAIN / KEEP / REDRAW / EXAM slots
     }
 )
 _PROTECTED_NAMES = frozenset(os.path.basename(p) for p in _PROTECTED)
@@ -244,6 +248,60 @@ def _setting_refusal(c):
     if c["target"] in _SETTING_INTEGERS and not isinstance(v, int):
         return f"value {v!r} is not a whole number"
     return None
+
+
+# NO TWO WRITERS (G10 prereg section 3, red 11): no code-edit source names a writable value as a target. The
+# sites are the census's (`rsi-policy-constants-census-2026-12-05.md` section 3, read on main `f37dd1bf`), by
+# file and symbol; `sleep.teach_replay_ratio` and `selfbuild.step_size` have no code site there.
+_SETTING_SITES = {
+    ("src/snn_data_lake/growth/column_batch.py", "K_PRIMARY"): "growth.batch_size",
+    ("src/snn_data_lake/readout/interaction_learning.py", "lr"): "readout.learning_rate",
+    (_SELF_REL, "_SELECT_LR"): "selfbuild.select_lr",
+    (_SELF_REL, "_W0"): "the chooser's own values",
+}
+
+
+def _site_rel(target):
+    """A target path in the census's form: repo-relative, "/"-separated, normalised against the repo
+    root, so an absolute path or a "./src/..." form names the same site as "src/..." (reviewer D)."""
+    root = os.path.realpath(_repo_root())
+    t = str(target).replace("\\", "/")
+    full = os.path.realpath(t if os.path.isabs(t) else os.path.join(root, t))
+    return os.path.relpath(full, root).replace(os.sep, "/")
+
+
+def _edited_sites(rel, patches):
+    """The census-site constants of file `rel` that the patches really edit (reviewer C): a site const is
+    edited when it is assigned in a patch's find or replace text (backslashes dropped, so a re.escape'd
+    find reads plain) or in a line of the file the find matches. Scope (reviewer D): the match is per line,
+    so a find that edits only a continuation line of a multi-line assignment is not attributed. An
+    unreadable site file refuses (it never falls back to the patch text alone)."""
+    consts = {k for f, k in _SETTING_SITES if f == rel}
+    if not consts or not patches:
+        return set()
+    with open(os.path.join(_repo_root(), rel), encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    seen = []
+    for find, repl, _n in patches:
+        seen += [str(find).replace("\\", ""), str(repl)]
+        for m in re.finditer(find, text, re.M):
+            end = text.find("\n", m.end())
+            seen.append(text[text.rfind("\n", 0, m.start()) + 1 : end if end >= 0 else len(text)])
+    return {
+        k for k in consts if any(re.search(rf"(?<![\w.]){re.escape(k)}\s*=(?!=)", t) for t in seen)
+    }
+
+
+def two_writers(specs):
+    """[(spec id, writable value)] for each code-edit target at a census site, by the const it declares
+    AND by what its patches really edit (reviewer C, P1); [] if none."""
+    out = []
+    for s in specs:
+        rel = _site_rel(s["target"])
+        for k in sorted({s["const"]} | _edited_sites(rel, s.get("patches", ()))):
+            if (rel, k) in _SETTING_SITES:
+                out.append((s["id"], _SETTING_SITES[(rel, k)]))
+    return out
 
 
 # THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
@@ -456,6 +514,9 @@ class DehardcodeSource(SelfBuildSource):
                 raise ValueError(
                     f"FIREWALL: transform {s['id']} targets an illegal file {s['target']}"
                 )
+        named = two_writers(self._specs)
+        if named:
+            raise ValueError(f"NO TWO WRITERS: {named} name a writable value as a target")
 
     def candidates(self, repo):
         out = []
@@ -559,6 +620,9 @@ class ThresholdRecalibrationSource(SelfBuildSource):
                 raise ValueError(
                     f"FIREWALL: recalib {r['id']} targets an illegal file {r['target']}"
                 )
+        named = two_writers(self._recalibs)
+        if named:
+            raise ValueError(f"NO TWO WRITERS: {named} name a writable value as a target")
 
     def candidates(self, repo):
         from snn_data_lake.substrate.signal_calibrator import SignalCalibrator
@@ -843,6 +907,7 @@ class BrainNativeSelfBuildProposer:
                             self.log.append((str(c.get("id")), "refused", why))
                             continue
                     elif _forbidden(c["target"]):
+                        self.log.append((str(c.get("id")), "refused", "target is off-limits"))
                         continue
                     if c["id"] in seen:
                         continue

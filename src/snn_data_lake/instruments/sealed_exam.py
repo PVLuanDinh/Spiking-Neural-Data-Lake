@@ -257,9 +257,9 @@ def _spawn(argv, stderr=None):
     )
 
 
-def administer(store, home, job, examinee_argv, *, transcript=None, raw=None):
+def administer(store, home, job, examinee_argv, *, transcript=None, raw=None, replies=None):
     """The driver: spawn the scorer and the examinee, relay between them. `transcript` collects every line
-    the examinee was sent. Returns (taught presentations acked, receipt). Given a dict `raw`, the
+    the examinee was sent; `replies` every reply line it sent back (G10 N42 item 2). Returns (taught presentations acked, receipt). Given a dict `raw`, the
     examinee's stderr goes to a temporary file (not a pipe, which could fill and stall the relay) and
     `raw` receives {"returncode", "stderr"} after the examinee exits. 2026-12-15: `raw` added for the
     engine's `keep`, whose `sit` must return the examinee's raw (returncode, stdout, stderr) since
@@ -289,6 +289,8 @@ def administer(store, home, job, examinee_argv, *, transcript=None, raw=None):
                 examinee.stdin.flush()
                 if "text" in msg:
                     reply = examinee.stdout.readline()
+                    if replies is not None:
+                        replies.append(reply)
             except OSError:  # the examinee is gone: the scorer records the sitting abandoned
                 pass
             if msg.get("done"):

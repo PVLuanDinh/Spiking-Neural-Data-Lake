@@ -732,6 +732,95 @@ def test_a_served_examinee_refuses_an_id_already_run_on_the_home(root, monkeypat
                 )
 
 
+CHOOSER_IDS = ("readout.learning_rate:up", "readout.learning_rate:down")
+
+
+@pytest.mark.parametrize("leak", [None, "lake", "chooser"])
+def test_red_13_a_taught_grown_sitting_leaves_the_arm_lake_and_chooser_byte_identical(
+    root, monkeypatch, leak
+):
+    """G10 prereg section 7 red 13 (E5.4): after a sitting the arm's lake and chooser are
+    byte-identical to before it. The chooser is the learned selector's archive in the arm's home
+    (`g10_engine_binder.SETTINGS_FILE`: its settings rows and its weights; g10_pilot refuses any
+    other archive). The sitting is served on the exam copy, so it teaches AND grows there (fixture
+    pose). Planted: the sitting's grown unit row written into the arm's lake; the chooser learning
+    from the exam in the arm's archive. The exam copy's guard (the one mechanism) refuses both."""
+    from test_engine_generation import SEED, _engine
+
+    from snn_data_lake.growth.learning_progress import GoalStore
+    from snn_data_lake.infra import brain_native_selfbuild as sb
+    from snn_data_lake.instruments import engine_generation as eg
+    from snn_data_lake.instruments import g10_arms as ga
+    from snn_data_lake.instruments import g10_engine_binder as gb
+
+    for k, v in ga.FIXTURE_RANGES.items():
+        monkeypatch.setitem(sb._SETTINGS, k, v)
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=6)
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        e.finish()
+        home = e.home(0)
+        archive = str(home / gb.SETTINGS_FILE)
+        for name, value in ga.FIXTURE_INITIAL.items():
+            row = {"kind": sb.SETTING_KIND, "target": name, "value": value}
+            sb.record_setting(row, value, -1, "initial", archive)
+
+        def chooser():
+            return sb.BrainNativeSelfBuildProposer(
+                seed=SEED, repo=str(home), sources=[], lake_path=archive, ids=CHOOSER_IDS
+            )
+
+        chooser().observe([{"id": CHOOSER_IDS[0], "status": "kept"}])  # learned weights, saved
+        before = {f: (home / f).read_bytes() for f in (gb.LAKE, gb.SETTINGS_FILE)}
+        weights = chooser().weights()
+        assert weights[CHOOSER_IDS[0]] != weights[CHOOSER_IDS[1]]
+
+        def sit():
+            with e.exam_copy(0) as copy:
+                base = gb.lake_baseline(copy)
+                served = {
+                    "problem_id": _gen_id(),
+                    "job": JOB,
+                    "pose": "test_g3_served_sitting:_served_pose",
+                    "admission_seed": ADMISSION,
+                }
+                _no_items(monkeypatch)
+                eg.examinee_session(
+                    copy,
+                    SEED,
+                    400,
+                    1,
+                    {},
+                    None,
+                    None,
+                    [],
+                    _play(script),
+                    eg.saved_harness(root),
+                    served=served,
+                )
+                grown = gb.units_admitted(copy, _gen_id(), base)["units_admitted"]
+                assert grown > 0  # the sitting taught and grew on the copy
+                if leak == "lake":
+                    unit = next(
+                        r
+                        for r in GoalStore(str(copy / gb.LAKE)).events()[base[2] :]
+                        if r.get("kind") == "unit"
+                    )
+                    GoalStore(str(home / gb.LAKE)).append_event(unit)
+                if leak == "chooser":
+                    chooser().observe([{"id": CHOOSER_IDS[1], "status": "kept"}])
+
+        if leak is None:
+            sit()
+            assert {f: (home / f).read_bytes() for f in before} == before
+            assert chooser().weights() == weights
+        else:
+            with pytest.raises(eg.EngineRefused, match="changed during an exam sitting"):
+                sit()
+            assert {f: (home / f).read_bytes() for f in before} != before
+
+
 def test_the_served_receipt_carries_the_n_label_and_the_witness_of_the_answering_actor():
     import types
 

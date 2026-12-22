@@ -24,9 +24,11 @@ Bare invocation: the refusals and the wrapper's order on a fixture binder. Deter
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import math
 import re
 import sys
+from pathlib import Path
 
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import g10_arms as ga
@@ -66,8 +68,9 @@ SPECS = {
         "K": 3,
         "shift": 6,
         "w_decisions": tuple(range(7, 13)),
-        "block": None,  # N31 E2': claimed through the coordinator, not yet
-        "reserve": None,
+        # N31 E2' / E5.7' (dated 2026-12-21): PC board SEEDS.md line 192, claimed through the coordinator.
+        "block": tuple(range(51200, 51216)),
+        "reserve": tuple(range(51216, 51224)),
         "range": PILOT_RANGE,
         "start": PILOT_START,
         "chooser": dict(N34),
@@ -195,10 +198,31 @@ def seed_void(why):
     return PilotRefused(f"SEED VOID: {why}")
 
 
+SRC_ROOT = Path(sb.__file__).resolve().parents[1]  # the package every arm runs (src/snn_data_lake)
+
+
+def source_digest():
+    """sha256 over every .py file under the package and the `_native` extension module's bytes
+    (`_native*.so` / `_native*.pyd`, when built), by relative path and bytes (red 8). Compared only
+    within one run, never pinned, so the platform-tagged extension name is harmless."""
+    root, h = Path(SRC_ROOT), hashlib.sha256()
+    native = [*root.glob("_native*.so"), *root.glob("_native*.pyd")]
+    for f in sorted([*root.rglob("*.py"), *native]):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def _no_source_change(arm, before):
+    """Red 8, NO SOURCE CHANGE (prereg section 7): no source file changes during any arm's run."""
+    if source_digest() != before:
+        raise PilotRefused(f"{arm}: a source file changed during the arm's run (red 8)")
+
+
 def run_seed(spec, seed, make_binder, lake_of, factor=None):
     """One seed's arms (E3), in order. `make_binder(arm, world)` builds each arm's binder (SHAM-RANDOM's with
     `judged=False`); `lake_of(arm)` its own archive. Returns {"seed", "world", "arms": {arm: rows}, "loop_reads",
-    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2)."""
+    "void"}. A SEED VOID from any binder ends the seed for every arm; it is recorded, never retaken (E2). A source
+    file changed during an arm's run refuses (red 8)."""
     check_spec(spec)
     world = world_of(spec, seed)
     initial = initial_values(spec)
@@ -206,6 +230,7 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
     out = {"seed": seed, "world": world, "arms": {}, "loop_reads": [], "records": {}, "void": None}
     with pinned(spec):
         for arm in ARMS:
+            src = source_digest()
             inner = make_binder(arm, world)
             if getattr(inner, "margin", 0.0) != 0.0:  # E3 (r24, A4): margin 0, strict "lower"
                 raise PilotRefused(f"{arm}: the pilot decides with margin 0, not {inner.margin}")
@@ -229,9 +254,11 @@ def run_seed(spec, seed, make_binder, lake_of, factor=None):
             except Exception as exc:  # the binders' own SEED VOID refusals, whatever their class
                 if not str(exc).startswith("SEED VOID"):
                     raise
+                _no_source_change(arm, src)
                 # the whole seed is VOID, every arm: no row of it is kept for any reading (E2, design 7)
                 out.update(arms={}, loop_reads=[], records={}, void={"arm": arm, "why": str(exc)})
                 return out
+            _no_source_change(arm, src)
             if arm == "SHAM-RANDOM":  # design 8 B5: every candidate has its own shadow verdict
                 missing = [r["generation"] for r in rows if r["id"] and "verdict" not in r]
                 if missing:
@@ -438,7 +465,8 @@ def step_positive(ctx):
 
 
 # ---- E8: the crossed check's statistic, null and plants (prereg 8e E8 as amended by N35, section 24) ------------
-# The pure half: rows in, verdict out. The fresh sittings that produce the rows are the run half (owed).
+# The pure half: rows in, verdict out. The run half: `e8_read` (N36.3 site 2's guard) is built; the fresh sittings that
+# produce its rows are owed.
 # N35: k = 4 cyclic worlds per seed, a uniform within-seed permutation null, plants on every world, outcomes read
 # REFUSED, FAIL, VOID, PASS in that order.
 E8_DRAWS = 2000
@@ -581,6 +609,41 @@ def e8_check(rows, key, cap, k=E8_K):
         "hard_for_every_seed": sorted(w for w, a in above.items() if all(a)),
         "seed_means": seed_means,
     }
+
+
+def e8_read(sittings, key, cap, k=E8_K):
+    """E8's run half, read side (N36.3 site 2). `sittings` = one key's fresh E8 sitting rows, each a dict with
+    `seed`, `world`, `presentations` (None for a sitting that ended in a fault), `solved` and `units_admitted`.
+
+    A fault reads REFUSED first (N35.7); a malformed `units_admitted` refuses (N36.3's field contract). Then NOT
+    READABLE, never a FAIL or a VOID, when any sitting lacks the record ("NOT RECORDED") or any seed admitted
+    zero across its sittings: a capacity family cannot be solved without growth. Otherwise `e8_check` on cost =
+    presentations, an unsolved sitting censored at `cap` (N35.2, N35.5)."""
+    faults = sorted({(s["seed"], s["world"]) for s in sittings if s["presentations"] is None})
+    if faults:
+        return {"status": "REFUSED", "reason": f"fault on sittings {faults}"}
+    try:
+        counts = [(s["seed"], _admitted(s)) for s in sittings]
+    except PilotRefused as e:
+        return {"status": "REFUSED", "reason": str(e)}
+    missing = sum(c is None for _, c in counts)
+    if missing:
+        return {
+            "status": NOT_READABLE,
+            "reason": f"units admitted NOT RECORDED on {missing} of {len(counts)} sittings (N36.3)",
+        }
+    zero = [s for s in sorted({s for s, _ in counts}) if not sum(c for x, c in counts if x == s)]
+    if zero:
+        return {
+            "status": NOT_READABLE,
+            "reason": f"no unit admitted on seed {', '.join(map(str, zero))}: a capacity family cannot"
+            " be solved without growth (E5.2, T6b)",
+        }
+    rows = [
+        (s["seed"], s["world"], min(s["presentations"], cap) if s["solved"] else cap)
+        for s in sittings
+    ]
+    return e8_check(rows, key, cap, k)
 
 
 def step_crossed(ctx):
@@ -871,8 +934,6 @@ def fixture_spec():
 
 
 def _selfcheck(tmp):
-    from pathlib import Path
-
     spec = fixture_spec()
     binders = {}
 
