@@ -40,44 +40,130 @@ print("DETAIL " + json.dumps(dict(stable=r["stable"], first_stable_end=first, ta
 """
 
 
-def decide(n_orig, n_bare, cands):
-    """`cands`: name -> dict(ok, passes, first). Returns the outcome line; the rules of aii-dev-screen.md."""
+def evaluate(r, seeds, C, e4_ok, orig_checks_ok):
+    """All rows -> (instrument faults, candidates, counts). A fault VOIDs; only E3, E4 and the per-seed passes can fail
+    a candidate. `e4_ok(name, e4)` and `orig_checks_ok(e4)` are the parts that need the source trees."""
+    o, faults = r["once_orig", "orig", 0], []
+    reds = dict(o["e3_reds"], rd3=o["rd3"], rd3b=o["rd3b"])
+    faults += [f"original: E3 red {n} accepted" for n, v in sorted(reds.items()) if C.e3_pass(v, o["e3"])]
+    if not C.e3_pass(o["ulp"], o["e3"]):
+        faults.append("original: E3 rejects its own 1-ulp twin")
+    if not orig_checks_ok(o["e4"]):
+        faults.append("original: self-checks not green")
+    if not o["q_twin"]:
+        faults.append("original: E3's loop is not the self-check's")
+    faults += [f"{k}: B8 failed" for k in ("orig", *ORDER) if not r["b8", k, B8_SEED]["ok"]]
+    oe = {s: r["seed_orig", "orig", s] for s in seeds}
+    for s in seeds:
+        for name, d in (("e1", "detail"), ("bare", "bare_detail")):
+            if oe[s][name]["stable"] != r[d, "orig", s]["stable"]:
+                faults.append(f"original {name}, seed {s}: the two learning reads disagree")
+    arms = (*C.E2_ARMS, *C.HARNESS_ARMS)
+    met = lambda e, a: {**e["e2"], **e["harness"]}[a]
+    counts = {"orig": dict(learned=sum(oe[s]["e1"]["stable"] for s in seeds), **{a: sum(met(oe[s], a) for s in seeds) for a in arms}),
+              "bare": dict(learned=sum(oe[s]["bare"]["stable"] for s in seeds))}
+    cands = {}
+    for k in ORDER:
+        c, e = r["once", k, 0], {s: r["seed_cand", k, s] for s in seeds}
+        faults += [f"{k}: red {n} learned" for n in ("rd1", "rd2") if c[n]]
+        for s in seeds:
+            if r["seed_sham", k, s]["e1"] != oe[s]["e1"]:
+                faults.append(f"{k}, seed {s}: the sham differs from the original")
+            if r["detail", k, s]["stable"] != e[s]["e1"]["stable"]:
+                faults.append(f"{k}, seed {s}: the two learning reads disagree")
+        lost = {s: [a for a in arms if met(oe[s], a) and not met(e[s], a)] for s in seeds}
+        gained = {s: [a for a in arms if met(e[s], a) and not met(oe[s], a)] for s in seeds}
+        checks = dict(e3=C.e3_pass(c["e3"], o["e3"]), e4=e4_ok(k, c["e4"]))
+        good = [s for s in seeds if e[s]["e1"]["stable"] and not lost[s]]
+        firsts = [r["detail", k, s]["first_stable_end"] for s in seeds]
+        cands[k] = dict(ok=all(checks.values()), checks=checks, q_twin=c["q_twin"], passes=len(good), pass_seeds=good, lost=lost, gained=gained,
+                        first=median(400 if f is None else f for f in firsts))
+        counts[k] = dict(learned=sum(e[s]["e1"]["stable"] for s in seeds), **{a: sum(met(e[s], a) for s in seeds) for a in arms})
+    return faults, cands, counts
+
+
+def decide(faults, n_orig, n_bare, cands):
+    """The outcome line; the rules of aii-dev-screen.md, in order."""
+    if faults:
+        return f"VOID (instrument: {faults})"
     if n_orig >= ORIG_VOID:
         return f"VOID (the original learned on {n_orig} of 8)"
     if n_bare <= BARE_VOID:
         return f"VOID (the bare learner learned on {n_bare} of 8)"
     good = [k for k in ORDER if cands[k]["ok"] and cands[k]["passes"] >= PASS]
     if not good:
-        return "PARK (no candidate passed)"
+        return "PARK (not shown: no candidate passed; this does not refute any of them)"
     return "WINNER " + min(
         good, key=lambda k: (-cands[k]["passes"], k == "K-EI-BF", cands[k]["first"], ORDER.index(k))
     )
 
 
-def selfcheck():
-    c = {k: dict(ok=True, passes=0, first=400) for k in ORDER}
+def selfcheck(C):
+    """Synthetic rows through evaluate + decide: a clean set with K-EI passing, then one planted change at a time."""
+    from copy import deepcopy
 
-    def w(**kw):
-        return decide(0, 8, {**c, **{k.replace("_", "-"): dict(ok=True, first=100, **v) if "first" not in v
-                                     else dict(ok=True, **v) for k, v in kw.items()}})
+    e3 = dict(q=1.0, ei=1.0, bf=1.0, scaling_alone=1.0)
+    weak = dict(e3, ei=0.5)
+    arms = dict(e2=dict.fromkeys(C.E2_ARMS, True), harness=dict.fromkeys(C.HARNESS_ARMS, False))
+    arms["harness"]["hist.S0C0"] = True
+    no, yes = dict(stable=False), dict(stable=True)
+    r = {("once_orig", "orig", 0): dict(e3=e3, e3_reds=dict(x=weak), rd3=weak, rd3b=weak, ulp=e3, e4=True, q_twin=True),
+         ("b8", "orig", B8_SEED): dict(ok=True)}
+    for s in SEEDS:
+        r["seed_orig", "orig", s] = deepcopy(dict(e1=no, bare=yes, **arms))
+        r["detail", "orig", s], r["bare_detail", "orig", s] = no, yes
+    for k in ORDER:
+        v = yes if k == "K-EI" else no
+        r["once", k, 0] = dict(e3=e3, e4=True, q_twin=True, rd1=False, rd2=False)
+        r["b8", k, B8_SEED] = dict(ok=True)
+        for s in SEEDS:
+            r["seed_cand", k, s], r["seed_sham", k, s] = deepcopy(dict(e1=v, **arms)), dict(e1=no)
+            r["detail", k, s] = dict(v, first_stable_end=100 if v is yes else None)
 
-    assert decide(5, 8, c).startswith("VOID") and decide(0, 5, c).startswith("VOID")
-    assert decide(4, 6, c).startswith("PARK")
-    assert w(K_EI=dict(passes=5)).startswith("PARK") and w(K_EI=dict(passes=6)) == "WINNER K-EI"
-    assert w(K_EI=dict(passes=6), K_EI_BF=dict(passes=7)) == "WINNER K-EI-BF"
-    assert w(K_COMP=dict(passes=7, first=300), K_EI_BF=dict(passes=7, first=50)) == "WINNER K-COMP"
-    assert w(K_EI=dict(passes=7, first=300), K_BF=dict(passes=7, first=50)) == "WINNER K-BF"
-    assert decide(0, 8, {**c, "K-EI": dict(ok=False, passes=8, first=1)}).startswith("PARK")
+    def run(*plants):
+        q = deepcopy(r)
+        for key, path, val in plants:
+            d = q[key]
+            for x in path[:-1]:
+                d = d[x]
+            d[path[-1]] = val
+        f, c, n = evaluate(q, SEEDS, C, lambda k, e4: e4, lambda e4: e4)
+        return decide(f, n["orig"]["learned"], n["bare"]["learned"], c), c
+
+    assert run()[0] == "WINNER K-EI"
+    o, k0 = ("once_orig", "orig", 0), ("once", "K-BF", 0)
+    for plant in (  # each alone turns the winner into a VOID
+        (o, ("e3_reds", "x"), e3), (o, ("rd3",), e3), (o, ("rd3b",), e3), (o, ("ulp",), weak), (o, ("e4",), False), (o, ("q_twin",), False),
+        (k0, ("rd1",), True), (k0, ("rd2",), True),
+        (("b8", "orig", B8_SEED), ("ok",), False), (("b8", "K-BF", B8_SEED), ("ok",), False),
+        (("seed_sham", "K-BF", 8003), ("e1",), yes), (("detail", "K-BF", 8003), ("stable",), True),
+        (("detail", "orig", 8003), ("stable",), True), (("bare_detail", "orig", 8003), ("stable",), False),
+    ):
+        assert run(plant)[0].startswith("VOID (instrument"), plant
+    ke = ("once", "K-EI", 0)
+    assert run((ke, ("e3",), weak))[0].startswith("PARK") and run((ke, ("e4",), False))[0].startswith("PARK")
+    lose = [(("seed_cand", "K-EI", s), ("harness", "hist.S0C0"), False) for s in SEEDS]
+    gain = [(("seed_cand", "K-EI", s), ("harness", "hist.S1C1"), True) for s in SEEDS]
+    assert run(*lose[:2])[0] == "WINNER K-EI" and run(*lose[:3])[0].startswith("PARK")  # a lost harness arm fails its seed
+    got, c = run(*gain)
+    assert got == "WINNER K-EI" and c["K-EI"]["gained"][8000] == ["hist.S1C1"]  # a gain costs nothing, and is listed
+
+    base = {k: dict(ok=True, passes=0, first=400) for k in ORDER}
+    w = lambda **kw: decide([], 0, 8, {**base, **{k.replace("_", "-"): dict(ok=True, passes=p, first=f) for k, (p, f) in kw.items()}})
+    assert decide([], 5, 8, base).startswith("VOID") and decide([], 0, 5, base).startswith("VOID")
+    assert decide([], 4, 6, base).startswith("PARK") and w(K_EI=(5, 9)).startswith("PARK") and w(K_EI=(6, 9)) == "WINNER K-EI"
+    assert w(K_EI=(6, 9), K_EI_BF=(7, 9)) == "WINNER K-EI-BF" and w(K_COMP=(7, 300), K_EI_BF=(7, 50)) == "WINNER K-COMP"
+    assert w(K_EI=(7, 300), K_BF=(7, 50)) == "WINNER K-BF"
 
 
 def main(repo, out, rehearse):
-    selfcheck()
     repo, out = Path(repo).resolve(), Path(out)
     sys.path.insert(0, str(repo / "src"))
     from snn_data_lake.instruments import aii_confirm as C
     from snn_data_lake.instruments import aii_stage_a as A
 
-    A.assert_pins(A.file_pins())
+    selfcheck(C)
+    A.assert_pins(A.REGISTERED_PINS)
     git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, text=True).stdout.strip()
     if git("status", "--porcelain", "--untracked-files=no"):
         raise SystemExit("REFUSED: the checkout is not clean")
@@ -124,29 +210,12 @@ def main(repo, out, rehearse):
         for j, res in zip(jobs, ex.map(job, jobs), strict=True):  # any child error stops the screen: no outcome line
             r[j] = res
             emit(dict(kind=j[0], tree=j[1], seed=j[2], result=res))
-        o = r["once_orig", "orig", 0]
-        oe = {s: r["seed_orig", "orig", s] for s in seeds}
-        cands = {}
-        for k in ORDER:
-            c = r["once", k, 0]
-            e = {s: r["seed_cand", k, s] for s in seeds}
-            passes = [s for s in seeds if e[s]["e1"]["stable"]
-                      and all(e[s]["e2"][a] or not oe[s]["e2"][a] for a in C.E2_ARMS)]
-            twins = all(r["detail", k, s]["stable"] == e[s]["e1"]["stable"] for s in seeds)
-            checks = dict(
-                e3=C.e3_pass(c["e3"], o["e3"]), e4=C.e4_ok(c["e4"], trees[k], trees["orig"]),
-                b8=r["b8", k, B8_SEED]["ok"], reds=not c["rd1"] and not c["rd2"], detail_twin=twins,
-                sham=all(r["seed_sham", k, s]["e1"] == oe[s]["e1"] for s in seeds),
-                harness=all(e[s]["harness"] == oe[s]["harness"] for s in seeds),
-            )
-            firsts = [r["detail", k, s]["first_stable_end"] for s in seeds]
-            cands[k] = dict(ok=all(checks.values()), checks=checks, passes=len(passes), pass_seeds=passes,
-                            learned=sum(e[s]["e1"]["stable"] for s in seeds),
-                            first=median(400 if f is None else f for f in firsts))
-        n_orig = sum(oe[s]["e1"]["stable"] for s in seeds)
-        n_bare = sum(oe[s]["bare"]["stable"] for s in seeds)
-        last = dict(n_orig=n_orig, n_bare=n_bare, candidates=cands,
-                    outcome="REHEARSAL" if rehearse else decide(n_orig, n_bare, cands))
+        want = set(C.selfcheck_sources(trees["orig"]))
+        faults, cands, counts = evaluate(r, seeds, C, lambda k, e4: C.e4_ok(e4, trees[k], trees["orig"]),
+                                         lambda e4: not e4["failed"] and set(e4["ran"]) == want)
+        named = [k for k in ORDER if counts[k]["learned"] >= PASS and not cands[k]["ok"]]
+        last = dict(faults=faults, learned_but_failed_e3_or_e4=named, candidates=cands, counts_of=len(seeds), counts=counts, outcome="REHEARSAL" if rehearse
+                    else decide(faults, counts["orig"]["learned"], counts["bare"]["learned"], cands))
         emit(last)
         print(json.dumps(last, indent=1))
 
