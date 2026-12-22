@@ -1497,6 +1497,9 @@ class GrowthLoop:
         # without it (no row kind records "kept" for a grown unit yet; binding it is owed with PR 31 / T6)
         self.kept = kept
         # the delay rule's value and its tag, both from the ONE wiring record (reviewer D; 1222)
+        # P3 DISPOSITION (reviewer D, landing batch 5, 2026-12-22): dormant, no src caller passes
+        # `wiring_record` until G3's attachment arms do (specs/022 T112); expires 2027-03-31, then
+        # re-panelled for deletion. It keeps growth/wiring_prior reachable without a live use.
         self.um_per_step, self.um_per_step_source = (
             (None, None) if wiring_record is None else wiring_um_per_step(wiring_record)
         )
