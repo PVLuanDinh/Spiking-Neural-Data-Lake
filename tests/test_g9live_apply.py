@@ -181,6 +181,18 @@ LIVE_ONLY_CENSUS = {
     "composite fill unsolved part": (
         "PART_UNSOLVED",
         "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
+    ),  # 2026-12-15, PR 93 (T131 posed reader_code, UNCERTIFIED): three sites, one refusal name
+    "_g9_apply_source reader_code bind": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_live_home_bind_with_the_marker_is_refused",
+    ),
+    "_g9_replay_event reader_code bind row": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_marked_bind_row_replayed_on_the_live_home_is_refused",
+    ),
+    "_g9_restore_carriers reader_code carrier": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_saved_marked_carrier_is_refused_alone_on_the_live_home",
     ),
     # grid review folds (Dec 21, reviewer D item 3, E8): carry never keeps a grid reader on the
     # live home; the lake red (rb30) reads the shared guard end to end
@@ -192,9 +204,9 @@ LIVE_ONLY_CENSUS = {
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 11 call sites (the census's 13 lines
-    name the refusals those sites gate; Dec 21 added the grid carry's and the silenced read's),
-    every refusal text exists in src, and every covering red exists as a test function."""
+    """B condition 1: src reads `_g9_on_live_home` at exactly 14 call sites (the census's 16 lines
+    name the refusals those sites gate; Dec 21 added the grid carry's and the silenced read's, PR 93
+    T131's 3), every refusal text exists in src, and every covering red exists as a test."""
     import ast
     import importlib
     import pathlib
@@ -208,8 +220,9 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
-    # 2026-12-22, landing batch 2: 9 + the grid carry (PR 108) + the SC-012b silenced read (PR 117)
-    assert len(calls) == 11, len(calls)
+    # 2026-12-22, landing batch 3: 9 + the grid carry (PR 108) + the SC-012b silenced read (PR 117)
+    # + T131's three reader_code refusals (PR 139)
+    assert len(calls) == 14, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
