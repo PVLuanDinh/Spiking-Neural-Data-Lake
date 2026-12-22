@@ -542,6 +542,13 @@ def test_um_per_step_and_its_tag_come_from_one_record():
     for bad in (None, 0.0, -1.0, float("nan"), float("inf"), "600", True):
         with pytest.raises(ValueError, match="positive float"):
             gc.wiring_um_per_step(dict(rec, um_per_step=bad, um_per_step_source=tag))
+    # a measured value names the record it was measured in
+    named = dict(rec, edges_sha256="abcdef0123456789")
+    ok = "measured: axon recordings, edges abcdef012345"
+    assert gc.wiring_um_per_step(dict(named, um_per_step_source=ok)) == (600.0, ok)
+    for r, tag_ in ((named, "measured: axon recordings"), (rec, ok)):
+        with pytest.raises(ValueError, match="must name its record"):
+            gc.wiring_um_per_step(dict(r, um_per_step_source=tag_))
     # the loop takes the record, never a value and a tag apart
     params = inspect.signature(GrowthLoop.__init__).parameters
     assert "wiring_record" in params

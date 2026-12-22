@@ -1376,7 +1376,17 @@ class GrowthLoop:
                     self.um_per_step,
                     self.um_per_step_source,
                 )
-                self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
+                self.ledger.record_units(  # write-ahead; a linked unit's row names its um_per_step's source
+                    units,
+                    labels,
+                    self.problem_id,
+                    batch_id,
+                    extra={
+                        u.unit_id: {"um_per_step_source": self.um_per_step_source}
+                        for u in units
+                        if u.pre
+                    },
+                )
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
             self._pay_search(
                 evals, report

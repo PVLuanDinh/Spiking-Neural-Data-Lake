@@ -784,7 +784,7 @@ would give about 5.8e4. **H01 falls below the constant's stated range of 0.8 to 
 kernel reads the same record's density for the layers its units are placed in: Part E sums Layers 2 to 6, 48,020 per
 mm^2, not the pooled 51,187. This item is closed with no code change.
 
-**2. Consumers: built, fail closed.**
+**2. Consumers: built, fail closed** (the flag rule in the first bullet is replaced by section 34's clearance).
 - `wiring_prior._check` now reads a (`part_b_lateral`, `f4_laminar_lateral`) record, only if it states
   `usable_by_t2` True, `planted` False, `degenerate` False and a > 0. The H01 record is therefore still refused, by test.
 - `GrowthLoop` takes one `wiring_record` in place of a separate um_per_step and tag, so the two cannot come from
@@ -834,3 +834,48 @@ flaw. The dated rule's condition (at least 32 nats on every split) is met.
 **What still may not be said:** that the kernel has two biological parts, or that any of this holds beyond this one tissue
 sample. Planted edges are independent and real ones are not, so H01's own uncertainty is larger than these spreads.
 `usable_by_t2` stays False; section 32's clearance and its two conditions are still open.
+
+## 34. The clearance (2026-12-22, DRAFT for A and B). Nothing is registered and the kernel is still refused.
+
+A and B confirmed section 33 at 770962d2 and allowed this draft. The file is `evidence/g4-partb-f4/CLEARANCE-f4-lateral.json`.
+It names the H01 record, the planted record, section 31's record and the no-training-edge file by sha256. It also
+holds the sentences that may and may not be said, and the limits in words.
+
+**1. The clearance is the only way in.** `wiring_prior._check` serves a Part B-L record only if it equals, field for
+field, the record the clearance names, every named file has the stated sha256, and `confirmed` holds both A's and B's
+entry. Both entries are empty now. The record's own `usable_by_t2` flag opens nothing and stays False for good, so the
+spent record is never edited. Tests: a copy with the flag set True, a changed number, the planted fixture, a wrong or
+missing sha, and one missing confirmation are all refused.
+
+**2. Density.** `attach_probabilities` refuses this kernel unless the placed units' density is within **15 %** of the
+record's, summed over the layers those units are in (Layers 2-6: 48,020 per mm^2). The placed density is
+n / (2 pi x mean squared distance from their centre), which is exact for the disc `place_labeled` draws and 5 % high for
+a square. The tolerance is fixed here, before any use. At the 100-unit minimum the estimator's SE is 6.0 % (simulated, 20,000 discs), so a
+correct sheet is refused about 2 % of the time there and never in 20,000 at 400 units. 15 % is also wider than the 5.5 % spread across H01's own strips. The assumed 1.1e5 and the old 2.7e4 are refused by
+test. **Limit:** 15 % cannot tell 48,020 from the pooled 51,187. Units over more than one site are refused.
+
+**3. Depth: stated as extrapolated.** No cortical thickness is stated, because it would not help. A placed unit's depth is
+a share of neurons from pia to white matter (`placement._depth_bands`), not a length, so multiplying it by a thickness
+would give wrong distances. The 200 um limit therefore cannot be checked, and every use must say "extrapolated in depth".
+
+**4. Fall-off with depth: left out, for the same reason.** `radial_factor` (0.27 at 175-200 um) needs a depth in um. The
+effect: pairs far apart in depth are wired as if only their layers mattered, so they are overstated against pairs
+close in depth. `CONN_PROB` carries part of the layer dependence, not the fall-off inside a layer. Applying it needs a
+depth in um for placed units, which is its own row.
+
+**5. T2 may not run on this kernel** until its own row has a sheet-size rule that counts the exponential part, its
+positive control passes at this kernel and density, and its prereg with a sample-size section is confirmed.
+`g4_part_d.sheet_size` now refuses the kernel by name.
+
+**6. Section 32's owed items: built.**
+- A linked unit's birth row carries `um_per_step_source`. Rows of unlinked units are unchanged.
+- A "measured:" tag must contain the first 12 characters of its record's `edges_sha256`.
+- The clearance lists what T2's record must state: a = 1, c = 2.832, scale 1 / (a + c) = 0.261, and every limit.
+
+**After both confirm,** one commit fills in the two confirmations and adds "part_b_lateral" to
+`MEASURED_PLACEMENT_SOURCES`. Linked units still stay refused after that, because `SILENCING_SITES` has open rows.
+
+### Sample size (P1)
+
+No run and no seed: this section reads no new data. The only numbers chosen are the 15 % tolerance and the 100-unit
+minimum, sized in item 2.

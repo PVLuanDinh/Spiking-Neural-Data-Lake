@@ -9,6 +9,7 @@ dicts of `placement.place_labeled` (unit_id, position = (ap, dv, x_um, y_um, dep
 
 import json
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -45,51 +46,122 @@ def test_refuses_the_3d_t3_record():
         _p(_u("a", 0, 0), _u("b", 10, 0), t3)
 
 
-LATERAL = {
-    "source": "part_b_lateral",
-    "frame": "f4_laminar_lateral",
-    "usable_by_t2": True,
-    "planted": False,
-    "degenerate": False,
-    "a": 1.0,
-    "c": 2.832,
-    "sigma_um": 21.219,
-    "lambda_um": 54.104,
-}
+def _h01():
+    path = wp.LATERAL_CLEARANCE.parent / "RECORD-f4-h01.json"
+    return json.loads(path.read_text(encoding="utf-8"))["record"]
 
 
-def test_a_cleared_lateral_record_serves_its_kernel():
-    # design 1217 section 32: 1 at d = 0, and the H01 fit's own curve
-    got = wp.kernel_shape(LATERAL)([0.0, 20.0, 50.0, 100.0, 200.0])
+@pytest.fixture
+def cleared(tmp_path, monkeypatch):
+    """The committed clearance as if both reviewers had confirmed it; returns its editor."""
+    doc = json.loads(wp.LATERAL_CLEARANCE.read_text(encoding="utf-8"))
+    for name in doc["files_sha256"]:
+        shutil.copy(wp.LATERAL_CLEARANCE.parent / name, tmp_path / name)
+    doc["confirmed"] = {"A": "test", "B": "test"}
+    path = tmp_path / "clearance.json"
+
+    def write(**changes):
+        wp.lateral_clearance.cache_clear()
+        path.write_text(json.dumps(doc | changes), encoding="utf-8")
+
+    write()
+    monkeypatch.setattr(wp, "LATERAL_CLEARANCE", path)
+    yield write
+    wp.lateral_clearance.cache_clear()
+
+
+def test_the_cleared_h01_record_serves_its_kernel(cleared):
+    got = wp.kernel_shape(_h01())([0.0, 20.0, 50.0, 100.0, 200.0])
     assert got == pytest.approx([1.0, 0.678, 0.310, 0.116, 0.018], abs=1e-3)
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {"usable_by_t2": False},
-        {"usable_by_t2": None},
-        {"planted": True},
-        {"planted": None},
-        {"degenerate": True},
-        {"degenerate": None},
-        {"a": 0.0},
-        {"frame": "tangential"},
-        {"source": "part_b"},
-    ],
-)
-def test_an_uncleared_lateral_record_is_refused(bad):
-    with pytest.raises(wp.RecordRefused):
-        wp.kernel_shape(dict(LATERAL, **bad))
+def test_the_committed_clearance_opens_only_with_both_confirmations(cleared):
+    for confirmed in ({"A": None, "B": None}, {"A": "x", "B": None}, {"A": None, "B": "x"}, {}):
+        cleared(confirmed=confirmed)
+        with pytest.raises(wp.RecordRefused, match="not both confirmed"):
+            wp.kernel_shape(_h01())
 
 
-def test_the_h01_record_is_still_refused():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json"
-    )
-    with pytest.raises(wp.RecordRefused, match="not cleared"):
-        wp.kernel_shape(json.loads(path.read_text(encoding="utf-8"))["record"])
+def test_no_flag_and_no_edit_gets_a_lateral_record_in(cleared):
+    rec = _h01()
+    assert rec["usable_by_t2"] is False  # the spent record is never edited
+    for edit in ({"usable_by_t2": True}, {"sigma_um": rec["sigma_um"] + 1e-9}, {"planted": True}):
+        with pytest.raises(wp.RecordRefused, match="not the one its clearance names"):
+            wp.kernel_shape(rec | edit)
+    fixture = Path(__file__).parent / "fixtures/f4_record_PLANTED_FIXTURE.json"
+    planted = json.loads(fixture.read_text(encoding="utf-8"))
+    with pytest.raises(wp.RecordRefused, match="not the one its clearance names"):
+        wp.kernel_shape(planted.get("record", planted))
+
+
+def test_a_clearance_with_a_wrong_or_missing_file_is_refused(cleared, tmp_path, monkeypatch):
+    names = json.loads(wp.LATERAL_CLEARANCE.read_text(encoding="utf-8"))["files_sha256"]
+    for name in names:
+        cleared(files_sha256=names | {name: "0" * 64})
+        with pytest.raises(wp.RecordRefused, match="is not the file"):
+            wp.kernel_shape(_h01())
+    cleared(files_sha256={"planted-f4.json": names["planted-f4.json"]})
+    with pytest.raises(wp.RecordRefused, match="does not name its record"):
+        wp.kernel_shape(_h01())
+    monkeypatch.setattr(wp, "LATERAL_CLEARANCE", tmp_path / "absent.json")
+    with pytest.raises(wp.RecordRefused, match="no clearance"):
+        wp.kernel_shape(_h01())
+
+
+def _sheet(density, n=400, seed=0, layers=("Layer 2", "Layer 3", "Layer 4", "Layer 5", "Layer 6")):
+    rng = np.random.default_rng(seed)
+    r = math.sqrt(n / (density * math.pi)) * 1000.0 * np.sqrt(rng.random(n))
+    th = 2.0 * math.pi * rng.random(n)
+    return [
+        _u(
+            k,
+            3000.0 + r[k] * math.cos(th[k]),
+            900.0 + r[k] * math.sin(th[k]),
+            layers[k % len(layers)],
+        )
+        for k in range(n)
+    ]
+
+
+def test_the_lateral_kernel_is_refused_at_any_other_density(cleared):
+    rec = _h01()
+    bands = rec["density"]["per_band_per_mm2"]
+    want = sum(bands[str(b)] for b in range(1, 6))
+    assert want == pytest.approx(48020, abs=1)
+    for seed in range(20):
+        wp.check_lateral_density(_sheet(want, seed=seed), rec)
+    for wrong in (1.1e5, 2.7e4, 9.0e3, 1.35 * want, 0.7 * want):
+        with pytest.raises(wp.RecordRefused, match="this kernel holds at"):
+            wp.check_lateral_density(_sheet(wrong), rec)
+    # the same layers: a Layer 2 + 3 sheet is held to those layers' density, band 5 + band 4
+    upper = bands["5"] + bands["4"]
+    wp.check_lateral_density(_sheet(upper, layers=("Layer 2", "Layer 3")), rec)
+    with pytest.raises(wp.RecordRefused, match="this kernel holds at"):
+        wp.check_lateral_density(_sheet(want, layers=("Layer 2", "Layer 3")), rec)
+    with pytest.raises(wp.RecordRefused, match="too few"):
+        wp.check_lateral_density(_sheet(want, n=99), rec)
+    two = _sheet(want)
+    two[0] = _u(0, 3000.0, 900.0, cell=(0, 1))
+    with pytest.raises(wp.RecordRefused, match="more than one site"):
+        wp.check_lateral_density(two, rec)
+
+
+def test_attachment_with_the_lateral_kernel_checks_the_density(cleared):
+    rec = _h01()
+    sheet = _sheet(48020.0)
+    p = wp.attach_probabilities(sheet[:1], sheet, rec)  # a unit given twice counts once
+    assert p.shape == (1, 400) and (p > 0.0).all()
+    with pytest.raises(wp.RecordRefused, match="this kernel holds at"):
+        wp.attach_probabilities(sheet[:1], _sheet(1.1e5), rec)
+
+
+def test_the_clearance_states_the_records_weights_and_its_limits():
+    doc = json.loads(wp.LATERAL_CLEARANCE.read_text(encoding="utf-8"))
+    rec, must = _h01(), doc["t2"]["record_must_state"]
+    assert (must["a"], must["c"]) == (rec["a"], rec["c"])
+    assert must["kernel_scale"] == pytest.approx(1.0 / (rec["a"] + rec["c"]))
+    assert doc["t2"]["may_run"] is False
+    assert set(doc["limits"]) == {"sample", "dbar", "timing", "depth", "radial_factor", "density"}
 
 
 def test_refuses_a_non_tangential_part_b_record():

@@ -182,6 +182,10 @@ def wiring_um_per_step(record):
     rec = _check(record)
     value, tag = rec.get("um_per_step"), rec.get("um_per_step_source")
     check_um_per_step_source(tag)
+    if tag.startswith("measured:") and str(rec.get("edges_sha256") or "none")[:12] not in tag:
+        raise ValueError(
+            f"a 'measured:' um_per_step_source must name its record's edges_sha256: {tag!r}"
+        )
     if not isinstance(value, float) or not 0.0 < value < math.inf:
         raise ValueError(f"the wiring record's um_per_step must be a positive float, got {value!r}")
     return value, tag
