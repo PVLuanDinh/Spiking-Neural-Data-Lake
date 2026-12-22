@@ -1,0 +1,155 @@
+"""Development screen for the A_ii repair (no claim), on exposed seeds 8000-8007. Rules: aii-dev-screen.md.
+
+  python -I screen.py REPO OUT.jsonl            the screen, once
+  python -I screen.py REPO OUT.jsonl --rehearse every tree is the ORIGINAL stack, seed 8000 only (tests the driver)
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from statistics import median
+
+SEEDS = tuple(range(8000, 8008))
+PASS = 6  # of 8
+ORIG_VOID, BARE_VOID = 5, 5  # VOID when the original learns on >= 5 or the bare learner on <= 5
+COMBO = {  # sha256[:16]
+    "K-EI-BF": ("K-EI-BF.patch", "5a22ca850c8ae016", "K-EI-BF-sham.patch", "5d54f23512964b49"),
+}
+ORDER = ("K-EI", "K-BF", "K-COMP", "K-EI-BF")  # last tie-break; a single method always precedes the combination
+B8_SEED = 8000
+RED_SEED = 8500
+WORKERS = 4
+
+#: descriptive only: the same attempt with its per-epoch record kept, and one future-split read after it
+DETAIL = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from snn_data_lake.instruments import aii_stage_a as A, taught_campaign as tc
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.substrate.home import throwaway_home
+with throwaway_home():
+    s = int(sys.argv[2])
+    r = tc.attempt(tp.PROBLEMS["aii"], A.make_reader(s, sys.argv[3]), s, 400, judge_future=True)
+n = tp.STABLE
+first = next((i for i in range(n - 1, 400) if all(r["solved_ends"][i - n + 1 : i + 1])), None)
+print("DETAIL " + json.dumps(dict(stable=r["stable"], first_stable_end=first, tail_accuracy=sum(r["accuracy_ends"][-n:]) / n,
+    max_accuracy=r["max_accuracy"], future_solved=r["future_solved"], future_accuracy=r["future_accuracy"])))
+"""
+
+
+def decide(n_orig, n_bare, cands):
+    """`cands`: name -> dict(ok, passes, first). Returns the outcome line; the rules of aii-dev-screen.md."""
+    if n_orig >= ORIG_VOID:
+        return f"VOID (the original learned on {n_orig} of 8)"
+    if n_bare <= BARE_VOID:
+        return f"VOID (the bare learner learned on {n_bare} of 8)"
+    good = [k for k in ORDER if cands[k]["ok"] and cands[k]["passes"] >= PASS]
+    if not good:
+        return "PARK (no candidate passed)"
+    return "WINNER " + min(
+        good, key=lambda k: (-cands[k]["passes"], k == "K-EI-BF", cands[k]["first"], ORDER.index(k))
+    )
+
+
+def selfcheck():
+    c = {k: dict(ok=True, passes=0, first=400) for k in ORDER}
+
+    def w(**kw):
+        return decide(0, 8, {**c, **{k.replace("_", "-"): dict(ok=True, first=100, **v) if "first" not in v
+                                     else dict(ok=True, **v) for k, v in kw.items()}})
+
+    assert decide(5, 8, c).startswith("VOID") and decide(0, 5, c).startswith("VOID")
+    assert decide(4, 6, c).startswith("PARK")
+    assert w(K_EI=dict(passes=5)).startswith("PARK") and w(K_EI=dict(passes=6)) == "WINNER K-EI"
+    assert w(K_EI=dict(passes=6), K_EI_BF=dict(passes=7)) == "WINNER K-EI-BF"
+    assert w(K_COMP=dict(passes=7, first=300), K_EI_BF=dict(passes=7, first=50)) == "WINNER K-COMP"
+    assert w(K_EI=dict(passes=7, first=300), K_BF=dict(passes=7, first=50)) == "WINNER K-BF"
+    assert decide(0, 8, {**c, "K-EI": dict(ok=False, passes=8, first=1)}).startswith("PARK")
+
+
+def main(repo, out, rehearse):
+    selfcheck()
+    repo, out = Path(repo).resolve(), Path(out)
+    sys.path.insert(0, str(repo / "src"))
+    from snn_data_lake.instruments import aii_confirm as C
+    from snn_data_lake.instruments import aii_stage_a as A
+
+    A.assert_pins(A.file_pins())
+    git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True, text=True).stdout.strip()
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise SystemExit("REFUSED: the checkout is not clean")
+    here = Path(C.PATCH_DIR).parent / "aii-screen"
+    trees, shams = {"orig": C.make_tree(repo)}, {}
+    for k in ORDER:
+        p, ps, s, ss = C.R2.get(k) or COMBO[k]
+        base = here if k in COMBO else Path(C.PATCH_DIR)
+        for name, want, into in ((p, ps, trees), (s, ss, shams)):
+            f = repo / base / name
+            got = hashlib.sha256(f.read_bytes()).hexdigest()[:16]
+            if got != want:
+                raise SystemExit(f"REFUSED: {name} is {got}, registered {want}")
+            into[k] = C.make_tree(repo, None if rehearse else f)
+    seeds = SEEDS[:1] if rehearse else SEEDS
+
+    def detail(src, seed, subset="full"):
+        p = subprocess.run([sys.executable, "-I", "-c", DETAIL, str(src), str(seed), subset],
+                           capture_output=True, text=True, cwd=str(Path(src).parent), check=True)
+        return json.loads(next(x for x in p.stdout.splitlines() if x.startswith("DETAIL "))[7:])
+
+    def job(j):
+        kind, k, s = j
+        src = shams[k] if kind == "seed_sham" else trees[k]
+        if kind == "detail":
+            return detail(src, s)
+        if kind == "bare_detail":
+            return detail(src, s, "bare")
+        return C.run_child(src, dict(kind=kind, seed=s, red_seed=RED_SEED))
+
+    jobs = [("once_orig", "orig", 0), ("b8", "orig", B8_SEED)]
+    jobs += [(kind, k, s) for k in ORDER for kind, s in (("once", 0), ("b8", B8_SEED))]
+    for s in seeds:
+        jobs += [("seed_orig", "orig", s), ("detail", "orig", s), ("bare_detail", "orig", s)]
+        jobs += [(kind, k, s) for k in ORDER for kind in ("seed_cand", "detail", "seed_sham")]
+    with out.open("x") as fh, ThreadPoolExecutor(WORKERS) as ex:  # "x": one file, never overwritten
+        def emit(o):
+            fh.write(json.dumps(o, sort_keys=True) + "\n")
+            fh.flush()
+
+        emit(dict(screen="aii-dev", rehearsal=rehearse, head=git("rev-parse", "HEAD"), seeds=seeds, pins=A.file_pins(),
+                  driver=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), python=sys.version, trees={k: C.tree_pins(v) for k, v in trees.items()}))
+        r = {}
+        for j, res in zip(jobs, ex.map(job, jobs), strict=True):  # any child error stops the screen: no outcome line
+            r[j] = res
+            emit(dict(kind=j[0], tree=j[1], seed=j[2], result=res))
+        o = r["once_orig", "orig", 0]
+        oe = {s: r["seed_orig", "orig", s] for s in seeds}
+        cands = {}
+        for k in ORDER:
+            c = r["once", k, 0]
+            e = {s: r["seed_cand", k, s] for s in seeds}
+            passes = [s for s in seeds if e[s]["e1"]["stable"]
+                      and all(e[s]["e2"][a] or not oe[s]["e2"][a] for a in C.E2_ARMS)]
+            twins = all(r["detail", k, s]["stable"] == e[s]["e1"]["stable"] for s in seeds)
+            checks = dict(
+                e3=C.e3_pass(c["e3"], o["e3"]), e4=C.e4_ok(c["e4"], trees[k], trees["orig"]),
+                b8=r["b8", k, B8_SEED]["ok"], reds=not c["rd1"] and not c["rd2"], detail_twin=twins,
+                sham=all(r["seed_sham", k, s]["e1"] == oe[s]["e1"] for s in seeds),
+                harness=all(e[s]["harness"] == oe[s]["harness"] for s in seeds),
+            )
+            firsts = [r["detail", k, s]["first_stable_end"] for s in seeds]
+            cands[k] = dict(ok=all(checks.values()), checks=checks, passes=len(passes), pass_seeds=passes,
+                            learned=sum(e[s]["e1"]["stable"] for s in seeds),
+                            first=median(400 if f is None else f for f in firsts))
+        n_orig = sum(oe[s]["e1"]["stable"] for s in seeds)
+        n_bare = sum(oe[s]["bare"]["stable"] for s in seeds)
+        last = dict(n_orig=n_orig, n_bare=n_bare, candidates=cands,
+                    outcome="REHEARSAL" if rehearse else decide(n_orig, n_bare, cands))
+        emit(last)
+        print(json.dumps(last, indent=1))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], "--rehearse" in sys.argv[3:])
