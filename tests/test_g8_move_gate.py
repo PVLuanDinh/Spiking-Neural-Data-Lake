@@ -335,13 +335,25 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # merging origin/main bd479a81a (364) into the PR 89 batch H' (385+): measured by import
     # on the merged tree, not summed: 388 (main's g11_cost, g9_recut_run, p9e_ab beyond the six
     # PR 28 G10 rows both histories hold).
+    # 2026-12-16 (G9 arms thread): instruments.g9_arms, one more REGIONS-only row: 389.
+    # 2026-12-17 (G11 scale run thread, PR 118 merging main): instruments.g11_scale_run: 389.
+    # 2026-12-17 (PR 116, G6 harness on main 55c5cf4a6): instruments.g6_mask_binding,
+    # g6_legacy_adapters, g6_posed_binding (REGIONS rows): 391, measured by import on the branch.
+    # 2026-12-17 (combined engine landing: PR 115 + PR 116 + PR 117 + PR 118 on main 55c5cf4a6):
+    # measured by import on the merged tree: 393 = 388 + G6 g6_mask_binding, g6_legacy_adapters,
+    # g6_posed_binding + g9_arms + g11_scale_run.
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
     # 2026-12-17 G2 A_ii repair branch (PR 19 line) merged with origin/main b4480db3:
     # instruments.aii_stage_a,
     # one REGIONS-only row, measured by import on the merged tree: 391.
     # 2026-12-21 (same branch, Fold 20): instruments.aii_confirm, one more REGIONS-only row: 392.
-    assert len(S._MOVED) == 392 and "claustrum" not in S._MOVED
+    # 2026-12-17 (engine combined landing on the tools landing b4480db3): measured by import on
+    # the merged tree: 395 = 390 + the five engine rows above (three G6, g9_arms, g11_scale_run).
+    # 2026-12-22 (G2 branch merging main 28dfb9291): recounted from both sides and measured by
+    # import on the merged tree: 397 = 390 + G2's two (aii_stage_a, aii_confirm) + main's five
+    # engine rows.
+    assert len(S._MOVED) == 397 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
