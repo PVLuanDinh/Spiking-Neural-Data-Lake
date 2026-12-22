@@ -965,3 +965,18 @@ def test_rb32_a_brain_with_no_held_grid_reader_reports_no_grid_held_key(tmp_path
             assert shown(brain) == set()
         finally:
             brain.close()
+    # a whole record that cannot be read (reviewer D): the flush keeps a copy and empties the
+    # carried list with no failure counted, and the refusal still shows
+    from snn_data_lake.engine.brain import GRID_READERS_STATE
+
+    (tmp_path / GRID_READERS_STATE).write_bytes(b"{not json")
+    brain = make_brain(seed=0, persist=True, device="cpu")
+    try:
+        assert shown(brain) == keys and brain._grid_held_carried
+        brain._flush_grid_held()
+        assert not brain._grid_held_carried and brain._grid_held_flush_failed == 0
+        assert shown(brain) == keys
+        note = brain.state()["grid_held_restore"]
+        assert note.startswith("refused: unreadable") and "; kept: " in note
+    finally:
+        brain.close()

@@ -6688,8 +6688,10 @@ class Brain:
         grid reader has the state it had before grid reading; else all seven keys."""
         held = self._grid_held
         failed, skipped = self._grid_held_flush_failed, self._grid_held_flush_skipped
+        # the note, not only the carried list: a flush keeps a refused record and empties the list
+        refused = (self._grid_held_note or "").startswith("refused")
         if held is None and not (
-            self._grid_held_carried or self._grid_held_locked or failed or skipped
+            refused or self._grid_held_carried or self._grid_held_locked or failed or skipped
         ):
             return {}
         readers = [] if held is None else held.readers
