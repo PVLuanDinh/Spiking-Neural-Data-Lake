@@ -1063,6 +1063,17 @@ EXCLUDED: tuple[Excluded, ...] = (
         "writer plumbing, not a population.",
     ),
     Excluded("Brain._g9_unlock_error", "release_owner(): the OS unlock error text, a reading."),
+    # PR 61 (perception named at boot), registered on the main merge 2026-12-22.
+    Excluded(
+        "Brain._perception_home",
+        "The home's last flushed `perception` record, popped from the carried records; a boot "
+        "record, not learned weights.",
+    ),
+    Excluded(
+        "Brain._perception_boot",
+        "_name_perception_boot(): the tier, asset hashes and missing kinds this boot landed on; a "
+        "boot record, not learned weights.",
+    ),
 )
 
 #: Method-call handles. A CALL-kind site (`self.X = obj.method(...)`) MIGHT construct an
