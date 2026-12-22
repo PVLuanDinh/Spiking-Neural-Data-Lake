@@ -1813,6 +1813,17 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   - *(Added 2026-09-25, the engine.)* Each problem pre-registers its SOLVED predicate and its growth budget before
     any run. For (ii): all four mappings answered correctly on every held-out presentation of its validation
     episodes. G3, G6 and G9 read the predicate.
+  - *DATED 2026-12-22 (reviewers A and B jointly; the text above is not edited):* **G2(ii): OPEN. The A_ii stack repair is
+    PARKED, not shown (0 of 8 for four candidates, 2026-12-22; bare learner 8 of 8). (ii) is now to be shown on the posed
+    path with the order-code reader (event.v2/ticks4), by its own counted read. G3 C11 and G9 wait on that read, not on the
+    stack repair. Known limit: the live chat learner, which carries the stack, has not learned word order (A_ii, 0 of 8
+    seeds).**
+    *What this replaces:* the owner's own answer of 2026-10-13 to Q-AII, "Fix the stack first" (board #2134/#2135;
+    `evidence/g2-taught-problems.md`, dated note of that day), which kept (ii) waiting for the stack repair. *On whose
+    authority:* A's and B's joint recommendation, under Luan's standing rule of 2026-12-11 ("I approve of any decision as
+    recommended"). It is not a new answer by Luan, and it is reported to Luan before it lands. *Evidence:* PR 125, in
+    `evidence/aii-stack-repair-prereg-DRAFT.md` (stage A result) and `evidence/aii-screen/aii-dev-screen.md` (the
+    screen: exposed seeds 8000-8007, no claim). Seeds 8100-8129 stay unread.
 
   G-R2.
 - **G3 / T111 — growth where G2's capacity cell licenses it (the owner's #1).**

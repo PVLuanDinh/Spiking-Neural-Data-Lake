@@ -34,8 +34,8 @@
       "name": "inseparable problems",
       "tasks": ["T110"],
       "tasks_checked": false,
-      "state": "A_ii stack-repair prereg confirmed through Fold 18 (draft PR 19, 2026-12-06); freeze marker owed",
-      "blocker": "freeze marker, seed claim 8100-8129 and end battery owed (the landing batch it was stacked on, PR 89, landed 2026-12-17)",
+      "state": "(ii) open; A_ii stack repair PARKED, not shown: 0 of 8 for four candidates, bare learner 8 of 8 (2026-12-22, PR 125); seeds 8100-8129 unread",
+      "blocker": "(ii) by its own counted read on the posed path with the order-code reader (event.v2/ticks4), not yet drafted (2026-12-22); G3 C11 and G9 wait on it",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g2-taught-problems.md",
         "specs/022-unified-brain-arc/evidence/aii-stack-repair-prereg-DRAFT.md"
