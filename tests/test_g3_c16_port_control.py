@@ -124,3 +124,17 @@ def test_the_recorded_reds_stay_unsolved_at_the_confirmatory_horizon():
     assert cells == want and len(rows) == len(want)
     assert all(r["state"] == "UNSOLVED" and r["epochs"] == gc.C16_HORIZON == 9200 for r in rows)
     assert all(r["diagnosis"] == "CAPACITY" for r in rows if r["cell"] != "NONE")
+
+
+def test_masked_cell_goes_through_the_closed_silencer(monkeypatch):
+    from snn_data_lake.growth import candidate_lifecycle as cl
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES
+
+    assert SILENCING_SITES["instruments/growth_campaign.py::MASKED"]
+    calls = []
+    real = cl.silence_units
+    monkeypatch.setattr(
+        cl, "silence_units", lambda seg, ids: calls.append(list(ids)) or real(seg, ids)
+    )
+    masked = gc.c16_units(_arm("c1d"), "MASKED", "c1d")
+    assert calls == [[u.unit_id for u in masked]] and not any(u.active for u in masked)

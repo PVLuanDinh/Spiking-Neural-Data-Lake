@@ -296,6 +296,9 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
     # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
     _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
+    # combined engine landing 2026-12-21 (PR 117's G9 arms): "Pre-data. No seed is claimed, read or spent" (line 3);
+    # its arm values are unruled (reviewers C and D), so a section now would invent the counted-run numbers
+    _EV + "g9-item4-values-DRAFT-1217.md": "2026-12-31",
     # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
     _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
     # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
