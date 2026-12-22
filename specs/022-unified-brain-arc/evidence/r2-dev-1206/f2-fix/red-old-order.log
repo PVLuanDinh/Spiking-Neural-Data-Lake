@@ -1,0 +1,8 @@
+/home/claude/venv/bin/python -m pytest tests/test_r2_flush_order.py -q --no-cov -p no:cacheprovider
+# RED on the old flush order, tree 4e20d5e9 + this test file only, 2026-12-07T09:40:04Z, cloud
+# result: test_a[after_prototypes] PASS, test_a[before_growth] FAIL, test_a[after_growth] FAIL, test_b PASS, test_d FAIL
+E       AssertionError: restore refused percepts: {'vocab': 9}
+E       AssertionError: restore refused percepts: {'vocab': 9}
+FAILED tests/test_r2_flush_order.py::test_a_kill_between_the_prototype_and_growth_flush_restores_the_twin[before_growth]
+FAILED tests/test_r2_flush_order.py::test_a_kill_between_the_prototype_and_growth_flush_restores_the_twin[after_growth]
+FAILED tests/test_r2_flush_order.py::test_d_an_orphan_prototype_trips_no_growth_keyed_guard
