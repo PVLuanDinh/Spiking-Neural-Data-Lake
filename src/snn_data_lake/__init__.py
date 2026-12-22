@@ -358,6 +358,8 @@ REGIONS = {
         "g6_posed_binding",
         # specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (G6-REM-V2-PREREG-DRAFT-1221.md, A+B confirmed): fixture v1+C, paired v1/v2 nights, both branches printed
         "g6_rem_v2_prereg",
+        # T113 (G5) Part D D2 step 1 (2026-12-14): the return-path arms + PD-P2 planted reds on a throwaway Brain
+        "g5_part_d2",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
