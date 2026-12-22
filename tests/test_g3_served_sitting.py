@@ -152,10 +152,9 @@ JOB = "ab" * 32  # a 64-hex HMAC digest (the driver's; the examinee never sees t
 
 
 def _opened(monkeypatch):
-    from snn_data_lake.readout import problem_generator_pure as pg
     from snn_data_lake.readout import taught_problems as tp
 
-    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))  # G2 sec 8 switch
     monkeypatch.setitem(
         tp.C16G_PASSED, "cap4d", {"table": tp.capacity_table_digest(), "record": "fixture"}
     )
