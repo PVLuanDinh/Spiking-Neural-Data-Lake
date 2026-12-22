@@ -1764,18 +1764,15 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # G5 D2 PD-P2 planted seeds: make_brain(persist=True) inside home.throwaway_home(), one
         # private Brain per seed, no restart, no G9 campaign numbers read
         s + "instruments/g5_part_d2.py": ("true", False),
+        # exam X1 B2/B3b compose examinee: make_brain(persist=True) inside the throwaway home of one
+        # sealed sitting (main()), no restart, no G9 campaign numbers read
+        s + "instruments/hx_examinee.py": ("true", False),
         s + "instruments/g5_readout_cells.py": ("env", False),
         # main's G9 re-cut run driver (merged 2026-12-15 from origin/main bd479a81a): run_row and
         # fresh_read, both make_brain(persist=True) on a throwaway home; the fresh process reads
-        # the saved scratch brain. NO_CAMPAIGN: only the nondeciding fixture seeds 0 and 9900 (G3's
-        # RED_SEEDS block) are accepted before the freeze (SEEDS), so it reads no G9 campaign
-        # numbers across the restart today.
+        # the saved scratch brain. NO_CAMPAIGN: only the nondeciding seed 0 is accepted before the
+        # freeze (SEEDS), so it reads no G9 campaign numbers across the restart today.
         s + "instruments/g9_recut_run.py": ("true", NO_CAMPAIGN),
-        # PR 118 G11 scale run (combined landing 2026-12-17): worker() make_brain(persist=True)
-        # in a chain of fresh processes on one scratch home (require_scratch refuses an unset
-        # NORD_HOME, an unset SNDL_LIVE_HOME_GUARD, or a live home); reads only its own
-        # reservoir record, no G9 campaign numbers.
-        s + "instruments/g11_scale_run.py": ("true", NO_CAMPAIGN),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),
@@ -2016,9 +2013,10 @@ def _door_flags(tree, owner):
 
 #: Door calls outside the owners that pass no dict literal, on the merge of PR 48 a5d75483 into
 #: PR 23. Pinned by EXACT equality (a new site fails, a fixed site fails until removed here), routed
-#: to their owners, NOT accepted: replay_hydration passes a "bind" variable. (joint_mask_search's 4
-#: were fixed under ruling X, 2026-12-06: its judged reads are read_v 2 literals, teach a literal.)
+#: to their owners, NOT accepted: joint_mask_search sends pre-H reads (no read_v) straight to
+#: actor._effect, so they run with carried semantics; replay_hydration passes a "bind" variable.
 _DOOR_FLAGS_KNOWN = {
+    ("instruments/joint_mask_search.py", "_effect: argument is not a dict literal"): 4,
     ("instruments/replay_hydration.py", "_g9_apply_source: argument is not a dict literal"): 1,
 }
 
