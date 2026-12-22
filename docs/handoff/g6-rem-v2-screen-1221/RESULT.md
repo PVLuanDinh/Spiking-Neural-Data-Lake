@@ -84,3 +84,12 @@ refused (the driver too), held plans still decode and redo byte-equal (reds on t
 need a new v2 plan use a scoped monkeypatch only; a static red keeps decode_bout the only `_held=True` caller
 and NEW_PLANS_REFUSED bound once; the driver's dormancy row is now "retire". Board: 50640-50647 marked spent
 (keeper), with a note that the reproduction above may follow.
+
+## Owner ruling (after the read)
+
+RULING 2026-12-21 15:08Z, Luan's words: "I approve all as recommended", replying to the coordinator's
+07:33Z project-chat post of this question. So: option 1, LATEST ANSWER ONLY (per learner, exact input key, lake
+order; superseded episodes kept in the lake and counted, never deleted). This flips #2565 for corrected inputs:
+an old answer returning after a rest is a LOST CORRECTION, not retention.
+The REM v2 screen's branch L is therefore the reading that applies; it was NOT ADOPTED there too, so the
+outcome is unchanged.

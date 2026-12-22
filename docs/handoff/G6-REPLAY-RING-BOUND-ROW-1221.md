@@ -46,9 +46,9 @@ Reviewer A routed this never-forget finding to the sleep owner, which is this th
   becomes a second store per learner.
 - (a) Larger fixed ring: NOT chosen. It only moves the horizon, it is a tuned constant, and it copies what
   the lake already stores.
-- Open owner question, sent to Luan via the coordinator: what (c) replays when a later teaching gave the same
-  input a different answer. The options and the recommendation are in the question; the row records the
-  answer.
+- Owner question ANSWERED. RULING 2026-12-21 15:08Z, Luan's words: "I approve all as recommended", replying to the coordinator's 07:33Z project-chat post of this question. So: option 1, LATEST ANSWER ONLY (per learner, exact input key, lake order; superseded episodes kept in the lake and counted, never deleted). This flips #2565 for corrected inputs: an old answer returning after a rest is a LOST CORRECTION, not retention. The row's read uses the latest-answer branch:
+  retention on an old no-conflict task (task D, or B_priv with no B in the ring); on overlap inputs, "latest
+  answer kept" is the expected result.
 
 ## The row's own read (after step 1 and the design)
 
