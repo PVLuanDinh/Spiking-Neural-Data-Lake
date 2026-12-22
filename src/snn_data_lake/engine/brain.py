@@ -9577,6 +9577,8 @@ class Brain:
             prev = (cur[0], cur[2]) if store == "arm" and isinstance(cur, list) else (None, None)
             for r in after:
                 x = unpack_percept(r["x"])
+                if store != "arm" and len(x) > copy.dim:
+                    copy.grow_dim(len(x))  # as the live learner did when its percept widened
                 if len(x) != copy.dim:
                     why = f"width {len(x)} != {copy.dim} at {r['event_id']}"
                 elif store == "arm":
@@ -9612,7 +9614,7 @@ class Brain:
             elif learner is None:
                 setattr(self, attr, copy)
             else:
-                learner.prototypes = copy.prototypes
+                learner.prototypes, learner.dim = copy.prototypes, copy.dim
             stores[store] = {"rows": len(after), "added": copy.n_units - before}
         self._r2_proto_rebuild = {
             "stores": stores,

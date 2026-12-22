@@ -13,6 +13,7 @@ import pytest
 from snn_data_lake.instruments import replay_hydration as rh
 from snn_data_lake.substrate import home
 from snn_data_lake.substrate.learner_events import KIND_SPECS, scan_learner_events
+from tests.synthetic_perception import synthetic_assets
 
 REDS = (
     "O_wm",
@@ -466,7 +467,13 @@ def test_ctxread_plant_follows_the_shared_sequence_including_p3_percepts(lake):
 
 
 @pytest.mark.pool
-def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path):
+@pytest.mark.parametrize("tier", ["stdlib", "eprop-snn"])
+def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path, monkeypatch, tier):
+    """On both perception tiers: a real vision or audio recruit takes a lake identity of its own
+    (`proto_recruit`), so the wake tick after the cut may append more than its percept row."""
+    env = synthetic_assets(tmp_path)
+    for var in env:
+        monkeypatch.setenv(var, env[var] if tier == "eprop-snn" else "")
     arms = rh.run_seed(
         15000,
         tmp_path,
@@ -480,7 +487,9 @@ def test_real_k4_restart_equals_its_twin_at_the_precheckpoint_boundary(tmp_path)
     twin = arms["twin_K4"]
     assert twin["k4_checkpoint_ok"] is True, "the never-killed twin delegates the real flush"
     assert twin["before"]["cursor"] == [1, 25]
-    assert twin["post_boundary_cursor"] == [1, 26], "the extra percept is after K4's cut"
+    assert {a["perception"]["tier"] for a in arms.values()} == {tier}
+    session, seq = twin["post_boundary_cursor"]
+    assert session == 1 and (seq == 26 if tier == "stdlib" else seq > 26), "after K4's cut"
     assert not rh.records_equal(arms["res_K4"], arms["twin_K1"])
     wrong = copy.deepcopy(twin)
     wrong["before"]["cursor"][1] += 1
