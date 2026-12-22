@@ -375,7 +375,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, PR 95 merging PR 91 1601eeb3, measured by import: 390.
     # 2026-12-22, landing B (landing A 316539cd + PR 95 D2 stack): + instruments.g5_part_d2, measured
     # by import on the merged tree: 397.
-    assert len(S._MOVED) == 397 and "claustrum" not in S._MOVED
+    # 2026-12-15, G10 held-out exam X1 B1 on PR 95: + instruments.hx_exam, measured by import: 391.
+    # 2026-12-15, X1 B2: + instruments.hx_examinee, measured by import: 392.
+    # 2026-12-22, landing C (landing B 1eb649ea + G10 X1 B1/B2 940b3440): + the X1 hx modules,
+    # measured by import on the merged tree: 399.
+    assert len(S._MOVED) == 399 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

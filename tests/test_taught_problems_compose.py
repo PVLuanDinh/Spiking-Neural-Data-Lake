@@ -378,7 +378,7 @@ def test_the_preflight_passes_with_every_guard_on_the_real_ids():
         "posed as part",
         *(
             f"{g} {pid}"
-            for pid in ("cq.nand", "cq.null", "cq.projt", "cq.projx")
+            for pid in ("cq.nand", "cq.null", "cq.projt", "cq.projx", "hx.draw")  # + G10 X1 B-5
             for g in ("g3 open_problem", "posed solo")
         ),
     ]

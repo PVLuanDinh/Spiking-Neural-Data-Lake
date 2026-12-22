@@ -274,6 +274,8 @@ def test_the_first_teach_epoch_holds_every_taught_text():
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     for pid, problem in PROBLEMS.items():
+        if pid == "hx.draw":  # G10 X1 sec 13 B-2: labelling refuses
+            continue
         epochs = list(problem.teach_epochs(0, 8))
         first = {t.text for ep in epochs[0] for t in ep}
         assert first == {t.text for e in epochs for ep in e for t in ep}, pid
