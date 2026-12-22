@@ -93,3 +93,13 @@ order; superseded episodes kept in the lake and counted, never deleted). This fl
 an old answer returning after a rest is a LOST CORRECTION, not retention.
 The REM v2 screen's branch L is therefore the reading that applies; it was NOT ADOPTED there too, so the
 outcome is unchanged.
+
+## Sample size (P1)
+
+Added 2026-12-22, after the read; the full statement is the same section of the prereg
+(docs/handoff/G6-REM-V2-PREREG-DRAFT-1221.md).
+
+- One-shot: 8 seeds on a block reserved single-use, read once and whole, with a single look.
+- Smallest effect the frozen rule acts on: a gain on at least 3 of 8 seeds; a cost bound of 1 code (1/16).
+- Measured SD: none was fixed before the read. Target power: none was fixed. The count of 8 was never sized.
+- So NOT ADOPTED is the frozen rule's outcome, not a powered null; it does not show that v2 has no benefit.

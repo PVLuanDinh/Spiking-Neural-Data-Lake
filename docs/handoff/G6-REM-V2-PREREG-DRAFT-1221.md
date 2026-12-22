@@ -179,3 +179,26 @@ fixture". That question belongs to docs/handoff/G6-REPLAY-RING-BOUND-ROW-1221.md
 - The per-presentation cost line goes into the census.
 - Both reviewers confirm before any default change.
 - v2 on the live brain goes on Luan's restart list.
+
+## Sample size (P1)
+
+ADDED 2026-12-22, AFTER the counted read. The frozen text had no such section: an omission, found by
+`sample_size_gate` when the landing batch was composed. This records what was and was not fixed before the read.
+It changes no rule, threshold or verdict, and nothing below was computed from the counted data.
+
+Fixed before the read (freeze b04479c1b):
+- Count: 8 seeds, 50640-50647, paired arms from one taught copy per seed.
+- One-shot: the block is reserved single-use on the board (SEEDS.md line 193), so it is read once, whole.
+  There was a single look, with no interim read and no extension.
+- Smallest effect the rule acts on, in codes of 16: a gain on at least 3 of 8 seeds, a cost bound of 1 code
+  (1/16) on any seed. Both were chosen by the builder and reviewers; neither came from a power calculation.
+
+NOT fixed before the read, and not filled in now:
+- Measured SD: none. No SD of the paired v2 - v1 difference was measured on dev seeds. The v1 twin arm gauges
+  bout-seed noise, but it was read inside the counted run, so it is not a prior SD.
+- Target power or error rate: none. No power simulation was run, so 8 seeds is an unsized count.
+
+What follows: this read did not meet the P1 amendment's sizing rule. NOT ADOPTED stands as the outcome of the
+frozen decision rule. It is not a powered null, and it does not show that v2 has no benefit. The gate checks that
+the field words are written, so it passes on this section although two fields are absent; how that should be
+treated is for reviewers A+B to rule.
