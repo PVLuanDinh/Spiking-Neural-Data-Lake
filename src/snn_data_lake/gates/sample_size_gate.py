@@ -296,6 +296,9 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
     # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
     _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
+    # combined engine landing 2026-12-21 (PR 117's G9 arms): "Pre-data. No seed is claimed, read or spent" (line 3);
+    # its arm values are unruled (reviewers C and D), so a section now would invent the counted-run numbers
+    _EV + "g9-item4-values-DRAFT-1217.md": "2026-12-31",
     # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
     _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
     # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
@@ -381,6 +384,21 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
         # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
         _EV + "ORACLE-ROUTE-R3-1216.md",
+        # PR 108's grid designs. Each is a design and registers no run, and says so of itself in a line added
+        # 2026-12-21 (the first line number in each comment below): "Not a pre-registration: this file is a design; it
+        # registers no run, seed or counted read. The A-level reads are pre-registered by the exam thread's prereg on
+        # PR 106." R2 matches them only because they cite that pre-registration or a frozen one. Found R-NO-SECTION
+        # by reviewer D on 3be1d7fc (2026-12-21).
+        # the engine route (line 14): "The ladder (PR 106) owns runs, seeds and pre-registration" (line 87)
+        _EV + "grid-engine-route-DESIGN-1215.md",
+        # the held readers' rebind (line 15): "no frozen prereg" (line 205), the A0/A1 prereg's pins (lines 451, 560)
+        _EV + "grid-held-rebind-DESIGN-1221.md",
+        # the held readers' vote (line 3): "the A0/A1 prereg's section 17 pin is the exam" thread's (line 384)
+        _EV + "grid-vote-DESIGN-1221.md",
+        # grid in/out (line 12): "NOT in scope: ... any frozen pre-registration" (lines 7-9), the scorer's --prereg (156)
+        _EV + "grid-io-DESIGN-1215.md",
+        # the reader's reading (line 13): its N-2 statement cites the A0/A1 prereg's sections 18 and 12 (lines 124, 145)
+        _EV + "grid-reading-DESIGN-1221.md",
     }
 )
 

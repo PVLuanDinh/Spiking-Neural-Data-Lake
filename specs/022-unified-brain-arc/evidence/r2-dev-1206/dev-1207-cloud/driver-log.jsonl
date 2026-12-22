@@ -1,0 +1,20 @@
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "6f0397206dfbe86cbaa0fc80a827ffbbb93be5e9", "machine": "x86_64", "numpy": "2.5.5", "pid": 770, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796634226.5937927, "tree": "a1cede286ff8aabcdc535c40ffab4d7f2bc0903f"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "6f0397206dfbe86cbaa0fc80a827ffbbb93be5e9", "machine": "x86_64", "numpy": "2.5.5", "pid": 771, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796634226.5978107, "tree": "a1cede286ff8aabcdc535c40ffab4d7f2bc0903f"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "6f0397206dfbe86cbaa0fc80a827ffbbb93be5e9", "machine": "x86_64", "numpy": "2.5.5", "pid": 772, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796634226.6034179, "tree": "a1cede286ff8aabcdc535c40ffab4d7f2bc0903f"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "6f0397206dfbe86cbaa0fc80a827ffbbb93be5e9", "machine": "x86_64", "numpy": "2.5.5", "pid": 773, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796634226.6160328, "tree": "a1cede286ff8aabcdc535c40ffab4d7f2bc0903f"}
+{"event": "job_done", "head": "r2", "seconds": 670.0, "seed": 15006, "t": 1796634896.931528}
+{"event": "job_done", "head": "r2", "seconds": 672.5, "seed": 15002, "t": 1796634899.4523408}
+{"event": "job_done", "head": "base", "seconds": 47.1, "seed": 15006, "t": 1796634944.2320716}
+{"event": "job_done", "head": "base", "seconds": 50.8, "seed": 15002, "t": 1796634950.2706034}
+{"event": "job_done", "head": "r2", "seconds": 803.4, "seed": 15004, "t": 1796635030.3618941}
+{"event": "job_done", "head": "base", "seconds": 102.5, "seed": 15004, "t": 1796635132.8915057}
+{"event": "job_done", "head": "r2", "seconds": 919.1, "seed": 15000, "t": 1796635146.212666}
+{"event": "job_done", "head": "base", "seconds": 68.4, "seed": 15000, "t": 1796635214.716635}
+{"event": "job_done", "head": "r2", "seconds": 660.3, "seed": 15003, "t": 1796635610.9607017}
+{"event": "job_done", "head": "base", "seconds": 47.4, "seed": 15003, "t": 1796635658.3766005}
+{"event": "job_done", "head": "r2", "seconds": 780.3, "seed": 15007, "t": 1796635724.8142471}
+{"event": "job_done", "head": "r2", "seconds": 614.6, "seed": 15005, "t": 1796635747.785112}
+{"event": "job_done", "head": "base", "seconds": 38.2, "seed": 15005, "t": 1796635786.0752144}
+{"event": "job_done", "head": "base", "seconds": 67.1, "seed": 15007, "t": 1796635791.9160507}
+{"event": "job_done", "head": "r2", "seconds": 758.3, "seed": 15001, "t": 1796635973.346462}
+{"event": "job_done", "head": "base", "seconds": 36.2, "seed": 15001, "t": 1796636009.6234016}

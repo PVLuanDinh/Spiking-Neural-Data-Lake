@@ -92,14 +92,18 @@ def test_online_engines_via_grower_are_byte_identical(seed, name):
 _ROOT = Path(__file__).resolve().parents[1]
 _T0_JSON = _ROOT / "specs/022-unified-brain-arc/evidence/g3-t0-baseline.json"
 _CENSUS = ("total", "reachable", "exempt", "dormant")
-# View keys added after T0's capture -> the commit that added them. Each is admitted only when
-# T0's view lacks it and the new value is 0, so a fault counter that FIRES still reds.
-_ADDED_KEYS = {
-    "snap.cognition.episode_write_faults": "e7353fd0",
-    "state.episode_write_faults": "e7353fd0",
-    "snap.cognition.sleep_faults": "34e87b75",
-    "state.sleep_faults": "34e87b75",
+# View keys added after T0's capture -> (the commit that added them, their idle value). Each is
+# admitted only when T0's view lacks it and the new value is the idle one, so a
+# fault counter that FIRES, or a boot line that reports, still reds.
+_ADDED = {
+    "episode_write_faults": ("e7353fd0", 0),
+    "sleep_faults": ("34e87b75", 0),
+    "reservoir_faulted": ("a43f47bb1", False),
+    "reservoir_flush_refused_faulted": ("a43f47bb1", 0),
+    "proto_recruit_refused": ("066ec9498", 0),
+    "r2_proto_rebuild": ("066ec9498", None),
 }
+_ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in ("state.", "snap.cognition.")}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
 # gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
 _RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
@@ -107,7 +111,10 @@ _KEY = "snap.derived.coverage_{}"
 
 
 def _admitted(k, old_view, new_view):
-    return k in _ADDED_KEYS and k not in old_view and new_view.get(k) == 0
+    if k not in _ADDED_KEYS or k in old_view or k not in new_view:
+        return False
+    new, idle = new_view[k], _ADDED_KEYS[k][1]
+    return isinstance(new, bool) is isinstance(idle, bool) and new == idle  # snapshot floats an int
 
 
 def test_added_view_key_admitted_only_absent_from_t0_and_zero():
@@ -116,6 +123,10 @@ def test_added_view_key_admitted_only_absent_from_t0_and_zero():
     assert not _admitted(k, {}, {k: 1})  # a fault that fired
     assert not _admitted(k, {k: 0}, {k: 0})  # T0 already had it: plain drift rules
     assert not _admitted("state.undeclared", {}, {"state.undeclared": 0})
+    assert not _admitted(k, {}, {})  # T0 lacks it and so does the live view: nothing to admit
+    line, flag = "state.r2_proto_rebuild", "state.reservoir_faulted"
+    assert _admitted(line, {}, {line: None}) and not _admitted(line, {}, {line: 0})
+    assert _admitted(flag, {}, {flag: False}) and not _admitted(flag, {}, {flag: True})
 
 
 _needs_t0 = pytest.mark.skipif(
@@ -280,7 +291,11 @@ _DELETED_REACHABLE_BEFORE_1206 = {
 # 359 / 271 reachable / 88 exempt), so counting them again reds the census. They stay above as the
 # record; the active declarations start empty from the new capture.
 _RECLASSIFIED_REACHABLE_TO_EXEMPT: dict[str, str] = {}
-_RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {}
+_RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
+    # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
+    # bout now reaches it from a live path)
+    "sleep_plasticity_ab": "G6 (PR 116 5bc770d5e): reached by the sleep bout; EXEMPT row retired",
+}
 _DELETED_REACHABLE: dict[str, str] = {}
 
 
@@ -385,6 +400,31 @@ def test_coverage_drift_without_a_registry_change_reds_the_census(monkeypatch):
     real = dg.reachable
     monkeypatch.setattr(dg, "reachable", lambda: real() - {"snn_data_lake.engine.brain"})
     assert set(_live_drift()) == {"reachable", "dormant"}
+
+
+@_needs_t0
+def test_every_view_key_added_since_t0_is_declared():
+    """The five-arm test below needs the real perception tier; this one reads keys only, on any
+    tier: one tick of T0's own live arm, every key T0 lacks declared in _ADDED at its idle value."""
+    from snn_data_lake.engine.brain import make_brain
+    from tests import test_g3_t0_baseline as t0
+
+    old = _t0()["arms"][0]["view"]
+    with throwaway_home():
+        brain = make_brain(seed=0, persist=False)
+        try:
+            brain.tick()
+            new = t0._view(brain)
+        finally:
+            brain.close()
+
+    def field(k):  # the state field a flat key belongs to: an empty or a filled value is one field
+        return tuple(k.split(".")[: 3 if k.startswith("snap.") else 2])
+
+    known = {field(k) for k in old}
+    undeclared = {k: v for k, v in new.items() if field(k) not in known}
+    undeclared = {k: v for k, v in undeclared.items() if not _admitted(k, old, new)}
+    assert not undeclared, undeclared
 
 
 @pytest.mark.slow
