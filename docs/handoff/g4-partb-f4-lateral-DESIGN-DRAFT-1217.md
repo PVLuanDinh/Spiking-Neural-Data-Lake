@@ -801,7 +801,7 @@ record's for their layers (A and B); (2) wiring is limited to within 200 um of d
 Still owed with that change: journaling the tag, a
 "measured:" tag that names its record, and (a, c) stated in T2's record.
 
-## 33. RECORD: section 31's worlds and H01's no-training-edge share (2026-12-22, 16:36Z to 18:5xZ). For the A+B read.
+## 33. RECORD: section 31's worlds and H01's no-training-edge share (2026-12-22, 16:36Z to 18:3xZ). For the A+B read.
 
 Seeds 261118-261137 are SPENT. All 20 units converged, all at 033801ec on a clean pinned tree; none was dropped or
 rerun. Record: `evidence/g4-partb-f4/planted-f4-h01fit.json`. Post-data; section 30's PASS is not affected.
