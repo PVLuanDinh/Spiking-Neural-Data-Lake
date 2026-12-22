@@ -1044,6 +1044,8 @@ class CarriedLakeEngine:
             "B": self.B,
             "cpu_s": self._cpu("training", cpu0),
             "admitted": len(sitting.segment) - size0,
+            # N43.2 item 4 (2026-12-21): episodes actually taught; a charge that hit B never taught
+            "taught": sitting.per_epoch * sitting.epochs_taught,
         }
         self.ticks["training"] += self.budget.spent
         self.budget = None
@@ -1416,6 +1418,13 @@ def _examinee_main(argv):
             served=json.loads(rest[0]) if rest else None,
         )
     except CrossingVoid as exc:  # C+D (b): a distinct status and marker the parent checks
+        print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)
+        return EXIT_VOID
+    except (
+        Exception
+    ) as exc:  # G10 N40.8 item 3: an undeclared served id is a SEED VOID, not a crash
+        if not str(exc).startswith("O4_SERVED_EXCLUDED"):
+            raise
         print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)
         return EXIT_VOID
     # stdout is the exam channel; the receipt (ticks, CPU) goes to stderr as one last line for `sit`
