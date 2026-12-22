@@ -8273,6 +8273,18 @@ class Brain:
         if (
             mode == "live"
             and type(value) is dict
+            and value.get("op") == "read"
+            and "silenced" in value
+        ):
+            # G9 SC-012b silenced read (D 2026-12-21): a new row form; dormant, first live use is Luan's
+            _need(
+                not self._g9_on_live_home(),
+                "SILENCED_READ_LIVE: a silenced read has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
+            )
+        if (
+            mode == "live"
+            and type(value) is dict
             and value.get("op") == "bind"
             and type(value.get("factory")) is dict
             and "teach_key" in value["factory"]
@@ -8634,7 +8646,8 @@ class Brain:
                 else:
                     actor = self._g9_actors[pid]
                     answer = actor.apply(value, owner=self, event_id=eid)
-                    if op in ("teach", "read") and mode == "live":
+                    if op in ("teach", "read") and mode == "live" and "silenced" not in value:
+                        # a silenced read's answer is no composite part's answer (D 2026-12-21)
                         self._g9_record_answer(eid, pid, answer)
                 actor.last_event_id = eid
                 if mode == "trial":
@@ -9218,6 +9231,7 @@ class Brain:
         return_neutered,
         part_events=None,
         part_turns=None,
+        silenced=None,
     ):
         value = {
             "op": "read",
@@ -9233,6 +9247,8 @@ class Brain:
             value["part_events"] = list(part_events)
         if part_turns is not None:  # owed line (a): parts read on demand by the door
             value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
+        if silenced:  # G9 SC-012b: these grown units silenced for this read alone
+            value["silenced"] = sorted(silenced)
         return self._g9_apply_source(value)
 
     def _r2_boot(self):
