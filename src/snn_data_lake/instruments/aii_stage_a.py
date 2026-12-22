@@ -458,7 +458,9 @@ def select(per_seed):
 REGISTERED_PINS = {
     "plasticity/plasticity_rule_stack.py": "b142de508231168445c9c243022f765d7c04151eb8c939b6ef490c470027774f",
     "plasticity/homeostatic_plasticity_stack.py": "947b8ef99112f64a8fc6285ef5c345e2a366684251f95f856fd5f0611fa9af73",
-    "readout/interaction_learning.py": "5422d455fec64582d5092c0bd1c40555551b99db86f4ea46116d3e914b283381",
+    # Fold 19 item 4, dated 2026-12-22: the fifth main blob landed; merge a3ad4e61e (parents be3e1c661 and
+    # main 28dfb9291) moves this pin 5422d455fec6 -> 9fb506c17fb5 (dated line in the pre-registration).
+    "readout/interaction_learning.py": "9fb506c17fb52dc1b3808be641bcf79891a28b8fce6a3e2267e9aaf240818576",
 }
 #: Folds 15, 17 and 19: the origin/main blobs (first 12 of sha256 of the git-blob content) that do not VOID the block
 MAIN_BLOBS = {

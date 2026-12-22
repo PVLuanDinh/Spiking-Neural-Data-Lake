@@ -918,7 +918,7 @@ E5_READER = e5_holds if E5_DELTA is not None else None
 E5_RULING = "report"
 E5_REPORT_LABEL = (
     "fixture v1, B 64 epochs, r9 calibration PASS (50800-50815) after r7's failed (50600-50615); A is scored on "
-    "inputs B corrected, so an A return is a lost correction (Luan 2026-12-21); B_priv = retention; report only, "
+    "inputs B corrected, so an A return is a lost correction (Luan 2026-12-21); B_priv = retention of the newest task (no later answer); report only, "
     "decides nothing"
 )
 
@@ -965,7 +965,8 @@ def e5_summary(pairs):
     out["reading"] = dict(  # 2026-12-22, A + B, under Luan's Dec 21 latest-answer ruling
         a="lost corrections: X_A was re-taught B's answer, so A returning after the rest undoes a correction; "
         "cand - orig < 0 = the candidate loses fewer (controls: P1 undoes every correction, N1/N2 none)",
-        priv="retention: B_priv's inputs get no later conflicting answer; cand - orig > 0 = keeps more",
+        priv="retention of the newest task (no later answer): B_priv is taught last, so it shows whether new "
+        "learning survives the rest; cand - orig > 0 = keeps more",
     )
 
     def moved(k):
@@ -1026,7 +1027,9 @@ def e5_calibrate_b64(rows):
 
 #: Fold 20 (reviewer A): the stage-A code blobs a pick may come from (bf21fd4d214f signed; 7442e394bcbe = ruff
 #: format plus `v, r_desc = {}, {}` -> `v = {}`, AST-checked by A and B). Any other blob in the header refuses.
-STAGE_A_BLOBS = ("bf21fd4d214f", "7442e394bcbe")
+#: 718f5d537dac (dated 2026-12-22) = 7442e394bcbe with REGISTERED_PINS' interaction_learning value moved to the
+#: fifth main blob plus its two-line dated comment, nothing else (Fold 19 item 4, after merge a3ad4e61e).
+STAGE_A_BLOBS = ("bf21fd4d214f", "7442e394bcbe", "718f5d537dac")
 
 
 def stage_a_pick(path):

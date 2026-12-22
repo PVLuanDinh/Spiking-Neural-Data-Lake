@@ -542,6 +542,6 @@ def test_e5_summary_names_the_lost_correction_reading():
     )
     assert (
         "lost correction" in s["label"]
-        and "B_priv = retention" in s["label"]
+        and "B_priv = retention of the newest task" in s["label"]
         and "r7" in s["label"]
     )
