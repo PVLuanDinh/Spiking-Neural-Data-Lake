@@ -913,10 +913,12 @@ PIN_EXEMPT = (
 )
 #: PR 116's disclosed behaviour-neutral brain-side edits (amendment I), pinned to their git blob at the
 #: reviewed PR 116 head: they differ from the pin, but only in exactly this content
+#: 2026-12-22, landing batch 1: refreshed on the merged tree, so the content also holds PR 108's grid_answer
+#: row (__init__) and main's PR 144 (dormancy_gate); G6 re-pins after the landing, before any pinned run
 PIN_BLOBS = {
-    "src/snn_data_lake/__init__.py": "599279bb2d172501bb3333a04c14fbd679e7b5bf",
+    "src/snn_data_lake/__init__.py": "328d215776d309092cf624412834c59e8219ed53",
     "src/snn_data_lake/engine/staged_sleep_bout.py": "52c435ac7bb9106cdf2b7bcf7ed1af771348b976",
-    "src/snn_data_lake/gates/dormancy_gate.py": "b72aaedab0065c9ed6bd9fbe494d9c7aeff30553",
+    "src/snn_data_lake/gates/dormancy_gate.py": "68424ff5c2bce83ec04419c1d5688e70ec88b199",
 }
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)
