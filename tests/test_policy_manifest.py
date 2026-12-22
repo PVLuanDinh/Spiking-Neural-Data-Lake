@@ -6,6 +6,7 @@ prove the corresponding assert can fire, so the live positives are not vacuous.
 """
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -359,6 +360,11 @@ def test_green_path_positive_control_certificate_is_issuable(monkeypatch, tmp_pa
     import json as _json
 
     record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
+    # certified only once the battery's verdict is in: the gates alone leave it PENDING
+    assert record["certified"] is False and record["refusal_reasons"] == []
+    assert record["verdict"] == {"result": pm.PENDING, "head": record["tree"]["commit"]}
+    assert pm.record_verdict("GREEN", record["tree"]["commit"]) == 0
+    record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
     assert record["certified"] is True
     assert record["review_only"] == ["PR"]
     assert record["commands_run"] and all("seconds" in c for c in record["commands_run"])
@@ -374,6 +380,121 @@ def test_refusing_certificate_is_recorded_not_just_printed(monkeypatch, tmp_path
     record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
     assert record["certified"] is False
     assert any("PF" in r for r in record["refusal_reasons"])
+
+
+# ------------------------------------------------ the battery's verdict in the record
+
+
+def _git(repo, *args):
+    import subprocess
+
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    out = subprocess.run(["git", *ident, *args], cwd=repo, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def battery(monkeypatch, tmp_path):
+    """A repository whose HEAD holds the real policy_manifest.py and an older record without a
+    verdict; the record is then rewritten as `--certify` leaves it at the start of a battery."""
+    import json as _json
+
+    repo = tmp_path / "repo"
+    module = repo / "src" / "snn_data_lake" / "gates" / "policy_manifest.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(Path(pm.__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    cert = repo / "tools" / "policy_certification.json"
+    cert.parent.mkdir()
+    cert.write_text("{}\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "the head under test")
+    head = _git(repo, "rev-parse", "HEAD")
+    monkeypatch.setattr(pm, "REPO", repo)
+    monkeypatch.setattr(pm, "CERTIFICATION_JSON", cert)
+    monkeypatch.setattr(pm, "__file__", str(module))
+    pm._write_record(
+        {
+            "tree": {"commit": head, "dirty": False},
+            "certified": False,
+            "verdict": {"result": pm.PENDING, "head": head},
+            "refusal_reasons": [],
+        }
+    )
+
+    def check():
+        record = _json.loads(cert.read_text(encoding="utf-8"))
+        heads, _ = pm._git_heads()
+        return pm.certification_fresh(record, heads, *pm._verdict_state(record["tree"]["commit"]))
+
+    def close():  # the owner's step after a battery: the record is the last commit
+        _git(repo, "commit", "-qam", "closing record")
+        return check()
+
+    return head, cert, check, close
+
+
+def test_a_green_battery_certifies_and_its_closing_record_is_accepted(battery):
+    head, _, check, close = battery
+    ok, why = check()  # the battery's own later stages run --assert before the verdict exists
+    assert ok and "not certified yet" in why
+    assert pm.record_verdict("GREEN", head) == 0
+    assert close() == (True, f"certified at {head[:8]}")
+
+
+@pytest.mark.parametrize("result", ["RED", "HALTED"])
+def test_a_battery_that_did_not_end_green_is_refused(battery, result):
+    head, cert, check, close = battery
+    assert pm.record_verdict(result, head) == 0
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+    assert not check()[0]
+    ok, why = close()
+    assert not ok and f"ended {result}" in why
+    assert pm.record_verdict("GREEN", head) == 1  # a verdict is written once
+
+
+def test_a_battery_cut_before_its_verdict_is_refused(battery):
+    _, _, _, close = battery
+    ok, why = close()
+    assert not ok and "never recorded its verdict" in why
+
+
+def test_a_verdict_for_another_head_is_refused(battery):
+    head, cert, check, close = battery
+    before = cert.read_bytes()
+    assert pm.record_verdict("GREEN", "f" * 40) == 1
+    assert cert.read_bytes() == before
+    assert pm.record_verdict("GREEN", head) == 0
+    text = cert.read_text(encoding="utf-8")
+    cert.write_text(text.replace(f'"head": "{head}"', f'"head": "{"f" * 40}"'), encoding="utf-8")
+    ok, why = close()
+    assert not ok and "verdict is for ffffffff" in why
+
+
+def test_a_green_verdict_cannot_overrule_a_refused_certification(battery):
+    import json as _json
+
+    head, cert, check, _ = battery
+    record = _json.loads(cert.read_text(encoding="utf-8"))
+    pm._write_record({**record, "refusal_reasons": ["PF: FAIL -- exit 1"]})
+    assert not check()[0]
+    assert pm.record_verdict("GREEN", head) == 1
+
+
+def test_a_record_without_a_verdict_passes_only_when_its_code_wrote_none(battery):
+    head, _, check, _ = battery
+    old = {"tree": {"commit": head, "dirty": False}, "certified": True}
+    pm._write_record(old)
+    ok, why = check()  # this head's code writes verdicts
+    assert not ok and "carries no battery verdict" in why
+    module = Path(pm.__file__)
+    module.write_text("# before verdicts\n", encoding="utf-8")
+    _git(pm.REPO, "commit", "-qm", "older code", str(module.relative_to(pm.REPO)))
+    pm._write_record(
+        {**old, "tree": {"commit": _git(pm.REPO, "rev-parse", "HEAD"), "dirty": False}}
+    )
+    assert check()[0]
 
 
 # ------------------------------------------------ Phase 8 convergence: T035/T036

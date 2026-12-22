@@ -20,6 +20,11 @@ row prints: a dead walk and a clean tree must never look alike.
 Bare invocation (what run_selfchecks.py executes, passing no argv) is `--assert`,
 the sibling-gate convention: a registered module whose bare path cannot fail is a
 PASS that can never fail.
+
+The execution record's verdict: `--certify` runs at the START of a battery, so it writes the verdict
+PENDING and `certified: false`. The battery's last step is `--record-verdict GREEN|RED|HALTED
+--verdict-head <the head it ran on>`; only GREEN makes the record certified. A red battery, a battery
+that was cut before that step, and a verdict for another head are all refused by `--assert`.
 """
 
 from __future__ import annotations
@@ -373,16 +378,55 @@ def _git_heads() -> tuple[list[str], str]:
     return heads, ("" if heads else "no ref resolved")
 
 
-def certification_fresh(record: dict, heads: list[str]) -> tuple[bool, str]:
+def _verdict_state(commit: str) -> tuple[bool, bool]:
+    """(running, verdict_due) for the record on disk, whose certified commit is `commit`.
+    running: the record is not committed yet and was written on HEAD -- the battery writing it is
+    still going (its own later stages run `--assert`). verdict_due: the code at `commit` already
+    writes verdicts, so a record from it without one is not an older record."""
+
+    def _rc(*args: str) -> int:
+        return subprocess.run(["git", *args], cwd=REPO, capture_output=True, timeout=60).returncode
+
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True, timeout=60
+    ).stdout.strip()
+    running = commit == head and _rc("diff", "--quiet", "HEAD", "--", str(CERTIFICATION_JSON)) == 1
+    here = Path(__file__).resolve().relative_to(REPO).as_posix()
+    return running, _rc("grep", "-q", "-e", "--record-verdict", commit, "--", here) == 0
+
+
+def certification_fresh(
+    record: dict, heads: list[str], running: bool = False, verdict_due: bool = False
+) -> tuple[bool, str]:
     """The execution record (H1): `--certify` runs the gates and writes the tree state it
     ran on. A record is FRESH when it is certified and its commit is the stacked head or its
     parent, or the pushed head (origin/main) or ITS parent -- the batched-battery amendment:
     the record is committed as the arc's last commit, so the pushed head's parent is the
     certified head. A push that skipped its battery reds the next battery's first step
-    (`--assert` runs before `--certify`)."""
+    (`--assert` runs before `--certify`).
+    The verdict (2026-12-22): it must be GREEN and name the record's own commit. PENDING passes
+    only while that battery is `running`; a record without a verdict passes only when it is older
+    than verdicts (not `verdict_due`)."""
     tree = record.get("tree") or {}
     commit = str(tree.get("commit") or "")
-    if not record.get("certified"):
+    verdict = record.get("verdict")
+    pending = False
+    if verdict is None:
+        if verdict_due:
+            return False, f"certification at {commit[:8] or '?'} carries no battery verdict"
+    else:
+        result, of = verdict.get("result"), str(verdict.get("head") or "")
+        if of != commit:
+            return False, f"the battery verdict is for {of[:8] or '?'}, the record for {commit[:8]}"
+        pending = result == PENDING and running and not record.get("refusal_reasons")
+        if result == PENDING and not running:
+            return False, (
+                f"the battery at {commit[:8]} never recorded its verdict (cut, or its last step "
+                "`--record-verdict` did not run)"
+            )
+        if result not in {PENDING, "GREEN"}:
+            return False, f"the battery at {commit[:8]} ended {result}"
+    if not record.get("certified") and not pending:
         return False, "certification record is not certified"
     if tree.get("dirty"):
         return False, (
@@ -390,11 +434,42 @@ def certification_fresh(record: dict, heads: list[str]) -> tuple[bool, str]:
             "certify a clean head"
         )
     if commit in heads:
+        if pending:
+            return (
+                True,
+                f"at {commit[:8]} waits for its running battery's verdict (not certified yet)",
+            )
         return True, f"certified at {commit[:8]}"
     return False, (
         f"certification at {commit[:8] or '?'} names neither the stacked head nor the pushed head "
         "(or their parents) -- run `policy_manifest --certify` at the start of the battery"
     )
+
+
+def record_verdict(result: str, head: str) -> int:
+    """The battery's last step: write how it ended into the record `--certify` wrote at its start.
+    Only a GREEN verdict on passing gates certifies. Returns 1, record untouched, when the record is
+    for another head, already has its verdict, or cannot be GREEN."""
+    record = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
+    verdict = record.get("verdict") or {}
+    reasons = record.get("refusal_reasons") or []
+    why = None
+    if head != record["tree"]["commit"] or head != verdict.get("head"):
+        why = f"the record is for {record['tree']['commit'][:8]}, the verdict for {head[:8]}"
+    elif verdict.get("result") != PENDING:
+        why = f"the record already has its verdict: {verdict.get('result')}"
+    elif result == "GREEN" and reasons:
+        why = f"GREEN over a refused certification: {'; '.join(reasons)}"
+    if why:
+        print(f"VERDICT NOT RECORDED: {why}")
+        return 1
+    record["verdict"] = {"result": result, "head": head}
+    record["certified"] = result == "GREEN"
+    if result != "GREEN":
+        record["refusal_reasons"] = [*reasons, f"battery: {result}"]
+    _write_record(record)
+    print(f"verdict {result} recorded for {head[:8]} -- certified: {record['certified']}")
+    return 0
 
 
 def cross_check(policies: list[Policy]) -> list[Policy]:
@@ -601,6 +676,15 @@ def render_audit(results: list[AuditResult], drift: dict) -> str:
     return "\n".join(lines)
 
 
+PENDING = "PENDING"  # the verdict of a record whose battery has not ended
+
+
+def _write_record(record: dict) -> None:
+    CERTIFICATION_JSON.write_text(
+        json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
+
+
 def decide_certified(results: list[AuditResult], drift: dict) -> tuple[bool, list[str]]:
     """Contract: certified iff zero FAIL / CANNOT_RUN / NO_GATE, zero
     unclaimed-gate drift, derivation reconciled (already true if we got here).
@@ -750,9 +834,13 @@ def certify(
             if verdict != "PASS":
                 results.append(AuditResult("suite:" + argv[-1], verdict, detail))
     certified, reasons = decide_certified(results, drift)
+    tree = _tree_state()
+    # --full ran the whole suite above, so its verdict is known; any other battery still has to run.
+    verdict = PENDING if not full else ("GREEN" if certified else "RED")
     record = {
-        "tree": _tree_state(),
-        "certified": certified,
+        "tree": tree,
+        "certified": certified and full,
+        "verdict": {"result": verdict, "head": tree["commit"]},
         "full": full,
         "battery": line,
         "results": [
@@ -762,13 +850,12 @@ def certify(
         "commands_run": commands_run,
         "refusal_reasons": reasons,
     }
-    CERTIFICATION_JSON.write_text(
-        json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
-    )
+    _write_record(record)
     print(render_audit(results, drift))
     print()
     if certified:
-        print(f"CERTIFIED (full={full}) -- record: {_rel(CERTIFICATION_JSON)}")
+        state = "CERTIFIED (full=True)" if full else "GATES PASS, battery verdict PENDING"
+        print(f"{state} -- record: {_rel(CERTIFICATION_JSON)}")
         print(f"not machine-decided (disclosed, never green): {', '.join(record['review_only'])}")
         return 0
     print("REFUSED TO CERTIFY:")
@@ -825,7 +912,8 @@ def run_assert() -> int:
         except (OSError, ValueError) as e:
             print(f"POLICY_MANIFEST ASSERT FAILED: no readable certification record ({e})")
             return 1
-        fresh, why = certification_fresh(record, heads)
+        state = _verdict_state(str((record.get("tree") or {}).get("commit") or ""))
+        fresh, why = certification_fresh(record, heads, *state)
         if not fresh:
             print(f"POLICY_MANIFEST ASSERT FAILED: {why}")
             return 1
@@ -900,6 +988,20 @@ def self_check() -> int:
             "certification freshness reds unreachable "
             f"(stale={stale}, uncertified={uncert}, dirty={dirty}, parent={parent})"
         )
+    # a red battery, a cut one and a verdict for another head are refused; the green one passes.
+    rec = {"certified": True, "tree": {"commit": "b" * 40}}
+    ended = {
+        name: certification_fresh({**rec, "verdict": {"result": r, "head": h * 40}}, heads)[0]
+        for name, r, h in (
+            ("green", "GREEN", "b"),
+            ("red", "RED", "b"),
+            ("cut", PENDING, "b"),
+            ("other head", "GREEN", "a"),
+        )
+    }
+    ended["missing"] = certification_fresh(rec, heads, verdict_due=True)[0]
+    if [n for n, ok in ended.items() if ok] != ["green"]:
+        failures.append(f"battery verdict reds unreachable ({ended})")
     # the CALL SITE, not just the helper: cross_check must read the filtered ci.yml
     global CI_YML
     saved = CI_YML
@@ -963,9 +1065,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--selfchecks-carried", dest="selfchecks_carried", type=int)
     ap.add_argument("--delta-from", dest="delta_from", action="append")
     ap.add_argument("--delta-verified", dest="delta_verified")
+    ap.add_argument("--record-verdict", dest="record_verdict", choices=("GREEN", "RED", "HALTED"))
+    ap.add_argument("--verdict-head", dest="verdict_head")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
+    if bool(args.record_verdict) != bool(args.verdict_head):
+        ap.error("--record-verdict and --verdict-head go together")
+
+    if args.record_verdict:
+        return record_verdict(args.record_verdict, args.verdict_head)
 
     if args.manifest:
         try:
