@@ -675,7 +675,10 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         # are they the restored pool's history (PR 79's `joins`)
         _check_record_joins(carried, joins, pool_tag, later)
         pool.joins = copy.deepcopy(carried)
-    pool.replay_structure(later, pool_tag=pool_tag)
+    if later or (carried and not journal):
+        pool.replay_structure(later, pool_tag=pool_tag)
+    # else (G11 fast restart, 2026-12-21): the journal replay above already ended in table_check on
+    # these very rows and table (the capture restore writes carriers only), so no second O(n k) check
     return pool, rec["ticks"]
 
 

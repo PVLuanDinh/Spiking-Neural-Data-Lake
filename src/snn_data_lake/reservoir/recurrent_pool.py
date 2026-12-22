@@ -60,6 +60,7 @@ import copy
 import hashlib
 import itertools
 import json
+import math
 import operator
 import os
 import random
@@ -460,13 +461,85 @@ def manifest(screens):
 
 def _lsm_draw(seed, n, k, w):
     """spiking_ssm.build_reservoir's call order at size n: n uniform(-1, 1) input draws consumed
-    first, then per unit k pairs (randrange(n), uniform(-w, w))."""
+    first, then per unit k pairs (randrange(n), uniform(-w, w)). G11 fast restart (2026-12-21):
+    the same values drawn in bulk by `_lsm_draw_words` when this Python's randrange is the
+    getrandbits rejection sampler over one 32-bit word; the per-call loop otherwise."""
+    n = operator.index(n)
+    if (
+        1 <= n.bit_length() <= 32
+        and type(w) in (int, float)  # a numpy scalar w computes in its own type in the loop
+        and random.Random._randbelow is random.Random._randbelow_with_getrandbits
+    ):
+        drawn = _lsm_draw_words(seed, n, k, w)
+        if drawn is not None:
+            return drawn
+    return _lsm_draw_loop(seed, n, k, w)
+
+
+def _lsm_draw_loop(seed, n, k, w):
+    """_lsm_draw by one random.Random call per value (the reference the bulk draw must equal)."""
     rng = random.Random(seed)
     consumed = [rng.uniform(-1, 1) for _ in range(n)]
     rows = [[(rng.randrange(n), rng.uniform(-w, w)) for _ in range(k)] for _ in range(n)]
     pre = np.array([[j for j, _ in row] for row in rows], dtype=np.int64)
     weights = np.array([[x for _, x in row] for row in rows], dtype=np.float64)
     return consumed, pre, weights
+
+
+def _lsm_draw_words(seed, n, k, w):
+    """_lsm_draw's values from the MT19937 word stream itself, read by numpy (bit-identical to
+    random.Random: both share the state; random() is genrand_res53 over two words (a >> 5, b >> 6);
+    randrange(n) takes one word >> (32 - n.bit_length()) and draws again while it is >= n;
+    uniform(lo, hi) is lo + (hi - lo) * random()). Edge e's accepted word A[j] is followed by its
+    two uniform words, so the next edge reads from A[j] + 3: the chain of accepted words is listed
+    by pointer doubling over J (j -> first accepted index at or past A[j] + 3), O(m log m) array
+    work and no per-value Python call. Words are drawn with room to spare and redrawn larger if
+    the chain runs out."""
+    rng = random.Random(seed)
+    version, state, _gauss = rng.getstate()
+    if version != 3 or len(state) != 625:  # not CPython's MT19937 layout: the caller loops
+        return None
+    bits, m, p0 = n.bit_length(), n * k, 2 * n
+    # expected words per edge: 2 + 2^bits / n (rejections at acceptance n / 2^bits), plus slack
+    total = p0 + _DRAW_WORDS(m, bits, n)
+    while True:
+        gen = np.random.MT19937()
+        gen.state = {
+            "bit_generator": "MT19937",
+            "state": {"key": np.array(state[:-1], dtype=np.uint32), "pos": state[-1]},
+        }
+        words = gen.random_raw(total).astype(np.uint32)
+        accepted = np.flatnonzero((words[p0:] >> np.uint32(32 - bits)) < n)
+        last = len(accepted)
+        jump = np.append(np.searchsorted(accepted, accepted + 3), last)  # last: past the words
+        chain, step = np.zeros(1 if last else 0, dtype=np.int64), jump
+        while 0 < len(chain) < m:
+            chain = np.concatenate([chain, step[chain]])
+            step = step[step]
+        chain = chain[:m]
+        if m == 0 or (
+            len(chain) == m and chain[-1] < last and accepted[chain[-1]] + 3 <= total - p0
+        ):
+            break
+        total *= 2
+    consumed = -1.0 + 2.0 * _res53(words[0:p0:2], words[1:p0:2])
+    at = accepted[chain] + p0
+    pre = (words[at] >> np.uint32(32 - bits)).astype(np.int64).reshape(n, k)
+    lo, hi = -w, w
+    weights = (lo + (hi - lo) * _res53(words[at + 1], words[at + 2])).reshape(n, k)
+    return consumed.tolist(), pre, weights.astype(np.float64)
+
+
+def _DRAW_WORDS(m, bits, n):  # noqa: N802 - a module constant callable (tests shrink it)
+    """Words _lsm_draw_words draws for m edges first (it doubles them until the chain fits)."""
+    return -(-m * (2 * n + 2**bits) // n) + 8 * math.isqrt(m) + 64
+
+
+def _res53(first, second):
+    """CPython's random() (genrand_res53) over paired 32-bit words, as float64 arrays."""
+    a = (first >> np.uint32(5)).astype(np.float64)
+    b = (second >> np.uint32(6)).astype(np.float64)
+    return (a * 67108864.0 + b) * (1.0 / 9007199254740992.0)
 
 
 # distinct-from: instruments/everyday_battery.py -- sites read (a NamedTuple, prior_drift_harness's host recorder, episodic_recall's unbind); none limits BLAS threads
@@ -621,10 +694,50 @@ def edge_digest(source, target, q, delay):
 
 
 def _add_edges(sums, pre, post, q, delay, sign=1):
-    for a, b, c, d in zip(pre.tolist(), post.tolist(), q.tolist(), delay.tolist(), strict=True):
-        chunk = a // CHUNK_ROWS
-        sums[chunk] = (sums.get(chunk, 0) + sign * edge_digest(a, b, c, d)) % ROOT_MOD
+    """Add (sign = -1: take out) each entry's edge_digest to its source chunk's sum, mod ROOT_MOD.
+    G11 fast restart (2026-12-21): the entries go in slices of _SLICE; each slice's 32-byte records
+    are packed by numpy, grouped by chunk and hashed from one buffer, and each chunk's digests summed
+    before one modular add (the sum is order-free: the same value as entry by entry). Slices run on
+    up to 8 threads when there are two or more (free-threaded 3.15t hashes in parallel); memory is
+    O(slice), never a list of every digest."""
+    pre, post, q, delay = (np.asarray(x) for x in (pre, post, q, delay))
+    m = len(pre)
+    if not m:
+        return sums
+    bounds = [*range(0, m, _SLICE), m]
+
+    def part(lo, hi):
+        rec = np.stack([pre[lo:hi], post[lo:hi], q[lo:hi], delay[lo:hi]], axis=1).astype("<i8")
+        chunks = rec[:, 0] // CHUNK_ROWS
+        order = np.argsort(chunks, kind="stable")
+        chunks = chunks[order]
+        raw = memoryview(np.ascontiguousarray(rec[order])).cast("B")
+        starts = np.flatnonzero(np.r_[True, chunks[1:] != chunks[:-1]])
+        ends = np.r_[starts[1:], len(chunks)]
+        blake, num, out = hashlib.blake2b, int.from_bytes, {}
+        for c, a, b in zip(chunks[starts].tolist(), starts.tolist(), ends.tolist(), strict=True):
+            out[c] = sum(
+                num(blake(raw[32 * i : 32 * i + 32], digest_size=32).digest(), "little")
+                for i in range(a, b)
+            )
+        return out
+
+    workers = max(1, min(os.cpu_count() or 1, 8, len(bounds) - 1))
+    if workers == 1:
+        parts = map(part, bounds[:-1], bounds[1:])
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(workers) as ex:
+            parts = list(ex.map(part, bounds[:-1], bounds[1:]))
+    for got in parts:
+        for c, total in got.items():
+            sums[c] = (sums.get(c, 0) + sign * total) % ROOT_MOD
     return sums
+
+
+#: entries per _add_edges slice (one packed buffer each; a thread per slice when there are several)
+_SLICE = 1 << 20
 
 
 def edge_sums(edges, frac_bits):
@@ -635,12 +748,31 @@ def edge_sums(edges, frac_bits):
 
 
 def table_edge_sums(syn):
-    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss)."""
-    sums = {}
-    for key in sorted(syn.bundles):
-        posts, qs = syn.bundles[key]
-        n = len(posts)
-        _add_edges(sums, np.full(n, key[0], np.int64), posts, qs, np.full(n, key[2], np.int64))
+    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss).
+    Bundles are gathered into batches of about _SLICE entries (order-free sums: the same value as
+    bundle by bundle, with memory O(batch))."""
+    sums, batch, size = {}, [], 0
+
+    def flush():
+        posts = [v[0] for _, v in batch]
+        sizes = np.fromiter(map(len, posts), np.int64, len(batch))
+        keys = np.array([k for k, _ in batch], dtype=np.int64).reshape(-1, 3)
+        _add_edges(
+            sums,
+            np.repeat(keys[:, 0], sizes),
+            np.concatenate(posts).astype(np.int64),
+            np.concatenate([v[1] for _, v in batch]).astype(np.int64),
+            np.repeat(keys[:, 2], sizes),
+        )
+
+    for item in syn.bundles.items():
+        batch.append(item)
+        size += len(item[1][0])
+        if size >= _SLICE:
+            flush()
+            batch, size = [], 0
+    if batch:
+        flush()
     return sums
 
 
@@ -1998,6 +2130,15 @@ class KernelLsmPool(LsmPool):
         T117a its pool half is removed in favour of this method."""
         if until_n is not None and until_rows is not None:
             raise ValueError("REFUSED: one of until_n or until_rows, not both")
+        rows = list(rows)  # read twice below (an iterator would lose its first structure row)
+        structural = ("join", "leave", *UNBUILT_STRUCTURE_ROWS)
+        if batch and not any(row.get("kind") in structural for row in rows):
+            # G11 fast restart (2026-12-21): nothing to apply, so no whole-pool snapshot and no
+            # recompile (batch_log route "none"); the row pass below still refuses a watermark past
+            # the rows. Stricter than the batched route here: a table that disagrees with its rows
+            # is refused by table_check, never silently recompiled away
+            self._log_route("none", "no structure rows")
+            batch = False
         snap = self._begin_deferral() if batch else None
         if snap is not None:
             try:

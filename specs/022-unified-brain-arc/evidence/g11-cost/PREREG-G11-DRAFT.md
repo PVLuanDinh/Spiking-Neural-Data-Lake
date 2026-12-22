@@ -123,6 +123,13 @@ has a metric that shows it:
 Not named by the row, added on review (A1): **each join costs about n**, so growth by joins would cost about N^2 in
 all once T117a wires the join into the grower (`reservoir.join_s`, section 2).
 
+Not named by the row, added 2026-12-21 (reviewer D's read of PR 102, G3, relayed by the coordinator): **the F5
+feed law re-derives every entry one at a time.** `join_law_ordinal.v1` (`growth/feed_law.py`, PR 102 at
+38e69a84f) walks every sign-matched entry in a Python loop, and each entry builds its own
+`np.random.default_rng([seed, unit_id, i, j])`. `check_feed_law` recomputes every ordinal on each `bind_engine`, so
+one bind costs O(units x N x k). That is fine at 256, but not at the owner's scale. No metric measures it yet, because
+the path is not on main.
+
 ## 7. Keeping units on disk re-opens T068
 
 A design that keeps most units on disk is paging. Paging was built and deleted on its cost null (S5 / T068:

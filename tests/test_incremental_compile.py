@@ -272,6 +272,9 @@ ORDER_FREE_BUNDLE_WALKS = {
     "growth/h01_ingest.py": "out-degree sums per pre, then sorted",
     "reservoir/kernel_tick.py": "compile_bundles builds by_pre from its own fresh dict",
     "growth/feed_readout.py": "fixed_point_check concatenates every bundle, then np.sort",
+    # G11 fast restart 2026-12-21: table_edge_sums batches bundles into additive (mod 2^256) sums,
+    # the only flagged walk in this file today (a per-file row: a new walk here needs a re-read)
+    "reservoir/recurrent_pool.py": "table_edge_sums: additive sums",
 }
 
 

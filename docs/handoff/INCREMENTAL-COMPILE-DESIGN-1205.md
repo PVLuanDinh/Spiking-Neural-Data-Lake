@@ -190,3 +190,11 @@ the same order. INVARIANT this rests on: bundle arrays are read-only (item (i) a
 table write rebinds a bundle or adds/drops a key and misses. A future rule that writes bundle arrays
 in place (the copy-on-write note in (i)) must also drop the table's `_EDGE_CRC` entry. The only
 writable bundle arrays today are the test plants' rebound copies.
+
+Dated note 2026-12-21 (G11 fast restart, branch claude/g11-fast-restart-1221; lens A+B reads): the
+restart check of r1 (c)/(d) runs ONCE per restore. A journal restore's replay ends in table_check;
+when no later rows follow, restore_reservoir no longer calls replay_structure([]) a second time on
+the same rows and table (the kernel capture restore between them writes carriers only). The sums
+are the same values, hashed per slice from one buffer on threads (evidence/g11-cost/
+FAST-RESTART-1221.md). A replay with no structure rows skips the batched route's snapshot and
+recompile, so on that route a table that disagrees with its rows is refused, not recompiled away.
