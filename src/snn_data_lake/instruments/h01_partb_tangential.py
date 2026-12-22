@@ -1660,6 +1660,15 @@ def f4_degenerate_parts(pop, census, sigma_um, lambda_um, rho):
     }
 
 
+def f4_export_weights(parts, rho):
+    """r15 (B, pre-data): the exported kernel drops a part that is not identified (weight 0); the fitted rho stays
+    a report-only field. a = 0 (Gaussian part not identified) is for the consumer to refuse (T4's N gate)."""
+    return (
+        1.0 if "gauss" in parts["parts_judged"] else 0.0,
+        float(rho) if "exp" in parts["parts_judged"] else 0.0,
+    )
+
+
 def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4):
     """r8 (A): share of expected links at each delay, floor (THE rule, grown_cascade.delay_of) at 300 / 600 / 900
     um/step and the ceiling variant at 600. Links weighted by kept shell pairs per lateral bin times the measured
@@ -1763,6 +1772,7 @@ def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact
         return out
     sigma, lam, rho = (math.exp(float(x)) for x in th)
     census = f4_shell_census(pop)
+    parts = f4_degenerate_parts(pop, census, sigma, lam, rho)
     out["record"] = {
         "source": "part_b_lateral",
         "frame": "f4_laminar_lateral",  # Part E (PR 128) accepts part_b_lateral only with this frame
@@ -1786,13 +1796,15 @@ def _score_f4(pop, edges, planted_record, seeds=SEEDS, *, edges_source, artifact
         "reading": verdict,
         "form": SCORED_KIND,
         "form_selected": select_form(units, bands),
-        "a": 1.0,
-        "c": rho,
+        # r15 (B, pre-data): a part that is not identified is exported with weight 0; rho_fitted is report-only
+        "a": f4_export_weights(parts, rho)[0],
+        "c": f4_export_weights(parts, rho)[1],
+        "rho_fitted": rho,
         "sigma_um": sigma,
         "lambda_um": lam,
         "theta": [float(x) for x in th],
         # r14 (A, pre-data): judged per part, only parts carrying >= 1 % of the kernel
-        **f4_degenerate_parts(pop, census, sigma, lam, rho),
+        **parts,
         "form_note": (
             "on 3 of the 7 Gaussian-only planted worlds form selection picked the two-part form, so a two-part "
             "form here is not evidence for a second part, nor for agreement with T3; and on 26 of 280 "

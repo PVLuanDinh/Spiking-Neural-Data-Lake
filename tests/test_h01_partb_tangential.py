@@ -1287,6 +1287,7 @@ def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeyp
         else:
             assert e["source"] == "measured"
     assert rec["sigma_um"] > 0 and rec["lambda_um"] > 0 and rec["a"] == 1.0
+    assert rec["c"] == (rec["rho_fitted"] if "exp" in rec["parts_judged"] else 0.0)
     width = {"gauss": rec["sigma_um"], "exp": rec["lambda_um"]}
     assert rec["degenerate"] == any(width[k] > pop.d_max / 3 for k in rec["parts_judged"])
     assert "form_note" in rec
@@ -1522,3 +1523,22 @@ def test_f4_degenerate_judges_only_parts_carrying_one_percent():
     wide = pb.f4_degenerate_parts(pop, census, 60.0, 1.5 * bar, 0.35)
     assert wide["degenerate"] is True and wide["parts_judged"] == ["gauss", "exp"]
     assert pb.f4_degenerate_parts(pop, census, 1.5 * bar, 100.0, 0.35)["degenerate"] is True
+
+
+def test_f4_export_drops_a_part_that_is_not_identified():
+    # r15 (B, pre-data): a Gaussian world whose mixture fit lands on a spike (rho > 1, lambda < 2 um)
+    # exports c = 0: the exported kernel is the true Gaussian within 10 % at 20 and 50 um; R3 keeps c = rho
+    sigma, lam, rho = 60.0, 1.0, 3590.0
+    spike = {"parts_judged": ["gauss"], "parts_not_identified": ["exp"]}
+    a, c = pb.f4_export_weights(spike, rho)
+    assert (a, c) == (1.0, 0.0)
+
+    def shape(d, a, c):
+        return (a * np.exp(-(d**2) / (2 * sigma**2)) + c * np.exp(-d / lam)) / (a + c)
+
+    for d in (20.0, 50.0):
+        true = np.exp(-(d**2) / (2 * sigma**2))
+        assert abs(shape(d, a, c) / true - 1.0) < 0.10
+        assert shape(d, 1.0, rho) / true < 0.01  # what exporting c = rho would have served
+    assert pb.f4_export_weights({"parts_judged": ["gauss", "exp"]}, 0.352) == (1.0, 0.352)
+    assert pb.f4_export_weights({"parts_judged": ["exp"]}, 0.352) == (0.0, 0.352)

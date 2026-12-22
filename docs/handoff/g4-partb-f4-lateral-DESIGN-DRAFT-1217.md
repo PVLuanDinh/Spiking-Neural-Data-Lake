@@ -561,3 +561,26 @@ coordinator's go, via `read_h01_f4` and the job note.
    removed, to show what R buys) is planted-only and gates nothing; it can run after the H01 read without
    touching the read's rules. It needs a fixed-R option in the fit, built after the read with its own small review
    and kept off on the H01 path, with a test that the H01 path is unchanged.
+
+## 26. r15 (2026-12-22 ~04:3xZ): B SIGNS the planted record (at 23d3452b) and CONFIRMS r14 with one change. Dated pre-data; H01 edges and 10350-10357 still unread.
+
+1. **A part that is not identified is dropped from the exported kernel (B, medium).** `wiring_prior.kernel_shape`
+   divides by (a + c), and T2 and Part E both read it. B found 30 of the 280 Gaussian-row fold mixture fits on a
+   spike (rho > 1, up to 3,590; lambda under about 1 um): r14 marks them not identified, yet with c = rho the
+   served kernel at 50 um fell to 0.0003-0.0059 of the true value. Now (`f4_export_weights`): the record exports
+   a = 1 if the Gaussian part is judged, else 0; c = rho if the exponential part is judged, else 0; the fitted rho
+   is kept as `rho_fitted` (report only). a = 0 is for the consumer to refuse (Part E's T4 N gate). Red:
+   `test_f4_export_drops_a_part_that_is_not_identified` (spike fit exports c = 0, kernel within 10 % of the true
+   Gaussian at 20 and 50 um, where c = rho served under 1 %; both parts judged keeps c = rho). Caveat (B): this
+   rests on the fold fits; the record has no all-pairs mixture fit on the Gaussian rows.
+2. **The 1-3.5 % exponential parts (B low 1): A's option is kept**, not a 5 % bar: the threshold stays 1 % and
+   `form_note` says a judged exponential part is no evidence of one (section 25 item 2, added at 308a5781).
+3. **Section 24 wording (B low 2):** the R4 interval is not a calibrated CI (jackknife SE 0.22 vs the 0.153
+   half-width at 60 um); R5's frame error biases sigma up by 0.86 %; R1 only replicates the calibration's null
+   world (it tests the radial leak, not a new null).
+4. **D_MAX (B low 3):** D_MAX is the hard-wired 1,000 um cap; r3 item 4's derivation in the record and the
+   training-support guard are still owed (disclosed, not built before the read).
+5. **Per-unit provenance (B low 4):** from the next run, each unit records its git head and a dirty flag (owed).
+6. **Which form is exported (B low 5), dated line:** the record exports the mixture fit (`SCORED_KIND`, the form
+   the verdict was earned by), whatever `form_selected` says; `form_selected` is disclosed only. Section 4's
+   "the record carries the lateral pick" means it is disclosed, not exported.
