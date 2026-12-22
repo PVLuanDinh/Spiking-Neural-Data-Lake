@@ -365,8 +365,9 @@ def test_the_arms_of_one_seed_hold_one_generation_0_population_digest(tmp_path, 
                     real_finish()
 
                 monkeypatch.setattr(e, "finish", finish)
-                assert b.gen0_population_digest is None
+                assert b.gen0_population_digest is None and b.n40_path is None
                 b.begin(INITIAL, 0)
+                assert b.n40_path is True
                 monkeypatch.setattr(e, "finish", real_finish)
                 digests.append(b.gen0_population_digest)
     assert len(digests[0]) == 64 and digests[0] == digests[1]
