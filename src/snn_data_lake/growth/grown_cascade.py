@@ -175,6 +175,18 @@ def check_um_per_step_source(tag):
         )
 
 
+def wiring_um_per_step(record):
+    """(value, tag) read from ONE wiring record, so the two can never come from different records."""
+    from snn_data_lake.growth.wiring_prior import _check
+
+    rec = _check(record)
+    value, tag = rec.get("um_per_step"), rec.get("um_per_step_source")
+    check_um_per_step_source(tag)
+    if not isinstance(value, float) or not 0.0 < value < math.inf:
+        raise ValueError(f"the wiring record's um_per_step must be a positive float, got {value!r}")
+    return value, tag
+
+
 #: Adding ANY source here is reviewed by both reviewers (and, for a live home, Luan's own yes); it must state its
 #: density AND its um_per_step from the same measurement. An ASSUMED density may never enter (A+B, 2026-12-05 23:20Z).
 #: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a

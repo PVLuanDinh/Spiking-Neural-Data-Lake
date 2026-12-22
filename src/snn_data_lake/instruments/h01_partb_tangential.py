@@ -1030,7 +1030,11 @@ def f4_score_labels(d, n, k, labels_n, kind="mix", forms=False):
                 thf = th if fm == kind else f4_fit(d, ntr, ktr, fm)
                 gf = shape(d, thf, fm)
                 af_, rf_, _ = f4_profile(ntr_f, ktr_f, gf)
-                rec[f"form_{fm}"] = _ll(f4_p(af_, rf_, gf), nte, kte)
+                pf = f4_p(af_, rf_, gf)
+                rec[f"form_{fm}"] = _ll(pf, nte, kte)
+                # section 31: a cell with no training edge can predict p near 1; its share is kept apart
+                unlit = ktr.sum((1, 2)) == 0
+                rec[f"unlit_{fm}"] = _ll(pf[unlit], nte[unlit], kte[unlit])
                 rec[f"th_{fm}"] = [float(x) for x in thf]
         out.append(rec)
     return out
@@ -1052,6 +1056,7 @@ def f4_score_unit(h, d):
         "interior": diffs(interior),
         "region": [diffs([r]) for r in region],
         "forms": {fm: math.fsum(r[f"form_{fm}"] for r in neuron) for fm in KINDS},
+        "forms_unlit": {fm: math.fsum(r[f"unlit_{fm}"] for r in neuron) for fm in KINDS},
         "edge_instances": sum(r["edges"] for r in neuron),
         "th_forms": {fm: [r[f"th_{fm}"] for r in neuron] for fm in KINDS},
     }
@@ -1085,9 +1090,11 @@ def f4_truth_lat(truth, lat):
     if form == "gauss":
         return np.exp(-(lat**2) / (2.0 * truth["width"] ** 2))
     if form == "mix":
-        return np.exp(-(lat**2) / (2.0 * truth["width"] ** 2)) + F4_MIX_RHO * np.exp(
-            -lat / truth["lambda"]
-        )
+        return np.exp(-(lat**2) / (2.0 * truth["width"] ** 2)) + truth.get(
+            "rho", F4_MIX_RHO
+        ) * np.exp(-lat / truth["lambda"])
+    if form == "exp":
+        return np.exp(-lat / truth["lambda"])
     raise ValueError(f"unknown planted form {form!r}")
 
 
@@ -1669,6 +1676,81 @@ def f4_export_weights(parts, rho):
         1.0 if "gauss" in parts["parts_judged"] else 0.0,
         float(rho) if "exp" in parts["parts_judged"] else 0.0,
     )
+
+
+# ---- section 31 (POST-DATA): two planted worlds at the H01 fit. Never part of the H01 verdict. ----------------
+F4_FIT_TWO = {
+    "form": "mix",
+    "width": 21.219,
+    "lambda": 54.104,
+    "rho": 2.832,
+}  # the H01 record's fit
+F4_FIT_EXP = {
+    "form": "exp",
+    "lambda": 50.2,
+}  # H01's lone-exponential fit (mean of its 40 fold fits)
+F4_FIT_SEEDS = None  # (12 seeds, 8 seeds) once A and B confirm section 31 and the keeper's claim is on the board
+F4_FIT_N = (12, 8)
+F4_FIT_TOL = 0.10
+F4_FIT_T90 = 1.796  # t(0.95, 11): the 90 % interval of a mean over 12 worlds
+F4_FIT_AT_UM = (20.0, 50.0, 100.0, 200.0)
+F4_FIT_GAP_MAX = 32.0  # nats: a tenth of H01's smallest mixture gain (322.07)
+
+
+def f4_fit_plan():
+    if F4_FIT_SEEDS is None:
+        raise ExposureRefused("section 31's seeds are not claimed: no world is drawn")
+    if tuple(len(s) for s in F4_FIT_SEEDS) != F4_FIT_N:
+        raise ExposureRefused(f"section 31 needs {F4_FIT_N} seeds")
+    return (
+        PlanRow("W1_two_parts", F4_FIT_TWO, tuple(F4_FIT_SEEDS[0]), "recover_mean10"),
+        PlanRow("W2_exp_only", F4_FIT_EXP, tuple(F4_FIT_SEEDS[1]), "no_mixture_gain"),
+    )
+
+
+def f4_fit_errors(pop, census, unit, truth=F4_FIT_TWO):
+    """Relative errors of one world's full-data fit: sigma, lambda, rho and the EXPORTED curve (1 at d = 0)."""
+    s, lam, rho = (math.exp(x) for x in unit["th_all"])
+    a, c = f4_export_weights(f4_degenerate_parts(pop, census, s, lam, rho), rho)
+    d = np.array((0.0, *F4_FIT_AT_UM))
+    got = a * np.exp(-(d**2) / (2.0 * s**2)) + c * np.exp(-d / lam)
+    want = f4_truth_lat(truth, d)
+    curve = (got / got[0]) / (want / want[0]) - 1.0
+    out = {
+        "sigma": s / truth["width"] - 1.0,
+        "lambda": lam / truth["lambda"] - 1.0,
+        "rho": rho / truth["rho"] - 1.0,
+    }
+    return out | {f"curve_{x:g}um": float(e) for x, e in zip(d[1:], curve[1:], strict=True)}
+
+
+def read_f4_fit_worlds(two, exp, bands, pop, census):
+    """Section 31's two readings, recomputed from the units."""
+    out = {"two_part": "INCONCLUSIVE", "exp_only": "INCONCLUSIVE"}
+    if len(two) == F4_FIT_N[0] and all(u["converged"] for u in two):
+        errs = [f4_fit_errors(pop, census, u) for u in two]
+        ci = {}
+        for k in errs[0]:
+            v = np.array([e[k] for e in errs])
+            half = F4_FIT_T90 * v.std(ddof=1) / math.sqrt(len(v))
+            ci[k] = [float(v.mean() - half), float(v.mean() + half)]
+        ahead = all(form_gap(u, "gauss") > 0 and form_gap(u, "exp") > 0 for u in two)
+        passed = read_partb_f4(states(two, bands, contrasts=F4_CONTRASTS)) == "PASS"
+        out |= {"errors": errs, "interval90": ci, "mixture_ahead": ahead, "kernel_pass": passed}
+        outside = any(lo > F4_FIT_TOL or hi < -F4_FIT_TOL for lo, hi in ci.values())
+        if outside or not (ahead and passed):
+            out["two_part"] = "NOT_RECOVERED"
+        elif all(-F4_FIT_TOL <= lo and hi <= F4_FIT_TOL for lo, hi in ci.values()):
+            out["two_part"] = "RECOVERED"
+    if len(exp) == F4_FIT_N[1] and all(u["converged"] for u in exp):
+        gap = [form_gap(u, "exp") for u in exp]
+        unlit = [u["forms_unlit"]["mix"] - u["forms_unlit"]["exp"] for u in exp]
+        out |= {"exp_only_gap": gap, "exp_only_gap_unlit": unlit}
+        if all(g < F4_FIT_GAP_MAX for g in gap):
+            out["exp_only"] = "NO_MIXTURE_GAIN"
+        elif any(g - x >= F4_FIT_GAP_MAX for g, x in zip(gap, unlit, strict=True)):
+            out["exp_only"] = "MIXTURE_GAINS"
+    return out
 
 
 def f4_delay_histogram(pop, census, sigma_um, lambda_um, rho, max_steps=4, a=1.0):

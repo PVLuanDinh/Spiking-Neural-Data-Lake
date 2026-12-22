@@ -7,6 +7,7 @@ no live path.
 """
 
 import hashlib
+import inspect
 import json
 import struct
 import zlib
@@ -23,8 +24,8 @@ from snn_data_lake.growth.grown_code import (
     latency,
     segment_psp,
 )
+from snn_data_lake.growth.growth_loop import GrowthLoop, trace_train
 from snn_data_lake.growth.growth_loop import Ledger as GrowthLedger
-from snn_data_lake.growth.growth_loop import trace_train
 
 TAU = 8.0
 RANKS = (1, 3)
@@ -530,6 +531,21 @@ def test_check_wiring_refuses_an_untagged_um_per_step(monkeypatch):
             gc.check_wiring([b], [lab], _births(), lambda: {0}, UM, bad)
     gc.check_wiring([b], [lab], _births(), lambda: {0}, UM, "measured: fixture")
     gc.check_wiring([_a()], [_label(0)], {}, None, None)  # no links: no tag needed
+
+
+def test_um_per_step_and_its_tag_come_from_one_record():
+    rec = {"source": "part_b", "frame": "tangential", "um_per_step": 600.0}
+    tag = "assumed: a citation"
+    assert gc.wiring_um_per_step(dict(rec, um_per_step_source=tag)) == (600.0, tag)
+    with pytest.raises(ValueError, match="um_per_step_source"):
+        gc.wiring_um_per_step(rec)
+    for bad in (None, 0.0, -1.0, float("nan"), float("inf"), "600", True):
+        with pytest.raises(ValueError, match="positive float"):
+            gc.wiring_um_per_step(dict(rec, um_per_step=bad, um_per_step_source=tag))
+    # the loop takes the record, never a value and a tag apart
+    params = inspect.signature(GrowthLoop.__init__).parameters
+    assert "wiring_record" in params
+    assert not {"um_per_step", "um_per_step_source"} & set(params)
 
 
 def test_a_percept_unit_is_never_a_link_source(monkeypatch):

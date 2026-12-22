@@ -7,7 +7,9 @@ dicts of `placement.place_labeled` (unit_id, position = (ap, dv, x_um, y_um, dep
   PYTHONUTF8=1 PYTHONPATH=src pytest tests/test_wiring_prior.py -q --no-cov
 """
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -41,6 +43,53 @@ def test_refuses_the_3d_t3_record():
     }
     with pytest.raises(wp.RecordRefused):
         _p(_u("a", 0, 0), _u("b", 10, 0), t3)
+
+
+LATERAL = {
+    "source": "part_b_lateral",
+    "frame": "f4_laminar_lateral",
+    "usable_by_t2": True,
+    "planted": False,
+    "degenerate": False,
+    "a": 1.0,
+    "c": 2.832,
+    "sigma_um": 21.219,
+    "lambda_um": 54.104,
+}
+
+
+def test_a_cleared_lateral_record_serves_its_kernel():
+    # design 1217 section 32: 1 at d = 0, and the H01 fit's own curve
+    got = wp.kernel_shape(LATERAL)([0.0, 20.0, 50.0, 100.0, 200.0])
+    assert got == pytest.approx([1.0, 0.678, 0.310, 0.116, 0.018], abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"usable_by_t2": False},
+        {"usable_by_t2": None},
+        {"planted": True},
+        {"planted": None},
+        {"degenerate": True},
+        {"degenerate": None},
+        {"a": 0.0},
+        {"frame": "tangential"},
+        {"source": "part_b"},
+    ],
+)
+def test_an_uncleared_lateral_record_is_refused(bad):
+    with pytest.raises(wp.RecordRefused):
+        wp.kernel_shape(dict(LATERAL, **bad))
+
+
+def test_the_h01_record_is_still_refused():
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json"
+    )
+    with pytest.raises(wp.RecordRefused, match="not cleared"):
+        wp.kernel_shape(json.loads(path.read_text(encoding="utf-8"))["record"])
 
 
 def test_refuses_a_non_tangential_part_b_record():

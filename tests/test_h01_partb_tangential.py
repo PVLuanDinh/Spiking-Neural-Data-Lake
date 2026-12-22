@@ -1438,7 +1438,8 @@ def test_f4_types_outside_neurons_fail_closed():
         pb.f4_check_types([7, 1])
 
 
-def test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact(tmp_path):
+def test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact(tmp_path, monkeypatch):
+    monkeypatch.setattr(pb, "F4_H01_RECORD", tmp_path / "none.json")  # the real one exists: spent
     # A's low on r10+1: the driver's sha is the sha of the file it loaded;
     # a different file is refused at load, before any planted check or edge read
     other = tmp_path / "other.npz"
@@ -1562,3 +1563,91 @@ def test_f4_export_drops_a_part_that_is_not_identified():
     assert pb.f4_degenerate_parts(pop, census, 42.757, 104.266, 0.352)["degenerate"] is False  # R3
     assert pb.f4_export_weights({"parts_judged": ["gauss", "exp"]}, 0.352) == (1.0, 0.352)
     assert pb.f4_export_weights({"parts_judged": ["exp"]}, 0.352) == (0.0, 0.352)
+
+
+# ---- section 31 (post-data): two planted worlds at the H01 fit -------------------------------
+def _fit_unit(k, sigma=1.0, lam=1.0, rho=1.0, gap=300.0, unlit=0.0):
+    t = pb.F4_FIT_TWO
+    u = _f4_fake_unit(k, 1e5 + k)  # identical units are a degenerate t
+    u["th_all"] = [
+        math.log(t["width"] * sigma * (1 + 0.001 * (k % 3))),
+        math.log(t["lambda"] * lam),
+        math.log(t["rho"] * rho),
+    ]
+    u["forms"] = {"gauss": 0.0, "exp": 100.0, "mix": 100.0 + gap}
+    u["forms_unlit"] = {"gauss": 0.0, "exp": 0.0, "mix": unlit}
+    return u
+
+
+def _fit_read(two=None, exp=None):
+    pop, census = _planted_census()
+    zero = {"G-F": 1.0}
+    bands = {"neuron": zero, "interior": zero, "region": [zero] * pb.NB_REG}
+    two = [_fit_unit(k) for k in range(12)] if two is None else two
+    exp = [_fit_unit(k, gap=-1.0) for k in range(8)] if exp is None else exp
+    return pb.read_f4_fit_worlds(two, exp, bands, pop, census)
+
+
+def test_f4_fit_truths_are_the_h01_record_and_plan_f4_is_unchanged():
+    path = pb.t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json"
+    doc = json.loads(path.read_text())
+    r, t = doc["record"], pb.F4_FIT_TWO
+    want = [r["sigma_um"], r["lambda_um"], r["rho_fitted"]]
+    assert [t["width"], t["lambda"], t["rho"]] == pytest.approx(want, rel=1e-4)
+    lone = [math.exp(th[1]) for u in doc["units"] for th in u["th_forms"]["exp"]]
+    assert pb.F4_FIT_EXP["lambda"] == pytest.approx(np.mean(lone), abs=0.05)
+    assert pb.F4_FIT_GAP_MAX <= min(pb.form_gap(u, "exp") for u in doc["units"]) / 10
+    lat = np.array([0.0, 50.0])
+    r3 = next(row.truth for row in pb.PLAN_F4 if row.name == "R3_mixture")
+    assert pb.f4_truth_lat(r3, lat)[0] == 1.0 + pb.F4_MIX_RHO  # no per-truth rho: the old constant
+    assert pb.f4_truth_lat(pb.F4_FIT_EXP, lat) == pytest.approx([1.0, math.exp(-50.0 / 50.2)])
+
+
+def test_f4_fit_worlds_draw_nothing_without_claimed_seeds(monkeypatch):
+    monkeypatch.setattr(pb, "F4_FIT_SEEDS", None)
+    with pytest.raises(pb.ExposureRefused, match="not claimed"):
+        pb.f4_fit_plan()
+    monkeypatch.setattr(pb, "F4_FIT_SEEDS", (range(8), range(8)))
+    with pytest.raises(pb.ExposureRefused, match="needs"):
+        pb.f4_fit_plan()
+
+
+def test_f4_fit_world_one_readings():
+    assert _fit_read()["two_part"] == "RECOVERED"
+    for bad in ({"sigma": 1.2}, {"lam": 0.8}, {"rho": 1.2}, {"gap": -1.0}):
+        assert _fit_read([_fit_unit(k, **bad) for k in range(12)])["two_part"] == "NOT_RECOVERED"
+    # right on average but too scattered to say so
+    loose = [_fit_unit(k, rho=1.4 if k % 2 else 0.6) for k in range(12)]
+    assert _fit_read(loose)["two_part"] == "INCONCLUSIVE"
+    assert _fit_read([_fit_unit(k) for k in range(11)])["two_part"] == "INCONCLUSIVE"
+    lost = [_fit_unit(k) for k in range(11)] + [{"seed": 11, "converged": False}]
+    assert _fit_read(lost)["two_part"] == "INCONCLUSIVE"
+
+
+def test_f4_fit_world_two_readings():
+    assert _fit_read()["exp_only"] == "NO_MIXTURE_GAIN"
+    ok = [_fit_unit(k, gap=-1.0) for k in range(7)]
+    assert _fit_read(exp=ok + [_fit_unit(7, gap=33.0)])["exp_only"] == "MIXTURE_GAINS"
+    # past the bar only through cells with no training edge: neither a pass nor a gain
+    only_unlit = ok + [_fit_unit(7, gap=68.0, unlit=69.0)]
+    assert _fit_read(exp=only_unlit)["exp_only"] == "INCONCLUSIVE"
+    assert _fit_read(exp=ok)["exp_only"] == "INCONCLUSIVE"
+
+
+def test_f4_unlit_share_is_the_cells_with_no_training_edge(monkeypatch):
+    th = [math.log(60.0), math.log(50.0), 0.0]
+    monkeypatch.setattr(pb, "f4_fit", lambda *a: th)
+    d = np.array([1.0, 101.0])
+    n = np.zeros((pb.K, pb.K, pb.N_CELL, pb.F4_NR, 2), dtype=np.int64)
+    k = np.zeros_like(n)
+    n[:, :, 0] = 400
+    k[:, :, 0] = [40, 10]
+    n[1:, 1:, 1, 0, 1] = 5  # cell 1 never holds an edge
+    n[0, 1, 1, 0, 0] = 5
+    recs = pb.f4_score_labels(d, n, k, pb.K, forms=True)
+    for r in recs:
+        assert all(r[f"form_{f}"] < r[f"unlit_{f}"] <= 0.0 for f in pb.KINDS)
+    k[0, 1, 1, 0, 0] = k[1, 2, 1, 0, 1] = k[3, 4, 1, 0, 1] = 1
+    n[:, :, 2:] = 0
+    lit = pb.f4_score_labels(d, n, k, pb.K, forms=True)
+    assert all(r[f"unlit_{f}"] == 0.0 for r in lit for f in pb.KINDS)

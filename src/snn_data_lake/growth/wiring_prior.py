@@ -44,6 +44,17 @@ def population(layer, sign):
 
 
 def _check(record):
+    if (record.get("source"), record.get("frame")) == ("part_b_lateral", "f4_laminar_lateral"):
+        # Part B-L (design 1217 section 32): its lateral distance is this module's x / y distance. Each field must
+        # be stated: an open, planted or degenerate record, or one with no Gaussian part, is never served.
+        if (
+            record.get("usable_by_t2") is not True
+            or record.get("planted") is not False
+            or record.get("degenerate") is not False
+            or not record.get("a", 0.0) > 0.0
+        ):
+            raise RecordRefused(f"this Part B-L record is not cleared for use: {record.get('why')}")
+        return record
     if record.get("source") != "part_b" or record.get("frame") != "tangential":
         raise RecordRefused("a Part B tangential record is required (T3's 3-D record is not one)")
     return record
