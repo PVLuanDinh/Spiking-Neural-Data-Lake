@@ -357,3 +357,40 @@ engine change has turned a non-ARC (L-track) red green, by the N-8 route of ladd
 the lens split in sections 15 and 21. `COUNTED_SEEDS` stays empty and no board block is claimed until then. Still to
 build meanwhile: the L0/L1 gate check, red (h), and a `--brain-home --dev` run on the PC, which also records a
 pre-change development score at the pin then in force (lens B's condition; never a counted before-block).
+
+## 23. Dated note 2026-12-22: red (h) and the L0/L1 gate check built; the counted path run end to end as DEV
+
+- Red (h): on a `brain_home` read the examinee reports section 6's R7 tuple before the first and after the last
+  answer, and the runner hashes every file of the home around the examinee's whole process. A move of either, or a
+  missing report, is a VOID. This holds for the main pass, A0.4's second pass and the swap pass.
+- Gate check: `arc_alevel_run gate OUT --seed S`, passed to a read with `--gate OUT`. This corrects section 15's
+  description of it: per ladder prereg section 3, L0 = the three G0 test files green (none skipped) and L1 = one
+  committed Brain in a throwaway home learning `i.S0C0` through G2's own `attempt` (`stable` and `future_solved`).
+  "Same sitting" is read as: same seed, same committed `src` and `tests` trees with nothing edited, same
+  interpreter. A FAIL is never replaced by a repeat on the same seed and build.
+- Driver re-pin (ladder prereg section 3 refuses a driver at any other sha): the five files are pinned by git blob in
+  `GATE_DRIVERS`, taken at main 28dfb9291, replacing main 43bceb2bd for L0 and L1 only.
+- L4a: ladder prereg section 0 lists it before A1, and says G-a applies to committed A-levels. A0/A1 are stateless
+  (re-cut section 15), so it is recorded N/A on the gate row, not passed.
+- Review: one combined A+B read of the first build, both CONFIRM WITH CHANGES, all eight findings folded (driver pin,
+  nengo plugin and inherited pytest options, a test of the examinee's own branch, home hash around the process,
+  live-home guard on L1, no replaced FAIL, label required, L4a named). The folds had no second read.
+- Practice (DEV, never counted; cloud Linux, CPython 3.15.0b4 free-threaded, torch 2.16.0+cpu; this branch merged
+  with grid 3be1d7fc0; brain seed 5, dev stream 5): `make_brain` runs on that interpreter, so the counted path no
+  longer needs the PC to be exercised. Gate row: L0 103 of 103, L1 PASS (stable at epoch 11, `future` 1.0). All
+  eight reads completed: no VOID, no leak, controls OK, A0 deterministic, brain and home unchanged.
+
+  | exact at pass@2 | reservoir | percept | phi | frame |
+  |---|---|---|---|---|
+  | A0 (of 8) | 2 | 4 | 1 | 4 |
+  | A1 dev (of 20, k = 10) | 7 | 9 | 7 | 7 |
+
+  Outputs in `arc-a0a1-dev-1222/`; the ledger rows' `out` paths are the cloud scratch paths they were written to.
+  Disclosed: the same eight reads ran once before the folds with identical counts, and two A0 reads before that
+  (reservoir 2, frame 4), all outside the repo ledger. Seed 5 is now in `DEV_EXPOSED`. An A0 `PASS` in these rows is
+  the instrument's (A0's bars are plumbing), not a learning score.
+- What it shows: the reservoir ties its matched control (frame) on A1 on this draw, so it would earn no engine credit.
+  One seed, disclosure only; it chooses nothing.
+- Still not shown: a run on the PC's Windows stack, which a counted read needs first. Still owed besides: the claimed
+  board block, the teach-call guard on generator-marked grids, and a re-pin through A+B when PR 108 lands. The
+  section 22 hold stands.
