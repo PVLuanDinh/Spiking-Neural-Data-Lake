@@ -398,3 +398,57 @@ pre-change development score at the pin then in force (lens B's condition; never
 - Repository checks, first run on this branch in a free-threaded cloud Python: two older reds of this thread's code
   found and fixed (undeclared `_fit_map` / `_fit` in the gradient-claim gate; `arc_examinee` in no self-check tier).
   Not a battery: the selected battery is still owed before main.
+
+## 24. Dated note 2026-12-22: what an A1 pass would show, and the PC practice run
+
+Written before any counted read. It adds no bar and changes no scoring rule: k, the arms, the credit rule and the
+section 22 hold stand. It adds one reporting line, written by hand until R3 prints it.
+
+**Why it is needed.** `demo_colour_map` (read each colour's partner off the demos, apply it to the test) solves every
+A0 and A1 task by construction: the rule is one colour map, the demos show every changed colour, and no test colour
+is new. So does `arc_solver`. Sections 2 and 4 and re-cut section 13 already call this a CEILING and print it beside
+k. They do not say what a pass then means. This section does.
+
+**What an A1 PASS shows, for the arm that passed:** from three demos of a task, a fresh reader taught by the brain's
+own learning rule finds a one-cell colour rule and applies it, exactly and within two attempts, to a grid whose
+layout it has not seen, on at least k of 20 tasks in 3 of 4 seeds. That is well above echo, constant, fill and random.
+It is a check that few-shot reading works on this one family. It meets A2's A1 condition (A2 also needs L3). A pass on the percept
+or frame arm alone says nothing for the reservoir.
+
+**What it does NOT show:**
+- Not reasoning, abstraction or a new skill. A lookup table of three or four entries, read off the demos, scores
+  100%, so a pass at k = 10 of 20 can still be half of what the table does.
+- Not a handling of anything unseen but the layout: every test colour is in the demos.
+- Not that the reservoir is needed. The task needs no memory and no neighbours. Even with engine credit (reservoir
+  PASS and frame FAIL, section 17) the claim is only "phi helped the few-shot reader on a task that does not need
+  it".
+- Not never-forgetting or self-improvement: A1 is stateless.
+- Not an ARC score, and not a forecast of A6-A8.
+
+**What an A1 FAIL shows** (controls OK): that arm misses a rule the demos determine within the colour-map family.
+Section 3.2 shows only that its features can represent the map when the test pair is fitted too. A reservoir FAIL
+counts against the reservoir only if the percept arm passes; otherwise section 4 labels it uninformative. That is the
+case on seed 5 (percept 9 of 20, below k).
+
+**Reporting rule.** Every A1 result, pass or fail, is printed with the `demo_colour_map` count on the same line and
+with this sentence: "A1 is an entry check: a colour lookup table solves every task." It is never a headline and never
+cited alone as progress toward AGI or self-improvement. The first level where no fixed baseline is the rule itself
+is A2 (position rules, `CEILINGS["A2"]` is empty); `arc_solver` still solved 12 of 20
+on one A2 draw (generator design, seed 1).
+
+**PC practice run (DEV, seed 5, never counted; Windows, CPython 3.15.3 free-threaded; this branch at
+ab5a67c9f merged with grid 3be1d7fc0).** Gate MET, controls OK, no VOID, no leak. Every attempt grid on all eight reads is
+identical to the section 23 cloud read (made on a slightly earlier build; confidences differ in low digits), so its scores are the same numbers, not a second sample. This closes section 23's "a run on the PC's Windows
+stack". Files in `arc-a0a1-dev-1222/pc/`; its 16 ledger rows are appended.
+
+| A1 DEV, of 20 | reservoir | percept | phi | frame |
+|---|---|---|---|---|
+| all demos reproduced | 19 | 20 | 20 | 18 |
+| test exact at pass@2 | 7 | 9 | 7 | 7 |
+| cells right at attempt 1, of 127 (echo 19) | 105 | 110 | 98 | 106 |
+
+`demo_colour_map` 20 of 20. Most failed tasks had every demo reproduced (reservoir 12 of 13, percept 11 of 11, phi 13
+of 13, frame 11 of 13), so the misses are mainly on the test grid. These reads do not say why; note that teaching
+stops at the first pass that reproduces the demos. One seed, disclosure only; it chooses nothing (N-3).
+
+Review: one combined A+B read, both CONFIRM WITH CHANGES, all seven findings folded; the folds had no second read.
