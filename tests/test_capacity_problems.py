@@ -1,6 +1,9 @@
 """The capacity family as real `Problem`s on the engine side (G2's author's items 1-6, Dec 6 01:37Z;
 A+B's terms for the committed served table, 01:39Z). Construction only: no learner is taught."""
 
+import concurrent.futures
+import json
+import shutil
 import subprocess
 import sys
 
@@ -113,20 +116,167 @@ def test_a_changed_source_makes_the_table_stale_and_the_family_refused(monkeypat
         pg.resolve("gen.cap4.v1.w0.i0")
 
 
+SMALL = {"cap4r": (0,), "cap4": (0,), "cap4d": ()}  # seconds to rebuild
+
+
+@pytest.mark.parametrize("family,world", [(f, w) for f in cf.FAMILIES for w in cf.CHECK_WORLDS[f]])
+def test_a_rebuilt_world_equals_the_committed_table_byte_for_byte(family, world):
+    """The one place a battery rebuilds: one test per world, so slow ones run in parallel."""
+    assert cf.check_table({f: (world,) if f == family else () for f in cf.FAMILIES})
+
+
 def test_the_equality_red_catches_a_hand_edit_and_an_encoder_change(monkeypatch, tmp_path):
-    assert cf.check_table()
-    edited = tmp_path / "capacity_table.py"
+    assert cf.check_table(SMALL)
+    edited = tmp_path / "capacity_table.json"
     edited.write_text(
         cf._table_file().read_text(encoding="ascii").replace("(", "( ", 1), encoding="ascii"
     )
     monkeypatch.setattr(cf, "_table_file", lambda: edited)
-    assert not cf.check_table()
+    assert not cf.check_table(SMALL)
     monkeypatch.undo()
     from snn_data_lake.growth import capacity_certificate as cc
 
     real_keys = cc.current_keys
     monkeypatch.setattr(cc, "current_keys", lambda lr, ts, *a: [k[1:] for k in real_keys(lr, ts)])
-    assert not cf.check_table()
+    assert not cf.check_table(SMALL)
+
+
+# ---- the worlds no battery rebuilds (reviewers A and B, 2026-12-22) ----
+
+
+def _planted(monkeypatch, tmp_path, edit):
+    """The committed table with `edit` applied, in generated form, beside the committed record."""
+    doc = cf._table_doc()
+    edit(doc)
+    table = tmp_path / "capacity_table.json"
+    shutil.copy(cf._pin_file(), tmp_path / cf._pin_file().name)
+    table.write_text(cf._dumps(doc), encoding="ascii", newline="\n")
+    monkeypatch.setattr(cf, "_table_file", lambda: table)
+
+
+def test_the_record_and_the_cheap_checks_hold_every_world_and_the_rebuilt_list_is_dated():
+    assert cf.pin_faults() == [] and cf.cheap_faults() == []
+    assert cf.CHECK_WORLDS == {
+        "cap4r": (0, 1, *range(100, 124)),
+        "cap4": (0, 1),
+        "cap4d": (0, 1, 200, 300, 400),
+    }
+
+
+def test_the_committed_record_is_a_full_build_of_every_world():
+    doc = json.loads(cf._pin_file().read_text(encoding="ascii"))
+    want = {f"{f} w{w}" for f, ws in cf.TABLE_WORLDS.items() for w in ws}
+    assert set(doc["run"]["seconds"]) == want and doc["run"]["worlds_built"] == len(want)
+    files = {k.split(":")[0] for k in doc["parts"]["functions"]}
+    assert files >= {*pg.CAP_SOURCES, "growth/grown_cascade.py", "growth/grown_code.py"}
+    read = {k.rpartition(".")[2] for k in doc["parts"]["constants"]}
+    assert read >= {"EXTRA_K", "T_POST_G", "TRAIN"}
+
+
+def test_red_a_changed_unit_builder_with_old_rows(monkeypatch):
+    from snn_data_lake.instruments import g10_shared_weights as sw
+
+    real = sw.pc_units
+
+    def pc_units(*a, **k):
+        return real(*a, **k)
+
+    monkeypatch.setattr(sw, "pc_units", pc_units)
+    assert "instruments/g10_shared_weights.py:pc_units" in cf.pin_faults()
+    assert cf.cheap_faults() == []  # the rows alone cannot see it
+
+
+def test_red_the_unit_limit_moves_from_another_file():
+    """EXTRA_K is computed at import by grower.unit_batch: its own line and file do not move."""
+    code = (
+        "from snn_data_lake.growth import grower as gr; real = gr.unit_batch\n"
+        "gr.unit_batch = lambda *a, **k: real(*a, **k) + 1\n"
+        "from snn_data_lake.instruments import capacity_family as cf; print(cf.pin_faults())"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "['snn_data_lake.instruments.g10_shared_weights.EXTRA_K']"
+
+
+def test_red_a_hand_edited_row_in_a_world_no_battery_rebuilds(monkeypatch, tmp_path):
+    def swap(doc):
+        a, b, c, d = doc["table"]["cap4d"][201][0]
+        doc["table"]["cap4d"][201][0] = [b, a, c, d]  # still obeys the draw and text rules
+
+    _planted(monkeypatch, tmp_path, swap)
+    assert 201 in cf.PINNED_WORLDS["cap4d"] and cf.check_table(SMALL)  # the rebuild cannot see it
+    assert cf.pin_faults() == ["the table"]
+    assert cf.cheap_faults() == ["cap4d w201: key digest"]
+
+
+def test_red_a_changed_b1_rule_reaches_every_world(monkeypatch):
+    """B1's own code is not part of the build: the record cannot see it, the cheap checks must."""
+    from snn_data_lake.instruments import delayed_cue as dc
+
+    monkeypatch.setattr(dc, "firewall_kind", lambda text: "arm")
+    assert cf.pin_faults() == []
+    want = [f"{f} w{w}: B1" for f in cf.FAMILIES for w in cf.TABLE_WORLDS[f]]
+    assert sorted(cf.cheap_faults()) == sorted(want) and len(want) == 86
+
+
+def test_red_a_source_hash_updated_by_hand_without_a_rebuild(monkeypatch, tmp_path):
+    def stamp(doc):
+        doc["provenance"]["source_blob"][pg.CAP_SOURCES[1]] = "0" * 40
+
+    _planted(monkeypatch, tmp_path, stamp)
+    assert cf.pin_faults() == ["the table"]
+
+
+def test_red_a_record_edited_by_hand_and_a_missing_record(monkeypatch, tmp_path):
+    _planted(monkeypatch, tmp_path, lambda doc: None)
+    assert cf.pin_faults() == []
+    pin = json.loads(cf._pin_file().read_text(encoding="ascii"))
+    pin["parts"]["functions"].popitem()
+    cf._pin_file().write_text(cf._dumps(pin), encoding="ascii")
+    assert "the record was edited by hand" in cf.pin_faults()
+    cf._pin_file().unlink()
+    with pytest.raises(AssertionError, match="no record"):
+        cf.self_check()
+
+
+def test_a_full_build_resumes_and_rebuilds_a_world_built_by_other_code(monkeypatch, tmp_path):
+    """`write_table` on two small worlds, its jobs run inline (no process pool inside a battery)."""
+
+    class Inline:
+        def __init__(self, *a, **k): ...
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a): ...
+        def submit(self, fn, *a):
+            job = concurrent.futures.Future()
+            job.set_result(fn(*a))
+            return job
+
+    want = cf.render_table(SMALL)
+    monkeypatch.setattr(cf, "ProcessPoolExecutor", Inline)
+    monkeypatch.setattr(cf, "TABLE_WORLDS", SMALL)
+    monkeypatch.setattr(cf, "_table_file", lambda: tmp_path / "capacity_table.json")
+    work, built = tmp_path / "work", []
+    real = cf.build_world
+    monkeypatch.setattr(cf, "build_world", lambda f, w: built.append((f, w)) or real(f, w))
+    cf.write_table(work)
+    assert sorted(built) == [("cap4", 0), ("cap4r", 0)] and cf.pin_faults() == []
+    assert cf._table_file().read_text(encoding="ascii") == want
+    cf.write_table(work)
+    assert len(built) == 2  # resumed: nothing is built twice
+    path = work / "cap4-w0.json"
+    doc = json.loads(path.read_text(encoding="ascii"))
+    doc["parts"]["functions"]["growth/grown_code.py:latency"] = "0" * 64
+    path.write_text(json.dumps(doc), encoding="ascii")
+    cf.write_table(work)
+    assert built[2:] == [("cap4", 0)]
+
+
+def test_the_self_check_names_the_worlds_no_battery_rebuilds(capsys):
+    cf.self_check()
+    out = capsys.readouterr().out
+    assert "2 here, 33 by tests/test_capacity_problems.py" in out
+    assert "record: 53 (cap4d w201, cap4d w202," in out and "cap4d w423)" in out
 
 
 def test_the_instrument_draws_through_readouts_one_mechanism():
