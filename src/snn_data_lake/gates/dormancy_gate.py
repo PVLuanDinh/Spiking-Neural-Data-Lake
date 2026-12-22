@@ -1390,7 +1390,13 @@ EXEMPT = {
         "permanent",
         "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
         "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
-        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+        "(P3); it builds no Brain and touches no lake. CONSUMER (renewed 2026-12-21): composition criterion "
+        "amendment 3 r1 (draft, docs PR 92, unmerged; 0ca68c020 / 49df99828), whose b1 line takes ground truth from "
+        "composition_family.proofs beside the E5.10 routing record; report-only; NOT MEASURABLE until rung C's served "
+        "binding. RETIRE CONDITION: tasks.md T147 (the b1/b2 reader is built, or rung C's gates open) ticks; the "
+        "commit that ticks T147 must rewrite or remove this row (a tick reds the gate either way). Target "
+        "2027-01-31 is prose only: nothing turns red on that date",
+        "T147",
     ),
     "g10_design": (
         "permanent",
