@@ -1815,9 +1815,11 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     episodes. G3, G6 and G9 read the predicate.
   - *DATED 2026-12-22 (reviewers A and B jointly; the text above is not edited):* **G2(ii): OPEN. The A_ii stack repair is
     PARKED, not shown (0 of 8 for four candidates, 2026-12-22; bare learner 8 of 8). (ii) is now to be shown on the posed
-    path with the order-code reader (event.v2/ticks4), by its own counted read. G3 C11 and G9 wait on that read, not on the
-    stack repair. Known limit: the live chat learner, which carries the stack, has not learned word order (A_ii, 0 of 8
-    seeds).**
+    path with the order-code reader (event.v2/ticks4), by its own counted read. G3 C11 and G9 no longer wait on
+    the stack repair. They wait on that read, but passing it is not enough for them: it uses no growth step, so it can
+    close (ii) and still gives G3 no reason to grow. G3 C11 and G9 also need a different problem on which growth can be
+    shown to be needed. Known limit: the live chat learner, which carries the stack, has not learned word order (A_ii, 0
+    of 8 seeds).**
     *What this replaces:* the owner's own answer of 2026-10-13 to Q-AII, "Fix the stack first" (board #2134/#2135;
     `evidence/g2-taught-problems.md`, dated note of that day), which kept (ii) waiting for the stack repair. *On whose
     authority:* A's and B's joint recommendation, under Luan's standing rule of 2026-12-11 ("I approve of any decision as
