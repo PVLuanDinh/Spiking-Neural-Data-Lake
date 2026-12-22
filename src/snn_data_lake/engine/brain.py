@@ -10440,7 +10440,8 @@ class Brain:
                 # R2 flip owed (lens B item 2, 2026-12-21): THE reservoir's structure (its join and
                 # leave rows) reaches the lake before any posed carrier that reflects it; a failed
                 # reservoir flush writes no carrier (a restart would restore a pool behind them)
-                if not self._flush_reservoir():
+                self._flush_reservoir()  # its return is False for an unchanged input map too
+                if self._reservoir_structure() != self._reservoir_flushed_structure:
                     # bounded (lens B, 2026-12-21): counted in state(); after
                     # RESERVOIR_DEFER_LATCH deferrals in a row R2 latches by name, never a silent
                     # stall of every learner checkpoint

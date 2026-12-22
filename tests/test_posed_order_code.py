@@ -230,3 +230,27 @@ def test_a_solved_order_code_carrier_restores(monkeypatch):
         saved["solved"] = {**cut, "digest": _stamp_digest(cut)}
         with pytest.raises(PosedRefused, match="READOUT_LINE_MAP_MISMATCH"):
             reader.load_state_dict(saved)
+
+
+def test_a_solved_order_code_actor_retires_a_unit_and_keeps_its_stamp(monkeypatch):
+    """The restore's field check also runs in every restage (expanded, admitted_onto, retired,
+    retired_onto): a solved v2 actor gives up a unit and keeps its reader and solved stamp."""
+    from test_one_grower_t6b import PID, _owner, _pose_args
+    from test_r1_solved_line_set import _solve
+
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        real = brain.bind_part_d_reader
+        monkeypatch.setattr(brain, "bind_part_d_reader", lambda f: real({**f, "reader_code": V2}))
+        problem, kw = _pose_args(brain)
+        brain.grower.pose_taught(brain, problem, **kw)
+        brain.grower.run(PID)
+        _solve(brain, PID)
+        actor = brain._g9_actors[PID]
+        ids, stamp = [u.unit_id for u in actor.units], dict(actor.reader.solved)
+        assert stamp["ticks"] == 2 and len(ids) >= 2
+        staged = actor.retired({"unit_id": ids[0]}, brain._g9_birth_records())
+        assert [u.unit_id for u in staged.units] == ids[1:]
+        assert staged.reader.solved == stamp
+        assert staged.reader.learner._snapshot() == actor.reader.learner._snapshot()

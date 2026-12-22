@@ -755,3 +755,27 @@ def test_the_live_leave_refuses_a_reader_without_the_check(tmp_path):
     with pytest.raises(ValueError, match="no check_mark_left"):
         fr.leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=held, readers=(Old(),))
     assert not [r for r in ledger.events() if r["kind"] == "leave"] and not live._left
+
+
+def test_a_saved_pool_is_durable_though_the_input_map_did_not_change():
+    """Reviewer C on PR 158: an unchanged input map's save returns False, so `_flush_reservoir`
+    does too; the checkpoint after a join reads the saved structure and does not latch R2."""
+    from test_ci1_arms import _map
+    from test_r1_solved_line_set import _solve
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        brain = make_brain(seed=0, persist=True, input_map=_map())
+        try:
+            _, _, actor = _bind(brain)
+            _teach(brain, actor)
+            _solve(brain)
+            brain._flush_reservoir()  # the lake now holds the map as it is
+            _join_unit(brain, 901)
+            assert brain._flush_interaction_learner()
+            assert brain._r2_fault is None and brain._reservoir_checkpoint_deferrals == 0
+            assert brain._reservoir_structure() == brain._reservoir_flushed_structure
+        finally:
+            brain.close()
