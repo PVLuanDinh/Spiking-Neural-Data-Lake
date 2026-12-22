@@ -6543,6 +6543,8 @@ class Brain:
         if not self._persist or self._grid_held_locked:
             return False
         held = self._grid_held
+        if getattr(held, "overlay_open", False):  # a G6 mask overlay holds zero betas (D low 1)
+            return False
         if (
             not self._grid_held_carried
             and (held is None or not held.readers)

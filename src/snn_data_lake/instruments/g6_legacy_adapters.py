@@ -226,7 +226,9 @@ class GridHeldOverlay:
     with main 28dfb929): unit = one held reader, coupled = its own beta (width x 10, <f4 hex with its
     sha256). An off reader's record carries a zero beta (its sha256 recomputed, so the record stays
     valid and reads as a silent reader) for the overlay; the record dict itself is kept (identity) and
-    its bytes restored after. No held set = ZERO units."""
+    its bytes restored after. No held set = ZERO units. While open it sets `held.overlay_open` and
+    Brain._flush_grid_held writes nothing (a zero beta must never reach grid_readers.json: P4b).
+    """
 
     def __init__(self, path, held):
         self.path, self.held = path, held
@@ -238,7 +240,9 @@ class GridHeldOverlay:
         return [("reader", r["index"]) for r in self._recs()]
 
     def digest(self):
-        return canonical_digest([[r["index"], r["beta_hex"], r["sha256"]] for r in self._recs()])
+        """The whole held set's record (readers, uses, marks, rebind logs: reviewer D low 2), so a
+        carried answer's use or a rebind's log entry inside the overlay is seen as a write."""
+        return canonical_digest(None if self.held is None else self.held.record())
 
     def cost(self, off):
         off = {i for _, i in off}
@@ -257,12 +261,16 @@ class GridHeldOverlay:
             zero = bytes(len(hx) // 2)
             r["beta_hex"], r["sha256"] = zero.hex(), hashlib.sha256(zero).hexdigest()
         entered = self.digest()
+        if self.held is not None:  # Brain._flush_grid_held refuses while set (reviewer D low 1)
+            self.held.overlay_open = True
         try:
             yield self
         finally:
             written = self.digest() != entered
             for r, hx, sha in saved:
                 r["beta_hex"], r["sha256"] = hx, sha
+            if self.held is not None:
+                self.held.overlay_open = False
         if written or self.digest() != before:
             raise AdapterRefused(
                 f"{self.path}: state changed inside the overlay (learning was not OFF)"

@@ -157,7 +157,6 @@ def test_grid_held_overlay_masks_a_reader_and_restores_it():
     zero beta with a matching sha256 inside the overlay, every byte back after; no held set = zero
     units."""
     import hashlib
-    from types import SimpleNamespace
 
     import numpy as np
 
@@ -165,7 +164,10 @@ def test_grid_held_overlay_masks_a_reader_and_restores_it():
         raw = np.asarray(vals, dtype="<f4").tobytes()
         return {"index": i, "beta_hex": raw.hex(), "sha256": hashlib.sha256(raw).hexdigest()}
 
-    held = SimpleNamespace(readers=[rec(0, [1.0, 0.0, 2.0]), rec(1, [0.0, 3.0, 0.0])])
+    from snn_data_lake.readout.grid_answer import HeldSet
+
+    held = HeldSet()
+    held.readers = [rec(0, [1.0, 0.0, 2.0]), rec(1, [0.0, 3.0, 0.0])]
     ad = la.GridHeldOverlay("Brain._grid_held", held)
     assert ad.elements() == [("reader", 0), ("reader", 1)]
     before, first = ad.digest(), held.readers[0]
@@ -178,4 +180,28 @@ def test_grid_held_overlay_masks_a_reader_and_restores_it():
     with pytest.raises(la.AdapterRefused):
         with ad.overlay({("reader", 1)}):
             held.readers[0]["beta_hex"] = "00" * 12  # a write while masked
+    with pytest.raises(la.AdapterRefused):  # D low 2: a use appended inside is a write too
+        with ad.overlay({("reader", 1)}):
+            held.uses.append({"task": "t", "reader": 0})
+    held.uses.clear()
     assert la.GridHeldOverlay("Brain._grid_held", None).elements() == []
+
+
+def test_the_night_flush_writes_nothing_while_a_grid_overlay_is_open(tmp_path, monkeypatch):
+    """Reviewer D low 1: a reader kept this session sits past the flush's head check, so the flush
+    must refuse while an overlay holds zero betas (they would be permanent under P4b)."""
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    from snn_data_lake.engine.brain import make_brain
+
+    brain = make_brain(seed=7)
+    try:
+        demos = [([[1, 2], [2, 1]], [[3, 4], [4, 3]]), ([[2, 1], [1, 1]], [[4, 3], [3, 3]])]
+        stamp = {"stream": "scored", "level": "toy", "seed": 0, "sitting": "g6-test"}
+        brain.answer_grid_task(demos, [[[1, 1], [2, 2]]], carry=True, source=stamp)
+        ad = la.adapters_for(brain)["Brain._grid_held"]
+        assert ad.elements()
+        with ad.overlay({ad.elements()[0]}):
+            assert brain._flush_grid_held() is False
+        assert brain._flush_grid_held() is True
+    finally:
+        brain.close()
