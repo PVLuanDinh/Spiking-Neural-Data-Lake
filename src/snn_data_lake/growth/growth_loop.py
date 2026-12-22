@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
-from snn_data_lake.growth.grown_cascade import check_wiring
+from snn_data_lake.growth.grown_cascade import check_wiring, wiring_um_per_step
 from snn_data_lake.growth.grown_code import apply_unit_row
 from snn_data_lake.growth.growth_stop import GrowthStop
 from snn_data_lake.growth.learning_progress import GoalStore, fold_view
@@ -1288,7 +1288,7 @@ class GrowthLoop:
         admission,
         resolve_problem,
         kept=None,
-        um_per_step=None,
+        wiring_record=None,
         after_admit=None,
         after_attempt=None,
         uncounted=False,
@@ -1337,8 +1337,9 @@ class GrowthLoop:
         # grown cascade (2026-12-05): kept() -> the unit ids their sleep review KEPT; a batch with links refuses
         # without it (no row kind records "kept" for a grown unit yet; binding it is owed with PR 31 / T6)
         self.kept = kept
-        self.um_per_step = (
-            um_per_step  # the wiring record's ONE value for the delay rule (reviewer D)
+        # the delay rule's value and its tag, both from the ONE wiring record (reviewer D; 1222)
+        self.um_per_step, self.um_per_step_source = (
+            (None, None) if wiring_record is None else wiring_um_per_step(wiring_record)
         )
         # one-grower T6c: the grower's taught guard 2, called right after the learner's admit with
         # (loop, units, the segment before); None on a bare loop (tests only)
@@ -1416,9 +1417,24 @@ class GrowthLoop:
                 )
                 labels = list(labels)
                 check_wiring(
-                    units, labels, self.ledger.birth_records(), self.kept, self.um_per_step
+                    units,
+                    labels,
+                    self.ledger.birth_records(),
+                    self.kept,
+                    self.um_per_step,
+                    self.um_per_step_source,
                 )
-                self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
+                self.ledger.record_units(  # write-ahead; a linked unit's row names its um_per_step's source
+                    units,
+                    labels,
+                    self.problem_id,
+                    batch_id,
+                    extra={
+                        u.unit_id: {"um_per_step_source": self.um_per_step_source}
+                        for u in units
+                        if u.pre
+                    },
+                )
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
             self._pay_search(
                 evals, report

@@ -41,6 +41,13 @@ def test_density_comes_from_the_record_and_a_record_without_it_is_refused():
         d.density(dict(record(), frame="3d"))
 
 
+def test_sheet_size_refuses_the_lateral_kernel_whatever_its_density_field():
+    # design 1217 section 34: 6 x sigma ignores the exponential part, 92 % of that kernel
+    lateral = dict(record(), source="part_b_lateral", frame="f4_laminar_lateral")
+    with pytest.raises(d.RecordRefused, match="no sheet-size rule"):
+        d.sheet_size(lateral)
+
+
 def test_sheet_size_is_the_smallest_listed_n_whose_diameter_covers_six_sigma():
     # 1000 units at 2.7e4/mm^2: diameter 2 * sqrt(1000 / (2.7e4 pi)) mm = 217 um
     assert d.sheet_size(record(sigma=30.0)) == 1000  # 6 sigma = 180 um
