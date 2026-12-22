@@ -817,6 +817,7 @@ class EngineBinder:
         self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
         self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
         self.gen0_population_digest = None  # ask (d): the founder population at gen 0 close
+        self.n40_path = None  # reviewer D: set at gen 0; tells a None digest off N40 apart
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -1013,6 +1014,8 @@ class EngineBinder:
         )
         if isinstance(e._bind_arg, eg.TaughtPose) and not n40 and any(map(_dense, train)):
             raise BinderRefused("N40: a dense TRAIN id binds only under train_pose (n40_train)")
+        if generation == 0:
+            self.n40_path = n40
         if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
             raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
         e.settings = {FROM_RECORD: True, **values}

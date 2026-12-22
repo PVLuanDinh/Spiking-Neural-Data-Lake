@@ -70,7 +70,10 @@ def test_exam_before_the_decision_then_keep_and_an_aa_read_on_fresh_copies(root,
     with _engine(root) as e:
         b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
         assert gb.recorded(e.home(0)) == INITIAL  # the initial values are the record's first rows
+        assert b.n40_path is None
         b.begin(INITIAL, 0)
+        # reviewer D: a fixture pose is told apart from N40 (no digest, and not on the N40 path)
+        assert b.n40_path is False and b.gen0_population_digest is None
         home = eg.home_digest(e.home(0))
         after = dict(INITIAL, **{NAME: 0.2})
         kept = b.keep(INITIAL, after, 0)
