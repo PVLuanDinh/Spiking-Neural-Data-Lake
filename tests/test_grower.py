@@ -284,6 +284,8 @@ _RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
     # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
     # bout now reaches it from a live path)
     "sleep_plasticity_ab": "G6 (PR 116 5bc770d5e): reached by the sleep bout; EXEMPT row retired",
+    # landing batch 2, 2026-12-22: PR 122 retired the EXEMPT row (posed_problem imports it)
+    "block_rank": "R2 live widening (PR 122): reached by the posed reader; EXEMPT row retired",
 }
 _DELETED_REACHABLE: dict[str, str] = {}
 

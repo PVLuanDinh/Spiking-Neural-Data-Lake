@@ -349,7 +349,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-21 (PR 116, G6 (e) REM v2 screen driver): instruments.g6_rem_v2_prereg.
     # 2026-12-22 merging origin/main 28dfb9291 (combined landing) into PR 116, measured by
     # import on the merged tree: 396.
-    assert len(S._MOVED) == 396 and "claustrum" not in S._MOVED
+    # 2026-12-21 (G4 Part E, T4 wiring half, PR 128 merging main 28dfb929): instruments.g4_part_e,
+    # measured by import on the merged tree: 396.
+    # 2026-12-22 (landing batch 2, PR 128 on batch 1): measured by import on the merged tree: 397.
+    assert len(S._MOVED) == 397 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
