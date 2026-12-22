@@ -446,10 +446,15 @@ def behaviour_digest(reader):
         for v in vectors:
             code = twin.encode(v)
             out.append([-1.0 if t is None else float(t) for t in code])
-            if vrls:  # its own scores: no label neuron drives this reader
-                out.append([float(x) for x in twin._label_drives(code)])
+            if vrls:  # its own scores (no label neuron drives this reader) and the answer its
+                # rule picks from them, so an edited answer rule is a changed behaviour (lens D D1)
+                drives = twin._label_drives(code)
+                out.append([float(x) for x in drives])
+                out.append(twin._pick(drives))
             else:
                 out.append([float(twin._drive(n, code)) for n in twin.neurons])
+        if vrls:  # every taught label below the untaught ones' 0: no probe vector need reach it
+            out.append(twin._pick([-1.0 if c else 0.0 for c in twin._vrls["taught"]]))
 
     read()
     # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,

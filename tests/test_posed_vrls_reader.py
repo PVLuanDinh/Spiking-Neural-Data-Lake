@@ -177,6 +177,9 @@ def test_3_a_near_tie_inside_the_tolerance_goes_to_the_lowest_index_and_both_pla
 
 
 def test_4_bits_do_not_depend_on_the_thread_count_and_the_module_has_no_blas_call():
+    """The thread half is a smoke check: on this host even the gate's BLAS RLS is bit-equal at 1
+    and 4 threads (lens D D3), so the AST half carries the claim, numpy 2's vecdot, matvec and
+    vecmat included."""
     from threadpoolctl import threadpool_limits
 
     xs, ys = _stream(n=40)
@@ -192,6 +195,7 @@ def test_4_bits_do_not_depend_on_the_thread_count_and_the_module_has_no_blas_cal
     assert one == four
     tree = ast.parse(Path(online_ridge.__file__).read_text(encoding="utf-8"))
     banned = {"dot", "einsum", "matmul", "linalg", "inner", "vdot", "tensordot", "solve", "lstsq"}
+    banned |= {"vecdot", "matvec", "vecmat"}
     nodes = list(ast.walk(tree))
     assert not any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.MatMult) for n in nodes)
     assert not any(isinstance(n, ast.Attribute) and n.attr in banned for n in nodes)
@@ -225,6 +229,8 @@ def test_5_the_learner_refuses_by_name():
         lr.interact([0.0] * 3, "GREET")
     with pytest.raises(ValueError, match="VRLS_PERCEPT"):
         lr.interact([0.0, float("nan"), 0.0, 0.0], "GREET")
+    with pytest.raises(ValueError, match="VRLS_PERCEPT"):  # lens D D5: four rows of three
+        lr.interact([[0.1, 0.2, 0.3]] * 4, "GREET")
     assert (json.dumps(lr._vrls), len(lr._replay)) == before  # refused before the ring or a teach
 
 
@@ -522,6 +528,46 @@ def test_9_the_behaviour_digest_binds_the_rule_and_the_saved_statistics(monkeypa
             assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
         finally:
             again.close()
+
+
+def _all_nine(self, drives):
+    """Plant: the incumbent's argmax over all nine labels (design r1, lens C H1)."""
+    return max(range(len(drives)), key=lambda k: drives[k])
+
+
+def _lowest_taught(self, drives):
+    """Plant: the lowest score among the taught labels."""
+    taught = [k for k, c in enumerate(self._vrls["taught"]) if c]
+    return min(taught, key=lambda k: drives[k]) if taught else 0
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("plant", [_all_nine, _lowest_taught])
+def test_9_an_edited_answer_rule_restores_as_behaviour_changed(monkeypatch, plant):
+    """Lens D D1: the digest reads the answer rule, so a carrier saved under it is refused when
+    `_pick` changes, with the source receipt equal."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        real = brain.bind_part_d_reader
+        monkeypatch.setattr(
+            brain,
+            "bind_part_d_reader",
+            lambda f: real({**f, "reader_code": posed_problem.READER_CODE_VRLS, "arm": "RSTDP_D"}),
+        )
+        _saved_one_actor(brain)
+        monkeypatch.setattr(VrlsLearner, "_pick", plant)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and sorted(again._g9_refused) == ["ii.xor"]
+            assert "G9_BEHAVIOUR_CHANGED" in again._g9_refused["ii.xor"]["reason"]
+        finally:
+            again.close()
+
+
+def test_9_the_source_receipt_names_the_reader_module():
+    """Lens D D2: an edit of online_ridge.py crosses every saved posed carrier's receipt."""
+    assert "snn_data_lake.readout.online_ridge" in posed_problem._source_receipt()
 
 
 @pytest.mark.pool

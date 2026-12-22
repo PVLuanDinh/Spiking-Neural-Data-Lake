@@ -78,8 +78,8 @@ capacity-table sources.
   - It remembers the percept in the incumbent's ring when `_record`, as the incumbent and `label_1a` do.
   - It returns None: it takes no pre-teach answer (lens D L9).
 - **t_post.** The incumbent's default, n_in (256.0 at `PD_H`), which only times the return packet (lens D M4). The
-  emission skips the pre-spike loop for this reader. That skip is mandatory: the reader has no spike code, and a
-  membrane value used as a spike time could overflow `exp`.
+  emission skips the pre-spike loop for this reader, because a membrane value is not a spike time. No red observes
+  the skip (lens D D6): the copied neuron's traces never reach the packet, which reads only `t_post`.
 - **Raising methods.** `_drive`, `_deposit` and `replay` raise. No R-STDP weight answers for this reader, and a
   replay would count a teach twice.
 - **Constants (P1 case (c), lens C M5).** These are r0's judged rule, frozen at 503bac424 and MET on fresh
@@ -147,12 +147,18 @@ capacity-table sources.
 - `validate_effect`: a teach whose `neuron_mask` is not all True is refused (`VRLS_MASK`).
 - **Emission:** no pre-spikes for this code. The post spike stays at t_post.
 - **`behaviour_digest`** gets a vrls branch (lens D H5, lens C H3):
-  - the 6 seeded vectors (continuous and masks), each read as `twin._label_drives(twin.encode(v))`;
+  - the 6 seeded vectors (continuous and masks), each read as `twin._label_drives(twin.encode(v))` and the answer
+    `twin._pick` takes from those scores;
+  - once per read, the answer `twin._pick` takes from a constructed score list where every taught label scores -1
+    and every untaught one 0 (lens D D1). No probe vector need reach that case, and it is the one the rule exists
+    for: without it an all-nine argmax read "probe equal" across an edit of `_pick` (measured on a real actor);
   - two fixed label teaches with a full mask;
   - a second read;
   - then the vrls block, as its values in a fixed key order (taught, mean, m2, p, w). Found by red 8 as built: a
     block restored from the saved file has the file's sorted key order, so dumping the dict itself moved the digest
     across a real restart (`G9_BEHAVIOUR_CHANGED` on an unchanged actor).
+  - Not covered, disclosed: the tie snap. No probe vector sits within 1e-9 of a tie, so removing the snap reads
+    "probe equal"; the near-tie red (red 3) guards it in code.
 - **`_source_receipt`** adds `readout.online_ridge`. Disclosed: this changes the receipt of every carrier, as every
   edit of posed_problem.py already does. No live posed carrier exists (DESIGN-POSED-CARRIER-BINDING-1205.md).
   - For the landing and first-restart note: r1 edits posed_problem.py and interaction_learning.py and adds this
@@ -217,10 +223,12 @@ capacity-table sources.
      GREET by 1e-11 (relative) is a tie and answers GREET, and by 1e-7 answers GOAL, at scale 1 and at scale 1e6
      (where an absolute 1e-9 would not tie). Planted tolerances of 0 and 1e-3 each fail it.
 4. **Determinism.** P, W and score bits are identical under `threadpool_limits(1)` and `(4)`, and an AST check
-   finds no `@`, dot, einsum, matmul or linalg in the module.
+   finds no `@`, dot, einsum, matmul or linalg in the module (numpy 2's vecdot, matvec and vecmat added after lens D
+   D3). The thread half is a smoke check: on this host even the gate's BLAS RLS is bit-equal at 1 and 4 threads, so
+   the AST half carries the claim.
 5. **Refusals.** Scalar reward; a partial mask (learner and `validate_effect`); `_drive`, `_deposit` and `replay`;
-   `widen_lines`; `reader_d1`; the capacity certificate; `posed_keys`; consolidate; a percept of the wrong width or
-   a non-finite one, refused before the append; the bind forms reader_teach, band, teach_key, composite, answer,
+   `widen_lines`; `reader_d1`; the capacity certificate; `posed_keys`; consolidate; a percept of the wrong width, a
+   non-finite one or one that is not flat (lens D D5), refused before the append; the bind forms reader_teach, band, teach_key, composite, answer,
    RSTDP_BRAIN and delay != 0.
 6. **Live home.** `READER_CODE_LIVE` on all three routes.
 7. **Checkpoint.**
@@ -232,16 +240,21 @@ capacity-table sources.
    - a marked actor's carrier survives a restart in a new process with the same R2 semantic state;
    - held answers and drives (float hex) are bit-equal on a second Brain built from the saved home in the same
      process (`make_brain`). The held reads are not repeated in the child.
-9. **Behaviour digest (lens C H3).** A planted lambda = 1 + 1e-12 restores as `G9_BEHAVIOUR_CHANGED`, and a 1e-12 change
-   in a saved statistic moves the digest.
+9. **Behaviour digest (lens C H3).** A planted forgetting factor 1 + 1e-12 restores as `G9_BEHAVIOUR_CHANGED`, and
+   a 1e-12 change in a saved statistic moves the digest.
+   - Added after the build (lens D D1, D2): an edited answer rule (`_pick` as an all-nine argmax, or as the lowest
+     taught score) restores as `G9_BEHAVIOUR_CHANGED` with the receipt equal (both fail on the digest before the
+     fold); and the source receipt names `readout.online_ridge`.
 10. **Percept point.** A posed teach's percept equals the fork's `v` after the last turn; a plant that reads spikes
     instead fails.
 11. **R-PLAIN-INERT.** Label teaches move no return weight at delay 0.
 12. **Effect boundary.** A learner with an event sink refuses `interact` outside the R2 boundary.
 13. **Incumbent unchanged.** The incumbent's answers and weights on a seeded stream equal pinned digests taken
     before the `_pick` seam.
-14. **Door parity.** `test_g9_posed_actor`'s door reds re-run with every bind carrying the marker in arm `RSTDP_D`.
-    Exclusions are by name, with measured reasons.
+14. **Door parity.** `test_g9_posed_actor`'s door reds re-run with every bind through `Brain.bind_part_d_reader`
+    carrying the marker in arm `RSTDP_D`. Some door reds also build unmarked incumbent controls directly
+    (`PosedActor(...)` on `_bind`'s factory) as resource comparisons (lens D D6). Exclusions are by name, with
+    measured reasons.
     - As built: 58 of 58 pass. Counted in the pytest process (lens C LOW-1, 2026-12-22): 45 of the 58 bind a vrls
       actor, and 42 of those teach and read through it; 3 build one and never teach or read (two failure-path reds
       and a carrier-guard red); 13 bind no actor (unit-row, census and pool-refusal reds).
@@ -373,3 +386,12 @@ capacity-table sources.
   - Need 4 scale: "Scale".
   - Need 5 shuffled control and sha: "Bind", "Owed".
   - N8: "N8".
+
+## Lens reads of the build (2026-12-21 and 22)
+- **Lens C, confirm with changes.** MED-1 near-tie red: red 3. MED-2 generator words and the not-ported items: "N8".
+  LOW-1 door counts and LOW-2 the exclusion's cause: red 14. LOW-3: red 8. LOW-4 the P3 expiry: "Owed". LOW-5
+  wording and the heading rename: "Folds" (M8).
+- **Lens D, confirm with changes.** D1 the digest reads the answer rule: `behaviour_digest`, red 9. D2 the receipt
+  red: red 9. D3 the no-BLAS list and the smoke-check note: red 4. D4 red 9's wording. D5 a percept that is not flat
+  is refused in `encode`, before anything is remembered: red 5. D6 wording: "t_post", red 14 and the
+  `_label_drives` docstring. Lens D also reran the A/B (PASS, 0 of 8,192 answers differ).

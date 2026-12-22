@@ -77,10 +77,13 @@ class VrlsLearner(SpikingInteractionLearner):
         }
 
     def encode(self, stimulus):
-        """-> the percept (one membrane value per line) as float64. Refuses a wrong width or a non-finite value."""
+        """-> the percept (one membrane value per line) as float64. Refuses a wrong width or shape, or a non-finite
+        value, so a teach that is refused changes nothing (lens D D5)."""
         if len(stimulus) != self.n_in:
             raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
         x = np.array(stimulus, dtype=np.float64)
+        if x.ndim != 1:
+            raise ValueError("VRLS_PERCEPT: a percept is one value per line")
         if not np.isfinite(x).all():
             raise ValueError("VRLS_PERCEPT: a membrane value is not finite")
         return x
@@ -95,7 +98,8 @@ class VrlsLearner(SpikingInteractionLearner):
 
     def _label_drives(self, code):
         """Every label's score on the standardized percept; taught labels within the tie tolerance of the top
-        taught score are set to it, so the lowest-index max is r0's first_max. Untaught labels score 0."""
+        taught score are set to it, so the lowest-index max is r0's first_max. Untaught labels score 0: no teach
+        moves their rows, and `_pick` never answers one."""
         mean, sd = self._stats()
         terms = np.array(self._vrls["w"]) * ((code - mean) / (sd + EPS))
         scores = [math.fsum(row) for row in terms.tolist()]
