@@ -30,7 +30,7 @@ RULES = {
     "gf.mid": lambda p, q, a, b, c: p ^ q,
 }
 SPLITS = ("teach", "validation", "future")
-GF_DIGEST = "3b5204b5aacf1f5da4eb2bcc40bc8d8a5c7058c99fd76d4b6c36a93d385df7c4"
+GF_DIGEST = "d81fc1b485cc5fca2050857e9a83155dc52a87932388bc6f9b858cd1ae9f710e"
 
 
 # ---- the three problems --------------------------------------------------------------------------
@@ -52,7 +52,7 @@ def test_a_problem_labels_by_its_own_rule_over_all_five_words(pid):
 def test_the_split_is_its_own_and_holds_no_reserved_texts(seed):
     parts = {n: tp.gf_partition(seed, n) for n in (16, 32, 64)}
     for n, p in parts.items():
-        assert {k: len(v) for k, v in p.items()} == {"validation": 16, "future": 24, "teach": n}
+        assert {k: len(v) for k, v in p.items()} == {"validation": 32, "future": 24, "teach": n}
         groups = [g for part in p.values() for g in part]
         assert len(set(groups)) == len(groups)
         # the exam and the held-out texts are the same at every taught size, and the sizes nest
@@ -82,7 +82,7 @@ def test_the_problems_share_one_split_and_none_can_be_read_past_it(pid):
     problem, easy = tp.GF_PROBLEMS[pid], tp.GF_PROBLEMS["gf.easy"]
     for split in SPLITS:
         assert problem.items(SEED, split) == easy.items(SEED, split)
-    assert [len(problem.items(SEED, s)) for s in SPLITS] == [4 * tp.GF_TEACH, 64, 96]
+    assert [len(problem.items(SEED, s)) for s in SPLITS] == [4 * tp.GF_TEACH, 128, 96]
     for read in (problem.items, problem.episodes):
         with pytest.raises(PermissionError):
             read(SEED, "future_d")
@@ -404,7 +404,7 @@ def _stubbed(monkeypatch, wrong_until, held):
     def attempt(self, epochs):
         n[0] += 1
         bad = n[0] <= wrong_until
-        self.last_check = {"exam": 64, "wrong": [["t", "GREET", "GOAL"]] if bad else []}
+        self.last_check = {"exam": 128, "wrong": [["t", "GREET", "GOAL"]] if bad else []}
         return not bad
 
     write = gl.Ledger._write
