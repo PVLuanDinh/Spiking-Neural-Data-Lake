@@ -1,18 +1,18 @@
 # distinct-from: instruments/growth_confirm.py -- that asks whether growth helps, by a fixed schedule with the four-refit check; this asks whether the FIRST growth decision, by an exam, is right.
 """The grow-on-failure test's driver: does the brain add its first units only when its existing neurons
-fail (specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, design r3)?
+fail (specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, design r3 and section 9)?
 
 `run`   one seed on one problem through the engine's own loop under exam.v1: up to four attempts, each a new
         25-epoch fit and an exam. All right: solved. Four failures: one batch of units, and the run ends. The
         held-out texts are read once, after the deciding exam is on record and before any unit is drawn.
 `fits`  the same brain that never grows: N attempts, each with its exam and its held-out answers. The practice
-        run is this alone; in the test it is the twin.
+        run is this alone.
 `count` the lost-seed rule: a seed is lost only if its truth is the opposite of what its problem needs AND the
         check agreed with that truth.
 
-Exposed seeds only: a fresh seed waits for the bars, the joint chance and the cost, each written in the
-design. One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has
-zero feed columns: the run ends with it, so nothing here says whether growth helps.
+Exposed seeds only: a fresh seed waits for the practice of the 128-text exam and its cost (section 9).
+One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has zero feed
+columns: the run ends with it, so nothing here says whether growth helps.
 `--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check."""
 
 import argparse
@@ -22,11 +22,7 @@ import time
 from snn_data_lake.instruments import growth_confirm as gc
 
 WANTS_SOLVED = {"gf.easy": True, "gf.hard": False, "gf.mid": None}  # None: either truth is usable
-CLAIMED, JUDGED, BAR = (
-    80,
-    64,
-    62,
-)  # the in-between problem's own bar is A and B's to set after practice
+CLAIMED, JUDGED, BAR = 80, 64, 62  # one bar for all three problems (row section 9)
 #: The engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget 52).
 #: A run here spends one batch at most, so that floor is set aside, and each run says so
 FLOOR_KIND = "grow_on_failure_floor"
@@ -207,7 +203,7 @@ def count(rows, claimed):
     """One problem's rows, exactly one per seed in `claimed` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
     failures, on any seed, is a FAIL."""
-    from snn_data_lake.readout.taught_problems import GF_TEACH
+    from snn_data_lake.readout.taught_problems import GF_HELD, GF_TEACH
 
     rows = sorted(rows, key=lambda r: r["seed"])
     if [r["seed"] for r in rows] != sorted(claimed):
@@ -216,6 +212,8 @@ def count(rows, claimed):
         raise Refused("ROWS: more than one problem")
     if {r["taught"] for r in rows} != {4 * GF_TEACH}:
         raise Refused(f"SIZE: a run not taught {4 * GF_TEACH} texts")
+    if {x["exam"] for r in rows for x in r.get("exams", ())} != {4 * GF_HELD["validation"]}:
+        raise Refused(f"SIZE: an exam that is not {4 * GF_HELD['validation']} texts")
     if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
         raise Refused("CODE: rows of uncommitted code, or of more than one version")
     for r in (
@@ -232,8 +230,6 @@ def count(rows, claimed):
         verdict = "FAIL"
     elif len(kept) < JUDGED:
         verdict = "INCONCLUSIVE"
-    elif WANTS_SOLVED[rows[0]["problem"]] is None:
-        verdict = "NO BAR YET"
     else:
         verdict = "PASS" if sum(map(passed, kept)) >= BAR else "FAIL"
     return {
@@ -242,6 +238,7 @@ def count(rows, claimed):
         "judged": len(kept),
         "passed": sum(map(passed, kept)),
         "said_solved": sum(r.get("said_solved", False) for r in kept),
+        "near_misses": sum(1 <= len(r.get("held_wrong", ())) <= 4 for r in kept),
         "of_first_64_claimed": sum(map(passed, rows[:JUDGED])),
         "lost": [r for r in rows if not usable(r)],
     }
