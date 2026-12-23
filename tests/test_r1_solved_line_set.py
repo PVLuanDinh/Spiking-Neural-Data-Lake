@@ -348,6 +348,7 @@ def test_chat_teaching_still_moves_an_open_actor_a_read_named():
 @pytest.mark.pool
 def test_the_solved_mask_changes_no_chat_drive():
     """Condition 4: the solved actor's units still drive chat exactly as with its own mask."""
+    from snn_data_lake.readout.interaction_learning import text_features
     from snn_data_lake.readout.posed_problem import chat_grown_drives
 
     with _private_brain() as (brain, _):
@@ -357,7 +358,7 @@ def test_the_solved_mask_changes_no_chat_drive():
         ixn, own = brain.brain._ixn, brain._g9_actors["ii.xor"].factory["out_eligible"]
         masked = _publish(brain)
         assert not any(any(row) for row in masked["out_eligible"])
-        code = ixn.encode("hello private r2")
+        code = ixn.encode(text_features("hello private r2", ixn.n_in))
         drives = chat_grown_drives(ixn, code)
         ixn._g9_context = dict(masked, out_eligible=own)
         assert chat_grown_drives(ixn, code) == drives

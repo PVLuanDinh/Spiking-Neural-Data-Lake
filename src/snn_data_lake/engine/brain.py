@@ -7090,9 +7090,9 @@ class Brain:
         Dated 2026-12-15 (merge of origin/main bd479a81a, P11b; lens B fold): the posed door no
         longer publishes a posed context to unnamed chat, so no production path calls this. It is
         the function a named chat-side read should call to install a context (P11b d1 section 3:
-        the read sets `_ixn._g9_context` itself), since it is the one home of three rules: a
+        the read sets `_ixn._g9_context` itself), since it is the one home of four rules: a
         composite actor gets None, a chat tau that differs from the actor's pruning tau is refused,
-        and the port's R-CHAT-OFF mask. Pinned by the reds that install a context through it:
+        the port's R-CHAT-OFF mask, and the same mask on a solved actor. Pinned by the reds that install a context through it:
         tests/test_multi_problem_port_2b.py (R-CHAT-OFF), tests/test_return_pending_prune.py (tau),
         tests/test_g10_unit_answer_path.py (composite), and the hand-installed contexts of the
         2d-i, 2d-ii, T6c retire, retire-guard, trial-door and certificate live-probe tests."""
@@ -7101,7 +7101,9 @@ class Brain:
         if self.brain._ixn.tau != actor.reader.learner.tau:  # prune_pending's exactness premise
             raise ValueError("G9 publish refused: chat tau differs from the actor's pruning tau")
         context = actor_context(actor)
-        if self._g9_port_mode:
+        # SOLVED-SYNC-GATE, form B (A+B 2026-12-06): the same mask once the actor carries a RECORDED
+        # solve, so chat never writes into a solved problem's grown units; they still drive chat
+        if self._g9_port_mode or actor.reader.solved is not None:
             context["out_eligible"] = [[False] * len(m) for m in context["out_eligible"]]
         return context
 

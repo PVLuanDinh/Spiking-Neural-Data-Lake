@@ -75,7 +75,22 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 
 | row | status |
 |---|---|
-| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
+| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z). BUILT 2026-12-23, see the dated lines below |
+
+**Dated 2026-12-23 (built; owner: the G3 growth runners thread).**
+- **The hazard has had no live path since P11b (2026-12-14).** Unnamed chat holds no posed context, so chat teaching
+  cannot reach a posed actor's grown units. Boot also drops a context saved before P11b. Only a named chat-side read
+  can install one, through `Brain._g9_actor_context`, and no production code calls it.
+- **The expected failure watched nothing.** `test_chat_teaching_after_a_solve_...` still failed after P11b, but on its
+  own setup line. It is replaced by five tests: unnamed chat, a named read, an unsolved control, the chat drives, and a
+  restart.
+- **The gate.** `_g9_actor_context` masks every grown row when the port is on or the actor carries a recorded solve.
+  One place (condition 1), a recorded solve (condition 2), a copy only (condition 3), drives unchanged (condition 4),
+  whole-state reds and an open control (condition 5).
+- **No switch.** With no caller on a live path, the change moves no byte of the live brain. The first live caller
+  of a named read is Luan's own yes, and it comes with this gate.
+- **This replaces draft PR 56** (`claude/solved-sync-gate-1206`), which put the same mask in `actor_context` on a base that has
+  since moved. Its `before_solve` replay case is not carried over: chat no longer replays with a posed context.
 
 ## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DECIDED H by A+B 2026-12-06; built e214622a on PR 48)
 
