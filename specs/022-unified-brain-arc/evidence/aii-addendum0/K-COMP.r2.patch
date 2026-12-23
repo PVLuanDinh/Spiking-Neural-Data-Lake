@@ -1,0 +1,26 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index 14dcfce4..04f70811 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -322,13 +322,19 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+         """THE one post-update composition (A_ii repair fold 6, O-16): the live path (stabilize) and the
+         self-check / K-ulp path (learning_step) both run it, so a change here reaches both and the two cannot
+         diverge. Returns (weights, ctx); ctx carries the base drive/rate and the E/I inhibition."""
+-        ctx = self._post_ctx(i, weights, activity)  # base: bounded + rate-homeostatic
++        # K-COMP (A_ii repair Addendum 0 r2): Benna-Fusi consolidates the deposited row FIRST, then the base
++        # sandwich, then E/I; the cascade's reference is then the row returned, so the next deposit is the
++        # R-STDP event only. No stage's math changes; only the order and the reference.
++        w = list(weights)
++        if self._cons is not None:
++            w = self._cons.consolidate(i, w)  # deep-anchored effective weights
++        ctx = self._post_ctx(i, w, activity)  # base: bounded + rate-homeostatic
+         w = ctx["weights"]
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._ei is not None:
+             w, ctx["ei_inhibition"] = self._ei.apply(i, w, drive)
+         if self._cons is not None:
+-            w = self._cons.consolidate(i, w)  # deep-anchored effective weights
++            self._cons._prev[i] = list(w)  # reference = the row returned (and stored)
+         if self._meta is not None:
+             self._meta.observe(i, drive)  # slide theta for the NEXT pre_gain
+         ctx["weights"] = w

@@ -278,10 +278,10 @@ GRANDFATHERED: frozenset[str] = frozenset(
 OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-growth-loop.md": "2026-12-31",  # was 2026-11-05
     _EV + "g5-readout-variants.md": "2026-12-31",  # was 2026-11-05
-    # ARC 6 (integrator, 2026-11-01): two DRAFT pre-registrations stacked unfrozen; each HAS a Sample size (P1) section that
-    # lacks one required field (aii: measured SD; p4b: target), owed at freeze (panel lens B #7783 MINOR-1).
+    # ARC 6 (integrator, 2026-11-01): a DRAFT pre-registration stacked unfrozen; it HAS a Sample size (P1) section that
+    # lacks one required field (p4b: target), owed at freeze (panel lens B #7783 MINOR-1). Its sibling, the A_ii stack
+    # repair, froze 2026-12-22 and left this list.
     # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
-    _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
     _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
     # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
     # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
@@ -377,6 +377,10 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).
         _EV + "LIFTING-AMENDMENT-1214.md",
+        # G9 item-4 values draft: the values the campaign pre-registration's section 6 item 4 will register; it
+        # registers no run and points at g9-campaign-prereg-DRAFT.md section 4, which carries the section. Found
+        # R-NO-SECTION by the selected battery 1217c (2026-12-21).
+        _EV + "g9-item4-values-DRAFT-1217.md",
         # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
         # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
         # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).

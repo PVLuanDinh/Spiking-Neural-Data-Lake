@@ -102,6 +102,8 @@ _ADDED = {
     "reservoir_flush_refused_faulted": ("a43f47bb1", 0),
     "proto_recruit_refused": ("066ec9498", 0),
     "r2_proto_rebuild": ("066ec9498", None),
+    "r2_fault": ("8f7ce0220", None),
+    "reservoir_checkpoint_deferrals": ("dba469884", 0),
 }
 _ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in ("state.", "snap.cognition.")}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
@@ -295,6 +297,8 @@ _RECLASSIFIED_EXEMPT_TO_REACHABLE: dict[str, str] = {
     # combined engine landing 2026-12-21: PR 116's 5bc770d5e retired the EXEMPT row (the G6 sleep
     # bout now reaches it from a live path)
     "sleep_plasticity_ab": "G6 (PR 116 5bc770d5e): reached by the sleep bout; EXEMPT row retired",
+    # landing batch 2, 2026-12-22: PR 122 retired the EXEMPT row (posed_problem imports it)
+    "block_rank": "R2 live widening (PR 122): reached by the posed reader; EXEMPT row retired",
 }
 _DELETED_REACHABLE: dict[str, str] = {}
 
