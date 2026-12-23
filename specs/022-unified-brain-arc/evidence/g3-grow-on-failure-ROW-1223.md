@@ -15,7 +15,7 @@
 |---|---|---|
 | The brain first tries units it has already grown. This test starts from a brain that has none | G10's selection row, thread "Build a larger G10 problem set" | its text by 2026-12-24, reviewed 2027-01-31; that thread sets a run date by then |
 | The rule becomes the finished engine's own growth setting. It is built off by default, and G9's schedule grows whatever the answers are | this thread | proposal by 2027-03-31. Turning it on in the live brain is Luan's yes |
-| The same test beside an earlier solved problem. The five-word family cannot share a brain | this thread | design by 2027-03-31 |
+| The same test beside an earlier solved problem. The five-word family cannot share a brain | this thread | ~~design by 2027-03-31~~ 2027-01-31, asked for by A and B on 2026-12-23: `g3-five-word-shared-home-DESIGN-1223.md` |
 | A solved problem that later gets a question wrong (section 3, rule 6) | this thread | question to A and B by 2027-02-28 |
 
 # Design r3 (earlier versions: 2026-12-23, this file's history)
@@ -145,6 +145,14 @@ The five-word ids today (`c1dw.t64`, `c1dw.t128`) are G4 development ids and can
 - **One problem per home, and the sealed exam's refusal:** the code covers only names that start with `c1dw.` in the first, and only development ids in the
   second. The registration commit extends both to `gf.`, each with a failing test first. G9 never uses these ids.
 - Registering them moves the problem digest and its tests, so that is its own commit, with the new counts for A and B to sign.
+
+**Amendment, 2026-12-23, for A and B to sign.** Two things turned out differently in the build (PR 174):
+- **The three ids are not registered.** They stand in a closed list of their own, `GF_PROBLEMS`. The registry's rule B11 lets a problem in only if its first budget (52) covers its
+  taught texts, and these have 64 or more. So no digest or count moves; the label rules and the split carry a pinned digest of their own. (B signed this part at 5c74ef8ae.)
+- **The ledger's budget floor is set aside for this test.** The same rule would stop the engine from opening these problems. A run adds one batch of 9 units at most, so
+  the floor protects nothing here. The ledger's opening row holds 52. An event row beside it, and the run's own output, hold the true count and say the floor was set aside. The count refuses a run with more than one batch.
+- **So the claim in section 4 gains the words "with the engine's budget floor set aside".** The finished engine would refuse these problems until that rule changes.
+- The count also refuses repeated seeds, mixed problems, sizes or code versions, and uncommitted code. One batch without its four failures, on any claimed seed, is a FAIL.
 
 ## 6. Tests to write before the build
 1. All exam answers right: no unit is added, even when a refit would fail.
