@@ -131,7 +131,7 @@ tree df67ebd774bf (`rows-dev16-controls.jsonl`, `rows-dev-onetick.jsonl`), with 
   only; MET also needs every control to behave, so its chance is a little lower. **A NOT MET on one seed is therefore a
   likely enough outcome that it must not be read as "the reader does not work".**
 - **Multiplicity:** none is owed. MET needs every clause at once, so a further clause can only make MET harder.
-- **Proposed block:** 10 fresh seeds, 261108-261117, from the free range that the coordinator named. Not claimed yet.
+- **Block:** 10 fresh seeds, 261108-261117. Claimed for this read on SEEDS.md, lines 208 (2026-12-22) and 224 (2026-12-23).
 - **Shortcut used for sizing only** (`dev.py.txt`): each distinct text was read once per epoch end, not four times. On
   9901 the full version gave the same score at every epoch. The counted read uses the full 16 presentations.
 
@@ -166,7 +166,9 @@ tree df67ebd774bf (`rows-dev16-controls.jsonl`, `rows-dev-onetick.jsonl`), with 
   - The src tree is not df67ebd774bf, so the four 50460 cells were run again on it: 20 of 20 rows equal
     (`eqv-50460-617c67eeb.jsonl`). 9902 `main`, `shared` and `presized` equal the rehearsal rows in every field but the
     src tree and the run time (`rows-pin-9902.jsonl`).
-  - Block 261108-261117. No job starts before the coordinator says that it is claimed on SEEDS.md.
+  - Block 261108-261117: claim confirmed by the coordinator 2026-12-23 20:22Z, not yet drawn. No earlier or uncommitted run on
+    these seeds: a search of this machine and of the repo finds the numbers only in this text, and as the open end of
+    G5's fixture range (261100-261107).
 
 ## 6. What a MET does and does not show
 
