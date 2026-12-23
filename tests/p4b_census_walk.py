@@ -1,0 +1,209 @@
+"""The restart census's two halves, each run in its own process on a throwaway home
+(tests/test_p4b_learner_restart.py). Not a test file.
+
+  parent HOME KILL_HOME TICKS   live, meet a contact, save, print what moved
+  child HOME                    restart, print every field and what was loaded
+  faults HOME EMPTY_HOME        restart on a spoiled record, then spoil live learners one by one
+"""
+
+import collections
+import json
+import os
+import shutil
+import sys
+
+import numpy as np
+
+_PLAIN = (str, bytes, bool, type(None), type)
+
+
+def walk(root):
+    """{path: value digest} of every number, array and container reachable from `root` through this
+    package's objects. An object met twice is listed once, where it is met first."""
+    seen, out = set(), {}
+
+    def visit(o, path):
+        if isinstance(o, _PLAIN) or (callable(o) and not hasattr(o, "__dict__")):
+            return
+        if isinstance(o, (int, float, np.number)):
+            out[path] = repr(o)
+            return
+        if id(o) in seen:
+            return
+        seen.add(id(o))
+        if isinstance(o, np.ndarray):
+            out[path] = repr(o.shape) + str(hash(o.tobytes()))
+        elif isinstance(o, (list, tuple, collections.deque, dict, set, frozenset)):
+            items = o.items() if isinstance(o, dict) else enumerate(o)
+            items = [] if isinstance(o, (set, frozenset)) else list(items)
+            if any(hasattr(x, "__dict__") and not callable(x) for _, x in items):
+                for k, x in items[:40]:
+                    visit(x, f"{path}[{k}]")
+            else:
+                if isinstance(o, dict):  # the lake writes keys sorted: their order is not learned
+                    o = sorted(o.items(), key=repr)
+                elif isinstance(o, (set, frozenset)):
+                    o = sorted(o, key=repr)
+                out[path] = str(hash(repr(o)))
+        elif type(o).__module__.startswith("snn_data_lake") and hasattr(o, "__dict__"):
+            for k, x in list(vars(o).items()):
+                visit(x, f"{path}.{k}")
+
+    visit(root, "brain")
+    return out
+
+
+def parent(home, kill_home, ticks):
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, Brain
+    from snn_data_lake.substrate.home import load_state
+
+    b = Brain(seed=7, persist=True)
+    start = walk(b)
+    for i in range(int(ticks)):
+        b.tick()
+        if i == 20:  # the contact no safe tick has: the amygdala learns from it
+            b.brain.tick(dict(b._safe_ctx(), distance=0.0))
+    b._flush_prototypes()
+    saved = load_state(PROTOTYPES_STATE)
+    shutil.copytree(home, kill_home, dirs_exist_ok=True)  # what a kill here leaves behind
+    b.close()
+    end = walk(b)
+    return {
+        "moved": {k: v for k, v in end.items() if start.get(k) != v},
+        "saved": saved,
+        "nights": b._nights,
+        "note": b._prototypes_restore_note,
+    }
+
+
+def child(_home):
+    from snn_data_lake.engine.brain import Brain, _record_id
+    from snn_data_lake.engine.learner_records import NAMES
+
+    b = Brain(seed=7, persist=True)
+    fields, waiting = walk(b), sorted(b._prototypes_carried)
+    records, loaded = b._learner_records, {}
+
+    def held(name):
+        return json.loads(json.dumps(records.record(name, b._arm_record_id)[0]))
+
+    for name in NAMES:
+        if name not in waiting:
+            loaded[name] = held(name)
+    load = records.load
+
+    def spy(name, rec, arm_id):
+        ok = load(name, rec, arm_id)
+        if ok:
+            loaded[name] = held(name)
+        return ok
+
+    records.load = spy
+    for _ in range(40):  # it boots asleep; the first waking ticks build the rest
+        if not b._prototypes_carried:
+            break
+        b.tick()
+    cue = {"where": "None", "affect": "calm"}
+    return {
+        "fields": fields,
+        "waiting": waiting,
+        "loaded": loaded,
+        "note": b._prototypes_restore_note,
+        "episodes": len(b._episodic),
+        "recall": b._episodic.complete(cue).get("key"),
+        "arm": _record_id(b.brain.arm.learner.state_dict()),
+    }
+
+
+def _spoil(state):
+    """The same record with its first number, at any depth, made a text."""
+    if isinstance(state, dict):
+        for k in sorted(state):
+            if (new := _spoil(state[k])) is not None:
+                return {**state, k: new}
+    elif isinstance(state, list):
+        for i, v in enumerate(state):
+            if (new := _spoil(v)) is not None:
+                return [*state[:i], new, *state[i + 1 :]]
+    elif type(state) in (int, float):
+        return "spoiled"
+    return None
+
+
+def faults(_home, empty_home):
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, REFUSED_PREFIX, Brain
+    from snn_data_lake.engine.learner_records import NAMES
+    from snn_data_lake.substrate.home import load_state, named_states, save_state
+
+    out = {}
+    saved = load_state(PROTOTYPES_STATE)
+    other = {**saved["attention"], "bind": {"encoder": "another"}}
+    save_state(PROTOTYPES_STATE, {**saved, "attention": other})
+    b = Brain(seed=7, persist=True)
+    out["boot note"] = b._prototypes_restore_note
+    b._flush_prototypes()
+    out["carried"] = load_state(PROTOTYPES_STATE)["attention"] == other
+    b._learned_attn.w = b._learned_attn.w * 1.01  # it learns afresh
+    b._flush_prototypes()
+    out["kept"] = [n for n, _ in named_states(f"{REFUSED_PREFIX}attention.")]
+    out["written"] = load_state(PROTOTYPES_STATE)["attention"]["bind"] == saved["attention"]["bind"]
+    for _ in range(40):
+        if not b._prototypes_carried:
+            break
+        b.tick()
+
+    records, arm_id = b._learner_records, b._arm_record_id
+    out["accepted"], out["changed"] = [], []
+    for name in NAMES:
+        good = saved[name]
+        before = json.dumps(records.record(name, arm_id))
+        for kind, bad in (
+            ("bind", {**good, "bind": {"other": 1}}),
+            ("value", {**good, "state": _spoil(good["state"])}),
+        ):
+            try:
+                if records.load(name, bad, arm_id):
+                    out["accepted"].append(f"{name}: {kind}")
+            except Exception:
+                pass  # `_restore_learner` counts a raise as a refusal
+            if json.dumps(records.record(name, arm_id)) != before:
+                out["changed"].append(f"{name}: {kind}")
+    late = json.loads(json.dumps(saved["place"]))  # refused by its last part only
+    late["state"]["position"]["est"] = [1.0]
+    before = json.dumps(records.record("place", arm_id))
+    out["place"] = [
+        records.load("place", late, arm_id),
+        json.dumps(records.record("place", arm_id)) == before,
+    ]
+
+    b._drive_w["novelty"] = float("nan")
+    b._flush_prototypes()
+    out["nan"] = [b._prototypes_flush_faults, load_state(PROTOTYPES_STATE)["policy"] is not None]
+    b._drive_w["novelty"] = 0.1
+    b.brain.arm.jepa.Wr = 1.0
+    b._flush_prototypes()
+    out["reward head"] = [b._prototypes_flush_faults, b._prototypes_restore_note]
+    b.brain.arm.jepa.Wr = None
+    b.brain.arm._stn_gain = float("inf")
+    b._flush_prototypes()
+    out["gains"] = b._prototypes_flush_faults
+    out["held"] = [b.state()["prototypes_flushes_held"]]
+    b.brain.arm._stn_gain = 0.3
+    b._flush_prototypes()
+    out["held"].append(b.state()["prototypes_flushes_held"])
+
+    os.environ["NORD_HOME"] = empty_home
+    c = Brain(seed=7, persist=True)
+    out["empty"] = [c._flush_prototypes()]
+    c._drive_w["novelty"] = 0.2
+    out["empty"].append(c._flush_prototypes())
+    rec = load_state(PROTOTYPES_STATE)
+    out["only"] = [n for n in NAMES if rec[n]]
+    return out
+
+
+if __name__ == "__main__":
+    os.environ["NORD_HOME"] = sys.argv[2]
+    print("CENSUS " + json.dumps(globals()[sys.argv[1]](*sys.argv[2:])))
+    sys.stdout.flush()
+    os._exit(0)  # a kill, not a goodbye

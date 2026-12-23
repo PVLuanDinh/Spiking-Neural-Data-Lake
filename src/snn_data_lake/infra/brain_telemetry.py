@@ -400,7 +400,13 @@ PROVENANCE = {
         "store is retried from those kept records, newest first, under the same rule; "
         "'adopted: [...]' names the one restored (2026-10-25, R3-M2). 'raised: [...]' names a load "
         "that raised; 'flush fault: [...]' names the stores a flush could not build (raised, NaN "
-        "or inf), each written back as its last good record (2026-12-23)"
+        "or inf), each written back as its last good record (2026-12-23). The 18 learner records "
+        "of engine/learner_records.py follow the same rules (2026-12-23)"
+    ),
+    "prototypes_flushes_held": (
+        "flushes in a row that wrote at least one store of growing_learners.json back as its last "
+        "good record; 0 after a clean flush. The arm, its q and its gains are held together, so a "
+        "lasting fault in one stops all three being saved (P4b part 2, 2026-12-23)"
     ),
     "prototypes_refused_kept": (
         "the growing_learners.refused.<store>.<id>.json records the lake holds (at restore and "

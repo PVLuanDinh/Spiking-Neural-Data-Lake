@@ -1959,6 +1959,7 @@ class Brain:
         self._prototypes_carried = {}
         self._prototypes_kept = 0
         self._prototypes_flush_faults = []  # the stores the last flush could not write
+        self._prototypes_flushes_held = 0  # flushes in a row that held at least one store
         self._perception_home = None  # the home's last flushed `perception` (PR 61 owed row 2)
         self._arm_record_id = None  # the arm record this boot restored: what `arm_gains` binds to
         self._r2_cursor_rec = {}  # prototype journal r1: store -> its record's r2_cursor
@@ -5330,6 +5331,7 @@ class Brain:
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
+            "prototypes_flushes_held": self._prototypes_flushes_held,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
             # brain is not None here: it says "not persisted" (panel #6911 MINOR-3)
             "circadian_restore": self._circadian_restore_note,
@@ -6396,6 +6398,7 @@ class Brain:
             if {"q", "arm_gains"} & set(faults):  # a kept one names the kept arm record
                 faults += [k for k in ("arm", "q", "arm_gains") if k not in faults]
             self._prototypes_flush_faults = faults
+            self._prototypes_flushes_held = self._prototypes_flushes_held + 1 if faults else 0
             # only the latest flush's faults stay in the note
             note = re.sub(r"(; )?flush fault: \[[^]]*\]", "", self._prototypes_restore_note or "")
             self._prototypes_restore_note = note or None
