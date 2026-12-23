@@ -2,23 +2,23 @@
 
 | Item | Value |
 |---|---|
-| Ask (Luan, 2026-12-06) | "if the problem cannot be solved with existing neurons then it will grow more neurons to do so" |
+| Ask (Luan, 2026-12-06) | "So it can pick its collection of neurons, with every loop the neuron count grows, the brain should be able to pick the neuron sets that would help solve a new problem set, if the problem cannot be solved with existing neurons then it will grow more neurons to do so." |
 | Why a row | G9 withdrew the claim on 2026-12-23. Reviewer B: "The claim that the engine grows only on failure stays owed. It needs a solved check that has passed its own test." |
 | Owner | the G3 growth runners thread |
 | Dates | reviewers A and B sign a design by 2027-01-31; the fresh-seed test is read by 2027-02-28 |
-| Status | OPEN. Design r2 below, for A and B to sign. Nothing is built and no seed is claimed |
+| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Nothing is built and no seed is claimed |
 | Independent of | the growth confirmation (PR 169). This row needs no growth law to pass, and changes nothing there |
 
 **What stays open even after this test passes** (A and B, 2026-12-23)
 
 | Part of the ask | Owner | Date |
 |---|---|---|
-| The brain first tries units it has already grown. This test starts from a brain that has none | G10's selection row | its owner sets one |
+| The brain first tries units it has already grown. This test starts from a brain that has none | G10's selection row, thread "Build a larger G10 problem set" | its text by 2026-12-24, reviewed 2027-01-31; that thread sets a run date by then |
 | The rule becomes the finished engine's own growth setting. It is built off by default, and G9's schedule grows whatever the answers are | this thread | proposal by 2027-03-31. Turning it on in the live brain is Luan's yes |
 | The same test beside an earlier solved problem. The five-word family cannot share a brain | this thread | design by 2027-03-31 |
 | A solved problem that later gets a question wrong (section 3, rule 6) | this thread | question to A and B by 2027-02-28 |
 
-# Design r2 (r0 and r1: 2026-12-23, this file's history)
+# Design r3 (earlier versions: 2026-12-23, this file's history)
 
 ## 1. The proposal in short
 Decide growth by an exam of labelled texts the problem never teaches. A wrong answer allows growth; all answers right forbids it.
@@ -41,6 +41,9 @@ with no units, planted, random, and (on c1d and three-way only) learned and shuf
 | four-refit (PR 169's) | 325 of 567 |
 | one-pair (B's candidate, since dropped by B) | 172 of 567 |
 | exam | 0, by construction |
+
+167 of the 172 and 315 of the 325 came from attempts that already had grown units. So this comparison says little about the first growth, which is what section 4
+tests; the argument by construction covers both.
 
 **Half B.** Stop at the first pass, then look at one other word pair (4 texts) that the exam did not hold.
 
@@ -90,8 +93,10 @@ It tests the first decision. It needs no growth law. Three new problems in the f
 **Bars**
 - **Easy and hard: 62 of 64 usable seeds, each.** The one-sided 95% lower bound is then above .90. If the true rate is .99, one arm passes
   97% of the time and both 95%; at .98, 86% and 75%.
-- **In between:** the count is wrong "solved" among all 64 usable seeds. A and B set its bar after the practice run and before any fresh seed is claimed.
-- The test passes only if all three arms pass.
+- **In between:** the count is wrong "solved" among all 64 usable seeds. After the practice run and before any fresh seed is claimed, A and B set its bar and
+  **a minimum number of "solved" answers. Fewer than that reads INCONCLUSIVE**, because a check that never says "solved" makes no wrong "solved" either.
+- The test passes only if all three arms pass. The chance that all three pass together is worked out from the practice run and written here before any fresh
+  seed is claimed. The 95% above covers two arms only.
 
 **Lost seeds (A: claim 80 and judge the first 64 usable; B: a lost seed counts as not passed).** Proposed: A's count, with B's protection.
 - Claim 80 seeds, and judge the first 64 usable ones in seed order. Fewer than 64: INCONCLUSIVE, no seeds added.
@@ -109,13 +114,15 @@ for the in-between arm on the first 24 claimed seeds, and decides nothing.
 **Audit, on every run:** each unit added has 4 failed exams recorded just before it. One without them is a FAIL.
 
 **Practice first, on exposed seeds 9900-9907 only.**
-- It chooses the taught size, 64 or 128 texts: the smaller one on which the easy arm has all exam and held-out texts right on 8 of 8. If neither does, the
-  design comes back to A and B.
+- **It chooses the taught size:** 64, 128 or 256 texts (16, 32 or 64 word groups of four texts). The smallest one is taken on which the easy arm has all
+  exam and held-out texts right on 8 of 8. B signed 64 and 128; 256 is tried only if both fail and B agrees. If none works, the design comes back to A and B.
+- **If more than 1 of the 8 practice seeds is unusable in the easy or hard arm, the design comes back to A and B:** 80 claimed seeds may then not give 64.
 - It reports how often a second exam pass would have changed the answer (A). One pass is still enough.
 - It gives A and B the numbers for the in-between bar, and measures the cost.
 
 **Cost, estimated from the four-word speed (about 0.1 s a text), not measured:** with 64 taught texts, about 3 core-minutes an attempt, 25 core-minutes a seed
-for the three arms, and about 50 core-hours for 80 seeds with the twin.
+for the three arms, and about 50 core-hours for 80 seeds with the twin. With 128 texts about 100, with 256 about 200. The practice run measures it, and Luan
+hears the measured cost before any fresh seed is claimed.
 
 **A pass supports:** "on these three problems, the engine added its first neurons only after its existing neurons failed a never-taught exam four times, and it
 did grow when they could not solve the problem, within the measured error." It says nothing about earlier grown units, later growth steps or other problems.
@@ -129,11 +136,14 @@ The five-word ids today (`c1dw.t64`, `c1dw.t128`) are G4 development ids and can
 | Id | Labels |
 |---|---|
 | `gf.easy` | first word |
-| `gf.hard` | (p and q) xor (the third word is odd) |
+| `gf.hard` | (p and q) xor (the third word is odd, meaning ark, ash, bag or bed) |
 | `gf.mid` | p xor q |
 
-- They use c1dw's words and its validation and held-out sizes, from a split stream of their own, so no c1dw or G6 seed is touched.
-- They stay under the one-problem-per-home rule, and are never scored by the sealed exam or used by G9.
+- They use c1dw's words, 16 word groups for the exam and 24 held out, from a split stream of their own. **That split has no `future_d`.** The texts overlap
+  c1dw's, so this test's seeds are never reused for a c1dw problem.
+- The label functions of today take four words, so these three get their own.
+- **One problem per home, and the sealed exam's refusal:** the code covers only names that start with `c1dw.` in the first, and only development ids in the
+  second. The registration commit extends both to `gf.`, each with a failing test first. G9 never uses these ids.
 - Registering them moves the problem digest and its tests, so that is its own commit, with the new counts for A and B to sign.
 
 ## 6. Tests to write before the build
