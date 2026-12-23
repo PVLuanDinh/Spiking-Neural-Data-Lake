@@ -54,6 +54,8 @@ Deterministic given seed (rng used only for weight init).
 
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 
 class GenerativeSelfModel:
     """Spiking predictive-coding / e-prop forward model of the brain's OWN self-signal trajectory.
@@ -71,6 +73,7 @@ class GenerativeSelfModel:
     K_SETTLE = 6  # LIF settle steps used to rate-code one tick's error into self_surprise
     LR = 0.15  # local e-prop learning rate
     W_SCALE = 0.3  # weight init half-range
+    STATE_FORMAT = "generative_self_model.v1"
 
     def __init__(self, dim, seed=0):
         self.dim = dim
@@ -80,6 +83,23 @@ class GenerativeSelfModel:
             [self.rng.uniform(-self.W_SCALE, self.W_SCALE) for _ in range(dim)] for _ in range(dim)
         ]
         self._init_transient()
+
+    def state_dict(self):
+        """The learned weights; the eligibility trace and tick are transient (reset())."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "dim": self.dim,
+            "w": [[float(v) for v in row] for row in self.w],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or width, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or d.get("dim") != self.dim:
+            return False
+        if not finite_nest(d.get("w"), self.dim, self.dim):
+            return False
+        self.w = [[float(v) for v in row] for row in d["w"]]
+        return True
 
     def _init_transient(self):
         self.zbar = [0.0] * self.dim  # leaky eligibility trace over the self-signal
