@@ -203,12 +203,13 @@ def passed(row):
     return row["said_solved"] == right == WANTS_SOLVED[row["problem"]]
 
 
-def count(rows):
-    """One problem's rows, one per claimed seed: how many of the first 64 usable seeds passed, reviewer B's
-    stricter count, and the verdict. One batch without its four failures, on any seed, is a FAIL."""
+def count(rows, claimed):
+    """One problem's rows, exactly one per seed in `claimed` (a crashed seed has its own): how many of the
+    first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
+    failures, on any seed, is a FAIL."""
     rows = sorted(rows, key=lambda r: r["seed"])
-    if len({r["seed"] for r in rows}) != len(rows):
-        raise Refused("SEED: a seed is counted twice")
+    if [r["seed"] for r in rows] != sorted(claimed):
+        raise Refused("SEED: the rows are not one for each claimed seed")
     if len({(r["problem"], r["taught"]) for r in rows}) != 1:
         raise Refused("ROWS: more than one problem or taught size")
     if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
