@@ -291,21 +291,27 @@ def test_an_open_actor_refuses_a_held_read_on_a_wider_copy():
         assert actor.reader.drive._pool.n == 256
 
 
+def _publish(brain):
+    """What a named chat-side read does: put the actor's context in chat, through its one home.
+    Unnamed chat has held no posed context since P11b (2026-12-14)."""
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    context = brain._g9_actor_context(brain._g9_actors["ii.xor"], actor_context)
+    brain.brain._ixn._g9_context = context
+    return context
+
+
+def _chat(brain, times=4):
+    for _ in range(times):
+        brain.brain.teach("hello private r2", "GREET")
+
+
 @pytest.mark.pool
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "NAMED HAZARD, not intended behaviour (ruled A+B 2026-12-06 00:40Z): chat teaching after"
-        " a solve moves the solved, published actor's grown out weights through"
-        " _g9_sync_context -> sync_actor_context, which has no solved gate. Owner: thread"
-        " 'engine steps 6-8'. Expiry: the solved gate on the chat-sync path (design row"
-        " SOLVED-SYNC-GATE in docs/handoff/BATTERY-OWED-f32.md) lands, or 2027-01-06, whichever"
-        " is first; then this marker is removed and the test must pass."
-    ),
-)
-def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical():
-    """Red for the chat-sync hazard: solve, keep the problem published, teach chat, then the
-    solved actor's grown out weights and its held answers must be byte-identical."""
+@pytest.mark.parametrize("named", [False, True])
+def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical(named):
+    """SOLVED-SYNC-GATE (form B, A+B 2026-12-06). Until 2026-12-23 this was an expected failure, and
+    since P11b it failed on its own setup line, not on the hazard. Unnamed: chat holds no posed
+    context. Named: a read installed one; every grown row is masked, so nothing is deposited."""
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     with _private_brain() as (brain, _):
@@ -313,15 +319,67 @@ def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical():
         _teach(brain, actor)
         _solve(brain)
         actor = brain._g9_actors["ii.xor"]
-        assert actor.reader.solved is not None
-        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"  # published to chat
         episodes = [
             [[t.text, t.role, None] for t in e] for e, *_ in PROBLEMS["ii.xor"].teach_epochs(0, 1)
         ][:4]
-        held = [actor.read_held(e) for e in episodes]
-        out = [list(u.out) for u in actor.units]
-        for _ in range(4):
-            brain.brain.teach("hello private r2", "GREET")
+        held, state = [actor.read_held(e) for e in episodes], actor.state_dict()
+        assert any(any(row) for row in actor.factory["out_eligible"])
+        published = copy.deepcopy(_publish(brain)) if named else None
+        _chat(brain)
         actor = brain._g9_actors["ii.xor"]
-        after = ([list(u.out) for u in actor.units], [actor.read_held(e) for e in episodes])
-        assert after == (out, held), {"out_moved": after[0] != out, "held": [held, after[1]]}
+        assert brain.brain._ixn._g9_context == published
+        assert actor.state_dict() == state  # its own mask included: only the copy is masked
+        assert [actor.read_held(e) for e in episodes] == held
+
+
+@pytest.mark.pool
+def test_chat_teaching_still_moves_an_open_actor_a_read_named():
+    """Control: the same teaches move an unsolved actor, so the gate is about the solve."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._g9_actors["ii.xor"].reader.solved is None
+        _publish(brain)
+        out = [list(u.out) for u in brain._g9_actors["ii.xor"].units]
+        _chat(brain)
+        assert [list(u.out) for u in brain._g9_actors["ii.xor"].units] != out
+
+
+@pytest.mark.pool
+def test_the_solved_mask_changes_no_chat_drive():
+    """Condition 4: the solved actor's units still drive chat exactly as with its own mask."""
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _solve(brain)
+        ixn, own = brain.brain._ixn, brain._g9_actors["ii.xor"].factory["out_eligible"]
+        masked = _publish(brain)
+        assert not any(any(row) for row in masked["out_eligible"])
+        code = ixn.encode("hello private r2")
+        drives = chat_grown_drives(ixn, code)
+        ixn._g9_context = dict(masked, out_eligible=own)
+        assert chat_grown_drives(ixn, code) == drives
+
+
+@pytest.mark.pool
+def test_a_solved_actor_a_read_named_comes_back_unchanged_after_a_restart():
+    """Condition 3: neither the masked copy nor a chat deposit reaches the saved carrier."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _solve(brain)
+        carrier = brain._g9_actors["ii.xor"].state_dict()
+        _publish(brain)
+        _chat(brain)
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and not again._g9_refused
+            assert again._g9_actors["ii.xor"].state_dict() == carrier
+        finally:
+            again.close()
