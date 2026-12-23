@@ -689,7 +689,7 @@ will grow more neurons to do so".
 | # | Blocker today | Cleared when | Owner | Date known |
 |---|---|---|---|---|
 | 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this. The read must state how many growth budgets a try may use: 135 units take three, one gives 45, and planted 45-unit sets solved 11 of 48 at 16 taught groups and 30 of 48 at 32 (section 4.6), so .75 looks out of reach on one budget | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
-| 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right | PR 172's exam check passes its own test | G3 | read by 2027-02-28 |
+| 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right. The 64-text exam errs the other way: on uncovered problems most passes after growth were near-misses, 91 to 95 of 96 held-out texts right (section 4.6) | PR 172's exam check passes its own test | G3 | read by 2027-02-28 |
 | 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design dated 2027-01-31 |
 | 4 | **A new problem cannot be wired to a chosen set.** The op that would widen a unit's scope (`unit_scope_grant`) is refused: "not built" | a per-problem choice of sets is built, with section 4.7's tests | design: this thread. Code: agreed with G3, whose files it touches | design to A and B by 2027-01-31 |
 | 5 | **CLEARED 2026-12-23, on planted sets only** (section 4.6). It opens the design work of 3 and 4 and nothing else | a family passes section 4.6's practice on exposed seeds | this thread | done |
@@ -864,7 +864,7 @@ cue dam den dig doe dry. The same six sets, P1, Q1, P2, Q2, P3, Q3 (12 combinati
 - **Bar 3:** 0, 0 and 0. No single set and no pair passed on an uncovered problem.
 - **Solved with the right set: 47 of 48,** and PICK solved the same 47. The miss is one held-out text of 96. The right set was ranked first in 48 of 48, and never failed all four attempts.
 - **45 units:** passed on 44 of 48, and solved (first pass, all held-out right) on 30.
-- **After growth on the uncovered problems,** planted units on 24 combinations had all held-out texts right on 7 of 24 (91 to 96 of 96). So a run that grows correctly may still not solve Q. Part 2 does not claim that it does.
+- **After growth on the uncovered problems,** one attempt with the new planted units on each of 24 combinations had all 96 held-out texts right on 7 (range 91 to 96). **The exam does not catch most of the others:** 13 of the 24 passed its 64 texts, and only 3 of those 13 had all 96 right. A's own refit with up to four attempts: 14 of 24 passed, 5 of them right. So a run that grows correctly may still not solve Q, and the brain may call it solved and stop growing. Part 2 does not claim that Q is solved.
 
 The practice does not measure cost, or how a family behaves with sets the brain grew itself. All its problems use one odd/even split. A planted set hears every word of its places; a set grown for another split may not, and nothing here tests that.
 
@@ -908,7 +908,8 @@ dated amendment, after the blockers clear, with its own A and B round.
 |---|---|---|
 | fourth look: the family qualifies at 32 taught groups; blocker 5 cleared | A, B (plan) | 4.2, 4.6 |
 | Q's taught size is 32 groups | follows from the practice | 4.3 |
-| blocker 6 names the first-budget floor; blocker 3's date; 4.6's heading | B (ruling on r4) | 4.2, 4.6 |
+| after growth, the exam passes readers that are still wrong | A (ruling on r4) | 4.2, 4.6 |
+| blocker 6 names the first-budget floor; blocker 3's date; 4.6's heading | B (ruling on r4); A for the heading | 4.2, 4.6 |
 
 | r3: point | Raised by | Where |
 |---|---|---|
