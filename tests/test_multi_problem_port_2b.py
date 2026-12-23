@@ -5,6 +5,7 @@ home. Fixture units only; nothing here is a measurement."""
 import ast
 import datetime
 import gc
+import inspect
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -233,9 +234,10 @@ def test_no_src_caller_turns_the_port_on():
     text (a string, unseen by the AST walk) is scanned too, with a planted-positive control."""
     import snn_data_lake
     from snn_data_lake.instruments import engine_generation as eg
+    from snn_data_lake.instruments import growth_confirm
 
     root = Path(snn_data_lake.__file__).parent
-    hits, marker_calls = [], {}
+    hits, marker_calls, confirm = [], {}, []
     for p in root.rglob("*.py"):
         rel = p.relative_to(root).as_posix()
         tree = ast.parse(p.read_text(encoding="utf-8"))
@@ -247,12 +249,18 @@ def test_no_src_caller_turns_the_port_on():
                 if kw.arg != "multi_problem_port":
                     continue
                 form = _port_kw_ok(kw)
+                # 2026-12-23 (A+B sign): the growth confirmation's one boot, on a throwaway home
+                literal = isinstance(kw.value, ast.Constant) and kw.value.value is True
+                if literal and rel == "instruments/growth_confirm.py":
+                    confirm.append(rel)
+                    continue
                 if form == "home_port" and rel in PORT_CALLERS and local_home_port:
                     marker_calls[rel] = marker_calls.get(rel, 0) + 1
                 elif form != "false":
                     hits.append(rel)
     assert hits == [], hits
     assert marker_calls == PORT_CALLERS
+    assert len(confirm) == 1 and "require_isolated_home()" in inspect.getsource(growth_confirm.make)
     assert eg.home_port.__module__ == "snn_data_lake.instruments.engine_generation"
     # the _CHILD script: its one port keyword is home_port(...)
     child = ast.parse(eg._CHILD.format(seed=0))

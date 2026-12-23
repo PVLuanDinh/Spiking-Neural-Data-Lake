@@ -303,8 +303,11 @@ def return_signals():
 
 
 def make(seed):
+    """The run's brain on the current home, which must be a throwaway one: the only port boot here."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.home import require_isolated_home
 
+    require_isolated_home()
     return make_brain(seed=seed, persist=True, multi_problem_port=True)
 
 
@@ -398,15 +401,18 @@ def base(seed, epochs, problem_ids, test):
         brain.close()
 
 
-def run_arm(seed, problem_id, arm, epochs, earlier):
-    """One arm on the saved brain in the current home; its row."""
+def run_arm(seed, problem_id, arm, epochs, earlier, harness):
+    """One arm on the saved brain in the current home; its row. `harness`: the code's sha when the seed
+    began; a brain that comes back under other code voids the run (rule D's one shared check)."""
     from snn_data_lake.growth.candidate_lifecycle import silence_units
     from snn_data_lake.instruments.g9_recut_run import learning_digest
+    from snn_data_lake.instruments.growth_campaign import void_on_crossing
     from snn_data_lake.readout import taught_problems as tp
 
     problem, truth = tp.PROBLEMS[problem_id], _truth(problem_id, seed, "future")
     brain, first = make(seed), []
     try:
+        void_on_crossing(brain, harness)
 
         def answers():
             before = learning_digest(brain)
@@ -479,6 +485,7 @@ def run_arm(seed, problem_id, arm, epochs, earlier):
             "earlier": {p: {**e, "reads": [r[p] for r in reads]} for p, e in earlier.items()},
             "read_moved_nothing": all(still),
             "return_signals": signals[0],
+            "harness": harness,
             "budget_rule": BUDGET_RULE,
             "budgets": budgets(brain.grower.ledger, (*earlier, problem_id)),
             "cost": cost,
@@ -489,17 +496,18 @@ def run_arm(seed, problem_id, arm, epochs, earlier):
 
 def run_seed(seed, problem_id, arms=ARMS, *, epochs=EPOCHS, tell=None):
     """Every arm of one seed, each from a copy of one saved brain, in throwaway homes."""
+    from snn_data_lake.instruments.growth_campaign import harness_sha
     from snn_data_lake.substrate import home
 
     check_run(seed, problem_id, arms)
     _need(epochs == EPOCHS or seed in EXPOSED, f"EPOCHS: a claimed seed runs {EPOCHS}")
-    rows = []
+    rows, harness = [], harness_sha()
     with home.throwaway_home() as saved:
         earlier = base(seed, epochs, ("c1d",) if problem_id == EASY else ("c1d", EASY), problem_id)
         for arm in arms:
             with home.throwaway_home() as own:
                 shutil.copytree(saved, own, dirs_exist_ok=True)
-                rows.append(run_arm(seed, problem_id, arm, epochs, earlier))
+                rows.append(run_arm(seed, problem_id, arm, epochs, earlier, harness))
             if tell is not None:
                 tell(rows[-1])
     return rows

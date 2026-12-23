@@ -260,6 +260,13 @@ def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
     assert firsts[0] == firsts[1] == firsts[2]  # one saved brain
 
 
+def test_an_arm_under_changed_code_is_void(home):
+    """Rule D: the saved brain comes back under the code that taught it, or the run stops."""
+    gc.base(SEED, 1, (), "gc.m1")
+    with pytest.raises(PermissionError, match="VOID"):
+        gc.run_arm(SEED, "gc.m1", "none", 1, {}, "another sha")
+
+
 def test_the_all_at_start_arm_records_its_first_attempt(home, monkeypatch):
     """On gc.easy: the only test problem a label-reading source may meet before the freeze."""
     monkeypatch.setattr(gc, "K_MAX", 1)

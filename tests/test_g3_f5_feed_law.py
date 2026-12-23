@@ -178,7 +178,12 @@ def test_r_f5_l3_census_no_src_caller_draws_a_law_table():
         if "apply_feed_law(" in p.read_text(encoding="utf-8")
     )
     # named instrument: G10 N40.8 (prereg sec 29) train_pose, gated by N40_8_IN_USE
-    assert callers == ["growth/feed_readout.py", "instruments/g10_engine_binder.py"]
+    # and the growth confirmation's driver (2026-12-23), whose poses run in throwaway homes only
+    assert callers == [
+        "growth/feed_readout.py",
+        "instruments/g10_engine_binder.py",
+        "instruments/growth_confirm.py",
+    ]
 
 
 # ---- R-F5-NP: not pytest-only --------------------------------------------------------------------
