@@ -758,7 +758,8 @@ def test_q_codec_round_trips_and_refuses_untouched():
 #: P4b GAP, dated 2026-12-23 (reviewers A and B): three live learners no record saves, so a restart
 #: forgets them. Owner: the thread "Finish the revised SNDL Engine in the cloud"; plan:
 #: p4b-learner-persistence-DRAFT.md, last section. Passing the date never closes the gap: this
-#: stays red until `_flush_prototypes` names all three.
+#: stays red until `_flush_prototypes` names all three. This only searches its text: the build that
+#: saves them brings a kill-and-restart test for each, and this search then goes.
 UNSAVED_LEARNERS = ("arm.jepa", "arm._valence", "self._learned_attn")
 UNSAVED_LEARNERS_DUE = datetime.date(2027, 1, 31)
 

@@ -134,4 +134,4 @@ not run under this text; unless revived by 2026-12-31 this file is retired as "w
 
 **Dated line 2026-12-23 (reviewers A and B): WITHDRAWN, NEVER RUN.** Nobody revived this design. Section 4 never ran and
 no seed was read under it. Its successor is the growth confirmation's own feed design (feed law v3, x 8 at equal strength,
-2026-12-23), which stands on its own fresh-seed run and takes nothing from this file.
+2026-12-23), which stands on its own fresh-seed run. It reuses this file's gain formula and review conditions, and no reading from it.

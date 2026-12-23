@@ -75,7 +75,7 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 
 | row | status |
 |---|---|
-| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
+| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes. Owner since 2026-12-23: "Finish the revised SNDL Engine in the cloud", due 2027-01-31 |
 
 ## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DECIDED H by A+B 2026-12-06; built e214622a on PR 48)
 
