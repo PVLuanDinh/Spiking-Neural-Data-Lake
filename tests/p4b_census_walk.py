@@ -165,7 +165,7 @@ def faults(_home, empty_home):
                 if records.load(name, bad, arm_id):
                     out["accepted"].append(f"{name}: {kind}")
             except Exception:
-                pass  # `_restore_learner` counts a raise as a refusal
+                pass  # `_restore_record` counts a raise as a refusal
             if json.dumps(records.record(name, arm_id)) != before:
                 out["changed"].append(f"{name}: {kind}")
     late = json.loads(json.dumps(saved["place"]))  # refused by its last part only

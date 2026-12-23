@@ -2306,7 +2306,7 @@ class Brain:
         self._last_res = {}
         self._regions_live = set()
         # P4b section 7.2: the learners beyond the prototype stores. Last, so every learner built at
-        # construction exists; one built on its first tick calls `_learner_built` instead.
+        # construction exists; one built on its first tick calls `_record_ready` instead.
         self._learner_records = None
         if self._persist:
             from snn_data_lake.engine.learner_records import NAMES, LearnerRecords
@@ -2314,9 +2314,9 @@ class Brain:
             self._learner_records = LearnerRecords(
                 self, self._perception_used()["assets"].get("SNN_EPROP_CKPT")
             )
-            self.brain.arm.on_built = self._learner_built
+            self.brain.arm.on_built = self._record_ready
             for _name in NAMES:
-                self._restore_learner(_name)
+                self._restore_record(_name)
 
     # ---- THE RE-ENTRANT WORKSPACE, REACHABLE WITHOUT REACHING PAST THIS CLASS (specs/022 T039g) --
     @property
@@ -2748,7 +2748,7 @@ class Brain:
                     self._percept_readout = LaminarLocalReadout(
                         in_dim=len(percept), n_classes=10, seed=0
                     )
-                    self._learner_built("percept_readout")
+                    self._record_ready("percept_readout")
                 self._percept_readout.observe(percept, label)  # online, local, no gradient
                 _pc, self._percept_conf = self._percept_readout.infer(percept)
                 # LC PART 2 (Aston-Jones-Cohen adaptive gain): phasic NE arousal on a salient event sharpens
@@ -2795,7 +2795,7 @@ class Brain:
                     )
 
                     self._spont_bootstrap_steps = bootstrap_percept_rule(self._percept_surprise)
-                    self._learner_built("percept_surprise")  # after the warm-up, which it replaces
+                    self._record_ready("percept_surprise")  # after the warm-up, which it replaces
                 self._surprise_signal = float(self._percept_surprise.observe(percept))
                 # T046a: the |LP| third factor's LIVE feed -- the same surprise scalar,
                 # into the cortex competence channel (the T028 dated disposition's
@@ -6337,7 +6337,7 @@ class Brain:
                 or (self._aud_learner is not None and self._aud_learner.n_units)
                 or (self._affect_int is not None and self._affect_int.n_emotions)
                 or self._ll.n_units
-                or self._any_learner_moved()
+                or self._any_record_moved()
             ):
                 return False
             durable_units = int(self.brain.arm.learner.n_units)  # before the save: what it holds
@@ -6442,7 +6442,7 @@ class Brain:
         if text not in str(note):
             self._prototypes_restore_note = f"{note}; {text}" if note else text
 
-    def _any_learner_moved(self):
+    def _any_record_moved(self):
         """Whether any learner of `learner_records` differs from how it was built. One that cannot
         be written counts: the flush then runs and names it."""
         from snn_data_lake.engine.learner_records import NAMES
@@ -6456,14 +6456,14 @@ class Brain:
                 return True
         return False
 
-    def _learner_built(self, name):
+    def _record_ready(self, name):
         """Called by the code that builds a learner on its first tick (or rebuilds it at a new width),
         before it learns: notes its fresh state and loads the record that waited for it."""
         if self._learner_records is not None:
             self._learner_records.note_fresh(name)
-            self._restore_learner(name, built=True)
+            self._restore_record(name, built=True)
 
-    def _restore_learner(self, name, built=False):
+    def _restore_record(self, name, built=False):
         """Load one learner's record, by the prototype stores' rules: a refused one stays carried, is
         retried from `_keep_refused`'s records and is named in the restore note. A record whose
         learner is not built yet stays carried and is not a refusal."""

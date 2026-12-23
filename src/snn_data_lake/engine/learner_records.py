@@ -3,7 +3,7 @@ Which of the live brain's learners a restart gives back, beyond the prototype st
 of specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
 
 Eighteen named sub-records of `growing_learners.json`. `Brain._flush_prototypes` writes them beside the
-prototype stores and carries, keeps and supersedes them by the same rules; `Brain._restore_learners`
+prototype stores and carries, keeps and supersedes them by the same rules; `Brain._restore_record`
 reads them back. Each is `{"bind": ..., "state": ...}`: `state` comes from the learner's own
 `state_dict()`, `bind` names what the learner cannot check by itself (the perception encoder its input
 comes from, the action names in order, the arm body, the arm record its unit ids belong to). A record
