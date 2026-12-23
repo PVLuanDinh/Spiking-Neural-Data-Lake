@@ -588,6 +588,9 @@ it overrides. Nothing here is measured.
   block (R3's 16xxx sets, as R3 registers them); G6 runs no second sleep campaign. G6's (e) block is reclassified:
   12401-12408 dev (runner, census and guard on fixtures), 12431-12438 reds (C16, C17, C19 constructions);
   12411-12428 RELEASED. Main is asked to record both releases in SEEDS.md.
+  **Dated 2026-12-23 (ruled by reviewers A and B).** `future_d` on exposed seeds 9900-9907 is SPENT for every problem on
+  C1-d's split (c1d, gc.m1, gc.u, gc.easy, gc.m1x6): the G3 growth runners thread scored simulated readers on it, offline,
+  by mistake. No G6 seed is touched. Record: `g3-grow-on-failure-ROW-1223.md`, section 7.
 - **A6 -- the shuffle obeys the rescheduling rule (self-defect 5;
   overrides 2.5's shuffled-pressure arm).** The shuffled-pressure arm takes the pressure arm's k advanced cycles and
   its k advance offsets (ticks before the scheduled onset), chooses k of the run's N cycles uniformly without
