@@ -310,7 +310,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every arm).
   - A row with fewer than 16 attempts, or an A0, A5 or N0-with-restart row without exactly 135 units, is VOID. (N0 with restart: fewer units mean
     fewer restarts.)
-  - **DATED 2026-12-23, S4b, signed by D on 2026-12-23 (at ad6409b01), C's signature pending:** the 135-unit rule holds for **every** arm, N0 without restart
+  - **DATED 2026-12-23, S4b, signed by D (at ad6409b01) and by C (at 2ea91cd93) on 2026-12-23:** the 135-unit rule holds for **every** arm, N0 without restart
     included. A row of any arm with fewer than 16 attempts, or without exactly 135 units, is VOID. Why: both N0 forms are A0's pose with zero
     feed, so an N0 row that holds fewer units is a broken run, not a weaker control. The build already refuses it (`G9_UNITS_SHORT`). Nothing else in S4 changes.
 - **S5.** The screen: the same 8 exposed seeds for each arm, uncounted, never reused. "Solves" means **every held-out `future` item right after
@@ -424,6 +424,9 @@ cautions with the question: this makes "engine done" easier to reach, and it was
   held-out items after the first attempt and checks that A0 and both N0 forms agree there.
 - Pipeline check of the build, not a score: c1d, exposed seed 9900, 1 epoch per attempt (`g9-build-r9-four-arms-1223.py.txt`). A0, N0, N0R and A5 each ran 16 attempts, 512 teaches and 135 units, with no
   return signal and no void; both N0 forms read the same with units silenced.
+- **The build is PR 175**, on batch 6. C and D confirmed it and the driver at 2ea91cd93; the patch files here are the reviewed record. PR 175 adds C's folds (`g9-c-folds-1223.patch.txt`):
+  `sc012b` refuses a void row that kept its reads, and six tests. Two notes from C: "right at first, wrong at the end" can count one slip in 48 answers as harm; and
+  **the commit that lifts HOLD names the one `--out` folder**, because "a seed is read once" holds per folder. That commit goes back to C and D.
 - **D's changes to the build (2026-12-23), folded.** Off the fixture seeds an arm now refuses any growth setting S1 doesn't sign: `G9_FEED_LAW` (a law other than
   `join_law_ordinal.v3`; the N0 arms carry none) and `G9_GROWTH_FIX` (a source other than `column.v1`, no source, or a named `check`), N0 and N0R included. `fixed_schedule` is on the P3 line.
   The four-arm script posed N0 and N0R with the random source; the driver poses them with `column.v1`, as S1 says, and replaces that script.
