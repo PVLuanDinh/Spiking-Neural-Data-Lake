@@ -9,7 +9,7 @@ asked again on 10 of 10. No VOID, HALT, NOT MET or NOT KEPT line was listed.
 
 - **Run:** 2026-12-23 20:23Z to 22:47Z, cloud, 60 of 60 jobs, all exit 0, no restart. Judged once.
 - **Pins hold:** all 120 rows carry src tree 617c67eebb63, driver 7e2be23c6e34 and Python 3.15.0b4. The judge
-  (d25315c6c2e7) prints the same driver hash as the pins line. A reviewer still has to check this.
+  (d25315c6c2e7) prints the same driver hash as the pins line. Reviewer A checked the hashes, the tree and the Python version.
 - **Files:** `g2ii-order-code-1222/block-261108/` (`rows.jsonl`, `reading.json`, `done.txt`).
 
 | arm | ii.twin | ii.xor | what it had to do |
@@ -36,6 +36,9 @@ and B sign. One-sided at .05, this excludes a per-seed rate of 0.74 or less.
 - It does not show that an answer survives more teaching. In 8 of 20 `main` cells the answer was lost at least once between
   the first solved read and the final ten.
 - "Kept" means kept by separation: each problem has its own label learner. It is not never-forget evidence.
+- **It does not show one learner holding both tasks.** The `shared` arm lost the first problem on 10 of 10, and G3 C11 needs
+  both on one shared learner.
+- "Held-out" means new presentations of the same four texts with learning off, not new sentences.
 - It says nothing for the live chat learner (A_ii, 0 of 8; repair parked), and nothing about a general sense of order.
 - It turns nothing on. The reader stays refused on the live home.
 
@@ -51,10 +54,30 @@ same driver and src tree on all 19 exposed seeds (`g2ii-order-code-1222/rows-pos
 
 - 9901 repeats its earlier score at every epoch, so the instrument did not change.
 - On ii.twin, `onetick` solved 18 of 19 exposed seeds (not 50452).
-- The gap between 10 of 19 and 10 of 10 is unusual for one rate (Fisher two-sided about .01, looked at after the fact). It is
-  not explained here.
+- **The gap is partly explained by the rows (reviewer A).** With one tick, `texts_read_apart` is below 4 on six of the 19
+  exposed seeds (50452, 50453, 50462, 50463, 50464, 50467), and ii.xor failed on all six. It is 4 on all ten fresh seeds.
+  A's inference: two texts with one drive get one answer, so ii.xor cannot be fully right if their labels differ. On the
+  other 13 exposed seeds one tick solved 10, against 10 of 10 fresh (Fisher two-sided .23).
+- Still unexplained: 50454, 9902 and 9903, where the four texts are read apart and ii.xor never got above 12 of 16.
+- All of this was looked at after the fact and carries no claim. A later sized read of one tick against four should report
+  `texts_read_apart` per seed.
 - The exposed seeds favour the four-tick reader, but K = 4 was chosen on some of them, so they cannot carry a claim. Whether
   four ticks are needed is an open question for its own sized read.
 
 **History to cite with this result:** K = 2 NOT RELEASED on 50452-50459; K = 4 RELEASED on 50460-50467 as a second attempt;
 this is the third counted block for this reader line on these two problems.
+
+## Plan line to add under PLAN-FINAL's dated G2(ii) paragraph (PROPOSED, for A and B; not yet in the plan)
+
+> *DATED 2026-12-23 (reviewers A and B; the text above is not edited):* **G2(ii): CLOSED on the posed path.** The order-code
+> reader (event.v2/ticks4) solved ii.twin and ii.xor on 10 of 10 fresh seeds (261108-261117) by G2's own rule, with no growth
+> step. **G3 C11 and G9 no longer wait on this read. Each must still show that it needs growth with its adopted reader**, and
+> C11 also needs both tasks on one shared learner, which this read did not show. The live chat learner has still not learned
+> word order (A_ii parked). *Evidence:* PR 161, `docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md`.
+
+## Review record
+
+- **Reviewer A, 2026-12-23 23:10Z, at a4368a5bf: SIGNED** the reading MET and that G2(ii) closes on the posed path, given three
+  text edits. All three are in, as written. A reran the judge on the committed rows (same reading.json) and checked every
+  bar with A's own script.
+- Reviewer B: not yet read.
