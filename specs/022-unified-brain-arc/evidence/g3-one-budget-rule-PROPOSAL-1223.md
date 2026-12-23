@@ -1,11 +1,12 @@
-# Proposal r0: one budget rule for problems that share a brain (2026-12-23). TEXT ONLY
+# Proposal r1: one budget rule for problems that share a brain (2026-12-23). TEXT ONLY
 
 | Item | Value |
 |---|---|
 | Asked by | reviewers A and B: one proposal for both limits below, by 2027-01-31 |
 | Owner | the G3 growth runners thread |
-| Status | for A and B. Nothing is built or run. BETA and POSED_PATH_CHECK stay None |
+| Status | A and B agree the rule and answered both questions (section 7). B signs r0 with four points, all in r1; A's signature on r1 is open. Nothing is built or run. BETA and POSED_PATH_CHECK stay None |
 | Needed by | the shared-brain family (`g3-five-word-shared-home-DESIGN-1223.md`, section 8) and G10's amendment 4 (blocker 6) |
+| Not built before | A and B rule whether one passed exam is enough (section 4) |
 
 ## 1. The two limits today
 | Limit | What it does | Why it is there |
@@ -15,39 +16,58 @@
 
 Both refuse Luan's ask, "with every loop the neuron count grows", for any second problem, and for any problem with 128 taught texts.
 
-## 2. The proposal
-**Every problem gets the same allowance: up to three draws of 52, which admit 135 units in batches of nine. What earlier problems spent never enters.** In place of the floor, the failed exams decide.
+## 2. The rule
+**On a marked ledger, every problem gets the same allowance: up to three draws of 52, which admit 135 units in batches of nine. What earlier problems spent never enters.** In place of the floor, the failed exams decide.
 
-1. **Same allowance.** This is the rule A and B already signed twice for narrower scopes: (n) for generated problems, (o) for the growth confirmation. Those keep their own text.
-2. **No floor where the exam check is on.** The true number of taught texts goes into the opening row; no smaller number stands in for it, unlike in the grow-on-failure test.
-3. **Each batch still needs its failed exams on record first.** So a problem that needs few units takes few, whatever its allowance.
-4. **A problem that uses up all three draws without a pass is "not solved within 135 units".** It is never reported as "growth cannot solve this". That keeps what the floor protected.
-5. **Without the exam check, nothing changes:** both limits stay as they are.
+1. **Same allowance for every problem, Q included.** A and B already signed this rule twice for narrower scopes: (n) for generated problems, (o) for the growth confirmation. Those keep their own text.
+2. **No floor on a marked ledger, where a problem can only be posed with the exam check on.** A marked problem posed without that check is refused before its opening row is written. The true number of taught texts goes into the opening row; no smaller number stands in for it.
+3. **Four failed exams before every batch, in every draw.** Q in G10's exam needs 28 before its first batch (its steps 0 to 6) and four before each later one. The four recorded at the end of one draw count for the next draw's first batch, as the code does today.
+4. **How many exams that makes:** at most 64 for a problem (four before each of 15 batches, four at the end), 88 for Q, and 728 in a brain that takes ten tries and then Q.
+5. **Who opens draws two and three.** The driver, never the brain. Only after the draw before it was used up and ended unsolved. It uses the same taught texts, and nothing is taught between draws.
+6. **Discarded batches count.** Beside solved problems a trial can be discarded and its batch retired. Its units stay spent, as today, so they use up allowance. Every read reports units spent and units still in use apart.
+7. **Without a marker nothing changes:** both limits stay, also in the grow-on-failure test.
 
-## 3. Why not the alternatives
+## 3. What a result may be called
+| What happened | Words |
+|---|---|
+| an exam was passed | "passed", never "solved". Every read reports passes, passes with every held-out text right, and the draw and the number of units at which each run stopped |
+| no pass, all 135 units spent | "not solved within 135 units" |
+| no pass, fewer spent (the source ran dry, a batch was refused, a stop, a crash) | "not solved within N units", with the reason. It does not count as a problem that used its allowance |
+| any of these | never "growth cannot solve this" |
+
+That keeps what the floor protected. This rule does not test the engine's own budget rule, and nothing here sets or checks BETA.
+
+## 4. The exam now limits the result, not the budget
+- **Growth stops at the first passed exam.** With 45 planted units (G10's fourth look, exploratory) 44 of 48 passed and only 30 had every held-out text right. The other 14 would stop there. So later draws can lift 30 to at most 34, not to the 47 that 135 units
+  give when planted at once.
+- **And there are many chances to pass by luck.** A reader right on 98% of texts passes a 64-text exam about 27% of the time. Over up to 64 exams it passes almost surely, if attempts are independent. The likely failure is stopping too early on a near-miss, not running out of units.
+- **So A and B rule first whether one passed exam is enough,** with the grow-on-failure practice's counts in hand. This rule is not built before that.
+
+## 5. Why not the alternatives
 | Alternative | Why not |
 |---|---|
 | Set BETA by its own rule, (h) | Its read cannot be taken yet (`g3-growth-loop.md`, (h) points 4 to 9), needs its own seeds, and would still leave the floor. It scales by what easier or harder earlier problems spent, which says little about a new one |
 | Raise the first budget to 128 | One unit for each text is not what these units do. A unit answers to a combination of words, and planted sets of 135 units solved 47 of 48 problems with 128 taught texts (exploratory, G10's fourth look) |
 | Count word combinations instead of texts | The brain would have to be told which words matter. That is part of the answer |
 
-## 4. What the allowance is likely to be worth
-Planted sets on G10's words, 32 taught groups, exploratory: 45 units (one draw) passed the exam on 44 of 48 with every held-out text right on 30 of 48. 135 units: 47 of 48. **So the second and third draws are needed,** and a read
-of "how often growth solves a problem" must say how many draws a try used (G10's blocker 1). Nothing here says that units the brain grows itself do as well.
+## 6. Scope and end
+- **First scope:** `gs.` problems on throwaway homes, in the shared-brain build and G10's amendment 4 exam.
+- **The marker** has its own rule name and one writer, stands before every problem row, and is the ledger's only marker. The budget reader, the readiness check, the refusal of changed values and (h)'s runners all know it.
+- **The build commit enters this as a dated amendment in `g3-growth-loop.md`,** as (n) and (o) were, naming what it sets aside: (h) point 1's refusal of a second growing problem and (h) point 9's "no other value". A and B sign that text before any seed.
+- **It never applies to the live brain by itself.** Making it the engine's rule is a second step, in this thread's proposal due 2027-03-31, after the shared-brain test has been read. That step must bring a limit for the whole brain, with
+  the measured time per answer, and say what replaces BETA for G3's SEQUENCE reading if (h) then retires. Until then (h) stands.
 
-## 5. Scope and end
-- **First scope:** `gs.` problems on throwaway homes, in the shared-brain build and G10's amendment 4 exam. Each ledger carries a marker row, written before any problem opens, labelled "flat budget, not beta". (h)'s runners refuse a marked ledger.
-- **It never applies to the live brain by itself.** Making it the finished engine's rule is a second step, in this thread's engine-setting proposal due 2027-03-31, after the shared-brain test has been read.
-- If A and B make it the engine's rule then, (h) retires with BETA never set. Until then (h) stands.
-
-## 6. Tests to write before the build
+**Tests to write before the build:**
 1. On a marked ledger, a second and a seventh problem open at 52 with up to three draws, after earlier solves with and without spending.
 2. The opening row holds the true number of taught texts, 128 included.
-3. A fourth draw is refused. So is a marker written after a problem opened, a marker on the live home, and a marked problem posed without the exam check.
+3. Refused: a fourth draw; a draw opened before the last one was used up and unsolved, or by the brain itself; a marker after a problem row; a marker on the live home; a marked problem without the exam check.
 4. A batch without its failed exams on record is refused on every draw, not only the first.
-5. With no marker, every budget, refusal and record is byte-identical to today's.
+5. A discarded and retired batch uses up allowance, and is reported apart from the units in use.
+6. The markers of (n), of (o) and of this rule never pass for each other, and a ledger with two is refused.
+7. A crash inside a draw, and a restart between draws, change neither the marker, the number of draws nor the true taught count, and the outcome says how many units were admitted.
+8. With no marker, every budget, refusal and record is byte-identical to today's.
 
-## 7. Questions for A and B
-1. Is the same allowance for every problem right, or should Q in G10's exam get more or less than an earlier problem? Proposed: the same, so that Q is not favoured.
-2. May the floor go wherever the exam check is on, with point 4's wording in its place?
-3. **For the build to measure:** ten tries of 135 units and Q's own make up to 1,485 units in one brain. No home has held that many posed units, and the time per answer is not known.
+## 7. Questions, and what the build must measure
+1. The same allowance for every problem? **A and B: yes, Q included.**
+2. No floor, with section 3's words in its place? **A and B: yes, on a marked ledger with the exam check on.**
+3. **For the build to measure before any seed:** time per answer at about 500, 1,000 and 1,485 units on a scratch home. Ten tries of 135 units and Q's own make up to 1,485 units in one brain, and no home has held that many posed units.
