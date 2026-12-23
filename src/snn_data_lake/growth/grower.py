@@ -1710,6 +1710,7 @@ class Grower:
             SEED_BLOCK,
             CanonicalGrowthAdapter,
             ConfirmGrowthAdapter,
+            ExamGrowthAdapter,
             GeneratedGrowthAdapter,
             ScorerSchedule,
             ServedGrowthAdapter,
@@ -1722,7 +1723,7 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
-        from snn_data_lake.readout.taught_problems import solo_home
+        from snn_data_lake.readout.taught_problems import GF_PROBLEMS, solo_home
 
         held = [
             *ledger.problem_ids(),
@@ -1744,6 +1745,9 @@ class Grower:
                 "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
                 "learner, not the taught learner; only a run marked uncounted=True may run"
             )
+        fit = growth_fix.get("fit_epochs") if type(growth_fix) is dict else None
+        if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
+            raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):
@@ -1805,6 +1809,8 @@ class Grower:
             if getattr(problem, "kind", None) == "gen"
             else ConfirmGrowthAdapter  # G3 growth confirmation: its own closed list
             if problem.id in CONFIRM_PROBLEMS
+            else ExamGrowthAdapter  # the grow-on-failure test: its own closed list
+            if problem.id in GF_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(

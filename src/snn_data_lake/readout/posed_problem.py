@@ -3773,6 +3773,8 @@ class PosedActor:
 
     def _pose(self, value, *, event_id):
         """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        if value["op"] == "teach":
+            self._new_fit()
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -4109,6 +4111,31 @@ class PosedActor:
 
     def _out_v1(self):
         return self.factory.get("answer") == COMPOSITE_ANSWER
+
+    def _new_fit(self):
+        """Growth setting exam.v1: the first teach of each attempt after the first starts the reader over
+        from its start weights. A function of the teach count and the bind row, so a replay repeats it."""
+        binding = self.factory.get("engine_binding") or {}
+        fit = (binding.get("growth_fix") or {}).get("fit_epochs")
+        if fit is None or not self.teaches or self.reader.solved is not None:
+            return
+        if self.teaches % sum(map(len, binding["schedule"][:fit])):
+            return
+        _need(
+            not self.reader.joined and not self.reader.masked,
+            "GROWTH_FIX_EXAM: a reader widened over joined lines has no start weights",
+        )
+        self.reader.learner = self._start_learner()
+
+    def _start_learner(self):
+        """This actor's label learner with its start weights, as its factory names it."""
+        f = self.factory
+        learner = _reader_learner(self.reader.labels, f["seed"], f.get("reader_code"))
+        if "reader_band" in f:
+            learner._g9_reader_band = self.reader.learner._g9_reader_band
+        if "reader_lr" in f:
+            set_reader_rate(learner, f["reader_lr"])
+        return learner
 
     def _hand_reader(self, staged, admitting):
         """An admission hands this actor's reader to `staged` whole. Under the growth_fix restart
