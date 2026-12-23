@@ -1958,6 +1958,7 @@ class Brain:
         self._prototypes_restore_note = None
         self._prototypes_carried = {}
         self._prototypes_kept = 0
+        self._prototypes_flush_faults = []  # the stores the last flush could not write
         self._perception_home = None  # the home's last flushed `perception` (PR 61 owed row 2)
         self._r2_cursor_rec = {}  # prototype journal r1: store -> its record's r2_cursor
         self._r2_cursor_live = {}  # store -> the last journal row the live learner has taken
@@ -6297,8 +6298,9 @@ class Brain:
         learns a lifelong task before its flush, the SOM learns on every wake tick -- and that
         learning is never what loses one (R2-M1). A carried q goes with a superseded arm: its ids
         name the old arm. Each store is built on its own: one that raises, or whose record holds
-        NaN or inf, keeps its last good record from the lake (the arm's q with it), the others are
-        written, and the restore note says so (`flush fault: [...]`)."""
+        NaN or inf, keeps its last good record from the lake (the arm and its q always together), the
+        others are written, and `_prototypes_flush_faults` and the restore note say so
+        (`flush fault: [...]`, until a flush without one)."""
         if not self._persist:
             return False
         try:
@@ -6359,13 +6361,17 @@ class Brain:
                     stores[k] = (state, learned)
                 except Exception:
                     faults.append(k)
+            if "q" in faults and "arm" not in faults:  # the kept q names the kept arm record
+                faults.append("arm")
+            self._prototypes_flush_faults = faults
+            # only the latest flush's faults stay in the note
+            note = re.sub(r"(; )?flush fault: \[[^]]*\]", "", self._prototypes_restore_note or "")
+            self._prototypes_restore_note = note or None
             if faults:  # P4b: a faulted store keeps its last good record; the others are written
                 last = load_state(PROTOTYPES_STATE, default=None) or {}
                 stores.update({k: (last.get(k), False) for k in faults})
                 fault = f"flush fault: {faults}"
-                note = self._prototypes_restore_note
-                if fault not in str(note):
-                    self._prototypes_restore_note = f"{note}; {fault}" if note else fault
+                self._prototypes_restore_note = f"{note}; {fault}" if note else fault
             rec = {k: state for k, (state, _) in stores.items()}
             rec["perception"] = self._perception_used()  # PR 61 owed row 2 (Q2)
             carried = self._prototypes_carried

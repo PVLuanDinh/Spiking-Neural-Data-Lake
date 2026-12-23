@@ -375,7 +375,21 @@ b._affect_int.state_dict = boom
 ok2 = b._flush_prototypes()
 second = load_state(PROTOTYPES_STATE)
 note = b.state()["prototypes_restore"]
-print("FLUSH " + json.dumps({"ok": [ok1, ok2], "first": first, "second": second, "note": note}))
+faults = [b._prototypes_flush_faults]
+b._vis_learner.prototypes[0][1] = 0.0
+del b._affect_int.state_dict
+row = arm.q[next(iter(arm.q))]
+good, act = dict(row), next(iter(row))
+row[act] = math.nan
+arm.learner.prototypes[0][0] += 0.125
+b._flush_prototypes()
+third = load_state(PROTOTYPES_STATE)
+faults.append(b._prototypes_flush_faults)
+row.update(good)
+b._flush_prototypes()
+faults.append(b._prototypes_flush_faults)
+print("FLUSH " + json.dumps({"ok": [ok1, ok2], "first": first, "second": second, "third": third,
+    "note": note, "faults": faults, "clean": b.state()["prototypes_restore"]}))
 """
 
 # Child 2: restore that home with a planted raise on the affect load.
@@ -395,6 +409,18 @@ print("RESTORE " + json.dumps(out))
 """
 
 
+@pytest.mark.parametrize("bad", [1e6, -0.01, 10**400])
+@pytest.mark.parametrize("table", ["w_exc", "w_inh"])
+def test_amygdala_refuses_a_weight_outside_its_bounds(table, bad):
+    a, b = Amygdala(seed=0), Amygdala(seed=0)
+    a.pair([1.0] * a.n)
+    d = json.loads(json.dumps(a.state_dict()))
+    assert b.load_state_dict(d) and b.threat([1.0] * b.n) > 0.0
+    d[table]["0"][0] = bad
+    before = b.state_dict()
+    assert not b.load_state_dict(d) and b.state_dict() == before
+
+
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 @pytest.mark.slow
 def test_one_faulty_store_never_stops_the_others_on_flush_or_restore():
@@ -410,6 +436,10 @@ def test_one_faulty_store_never_stops_the_others_on_flush_or_restore():
     for k in ("arm", "q", "aud", "lifelong"):
         assert second[k] != first[k], f"{k} was not written beside the faulty stores"
     assert "flush fault: ['vis', 'affect']" in got["note"], got["note"]
+    # q's ids name the arm record written with it: a fault in q holds both back
+    assert all(got["third"][k] == second[k] for k in ("arm", "q")), "q was parted from its arm"
+    assert got["faults"] == [["vis", "affect"], ["q", "arm"], []], got["faults"]
+    assert got["clean"] is None, "a clean flush leaves no fault in the note"
 
     child = _run(_RESTORE, home, "RESTORE")
     assert all(child[k] for k in ("arm", "q", "vis", "aud", "ll")), child
