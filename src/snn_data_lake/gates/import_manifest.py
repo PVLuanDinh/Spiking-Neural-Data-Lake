@@ -229,8 +229,10 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # the 2026-12-31 fallback above. Counts may only fall. No second renewal: after 2027-01-31
     # tests/test_import_manifest_posed_counts.py reds while any of the four remains.
     # Owner: the thread "Build the G3 growth runners". Closing step (commit 8): one PR of its own, on main after
-    # landing batch 6, and not while G6's counted read or the growth run is under way. It moves only the parts
-    # these rows use (PD_H, LABEL_ARMS, PD_MODES, _learner, PD_OUTCOME, PD_POOL_MODES, PD_POOL_CONFIG,
+    # landing batch 6, and not while G6's counted read or the growth run is under way
+    # (if either is still running on 2027-01-24, the PR lands anyway: each reads its own pinned commit, never main).
+    # It moves only the parts these rows use (PD_H, LABEL_ARMS, PD_MODES, _learner, _Drive without the branch that
+    # imports presized_expansion, which stays in the g5 module, PD_OUTCOME, PD_POOL_MODES, PD_POOL_CONFIG,
     # BrainProducer, pool_features) into one readout/ module that imports nothing from instruments/. The g5_*
     # modules re-export the same objects, the new module joins posed_problem._source_receipt, and the
     # behaviour digest is equal before and after.

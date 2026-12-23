@@ -866,7 +866,7 @@ def _vrls_census(tree):
 
 def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
     """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
-    docstring line, expiry 2026-12-31), no module under src/ binds reader_code event.v3/vrls, by
+    docstring line, expiry 2027-02-28), no module under src/ binds reader_code event.v3/vrls, by
     name or through an alias (lens C low, 2026-12-22: an assignment, loop or import chain, or a
     module-level alias of the reader's own three files such as READER_CODES); no module outside
     those three files names the code at all; and inside them every naming is pinned per def, so a

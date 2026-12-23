@@ -528,7 +528,7 @@ def _slow_units_passes(tree):
 
 def test_no_src_caller_passes_slow_units_while_the_path_is_dormant():
     """Reviewer C (PR 150) F1, P3 dormancy: until the G5 live-pool leak-mix row's instrument is the
-    first src caller (PR 25 sec 9.7; expires 2026-12-31), nothing under src/ passes a slow_units
+    first src caller (PR 25 sec 9.7; expires 2027-02-28), nothing under src/ passes a slow_units
     value except a function forwarding its own slow_units parameter (or None). When that caller
     lands, this red and the dated line in make_reservoir's docstring fall together. Tightened per
     C's low (2026-12-22): every pass form of _slow_units_passes, module level and lambdas too."""

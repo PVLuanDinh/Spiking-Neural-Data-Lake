@@ -57,7 +57,7 @@ PLACEMENT_SOURCE = "provisional: G7 D6 fixture site; density assumed, not measur
 PERCEPT_SITE = (0.5 / 14, 1.5 / 4)  # the ('sp', 'alar') cortex cell every fixture caller uses
 PERCEPT_CENTRE_UM = (0.0, 0.0)
 #: the dated expiry of the provisional placement and of the legacy migration path (D-716's renewed date)
-PROVISIONAL_EXPIRES = "2026-12-31"
+PROVISIONAL_EXPIRES = "2027-01-31"  # was 2026-12-31 (A+B 2026-12-23)
 
 
 class AdmissionRefused(RuntimeError):

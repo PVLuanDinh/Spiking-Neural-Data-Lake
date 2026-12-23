@@ -248,7 +248,7 @@ def test_the_staged_arm_expires_with_its_list(registry, monkeypatch):
     actors, births, _ = registry
     monkeypatch.setattr(la, "adapters_for", lambda b: _toy_adapters(la, [])[0])
     with pytest.raises(g.MaskRefused, match="expired"):
-        pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2027-01-01")
+        pb.eligible_judged_bound(_stub_brain(actors), "ii.xor", births, today="2027-03-01")
 
 
 def test_the_staged_arm_masks_born_and_judged_units_and_watches_the_left_out_ones(

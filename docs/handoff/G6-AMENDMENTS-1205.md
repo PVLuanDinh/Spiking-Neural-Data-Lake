@@ -62,6 +62,19 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
 - Re-read this item when posed problems share the brain's pool (the one-reservoir change).
 - Losing position, recorded: keep the plain refusal (no real run of this arm at all).
 
+- **Re-read, dated 2026-12-23 (pre-data; proposed by the builder, for reviewers A+B):** the list's date moves
+  from 2026-12-31 to **2027-02-28**, because the arm cannot run before the re-pin, the pinned dev reads and G3's
+  solved population. All seven entries stay out; one reason changed:
+  - Brain.attractor: "at chance, blind" is OUT OF DATE. The store fix is on main, and the provisional dev read at
+    469c7678 had live recall at 1236-1260 of 1260 and the decoy control at 419-700 on all 8 seeds. It stays out
+    because that read was provisional (the pinned P-DP read is owed) and because no old task binds it.
+  - Brain.neuro._model: holds. No dev record of its `ey_sabotage` or `ey_neuter` arm exists, so no red is shown.
+  - The other five: hold. `legacy_tasks` still binds only the taught pairs and the lifelong tasks.
+  - NEW population: `Brain._grid_held` (PR 108) is neither judged nor listed. It has units only after a grid task
+    is answered with carry; such a brain is refused by name. It is deliberately not added here.
+  - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
+  - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
+
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
 
 - The control (`dp_floor`) now patches the LIVE write, `attractor.store` at wake (`Brain._wake_tick`),

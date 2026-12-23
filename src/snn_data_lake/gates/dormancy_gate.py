@@ -1325,7 +1325,7 @@ EXEMPT = {
         "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
         "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
         "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
-        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "2026-12-05, expiring with G10's disposition and no later than 2027-02-28 (was 2026-12-31; A+B 2026-12-23) unless renewed. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),
     "g10_stage0": (

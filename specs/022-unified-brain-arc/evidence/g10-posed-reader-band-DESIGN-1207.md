@@ -1,5 +1,8 @@
 # POSED-READER BAND ROW: a ratchet clip on posed readers' weights at the borrowed w_max (DESIGN r0, 2026-12-07)
 
+**Correction, dated 2026-12-23:** the next line's "nothing built, nothing run" was true of r0 only. The band is built
+(section 9) and stage B read seeds 50198-50205 on 2026-12-07 (posed-reader-band-stageB-50198/README.md). See section 13.
+
 Owner: G3 (band owner, PR 23). Draft only; nothing built, nothing run. Raised by the posed-reader rule run (PR 57
 02e57627, signed by A and B): on the unsolvable L2 (ii.xor), reader weights grow without bound (16/16; sum |w| about
 +0.21 per epoch per moving neuron, max |w| 0.37 -> 5.3 over 200 epochs). Earlier finding (PR 57 cbbdcf57): "posed
@@ -307,3 +310,14 @@ Dev smoke, seed 0 (spent, not a result), full horizons:
   and 0.0039 at 400. Exactly one POSED_TEACH_CAP at 1,600. The unsolved_at_teach_cap row is present. After a
   fresh-process reopen: fault None, the boot line is present, and the report row is the same.
 - C1 twin: CONSTANT 2/4. L3 S-high and S-low: PATH SHOWN-HELD. RR2 plain: held. RR3: held.
+
+## 13. Sample size (P1), retroactive record (2026-12-23)
+
+- NOT P1-compliant: stage B was read without this section. No SD was measured and no power was stated before the
+  read. A green gate on this file is not compliance.
+- One-shot, because the read is already spent: 8 fresh seeds (50198-50205), read once, a family size and not a
+  power calculation. The two arms gave identical rows, so 16 jobs are 8 seeds. SD: none measured, each seed is
+  solved or not.
+- Effect: none was pre-stated. Target: L1 SOLVED-HELD by 360 on at least 7 of 8 seeds, written before the read as
+  an expectation, not as a powered bar.
+- POST HOC: 8 of 8 gives a one-sided 95% lower bound of 0.69 on the share of seeds that hold.

@@ -90,8 +90,10 @@ RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
 #: (READOUT-WIDENING-LAW-DESIGN-1205.md R7): while False no reader widens, and join_in_transaction
-#: keeps raising JoinWaits. Flipping it is its own ruling after the P9e stage-1 adoption line, or, if
-#: no line by 2026-12-31, back to the reviewers (dormancy row "r2_live").
+#: keeps raising JoinWaits. Back with the reviewers on 2026-12-23, as this line asked (no P9e stage-1 adoption line):
+#: A and B keep the hold, to 2027-02-28. It lifts only by its own ruling, after (1) a named reader is adopted, (2) the
+#: boot replays join and leave rows, with the kill test, (3) there is a rule for open readers with a `reader_code`,
+#: and (4) Luan's yes to the first live join. If the adopted reader does not rank, the block form is retired.
 R2_LIVE = False
 #: the rank rule a learner holding a joined line is stamped with (one-way: a v5 carrier)
 BLOCK_RULE = "block_rank v1"

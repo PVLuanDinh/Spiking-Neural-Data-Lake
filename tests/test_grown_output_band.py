@@ -486,11 +486,12 @@ def test_r_band_one_constant_no_band_literal_on_the_deposit_path():
 
 def test_the_band_p3_line_has_not_outlived_its_expiry():
     """P3 dormancy exemption (DESIGN 2.3): reason "awaiting Luan's yes for a live learning path",
-    owner G3, dated 2026-12-06, expiry 2026-12-31: wired (Luan's yes) or retired by then."""
+    owner G3, dated 2026-12-06, expiry 2027-01-31 (A+B 2026-12-23): wired (Luan's own yes) or
+    retired by then."""
     import datetime
 
-    assert datetime.date.today() <= datetime.date(2026, 12, 31), (
-        "the out_band P3 line is past 2026-12-31: wire it (Luan's yes) or retire it"
+    assert datetime.date.today() <= datetime.date(2027, 1, 31), (
+        "the out_band P3 line is past 2027-01-31: wire it (Luan's yes) or retire it"
     )
 
 

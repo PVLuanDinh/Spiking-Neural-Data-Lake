@@ -71,9 +71,10 @@ A_MAX = 3  # consecutive no-growth attempts per budget (2.6 D3), a disclosed ses
 #: BAND-KEYED STOP (DESIGN band-keyed-stop-DESIGN-1206.md r0, A+B CONFIRMED 2026-12-06 19:26Z; G10 rung C
 #: step 1): `GrowthLoop(stop_rule="band")` keys the stop on band_margin instead of the box certificate.
 #: DATED P3 ROW: an opt-in switch, owner G3, reason "awaiting rung C's first band-stop run and Luan's yes
-#: for any live loop", dated 2026-12-06, expires 2026-12-31 (adopt as default, or delete).
+#: for any live loop", dated 2026-12-06, expires 2027-02-28 (re-dated 2026-12-23, A+B: after the growth
+#: confirmation; adopt as default, or delete).
 STOP_RULES = ("box", "band")
-STOP_RULE_P3_EXPIRES = "2026-12-31"
+STOP_RULE_P3_EXPIRES = "2027-02-28"
 #: the band kinds a SEPARABLE box read maps to under "band" (DESIGN section 1)
 SEPARABLE_IN_BAND, CAPACITY_IN_BAND, BAND_UNREAD = (
     "SEPARABLE_IN_BAND",
@@ -113,9 +114,8 @@ class BudgetValues:
 #: `Ledger.new_teaching` and, for GAP4 r21 1.2 (no row may write SOLVED), the two SOLVED writers
 #: `record_attempt` and `set_state` (static red: tests/test_one_grower_t5_commit.py). Taught problems
 #: keep k_max.
-#: DATED P3 ROW (D-716 hold, r21 7.3 (ii)): the standing branch of new_teaching has no production caller
-#: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
-#: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+#: The dated P3 row of 2026-12-05 ("awaiting GAP4 step 10") is CLOSED, 2026-12-23 (A+B): grower.py's standing slot
+#: calls the standing branch of new_teaching; not on the live home until GAP4 step 11.
 STANDING_PROBLEMS = frozenset({"percept"})
 # G3 amendment (n), 2026-12-15 (A+B): a ledger whose `budget_rule` row precedes every non-standing problem
 # row and pose row runs every admitted generated problem at `first`; beta never enters. Loosens (h) 1 and sets
@@ -627,11 +627,8 @@ class Ledger:
         before any write (Codex cp5 #5). `encoder` names the input encoder the units were built on and is
         stamped on every birth row (GAP4 verdict J2); the default is the taught text encoder.
 
-        P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
-        expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05): the non-default `encoder` arm has no
-        production caller until GAP4 O1O7 verdict BUILD ORDER step 5 (= r11 section 12 step 6,
-        the grower.py admission body) binds it; step 6 must show both the UNSOLVED and SOLVED
-        arms or the keyword is deleted, not parked.
+        P3 DISPOSITION CLOSED, 2026-12-23 (A+B; was decision row D-702): grower.py's percept admission passes a
+        non-default `encoder`.
 
         `extra` ({unit_id: {field: value}}, optional; one-grower T3) adds fields to a unit's birth row
         (the percept admission's row digest, placement source and placement inputs). A field the row
@@ -1920,10 +1917,8 @@ def _cone_kind_to_loop(diagnosis):
 #: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
 #: the posed path owner declares them when the ops exist; until then nothing is emitted (the op would
 #: be refused by the posed source's validation and close a solve that is otherwise good).
-#: DATED P3 ROW (A, 2026-12-05 18:37Z): `emit_solved` is switched off and `held_items` has no
-#: production caller until the posed side's ops and `PosedActor.read_held` land; owner of that
-#: wire: the steps 6-8 thread (posed_problem.py, PR 30); reason "awaiting the posed line-set ops";
-#: dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
+#: The dated P3 row of 2026-12-05 ("awaiting the posed line-set ops") is CLOSED, 2026-12-23 (A+B):
+#: posed_problem.py declares LINE_SET_OPS and has `PosedActor.read_held`.
 def _line_set_ops():
     from snn_data_lake.readout import posed_problem
 

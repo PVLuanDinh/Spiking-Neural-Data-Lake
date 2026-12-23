@@ -182,7 +182,7 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
     (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
     dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
-    (PR 25 sec 9.7); expires 2026-12-31."""
+    (PR 25 sec 9.7); expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23)."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
@@ -6714,7 +6714,7 @@ class Brain:
         lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
         arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
         scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
-        the red. Expires 2026-12-31: on lapse the unused keyword is removed, with history kept."""
+        the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
         import copy
 
         from snn_data_lake.readout.grid_answer import (
@@ -7935,7 +7935,7 @@ class Brain:
         Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
-        one, which also needs the owed fixed-probe chat read; expires 2026-12-31. On lapse it is
+        one, which also needs the owed fixed-probe chat read; expires 2027-01-31 (was 2026-12-31; A+B 2026-12-23). On lapse it is
         removed, with history kept, never silently kept.
         COMPOSITE FORM, dated 2026-12-21 (T131; lenses C+D on d0fc2e477): a SOLVED composite has no
         correctness read of its own (`read_held` needs its parts' answers). Wherever this

@@ -20,7 +20,8 @@ docs/handoff/BATTERY-OWED-steps-6-8.md.
   `tests/test_g9_growth_adapter.py`'s `_bind` / `_batch` on exposed seed 9900, then checks a posed actor's save
   and fresh-process restore through `instruments/engine_generation.py`. No number kept, no pilot, no registered
   seed, no claim. EXPIRES at one-grower T6 or 2026-12-31, whichever is first (the test fails itself after that
-  date). Retirement deletes this test; it needs no port.
+  date). Retirement deletes this test; it needs no port. DELETED 2026-12-23 (A+B): its two checks moved into
+  `test_taught_binding_save_and_fresh_process_restore_with_admitted_units`, the real binding's own test.
 | multi-problem port design note | (this commit) | the four doc gates (p4c, citation, doc command, null scale) | none (docs only) |
 | join probe record | d748b263 | the four doc gates | none (docs only) |
 

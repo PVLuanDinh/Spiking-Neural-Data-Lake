@@ -131,3 +131,7 @@ excluded from the confirmation (sec 4).
 **Dated line 2026-12-21 (reviewer B).** The v1 reach read (f5-v1-reach-read-1215/, UNSIZED: fixed n = 8, no power
 before the read) closed this design: its outcome "v1 reach not rare" means no gain is designed. Sec 4 never ran and will
 not run under this text; unless revived by 2026-12-31 this file is retired as "withdrawn, never run".
+
+**Dated line 2026-12-23 (reviewers A and B): WITHDRAWN, NEVER RUN.** Nobody revived this design. Section 4 never ran and
+no seed was read under it. Its successor is the growth confirmation's own feed design (feed law v3, x 8 at equal strength,
+2026-12-23), which stands on its own fresh-seed run and takes nothing from this file.

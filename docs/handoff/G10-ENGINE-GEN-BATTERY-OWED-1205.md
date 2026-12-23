@@ -33,7 +33,7 @@ Luan (Dec 5): no batteries until a final full battery. Each part below is logged
 - The pre-registration must pin the authored exchange rates: teach_ticks, one replay step = one tick, and G.
 - The exam driver (sealed scorer on a discarded copy of the arm's home) is not built here; owed with the red that
   the arm is unchanged after a sitting.
-- Swap the fixture binder for the T6 binding; delete the posed-door smoke at T6.
+- Swap the fixture binder for the T6 binding; delete the posed-door smoke at T6 (deleted 2026-12-23).
 - Move-gate pin 346 collides with PR 25 (+1) and PR 27 (+1): each later landing re-pins.
 - unit_key follows R-KEY-UNIQUE once PR 18's ids land on this stack.
 

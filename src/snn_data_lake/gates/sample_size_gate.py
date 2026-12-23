@@ -309,42 +309,22 @@ GRANDFATHERED: frozenset[str] = frozenset(
 # were red unseen because per-part unit 1 never ran S1; the ARC7 closing battery (runner a1057002cd6e) found them. Reason:
 # none of the four rows has frozen or run since, and each section needs measured numbers from a run that has not
 # happened, so writing it now would invent them. Renewed to 2026-12-31; previous dates kept in the comments.
+# RENEWAL 2026-12-23 (reviewers A and B, landing batch 6; previous date 2026-12-31 for every row): five rows re-dated
+# one by one, each with its reason below. Closed the same day: g9-item4 (already in NOT_PREREGISTRATIONS), p4b (its
+# `target` line is written), the posed-reader band (a retroactive section, NOT compliant), and the five files under
+# "closed 2026-12-23" in NOT_PREREGISTRATIONS.
 OWES_AT_FREEZE: Mapping[str, str] = {
-    _EV + "g3-growth-loop.md": "2026-12-31",  # was 2026-11-05
-    _EV + "g5-readout-variants.md": "2026-12-31",  # was 2026-11-05
-    # ARC 6 (integrator, 2026-11-01): a DRAFT pre-registration stacked unfrozen; it HAS a Sample size (P1) section that
-    # lacks one required field (p4b: target), owed at freeze (panel lens B #7783 MINOR-1). Its sibling, the A_ii stack
-    # repair, froze 2026-12-22 and left this list.
-    # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
-    _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
-    # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
-    # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
-    # its own power sim or freeze owes. The forcing date matches the four rows above.
-    # "Nothing is frozen and nothing has run" (line 3)
-    "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md": "2026-12-31",
-    # "PREREG TEXT ONLY, no data" (lines 3-4)
-    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2026-12-31",
-    # "Draft only; nothing built, nothing run" (line 3)
-    _EV + "g10-posed-reader-band-DESIGN-1207.md": "2026-12-31",
-    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5)
-    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
-    # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
-    _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
-    # combined engine landing 2026-12-21 (PR 117's G9 arms): "Pre-data. No seed is claimed, read or spent" (line 3);
-    # its arm values are unruled (reviewers C and D), so a section now would invent the counted-run numbers
-    _EV + "g9-item4-values-DRAFT-1217.md": "2026-12-31",
-    # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
-    _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
-    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
-    _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
-    # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
-    _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
-    # PR 102 (reviewer C, 2026-12-21): sec 4 registers a confirmation that never ran; the design is HELD ("## 7. r1:
-    # HELD ... DO NOT RUN sec 4", line 102) and the v1 reach read (UNSIZED: fixed n = 8, no power before the read)
-    # decided no gain is designed; a section now would invent the numbers its own freeze owes. It will not freeze: if
-    # nobody revives it by 2026-12-31 it is retired by a dated "withdrawn, never run" line in its own text and moved to
-    # NOT_PREREGISTRATIONS; the date is not pushed (reviewer A). Forcing date as the rows above.
-    _EV + "f5-feed-gain-v2-DESIGN-1215.md": "2026-12-31",
+    # C16g is sized already, in the AMENDMENTS file; this file's own section, which cites that one, is owed
+    _EV + "g3-growth-loop.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
+    # Part E is a draft and D1's confirmation has not run; after the live-pool look, which waits on batch 6
+    _EV + "g5-readout-variants.md": "2027-02-28",  # was 2026-11-05, 2026-12-31
+    # "PREREG TEXT ONLY, no data" (lines 3-4): its owner freezes it with a section or withdraws it
+    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2027-02-15",
+    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5): T2's own row decides its use
+    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2027-02-15",
+    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103). G3 proposes closing it, once Luan, whose
+    # ask it came from, has heard why
+    _EV + "g3-newborn-window-DESIGN-1208.md": "2027-01-31",
 }
 # R-MARGIN's closed list (2026-12-21; r1 lens A F1, F3), by name -> how long: the files whose complete section named
 # such a reading with no `margin:` line when the field was built. Each comment says where its margin is, quoting the
@@ -481,6 +461,15 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # "is not a pre-registration: it registers no run", and it says "pre-registration" only to name what a
         # future one must do (D2.8). Found R-NO-SECTION by the r0 lenses (2026-12-21), the GROWN-CASCADE precedent.
         _EV + "g3-growth-challengers-DESIGN-1221.md",
+        # closed 2026-12-23 (reviewers A and B): each says so in a dated line of its own; none may be run as it stands
+        _EV + "f5-feed-gain-v2-DESIGN-1215.md",  # withdrawn, never run
+        # stopped at its dev gate on 50193; its counted run never ran
+        _EV + "g3-context-witness-DESIGN-1208.md",
+        # withdrawn, never run; its question stays open (G3)
+        _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md",
+        _EV + "one-grower-d1-standing-renewal-1205.md",  # its owed reads are on GAP4's list
+        # frozen in a separate file; the pilot ran and was refused; the deciding read never ran (C+D to acknowledge)
+        "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md",
     }
 )
 
