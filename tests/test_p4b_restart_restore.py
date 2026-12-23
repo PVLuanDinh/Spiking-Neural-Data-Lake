@@ -756,12 +756,17 @@ def test_q_codec_round_trips_and_refuses_untouched():
     assert not a.load_q_state_dict(d), "a table that already holds rows is never overwritten"
 
 
-#: P4b GAP, dated 2026-12-23 (reviewers A and B): three live learners no record saves, so a restart
-#: forgets them. Owner: the thread "Finish the revised SNDL Engine in the cloud"; plan:
-#: p4b-learner-persistence-DRAFT.md, last section. Passing the date never closes the gap: this
-#: stays red until `_flush_prototypes` names all three. This only searches its text: the build that
-#: saves them brings a kill-and-restart test for each, and this search then goes.
-UNSAVED_LEARNERS = ("arm.jepa", "arm._valence", "self._learned_attn")
+#: P4b GAP, dated 2026-12-23 (reviewers A and B): the 18 records of the plan's section 7.2, which
+#: nothing writes yet, so a restart forgets what they hold. Owner: the thread "Finish the revised
+#: SNDL Engine in the cloud"; plan: p4b-learner-persistence-DRAFT.md, last section. Passing the date
+#: never closes the gap: this stays red until `_flush_prototypes` names them all. This only searches
+#: its text: the build that saves them brings a kill-and-restart test for each, and this search then
+#: goes.
+UNSAVED_LEARNERS = tuple(
+    "jepa valence attention percept_readout percept_surprise predictive_coding simulator appraisal "
+    "self_model control_value forward_model task_set amygdala policy arm_gains place "
+    "affective_memory novelty".split()
+)
 UNSAVED_LEARNERS_DUE = datetime.date(2027, 1, 31)
 
 
@@ -769,7 +774,7 @@ def test_the_unsaved_live_learners_are_not_overdue():
     from snn_data_lake.engine.brain import Brain
 
     flush = inspect.getsource(Brain._flush_prototypes)
-    unsaved = [name for name in UNSAVED_LEARNERS if name not in flush]
+    unsaved = [name for name in UNSAVED_LEARNERS if f'"{name}"' not in flush]
     assert not unsaved or datetime.date.today() <= UNSAVED_LEARNERS_DUE, (
         f"P4b: a restart still forgets {unsaved}: save them; do not move the date"
     )

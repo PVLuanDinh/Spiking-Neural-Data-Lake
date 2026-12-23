@@ -162,7 +162,7 @@ class Amygdala:
 
     def load_state_dict(self, d):
         """Restore `state_dict()` with integer category ids; False (unchanged) on another format
-        or width, a bad key or value, or category sets that differ or lack the default 0."""
+        or width, a bad key or value, a weight outside [0, W_MAX], or category sets that differ or lack 0."""
         if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or d.get("n") != self.n:
             return False
         exc, inh, elapsed = d.get("w_exc"), d.get("w_inh"), d.get("elapsed")
@@ -176,7 +176,8 @@ class Amygdala:
             return False
         if any(str(i) != k for k, i in keys.items()):
             return False
-        if not all(finite_nest(w, self.n) for w in (*exc.values(), *inh.values())):
+        rows = (*exc.values(), *inh.values())
+        if not all(finite_nest(w, self.n) and all(0.0 <= v <= W_MAX for v in w) for w in rows):
             return False
         self.w_exc = {i: [float(v) for v in exc[k]] for k, i in keys.items()}
         self.w_inh = {i: [float(v) for v in inh[k]] for k, i in keys.items()}
