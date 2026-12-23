@@ -10,6 +10,8 @@ import hashlib
 import inspect
 import io
 import json
+import pathlib
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -27,6 +29,7 @@ RULES = {
     "gf.mid": lambda p, q, a, b, c: p ^ q,
 }
 SPLITS = ("teach", "validation", "future")
+GF_DIGEST = "3b5204b5aacf1f5da4eb2bcc40bc8d8a5c7058c99fd76d4b6c36a93d385df7c4"
 
 
 # ---- the three problems --------------------------------------------------------------------------
@@ -59,6 +62,18 @@ def test_the_split_is_its_own_and_holds_no_reserved_texts(seed):
     assert parts[16]["validation"] != tp.c1dw_partition(seed, 64)[0]["validation"]
     with pytest.raises(ValueError):
         tp.gf_partition(seed, 17)
+
+
+def test_the_labels_and_the_split_are_the_pinned_ones():
+    """These ids are outside the registry's digest, so they carry their own (reviewer B)."""
+    rows = [
+        (pid, seed, split, item, problem.label(seed, item))
+        for pid, problem in tp.GF_PROBLEMS.items()
+        for seed in range(9900, 9908)
+        for split, groups in tp.gf_partition(seed, 64).items()
+        for item in tp.combo_items(groups)
+    ]
+    assert hashlib.sha256(repr(rows).encode()).hexdigest() == GF_DIGEST
 
 
 @pytest.mark.parametrize("pid", sorted(RULES))
@@ -219,6 +234,14 @@ def test_growth_without_four_recorded_failures_is_refused(brain, monkeypatch, la
     with pytest.raises(gl.LedgerError, match="EXAM_NO_FAILURE"):
         loop._grow()
     assert len(brain._g9_actors["c1d"].units) == (9 if last == "spent on a batch" else units)
+
+
+def test_the_exam_is_refused_beside_held_problems(brain):
+    """A discarded trial writes no attempt row, so four failures could never be on record (reviewer D)."""
+    problem, kw = _pose(brain, fix=EXAM)
+    with pytest.raises(RuntimeError, match="EXAM_HELD"):
+        brain.grower.pose_taught(brain, problem, held={"other": object()}, **kw)
+    assert "c1d" not in brain._g9_actors
 
 
 def test_no_exam_text_is_taught_or_reaches_the_unit_source():
@@ -394,6 +417,35 @@ def test_a_run_that_solves_reads_the_held_out_texts_after_its_record(monkeypatch
     assert row["held_wrong"] == [] and row["audit"]
 
 
+def test_a_run_says_that_the_budget_floor_was_set_aside(monkeypatch):
+    """The ledger's opening row holds the budget's own 52; the true count stands beside it."""
+    events = []
+    record = gl.Ledger.record_event
+    monkeypatch.setattr(
+        gl.Ledger, "record_event", lambda self, row: (events.append(row), record(self, row))[1]
+    )
+    _stubbed(monkeypatch, 4, lambda text: "nothing")
+    row = gof.run(SEED, "gf.hard")
+    want = {
+        "problem_id": "gf.hard",
+        "taught_texts": 64,
+        "first_budget": 52,
+        "rule": "budget floor set aside for this test (amendment of 2026-12-23)",
+    }
+    assert {"kind": gof.FLOOR_KIND, **want} in events and row["floor"] == want
+
+
+def test_the_driver_alone_names_its_own_count_of_taught_texts():
+    """Whoever puts its own `n_codes` in a pose sets the ledger's floor aside (reviewer D)."""
+    root = pathlib.Path(tp.__file__).parents[1]
+    named = [
+        str(p.relative_to(root).as_posix())
+        for p in root.rglob("*.py")
+        if re.search(r'\["n_codes"\]\s*=(?!=)', p.read_text("utf-8"))
+    ]
+    assert named == ["instruments/grow_on_failure.py"]
+
+
 def test_only_the_exposed_seeds_and_the_three_problems_run():
     for seed, pid in ((9908, "gf.easy"), (12000, "gf.easy"), (9900, "c1d")):
         with pytest.raises(gof.Refused):
@@ -434,6 +486,9 @@ def _row(pid, seed, said, right):
         "said_solved": bool(said),
         "held_wrong": [] if right else [["t", "a", "b"]],
         "audit": True,
+        "units": 0 if said else 9,
+        "taught": 128,
+        "code": {"commit": "abc", "clean": True},
     }
 
 
@@ -456,3 +511,47 @@ def test_the_count_takes_the_first_64_usable_seeds_in_order():
     late = [dict(r, said_solved=False) if r["seed"] == 79 else r for r in rows]
     assert gof.count(late)["passed"] == 64  # seed 79 is past the 64th usable one
     assert gof.count(rows[:60])["judged"] == 54
+    assert got["verdict"] == "PASS"
+    assert gof.count(rows[:60])["verdict"] == "INCONCLUSIVE"
+    wrong = [dict(r, said_solved=False) if r["seed"] in (1, 2, 3) else r for r in rows]
+    assert gof.count(wrong)["verdict"] == "FAIL" and gof.count(wrong[2:])["verdict"] == "PASS"
+    crash = {k: rows[1][k] for k in ("problem", "seed", "taught", "code")} | {"crashed_twice": "x"}
+    assert gof.count([rows[0], crash, *rows[2:]])["passed"] == 63
+
+
+@pytest.mark.parametrize("seed", [5, 79])
+def test_one_batch_without_its_four_failures_fails_the_whole_arm(seed):
+    """Seed 79 is not among the first 64 usable ones: the audit covers every run (reviewers B and D)."""
+    rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
+    assert gof.count(rows)["verdict"] == "PASS"
+    rows[seed]["audit"] = False
+    assert gof.count(rows)["verdict"] == "FAIL" and gof.count(rows)["audit_failed"] == [seed]
+
+
+def test_the_in_between_arm_has_no_verdict_before_its_bar_is_set():
+    assert gof.count([_row("gf.mid", s, 0, 0) for s in range(80)])["verdict"] == "NO BAR YET"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"seed": 4},
+        {"problem": "gf.easy"},
+        {"taught": 64},
+        {"code": {"commit": "def", "clean": True}},
+        {"units": 18},
+    ],
+)
+def test_a_count_refuses_rows_that_do_not_belong_together(change):
+    rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
+    rows[5] = {**rows[5], **change}
+    with pytest.raises(gof.Refused):
+        gof.count(rows)
+
+
+def test_a_count_refuses_uncommitted_code():
+    rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
+    for row in rows:
+        row["code"] = {"commit": "abc", "clean": False}
+    with pytest.raises(gof.Refused, match="CODE"):
+        gof.count(rows)
