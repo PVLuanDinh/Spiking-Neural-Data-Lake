@@ -1,7 +1,7 @@
 """The growth confirmation's driver (plan r4, 2026-12-23): how each arm gets its units, which seeds
 and arms it refuses, what it records and how its verdict is read.
 
-Intents committed before the build (e69ca1828). Exposed fixture seed 9900 and throwaway homes only;
+Intents committed before each build (e69ca1828 the first). Exposed fixture seed 9900 and throwaway homes only;
 nothing here is measured: one epoch of teaching, and no label-reading unit meets gc.m1 or gc.u."""
 
 from pathlib import Path
@@ -18,6 +18,7 @@ BUDGETS = {
     p: {"budget": 52.0, "draws": 3, "baseline": None, "opened_first": True}
     for p in ("c1d", "gc.easy", "gc.m1")
 }
+CODE = {"commit": "abc", "clean": True, "source": "s", "harness": "h"}
 PRIOR = {"c1d": {"solved": True, "return_signals": 0, "reads": [["GREET"] * 12] * 3}}
 
 
@@ -27,6 +28,16 @@ def home():
 
     with h.throwaway_home() as path:
         yield path
+
+
+@pytest.fixture
+def claimed(monkeypatch):
+    """Made-up claims, none a board seed: 84 main seeds counting down from 183, and 8 for admission."""
+    uses = {"main": tuple(range(183, 99, -1)), "admission": tuple(range(200, 208))}
+    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": uses})
+    monkeypatch.setattr(gc, "FROZEN", "a dated line")
+    monkeypatch.setattr(gc, "code_identity", lambda: CODE)
+    return uses
 
 
 @pytest.fixture
@@ -56,28 +67,52 @@ def test_units_that_read_labels_wait_for_the_freeze(pid, arm):
         gc.check_run(SEED, pid, ("none", arm))
 
 
-def test_after_the_freeze_exposed_seeds_stay_refused_for_units_that_read_labels(monkeypatch):
-    monkeypatch.setattr(gc, "FROZEN", "a dated line")
-    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9100,)})
-    gc.check_run(9100, "gc.m1", gc.ARMS)
+def test_after_the_freeze_exposed_seeds_stay_refused_for_units_that_read_labels(claimed):
     with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
         gc.check_run(SEED, "gc.m1", ("learned",))
     with pytest.raises(gc.ConfirmRefused, match="SEED"):
-        gc.check_run(9100, "gc.u", ("none",))
+        gc.check_run(200, "gc.u", gc.USES["admission"])
 
 
-def test_a_claimed_seed_waits_for_the_freeze(monkeypatch):
-    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9100,)})
+def test_a_claimed_seed_waits_for_the_freeze(claimed, monkeypatch):
+    gc.check_run(200, "gc.m1", gc.USES["admission"])
+    monkeypatch.setattr(gc, "FROZEN", None)
     with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
-        gc.check_run(9100, "gc.m1", ("none",))
+        gc.check_run(200, "gc.m1", gc.USES["admission"])
 
 
-def test_the_seeds_that_would_set_beta_stay_out(monkeypatch):
-    monkeypatch.setattr(gc, "FROZEN", "a dated line")
-    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9015, 9016)})
+def test_the_seeds_that_would_set_beta_stay_out(claimed, monkeypatch):
+    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": {"admission": (9015, 9016)}})
     with pytest.raises(gc.ConfirmRefused, match="SEED"):
-        gc.check_run(9015, "gc.m1", ("none",))
-    gc.check_run(9016, "gc.m1", ("none",))
+        gc.check_run(9015, "gc.m1", gc.USES["admission"])
+    gc.check_run(9016, "gc.m1", gc.USES["admission"])
+
+
+def test_a_claimed_seed_runs_exactly_the_arms_of_its_use(claimed):
+    """No label-reading unit on an admission seed, and no seed read in parts."""
+    assert not set(gc.USES["admission"]) & set(gc.READS_LABELS)
+    for arms in (gc.ARMS, ("learned",), ("none", "random")):
+        with pytest.raises(gc.ConfirmRefused, match="ARM"):
+            gc.check_run(200, "gc.m1", arms)
+    with pytest.raises(gc.ConfirmRefused, match="ARM"):
+        gc.check_run(100, "gc.m1", ("learned",), _admission())
+
+
+def test_a_main_seed_waits_for_a_passed_admission_under_the_same_code(claimed):
+    gc.check_run(100, "gc.m1", gc.ARMS, _admission())
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.check_run(100, "gc.m1", gc.ARMS)
+    with pytest.raises(gc.ConfirmRefused, match="ADMISSION"):
+        gc.check_run(100, "gc.m1", gc.ARMS, _admission(planted=6))
+    with pytest.raises(gc.ConfirmRefused, match="ADMISSION"):
+        gc.check_run(100, "gc.m1", gc.ARMS, _admission(code={**CODE, "source": "other"}))
+
+
+def test_a_claimed_seed_needs_committed_code(claimed, monkeypatch):
+    monkeypatch.setattr(gc, "code_identity", lambda: {**CODE, "clean": False})
+    with pytest.raises(gc.ConfirmRefused, match="CODE"):
+        gc.check_run(200, "gc.m1", gc.USES["admission"])
+    gc.check_run(SEED, "gc.m1", ("none",))  # a rehearsal may run on a working copy
 
 
 def test_an_unknown_arm_or_problem_is_refused():
@@ -265,8 +300,29 @@ def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
 def test_an_arm_under_changed_code_is_void(home):
     """Rule D: the saved brain comes back under the code that taught it, or the run stops."""
     gc.base(SEED, 1, (), "gc.m1")
-    with pytest.raises(PermissionError, match="VOID"):
-        gc.run_arm(SEED, "gc.m1", "none", 1, {}, "another sha")
+    now = gc.code_identity()
+    for field in ("harness", "source", "commit"):
+        with pytest.raises(PermissionError, match="VOID"):
+            gc.run_arm(SEED, "gc.m1", "none", 1, {}, {**now, field: "another"})
+
+
+@pytest.mark.parametrize(
+    "name", ["instruments/growth_confirm.py", "growth/feed_law.py", "readout/taught_problems.py"]
+)
+def test_the_code_identity_moves_with_any_source_file(tmp_path, name):
+    """Reviewer D: the driver, the feed law and the problems are watched as well as the engine."""
+    import shutil
+
+    import snn_data_lake
+
+    root = Path(snn_data_lake.__file__).parent
+    skip = shutil.ignore_patterns("__pycache__", "*.so", "*.pyd", "*.bin", "*.npz", "*.pt")
+    copy = shutil.copytree(root, tmp_path / "snn_data_lake", ignore=skip)
+    before = gc.source_digest(copy)
+    assert before == gc.source_digest(copy)
+    with open(copy / name, "a", encoding="utf-8") as f:
+        f.write("# one more line\n")
+    assert gc.source_digest(copy) != before
 
 
 def test_the_all_at_start_arm_records_its_first_attempt(home, monkeypatch):
@@ -288,16 +344,20 @@ def test_a_unit_shared_with_a_solved_problem_is_refused(home):
 # ---- the verdict -------------------------------------------------------------------------------
 
 
-def _rows(n, right, earlier=PRIOR, **change):
-    """`n` seeds; right[arm] = how many seeds that arm gets right, counted from the first."""
+def _rows(n, right, earlier=PRIOR, use="main", **change):
+    """The first `n` claimed seeds; right[arm] = how many seeds that arm gets right, from the first."""
     return [
         {
             "seed": s,
+            "problem": "gc.m1",
+            "epochs": gc.EPOCHS,
+            "rehearsal": False,
+            "code": CODE,
             "arm": a,
-            "right": s < right.get(a, 0),
+            "right": i < right.get(a, 0),
             "stopped": False,
             "units": 135,
-            "held_out": 12 if s < right.get(a, 0) else 6,
+            "held_out": 12 if i < right.get(a, 0) else 6,
             "lines_changed": 1.0,
             "end_check": {"passed": False},
             "earlier": earlier,
@@ -308,9 +368,13 @@ def _rows(n, right, earlier=PRIOR, **change):
             "best_margin_held_out": 6,
             **change,
         }
-        for s in range(n)
-        for a in gc.ARMS
+        for i, s in enumerate(gc.CLAIMED["gc.m1"][use][:n])
+        for a in gc.USES[use]
     ]
+
+
+def _admission(planted=7, **change):
+    return _rows(8, {"planted": planted, "none": 2, "random": 2}, use="admission", **change)
 
 
 def test_mcnemar_is_exact_and_one_sided():
@@ -319,13 +383,13 @@ def test_mcnemar_is_exact_and_one_sided():
     assert gc.mcnemar(3, 1) == 5 / 16 and gc.mcnemar(0, 3) == 1.0
 
 
-def test_pass_needs_all_three_contrasts():
+def test_pass_needs_all_three_contrasts(claimed):
     good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
     assert gc.verdict(_rows(84, good))["verdict"] == "PASS"
     assert gc.verdict(_rows(84, {**good, "random": 28}))["verdict"] == "NOT SHOWN"
 
 
-def test_the_order_is_void_fail_not_shown_pass():
+def test_the_order_is_void_fail_not_shown_pass(claimed):
     good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
     a, b = ["GREET"] * 12, ["GREET"] * 11 + ["GOAL"]
     harmed = {"c1d": {**PRIOR["c1d"], "reads": [a, a, b]}}
@@ -348,7 +412,7 @@ def test_the_order_is_void_fail_not_shown_pass():
     "change",
     [{"budget": 72.0}, {"opened_first": False}, {"baseline": 9.0}, {"draws": 4}],
 )
-def test_any_other_budget_voids_the_run(change):
+def test_any_other_budget_voids_the_run(claimed, change):
     """Amendment (o) 2: one row with another budget, or a problem opened after work began."""
     rows = _rows(84, {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4})
     assert gc.verdict(rows)["verdict"] == "PASS"
@@ -356,7 +420,45 @@ def test_any_other_budget_voids_the_run(change):
     assert gc.verdict(rows)["verdict"] == "VOID"
 
 
-def test_the_verdict_refuses_a_missing_row_or_another_count():
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"rehearsal": True},
+        {"epochs": 1},
+        {"problem": "gc.u"},
+        {"code": {**CODE, "source": "other"}},
+        {"code": {**CODE, "clean": False}},
+        {"seed": 9900},
+    ],
+)
+def test_one_row_of_another_run_is_refused_by_every_decision(claimed, change):
+    """Reviewer D: one problem, one clean code version, 25 epochs, claimed seeds, no rehearsal."""
+    good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
+    for decide, rows in (
+        (gc.verdict, _rows(84, good)),
+        (gc.futility, _rows(42, good)),
+        (gc.admitted, _admission()),
+    ):
+        decide(rows)
+        rows[0] = {**rows[0], **change}
+        with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+            decide(rows)
+
+
+def test_rows_that_agree_with_each_other_but_not_with_the_claim_are_refused(claimed, monkeypatch):
+    good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
+    for change in ({"rehearsal": True}, {"epochs": 1}, {"code": {**CODE, "clean": False}}):
+        with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+            gc.verdict(_rows(84, good, **change))
+    rows = _rows(84, good)
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.futility(rows[-42 * len(gc.ARMS) :])  # claimed, but not the first 42
+    monkeypatch.setattr(gc, "CLAIMED", {})
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.verdict(rows)
+
+
+def test_the_verdict_refuses_a_missing_row_or_another_count(claimed):
     good = {"learned": 30, "planted": 80}
     with pytest.raises(gc.ConfirmRefused, match="ROWS"):
         gc.verdict(_rows(84, good)[:-1])
@@ -364,7 +466,7 @@ def test_the_verdict_refuses_a_missing_row_or_another_count():
         gc.verdict(_rows(83, good))
 
 
-def test_the_look_at_42_can_only_stop_for_futility():
+def test_the_look_at_42_can_only_stop_for_futility(claimed):
     lead = {"learned": 6, "none": 0, "random": 4, "shuffled": 1, "planted": 40}
     assert gc.futility(_rows(42, lead)) is False
     assert gc.futility(_rows(42, {**lead, "random": 5})) is True
@@ -372,8 +474,8 @@ def test_the_look_at_42_can_only_stop_for_futility():
         gc.futility(_rows(41, lead))
 
 
-def test_admission_needs_the_ceiling_and_two_quiet_controls():
+def test_admission_needs_the_ceiling_and_two_quiet_controls(claimed):
     ok = {"planted": 7, "none": 2, "random": 2}
-    assert gc.admitted(_rows(8, ok)) is True
+    assert gc.admitted(_rows(8, ok, use="admission")) is True
     for worse in ({"planted": 6}, {"none": 3}, {"random": 3}):
-        assert gc.admitted(_rows(8, {**ok, **worse})) is False
+        assert gc.admitted(_rows(8, {**ok, **worse}, use="admission")) is False
