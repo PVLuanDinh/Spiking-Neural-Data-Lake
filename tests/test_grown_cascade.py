@@ -570,12 +570,45 @@ def test_a_percept_unit_is_never_a_link_source(monkeypatch):
         )
 
 
-def test_no_linked_admission_until_every_silencing_site_enforces():
-    assert not all(gc.SILENCING_SITES.values())  # today: three owners have not enforced it
-    with pytest.raises(ValueError, match="silencing site"):
-        gc.check_wiring(
-            [_wired_b((0.0, 0.0), (3.0, 4.0))], [_label(1)], {}, lambda: {0}, UM, UM_SRC
-        )
+#: every site that silences grown units; adding or dropping one must be reviewed here too
+SITES = {
+    "growth/grown_code.py::apply_unit_row",
+    "growth/candidate_lifecycle.py::silence_units",
+    "instruments/growth_campaign.py::MASKED",
+    "instruments/joint_mask_search.py::_masked",
+    "instruments/g6_mask_binding.py::apply_mask",
+    "instruments/g6_mask_binding.py::save_winner",
+    "readout/posed_problem.py::_effect silenced read",
+    "growth/grower.py::percept unit_retire",
+    "growth/grower.py::taught trial unit_retire",
+    "engine/brain.py::retire_posed_unit",
+}
+
+
+def _valid_linked_batch():
+    lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
+    return [_wired_b((0.0, 0.0), (30.0, 40.0))], [lab], _births(), lambda: {0}, UM, UM_SRC
+
+
+def test_no_linked_admission_until_every_silencing_site_enforces(monkeypatch):
+    """Every site enforces the rule now, so each row is re-opened alone: one open site is enough
+    to refuse a batch that is otherwise admitted, and the refusal names that site and no other."""
+    assert gc.SILENCING_SITES == dict.fromkeys(SITES, True)
+    _open_gates(monkeypatch)
+    gc.check_wiring(*_valid_linked_batch())  # control: nothing else refuses this batch
+    for site in sorted(SITES):
+        monkeypatch.setattr(gc, "SILENCING_SITES", {**dict.fromkeys(SITES, True), site: False})
+        with pytest.raises(ValueError, match="silencing site") as err:
+            gc.check_wiring(*_valid_linked_batch())
+        assert [s for s in SITES if s in str(err.value)] == [site]
+
+
+def test_linked_admission_stays_refused_with_every_silencing_site_closed():
+    """No monkeypatch: with the shipped tables, closing the last site opens nothing. The batch the
+    control above admits is refused because no placement source is registered as measured (G4)."""
+    assert all(gc.SILENCING_SITES.values())
+    with pytest.raises(ValueError, match="not a registered measured source"):
+        gc.check_wiring(*_valid_linked_batch())
 
 
 def test_latency_refuses_a_linked_unit_whatever_afferents_holds():

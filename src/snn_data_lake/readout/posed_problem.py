@@ -3266,6 +3266,13 @@ class PosedActor:
             all(not u.silenced().active for u in self.units if u.unit_id in off),
             "G9_SILENCE_NOT_APPLIED: a listed unit stays active when silenced",
         )
+        if off:  # the closed-mask rule, refused before the append (reviewers A+B, 2026-12-23)
+            from snn_data_lake.growth.candidate_lifecycle import silence_units
+
+            try:
+                silence_units(self.units, off)
+            except ValueError as exc:
+                raise PosedRefused(f"G9_SILENCED_OPEN_SET: {exc}") from exc
         _need(
             self.reader.code != READER_CODE_VRLS
             or value["op"] == "read"

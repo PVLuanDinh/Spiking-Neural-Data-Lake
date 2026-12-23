@@ -196,6 +196,9 @@ def wiring_um_per_step(record):
 #: density AND its um_per_step from the same measurement. An ASSUMED density may never enter (A+B, 2026-12-05 23:20Z).
 #: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a
 #: linked unit; reviewer C, 2026-12-05). Empty until G4 Part B records a density; its source is added by amendment.
+#: OWED by the commit that adds the FIRST source (reviewer A, 2026-12-23): that same commit must also make the code
+#: refuse linked units on the live home, with a red (today only the comment above says so); and it must first recheck
+#: that SILENCING_SITES lists every silencing site (reviewer B), because this empty set is then the last block.
 MEASURED_PLACEMENT_SOURCES = frozenset()
 
 #: Every site that silences grown units and whether it ENFORCES the absolute rule (condition 7). No linked unit is
@@ -208,6 +211,9 @@ SILENCING_SITES = {
     "growth/candidate_lifecycle.py::silence_units": True,
     # every planted unit, through silence_units (red: test_masked_cell_goes_through_the_closed_silencer)
     "instruments/growth_campaign.py::MASKED": True,
+    # G9 SC-012b silenced read: `validate_effect` passes the ids through `silence_units` before the append
+    # (red: test_an_open_silenced_read_of_linked_units_is_refused_before_the_append in test_g9_arms.py)
+    "readout/posed_problem.py::_effect silenced read": True,
     # G6 amendment K: every proposal is projected by `closure`; `_masked` refuses an open mask
     # (reds: test_amendment_k_* in test_joint_mask_search.py)
     "instruments/joint_mask_search.py::_masked": True,
