@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r5 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r6 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -185,3 +185,8 @@ r5, 2026-12-23 (pre-data; D's rulings on r4 folded, C's awaited; text in the sig
   `teach_cap = 12800` and `reader_band` (`ratchet_v1`). Teaching is by label, not reward.
 - Until then V3's 400 epochs stand, but they cannot run with that rule: the cap refuses the second attempt.
 - **Return weight 0.2** is the author's choice with no measured basis, frozen before the dev block.
+
+r6, 2026-12-23 (pre-data; reviewer B's finding, text in the sign-off file, sections 1c and S4): every arm attempts once
+before any growth, so r5's 15 x 26 becomes **16 attempts x 25 epochs x 32 = 12,800 teaches**, exactly the teach cap. V3's
+"at most 15 attempts" becomes 16 and V4's poses gain `attempt_first=True`; A5 gets the same extra attempt. New arm N0 is
+A0's pose with zero feed columns and no `feed_law`.
