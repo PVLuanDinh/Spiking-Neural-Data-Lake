@@ -1,0 +1,17 @@
+import sys, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+z=np.load('/mnt/project-files/h01_c3_graph.npz'); xyz=t3.xyz_um(z['xyz_nm'])
+fr=pb.f4_frame(xyz); N=len(xyz); nrm=fr[2]; band=6-z['layer'].astype(int)
+nb=1500; A=(5,10,15,20,30); tot=np.zeros(nb); cur={a:np.zeros(nb) for a in A}; same=np.zeros(nb); cursame=np.zeros(nb)
+for s in range(0,N,512):
+    e=min(s+512,N); i=np.repeat(np.arange(s,e),N); j=np.tile(np.arange(N),e-s); m=i!=j; i,j=i[m],j[m]
+    lat,_=pb.f4_lat_rad(fr,i,j); ang=np.degrees(np.arccos(np.clip((nrm[i]*nrm[j]).sum(1),-1,1)))
+    b=np.minimum((lat/2).astype(int),nb-1); tot+=np.bincount(b,minlength=nb)
+    for a in A: cur[a]+=np.bincount(b[ang>a],minlength=nb)
+    sb=band[i]==band[j]; same+=np.bincount(b[sb],minlength=nb); cursame+=np.bincount(b[sb&(ang>10)],minlength=nb)
+for a in A:
+    cf=np.cumsum(cur[a])/np.maximum(np.cumsum(tot),1); ok=np.flatnonzero(cf<0.10)
+    print('angle',a,'D_CURV',(ok.max()+1)*2 if len(ok) else 0, 'cum frac at 300/600/1000', round(cf[149],3), round(cf[299],3), round(cf[499],3))
+cf=np.cumsum(cursame)/np.maximum(np.cumsum(same),1); print('same-band 10deg cum frac at 300/600/1000', cf[149],cf[299],cf[499])

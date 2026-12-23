@@ -1,0 +1,10 @@
+import sys, json, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+from snn_data_lake.growth.placement import layer_of
+z=np.load('/mnt/project-files/h01_c3_graph.npz')
+xyz=z['xyz_nm']/1000.0; lay=z['layer']
+print('extent um', xyz.min(0), xyz.max(0))
+print('layer codes', np.unique(lay, return_counts=True))
+lo=np.array([layer_of(x,y) for x,y in xyz[:,:2]])
+print('layer_of names', np.unique(lo, return_counts=True))

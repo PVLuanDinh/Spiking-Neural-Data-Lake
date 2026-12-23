@@ -261,3 +261,10 @@ rb6, plus the platform-pin and shallow-clone reds) fail identically on main b448
    `state()["grid_held_flush_skipped"]`, so a night that kept nothing shows. Red (tests/test_g6_legacy_adapters.py):
    the nested case refuses with the zero beta in place and the skip count reads 1 then 2; planted single-flag reset:
    red.
+9. PC battery red on landing batch 1 (bdb988499, Dec 22; `test_grower.py::test_brain_five_arm_matches_t0`): `state()`
+   carried seven `grid_held_*` keys for a brain that never held a grid reader. They now come from
+   `Brain._grid_held_state()`, empty while there is nothing to report (none held, none refused, the lake read, no
+   flush failed or skipped), else all seven. The t0 capture and its `_ADDED_KEYS` list are not touched. Red: rb32.
+   Reviewer D on 156f56749: a flush keeps a copy of a refused record and empties the carried list with no failure
+   counted, so the keys vanished while the note still said "refused: ...; kept: ...". A note that starts with
+   "refused" now shows all seven too (rb32: a corrupt record in the lake, a real flush; planted without it: red).

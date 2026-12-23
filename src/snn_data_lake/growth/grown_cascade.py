@@ -158,6 +158,40 @@ def check_kept(units, kept):
             raise ValueError(f"unit {u.unit_id}: link sources {bad} are not kept by a sleep review")
 
 
+#: Amendment 2026-12-21 (A+B signed, design 1217 section 18): a static EM connectome measures no conduction, so
+#: um_per_step can never come "from the same measurement" as the density. The Dec 5 rule below is amended: the
+#: wiring record's um_per_step is either measured, or a CITED ASSUMED value, and its tag says which. check_wiring
+#: refuses a linked batch whose um_per_step tag is missing or untagged. The density half of the rule is unchanged.
+UM_PER_STEP_TAGS = ("measured: ", "assumed: ")
+
+
+def check_um_per_step_source(tag):
+    """The wiring record's um_per_step tag: "measured: <what>" or "assumed: <citation>", with a non-empty body."""
+    if not isinstance(tag, str) or not any(
+        tag.startswith(t) and tag[len(t) :].strip() for t in UM_PER_STEP_TAGS
+    ):
+        raise ValueError(
+            f"um_per_step_source must read 'measured: <what>' or 'assumed: <citation>', got {tag!r}"
+        )
+
+
+def wiring_um_per_step(record):
+    """(value, tag) read from ONE wiring record, so the two can never come from different records."""
+    from snn_data_lake.growth.wiring_prior import _check
+
+    rec = _check(record)
+    value, tag = rec.get("um_per_step"), rec.get("um_per_step_source")
+    check_um_per_step_source(tag)
+    sha = rec.get("edges_sha256")
+    if tag.startswith("measured:") and not (sha and sha[:12] in tag):
+        raise ValueError(
+            f"a 'measured:' um_per_step_source must name its record's edges_sha256: {tag!r}"
+        )
+    if not isinstance(value, float) or not 0.0 < value < math.inf:
+        raise ValueError(f"the wiring record's um_per_step must be a positive float, got {value!r}")
+    return value, tag
+
+
 #: Adding ANY source here is reviewed by both reviewers (and, for a live home, Luan's own yes); it must state its
 #: density AND its um_per_step from the same measurement. An ASSUMED density may never enter (A+B, 2026-12-05 23:20Z).
 #: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a
@@ -206,11 +240,12 @@ def link_distance_um(src_rec, dst_rec):
     return math.hypot(d[2] - s[2], d[3] - s[3])
 
 
-def check_wiring(units, labels, birth_records, kept, um_per_step):
+def check_wiring(units, labels, birth_records, kept, um_per_step, um_per_step_source=None):
     """The growth loop's admission check for a batch with links (conditions 2 and 6, reviewers C and D):
     every silencing site enforces the rule; a `kept` reader is required and every source is kept; no source is a
     percept unit; the unit and each source carry a placement source registered as MEASURED (fail closed); each
-    link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives."""
+    link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives; that value
+    carries its source tag (amendment 2026-12-21)."""
     linked = [u for u in units if u.pre]
     if not linked:
         return
@@ -225,6 +260,7 @@ def check_wiring(units, labels, birth_records, kept, um_per_step):
         )
     if um_per_step is None:
         raise ValueError("a batch with links needs the wiring record's um_per_step")
+    check_um_per_step_source(um_per_step_source)
     check_kept(linked, kept())
     from snn_data_lake.growth.grower import PLACEMENT_SOURCE, is_percept_ledger_row
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_SOURCE

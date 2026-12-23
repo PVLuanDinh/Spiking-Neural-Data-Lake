@@ -174,6 +174,30 @@ def test_capacity_problem_grows_until_solved_and_emits_one_solve(tmp_path):
     assert [r.problem_id for r in seen] == ["xor"]
 
 
+def test_a_linked_units_birth_row_names_its_um_per_step_source(tmp_path, monkeypatch):
+    from snn_data_lake.growth import growth_loop
+    from snn_data_lake.growth.grown_cascade import Link
+
+    tag = "assumed: a citation"
+    seen = []
+    monkeypatch.setattr(growth_loop, "check_wiring", lambda *a: seen.append(a[-2:]))
+    record = {"source": "part_b", "frame": "tangential", "um_per_step": 10.0}
+    loop, ledger = _loop(
+        tmp_path,
+        ScriptedLearner(["CAPACITY"], solve_after_units=2),
+        batch=2,
+        wiring_record=record | {"um_per_step_source": tag},
+    )
+    link = Link(0, 1, 0.8, 5, 50.0, 10.0)
+    plain = GrownUnit(0, (0.0,) * 4, 1.0, 12, 1, (0.0,))
+    linked = GrownUnit(1, (0.0,) * 4, 1.0, 12, 1, (0.0,), pre=(link,), depth=1, chain=7)
+    loop.source = lambda n: [plain, linked]
+    assert loop.run().state == "SOLVED"
+    rows = {r["unit_id"]: r for r in ledger.units()}
+    assert rows[1]["um_per_step_source"] == tag and "um_per_step_source" not in rows[0]
+    assert seen == [(10.0, tag)]
+
+
 def test_unsolvable_problem_pauses_at_the_budget_and_stays_open(tmp_path):
     # C8 (Codex b1 G3 #12): pause when the next WHOLE batch would exceed the budget, spend <= budget
     loop, _ = _loop(tmp_path, ScriptedLearner(["CAPACITY"]), batch=9)

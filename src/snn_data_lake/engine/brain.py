@@ -170,17 +170,25 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed, n=None, neuron_models=None):
+def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
     `reservoir_recording_seed(seed)`. `n` is the born size (None: make_pool's N = 256, the size
     Part D tuned at); the pool grows past it by joins, and its record carries both.
     `neuron_models` (D4 Phase B, A22.3): the pool's NeuronSpec, None = pure LIF (byte-identical to
-    the K pool)."""
+    the K pool).
+    `slow_units` (G5 leak-mix row, 2026-12-21): None (the live brain's, unchanged), or
+    {"frac", "decay"}: SLOW_RULE's units run at `decay` instead of lambda. Live use is a separate
+    decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
+    (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
+    dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
+    (PR 25 sec 9.7); expires 2026-12-31."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
     host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    if slow_units is not None:
+        host["slow_units"] = slow_units
     if neuron_models is not None:
         from snn_data_lake.growth.neuron_zoo import refuse_unchecked
 
@@ -215,6 +223,9 @@ def _reservoir_binding(pool, seed):
     }
     if pool.n0 != N:  # a pool born at 256 keeps the record it always had
         binding["born"] = pool.n0
+    slow = pool.slow_record()
+    if slow is not None:  # a pool with no slow units keeps the record it always had
+        binding["slow"] = slow
     return binding
 
 
@@ -520,7 +531,7 @@ def _check_record_joins(carried, rows, pool_tag, later=()):
             )
 
 
-def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None):
+def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None, slow_units=None):
     """(pool, ticks) from `rec`. Two sources of a grown pool's structure, never mixed silently:
 
     * the record's own join rows (PR 79, P4b), when the journal rows given hold no structure row of
@@ -579,6 +590,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         )
     if joins and pool_tag is None:
         raise ValueError("REFUSED: join rows given without the reservoir's pool tag")
+    if ("slow" in rec) != (slow_units is not None):  # per-unit decay (2026-12-21), named
+        raise ValueError(
+            "REFUSED: the reservoir record and this restore disagree on slow units "
+            f"(record {'has' if 'slow' in rec else 'has none'}; restore gives {slow_units})"
+        )
     born, carried = rec.get("born", N), rec.get("joins", [])
     if type(born) is not int or born < 1 or ("born" in rec and born == N):
         raise ValueError("REFUSED: malformed reservoir born size")
@@ -609,11 +625,11 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         if foreign:  # named before any pool is built or any join replayed
             raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
         _replay_record_joins(pool, carried, leaves)
         later = []
     else:  # PR 31/80: the journal's rows of pool_tag rebuild it (a record without join rows)
-        pool = make_reservoir(seed, born, neuron_models=neuron_models)
+        pool = make_reservoir(seed, born, neuron_models=neuron_models, slow_units=slow_units)
         plan = reservoir_record_plan(rec, joins, pool_tag=pool_tag)
         point = {k: plan[k] for k in ("until_n", "until_rows") if k in plan}
         later = pool.replay_structure(joins, pool_tag=pool_tag, **point)
@@ -5258,19 +5274,7 @@ class Brain:
             "reservoir_fingerprint": self._reservoir_fp,
             "reservoir_restore": self._reservoir_restore_note,  # None = restored from the lake
             "reservoir_flush_failed": self._reservoir_flush_failed,
-            "grid_held_restore": self._grid_held_note,  # GD: None = restored from the lake
-            "grid_held_readers": 0 if self._grid_held is None else len(self._grid_held.readers),
-            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
-            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
-            "grid_held_no_demos": 0
-            if self._grid_held is None
-            else sum(r.get("demos") is None for r in self._grid_held.readers),
-            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
-            "grid_held_flush_failed": self._grid_held_flush_failed,
-            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
-            # since the last flush then wait a night, and this shows it
-            "grid_held_flush_skipped": self._grid_held_flush_skipped,
-            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
+            **self._grid_held_state(),  # GD: empty for a brain with no held grid readers
             # a tick raised part way: the pool is torn and no save lands until a restart (C+D)
             "reservoir_faulted": bool(
                 getattr(getattr(self.reservoir, "_kt", None), "faulted", False)
@@ -6772,6 +6776,33 @@ class Brain:
 
         width = _width(self.reservoir, "reservoir")  # reads the pool's size only
         return rebind_pending(self._grid_held, self._grid_binding(), width)
+
+    def _grid_held_state(self):
+        """GD: the held grid readers' part of `state()`. Empty while there is nothing to report (none
+        held, none refused, the lake read, no flush failed or skipped), so a brain that never held a
+        grid reader has the state it had before grid reading; else all seven keys."""
+        held = self._grid_held
+        failed, skipped = self._grid_held_flush_failed, self._grid_held_flush_skipped
+        # the note, not only the carried list: a flush keeps a refused record and empties the list
+        refused = (self._grid_held_note or "").startswith("refused")
+        if held is None and not (
+            refused or self._grid_held_carried or self._grid_held_locked or failed or skipped
+        ):
+            return {}
+        readers = [] if held is None else held.readers
+        return {
+            "grid_held_restore": self._grid_held_note,  # None = restored from the lake
+            "grid_held_readers": len(readers),
+            # lens fold M1: readers with no stored demos (PR 108's among them) can never be rebound;
+            # a PR 108 reader (phi width, no feature schema) is unbound for good: held, never used
+            "grid_held_no_demos": sum(r.get("demos") is None for r in readers),
+            "grid_held_pending": self._grid_held_pending(),  # what a rebind here still owes
+            "grid_held_flush_failed": failed,
+            # a night flush skipped because a G6 mask overlay was open (reviewer D): readers kept
+            # since the last flush then wait a night, and this shows it
+            "grid_held_flush_skipped": skipped,
+            "grid_held_rebind": self._grid_held_rebind,  # GD owed 0 + 5: the last rebind's report
+        }
 
     def _restore_grid_held(self):
         """GD: adopt the lake's held grid readers after the reservoir. None = restored; else a note. A
@@ -10033,6 +10064,8 @@ class Brain:
             prev = (cur[0], cur[2]) if store == "arm" and isinstance(cur, list) else (None, None)
             for r in after:
                 x = unpack_percept(r["x"])
+                if store != "arm" and len(x) > copy.dim:
+                    copy.grow_dim(len(x))  # as the live learner did when its percept widened
                 if len(x) != copy.dim:
                     why = f"width {len(x)} != {copy.dim} at {r['event_id']}"
                 elif store == "arm":
@@ -10068,7 +10101,7 @@ class Brain:
             elif learner is None:
                 setattr(self, attr, copy)
             else:
-                learner.prototypes = copy.prototypes
+                learner.prototypes, learner.dim = copy.prototypes, copy.dim
             stores[store] = {"rows": len(after), "added": copy.n_units - before}
         self._r2_proto_rebuild = {
             "stores": stores,
