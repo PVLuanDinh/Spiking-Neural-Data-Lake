@@ -4,13 +4,18 @@ specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, signed by r
 Three test-only problems in the five-word form, and the exam check that decides growth. Exposed
 fixture seed 9900 and throwaway homes only; nothing here is measured."""
 
+# ruff: noqa: F811 -- `brain` is the imported fixture
+import copy
+import hashlib
 import io
 import json
 from types import SimpleNamespace
 
 import pytest
+from test_g3_growth_fix import FIX, _brain, _pose, _weights, brain
 
 from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 
 SEED = 9900
@@ -22,7 +27,7 @@ RULES = {
 SPLITS = ("teach", "validation", "future")
 
 
-# ---- the three problems ----------------------------------------------------------------------------
+# ---- the three problems --------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("pid", sorted(RULES))
@@ -112,3 +117,221 @@ def test_the_sealed_exam_never_scores_one(tmp_path, pid):
     with pytest.raises(se.Unsealed, match="never sat"):
         se.serve(store, home, io.StringIO(json.dumps(job) + "\n"), io.StringIO())
     assert se.read_scores(store) == []
+
+
+# ---- the exam check --------------------------------------------------------------------------------
+
+EXAM = {"source": "column.random.v1", "check": "exam.v1", "fit_epochs": 1}
+WRONG = {"exam": 8, "wrong": [["a text", "GREET", "GOAL"]]}
+RIGHT = {"exam": 8, "wrong": []}
+
+
+def _posed(brain, fix=EXAM, **kw):
+    """c1d posed under `fix` and opened, with nothing taught. Returns its loop and actor."""
+    problem, kw = _pose(brain, fix=fix, **kw)
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop.ledger.open_problem("c1d", loop.n_codes)
+    return loop, brain._g9_actors["c1d"]
+
+
+def _rows(loop, *ops):
+    return [r for r in loop.ledger._store.events() if r.get("op") in ops]
+
+
+def _script(monkeypatch, loop, answers):
+    """The attempts' exam records, one per attempt, in place of teaching and reading."""
+    left = list(answers)
+
+    def attempt(self, epochs):
+        self.last_check = left.pop(0)
+        return not self.last_check["wrong"]
+
+    monkeypatch.setattr(type(loop.learner), "attempt", attempt)
+    return left
+
+
+def test_a_full_exam_solves_and_adds_no_unit_whatever_a_refit_would_say(brain, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("no refit runs under the exam")
+
+    monkeypatch.setattr(gl.CanonicalGrowthAdapter, "four_refits", never)
+    loop, actor = _posed(brain)
+    truth = dict(zip(*_exam(SEED), strict=True))
+    monkeypatch.setattr(
+        pp.PosedActor, "read_held", lambda self, turns, **k: truth.get(turns[-1][0], tp.GREET)
+    )
+    rec = brain.grower.run("c1d")
+    assert (rec.state, rec.attempts, len(actor.units)) == ("SOLVED", 1, 0)
+    assert _rows(loop, "attempt")[-1]["check"] == {"exam": 8, "wrong": []}
+
+
+def _exam(seed, pid="c1d"):
+    problem = tp.resolve(pid)
+    items = problem.items(seed, "validation")
+    return (
+        [tp.combo_text(problem.family, i) for i in items],
+        [problem.label(seed, i) for i in items],
+    )
+
+
+def test_an_attempt_records_each_wrong_text_with_its_answer_and_its_label(brain, monkeypatch):
+    loop, _ = _posed(brain)
+    texts, labels = _exam(SEED)
+    monkeypatch.setattr(pp.PosedActor, "read_held", lambda self, turns, **k: tp.GOAL)
+    assert not loop._attempt()
+    wrong = [[t, tp.GOAL, y] for t, y in zip(texts, labels, strict=True) if y != tp.GOAL]
+    assert wrong and _rows(loop, "attempt")[-1]["check"] == {"exam": 8, "wrong": wrong}
+
+
+def test_the_first_units_come_after_four_failed_exams(brain, monkeypatch):
+    loop, _ = _posed(brain)
+    left = _script(monkeypatch, loop, [WRONG] * 4 + [RIGHT])
+    rec = brain.grower.run("c1d")
+    assert not left and rec.state == "SOLVED"
+    assert [r["op"] for r in _rows(loop, "attempt", "spend")] == ["attempt"] * 4 + [
+        "spend",
+        "attempt",
+    ]
+
+
+def test_every_later_batch_also_needs_four_failed_exams_of_its_own(brain, monkeypatch):
+    loop, _ = _posed(brain)
+    _script(monkeypatch, loop, [WRONG] * 24)
+    rec = brain.grower.run("c1d")  # budget 52 holds five batches of 9
+    ops = [r["op"] for r in _rows(loop, "attempt", "spend")]
+    assert rec.state == "UNSOLVED" and ops == (["attempt"] * 4 + ["spend"]) * 5 + ["attempt"] * 4
+
+
+@pytest.mark.parametrize("last", ["three", "no record", "all right", "spent on a batch"])
+def test_growth_without_four_recorded_failures_is_refused(brain, monkeypatch, last):
+    loop, actor = _posed(brain)
+    bad = {"no record": None, "all right": RIGHT}.get(last, WRONG)
+    _script(monkeypatch, loop, [WRONG] * 4)
+    for i in range(3 if last == "three" else 4):
+        loop.learner.last_check = None
+        check = bad if i == 3 else WRONG
+        loop.ledger.record_attempt("c1d", False, 1, **({} if check is None else {"check": check}))
+    if last == "spent on a batch":
+        assert loop._grow()
+    units = len(actor.units)
+    with pytest.raises(gl.LedgerError, match="EXAM_NO_FAILURE"):
+        loop._grow()
+    assert len(brain._g9_actors["c1d"].units) == (9 if last == "spent on a batch" else units)
+
+
+def test_no_exam_text_is_taught_or_reaches_the_unit_source():
+    for pid, problem in tp.GF_PROBLEMS.items():
+        split = {s: {tp.combo_text(tp.GF, i) for i in problem.items(SEED, s)} for s in SPLITS}
+        taught = {e[-1].text for epoch in problem.teach_epochs(SEED, 3) for e in epoch}
+        assert taught == split["teach"], pid
+        assert not split["validation"] & (split["teach"] | split["future"])
+        assert not split["future"] & split["teach"]
+    learner = tp.canonical_incumbent(SEED)
+    adapter = gl.ExamGrowthAdapter(learner, tp.GF_PROBLEMS["gf.hard"], seed=SEED)
+    assert set(adapter._texts) == {
+        tp.combo_text(tp.GF, i) for i in tp.GF_PROBLEMS["gf.hard"].items(SEED, "teach")
+    }  # what `grown_source` draws from
+
+
+def test_each_attempt_is_a_new_fit_from_the_start_weights(brain):
+    """Plants: the reader keeps its weights into the next attempt; it restarts inside an attempt."""
+    loop, actor = _posed(brain, fix={**EXAM, "fit_epochs": 2}, epochs=2)
+    schedule = loop.learner._require_engine()[0]["schedule"]
+    learned = []
+    for n in range(2):
+        loop.learner.attempt(2)
+        learned.append(_weights(actor))
+        twin = pp.PosedActor(copy.deepcopy(actor.factory), {}, brain._reservoir_of)
+        for i, episode in enumerate([e for ep in schedule[2 * n : 2 * n + 2] for e in ep]):
+            twin.effect(
+                {
+                    "op": "teach",
+                    "problem_id": "c1d",
+                    "turns": [list(t) for t in episode],
+                    "shifted_label": None,
+                    "neuron_mask": [True] * len(twin.reader.learner.neurons),
+                    "return_mask": [],
+                    "return_neutered": False,
+                },
+                event_id=f"t{i}",
+            )
+        assert learned[n] == _weights(twin)
+    assert learned[0] != learned[1]
+
+
+def test_a_restarted_brain_comes_back_with_the_same_fit():
+    """The new start is a function of the teach count, so a replayed journal reproduces it."""
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        b = _brain()
+        try:
+            loop, actor = _posed(b)
+            for _ in range(2):
+                loop.learner.attempt(1)
+            learned = _weights(actor)
+            b.close()
+            b = _brain()
+            assert _weights(b._g9_actors["c1d"]) == learned
+        finally:
+            b.close()
+
+
+def test_a_solved_problem_that_later_fails_is_recorded_and_left_alone(brain, monkeypatch):
+    loop, actor = _posed(brain)
+    _script(monkeypatch, loop, [RIGHT])
+    assert brain.grower.run("c1d").state == "SOLVED"
+    before = json.dumps(actor.reader.learner._snapshot(), sort_keys=True, default=str)
+    rows = _rows(loop, "attempt", "spend", "state")
+    monkeypatch.setattr(pp.PosedActor, "read_held", lambda self, turns, **k: tp.GOAL)
+    assert brain.grower.run("c1d").state == "SOLVED"
+    (late,) = [r for r in loop.ledger._store.events() if r.get("kind") == "solved_exam"]
+    assert late["problem_id"] == "c1d" and late["wrong"] and late["exam"] == 8
+    assert _rows(loop, "attempt", "spend", "state") == rows and not actor.units
+    now = brain._g9_actors["c1d"].reader.learner._snapshot()
+    assert json.dumps(now, sort_keys=True, default=str) == before
+
+
+@pytest.mark.parametrize(
+    "fix",
+    [
+        {"check": "exam.v1"},
+        {"fit_epochs": 1},
+        {"check": "four_refits.v1", "fit_epochs": 1},
+        {"check": "exam.v1", "fit_epochs": 0},
+        {"check": "exam.v1", "fit_epochs": True},
+        {"check": "exam.v1", "fit_epochs": 1.0},
+        {"check": "exam.v1", "fit_epochs": 2},  # the loop's attempts are one epoch long
+    ],
+)
+def test_the_setting_is_whole_or_refused(brain, fix):
+    problem, kw = _pose(brain, fix=fix)
+    with pytest.raises(ValueError, match="GROWTH_FIX|EXAM_FIT"):
+        brain.grower.pose_taught(brain, problem, **kw)
+
+
+#: one attempt, one batch, one attempt on c1d, seed 9900, on the code before this check existed
+OFF = {
+    "four_refits.v1": "6da3ab5797f45c8f3b5c7a39941b8efd830ccfce4037889e51a682967bc35688",
+    None: "6d192d70c20dc6589a3e6892d34f76f3887fea1692affce27b6a286340a6a680",
+}
+
+
+@pytest.mark.parametrize("check", list(OFF))
+def test_with_the_setting_off_every_record_is_todays(brain, check):
+    loop, actor = _posed(brain, fix=None if check is None else FIX, attempt_first=True)
+    assert [loop._attempt(), loop._grow(), loop._attempt()] == [False, True, True]
+    assert _digest([loop.ledger._store.events(), _weights(brain._g9_actors["c1d"])]) == OFF[check]
+
+
+def _digest(value):
+    """Floats to nine figures, so that another machine's last bit is no difference."""
+
+    def plain(v):
+        if type(v) is float:
+            return float(f"{v:.9g}")
+        if type(v) is dict:
+            return {k: plain(x) for k, x in v.items() if k != "digest"}
+        return [plain(x) for x in v] if type(v) in (list, tuple) else v
+
+    return hashlib.sha256(json.dumps(plain(value), sort_keys=True).encode()).hexdigest()
