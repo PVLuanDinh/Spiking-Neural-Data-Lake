@@ -157,6 +157,17 @@ tree df67ebd774bf (`rows-dev16-controls.jsonl`, `rows-dev-onetick.jsonl`), with 
   (`rows-rehearsal-9902.jsonl`) in every field but the src tree, the driver hash and the run time
   (`rows-rehearsal-r2-9902.jsonl`). The two longest arms took about 22 minutes each in r1.
 
+- **PINS, dated 2026-12-23, before any row of the block (nothing above is changed by this line):**
+  - main 4793b2100f8886c6271ebf13927aaf6a2f4463c4 (holds PR 158 and PR 160);
+    src tree 617c67eebb6375ac324a1384833b0eb11385b0aa; Python 3.15.0b4, free-threading build
+  - driver sha256 7e2be23c6e3480fa75f10ed328104bfb3a08b552892aff14389ccdd9a5339773
+  - judge sha256 d25315c6c2e7ab5b4b86dd146820037bff1ef7a7f4abd9307fae8f676d32491f
+  - runner sha256 374a7b9e17c69d6ad6a129a88881ef496cbc875173d615498911ef3c3b577937
+  - The src tree is not df67ebd774bf, so the four 50460 cells were run again on it: 20 of 20 rows equal
+    (`eqv-50460-617c67eeb.jsonl`). 9902 `main`, `shared` and `presized` equal the rehearsal rows in every field but the
+    src tree and the run time (`rows-pin-9902.jsonl`).
+  - Block 261108-261117. No job starts before the coordinator says that it is claimed on SEEDS.md.
+
 ## 6. What a MET does and does not show
 
 - It shows that word order can be taught on the posed path, on all 10 fresh seeds, with **no growth step**. It closes
