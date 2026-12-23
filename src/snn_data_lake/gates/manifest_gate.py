@@ -103,6 +103,24 @@ REGISTRANTS: tuple = (
     # boundary (autonomous_loop declares action_out; the boundary declares its
     # subscription and feeds the cerebellar forward model)
     ("snn_data_lake.sensorimotor.efferent_boundary", "declare_ports"),
+    # FCC E5 (owner drawing, engine-structure-2026-09-25 section 1): the four atlas-green
+    # engine connections. recurrent_pool declares the transport edge's sink (brain's
+    # carried_encoder_out is declared by the brain row above) and the reservoir
+    # connection's source (activity_out); interaction_learning -- a NEW registrant --
+    # declares BOTH of its IN ports and BOTH edges (the reservoir features and the readout
+    # reward reusing dopamine_nuclei.da_out, T029).
+    ("snn_data_lake.reservoir.recurrent_pool", "declare_ports"),
+    ("snn_data_lake.readout.interaction_learning", "declare_ports"),
+    # FCC E5 PHASE 3 (owner ruling D-543, "Yes, annex them"): the feed and return connections
+    # land with their NATURAL holders. The scoped GROWN_NEURON_ANNEX (brain_atlas: grown_feed +
+    # grown_code -> "cortex", the EXISTING region that holds the grown units -- no invented
+    # "growth" label) makes their declaring modules atlas-known, so region_check resolves
+    # both entries without substitute-holder anatomy. grown_feed declares the feed source
+    # (feed_drive_out); grown_code declares the return source (return_out); the sinks
+    # (recurrent_pool.feed_in, interaction_learning.grown_drive_in) and BOTH edges ride with
+    # their consumers above, the registrant convention.
+    ("snn_data_lake.growth.grown_feed", "declare_ports"),
+    ("snn_data_lake.growth.grown_code", "declare_ports"),
 )
 
 

@@ -967,6 +967,13 @@ nulls here were measured on single-digit grown units, 600 ticks and 8 seeds.
    until a RETEST-RECORD (or a checked STRUCTURAL argument) exists. **No deletion without the 10x re-test**
    (owner, 2026-10-23); there is no disclosed-deletion exit. That keeps item 5's "removed, not parked behind a
    flag": the code is off the live path, dated and gated.
+
+   **Owner-granted exception, D14 only** (owner, 2026-11-07, verbatim: "Grant D14 an owner-wait exception"; D-453).
+   If D14 (the reservoir on the default tick) reads null after it lands, it does not leave the live path at once
+   under item 3: switching it off waits for the owner's decision, as D14's pre-registration states. Everything
+   else still binds: the NULL-RECORD line, item 3's expiry (the next pushed arc stays red until the owner rules or
+   a RETEST-RECORD exists), and item 4's rule that owner-drawn P4d parts are never deleted. The exception names
+   D14 alone; no other row may cite it.
 4. **Not covered.** A **measured harm** (past its pre-registered bar in the harm direction) is deleted
    without a re-test. A **structural** null (zero call sites, an empty proposer, a constant input, no
    synapses on the path) is deleted without a re-test; its record states the argument, and the argument owes
@@ -1308,6 +1315,42 @@ The counted landing output is in `docs/POLICIES_EVIDENCE.md`.
   cannot serve a head (missing, or written under another interpreter or package set) the runner refuses selection and
   the landing waits for the owner; it never falls back to a full run by itself. Runner, refusals, miss log, counts:
   `specs/022-unified-brain-arc/evidence/selected-battery.md`.
+  **AMENDED 2026-12-17, owner: A GREEN SELECTED BATTERY REFRESHES THE SELECTION DATA** (Luan: "Do all those
+  changes", 2026-12-17). The selected pytest stage collects on a copy of the data, so every test it runs gets a fresh
+  fingerprint; a GREEN selected battery promotes the copy, stamped with its head, and a red one, or a delta re-run,
+  never does. The last five promoted sets are kept, and selection reads the newest whose stamped head is an ancestor
+  of the head under test; this replaces "the last full battery's data" above. A landing therefore keeps its battery's
+  head as an ancestor of `main` (fast-forward or merge, never squash). Each selected battery also runs a seeded 2%
+  sample of the tests it deselected; a failure there is a MISS. A package or interpreter change still empties the
+  data, and the landing waits for the owner. A selected battery may carry a self-check PASS on an unchanged
+  carry-cache key under the same runtime key (`run_selfchecks.py --battery --carry --carry-store=<dir>`, refused in
+  the live home); the record names the carried count and refuses one above zero on a full battery, and a carried run
+  that goes red re-runs without `--carry` before it counts. A battery stops at its first red stage and lists the rest
+  NOT RUN. Child-spawning test files stay always-run. Evidence: the same record.
+  **AMENDED 2026-12-17, owner: ONE BUILD PER LANDING** (Luan: "Close all the gaps", 2026-12-17, on the workflow
+  research note's gap 2). A landing carries one finished build: one pull request's own work on top of `main`. At most
+  two unlanded builds may be stacked under a head that goes to a battery; a third waits until the lower ones land. A
+  combined landing of more builds runs only when the owner orders it by name. It narrows the 2026-12-13 rule above (and
+  D-434's push per part before it): what may ride one battery, not how the battery runs. Why: small batches fail small.
+  The held batch of about 25 stacked pull requests came back red with about 75 failures that took days to attribute;
+  composed before this rule, PR 89 is an owner-ordered combined landing: it lands on a fresh owner order naming its push (the 2026-12-13 order does not count), or
+  split into stacks of two or fewer. Every landing
+  record states its stack depth; a combined one quotes the owner's order verbatim with its time and reports reds per
+  build. Review enforced until the runner's enqueue check (owner, due date and red in the evidence file):
+  `specs/022-unified-brain-arc/evidence/one-build-per-landing.md`.
+  **AMENDED 2026-12-17, owner: A DELTA BATTERY MAY RE-RUN A SELECTED BATTERY'S HEAD** (Luan, 2026-12-17 01:57Z: "Use
+  test-selection to speed up"; at 01:59Z, asked "Should repeat battery runs after test-only fixes rerun just the affected
+  tests?", chose "Yes, build the quick re-run"). When every path from a selected battery's head to the new head is a
+  test file (not `conftest.py`, `fixtures/`, `instruments/`), Markdown or `specs/**/evidence/*.json`, and the runtime key
+  matches, `gates/delta_battery.py` replaces that battery's pytest with the chain's RED ids and the tests the change can
+  reach; every other stage runs in full. At most three deltas per selected battery. Its map is STATIC, which the owner
+  passed over for the docs-only battery on 2026-10-02: `specs/022-unified-brain-arc/evidence/delta-battery.md`.
+  **AMENDED 2026-12-22 (reviewers A and B; not the owner's words): ONLY A GREEN BATTERY CERTIFIES.** At the start of a
+  battery, `--certify` writes the verdict PENDING and `certified: false`. The battery's last step, `--record-verdict`,
+  writes GREEN, RED or HALTED for the head it ran on. A record is not certified, and `--assert` refuses it, when its
+  battery's verdict is missing, not GREEN, or for another head. Two exceptions: while a battery runs, its own stages may
+  read its uncommitted PENDING record, which certifies nothing; and a record whose code did not yet write verdicts is
+  judged by the earlier rule.
 - **A `file.py:NNN` citation is a claim, and it is the least durable claim this project makes.** The
   docs-wide audit that measured it (thousands resolved; the worst misses in this file's own most
   safety-relevant paragraphs; a file whose line numbers moved *between two reads minutes apart*) is

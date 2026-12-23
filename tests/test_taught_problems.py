@@ -1,4 +1,4 @@
-"""G2 / T110's problem contract (instruments/taught_problems.py, P2): the Problem record, its
+"""G2 / T110's problem contract (readout/taught_problems.py, P2): the Problem record, its
 splits as episodes (orders, presentation counts, the C1-d disjointness, the future_d guard), the
 U / U_S fixtures read through a stateless reader, the predicate (B9), the budget (B11) and
 learning OFF (B12), with every P2 red. No Brain is built; seeds are the dev block 8000-8003 and
@@ -8,7 +8,7 @@ import pytest
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import inseparable_mapping as im
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 DEV = (8000, 8001, 8002, 8003)
 
@@ -26,6 +26,18 @@ def test_registry_covers_every_registered_problem():
         "aii",
         "U",
         "U_S",
+        "cq.and",  # g2 2.19 (compose kind, 2026-12-15)
+        "cq.null",
+        "cq.projx",  # g2 2.20 (G5 control block, 2026-12-15)
+        "cq.projt",
+        "cq.nand",
+        "hx.draw",  # G10 held-out exam X1 (design sec 12 B-5): rule held by the scorer
+        "i.S1C0.f16",  # G2 2.21 (T131 N8, 2026-12-21): G5's live-pool row's two cells only
+        "i.S1C0.f64",
+        "gc.m1",  # G3 growth confirmation (2026-12-23)
+        "gc.u",
+        "gc.easy",
+        "gc.m1x6",
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -158,6 +170,15 @@ def test_b9_b11_b12():
         "ii.xor": 4,
         "ii.twin": 4,
         "aii": 4,
+        "cq.and": 8,  # g2 2.19.4: the 8 teach pairs (a pacing floor only)
+        "cq.null": 8,
+        "cq.projx": 8,
+        "cq.projt": 8,
+        "cq.nand": 8,
+        "hx.draw": 8,  # the 8 demo pairs
+        "i.S1C0.f16": 8,  # G2 2.21 (T131 N8, 2026-12-21): (i)'s 8 items
+        "i.S1C0.f64": 8,
+        **dict.fromkeys(("gc.m1", "gc.u", "gc.easy", "gc.m1x6"), 32),
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 

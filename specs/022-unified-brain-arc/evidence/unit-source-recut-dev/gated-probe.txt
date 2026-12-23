@@ -1,0 +1,10 @@
+clamp 4.0
+elm fox ['elm fox'] 0
+elm owl ['elm owl'] 0
+oak fox ['oak fox'] 0
+oak owl ['oak owl'] 0
+clamp 2.0
+elm fox ['elm fox'] 0
+elm owl ['elm owl'] 0
+oak fox ['oak fox'] 0
+oak owl ['oak owl'] 0

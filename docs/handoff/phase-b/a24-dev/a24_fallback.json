@@ -1,0 +1,169 @@
+{
+ "46390": {
+  "adex": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.44140625,
+   "over_half": 0.0546875,
+   "rate": 0.142822265625,
+   "scale": 88689.25464423295,
+   "units": 256
+  },
+  "alif": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.43359375,
+   "over_half": 0.0,
+   "rate": 0.0179931640625,
+   "units": 256
+  },
+  "izhikevich": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.00390625,
+   "over_half": 0.0,
+   "rate": 0.1430908203125,
+   "scale": 125.16586666271988,
+   "units": 256
+  },
+  "lif": {
+   "never": 0.453125,
+   "over_half": 0.06640625,
+   "rate": 0.14279785156250002,
+   "units": 256
+  },
+  "resonate": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.15234375,
+   "over_half": 0.0,
+   "rate": 0.1428955078125,
+   "scale": 23008.188189480552,
+   "units": 256
+  }
+ },
+ "46391": {
+  "adex": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.4140625,
+   "over_half": 0.0390625,
+   "rate": 0.146240234375,
+   "scale": 86371.4993948911,
+   "units": 256
+  },
+  "alif": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.42578125,
+   "over_half": 0.0,
+   "rate": 0.018115234375,
+   "units": 256
+  },
+  "izhikevich": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.0,
+   "over_half": 0.0,
+   "rate": 0.1464599609375,
+   "scale": 126.46718169700853,
+   "units": 256
+  },
+  "lif": {
+   "never": 0.421875,
+   "over_half": 0.0546875,
+   "rate": 0.1462158203125,
+   "units": 256
+  },
+  "resonate": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.1484375,
+   "over_half": 0.0,
+   "rate": 0.146240234375,
+   "scale": 21851.351911776546,
+   "units": 256
+  }
+ },
+ "agreement": {
+  "adex": {
+   "46390": 88689.25464423295,
+   "46391": 86371.4993948911,
+   "rel_diff": 0.026834722860894826,
+   "within_10pct": true
+  },
+  "izhikevich": {
+   "46390": 125.16586666271988,
+   "46391": 126.46718169700853,
+   "rel_diff": 0.010396724514321925,
+   "within_10pct": true
+  },
+  "resonate": {
+   "46390": 23008.188189480552,
+   "46391": 21851.351911776546,
+   "rel_diff": 0.05294117647158213,
+   "within_10pct": true
+  }
+ },
+ "mixed_r_safe_at_matched": {
+  "adex": {
+   "in_band": true,
+   "never": 0.5294117647058824,
+   "over_half": 0.0196078431372549,
+   "rate": 0.09595588235294117,
+   "units": 51
+  },
+  "alif": {
+   "in_band": false,
+   "never": 0.39215686274509803,
+   "over_half": 0.0,
+   "rate": 0.01801470588235294,
+   "units": 51
+  },
+  "lif": {
+   "never": 0.4230769230769231,
+   "over_half": 0.057692307692307696,
+   "rate": 0.13810096153846155,
+   "units": 52
+  },
+  "resonate": {
+   "in_band": true,
+   "never": 0.1568627450980392,
+   "over_half": 0.0,
+   "rate": 0.1218137254901961,
+   "units": 51
+  },
+  "srm": {
+   "in_band": true,
+   "never": 0.4117647058823529,
+   "over_half": 0.0392156862745098,
+   "rate": 0.14681372549019608,
+   "units": 51
+  }
+ },
+ "rule": "rate-matched to LIF's pure-pool mean rate; first grid point reaching it"
+}

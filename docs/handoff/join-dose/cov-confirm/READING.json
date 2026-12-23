@@ -1,0 +1,204 @@
+{
+ "voids": {},
+ "margins": {
+  "multi": 0.04437880137101725,
+  "rank1": 0.02115465879656239
+ },
+ "cells": {
+  "rank1@f1.0": "NO-HARM",
+  "rank1@f0.9": "LOSS WITHIN MARGIN",
+  "multi@f1.0": "NO-HARM",
+  "multi@f0.9": "NO-HARM"
+ },
+ "report": {
+  "rank1@f1.0": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.003105521756923405,
+   "sd": 0.04251675789841369,
+   "nocoin_refit_minus_nocoin_frozen": 0.0,
+   "coin_refit_minus_nocoin_refit": -0.003105521756923405,
+   "gain_1.0": 0.003846754153520991
+  },
+  "rank1@f0.9": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.01380759147302937,
+   "sd": 0.04106201683052988,
+   "nocoin_refit_minus_nocoin_frozen": -0.012846191328188107,
+   "coin_refit_minus_nocoin_refit": -0.0009614001448412619,
+   "gain_1.0": -0.023380542460575086
+  },
+  "rank1@f0.5": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.11982980375338742,
+   "sd": 0.04232609478499853,
+   "nocoin_refit_minus_nocoin_frozen": -0.11334710189200842,
+   "coin_refit_minus_nocoin_refit": -0.006482701861378991,
+   "gain_1.0": -0.19336426717004623
+  },
+  "rank1@f0.25": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.13818202070583846,
+   "sd": 0.04201347781268865,
+   "nocoin_refit_minus_nocoin_frozen": -0.12922270020905538,
+   "coin_refit_minus_nocoin_refit": -0.008959320496783073,
+   "gain_1.0": -0.1701903834382655
+  },
+  "rank1@f0.1": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.11425349094053389,
+   "sd": 0.04485183782000843,
+   "nocoin_refit_minus_nocoin_frozen": -0.11097656404049586,
+   "coin_refit_minus_nocoin_refit": -0.0032769269000379594,
+   "gain_1.0": -0.10257167358791443
+  },
+  "multi@f1.0": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": 0.013822133604806146,
+   "sd": 0.0427041770788803,
+   "nocoin_refit_minus_nocoin_frozen": 0.0,
+   "coin_refit_minus_nocoin_refit": 0.013822133604806146,
+   "gain_1.0": 0.013312064593776068
+  },
+  "multi@f0.9": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.01249929615118987,
+   "sd": 0.041313617975033926,
+   "nocoin_refit_minus_nocoin_frozen": -0.022162460516227615,
+   "coin_refit_minus_nocoin_refit": 0.009663164365037752,
+   "gain_1.0": -0.01200891764787831
+  },
+  "multi@f0.5": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.1540825357633854,
+   "sd": 0.042023129485560466,
+   "nocoin_refit_minus_nocoin_frozen": -0.15805813544382588,
+   "coin_refit_minus_nocoin_refit": 0.003975599680440456,
+   "gain_1.0": -0.16047812866473957
+  },
+  "multi@f0.25": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.20932047464143536,
+   "sd": 0.04867329106066785,
+   "nocoin_refit_minus_nocoin_frozen": -0.20882227628378194,
+   "coin_refit_minus_nocoin_refit": -0.0004981983576534157,
+   "gain_1.0": -0.28769450367709704
+  },
+  "multi@f0.1": {
+   "n_seeds": 47,
+   "coin_refit_minus_nocoin_frozen": -0.22077418608238344,
+   "sd": 0.048777196462555246,
+   "nocoin_refit_minus_nocoin_frozen": -0.22028397429168664,
+   "coin_refit_minus_nocoin_refit": -0.0004902117906967916,
+   "gain_1.0": -0.2739566709672932
+  }
+ },
+ "recovered": {
+  "rank1@f1.0": {
+   "excluded_seeds": [
+    50344
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": 0.8915612580665455,
+   "min": 0.5902010675090682,
+   "below_half": 0
+  },
+  "rank1@f0.9": {
+   "excluded_seeds": [
+    50344
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": 0.8036799161456785,
+   "min": 0.47762952570429956,
+   "below_half": 1
+  },
+  "rank1@f0.5": {
+   "excluded_seeds": [
+    50344
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": -0.038601184279112535,
+   "min": -1.3762019122415756,
+   "below_half": 44
+  },
+  "rank1@f0.25": {
+   "excluded_seeds": [
+    50344
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": -0.16031753681721997,
+   "min": -1.5907073633919755,
+   "below_half": 46
+  },
+  "rank1@f0.1": {
+   "excluded_seeds": [
+    50344
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": 0.005675032224636892,
+   "min": -1.032463656510218,
+   "below_half": 43
+  },
+  "multi@f1.0": {
+   "excluded_seeds": [
+    50380
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": 1.1730579423254042,
+   "min": 0.46095808390860993,
+   "below_half": 3
+  },
+  "multi@f0.9": {
+   "excluded_seeds": [
+    50380
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": 0.9430564631956948,
+   "min": -0.025599974067610776,
+   "below_half": 7
+  },
+  "multi@f0.5": {
+   "excluded_seeds": [
+    50380
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": -0.3737954616022268,
+   "min": -1.809421156076137,
+   "below_half": 45
+  },
+  "multi@f0.25": {
+   "excluded_seeds": [
+    50380
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": -0.8529794774053387,
+   "min": -4.420364848605692,
+   "below_half": 46
+  },
+  "multi@f0.1": {
+   "excluded_seeds": [
+    50380
+   ],
+   "excluded": 1,
+   "n": 46,
+   "median": -0.9587248261886459,
+   "min": -3.902189179819672,
+   "below_half": 46
+  }
+ },
+ "f_star": 1.0,
+ "plant_halfperm": {
+  "rank1": "HARM",
+  "multi": "HARM"
+ },
+ "plants_fire": true,
+ "margin_sha": "8914df0f52acce3ff88b58e230e09edad96c349c"
+}

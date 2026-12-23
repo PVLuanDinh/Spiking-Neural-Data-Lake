@@ -13,6 +13,11 @@ import torch
 
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+from snn_data_lake.instruments.ci1_arms import ControlNoPrune
+
+# AMENDMENT-CI0v3-CI1v6-1210 A2: a presized UNSCOPED engine is a CI1 control (P_DEFAULT's keys), so
+# it runs under the declared control_no_prune mode; a bare prune=False is refused (R-P8b).
+NO_PRUNE = ControlNoPrune("P_DEFAULT")
 
 SEED = 750_020
 L = 6
@@ -32,7 +37,7 @@ def _refit_once(eng):
 
 def test_presize_gives_exactly_L_seeded_units():
     eng = NeurogenesisSelfImprove(
-        refit_every=5, seed=SEED, device="cpu", presize=L, l_max=L, prune=False
+        refit_every=5, seed=SEED, device="cpu", presize=L, l_max=L, prune=NO_PRUNE
     )
     _feed(eng, 120)
     _refit_once(eng)
@@ -58,7 +63,7 @@ def test_presize_zero_is_the_default_engine():
 
 def test_planted_dead_draw_is_reported(monkeypatch):
     eng = NeurogenesisSelfImprove(
-        refit_every=5, seed=SEED, device="cpu", presize=L, l_max=L, prune=False
+        refit_every=5, seed=SEED, device="cpu", presize=L, l_max=L, prune=NO_PRUNE
     )
 
     def dead(model, d):  # every unit silent: zero input weights, a bias far below threshold
@@ -72,7 +77,7 @@ def test_planted_dead_draw_is_reported(monkeypatch):
 
 def test_presize_waits_for_enough_rows():
     eng = NeurogenesisSelfImprove(
-        refit_every=5, seed=SEED, device="cpu", presize=200, l_max=200, prune=False
+        refit_every=5, seed=SEED, device="cpu", presize=200, l_max=200, prune=NO_PRUNE
     )
     _feed(eng, 60)
     _refit_once(eng)
@@ -82,7 +87,7 @@ def test_presize_waits_for_enough_rows():
 def test_presize_key_reaches_the_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
     b = make_brain(
-        seed=750_021, device="cpu", grower_kwargs={"presize": 4, "l_max": 4, "prune": False}
+        seed=750_021, device="cpu", grower_kwargs={"presize": 4, "l_max": 4, "prune": NO_PRUNE}
     )
     assert b.neuro._presize == 4
     with pytest.raises(ValueError):

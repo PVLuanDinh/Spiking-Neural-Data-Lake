@@ -22,8 +22,8 @@ import pytest
 
 from snn_data_lake.instruments import g5_part_d_cells as cells
 from snn_data_lake.instruments import g5_part_d_reading as rd
-from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.instruments.g5_readout_cells import pd_pool, pool_features
+from snn_data_lake.readout import taught_problems as tp
 
 FIX = 20261003  # the fixture RNG seed (SEEDS.md), never a recording seed
 CUE, PROBE = "memorize the plan now", "oak fox"

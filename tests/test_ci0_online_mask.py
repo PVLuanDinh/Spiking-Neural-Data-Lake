@@ -24,13 +24,18 @@ def _feed(eng, classes, n, seed):
 
 
 def _run(scoped):
+    # AMENDMENT-CI0v3-CI1v6-1210 A3 (read before this edit): R-6e's planted fault is "an UNMASKED
+    # online rule moves past columns", not "an unpruned fit admitted", so the planted arm is
+    # RE-PLANTED through control_no_prune (E_REFIT's declared mode); the claim arm is unchanged.
+    from snn_data_lake.instruments.ci1_arms import ControlNoPrune
+
     eng = NeurogenesisSelfImprove(
         refit_every=5,
         seed=SEED,
         device="cpu",
         task_scope=1,
         scoped_refit=scoped,
-        prune=False,
+        prune=False if scoped else ControlNoPrune("E_REFIT"),
         online_readout="delta",
     )
     _feed(eng, [5, 6], 150, SEED)

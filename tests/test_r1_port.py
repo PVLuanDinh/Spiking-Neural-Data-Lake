@@ -25,11 +25,16 @@ ODD = [{"who": "arm", "what": "lone", "where": "px", "when": f"u{j}"} for j in r
 
 @pytest.fixture
 def H(tmp_path, monkeypatch):
-    """The home module over a fresh tmp NORD_HOME."""
+    """The home module over a fresh tmp NORD_HOME. The reload's globals are put back afterwards:
+    a reload re-creates LiveHomeRefused, so any module or test that imported the class earlier in
+    the same worker would stop catching what home raises (it reddened G9LIVE tests under xdist)."""
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
     from snn_data_lake.substrate import home
 
-    return importlib.reload(home)
+    saved = dict(home.__dict__)
+    yield importlib.reload(home)
+    home.__dict__.clear()
+    home.__dict__.update(saved)
 
 
 @pytest.fixture

@@ -30,7 +30,7 @@ ACS", and SYNTHESIS.md :65 keeps G3/G4's stop/void wording intact.
       reading is VOID, not weakened.
 
 WHAT THIS MODULE REUSES rather than rebuilds (P2; checked with graph-exists 2026-09-15):
-  * `instruments/paired_contrast` -- `contrast` and `T_BAR = 1.895`, THE seed-paired statistic with
+  * `infra/paired_statistic` -- `contrast` and `T_BAR = 1.895`, THE seed-paired statistic with
     its exact sign-flip FPR. Imported AT MODULE LEVEL and never through
     `instruments/prior_drift_harness`: the harness is an EXEMPT instrument and a live import of it
     stales five dormancy rows (T077 2.10, which is why the statistic was lifted in the first place).
@@ -95,7 +95,7 @@ from pathlib import Path
 
 from snn_data_lake.engine.report_channel import snapshot as _report_snapshot
 from snn_data_lake.infra._mathutils import q95
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # distinct-from: faculties/metacognitive_monitor.py::track_error -- a TYPE-2 AUROC over one
 #   (confidence, outcome) stream against its own label-permutation null. This is the MUTUAL
@@ -107,7 +107,7 @@ from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
 #   streams. CORRECTED 2026-09-15 (the panel fold): this block used to assert "the binary entropy
 #   itself is IMPORTED from there rather than re-derived (P2)", and the module docstring listed
 #   `source_entropy` under WHAT THIS MODULE REUSES. Neither was true. This module's only non-stdlib
-#   imports are `instruments/paired_contrast` and `engine/report_channel`, and it computes NO
+#   imports are `infra/paired_statistic` and `engine/report_channel`, and it computes NO
 #   entropy term at all -- `mi_bits` hands Counters straight to `_mi_from_counts`, whose whole body
 #   is the joint-over-marginals log2 sum. So nothing is duplicated and P2 owes no merge here; the
 #   reuse was declared and never performed, which the fold records as a deviation from 1.6.
@@ -230,7 +230,7 @@ assert not (set(U_FIELDS) & set(U_FORBIDDEN)), (
 #   push -- one file, 5/3, comment-only, and a T077-arc commit four commits after this disclosure
 #   was written). If a successor takes the lift, the home is `infra/_mathutils` -- the tree's
 #   DECLARED home for byte-equivalent duplicated helpers, whose own docstring states the doctrine
-#   and which `metacognitive_monitor` already imports -- and not `paired_contrast`, which is the
+#   and which `metacognitive_monitor` already imports -- and not `paired_statistic`, which is the
 #   seed-paired statistic plus `T_BAR` and would become a second home for shared helpers. Two
 #   hazards to carry with it, both read here: `track_error` sorts `draws` IN PLACE and the next
 #   statement reads `shuffled_auroc2` as the median of that same list, so a non-mutating helper
@@ -1146,7 +1146,7 @@ def _line(c):
     return f"{c.name}: {verdict}{deg} t={c.t:.4f} FPR={c.fpr}"
 
 
-# distinct-from: instruments/paired_contrast.py::contrast -- decides MET/degenerate over a list of
+# distinct-from: infra/paired_statistic.py::contrast -- decides MET/degenerate over a list of
 #   differences it is HANDED, and is the function this one calls. It has no notion of a reading, a
 #   readability or a refusal, and cannot: by the time diffs reach it the fabrication has happened.
 #   This is the guard in front of it -- whether a contrast may be BUILT at all. Read, imported,
@@ -1191,7 +1191,7 @@ def _reported_mi(name, key, seeds, ss):
 #   monitor's five inputs over an intact and a LESIONED arm plus a chat arm, and scores a type-2
 #   AUROC. This one records the ATTENTION state over ONE arm (Part I has no lesion), scores an MI
 #   floor and a decoder band, and decides a STOP/VOID gate. Different instrument, different
-#   conjuncts, different pin; the `contrast` they share is IMPORTED from instruments/paired_contrast
+#   conjuncts, different pin; the `contrast` they share is IMPORTED from infra/paired_statistic
 #   by both, which is the single mechanism.
 # distinct-from: gates/policy_manifest.py::execute -- runs a gate SUBPROCESS and maps its exit
 #   code to CANNOT_RUN / FAIL. Read: no subprocess here, and a REFUSED is decided from a reading,
@@ -1420,7 +1420,8 @@ RED_LINES = {
 #   different reds, no shared state -- one self-check per module is the tree's own convention, not
 #   a second mechanism.
 # distinct-from: instruments/paired_contrast.py::main -- the reds of the STATISTIC (it must be able
-#   to say NOT MET, its FPR must be exact). Read; that module is IMPORTED here, never re-checked.
+#   to say NOT MET, its FPR must be exact). Read; the statistic
+#   (infra/paired_statistic) is IMPORTED here, never re-checked.
 # distinct-from: faculties/gwt_deep.py::_reds -- constructs the input that makes each BINDING
 #   criterion fail. distinct-from: gates/selfcheck_cache.py::self_check -- cache key-invariance
 #   reds. distinct-from: engine/learn_daemon.py::_selfcheck -- the daemon's non-driving checks.

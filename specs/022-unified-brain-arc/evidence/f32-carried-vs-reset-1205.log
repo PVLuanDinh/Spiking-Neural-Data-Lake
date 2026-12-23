@@ -1,0 +1,37 @@
+seed 9100 S0C0  reset 0.625 carried 0.500 diff -0.125
+seed 9100 S0C1  reset 0.875 carried 0.531 diff -0.344
+seed 9100 S1C0  reset 0.750 carried 0.531 diff -0.219
+seed 9100 S1C1  reset 0.625 carried 0.500 diff -0.125
+seed 9100 AII   reset 0.500 carried 0.500 diff +0.000
+seed 9101 S0C0  reset 1.000 carried 0.969 diff -0.031
+seed 9101 S0C1  reset 0.750 carried 0.625 diff -0.125
+seed 9101 S1C0  reset 1.000 carried 0.500 diff -0.500
+seed 9101 S1C1  reset 0.500 carried 0.500 diff +0.000
+seed 9101 AII   reset 0.500 carried 0.750 diff +0.250
+seed 9102 S0C0  reset 0.625 carried 0.875 diff +0.250
+seed 9102 S0C1  reset 0.750 carried 0.750 diff +0.000
+seed 9102 S1C0  reset 0.875 carried 0.500 diff -0.375
+seed 9102 S1C1  reset 0.625 carried 0.500 diff -0.125
+seed 9102 AII   reset 0.500 carried 0.500 diff +0.000
+seed 9103 S0C0  reset 1.000 carried 0.750 diff -0.250
+seed 9103 S0C1  reset 0.875 carried 0.500 diff -0.375
+seed 9103 S1C0  reset 0.875 carried 0.500 diff -0.375
+seed 9103 S1C1  reset 0.625 carried 0.500 diff -0.125
+seed 9103 AII   reset 0.500 carried 0.500 diff +0.000
+seed 9104 S0C0  reset 1.000 carried 0.844 diff -0.156
+seed 9104 S0C1  reset 1.000 carried 0.812 diff -0.188
+seed 9104 S1C0  reset 0.625 carried 0.594 diff -0.031
+seed 9104 S1C1  reset 0.750 carried 0.500 diff -0.250
+seed 9104 AII   reset 0.500 carried 0.500 diff +0.000
+seed 9105 S0C0  reset 0.500 carried 0.469 diff -0.031
+seed 9105 S0C1  reset 0.750 carried 0.500 diff -0.250
+seed 9105 S1C0  reset 0.500 carried 0.531 diff +0.031
+seed 9105 S1C1  reset 0.500 carried 0.500 diff +0.000
+seed 9105 AII   reset 0.500 carried 0.500 diff +0.000
+pairs 30  mean(carried-reset) -0.1156  SE 0.0320  2SE 0.0640
+  S0C0  mean diff -0.0573
+  S0C1  mean diff -0.2135
+  S1C0  mean diff -0.2448
+  S1C1  mean diff -0.1042
+  AII   mean diff +0.0417
+DECISION: RESET

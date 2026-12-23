@@ -41,6 +41,7 @@ from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.infra.brain_telemetry import Recorder
 from snn_data_lake.infra.cockpit import Acts, Turns, serve
 from snn_data_lake.infra.self_mod_harness import _repo_root
+from snn_data_lake.substrate.binlog import lock_one
 from snn_data_lake.substrate.chat_memory import DurableChatMemory
 
 # PROMOTED into the governed package 2026-08-04 under P4c (the daemon is the brain's DRIVE, not a
@@ -277,25 +278,6 @@ def _shutdown(b, mem):
 _LOCK_FH = None  # keeps the single-instance lock handle alive for the whole process lifetime
 
 
-def _lock_one(path):
-    """Take an OS-level exclusive lock on `path`, or return None. The OS releases it on exit OR crash,
-    so there are no stale PID files to reap."""
-    fh = open(path, "a+")
-    try:
-        if os.name == "nt":
-            import msvcrt
-
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        fh.close()
-        return None
-    return fh
-
-
 def _acquire_singleton():
     """ONE daemon per MACHINE. Returns True if this process may run.
 
@@ -321,7 +303,7 @@ def _acquire_singleton():
     machine_lock = os.path.join(tempfile.gettempdir(), f"sndl_learn_daemon.{instance}.lock")
     held = []
     for path in (machine_lock, os.path.join(home(), "learn_daemon.lock")):
-        fh = _lock_one(path)
+        fh = lock_one(path)
         if fh is None:
             for open_fh in held:
                 open_fh.close()

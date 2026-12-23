@@ -38,7 +38,8 @@ from pathlib import Path
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import inseparable_mapping as im
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.taught_problems import Reader
 
 # distinct-from: instruments/carried_state_driver.py -- G1(c)'s campaign driver over the reservoir pool; this one
 #   drives the taught chat learner on G2's problems. instruments/inseparable_mapping.py::construction_check --
@@ -142,28 +143,19 @@ def ngsnn_expansion(problem, h, seed, *, history=False, lr=None):
 
 
 # ---- the readers (one interface: route(turns) -> answer; teach(turns, label)) -----------------------------
-class Reader:
-    """Reads the probe (or the explicit history) through `route_text`; teaches the probe through `learn_turn`."""
+# Reader moved to readout/taught_problems.py (GAP7 commit 6, owner D-654); imported at the top.
 
-    def __init__(self, unit, history=False):
-        self.unit, self.history = unit, history
 
-    def text(self, turns):
-        return (
-            " ".join(t.text for t in turns[-dc.HISTORY_WINDOW :])
-            if self.history
-            else turns[-1].text
-        )
-
-    def route(self, turns):
-        return self.unit.route_text(self.text(turns))
-
-    def teach(self, turns, label):
-        return self.unit.learn_turn(self.text(turns), None, feedback=label)
+def _refuse_compose(problem):
+    # g2 2.19.7 item 5: Q's text is constant; a compose problem is posed only as a composite, so
+    # neither a campaign reader nor an attempt (nor b3_on_stream, which runs one) ever teaches it
+    if problem.kind == "compose":
+        raise ValueError(f"{problem.id}: a compose problem is never taught by the campaign")
 
 
 def make_reader(arm, problem, seed, *, h=H, lr=None, window=dc.HISTORY_WINDOW):
     """incumbent | history | presized | presized_history | ngsnn | ngsnn_history."""
+    _refuse_compose(problem)
     if arm == "incumbent":
         return Reader(learner(seed, lr=lr))
     if arm == "history":
@@ -222,6 +214,7 @@ def attempt(
     """One E-epoch teaching attempt: per episode, context turns are READ and the probe is taught; at each epoch
     end a learning-OFF validation read. Returns epoch-end solved flags and accuracies, the max accuracy, the
     first solved epoch end, and (judge_future) one final future read."""
+    _refuse_compose(problem)
     taught = _shuffled_labels(seed) if shuffled else None
     solved_ends, accuracy, read_indices = [], [], []
     for k, epoch in enumerate(problem.teach_epochs(seed, epochs)):
@@ -579,6 +572,7 @@ def campaign_reds(seed=RED_SEED, epochs=EPOCHS, h=H):
 # distinct-from: faculties/global_workspace.py -- a running-mean baseline rule
 # distinct-from: faculties/interoceptive_integration.py -- per-channel running baselines
 # distinct-from: growth/similarity_sized_growth.py -- nearest-expert routing. Sites read 2026-10-04.
+# Scope: word-level reader only; not the posed reader's 256-wide rank code (G10 red7, 2026-12-21)
 SAME_ITEMS_CAPACITY = (
     ("presized", "i.S0C1"),
     ("presized_history", "i.S1C1"),

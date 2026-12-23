@@ -111,6 +111,23 @@ def snapshot(workspace):
     }
 
 
+# GAP7 commit 3 (2026-11-19, DESIGN-GAP7-IMPORT-DIRECTION.md section 7 item 3): this function MOVED
+# here VERBATIM from instruments/report_order_probe.py, where `Brain.state` read it across the
+# engine -> instrument direction (P4d); the original there is deleted and the probe imports it.
+def _t081_top_margin(ws):
+    """2.1's `top_margin`: (g_top - g_second) / g_top over the SLOTS' charges, and 0.0 with
+    fewer than two slots (a workspace holding one content has no runner-up to be ahead of).
+
+    A slot is `(source, content, charge)` and the charge is `_g` for that pool -- the same
+    quantity the lesion scales -- so the margin is the live charge distance the campaign's flip
+    dose is read against (2.3's REPORTED pairing, 2.6's `report_order_margin`)."""
+    slots = ws._slot()
+    if len(slots) < 2:
+        return 0.0
+    top, second = float(slots[0][2]), float(slots[1][2])
+    return 0.0 if top <= 0.0 else (top - second) / top
+
+
 # distinct-from: engine/signal_ring.py -- ring transport records; this projects ONE
 #   report dict to the manifest row's numeric vector. distinct-from: thalamus/
 #   reentrant_workspace.py -- a registrant, no projection. Read.

@@ -1,0 +1,728 @@
+[
+ {
+  "P": "i.S0C0",
+  "changed_answers": {
+   "ii.twin": [],
+   "ii.xor": []
+  },
+  "digests": {
+   "after": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "4e2f6386aafc32c16e1b39699b4df4a97388357e8dc2576a8269fe00425289cf",
+     "e983547da57fe63debb10a4ae924e6b03a3a9e8e4dcb4283f595a69a3018bad2"
+    ],
+    "T6_q_reader": "da2eed88dc3dee6c",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "e983547da57fe63debb10a4ae924e6b03a3a9e8e4dcb4283f595a69a3018bad2",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "63cb5a48cb01e345",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "4e2f6386aafc32c16e1b39699b4df4a97388357e8dc2576a8269fe00425289cf",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "63cb5a48cb01e345",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "23f5d51d5da58bf8aaaaa9fb3ea90b23614eda4c342b1a5176188ca675605f38"
+   },
+   "before": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+     "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458"
+    ],
+    "T6_q_reader": "da2eed88dc3dee6c",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "3edf12eeb61159bb17a1187a253ac38c458b18f0780b0eb858e3504d6c03ca3a"
+   }
+  },
+  "moved_components": {
+   "ii.twin": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ],
+   "ii.xor": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ]
+  },
+  "p_bind": "joined",
+  "part_teach": {
+   "ii.twin": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.twin_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+   "ii.xor": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.xor_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach"
+  },
+  "q_compose_after": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "q_compose_before": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "seed": 50159,
+  "verdict_as_driver": "RETAINED"
+ },
+ {
+  "P": "i.S0C1",
+  "changed_answers": {
+   "ii.twin": [],
+   "ii.xor": []
+  },
+  "digests": {
+   "after": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "2b0ec9d9bb539b540f827b9accd6ecc36f1a78f2207f02c3b75f01f42d9e29a7",
+     "589ef465596fe142a7b0757774228ee37b5f4476c0c81025d0b9a8fc91c9ee9b"
+    ],
+    "T6_q_reader": "da2eed88dc3dee6c",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "589ef465596fe142a7b0757774228ee37b5f4476c0c81025d0b9a8fc91c9ee9b",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "63cb5a48cb01e345",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "2b0ec9d9bb539b540f827b9accd6ecc36f1a78f2207f02c3b75f01f42d9e29a7",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "63cb5a48cb01e345",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "1c0c842b084b667fcb7a3baed69bb71acb7b6eb09d1abd93fa59c74b54466d8c"
+   },
+   "before": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+     "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458"
+    ],
+    "T6_q_reader": "da2eed88dc3dee6c",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "3edf12eeb61159bb17a1187a253ac38c458b18f0780b0eb858e3504d6c03ca3a"
+   }
+  },
+  "moved_components": {
+   "ii.twin": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ],
+   "ii.xor": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ]
+  },
+  "p_bind": "joined",
+  "part_teach": {
+   "ii.twin": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.twin_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+   "ii.xor": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.xor_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach"
+  },
+  "q_compose_after": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "q_compose_before": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "seed": 50159,
+  "verdict_as_driver": "RETAINED"
+ },
+ {
+  "P": "i.S0C0",
+  "changed_answers": {
+   "ii.twin": [],
+   "ii.xor": []
+  },
+  "digests": {
+   "after": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "0ee926440ce3008fd9752a5dde10857b6475358514bf409ad380ed82c1e94c3e",
+     "eb342b9652e22dc644fd162981f4dbda7f0f47cec6ba55b784b51b6782141ec5"
+    ],
+    "T6_q_reader": "a8aab2f668303724",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "eb342b9652e22dc644fd162981f4dbda7f0f47cec6ba55b784b51b6782141ec5",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "3b1272246a14fc93",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "f830a5e3b6f357ef",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "0ee926440ce3008fd9752a5dde10857b6475358514bf409ad380ed82c1e94c3e",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "3b1272246a14fc93",
+      "port_other_rows_n": 45,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 6,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "32079ced01fe0ab67ec686923a1f4b997c22dc52337cab4970426a0c7025594e"
+   },
+   "before": {
+    "T1_q_unit": "63b999956caf2ee0",
+    "T2_q_port": "194aca8409951f7c",
+    "T3_pool": "98579eecc84266c2",
+    "T3_pool_n": 256,
+    "T4_q_feed": "b957caa9965f42dd",
+    "T5_parts_held": [
+     "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+     "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458"
+    ],
+    "T6_q_reader": "a8aab2f668303724",
+    "answers": {
+     "ii.twin": [
+      {
+       "held": "GOAL",
+       "item": 0,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GOAL",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ],
+     "ii.xor": [
+      {
+       "held": "GREET",
+       "item": 0,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 1,
+       "taught": "GOAL"
+      },
+      {
+       "held": "GREET",
+       "item": 2,
+       "taught": "GREET"
+      },
+      {
+       "held": "GREET",
+       "item": 3,
+       "taught": "GOAL"
+      }
+     ]
+    },
+    "components": {
+     "ii.twin": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "cbb09659ccba97f76b5f178ea5517ba5bcbb6ccb10a1ac5373e12a512407c458",
+      "learner": "7b250c49f03cd050",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "e226bcdb6a7c5b16"
+     },
+     "ii.xor": {
+      "feed_other": "54ecb26c8cf35dbd",
+      "feed_own": "0cc61168fb5235d5",
+      "feed_own_cols": 2,
+      "held_digest": "c6c224100cf4892c24300a9b06574e1f3efc51d3f442a4e7118f64d50a2dd9e3",
+      "learner": "3d762e0285822f42",
+      "pool": "98579eecc84266c2",
+      "port_other_rows": "37ab17cb5bc7f408",
+      "port_other_rows_n": 36,
+      "port_own_rows": "d0314707930fbfad",
+      "solved": "a8c1e2325e5f3414",
+      "units_all_n": 5,
+      "units_own": "fd2eddf1ca871c06"
+     }
+    },
+    "q_compose": {
+     "GOAL+GOAL": "GOAL",
+     "GOAL+GREET": "GREET",
+     "GREET+GOAL": "GREET",
+     "GREET+GREET": "GREET"
+    },
+    "q_held_digest": "db5bc50f8011a866168721bd5075e4a44221bd5ddd7a59d9a6e057491be7553c"
+   }
+  },
+  "moved_components": {
+   "ii.twin": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ],
+   "ii.xor": [
+    "feed_other",
+    "held_digest",
+    "port_other_rows",
+    "port_other_rows_n",
+    "units_all_n"
+   ]
+  },
+  "p_bind": "joined",
+  "part_teach": {
+   "ii.twin": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.twin_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+   "ii.xor": {
+    "accepted": 0,
+    "refused": 160
+   },
+   "ii.xor_reason": "G9_SOLVED_FROZEN: a solved problem's learner takes no teach"
+  },
+  "q_compose_after": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "q_compose_before": {
+   "GOAL+GOAL": "GOAL",
+   "GOAL+GREET": "GREET",
+   "GREET+GOAL": "GREET",
+   "GREET+GREET": "GREET"
+  },
+  "seed": 50160,
+  "verdict_as_driver": "RETAINED"
+ }
+]

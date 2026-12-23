@@ -1,0 +1,32 @@
+"""Assemble the F4 planted record from per-unit JSONs (run_planted_f4's format) and read every row."""
+import sys, json, glob, os, numpy as np
+sys.path.insert(0,'/home/user/sndl-g4b/src')
+from snn_data_lake.instruments import h01_partb_tangential as pb
+from snn_data_lake.instruments import h01_distance_kernel as t3
+U='/home/user/runs/f4/units'
+z=np.load('/mnt/project-files/h01_c3_graph.npz')
+pop=pb.make_pop_f4(t3.xyz_um(z['xyz_nm']), z['layer'], z['sign'])
+rows={}
+for r in pb.PLAN_F4:
+    us=[json.load(open(f'{U}/{r.name}_{s}.json')) for s in r.seeds]
+    rows[r.name]={'units':us,'scale':us[0]['scale']}
+cal=rows[pb.PLAN_F4[0].name]['units']
+bands=pb.calibrate_bands(cal, contrasts=pb.F4_CONTRASTS)
+for r in pb.PLAN_F4[1:]:
+    us=rows[r.name]['units']; partner=None
+    p=pb._f4_partner(pb.PLAN_F4, r) if r.expect.startswith('resolution') else None
+    if p is not None: partner=rows[p.name]['units']
+    conv=all(u['converged'] for u in us)
+    rows[r.name]['reading']=pb.read_partb_f4(pb.states(us,bands,contrasts=pb.F4_CONTRASTS)) if conv else 'REFUSED_NO_CONVERGENCE'
+    rows[r.name]['holds']=pb.f4_row_holds(r,us,bands,pop,partner)
+    print(r.name, rows[r.name]['reading'], rows[r.name]['holds'], [round(np.exp(u['th_all'][0]),1) for u in us if 'th_all' in u])
+census=pb.f4_shell_census(pop)
+rec={'claim':pb.F4_CLAIM+f', within a {pb.F4_SHELL_UM:g} um laminar shell','plan':pb.plan_dicts(pb.PLAN_F4),
+ 'population_sha256':pb.fingerprint(pop),'n_edges_target':t3.N_EDGES,'d_max_um':pop.d_max,
+ 'bin_edges':{'radial_um':[pb.F4_RAD_BIN_UM*b for b in range(pb.F4_NR+1)],'lateral_um':{'step':pb.F4_LAT_BIN_UM,'to':pop.d_max}},
+ 'shell_census':census,'depth_scope':f'measured within {pb.F4_SHELL_UM:g} um of depth only; beyond it T2 states an extrapolation',
+ 'bands':bands,'rows':rows,'all_rows_hold':all(r.get('holds',True) for r in rows.values()),
+ 'run_head':open('/home/user/runs/f4/HEAD').read().strip()}
+pb.validate_planted_f4(rec, pop) if rec['all_rows_hold'] else None
+json.dump(rec,open('/home/user/runs/f4/planted-f4.json','w'),indent=1)
+print('ALL_ROWS_HOLD', rec['all_rows_hold'])

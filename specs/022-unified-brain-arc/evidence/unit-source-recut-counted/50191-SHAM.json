@@ -1,0 +1,670 @@
+{
+ "seed": 50191,
+ "arm": "SHAM",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "x86_64|py3.14|numpy2.5.5|scipy-openblas|blas1",
+ "tier": "NOT SOLVED",
+ "solved_at": null,
+ "stop_read": {
+  "right": 5,
+  "n": 8,
+  "min_lead": -0.5447145783728935,
+  "all_right": false,
+  "floors": false
+ },
+ "held_read": null,
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    4,
+    -0.38044254153336254,
+    1.470632078318977
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.38044254153336254,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.1003842086596415,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     0,
+     2,
+     3,
+     4
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 1,
+     "uid": 51,
+     "item": null,
+     "fires_on_support": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "column_seconds": 21.491732634000073,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "CAPACITY_IN_BAND",
+      "why": null,
+      "margin": 0.1003842086596415,
+      "T": 0.21124869985126793,
+      "split": {
+       "CAPACITY_IN_BAND": 14
+      },
+      "support": [
+       0,
+       2,
+       3,
+       4
+      ]
+     },
+     "judged": {
+      "lift": false,
+      "column": "capacity",
+      "y_fails": false
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 50,
+   "teach": [
+    6,
+    -0.4037326793669518,
+    2.106029848179886
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.4037326793669518,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.1003813701028299,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     0,
+     2,
+     3,
+     4
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 2,
+     "uid": 52,
+     "item": null,
+     "fires_on_support": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "column_seconds": 24.4774916690003,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "CAPACITY_IN_BAND",
+      "why": null,
+      "margin": 0.1003813701028299,
+      "T": 0.21124869985126793,
+      "split": {
+       "CAPACITY_IN_BAND": 14
+      },
+      "support": [
+       0,
+       2,
+       3,
+       4
+      ]
+     },
+     "judged": {
+      "lift": false,
+      "column": "capacity",
+      "y_fails": false
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 75,
+   "teach": [
+    6,
+    -0.21295896524655156,
+    2.79437743219587
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.21295896524655156,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10037853154601713,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     0,
+     2,
+     3,
+     4
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 3,
+     "uid": 53,
+     "item": null,
+     "fires_on_support": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "column_seconds": 30.278639578000366,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "CAPACITY_IN_BAND",
+      "why": null,
+      "margin": 0.03928355486788954,
+      "T": 0.21124869985126793,
+      "split": {
+       "CAPACITY_IN_BAND": 14
+      },
+      "support": [
+       1,
+       4,
+       7
+      ]
+     },
+     "judged": {
+      "lift": false,
+      "column": "capacity",
+      "y_fails": false
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 100,
+   "teach": [
+    4,
+    -0.466295387452174,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.466295387452174,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.039282461050562587,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 4,
+     "uid": 54,
+     "item": null,
+     "fires_on_support": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "column_seconds": 24.726045718000023,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "CAPACITY_IN_BAND",
+      "why": null,
+      "margin": 0.039282461050562587,
+      "T": 0.21124869985126793,
+      "split": {
+       "CAPACITY_IN_BAND": 14
+      },
+      "support": [
+       1,
+       4,
+       7
+      ]
+     },
+     "judged": {
+      "lift": false,
+      "column": "capacity",
+      "y_fails": false
+     }
+    }
+   ]
+  },
+  {
+   "epoch": 125,
+   "teach": [
+    5,
+    -0.10916282844749503,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.10916282844749503,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03927599523094004,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 150,
+   "teach": [
+    5,
+    -0.1258876122923489,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.1258876122923489,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03926520595319669,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 175,
+   "teach": [
+    6,
+    -0.38615697218423506,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.38615697218423506,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.039258106312189185,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 200,
+   "teach": [
+    4,
+    -0.17668306343017548,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.17668306343017548,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03925926132681565,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 225,
+   "teach": [
+    4,
+    -0.2623723840131653,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.2623723840131653,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.039256584227208104,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 250,
+   "teach": [
+    4,
+    -0.301894178685977,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.301894178685977,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.0392499139885785,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 275,
+   "teach": [
+    5,
+    -0.34389324213538686,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.34389324213538686,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03924713208817767,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 300,
+   "teach": [
+    4,
+    -0.3205503771332694,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.3205503771332694,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.0392436178912511,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 325,
+   "teach": [
+    5,
+    -0.7288381630577021,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.7288381630577021,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.0392414161099653,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 350,
+   "teach": [
+    5,
+    -0.7419442849620204,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.7419442849620204,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03924079068312894,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 375,
+   "teach": [
+    5,
+    -0.3417591780732536,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.3417591780732536,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.03923964278826496,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 400,
+   "teach": [
+    5,
+    -0.5447145783728935,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.5447145783728935,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.039243541225934354,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     4,
+     7
+    ]
+   },
+   "offers": []
+  }
+ ],
+ "nights": [
+  {
+   "night": 1,
+   "offers": [],
+   "seconds": 121.949,
+   "outcome": "CONSOLIDATE_CAPACITY_TO_GROWTH: CAPACITY_IN_BAND; the reader goes to growth"
+  },
+  {
+   "night": 2,
+   "offers": [],
+   "seconds": 125.447,
+   "outcome": "CONSOLIDATE_CAPACITY_TO_GROWTH: CAPACITY_IN_BAND; the reader goes to growth"
+  }
+ ],
+ "install_night": "none",
+ "night_stop": "early stop: no draw and the state digest equals night 1's",
+ "provenance": null,
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": false,
+ "loop": {
+  "epoch": 400,
+  "draws": 4,
+  "admitted": 4,
+  "offers_licensed": 0,
+  "ordinal": 4
+ },
+ "held_moved": [],
+ "max_abs_w": 4.0,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": "SHAM y/p: P's reader drives on its posed key per item (random-feedback form)",
+ "guard_label": "fixture plants by live identity"
+}

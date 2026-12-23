@@ -1,0 +1,17 @@
+"""Section 31's record from the runner's unit files. argv: units_dir. Refuses an existing record."""
+import json, sys
+from pathlib import Path
+SRC = Path("/home/user/sndl-g4b")
+sys.path.insert(0, str(SRC / "src"))
+from snn_data_lake.instruments import h01_partb_tangential as pb
+EV = SRC / "specs/022-unified-brain-arc/evidence/g4-partb-f4"
+OUT = EV / "planted-f4-h01fit.json"
+assert not OUT.exists(), f"{OUT} already exists"
+files = sorted(Path(sys.argv[1]).glob("*.json"))  # every unit file: an extra one is refused too
+units = {r.name: [] for r in pb.f4_fit_plan()}
+for f in files:
+    units.setdefault(f.stem.rsplit("_", 1)[0], []).append(json.loads(f.read_text()))
+pop = pb.f4_load_pop("/mnt/project-files/h01_c3_graph.npz")  # positions, layer, sign, type; no edge
+rec = pb.f4_fit_record(units, json.loads((EV / "planted-f4.json").read_text()), pop)
+OUT.write_text(json.dumps(rec, indent=1) + "\n")
+print(json.dumps({k: v for k, v in rec["reading"].items() if k != "errors"}, indent=1))

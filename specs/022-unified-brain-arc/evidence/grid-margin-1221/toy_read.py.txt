@@ -1,0 +1,117 @@
+"""Grid margin toy read (labelled toy, one pool seed; a report, chooses nothing): design
+grid-margin-DESIGN-1221.md section 8 (grid-reading-DESIGN-1221.md section 4's toy). Rows: BEFORE
+(d5e7d724's grid_answer.py, argmax predicate, count plateau), AFTER (as built: margin predicate,
+deficit plateau), and two attribution rows on the as-built module: the margin predicate with the
+count plateau (the progress signal's own share) and 40 fixed passes (no stop: the grid-io pilot's
+schedule; demos solved read at the margin). NEAR-SOLVES LOST: tasks stopped on the plateau that the
+same predicate, taught on from the same start without a plateau to MAX_PASSES, solves.
+
+Run from the repo root: `git show d5e7d724:src/snn_data_lake/readout/grid_answer.py > OLD.py`,
+copy this file to a .py, then `PYTHONPATH=src NORD_ALLOW_GIL=1 python toy_read.py OLD.py`."""
+
+import copy
+import importlib.util
+import random
+import sys
+from collections import Counter
+
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as ga
+
+torch.set_num_threads(1)
+spec = importlib.util.spec_from_file_location("grid_answer_before", sys.argv[1])
+old = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(old)
+
+RULES = {
+    "recolour": lambda g: [[(v + 3) % 10 for v in row] for row in g],
+    "left-neighbour": lambda g: [
+        [row[c - 1] if c > 0 else row[c] for c in range(len(row))] for row in g
+    ],
+}
+
+
+def task(rule, t):
+    rnd = random.Random(t)
+    grid = lambda: [[rnd.randrange(10) for _ in range(3)] for _ in range(3)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(5))]
+    tests = [grid() for _ in range(20)]
+    return demos, tests, [rule(g) for g in tests]
+
+
+def count_plateau(reader, rows, plateau=True):
+    """Attribution: the as-built margin predicate with the count plateau (d5e7d724's measure)."""
+    best, flat = -1, 0
+    for p in range(1, ga.MAX_PASSES + 1):
+        for s, colour in rows:
+            reader.learn(s, colour)
+        count = ga._reproduced(reader, rows)
+        if count == len(rows):
+            return p, "solved"
+        best, flat = (count, 0) if count > best else (best, flat + 1)
+        if plateau and flat == ga.PATIENCE:
+            return p, "plateau"
+    return ga.MAX_PASSES, "cap"
+
+
+def fixed_passes(reader, rows, plateau=True):
+    """Attribution: MAX_PASSES passes whatever happens; "solved" read at the margin after them."""
+    for _ in range(ga.MAX_PASSES):
+        for s, colour in rows:
+            reader.learn(s, colour)
+    return ga.MAX_PASSES, "solved" if ga._reproduced(reader, rows) == len(rows) else "cap"
+
+
+def run(label, mod, teach_rows):
+    """Every arm and rule through `mod`, its `_teach_rows` swapped for `teach_rows` (restored
+    after); each plateau stop is re-taught from its own start with plateau=False."""
+    keep = mod._teach_rows
+    lost = []
+
+    def probe(reader, rows, plateau=True):
+        start = copy.deepcopy(reader)
+        passes, stop = teach_rows(reader, rows, plateau)
+        if stop == "plateau":
+            p2, s2 = teach_rows(start, rows, plateau=False)
+            lost.append((passes, p2) if s2 == "solved" else (passes, None))
+        return passes, stop
+
+    mod._teach_rows = probe
+    try:
+        for rname, rule in RULES.items():
+            for arm in ("reservoir", "frame", "percept", "phi"):
+                lost.clear()
+                cells = solved = passes = 0
+                stops, exact = Counter(), 0
+                for t in range(10):
+                    demos, tests, truths = task(rule, t)
+                    results, _ = mod.answer_grid_task(copy.deepcopy(POOL), demos, tests, arm)
+                    solved += bool(results[0]["demo_solved"])
+                    passes += results[0]["passes"]
+                    stops[results[0]["stop"]] += 1
+                    for r, truth in zip(results, truths, strict=True):
+                        got = r["attempts"][0]
+                        pairs = zip(got, truth, strict=True)
+                        cells += sum(a == b for x, y in pairs for a, b in zip(x, y, strict=True))
+                        exact += got == truth
+                near = [p for p in lost if p[1] is not None]
+                head = f"  {rname:14s} {arm:9s} {label:22s}"
+                print(
+                    f"{head} cells {cells:4d}/1800 exact {exact:3d}/200 "
+                    f"demos solved {solved:2d}/10 mean passes {passes / 10:5.1f} "
+                    f"stops {dict(sorted(stops.items()))} near-solves lost {len(near)} "
+                    f"(plateau stop -> solve pass {near})",
+                    flush=True,
+                )
+    finally:
+        mod._teach_rows = keep
+
+
+POOL = make_reservoir(0)
+print(f"MARGIN {ga.MARGIN!r} SOLVED {ga.SOLVED} PATIENCE {ga.PATIENCE} MAX_PASSES {ga.MAX_PASSES}")
+run("before (d5e7d724)", old, old._teach_rows)
+run("after (as built)", ga, ga._teach_rows)
+run("attr: margin + count", ga, count_plateau)
+run("attr: 40 fixed passes", ga, fixed_passes)

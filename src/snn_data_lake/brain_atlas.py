@@ -31,14 +31,34 @@ from snn_data_lake import (
 
 _PKG_DIR = os.path.dirname(os.path.abspath(__file__))
 
+# GROWN-NEURON REGION ANNEX (owner ruling D-543, "Yes, annex them"; FCC lane E5 phase 3): a SCOPED
+# fourth tier in the same shape as LEGACY_TRAIN_TIER (the tier region_of's iteration gained on
+# 2026-08-11) for post-freeze grown-neuron modules -- exactly the two whose manifest entries the
+# ruling unblocks (DESIGN-E5.md section 6, disposition 1). The LEGACY_* tables themselves stay
+# FROZEN (never edited after S1a) and are never merged with this annex; region_of reads the annex
+# AFTER the frozen tiers, so a frozen answer always wins. The label is NOT invented: no "growth"
+# label exists in the frozen vocabulary, so the annex names "cortex" -- the existing region that
+# holds the grown units. Evidence: placement gives every grown unit "a coordinate in the H01
+# cortical geometry, the layer that coordinate falls in, and a Dale sign drawn from that layer's
+# measured excitatory fraction" (growth/placement.py:2, :6-7). The frozen atlas itself holds
+# placement and growth_stop under "cortex" (LEGACY_REGIONS, snn_data_lake/__init__.py:787-809).
+GROWN_NEURON_ANNEX = {
+    "cortex": [
+        "grown_code",
+        "grown_feed",
+    ],
+}
+
 
 # distinct-from: brain_geometry.py -- not a new region resolver; this module's OWN region_of
-# gaining the TRAIN_TIER annex (2026-08-11), same shape as when TORCH_TIER was added.
+# gaining the TRAIN_TIER annex (2026-08-11), same shape as when TORCH_TIER was added, and now the
+# scoped GROWN_NEURON_ANNEX above (owner D-543): a fourth tier of the same shape, read last.
 def region_of(module):
     """Return the brain region a module belongs to, or None if unknown: the FROZEN pre-G8 label
-    from LEGACY_REGIONS and its LEGACY_TORCH_TIER / LEGACY_TRAIN_TIER annexes (G8 S1a; owner
-    decision 4 -- region-keyed rules read the pre-G8 table until G7/G4 re-target them)."""
-    for tier in (LEGACY_REGIONS, LEGACY_TORCH_TIER, LEGACY_TRAIN_TIER):
+    from LEGACY_REGIONS and its LEGACY_TORCH_TIER / LEGACY_TRAIN_TIER annexes, or the scoped
+    GROWN_NEURON_ANNEX (post-freeze grown-neuron modules, owner D-543; label always an existing
+    frozen-vocabulary name, never an invented one)."""
+    for tier in (LEGACY_REGIONS, LEGACY_TORCH_TIER, LEGACY_TRAIN_TIER, GROWN_NEURON_ANNEX):
         for region, mods in tier.items():
             if module in mods:
                 return region

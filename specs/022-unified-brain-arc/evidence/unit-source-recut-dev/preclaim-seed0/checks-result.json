@@ -1,0 +1,248 @@
+{
+ "check1": {
+  "kind": "SEPARABLE_IN_CONE",
+  "margin": 0.3771933768538476,
+  "T": 0.21124869985126793,
+  "split": {
+   "SEPARABLE_IN_CONE": 14
+  },
+  "w_max": 4.0,
+  "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+  "max_abs_w_separator": 4.0,
+  "band_edge": true,
+  "superset": "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the rule reaches it",
+  "real_read_reached": true,
+  "segment": [
+   50,
+   51,
+   52
+  ],
+  "d1": 0.2112486998512679,
+  "log_keys": [
+   "D1",
+   "arm",
+   "band_edge",
+   "base_kind",
+   "branch",
+   "code",
+   "decided_by",
+   "digests",
+   "exact_pivots",
+   "exact_seconds",
+   "label",
+   "learner",
+   "m_band_exact",
+   "m_cone_exact",
+   "margin",
+   "margin_no_band",
+   "max_abs_w",
+   "n_in",
+   "over_budget",
+   "real_read_reached",
+   "rule_digest",
+   "sensitivity",
+   "sensitivity_reads_run",
+   "sensitivity_split",
+   "sensitivity_verdict",
+   "start1",
+   "start_band",
+   "superset",
+   "system_size",
+   "teach_mask_held",
+   "threshold",
+   "units",
+   "w_max",
+   "w_max_source"
+  ]
+ },
+ "check2": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.37719337685382115,
+  "all_right": true,
+  "floors": true,
+  "items": [
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.43006517663298993
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.3771933768538229
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 1.5644886700741072
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 2.201967197636238
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 1.5683870805787858
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.37719337685382115
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 0.37719337685383714
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.48892898763508796
+   }
+  ]
+ },
+ "state_back": {
+  "right": 4,
+  "n": 8,
+  "min_lead": -0.15553047297609623,
+  "all_right": false,
+  "floors": false
+ },
+ "centred_thin_steps": 662,
+ "check3": {
+  "solved_at": null,
+  "held": null,
+  "reads": [
+   {
+    "epoch": 75,
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.6321405118238896,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 2.9688007958533453
+   },
+   {
+    "epoch": 100,
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.7416049524595962,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 3.193837506012416
+   },
+   {
+    "epoch": 125,
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.8660224459873405,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 3.287272332270885
+   },
+   {
+    "epoch": 150,
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.9131100016146938,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 3.935907555670561
+   },
+   {
+    "epoch": 175,
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.708234218461353,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 200,
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.9728288125835469,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 225,
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.9946301746977007,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 250,
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.8097529494068745,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 275,
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.8860416722223476,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 300,
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.9007632267927832,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 325,
+    "right": 4,
+    "n": 8,
+    "min_lead": -1.1362436242272551,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 350,
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.9311264090326716,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 375,
+    "right": 4,
+    "n": 8,
+    "min_lead": -1.1520641746410583,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   },
+   {
+    "epoch": 400,
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.8203761770587334,
+    "all_right": false,
+    "floors": false,
+    "max_abs_w": 4.0
+   }
+  ],
+  "tier": "NOT SOLVED"
+ }
+}

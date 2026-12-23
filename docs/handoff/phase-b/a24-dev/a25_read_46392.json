@@ -1,0 +1,228 @@
+{
+ "alif_1400": {
+  "A1_fires": true,
+  "A2_silent": true,
+  "A3_hold": true,
+  "A3p_fires_late": true,
+  "alif": {
+   "never": 0.3671875,
+   "over_half": 0.0,
+   "rate": 0.011431361607142858,
+   "units": 256
+  },
+  "lif": {
+   "never": 0.3828125,
+   "over_half": 0.10546875,
+   "rate": 0.1756529017857143,
+   "units": 256
+  },
+  "pass": true,
+  "rate_1200_1399": 0.01013671875,
+  "rate_600_799": 0.0100390625,
+  "silent_share_steady_600_1399": 0.43359375
+ },
+ "config": {
+  "T_in": 1,
+  "g": 4,
+  "k": 8,
+  "lambda": 0.9,
+  "w": 0.25
+ },
+ "literals": {
+  "adex": 87522.70507609844,
+  "izhikevich": 125.81484173776056,
+  "resonate": 22422.31069673062
+ },
+ "mixed_1400_last200_report": {
+  "adex": 0.1034313725490196,
+  "alif": 0.009705882352941177,
+  "lif": 0.13307692307692306,
+  "resonate": 0.14715686274509804,
+  "srm": 0.19568627450980391
+ },
+ "mixed_160": {
+  "adex": {
+   "blocks_40": [
+    0.1480392156862745,
+    0.14607843137254903,
+    0.14705882352941177,
+    0.14460784313725492
+   ],
+   "in_band": true,
+   "never": 0.37254901960784315,
+   "over_half": 0.058823529411764705,
+   "rate": 0.14644607843137256,
+   "units": 51
+  },
+  "alif": {
+   "blocks_40": [
+    0.045098039215686274,
+    0.016666666666666666,
+    0.010294117647058823,
+    0.00980392156862745
+   ],
+   "exempt": "A25.2: reported, not banded",
+   "never": 0.45098039215686275,
+   "over_half": 0.0,
+   "rate": 0.020465686274509804,
+   "units": 51
+  },
+  "lif": {
+   "blocks_40": [
+    0.1389423076923077,
+    0.13509615384615384,
+    0.13317307692307692,
+    0.13509615384615384
+   ],
+   "never": 0.40384615384615385,
+   "over_half": 0.057692307692307696,
+   "rate": 0.13557692307692307,
+   "units": 52
+  },
+  "resonate": {
+   "blocks_40": [
+    0.1514705882352941,
+    0.1465686274509804,
+    0.15490196078431373,
+    0.14558823529411766
+   ],
+   "in_band": true,
+   "never": 0.13725490196078433,
+   "over_half": 0.0,
+   "rate": 0.14963235294117647,
+   "units": 51
+  },
+  "srm": {
+   "blocks_40": [
+    0.17549019607843136,
+    0.19705882352941176,
+    0.19558823529411765,
+    0.19901960784313724
+   ],
+   "in_band": true,
+   "never": 0.39215686274509803,
+   "over_half": 0.13725490196078433,
+   "rate": 0.19178921568627455,
+   "units": 51
+  }
+ },
+ "pure_160": {
+  "adex": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.3671875,
+   "over_half": 0.0859375,
+   "rate": 0.1697021484375,
+   "units": 256
+  },
+  "izhikevich": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "label": "opt-in; diagnostic; not parity-certified at f32 (A23)",
+   "never": 0.0,
+   "over_half": 0.0,
+   "rate": 0.1533935546875,
+   "units": 256
+  },
+  "lif": {
+   "never": 0.3828125,
+   "over_half": 0.09765625,
+   "rate": 0.1756591796875,
+   "units": 256
+  },
+  "resonate": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.14453125,
+   "over_half": 0.0,
+   "rate": 0.1590087890625,
+   "units": 256
+  },
+  "srm": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": false
+   },
+   "never": 0.48828125,
+   "over_half": 0.05859375,
+   "rate": 0.1177978515625,
+   "units": 256
+  }
+ },
+ "relay": {
+  "adex": {
+   "agreement": 0.23665405632618747,
+   "per_unit": {
+    "max": 0.8909090909090909,
+    "median": 0.0,
+    "min": 0.0,
+    "units": 166
+   },
+   "real_reproduced": 0.24298662063012516,
+   "replay_in_real": 0.9008,
+   "status": "not relay"
+  },
+  "alif": {
+   "agreement": 0.1094559585492228,
+   "per_unit": {
+    "max": 0.4,
+    "median": 0.1,
+    "min": 0.0,
+    "units": 184
+   },
+   "real_reproduced": 0.7725714285714286,
+   "replay_in_real": 0.11310021750041827,
+   "role": "reported",
+   "status": "not relay"
+  },
+  "izhikevich": {
+   "agreement": 0.12474956591425138,
+   "per_unit": {
+    "max": 0.5882352941176471,
+    "median": 0.0,
+    "min": 0.0,
+    "units": 256
+   },
+   "real_reproduced": 0.14865510106636956,
+   "replay_in_real": 0.4368568755846586,
+   "role": "diagnostic",
+   "status": "not relay"
+  },
+  "lif": {
+   "agreement": 0.6443687667234249,
+   "per_unit": {
+    "max": 1.0,
+    "median": 0.5,
+    "min": 0.0,
+    "units": 180
+   },
+   "real_reproduced": 0.7363446838082002,
+   "replay_in_real": 0.8376284584980237,
+   "role": "beside",
+   "status": "not relay"
+  },
+  "resonate": {
+   "agreement": 0.0,
+   "per_unit": {
+    "max": 0.0,
+    "median": 0.0,
+    "min": 0.0,
+    "units": 219
+   },
+   "real_reproduced": 0.0,
+   "replay_in_real": null,
+   "status": "not relay"
+  }
+ },
+ "seed": 46392
+}

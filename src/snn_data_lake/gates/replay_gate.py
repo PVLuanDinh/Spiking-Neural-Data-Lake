@@ -16,7 +16,10 @@ mechanism, P2), the tick runtime (tick_index, per-partition delay-ring slot cont
 per-partition integer accumulators), the kernel parameters (asserted against the caller's
 kernel at restore -- a snapshot applied to a differently-parameterized kernel is a different
 brain wearing the same state), and every registered RNG stream's bit-generator state dict
-(numpy Generator) VERBATIM. Synapse topology is deliberately NOT in the snapshot: the lake
+(numpy Generator) VERBATIM. D4 (PREREG A2.N-5): a kernel whose neuron-model plug-in BEHAVES
+differently from the canonical LIF step adds one top-level `model_fp` member (its behaviour
+fingerprint); a LIF kernel writes none, so its snapshot is unchanged, and restore treats an absent
+key as LIF and refuses a fingerprint that differs from the restoring kernel's. Synapse topology is deliberately NOT in the snapshot: the lake
 owns it (0x09 SynapseDelta at the kernel cutover); the caller supplies the same table and the
 parameter assert catches a mismatch in shape.
 
@@ -62,14 +65,30 @@ class SnapshotRefused(RuntimeError):
 #: SNAPSHOT_VERSION bumped and the synapse table's provenance.
 
 
+def _decay_crc(unit_decay):
+    import zlib
+
+    return zlib.crc32(unit_decay.astype("<f4").tobytes())
+
+
 def capture(kt, rng_streams):
     """One snapshot blob from a live KernelTick + its named RNG streams
     ({name: np.random.Generator}). Positions are the bit-generator state dicts, verbatim."""
     import numpy as np
 
+    from snn_data_lake.reservoir.kernel_tick import lif_fingerprint
+
     rings = [[[list(key) for key in slot] for slot in part_rings] for part_rings in kt._rings]
     buf = io.BytesIO()
     arrays = {f"acc_{p}": kt._acc[p] for p in range(kt.p_parts)}
+    # D4 (PREREG A2.N-5): the plug-in's BEHAVIOUR fingerprint is a TOP-LEVEL optional key, written
+    # only when it is not the canonical LIF one, so a LIF kernel's snapshot gains no member.
+    if kt.model_fp != lif_fingerprint():
+        arrays["model_fp"] = np.array(int(kt.model_fp), dtype=np.int64)
+    # per-unit decay (2026-12-21): its crc, a top-level optional key only when the kernel has one,
+    # so a scalar-decay snapshot gains no member
+    if kt.unit_decay is not None:
+        arrays["unit_decay_crc"] = np.array(_decay_crc(kt.unit_decay), dtype=np.int64)
     np.savez(
         buf,
         version=np.array(SNAPSHOT_VERSION),
@@ -108,6 +127,7 @@ def restore(blob, kt):
     import numpy as np
 
     from snn_data_lake.reservoir.kernel_state import KernelState
+    from snn_data_lake.reservoir.kernel_tick import lif_fingerprint
 
     try:
         with np.load(io.BytesIO(blob), allow_pickle=False) as z:
@@ -128,6 +148,9 @@ def restore(blob, kt):
             rings = json.loads(str(z["rings"]))
             positions = json.loads(str(z["rng_positions"]))
             acc = {p: z[f"acc_{p}"].copy() for p in range(params["p_parts"])}
+            # absent = a pre-D4 or a LIF kernel's snapshot: the canonical LIF step (A2.N-5)
+            snap_fp = int(z["model_fp"]) if "model_fp" in names else lif_fingerprint()
+            snap_decay = int(z["unit_decay_crc"]) if "unit_decay_crc" in names else None
     except SnapshotRefused:
         raise
     except Exception as exc:
@@ -147,9 +170,34 @@ def restore(blob, kt):
             f"kernel/snapshot parameter mismatch: snapshot {params} vs kernel {have} -- the "
             "same state on a differently-parameterized kernel is a different brain"
         )
+    if snap_fp != kt.model_fp:
+        raise SnapshotRefused(
+            f"neuron-model behaviour mismatch: snapshot fingerprint {snap_fp} vs kernel "
+            f"{kt.model_fp} -- the same state under a different integrate/fire/reset is a "
+            "different brain (D4 A1.B5/A8: a same-name plug-in that differs ON THE PROBE is "
+            "caught here; one that branches on state outside the probe is not -- the byte "
+            "compares on real trains are the second line)"
+        )
+    have_decay = None if kt.unit_decay is None else _decay_crc(kt.unit_decay)
+    if snap_decay != have_decay:
+        raise SnapshotRefused(
+            f"per-unit decay mismatch: snapshot {snap_decay} vs kernel {have_decay} (None = the "
+            "scalar decay) -- the same state under other leaks is a different brain"
+        )
     state = KernelState.from_blob(state_blob)
     if state is None:
         raise SnapshotRefused("embedded KernelState frame refused (see kernel_state)")
+    # D4 Phase B: the field set (the models' own state) and the per-unit `model` ids are topology
+    # the kernel was BUILT with, like the synapse table: compared, never overwritten.
+    if set(state.arrays) != set(kt.state.arrays):
+        raise SnapshotRefused(
+            f"state field set differs: snapshot {sorted(state.arrays)} vs kernel "
+            f"{sorted(kt.state.arrays)}"
+        )
+    if "model" in state.arrays and not np.array_equal(
+        state.arrays["model"], kt.state.arrays["model"]
+    ):
+        raise SnapshotRefused("per-unit model assignment differs: a different brain")
     for field, arr in state.arrays.items():
         kt.state.arrays[field][:] = arr
     kt.tick_index = tick_index

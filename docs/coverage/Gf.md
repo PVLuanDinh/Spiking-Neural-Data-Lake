@@ -18,14 +18,20 @@ see "What the refuter found" below.
 | novel_ordering_analogy | 45 | src/snn_data_lake/reasoning/gf.py:888#analogy_over; src/snn_data_lake/reasoning/spike_chat_lake.py:670#_gf_request | gf_novel_alphabet_analogy.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py novel_alphabet_analogy | 2026-07-30 |
 | raven_distribution_of_three | 42 | src/snn_data_lake/reasoning/reasoning_cortex.py:174#RavenExpert; src/snn_data_lake/reasoning/spike_chat_lake.py:692#_gf_request | gf_raven_dist3.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py raven_dist3 | 2026-07-30 |
 | example_to_rule_pair_induction | 41 | src/snn_data_lake/reasoning/reasoning_cortex.py:216#PairInductionExpert | gf_pair_induction.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py pair_induction | 2026-07-30 |
-| arc_grid_program_synthesis | 35 | src/snn_data_lake/reasoning/reasoning_cortex.py:292#ArcExpert; src/snn_data_lake/reasoning/reasoning_cortex.py:1016#build_default_cortex | gf_arc_grid_synthesis.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py arc_grid_synthesis | 2026-07-30 |
-| relational_structure_mapping | 32 | src/snn_data_lake/reasoning/reasoning_cortex.py:624#StructureMappingSolver; src/snn_data_lake/engine/brain.py:926#__init__ | gf_relational_structure_mapping.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py relational_structure_mapping | 2026-07-30 |
+| relational_structure_mapping | 32 | src/snn_data_lake/reasoning/reasoning_cortex.py:557#StructureMappingSolver; src/snn_data_lake/engine/brain.py:926#__init__ | gf_relational_structure_mapping.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py relational_structure_mapping | 2026-07-30 |
 | active_experiment_loop | 30 | src/snn_data_lake/reasoning/spike_chat_lake.py:508#_resume_experiment; src/snn_data_lake/reasoning/spike_chat_lake.py:627#_number_reply | gf_active_experiment_loop.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py active_experiment_loop | 2026-07-30 |
 | rpm_nvsa_matrix_solving | 25 | src/snn_data_lake/reasoning/rpm_solver.py:455#RpmExpert; src/snn_data_lake/reasoning/spike_chat_lake.py:1453#_get_cortex | gf_rpm_nvsa.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py rpm_nvsa | 2026-07-30 |
 | sleep_schema_induction | 45 | src/snn_data_lake/engine/brain.py:2962#_enter_sleep; src/snn_data_lake/engine/brain.py:3014#_enter_sleep | gf_sleep_schema_induction.txt | opus-5 / docs/coverage/artifacts/gf_reply_ab.py sleep_schema_induction | 2026-07-30 |
 | held_out_novel_problem_solving | 10 | src/snn_data_lake/reasoning/arc_bench.py:86#score; src/snn_data_lake/reasoning/arc_solver.py:862#make_solver | gf_arc_eval_lib_off.txt | opus-5 / tools/arc_score.py evaluation off (400 held-out tasks) | 2026-07-30 |
 | arc_cross_task_library_learning | UNSCORED | src/snn_data_lake/reasoning/arc_solver.py:1007#main | - | opus-5 / P2 retirement guard: the mechanism was deleted, the faculty stays absent | 2026-08-03 |
 | arc_scene_mint_out_of_closure_induction | 0 | src/snn_data_lake/reasoning/arc_mint.py:822#mint_records; src/snn_data_lake/reasoning/arc_mint.py:774#compile_record; src/snn_data_lake/reasoning/arc_scene.py:189#scene | - | opus-5 / static: every `mint(` call site in the tree | 2026-07-30 |
+
+**Row withdrawn 2026-12-15:** `arc_grid_program_synthesis` (band 35) is removed. Its route was
+`reasoning_cortex.ArcExpert`, which answered a chat `arc:` task with `arc_solver`'s symbolic DSL search
+and spoke it as the brain's own reply; that expert is retired from the default roster (owner,
+2026-12-15: "Do not train the brain for the benchmark"; red `tests/test_arc_expert_retired.py`).
+`arc_solver` stays as a benchmark harness (`tools/arc_baseline.py`, `tools/arc_score.py`). Totals
+quoted in this file predate the withdrawal.
 
 ---
 
@@ -252,6 +258,7 @@ is history and stays.
   (`spike_chat_lake.py:1103`), and on 2 of 3 posed `arc:` items the synthesized grid **is** the brain's
   reply (`gf_arc_grid_synthesis.txt`). The true claim is narrower and still worth making: there is no
   wiring to **perception**. Grids arrive as digits in a typed query, never from the percept stream.
+  *(2026-12-15: `ArcExpert` is retired from the roster, so this chat wiring no longer exists.)*
 - **"Reachable only from the conversational route, not from `_wake_tick`."** Almost right. One faculty
   runs on the brain's own clock: the schema inducer at `brain.py:2416`, inside `_enter_sleep`. It fires
   once every four subjective nights and writes derived triples to the durable lake.
@@ -457,7 +464,8 @@ Listed as `file -- unique capability -- live consumer`:
   pair->function induction -- `spike_chat_lake._gf_request` / `_number_reply`, plus five
   `reasoning_cortex` experts.
 - `reasoning/arc_solver.py` -- object perception + a 2-D grid DSL + iterative-deepening synthesis;
-  `ArcLibrary` composites -- `reasoning_cortex.ArcExpert`, and `tools/arc_score.py` for scoring.
+  `ArcLibrary` composites -- `reasoning_cortex.ArcExpert` (retired 2026-12-15), and `tools/arc_score.py`
+  for scoring.
 - `reasoning/arc_scene.py` + `arc_mint.py` -- out-of-closure primitive MINTING from generic scene
   measurements, the only mechanism in this inventory that can leave its author-supplied vocabulary --
   no consumer (`main()` only).

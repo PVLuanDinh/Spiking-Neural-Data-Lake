@@ -14,7 +14,7 @@ brain-free engine runner `run_planted` under the closing growth gate L1c's reds 
 2.4), and the in-brain cell machinery (`run_cells`, `brain_cell`, `same_rows`, the shift's positive control
 PA3, PA4/PA8/PA10) that Part D reuses.
 
-THE STATISTIC (record 2.4): `paired_contrast.contrast` at T_BAR; MET iff non-degenerate (ruling 9: a
+THE STATISTIC (record 2.4): `paired_statistic.contrast` at T_BAR; MET iff non-degenerate (ruling 9: a
 zero-variance contrast reads NOT MET) AND t > T_BAR AND >= 5 seeds non-tied (|d| > 1e-6, a separate named
 restriction). The exact FPR is a DIAGNOSTIC, printed, gating nothing (Codex #9).
 
@@ -27,7 +27,7 @@ import sys
 
 import torch
 
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout
 from snn_data_lake.substrate.home import _default_live_home, lake_snapshot, live_lake_untouched
 
@@ -699,8 +699,10 @@ def _pd_pool_config():
 PD_POOL_CONFIG = _pd_pool_config()
 
 
-def pd_pool(recording_seed, mode):
-    """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path)."""
+def pd_pool(recording_seed, mode, neuron_models=None):
+    """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path).
+    D4 Phase B A1.N1: `neuron_models` (a NeuronSpec; None = pure LIF) reaches BOTH constructions, so a
+    neuter arm runs the requested spec too, never silently pure LIF."""
     if mode not in PD_POOL_MODES:
         raise ValueError(f"mode must be one of {tuple(PD_POOL_MODES)}, got {mode!r}")
     import numpy as np
@@ -708,7 +710,8 @@ def pd_pool(recording_seed, mode):
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     form, neuter = PD_POOL_MODES[mode]
-    pool = rp.make_pool("lsm", PD_POOL_CONFIG, recording_seed, form, window=0)
+    host = {} if neuron_models is None else {"neuron_models": neuron_models}
+    pool = rp.make_pool("lsm", PD_POOL_CONFIG, recording_seed, form, window=0, **host)
     if not neuter:
         return pool
     return rp.KernelLsmPool(
@@ -719,6 +722,8 @@ def pd_pool(recording_seed, mode):
         pool.w_in,
         window=0,
         s_settle=pool.s_settle,
+        **host,
+        **({} if neuron_models is None else {"recording_seed": recording_seed}),
     )
 
 

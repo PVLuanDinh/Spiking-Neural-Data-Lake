@@ -1,0 +1,41 @@
+{
+ "delta": null,
+ "basis": null,
+ "multi_sensitive": false,
+ "reds": {
+  "50424": {
+   "i_born_equal": true,
+   "ii_joiners_unchanged": true,
+   "iii_born_law": true,
+   "iv_pres_born": true,
+   "v_encoder_fresh": true
+  },
+  "50425": {
+   "i_born_equal": true,
+   "ii_joiners_unchanged": true,
+   "iii_born_law": true,
+   "iv_pres_born": true,
+   "v_encoder_fresh": true
+  },
+  "50426": {
+   "i_born_equal": true,
+   "ii_joiners_unchanged": true,
+   "iii_born_law": true,
+   "iv_pres_born": true,
+   "v_encoder_fresh": true
+  },
+  "50427": {
+   "i_born_equal": true,
+   "ii_joiners_unchanged": true,
+   "iii_born_law": true,
+   "iv_pres_born": true,
+   "v_encoder_fresh": true
+  }
+ },
+ "sizing_sha256": {
+  "sizing-50424.json": "bb8ae60afb8900135473469b5cd91ffcfdfb850e9c825fdc685221ddfd0c077f",
+  "sizing-50425.json": "76b0701ccac16271d68d813bcdaf2c4cc3c057e0c22a4c18c87d0b468c056492",
+  "sizing-50426.json": "e50426d1d539448d315b9ce13cd536e37d8d3a670987f4b861d17f6e90e16e2e",
+  "sizing-50427.json": "183dd7785a7b2d276b47118b894640fa17a6b76fc0af23f2f03c825e61c6e1df"
+ }
+}

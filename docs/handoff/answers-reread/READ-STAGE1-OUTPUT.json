@@ -1,0 +1,299 @@
+{
+ "answers": {
+  "U": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "U_S": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "ac1d": {
+   "brain_seeds": 2,
+   "counted": 7,
+   "counted_per_brain_seed": {
+    "48750": 4,
+    "48752": 3
+   },
+   "label": "answers NOT READ",
+   "neg_rate": 0.0,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": 0.0
+  },
+  "aii": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "c1d": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "i.S0C0": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "i.S0C1": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "i.S1C0": {
+   "brain_seeds": 2,
+   "counted": 8,
+   "counted_per_brain_seed": {
+    "48748": 4,
+    "48749": 4
+   },
+   "label": "answers NOT READ",
+   "neg_rate": 1.0,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": 1.0
+  },
+  "i.S1C1": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "ii.twin": {
+   "brain_seeds": 1,
+   "counted": 1,
+   "counted_per_brain_seed": {
+    "48749": 1
+   },
+   "label": "answers NOT READ",
+   "neg_rate": 0.0,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": 0.0
+  },
+  "ii.xor": {
+   "brain_seeds": 0,
+   "counted": 0,
+   "counted_per_brain_seed": {},
+   "label": "answers NOT READ",
+   "neg_rate": null,
+   "not_bound": 0,
+   "refused": 0,
+   "void_seed_units": 0,
+   "void_units": 0,
+   "zero_rate": null
+  },
+  "one-turn HELD BY STRUCTURE": {
+   "ac1d": "stands",
+   "aii": "stands",
+   "c1d": "stands",
+   "ii.twin": "stands",
+   "ii.xor": "stands"
+  }
+ },
+ "enc0_vs_r1": {
+  "gain": 0,
+  "label": "CANDIDATE HARM",
+  "loss": 5,
+  "ties": 83
+ },
+ "not_bound": 0,
+ "read_length": {
+  "one-turn K1": {
+   "acc_diff_mean": -0.0044921875,
+   "acc_diff_sd": 0.10163069946527525,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "CANDIDATE HARM",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 0,
+     "label": "CANDIDATE HARM",
+     "loss": 8,
+     "ties": 152
+    },
+    "equal ticks": {
+     "gain": 0,
+     "label": "CANDIDATE HARM",
+     "loss": 8,
+     "ties": 152
+    }
+   }
+  },
+  "one-turn K2": {
+   "acc_diff_mean": 0.007421875,
+   "acc_diff_sd": 0.1251712417851927,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "CANDIDATE HARM",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 0,
+     "label": "CANDIDATE HARM",
+     "loss": 8,
+     "ties": 152
+    },
+    "equal ticks": {
+     "gain": 0,
+     "label": "CANDIDATE HARM",
+     "loss": 8,
+     "ties": 152
+    }
+   }
+  },
+  "one-turn R2": {
+   "acc_diff_mean": 0.053125,
+   "acc_diff_sd": 0.17652636234787591,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "MIXED",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 10,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 142
+    },
+    "equal ticks": {
+     "gain": 10,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 142
+    }
+   }
+  },
+  "three-turn K1": {
+   "acc_diff_mean": -0.034830729166666664,
+   "acc_diff_sd": 0.238373711157907,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "MIXED (2 brain seeds)",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 0,
+     "label": "MIXED (2 brain seeds)",
+     "loss": 8,
+     "ties": 184
+    },
+    "equal ticks": {
+     "gain": 0,
+     "label": "MIXED (2 brain seeds)",
+     "loss": 8,
+     "ties": 184
+    }
+   }
+  },
+  "three-turn K2": {
+   "acc_diff_mean": -0.013346354166666666,
+   "acc_diff_sd": 0.23230685658178615,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "MIXED",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 3,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 181
+    },
+    "equal ticks": {
+     "gain": 3,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 181
+    }
+   }
+  },
+  "three-turn R2": {
+   "acc_diff_mean": 0.006510416666666667,
+   "acc_diff_sd": 0.24608006113414307,
+   "acc_note": "accuracy at each unit's last epoch, not epoch 50; described only",
+   "epochs_median_r1_cell": null,
+   "label": "MIXED",
+   "not_bound": [],
+   "views": {
+    "equal epochs": {
+     "gain": 5,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 179
+    },
+    "equal ticks": {
+     "gain": 3,
+     "label": "MIXED",
+     "loss": 8,
+     "ties": 181
+    }
+   }
+  }
+ },
+ "stage2_only": [
+  "K1",
+  "K2"
+ ],
+ "stage2_units": 0,
+ "void_seeds": [],
+ "void_units": 0
+}

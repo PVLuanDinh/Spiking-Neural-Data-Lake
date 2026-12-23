@@ -17,7 +17,7 @@ NOTHING here reads a registered seed block. Every number is a fixture diagnostic
 
 import pytest
 
-from snn_data_lake.instruments import g5_part_d_adaptors as ad
+from snn_data_lake.readout import g5_part_d_adaptors as ad
 
 FIX = 20261003  # the fixture RNG seed (SEEDS.md), never a recording seed
 

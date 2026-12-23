@@ -56,6 +56,12 @@ TABLE = {
         CANNOT,
         "0b 2b: restored pool state, plus the eval pool drive; phi is not consumed in v1",
     ),
+    ("brain", "grid_readers.json"): (
+        CANNOT,
+        "GD (T146): held grid readers, written and read only by answer_grid_task and rebind_grid_held (readout "
+        "weights over a reservoir copy; a rebind replays only the set's own stored demos); CI1 answers no grid "
+        "task, so it holds none, and nothing the grower or the arm learner reads",
+    ),
     ("brain", "_cf_prev"): (
         CANNOT,
         "counterfactual forward model's last latent (_cfsim.learn); trains its own model, never grower.observe's args",
@@ -87,6 +93,19 @@ TABLE = {
     ("brain", "_xmodal_bound_hist"): (
         CANNOT,
         "cross-modal binding telemetry (state() mean); read by nothing that learns",
+    ),
+    ("grower", "_unit_ids"): (
+        CANNOT,
+        "PERSISTED and RESTORED (compose 2026-12-10, A+B): each active row's unit id, written in the growth "
+        "blob (unit_ids) and checked at restore against the journal's live births, unique per lake (guard 2, "
+        "grower.check_active: the one-grower R-KEY-UNIQUE); identities, no sample. Red: "
+        "test_ci1_store_audit::test_unit_ids_persist_restore_and_a_duplicate_is_refused",
+    ),
+    ("grower", "refit_records"): (
+        CANNOT,
+        "EPHEMERAL (compose 2026-12-10, A+B): GAP4's per-refit diagnostics (counts, causes, timings), never "
+        "written to the lake and never read by restore or replay; read only by reports (starvation_reading, "
+        "the T4 bench). Red: test_ci1_store_audit::test_refit_records_are_ephemeral_and_restore_never_reads_them",
     ),
     ("learner", "prototypes"): (
         CANNOT,

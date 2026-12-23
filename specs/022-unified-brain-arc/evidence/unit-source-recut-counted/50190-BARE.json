@@ -1,0 +1,549 @@
+{
+ "seed": 50190,
+ "arm": "BARE",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "x86_64|py3.14|numpy2.5.5|scipy-openblas|blas1",
+ "tier": "NOT SOLVED",
+ "solved_at": null,
+ "stop_read": {
+  "right": 7,
+  "n": 8,
+  "min_lead": -0.038099166552431285,
+  "all_right": false,
+  "floors": false
+ },
+ "held_read": null,
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    6,
+    -0.051054933828283744,
+    1.5913407087085467
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.051054933828283744,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10087802353712053,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 50,
+   "teach": [
+    6,
+    -0.17532680284548618,
+    2.5973871776549853
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.17532680284548618,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10087251910801054,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 75,
+   "teach": [
+    6,
+    -0.15410185138936505,
+    3.391634389981121
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.15410185138936505,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10087068429830767,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 100,
+   "teach": [
+    6,
+    -0.15910339473771629,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.15910339473771629,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10086658799107072,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 125,
+   "teach": [
+    6,
+    -0.08710825859241922,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.08710825859241922,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10086383313426003,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 150,
+   "teach": [
+    6,
+    -0.24362820607749214,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.24362820607749214,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.1008668047405302,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 175,
+   "teach": [
+    6,
+    -0.17940765634258327,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.17940765634258327,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10088099291780865,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 200,
+   "teach": [
+    6,
+    -0.1924643242597277,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.1924643242597277,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10088757162179954,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 225,
+   "teach": [
+    6,
+    -0.12483177142306445,
+    4.0
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.12483177142306445,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10088384619913271,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 250,
+   "teach": [
+    5,
+    -0.1844365084534374,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.1844365084534374,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10088949197177807,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 275,
+   "teach": [
+    5,
+    -0.21500053768152938,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.21500053768152938,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10087191333027538,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 300,
+   "teach": [
+    4,
+    -0.2103868013352148,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.2103868013352148,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10086630544963664,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 325,
+   "teach": [
+    4,
+    -0.15300561320843542,
+    4.0
+   ],
+   "read": {
+    "right": 4,
+    "n": 8,
+    "min_lead": -0.15300561320843542,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10081414064745643,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 350,
+   "teach": [
+    5,
+    -0.15541452266097266,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.15541452266097266,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10080814075707357,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 375,
+   "teach": [
+    5,
+    -0.15163284593768012,
+    4.0
+   ],
+   "read": {
+    "right": 5,
+    "n": 8,
+    "min_lead": -0.15163284593768012,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10083131512543142,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  },
+  {
+   "epoch": 400,
+   "teach": [
+    7,
+    -0.038099166552431285,
+    4.0
+   ],
+   "read": {
+    "right": 7,
+    "n": 8,
+    "min_lead": -0.038099166552431285,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10075863007317569,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     1,
+     2,
+     4,
+     6
+    ]
+   },
+   "offers": []
+  }
+ ],
+ "nights": [
+  {
+   "night": 1,
+   "offers": [],
+   "seconds": 80.599,
+   "outcome": "CONSOLIDATE_CAPACITY_TO_GROWTH: CAPACITY_IN_BAND; the reader goes to growth"
+  },
+  {
+   "night": 2,
+   "offers": [],
+   "seconds": 76.331,
+   "outcome": "CONSOLIDATE_CAPACITY_TO_GROWTH: CAPACITY_IN_BAND; the reader goes to growth"
+  }
+ ],
+ "install_night": "none",
+ "night_stop": "early stop: no draw and the state digest equals night 1's",
+ "provenance": null,
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": false,
+ "loop": {
+  "epoch": 400,
+  "draws": 0,
+  "admitted": 0,
+  "offers_licensed": 0,
+  "ordinal": 0
+ },
+ "held_moved": [],
+ "max_abs_w": 4.0,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": null,
+ "guard_label": "fixture plants by live identity"
+}

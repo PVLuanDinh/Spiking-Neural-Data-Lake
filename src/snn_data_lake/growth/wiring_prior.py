@@ -12,7 +12,11 @@ not from Part B, and layers CONN_PROB has no population for (L1, white matter), 
 owed to Part C's amendment. No hand width exists here: a record is required.
 """
 
+import hashlib
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -43,7 +47,77 @@ def population(layer, sign):
     return _BASE[name] + (0 if sign > 0 else 1)
 
 
+#: Part B-L's evidence and the clearance A and B confirm (design 1217 section 34)
+LATERAL_CLEARANCE = (
+    Path(__file__).resolve().parents[3]
+    / "specs/022-unified-brain-arc/evidence/g4-partb-f4/CLEARANCE-f4-lateral.json"
+)
+DENSITY_TOL = 0.15  # fixed before any use: 2.5 SE of the estimator below at DENSITY_MIN_UNITS
+DENSITY_MIN_UNITS = 100
+
+
+def is_lateral(record):
+    return (record.get("source"), record.get("frame")) == ("part_b_lateral", "f4_laminar_lateral")
+
+
+@lru_cache(maxsize=4)
+def _cleared_texts(path):
+    """The checked clearance and record as text: only the text is cached, so no caller can edit the cache."""
+    if not path.exists():
+        raise RecordRefused(f"no clearance at {path}")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if not all(doc["confirmed"].get(who) for who in ("A", "B")):
+        raise RecordRefused("the Part B-L clearance is a draft: A and B have not both confirmed it")
+    for name, sha in doc["files_sha256"].items():
+        body = (path.parent / name).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(body).hexdigest() != sha:
+            raise RecordRefused(f"{name} is not the file the clearance names")
+    record = path.parent / doc["record_file"]
+    if doc["record_file"] not in doc["files_sha256"]:
+        raise RecordRefused("the clearance does not name its record's sha256")
+    return json.dumps(doc), record.read_text(encoding="utf-8")
+
+
+def lateral_clearance(path):
+    """(clearance, the record it clears), parsed fresh for each caller, or RecordRefused: both reviewers'
+    confirmations and the sha256 of every evidence file it names (line endings normalised) are required."""
+    doc, record = _cleared_texts(path)
+    return json.loads(doc), json.loads(record)["record"]
+
+
+def check_lateral_density(units, record):
+    """The kernel is used only at the density it was measured at: the placed units' density against the record's,
+    summed over the layers those units are in. Density = n / (2 pi x mean squared distance from their centre),
+    exact for a disc (place_labeled's shape), about 4 % low for a square. Not looked at: the mix of layers. Old and
+    new units are counted together."""
+    units = list({u["unit_id"]: u for u in units}.values())
+    if len(units) < DENSITY_MIN_UNITS:
+        raise RecordRefused(f"{len(units)} placed units: too few to check their density")
+    if len({tuple(u["position"][:2]) for u in units}) != 1:
+        raise RecordRefused("the placed units span more than one site: no one density")
+    p = xy(units)
+    placed = len(p) / (2.0 * np.pi * ((p - p.mean(0)) ** 2).sum(1).mean()) * 1e6
+    layers = {
+        u["layer"] if isinstance(u["layer"], (int, np.integer)) else LAYER_NAMES.index(u["layer"])
+        for u in units
+    }
+    # the record's bands run from white matter (0) up to Layer 1 (6)
+    want = sum(record["density"]["per_band_per_mm2"][str(6 - i)] for i in layers)
+    if not abs(placed / want - 1.0) <= DENSITY_TOL:
+        raise RecordRefused(
+            f"units placed at {placed:.0f} per mm^2; this kernel holds at {want:.0f}"
+        )
+
+
 def _check(record):
+    if is_lateral(record):
+        # the clearance is the ONLY way in: the record's own flag opens nothing, and a copy that differs from the
+        # cleared file in any field is refused (design 1217 section 34)
+        if record != lateral_clearance(LATERAL_CLEARANCE)[1]:
+            raise RecordRefused("this Part B-L record is not the one its clearance names")
+        return record
+    if "usable_by_t2" in record:  # a Part B-L record relabelled as Part B would skip its clearance
+        raise RecordRefused("a Part B-L record is served under its own source and frame only")
     if record.get("source") != "part_b" or record.get("frame") != "tangential":
         raise RecordRefused("a Part B tangential record is required (T3's 3-D record is not one)")
     return record
@@ -89,10 +163,18 @@ def kernel_shape(record, cell=None):
     """f(d) on a numpy distance array (um): the record's kernel, 1 at d = 0; only relative values matter. With
     `cell` and a pooled record, the pathway's own widths (B2: the delivered kernel is the one that was read)."""
     rec = _check(record)
-    a, c = rec["a"], rec["c"]
     sg, lam = _widths(rec, cell)
+    return mixture_shape(rec["a"], rec["c"], sg, lam)
+
+
+def mixture_shape(a, c, sigma_um, lambda_um):
+    """The record kernel's form, 1 at d = 0: (a exp(-d^2 / 2 sigma^2) + c exp(-d / lambda)) / (a + c). The one
+    home of the formula: kernel_shape (Part B records) and G4 Part E's lateral-record reader both call it."""
     return lambda d: (
-        (a * np.exp(-(np.asarray(d) ** 2) / (2.0 * sg**2)) + c * np.exp(-np.asarray(d) / lam))
+        (
+            a * np.exp(-(np.asarray(d) ** 2) / (2.0 * sigma_um**2))
+            + c * np.exp(-np.asarray(d) / lambda_um)
+        )
         / (a + c)
     )
 
@@ -115,6 +197,8 @@ def xy(units):
 def attach_probabilities(new_units, existing_units, record, partners=None):
     """Array [len(new_units), len(existing_units)] of p(new -> existing), each in [0, 1]."""
     rec = _check(record)
+    if is_lateral(rec):
+        check_lateral_density([*existing_units, *new_units], rec)
     beta = rec.get("beta", 0.0)
     shapes = {}
     partners = partners or {}

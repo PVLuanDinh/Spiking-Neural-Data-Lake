@@ -2413,3 +2413,472 @@ built, or the whole section moves into one module in ONE P2 merge commit with it
 f0f50385) is placed in or imported by it at the ARC6 landing. `rate_drift` (a norm ratio) is distinct-from the correlations. The
 matching dated corrections in d1-readout-staleness.md and MAP.md are on claude/g5-drifthome-1029. The launcher is told (D-70 accepted
 the original row).
+
+## DATED PRE-DATA AMENDMENT 2026-12-14 (D2-PD-P2): PD-P2 narrowed to the chat-channel neuter red; its MET rule frozen
+
+Pre-data. No seed of 11464-11471 has been run, and no D2 number exists. Author: the G5 campaign thread, on branch
+`claude/g5-d2-1214` (draft PR 91; base PR 89 = G3's port on the compose tree, 8a117428). Design:
+`g5-d2-DESIGN-DRAFT-1214.md` r2. Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 58b7d8bc (file sha256, LF-normalised:
+3187814cabb7891b5650e891ee21230a2651d1a8034a3425090bc4c3744a3814; the record's `code_sha256` must equal it). Two fresh
+reviewer reads of r1 (plan lens and code lens, 2026-12-14) both came back CONFIRM WITH CHANGES. This amendment is the plan
+lens's required changes 1-3. The code lens's changes are in bed02c5c, and the re-read's (r2) lows in 58b7d8bc. AMD-5 (1bab93e7) applies. AMD-6 is on PR 25 and is
+not an ancestor of this branch; neither changes the posed reader, which stays the incumbent R.
+
+### P2.1 What 11464-11471 covers now
+
+D.5 registers 11464-11471 for "return-path neuter and time-shuffle reds". This amendment NARROWS that block to **the
+chat-channel return-path neuter red only**. On the planted construction (design section 2), the next chat answer is read
+under INTACT and under three arms:
+- NEUTER: the learned return is dropped;
+- ZERO: the same arrivals with zero weight;
+- LATE: the same arrivals after the unit's window.
+
+LATE is a neuter by timing, NOT the time-shuffled return of D.6. This block does not cover:
+- the time-shuffle red;
+- the posed re-attempt channel's positive control.
+
+The posed re-attempt is read INTACT vs NEUTER and is reported only.
+
+### P2.2 Fresh blocks for what this block no longer covers (PROPOSED; a board claim comes before either runs)
+
+The grep was run on 2026-12-14 with `git grep -P '(?<![\d.])N(?![\d.])'` over the whole tree, excluding .json and .pdf. It
+covered branch `claude/g5-d2-1214`, PR 25's branch and origin/main. The `4242` positive control fired in 30 files at this
+branch's HEAD (28-38 across refs). "No hit" below holds for those three refs only.
+The plan-lens re-read also grepped every ref. Its only other hits are post numbers #11526, #11528, #11529 and #11533 on
+the D14 branches, none of them seeds.
+- **11488-11495: TSHUF planted case**, where a real time-shuffled return differs from NEUTER (design section 5 item 1).
+  No hit.
+- **11526-11533: positive control on the posed re-attempt channel** (design section 5 item 2). On the three refs, the
+  only hit is `range(11518, 11526)` in `g5_part_d_campaign.py:57`. That file is on PR 25's branch and origin/main, not on
+  this branch. The hit is AMD-4's reserve, with 11526 as its exclusive end, so it is not a seed.
+
+11480-11487 was not chosen because of the 11484 DOI hit at :536. Neither block may run until its instrument exists and
+has its own two reads.
+
+### P2.3 The PD-P2 MET rule (frozen; `g5_part_d2.met_rule`)
+
+Definitions:
+- **baseline**: the brain's chat answer to QUERY `"hello unseen return receiver"` before bind.
+- **target**: the first response label (in `ixn.responses` order) that differs from the baseline.
+
+A seed is MET iff all of these hold:
+- the return learned (some return weight > 0 within the seed's first teach epoch);
+- the answer after bind and before teaching is the baseline;
+- INTACT gives the target;
+- NEUTER, ZERO and LATE each give the baseline.
+
+**PD-P2 is MET iff all 8 seeds are MET.** This departs from `paired_contrast` on purpose, because a positive control has
+no majority rule.
+
+Every seed gets a record:
+- a seed the construction cannot plant is NOT MET with its reason;
+- a seed that raises is NOT MET with the exception type and message;
+- no seed is dropped or replaced.
+
+### P2.4 What a NOT MET means
+
+PD-P2 NOT MET halts the D2 chat channel. No counted D2 chat-channel read runs until a dated amendment names the cause.
+There is no reserve block and no re-run, so the 8 seeds are spent on either outcome.
+
+A MET shows only that this instrument sees a chat-channel return on a CONSTRUCTED population. It credits nothing to
+connection 6 or to PD-R4. PD-R4 still waits on the 11488-11495 and 11526-11533 controls and a grown population (D.6). P4d applies: the return port and the
+readout neurons are owner-drawn and stay whatever this control reads. Only this instrument's code is reverted or rebuilt.
+
+### P2.5 Correction of D.5's "brain-free"
+
+D.5 marks PD-P2 "brain-free". The return path exists only on a Brain's posed effect and its chat channel, so this PD-P2
+runs on **a private throwaway Brain per seed**. Isolation:
+- `home.throwaway_home()` plus `require_isolated_home()`;
+- `make_brain(seed, persist=True)` inside that home, with no restart;
+- the live lake is stamped (a sha256 of the snapshot) before and after.
+
+If the live lake changed, the records are kept and the read is refused.
+
+### P2.6 The run and its record
+
+Command, from a clean worktree at the pushed head that carries this amendment, with a scratch NORD_HOME and
+SNDL_LIVE_HOME_GUARD=1:
+```
+python -m snn_data_lake.instruments.g5_part_d2 --planted 11464 11471 --out OUT/g5-pd-p2.json --lead-go --go-ref <ref> --board-ref <ref>
+```
+`--out` and `OUT/g5-pd-p2.json.seeds.jsonl` are created before any seed runs; an existing file refuses. Each seed is
+fsynced as it ends. The log's first line is a header with argv, the code sha256, the git HEAD and the go and board
+references, so surviving lines are tied to the code even if the payload is never written. The record carries:
+- the seeds and argv;
+- the code sha256, the module path, and the git HEAD with a clean-tree flag. A dirty tree refuses, and untracked files
+  under `src/` count as dirty. The module path must lie inside the run's worktree, because an editable install
+  elsewhere would record that other tree;
+- the go and board references;
+- UTC start and end times;
+- the lake stamps. The "after" digest comes from a snapshot taken right after the untouched check, which takes its own
+  snapshot;
+- every seed's record.
+
+The read happens once, after all 8 seeds.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-PC): the posed-channel positive control, block 11526-11533, its MET rule frozen
+
+**Status.** This amendment is pre-data: no seed of 11526-11533 has run. Two fresh reviewer subagents read the design
+and built code at c1d34ffe (plan lens and code lens). Both returned CONFIRM WITH CHANGES, and their changes are folded
+at 3e0408c4. The text below is the plan lens's draft with the fold's sha filled in.
+- Design: `g5-d2-DESIGN-DRAFT-1214.md`, sections 7d-7f.
+- Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 3e0408c4, file sha256 (LF-normalised)
+  89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f. The record's `code_sha256` must equal it, so the
+  block runs only from a tree whose copy of that file hashes to this value.
+- AMD-5 applies.
+- PD-P2 still runs only from 6b722b36, as D2-PD-P2 pins it (it has already run).
+
+**PC.1 Construction.** Each seed runs on a private throwaway Brain, isolated as in P2.5.
+- **The parts.** ii.xor and ii.twin are CONSTRUCTED, with one silent unit each. Their answers are never read.
+- **Q (c1d).** Q has one CONSTRUCTED unit per label. Each unit's out is one-hot at PC_OUT = 4.0 (the canonical out
+  band). Each keyed `part:label` is attached to its label's unit at PC_W = 1.0. There is no teaching.
+- **Delivery.** Both parts are delivered each event's probe label (the oracle).
+- **Arms.** Cold held reads with learning off, rolled back:
+  - INTACT;
+  - NEUTER, with the keyed weights at 0;
+  - TSHUF, with the delivered labels circularly shifted by n//2.
+
+  There is no RESET arm, because no learned state exists to reset. There is likewise no "return learned" clause of
+  PD-P2's kind.
+
+**PC.2 MET rule (frozen; `pc_met_rule`).** A seed is MET iff all four hold:
+- INTACT equals the delivered labels at every event;
+- TSHUF equals the shifted labels at every event;
+- TSHUF ≠ INTACT;
+- NEUTER ≠ INTACT.
+
+The block is MET iff 8/8 seeds are MET. There is no majority rule. A seed that cannot be built, or raises, is NOT MET
+with its reason; no seed is dropped, replaced or re-rolled.
+
+Reported, not ruled on:
+- per-arm accuracy;
+- the count of events where NEUTER differs from INTACT. Clause 4 needs only one; a partial neuter would pass it, which
+  is accepted for a positive control;
+- the share of events where the shifted label differs from the delivered one. A degenerate sequence fails safe
+  through clause 3.
+
+**PC.3 Claim limit.** A MET shows only this: the instrument, under the posed reader at this code, sees a cross-actor
+return on Q's posed re-attempt, on a constructed population with planted part answers, at the maximum out band.
+- It measures Q reading the delivered answers, not the parts answering.
+- It credits nothing to D.6, PD-R4 or connection 6.
+- The record carries AMD-5's instrument limit.
+
+Disclosed:
+- **Pre-data tuning on fixture seeds 261100-261107.** At PC_OUT 1.0, fixture 261102 failed (the reader's own margin
+  beat the planted unit). At 4.0, all 8 were MET.
+- **A posed-reader change voids this reach** for any counted D2 read until the control is re-run on a freshly
+  registered block.
+
+**PC.4 What NOT MET means.** NOT MET halts every counted posed-channel D2 read, PD-R4 included. They stay NOT READABLE
+until a dated amendment names the cause. It is no red on connection 6. P4d applies: only this instrument's code is
+reverted or rebuilt. There is no reserve block and no re-run; the 8 seeds are spent on either outcome.
+
+**PC.5 Run.** Run from a clean worktree at the pushed head that carries this amendment, with a scratch NORD_HOME and
+SNDL_LIVE_HOME_GUARD=1:
+
+`python -m snn_data_lake.instruments.g5_part_d2 --posed-control 11526 11533 --out OUT/g5-d2-pc.json --lead-go --go-ref <GO> --board-ref SEEDS.md:158`
+
+- The seeds are 11526-11533. The board claim was relayed by the coordinator as SEEDS.md line 158 (P2.2). The run's
+  board ref must name the line as verified on the board.
+- The record follows P2.6. If the live lake changed, the records are kept and the read is refused.
+- The read happens once, after all 8 seeds.
+
+### Dated line 2026-12-15 (D2-PD-P2 after P11b; no seed run)
+
+PR 91 merged the PR 89 batch head 33711a2d, which carries main bd479a81a and its P11b rule
+(`specs/022-unified-brain-arc/evidence/p11b-unnamed-input/`, `Brain._g9_publish_context` now sets `_g9_context = None`).
+The rule is that an input naming no problem is answered by G0's learned route alone, so no posed actor's grown units
+join a chat answer.
+
+- **Measured on fixtures 261100-261103 at PR 91 7106fc81.** The planted return still learns, but every arm answers
+  the baseline, so PD-P2 reads not MET. At f2fc1c70 (before P11b) fixture 261101 was MET.
+- **PD-P2's recorded MET stands, at its own head 6b722b36** (11464-11471 spent, `evidence/g5-d2-pd-p2-1215`). It shows
+  the instrument's chat channel on the tree it ran on. From P11b onward, D.6's "next answer" (chat) leg is **NOT
+  APPLICABLE** on every actor, not only on composites. Counted D2 reads the posed re-attempt only.
+- The PD-P2 red is replaced by `test_pd_p2_chat_channel_is_inert_after_p11b`. Lifting this needs P11b's router
+  design (P11b section 6) and a dated D2 line.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-CQ): counted D2 moves to cq.and; D2-PC' on 50468-50479; MET rules frozen
+
+**Status.** Pre-data: no seed of 9520-9543 or 50468-50479 has run. The design is in `g5-d2-DESIGN-DRAFT-1214.md`
+sections 7l (Q pin), 7m (draft r0) and 7n (folds). Two fresh reviewer subagents (plan lens and code lens) read r0
+at d0c8388f. Both returned CONFIRM WITH CHANGES, and every change is folded at 32221893 with reds. Where 7m and 7n
+differ, 7n binds.
+- Instrument: `src/snn_data_lake/instruments/g5_part_d2.py`, file sha256 (LF-normalised)
+  427c58c44640534cbd0b9e19feba5e78175d87cc6229eb00c0f98033eceeb1ee. Both modes refuse unless `--expect-sha` equals the
+  running file's sha. Every seed record carries `code_sha256`, and the readers refuse mixed or other shas.
+- Run head: PR 95 (`claude/g5-d2-es1-1215`) at this amendment's commit. It carries G3 (PR 23), T131 (PR 93, PR 98)
+  and G10 (G2 2.19) code; disclosed. The order code `event.v2/ticks4` src (`event_code.py`) is byte-equal to its pin
+  1b654637b. `posed_problem.py` differs from that pin by the G2 2.19 compose guards, PR 98's `out_step` key, the
+  return-port prune, and T131's precheck folds. The door-parity reds (`test_posed_order_code_door_k4.py`,
+  `test_posed_order_code_k4.py`) pass at the run head (63 passed).
+
+**CQ.1 What moves.** Counted D2's composite moves from c1d (held for good; 7k FINDING: answer-symmetric Q) to cq.and
+(G10 design r3, docs PR 92 e97fbc0c2 sec 10). G3's condition 1, adapted to cq.and by this amendment's readers and
+G10 r3: "PD-R4 is read on cq.and, which is not one of D.4's cells; this replaces D.4's primary S0C1 cell and narrows
+connection 6. A MET credits the return path on cq.and only and says nothing about S0C1 or D1's tuning cell." The
+narrowing: "A MET credits connection 6 only in CROSS-ACTOR form: the parts' (ii.xor, ii.twin, grown by G3,
+label-taught by the posed reader) delivered answers on a composite cq.and actor's born-constructed unit, read on the
+posed re-attempt. It credits nothing for an actor's own readout feeding back to its own grown units, nothing for S0C1
+and nothing for D1's tuning cell." Label-taught parts earn no connection-5 credit. "Next answer" is NOT APPLICABLE on a
+composite; the chat channel is NOT APPLICABLE after P11b. cq.and has no novel-combination split: validation and future
+re-present the 8 taught pairs, and ii.twin has no held-out split.
+
+**CQ.2 Pins.** As in 7l and 7m CQ.2. Q: Q_TEACHES 240 (the effort bound), out step x2 (PR 98 key; base = the reader
+neuron's lr x d; x1 = key absent), born_out 0.3 on GREET (role planted NOT_AND), w0 0.35, reader `label_1a`
+(posed-reader-rule sec 16; READER_RULE_LIVE), m_out 0.05, Q_W_IN 0.0, one born unit. Parts: G3-grown under
+`event.v2/ticks4`, cited "second attempt; K=2 NOT RELEASED on 50452-50459 (SEEDS.md line 162)"; label_margin_v1 plus
+band; 135 units; 8 epochs. Arms: INTACT, NEUTER 0.0, RESET w0, TSHUF shift 4. Release in T131's form. Q's pins were
+chosen on exposed seeds (9901-9903, 9968-9997); dev rows are not independent of that choice. In the red-3 sign-off
+the screen table was committed after JUDGE, so "run once" is shown, not proven.
+
+**CQ.3 Budget.** G3's seven conditions, verbatim as carried in 7j/7m CQ.3 (cite 53e49181b and 5964ac1ef;
+open_composite before the first part; copy the composite row; VOID on a mismatch; budgets are `first`, not beta, with
+no claim about sequence budgeting or beta; a member that never solves leaves every later open on that ledger refused
+for its life; a composite ledger is never an (h) seed), with G3's disclosures.
+
+**CQ.4 Per seed (`cq_seed_met`, MET r3).** NOT READ only for causes free of Q: parts not exact on every item (before
+Q's teach and at the read), part release (a)/(b)/(d), `restored` or `consistent` false, or a refusal, raise or ledger
+VOID. Every other failure is NOT MET with its reason, including `weights_moved`, `out_positive`, `tshuf_material` and a
+lost role. MET iff Q's role is the planted NOT_AND; INTACT equals the true labels; TSHUF's answers equal the AND of the
+shifted delivery; INTACT differs from NEUTER, RESET and TSHUF on at least one pair each; and each part's net dw is
+negative with |net dw| >= 2 credit steps. A seed not settled by 240 teaches is NOT MET.
+
+**CQ.5 Label screen (committed pre-data).** `cq_tshuf_screen` uses labels only. Screened seeds are never run and are
+reported: 9534, 9539, 50470, 50473, 50474, 50475 (`CQ_SCREENED`; a red recomputes the table).
+
+**CQ.6 D2-PC' (SEEDS.md line 167, 50468-50479; runs first).** G10's red-3 plant (constructed stub parts whose cold
+held reads answer each item's label), Q at the pin, the same arms and `cq_seed_met`. CQ-CONTROL MET iff all 8
+screen-passing seeds are MET, each planted cq.and from one sha. The seeds are spent on either outcome, with no reserve
+and no re-run. A NOT MET is not repaired by raising Q_TEACHES except by a dated line labelled "chosen after D2-PC'",
+with fresh blocks for both D2-PC' and counted D2. It credits nothing to PD-R4. The counted mode refuses unless
+`--pc-records` holds the whole D2-PC' block from the same sha, one record per seed in order, run at a clean head with
+its go/board refs and an untouched live lake, reading CQ-CONTROL true. That file's sha256 goes into the counted
+record.
+
+**CQ.7 Counted block (SEEDS.md lines 159 and 166).** Confirmatory 9528-9535, then reserve 9536-9543 ascending; the run
+stops once 8 seeds are READ. Every NOT READ and screened seed is reported. 9520-9527 are not used and stay unspent.
+cq.null runs on every counted seed on its own Brain; each half is kept if the other raises.
+- PD-R4 is VOID (an instrument red, never a result) on any LEAK, or on a READ seed whose null errored, refused or
+  VOIDed. LEAK = cq.null INTACT accuracy above 4/8 on any run seed whose null parts are exact. A null whose parts are
+  not exact is reported, never LEAK.
+- Otherwise PD-R4 is NOT READ if fewer than 8 seeds are READ or pooled (c) over the 8 read seeds' 16 cq.and part
+  cells fails (no red on connection 6). It is MET iff all 8 are MET, and NOT MET otherwise (a red on connection 6 in
+  cross-actor form only).
+- "Answer-specific" iff PD-R4 is MET, all 8 read seeds' nulls are EXERCISED with neither signature (and_pattern;
+  role_sign at 2 credit steps against NOT_AND), and the nulls' own 16-cell pooled (c) passes. EXERCISED (G10 r3.4):
+  Q's unit reached threshold on a teach in epochs 0-1, each part had at least 2 gross credit events there, the parts
+  are exact, and a credit step exists. Otherwise the claim is "changes Q's answers".
+
+**CQ.8 Released.** 11488-11495 (SEEDS.md line 157) and 11526-11533 (line 158) are RELEASED, never run. D2-PC's
+b41d7088 pin is retired with them.
+
+**CQ.9 Labels and sentence.** Every record carries "role planted (NOT_AND), vote learned, out step tuned (x2);
+label_1a, out term included, no margin floor; unclipped reader". Each result also carries "born-constructed Q unit,
+G3-grown parts" and "the order code is the parts' reader only; Q reads by label_1a". AMD-5's instrument limit applies.
+INTACT = truth is a MET clause, so "reproduces the AND" may be said, but "helps" against a no-return baseline is not
+claimed. Licensed sentence if MET: "On fixture pools at seeds [8 read seeds; reserve replacements and screened seeds
+listed], a born-constructed cq.and unit whose role was planted (NOT_AND, out born 0.3 on GREET, out step tuned x2)
+learned, over 240 label_1a teaches, a vote on its two G3-grown, label-taught parts' delivered answers. On the 8 taught
+pairs, read cold, its posed re-attempt matched their AND; on GG this came from the reader's prior while the unit
+stayed silent. Neutering, resetting or answer-shuffling that cross-actor return changed its answers. This credits
+connection 6 in cross-actor form on cq.and only." Add "answer-specific" only under CQ.7.
+
+**CQ.10 Run.** Cloud, from a clean worktree at this amendment's commit; the lead's go stands under the standing rules
+(coordinator 2026-12-15 08:41Z).
+- `python -m snn_data_lake.instruments.g5_part_d2 --cq-pc 50468 50479 --out PC.json --lead-go --go-ref G
+  --board-ref "SEEDS.md line 167" --expect-sha 427c58c4...`
+- `python -m snn_data_lake.instruments.g5_part_d2 --cq-counted 9528 9543 --out D2.json --lead-go --go-ref G
+  --board-ref "SEEDS.md lines 159, 166" --expect-sha 427c58c4... --pc-records PC.json`
+
+### Dated line 2026-12-15 (D2-CQ, CQ.11): D2-PC' block moved inside G3's SEED_BLOCK; new file sha
+
+- **What happened.** The first D2-PC' run (run head 603bd0f1, clean; file sha 427c58c4...) was REFUSED on all 8 of its
+  run seeds (50468, 50469, 50471, 50472, 50476-50479) at Q's birth. G3's `make_admission` (`growth_loop.py:1209`)
+  admits births only for seeds inside G3's SEED_BLOCK 9000-9999. No Q was born, nothing was taught and nothing was
+  read; the live lake was untouched. The records are in `g5-d2-cq-pc-refused-1215/`. This is an instrument fault: the
+  fixture red used 9901, which lies inside the block. SEEDS.md line 167 marks 50468-50479 TOUCHED by a refused run, with
+  no outcome data, never to be reused. CQ.6's "spent on either outcome, no re-run" does not apply, because no outcome
+  exists.
+- **Fix.** D2-PC' moves to 9544-9554 (SEEDS.md line 168; all 11 pass the label screen, and all run). CQ_SCREENED is now
+  {9534, 9539}. A cq block with any seed outside G3's SEED_BLOCK now refuses before any seed runs
+  (`_cq_in_g3_block`, red `test_cq_blocks_lie_inside_g3_seed_block_and_outside_ones_refuse_first`). CQ-CONTROL now
+  requires every screen-passing seed of the block to have run, and every one to be MET (11 here). No rule of CQ.4,
+  CQ.7 or CQ.9 changes.
+- **New pin.** `g5_part_d2.py` file sha256 (LF-normalised)
+  d730a2ac53f959d536a5fe6eac51c557bcc359b162ec71fa918694fe56ed9ac7, which replaces 427c58c4... in CQ.10's
+  commands. The run head is this line's commit. D2-PC': `--cq-pc 9544 9554 ... --board-ref "SEEDS.md line 168"`.
+
+### RESULT 2026-12-15 (D2-CQ): D2-PC' MET 11/11; counted PD-R4 on cq.and MET 8/8, answer-specific (read once)
+
+- **Runs.** Both runs were in the cloud from a clean head fe9b714c with file sha d730a2ac...; the live lake was
+  untouched in both. Records are in `g5-d2-cq-counted-1215/`.
+  - D2-PC' ran on 9544-9554 (SEEDS.md line 168): CQ-CONTROL MET on all 11 seeds. Records sha256 81815f52....
+  - The counted block was launched three times. Container restarts killed the 09:01Z and 09:43Z launches before any
+    seed record was written (empty files in `killed-0901/` and `killed-0943/`; SEEDS.md line 166 notes both). The third
+    launch ran 10:29Z-11:21Z. Records sha256 11d89643...; `pc_records_sha256` 81815f52....
+- **Seeds.** READ: 9528-9533, 9535 and 9536. 9534 was skipped by the committed label screen, and 9536 is the first
+  reserve seed, standing in for that screen skip (no seed was NOT READ). 9537-9543 are UNSPENT (9539 is screened).
+- **PD-R4 = MET.** All 8 READ seeds are MET with no failed clause. On every seed: INTACT 1.0; NEUTER 0.5; RESET 0.5;
+  TSHUF 0.0 on 9529, 9530, 9533 and 9536, and 0.5 on the other four. Pooled (c) over the 16 cq.and part cells is 0.531
+  (passes). No LEAK, and no broken null.
+- **Answer-specific = true.** All 8 nulls were EXERCISED, with neither signature, and the nulls' pooled (c) is 0.531
+  (passes). Disclosed: cq.null's parts grow from the same seed as cq.and's, so the nulls' pool repeats cq.and's part
+  cells and adds no independent check of the parts. Every null's INTACT accuracy is 0.5.
+- **Q's learning.** Every seed kept the planted role NOT_AND. Q settled to 8/8 between teach epochs 5 and 22 of 30
+  (first all-right epoch 10, 11, 5, 8, 14, 6, 13, 22), so the 240-teach risk did not bite here. Net dw is exactly
+  -0.15885 (3.0 credit steps of 0.05295) on both parts on every seed. That is the same value on every seed, so the vote
+  weights converge to a schedule-fixed value rather than a seed-specific one (report only). TSHUF materiality slot
+  share is 0.5-1.0.
+- **Sentence (CQ.9, with "answer-specific" per CQ.7).** "On fixture pools at seeds 9528-9533, 9535 and 9536 (9536 the
+  first reserve seed, for 9534 skipped by the committed label screen), a born-constructed cq.and unit whose role was
+  planted (NOT_AND, out born 0.3 on GREET, out step tuned x2) learned, over 240 label_1a teaches, a vote on its two
+  G3-grown, label-taught parts' delivered answers. On the 8 taught pairs, read cold, its posed re-attempt matched their
+  AND; on GG this came from the reader's prior while the unit stayed silent. Neutering, resetting or answer-shuffling
+  that cross-actor return changed its answers, and the matched null cq.null showed neither signature on any seed
+  (answer-specific). This credits connection 6 in cross-actor form on cq.and only." Labels: "role planted (NOT_AND),
+  vote learned, out step tuned (x2); label_1a, out term included, no margin floor; unclipped reader";
+  "born-constructed Q unit, G3-grown parts"; "the order code is the parts' reader only; Q reads by label_1a". AMD-5's
+  instrument limit applies. "Helps" against a no-return baseline is not claimed. Nothing about S0C1 or D1's tuning
+  cell.
+
+### RESULT signature 2026-12-15 (D2-CQ): two fresh reviewers SIGN WITH CHANGES; folded here (this block binds over the RESULT text above where they differ)
+
+Two fresh reviewer subagents read the RESULT above at 1c5a6c5c. The plan lens recomputed the read from the records with
+json only. The code lens re-ran `read_cq_pc` / `read_cq_counted` from fe9b714c's module on the stored records and got the
+printed reads exactly. It also checked that the file hashes to d730a2ac..., that `pc_records_sha256` equals sha256 of
+PC.json, and every quoted number. Both readers found no error in the verdict. Their disclosures:
+
+- **Killed launches.** Their logs show 5 and 6 brain boots (seed 9528 under way; a full seed takes 6). Neither log
+  holds a verdict or record, and no outcome was seen before the relaunch.
+- **Pooled (c).** Per-seed (c) is report-only. 15 of the 16 cells are 0.5, and 9533's ii.twin shuffled twin scored 1.0
+  (shuffled_control false), which the pool carries. The nulls' pooled (c) is the same 16 cells (0.531) and is not an
+  independent check.
+- **NEUTER and RESET** collapse Q to one constant answer (all GOAL and all GREET respectively). Their 0.5 is the 4/4
+  balance of the read set.
+- **The nulls pass trivially.** Every null's Q answered one constant label in all four conditions, never settled, and
+  moved its net vote weights by 0-2 credit steps (max_out about 0.16, against cq.and's 0.86). `tshuf_material` is false
+  on 7 of 8 nulls. Neither signature was therefore reachable for it. "Answer-specific" here means that a Q taught
+  non-AND labels did not produce AND. It does NOT mean that a firing, learning null was told apart. "Exercised" holds
+  only under G10 r3.4's epoch 0-1 firing test.
+- **Identical dw.** Q's final vote is the same on every seed (net w[GOAL] - w[GREET] = -3 credit steps; max per-weight
+  move 2 steps). It is fixed by the step size and the born weights, because exact parts give Q the same inputs; seeds
+  vary only the teach path. The 8/8 replicates the mechanism; it is not 8 independent vote solutions.
+- **Epochs.** The first all-right epoch (0-based) is 10, 11, 5, 8, 14, 6, 13, 22 of 0-29, and 8/8 held to the end on
+  every seed.
+
+**Signed sentence (replaces the RESULT's sentence).** "On fixture pools at seeds 9528-9533, 9535 and 9536 (9536 the
+first reserve seed, for 9534 skipped by the committed label screen; 9539, also screened, not reached), a
+born-constructed cq.and unit whose role was planted (NOT_AND, out born 0.3 on GREET, out step tuned x2) learned, over
+240 label_1a teaches, a vote on its two G3-grown, label-taught parts' delivered answers. On the 8 taught pairs, read
+cold, its posed re-attempt matched their AND; on GG this came from the reader's prior while the unit stayed silent.
+Neutering, resetting or answer-shuffling that cross-actor return changed its answers; answer-specific (CQ.7). This
+credits connection 6 in cross-actor form on cq.and only." Wherever it is quoted, it carries the null disclosure above
+("a Q taught non-AND labels did not produce AND"), along with the labels and limits of the RESULT block.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-CQ-CTL): four-arm control block on 9555-9566; rules frozen
+
+**Status.** Pre-data: no seed of 9555-9566 has run. The source is a research finding (Hewitt and Liang 2019, control
+tasks; relayed by the coordinator), designed in `g5-d2-DESIGN-DRAFT-1214.md` 7o-7q. Joint recommendation B+ by two
+fresh reviewers (7p). Two fresh reviewers read the build (7q), and both returned CONFIRM WITH CHANGES; the folds are
+below and built at this commit. It proceeds on the reviewers' joint recommendation under the standing rule and is
+reported after. It changes nothing in the signed D2-CQ result.
+- Instrument: `g5_part_d2.py`, file sha256 (LF-normalised)
+  76be1009dd540599963eccbf1954d8350aa536a7dcc5ea5a44768f1b6bbc7a8e. The run head is this amendment's commit on PR 95.
+  G2's problems are PR 104 (45b2812af; G2 line 2.20, docs PR 92 cf7cdc258), merged at 38d19f6e; a red pins G2's labels
+  equal to `CQ_MAPS` on every teach and future pair of the block.
+- Seeds: SEEDS.md line 169, 9555-9566. The committed per-arm label screen drops 9555, 9558 and 9560, so 9 seeds run in
+  ascending order, the first 8 READ seeds are read, and the block is not extended.
+
+**CTL.1 Arms.** cq.and (run again), cq.projx (label = ii.xor's label), cq.projt (label = ii.twin's label) and cq.nand
+(GG GREET, GR and RG GOAL). Each runs on its own throwaway Brain at the 7l pin (D2-CQ CQ.2), with G3-grown ticks4
+parts, the composite budget (CQ.3), and the four read arms INTACT, NEUTER, RESET and TSHUF.
+
+**CTL.2 Per arm (`cq_seed_met(rec, problem_id=arm)`).**
+- NOT READ causes are CQ.4's.
+- MET iff the role stays planted NOT_AND; INTACT equals the arm's own labels on all 8 pairs; TSHUF's answers equal the
+  arm's map of the shifted delivery; INTACT differs from NEUTER, RESET and TSHUF; and the per-part net dw signature
+  holds at 2 credit steps: and (-,-), projx (xor -, twin below 2 steps), projt (xor below 2 steps, twin -), nand
+  (+,+).
+- The signatures follow from each map plus red-3 check 5's 2-step bar; they were not fitted. The dev values on exposed
+  fixtures are: planted 9901 and -3/-3, projx -3/+1, projt 0/-4, nand +4/+4 steps; grown 9902 projx -3/+1 and grown
+  9903 projt 0/-4. Disclosed: the "below 2 steps" clause has one step of margin, so a seed with one extra credit event
+  on the ignored part reads NOT MET even if Q learned the map. After any block seed runs, neither the threshold nor a
+  signature is revised.
+- No LEAK rule applies to a control arm. `cq_null_signatures` is reported per control arm as a "not AND" check.
+
+**CTL.3 Block (`read_cq_ctl`).**
+- A seed is READ iff all four arms are READ.
+- VOID if ANY arm on ANY run seed errored, refused, VOIDed or is missing (an instrument red), with every reason kept.
+- NOT READ if fewer than 8 seeds are READ, or pooled (c) over the 8 seeds' cq.and part cells fails. The control arms'
+  part cells are reported, not gated.
+- CONTROL-MET iff every arm is MET on all 8 READ seeds.
+- Selectivity per seed and arm (own-label INTACT accuracy minus the mean against the other three arms' labels) is
+  reported. Given MET it equals the label constant (0.5, 0.5, 0.5, 0.833), so it is informative only for an arm that is
+  not MET and is never cited as evidence of learning.
+
+**CTL.4 Base rates (G2 2.20).** Pairs are always 4 GG, 2 GR, 2 RG and 0 RR. projx and projt are 6:2 GOAL (chance
+0.75; a Q answering AND scores 6/8), and cq.nand is cq.and's exact complement, so it tests GOAL/GREET symmetry against
+the planted role, not composition. MET never leans on accuracy above chance: a Q answering AND fails projx's equality
+on its 2 GR pairs and projt's on its 2 RG pairs, and fails each projection's signature. On a projection, INTACT 1.0
+rests on 2 pairs per seed beyond chance.
+
+**CTL.5 Readings.**
+- If CONTROL-MET: "At the 7l pin, on fixture pools at seeds [8 read seeds; screened 9555, 9558, 9560], Q's vote learned
+  each listed taught cell map (AND, projection on ii.xor, projection on ii.twin, NOT-AND) over its parts' G3-grown,
+  label-taught delivered answers, each with its own per-part weight signature." It claims no arbitrary maps, no
+  generalisation (there is no held-out split), no composition by the projection arms (a projx Q relays ii.xor's
+  answer), and nothing beyond symmetry for NOT-AND. Identical dw across seeds means replicates of one mechanism.
+- If CONTROL is NOT MET, NOT READ or VOID, no map is named in any sentence. Per-arm MET counts are reported as counts
+  only, and no subset of arms is licensed afterwards.
+- A cq.and NOT MET on any read seed is disclosed beside the signed D2-CQ sentence as a non-replication on 9555-9566.
+  The signed sentence's seeds and wording are unchanged.
+
+**CTL.6 Run.** In the cloud with the thread held open (about 4 arms x 4 min per seed). The lead's go stands under the
+standing rules, as for D2-CQ.
+`python -m snn_data_lake.instruments.g5_part_d2 --cq-ctl 9555 9566 --out CTL.json --lead-go --go-ref G --board-ref
+"SEEDS.md line 169" --expect-sha 76be1009...`
+
+## RESULT 2026-12-15 (D2-CQ-CTL): CONTROL-MET on 8 of 8 read seeds, all four arms
+
+**Run.** Cloud, head 91cfa64a (git clean), instrument sha256 76be1009dd540599963eccbf1954d8350aa536a7dcc5ea5a44768f1b6bbc7a8e,
+14:55-17:03Z, `--cq-ctl 9555 9566`, board SEEDS.md line 169. Live lake untouched (before = after). Evidence:
+`g5-d2-cq-ctl-1215/` (CTL.json, its seeds.jsonl, ctl.log.txt, READ.json = the single `read_cq_ctl` call).
+- Seeds: screened 9555, 9558, 9560 (committed screen); READ and spent 9556, 9557, 9559, 9561-9565. The runner stops at 8
+  READ seeds. (Deviation from CTL's prose, frozen in code: the instrument at 76be1009 stops at 8 READ seeds; the prose
+  said 9 seeds run. This cut one chance of VOID, since CTL.3 VOIDs on any broken arm of any run seed, so it leans in
+  the result's favour. 9566 never ran and is unspent; it was not seen.)
+- No arm broke (VOID causes none), no NOT READ seed; pooled (c) over the cq.and part cells 0.594 over 16 cells, passed.
+  Pooled (c) is 0.594 against a strict bar of < 0.625. 4 of 16 cells have shuffled_control false: 9556 both parts
+  0.75, 9561 ii.twin 1.0, 9564 ii.xor 1.0. It is not an independent check of the control arms.
+
+**Reading (CTL.3).** CONTROL-MET: every arm MET on all 8 seeds.
+- Accuracy, every seed: INTACT 1.0 on all four arms. cq.and and cq.nand: NEUTER 0.5, RESET 0.5. cq.projx and cq.projt:
+  NEUTER 0.75, RESET 0.25. TSHUF: on 5 seeds cq.and/cq.nand 0.0 and both projections 0.5; on 3 seeds every arm 0.5.
+  NEUTER and RESET collapse Q to all GOAL and all GREET; on the projections 0.75 and 0.25 are the 6:2 base rate
+  (CTL.4).
+- dw signatures in credit steps (ii.xor, ii.twin), seeds: cq.and (-3,-3) 8; cq.nand (+4,+4) 8; cq.projx (-4,0) 5 and
+  (-3,+1) 3; cq.projt (0,-4) 7 and (+1,-3) 1. The ignored part's +1 sits inside the one-step margin CTL.2 disclosed.
+- `cq_null_signatures` per control arm ("not AND"): [] on every seed and arm. Entailed by MET: an arm MET on its own
+  non-AND map and signature cannot show and_pattern or role_sign. Not an independent check. Selectivity equals the label constants
+  (0.5, 0.5, 0.5, 0.833) on every seed, as CTL.3 predicted under MET; not evidence of learning.
+- Learning: every arm on every seed starts at 1-6/8 right in epoch 0. First all-right epoch (0-29): and 2-20, projx
+  3-28, projt 2-25, nand 4-21; 8/8 held to the end everywhere. projx on 9559 settled at epoch 28, two epochs before
+  the budget ended. On the projections INTACT 1.0 rests on 2 pairs per seed beyond chance (0.75). "Learned" rests on
+  this trace and the per-part signature, not on accuracy. Every arm used 240 teaches; credit step 0.05295.
+- cq.and replicates on 9555-9566 (MET 8/8), so no non-replication line is added beside the signed D2-CQ sentence.
+
+**Sentence (CTL.5, signed).** "At the 7l pin, on fixture pools at seeds 9556, 9557, 9559 and
+9561-9565 (screened 9555, 9558, 9560), Q's vote learned each listed taught cell map (AND, projection on ii.xor,
+projection on ii.twin, NOT-AND) over its parts' G3-grown, label-taught delivered answers, each with its own per-part
+weight signature." It claims no arbitrary maps, no generalisation (there is no held-out split), no composition by the
+projection arms (a projx Q relays ii.xor's answer), and nothing beyond symmetry for NOT-AND. cq.and's dw is
+identical on all 8 seeds, and so is cq.nand's, so within each of those two arms the seeds are replicates of one
+mechanism. cq.projx and cq.projt each reached two dw solutions (projx 5+3, projt 7+1), differing by one credit step on
+the ignored part and both within its signature: their 8/8 replicates one answer map, not one weight solution.
+
+**Signature (D2-CQ-CTL RESULT).** Two fresh reviewers, 2026-12-15. Plan lens: SIGNED WITH CHANGES (6 disclosures:
+stop-at-8 deviation, pooled (c) margin and its false cells, NEUTER/RESET base rates, nulls entailed by MET, the
+learning trace, two dw solutions per projection), all folded above. Evidence lens: SIGNED WITH CHANGES (re-ran
+`read_cq_ctl` = READ.json; code sha at 91cfa64a = 76be1009 on header and all 8 seeds; screen = CQ_CTL_SCREENED; 9566
+never ran; every MET clause non-vacuous on all 32 arm-seeds; one wording fix on the dw sentence), folded above.

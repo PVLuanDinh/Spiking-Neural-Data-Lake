@@ -449,6 +449,30 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("learning_progress", "lp_out", "growth_stop", "lp_in")
+    # FCC E5 (owner drawing connection 1, posed problem): the growth gate consumes the
+    # brain's posed problem problem-KEYED (observe_problem / should_grow_problem above);
+    # the consumer declares its subscription and THE edge. arbitrate: one posed problem at
+    # a time -- the gate's verdict is problem-keyed, so a second carrier must win, not add.
+    # PHASE 4 (reviewer condition): the id this gate keys on is the STRING taught_problems
+    # key ("i.3", "c1d"), so the dtype follows brain.problem_out -- f4 + EVENT, the repo's
+    # symbolic-token row (the manifest has no string/key dtype; the old i8 claimed an
+    # integer payload nothing carries), and check_types compares dtype by EQUALITY along
+    # the edge (engine/wiring_manifest.py:202-223), so both endpoints move together.
+    manifest.declare_port(
+        "growth_stop",
+        Port(
+            name="problem_in",
+            region="cortex",
+            shape=(1,),
+            dtype="f4",
+            unit="problem_id",
+            encoding="EVENT",
+            kind="IN",
+            declaring_module="growth_stop",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "problem_out", "growth_stop", "problem_in")
 
 
 # ---- self-check ----------------------------------------------------------------------------

@@ -1,14 +1,16 @@
 """The shared-weights testbed (instruments/g10_shared_weights.py; plan r2 of 2026-12-05). Fixture
 seed 7 only: no dev seed of the claimed block is read here."""
 
+import copy
 import json
+import sys
 
 import pytest
 
 from snn_data_lake.instruments import g10_shared_weights as sw
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 
 SEED = 7
@@ -739,3 +741,951 @@ def test_the_scale_reading_counts_early_caps_and_fresh_caps_from_the_rows():
     next(r for r in fresh if r["index"] == 11)["solved"] = False
     late = sw.scale_reading(fresh, carried, seeds)
     assert late["capped_fresh"] == 1 and late["label"] == "NOT RESOLVED"
+
+
+# ---- amendment 5, Part 1(a): the extra-units fixture look ----------------------------------------
+
+
+def test_extra_units_k_is_the_engine_batch_size_read_from_code():
+    from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
+
+    assert sw.EXTRA_ARM == "BATCH9" and sw.EXTRA_K == batch_size("BATCH9", K_PRIMARY) == 9
+    assert sw.EXTRA_AT == 4  # the chosen problem, fixed in the criteria before the look
+
+
+def test_the_silence_rule_refuses_a_unit_that_fires_on_a_held_or_filler_only_text():
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    learner = sw.build(7, "combined")
+    loud = GrownUnit(0, (5.0,) * learner.n_in, 0.01, 12, 1, (0.0,) * len(learner.responses))
+    mute = GrownUnit(1, (0.0,) * learner.n_in, 1.0, 12, 1, (0.0,) * len(learner.responses))
+    kept, refused = sw.silent_units(learner, [loud, mute], ["hello there"])
+    assert [u.unit_id for u in kept] == [1] and refused == 1
+    kept, refused = sw.silent_units(learner, [loud], [])  # filler-only text is always checked
+    assert kept == [] and refused == 1
+
+
+def test_extra_units_are_admitted_through_the_one_problem_port_and_sham_holds_outputs():
+    pid = sw.stream_ids("B", 0)[0]
+    for hold in (False, True):
+        learner = sw.build(7, "combined")
+        out = sw.add_extra_units(learner, pid, 7, hold_outputs=hold, held_texts=[])
+        assert out["admitted"] + out["refused"] == sw.EXTRA_K
+        context = learner._g9_context
+        assert context["problem_id"] == pid and len(context["units"]) == out["admitted"]
+        assert all(row == [not hold] * len(learner.responses) for row in context["out_eligible"])
+
+
+def test_the_extra_units_reading_follows_the_criteria_order():
+    def row(seed, sitting, cost, admitted=9, refused=0):
+        return {"seed": seed, "sitting": sitting, "cost": cost, "solved": cost < 320,
+                "admitted": admitted, "refused": refused}  # fmt: skip
+
+    def rows(extra7, extra8900, adm=9):
+        return [row(7, "plain", 80), row(8900, "plain", 80),
+                row(7, "extra", extra7, adm, 9 - adm), row(8900, "extra", extra8900, adm, 9 - adm),
+                row(7, "sham", 80, adm, 9 - adm), row(8900, "sham", 80, adm, 9 - adm)]  # fmt: skip
+
+    assert sw.extra_units_reading(rows(80, 80, adm=0))["label"] == (
+        "capacity could not be added under the silence rule on reused words"
+    )
+    assert sw.extra_units_reading(rows(77, 79))["label"] == "NO MOVEMENT"  # 1-3 lower is noise
+    assert sw.extra_units_reading(rows(76, 90))["label"] == "MOVED"  # 4 lower on one seed
+    capped = rows(80, 80)
+    capped[0].update(cost=320, solved=False)  # plain capped counts as 320; extra at 80 is 240 lower
+    assert sw.extra_units_reading(capped)["label"] == "MOVED"
+    one_refused = rows(76, 90)
+    one_refused[2].update(admitted=0, refused=9)  # a seed with every unit refused is not lower
+    assert sw.extra_units_reading(one_refused)["label"] == "NO MOVEMENT"
+    assert sw.extra_units_reading(rows(76, 90))["per_seed"][7]["extra_minus_plain"] == -4
+
+
+def test_carried_rows_runs_the_before_sit_hook_and_keeps_its_fields():
+    seen = []
+
+    def hook(learner, i, pid, solved):
+        seen.append((i, list(solved)))
+        return {"hooked": i}
+
+    rows, summary = sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=hook)
+    assert [r["hooked"] for r in rows] == [0, 1] and seen[0] == (0, [])
+    assert "crashed" not in summary
+
+
+def test_the_spike_count_reading_follows_addendum_1():
+    def seed(spiking, moved):
+        return {
+            "admitted": 3,
+            "spiking_units": spiking,
+            "moved_units": moved,
+            "sham_outs_zero": True,
+        }
+
+    read = sw.spike_count_reading
+    assert read({7: seed(0, 0), 8900: seed(0, 0)})["outcome"] == "i"
+    assert read({7: seed(0, 0), 8900: seed(0, 0)})["record"].startswith("COULD NOT BE ADDED")
+    assert read({7: seed(2, 0), 8900: seed(1, 0)})["outcome"] == "ii"
+    assert read({7: seed(2, 1), 8900: seed(1, 1)})["outcome"] == "iii"
+    assert read({7: seed(0, 0), 8900: seed(1, 1)})["outcome"] == "iv"
+    bad = seed(2, 1)
+    bad["sham_outs_zero"] = False
+    refused = read({7: bad, 8900: seed(2, 1)})
+    assert refused["outcome"] == "ii-b" and "REFUSED" in refused["record"]
+
+
+def test_the_spike_count_reports_each_admitted_unit():
+    out = sw.extra_units_spikes(7, 0)
+    assert out["admitted"] == len(out["per_unit"]) and out["sham_outs_zero"] is True
+    assert out["out_dtype"] in ([], ["float"])
+    assert out["spiking_units"] == sum(u["spikes_on"] > 0 for u in out["per_unit"])
+    assert out["moved_units"] == sum(u["out_change"] > 0 for u in out["per_unit"])
+    assert all(0 <= u["spikes_on"] <= out["teach_texts"] for u in out["per_unit"])
+
+
+# ---- amendment 5, Part 2(a): the certificate-only screen ---------------------------------------
+
+
+def test_the_certificate_reads_none_of_combineds_protection():
+    import inspect
+
+    from snn_data_lake.growth import capacity_certificate
+
+    source = inspect.getsource(capacity_certificate)
+    assert not any(name in source for name in ("_fixture_held", "_fixture_active", "put_back"))
+    assert "_g9_neuron_mask" in source  # the one protection it does read
+
+
+def test_the_screen_budget_is_twice_fresh_in_whole_epochs():
+    assert sw.screen_budget(10, 4) == 20 and sw.screen_budget(11, 4) == 24
+    assert sw.screen_budget(1, 4) == 4  # at least one epoch
+    assert sw.screen_budget(200, 4) == sw.CAP
+
+
+def test_a_screen_row_diagnoses_on_a_fork_and_leaves_the_learner_bit_identical():
+    row = sw.screen_row(7, 0, 1)
+    assert row["position"] == 1 and row["budget"] == sw.screen_budget(row["fresh_cost"], 4)
+    if row["cost"] <= row["budget"]:
+        assert row["kind"] is None
+    else:
+        assert row["kind"] in sw.KINDS and row["learner_unchanged"] is True
+    assert row["mask_is_none"] is True
+
+
+def test_the_screen_reading_follows_the_criteria():
+    def r(seed, pos, kind, solved=True):
+        return {"seed": seed, "position": pos, "kind": kind, "solved": solved, "cost": 80,
+                "budget": 20, "mask_is_none": True}  # fmt: skip
+
+    few = [r(7, 1, "UNRESOLVED"), r(7, 2, None), r(8900, 1, "SEPARABLE")]
+    assert sw.screen_reading(few)["label"] == "NOT READABLE"
+    none = [r(7, p, "SEPARABLE") for p in range(1, 5)]
+    out = sw.screen_reading(none)
+    assert out["label"] == "DOES NOT SAY CAPACITY"
+    assert "invisible to the certificate" in out["sentence"]
+    assert "cannot clear the protection either" in out["sentence"]
+    visible = [dict(x, mask_is_none=False) for x in none]
+    assert "incapacity, not cost" in sw.screen_reading(visible)["sentence"]
+    slow = none + [r(8900, 3, "CAPACITY")]
+    out = sw.screen_reading(slow)
+    assert out["label"] == "SAYS CAPACITY" and out["capacity_solved_alone_share"] == 1.0
+    assert "the certificate calls slowness capacity" in out["sentence"]
+    mixed = slow + [r(8900, 4, "STATE+CAPACITY", solved=False)]
+    out = sw.screen_reading(mixed)
+    assert out["capacity_solved_alone_share"] == 0.5 and "slowness" not in out["sentence"]
+    assert out["table"] == {"capacity": {"solved": 1, "unsolved": 1},
+                            "other": {"solved": 4, "unsolved": 0}}  # fmt: skip
+
+
+def test_held_margins_are_read_without_changing_the_learner():
+    learner = sw.build(7, "combined")
+    pid = sw.stream_ids("B", 0)[0]
+    before = sw.learner_digest(learner)
+    margins = sw.held_margins(learner, [(pid, "same")])
+    assert len(margins) == len(pg.items(pid)) and sw.learner_digest(learner) == before
+    right = sw.right(learner, pid)
+    assert [m > 0 for m in margins] == right  # a positive margin is a right answer (no ties here)
+
+
+# ---- the certificate sees the protection (criteria r1, PR 28 929c173) --------------------------
+
+
+def test_a_protected_row_holds_the_held_and_always_idle_lines_on_the_fork():
+    row = sw.protected_row(7, 0, 1)
+    assert row["position"] == 1 and row["learner_unchanged"] in (True, None)
+    if row["kind"] is not None:
+        assert row["unprotected_kind"] in sw.KINDS
+        assert row["held_lines"] + row["free_lines"] == 52 and row["held_lines"] > 0
+        assert row["verdict"] in ("SEPARABLE", "NOT SEPARABLE", "NO SEPARATOR FOUND")
+        assert "lam_b" in row and "residual" in row  # form Z: written on every proof row
+
+
+def test_the_protected_reading_follows_the_criteria():
+    def r(seed, pos, verdict, unprotected="SEPARABLE", same=True):
+        return {"seed": seed, "position": pos, "verdict": verdict, "kind": "x",
+                "unprotected_kind": unprotected, "learner_unchanged": same}  # fmt: skip
+
+    screen = [
+        {"seed": s, "position": p, "kind": "SEPARABLE"} for s in (7, 8900) for p in range(1, 13)
+    ]
+    sep = [r(s, p, "SEPARABLE") for s in (7, 8900) for p in range(1, 13)]
+    assert sw.protected_reading(sep, screen)["label"] == "SEPARABLE UNDER PROTECTION"
+    proof = [r(s, p, "NOT SEPARABLE") for s in (7, 8900) for p in range(1, 13)]
+    assert sw.protected_reading(proof, screen)["label"] == "NOT SEPARABLE UNDER PROTECTION"
+    nsf = proof[:20] + [r(8900, p, "NO SEPARATOR FOUND") for p in range(9, 13)]
+    assert sw.protected_reading(nsf, screen)["label"] == "NOT RESOLVED"
+    bad = sep[:-1] + [r(8900, 12, "SEPARABLE", unprotected="UNRESOLVED")]
+    assert sw.protected_reading(bad, screen)["label"] == "REFUSED"
+    moved = sep[:-1] + [r(8900, 12, "SEPARABLE", same=False)]
+    assert sw.protected_reading(moved, screen)["label"] == "REFUSED"
+
+
+# ---- free-line step look (criteria r1, PR 28) ---------------------------------------------------
+
+
+def test_every_pair_of_ratios_falls_in_exactly_one_step_label():
+    grid = [0.0, 0.25, 0.5, 0.5000001, 1.0, 1.999999, 2.0, 3.0, float("inf")]
+    for s in grid:
+        for d in grid:
+            assert sw.step_label(s, d) in sw.STEP_LABELS
+    assert sw.step_label(0.5, 1.999) == "STEP" and sw.step_label(0.5, 2.0) == "BOTH"
+    assert sw.step_label(0.51, 2.0) == "DISTANCE" and sw.step_label(0.51, 1.99) == "NEITHER"
+
+
+def test_the_recorder_sees_exactly_zero_net_change_on_put_back_lines():
+    learner = sw.build(7, "combined")
+    learner._fixture_held |= {0, 1, 2}
+    log = sw.record_deposits(learner)
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    it = problem.items(7, "teach")[0]
+    learner.learn_turn(pg.text(it), None, feedback=problem.label(7, it))
+    assert log and all(r["pinned_net"] == 0.0 for r in log)
+    assert any(
+        r["asked_pinned"] > 0 for r in log
+    )  # the rule asked for change there; put-back took it
+
+
+def test_the_nearest_witness_distance_is_zero_when_the_start_already_reads_right():
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    learner = sw._bare_fork(sw.build(7, "combined"))
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    items = problem.items(7, "teach")
+    texts, labels = [pg.text(it) for it in items], [problem.label(7, it) for it in items]
+    learner._g9_line_mask = [i % 2 == 0 for i in range(learner.n_in)]
+    sep = cc.separating_witness(learner, texts, labels)
+    assert sep is not None
+    for k, row in enumerate(sep.weights):
+        learner.neurons[k].w = list(row)
+    d = sw.nearest_witness(learner, texts, labels)
+    assert d["distance"] <= 1e-9 and d["reader_accepts"]
+
+
+def test_a_step_row_compares_carried_and_fresh_and_leaves_the_learner_alone():
+    row = sw.step_row(7, 0, 1)
+    assert row["checks_ok"] and row["label"] in sw.STEP_LABELS
+    for arm in ("carried", "fresh"):
+        a = row[arm]
+        assert a["distance"] >= 0 and a["median_step"] >= 0 and a["pinned_net_max"] == 0.0
+    assert row["step_lines"] in ("same lines", "twin median")
+    assert row["predicted_cost_ratio"] > 0 and row["observed_cost_ratio"] > 0
+
+
+def test_the_step_reading_follows_the_criteria():
+    screen = [{"seed": 7, "position": p, "cost": 40} for p in range(24)]
+
+    def rows(label, n, **kw):
+        return [dict({"seed": 7, "position": p, "label": label if p < n else "NEITHER",
+                      "checks_ok": True, "carried": {"cost": 40}, "predicted_cost_ratio": 3.0,
+                      "observed_cost_ratio": 3.0}, **kw) for p in range(24)]  # fmt: skip
+
+    assert sw.step_reading(rows("STEP", 21), screen)["label"] == "STEP SIZE IS THE CAUSE"
+    assert sw.step_reading(rows("BOTH", 21), screen)["label"] == "STEP SIZE IS THE CAUSE"
+    assert sw.step_reading(rows("STEP", 3), screen)["label"] == "STEP SIZE IS NOT THE CAUSE"
+    assert sw.step_reading(rows("STEP", 10), screen)["label"] == "NOT RESOLVED"
+    bad = rows("STEP", 24)
+    bad[0]["checks_ok"] = False
+    assert sw.step_reading(bad, screen)["label"] == "REFUSED"
+    moved = rows("STEP", 24)
+    moved[1]["carried"] = {"cost": 41}
+    assert sw.step_reading(moved, screen)["label"] == "REFUSED"
+    off = rows("STEP", 24, predicted_cost_ratio=7.0)
+    assert sw.step_reading(off, screen)["model_warning"] is True
+    assert sw.step_reading(rows("STEP", 24), screen)["model_warning"] is False
+
+
+# ---- stabilizer attribution (criteria r1, PR 28) -------------------------------------------------
+
+
+def _first_deposit():
+    """A combined learner with its next deposit's arguments captured before it is made."""
+    learner = sw.build(7, "combined")
+    learner._fixture_held |= {0, 1, 2}
+    problem = pg.problem(sw.stream_ids("B", 0)[1])
+    it = problem.items(7, "teach")[0]
+    seen = {}
+    live = learner._deposit
+
+    def grab(li, code, d):
+        if "args" not in seen:
+            seen["args"] = (li, list(code), d, sw._pinned_now(learner))
+            seen["fork"] = sw._bare_fork(learner)
+            seen["before"] = list(learner.neurons[li].w)
+        return live(li, code, d)
+
+    learner._deposit = grab
+    learner.learn_turn(pg.text(it), None, feedback=problem.label(7, it))
+    li = seen["args"][0]
+    seen["live_net"] = [a - b for a, b in zip(learner.neurons[li].w, seen["before"], strict=True)]
+    return seen
+
+
+def test_the_full_replay_equals_the_live_deposit():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    full = sw.replay_deposit(seen["fork"], li, code, d, pinned)
+    assert max(abs(a - b) for a, b in zip(full["net"], seen["live_net"], strict=True)) <= 1e-12
+    assert full["pinned_net"] == 0.0
+
+
+def test_with_every_post_part_off_net_equals_asked_on_free_lines():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    r = sw.replay_deposit(seen["fork"], li, code, d, pinned, off=("homeo", "intr", "ei", "cons"))
+    free = [k for k in range(len(r["net"])) if k not in pinned]
+    eps, w = (
+        sys.float_info.epsilon,
+        seen["fork"].neurons[li].w,
+    )  # relative: w + d - w rounds at |w|, |d|
+    assert all(
+        abs(r["net"][k] - r["asked"][k]) <= 8 * eps * max(abs(w[k]), abs(r["asked"][k]))
+        for k in free
+    )
+
+
+def test_intrinsic_plasticity_moves_no_weight_and_every_variant_keeps_put_back_lines():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    full = sw.replay_deposit(seen["fork"], li, code, d, pinned)
+    assert sw.replay_deposit(seen["fork"], li, code, d, pinned, off=("intr",))["net"] == full["net"]
+    for part in sw.PARTS:
+        assert (
+            sw.replay_deposit(seen["fork"], li, code, d, pinned, off=(part,))["pinned_net"] == 0.0
+        )
+
+
+def test_a_part_that_never_fires_keeps_exactly_one():
+    seen = _first_deposit()
+    li, code, d, pinned = seen["args"]
+    fork = seen["fork"]
+    fork.stack._homeo._target = [1e9] * len(fork.stack._homeo._target)
+    full = sw.replay_deposit(fork, li, code, d, pinned)
+    off = sw.replay_deposit(fork, li, code, d, pinned, off=("homeo",))
+    assert not full["fired"]["homeo"] and off["net"] == full["net"]
+
+
+def test_attribution_summaries_are_ratios_of_sums():
+    def dep(p, asked, full, ei):
+        v = {"FULL": {"asked": [asked, 0.0], "net": [full, 0.0]},
+             "ei": {"asked": [asked, 0.0], "net": [ei, 0.0]}}  # fmt: skip
+        return {"p": p, "variants": v, "fired": {}, "why": {}}
+
+    deps = [
+        dep(1, 1.0, 0.5, 1.0),
+        dep(2, 3.0, 0.3, 0.6),
+    ]  # fmt: skip
+    s = sw.attribution_summary(deps, cost=2, lines=[0])
+    assert s["loss"] == 4.0 - 0.8
+    assert s["keep"]["ei"] == 0.8 / 1.6  # ratio of sums, not mean(0.5, 0.5)
+    assert abs(s["post_share"]["ei"] - (1.6 - 0.8) / 3.2) < 1e-12
+    deps[1]["variants"]["ei"]["net"] = [0.3, 0.0]
+    assert sw.attribution_summary(deps, cost=2, lines=[0])["keep"]["ei"] == 0.8 / 1.3
+    assert sw.attribution_summary(deps, cost=1, lines=[0])["deposits"] == 1  # window
+
+
+def test_the_attribution_label_follows_the_criteria():
+    assert sw.named_part({"ei": 0.5, "homeo": 0.9, "cons": 1.0}) == "ei"
+    assert sw.named_part({"ei": 0.5, "homeo": 0.54, "cons": 1.0}) == "ei+homeo"
+    assert sw.named_part({"ei": 0.85, "homeo": 0.9}) == "none single"
+    rows = [{"named": "ei", "checks_ok": True} for _ in range(21)] + [
+        {"named": "homeo", "checks_ok": True} for _ in range(3)
+    ]
+    assert sw.attribution_reading(rows)["label"] == "NAMED"
+    rows = [{"named": "none single", "checks_ok": True} for _ in range(22)] + rows[:2]
+    assert sw.attribution_reading(rows)["label"] == "INTERACTION"
+    mixed = [{"named": n, "checks_ok": True} for n in ["ei"] * 12 + ["homeo"] * 12]
+    assert sw.attribution_reading(mixed)["label"] == "NOT RESOLVED"
+    bad = [dict(r) for r in mixed]
+    bad[0]["checks_ok"] = False
+    assert sw.attribution_reading(bad)["label"] == "REFUSED"
+
+
+def test_an_attribution_row_checks_out_and_names_by_the_rule():
+    row = sw.attribution_row(7, 0, 1)
+    assert row["checks_ok"] and row["named"] == sw.named_part(row["keep_ratio"])
+    for arm in ("carried", "fresh"):
+        a = row[arm]
+        assert a["pinned_net"] == 0.0 and a["live_gap"] <= 1e-12 and a["digests_ok"]
+        for part, share in a["fired_share"].items():
+            if share == 0.0 and part in a["keep"]:
+                assert a["keep"][part] == 1.0  # never fired -> keeps exactly 1.0
+
+
+# ---- cumulative part-off read (criteria r1, PR 28) ----------------------------------------------
+
+
+def test_each_off_arm_skips_its_part_and_reset_matches_a_fresh_learner():
+    for arm, part in (("ei.off", "_ei"), ("short.off", "_short"), ("cons.off", "_cons")):
+        learner = sw.build(7, "combined")
+        kept = getattr(learner.stack, part)
+        snapshot = copy.deepcopy(vars(kept))
+        sw.part_off_arm(learner, arm, seed=7)
+        assert getattr(learner.stack, part) is None
+        assert sw._digest_obj(vars(kept)) == sw._digest_obj(snapshot)
+    learner = sw.build(7, "combined")
+    for _ in range(3):
+        learner.stack._ei.apply(0, [0.5] * 52, 3.0)
+    assert sw._digest_obj(vars(learner.stack._ei)) != sw._digest_obj(
+        vars(sw.build(7, "combined").stack._ei)
+    )
+    ei = learner.stack._ei
+    sw.part_off_arm(learner, "ei.reset", seed=7)
+    assert learner.stack._ei is ei  # changed in place, never replaced
+    assert sw._digest_obj(vars(ei)) == sw._digest_obj(vars(sw.build(7, "combined").stack._ei))
+
+
+def test_a_cumulative_row_reproduces_the_screen_and_starts_every_arm_alike():
+    row = sw.cumulative_row(7, 0, 1, arms=("FULL", "ei.reset", "cons.off"))
+    assert row["checks_ok"] and row["carried"]["FULL"]["cost"] == 36  # the screen's carried cost
+    assert len({a["start_digest"] for a in row["carried"].values()}) == 1
+    assert row["fresh"]["ei.reset"]["cost"] == row["fresh"]["FULL"]["cost"]
+    assert all(a["pinned_net"] == 0.0 for side in ("carried", "fresh") for a in row[side].values())
+
+
+def _crow(seed, pos, fresh, carried, fresh_arm=None, lost=0):
+    arms = {"FULL": {"cost": carried, "lost_end": 0, "worst": 0}}
+    farms = {"FULL": {"cost": fresh}}
+    for a in sw.CUM_ARMS[1:]:
+        arms[a] = {"cost": carried, "lost_end": 0, "worst": 0}
+        farms[a] = {"cost": fresh}
+
+    def put(a, c, f=None, lost=0):
+        arms[a].update(cost=c, lost_end=lost)
+        farms[a].update(cost=fresh if f is None else f)
+
+    return {"seed": seed, "position": pos, "checks_ok": True, "carried": arms, "fresh": farms,
+            "_set": put}  # fmt: skip
+
+
+def _rows(n=24):
+    return [_crow(7, p, 10, 80) for p in range(n)]
+
+
+def test_the_cumulative_reading_follows_z2():
+    rows = _rows()
+    for r in rows:
+        r["_set"]("cons.off", 15)
+        r["_set"]("ei.off", 18)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.off"  # ei before cons
+    for r in rows:
+        r["_set"]("ei.reset", 19)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.reset"  # reset preferred
+    rows = _rows()
+    for r in rows:
+        r["_set"]("short.off", 40)  # excess 70 -> 30: cut by more than half, not within 2x
+    assert sw.cumulative_reading(rows)["label"] == "PARTIAL short.off"
+    rows = _rows()
+    for r in rows:
+        r["_set"]("all3.off", 15)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE all3.off"  # joint only when no single
+    for r in rows:
+        r["_set"]("short.off", 40)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE all3.off"  # ROUTE read before PARTIAL
+    rows = _rows()
+    for r in rows:
+        r["_set"]("ei.off", 15)
+    rows[0]["_set"]("ei.off", 15, lost=1)  # one earlier item lost on one sitting
+    assert sw.cumulative_reading(rows)["label"] == "NONE"
+    rows = _rows()
+    for r in rows:
+        r["_set"](
+            "ei.off", 15, f=4
+        )  # the fresh twin speeds up as much: general, not carried-specific
+    assert sw.cumulative_reading(rows)["label"] == "NONE"
+    rows = _rows()
+    rows[3]["checks_ok"] = False
+    assert sw.cumulative_reading(rows)["label"] == "REFUSED"
+
+
+def test_an_arm_that_slows_the_fresh_twin_counts_as_specific():
+    rows = _rows()
+    for r in rows:
+        r["_set"]("ei.off", 15, f=30)  # fresh twin slowed (negative fresh cut)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.off"
+    assert sw._cum_sitting(rows[0], "ei.off")[0]
+
+
+def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights():
+    """Static: every site touching a Benna-Fusi cascade's `_prev`. Only `consolidate` computes with
+    it (weights[k] - prev[k]); `_ensure`, `relax`, `adopt_structural` set it; the testbed's sites
+    write it (put-back) or read it for digests and checks only."""
+    import ast
+    import pathlib
+
+    root = pathlib.Path(sw.__file__).resolve().parents[1]
+    sites = set()
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Attribute) and node.attr == "_prev":
+                    v = node.value
+                    cascade = (isinstance(v, ast.Name) and v.id == "cons") or (
+                        isinstance(v, ast.Attribute) and v.attr == "_cons"
+                    )
+                    own = path.name == "plasticity_rule_stack.py" and isinstance(v, ast.Name)
+                    if cascade or (own and v.id == "self"):
+                        sites.add((path.name, fn.name))
+    assert sites == {
+        ("plasticity_rule_stack.py", "__init__"),
+        ("plasticity_rule_stack.py", "_ensure"),
+        ("plasticity_rule_stack.py", "consolidate"),
+        ("plasticity_rule_stack.py", "relax"),
+        ("plasticity_rule_stack.py", "adopt_structural"),
+        ("g10_shared_weights.py", "put_back"),  # and its inner `kept`: the put-back write
+        ("g10_shared_weights.py", "kept"),
+        ("g10_shared_weights.py", "learner_digest"),  # read for the digest only
+        ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
+        (
+            "capacity_certificate.py",
+            "cascade_digest",
+        ),  # PR 23 (stack-ON certificate): a read for a digest
+        # 2026-12-14 (landing merge of PR 86): the landing tree's G3 evidence tool's own-lines arm
+        # restores the idle lines' `_prev` after a deposit (a put-back write, like `put_back`)
+        ("retention_fresh_block.py", "own_lines"),
+        ("retention_fresh_block.py", "_deposit"),
+    }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
+
+
+def test_with_consolidation_off_it_takes_no_step_and_deposits_account_for_every_change():
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == 1:
+            seen["kept"] = sw.part_off_arm(learner, "cons.off", seed=7)["cons"]
+            seen["calls"] = seen["kept"].calls
+            seen["learner"], seen["start"] = learner, [list(n.w) for n in learner.neurons]
+            seen["log"] = sw.record_deposits(learner)
+        return {}
+
+    sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=before)
+    assert seen["kept"].calls == seen["calls"]  # consolidation's step count over the sitting: 0
+    w = [list(row) for row in seen["start"]]
+    for r in seen["log"]:
+        w[r["li"]] = [a + b for a, b in zip(w[r["li"]], r["net"], strict=True)]
+    end = [n.w for n in seen["learner"].neurons]
+    assert all(
+        abs(a - b) <= 1e-12
+        for row, e in zip(w, end, strict=True)
+        for a, b in zip(row, e, strict=True)
+    )
+
+
+def test_ei_reset_changes_only_the_controller_state_fields():
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == 1:
+            st = learner.stack
+            others = {
+                p: sw._digest_obj(getattr(st, p))
+                for p in ("_short", "_meta", "_homeo", "_intr", "_cons")
+            }
+            ei_before = {k: sw._digest_obj(v) for k, v in vars(st._ei).items()}
+            w = [list(n.w) for n in learner.neurons]
+            sw.part_off_arm(learner, "ei.reset", seed=7)
+            changed = {k for k, v in vars(st._ei).items() if sw._digest_obj(v) != ei_before[k]}
+            after = {p: sw._digest_obj(getattr(st, p)) for p in others}
+            same_w = w == [list(n.w) for n in learner.neurons]
+            seen.update(changed=changed, w_same=same_w, others_same=others == after)
+        return {}
+
+    sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=before)
+    assert seen["changed"] and seen["changed"] <= {"_ctrl", "_t"}  # the controller's state, by name
+    assert seen["w_same"] and seen["others_same"]
+
+
+# ---- held values recorded at the solve event (A+B fold after form Z, Dec 6) --------------------
+
+
+def _flip_first_item(learner, pid, form):
+    """A planted, minimal answer-changing post-solve step: raise one wrong label's weights on the
+    first item's word lines until that item's answer changes. Test-only; no cell carries it."""
+    it = pg.items(pid)[0]
+    code = text_features(pg.text(it), learner.n_in)
+    y = learner.responses.index(sw._label(pid, it, form))
+    c = next(k for k in range(len(learner.neurons)) if k != y)
+    lines = [k for k, x in enumerate(code) if x != 0]
+    while learner.route_text(pg.text(it)) == learner.responses[y]:
+        for k in lines:
+            learner.neurons[c].w[k] += 1.0
+
+
+def test_held_values_taken_at_solve_let_the_margin_bar_alone_catch_a_planted_post_solve_step():
+    pids = sw.stream_ids("B", 0)
+    hook = sw.held_watch(0)
+
+    def planted(learner, i, pid, phase):
+        hook.at_solve(learner, i, pid, phase)
+        if phase == "solve" and i == 0:  # after the solve record, before hold: the post-solve step
+            _flip_first_item(learner, pid, sw.A4_FORMS[0])  # first problem: no other held item
+
+    _rows, summary = sw.carried_rows(
+        11, 0, "B", "combined", forms=sw.A4_FORMS[:4], before_sit=hook, at_solve=planted
+    )
+    assert "crashed" not in summary
+    st = hook.state
+    assert (pids[0], 0) in st["held_at"] and (pids[0], 0) in st["answers_at_solve"]
+    later = [r for r in st["reads"] if r["position"] > 0]
+    assert later and max(r["margin_excess"] for r in later) > 0  # the margin bar, on its own
+    (changed,) = st["hold_changed"]  # the answers-at-solve vs answers-at-hold check, too
+    assert changed["position"] == 0 and changed["id"] == pids[0] and 0 in changed["items"]
+
+
+def test_without_a_post_solve_step_answers_at_hold_equal_answers_at_solve():
+    hook = sw.held_watch(0)
+    sw.carried_rows(11, 0, "B", "combined", n=4, before_sit=hook, at_solve=hook.at_solve)
+    st = hook.state
+    assert st["answers_at_solve"] and st["hold_changed"] == []
+    assert all(r["margin_excess"] < 0 for r in st["reads"] if r["held_items"])
+
+
+# ---- row 3: P-R2 under the grow-when-slow trigger (criteria r3, PR 28 ab59171b) --------------
+
+
+def test_frozen_drive_first_held_margins_equal_their_at_solve_values_exactly_under_combined():
+    """2(b) condition e, pinned as a red before any P-R2 piece: a held item's margin changes by
+    exactly 0.0 after it is held, across every later deposit under `combined`."""
+    hook = sw.held_watch(0)
+    sw.carried_rows(11, 0, "B", "combined", n=5, before_sit=hook, at_solve=hook.at_solve)
+    reads = [r for r in hook.state["reads"] if r["held_items"]]
+    assert reads and all(r["margin_excess"] == -r["save"] for r in reads)
+
+
+def _row3_learner_at(i, arm_setup):
+    """A combined learner at sitting i's start (seed 11, not a run seed), J, then `arm_setup`."""
+    pids = sw.stream_ids("B", 0)[: len(sw.A4_FORMS)]
+    form_of = dict(zip(pids, sw.A4_FORMS, strict=True))
+    seen = {}
+
+    def inner(learner, j, pid, solved):
+        if j == i:
+            sw.part_off_arm(learner, "ei+cons.off", 11)
+            st = hook.state
+            slack = {k: st["held_at"][k] - st["save_at"][k] for k in st["held_at"]}
+            seen.update(learner=learner, pid=pid, solved=list(solved), slack=slack,
+                        held=sw._held_list(learner, solved, form_of), form_of=form_of)  # fmt: skip
+            arm_setup(seen)
+            raise StopIteration
+        return {}
+
+    hook = sw.held_watch(0, inner)
+    sw.carried_rows(11, 0, "B", "combined", n=i + 1, before_sit=hook, at_solve=hook.at_solve)
+    return seen
+
+
+def test_pr2_admission_halves_the_remaining_slack_and_refuses_inactive_units():
+    def setup(seen):
+        before = dict(seen["slack"])
+        seen["report"], seen["budget"] = sw.pr2_admit(
+            seen["learner"], seen["pid"], 11, seen["held"], seen["slack"], hold_outputs=False
+        )
+        seen["before"] = before
+
+    seen = _row3_learner_at(3, setup)
+    report, budget = seen["report"], seen["budget"]
+    assert report["active"] + sum(report["refused"].values()) == sw.EXTRA_K
+    spent = {}
+    for b in budget.values():
+        for h, _phi, _y, allot in b["items"]:
+            spent[h] = spent.get(h, 0.0) + allot
+    for (
+        h,
+        s,
+    ) in (
+        spent.items()
+    ):  # never more than the slack, and each admission at most half of what remained
+        assert s <= seen["before"][h] and seen["slack"][h] > 0
+        assert abs(seen["slack"][h] - (seen["before"][h] - s)) <= 1e-12 * seen["before"][h]
+
+
+def test_pr2_clip_keeps_held_answers_under_a_planted_worst_case_sign_set():
+    """2(b) condition d: every budgeted unit pushed against one held item, both sides (competitor
+    raised, answer lowered); the clip keeps that item's margin above its save margin and answer.
+    """
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    def setup(seen):
+        learner = seen["learner"]
+        _report, budget = sw.pr2_admit(
+            learner, seen["pid"], 11, seen["held"], seen["slack"], hold_outputs=False
+        )
+        target = next((h for b in budget.values() for h, *_ in b["items"]), None)
+        seen["target"] = target
+        if target is None:
+            return
+        ctx, n = learner._g9_context, len(learner.responses)
+        y = next(y for b in budget.values() for h, _p, y, _a in b["items"] if h == target)
+        bad = []
+        for u in units_from_rows(ctx["units"], n):
+            out = [0.0] * n
+            if u.sign > 0:
+                out[(y + 1) % n] = 50.0  # raise a competitor
+            else:
+                out[y] = -50.0  # lower the answer
+            bad.append(replace(u, out=tuple(out)))
+        ctx["units"] = unit_rows(bad)
+        sw.pr2_clip(learner, budget)
+        p, j = target
+        m, _ = sw._margins_by_item(learner, [(p, seen["form_of"][p])])
+        seen["margin"] = m[target]
+        seen["answer"] = learner.route_text(pg.text(pg.items(p)[j]))
+        seen["truth"] = sw._label(p, pg.items(p)[j], seen["form_of"][p])
+
+    seen = _row3_learner_at(3, setup)
+    assert (
+        seen["target"] is not None
+    )  # some admitted unit fires on a held item (else the red is empty)
+    assert seen["margin"] > 0 and seen["answer"] == seen["truth"]
+
+
+def test_pc_units_each_fire_on_exactly_their_wrong_item():
+    """Silent on the problem's other items, every held text and background-only (filler) text."""
+
+    def setup(seen):
+        learner, pid = seen["learner"], seen["pid"]
+        held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
+        units, info = sw.pc_units(learner, pid, seen["form_of"][pid], 11, held_texts)
+        seen.update(units=units, info=info, held_texts=held_texts)
+
+    seen = _row3_learner_at(3, setup)
+    units, info, learner = seen["units"], seen["info"], seen["learner"]
+    assert units is not None and info["units"] == info["wrong"] > 0
+    texts = [t for t, _ in sw._problem_texts(seen["pid"], seen["form_of"][seen["pid"]], 11)]
+    for unit, target, _y in units:
+        for t in texts + seen["held_texts"] + [""]:
+            code = list(learner.encode(text_features(t, learner.n_in)))
+            assert (sw.latency(unit, code, learner.tau) is not None) == (t == target)
+
+
+def test_planted_pc1_outputs_make_every_target_right_and_touch_no_held_answer():
+    def setup(seen):
+        learner, pid = seen["learner"], seen["pid"]
+        held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
+        units, _ = sw.pc_units(learner, pid, seen["form_of"][pid], 11, held_texts)
+        before = {t: learner.route_text(t) for t in held_texts}
+        seen["installed"], _budget = sw.install_pc(
+            learner, pid, 11, units, seen["held"], seen["slack"], planted=True
+        )
+        seen["right"] = all(learner.route_text(t) == learner.responses[y] for _u, t, y in units)
+        seen["held_same"] = before == {t: learner.route_text(t) for t in held_texts}
+
+    seen = _row3_learner_at(3, setup)
+    assert seen["installed"]["installed"] and seen["right"] and seen["held_same"]
+
+
+def test_the_row3_reading_follows_the_criteria():
+    def arm(cost, lost=0, active=3, floor=1.0, installed=True, sham_zero=True):
+        return {"cost": cost, "lost_end": lost, "worst": 0, "hold_changed": [],
+                "margin_floor": floor, "report": {"active": active}, "installed": installed,
+                "units": [{"w_in_moved": False}], "sham_outs_zero": sham_zero}  # fmt: skip
+
+    def row(pos, xcost=40, pc_cost=30, active=3, lost=0):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(xcost, lost=lost, active=active),
+            "J+S": arm(50), "J+O": arm(45), "PC1": arm(pc_cost), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    r = sw.row3_reading([row(p) for p in range(24)], cum)
+    assert r["label"] == sw.STREAM_OWED and r["one_sitting_count_meets_share"]
+    assert r["mechanism"] == "P-R2 under the grow-when-slow trigger"
+    assert sw.row3_reading([row(p, pc_cost=55) for p in range(24)], cum)["label"] == "REFUSED"
+    r = sw.row3_reading([row(p, lost=1 if p == 0 else 0) for p in range(24)], cum)
+    assert r["label"] == "HARMS RETENTION"
+    r = sw.row3_reading([row(p, active=0 if p < 4 else 3) for p in range(24)], cum)
+    assert r["label"] == "COULD NOT ADD USABLE UNITS"
+    r = sw.row3_reading([row(p, xcost=58) for p in range(24)], cum)
+    assert r["label"] == sw.STREAM_OWED and not r["one_sitting_count_meets_share"]
+    bad = [dict(row(0), arms=dict(row(0)["arms"], J=arm(49)))] + [row(p) for p in range(1, 24)]
+    assert sw.row3_reading(bad, cum)["label"] == "REFUSED"
+
+
+def test_row3_reading_refuses_when_the_bound_is_too_tight_for_the_control_and_prints_n_beside_k():
+    def arm(cost, why=None, wrong=2):
+        return {"cost": cost, "lost_end": 0, "worst": 0, "hold_changed": [], "margin_floor": 1.0,
+                "report": {"active": 3}, "installed": why is None, "why": why, "wrong": wrong,
+                "units": [{"w_in_moved": False}], "sham_outs_zero": True}  # fmt: skip
+
+    def row(pos, why=None, wrong=2):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(40), "J+S": arm(50), "J+O": arm(45),
+            "PC1": arm(30, why=why, wrong=wrong), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    rows = [row(0, why="bound too tight for the control")] + [row(p) for p in range(1, 24)]
+    assert sw.row3_reading(rows, cum)["label"] == "REFUSED"
+    r = sw.row3_reading([row(p, wrong=12 if p == 3 else 2) for p in range(24)], cum)
+    assert r["k"] == sw.EXTRA_K and r["pc_units_by_sitting"]["7/3"] == 12
+    assert r["control_exceeds_k"] == ["7/3"]
+
+
+# --- direct admission on the instrument's own learner (A+B, 2026-12-06):
+# parity, same code, one batch per port, scope
+
+
+def _old_port_admit(learner, pid, units, hold_outputs):
+    """The one-problem port path the one-sitting read ran on (ArmLearner._install via its admit)."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(
+        learner, pg.problem(pid), 11, hold_outputs=hold_outputs, allowed_block=(11, 12)
+    )
+    sw._admit(learner, arm, pid, units)
+    return arm
+
+
+def _source_units(learner, pid):
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    fork = _detached_copy(learner)
+    fork._g9_context = None
+    arm = gc.ArmLearner(fork, pg.problem(pid), 11, allowed_block=(11, 12))
+    units, _ = gc.targeted_source(arm)(sw.EXTRA_K)
+    return units
+
+
+def _state(learner):
+    import json
+
+    return json.dumps(
+        {"ctx": learner._g9_context, "w": [list(n.w) for n in learner.neurons]}, sort_keys=True
+    )
+
+
+def test_direct_admission_equals_the_port_path_on_a_single_problem_and_teaches_alike():
+    """Two runs of the same stream (a detached copy shares the put-back closures, so no in-run
+    twin): one admits through ArmLearner's port, one directly; state at admission and after six
+    epochs agree."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    def run(direct):
+        def setup(seen):
+            learner, pid = seen["learner"], seen["pid"]
+            units = _source_units(learner, pid)
+            seen["n_units"] = len(units)
+            if direct:
+                arm = gc.ArmLearner(learner, pg.problem(pid), 11, allowed_block=(11, 12))
+                sw.direct_admit(learner, pid, units, hold_outputs=False)
+            else:
+                arm = _old_port_admit(learner, pid, units, False)
+            seen["at_admit"] = _state(learner)
+            seen["solved"] = arm.attempt(6, stop_early=False)
+            seen["reads"] = arm.attempts[-1]["reads"]
+            seen["after"] = _state(learner)
+
+        return _row3_learner_at(3, setup)
+
+    old, new = run(False), run(True)
+    assert old["n_units"] and old["at_admit"] == new["at_admit"]
+    assert (old["solved"], old["reads"], old["after"]) == (
+        new["solved"],
+        new["reads"],
+        new["after"],
+    )
+
+
+def test_direct_admission_runs_the_same_admission_append_and_clip_code():
+    import inspect
+
+    from snn_data_lake.growth import grown_code, growth_loop
+
+    src = inspect.getsource(sw.direct_admit)
+    assert "make_admission(" in src or "_admission(" in src
+    assert "admit_rows(" in src and "def admit_rows" not in src
+    assert "pr2_clip(" in inspect.getsource(sw._install_clip)
+    calls = {"make": 0, "rows": 0}
+    real_make, real_rows = growth_loop.make_admission, grown_code.admit_rows
+
+    def make(*a, **k):
+        calls["make"] += 1
+        return real_make(*a, **k)
+
+    def rows(*a, **k):
+        calls["rows"] += 1
+        return real_rows(*a, **k)
+
+    def setup(seen):
+        growth_loop.make_admission, grown_code.admit_rows = make, rows
+        try:
+            units = _source_units(seen["learner"], seen["pid"])
+            sw.direct_admit(seen["learner"], seen["pid"], units, hold_outputs=False)
+        finally:
+            growth_loop.make_admission, grown_code.admit_rows = real_make, real_rows
+
+    _row3_learner_at(3, setup)
+    assert calls == {"make": 1, "rows": 1}
+
+
+def test_direct_admission_refuses_a_second_batch_on_a_port_that_holds_units():
+    """The cross-problem carry was removed (A+B, Dec 6; history at PR 44 761e97a0): one batch per
+    port, so a second batch is refused and the port is left as it was."""
+
+    def setup(seen):
+        learner, pid = seen["learner"], seen["pid"]
+        sw.direct_admit(learner, pid, _source_units(learner, pid), hold_outputs=False)
+        before = _state(learner)
+        try:
+            sw.direct_admit(learner, pid, _source_units(learner, pid), hold_outputs=False)
+            seen["refused"] = False
+        except ValueError as exc:
+            seen["refused"] = "one batch per port" in str(exc)
+        seen["unchanged"] = _state(learner) == before
+
+    seen = _row3_learner_at(3, setup)
+    assert seen["refused"] and seen["unchanged"]
+
+
+def test_direct_admission_refuses_a_learner_the_instrument_did_not_build():
+    learner = tp.canonical_incumbent(11, lr=sw.RATE)
+    with pytest.raises(ValueError, match="testbed instrument's own learner"):
+        sw.direct_admit(learner, sw.stream_ids("B", 0)[0], (), hold_outputs=False)
+
+
+def test_row3_reading_refuses_a_clip_overshoot_past_eight_ulps_and_accepts_rounding():
+    """A+B: the observed 1.0000000000000004 (two ulps) is rounding; the tolerance is stated as
+    1 + 8 eps, so a real overshoot still fails."""
+
+    def arm(cost, worst=1.0):
+        return {"cost": cost, "lost_end": 0, "worst": 0, "hold_changed": [], "margin_floor": 1.0,
+                "report": {"active": 3}, "installed": True, "wrong": 2, "sham_outs_zero": True,
+                "units": [{"w_in_moved": False, "worst_harm_over_bound": worst}]}  # fmt: skip
+
+    def row(pos, worst=1.0):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(40, worst), "J+S": arm(50), "J+O": arm(45),
+            "PC1": arm(30), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    assert sw.HARM_TOL == 1.0 + 8 * sys.float_info.epsilon
+    ok = sw.row3_reading([row(p, 1.0000000000000004) for p in range(24)], cum)
+    assert ok["label"] == sw.STREAM_OWED
+    over = [row(0, 1.0 + 16 * sys.float_info.epsilon)] + [row(p) for p in range(1, 24)]
+    r = sw.row3_reading(over, cum)
+    assert r["label"] == "REFUSED" and "clip overshoot" in str(r["why"])

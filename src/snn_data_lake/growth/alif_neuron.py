@@ -63,26 +63,94 @@ class ALIFNeuron:
         return self.v_threshold + self.beta * self.a
 
     def step(self, current):
-        """Advance one timestep with input `current`; return 1 if the neuron spiked else 0."""
-        self.a *= self.rho  # adaptation always leaks (slow, tau_a >> tau_m)
-        if self._refr > 0:  # refractory: clamped, integrates nothing
+        """Advance one timestep with input `current`; return 1 if the neuron spiked else 0.
+
+        D4 A1.B4 / A23: the arithmetic is the SoA plug-in's (one definition), run on one float64 unit
+        in coordinates shifted by v_rest; the refractory clamp stays here, at the call site, as the
+        kernel keeps it at its own."""
+        import numpy as np
+
+        arr = {
+            "v": np.array([self.v - self.v_rest]),
+            "a": np.array([self.a]),
+            "thr": np.array([self.v_threshold - self.v_rest]),
+        }
+        params = (("beta", float(self.beta)), ("rho", self.rho))
+        _alif_integrate(arr, _ONE, np.array([float(current)]), self.decay, params)
+        self.a = float(arr["a"][0])  # the adaptation always leaks, refractory or not
+        if self._refr > 0:  # refractory: clamped, the integrated v discarded
             self._refr -= 1
             self.v = self.v_reset
             return 0
-        self.v = (
-            self.v_rest + (self.v - self.v_rest) * self.decay + current
-        )  # leak toward rest + integrate
-        if self.v >= self.v_threshold + self.beta * self.a:  # threshold ADAPTS with a
-            self.v = self.v_reset
+        if bool(_alif_fire(arr, _ONE, params)[0]):  # threshold ADAPTS with a
+            _alif_reset(arr, _ONE, self.v_reset - self.v_rest, params)
+            self.v, self.a = float(arr["v"][0]) + self.v_rest, float(arr["a"][0])
             self._refr = self.refractory
-            self.a += 1.0  # a spike raises the adaptation (and thus the threshold)
             return 1
+        self.v = float(arr["v"][0]) + self.v_rest
         return 0
 
     def run(self, currents):
         """Run a sequence of input currents; return the spike train (list of 0/1)."""
         self.reset_state()
         return [self.step(c) for c in currents]
+
+
+# ---- D4 Phase B: the vectorized SoA form of this equation, as a kernel plug-in -----------------------
+# This module stays the equation OWNER (A1.B4); the kernel runs these three functions over KernelState
+# slices. Kernel semantics, not the scalar class's (Q3, A22.8): v leaks to 0 (no v_rest) and keeps
+# integrating during refraction (the call site gates firing only); they agree with ALIFNeuron.step at
+# v_rest 0 and refractory 0, which is what R4's parity runs. `thr` is NEVER written (D3 owns it): the
+# effective threshold thr + beta * a is computed. The adaptation `a` is a slow carried field (tau_a >>
+# one percept), so a pool that holds it owes its carrier (D14 A1.1 RE-BIND; A22.4).
+#: the one-unit index the scalar delegate passes to the plug-in functions
+_ONE = slice(0, 1)
+
+
+def _alif_integrate(arrays, idx, cur, decay, params):
+
+    rho = arrays["a"].dtype.type(
+        dict(params)["rho"]
+    )  # f32 in the kernel, f64 in the scalar delegate
+    a, v = arrays["a"], arrays["v"]
+    a[idx] = a[idx] * rho  # the adaptation always leaks, first (ALIFNeuron.step's order)
+    v[idx] = (v[idx] * decay + cur).astype(v.dtype)
+
+
+def _alif_fire(arrays, idx, params):
+
+    beta = arrays["a"].dtype.type(dict(params)["beta"])
+    return arrays["v"][idx] >= arrays["thr"][idx] + beta * arrays["a"][idx]
+
+
+def _alif_reset(arrays, fired, v_reset, params):
+    arrays["v"][fired] = v_reset
+    arrays["a"][fired] += 1.0  # a spike raises the adaptation (and thus the threshold)
+
+
+def alif_model(beta=1.5, tau_a=200.0):
+    """The ALIF kernel plug-in at `beta` and `tau_a` (the class's defaults); the membrane decay is the
+    kernel's own (the call site's `decay`), as for LIF."""
+    from snn_data_lake.reservoir.kernel_tick import NeuronModel
+
+    params = (("beta", float(beta)), ("rho", math.exp(-1.0 / float(tau_a))))
+    return NeuronModel(
+        "alif",
+        (("a", "<f4"),),
+        params,
+        _alif_integrate,
+        _alif_fire,
+        _alif_reset,
+        probe_gain=PROBE_GAIN,
+    )
+
+
+#: the probe-current gain that keeps the behaviour probe sighted for ALIF (kernel_tick.NeuronModel)
+PROBE_GAIN = 4.0
+
+
+#: THE ALIF plug-in at the class defaults (beta 1.5, tau_a 200)
+ALIF = alif_model()
 
 
 def _isis(train):

@@ -1,7 +1,7 @@
 # Agents — Spiking Neural Data Lake
 
 **A clone has no `CLAUDE.md` (it is gitignored): read `docs/AGENT_COLD_START.md` before running anything
-below.**
+below.** Map of `docs/`: `docs/INDEX.md`. Where each engine plan row stands: `docs/ENGINE_STATUS.json`.
 
 **Core dependencies:** `torch`, `numpy`, `pyarrow`, `mujoco==3.13.0` (3.11.0 until 2026-12-13), `brian2==2.10.1`, `psutil`,
 `threadpoolctl`, `scipy` and `networkx` (`pyproject.toml` `[project] dependencies`; the first five were the whole

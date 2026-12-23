@@ -11,9 +11,22 @@ import pytest
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import problem_generator as pg
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.instruments import taught_problems as tp
+from snn_data_lake.readout import taught_problems as tp
 
 IDS = pg.all_ids("sep4", 0)
+OLD_IDS = (
+    "i.S0C0",
+    "i.S1C0",
+    "i.S0C1",
+    "i.S1C1",
+    "c1d",
+    "ac1d",
+    "ii.xor",
+    "ii.twin",
+    "aii",
+    "U",
+    "U_S",
+)
 # sha256 over the five registered bucket dictionaries, and over every episode of the eleven
 # registered ids at seeds 8000 to 8002; both taken at 55057c5, BEFORE the generator (point A)
 REGISTERED_BUCKETS = "33831dfe96e0da1413094ff00f725f3cb09352114ac1ce7d4bf7201f93bf257f"
@@ -25,7 +38,7 @@ GOLDEN_NEW4 = "2007681b19e620282b036fcc0045e8cebf29594133ed270c9bc54ee81af15494"
 
 def _registered_content():
     h = hashlib.sha256()
-    for pid in sorted(tp.PROBLEMS):
+    for pid in sorted(OLD_IDS):  # g2 2.19.7 item 7: the hash stays on the eleven pre-compose ids
         p = tp.PROBLEMS[pid]
         for seed in (8000, 8001, 8002):
             body = [list(map(list, e)) for epoch in p.teach_epochs(seed, 1) for e in epoch]
@@ -44,10 +57,17 @@ def _registered_buckets():
 def test_the_registered_problems_are_byte_identical_with_the_generator_present():
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
-    assert len(tp.PROBLEMS) == 11 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    # 17: + hx.draw (G10 held-out exam X1, 2026-12-15)
+    # 19: + i.S1C0.f16 and i.S1C0.f64 (G2 2.21 for G5's live-pool row, T131 N8, 2026-12-21)
+    # 23: + gc.* (G3 growth confirmation, 2026-12-23)
+    assert len(tp.PROBLEMS) == 23 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():
+    """Of the five free buckets, 10 and 39 are now the compose cue's ("rum ten", g2 2.19.8 item 4),
+    and 12, 36 and 46 the `if` fillers' ("axe", "fun", "auk", G2 2.21, T131 N8; 2.21's "ash" took
+    10 until N8 r2 re-drew it, 2026-12-22). Neither has a bucket table, so all five stay free in the
+    registered tables. "axe" is also this generator's own word for 12 (routed to G2, 2026-12-21)."""
     used = set(pg.registered_buckets().values())
     assert len(pg.registered_buckets()) == len(used) == 39
     assert sorted(set(range(dc.MIN_BUCKET, dc.N_IN)) - used) == [10, 12, 36, 39, 46]
@@ -122,7 +142,10 @@ def test_golden_digest_v1_is_rebuildable():
 
 def test_a_changed_label_moves_the_digest(monkeypatch):
     before = pg.set_digest(IDS[:1], (0,))
-    monkeypatch.setattr(pg, "label", lambda item: dc.LABELS[1 - item[2]])
+    # taught_problems reads it there
+    from snn_data_lake.readout import problem_generator_pure as pure
+
+    monkeypatch.setattr(pure, "label", lambda item: dc.LABELS[1 - item[2]])
     assert pg.set_digest(IDS[:1], (0,)) != before
 
 
@@ -271,3 +294,12 @@ def test_new4_is_not_one_of_the_conveyor_families_and_v1s_golden_list_does_not_h
 
 def test_golden_digest_new4_is_rebuildable():
     assert pg.set_digest(pg.all_ids("new4", 3), (0, 1)) == GOLDEN_NEW4
+
+
+def test_the_engine_side_constants_are_pinned_to_the_registered_problems_own():
+    """Stack owner's note (2026-12-05): the pure half carries its own literals; pinned here,
+    not only inside the instruments self-check."""
+    from snn_data_lake.readout import problem_generator_pure as pure
+
+    assert pure.MIN_BUCKET == dc.MIN_BUCKET == 8 and pure.N_IN == dc.N_IN
+    assert pure.LABELS == tp.LABELS == dc.LABELS and pure.bucket is dc.bucket

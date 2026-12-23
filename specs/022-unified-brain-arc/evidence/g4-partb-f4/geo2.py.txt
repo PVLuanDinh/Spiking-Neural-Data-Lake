@@ -1,0 +1,42 @@
+import sys, numpy as np
+sys.path.insert(0,'src')
+from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+C=np.array([c for c,r in LAYER_CIRCLES['value']]); R=np.array([r for c,r in LAYER_CIRCLES['value']])
+z=np.load('/mnt/project-files/h01_c3_graph.npz')
+xyz=z['xyz_nm']/1000.0; lay=z['layer'].astype(int)
+band=6-lay  # 0=WM ... 6=L1 (deep->superficial)
+def s(p):  # signed dist to each boundary, shape (n,6)
+    return np.linalg.norm(p[:,None,:]-C[None],axis=2)-R[None]
+def depth(p):
+    S=s(p); inside=S<=0
+    b=np.where(inside.any(1), inside.argmax(1), 6)
+    u=np.empty(len(p))
+    m=b==0; u[m]=S[m,0]/300.
+    m=b==6; u[m]=6+S[m,5]/300.
+    for k in range(1,6):
+        m=b==k; a=S[m,k-1]; c=S[m,k]; u[m]=(k-1)+1+ (a/(a-c)) -1 + 0  # (k-1)+t
+        u[m]=(k-1)+a/(a-c)
+    return u,b
+xy=xyz[:,:2]
+u,b=depth(xy)
+print('band agree', (b==band).mean())
+# monotonicity: violation fraction (neighbours within 5 in u-order with wrong band order)
+o=np.argsort(u); bo=band[o]
+viol=np.zeros(len(o),bool)
+for k in range(1,6):
+    viol[:-k]|= bo[:-k]>bo[k:]; viol[k:]|= bo[:-k]>bo[k:]
+print('interp-depth violation frac', viol.mean())
+r0=np.linalg.norm(xy-C[0],axis=1); o=np.argsort(r0); bo=band[o]; viol=np.zeros(len(o),bool)
+for k in range(1,6):
+    viol[:-k]|= bo[:-k]>bo[k:]; viol[k:]|= bo[:-k]>bo[k:]
+print('single-centre violation frac', viol.mean())
+# normals
+h=1.0
+def grad(p):
+    gx=(depth(p+[h,0])[0]-depth(p-[h,0])[0])/(2*h); gy=(depth(p+[0,h])[0]-depth(p-[0,h])[0])/(2*h)
+    g=np.stack([gx,gy],1); return g/np.linalg.norm(g,axis=1,keepdims=True)
+n=grad(xy)
+n0=(xy-C[0]); n0/=np.linalg.norm(n0,axis=1,keepdims=True)
+ang=np.degrees(np.arccos(np.clip((n*n0).sum(1),-1,1)))
+print('angle interp-normal vs WM-centre normal: median %.1f p90 %.1f max %.1f'%(np.median(ang),np.percentile(ang,90),ang.max()))
+np.savez('/home/user/scratch/frame.npz',u=u,n=n,band=band)

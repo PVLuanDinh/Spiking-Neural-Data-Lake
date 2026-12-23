@@ -123,3 +123,14 @@ build"*. The wire half was right and took an hour; the attribution half is what 
 refused, and the audit did not know about the built-but-unwired reader in `genomic_bottleneck`.
 Ranks 2–4 (real percepts into the grower, `GrowingLearner` persistence, unit blocks in the lake) do
 not depend on this result and stand as ordered; rank 1b above precedes any second attempt at rank 1.
+
+## DATED AMENDMENT 2026-12-05: the neuter constant's depth 0.5 -> 0.2 (one-grower T3)
+
+From one-grower T3 on, every adopted percept unit passes the label gate, which refuses a layer that
+disagrees with its depth: 0.5 is Layer 3's band, so `(0.5, "Layer 2", 1)` grows nothing. The neuter
+constant becomes `(0.2, "Layer 2", 1)` (0.2 is Layer 2's band). Reviewer-level (cloud reviewers A
+and B, 2026-12-05, no owner ruling needed): it stays a real null, a constant that ignores labels and
+data, and nothing reads depth except the gate. The recorded result at 0.5 stands on its own code and
+is not re-run. Condition: on the operator's machine the T0 `neuter_place` arm must reproduce its
+recorded growth fingerprint exactly, label fields aside. Record: specs/022-unified-brain-arc/evidence/
+one-grower-t2t3-admission-1205.md section 9.

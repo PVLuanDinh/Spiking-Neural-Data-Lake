@@ -18,14 +18,14 @@ STAGES = [
 ]
 
 
-def _pending_bout(brain):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+def _pending_bout(brain, stages=STAGES):
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
 
     _teach_a(brain)
     _teach_b(brain)
     assert brain._flush_interaction_learner()
     before = _semantic(brain)
-    report = run_bout(brain, STAGES, rng_seed=0)
+    report = run_bout(brain, stages, rng_seed=0)
     assert report.stages[0].deposits > 0 and report.stages[1].synthetic == 4
     assert _semantic(brain) != before
     return _semantic(brain)
@@ -45,6 +45,52 @@ def test_bout_crash_before_checkpoint_redoes_exactly_in_a_fresh_process():
         assert restarted["redo"] == 1 and restarted["hydrations"] == 1
 
 
+#: exploratory drive controls (G6-RESEARCH-1221-WEIGHING): synthetic; the redo must reproduce them
+DRIVE = [
+    ("nrem", {"presentations": 8, "structural_candidates": None}),
+    ("noise", {"presentations": 4, "structural_candidates": None}),
+    ("noise_uniform", {"presentations": 4, "structural_candidates": None}),
+]
+
+
+@pytest.mark.pool
+def test_a_drive_stage_bout_redoes_exactly_after_a_crash():
+    with _private_brain() as (twin, _):
+        expected = _pending_bout(twin, DRIVE)
+    with _private_brain() as (brain, private):
+        assert _pending_bout(brain, DRIVE) == expected
+        brain._r2_close("constructed_crash", RuntimeError("before bout checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected and restarted["redo"] == 1
+
+
+#: REM v2 (G6-REM-RELAX-ROW-1221, opt-in): every cascaded row relaxed; profile staged-bout.v2
+REM_V2 = [
+    ("nrem", {"presentations": 8, "structural_candidates": None}),
+    ("rem_v2", {"presentations": 4, "structural_candidates": None}),
+]
+
+
+@pytest.mark.pool
+def test_a_rem_v2_bout_redoes_exactly_after_a_crash(monkeypatch):
+    # rem_v2 is retired for NEW plans (2026-12-21); the crash-redo red keeps its pre-line plan
+    # through a scoped test-only override (reviewers A+B)
+    from snn_data_lake.engine import staged_sleep_bout as ssb
+
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+    with _private_brain() as (twin, _):
+        expected = _pending_bout(twin, REM_V2)
+    with _private_brain() as (brain, private):
+        assert _pending_bout(brain, REM_V2) == expected
+        brain._r2_close("constructed_crash", RuntimeError("before bout checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected and restarted["redo"] == 1
+
+
 @pytest.mark.pool
 def test_bout_checkpoints_are_not_redone_on_restart():
     with _private_brain() as (brain, private):
@@ -57,7 +103,7 @@ def test_bout_checkpoints_are_not_redone_on_restart():
 
 
 def test_append_precedes_live_effect_and_rem_never_enters_lake_ring_or_labels(monkeypatch):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (brain, _):
@@ -123,7 +169,7 @@ def test_tampered_bout_refuses_by_name_without_installing_a_partial_prefix(field
 def test_uncertain_bout_append_rolls_back_latches_and_restarts_from_real_prefix(
     monkeypatch, landed
 ):
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (twin, _):
@@ -155,7 +201,7 @@ def test_uncertain_bout_append_rolls_back_latches_and_restarts_from_real_prefix(
 
 
 def test_persistent_callbacks_refuse_instead_of_inventing_redo_decisions():
-    from snn_data_lake.instruments.staged_sleep_bout import run_bout
+    from snn_data_lake.engine.staged_sleep_bout import run_bout
     from snn_data_lake.substrate import home
 
     with _private_brain() as (brain, _):

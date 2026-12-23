@@ -294,6 +294,17 @@ def test_the_construction_check_passes_on_the_development_seeds():
     assert not all(broken[key]["ok"] for key in ("a1", "a2", "a3", "a4"))
 
 
+def test_the_construction_check_result_equals_the_pre_split_capture():
+    """GAP7 commit 5 (D-632): construction_check(DEV, TEACH_EPOCHS) returns a dict EQUAL to the one
+    captured on the pre-move tree (7dd7dd52; fixtures/inseparable_construction_check_dev.json,
+    json.dump sort_keys, default=repr), so the split changed no behaviour of the recorded check."""
+    result = im.construction_check(check_seeds=DEV, epochs=im.TEACH_EPOCHS)
+    name = "inseparable_construction_check_dev.json"
+    fixture = Path(__file__).resolve().parent / "fixtures" / name
+    expected = json.loads(fixture.read_text(encoding="utf-8"))
+    assert json.loads(json.dumps(result, sort_keys=True, default=repr)) == expected
+
+
 def test_every_construction_red_fires():
     reds = im.construction_reds()
     assert set(reds["fired"]) == {
@@ -580,3 +591,41 @@ def test_fold_f2_a3_a4_and_the_construction_check_refuse_a_bad_seed_list(seeds):
         im.check_a4(seeds, im.TEACH_EPOCHS)
     with pytest.raises(ValueError):
         im.construction_check(check_seeds=seeds)
+
+
+MOVED_TO_PROBLEM = (
+    "WORDS",
+    "UV",
+    "TEXTS",
+    "GREET",
+    "GOAL",
+    "N_IN",
+    "T_POST",
+    "STABLE",
+    "BUCKETS_52",
+    "label_xor",
+    "label_twin",
+    "_probe",
+    "ranks",
+    "code",
+    "_bucket",
+)
+
+
+def test_the_moved_problem_vocabulary_is_one_object_from_both_paths():
+    """GAP7 commit 5 (D-632): the problem vocabulary and the encoder moved to
+    readout/inseparable_problem, and this module imports them back by name. Every moved name is
+    still importable from here and is the SAME object (identity, not equality) as at its new home,
+    so nothing was copied (P2)."""
+    from snn_data_lake import readout
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    for name in MOVED_TO_PROBLEM:
+        assert getattr(im, name) is getattr(ip, name), name
+    assert ip.__name__ == "snn_data_lake.readout.inseparable_problem"
+    assert inspect.getmodule(im.ranks) is ip and inspect.getmodule(im.label_xor) is ip
+    # the campaign half did NOT move: its names are defined here, not in the problem module
+    for name in ("construction_check", "_incumbent", "check_a5", "stream", "WITNESS_THRESHOLD"):
+        assert not hasattr(ip, name), name
+    assert im.construction_check.__module__ == "snn_data_lake.instruments.inseparable_mapping"
+    assert im._IXN_INTENTS is ip._IXN_INTENTS is readout._IXN_INTENTS

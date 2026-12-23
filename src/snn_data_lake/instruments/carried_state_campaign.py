@@ -13,7 +13,7 @@ This module (arc P1-C) holds what that text freezes and what decides without tou
   constants          section 2.2 (the tuned configuration), 2.3 (the bar, Delta, the skew bound) and 2.12
                      (every seed set), tied at import to the code they restate
   validate_seed_set  a duplicate, an exposed seed, or a reserve seed in a live set is refused (2.12, 2.11)
-  contrast_row       section 2.3's one contrast row: exactly 31 differences, `paired_contrast.contrast` for
+  contrast_row       section 2.3's one contrast row: exactly 31 differences, `paired_statistic.contrast` for
                      t and degeneracy, the exact sign-flip rate and its band, the skew disclosure; MET only
                      if non-degenerate AND t > the bar
   oracle_check       section 2.4 (ii): accuracy(f64) - accuracy(a) through the reference readout decides,
@@ -73,13 +73,13 @@ from typing import NamedTuple
 
 import numpy as np
 
+from snn_data_lake.infra import paired_statistic as pc
 from snn_data_lake.instruments import memory_diagnostic as md
-from snn_data_lake.instruments import paired_contrast as pc
 from snn_data_lake.instruments import pool_selection as ps
 from snn_data_lake.reservoir import recurrent_pool as rp
 
 # distinct-from: instruments/pool_selection.py::module -- G1(b)'s selection campaign answers another question (which pool, on tuning seeds, in ten steps); this module only IMPORTS its power_s, SIGMA_PROXY, DELTA and seed constants to tie G1(c)'s frozen text to them, and adds the seed-set refusal, the contrast row and the oracle check that module has none of
-# distinct-from: instruments/paired_contrast.py::contrast -- the row CALLS contrast (for t and degeneracy) and permutation_fpr_detail, never reimplements them; it adds 2.3's decision rule (met = non-degenerate AND t > bar, which contrast's own .met is not), the 31-value halt, the skewness and the sign counts
+# distinct-from: infra/paired_statistic.py::contrast -- the row CALLS contrast (for t and degeneracy) and permutation_fpr_detail, never reimplements them; it adds 2.3's decision rule (met = non-degenerate AND t > bar, which contrast's own .met is not), the 31-value halt, the skewness and the sign counts
 
 # ---- section 2.12: the seeds ---------------------------------------------------------------------
 # the primary's 31 live recordings (2.12), S = power_s(0.0436)["S"]
@@ -226,7 +226,7 @@ def contrast_row(name, diffs, *, bar=T_CRIT, n_required=N_LIVE):
 
     A shorter or longer list (a TIMEOUT, a missing cell) or a non-finite difference raises ValueError:
     the campaign halts, it never averages over what completed. t and the degeneracy come from
-    `paired_contrast.contrast`; the exact sign-flip rate and its band population come from
+    `paired_statistic.contrast`; the exact sign-flip rate and its band population come from
     `permutation_fpr_detail` even for a degenerate row. **met = (not degenerate) and t > bar** -- NOT
     `contrast(...).met`, which reads a zero-variance positive sample as met (kept for its n = 8
     callers). skew_flagged = met and skewness < SKEW_BOUND. sd is the n - 1 sample sd and
@@ -568,7 +568,7 @@ def settled_invariance(plain_run, shuffled_run, stream, *, boundary=256, block=S
 # distinct-from: faculties/brain_decision.py::_ab_world -- shuffles a per-seed list of learn rates for an A/B world
 # distinct-from: faculties/metacognitive_monitor.py::_build_stream -- shuffles a plan of class and noise samples into a stream
 # distinct-from: faculties/recursive_tom.py::t082_contrasts -- T082's per-seed conjuncts, a different task's verdict
-# distinct-from: instruments/paired_contrast.py::contrast -- this CALLS it (through contrast_row) and adds only 2.3's met rule at the bar and count its caller names
+# distinct-from: infra/paired_statistic.py::contrast -- this CALLS it (through contrast_row) and adds only 2.3's met rule at the bar and count its caller names
 def survives(d_shuf_diffs, *, bar=T_CRIT, n_required=N_LIVE):
     """2.6: D_shuf "survives" the shuffle when contrast(D_shuf) is met at T_CRIT: the 31 per-seed
     differences (each a mean over the K shuffles), through `contrast_row`. The construction controls

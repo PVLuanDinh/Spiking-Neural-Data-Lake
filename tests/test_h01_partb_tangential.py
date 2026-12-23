@@ -11,6 +11,7 @@ import math
 import numpy as np
 import pytest
 
+from snn_data_lake.growth import grown_cascade as gc
 from snn_data_lake.instruments import h01_distance_kernel as t3
 from snn_data_lake.instruments import h01_partb_tangential as pb
 
@@ -946,3 +947,751 @@ def test_workers_are_bounded_and_builds_hold_one_histogram_set_at_a_time(pop, mo
     assert peak_build[0] == 1  # the build phase (the transient peak) is serialised
     with pytest.raises(ValueError):
         pb.run_planted(pop, plan=_fan_plan(), n_edges=900, workers=0)
+
+
+# ---- F2 local laminar-depth frame (frame redesign DRAFT 7, 7.1) ----
+def _tilted_sheet(n=1500, seed=3):
+    """Bands by depth along a tilted plane; one centre's radius is NOT monotone in band."""
+    import numpy as np
+
+    from snn_data_lake.instruments import h01_distance_kernel as t3
+
+    cx, cy = t3.region_centre()
+    rng = np.random.default_rng(seed)
+    x = cx + rng.uniform(1000, 3000, n)
+    y = cy + rng.uniform(-1500, 1500, n)
+    z = rng.uniform(0, 150, n)
+    d = 0.3 * (x - cx) + 0.95 * (y - cy)  # depth mostly along y: radius mixes bands
+    d = d + rng.normal(0.0, 20.0, n)  # label noise near boundaries (no perfect separation)
+    band = np.digitize(d, np.quantile(d, [1 / 7 * i for i in range(1, 7)]))
+    return np.stack([x, y, z], axis=1), band
+
+
+def test_f2_beats_one_centre_and_reports_its_references():
+    xyz, band = _tilted_sheet()
+    single = pb.frame_violation(band, pb.frame(xyz)[0])[0]
+    out = pb.f2_validity(xyz, band, pairs=False)
+    assert out["in_sample_fraction"] < single and out["cross_fitted_fraction"] < single
+    assert out["fit_converged"] and not out["vanishing_normal"] and not out["order_refused"]
+    for key in ("noise_floor_median", "boundary_shuffle_median", "grad_min_hull_over_median_note"):
+        assert 0.0 <= out[key]
+    # the reading is the 5 % bar on the cross-fitted fraction, whatever it is
+    want = (
+        "VALID" if out["cross_fitted_fraction"] <= pb.FRAME_VIOLATION_MAX else "REFUSED_FRAME (F2)"
+    )
+    assert out["reading"] == want
+
+
+def test_f2_refuses_unordered_bands():
+    import numpy as np
+
+    xyz, _ = _tilted_sheet()
+    band = np.random.default_rng(0).integers(0, 7, len(xyz))
+    assert pb.f2_validity(xyz, band, pairs=False)["reading"] == "REFUSED_FRAME (F2)"
+
+
+def test_f2_pair_report_counts_every_pair_and_sets_d_max():
+    xyz, band = _tilted_sheet(n=200)
+    rep = pb.pair_angles(xyz, pb.fit_depth(xyz, band))
+    assert sum(t for _, t, _ in rep["bins"]) == 200 * 199 // 2
+    first_bad = next(
+        (lo for lo, t, e in rep["bins"] if t and e / t >= pb.F2_EXCL_MAX),
+        rep["bins"][-1][0] + pb.F2_REPORT_BIN_UM,
+    )
+    assert rep["d_max_um"] == first_bad
+
+
+def test_reader_refuses_an_unpinned_npz(tmp_path):
+    import numpy as np
+
+    f = tmp_path / "h01_c3_graph.npz"
+    np.savez(f, xyz_nm=np.zeros((2, 3)), layer=np.zeros(2), sign=np.ones(2))
+    with pytest.raises(t3.ArtifactRefused):
+        pb.load_pop(f)
+
+
+# ---- F3: the labelled Euclidean fallback (frame redesign 7 item 7, section 8 cascade) ----------
+def test_f3_distance_is_the_3d_norm_and_never_shorter_than_tangential(pop):
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    i, j = np.arange(0, 50), np.arange(50, 100)
+    assert np.allclose(pb.d_tan(e.fr, i, j), np.linalg.norm(pop.xyz[i] - pop.xyz[j], axis=1))
+    # Euclidean >= tangential up to the chord-vs-arc shortfall sin(x)/x, x = half the polar angle
+    x = 0.5 * np.abs(pop.fr[1][i] - pop.fr[1][j])
+    assert np.all(pb.d_tan(e.fr, i, j) >= pb.d_tan(pop.fr, i, j) * np.sinc(x / np.pi) - 1e-9)
+    assert (
+        np.mean(pb.d_tan(e.fr, i, j) > pb.d_tan(pop.fr, i, j)) > 0.5
+    )  # radial offsets usually add
+    assert e.kind == "euclid" and pb.fingerprint(e) == pb.fingerprint(pop)
+    with pytest.raises(ValueError):
+        pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="f2")
+
+
+def test_f3_plan_is_the_same_rows_on_10900_10947_and_its_identity_differs():
+    assert [r.name for r in pb.PLAN_F3] == [r.name for r in pb.PLAN]
+    assert [s for r in pb.PLAN_F3 for s in r.seeds] == list(range(10900, 10948))
+    assert pb.plan_for("tangential") is pb.PLAN and pb.plan_for("euclid") is pb.PLAN_F3
+    assert "frame" not in pb.identity()  # the tangential identity is unchanged by the F3 build
+    assert pb.identity("euclid") == pb.identity() | {"frame": "euclid"}
+
+
+def test_a_tangential_planted_record_cannot_authorise_an_f3_read(pop):
+    plan = _mini_plan()
+    rec = pb.run_planted(pop, plan=plan, n_edges=1200, workers=4)
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    with pytest.raises(pb.ExposureRefused, match="identity"):
+        pb.validate_planted(rec, e, plan, 1200)
+    rec_e = pb.run_planted(e, plan=plan, n_edges=1200, workers=4)
+    assert rec_e["identity"]["frame"] == "euclid"
+    with pytest.raises(pb.ExposureRefused, match="identity"):
+        pb.validate_planted(rec_e, pop, plan, 1200)
+
+
+def test_f3_skips_the_frame_check_and_its_record_is_marked(pop, monkeypatch):
+    z = {
+        "xyz_nm": pop.xyz * 1000.0,
+        "layer": pop.layer[::-1].copy(),  # bands reversed: the tangential read refuses its frame
+        "sign": pop.sign,
+        "pre_idx": [0, 1],
+        "post_idx": [1, 2],
+    }
+    monkeypatch.setattr(t3, "_verified", lambda path, pin=None: (z, "s" * 64))
+    monkeypatch.setattr(pb, "validate_planted", lambda *a, **k: {})
+    assert (
+        pb.score_h01("x.npz", {}, t3_ref=pb.check_t3_record(T3_PATH))["reading"] == "REFUSED_FRAME"
+    )
+    seen = {}
+
+    def stop(pop_, *a, **k):
+        seen["kind"] = pop_.kind
+        raise RuntimeError("past the frame check")
+
+    monkeypatch.setattr(pb, "_score_seeds", stop)
+    with pytest.raises(RuntimeError, match="past the frame check"):
+        pb.score_h01("x.npz", {}, t3_ref=pb.check_t3_record(T3_PATH), kind="euclid")
+    assert seen["kind"] == "euclid"
+    e = pb.make_pop(pop.xyz, pop.layer, pop.sign, kind="euclid")
+    cm = pb.chord_margin(e)
+    assert len(cm["by_bin"]) == e.nb and cm["at_largest_bin"] == max(cm["by_bin"]) > 0
+    assert cm["r_min_um"] == min(
+        float(np.median(pop.fr[0][pop.layer == b])) for b in set(pop.layer)
+    )
+    dens = pb.volume_density(e)
+    assert (
+        dens["pooled"] > 0 and "Euclidean, not tangential" in pb.F3_BIAS[0] and len(pb.F3_BIAS) == 6
+    )
+
+
+# ---- F4 (Part B-L design section 3) ----------------------------------------------
+def _f4_points():
+    rng = np.random.default_rng(1217)
+    xy = np.column_stack([rng.uniform(640, 3800, 4000), rng.uniform(340, 2290, 4000)])
+    return xy
+
+
+def test_f4_band_is_layer_of():
+    from snn_data_lake.growth.placement import LAYER_NAMES, WHITE_MATTER, layer_of
+
+    xy = _f4_points()
+    _, b = pb.f4_depth(xy)
+    names = ["White matter"] + [f"Layer {6 - k}" for k in range(5)] + ["Layer 1"]
+    assert WHITE_MATTER == "White matter" and "Layer 1" in LAYER_NAMES
+    assert [names[k] for k in b] == [layer_of(x, y) for x, y in xy]
+
+
+def test_f4_depth_is_monotone_in_band():
+    u, b = pb.f4_depth(_f4_points())
+    o = np.argsort(u)
+    assert (np.diff(b[o]) >= 0).all()  # by construction: no soma-order violation at all
+
+
+def test_f4_v1_nested_on_the_slab():
+    assert pb.f4_nested(_f4_points()) == 0
+
+
+def test_f4_lateral_pair_along_an_iso_depth_line_is_lateral():
+    # two points on the same boundary circle, 50 um apart along it: d_rad ~ 0, d_lat ~ chord
+    c, r = pb._f4_circles()
+    th0 = np.arctan2(1500 - c[3, 1], 2000 - c[3, 0])
+    dth = 50.0 / r[3]
+    xy = np.array(
+        [c[3] + r[3] * np.array([np.cos(t), np.sin(t)]) * 0.999 for t in (th0, th0 + dth)]
+    )
+    fr = pb.f4_frame(np.column_stack([xy, [0.0, 0.0]]))
+    lat, rad = pb.f4_lat_rad(fr, np.array([0]), np.array([1]))
+    assert rad[0] < 2.0 and abs(lat[0] - 50.0) < 1.0
+
+
+def test_f4_red_rotated_normal_swaps_lateral_and_radial():
+    # constructed red (b): a frame whose normal is rotated 90 deg reads the same pair as radial
+    c, r = pb._f4_circles()
+    th0 = np.arctan2(1500 - c[3, 1], 2000 - c[3, 0])
+    xy = np.array(
+        [c[3] + r[3] * 0.999 * np.array([np.cos(t), np.sin(t)]) for t in (th0, th0 + 50.0 / r[3])]
+    )
+    tag, xyz, n = pb.f4_frame(np.column_stack([xy, [0.0, 0.0]]))
+    rot = np.column_stack([-n[:, 1], n[:, 0]])
+    lat, rad = pb.f4_lat_rad((tag, xyz, rot), np.array([0]), np.array([1]))
+    assert rad[0] > 45.0 and lat[0] < 5.0
+
+
+def test_f4_curvature_flag():
+    xy = _f4_points()[:200]
+    fr = pb.f4_frame(np.column_stack([xy, np.zeros(len(xy))]))
+    i, j = np.array([0, 1]), np.array([0, 2])
+    assert not pb.f4_curved(fr, i[:1], j[:1])[0]  # a soma with itself
+
+
+# ---- F4's H01 read path and its reds (Part B-L r1-r5; synthetic only, no H01 edge) ----------
+def _f4_small_pop(n=150, seed=1218, d_max=200.0):
+    rng = np.random.default_rng(seed)
+    xyz = np.column_stack(
+        [rng.uniform(640, 3800, n), rng.uniform(340, 2290, n), rng.uniform(0, 168, n)]
+    )
+    _, band = pb.f4_depth(xyz[:, :2])
+    return pb.make_pop_f4(xyz, band, rng.choice([-1, 1], n), d_max=d_max)
+
+
+def _f4_fake_record(pop):
+    """A complete planted record whose units carry seeds only (reaches the seed check)."""
+    return {
+        "population_sha256": pb.fingerprint(pop),
+        "n_edges_target": t3.N_EDGES,
+        "plan": pb.plan_dicts(pb.PLAN_F4),
+        "d_max_um": pop.d_max,
+        "rows": {r.name: {"units": [{"seed": s} for s in r.seeds]} for r in pb.PLAN_F4},
+        "bands": {},
+    }
+
+
+def _f4_fake_unit(seed, gf):
+    z = {"G-F": gf}
+    return {
+        "seed": seed,
+        "converged": True,
+        "neuron": dict(z),
+        "interior": dict(z),
+        "region": [dict(z) for _ in range(pb.NB_REG)],
+        "forms": {"gauss": 10.0, "exp": 0.0, "mix": 11.0 + 0.1 * (seed % 8)},
+        "th_forms": {f: [[math.log(60.0), math.log(100.0), 0.0]] * pb.K for f in pb.KINDS},
+        "edge_instances": 100,
+    }
+
+
+def test_f4_score_h01_refuses_without_a_planted_record():
+    pop = _f4_small_pop()
+    edges = (np.array([0, 1]), np.array([1, 2]))
+    for rec in (None, {}):
+        with pytest.raises(pb.ExposureRefused):
+            pb.score_h01_f4(pop, edges, rec, edges_source="planted: test")
+
+
+def test_f4_score_h01_refuses_a_tampered_planted_record():
+    pop = _f4_small_pop()
+    rec = _f4_fake_record(pop)
+    with pytest.raises(pb.ExposureRefused, match="does not hold|bands|converge"):
+        pb.validate_planted_f4(rec, pop)  # untampered fake still fails later: it carries no scores
+    rec["rows"]["R2b_gauss60"]["units"].pop(3)  # a row's unit removed
+    with pytest.raises(pb.ExposureRefused, match="R2b_gauss60: its units are not the plan's seeds"):
+        pb.score_h01_f4(pop, (np.array([0]), np.array([1])), rec, edges_source="planted: test")
+    other = _f4_fake_record(pop)
+    other["population_sha256"] = "0" * 64
+    with pytest.raises(pb.ExposureRefused, match="different population"):
+        pb.validate_planted_f4(other, pop)
+    other = _f4_fake_record(pop)
+    other["plan"] = other["plan"][:-1]
+    with pytest.raises(pb.ExposureRefused, match="plan differs"):
+        pb.validate_planted_f4(other, pop)
+
+
+def test_f4_check_shell_refuses_a_pair_beyond_200_um():
+    pb.f4_check_shell(np.array([0.0, 120.0, 200.0]))
+    with pytest.raises(ValueError, match="laminar shell"):
+        pb.f4_check_shell(np.array([10.0, 200.5]))
+
+
+def test_f4_profile_capped_at_one_sweep_reads_not_converged():
+    rng = np.random.default_rng(5)
+    n = rng.integers(50, 100, (4, pb.F4_NR, 6)).astype(np.float64)
+    k = rng.binomial(n.astype(np.int64), 0.05).astype(np.float64)
+    g = np.exp(-np.arange(6) / 3.0)
+    with pytest.raises(pb.F4NotConverged):
+        pb.f4_profile(n, k, g, sweeps=1)
+    pb.f4_profile(n, k, g)  # the default cap converges on the same counts
+
+
+def test_f4_record_has_no_pathway_width_and_unmeasured_cells_are_assumed(monkeypatch):
+    # 600 somata: at 150 the all-pairs A / R profile is too sparse to converge (it reads REFUSED)
+    pop = _f4_small_pop(n=600)
+    calib = [_f4_fake_unit(s, 0.1 * ((s % 3) - 1)) for s in range(16)]
+    bands = pb.calibrate_bands(calib, contrasts=pb.F4_CONTRASTS)
+    monkeypatch.setattr(pb, "validate_planted_f4", lambda rec, p: bands)
+    rng = np.random.default_rng(7)
+    si, sj, _ = pb.f4_shell_pairs(pop)
+    lat, _ = pb.f4_lat_rad(pop.fr, si, sj)
+    hit = rng.random(len(si)) < 0.2 * np.exp(-(lat**2) / (2 * 60.0**2))  # a planted 60 um Gaussian
+    edges = (si[hit], sj[hit])
+    calls = iter(range(100))
+
+    def fake_unit(h, d):  # a clear, varying G-F win per seed (the scorer is tested elsewhere)
+        i = next(calls)
+        return _f4_fake_unit(i, 50.0 + i % 5)
+
+    monkeypatch.setattr(pb, "f4_score_unit", fake_unit)
+    with pytest.raises(pb.ExposureRefused, match="edges_source"):
+        pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="synthetic")
+    for sha in (None, "0" * 64):  # an H01 read must name the pinned artifact it loaded
+        with pytest.raises(pb.ExposureRefused, match="artifact_sha256"):
+            pb._score_f4(pop, edges, {"stand-in": True}, edges_source="h01", artifact_sha256=sha)
+    # D (r11): the public scorer never takes "h01", even with the pinned sha and these planted edges
+    with pytest.raises(pb.ExposureRefused, match="read_h01_f4 only"):
+        pb.score_h01_f4(pop, edges, {"stand-in": True}, edges_source="h01")
+    out = pb.score_h01_f4(
+        pop, edges, {"stand-in": True}, edges_source="planted: 60 um Gaussian test world"
+    )
+    assert out["reading"] == "PASS", (out["reading"], out.get("why"))
+    rec = out["record"]
+
+    def keys(x):
+        if isinstance(x, dict):
+            for kk, v in x.items():
+                yield str(kk)
+                yield from keys(v)
+        elif isinstance(x, list):
+            for v in x:
+                yield from keys(v)
+
+    assert not any("pathway_width" in kk for kk in keys(rec))
+    assert rec["usable_by_t2"] is False and rec["why"]
+    assert rec["um_per_step"] == 600.0 and rec["frame"] == "f4_laminar_lateral"
+    # r10 (B): a planted-edges record says so and names its edges, never reading as the H01 read
+    assert rec["planted"] is True and rec["edges_source"].startswith("planted: ")
+    assert rec["exposure_note"].startswith("PLANTED FIXTURE") and len(rec["edges_sha256"]) == 64
+    assert rec["artifact_sha256"] is None and rec["provenance"] is None
+    assert rec["density_scope"].startswith("neurons in the c3 graph only")
+    gc.check_um_per_step_source(
+        rec["um_per_step_source"]
+    )  # the signed tag passes check_wiring's rule
+    # small box, no full-depth strip: the density refuses inside the record; the kernel stands
+    assert rec["density"]["pooled_per_mm2"] is None and rec["density"]["refused"].startswith(
+        "REFUSED"
+    )
+    dh = rec["delay_histogram"]
+    assert set(dh) == {"300_floor", "600_floor", "900_floor", "600_ceil"}
+    assert dh["600_ceil"]["delay0_share"] == 0.0 and dh["600_floor"]["delay0_share"] > 0.5
+    cells = rec["cell_amplitudes"]
+    assert len(cells) == pb.N_CELL
+    planted = pb.cell_amplitude()
+    for c, e in cells.items():
+        if e["shell_pairs"] < pb.F4_CELL_MIN_PAIRS:
+            assert e["source"] == "assumed: CONN_PROB" and e["value"] == planted[c]
+        else:
+            assert e["source"] == "measured"
+    assert rec["sigma_um"] > 0 and rec["lambda_um"] > 0 and rec["a"] == 1.0
+    assert rec["c"] == (rec["rho_fitted"] if "exp" in rec["parts_judged"] else 0.0)
+    width = {"gauss": rec["sigma_um"], "exp": rec["lambda_um"]}
+    assert rec["degenerate"] == any(width[k] > pop.d_max / 3 for k in rec["parts_judged"])
+    assert "form_note" in rec
+    assert len(rec["excluded_share_by_lat_bin"]) == pop.nl
+    assert abs(rec["sigma_um"] - 60.0) < 15.0  # the real all-pairs fit sees the planted width
+    # the measured branch, on a census where one cell clears the 10,000-pair minimum
+    cen = {
+        "cell_shell_pairs": [pb.F4_CELL_MIN_PAIRS if c == 5 else 9 for c in range(pb.N_CELL)],
+        "amplitude_measured": [c == 5 for c in range(pb.N_CELL)],
+    }
+    tab = pb.f4_cell_table(cen, np.full(pb.N_CELL, 0.123))
+    assert tab[5] == {"value": 0.123, "source": "measured", "shell_pairs": pb.F4_CELL_MIN_PAIRS}
+    assert all(tab[c]["source"] == "assumed: CONN_PROB" for c in range(pb.N_CELL) if c != 5)
+
+
+def test_f4_units_trap_nm_coordinates_are_refused():
+    rng = np.random.default_rng(3)
+    xyz_um = np.column_stack(
+        [rng.uniform(640, 3800, 50), rng.uniform(340, 2290, 50), rng.uniform(0, 168, 50)]
+    )
+    _, band = pb.f4_depth(xyz_um[:, :2])
+    with pytest.raises(t3.ArtifactRefused, match="units"):
+        pb.make_pop_f4(xyz_um * 1000.0, band, np.ones(50))
+
+
+def _f4_sector(n=4000, seed=11, scale=1.0):
+    """Somata uniform in area in a sector about the u = 3 circle (LAYER_CIRCLES[3]), z uniform."""
+    from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+
+    (cx, cy), r3 = LAYER_CIRCLES["value"][3]
+    rng = np.random.default_rng(seed)
+    th0, th1 = math.radians(-105.0), math.radians(-25.0)  # where the circles nest (V1)
+    r = np.sqrt(rng.uniform((r3 - 150.0) ** 2, (r3 + 150.0) ** 2, n))
+    th = rng.uniform(th0, th1, n)
+    z = rng.uniform(0.0, 160.0, n)
+    xyz = np.c_[cx + r * np.cos(th), cy + r * np.sin(th), z]
+    _, band = pb.f4_depth(xyz[:, :2])
+    z_ext = z.max() - z.min()
+    truth = n / (r3 * (th1 - th0) * z_ext) * 1e6  # per mm^2 of the u = 3 sheet
+    return xyz * scale, band, rng.choice([-1, 1], n), truth
+
+
+def test_f4_density_uniform_sector_recovers_the_known_density():
+    xyz, band, sign, truth = _f4_sector()
+    rec = pb.f4_density(pb.make_pop_f4(xyz, band, sign))
+    assert abs(rec["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert rec["n_strips_interior"] == len(rec["per_strip_per_mm2"]) >= 5
+    assert abs(sum(rec["per_band_per_mm2"].values()) - rec["pooled_per_mm2"]) < 1e-6 * truth
+    assert rec["scale_factor_vs_assumed"] == pytest.approx(
+        math.sqrt(rec["assumed_per_mm2"] / rec["pooled_per_mm2"])
+    )
+    assert "z" in rec["edge_effects"] and rec["strip_um"] == 200.0
+
+
+def test_f4_density_nm_population_is_refused():
+    xyz, band, sign, _ = _f4_sector(n=200, scale=1000.0)
+    with pytest.raises(t3.ArtifactRefused, match="units"):
+        pb.make_pop_f4(xyz, band, sign)
+
+
+def _f4_full_sheet(n=6000, seed=5, u_hi=4.95):
+    """Somata uniform per unit of u (0.05 .. u_hi) and per radian about LAYER_CIRCLES[3]'s centre,
+    z uniform: a uniform sheet through bands 1..5 laid on rays from that centre (r by bisection
+    on f4_depth)."""
+    from snn_data_lake.growth.cortical_prior import LAYER_CIRCLES
+
+    (cx, cy), r3 = LAYER_CIRCLES["value"][3]
+    rng = np.random.default_rng(seed)
+    th0, th1 = math.radians(-105.0), math.radians(-25.0)
+    th = rng.uniform(th0, th1, n)
+    ut = rng.uniform(0.05, u_hi, n)
+    d = np.c_[np.cos(th), np.sin(th)]
+    lo, hi = np.full(n, 500.0), np.full(n, 3500.0)
+    for _ in range(60):
+        m = (lo + hi) / 2
+        below = pb.f4_depth(np.c_[cx, cy] + m[:, None] * d)[0] < ut
+        lo, hi = np.where(below, m, lo), np.where(below, hi, m)
+    r = (lo + hi) / 2
+    z = rng.uniform(0.0, 160.0, n)
+    xyz = np.c_[cx + r * d[:, 0], cy + r * d[:, 1], z]
+    _, band = pb.f4_depth(xyz[:, :2])
+    truth = n / (r3 * (th1 - th0) * (z.max() - z.min())) * 1e6  # per mm^2 of the u = 3 sheet
+    return xyz, band, rng.choice([-1, 1], n), truth
+
+
+def test_f4_density_full_depth_recovers_a_slab_cut_sheet_where_all_strips_does_not():
+    xyz, band, sign, truth = _f4_full_sheet()
+    uncut = pb.f4_density_full_depth(pb.make_pop_f4(xyz, band, sign))
+    assert abs(uncut["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert uncut["n_full_depth_strips"] == uncut["n_strips_interior"]
+    keep = xyz[:, 1] < 1600.0  # a straight slab face: the sector ends lose their inner bands
+    pop = pb.make_pop_f4(xyz[keep], band[keep], sign[keep])
+    fd = pb.f4_density_full_depth(pop)
+    allr = pb.f4_density(pop)
+    assert 0 < fd["n_full_depth_strips"] < fd["n_strips_interior"] and fd["tapered_strips"]
+    assert abs(fd["pooled_per_mm2"] / uncut["pooled_per_mm2"] - 1.0) < 0.10
+    assert abs(fd["pooled_per_mm2"] / truth - 1.0) < 0.10
+    assert (
+        abs(allr["pooled_per_mm2"] / uncut["pooled_per_mm2"] - 1.0) > 0.10
+    )  # the red: why the rule exists
+    assert fd["all_strips_pooled_per_mm2"] == pytest.approx(allr["pooled_per_mm2"])
+    assert abs(sum(fd["per_band_per_mm2"].values()) - fd["pooled_per_mm2"]) < 1e-6 * truth
+    assert fd["scale_factor_vs_assumed"] == pytest.approx(
+        math.sqrt(fd["assumed_per_mm2"] / fd["pooled_per_mm2"])
+    )
+    assert fd["scale_factor_vs_dec5"] == pytest.approx(math.sqrt(2.7e4 / fd["pooled_per_mm2"]))
+    pooled = set(fd["full_depth_strip_indices"])
+    assert not pooled & {t["strip"] for t in fd["tapered_strips"]}
+    assert all(min(t["band_span_u"].values()) < 0.80 for t in fd["tapered_strips"])
+
+
+def test_f4_density_full_depth_fails_closed_without_a_full_depth_strip():
+    xyz, band, sign, _ = _f4_full_sheet(n=1500, u_hi=2.95)  # bands 1..3 only
+    with pytest.raises(ValueError, match="no full-depth strip"):
+        pb.f4_density_full_depth(pb.make_pop_f4(xyz, band, sign))
+
+
+def test_f4_dbar_slab_cut_reads_lower_and_centre_higher():
+    # r8 red: a distance-dependent graph in a thick box, cut to a 167.6 um slab: the slab dbar
+    # falls below the box dbar, its central third reads higher than its faces;
+    # label always LOWER BOUND
+    rng = np.random.default_rng(1221)
+    n = 1500
+    xyz = np.column_stack(
+        [rng.uniform(2000, 2400, n), rng.uniform(900, 1300, n), rng.uniform(0, 600, n)]
+    )
+    i, j = np.triu_indices(n, 1)
+    dist = np.linalg.norm(xyz[i] - xyz[j], axis=1)
+    hit = rng.random(len(dist)) < 0.5 * np.exp(-dist / 60.0)
+    pre, post = i[hit], j[hit]
+    box = pb.make_pop_f4(xyz, np.full(n, 2), np.ones(n))
+    full = pb.f4_dbar_by_z(box, pre, post)
+    keep = (xyz[:, 2] >= 216.0) & (xyz[:, 2] <= 383.6)
+    idx = np.flatnonzero(keep)
+    remap = -np.ones(n, dtype=np.int64)
+    remap[idx] = np.arange(len(idx))
+    e = keep[pre] & keep[post]
+    slab = pb.make_pop_f4(xyz[idx], np.full(len(idx), 2), np.ones(len(idx)))
+    cut = pb.f4_dbar_by_z(slab, remap[pre[e]], remap[post[e]])
+    assert cut["dbar"] < full["dbar"]
+    assert cut["degree_central_third"] > cut["degree_outer_thirds"]
+    assert cut["lower_bound"] is True and cut["label"].startswith("LOWER BOUND")
+
+
+def test_f4_types_outside_neurons_fail_closed():
+    pb.f4_check_types([3, 4, 7, 8])
+    with pytest.raises(pb.t3.ArtifactRefused):
+        pb.f4_check_types([7, 1])
+
+
+def test_f4_read_h01_refuses_a_file_that_is_not_the_pinned_artifact(tmp_path, monkeypatch):
+    monkeypatch.setattr(pb, "F4_H01_RECORD", tmp_path / "none.json")  # the real one exists: spent
+    # A's low on r10+1: the driver's sha is the sha of the file it loaded;
+    # a different file is refused at load, before any planted check or edge read
+    other = tmp_path / "other.npz"
+    np.savez(other, xyz_nm=np.zeros((3, 3)), pre_idx=np.zeros(1, dtype=np.int64))
+    with pytest.raises(pb.t3.ArtifactRefused, match="sha256"):
+        pb.read_h01_f4(other, {"stand-in": True})
+
+
+def test_f4_read_h01_is_single_use(tmp_path, monkeypatch):
+    # D (r11): while a committed F4 H01 record exists, the driver refuses before loading anything
+    done = tmp_path / "RECORD-f4-h01.json"
+    done.write_text("{}")
+    monkeypatch.setattr(pb, "F4_H01_RECORD", done)
+    with pytest.raises(pb.ExposureRefused, match="single use"):
+        pb.read_h01_f4(tmp_path / "never-loaded.npz", {"stand-in": True})
+
+
+def test_f4_read_h01_writes_its_record_and_the_second_read_refuses(tmp_path, monkeypatch):
+    # D (r12 low): the driver writes RECORD-f4-h01.json itself; the read is spent once it returns
+    rec_path = tmp_path / "ev" / "RECORD-f4-h01.json"
+    monkeypatch.setattr(pb, "F4_H01_RECORD", rec_path)
+    z = {
+        "type": np.array([7, 4]),
+        "xyz_nm": np.zeros((2, 3)),
+        "layer": np.array([2, 3]),
+        "sign": np.array([1, -1]),
+        "pre_idx": np.array([0]),
+        "post_idx": np.array([1]),
+    }
+    monkeypatch.setattr(pb.t3, "_verified", lambda path, pin: (z, "a" * 64))
+    monkeypatch.setattr(pb, "make_pop_f4", lambda *a: "pop")
+    monkeypatch.setattr(
+        pb, "_score_f4", lambda *a, **k: {"reading": "PASS", "sha": k["artifact_sha256"]}
+    )
+    out = pb.read_h01_f4("h01.npz", {"stand-in": True})
+    assert json.loads(rec_path.read_text()) == out == {"reading": "PASS", "sha": "a" * 64}
+    with pytest.raises(pb.ExposureRefused, match="single use"):
+        pb.read_h01_f4("h01.npz", {"stand-in": True})
+
+
+def test_f4_read_h01_a_failed_write_does_not_spend_the_read(tmp_path, monkeypatch):
+    # C (r13): a write that fails part-way leaves no record (the read is not spent) and no temp file
+    rec_path = tmp_path / "ev" / "RECORD-f4-h01.json"
+    monkeypatch.setattr(pb, "F4_H01_RECORD", rec_path)
+    z = {
+        "type": np.array([7]),
+        "xyz_nm": np.zeros((1, 3)),
+        "layer": np.array([2]),
+        "sign": np.array([1]),
+    }
+    z |= {"pre_idx": np.array([0]), "post_idx": np.array([0])}
+    monkeypatch.setattr(pb.t3, "_verified", lambda path, pin: (z, "a" * 64))
+    monkeypatch.setattr(pb, "make_pop_f4", lambda *a: "pop")
+    monkeypatch.setattr(pb, "_score_f4", lambda *a, **k: {"reading": "PASS"})
+
+    def killed_link(src, dst):
+        raise OSError("killed mid-write")
+
+    monkeypatch.setattr(pb.os, "link", killed_link)
+    with pytest.raises(OSError, match="killed"):
+        pb.read_h01_f4("h01.npz", {"stand-in": True})
+    assert not rec_path.exists() and list(rec_path.parent.iterdir()) == []
+    monkeypatch.undo()
+    monkeypatch.setattr(pb, "F4_H01_RECORD", rec_path)
+    monkeypatch.setattr(pb.t3, "_verified", lambda path, pin: (z, "a" * 64))
+    monkeypatch.setattr(pb, "make_pop_f4", lambda *a: "pop")
+    monkeypatch.setattr(pb, "_score_f4", lambda *a, **k: {"reading": "PASS"})
+    assert pb.read_h01_f4("h01.npz", {"stand-in": True}) == {
+        "reading": "PASS"
+    }  # not spent: it runs again
+    assert json.loads(rec_path.read_text()) == {"reading": "PASS"}
+
+
+def test_f4_degenerate_judges_only_parts_carrying_one_percent():
+    # r14 (A, pre-data): an empty exponential part (Gaussian-only world) is "not identified",
+    # never DEGENERATE; a part that carries the kernel is judged on its width
+    pop = _f4_small_pop(n=300)
+    census = pb.f4_shell_census(pop)
+    bar = pop.d_max / 3.0
+    empty = pb.f4_degenerate_parts(pop, census, 60.0, 5.0 * bar, 1e-9)
+    assert empty["degenerate"] is False and empty["parts_not_identified"] == ["exp"]
+    wide = pb.f4_degenerate_parts(pop, census, 60.0, 1.5 * bar, 0.35)
+    assert wide["degenerate"] is True and wide["parts_judged"] == ["gauss", "exp"]
+    assert pb.f4_degenerate_parts(pop, census, 1.5 * bar, 100.0, 0.35)["degenerate"] is True
+
+
+def _planted_census():
+    import types
+
+    r = json.loads(
+        (
+            pb.t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb-f4/planted-f4.json"
+        ).read_text()
+    )
+    c = r["shell_census"]
+    return types.SimpleNamespace(nl=len(c["shell_by_bin"]), d_max=r["d_max_um"]), c
+
+
+def test_f4_export_drops_a_part_that_is_not_identified():
+    # r15/r16 (B, pre-data), on the planted record's shell census:
+    # (a) a real planted spike, R4_gauss80 seed 56060 (sigma 80.1, lambda 0.115, rho 3589):
+    #     exponential part not identified, c = 0, the true Gaussian within 10 % at 20 and 50 um
+    #     (c = rho would serve under 1 %);
+    # (b) the sigma 60 / lambda 1 / rho 3590 spike IS judged (share 0.66) and reads DEGENERATE
+    pop, census = _planted_census()
+    sigma, lam, rho = 80.1, 0.115, 3589.0
+    parts = pb.f4_degenerate_parts(pop, census, sigma, lam, rho)
+    assert parts["parts_not_identified"] == ["exp"] and parts["degenerate"] is False
+    a, c = pb.f4_export_weights(parts, rho)
+    assert (a, c) == (1.0, 0.0)
+
+    def shape(d, a, c):
+        return (a * np.exp(-(d**2) / (2 * sigma**2)) + c * np.exp(-d / lam)) / (a + c)
+
+    for d in (20.0, 50.0):
+        true = np.exp(-(d**2) / (2 * sigma**2))
+        assert abs(shape(d, a, c) / true - 1.0) < 0.10
+        assert shape(d, 1.0, rho) / true < 0.01  # what exporting c = rho would have served
+    spike = pb.f4_degenerate_parts(pop, census, 60.0, 1.0, 3590.0)
+    assert spike["parts_judged"] == ["gauss", "exp"] and spike["degenerate"] is True
+    assert pb.f4_degenerate_parts(pop, census, 42.757, 104.266, 0.352)["degenerate"] is False  # R3
+    assert pb.f4_export_weights({"parts_judged": ["gauss", "exp"]}, 0.352) == (1.0, 0.352)
+    assert pb.f4_export_weights({"parts_judged": ["exp"]}, 0.352) == (0.0, 0.352)
+
+
+# ---- section 31 (post-data): two planted worlds at the H01 fit -------------------------------
+def _fit_unit(k, sigma=1.0, lam=1.0, rho=1.0, gap=300.0, unlit=0.0):
+    t = pb.F4_FIT_TWO
+    u = _f4_fake_unit(k, 1e5 + k)  # identical units are a degenerate t
+    u["th_all"] = [
+        math.log(t["width"] * sigma * (1 + 0.001 * (k % 3))),
+        math.log(t["lambda"] * lam),
+        math.log(t["rho"] * rho),
+    ]
+    u["forms"] = {"gauss": 0.0, "exp": 100.0, "mix": 100.0 + gap}
+    u["forms_unlit"] = {"gauss": 0.0, "exp": 0.0, "mix": unlit}
+    return u
+
+
+def _fit_read(two=None, exp=None):
+    pop, census = _planted_census()
+    zero = {"G-F": 1.0}
+    bands = {"neuron": zero, "interior": zero, "region": [zero] * pb.NB_REG}
+    two = [_fit_unit(k) for k in range(12)] if two is None else two
+    exp = [_fit_unit(k, gap=-1.0) for k in range(8)] if exp is None else exp
+    return pb.read_f4_fit_worlds(two, exp, bands, pop, census)
+
+
+def test_f4_fit_truths_are_the_h01_record_and_plan_f4_is_unchanged():
+    path = pb.t3.REPO / "specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json"
+    doc = json.loads(path.read_text())
+    r, t = doc["record"], pb.F4_FIT_TWO
+    want = [r["sigma_um"], r["lambda_um"], r["rho_fitted"]]
+    assert [t["width"], t["lambda"], t["rho"]] == pytest.approx(want, rel=1e-4)
+    lone = [math.exp(th[1]) for u in doc["units"] for th in u["th_forms"]["exp"]]
+    assert pb.F4_FIT_EXP["lambda"] == pytest.approx(np.mean(lone), abs=0.05)
+    assert pb.F4_FIT_GAP_MAX <= min(pb.form_gap(u, "exp") for u in doc["units"]) / 10
+    lat = np.array([0.0, 50.0])
+    r3 = next(row.truth for row in pb.PLAN_F4 if row.name == "R3_mixture")
+    assert pb.f4_truth_lat(r3, lat)[0] == 1.0 + pb.F4_MIX_RHO  # no per-truth rho: the old constant
+    assert pb.f4_truth_lat(pb.F4_FIT_EXP, lat) == pytest.approx([1.0, math.exp(-50.0 / 50.2)])
+
+
+def test_f4_fit_worlds_draw_nothing_without_claimed_seeds(monkeypatch):
+    monkeypatch.setattr(pb, "F4_FIT_SEEDS", None)
+    with pytest.raises(pb.ExposureRefused, match="not claimed"):
+        pb.f4_fit_plan()
+    monkeypatch.setattr(pb, "F4_FIT_SEEDS", (range(8), range(8)))
+    with pytest.raises(pb.ExposureRefused, match="needs"):
+        pb.f4_fit_plan()
+
+
+def test_f4_fit_world_one_readings():
+    assert _fit_read()["two_part"] == "RECOVERED"
+    for bad in ({"sigma": 1.2}, {"lam": 0.8}, {"rho": 1.2}, {"gap": -1.0}):
+        assert _fit_read([_fit_unit(k, **bad) for k in range(12)])["two_part"] == "NOT_RECOVERED"
+    # ahead only through the cells with no training edge
+    assert _fit_read([_fit_unit(k, unlit=301.0) for k in range(12)])["two_part"] == "NOT_RECOVERED"
+    # right on average but too scattered to say so
+    loose = [_fit_unit(k, rho=1.4 if k % 2 else 0.6) for k in range(12)]
+    assert _fit_read(loose)["two_part"] == "INCONCLUSIVE"
+    assert _fit_read([_fit_unit(k) for k in range(11)])["two_part"] == "INCONCLUSIVE"
+    lost = [_fit_unit(k) for k in range(11)] + [{"seed": 11, "converged": False}]
+    assert _fit_read(lost)["two_part"] == "INCONCLUSIVE"
+
+
+def test_f4_fit_world_two_readings():
+    assert _fit_read()["exp_only"] == "NO_MIXTURE_GAIN"
+    ok = [_fit_unit(k, gap=-1.0) for k in range(7)]
+    assert _fit_read(exp=ok + [_fit_unit(7, gap=33.0)])["exp_only"] == "MIXTURE_GAINS"
+    # a real gain hidden by the cells with no training edge (B: 10 = 60 - 50, 60 elsewhere)
+    hidden = ok + [_fit_unit(7, gap=10.0, unlit=-50.0)]
+    assert _fit_read(exp=hidden)["exp_only"] == "MIXTURE_GAINS"
+    # past the bar only through those cells: neither a pass nor a gain
+    only_unlit = ok + [_fit_unit(7, gap=68.0, unlit=69.0)]
+    assert _fit_read(exp=only_unlit)["exp_only"] == "INCONCLUSIVE"
+    assert _fit_read(exp=ok)["exp_only"] == "INCONCLUSIVE"
+
+
+def test_f4_fit_record_refuses_mixed_dirty_or_unplanned_units(monkeypatch):
+    pop, census = _planted_census()
+    zero = {"G-F": 1.0}
+    bands = {"neuron": zero, "interior": zero, "region": [zero] * pb.NB_REG}
+    monkeypatch.setattr(pb, "validate_planted_f4", lambda rec, pop: bands)
+    monkeypatch.setattr(pb, "fingerprint", lambda pop: "pop")
+
+    def units():
+        out = {
+            "W1_two_parts": [_fit_unit(s) for s in pb.F4_FIT_SEEDS[0]],
+            "W2_exp_only": [_fit_unit(s, gap=-1.0) for s in pb.F4_FIT_SEEDS[1]],
+        }
+        for u in out["W1_two_parts"] + out["W2_exp_only"]:
+            u |= {"git_head": "abc", "git_dirty": False}
+        return out
+
+    planted = {"shell_census": census}
+    rec = pb.f4_fit_record(units(), planted, pop)
+    assert (rec["reading"]["two_part"], rec["reading"]["exp_only"]) == (
+        "RECOVERED",
+        "NO_MIXTURE_GAIN",
+    )
+    for field, bad in (
+        ("git_head", "def"),
+        ("git_head", None),
+        ("git_dirty", True),
+        ("git_dirty", None),
+        ("seed", 56032),
+    ):
+        u = units()
+        u["W2_exp_only"][3][field] = bad
+        with pytest.raises(pb.ExposureRefused):
+            pb.f4_fit_record(u, planted, pop)
+    short = units()
+    short["W1_two_parts"].pop()
+    with pytest.raises(pb.ExposureRefused):
+        pb.f4_fit_record(short, planted, pop)
+
+
+def test_f4_unlit_share_is_the_cells_with_no_training_edge(monkeypatch):
+    th = [math.log(60.0), math.log(50.0), 0.0]
+    monkeypatch.setattr(pb, "f4_fit", lambda *a: th)
+    d = np.array([1.0, 101.0])
+    n = np.zeros((pb.K, pb.K, pb.N_CELL, pb.F4_NR, 2), dtype=np.int64)
+    k = np.zeros_like(n)
+    n[:, :, 0] = 400
+    k[:, :, 0] = [40, 10]
+    n[1:, 1:, 1, 0, 1] = 5  # cell 1 never holds an edge
+    n[0, 1, 1, 0, 0] = 5
+    recs = pb.f4_score_labels(d, n, k, pb.K, forms=True)
+    for r in recs:
+        assert all(r[f"form_{f}"] < r[f"unlit_{f}"] <= 0.0 for f in pb.KINDS)
+    k[0, 1, 1, 0, 0] = k[1, 2, 1, 0, 1] = k[3, 4, 1, 0, 1] = 1
+    n[:, :, 2:] = 0
+    lit = pb.f4_score_labels(d, n, k, pb.K, forms=True)
+    assert all(r[f"unlit_{f}"] == 0.0 for r in lit for f in pb.KINDS)

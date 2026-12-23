@@ -6,6 +6,7 @@ prove the corresponding assert can fire, so the live positives are not vacuous.
 """
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -350,6 +351,9 @@ def test_green_path_positive_control_certificate_is_issuable(monkeypatch, tmp_pa
             "self_disposition": pm.SELF_DISPOSITION,
         },
     )
+    assert isinstance(pm._tree_state()["dirty"], bool)
+    # the real tree is dirty in the middle of a battery, and a dirty record can never be GREEN
+    monkeypatch.setattr(pm, "_tree_state", lambda: {"commit": "c" * 40, "dirty": False})
     fixture = [
         _stub("PA"),
         pm.Policy(id="PR", title="fixture", kind="review-only"),
@@ -359,10 +363,14 @@ def test_green_path_positive_control_certificate_is_issuable(monkeypatch, tmp_pa
     import json as _json
 
     record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
+    # certified only once the battery's verdict is in: the gates alone leave it PENDING
+    assert record["certified"] is False and record["refusal_reasons"] == []
+    assert record["verdict"] == {"result": pm.PENDING, "head": record["tree"]["commit"]}
+    assert pm.record_verdict("GREEN", record["tree"]["commit"]) == 0
+    record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
     assert record["certified"] is True
     assert record["review_only"] == ["PR"]
     assert record["commands_run"] and all("seconds" in c for c in record["commands_run"])
-    assert isinstance(record["tree"]["dirty"], bool)
 
 
 def test_refusing_certificate_is_recorded_not_just_printed(monkeypatch, tmp_path):
@@ -374,6 +382,161 @@ def test_refusing_certificate_is_recorded_not_just_printed(monkeypatch, tmp_path
     record = _json.loads((tmp_path / "cert.json").read_text(encoding="utf-8"))
     assert record["certified"] is False
     assert any("PF" in r for r in record["refusal_reasons"])
+
+
+# ------------------------------------------------ the battery's verdict in the record
+
+
+def _git(repo, *args):
+    import subprocess
+
+    ident = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    out = subprocess.run(["git", *ident, *args], cwd=repo, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+@pytest.fixture
+def battery(monkeypatch, tmp_path):
+    """A repository whose HEAD holds the real policy_manifest.py and an older record without a
+    verdict; the record is then rewritten as `--certify` leaves it at the start of a battery."""
+    import json as _json
+
+    repo = tmp_path / "repo"
+    module = repo / "src" / "snn_data_lake" / "gates" / "policy_manifest.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(Path(pm.__file__).read_text(encoding="utf-8"), encoding="utf-8")
+    cert = repo / "tools" / "policy_certification.json"
+    cert.parent.mkdir()
+    cert.write_text("{}\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "the head under test")
+    head = _git(repo, "rev-parse", "HEAD")
+    monkeypatch.setattr(pm, "REPO", repo)
+    monkeypatch.setattr(pm, "CERTIFICATION_JSON", cert)
+    monkeypatch.setattr(pm, "__file__", str(module))
+    pm._write_record(
+        {
+            "tree": {"commit": head, "dirty": False},
+            "certified": False,
+            "verdict": {"result": pm.PENDING, "head": head},
+            "refusal_reasons": [],
+        }
+    )
+
+    def check():
+        record = _json.loads(cert.read_text(encoding="utf-8"))
+        heads, _ = pm._git_heads()
+        return pm.certification_fresh(record, heads, *pm._verdict_state(record["tree"]["commit"]))
+
+    def close():  # the owner's step after a battery: the record is the last commit
+        _git(repo, "commit", "-qam", "closing record")
+        return check()
+
+    return head, cert, check, close
+
+
+def test_a_green_battery_certifies_and_its_closing_record_is_accepted(battery):
+    head, _, check, close = battery
+    ok, why = check()  # the battery's own later stages run --assert before the verdict exists
+    assert ok and "not certified yet" in why
+    assert pm.record_verdict("GREEN", head) == 0
+    assert close() == (True, f"certified at {head[:8]}")
+
+
+@pytest.mark.parametrize("result", ["RED", "HALTED"])
+def test_a_battery_that_did_not_end_green_is_refused(battery, result):
+    head, cert, check, close = battery
+    assert pm.record_verdict(result, head) == 0
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+    assert not check()[0]
+    ok, why = close()
+    assert not ok and f"ended {result}" in why
+    assert pm.record_verdict("GREEN", head) == 1  # only over PENDING
+
+
+@pytest.mark.parametrize("result", ["RED", "HALTED"])
+def test_a_failed_rerun_replaces_an_old_green(battery, result):
+    """Reviewer D: a re-run that fails before its own --certify finds the last run's GREEN."""
+    head, cert, _, close = battery
+    assert pm.record_verdict("GREEN", head) == 0
+    assert pm.record_verdict(result, head) == 0
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+    ok, why = close()
+    assert not ok and f"ended {result}" in why
+
+
+def test_a_green_verdict_over_a_dirty_tree_record_is_refused(battery):
+    import json as _json
+
+    head, cert, _, _ = battery
+    record = _json.loads(cert.read_text(encoding="utf-8"))
+    pm._write_record({**record, "tree": {"commit": head, "dirty": True}})
+    assert pm.record_verdict("GREEN", head) == 1
+    assert '"certified": false' in cert.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("result, rc", [("GREEN", 0), ("RED", 1), (pm.PENDING, 1)])
+def test_a_shallow_clone_still_checks_the_verdict(
+    battery, monkeypatch, tmp_path, capsys, result, rc
+):
+    """Reviewer C: --assert left before reading the record when the parents cannot resolve."""
+    head, _, _, close = battery
+    if result != pm.PENDING:
+        assert pm.record_verdict(result, head) == 0
+    close()
+    repo, clone = pm.REPO, tmp_path / "shallow"
+    _git(tmp_path, "clone", "-q", "--depth=1", repo.as_uri(), str(clone))
+    monkeypatch.setattr(pm, "REPO", clone)
+    monkeypatch.setattr(pm, "CERTIFICATION_JSON", clone / "tools" / "policy_certification.json")
+    monkeypatch.setattr(pm, "__file__", str(clone / Path(pm.__file__).relative_to(repo)))
+    assert pm.run_assert() == rc
+    out = capsys.readouterr().out
+    assert "NOT checked -- shallow" in out and ("ASSERT FAILED: the battery at" in out) == bool(rc)
+
+
+def test_a_battery_cut_before_its_verdict_is_refused(battery):
+    _, _, _, close = battery
+    ok, why = close()
+    assert not ok and "never recorded its verdict" in why
+
+
+def test_a_verdict_for_another_head_is_refused(battery):
+    head, cert, check, close = battery
+    before = cert.read_bytes()
+    assert pm.record_verdict("GREEN", "f" * 40) == 1
+    assert cert.read_bytes() == before
+    assert pm.record_verdict("GREEN", head) == 0
+    text = cert.read_text(encoding="utf-8")
+    cert.write_text(text.replace(f'"head": "{head}"', f'"head": "{"f" * 40}"'), encoding="utf-8")
+    ok, why = close()
+    assert not ok and "verdict is for ffffffff" in why
+
+
+def test_a_green_verdict_cannot_overrule_a_refused_certification(battery):
+    import json as _json
+
+    head, cert, check, _ = battery
+    record = _json.loads(cert.read_text(encoding="utf-8"))
+    pm._write_record({**record, "refusal_reasons": ["PF: FAIL -- exit 1"]})
+    assert not check()[0]
+    assert pm.record_verdict("GREEN", head) == 1
+
+
+def test_a_record_without_a_verdict_passes_only_when_its_code_wrote_none(battery):
+    head, _, check, _ = battery
+    old = {"tree": {"commit": head, "dirty": False}, "certified": True}
+    pm._write_record(old)
+    ok, why = check()  # this head's code writes verdicts
+    assert not ok and "carries no battery verdict" in why
+    module = Path(pm.__file__)
+    module.write_text("# before verdicts\n", encoding="utf-8")
+    _git(pm.REPO, "commit", "-qm", "older code", str(module.relative_to(pm.REPO)))
+    pm._write_record(
+        {**old, "tree": {"commit": _git(pm.REPO, "rev-parse", "HEAD"), "dirty": False}}
+    )
+    assert check()[0]
 
 
 # ------------------------------------------------ Phase 8 convergence: T035/T036
@@ -419,3 +582,66 @@ def test_battery_line_counts_selected_landings_since_the_last_full_run():
         pm.battery_line("selected", None, None)
     with pytest.raises(ValueError):
         pm.battery_line("partial", "k", None)
+
+
+def test_battery_line_records_carried_selfchecks_and_refuses_a_carrying_full_battery():
+    # owner 2026-12-17 + reviewer B: the carried count rides on the record; a full battery runs all
+    assert pm.battery_line("selected", "k", None, carried=12)["selfchecks_carried"] == 12
+    assert pm.battery_line("full", "k", None, carried=0)["selfchecks_carried"] == 0
+    assert "selfchecks_carried" not in pm.battery_line("selected", "k", None)
+    with pytest.raises(ValueError, match="full battery runs every self-check"):
+        pm.battery_line("full", "k", None, carried=1)
+
+
+def test_a_delta_battery_names_its_chain_and_a_fourth_delta_is_refused():
+    """Delta battery (owner 2026-12-17): the record names the selected battery it re-runs and each
+    earlier delta on it; delta 4 on one selected battery is refused; no chain, no delta."""
+    ok = {"chain_shas": ["f00"], "junit": ["j"]}
+    sel = pm.battery_line("selected", "k", {"battery": {"selected_since_full": 2}})
+    one = pm.battery_line("delta", "k", {"battery": sel}, ["r3,abc,f00"], ok)
+    assert one["chain"] == [{"label": "r3", "head": "abc", "sha": "f00"}]
+    assert one["selected_since_full"] == 4 and one["verified"] == ok
+    links = ["r3,abc,f00", "d1,abd,f01", "d2,abe,f02"]
+    ok3 = {**ok, "chain_shas": ["f00", "f01", "f02"]}
+    assert len(pm.battery_line("delta", "k", None, links, ok3)["chain"]) == 3
+    with pytest.raises(ValueError, match="differ from --delta-from"):
+        pm.battery_line("delta", "k", None, links, ok)
+    with pytest.raises(ValueError, match="delta 4"):
+        pm.battery_line("delta", "k", None, [*links, "d3,abf,f03"], ok3)
+    with pytest.raises(ValueError, match="needs it"):
+        pm.battery_line("delta", "k", None, None, ok)
+    with pytest.raises(ValueError, match="goes with a delta"):
+        pm.battery_line("selected", "k", None, ["r3,abc,f00"])
+    with pytest.raises(ValueError, match="label,head,sha"):
+        pm.battery_line("delta", "k", None, ["r3,abc"], ok)
+
+
+def test_a_delta_battery_certifies_only_after_a_passing_verify(tmp_path):
+    """Reviewer B: certify --battery delta refuses with no verify pass, a failing one, or a report
+    changed after it."""
+    with pytest.raises(ValueError, match="only after"):
+        pm.battery_line("delta", "k", None, ["r3,abc,f00"], None)
+    with pytest.raises(ValueError, match="no readable"):
+        pm.delta_verified(tmp_path / "verified.json")
+    red, junit = tmp_path / "red.txt", tmp_path / "j.xml"
+    red.write_text("tests/test_a.py::test_a\n")
+    junit.write_text("<testsuites/>")
+
+    def sha(p):
+        import hashlib
+
+        return hashlib.sha256(p.read_bytes()).hexdigest()
+
+    v = {"passed": True, "chain_shas": [sha(red)], "junit": {str(junit): sha(junit)}}
+    (tmp_path / "verified.json").write_text(pm.json.dumps(v))
+    assert pm.delta_verified(tmp_path / "verified.json")["chain_shas"] == [sha(red)]
+    (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "chain_shas": []}))
+    with pytest.raises(ValueError, match="no chain result"):
+        pm.delta_verified(tmp_path / "verified.json")
+    (tmp_path / "verified.json").write_text(pm.json.dumps({**v, "passed": False}))
+    with pytest.raises(ValueError, match="did not pass"):
+        pm.delta_verified(tmp_path / "verified.json")
+    (tmp_path / "verified.json").write_text(pm.json.dumps(v))
+    junit.write_text("<testsuites><testsuite/></testsuites>")
+    with pytest.raises(ValueError, match="changed since"):
+        pm.delta_verified(tmp_path / "verified.json")

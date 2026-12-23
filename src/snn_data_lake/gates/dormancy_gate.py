@@ -133,12 +133,16 @@ EXEMPT = {
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "
         "same-label-neuron teaching consumer remains unbound. Retire this exemption "
         "after measured consumer wiring; fixture reachability is not a charge claim. "
-        "The reservoir join seam (join_fed_unit, rebuild_joined_pool; G3 grow, launcher D-90) "
-        "lives here too. OWNER: T117a, binding the reservoir join into the live grower (it ticks "
+        "The reservoir join seam (join_fed_unit, leave_joined_unit, rebuild_joined_pool; G3 grow, launcher D-90) "
+        "lives here too, with R4's copy-read-commit join and leave and replay_reader_leaves (2026-12-05, no live "
+        "caller until the posed reader binding of the steps 6-8 thread; mark_left and replay_reader_leaves "
+        "have no real target until readout widening R2 exists; same owner and retire condition). OWNER: T117a, binding the reservoir join into the live grower (it ticks "
         "before G9's first pilot and gates it; launcher D-92). RETIRE CONDITION: the module is "
         "reachable when T117a ticks (GrowthLoop's admission calls the join and its restart "
         "rebuilds the joined pool and feed), otherwise the seam is DELETED. A call site proves "
-        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B.",
+        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B. "
+        "2026-12-17 PR 102 (lens A+B): the F5 join law moved to growth/feed_law.py (live through "
+        "bind_engine's check_feed_law; feed_readout re-exports it); the T117a seam stays here, unreachable.",
         "T117a",
     ),
     "rpe_charge": (
@@ -189,6 +193,13 @@ EXEMPT = {
         "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
         "Retire with CI1's terminal record.",
     ),
+    "g11_scale_run": (
+        "permanent",
+        "G11 scale run (evidence/g11-cost/SCALE-RUN-DESIGN-1216.md): a scratch brain whose reservoir is planted at n units "
+        "through the brain's own restore path, timed through ticks, joins, saves and fresh-process restarts. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_scale_run.py "
+        "and run_selfchecks.",
+    ),
     "g11_cost": (
         "permanent",
         "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
@@ -200,6 +211,18 @@ EXEMPT = {
         "G9 re-cut run driver (evidence/LIFTING-AMENDMENT-1214.md s3, s5): the pilot-row G9_POOL_WIDTH_CHANGED check, "
         "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
         "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
+    ),
+    "g9_arms": (
+        "permanent",
+        "G9 re-cut arms (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A0, A7, A10 and A10's transparency twin teach on the "
+        "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
+    ),
+    "growth_confirm": (
+        "permanent",
+        "G3's growth confirmation driver (plan r4, 2026-12-23): poses one new problem per unit source on copies of one "
+        "saved brain, in throwaway homes only, and reads the pre-registered verdict. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_growth_confirm.py and run_selfchecks.",
     ),
     "p9e_ab": (
         "permanent",
@@ -318,10 +341,6 @@ EXEMPT = {
         "permanent",
         "G1(c)'s campaign driver (a governed benchmark; evidence g1c-carried-state.md 2.13); it recorded G1(c)'s RED (g1c 3.2) and stays as that record's re-runnable benchmark; consumers: its CLI and tests/test_carried_state_driver.py",
     ),
-    "sleep_plasticity_ab": (
-        "permanent",
-        "R3 / T104's sleep-plasticity campaign (a governed benchmark on scratch-home brains, never the live tick; its record is evidence/r3-replay-growth-composition.md section 5); consumers: its CLI and tests/test_sleep_plasticity_ab.py",
-    ),
     "h01_distance_kernel": (
         "permanent",
         "specs/022 T112 (G4) T3, DATED 2026-10-04: the pre-registered H01 distance-kernel instrument "
@@ -350,19 +369,10 @@ EXEMPT = {
         "EXEMPT wire row pending G3's/G4's campaign import -- DATED 2026-10-10 stack "
         "correction. Revisit this row when the campaign record lands.",
     ),
-    "wiring_prior": (
-        "wire",
-        "specs/022 T112 (G4) Part C, DATED 2026-10-07: the anatomical attachment rule "
-        "(layer target from CONN_PROB x a Part B tangential kernel x shared-partner bonus), built "
-        "on fixtures (tests/test_wiring_prior.py). Consumers: G3's grown-unit wiring "
-        "(growth_campaign attachment arms) and G7's T4 RULE generator -- which IMPORTS "
-        "layer_term_sym at instruments/unit_organization.py:40 and uses it at :272 (DATED "
-        "2026-10-10 stack correction); no deciding use before T3 READ (met 2026-10-07) AND "
-        "Part B's tangential record (2.14 A13). It refuses T3's 3-D record and any non-Part-B "
-        "record, so no hand width can reach a consumer. Retire this row when G3's arm imports "
-        "it -- note G7's arm already does (see above); the honest state today is a real import "
-        "inside a not-yet-charged pair, not a charged consumer and not a bare module.",
-    ),
+    # wiring_prior's "wire" row RETIRED 2026-12-22 (landing batch 5): PR 123's growth_loop reads the
+    # wiring record through grown_cascade.wiring_um_per_step, which imports this module's _check. It is
+    # REACHABLE, not charged: no live caller passes a wiring_record yet, and _check still refuses T3's
+    # 3-D record and any Part B-L record its clearance does not name.
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
@@ -441,6 +451,9 @@ EXEMPT = {
         "tools/t080_temporal_binding.json once). Wiring it to the tick would make the observer "
         "part of the observed -- the same reason ignition_instrument is not a tick faculty",
     ),
+    # SUPERSEDED 2026-11-19 (GAP7 commit 3): `_t081_top_margin` moved to engine/report_channel, so
+    # Brain.state no longer imports the probe and the module is NOT reachable any more; it carries
+    # the `report_order_probe` EXEMPT row below again. The dated history that follows is kept.
     # `report_order_probe` RETIRED from EXEMPT 2026-09-16 (T081's PASS surfaces,
     # evidence/t081-report-order.md 2.6): it is REACHABLE now, because `engine/brain.py::Brain.state`
     # imports `_t081_top_margin` from it to publish `report_order_margin`. The reason is kept here
@@ -560,6 +573,11 @@ EXEMPT = {
         "__main__ + GENN_RUN=1 on a GeNN box; nothing on the live tick trains MNIST. The gate "
         "self-check covers its codegen integrity on every box, toolchain or not",
     ),
+    "hodgkin_huxley": (
+        "permanent",
+        "equation owner kept by D4 section 3 (2026-12-05: 'hh DROP ... equation owner stays'; the zoo's "
+        "HH cell is retired, so the package re-export is its only importer; A22.10 dated correction)",
+    ),
     "heterogeneous_microcircuit": (
         "permanent",
         "PALETTE EXAMPLE: a worked demo of the basic_components composition palette (itself permanent). "
@@ -660,20 +678,10 @@ EXEMPT = {
     # 847c5f6a (the engine imported it; NGSNN.fit read the map through a candidate hook), its
     # paired A/B at 24 seeds was a NULL, and the module was DELETED in the following commit per
     # its own pre-registered disposition. Record: specs/022 evidence/s1-genome-fanin-ab.md.
-    "cortical_microcircuit": (
-        "permanent",
-        "REFERENCE MODEL: Potjans-Diesmann 2014 validation dynamics. CORRECTED 2026-08-16 -- this "
-        "reason read 'with no input port' and that was FALSE: `thalamic_drive(thalamic_hz)` IS an "
-        "input port, added 2026-08-04, and `simulate(..., thalamic_hz=)` carries a caller's drive "
-        "into it. It is anatomically targeted (CONN_PROB_TH is nonzero for L4e/L4i/L6e/L6i ONLY, so "
-        "a caller cannot inject into L2/3 or L5 -- the stimulus must travel the intracortical "
-        "route), it contributes EXACTLY 0.0 at 0 Hz so an undriven run stays bit-identical, and it "
-        "refuses a negative rate. The TRUE reason for the exemption is that NOTHING DRIVES IT: zero "
-        "references to `thalamic_drive` or `CorticalMicrocircuit` exist outside this module. The "
-        "port carries a SCALAR rate, so a caller can modulate drive intensity but not inject a "
-        "spatial pattern -- that, not the port, is what specs/011 Phase A should be scoped against. "
-        "Wiring a live driver is specs/019 [B2.08], and this exemption is retired the day it lands",
-    ),
+    # cortical_microcircuit's "permanent" row RETIRED 2026-12-22 (landing batch 5) on THIS GATE'S OWN BAR
+    # ONLY: wiring_prior, now reachable, imports its CONN_PROB table. The model itself is still a
+    # REFERENCE MODEL that nothing drives: thalamic_drive has no live caller, so specs/019 [B2.08]
+    # (wire a live driver) stays OPEN.
     # NOTE: plasticity_rule_stack + homeostatic_plasticity_stack + bcm_plasticity + inhibitory_stdp +
     # homeostatic_scaling + intrinsic_plasticity + short_term_plasticity are WIRED (Brain.__init__ attaches
     # PlasticityRuleStack to the live intent learner; _sleep_tick relaxes the cascades) -> exemptions retired.
@@ -778,6 +786,18 @@ EXEMPT = {
         "five docs read every session; deliberately does NOT budget the historical records "
         "(CHANGELOG, specs/, docs/coverage/, vendored papers) where growth is CORRECT, nor "
         "CLAUDE.md, which is untracked and would report MISSING in every clone",
+    ),
+    "smoke_check": (
+        "permanent",
+        "the under-5-minute smoke RUNNER a build agent runs before it queues a battery (owner "
+        "2026-12-17), invoked from the command line -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
+    ),
+    "delta_battery": (
+        "permanent",
+        "a battery RUNNER for re-running a selected battery's head after test-only fixes (owner "
+        "2026-12-17), invoked by the operator's watcher -- not a tick faculty; its self-check runs in "
+        "run_selfchecks",
     ),
     "docs_only_battery": (
         "permanent",
@@ -1080,6 +1100,43 @@ EXEMPT = {
         "report_order_probe shape exactly, so it is `permanent`, not a wire. Pre-registration: "
         "evidence/d1-readout-staleness.md",
     ),
+    "paired_contrast": (
+        "permanent",
+        "GAP7 commit 2, DATED 2026-11-19: what remains of the seed-paired-statistic module after "
+        "the statistic itself (T_BAR, paired_t, permutation_fpr, contrast, the MITM constants) "
+        "moved to the shared infra/paired_statistic, which the live faculties import: the seeded "
+        "Monte-Carlo FPR mode (permutation_fpr_mc, mc_label; the sample sizes beyond the exact "
+        "path) and the g9 constructed-record fixture logic (evaluate_g9_primary_records, which "
+        "refuses every real or deciding purpose). A CI/run_selfchecks MEASUREMENT INSTRUMENT, "
+        "pure functions over supplied diffs and records, no brain, no lake, never on a tick: "
+        "the g5_part_d_reading shape. Consumers: run_selfchecks (its own self-check), "
+        "readout_staleness (the MC mode; itself a permanent instrument) and "
+        "tests/test_paired_contrast.py. Before the move this module was reachable only because "
+        "it HELD the statistic the faculties import; that reachability was never a charge of the "
+        "campaign half, and the row says so rather than claiming a wire. The g9 constructed-record "
+        "half (evaluate_g9_primary_records and its _g9_* fixtures) has no consumer outside "
+        "tests/test_paired_contrast.py and refuses every deciding purpose. RETIRE CONDITION: delete "
+        "that half (P2/P3 deletion) once the G9 campaign's own record reader supersedes it or it "
+        "has no test left that needs it, and drop this row when the module is the MC mode alone and "
+        "readout_staleness reaches a live path, or when the module is deleted",
+    ),
+    "report_order_probe": (
+        "permanent",
+        "RE-EXEMPTED 2026-11-19 (GAP7 commit 3): the one pure reader that made this module reachable, "
+        "`_t081_top_margin`, moved to engine/report_channel (engine code never imports an instrument, "
+        "P4d); Brain.state reads it there, so nothing live imports this module any more. The reason "
+        "retired on 2026-09-16 stands again, VERBATIM: MEASUREMENT INSTRUMENT (specs/022 T081 [US4], "
+        "the C5 row report_order): reads the LIVE arm's report channel off a SCRATCH brain "
+        "(throwaway_home, persist=False) and scores it against LESIONED CLONES of the very workspace "
+        "state that produced it -- the reported content's attractor charge zeroed on one clone, an "
+        "unreported pool's on another. THE LESION IS APPLIED TO A COPY: the live workspace is never "
+        "perturbed, and a clone's subscribers and output ring are detached, so no copy can deliver a "
+        "broadcast or write a lake byte. Its consumers are its __main__ self-check (2.4's six "
+        "reachable reds on constructed workspaces), tests/test_report_order_probe.py, and the T081 "
+        "campaign (--t081-campaign, which pins tools/t081_report_order.json once). Wiring it to the "
+        "tick would make the observer part of the observed -- the same reason ignition_instrument and "
+        "binding_instrument are not tick faculties",
+    ),
     "attention_schema": (
         "permanent",
         "specs/022 T078 Part I instrument, DATED 2026-09-15: the G3 task-binding gate (MI between "
@@ -1176,11 +1233,77 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
-    "column_batch": (
+    "g5_part_d2": (
+        "permanent",
+        "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
+        "measurement instrument (the return path's INTACT / NEUTER / ZERO / TSHUF arms and PD-P2's planted "
+        "reds) on a private throwaway Brain; consumers: run_selfchecks (bare self-check, no Brain) and "
+        "tests/test_g5_part_d2.py; never on a tick",
+    ),
+    "engine_generation": (
+        "permanent",
+        "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
+        "persisted throwaway home, restarted and re-read in a fresh process between generations, with the tick "
+        "budget B counted by the driver. A governed measurement instrument run by a campaign driver, never on the "
+        "live tick (P3); claims no capability. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "generation_twin": (
+        "permanent",
+        "G10 rung 1 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md on PR 28, D1): the generation stream and "
+        "its fresh-start (AMNESIC) twin over G3's arm adapter. A governed measurement instrument run by a campaign "
+        "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
+        "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "g6_mask_binding": (
         "wire",
-        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
-        "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
-        "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
+        "specs/022 G6 (T114) part (b), evidence g6-sleep-durable-memory.md 2.4/2.16 A3/A13/A14 and the "
+        "2026-10-15 pre-data amendment A4 (b): the deciding-integration HARNESS (real mask domains over "
+        "born units and their feed/readout/return synapses, reversible apply, measured work, durable "
+        "once-only final judgment, campaign_b). Pre-data: run_selfchecks and tests/test_g6_mask_binding.py "
+        "only. Retires at G6's P4: the adopted pruner is ported into the sleep path after the deciding "
+        "read, or the search is deleted on its null and this harness with it",
+    ),
+    "g6_legacy_adapters": (
+        "wire",
+        "specs/022 G6 (T114), 2026-10-15 pre-data amendment A6 (legacy reversible adapters) and Luan's "
+        "Dec 5 ruling (whole units, reversible overlay): masks the census's REQUIRED_UNMAPPED legacy "
+        "populations for g6_mask_binding's eligible domain. Pre-data: run_selfchecks and "
+        "tests/test_g6_legacy_adapters.py only. Retires with g6_mask_binding at G6's P4",
+    ),
+    "g6_posed_binding": (
+        "wire",
+        "specs/022 G6 (T114) part (b), 2026-10-15 pre-data amendment A4 (b) and Luan's Dec 5 ruling (one "
+        "teaching pass with the brain's own rule): binds g6_mask_binding's reader contract to staged "
+        "copies of the posed actors. Pre-data: tests/test_g6_posed_binding.py only; the deciding read "
+        "waits on a solved population. Retires with g6_mask_binding at G6's P4",
+    ),
+    "g6_rem_v2_prereg": (
+        "permanent",
+        "specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (docs/handoff/"
+        "G6-REM-V2-PREREG-DRAFT-1221.md, reviewers A+B confirmed 2026-12-21): one counted read on "
+        "50640-50647, spent. A measurement harness, kept: NOT ADOPTED and INCONCLUSIVE on benefit (unsized "
+        "read, record docs/handoff/g6-rem-v2-screen-1221/), so P8 item 4 allows no deletion. rem_v2 stays "
+        "refused for new plans (LIFECYCLE) and waits for a sized pre-registration; held plans still redo",
+    ),
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
+    ),
+    "g4_t2_cascade": (
+        "permanent",
+        "specs/022 T112 (G4) T2: a governed measurement instrument (DRAFT design "
+        "g4-t2-cascade/DESIGN-PCX-1214.md): T2's positive control on the grown cascade; consumers: "
+        "run_selfchecks (bare self-check, planted record) and tests/test_g4_t2_cascade.py; never on a tick",
+    ),
+    "g4_part_e": (
+        "permanent",
+        "specs/022 T112 (G4) Part E: a governed measurement instrument (DRAFT amendment "
+        "g4-part-e/PART-E-AMENDMENT-DRAFT-1221.md): T4's wiring half on a Part B record; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_e.py; never on a tick",
     ),
     "growth_campaign": (
         "permanent",
@@ -1194,6 +1317,43 @@ EXEMPT = {
         "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
         "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_pilot": (
+        "permanent",
+        "G10 pre-registration 8e E5.11 (design g10-pilot-runner-DESIGN-1215 r2): the stream pilot runner. Reached only "
+        "by the pilot's command line, no live path by design (P3); it composes g10_arms with a binder on throwaway "
+        "homes. RETIRE CONDITION: the G10 pre-registration is withdrawn or the pilot is superseded by amendment",
+    ),
+    "g10_engine_binder": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
+        "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
+        "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
+        "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
+        "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
+        "2026-12-05, expiring with G10's disposition and no later than 2027-02-28 (was 2026-12-31; A+B 2026-12-23) unless renewed. RETIRE "
+        "CONDITION: the G10 pre-registration is withdrawn",
+    ),
+    "g10_stage0": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8a): stage 0 of the pilot, a governed "
+        "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
+        "stream pilot replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "problem_generator": (
+        "permanent",
+        "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
+        "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
+        "through readout/problem_generator_pure.py (read by readout/taught_problems.py); this half is a governed "
+        "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
+        "the generator contract is withdrawn",
+    ),
+    "capacity_family": (
+        "permanent",
+        "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
+        "only, out of the registered set; run by run_selfchecks, the tests and, since the 2026-12-23 read (A+B: the "
+        "no-consumer line dated to 2026-12-31 is closed), instruments/g10_generator_dev.py and g10_latency_look.py; "
+        "never on the live tick (P3). RETIRE CONDITION: the contract is withdrawn",
     ),
     "g10_generator_dev": (
         "permanent",
@@ -1209,12 +1369,64 @@ EXEMPT = {
         "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
         "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
     ),
+    "g10_latency_look": (
+        "permanent",
+        "G10 capacity family latency why-look (evidence g10-capacity-latency-why-look-CRITERIA-2026-12-06.md, r1): "
+        "replays the 3 arm-path solves once on the spent tree; a governed measuring instrument, never on the live "
+        "tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the why-look's result note is signed",
+    ),
+    "g10_why_not_learned": (
+        "permanent",
+        "G10 capacity family why-not-learned look N-A (evidence g10-capacity-why-not-learned-NA-CRITERIA-2026-12-06.md, "
+        "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
+        "note is signed",
+    ),
+    "g10_selection_s0": (
+        "permanent",
+        "G10 selection-learning row S0 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, r1): replays the 64 "
+        "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
+        "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
+    ),
+    "g10_selection_s1": (
+        "permanent",
+        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
+        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
+    ),
+    "composition_family": (
+        "permanent",
+        "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
+        "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
+        "(P3); it builds no Brain and touches no lake. CONSUMER (renewed 2026-12-21): composition criterion "
+        "amendment 3 r1 (draft, docs PR 92, unmerged; 0ca68c020 / 49df99828), whose b1 line takes ground truth from "
+        "composition_family.proofs beside the E5.10 routing record; report-only; NOT MEASURABLE until rung C's served "
+        "binding. RETIRE CONDITION: tasks.md T147 (the b1/b2 reader is built, or rung C's gates open) ticks; the "
+        "commit that ticks T147 must rewrite or remove this row (a tick reds the gate either way). Target "
+        "2027-01-31 is prose only: nothing turns red on that date",
+        "T147",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
         "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
         "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
         "recorded (then this entry cites the freeze)",
+    ),
+    "hx_examinee": (
+        "permanent",
+        "G10 held-out exam rung X1 B2 (evidence g10-heldout-exam-DESIGN-1215.md sec 11 B-H1, 12 B-1): the compose "
+        "examinee adapter, the brain side of an hx.draw sitting spawned by sealed_exam.administer on a throwaway "
+        "home. A governed measurement instrument, never on the live tick (P3). RETIRE CONDITION: the held-out exam "
+        "design is withdrawn, or G10's runners import it (then this entry is replaced by reachability)",
+    ),
+    "hx_exam": (
+        "permanent",
+        "G10 held-out exam rung X1 (evidence g10-heldout-exam-DESIGN-1215.md sec 11-13): the scorer-only side of "
+        "hx.draw (the 6-rule table, the seeded draw, the scorer's copy of the problem and construction checks "
+        "C-1..C-6). A governed measurement instrument read by the exam scorer, never on the live tick (P3), and "
+        "by design never imported by an examinee. RETIRE CONDITION: the held-out exam design is withdrawn, or "
+        "sealed_exam's scorer imports it (then this entry is replaced by reachability)",
     ),
     "sealed_exam": (
         "permanent",
@@ -1234,18 +1446,70 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
-    # 2026-10-13 owner2106: staged_sleep_bout is now reachable through Brain's common R2
-    # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
-    "sleep_mask_apply": (
-        "wire",
-        "specs/022 G6 (T114) P4, evidence g6-sleep-durable-memory.md 2.16 A12 + the dated pre-data "
-        "amendment 2026-10-03 item 3 + DEPENDENCIES ruling 33: the transactional mask application -- "
-        "the `sleep_mask_prepared` producer (A12 step 1), the `sleep_mask_commit` row (step 5) and "
-        "`check_applied_mask`, whose four O_mask refusals give R2's `applied_mask_digest` sentinel "
-        "its live input. Retires when R2's learner_events imports the check (R2 is held per the 2026-10-09 "
-        "wave-1 launch #311) and the mask rows reach the live sleep path; lake-free apart from rows "
-        "written through G3's one Ledger.record_event",
+    "aii_stage_a": (
+        "permanent",
+        "Stage A of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md 2.3, O-3, Fold 11): "
+        "the per-mechanism loss decomposition instrument, ported from the round-6 row (P4c). It captures each POST "
+        "stage by wrapping the stack instance (no stack file edited) and is run by the pre-registered stage-A read, "
+        "never on the live tick (P3). RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (stage A "
+        "and the confirmatory block have a recorded verdict, or the pre-registration is withdrawn); then the module "
+        "is deleted with its reds",
     ),
+    "aii_confirm": (
+        "permanent",
+        "Stage B of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md sections 3-5, "
+        "Fold 20): the confirmatory runner over seeds 8100-8129, run once by the pre-registered read "
+        "(`python -m snn_data_lake.instruments.aii_confirm` is its self-check), never on the live tick (P3). "
+        "RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (the confirmatory block has a recorded "
+        "verdict, or the pre-registration is withdrawn); then the module is deleted with its reds",
+    ),
+    "gap4_cap_printer": (
+        "permanent",
+        "GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 section 9.2a, OPEN-9): the entrypoint-only "
+        "sample-size tool that prints the per-condition seed cap (smallest n with 3 t(.95, n - 1) <= "
+        "sqrt(n - 1)) and the seed total, after a planted check on constructed quantile tables. It reads "
+        "no data, reuses pool_selection.t_quantile, and is run before data "
+        "(`python -m snn_data_lake.instruments.gap4_cap_printer`, reds in tests/test_gap4_cap_printer.py), "
+        "never on the live tick (P3). RETIRE CONDITION: the GAP4 pre-registration's count is frozen and its "
+        "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
+        "its reds",
+    ),
+    "growth_stop_copy_read": (
+        "permanent",
+        "the growth-stop COPY READ (growth-stop-copy-read-PLAN-DRAFT-1205.md r1): a twin replay of a COPY of a home's percept pairs, read-only (`python -m snn_data_lake.instruments.growth_stop_copy_read COPY OUT --seed S --seed-source ...`; bare invocation is its planted self-check; reds in tests/test_growth_stop_copy_read.py). RETIRE CONDITION: the growth-stop eps rule is decided (adopted or withdrawn) and its read is recorded; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "g3_learnability_classify": (
+        "permanent",
+        "the G3 learnability look's classifier (g3-learnability-look-1208.md, plan r3): classifies a replay log's stuck teaching codes C1/C2/C4/MOVING (`python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl`; bare invocation runs its three reds). RETIRE CONDITION: the filtered-births row (g3-filtered-births-DESIGN-1208.md) is closed; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "retention_fresh_block": (
+        "permanent",
+        "the retention fresh-block plan's driver (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, A+B): refuses the block 9440-9447 without the written go (growth_campaign.preflight); smoke on 9900-9999 only. Bare invocation is its self-check; reds in tests/test_one_grower_retention.py. RETIRE CONDITION: the block's rows are read and recorded, or the plan is withdrawn; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "widening_runs": (
+        "permanent",
+        "the runner for docs/handoff/phase-b/widening/PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md (frozen text; RESULT-1205.md records its runs, copy pinned at f517a617fbc7): fixture seeds only, never opens a lake. Bare invocation is its self-check. RETIRE CONDITION: the widening row is closed in PLAN-FINAL; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "g3_births_power_sim": (
+        "permanent",
+        "the pre-claim power simulations that sized the G3 births rows in force (g3-filtered-births-DESIGN-1208.md r2: rule B n = 24, fallback rule A n = 20, and the r1 >= 6 bar's 0.53); stdlib only (`python -m snn_data_lake.instruments.g3_births_power_sim table`; bare invocation asserts the 19 recorded cells at seed 1208 within 0.0055 and the FILTERED guard row's 20/24 floor as an exact binomial). RETIRE CONDITION: the filtered-births rows (POOL and the FILTERED guard row) are closed and read; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling, round 3); an evidence tool, never on the live tick (P3).",
+    ),
+    "gap4_refusal_count": (
+        "permanent",
+        "GAP4 build step 11 (r21-FROZEN 3.3a item 12, reviewers A and B 2026-12-05): the READ-ONLY count "
+        "of what the percept transition fold refuses on a COPY of a real lake (D-1 record section 18, rule "
+        "3a). An operator tool run on a lake copy "
+        "(`python -m snn_data_lake.instruments.gap4_refusal_count COPY.bin`; bare invocation is its "
+        "planted self-check; the fold is pinned by tests/test_gap4_fold_count.py), never on the live "
+        "tick (P3). Promoted 2026-12-10 from specs/022 evidence under P4c. RETIRE CONDITION: the boot's "
+        "own strict scan reports the same refusals by reason, or GAP4 step 11 is withdrawn; then the "
+        "module is deleted with its reds",
+    ),
+    # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
+    # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
+    # 2026-12-05 one-grower T5: sleep_mask_apply's EXEMPT row is retired under its own condition -- the
+    # mask rows reach the live sleep path (growth/grower.commit_percept writes the prepared and commit
+    # rows from the percept refit). R2's learner_events import of check_applied_mask is still owed.
 }
 
 

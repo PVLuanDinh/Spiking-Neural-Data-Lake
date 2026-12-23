@@ -56,7 +56,7 @@ a MECHANISM, never a verdict about experience.
 #   nothing in it: it calls the public `snapshot` and re-implements no part of the record. Read.
 # distinct-from: instruments/binding_instrument.py -- T080's instrument over the CrossModalBinder's
 #   report, membership-matched permutation, its own pin. The campaign/dry-run/pin PATTERN is the
-#   thing reused; no state, no pin and no statistic is shared beyond `instruments/paired_contrast`,
+#   thing reused; no state, no pin and no statistic is shared beyond `infra/paired_statistic`,
 #   which both IMPORT. Read.
 
   set PYTHONUTF8=1 & set PYTHONPATH=src & python -m snn_data_lake.instruments.report_order_probe
@@ -70,8 +70,8 @@ import sys
 import time
 from pathlib import Path
 
-from snn_data_lake.engine.report_channel import snapshot
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.engine.report_channel import _t081_top_margin, snapshot
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 
 # =============================================================================
 # 2.8's DECLARED CONSTANTS. Each is either the plan's width, the composite's own shape, or a
@@ -273,20 +273,6 @@ def _t081_content_of(ws, rec):
     return rec["content"]
 
 
-def _t081_top_margin(ws):
-    """2.1's `top_margin`: (g_top - g_second) / g_top over the SLOTS' charges, and 0.0 with
-    fewer than two slots (a workspace holding one content has no runner-up to be ahead of).
-
-    A slot is `(source, content, charge)` and the charge is `_g` for that pool -- the same
-    quantity the lesion scales -- so the margin is the live charge distance the campaign's flip
-    dose is read against (2.3's REPORTED pairing, 2.6's `report_order_margin`)."""
-    slots = ws._slot()
-    if len(slots) < 2:
-        return 0.0
-    top, second = float(slots[0][2]), float(slots[1][2])
-    return 0.0 if top <= 0.0 else (top - second) / top
-
-
 def _t081_tick_row(t, ws, pre, r0, rng, doses, snapshot_fn, content_of, clone_fn):
     """ONE awake tick's row (2.1), with every arm carried on clones of the SAME pre-step state,
     so the arms are paired tick by tick BY CONSTRUCTION rather than by matching afterwards.
@@ -448,7 +434,7 @@ def t081_read(rows):
     return out
 
 
-# distinct-from: instruments/paired_contrast.py::contrast -- THE statistic, imported and called
+# distinct-from: infra/paired_statistic.py::contrast -- THE statistic, imported and called
 #   here, never re-spelled. The three readers below compute a per-seed NUMBER for it to test (or,
 #   for (g0) and (c2), a per-seed COUNT that 2.3 bars exactly and hands to no test at all). Read.
 def _t081_c1(entry):
@@ -515,7 +501,7 @@ def t081_contrasts(per_seed, score=None, c2=None, bar=T081_BAR):
          maps to REFUSED, never to a STOP.
     (c1) NAMED > SCRAMBLED AT THE LESION -- the licensed sentence, and THE ONLY BARRED CLAIM: the
          paired one-sided t over the seeds of (f_named(1.0) - f_scr(1.0)) against `T081_BAR`,
-         decided by `instruments/paired_contrast.contrast` with its exact sign-flip FPR beside it.
+         decided by `infra/paired_statistic.contrast` with its exact sign-flip FPR beside it.
     (c2) THE SCRAMBLED INTERMEDIATE LEAVES THE REPORT UNCHANGED -- the C5 row's own dissociation
          input. AN EXACT COUNT per 2.3: zero on every seed, with the offending seed and its ticks
          NAMED. Never a bar to raise.
@@ -1264,7 +1250,7 @@ def run_t081_dry_run(out_path=T081_DRY_RUN_OUT, seed=0):
 #   faculties/agency_monitor.py::run_t079_campaign and instruments/attention_schema.py's -- the PATTERN
 #   this follows (record, read, contrast, pin ONCE) over a different instrument, different arms
 #   and a different pin. Each row's campaign is its own instrument's; a shared runner would be a
-#   fifth mechanism, not one. Read; nothing is shared beyond `instruments/paired_contrast`.
+#   fifth mechanism, not one. Read; nothing is shared beyond `infra/paired_statistic`.
 def run_t081_campaign(seeds=T081_SEEDS, pin=T081_PIN):
     """The campaign (2.2-2.3): record, read, contrast, pin ONCE. Returns an exit code.
 

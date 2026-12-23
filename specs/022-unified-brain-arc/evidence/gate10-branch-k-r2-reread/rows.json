@@ -1,0 +1,140 @@
+[
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_D",
+  "kind": "UNRESOLVED",
+  "prediction_A_B_G3": "CAPACITY_IN_BAND (needed |w| ~1e4)",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_D",
+   "rule_digest": "c6572c171d417f23",
+   "margin_no_band": 0.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.0,
+   "gap": [
+    null,
+    0.21124869985126793
+   ],
+   "why": "band LP status 2; bounded exact check found no certificate",
+   "step1_why": "Farkas candidate failed the exact check",
+   "needed_w": null,
+   "lp_status_needed_w": 2,
+   "decided_by": "bounded check",
+   "lp_status_no_band": 2,
+   "lp_status_band": 2,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0
+  }
+ },
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_BRAIN",
+  "kind": "UNRESOLVED",
+  "prediction_A_B_G3": "CAPACITY_IN_BAND (needed |w| ~1e4)",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_BRAIN",
+   "rule_digest": "b9f2fedea77089ce",
+   "margin_no_band": 0.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.0,
+   "gap": [
+    null,
+    0.21124869985126793
+   ],
+   "why": "band LP status 2; bounded exact check found no certificate",
+   "step1_why": "Farkas candidate failed the exact check",
+   "needed_w": null,
+   "lp_status_needed_w": 2,
+   "decided_by": "bounded check",
+   "lp_status_no_band": 2,
+   "lp_status_band": 2,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0
+  }
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_D",
+  "kind": "SEPARABLE_IN_CONE",
+  "prediction_A_B_G3": "SEPARABLE_IN_CONE at band edge",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_D",
+   "rule_digest": "c6572c171d417f23",
+   "margin_no_band": 1.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.5079315743755459,
+   "max_abs_w": 4.0,
+   "band_edge": true,
+   "decided_by": "step 2",
+   "lp_status_no_band": 0,
+   "lp_status_band": 0,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "real_read_reached": true,
+   "label": "in cone at band margin; reachability not shown",
+   "superset": "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the rule reaches it"
+  }
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_BRAIN",
+  "kind": "SEPARABLE_IN_CONE",
+  "prediction_A_B_G3": "SEPARABLE_IN_CONE at band edge",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_BRAIN",
+   "rule_digest": "b9f2fedea77089ce",
+   "margin_no_band": 1.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.5079284254898084,
+   "max_abs_w": 4.00000000000393,
+   "band_edge": true,
+   "decided_by": "step 2",
+   "lp_status_no_band": 0,
+   "lp_status_band": 0,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "real_read_reached": true,
+   "label": "in cone at band margin; reachability not shown",
+   "superset": "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the rule reaches it"
+  }
+ }
+]

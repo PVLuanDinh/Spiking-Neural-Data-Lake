@@ -1,0 +1,1159 @@
+{
+ "commit": "9ae29fd4b4be6948167ebf592090b90660338c14",
+ "dirty": false,
+ "pool_config": {
+  "T_in": 1,
+  "g": 4,
+  "k": 8,
+  "lambda": 0.9,
+  "w": 0.25
+ },
+ "rows": [
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 108,
+     "params_differ": false,
+     "pool_features_moved": 108,
+     "s_moved": 108,
+     "v_moved": 916
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "intact_correct": 2,
+    "line_values": 1024,
+    "probes": 4
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 77,
+     "v_moved": 530
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 57,
+     "v_moved": 507
+    },
+    "line_values": 1024
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 64,
+     "ZERO": 34
+    },
+    "4": {
+     "NEG": 196,
+     "ZERO": 123
+    },
+    "8": {
+     "NEG": 294,
+     "ZERO": 199
+    }
+   },
+   "C3_scale": {
+    "16": 0,
+    "4": 0
+   },
+   "problem": "ii.xor",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 40,
+   "turns": 1
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 108,
+     "params_differ": false,
+     "pool_features_moved": 108,
+     "s_moved": 108,
+     "v_moved": 916
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "intact_correct": 2,
+    "line_values": 1024,
+    "probes": 4
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 77,
+     "v_moved": 530
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 57,
+     "v_moved": 507
+    },
+    "line_values": 1024
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 64,
+     "ZERO": 34
+    },
+    "4": {
+     "NEG": 196,
+     "ZERO": 123
+    },
+    "8": {
+     "NEG": 294,
+     "ZERO": 199
+    }
+   },
+   "C3_scale": {
+    "16": 0,
+    "4": 0
+   },
+   "problem": "ii.twin",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 40,
+   "turns": 1
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 69,
+     "params_differ": false,
+     "pool_features_moved": 69,
+     "s_moved": 69,
+     "v_moved": 955
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "intact_correct": 0,
+    "line_values": 1024,
+    "probes": 4
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 78,
+     "v_moved": 496
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 38,
+     "v_moved": 466
+    },
+    "line_values": 1024
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 39,
+     "ZERO": 15
+    },
+    "4": {
+     "NEG": 153,
+     "ZERO": 81
+    },
+    "8": {
+     "NEG": 226,
+     "ZERO": 142
+    }
+   },
+   "C3_scale": {
+    "16": 0,
+    "4": 0
+   },
+   "problem": "aii",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 40,
+   "turns": 1
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 2,
+     "lines_moved": 863,
+     "params_differ": false,
+     "pool_features_moved": 863,
+     "s_moved": 863,
+     "v_moved": 7327
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "intact_correct": 15,
+    "line_values": 8192,
+    "probes": 32
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 12,
+     "lines_moved": 877,
+     "v_moved": 6770
+    },
+    "ZERO": {
+     "answers_changed": 10,
+     "lines_moved": 647,
+     "v_moved": 6555
+    },
+    "line_values": 8192
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 418,
+     "ZERO": 203
+    },
+    "4": {
+     "NEG": 1411,
+     "ZERO": 793
+    },
+    "8": {
+     "NEG": 2268,
+     "ZERO": 1417
+    }
+   },
+   "C3_scale": {
+    "16": 0,
+    "4": 0
+   },
+   "problem": "c1d",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 320,
+   "turns": 1
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 6,
+     "lines_moved": 992,
+     "params_differ": false,
+     "pool_features_moved": 992,
+     "s_moved": 992,
+     "v_moved": 7200
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 0,
+     "params_differ": true,
+     "pool_features_moved": 0,
+     "s_moved": 0,
+     "v_moved": 0
+    },
+    "intact_correct": 22,
+    "line_values": 8192,
+    "probes": 32
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 6,
+     "lines_moved": 946,
+     "v_moved": 6642
+    },
+    "ZERO": {
+     "answers_changed": 5,
+     "lines_moved": 695,
+     "v_moved": 6455
+    },
+    "line_values": 8192
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 490,
+     "ZERO": 218
+    },
+    "4": {
+     "NEG": 1569,
+     "ZERO": 840
+    },
+    "8": {
+     "NEG": 2329,
+     "ZERO": 1521
+    }
+   },
+   "C3_scale": {
+    "16": 0,
+    "4": 0
+   },
+   "problem": "ac1d",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 320,
+   "turns": 1
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 5,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 1,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 3,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 3,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 7,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 3,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 4,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "i.S0C0",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 4,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "i.S1C0",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 4,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "i.S0C1",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 4,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "i.S1C1",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 0,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 0,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 0,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 0,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 0,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "U",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  },
+  {
+   "C0": {
+    "ENC0": {
+     "answers_changed": 8,
+     "lines_moved": 366,
+     "params_differ": false,
+     "pool_features_moved": 366,
+     "s_moved": 366,
+     "v_moved": 1682
+    },
+    "JOIN1": {
+     "10+": {
+      "answers_changed": 1,
+      "lines_moved": 8,
+      "params_differ": true
+     },
+     "11+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "12+": {
+      "answers_changed": 0,
+      "lines_moved": 1,
+      "params_differ": true
+     },
+     "7+": {
+      "answers_changed": 0,
+      "lines_moved": 4,
+      "params_differ": true
+     },
+     "8+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     },
+     "9+": {
+      "answers_changed": 0,
+      "lines_moved": 0,
+      "params_differ": true
+     }
+    },
+    "JOIN8": {
+     "answers_changed": 0,
+     "lines_moved": 7,
+     "params_differ": true
+    },
+    "NEG": {
+     "answers_changed": 5,
+     "lines_moved": 214,
+     "params_differ": true,
+     "pool_features_moved": 214,
+     "s_moved": 214,
+     "v_moved": 1644
+    },
+    "ZERO": {
+     "answers_changed": 3,
+     "lines_moved": 122,
+     "params_differ": true,
+     "pool_features_moved": 122,
+     "s_moved": 122,
+     "v_moved": 1594
+    },
+    "intact_correct": 0,
+    "line_values": 2048,
+    "probes": 8
+   },
+   "C1": {
+    "NEG": {
+     "answers_changed": 3,
+     "lines_moved": 262,
+     "v_moved": 1722
+    },
+    "ZERO": {
+     "answers_changed": 2,
+     "lines_moved": 181,
+     "v_moved": 1668
+    },
+    "line_values": 2048
+   },
+   "C2_tin": {
+    "2": {
+     "NEG": 296,
+     "ZERO": 178
+    },
+    "4": {
+     "NEG": 466,
+     "ZERO": 301
+    },
+    "8": {
+     "NEG": 618,
+     "ZERO": 414
+    }
+   },
+   "C3_scale": {
+    "16": 734,
+    "4": 366
+   },
+   "problem": "U_S",
+   "r2_fault_after": null,
+   "r2_fault_before": null,
+   "taught_episodes": 80,
+   "turns": 3
+  }
+ ],
+ "seed": 101,
+ "teach_epochs": 10
+}

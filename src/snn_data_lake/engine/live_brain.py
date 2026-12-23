@@ -883,10 +883,10 @@ class LiveBrain:
         correction, fluid-intelligence puzzles, and KB retrieval. LAZY + guarded. Now that the reasoning
         builds are FOLDED INTO the package (snn_data_lake.reasoning), this works from a packaged wheel too
         -- no research/ sys.path bootstrap. Any import/runtime failure -> None -> LiveBrain's own reply
-        (no crash). Off by default (reasoning=False); conversational entrypoints
-        opt in. Arm commands never reach here (gated ABOVE); this path is read-only reasoning, no motor
+        (no crash). ON by default (reasoning=True, the constructor default; Brain builds LiveBrain
+        without overriding it, so the live chat reaches here); reasoning=False turns it off. Arm commands never reach here (gated ABOVE); this path is read-only reasoning, no motor
         route. Returns a reply string, or None to let the generic reply stand."""
-        if not self._reasoning_bridge:  # OFF by default -> core never imports numpy/research
+        if not self._reasoning_bridge:  # reasoning=False -> core never imports numpy/research
             return None
         try:
             if getattr(self, "_lakechat", None) is None:

@@ -357,7 +357,7 @@ def aggregate_findings(root: Path | None = None) -> list[str]:
 # The hook matches the fixture text below on instrument words; none of these sites is a gate rule:
 # distinct-from: instruments/integration_measure.py -- computes the integration reading (LZ76/gzip); this block measures nothing.
 # distinct-from: instruments/binding_instrument.py -- scores the binding campaign (`_t080_score`); no score is produced here.
-# distinct-from: instruments/staged_sleep_bout.py -- runs a sleep bout and reads a validate() score; nothing runs here.
+# distinct-from: engine/staged_sleep_bout.py -- runs a sleep bout and reads a validate() score; nothing runs here.
 # distinct-from: faculties/agency_monitor.py -- the agency channel status; this block only names the word in a fixture.
 # distinct-from: infra/brain_native_selfbuild.py -- a three-factor learner over gate outcomes; this block learns nothing.
 #: Printed beside the Rust verdict, after `rust_facts.BLIND_SPOTS`.

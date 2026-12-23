@@ -5,9 +5,11 @@ Pre-registration: specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.m
 The brain-backed case builds one short scratch brain under throwaway_home (never the live lake).
 """
 
+import json
+
 import pytest
 
-from snn_data_lake.instruments import staged_sleep_bout as ssb
+from snn_data_lake.engine import staged_sleep_bout as ssb
 
 STAGES = [
     ("nrem", {"presentations": 8, "structural_candidates": None}),
@@ -169,3 +171,322 @@ def test_a_leftover_bound_deposit_still_makes_the_real_save_refuse():
     with pytest.raises(ValueError, match="unsupported checkpoint value"):
         ixn.state_dict()
     assert isinstance(ixn, SpikingInteractionLearner)
+
+
+# ---- exploratory drive controls (G6-RESEARCH-1221-WEIGHING, 2026-12-21) ----
+NOISE = [
+    ("nrem", {"presentations": 4, "structural_candidates": None}),
+    ("noise", {"presentations": 5, "structural_candidates": None}),
+    ("noise_uniform", {"presentations": 3, "structural_candidates": None}),
+]
+
+
+def test_drive_stages_are_synthetic_forward_only_and_redo_exact(monkeypatch):
+    seen = []
+    real = ssb.guard
+    monkeypatch.setattr(ssb, "guard", lambda item: seen.append(item) or real(item))
+    a = ssb.run_bout(ssb._Brain(), NOISE, rng_seed=5)
+    b = ssb.run_bout(ssb._Brain(), NOISE, rng_seed=5)
+    assert a.to_dict() == b.to_dict()
+    _, noise, uni = a.stages
+    assert (noise.synthetic, noise.deposits, uni.synthetic, uni.deposits) == (5, 0, 3, 0)
+    ring = [
+        c for c, _, k in ssb._Brain().brain._ixn._replay if not k
+    ]  # the eligible (teach) entries
+    drawn = [i.code for i in seen if i.synthetic]
+    for code in drawn[:5]:  # rate-matched: element j is some eligible entry's element j
+        assert all(code[j] in {r[j] for r in ring} for j in range(len(code)))
+    assert all(0.0 <= x < 1.0 for code in drawn[5:8] for x in code)  # run a only
+    assert all(i.label is None and not i.observed for i in seen if i.synthetic)
+
+
+def test_noise_starves_on_an_empty_ring_and_uniform_does_not():
+    b = ssb._Brain()
+    b.brain._ixn._replay = []
+    rep = ssb.run_bout(b, NOISE[1:], rng_seed=0)
+    assert (rep.stages[0].presentations, rep.stages[0].starved) == (0, 5)
+    rep = ssb.run_bout(b, NOISE[2:], rng_seed=0)
+    assert rep.stages[0].synthetic == 3  # the naive-brain control's drive needs no ring
+
+
+def test_red_a_labelled_drive_item_is_refused_by_the_guard(monkeypatch):
+    class Labelled(ssb.Item):
+        def __init__(self, code, **kw):
+            super().__init__(code, **{**kw, "label": "A"})
+
+    monkeypatch.setattr(ssb, "Item", Labelled)
+    rep = ssb.run_bout(ssb._Brain(), NOISE[2:], rng_seed=0)
+    assert (rep.stages[0].refused, rep.stages[0].synthetic) == (3, 0)
+
+
+def test_the_persistent_plan_carries_the_drive_stages_canonically():
+    payload = ssb.bout_payload(NOISE, 9)
+    assert ssb.decode_bout(payload) == (NOISE, 9)
+
+
+REM_V2 = [
+    ("nrem", {"presentations": 4, "structural_candidates": None}),
+    ("rem_v2", {"presentations": 3, "structural_candidates": None}),
+]
+
+
+@pytest.fixture
+def before_retirement(monkeypatch):
+    """The state before rem_v2's dated retirement line (2026-12-21): a SCOPED test-only override of
+    NEW_PLANS_REFUSED (reviewers A+B: a monkeypatch only, never a src parameter or env var)."""
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+
+
+def test_one_way_door_a_v1_only_build_refuses_a_drive_or_v2_plan(monkeypatch, before_retirement):
+    """Reviewer B: a build predating the new names cannot redo a lake holding them."""
+    drive = ssb.bout_payload(NOISE, 9)
+    v2 = ssb.bout_payload(REM_V2, 9)
+    monkeypatch.setattr(ssb, "STAGE_NAMES", ("nrem", "rem", "flat"))
+    monkeypatch.setattr(ssb, "PROFILES", ("staged-bout.v1",))
+    for payload in (drive, v2):
+        with pytest.raises(ValueError, match="refused"):
+            ssb.decode_bout(payload)
+
+
+def test_v1_payload_and_record_are_byte_identical():
+    assert ssb.bout_payload(STAGES, 3) == (
+        '{"profile":"staged-bout.v1","seed":3,"stages":[["nrem",8,null],["rem",4,null]]}'
+    )
+    assert all(
+        "relaxed" not in s
+        for s in ssb.run_bout(ssb._Brain(), STAGES, rng_seed=3).to_dict()["stages"]
+    )
+
+
+def test_v2_plan_is_profile_v2_and_never_mixes_with_drive_stages(before_retirement):
+    payload = ssb.bout_payload(REM_V2, 4)
+    assert json.loads(payload)["profile"] == "staged-bout.v2"
+    assert ssb.decode_bout(payload) == (REM_V2, 4)
+    assert ssb.plan_profile(n for n, _ in NOISE) == "staged-bout.v1"  # drive stages pinned to v1
+    with pytest.raises(ValueError, match="v1-pinned"):
+        ssb.bout_payload(REM_V2 + NOISE[1:], 4)
+    forged = payload.replace("staged-bout.v2", "staged-bout.v1")
+    with pytest.raises(ValueError, match="noncanonical"):
+        ssb.decode_bout(forged)
+
+
+def test_rem_v2_relaxes_every_row_once_per_presentation():
+    rep = ssb.run_bout(ssb._Brain(), REM_V2, rng_seed=2).stages[1]
+    rows = len(ssb._Brain().brain._ixn.neurons)
+    assert rep.synthetic == rep.presentations == 3
+    assert rep.relaxed == {r: 3 for r in range(rows)}
+    assert rep.consolidate_calls == 3 * rows and rep.deposits == 0
+
+
+_GUARD = ssb.guard
+
+
+def _weights_with_codes(stages, codes, monkeypatch):
+    it = iter(codes)
+    real = _GUARD
+
+    def swap(item):
+        if item.synthetic:
+            item.code = list(next(it))
+        return real(item)
+
+    monkeypatch.setattr(ssb, "guard", swap)
+    b = ssb._Brain()
+    ssb.run_bout(b, stages, rng_seed=2)
+    return [list(n.w) for n in b.brain._ixn.neurons]
+
+
+def test_rem_v2_is_a_scheduled_rest_different_codes_leave_equal_weights(monkeypatch):
+    a_codes, b_codes = [[1, 0, 0, 0]] * 3, [[0, 1, 0, 0]] * 3
+    assert _weights_with_codes(REM_V2, a_codes, monkeypatch) == _weights_with_codes(
+        REM_V2, b_codes, monkeypatch
+    )
+    v1 = [
+        ("nrem", REM_V2[0][1]),
+        ("rem", REM_V2[1][1]),
+    ]  # contrast: v1's relaxed row follows the code
+    assert _weights_with_codes(v1, a_codes, monkeypatch) != _weights_with_codes(
+        v1, b_codes, monkeypatch
+    )
+
+
+def test_red_a_labelled_v2_item_is_refused_before_any_relax(monkeypatch):
+    class Labelled(ssb.Item):
+        def __init__(self, code, **kw):
+            super().__init__(code, **{**kw, "label": "A"})
+
+    monkeypatch.setattr(ssb, "Item", Labelled)
+    rep = ssb.run_bout(ssb._Brain(), REM_V2, rng_seed=2).stages[1]
+    assert (rep.refused, rep.synthetic, rep.relaxed, rep.consolidate_calls) == (3, 0, {}, 0)
+
+
+def test_batched_relax_equals_single_steps_on_the_real_stack():
+    """Reviewer B (scale, LOW): k relax steps at once equal k single steps bit for bit on the real
+    cascade, so a batched every-row night is the same night."""
+    import copy
+    import random
+
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    stack = PlasticityRuleStack(n_neurons=3, seed=0)
+    rng = random.Random(1)
+    for _ in range(40):
+        for i in range(3):
+            w = [rng.uniform(-1, 1) for _ in range(6)]
+            stack.stabilize(i, w, [rng.random() for _ in range(6)])
+    batched, single = copy.deepcopy(stack), copy.deepcopy(stack)
+    for r in range(3):
+        once = batched.relax(r, 7)
+        for _ in range(7):
+            step = single.relax(r, 1)
+        assert once == step and once is not None
+
+
+#: the prereg driver, the one other src caller allowed (built after the freeze), pinned by path
+PREREG_DRIVER = "instruments/g6_rem_v2_prereg.py"
+
+
+def _names_v2(text):
+    """A v2 stage named as a string literal, or the V2_STAGES identifier (reviewer B); a module
+    whose NAME merely contains the stage name (the driver's registry rows) is not a selection."""
+    import re
+
+    return "V2_STAGES" in text or any(
+        re.search(rf"[\"']{re.escape(n)}[\"']", text) for n in ssb.V2_STAGES
+    )
+
+
+def test_static_red_nothing_in_src_selects_rem_v2():
+    """Reviewers A+B (2026-12-21): rem_v2 is only the replay-on prereg's arm; no src module but the
+    runner and the prereg driver may name a v2 stage (not adopted: new plans refused)."""
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    allowed = {"engine/staged_sleep_bout.py", PREREG_DRIVER}
+    hits = sorted(
+        p.relative_to(src).as_posix()
+        for p in src.rglob("*.py")
+        if p.relative_to(src).as_posix() not in allowed and _names_v2(p.read_text(encoding="utf-8"))
+    )
+    assert ssb.V2_STAGES and hits == []
+
+
+def _held_redo(plan, seed):
+    ixn = ssb._Learner()
+    ixn.stack = ssb._Stack(ixn)
+    ixn._replay = ssb._Brain().brain._ixn._replay
+    rep = ssb.learner_bout(ixn, *ssb.decode_bout(ssb.bout_payload(plan, seed, _held=True)))
+    return rep.to_dict(), [list(n.w) for n in ixn.neurons]
+
+
+@pytest.mark.parametrize("name", ["rem_v2", "noise", "noise_uniform"])
+def test_lifecycle_a_retired_stage_refuses_new_plans_but_a_held_plan_still_redoes(
+    name, monkeypatch
+):
+    """Reviewers A+B: not adopted -> new plans refused; a plan a lake holds still decodes and
+    redoes to the same result as before the stage was refused."""
+    plan = [("nrem", {"presentations": 4, "structural_candidates": None})] + [
+        (name, {"presentations": 2, "structural_candidates": None})
+    ]
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+    held = ssb.bout_payload(plan, 5)
+    before = _held_redo(plan, 5)
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset({name}))
+    with pytest.raises(ValueError, match="retired for new plans"):
+        ssb.bout_payload(plan, 5)
+    assert ssb.decode_bout(held) == (plan, 5)
+    assert _held_redo(plan, 5) == before
+
+
+#: a rem_v2 plan as a lake would hold it, written BEFORE the retirement line (a literal built
+#: under the pre-line state): the held plan the real constant must keep decoding and redoing
+HELD_V2 = '{"profile":"staged-bout.v2","seed":5,"stages":[["nrem",4,null],["rem_v2",3,null]]}'
+
+
+def test_retirement_line_real_constant_refuses_a_new_rem_v2_plan_and_keeps_held_redo(monkeypatch):
+    """2026-12-21 (A+B): on the REAL constant a new rem_v2 plan is refused (the driver too), while
+    a held v2 plan decodes and redoes byte-equal to its pre-line redo."""
+    assert "rem_v2" in ssb.NEW_PLANS_REFUSED
+    with pytest.raises(ValueError, match="retired for new plans"):
+        ssb.bout_payload(REM_V2, 5)
+    assert ssb.decode_bout(HELD_V2) == (REM_V2[:1] + [REM_V2[1]], 5)
+    after = _held_redo(REM_V2, 5)
+    monkeypatch.setattr(ssb, "NEW_PLANS_REFUSED", frozenset())
+    assert ssb.bout_payload(REM_V2, 5) == HELD_V2 and _held_redo(REM_V2, 5) == after
+
+
+def test_static_red_only_decode_bout_passes_held_and_nothing_rebinds_the_retirement_set():
+    """A+B: in src, `_held=True` appears only in decode_bout; NEW_PLANS_REFUSED is bound once."""
+    import ast
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    held_sites, binds = [], []
+    for p in src.rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if "_held" not in text and "NEW_PLANS_REFUSED" not in text:
+            continue
+        tree = ast.parse(text)
+        in_fn = set()
+        for fn in ast.walk(tree):
+            if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.keyword) and node.arg == "_held":
+                        held_sites.append((p.name, fn.name))
+                        in_fn.add(id(node))
+        for node in ast.walk(tree):  # reviewer C L1: module-level keywords count too
+            if isinstance(node, ast.keyword) and node.arg == "_held" and id(node) not in in_fn:
+                held_sites.append((p.name, "<module>"))
+        for node in ast.walk(tree):
+            targets = (
+                node.targets
+                if isinstance(node, ast.Assign)
+                else [node.target]
+                if isinstance(node, (ast.AugAssign, ast.AnnAssign))
+                else []
+            )
+            for t in targets:
+                name = getattr(t, "id", None) or getattr(t, "attr", None)
+                if name == "NEW_PLANS_REFUSED":
+                    binds.append(p.name)
+            if (  # reviewer C L1: setattr(..., "NEW_PLANS_REFUSED", ...) rebinds too
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", None) == "setattr"
+                and any(
+                    isinstance(a, ast.Constant) and a.value == "NEW_PLANS_REFUSED"
+                    for a in node.args
+                )
+            ):
+                binds.append(p.name)
+    assert held_sites == [("staged_sleep_bout.py", "decode_bout")]
+    assert binds == ["staged_sleep_bout.py"]
+
+
+def test_static_red_only_the_runner_and_f5x_name_a_drive_stage():
+    """Reviewer D: drive stages are exploratory (throwaway homes only; a one-way door for older
+    builds). In src, a module that reaches the runner (imports staged_sleep_bout or calls
+    _r2_run_bout) may write a stage tuple headed by a drive-stage name only if it is the runner or
+    R3's F5X family; a "noise_uniform" stage tuple may appear nowhere else at all."""
+    import ast
+    from pathlib import Path
+
+    src = Path(ssb.__file__).resolve().parents[1]
+    allowed = {"engine/staged_sleep_bout.py", "instruments/sleep_plasticity_ab.py"}
+    hits = []
+    for p in src.rglob("*.py"):
+        rel = p.relative_to(src).as_posix()
+        text = p.read_text(encoding="utf-8")
+        if rel in allowed:
+            continue
+        reaches = "staged_sleep_bout" in text or "_r2_run_bout" in text
+        names = {  # a stage is written as a tuple/list headed by its name: ("noise", {...})
+            n.elts[0].value
+            for n in ast.walk(ast.parse(text))
+            if isinstance(n, (ast.Tuple, ast.List))
+            and n.elts
+            and isinstance(n.elts[0], ast.Constant)
+            and n.elts[0].value in ssb.DRIVE_STAGES
+        }
+        if "noise_uniform" in names or (reaches and names) or "DRIVE_STAGES" in text:
+            hits.append(rel)
+    assert sorted(hits) == []

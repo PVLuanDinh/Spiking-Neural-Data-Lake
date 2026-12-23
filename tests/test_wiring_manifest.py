@@ -229,14 +229,18 @@ def test_artifact_is_tracked_and_loadable():
     # (38, 20) against (36, 19) here and went RED on this one test (2026-09-16) -- the premise's
     # own rule ("a count above the pin means a registrant landed without updating this premise")
     # fired exactly as written, and this is the stacked fix.
-    assert (len(m.ports), len(m.edges)) == (38, 20), (
+    # FCC E5 (owner D-543, gap 2.3 item 5): the E5 engine connections landed -- the two
+    # engine ports brain.problem_out + brain.carried_encoder_out, the feed/return pair and
+    # the reservoir/readout sinks: +11 ports +6 edges, the same stacked premise fix as T082.
+    assert (len(m.ports), len(m.edges)) == (49, 26), (
         "the artifact carries the patience wire + the interoceptive TRACT (relayed "
         "through thal_relay, with interoception_out's consumer) + the glia self-edge + the "
         "predictor port + the third-factor port + the workspace composite + the report "
         "channel and its brain consumer + the proprioceptive afferent lane + the efferent "
         "lane (action_out -> efferent_in) + the |LP| pair with its discharged surprise "
         "edge + the growth gate's lp_in consumer + the vision/audition event-frame lanes "
-        "+ the T060 executive FiLM wire + the T082 belief wire (38 ports, 20 edges); a "
+        "+ the T060 executive FiLM wire + the T082 belief wire + the E5 engine connections "
+        "and the two engine ports (owner D-543, gap 2.3 item 5) (49 ports, 26 edges); a "
         "different census means a registrant landed without updating this test's premise"
     )
     assert set(m.edges) == {
@@ -270,5 +274,15 @@ def test_artifact_is_tracked_and_loadable():
         # packs through the boundary contracts (identity-on-valid, fail-closed-to-no-percept).
         ("afferent_boundary", "vision_out", "brain", "vision_in"),
         ("afferent_boundary", "audition_out", "brain", "audition_in"),
+        # FCC E5 (owner D-543, gap 2.3 item 5): the engine drawing's six connections -- posed
+        # problem, feed, transport, reservoir, readout, return -- as declared entries. The
+        # consumers declare the sink ports and their edges (the registrant convention); da_out
+        # was already declared (T029), so the readout edge lands WITHOUT a new port.
+        ("brain", "problem_out", "growth_stop", "problem_in"),
+        ("grown_feed", "feed_drive_out", "recurrent_pool", "feed_in"),
+        ("brain", "carried_encoder_out", "recurrent_pool", "encoder_in"),
+        ("recurrent_pool", "activity_out", "interaction_learning", "features_in"),
+        ("dopamine_nuclei", "da_out", "interaction_learning", "reward_in"),
+        ("grown_code", "return_out", "interaction_learning", "grown_drive_in"),
     }, "the committed edges must be exactly the declared subscriptions"
     assert m.all_findings() == [], "the committed artifact must satisfy all five checks"

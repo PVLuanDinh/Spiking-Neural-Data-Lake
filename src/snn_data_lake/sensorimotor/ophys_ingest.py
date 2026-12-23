@@ -35,7 +35,7 @@ from snn_data_lake.growth.h01_ingest import IngestRefused
 from snn_data_lake.sensorimotor.organoid_ingest import gate_bytes, gate_license
 from snn_data_lake.substrate.home import assert_not_live_home
 
-# distinct-from: instruments/replay_hydration.py, gates/move_gate.py, gates/p5b_gate.py, instruments/g5_part_d_adaptors.py, instruments/rpe_charge.py -- the graph-exists hits for rev-parse, porcelain status and module hashing, each read: `_head_of` takes a path and returns "" on failure (this must refuse), `code_hash` and `native_identity` hash ONE module, move_gate/p5b_gate census a tree; none refuses a dirty src/tools tree or logs a read's loaded-module hashes
+# distinct-from: instruments/replay_hydration.py, gates/move_gate.py, gates/p5b_gate.py, readout/g5_part_d_adaptors.py, instruments/rpe_charge.py -- the graph-exists hits for rev-parse, porcelain status and module hashing, each read: `_head_of` takes a path and returns "" on failure (this must refuse), `code_hash` and `native_identity` hash ONE module, move_gate/p5b_gate census a tree; none refuses a dirty src/tools tree or logs a read's loaded-module hashes
 
 ROOT = Path(__file__).resolve().parents[3]
 PIN_PATH = ROOT / "tools" / "marks_goard_pin.json"

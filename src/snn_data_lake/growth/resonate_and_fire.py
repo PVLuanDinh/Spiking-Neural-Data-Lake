@@ -39,17 +39,91 @@ class ResonateFire:
         self.y = 0.0
 
     def step(self, current):
-        x, y = self.x, self.y
-        self.x = x + (self.b * x - self.omega * y + current) * self.dt  # rotate + decay + drive
-        self.y = y + (self.omega * x + self.b * y) * self.dt
-        if self.y >= self.threshold:  # oscillation crossed threshold -> spike
-            self.x = self.y = 0.0
-            return 1
-        return 0
+        """D4 A1.B4 / A23: the arithmetic is the SoA plug-in's (one definition), on one float64 unit."""
+        import numpy as np
+
+        params = (
+            ("b", self.b),
+            ("dt", self.dt),
+            ("omega", self.omega),
+            ("scale", 1.0),
+            ("threshold", self.threshold),
+        )
+        arr = {"v": np.array([self.x]), "y": np.array([self.y])}
+        _res_integrate(arr, _ONE, np.array([float(current)]), 0.0, params)  # rotate + decay + drive
+        fired = bool(_res_fire(arr, _ONE, params)[0])  # oscillation crossed threshold -> spike
+        if fired:
+            _res_reset(arr, _ONE, 0.0, params)
+        self.x, self.y = float(arr["v"][0]), float(arr["y"][0])
+        return 1 if fired else 0
 
     def run(self, signal):
         self.reset()
         return sum(self.step(c) for c in signal)
+
+
+# ---- D4 Phase B: the vectorized SoA form of this equation, as a kernel plug-in -----------------------
+# This module stays the equation OWNER (A1.B4). Kernel coordinates: v = x (the driven component) and
+# the model field y (the threshold component); both rest at 0, so zeroed fields are the rest state and
+# a spike resets both to 0, as ResonateFire.step does. One forward-Euler step of dt per kernel tick, the
+# zoo adapter's one raw.step per call. The kernel's `decay`, `thr` and call-site `v_reset` are LIF's and
+# are not used. The input is the kernel current in LIF units times `scale` (the zoo's _RES_SCALE until
+# the D4 s3 derivation lands, disclosed). `y` lives one oscillation (~1/(f dt) ticks), not a percept.
+#: the one-unit index the scalar delegate passes to the plug-in functions
+_ONE = slice(0, 1)
+
+
+def _res_integrate(arrays, idx, cur, decay, params):
+    import numpy as np
+
+    p = dict(params)
+    x = arrays["v"][idx].astype(np.float64)
+    y = arrays["y"][idx].astype(np.float64)
+    arrays["v"][idx] = (x + (p["b"] * x - p["omega"] * y + cur * p["scale"]) * p["dt"]).astype(
+        arrays["v"].dtype
+    )
+    arrays["y"][idx] = (y + (p["omega"] * x + p["b"] * y) * p["dt"]).astype(arrays["y"].dtype)
+
+
+def _res_fire(arrays, idx, params):
+    return arrays["y"][idx] >= dict(params)["threshold"]
+
+
+def _res_reset(arrays, fired, v_reset, params):
+    arrays["v"][fired] = 0.0
+    arrays["y"][fired] = 0.0
+
+
+def resonate_model(freq_hz=10.0, damping=2.0, threshold=0.3, dt=0.001, scale=130.0):
+    """The resonate-and-fire kernel plug-in (the zoo's 10 Hz cell by default)."""
+    from snn_data_lake.reservoir.kernel_tick import NeuronModel
+
+    params = (
+        ("b", -float(damping)),
+        ("dt", float(dt)),
+        ("omega", 2.0 * math.pi * float(freq_hz)),
+        ("scale", float(scale)),
+        ("threshold", float(threshold)),
+    )
+    return NeuronModel(
+        "resonate",
+        (("y", "<f4"),),
+        params,
+        _res_integrate,
+        _res_fire,
+        _res_reset,
+        probe_gain=RESONATE_PROBE_DRIVE / float(scale),
+        probe_start=(("v", RESONATE_PROBE_V_GAIN),),
+    )
+
+
+#: the behaviour probe's gains for resonate (kernel_tick.NeuronModel): y sees the drive only through x
+#: one tick later, so at v-gain 1 tick 0 fires 1 of 8 units at ANY current gain. v-gain 2 with current
+#: gain 30 fires 4, 4, 2 of 8 on the three probe ticks (v-gain 3 or current gain 1-10 leave a tick < 2).
+#: The current gain is held as a drive in native units (3900 = gain 30 at the zoo's 130), so the probe
+#: is the same at any input scale; the registry's resonate uses the DERIVED scale (D4 s3).
+RESONATE_PROBE_DRIVE = 3900.0
+RESONATE_PROBE_V_GAIN = 2.0
 
 
 def _sine(freq_hz, steps, dt=0.001, amp=1.0):

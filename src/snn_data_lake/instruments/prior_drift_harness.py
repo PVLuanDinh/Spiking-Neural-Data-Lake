@@ -99,7 +99,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from snn_data_lake.infra.drift_monitor import psi
-from snn_data_lake.instruments.paired_contrast import (  # noqa: F401  (re-exported: LIFTED 2026-09-15, T077 2.10)
+from snn_data_lake.infra.paired_statistic import (  # noqa: F401  (re-export: LIFTED 2026-09-15, T077 2.10; RE-POINTED 2026-11-19, GAP7 commit 2)
     T_BAR,
     Contrast,
     contrast,

@@ -756,15 +756,23 @@ _CENSUS_ADJUDICATED = (
         "chat_grown_deposit",
         "delegated -- G9 Round 6 (2026-10-13): calls plasticity/r_stdp.py "
         "accumulate_causal and reward_deltas on each active eligible grown output's "
-        "own pre/post trace and scalar reward, then clips to its Dale sign; "
-        "no hidden error or forward-weight transport",
+        "own pre/post trace and scalar reward, then clips to its Dale sign (and, with "
+        "the population's out_band ON, ratchet-clips to the label band, grown output "
+        "band DESIGN 2026-12-06); no hidden error or forward-weight transport",
     ),
     (
-        "instruments/g5_part_d_adaptors.py",
+        "readout/g5_part_d_adaptors.py",
         "DeltaAdaptor.learn",
         "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::"
         "OnlineReadout.learn, the existing single-sample output-local delta rule; "
         "no independent arithmetic, hidden error or forward-weight transport",
+    ),
+    (
+        "readout/grid_answer.py",
+        "GridReader.learn",
+        "delegated -- GA/GB grid reading (PR 108, 2026-12-21): forwards to readout/online_readout.py::"
+        "OnlineReadout.learn, the existing single-sample output-local delta rule, on the grid reader's "
+        "own ten outputs; no independent arithmetic, hidden error or forward-weight transport",
     ),
     (
         "readout/online_readout.py",
@@ -1593,7 +1601,8 @@ def main():
     # ceiling 1.0 on every spied call, so the "two-writer" arm measured ONE
     # writer and DELETING the brake (coefficient 0.0) passed 8/8. A pinned
     # gauge can be a live signal -- the recorded lesson, relearned here.
-    # First crossing on this drive: step ~1251 (panel-measured).
+    # First crossing on this drive: after 1,202 warm steps (re-measured 2026-12-21 on fff0a021b;
+    # the panel's earlier figure was ~1251).
     _warm_n = 0
     while _orig_gate(0) >= 1.0:
         _sub.learning_step(0, list(_nrn_w.w), _act_d, _updw)

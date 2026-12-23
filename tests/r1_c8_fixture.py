@@ -123,6 +123,15 @@ def distractor_events(first_seq=FIRST_SEQ):
             "encoder": "arm.percept gained width=64",
         },
         lambda s: {
+            **_identity("proto_recruit", s),
+            "store": "vis",
+            "unit": "0",
+            "n_protos": "1",
+            "x": "AAAAAAAAAAA=",
+            "provenance": "self",
+            "encoder": "growing_learner.v1 prototype",
+        },
+        lambda s: {
             **_identity("sleep_bout", s),
             "bout": "1",
             "rng_digest": _DIGEST,

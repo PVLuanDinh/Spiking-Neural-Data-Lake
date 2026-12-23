@@ -3,6 +3,8 @@
 R-8a: with `prune=False` no refit drops a unit (the planted control, the default `prune=True`, drops
 units on the same stream: that is the switch's charge).
 R-8b: `prune=True` (the default) is today's engine: same trajectory and growth blob as no argument.
+AMENDMENT-CI0v3-CI1v6-1210 A2: on this UNSCOPED engine "prune off" is the declared control_no_prune
+mode (E_DEFAULT's keys); the planted control is unchanged. A bare prune=False is refused (R-P8b).
 """
 
 import random
@@ -11,6 +13,7 @@ import pytest
 
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
+from snn_data_lake.instruments.ci1_arms import ControlNoPrune
 
 SEED = 750_010  # a stream on which the default prune drops units (found by search, disclosed)
 
@@ -33,7 +36,7 @@ def _run(**kw):
 def test_prune_off_drops_no_unit_and_the_default_does():
     _, pruned_on, _ = _run()
     assert pruned_on > 0  # the control: the switch has something to switch
-    eng, pruned_off, units = _run(prune=False)
+    eng, pruned_off, units = _run(prune=ControlNoPrune("E_DEFAULT"))
     assert pruned_off == 0
     assert units == sorted(units)  # never shrinks across refits
     assert len(eng.placement) == eng.grown_units
@@ -48,7 +51,7 @@ def test_prune_true_is_the_default_engine():
 
 def test_prune_key_reaches_the_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
-    b = make_brain(seed=750_011, device="cpu", grower_kwargs={"prune": False})
+    b = make_brain(seed=750_011, device="cpu", grower_kwargs={"prune": ControlNoPrune("E_DEFAULT")})
     assert b.neuro is not None and b.neuro._prune is False
     with pytest.raises(ValueError, match="grower_kwargs"):
         make_brain(seed=750_012, device="cpu", grower_kwargs={"prune": "no"})
