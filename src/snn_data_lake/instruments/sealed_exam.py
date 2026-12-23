@@ -152,17 +152,68 @@ def serve(store, home, inp, out):
     except pg.Refused as exc:
         raise Unsealed(str(exc)) from exc
     problem, seed, split = pg.resolve(key["problem"]), key["seed"], key["split"]
+    hx = key["problem"] == tp.HX_ID
+    if hx:  # G10 X1 B2: the rule is drawn HERE, held only in the scorer's copy (design sec 12 A-1, 13 B-2)
+        from snn_data_lake.instruments import hx_exam
+
+        replaces, rows = job.get("replaces"), read_scores(store)
+        hx_rows = [r for r in rows if r["problem"] == tp.HX_ID]
+        opened = [r for r in hx_rows if r["kind"] == "opened"]
+        # one reserve per replaced read seed, one replaced read seed per reserve (across tags)
+        if replaces is not None and any(
+            r.get("replaces") == replaces and r["seed"] != seed for r in opened
+        ):
+            raise Unsealed(f"read seed {replaces} is already replaced")
+        if any(r["seed"] == seed and r.get("replaces") != replaces for r in opened):
+            raise Unsealed(f"seed {seed} was already sat with another replaces=")
+        try:
+            rule, source = hx_exam.rule_for(seed, replaces)
+        except ValueError as exc:
+            raise Unsealed(str(exc)) from exc
+        if source == "counted" and not hx_exam.tshuf_screen(seed, rule):
+            raise Unsealed(
+                f"read seed {seed} is screened out under {rule}: NOT READ, sit a reserve"
+            )
+        if (
+            source == "reserve"
+        ):  # sec 12 A-3: only a seed NOT READ for a scorer-recorded reason is replaced
+            ruled_out = not hx_exam.tshuf_screen(replaces, rule)
+            hung_up = any(
+                r["seed"] == replaces and r["kind"] == "closed" and r.get("abandoned")
+                for r in hx_rows
+            )
+            if not (ruled_out or hung_up):
+                raise Unsealed(
+                    f"read seed {replaces} is read: a reserve replaces only a screened-out or "
+                    "abandoned read seed"
+                )
+            if not hx_exam.tshuf_screen(seed, rule):
+                raise Unsealed(f"reserve seed {seed} is screened out under {rule}")
+        problem = hx_exam.scorer_problem(rule)
     if job["cap"] < tp.STABLE * len(problem.items(seed, "teach")):
         raise Unsealed(
             f"cap {job['cap']} is below the stable run's length: no sitting could be solved"
         )
-    _append(store, dict(key, kind="opened", cap=job["cap"]))
+    opened = dict(key, kind="opened", cap=job["cap"])
+    if hx:
+        opened.update(rule=rule, rule_source=source, replaces=job.get("replaces"))
+    _append(store, opened)
     count = {"taught": 0, "ticks": 0}
 
-    def ask(turn, phase):
+    def parts_of(item):  # the wire extension (sec 11 B-H1): each part's label-free episode with Q's
+        return [
+            [[t.text, t.role] for t in tp.part_episode(part, x)]
+            for part, x in problem.part_items(item)
+        ]
+
+    def ask(turn, phase, parts=None, arm=None):
         msg = {"text": turn.text, "role": turn.role, "phase": phase}
         if phase == "teach" and turn.label is not None:
             msg["label"] = turn.label
+        if parts is not None:
+            msg["parts"] = parts
+        if arm is not None:
+            msg["arm"] = arm
         out.write(json.dumps(msg) + "\n")
         out.flush()
         reply = json.loads(inp.readline())
@@ -171,14 +222,22 @@ def serve(store, home, inp, out):
             raise _Spent
         return reply["answer"]
 
-    def read(which, read_index):
+    def read(which, read_index, arm="INTACT", by_pair=None):
         reads = []
-        for episode in problem.episodes(seed, which, read_index=read_index):
+        episodes = problem.episodes(seed, which, read_index=read_index)
+        items = problem.items_in_order(seed, which) if hx else [None] * len(episodes)
+        sent = hx_exam.tshuf_order(problem, seed)[1] if arm == "TSHUF" else {}
+        for item, episode in zip(items, episodes, strict=True):
             out.write(json.dumps({"episode": True}) + "\n")
             for turn in episode:
-                answer = ask(turn, "read")
+                parts = parts_of(sent.get(item, item)) if hx and turn.role == "probe" else None
+                # the examinee is told an arm only when it must act on it; TSHUF is scorer-side delivery
+                told = arm if arm in ("NEUTER", "RESET", "CONST") else None
+                answer = ask(turn, "read", parts, told)
                 if turn.role == "probe":
                     reads.append((answer, turn.label))
+                    if by_pair is not None:
+                        by_pair.setdefault(repr(item), answer)
         return tp.solved(problem, seed, which, reads)
 
     body, ends, taught_at = dict(key, kind="closed", solved=False), [], []
@@ -186,18 +245,37 @@ def serve(store, home, inp, out):
         for k, epoch in enumerate(problem.teach_epochs(seed, job["cap"])):
             if count["taught"] + len(epoch) > job["cap"]:
                 break
-            for episode in epoch:
+            items = problem.items_in_order(seed, "teach", k + 1)[-len(epoch) :] if hx else None
+            for j, episode in enumerate(epoch):
                 out.write(json.dumps({"episode": True}) + "\n")
                 for turn in episode:
-                    ask(turn, "teach")
+                    parts = parts_of(items[j]) if hx and turn.role == "probe" else None
+                    ask(turn, "teach", parts)
                 count["taught"] += 1
             ends.append(read(split, k))  # a fresh read index each epoch
             taught_at.append(count["taught"])
             if tp.solves_stably(ends):  # the contract's rule, not a first passage
+                if hx:  # the held-out reads follow the loop, stable or not (sec 4.4)
+                    break
                 # INTENDED: a failed confirming read ENDS the sitting, unsolved, censored at the cap
                 body["confirmed"] = read("future", 0)
                 body["solved"] = body["confirmed"]
                 break
+        if hx:  # sec 12 B-1: ONE taught Q, then the held-out set under every arm; INTACT is the confirming read
+            arms = {}
+            for arm in hx_exam.ARMS:
+                pairs = {}
+                arms[arm] = {"solved": read("future", 0, arm, pairs), "by_pair": pairs}
+            body.update(
+                arms=arms, stable=tp.solves_stably(ends), confirmed=arms["INTACT"]["solved"]
+            )
+            body["solved"] = body["stable"] and body["confirmed"]
+            try:  # UNSEALED (sec 12 B-1): a bad reply is recorded, never changes the scored verdict
+                out.write(json.dumps({"diagnostics": True}) + "\n")
+                out.flush()
+                body["examinee_reported"] = json.loads(inp.readline())
+            except (ValueError, OSError) as exc:
+                body["examinee_reported_error"] = type(exc).__name__
     except _Spent:  # the brain-side harness stopped at B: unsolved, censored, not abandoned
         body.update(solved=False, budget_spent=True)
     except (ValueError, KeyError, TypeError) as exc:  # the examinee hung up or went off-protocol
@@ -205,6 +283,8 @@ def serve(store, home, inp, out):
     # the cost: presentations taught when the stable run of solved reads BEGAN
     # an unsolved sitting is censored at the scorer's FIXED cap, so no arm's score depends on another's
     onset = taught_at[len(ends) - tp.STABLE] if body["solved"] else job["cap"]
+    if hx:
+        body.update(rule=rule, rule_source=source)
     body.update(
         presentations=onset,
         taught=count["taught"],
@@ -216,11 +296,13 @@ def serve(store, home, inp, out):
     out.flush()
 
 
-def take(inp, out, route, teach=None, ticks=None, stop=()):
+def take(inp, out, route, teach=None, ticks=None, stop=(), diagnostics=None):
     """The examinee. `teach(turns_so_far)` sees teach turns (labels attached), `route(turns_so_far)` answers
     read turns (label-free); `ticks()` may report ticks spent since its last call. If either callable raises
     an exception of a type in `stop` (the harness's budget-spent error), the scorer is told the budget is
-    spent and closes the sitting censored. Returns the count acked."""
+    spent and closes the sitting censored. Returns the count acked. A compose sitting (G10 X1) also sends
+    `parts=` (each part's label-free episode) and on some reads `arm=`, passed as keywords; at its end the
+    scorer asks for `diagnostics()` (a dict, recorded unsealed)."""
     seen = []
     while True:
         line = inp.readline()
@@ -232,12 +314,17 @@ def take(inp, out, route, teach=None, ticks=None, stop=()):
         if msg.get("episode"):
             seen = []
             continue
+        if msg.get("diagnostics"):
+            out.write(json.dumps(diagnostics() if diagnostics else {}) + "\n")
+            out.flush()
+            continue
         seen.append(tp.Turn(msg["text"], msg["role"], msg.get("label")))
+        kw = {k: msg[k] for k in ("parts", "arm") if k in msg}
         try:
             if msg["phase"] == "teach":
-                reply = {"answer": teach(tuple(seen)) if teach else None}
+                reply = {"answer": teach(tuple(seen), **kw) if teach else None}
             else:
-                reply = {"answer": route(tuple(seen))}
+                reply = {"answer": route(tuple(seen), **kw)}
         except stop:
             reply = {"answer": None, "spent": True}
         if ticks:
@@ -284,17 +371,20 @@ def administer(store, home, job, examinee_argv, *, transcript=None, raw=None):
                 boot, _ = _cpu_seconds(examinee.pid)
             if msg.get("done"):  # the examinee still waits for this line: read its CPU now
                 cpu, kids = _cpu_seconds(examinee.pid)
+            answered = "text" in msg or msg.get(
+                "diagnostics"
+            )  # G10 X1: diagnostics get a reply too
             try:
                 examinee.stdin.write(line)
                 examinee.stdin.flush()
-                if "text" in msg:
+                if answered:
                     reply = examinee.stdout.readline()
             except OSError:  # the examinee is gone: the scorer records the sitting abandoned
                 pass
             if msg.get("done"):
                 acked = msg["presentations"]
                 break
-            if "text" in msg:
+            if answered:
                 scorer.stdin.write(reply if reply.endswith("\n") else "\n")
                 scorer.stdin.flush()
         for p in (scorer, examinee):
@@ -355,23 +445,54 @@ def _examinee(kind):
                 [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
             )
         )
+    if kind == "cellhx":
+        return _cell_examinee()
     fade = int(kind[4:]) if kind.startswith("fade") else None
     spend = int(kind[5:]) if kind.startswith("spend") else None
     rote, answered, memory = kind != "const", [0], {}
 
-    def teach(turns):
+    def key(turns, parts):  # rotehx (G10 X1 C-1): keyed on the cue AND both parts' texts
+        return tuple(t.text for t in turns) + tuple(t for p in parts or () for t, _r in p)
+
+    def teach(turns, parts=None):
         if spend is not None and len(memory) >= spend:
             raise OverflowError("fixture budget spent")
         if turns[-1].label is not None:
-            memory[tuple(t.text for t in turns)] = turns[-1].label
+            memory[key(turns, parts)] = turns[-1].label
 
-    def route(turns):
+    def route(turns, parts=None, arm=None):
         answered[0] += turns[-1].role == "probe"
         if not rote or (fade is not None and answered[0] > fade):
             return "x"
-        return memory.get(tuple(t.text for t in turns), "no-such-answer")
+        return memory.get(key(turns, parts), "no-such-answer")
 
     take(sys.stdin, sys.stdout, route, teach, stop=(OverflowError,))
+    return 0
+
+
+def _cell_examinee():
+    """G10 X1's learner-free positive control: planted parts (each part's text answers its own label) and a
+    Q that learns cell -> label from the taught demos. It acts on the arms the way a composing brain should:
+    NEUTER and CONST deliver nothing (answers GREET), RESET forgets the table (answers GREET)."""
+    from snn_data_lake.readout import inseparable_problem as im
+
+    texts = {im.TEXTS[x]: x for x in im.UV}
+    table = {}
+
+    def cell(parts):
+        (x,), (t,) = ([texts[text] for text, _r in p] for p in parts)
+        return (im.label_xor(*x), im.label_twin(*t))
+
+    def teach(turns, parts=None):
+        if parts and turns[-1].label is not None:
+            table[cell(parts)] = turns[-1].label
+
+    def route(turns, parts=None, arm=None):
+        if not parts or arm in ("NEUTER", "CONST", "RESET"):
+            return tp.GREET
+        return table.get(cell(parts), tp.GREET)
+
+    take(sys.stdin, sys.stdout, route, teach, diagnostics=lambda: {"cells": len(table)})
     return 0
 
 

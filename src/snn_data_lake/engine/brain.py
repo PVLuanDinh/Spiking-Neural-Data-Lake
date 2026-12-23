@@ -675,7 +675,10 @@ def restore_reservoir(rec, seed, joins=(), *, pool_tag=None, neuron_models=None)
         # are they the restored pool's history (PR 79's `joins`)
         _check_record_joins(carried, joins, pool_tag, later)
         pool.joins = copy.deepcopy(carried)
-    pool.replay_structure(later, pool_tag=pool_tag)
+    if later or (carried and not journal):
+        pool.replay_structure(later, pool_tag=pool_tag)
+    # else (G11 fast restart, 2026-12-21): the journal replay above already ended in table_check on
+    # these very rows and table (the capture restore writes carriers only), so no second O(n k) check
     return pool, rec["ticks"]
 
 
@@ -7176,6 +7179,12 @@ class Brain:
                     population=population,
                 )
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
+                # T131 reader_code: a saved marked carrier on the live home is refused alone (kept),
+                # as a marked bind row is at replay and at apply (precheck 2026-12-15 found the gap)
+                _need(
+                    "reader_code" not in actor.factory or not self._g9_on_live_home(),
+                    "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
@@ -7461,6 +7470,13 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
+            # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
+            # (a copied journal, another build) is refused at boot as at apply; before any join
+            # write (the whole boot refuses, unlike a carrier, which is refused alone)
+            _need(
+                "reader_code" not in value["factory"] or not self._g9_on_live_home(),
+                "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
+            )
             if self._g9_port_mode and (
                 actors or self._g9_population is not None or self._g9_refused
             ):
@@ -8035,20 +8051,45 @@ class Brain:
             and problem_id in (a.factory.get("composite") or {}).get("parts", ())
         )
 
+    def _g9_part_episodes(self, problem_id, registry, n):
+        """Per episode i of a composite's first teach epoch (n episodes), each part's episode, in the
+        composite's parts order. A compose Q (G2 2.19) pairs by its items: `items_in_order(seed,
+        "teach", 1)`[i] -> `part_items` -> `part_episode` (every Q episode has the same text, so the
+        item is the only pairing). Any other composite: part i's own first teach epoch at its seed, at
+        the same index modulo its length (alpha route, unchanged)."""
+        from snn_data_lake.readout.posed_problem import _need, is_compose
+        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+
+        parts = registry[problem_id].factory["composite"]["parts"]
+        if is_compose(problem_id):
+            prob = PROBLEMS[problem_id]
+            items = prob.items_in_order(registry[problem_id].factory["seed"], "teach", epochs=1)
+            _need(
+                len(items) == n, "COMPOSE_PAIRING: items_in_order is not the teach epoch's length"
+            )
+            rows = [prob.part_items(item) for item in items]
+            _need(
+                all([p for p, _ in row] == list(parts) for row in rows),
+                "COMPOSE_PAIRING: part_items order is not the composite's parts order",
+            )
+            return [[part_episode(p, x) for p, x in row] for row in rows]
+        part_eps = [
+            next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1))) for p in parts
+        ]
+        return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
+
     def _g9_composite_probe(self, problem_id, copies):
         """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
-        (each episode of its first teach epoch at its seed, part i read on its own first teach epoch's
-        episode at the same index, modulo its length), with `copies` (staged part actors) in place of
-        the live ones. Answers, not correctness: any change counts. No event, no journal row."""
+        (each episode of its first teach epoch at its seed, each part read on its paired episode,
+        `_g9_part_episodes`), with `copies` (staged part actors) in place of the live ones. Answers,
+        not correctness: any change counts. No event, no journal row."""
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         parts = q.factory["composite"]["parts"]
         (q_epoch,) = PROBLEMS[problem_id].teach_epochs(q.factory["seed"], 1)
-        part_eps = [
-            next(iter(PROBLEMS[p].teach_epochs(actors[p].factory["seed"], 1))) for p in parts
-        ]
+        paired = self._g9_part_episodes(problem_id, actors, len(q_epoch))
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -8057,8 +8098,7 @@ class Brain:
             q.read_held(
                 bare(ep),
                 parts=[
-                    actors[p].read_held(bare(pe[i % len(pe)]))
-                    for p, pe in zip(parts, part_eps, strict=True)
+                    actors[p].read_held(bare(pe)) for p, pe in zip(parts, paired[i], strict=True)
                 ],
             )
             for i, ep in enumerate(q_epoch)
@@ -8085,14 +8125,11 @@ class Brain:
         comp = actor.factory.get("composite")
         parts_list = None
         if comp is not None:
-            part_eps = [
-                next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1)))
-                for p in comp["parts"]
-            ]
+            paired = self._g9_part_episodes(problem_id, registry, len(epoch))
             parts_list = [
                 [
-                    registry[p].read_held(bare(pe[i % len(pe)]))
-                    for p, pe in zip(comp["parts"], part_eps, strict=True)
+                    registry[p].read_held(bare(pe))
+                    for p, pe in zip(comp["parts"], paired[i], strict=True)
                 ]
                 for i in range(len(epoch))
             ]
@@ -8318,6 +8355,19 @@ class Brain:
                 not self._g9_on_live_home(),
                 "COLD_TEACH_LIVE: teach_key cold_v1 has no live caller yet (dormant landing; the "
                 "first live use is Luan's)",
+            )
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and "reader_code" in value["factory"]
+        ):
+            # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
+            _need(
+                not self._g9_on_live_home(),
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4) has no live caller "
+                "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
@@ -10407,7 +10457,8 @@ class Brain:
                 # R2 flip owed (lens B item 2, 2026-12-21): THE reservoir's structure (its join and
                 # leave rows) reaches the lake before any posed carrier that reflects it; a failed
                 # reservoir flush writes no carrier (a restart would restore a pool behind them)
-                if not self._flush_reservoir():
+                self._flush_reservoir()  # its return is False for an unchanged input map too
+                if self._reservoir_structure() != self._reservoir_flushed_structure:
                     # bounded (lens B, 2026-12-21): counted in state(); after
                     # RESERVOIR_DEFER_LATCH deferrals in a row R2 latches by name, never a silent
                     # stall of every learner checkpoint

@@ -362,6 +362,8 @@ REGIONS = {
         "g6_posed_binding",
         # specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (G6-REM-V2-PREREG-DRAFT-1221.md, A+B confirmed): fixture v1+C, paired v1/v2 nights, both branches printed
         "g6_rem_v2_prereg",
+        # T113 (G5) Part D D2 step 1 (2026-12-14): the return-path arms + PD-P2 planted reds on a throwaway Brain
+        "g5_part_d2",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
@@ -463,6 +465,10 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # G10 held-out exam X1 (design g10-heldout-exam-DESIGN-1215 sec 12-13): the scorer-only side of hx.draw (rule table, draw, scorer copy, C-1..C-6); never imported by an examinee
+        "hx_exam",
+        # G10 held-out exam X1 B2: the compose examinee adapter (the brain side of an hx.draw sitting; sees the wire only)
+        "hx_examinee",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
@@ -645,6 +651,8 @@ REGIONS = {
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
         "inseparable_problem",
+        # T131 (2026-12-15): the E.S1 event-code posed reader, selected by a posed bind's reader_code marker (dormant on the live home)
+        "event_code",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick

@@ -393,3 +393,8 @@ record carries leave rows"), so once a pool has had one leave it never takes the
 measured the row-by-row route at about 3.4 to 4.5 times slower. To close it, let the one pass cover records with
 leave rows (joins and leaves placed by `n`, the same refusals), or take the v4 journal route. No pool has a leave
 today: there is no live leave caller (T117a).
+
+**Also owed before `R2_LIVE` is turned on (reviewers C and D on PR 158, 2026-12-22):** a widening rule or a named wait
+for an open posed reader with a `reader_code` (event.v1, event.v2). It has no block form and refuses `widen_for_join`
+in the dry run, before any write, so one such reader stops every join (growth) until it is solved. The refusal is
+`PosedRefused`, not the counted `JoinWaits`.

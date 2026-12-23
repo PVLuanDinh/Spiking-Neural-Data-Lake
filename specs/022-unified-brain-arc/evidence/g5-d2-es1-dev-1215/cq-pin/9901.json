@@ -1,0 +1,478 @@
+{
+ "seed": 9901,
+ "problem_id": "cq.and",
+ "kind": "compose-dev",
+ "preflight": [
+  "cue",
+  "g3 as part",
+  "g3 open_problem",
+  "g3 other parts",
+  "posed as part",
+  "posed other parts",
+  "posed solo",
+  "posed wired"
+ ],
+ "w0": 0.35,
+ "w_in": 0.0,
+ "teaches": 240,
+ "part_epochs": 8,
+ "part_reader_code": "event.v2/ticks4",
+ "born_out": 0.3,
+ "q_reader_teach": "label_1a",
+ "out_step": 2.0,
+ "label": "role planted (NOT_AND), vote learned, out step tuned (x2); label_1a, out term included, no margin floor; unclipped reader",
+ "composite_budget": {
+  "composite_id": "cq.and",
+  "kind": "composite",
+  "members": [
+   "ii.xor",
+   "ii.twin",
+   "cq.and"
+  ],
+  "member_rows": {
+   "ii.xor": {
+    "budget": 52.0,
+    "n_codes": 4,
+    "state": "OPEN",
+    "spend_units": 0
+   },
+   "ii.twin": {
+    "budget": 52.0,
+    "n_codes": 4,
+    "state": "OPEN",
+    "spend_units": 0
+   },
+   "cq.and": {
+    "budget": 52.0,
+    "n_codes": 8,
+    "state": "OPEN",
+    "spend_units": 0
+   }
+  },
+  "first": 52
+ },
+ "parts": {
+  "ii.xor": {
+   "state": "SOLVED",
+   "units": 18
+  },
+  "ii.twin": {
+   "state": "SOLVED",
+   "units": 18
+  }
+ },
+ "part_release": {
+  "ii.xor": {
+   "n_events": true,
+   "distinct": true,
+   "accuracy": true,
+   "shuffled_control": true,
+   "margin": true,
+   "passed": true,
+   "n": 16,
+   "acc": 1.0,
+   "chance": 0.5,
+   "shuffled_acc": 0.5,
+   "median_margin": 11.893284179034467,
+   "shuffled_outside_share": 0.0
+  },
+  "ii.twin": {
+   "n_events": true,
+   "distinct": true,
+   "accuracy": true,
+   "shuffled_control": true,
+   "margin": true,
+   "passed": true,
+   "n": 16,
+   "acc": 1.0,
+   "chance": 0.5,
+   "shuffled_acc": 0.5,
+   "median_margin": 13.643182800193983,
+   "shuffled_outside_share": 0.0
+  }
+ },
+ "parts_exact_before": {
+  "ii.xor": [
+   [
+    [
+     0,
+     0
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     0,
+     1
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     0
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     1
+    ],
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "ii.twin": [
+   [
+    [
+     0,
+     0
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     0,
+     1
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     1,
+     0
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     1
+    ],
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "exact": true
+ },
+ "credit_step": 0.052949814155075714,
+ "taught_cells": [
+  "GG",
+  "GR",
+  "RG"
+ ],
+ "max_dw": 0.10589962831015143,
+ "max_out": 0.3,
+ "role": "NOT_AND",
+ "dw": {
+  "ii.xor": -0.15884944246522714,
+  "ii.twin": -0.15884944246522714
+ },
+ "restored": true,
+ "parts_exact_at_read": {
+  "ii.xor": [
+   [
+    [
+     0,
+     0
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     0,
+     1
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     0
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     1
+    ],
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "ii.twin": [
+   [
+    [
+     0,
+     0
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     0,
+     1
+    ],
+    "GREET",
+    "GREET"
+   ],
+   [
+    [
+     1,
+     0
+    ],
+    "GOAL",
+    "GOAL"
+   ],
+   [
+    [
+     1,
+     1
+    ],
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "exact": true
+ },
+ "pairs": [
+  [
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    0
+   ]
+  ],
+  [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    0
+   ]
+  ],
+  [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    0
+   ]
+  ],
+  [
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  [
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ]
+ ],
+ "labels": [
+  "GREET",
+  "GOAL",
+  "GOAL",
+  "GOAL",
+  "GOAL",
+  "GREET",
+  "GREET",
+  "GREET"
+ ],
+ "delivered": [
+  [
+   "GREET",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GREET"
+  ],
+  [
+   "GREET",
+   "GOAL"
+  ],
+  [
+   "GOAL",
+   "GREET"
+  ]
+ ],
+ "answers": {
+  "INTACT": [
+   "GREET",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GREET"
+  ],
+  "NEUTER": [
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL",
+   "GOAL"
+  ],
+  "RESET": [
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET"
+  ],
+  "TSHUF": [
+   "GOAL",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GREET",
+   "GOAL",
+   "GOAL",
+   "GOAL"
+  ]
+ },
+ "consistent": {
+  "INTACT": true,
+  "NEUTER": true,
+  "RESET": true,
+  "TSHUF": true
+ },
+ "accuracy": {
+  "INTACT": 1.0,
+  "NEUTER": 0.5,
+  "RESET": 0.5,
+  "TSHUF": 0.0
+ },
+ "tshuf_effect": {
+  "max_drive_change": 0.14018414095285286,
+  "units_material": 1,
+  "material": true,
+  "slot_share": 1.0
+ },
+ "preconditions": {
+  "parts_release": true,
+  "weights_moved": true,
+  "out_positive": true,
+  "tshuf_material": true,
+  "restored": true,
+  "consistent": true
+ },
+ "parts_exact": true,
+ "verdict": "MET",
+ "verdict_reasons": [],
+ "composite_budget_end": {
+  "composite_id": "cq.and",
+  "kind": "composite",
+  "members": [
+   "ii.xor",
+   "ii.twin",
+   "cq.and"
+  ],
+  "member_rows": {
+   "ii.xor": {
+    "budget": 52.0,
+    "n_codes": 4,
+    "state": "SOLVED",
+    "spend_units": 18
+   },
+   "ii.twin": {
+    "budget": 52.0,
+    "n_codes": 4,
+    "state": "SOLVED",
+    "spend_units": 18
+   },
+   "cq.and": {
+    "budget": 52.0,
+    "n_codes": 8,
+    "state": "OPEN",
+    "spend_units": 1
+   }
+  },
+  "first": 52
+ },
+ "wall_s": 230.0
+}

@@ -81,7 +81,14 @@ def _state_attrs(obj):
     excluded = set()
     # R2 live widening r1: the block form (readout/block_rank.py) is the same learner and the same
     # fields, plus its `born` width, which IS state (the carrier's line set rebuilds it)
-    if type(obj).__name__ in ("SpikingInteractionLearner", "BlockRankLearner"):
+    # T131: the posed E.S1 reader (readout.event_code) carries the incumbent's fields and wiring
+    if type(obj).__name__ in (
+        "SpikingInteractionLearner",
+        "BlockRankLearner",
+        "EventCodeLearner",
+        "TickCodeLearner",
+        "Tick4CodeLearner",
+    ):
         excluded = {
             "_authority",
             "teach_sink",
@@ -529,8 +536,12 @@ class SpikingInteractionLearner:
             v += neuron.w[i] * self._psp(self.t_post - t)
         return v  # BYTE-IDENTICAL linear membrane read (default)
 
+    def _label_drives(self, code):
+        """The label neurons' own drives (the event-code reader overrides this seam, T131)."""
+        return [self._drive(n, code) for n in self.neurons]
+
     def _argmax_label(self, code):
-        drives = [self._drive(n, code) for n in self.neurons]
+        drives = self._label_drives(code)
         if self._g9_context is not None:
             from snn_data_lake.readout.posed_problem import chat_grown_drives
 
@@ -577,7 +588,8 @@ class SpikingInteractionLearner:
         n.t_pre = [None] * self.n_in
         n.t_post = None
         for i, t in enumerate(code):  # deliver the input spike train
-            n.pre_spike(i, float(t))
+            if t is not None:  # a silent line (event-code reader, T131) delivers nothing
+                n.pre_spike(i, float(t))
         n.post_spike(self.t_post)  # post spike AFTER the inputs -> LTP eligibility
         if self.stack is not None:  # PRE: fast short-term dynamic gain modulates the deposit
             d = float(d) * self.stack.pre_gain(
@@ -601,7 +613,7 @@ class SpikingInteractionLearner:
                 n.w[i] += mod[i]
         if self.stack is not None:  # POST: homeostatic scaling + intrinsic plasticity STABILIZE
             activity = [
-                self._psp(self.t_post - t) for t in code
+                0.0 if t is None else self._psp(self.t_post - t) for t in code
             ]  # per-synapse PSP drive (>=0); y=sum(w*psp)=readout v
             n.w = self.stack.stabilize(
                 li, list(n.w), activity
@@ -1099,6 +1111,8 @@ def widen_lines(learner, k):
         raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
     if learner._g9_context is not None or learner._g9_carriers:
         raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    if getattr(learner, "CODE_RULE", "").startswith("event.v2/"):
+        raise ValueError("REFUSED: appended lines would break the order code's per-tick layout")
     for n in learner.neurons:
         n.w.extend([0.0] * k)
         n.e.extend([0.0] * k)

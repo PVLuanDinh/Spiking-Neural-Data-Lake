@@ -1,0 +1,29 @@
+import sys, gc, collections
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.substrate import home
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.posed_problem import unit_rows
+from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.instruments import g5_part_d2 as d
+seed=int(sys.argv[1]); E=int(sys.argv[2]); code=sys.argv[3] if len(sys.argv)>3 else None
+with home.throwaway_home():
+    home.require_isolated_home()
+    brain = make_brain(seed=seed, persist=True)
+    try:
+        labels=list(brain.brain._ixn.responses)
+        for i,p in enumerate(d.Q_PARTS):
+            uid=900+i
+            unit=GrownUnit(uid,(0.0,)*52,0.5,12,1,(0.0,)*len(labels))
+            f={"problem_id":p,"labels":labels,"seed":seed,"arm":"RSTDP_BRAIN","population_origin":"constructed","units":unit_rows((unit,)),"birth_rows":[],"w_feed":[[0.0] for _ in range(256)],"t_post_g":15.0,"source_signs":dict.fromkeys(labels,1),"attachments":[{"source":l,"target":uid,"sign":1,"weight":0.0,"delay":0,"receipt":"3"*64} for l in labels],"out_eligible":[[True]*len(labels)]}
+            if code: f["reader_code"]=code
+            brain.bind_part_d_reader(f); d._no_fault(brain,seed,"bind")
+            a=brain._g9_actors[p]
+            for e, eps in enumerate(tp.PROBLEMS[p].teach_epochs(seed, E)):
+                for ep in eps:
+                    brain.learn_part_d_episode(p, ep, neuron_mask=[True]*len(a.reader.learner.neurons), return_mask=[True]*len(a.port.rows), return_neutered=False)
+                    a=brain._g9_actors[p]
+                if (e+1) in (1,5,15,30,60) or e+1==E:
+                    ans,lab,m=d._part_held(brain,seed,p)
+                    print(p,"epoch",e+1,dict(collections.Counter(ans)),"acc",sum(x==y for x,y in zip(ans,lab))/len(lab),flush=True)
+    finally:
+        brain.close(); del brain; gc.collect()

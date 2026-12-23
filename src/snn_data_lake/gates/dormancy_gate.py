@@ -1244,6 +1244,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "g5_part_d2": (
+        "permanent",
+        "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
+        "measurement instrument (the return path's INTACT / NEUTER / ZERO / TSHUF arms and PD-P2's planted "
+        "reds) on a private throwaway Brain; consumers: run_selfchecks (bare self-check, no Brain) and "
+        "tests/test_g5_part_d2.py; never on a tick",
+    ),
     "engine_generation": (
         "permanent",
         "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
@@ -1410,6 +1417,21 @@ EXEMPT = {
         "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
         "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
         "recorded (then this entry cites the freeze)",
+    ),
+    "hx_examinee": (
+        "permanent",
+        "G10 held-out exam rung X1 B2 (evidence g10-heldout-exam-DESIGN-1215.md sec 11 B-H1, 12 B-1): the compose "
+        "examinee adapter, the brain side of an hx.draw sitting spawned by sealed_exam.administer on a throwaway "
+        "home. A governed measurement instrument, never on the live tick (P3). RETIRE CONDITION: the held-out exam "
+        "design is withdrawn, or G10's runners import it (then this entry is replaced by reachability)",
+    ),
+    "hx_exam": (
+        "permanent",
+        "G10 held-out exam rung X1 (evidence g10-heldout-exam-DESIGN-1215.md sec 11-13): the scorer-only side of "
+        "hx.draw (the 6-rule table, the seeded draw, the scorer's copy of the problem and construction checks "
+        "C-1..C-6). A governed measurement instrument read by the exam scorer, never on the live tick (P3), and "
+        "by design never imported by an examinee. RETIRE CONDITION: the held-out exam design is withdrawn, or "
+        "sealed_exam's scorer imports it (then this entry is replaced by reachability)",
     ),
     "sealed_exam": (
         "permanent",

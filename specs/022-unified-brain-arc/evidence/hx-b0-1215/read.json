@@ -1,0 +1,206 @@
+{
+ "NOR": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": 1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": 1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "MET",
+   "MET",
+   "MET"
+  ]
+ },
+ "NOT_X_AND_T": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "NOT READ",
+   "MET",
+   "NOT READ"
+  ]
+ },
+ "NOT_X_OR_T": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": 1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "NOT READ",
+   "MET",
+   "MET"
+  ]
+ },
+ "OR": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": -1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": -1,
+    "ii.xor": -1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "MET",
+   "MET",
+   "MET"
+  ]
+ },
+ "X_AND_NOT_T": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "NOT READ",
+   "MET",
+   "MET"
+  ]
+ },
+ "X_OR_NOT_T": {
+  "seeds": [
+   9901,
+   9902,
+   9903,
+   9991
+  ],
+  "missed": [],
+  "fail": false,
+  "signatures": [
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   },
+   {
+    "ii.twin": 1,
+    "ii.xor": -1
+   }
+  ],
+  "verdicts": [
+   "MET",
+   "NOT READ",
+   "MET",
+   "NOT READ"
+  ]
+ }
+}
