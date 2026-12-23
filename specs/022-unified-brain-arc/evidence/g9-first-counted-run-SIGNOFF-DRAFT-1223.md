@@ -1,4 +1,4 @@
-# G9 first counted run: open items and the text to sign (2026-12-23, r9, ON HOLD, DRAFT, pre-data, UNCERTIFIED)
+# G9 first counted run: open items and the text to sign (2026-12-23, r9, SIGNED by C and D, screen ON HOLD, pre-data, UNCERTIFIED)
 
 Not a pre-registration: this file registers no run and no seed. What it proposes takes effect only by a dated line in
 `g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below), after C and D sign. No dev or counted seed is claimed, drawn or
@@ -15,8 +15,8 @@ sentence of S4 ("every arm except A5"), so D confirms that line again.
 signature carries over to those lines.** Section 1d says what changed and lists six questions for A and B.
 **r7 folds C's and D's joint rulings on the margin, the stop rule and the planning rates (both signed those, on r6), and B's answers to the six
 questions.** r8 folds A's answers (A agrees with all six as r7 had them, section 3b included) and D's two edits. **A, B, C and D have now ruled on every open
-point.** r9 adds D's wording for S1, S4, S5 and S7, on which D's signature of r8 depended; D signed S2, S3, S6, S8, S9 and S10 as they stood. **r9 is for C's
-and D's signatures on S1-S10.** A signature does not lift the hold.
+point.** r9 adds D's wording for S1, S4, S5 and S7, on which D's signature of r8 depended; D signed S2, S3, S6, S8, S9 and S10 as they stood. **C and D signed
+S1-S10 of r9 on 2026-12-23** (at 1bc6f2f08). A signature does not lift the hold.
 
 **HOLD, 2026-12-23. No screen may start.** The hold is now tied to one event: the verdict of the growth confirmation (plan r4, PR 169).
 
@@ -290,7 +290,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   2. Re-pin of R1.1-R1.20: **met in words**. R1.4: 256 lines, no joins, width unchanged. R1.17-R1.19: no recurrence leg is
      read. R1.18: no widening is used. All others unchanged.
   3. The c1d eligibility screen rerun under this reader: **not met yet**. If Q3 moves need to M1, S5 screens M1 instead and C and D rule
-     whether that meets this condition. **D: it does, for this read only; the c1d screen stays owed for anything that rests on c1d.** C's ruling is awaited.
+     whether that meets this condition. **C and D: it does, for this read only; the c1d screen stays owed for anything that rests on c1d.**
   4. The drive-share diagnostic: **not met yet**; run beside S5 as the drive share of the top lines. Its rank half
      ("outside the last 32 ranks") has no meaning for a reader without ranks and is waived.
 
@@ -384,7 +384,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   but need is now two contrasts that must both pass, so **nine legs remain** and the strictest-leg figure stays m = 17.09. The need size at full-campaign power stays 70. A5 runs on every seed
   in any case, and while that contrast is only reported neither a win nor a tie is read from it. This closes r5's open point.
 
-Signed: C ____ (date) D ____ (date)
+Signed: C 2026-12-23, D 2026-12-23 (S1 to S10 at 1bc6f2f08). Any change to S1-S10 goes back to both.
 
 ## 3b. Plan text agreed by A and B (not yet in the plan; not the owner's words)
 
@@ -406,6 +406,10 @@ answers. Section 1d, point 3 bears on it: with restart, (i-b) can hardly pass. F
 been read, and making need the main contrast makes "engine done" easier to reach only if that requirement is dropped.
 
 ## 4. Where I am least sure
+
+- **Which check S4 records (C's naming point).** S1 sets no `check`, so it is the engine's validation check, right on all 8 validation items. C suggested `four_refits.v1`
+  and signs with or without it. Not taken, because no pass ends a run here: each passed validation would then cost four more fits, about three times that attempt's own teaching.
+  The stricter check's own test is the owed row above, in the G3 growth thread.
 
 - **Point 3 of section 1d is an argument from the code, not a run.** The confirmation's report-only arm "all 135 units from the start" records its first
   attempt, so it will show how close the two really are.
