@@ -1290,17 +1290,6 @@ POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
-#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
-#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
-#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
-JOIN_CONTRAST_BLOCK = (772000, 772064)
-JOIN_BOARD_CLAIM = {
-    "file": "memory/archive/sndl-board-live/SEEDS.md",
-    "line": 56,
-    "time": "2026-12-05T09:20Z",
-    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
-}
-
 #: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
 #: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
 #: inside it by later dated board lines. Accepted only where a caller names it (G10 hands it to `pose_taught`
@@ -1316,9 +1305,9 @@ G10_BOARD_CLAIM = {
 
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or a named dated block (the join contrast's, G10's run
-    block). Anything else is refused."""
-    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK, G10_RUN_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or G10's run block, by name. Anything else is
+    refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
+    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 
