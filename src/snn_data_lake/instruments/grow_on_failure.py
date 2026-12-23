@@ -22,7 +22,15 @@ import time
 from snn_data_lake.instruments import growth_confirm as gc
 
 WANTS_SOLVED = {"gf.easy": True, "gf.hard": False, "gf.mid": None}  # None: either truth is usable
-CLAIMED, JUDGED = 80, 64
+CLAIMED, JUDGED, BAR = (
+    80,
+    64,
+    62,
+)  # the in-between problem's own bar is A and B's to set after practice
+#: The engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget 52).
+#: A run here spends one batch at most, so that floor is set aside, and each run says so
+FLOOR_KIND = "grow_on_failure_floor"
+FLOOR_RULE = "budget floor set aside for this test (amendment of 2026-12-23)"
 FIX = {"source": "column.random.v1", "check": "exam.v1", "fit_epochs": gc.EPOCHS}
 
 
@@ -68,10 +76,18 @@ def _pose(brain, problem_id, seed):
         tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 16 * gc.EPOCHS)
     )
     kw["growth_fix"] = FIX
-    # the engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget
-    # 52). This run spends one batch at most, so that floor is set aside, for reviewers A and B to sign
-    kw["n_codes"] = tp.FIRST_BUDGET
-    return problem, brain.grower.pose_taught(brain, problem, **kw)
+    kw["n_codes"] = (
+        tp.FIRST_BUDGET
+    )  # FLOOR_RULE: the opening row holds 52, the true count is beside it
+    floor = {
+        "problem_id": problem_id,
+        "taught_texts": problem.n_teach_codes(seed),
+        "first_budget": tp.FIRST_BUDGET,
+        "rule": FLOOR_RULE,
+    }
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop.ledger.record_event({"kind": FLOOR_KIND, **floor})
+    return problem, loop, floor
 
 
 def _held_wrong(brain, problem, seed):
@@ -109,7 +125,7 @@ def _brain(seed, problem_id, body):
     with home.throwaway_home():
         brain, cpu = gc.make(seed), time.process_time()
         try:
-            problem, loop = _pose(brain, problem_id, seed)
+            problem, loop, floor = _pose(brain, problem_id, seed)
             row = body(brain, problem, loop)
         finally:
             brain.close()
@@ -117,6 +133,7 @@ def _brain(seed, problem_id, body):
         "seed": seed,
         "problem": problem_id,
         "taught": problem.n_teach_codes(seed),
+        "floor": floor,
         **row,
         "cpu_s": round(time.process_time() - cpu, 1),
     }
@@ -187,10 +204,30 @@ def passed(row):
 
 
 def count(rows):
-    """One problem's rows: how many of the first 64 usable seeds passed, and reviewer B's stricter count."""
+    """One problem's rows, one per claimed seed: how many of the first 64 usable seeds passed, reviewer B's
+    stricter count, and the verdict. One batch without its four failures, on any seed, is a FAIL."""
     rows = sorted(rows, key=lambda r: r["seed"])
+    if len({r["seed"] for r in rows}) != len(rows):
+        raise Refused("SEED: a seed is counted twice")
+    if len({(r["problem"], r["taught"]) for r in rows}) != 1:
+        raise Refused("ROWS: more than one problem or taught size")
+    if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
+        raise Refused("CODE: rows of uncommitted code, or of more than one version")
+    if any(r.get("units", 0) > gc.BATCH for r in rows):
+        raise Refused(f"UNITS: a run holds more than one batch of {gc.BATCH}")
     kept = [r for r in rows if usable(r)][:JUDGED]
+    audit_failed = [r["seed"] for r in rows if not r.get("audit", "crashed_twice" in r)]
+    if audit_failed:
+        verdict = "FAIL"
+    elif len(kept) < JUDGED:
+        verdict = "INCONCLUSIVE"
+    elif WANTS_SOLVED[rows[0]["problem"]] is None:
+        verdict = "NO BAR YET"
+    else:
+        verdict = "PASS" if sum(map(passed, kept)) >= BAR else "FAIL"
     return {
+        "verdict": verdict,
+        "audit_failed": audit_failed,
         "judged": len(kept),
         "passed": sum(map(passed, kept)),
         "said_solved": sum(r.get("said_solved", False) for r in kept),

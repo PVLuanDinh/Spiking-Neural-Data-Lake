@@ -1748,6 +1748,10 @@ class Grower:
         fit = growth_fix.get("fit_epochs") if type(growth_fix) is dict else None
         if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
             raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
+        if fit is not None and loop.get(
+            "held"
+        ):  # a discarded trial leaves no failed exam on record
+            raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):

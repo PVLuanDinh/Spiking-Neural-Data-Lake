@@ -237,7 +237,7 @@ def test_growth_without_four_recorded_failures_is_refused(brain, monkeypatch, la
 
 
 def test_the_exam_is_refused_beside_held_problems(brain):
-    """A discarded trial writes no attempt row, so four failures could never be on record (reviewer D)."""
+    """A discarded trial writes no attempt row, so four failures could never be on record (D)."""
     problem, kw = _pose(brain, fix=EXAM)
     with pytest.raises(RuntimeError, match="EXAM_HELD"):
         brain.grower.pose_taught(brain, problem, held={"other": object()}, **kw)
@@ -436,7 +436,7 @@ def test_a_run_says_that_the_budget_floor_was_set_aside(monkeypatch):
 
 
 def test_the_driver_alone_names_its_own_count_of_taught_texts():
-    """Whoever puts its own `n_codes` in a pose sets the ledger's floor aside (reviewer D)."""
+    """Whoever puts its own `n_codes` in a pose sets the ledger's floor aside (D)."""
     root = pathlib.Path(tp.__file__).parents[1]
     named = [
         str(p.relative_to(root).as_posix())
@@ -521,7 +521,7 @@ def test_the_count_takes_the_first_64_usable_seeds_in_order():
 
 @pytest.mark.parametrize("seed", [5, 79])
 def test_one_batch_without_its_four_failures_fails_the_whole_arm(seed):
-    """Seed 79 is not among the first 64 usable ones: the audit covers every run (reviewers B and D)."""
+    """Seed 79 is not among the first 64 usable ones: the audit covers every run (B, D)."""
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
     assert gof.count(rows)["verdict"] == "PASS"
     rows[seed]["audit"] = False
