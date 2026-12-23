@@ -3115,6 +3115,14 @@ class PosedActor:
             for v in (self.port.eligibility, self.port.pre, self.port.post):
                 v.n = len(self.port.rows)
 
+    def _factory_copy(self):
+        """A copy of the factory for a snapshot or a saved state. The bound schedule and projections
+        go in by reference: nothing edits them after the bind, and every taught text takes several
+        copies of every actor (G3 growth rehearsal, 2026-12-23: over half the teaching time)."""
+        bound = self.factory.get("engine_binding") or {}
+        fixed = [bound[k] for k in ("schedule", "projections") if k in bound]
+        return copy.deepcopy(self.factory, {id(x): x for x in fixed})
+
     def snapshot(self):
         if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
             port = self.port.episode_state()
@@ -3124,7 +3132,7 @@ class PosedActor:
             units, feed = self.units, copy.deepcopy(self.feed)
         return {
             "shared": self.shared,
-            "factory": copy.deepcopy(self.factory),
+            "factory": self._factory_copy(),
             "neutered": self.return_neutered,
             "reader": self.reader.snapshot(),
             "port": port,
@@ -4038,7 +4046,7 @@ class PosedActor:
             port = None if self.port is None else self.port.state_dict()
         return {
             "schema": schema,
-            "factory": copy.deepcopy(self.factory),
+            "factory": self._factory_copy(),
             "units": unit_rows(units),
             "feed": feed,
             "reader": self.reader.state_dict(bind=bind),

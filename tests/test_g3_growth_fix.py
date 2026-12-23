@@ -199,8 +199,8 @@ def test_l3_a_v1_actor_carries_no_new_field(brain):
 
 
 def test_the_bound_lesson_plan_is_carried_by_reference_and_everything_else_is_copied(brain):
-    """Every taught text copies each actor's state several times. The schedule and the unit feeds are
-    fixed at the bind, so a copy carries the same lists; an edit of any other field stays in the copy."""
+    """Every taught text copies each actor's state several times. The schedule and projections are
+    fixed at the bind, so a copy carries the same lists; any other edit stays in the copy."""
     _, actor = _grown(brain)
     bound = actor.factory["engine_binding"]
     for state in (actor.state_dict(), actor.snapshot()):
@@ -209,9 +209,9 @@ def test_the_bound_lesson_plan_is_carried_by_reference_and_everything_else_is_co
         assert copied is not bound
         assert copied["schedule"] is bound["schedule"]
         assert copied["projections"] is bound["projections"]
-        copied["feed_law"]["schema"] = "edited"
+        copied["feed_law"]["added"] = 1
         copied["schedule"] = []
-        assert bound["feed_law"]["schema"] != "edited" and bound["schedule"]
+        assert "added" not in bound["feed_law"] and bound["schedule"]
 
 
 def test_l3_a_v3_unit_is_stamped_at_birth_and_survives_a_restart():
