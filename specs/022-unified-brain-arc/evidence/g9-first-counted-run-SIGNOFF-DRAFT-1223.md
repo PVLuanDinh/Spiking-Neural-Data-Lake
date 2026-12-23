@@ -1,4 +1,4 @@
-# G9 first counted run: open items and the text to sign (2026-12-23, r2, DRAFT, pre-data, UNCERTIFIED)
+# G9 first counted run: open items and the text to sign (2026-12-23, r3, DRAFT, pre-data, UNCERTIFIED)
 
 Not a pre-registration: this file registers no run and no seed. What it proposes takes effect only by a dated line in
 `g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below), after C and D sign. No dev or counted seed is claimed, drawn or
@@ -7,6 +7,7 @@ holds PR 102; neither is on main today.
 
 **Who signs.** Reviewers C and D, as RC names them (S0 of r1 is dropped). Items marked Luan are not a reviewer's to
 settle. r2 folds D's rulings on r1 (d32a2eb5a), the T131 owner's three additions, and a fixture check (section 1b).
+r3 folds D's rulings on r2 (b07180943); one point, `k_max`, is answered instead of folded (S4).
 
 ## 1. The finding that changes the order: with today's settings A0's growth cannot change an answer
 
@@ -33,7 +34,8 @@ ii.xor -> c1d but answers on only 1 of 8. That was carry between problems with n
 it warns that the effect on answers may be small. The dev block therefore gets a reach stop (S5).
 
 The fix is prepared as `g9-feed-law-guard-1223.patch.txt`: `G9Arm` refuses a pose on any non-fixture seed without a
-`feed_law` block (`G9_FEED_ZERO`), with tests. Its four tests pass on a scratch merge of main 8480739d5 and 085bf9b6b
+`feed_law` block (`G9_FEED_ZERO`), and builds **N0** as the one named exception (A0's pose with every column zero; a fed
+N0 refuses `G9_N0_FED`). Its tests pass on a scratch merge of main 8480739d5 and 085bf9b6b
 (which holds PR 102 b796e73db). It is a proposal for after batch 4, not on any landing branch.
 
 ## 1b. Fixture check of c1d with the new reader: it runs, and growth made no visible difference on two seeds
@@ -56,8 +58,8 @@ and 1 epoch per attempt instead of the registered length.
 
 - **The combination runs** past the second attempt, with no fault: reader, rule, feed law, grower and fresh growth.
 - **c1d may be the wrong problem.** On both seeds that finished, the loop solved with growth unable to act, and A5 got the
-  same held-out score as A0. The plan reads A0 against A5 only on problems A5 fails. If this holds on more seeds,
-  c1d cannot show that growth helps, at any number of seeds.
+  same held-out score as A0. If this holds on more seeds, c1d cannot show that growth helps, at any
+  number of seeds. "A0 with zero feed" is the arm S5 now calls N0.
 - **By the held-out definition S5 uses, only 9902 is solved**, by A0 and A5 alike. 9900 stopped on its validation items
   with 36 of 48 held-out right. So c1d could also fail the screen the other way, with A0 under its own bar.
 - At the proposed 26 epochs per attempt, A0 on 9900 stopped SOLVED (validation) on its first attempt: 832 teaches, 9 units.
@@ -75,15 +77,15 @@ Scripts and rows: `g9-c1d-fixture-1223.py.txt`, `g9-teach-cap-fixture-1223.py.tx
 | 1 | Feed columns | V4; F5 design | `join_law_ordinal.v1` for A0, A5, A10, A10T (section 1) | C+D | batch 4 on main | no |
 | 2 | Reader and teaching rule | R1.21 and its four conditions | `event.v1/raw` taught by `label_margin_v1` (S2). Labels, not reward: by reward this reader locked on one answer (GAP-1215.md). The 80 of 320 solves were label-taught | C+D; the T131 owner agrees to the reader | batch 3 on main | yes: conditions 3 and 4 |
 | 3 | BETA | amendment (h): G2's repaired stack, the O1 contest, a retention read, a multi-problem arm port. Never set by hand | **none; not needed.** One problem (item 4). It cannot be read as written: G2's repair was parked Dec 22, so (h) needs its own amendment before a two-problem run | C+D (the scope line) | nothing for one problem | yes, for two problems only |
-| 4 | Problem | V1; RC: A0 against A5 only where A5 fails | c1d, kept only if the screen (S5) shows A5 fails it. Section 1b suggests it may not | C+D | the screen | **yes, the screen** |
+| 4 | Problem | V1; RC: A0 against A5 only where A5 fails | c1d, kept only if the no-growth arm N0 fails it (S5). No replacement: D found no better candidate in the problems already read without growth | C+D | the screen | **yes, the screen** |
 | 5 | Budget B and the teach cap | R1.11; `teach_cap_for` | 15 attempts x 26 epochs = 12,480 teaches, inside the 12,800 cap (S4, option b) | C+D; A+B own the cap if option (a) is chosen | nothing for (b); a code change for (a) | the screen reports epochs to solve |
-| 6 | Dev block, now the screen | R1.11, R1.21 condition 3 | 8 exposed seeds, A0 then A5, rule S5 | C+D | items 1, 2, 5, 7 and the seed line | it is the first measurement |
+| 6 | Dev block, now the screen | R1.11, R1.21 condition 3 | 8 exposed seeds, N0 then A0 then A5, rule S5 | C+D | items 1, 2, 5, 7 and the seed line | it is the first measurement |
 | 7 | Test values V1-V4 | values draft r5 | `t_post_g` 13.0, k 8, batch 9 (G3's frozen values); `sleep_ticks` 10 (the G10 driver's default). **Return weight 0.2: the author's choice, no measured basis, frozen before the screen** | C+D | nothing | no |
 | 8 | C-COST metric | V5 | mean ln(CPU A5 / CPU A0); favours A0 only if the 90% interval lies above ln 1.10 | C+D | nothing | no |
-| 9 | Arms in the first read | RC 4.1 asks for every arm; 5 are built | A0 and A5. One seed each of A10 and A10T as an instrument check. No claim for any other arm | C+D | nothing | no |
+| 9 | Arms in the first read | RC 4.1 asks for every arm; 5 are built, N0 is prepared | screen: N0, A0, A5. Pilot: A0 and A5, with one seed each of A10 and A10T as an instrument check. No claim for any other arm | C+D | the N0 patch | no |
 | 10 | Pilot size | the SD-ratio rule | 17 seeds (80% upper bound at most 1.2 x the measured SD); 26 at 1.15, 10 at 1.3 | C+D | the screen's go | yields the SD |
 | 11 | Campaign size | R1.11, delta .05 | **not proposed**; see the size table below | C+D; **Luan** if above 69 (R1.11) | the pilot | **yes, the pilot SD** |
-| 12 | Seed block | R1.9 C4: inside 9000-9999 | screen 9080-9087 (inside G3's already-exposed dev range); pilot 9456-9472, **fallback 9120-9136** if the board holds 9420 and above for the AGN retest. A repo search (main, batch 3, PRs 17, 46, 102, 161) found no use of any of the three. No campaign block yet | C+D on size, then the keeper | sizes signed | no |
+| 12 | Seed block | R1.9 C4: inside 9000-9999 | screen 9080-9087 (inside G3's already-exposed dev range); pilot 9456-9472, or **9120-9136 directly** if the board's 9420-and-above reservation (AGN retest) stands. A repo search (main, batch 3, PRs 17, 46, 102, 161) found no use of any of the three. No campaign block yet | C+D on size, then the keeper | sizes signed | no |
 | 13 | Pool size N | R1.8, R1.11 | 256 for the dev block and pilot, results labelled "N = 256". A campaign at 256 without the widening result is the plan's one owner value | C+D for the pilot; **Luan** for the campaign | the widening result for the campaign | yes, for the campaign |
 | 14 | Never-forget guard | section 7 | (b): a dated waiver; the claim says decision 2 is not covered; `G9_SLEEP_MOVED_POSED` stays on | C+D | nothing | no |
 | 15 | G-R9 (v) bound | PLAN row G9 | zero loss: each item right at solve is right after. Basis: Luan's never-forget goal. Used only with two or more problems | C+D | item 3 | no |
@@ -117,7 +119,7 @@ single contrast). It is a different contrast, so a warning, not a forecast. Luan
 | R-REBUILD-RECORD | `test_g9_recut_run::test_a_fresh_pool_never_passes_the_pool_check` (a pool with no record is void), `::test_run_row_voids_a_fresh_pool_that_differs_from_the_saved_one`. Gap: no test deletes a saved record and then runs the whole row |
 | R-ONE-POOL, R-FORK-IS-COPY | `test_g9_posed_actor.py` lines 103-147 |
 
-**Needs a measurement first:** whether A5 fails c1d (4, 18), R1.21's conditions 3 and 4 (2), campaign size (11), BETA (3, two problems only), N for a campaign (13). The dev block is
+**Needs a measurement first:** whether c1d is solved without growth (4, 18), R1.21's conditions 3 and 4 (2), campaign size (11), BETA (3, two problems only), N for a campaign (13). The dev block is
 the first measurement, the pilot the second.
 
 **Order.** Batches 3, 5 and 4 land -> the guard patch lands -> S1-S9 signed -> keeper claims the seeds -> fixture check
@@ -146,45 +148,52 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   4. The drive-share diagnostic: **not met yet**; run beside S5 as the drive share of the top lines. Its rank half
      ("outside the last 32 ranks") has no meaning for a reader without ranks and is waived.
 
-  Before any dev seed: one c1d pose on fixture seed 9900 with this reader, rule, cap and feed law, past the second
-  attempt, on the landed tree. Section 1b did this on a scratch merge.
-- **S3.** The first read uses c1d alone, and only if S5 keeps it. BETA stays unset. Retention across problems, G-R9 (v),
+  Before any dev seed, on the landed tree: one c1d pose of A0 on fixture seed 9900 with this reader, rule, cap and feed law,
+  past the second attempt, and one of N0. Section 1b did both on a scratch merge.
+- **S3.** The first read uses c1d alone, and only if S5 keeps it. **A0 against A5 tests when units arrive, not whether they
+  are needed**: A5 holds the same units from the start. BETA stays unset. Retention across problems, G-R9 (v),
   transport and "growth is needed" are NOT READ. **This staged read cannot return MET, so T117 stays open.**
-- **S4.** The teach cap, one of:
-  - **(b), recommended: the 15 attempts share the cap.** 26 epochs per attempt, 390 in all, B = 12,480 teaches, `teach_cap`
-    12,800. No code change and no cap ruling. The fixture solves needed 64 to 192 teaches, far below it. Cost: attempts
-    are shorter than G3's 400 epochs, so G9 and G3 attempts are not comparable.
-  - **(a), the T131 owner's preference: raise the cap for scratch G9.** `teach_cap` up to 192,000 by a dated amendment of
-    the cap (A and B own it) and a small change to `posed_source`'s check. Keeps 400 epochs per attempt. About 15 times
-    the compute of (b) on every unsolved arm.
-
-  Either way B = B(a) alone, which R1.11 recorded as a losing position. So S5 reports epochs to solve, and it returns to C
+- **S4.** B = 12,480 teaches for c1d, the lifetime total: 3 budgets (`k_max` 3, unchanged) x 5 attempts x 26 epochs x 32
+  teaches, with `teach_cap` 12,800. **All three budgets together stay under the cap**; one budget is 4,160.
+  - D confirmed this option and asked to name `k_max = 1`, "because a second budget would pass the cap". That holds if one
+    budget is 12,480. Here 12,480 is already all three. At `k_max = 1` B falls to 5 attempts, 4,160 teaches and at most
+    45 units, and it needs a code change (`taught_values` takes no argument). So r3 keeps `k_max` 3 and asks D to
+    confirm or overrule.
+  - Attempts are shorter than G3's 400 epochs, so G9 and G3 attempts are not comparable. The fixture solves needed 64 to
+    192 teaches at 1 epoch per attempt.
+  - Not taken: raising the cap to 192,000 for scratch G9 (the T131 owner's preference). It needs A and B's cap ruling and
+    a code change, and costs about 15 times the compute on every unsolved arm.
+  - B = B(a) alone, which R1.11 recorded as a losing position. So S5 reports epochs to solve, and it returns to C
   and D if any solve uses more than half of B.
-- **S5.** The screen: 8 exposed seeds, A0 then A5, uncounted, never reused. "Solves" means **every held-out `future` item
-  right**, not the loop's validation stop. A0's and A5's own solve counts are both reported.
-  - **c1d is dropped if A5 solves 3 or more of 8.** Kept, with A5 failing at least 6, it is the problem A5 fails, named
-    before the pilot.
-  - **GO** needs c1d kept, A0 solving at least 6 of 8, and silencing A0's units lowering its right count on at least one
-    solved seed. The last shows that growth **reaches** the answers, not that it helps.
-  - A0 below 6: "engine floor on dev seeds", stop. No drop under silencing: "growth did not reach the answers", stop.
-    No stop is a null result about growth. A0 passes its bar with chance 80% at a true rate of .8, 14% at .5; A5 at a
-    true rate of .1 / .3 / .5 stays at 2 or fewer with chance 96% / 55% / 14%.
-- **S6.** The values of `g9-item4-values-DRAFT-1217.md` r5 (V1-V6), including the C-COST metric, are confirmed. D has
-  confirmed V2, V5, V6 and V4 apart from epochs. The return weight 0.2 is the author's choice, frozen here.
-- **S7.** The pilot is 17 seeds of A0 and A5 at N = 256, plus one seed each of A10 and A10T as an instrument check. It
+- **S5.** The screen: the same 8 exposed seeds for three arms, uncounted, never reused. "Solves" means **every held-out
+  `future` item right**, not the loop's validation stop. Every arm's own solve count is reported. In order, each step
+  only if the one before passes:
+  1. **N0, no growth effect.** A0's pose with zero feed columns: units are born but cannot reach the reader. If N0 solves
+     3 or more of 8, c1d is **dropped**: it does not need growth. Stop.
+  2. **A0.** It must solve at least 6 of 8, or "engine floor on dev seeds", stop. Silencing its units must lower the right
+     count on at least one solved seed, or "growth did not reach the answers", stop. That shows reach, not benefit.
+  3. **A5.** If A5 solves 3 or more of 8, the reading is "extra units help; growing them gradually is not shown to". **The
+     pilot stops and the question goes to A and B**, because changing the main contrast is a plan change.
+  - **GO** = N0 at most 2, A0 at least 6 with reach, A5 at most 2. No stop is a null result about growth.
+  - Chances: at T131's no-growth rate of 25% (80 of 320, its own teaching path, so a guide only), N0 stays at 2 or fewer
+    with chance 68%, and A0 would reach 6 by luck with chance 0.4%. A0 reaches 6 with chance 80% at a true rate of .8.
+    A5 stays at 2 or fewer with chance 96% / 55% / 14% at a true rate of .1 / .3 / .5.
+- **S6.** The values of `g9-item4-values-DRAFT-1217.md` r5 (V1-V6), including the C-COST metric, are confirmed. D
+  confirmed this line on r2. The return weight 0.2 is the author's choice, frozen here.
+- **S7.** Only after S5's full GO. The pilot is 17 seeds of A0 and A5 at N = 256, plus one seed each of A10
+  and A10T as an instrument check. It
   measures the SD, spends no alpha and makes no claim. R1.3's checks are green before it. The campaign size follows
   R1.11 at delta .05 with the multiplier named beforehand (size table), and goes to Luan with its cost if above 69.
 - **S8.** Section 7 guard: option (b), a dated waiver. The claim sentence says decision 2 is not covered.
-- **S9.** Sizes for the keeper: 8 dev seeds (9080-9087 proposed) and 17 pilot seeds (9456-9472 proposed, fallback
-  9120-9136). No campaign block is asked for now.
+- **S9.** Sizes for the keeper: 8 dev seeds (9080-9087 proposed) and 17 pilot seeds (9456-9472, or 9120-9136
+  directly if the 9420 reservation stands). No campaign block is asked for now.
 
 Signed: C ____ (date) D ____ (date)
 
 ## 4. Where I am least sure
 
-- **Whether to run on c1d at all.** With this reader c1d looks learnable without growth, so I expect the screen to stop
-  it more likely than not. It is still worth running because it is cheap and R1.21 asks for it. But the search for a problem
-  A5 fails should start now, not after it. ii.xor is one candidate: this reader failed it on 2 of 3 exposed seeds (PR 161).
-  It is C16-REFUSED today and event codes drop word order, so growth may not be able to fix it either.
-- A5's drop bar (3 of 8) and the one-seed silencing bar are judgements, not computed optima.
-- No point of D's was declined.
+- **I expect the screen to stop before a GO.** On the two fixture seeds that finished, A5 scored the same as A0. A5 holds
+  the same units, so when A0 solves a seed A5 often should too. That would end at step 3, which is a real question for
+  A and B: whether G9's main contrast should be growth against no growth (A0 against N0) instead of A0 against A5.
+- The bars of 3 of 8 and the one-seed silencing bar are judgements, not computed optima.
+- D's one unfolded point is `k_max` (S4).

@@ -1,8 +1,18 @@
 diff --git a/src/snn_data_lake/instruments/g9_arms.py b/src/snn_data_lake/instruments/g9_arms.py
-index e3aba3c0f..31a75d646 100644
+index e3aba3c0f..cdc509d39 100644
 --- a/src/snn_data_lake/instruments/g9_arms.py
 +++ b/src/snn_data_lake/instruments/g9_arms.py
-@@ -57,6 +57,7 @@ import os
+@@ -24,6 +24,9 @@ two calls on the real posed path:
+ Built arms (each refuses by name when its switch did not take):
+   * A0   the engine as built. It is neither A0c nor A0a: no transport-form switch exists on the posed
+          path, and it is not the registered reference until section 6 item 14a is ruled.
++  * N0   no growth effect (reviewer D 2026-12-23): A0's pose with every feed column zero, so its units
++         are born and budgeted as A0's are but cannot reach the reader. Red: a fed pose refuses
++         `G9_N0_FED`; every other arm on a non-fixture seed refuses that pose, `G9_FEED_ZERO`.
+   * A5   growth OFF at A0's final size (presized; lifting amendment section 6, leg L2): A0's pose
+          plus `presize=N`, N = len(A0's `unit_ids`) on that seed and problem (A0 runs first), never
+          with `held=` (`G9_A5_HELD`). The units come from the same grown source A0 draws from, so L2
+@@ -57,6 +60,7 @@ import os
  import time
  
  from snn_data_lake.engine.brain import _force
@@ -10,22 +20,45 @@ index e3aba3c0f..31a75d646 100644
  from snn_data_lake.instruments.sleep_pressure import gate_from
  
  WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
-@@ -166,6 +167,10 @@ class G9Arm:
+@@ -166,6 +170,15 @@ class G9Arm:
                  raise G9ArmRefused("G9_A5_HELD: A5 is posed without held=")
          elif "presize" in kw:
              raise G9ArmRefused(f"G9_PRESIZE_NOT_A5: only A5 is presized, not {self.id}")
 +        # values draft r4: with zero feed columns no grown unit reaches the reader, so growth cannot
-+        # change an answer (fixture seeds may still pose the zero table)
-+        if kw.get("feed_law") is None and kw["factory"]["seed"] not in RED_SEEDS:
++        # change an answer. N0 is that pose by design; fixture seeds may still pose the zero table
++        if self.id == "N0":
++            if kw.get("feed_law") is not None or any(
++                any(e["feed"]) for e in kw["projections"].values()
++            ):
++                raise G9ArmRefused("G9_N0_FED: N0's feed columns are all zero, with no feed_law")
++        elif kw.get("feed_law") is None and kw["factory"]["seed"] not in RED_SEEDS:
 +            raise G9ArmRefused("G9_FEED_ZERO: a non-fixture pose carries a feed_law block")
          return kw
  
      def teach(self, brain, pid):
+@@ -243,7 +256,7 @@ class G9Arm:
+             raise G9ArmRefused(f"G9_SLEEP_DID_NOT_RUN: {self.id} {row}")
+ 
+ 
+-BUILT = ("A0", "A5", "A7", "A10", "A10T")
++BUILT = ("A0", "N0", "A5", "A7", "A10", "A10T")
+ 
+ 
+ # ---- self-check -----------------------------------------------------------------------------------
 diff --git a/tests/test_g9_arms.py b/tests/test_g9_arms.py
-index c9fc5d83f..15e871b34 100644
+index c9fc5d83f..d4996d0b7 100644
 --- a/tests/test_g9_arms.py
 +++ b/tests/test_g9_arms.py
-@@ -277,3 +277,73 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
+@@ -34,7 +34,7 @@ def test_every_arm_the_plan_names_is_built_or_refused_by_name():
+     plan = {"A0c", "A0a", "A1", "A2", "A3c", "A3a", "A4", "A5", "A6", "A7", "A8-imp", "A8-rand"}
+     plan |= {"A9", "A0-shuf", "A10", "A11", "A11-planted", "O3-sham"}
+     assert not set(BUILT) & set(UNBUILT)
+-    assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T"}
++    assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T", "N0"}
+     for arm_id in UNBUILT:
+         with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
+             G9Arm(arm_id, pose=_pose(), sleep_ticks=S)
+@@ -277,3 +277,79 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
          monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
          with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
              eret_read(brain, "ii.xor", SEED, silenced=ids)
@@ -71,13 +104,14 @@ index c9fc5d83f..15e871b34 100644
 +def test_grown_units_reach_the_reader_only_through_a_law_feed():
 +    from snn_data_lake.substrate import home
 +
-+    for pose, reaches in ((_law_pose(), True), (_pose(), False)):  # planted: the zero table
++    for arm_id, pose, reaches in (("A0", _law_pose(), True), ("N0", _pose(), False)):
 +        with home.throwaway_home(), _owner() as brain:
-+            G9Arm("A0", pose=pose, sleep_ticks=S).teach(brain, "ii.xor")
++            G9Arm(arm_id, pose=pose, sleep_ticks=S).teach(brain, "ii.xor")
 +            assert (_reader_inputs_moved(brain, "ii.xor") > 0) is reaches
 +
 +
 +def test_a_non_fixture_pose_without_a_feed_law_refuses():
++    from snn_data_lake.readout.taught_problems import PROBLEMS
 +    from snn_data_lake.substrate import home
 +
 +    def counted(brain, problem, arm_id):
@@ -87,6 +121,11 @@ index c9fc5d83f..15e871b34 100644
 +    with home.throwaway_home(), _owner() as brain:
 +        with pytest.raises(G9ArmRefused, match="^G9_FEED_ZERO"):
 +            G9Arm("A0", pose=counted, sleep_ticks=S).teach(brain, "ii.xor")
++        # the named exception: N0 takes the zero table on any seed, and only the zero table
++        n0 = G9Arm("N0", pose=counted, sleep_ticks=S)
++        assert "feed_law" not in n0._pose(brain, PROBLEMS["ii.xor"])
++        with pytest.raises(G9ArmRefused, match="^G9_N0_FED"):
++            G9Arm("N0", pose=_law_pose(), sleep_ticks=S).teach(brain, "ii.xor")
 +
 +
 +@pytest.mark.pool  # spawns two brain children
