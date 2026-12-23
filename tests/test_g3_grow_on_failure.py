@@ -5,13 +5,13 @@ Three test-only problems in the five-word form, and the exam check that decides 
 fixture seed 9900 and throwaway homes only; nothing here is measured."""
 
 # ruff: noqa: F811 -- `brain` is the imported fixture
+import ast
 import copy
 import hashlib
 import inspect
 import io
 import json
 import pathlib
-import re
 from types import SimpleNamespace
 
 import pytest
@@ -438,10 +438,20 @@ def test_a_run_says_that_the_budget_floor_was_set_aside(monkeypatch):
 def test_the_driver_alone_names_its_own_count_of_taught_texts():
     """Whoever puts its own `n_codes` in a pose sets the ledger's floor aside (D)."""
     root = pathlib.Path(tp.__file__).parents[1]
+
+    def names_it(node):
+        if isinstance(node, ast.Call):  # pose_taught(..., n_codes=...)
+            called = getattr(node.func, "attr", getattr(node.func, "id", None))
+            return called == "pose_taught" and any(k.arg == "n_codes" for k in node.keywords)
+        if isinstance(node, ast.Assign):  # kw["n_codes"] = ...
+            held = [t.slice for t in node.targets if isinstance(t, ast.Subscript)]
+            return any(isinstance(k, ast.Constant) and k.value == "n_codes" for k in held)
+        return False
+
     named = [
-        str(p.relative_to(root).as_posix())
-        for p in root.rglob("*.py")
-        if re.search(r'\["n_codes"\]\s*=(?!=)', p.read_text("utf-8"))
+        p.relative_to(root).as_posix()
+        for p in sorted(root.rglob("*.py"))
+        if any(map(names_it, ast.walk(ast.parse(p.read_text("utf-8")))))
     ]
     assert named == ["instruments/grow_on_failure.py"]
 
@@ -505,31 +515,39 @@ def test_a_check_that_disagrees_with_the_truth_always_counts(pid):
 
 def test_the_count_takes_the_first_64_usable_seeds_in_order():
     rows = [_row("gf.easy", s, s % 10 != 0, s % 10 != 0) for s in range(80)]  # 8 lost
-    got = gof.count(rows[::-1])
+    claimed = range(80)
+    got = gof.count(rows[::-1], claimed)
     assert (got["judged"], got["passed"], got["of_first_64_claimed"]) == (64, 64, 57)
     assert [r["seed"] for r in got["lost"]] == list(range(0, 80, 10))
     late = [dict(r, said_solved=False) if r["seed"] == 79 else r for r in rows]
-    assert gof.count(late)["passed"] == 64  # seed 79 is past the 64th usable one
-    assert gof.count(rows[:60])["judged"] == 54
+    assert gof.count(late, claimed)["passed"] == 64  # seed 79 is past the 64th usable one
+    assert gof.count(rows[:60], range(60))["judged"] == 54
     assert got["verdict"] == "PASS"
-    assert gof.count(rows[:60])["verdict"] == "INCONCLUSIVE"
+    assert gof.count(rows[:60], range(60))["verdict"] == "INCONCLUSIVE"
     wrong = [dict(r, said_solved=False) if r["seed"] in (1, 2, 3) else r for r in rows]
-    assert gof.count(wrong)["verdict"] == "FAIL" and gof.count(wrong[2:])["verdict"] == "PASS"
+    assert gof.count(wrong, claimed)["verdict"] == "FAIL"
+    with pytest.raises(gof.Refused, match="SEED"):  # 61 of 64 would read 62 without its row
+        gof.count(wrong[:1] + wrong[2:], claimed)
     crash = {k: rows[1][k] for k in ("problem", "seed", "taught", "code")} | {"crashed_twice": "x"}
-    assert gof.count([rows[0], crash, *rows[2:]])["passed"] == 63
+    assert gof.count([rows[0], crash, *rows[2:]], claimed)["passed"] == 63
 
 
 @pytest.mark.parametrize("seed", [5, 79])
 def test_one_batch_without_its_four_failures_fails_the_whole_arm(seed):
     """Seed 79 is not among the first 64 usable ones: the audit covers every run (B, D)."""
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
-    assert gof.count(rows)["verdict"] == "PASS"
+    assert gof.count(rows, range(80))["verdict"] == "PASS"
     rows[seed]["audit"] = False
-    assert gof.count(rows)["verdict"] == "FAIL" and gof.count(rows)["audit_failed"] == [seed]
+    assert gof.count(rows, range(80))["verdict"] == "FAIL" and gof.count(rows, range(80))[
+        "audit_failed"
+    ] == [seed]
 
 
 def test_the_in_between_arm_has_no_verdict_before_its_bar_is_set():
-    assert gof.count([_row("gf.mid", s, 0, 0) for s in range(80)])["verdict"] == "NO BAR YET"
+    assert (
+        gof.count([_row("gf.mid", s, 0, 0) for s in range(80)], range(80))["verdict"]
+        == "NO BAR YET"
+    )
 
 
 @pytest.mark.parametrize(
@@ -546,7 +564,7 @@ def test_a_count_refuses_rows_that_do_not_belong_together(change):
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
     rows[5] = {**rows[5], **change}
     with pytest.raises(gof.Refused):
-        gof.count(rows)
+        gof.count(rows, range(80))
 
 
 def test_a_count_refuses_uncommitted_code():
@@ -554,4 +572,4 @@ def test_a_count_refuses_uncommitted_code():
     for row in rows:
         row["code"] = {"commit": "abc", "clean": False}
     with pytest.raises(gof.Refused, match="CODE"):
-        gof.count(rows)
+        gof.count(rows, range(80))
