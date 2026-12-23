@@ -1,0 +1,162 @@
+2798 moved 886 lost 740 back 114 changed-otherwise 32
+brain | _access_ema:n _access_hold:c2 _access_state:c6 _append_floods:n _appraised:c2 _attn_focus:c2 _attn_real:c3 _audio_acc:n _audio_hits:n _audio_percept:c128 _audio_ptr:n _audio_seen:n _cf_prev:c9 _connectome_propagation:n _connectome_reverb:n _consolidation_acc:n
+brain._access | _availability:n _content_hv:c512 _integration:n _key:c2 _last_claim:n _max_members:n _members:c40 _n_assemblies:n _n_bound:n _taps:c4 ignition_threshold:n k_sat:n n_taps:n noise:n seed:n
+brain._ach | level:n
+brain._affect_appraisal | w_aro:c9 w_pos:c9
+brain._affect_int | _last_a:n _last_v:n _mood_slow:n
+brain._affect_int._pos[0] | v:n
+brain._affect_int._pos[2] | v:n
+brain._affect_int._pos[3] | v:n
+brain._append_budget | _recent~:c6
+brain._astro | calcium:c2 gains:c2
+brain._cfsim | W:c13 b:c13 last_surprise:c13
+brain._connectome_router | _hist:a(2, 43) _lif_per_elem_s:n _rate:a(43,) _t:n v:a(43, 24)
+brain._critic | inhib_gain:n knob_history:c39 sigma_ema:n sigma_history:c39
+brain._critic.neurons[0] | _refr:n v:n
+brain._critic.neurons[10] | v:n
+brain._critic.neurons[11] | v:n
+brain._critic.neurons[12] | _refr:n v:n
+brain._critic.neurons[13] | _refr:n v:n
+brain._critic.neurons[14] | _refr:n v:n
+brain._critic.neurons[15] | _refr:n v:n
+brain._critic.neurons[16] | _refr:n v:n
+brain._critic.neurons[17] | v:n
+brain._critic.neurons[18] | v:n
+brain._critic.neurons[19] | v:n
+brain._critic.neurons[1] | v:n
+brain._critic.neurons[20] | v:n
+brain._critic.neurons[21] | v:n
+brain._critic.neurons[22] | v:n
+brain._critic.neurons[23] | v:n
+brain._critic.neurons[24] | _refr:n
+brain._critic.neurons[25] | v:n
+brain._critic.neurons[26] | v:n
+brain._critic.neurons[27] | v:n
+brain._critic.neurons[28] | v:n
+brain._critic.neurons[29] | v:n
+brain._critic.neurons[2] | v:n
+brain._critic.neurons[30] | v:n
+brain._critic.neurons[31] | v:n
+brain._critic.neurons[32] | v:n
+brain._critic.neurons[33] | v:n
+brain._critic.neurons[34] | v:n
+brain._critic.neurons[35] | v:n
+brain._critic.neurons[36] | v:n
+brain._critic.neurons[37] | v:n
+brain._critic.neurons[38] | v:n
+brain._critic.neurons[39] | v:n
+brain._critic.neurons[3] | _refr:n v:n
+brain._critic.neurons[4] | v:n
+brain._critic.neurons[5] | v:n
+brain._critic.neurons[6] | v:n
+brain._critic.neurons[7] | v:n
+brain._critic.neurons[8] | v:n
+brain._critic.neurons[9] | v:n
+brain._drives | _t:n values:c4
+brain._drives.drives[energy] | level:n
+brain._drives.drives[social] | level:n
+brain._episode_consolidator | W~:a(256, 256) _enc_seen~:c30 episodes~:c30
+brain._episodic | _book_labels:c5 _book_rows~:c5 _codebook:c5 _episodes:c30
+brain._g9_store | _cursor~:n _tail_off~:n
+brain._g9_store._bin | _count~:n _stamp~:c3 _tags~:c256
+brain._grid_can | _landmarks:c30 syn:a(16, 16) v:a(16, 16)
+brain._grid_place | _places:c30
+brain._growth_stop | _decisions:c1 _fed:c1 _hist:c1 _lp_hist:c1 _problems:c0
+brain._gsm | _last_hat:c11 _zbar_at_predict:c11 tick:n w:c11 zbar:c11
+brain._lc | last_spikes:n level:n phasic:n
+brain._learned_attn | _elig:a(4,) _exp:a(4,) _focus_band:n _gate:c4 w:a(4,)
+brain._learned_evc | _cost:n _expected:n _last_gain:n _value:n
+brain._lp | _n:c1
+brain._lp._drive | _ctx:c1 alpha:n alpha_slow:n explore_bonus:n novelty_decay:n novelty_gain:n
+brain._metacog | _conf:n _conf_base:n _conflict:n _conflict_excess:n _lp:n _mem:n _nov:n _rel:n _spikes:n _surprise:n
+brain._metacog._rel_q.q | _dnp:c5 _n_seen:n _np:c5 _npd:c5 _q:c5
+brain._metacog.pool[0] | v:n
+brain._metacog.pool[10] | v:n
+brain._metacog.pool[11] | v:n
+brain._metacog.pool[14] | v:n
+brain._metacog.pool[16] | v:n
+brain._metacog.pool[18] | v:n
+brain._metacog.pool[1] | v:n
+brain._metacog.pool[21] | v:n
+brain._metacog.pool[23] | v:n
+brain._metacog.pool[3] | v:n
+brain._metacog.pool[4] | v:n
+brain._metacog.pool[6] | v:n
+brain._metacog.pool[7] | v:n
+brain._metacog.pool[8] | v:n
+brain._novelty | _counts:c17
+brain._percept_readout | B:a(64, 10) W1:a(64, 96) W2:a(10, 64) W4:a(96, 64) W6:a(64, 10) _W1_init:a(64, 96) _base_rate:n _energy_base:n _frozen:a(64,) _grow_seed:n _mu:n _seed:n b1:a(64,) b2:a(10,) b4:a(96,) b6:a(64,) in_dim:n n4:n n_classes:n
+brain._percept_surprise | _mu:n _var:n baseline_decay:n eps:n in_dim:n k:n lr:n n_sigma:n
+brain._percept_surprise._neurons[0] | lr:n w:a(64,)
+brain._percept_surprise._neurons[1] | lr:n w:a(64,)
+brain._percept_surprise._neurons[2] | lr:n w:a(64,)
+brain._percept_surprise._neurons[3] | lr:n w:a(64,)
+brain._percept_surprise._neurons[4] | lr:n w:a(64,)
+brain._percept_surprise._neurons[5] | lr:n w:a(64,)
+brain._percept_surprise._neurons[6] | lr:n w:a(64,)
+brain._percept_surprise._neurons[7] | lr:n w:a(64,)
+brain._raphe | level:n
+brain._reason | last_trace:c4
+brain._reason.buffer | buf:c144
+brain._reentrant | _assoc:c6 _cycle:n _g_reentry:n _jit:c12 _last:c3 _last_drive:n _last_late:c3 _last_raster:c3 _last_total:c3 _order:c12 _subs:c3 _use:c12 _use_tick:c12 _v_th:n ignition_threshold:n
+brain._region_coherence | _coherence:n _hist:c6 _n_regions:n _phase_order:n
+brain._rewirer | _last~:c6
+brain._skills | _auto_labels:c33 _auto_reach:n _auto_visited:c8 _curio_log:c12 _cycle:n _exemplars:c5 _gamma:n _goal_eps:n _kbcap:n _kbdim:n _kbeval:n _lang_limit:n _last:c5 _mathn:n _nights:n _ow_batch:n _ow_minbuild:n _ow_pool:c1600 _ow_pos:n _pending:c0 _rff:n _router_orde
+brain._skills._domains[discovered-0] | V:n baseline:n competence:n ctx:n iidx:c69 inV:n ivocab:c69 pos:n ridx:c48 test:c30 train:c120 visits:n vocab:c48
+brain._skills._domains[discovered-0].slda | C:n M:n W:a(207, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(48,) scale:n shrink:n sum_c:a(48, 600)
+brain._skills._domains[language] | V:n baseline:n competence:n ctx:n iidx:c39 inV:n pos:n ridx:c39 test:c8000 train:c31999 visits:n vocab:c39
+brain._skills._domains[language].slda | C:n M:n W:a(117, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(39,) scale:n shrink:n sum_c:a(39, 600)
+brain._skills._domains[math] | V:n baseline:n competence:n ctx:n iidx:c15 inV:n pos:n ridx:c15 test:c7656 train:c30621 visits:n vocab:c15
+brain._skills._domains[math].slda | C:n M:n W:a(45, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(15,) scale:n shrink:n sum_c:a(15, 600)
+brain._skills._domains[physics] | V:n baseline:n competence:n ctx:n iidx:c21 inV:n pos:n ridx:c21 test:c4880 train:c19519 visits:n vocab:c21
+brain._skills._domains[physics].slda | C:n M:n W:a(63, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(21,) scale:n shrink:n sum_c:a(21, 600)
+brain._skills._domains[world-kb] | baseline:n competence:n eval_n:n ient:c14505 irel:c237 known:c98140 n_ent:n te:a(20438, 3) test:c500 tr:a(272115, 3) tr_pos:n train:a(272115, 3) visits:n vocab:c1
+brain._skills._domains[world-kb].model | E:a(14505, 50) R:a(237, 50)
+brain._skills._lake | _features:c720 _patterns:c720 _payloads:c720 band:n n:n probe:n q:n seed:n
+brain._skills._lake.hub | _K:n _base:n _count:c64 _ioff:c64 _itimes:c64 _last_query_bytes:n _last_t:c64 _max_t:n _mono:c64 _nrec:n _pending:n _tail:c64 _tail_off:c64 flush_every:n n:n
+brain._skills._ow | buffer:c12 cap:n cents:c2 counts:c2 harvest:n items:c2 lam:n min_ev:n spawn_log:c2
+brain._skills._registry | experts:c5 names:c5
+brain._skills.meta | _ctx:c5 alpha:n alpha_slow:n explore_bonus:n novelty_decay:n novelty_gain:n
+brain._task_set | _confidence:n _t:n
+brain._task_set._shifter | e:c3 t_post:n t_pre:c3 w:c3
+brain._thal_relay | _deinact:c2 _last_mode:c2 _mean:c2 _rise:c2 _seen:n
+brain._time_clock | _last_estimate:n fired:c71 grown:n n_cells:n n_fired:n refused:n spike_tick:c71 t:n thresholds:c71 v:n
+brain._xmodal | _mem:c2 _proj:c2 objects:c8
+brain.attractor | W:c24
+brain.brain | _last_tick:c14
+brain.brain._pc | cum_e0:a(64,) cum_e1:a(16,) d_in:n d_r1:n d_r2:n n_steps:n r1:a(16,) r2:a(8,) s_e0:c64 s_e1:c16 v_e0_off:a(64,) v_e0_on:a(64,) v_e1_off:a(16,) v_e1_on:a(16,) w1:a(64, 16) w2:a(16, 8) x:a(64,)
+brain.brain.arm | _allo_last_ee:c2 _allo_pos:c2 _attended:n _attn_gain:c4 _attn_mask:c4 _climb:c10 _coalition_drained:n _conflict:n _conflict_base:n _control_gain:n _cover_fresh:c148 _cover_moved:c148 _cover_new:n _covered:c71 _cpg_spread_max:n _cpg_w:n _cur_mag:n _da_level:n _
+brain.brain.arm._affmem | _tick:n capacity:n episodes:c148
+brain.brain.arm._agency | _ch:c5 _warmup_ema_multiple:n alpha:n dead_thresh:n delay:n eps:n high_thresh:n recover_n:n var_floor:n warmup:n
+brain.brain.arm._allo | _step:n conf_gain:n correct_gain:n drift:c2 drift_bias:c2 drift_jitter:n drift_rate:n est:c2 landmarks:c13
+brain.brain.arm._claustrum | gain:n k:n n_areas:n window:n
+brain.brain.arm._coalition_journal._consumer | _cursor:n
+brain.brain.arm._coalition_journal._log | _count~:n _snn_state_index~:c16 _stamp~:c3 _tags~:c256
+brain.brain.arm._coalition_journal._log._seen | _base~:a(436,) _delta~:c212
+brain.brain.arm._dnorm | n:n sigma:n
+brain.brain.arm._dopa | alpha:n gain:n gamma:n leak:n n_cells:n noise:n readout_seed:n steps:n thresholds:c24 tonic_baseline:n v:c0
+brain.brain.arm._exec | control_half_sat:n control_max:n
+brain.brain.arm._lhb | da_base:n da_gain:n gain:n leak:n noise:n seed:n vth:n w_rmtg:n
+brain.brain.arm._rgate | beta:n budget:n contrast:n exponent:n g_inhib:n leak_i:n leak_r:n n:n refr_relay:n sigma:n steps:n tau_relay:n tau_trn:n vt_hi:n vt_lo:n
+brain.brain.arm._valence | lr:n n:n w:c64
+brain.brain.arm.arm | _commanded:a(6,) _settled:a(6,) substeps:n
+brain.brain.arm.cort | level:n
+brain.brain.arm.cpg | v1:n v2:n x1:n x2:n
+brain.brain.arm.curiosity | _ctx:c4
+brain.brain.arm.efferent | _err_n:n _err_sum:n _prev_ds:n envelope_tick:n last_copy:c8
+brain.brain.arm.efferent._fm | a_hat:n b_hat:n
+brain.brain.arm.empower | A:c13 H:n _prev:n grid:n max_seqs:n
+brain.brain.arm.jepa | L:n Wa:c16 We:c16 Wt:c16 Wz:c16 _aidx:c13 _buf:c32 _prev:c2 actions:c13 b:c16 be:c16 bt:c16 buffer:n eps:n gamma:n in_dim:n lambda_cov:n lambda_inv:n lambda_reward:n lambda_roll:n lambda_var:n lr:n n_act:n rho_max:n seed:n tau:n wd:n z_clip:n
+brain.brain.arm.lake_wm | last_t:n n:n seed:n
+brain.brain.arm.lake_wm.hub | _K:n _base:n _count:c90 _ioff:c90 _itimes:c90 _last_query_bytes:n _last_t:c90 _max_t:n _mono:c90 _nrec:n _pending:n _tail:c90 _tail_off:c90 flush_every:n n:n
+brain.brain.arm.pfc | _stack:c1
+brain.brain.arm.workspace | _buffer:c1 _cycle:n _g:c5 _jit:c24 _last_focus:c5 _last_late:c5 _last_total:c5 _last_v:c5 _settled:c2 _sim_per_pool_s:n _slots:c2 _subscribers:c4
+brain.brain.arm.workspace._out_ring | _buf:c256 _head:n _writer_ident:n
+brain.brain.insula | _last_salience:n _last_top_down:n _mean:c5 _seen:n _var:c5
+brain.buffer | buf:c148
+brain.grower.percept.engine | _abstentions:n _buf_o~:c147 _heldout_n:n _next_uid~:n _prev:c64 _prev_cat:n _pruned:n _readout_charge:n _unit_labels~:c1 baselines~:c7 last_admission:c5 live_correct:n live_n:n live_persist:n observed:n refit_records:c7 transition_origin~:c11
+brain.grower.percept.engine._model | candidates_drawn~:n last_keep:c1 n_seeded:n
+brain.grower.percept.engine.online_readout | calls:n steps:n widened:n
+brain.reservoir._kt | _groups~:c1
+brain.reservoir._kt._models[0] | fields:c0
+brain.self_model | ring:c64 signals:c15 tick:n
