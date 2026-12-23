@@ -1,5 +1,7 @@
 # G10 stream pilot runner: design r2 (2026-12-15, DRAFT, for lens A and lens B)
 
+Not a pre-registration (2026-12-23): this file is a design; it registers no run, seed or counted read. The pilot's reads are registered in g10-prereg-DRAFT.md.
+
 Asked for by the coordinator (2026-12-15 01:24Z): the cloud-buildable E5 start conditions. This is 8e E5.11's
 "pilot runner script, which runs E3's arms in E6's order and prints only what E6 lists, with a red that it
 computes no difference between arms", plus E5.5's red that the runner refuses a `readout.learning_rate` range

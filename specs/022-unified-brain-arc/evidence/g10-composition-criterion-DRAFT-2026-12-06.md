@@ -646,14 +646,15 @@ retire date 2027-01-31), lands via the test-selection battery.
 owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
 would change s5). The ladder file is on another thread's branch and is not edited here.
 
-## Dated amendment 4 r0 (2026-12-23): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
+## Dated amendment 4 r1 (2026-12-23): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
 
 For reviewers A and B. Nothing here is built, run, seeded or counted, and no arm is registered. Owner: thread "Build a larger G10
-problem set". It replaces amendment 3's BLOCKED paragraph under (a) (its PR 58 line is out of date), and is the exam for the selection
-row's step S2. Code facts below were read at batch 6's head 6235a95f4.
+problem set". r1 answers their rulings on r0 (34020ee96); section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
+the selection row's step S2. **For this exam only, section 2a's rule (the certificate decides growth) is replaced by the exam below.** Code facts were read at batch 6's head 6235a95f4.
 
-**The ask (Luan, 2026-12-06):** "the brain should be able to pick the neuron sets that would help solve a new problem set, if the
-problem cannot be solved with existing neurons then it will grow more neurons to do so".
+**The ask (Luan, 2026-12-06, in full):** "So it can pick its collection of neurons, with every loop the neuron count grows, the brain
+should be able to pick the neuron sets that would help solve a new problem set, if the problem cannot be solved with existing neurons then it
+will grow more neurons to do so".
 
 | Part of the ask | Tested by |
 |---|---|
@@ -662,36 +663,60 @@ problem cannot be solved with existing neurons then it will grow more neurons to
 | It grows only when those sets fail | this exam, part 2 |
 
 ### 4.1 Where it stands
-**There is no evidence yet that the brain picks useful sets, and no code that picks.** S1 read 0 of 64 in every arm, its control
-included, so it says nothing about picking. On test homes a later problem is wired to every unscoped earlier unit at once, and nothing chooses.
+- **No evidence yet that the brain picks useful sets, and no code that picks.** S1 read 0 of 64 in every arm, its control included.
+- **An offline look says picking can matter** (2026-12-23, exposed seeds 9900-9907, planted sets, no brain taught; exploratory, never citable as a
+  counted result). Files: `/mnt/project-files/g10/pick-first-look-1223/`.
+
+| Look, four-word problems, seeds right of 8 | three-way | M1 | U |
+|---|---|---|---|
+| no grown units | 0 | 0 | 0 |
+| the right set alone | 8 | 7 | 7 |
+| the five other sets of the home, each alone | 0 | 0 | 0 |
+| **all six sets read together, the right one among them** | **0** | **0** | **0** |
+| right set ranked first by refits / by margin / by "most active" | 7 / 8 / 0 | 7 / 8 / 0 | 8 / 8 / 0 |
+
+- **This table is the second, post hoc home.** On the first, chosen beforehand, the look's own bar was not met: two "wrong" sets that held two of the
+  three needed word positions were right on up to 5 of 8. So a family can be built, but the sets must be chosen with care (section 4.6). The uncovered home is not clean yet either: PICK's whole run solved M1 on 2 of 8 and three-way on 1.
+- **Reading every set at once did harm.** The right set plus just one of the home's other sets was right on 2 to 8 of 8, depending on the set. On test homes that is today's wiring: a later
+  problem reads every unscoped earlier unit, and nothing chooses. Why it does harm was not studied. The sets here are the largest allowed (135 units each).
 
 ### 4.2 What blocks it, and what clears each blocker
+**Both parts need all six.** (r0 said part 1 needs only five. Wrong: the starting brain has itself grown for several problems.)
 
 | # | Blocker today | Cleared when | Owner | Date known |
 |---|---|---|---|---|
-| 1 | **No growth that reliably solves a problem.** PR 58 merged on 2026-12-07 with capacity supplied, but its dev seed stayed unsolved. The fix is PR 169, forecast only | the growth confirmation passes on its fresh seeds | G3 | none: it waits for batches 5, 4 and 6 and the go for the run |
+| 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
 | 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right | PR 172's exam check passes its own test | G3 | read by 2027-02-28 |
-| 3 | **The problems with enough spare texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id. The four-word problems have no texts to spare for a larger exam | five-word problems can share a home, with every earlier answer unchanged | G3 | design by 2027-03-31 |
+| 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design dated 2027-03-31. A asks for 2027-02-28, B for 2027-01-31 |
 | 4 | **A new problem cannot be wired to a chosen set.** The op that would widen a unit's scope (`unit_scope_grant`) is refused: "not built" | a per-problem choice of sets is built, with section 4.7's tests | design: this thread. Code: agreed with G3, whose files it touches | design to A and B by 2027-01-31 |
-| 5 | **No problems shown to need an earlier set.** The last family was refused: earlier units carried to new texts on 1 of 5 pairs, 3 needed | a family passes section 4.6's practice on exposed seeds | this thread | none: after 3 and 4 |
-| 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out | BETA is set by its own test, or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the new problem | G3 | none |
+| 5 | **No qualified five-word family.** The look shows a four-word one can be built | a family passes section 4.6's practice on exposed seeds | this thread | after 3 |
+| 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out | BETA is set by its own test, or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the problem that grew them | G3 | none |
 
-- **Part 1 needs 1 to 5. Part 2 needs all six.** So picking can be tested before a second problem may grow.
-- **No run date can be given.** Blocker 3's design alone is dated 2027-03-31, so a run before April 2027 needs that design sooner.
-- **The never-forget check is not what stops a new problem from reading older units.** It judges newly added units against solved
-  problems, so it bears on blocker 6 only.
+- **No run date can be given.** The latest dated piece is blocker 3's design; its build, blockers 1 and 6, and the practice come on top.
+- **The never-forget check does not stop a new problem from reading older units.** It judges newly added units against solved problems, so it bears on blocker 6 only.
 - `N40_8_IN_USE` stays False. It governs carry in G10's TRAIN stream; lifting it is neither needed nor asked for here.
 
 ### 4.3 The exam
-**Start.** One brain per seed solves six earlier problems in a seeded order, each with its own grown set. That brain is saved, and every
-arm starts from the same copy. A seed counts only if all six are solved with all their held-out answers right.
+**Start.** Each seed draws an ordered list of ten earlier problems, fixed before anything is taught. They are posed in that order, each growing its own set,
+until six are solved (check passed and every held-out answer right). Those six are the start. Their sets may differ in size. The brain is saved, and every arm and both kinds of new
+problem start from that copy. A seed that has not solved six after ten is no start: it is listed, and never replaced by choice.
 
-**New problem Q**, with new answer labels. No Q text, taught or tested, was taught before. Two kinds:
+| Rate per earlier problem | Brains with six solved of ten | Chance that 72 claimed seeds give 48 starts |
+|---|---|---|
+| .35 | .10 | .00 |
+| .60 | .63 | .32 |
+| .70 | .85 | 1.00 |
+| .75 | .92 | 1.00 |
+
+**New problem Q**, with new answer labels. Two kinds, both posed to every start:
 
 | Kind | Built so that |
 |---|---|
-| covered | one of the six sets is enough. No units are not enough, and no other single set is |
-| uncovered | no units, no single set and all six together are not enough |
+| covered | the set of one of the six is enough; that one is drawn uniformly from the six, whatever its size or age. No units are not enough, and no other single set is |
+| uncovered | no units, no single set, no pair and all six together are not enough |
+
+**Texts.** The five-word family has 192 word groups of 4 texts. Q takes 56 groups: 16 taught, 16 for its exam, 24 held out. The earlier problems use only the other 136, and may
+share texts among themselves, because each has its own reader and labels. So no Q text was ever taught. The groups reserved as `future_d` are not used by anyone, which leaves the earlier problems 112.
 
 **The steps, in order:**
 
@@ -704,15 +729,18 @@ arm starts from the same copy. A seed counts only if all six are solved with all
 | 4 | all six sets plus new units |
 
 - Each step gets up to 4 attempts, as in PR 172, each a new fit in a new lesson order on a scratch copy.
-- An attempt passes when every answer on Q's validation exam is right. Those texts are labelled and never taught.
+- An attempt passes when every answer on Q's exam (64 texts, labelled, never taught) is right.
 - The first pass ends the run: that step's sets become Q's sets. **Growth is allowed only after steps 0 to 3 have failed all 16 attempts.**
-- Step 3 is there because of the ask's wording. Without it the brain could grow when neurons it already had, but did not pick, would do.
+- Step 3 is there because of the ask's wording (A and B agree). The look suggests it will rarely solve anything. The claim is only ever "failed 16 attempts": some pair of sets might still have worked.
+- **Limit of step 3:** it reads every set. A much larger brain cannot, so it needs its own limit there, and nothing here says what that is.
 
-**Ranking, for A and B to rule on.** Amendment 3 ranked sets by Q's margin and stopped on the band certificate. Proposed instead:
-- **Rank by refits on Q's taught texts:** hold out each quarter in turn, count the right answers on it, and break ties by margin. The ranking never sees
-  the exam or the held-out texts.
-- **Stop on the exam, not the certificate.** With this many units a margin on taught texts can be reached by a set that does not generalise. The practice
-  prints both rankings side by side, and A and B fix one before any fresh seed.
+**Ranking (A and B ruled: refits).**
+- Each quarter of Q's taught texts is held out in turn, by whole word groups. The score is the number of right answers on the held-out quarters. The margin only breaks ties.
+- Every set gets the same quarters and lesson orders, and every word in a held-out quarter must also be taught in the other three.
+- The margin is printed beside it. The ranking never sees the exam or the held-out texts.
+- **Cost:** six sets take 24 refits, more than the 16 attempts they guide. Fine for six sets; it will not scale to a large brain. The cost is reported.
+- B's condition: the practice may overturn this only if refits put the right set first on fewer seeds than the margin does. In the look they did (22 against 24 of 24), but on 7 of 8 seeds no split met the
+  word rule above, so it does not decide. The five-word practice does.
 
 **Truth** is Q's held-out texts, read after the decision is recorded. All right means solved. The brain never sees it.
 
@@ -722,47 +750,55 @@ arm starts from the same copy. A seed counts only if all six are solved with all
 |---|---|---|
 | PICK | the steps above | the claim |
 | RANDOM-PICK | steps 1 and 2 take sets in a seeded random order | whether the choice matters |
-| ALL | steps 0, 3 and 4 only | today's wiring: whether picking adds anything over reading everything |
-| FRESH | a brain with no earlier sets: steps 0 and 4 | that the covered kind needed units |
+| GIVEN (report-only) | step 1 is given the right set | the best score a picker could reach |
+| ALL (report-only) | step 0, then all six sets for 12 attempts, then growth: as many attempts as PICK | today's wiring |
+| FRESH (report-only) | a brain with no earlier sets: step 0, then growth | that the covered kind needed units |
 
-RANDOM-PICK includes the right set by step 2 on one seed in three. It reads the same number of sets as PICK, so having more units cannot explain a difference.
+RANDOM-PICK holds the right set by step 2 on one seed in three. It reads as many sets as PICK, though not always as many units, so units read are reported for every arm.
 
 ### 4.5 What is judged
-**Part 1, picking (covered kind).** Two results, both needed:
-1. **PICK beats RANDOM-PICK** on seeds solved at step 1 or 2 with all held-out answers right. Paired by seed, exact one-sided test at .05.
-2. **PICK solves at step 1 or 2 on at least half of the seeds.** Otherwise a win over chance could still be a poor picker.
+**Which seeds count is fixed before any arm runs:** the first 48 starts, in claimed order. **After that no seed is dropped for anything an arm does.** A crash twice on the same code counts as not
+passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
 
-**Part 2, growing only on failure (both kinds):**
-1. **Covered:** PICK adds no units. The bar is set by A and B after the practice and before any fresh seed.
-2. **Uncovered:** PICK says "not solved" at steps 0 to 3 and is allowed to grow. Same rule for its bar.
-3. **Audit:** every added unit has all of its arm's failed exams on record before it: 16 in PICK and RANDOM-PICK, 8 in ALL, 4 in FRESH.
-   One without them is a FAIL.
+**Part 1, picking (covered kind).** Both are needed:
+1. **PICK beats RANDOM-PICK** on seeds solved at step 1 or 2 with all held-out answers right. Paired by seed, exact one-sided test at .05.
+2. **PICK solves at step 1 or 2 on at least 24 of the 48.** Otherwise a win over chance could still be a poor picker.
+
+**Part 2, growing only on failure:**
+1. **Covered:** seeds where PICK solves Q, held-out right, and adds no units. Bar set by A and B after the practice and before any fresh seed.
+2. **Uncovered:** seeds where PICK says "not solved" at steps 0 to 3 and then adds units. Same rule for its bar, which must allow for 16 chances at a lucky pass. A seed where an existing set did solve Q counts as
+   not passed, which is strict on purpose.
+3. **Audit:** every added unit has all of its arm's failed exams on record before it: 16 in PICK, RANDOM-PICK, GIVEN and ALL, 4 in FRESH. One without them is a FAIL.
 
 **Both parts:** every held-out answer of the six earlier problems is the same before and after, on every seed and arm. One change is a FAIL.
 
 - **Growing is judged as allowed and done, not as solving Q.** Whether new units then solve Q is reported, because that is G3's claim.
-- **Lost seeds** follow PR 172's rule: a seed is unusable only if its truth is the opposite of what its kind needs and the brain agreed with that truth. A seed
-  where the brain disagrees with the truth always counts, as not passed.
-- **More steps mean more chances of a lucky pass.** A pass with a wrong held-out answer is a wrong "solved": not solved in part 1, not passed in part 2.
-  The count is reported per step.
+- **Lucky passes:** a reader right on 95% of texts passes the 64-text exam about 4% of the time per attempt, and 46% of the time over 16 attempts if its mistakes are independent. So the uncovered problems must be far from
+  solvable. A pass with a wrong held-out answer is never a success, and is counted per step.
+- **Simple pickers, reported on every seed:** how often the most active, the largest and the newest set was the right one, and how often PICK chose it.
 
 | Result | Label |
 |---|---|
 | part 1 passes | "picks a useful earlier set, on this family, among six" |
+| part 1 passes, but the most active, largest or newest set is the right one on more than half of the seeds | "picks the set that responds most" (or is largest, or newest) |
 | PICK does not beat RANDOM-PICK | "no picking shown" |
-| part 1 passes, and ALL solves as many seeds as PICK | the first label, plus "picking gave no benefit over reading every set" |
-| part 2 passes | "grew only after its existing sets failed the exam, within the measured error" |
+| ALL solves as many seeds as PICK | added to either: "no benefit shown over reading every set" |
+| part 2 passes | "grew only after its existing sets failed 16 attempts, within the measured error" |
 
-**It cannot support:** "combines earlier solutions" (one set is enough here; two needed sets are a later amendment), "cannot be solved with
-existing neurons" (only "failed 16 attempts"), anything beyond six sets, or anything about the live brain.
+**It cannot support:** "combines earlier solutions" (one set is enough here; needing two is a later amendment), "cannot be solved with existing neurons", anything beyond six sets, or
+anything about the live brain.
 
 ### 4.6 Practice first, on exposed seeds 9900-9907 only
-It decides whether the family qualifies, with planted sets:
-- **Covered:** the right set solves 8 of 8. No units, and each wrong set, solve at most 1 of 8.
-- **Uncovered:** no units, each set and all six solve at most 1 of 8.
-- If any line fails, the family is refused and the design returns to A and B. Bars are not moved to fit.
+It decides whether the five-word family qualifies, with planted sets. **Bars are on whole runs,** because four steps that each solve 1 seed in 8 would together solve about 41%:
+- **Covered:** GIVEN's whole run is solved, held-out right, on at least 7 of 8. A whole run on the five wrong sets alone (steps 0 to 3) is solved on at most 1 of 8.
+- **Uncovered:** a whole run with the sets in every order is solved on at most 1 of 8. That tries every pair.
+- **Every wrong set must respond to Q's texts,** or choosing the most active set would be enough. "Most active", "largest" and "newest" must each find the right set on at most half of the seeds.
+- If a line fails, the family is refused and the design returns to A and B. Bars are not moved to fit.
 
-It also gives the numbers for part 2's bars, compares the two rankings and measures the cost. No cost is estimated here.
+**What the look asks of the family:** no wrong set may hold all but one of the word positions Q needs, and the earlier problems must themselves be solvable on held-out texts. In the four-word family a problem
+about the last two words cannot be: its held-out pairs are never taught.
+
+The practice also gives the numbers for part 2's bars, compares refits with the margin, reads the right set beside each other set, and measures the cost. No cost is estimated here.
 
 ### 4.7 Tests to write before the build
 1. Growth is refused after 15 failed exams, or without a record of all 16.
@@ -770,28 +806,44 @@ It also gives the numbers for part 2's bars, compares the two rankings and measu
 3. With step 1's set chosen, Q's reader gets exactly zero from every other set, and still does after a restart.
 4. Choosing a set changes no solved reader and no earlier unit, byte for byte.
 5. A planted right set ranked first is solved at step 1. A brain that skips to step 4 fails the audit.
-6. A Q text that was taught earlier is refused.
+6. A Q text that was taught to an earlier problem is refused.
 7. A choice of sets is refused on the live home. With the setting off, every record is byte-identical to today's.
-8. A seed on which the brain disagrees with the truth cannot be dropped.
+8. The list of counted seeds is written before any arm runs, and the read refuses a list that changed or a row that is missing.
+9. A planted picker that chooses at random fails part 1.
+10. A ranking whose quarters hold out an untaught word, or that uses different quarters for different sets, is refused.
 
 ### 4.8 Sample size
-Proposed: judge the first 48 usable seeds of each kind, in claimed order; fewer than 48 is INCONCLUSIVE and no seeds are added. Assumes the
-two arms succeed independently on a seed, and that RANDOM-PICK solves only when it holds the right set.
+**72 seeds claimed, the first 48 starts judged.** 72 is above 69 seeds; if the owner's limit on G9's campaign is read to cover this exam too, the size goes to the owner first. Assumes the two arms succeed
+independently on a seed, and that RANDOM-PICK solves only when it holds the right set. Exact, at 48 seeds:
 
-| PICK solves | Right set solves .7 of the time | Right set solves .9 of the time |
+| PICK solves | Win alone, right set solves .7 / .9 | **Both part 1 results, .7 / .9** |
 |---|---|---|
-| .5 | .81 | .56 |
-| .6 | .97 | .87 |
-| .7 | 1.00 | .99 |
+| no better than random | .03 / .03 | .00 / .00 |
+| .5 | .81 / .56 | **.53 / .44** |
+| .6 | .97 / .87 | **.93 / .85** |
+| .7 | 1.00 / .99 | **1.00 / .99** |
 
-The cells are the power of the paired test at 48 seeds (exact binomial). Looks: one. Spending: none. Futility: none. The second result of part 1 is a bar, not a test. The size is
-restated after the practice. No seed is claimed by this text.
+So the exam is sized for a picker that solves at least .6. Looks: one. Spending: none. Futility: none. The size is restated after the practice. No seed is claimed by this text.
 
-### 4.9 Questions for A and B
-1. Rank by refits, or keep amendment 3's margin?
-2. Is step 3 (all six sets before growing) right? It makes growth honest, but it can hide a poor picker from part 2; part 1 is what exposes one.
-3. Should G3 be asked to bring the shared five-word design forward from 2027-03-31? It sets the earliest date for this exam.
+### 4.9 Question for A and B
+**Should step 2 read the second set alone, instead of the first two together?** In the look the right set alone was right on 7 or 8 of 8 seeds, and with one other set of the home on 2 to 8. Together is kept here because the
+ask says "sets". Alone would give the second choice a fair try, but could never use two sets that each hold part of the answer.
 
 ### 4.10 Dates
-Blocker 4's design goes to A and B by 2027-01-31, and the row is reviewed the same day, when `composition_family`'s renewal ends. PICK and RANDOM-PICK
-are registered as arms only by a later dated amendment, after part 1's blockers clear, with its own A and B round.
+Blocker 4's design goes to A and B by 2027-01-31, and the row is reviewed the same day, when `composition_family`'s renewal ends. PICK and RANDOM-PICK are registered as arms only by a later
+dated amendment, after the blockers clear, with its own A and B round.
+
+### 4.11 What changed from r0
+
+| Point | Raised by | Where |
+|---|---|---|
+| counted seeds fixed before any arm, none dropped; GIVEN arm | A, B | 4.4, 4.5, tests 8 and 9 |
+| ten posed, first six solved; solve rate and seeds named | A, B | 4.2 row 1, 4.3, 4.8 |
+| blocker 6 also blocks part 1 | B | 4.2 |
+| wrong sets must respond; simple pickers reported | A, B | 4.5, 4.6 |
+| refits by word group, margin breaks ties, cost | A, B | 4.3 |
+| limit of step 3 on a large brain | A | 4.3 |
+| offline look before asking G3 | B | 4.1 |
+| right set drawn uniformly; ALL gets equal attempts; joint power; shared texts | B | 4.3, 4.4, 4.8 |
+| whole-run bars; lucky passes; "no benefit shown"; section 2a replaced | A | 4.6, 4.5, top |
+| the ask quoted in full | B | top |

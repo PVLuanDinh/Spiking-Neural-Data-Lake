@@ -1,5 +1,7 @@
 # G10 E5.10: the per-EXAM-sitting routing record on the posed path (DESIGN r2, 2026-12-21)
 
+Not a pre-registration (2026-12-23): this file is a design; it registers no run, seed or counted read. The reads that use the record (13b, 13c) are registered in g10-prereg-DRAFT.md.
+
 Status: r1. r0 (cbfe6c85b) was read by lens A (CONFIRM WITH FOLDS, 8 folds) and lens B (CONFIRM WITH FOLDS, 8 folds);
 every fold is applied below and listed in section 8. Sections 0-7 govern as written here. G10 thread.
 Spec: G10 prereg (g10-prereg-DRAFT.md) E5 item 10 (claim-freeze condition, NOT a pilot start condition), 13b

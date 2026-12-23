@@ -270,6 +270,12 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # (which carries the section) and registers no run. Found R-NO-SECTION on draft PR 28 merged over main
         # (2026-12-14, G10 freeze-ready build).
         _EV + "g10-INDEX-after-r22-2026-12-10.md",
+        # Four G10 designs that cite a pre-registration. Each says of itself (line 3, added 2026-12-23): "Not a
+        # pre-registration ... this file is a design; it registers no run, seed or counted read", and names the file that does.
+        _EV + "g10-composite-answer-label-DESIGN-1215.md",
+        _EV + "g10-pilot-runner-DESIGN-1215.md",
+        _EV + "g10-red7-multipass-DESIGN-1221.md",
+        _EV + "g10-routing-record-E5-10-DESIGN-1221.md",
         # G9 lifting amendment: names the conditions that lift the re-cut's holds; it registers no run and points at
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).

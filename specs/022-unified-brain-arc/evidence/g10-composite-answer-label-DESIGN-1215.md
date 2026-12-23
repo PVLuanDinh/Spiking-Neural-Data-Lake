@@ -1,5 +1,7 @@
 # A composite whose label is built from its parts' answers: design r0 (2026-12-15, DRAFT, pre-data)
 
+Not a pre-registration (2026-12-23): this file is a design; it registers no run, seed or counted read. The counted reads that use `cq.and` are registered by G5's and G2's own files.
+
 Owner: G10 rung C (composition). Asked by G5 D2 (PR 95 `4aaac10f`, design 7j/7k) through the coordinator.
 Nothing here is built or run. It needs new problem code (G2's problem contract) and a G3 ruling on the budget.
 

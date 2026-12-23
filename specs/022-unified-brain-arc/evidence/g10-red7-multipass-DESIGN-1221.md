@@ -1,5 +1,7 @@
 # G10 red 7: the multi-pass family and its one-pass proof form (DESIGN r1, 2026-12-21, G10 thread)
 
+Not a pre-registration (2026-12-23): this file is a design; it registers no run, seed or counted read. Red 7 is owed by g10-prereg-DRAFT.md, which registers the reads.
+
 Status: r1, text only. Nothing built, no seed claimed. r1: lens B REJECT r0 -> folded (B1-B5); lens A CONFIRM WITH
 FOLDS folded (A1-A3); open questions 1-5 ruled (section 7). A scratch feasibility probe (no counted seed) is
 reported in section 8.
