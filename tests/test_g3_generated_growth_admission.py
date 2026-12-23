@@ -117,7 +117,14 @@ def test_the_sites_read_the_resolver():
     root = pathlib.Path(gl.__file__).resolve().parents[1]
     posed = (root / "readout" / "posed_problem.py").read_text(encoding="utf-8")
     left = re.findall(r"tp\.PROBLEMS(?:\[|\.get\(| for| *\n)", posed)
-    assert posed.count("tp.PROBLEMS") == 1, left  # only the composite-parts check stays registered
+    # registered on purpose: the composite-parts check, and (landing batch 4, 2026-12-23) G2 2.19's two
+    # compose reads: no generated id is a compose, and is_compose answers False for one
+    assert posed.count("tp.PROBLEMS") == 3, left
+    assert posed.count("tp.PROBLEMS.get(problem_id)") == 1  # is_compose
+    assert posed.count('tp.PROBLEMS[factory["problem_id"]], "parts"') == 1  # compose_bind_check
+    from snn_data_lake.readout import posed_problem as pp
+
+    assert not pp.is_compose(_served())
     brain = (root / "engine" / "brain.py").read_text(encoding="utf-8")
     assert brain.count("PROBLEMS[") == 3  # composite probe + composite held parts stay registered
     assert "lambda p: growth_refusal(p) is None" in brain
