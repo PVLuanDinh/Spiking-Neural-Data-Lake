@@ -162,7 +162,8 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # statements in 6 files across 7 pairs reaching 4 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
     # 2026-12-22 (landing batch 4: PR 93's and PR 102's lines both in): measured on the merged tree.
-    assert sum(allow.values()) == 16
+    # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner, 16 -> 15.
+    assert sum(allow.values()) == 15
     assert len({k[0] for k in allow}) == 6
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []

@@ -224,6 +224,16 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # confirmed (minimal change; the other two sites stay, line 364 is the pinned behaviour probe).
     # 2026-12-22 (landing batch 4, both lines above): 5 statements, measured on the merged tree.
     # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner (code None): 4.
+    # RENEWED ONCE, 2026-12-23, to 2027-01-31 (reviewers A and B): the four rows that retire with commit 8
+    # (engine.brain 1, growth.feed_readout 2, the two readout.posed_problem rows below 4 and 4). This replaces
+    # the 2026-12-31 fallback above. Counts may only fall. No second renewal: after 2027-01-31
+    # tests/test_import_manifest_posed_counts.py reds while any of the four remains.
+    # Owner: the thread "Build the G3 growth runners". Closing step (commit 8): one PR of its own, on main after
+    # landing batch 6, and not while G6's counted read or the growth run is under way. It moves only the parts
+    # these rows use (PD_H, LABEL_ARMS, PD_MODES, _learner, PD_OUTCOME, PD_POOL_MODES, PD_POOL_CONFIG,
+    # BrainProducer, pool_features) into one readout/ module that imports nothing from instruments/. The g5_*
+    # modules re-export the same objects, the new module joins posed_problem._source_receipt, and the
+    # behaviour digest is equal before and after.
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
     # substrate/learner_events.py -- 1 statement, function-local, inside the module __getattr__:
