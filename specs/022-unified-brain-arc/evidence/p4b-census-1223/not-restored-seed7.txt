@@ -1,162 +1,318 @@
-2798 moved 886 lost 740 back 114 changed-otherwise 32
-brain | _access_ema:n _access_hold:c2 _access_state:c6 _append_floods:n _appraised:c2 _attn_focus:c2 _attn_real:c3 _audio_acc:n _audio_hits:n _audio_percept:c128 _audio_ptr:n _audio_seen:n _cf_prev:c9 _connectome_propagation:n _connectome_reverb:n _consolidation_acc:n
-brain._access | _availability:n _content_hv:c512 _integration:n _key:c2 _last_claim:n _max_members:n _members:c40 _n_assemblies:n _n_bound:n _taps:c4 ignition_threshold:n k_sat:n n_taps:n noise:n seed:n
-brain._ach | level:n
-brain._affect_appraisal | w_aro:c9 w_pos:c9
-brain._affect_int | _last_a:n _last_v:n _mood_slow:n
-brain._affect_int._pos[0] | v:n
-brain._affect_int._pos[2] | v:n
-brain._affect_int._pos[3] | v:n
-brain._append_budget | _recent~:c6
-brain._astro | calcium:c2 gains:c2
-brain._cfsim | W:c13 b:c13 last_surprise:c13
-brain._connectome_router | _hist:a(2, 43) _lif_per_elem_s:n _rate:a(43,) _t:n v:a(43, 24)
-brain._critic | inhib_gain:n knob_history:c39 sigma_ema:n sigma_history:c39
-brain._critic.neurons[0] | _refr:n v:n
-brain._critic.neurons[10] | v:n
-brain._critic.neurons[11] | v:n
-brain._critic.neurons[12] | _refr:n v:n
-brain._critic.neurons[13] | _refr:n v:n
-brain._critic.neurons[14] | _refr:n v:n
-brain._critic.neurons[15] | _refr:n v:n
-brain._critic.neurons[16] | _refr:n v:n
-brain._critic.neurons[17] | v:n
-brain._critic.neurons[18] | v:n
-brain._critic.neurons[19] | v:n
-brain._critic.neurons[1] | v:n
-brain._critic.neurons[20] | v:n
-brain._critic.neurons[21] | v:n
-brain._critic.neurons[22] | v:n
-brain._critic.neurons[23] | v:n
-brain._critic.neurons[24] | _refr:n
-brain._critic.neurons[25] | v:n
-brain._critic.neurons[26] | v:n
-brain._critic.neurons[27] | v:n
-brain._critic.neurons[28] | v:n
-brain._critic.neurons[29] | v:n
-brain._critic.neurons[2] | v:n
-brain._critic.neurons[30] | v:n
-brain._critic.neurons[31] | v:n
-brain._critic.neurons[32] | v:n
-brain._critic.neurons[33] | v:n
-brain._critic.neurons[34] | v:n
-brain._critic.neurons[35] | v:n
-brain._critic.neurons[36] | v:n
-brain._critic.neurons[37] | v:n
-brain._critic.neurons[38] | v:n
-brain._critic.neurons[39] | v:n
-brain._critic.neurons[3] | _refr:n v:n
-brain._critic.neurons[4] | v:n
-brain._critic.neurons[5] | v:n
-brain._critic.neurons[6] | v:n
-brain._critic.neurons[7] | v:n
-brain._critic.neurons[8] | v:n
-brain._critic.neurons[9] | v:n
-brain._drives | _t:n values:c4
-brain._drives.drives[energy] | level:n
-brain._drives.drives[social] | level:n
-brain._episode_consolidator | W~:a(256, 256) _enc_seen~:c30 episodes~:c30
-brain._episodic | _book_labels:c5 _book_rows~:c5 _codebook:c5 _episodes:c30
-brain._g9_store | _cursor~:n _tail_off~:n
-brain._g9_store._bin | _count~:n _stamp~:c3 _tags~:c256
-brain._grid_can | _landmarks:c30 syn:a(16, 16) v:a(16, 16)
-brain._grid_place | _places:c30
-brain._growth_stop | _decisions:c1 _fed:c1 _hist:c1 _lp_hist:c1 _problems:c0
-brain._gsm | _last_hat:c11 _zbar_at_predict:c11 tick:n w:c11 zbar:c11
-brain._lc | last_spikes:n level:n phasic:n
-brain._learned_attn | _elig:a(4,) _exp:a(4,) _focus_band:n _gate:c4 w:a(4,)
-brain._learned_evc | _cost:n _expected:n _last_gain:n _value:n
-brain._lp | _n:c1
-brain._lp._drive | _ctx:c1 alpha:n alpha_slow:n explore_bonus:n novelty_decay:n novelty_gain:n
-brain._metacog | _conf:n _conf_base:n _conflict:n _conflict_excess:n _lp:n _mem:n _nov:n _rel:n _spikes:n _surprise:n
-brain._metacog._rel_q.q | _dnp:c5 _n_seen:n _np:c5 _npd:c5 _q:c5
-brain._metacog.pool[0] | v:n
-brain._metacog.pool[10] | v:n
-brain._metacog.pool[11] | v:n
-brain._metacog.pool[14] | v:n
-brain._metacog.pool[16] | v:n
-brain._metacog.pool[18] | v:n
-brain._metacog.pool[1] | v:n
-brain._metacog.pool[21] | v:n
-brain._metacog.pool[23] | v:n
-brain._metacog.pool[3] | v:n
-brain._metacog.pool[4] | v:n
-brain._metacog.pool[6] | v:n
-brain._metacog.pool[7] | v:n
-brain._metacog.pool[8] | v:n
-brain._novelty | _counts:c17
-brain._percept_readout | B:a(64, 10) W1:a(64, 96) W2:a(10, 64) W4:a(96, 64) W6:a(64, 10) _W1_init:a(64, 96) _base_rate:n _energy_base:n _frozen:a(64,) _grow_seed:n _mu:n _seed:n b1:a(64,) b2:a(10,) b4:a(96,) b6:a(64,) in_dim:n n4:n n_classes:n
-brain._percept_surprise | _mu:n _var:n baseline_decay:n eps:n in_dim:n k:n lr:n n_sigma:n
-brain._percept_surprise._neurons[0] | lr:n w:a(64,)
-brain._percept_surprise._neurons[1] | lr:n w:a(64,)
-brain._percept_surprise._neurons[2] | lr:n w:a(64,)
-brain._percept_surprise._neurons[3] | lr:n w:a(64,)
-brain._percept_surprise._neurons[4] | lr:n w:a(64,)
-brain._percept_surprise._neurons[5] | lr:n w:a(64,)
-brain._percept_surprise._neurons[6] | lr:n w:a(64,)
-brain._percept_surprise._neurons[7] | lr:n w:a(64,)
-brain._raphe | level:n
-brain._reason | last_trace:c4
-brain._reason.buffer | buf:c144
-brain._reentrant | _assoc:c6 _cycle:n _g_reentry:n _jit:c12 _last:c3 _last_drive:n _last_late:c3 _last_raster:c3 _last_total:c3 _order:c12 _subs:c3 _use:c12 _use_tick:c12 _v_th:n ignition_threshold:n
-brain._region_coherence | _coherence:n _hist:c6 _n_regions:n _phase_order:n
-brain._rewirer | _last~:c6
-brain._skills | _auto_labels:c33 _auto_reach:n _auto_visited:c8 _curio_log:c12 _cycle:n _exemplars:c5 _gamma:n _goal_eps:n _kbcap:n _kbdim:n _kbeval:n _lang_limit:n _last:c5 _mathn:n _nights:n _ow_batch:n _ow_minbuild:n _ow_pool:c1600 _ow_pos:n _pending:c0 _rff:n _router_orde
-brain._skills._domains[discovered-0] | V:n baseline:n competence:n ctx:n iidx:c69 inV:n ivocab:c69 pos:n ridx:c48 test:c30 train:c120 visits:n vocab:c48
-brain._skills._domains[discovered-0].slda | C:n M:n W:a(207, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(48,) scale:n shrink:n sum_c:a(48, 600)
-brain._skills._domains[language] | V:n baseline:n competence:n ctx:n iidx:c39 inV:n pos:n ridx:c39 test:c8000 train:c31999 visits:n vocab:c39
-brain._skills._domains[language].slda | C:n M:n W:a(117, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(39,) scale:n shrink:n sum_c:a(39, 600)
-brain._skills._domains[math] | V:n baseline:n competence:n ctx:n iidx:c15 inV:n pos:n ridx:c15 test:c7656 train:c30621 visits:n vocab:c15
-brain._skills._domains[math].slda | C:n M:n W:a(45, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(15,) scale:n shrink:n sum_c:a(15, 600)
-brain._skills._domains[physics] | V:n baseline:n competence:n ctx:n iidx:c21 inV:n pos:n ridx:c21 test:c4880 train:c19519 visits:n vocab:c21
-brain._skills._domains[physics].slda | C:n M:n W:a(63, 600) ZZt:a(600, 600) b:a(600,) cnt_c:a(21,) scale:n shrink:n sum_c:a(21, 600)
-brain._skills._domains[world-kb] | baseline:n competence:n eval_n:n ient:c14505 irel:c237 known:c98140 n_ent:n te:a(20438, 3) test:c500 tr:a(272115, 3) tr_pos:n train:a(272115, 3) visits:n vocab:c1
-brain._skills._domains[world-kb].model | E:a(14505, 50) R:a(237, 50)
-brain._skills._lake | _features:c720 _patterns:c720 _payloads:c720 band:n n:n probe:n q:n seed:n
-brain._skills._lake.hub | _K:n _base:n _count:c64 _ioff:c64 _itimes:c64 _last_query_bytes:n _last_t:c64 _max_t:n _mono:c64 _nrec:n _pending:n _tail:c64 _tail_off:c64 flush_every:n n:n
-brain._skills._ow | buffer:c12 cap:n cents:c2 counts:c2 harvest:n items:c2 lam:n min_ev:n spawn_log:c2
-brain._skills._registry | experts:c5 names:c5
-brain._skills.meta | _ctx:c5 alpha:n alpha_slow:n explore_bonus:n novelty_decay:n novelty_gain:n
-brain._task_set | _confidence:n _t:n
-brain._task_set._shifter | e:c3 t_post:n t_pre:c3 w:c3
-brain._thal_relay | _deinact:c2 _last_mode:c2 _mean:c2 _rise:c2 _seen:n
-brain._time_clock | _last_estimate:n fired:c71 grown:n n_cells:n n_fired:n refused:n spike_tick:c71 t:n thresholds:c71 v:n
-brain._xmodal | _mem:c2 _proj:c2 objects:c8
-brain.attractor | W:c24
-brain.brain | _last_tick:c14
-brain.brain._pc | cum_e0:a(64,) cum_e1:a(16,) d_in:n d_r1:n d_r2:n n_steps:n r1:a(16,) r2:a(8,) s_e0:c64 s_e1:c16 v_e0_off:a(64,) v_e0_on:a(64,) v_e1_off:a(16,) v_e1_on:a(16,) w1:a(64, 16) w2:a(16, 8) x:a(64,)
-brain.brain.arm | _allo_last_ee:c2 _allo_pos:c2 _attended:n _attn_gain:c4 _attn_mask:c4 _climb:c10 _coalition_drained:n _conflict:n _conflict_base:n _control_gain:n _cover_fresh:c148 _cover_moved:c148 _cover_new:n _covered:c71 _cpg_spread_max:n _cpg_w:n _cur_mag:n _da_level:n _
-brain.brain.arm._affmem | _tick:n capacity:n episodes:c148
-brain.brain.arm._agency | _ch:c5 _warmup_ema_multiple:n alpha:n dead_thresh:n delay:n eps:n high_thresh:n recover_n:n var_floor:n warmup:n
-brain.brain.arm._allo | _step:n conf_gain:n correct_gain:n drift:c2 drift_bias:c2 drift_jitter:n drift_rate:n est:c2 landmarks:c13
-brain.brain.arm._claustrum | gain:n k:n n_areas:n window:n
-brain.brain.arm._coalition_journal._consumer | _cursor:n
-brain.brain.arm._coalition_journal._log | _count~:n _snn_state_index~:c16 _stamp~:c3 _tags~:c256
-brain.brain.arm._coalition_journal._log._seen | _base~:a(436,) _delta~:c212
-brain.brain.arm._dnorm | n:n sigma:n
-brain.brain.arm._dopa | alpha:n gain:n gamma:n leak:n n_cells:n noise:n readout_seed:n steps:n thresholds:c24 tonic_baseline:n v:c0
-brain.brain.arm._exec | control_half_sat:n control_max:n
-brain.brain.arm._lhb | da_base:n da_gain:n gain:n leak:n noise:n seed:n vth:n w_rmtg:n
-brain.brain.arm._rgate | beta:n budget:n contrast:n exponent:n g_inhib:n leak_i:n leak_r:n n:n refr_relay:n sigma:n steps:n tau_relay:n tau_trn:n vt_hi:n vt_lo:n
-brain.brain.arm._valence | lr:n n:n w:c64
-brain.brain.arm.arm | _commanded:a(6,) _settled:a(6,) substeps:n
-brain.brain.arm.cort | level:n
-brain.brain.arm.cpg | v1:n v2:n x1:n x2:n
-brain.brain.arm.curiosity | _ctx:c4
-brain.brain.arm.efferent | _err_n:n _err_sum:n _prev_ds:n envelope_tick:n last_copy:c8
-brain.brain.arm.efferent._fm | a_hat:n b_hat:n
-brain.brain.arm.empower | A:c13 H:n _prev:n grid:n max_seqs:n
-brain.brain.arm.jepa | L:n Wa:c16 We:c16 Wt:c16 Wz:c16 _aidx:c13 _buf:c32 _prev:c2 actions:c13 b:c16 be:c16 bt:c16 buffer:n eps:n gamma:n in_dim:n lambda_cov:n lambda_inv:n lambda_reward:n lambda_roll:n lambda_var:n lr:n n_act:n rho_max:n seed:n tau:n wd:n z_clip:n
-brain.brain.arm.lake_wm | last_t:n n:n seed:n
-brain.brain.arm.lake_wm.hub | _K:n _base:n _count:c90 _ioff:c90 _itimes:c90 _last_query_bytes:n _last_t:c90 _max_t:n _mono:c90 _nrec:n _pending:n _tail:c90 _tail_off:c90 flush_every:n n:n
-brain.brain.arm.pfc | _stack:c1
-brain.brain.arm.workspace | _buffer:c1 _cycle:n _g:c5 _jit:c24 _last_focus:c5 _last_late:c5 _last_total:c5 _last_v:c5 _settled:c2 _sim_per_pool_s:n _slots:c2 _subscribers:c4
-brain.brain.arm.workspace._out_ring | _buf:c256 _head:n _writer_ident:n
-brain.brain.insula | _last_salience:n _last_top_down:n _mean:c5 _seen:n _var:c5
-brain.buffer | buf:c148
-brain.grower.percept.engine | _abstentions:n _buf_o~:c147 _heldout_n:n _next_uid~:n _prev:c64 _prev_cat:n _pruned:n _readout_charge:n _unit_labels~:c1 baselines~:c7 last_admission:c5 live_correct:n live_n:n live_persist:n observed:n refit_records:c7 transition_origin~:c11
-brain.grower.percept.engine._model | candidates_drawn~:n last_keep:c1 n_seeded:n
-brain.grower.percept.engine.online_readout | calls:n steps:n widened:n
-brain.reservoir._kt | _groups~:c1
-brain.reservoir._kt._models[0] | fields:c0
-brain.self_model | ring:c64 signals:c15 tick:n
+Seed 7, 300 ticks. Every field that moved in the parent and was not restored as it was, by ruling.
+RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dated line in 7.3. PASSING: not learned.
+
+[RECORD] policy scalars (5)
+  brain._drive_value brain._drive_w brain._learned_latency brain._percept_value
+  brain._rpe_base
+
+[RECORD] place group (18)
+  brain._grid_can_prev brain._grid_can_xy brain._place_value brain._grid_can._landmarks
+  brain._grid_can.syn brain._grid_can.v brain._grid_place._places brain.brain.arm._allo_last_ee
+  brain.brain.arm._allo_pos brain.brain.arm._allo._step brain.brain.arm._allo.conf_gain brain.brain.arm._allo.correct_gain
+  brain.brain.arm._allo.drift brain.brain.arm._allo.drift_bias brain.brain.arm._allo.drift_jitter brain.brain.arm._allo.drift_rate
+  brain.brain.arm._allo.est brain.brain.arm._allo.landmarks
+
+[RECORD] policy scalars; needs _episodic refilled (1)
+  brain._recall_value
+
+[RECORD] appraisal (with w_neg) (2)
+  brain._affect_appraisal.w_aro brain._affect_appraisal.w_pos
+
+[RECORD] simulator (2)
+  brain._cfsim.W brain._cfsim.b
+
+[RECORD] self model (1)
+  brain._gsm.w
+
+[RECORD] attention (2)
+  brain._learned_attn._exp brain._learned_attn.w
+
+[RECORD] control value (3)
+  brain._learned_evc._cost brain._learned_evc._expected brain._learned_evc._value
+
+[RECORD] novelty counts (1)
+  brain._novelty._counts
+
+[RECORD] percept readout (weights, biases, baselines; the seed stands for the fixed matrices) (19)
+  brain._percept_readout.B brain._percept_readout.W1 brain._percept_readout.W2 brain._percept_readout.W4
+  brain._percept_readout.W6 brain._percept_readout._W1_init brain._percept_readout._base_rate brain._percept_readout._energy_base
+  brain._percept_readout._frozen brain._percept_readout._grow_seed brain._percept_readout._mu brain._percept_readout._seed
+  brain._percept_readout.b1 brain._percept_readout.b2 brain._percept_readout.b4 brain._percept_readout.b6
+  brain._percept_readout.in_dim brain._percept_readout.n4 brain._percept_readout.n_classes
+
+[RECORD] percept surprise (24)
+  brain._percept_surprise._mu brain._percept_surprise._var brain._percept_surprise.baseline_decay brain._percept_surprise.eps
+  brain._percept_surprise.in_dim brain._percept_surprise.k brain._percept_surprise.lr brain._percept_surprise.n_sigma
+  brain._percept_surprise._neurons[0].lr brain._percept_surprise._neurons[0].w brain._percept_surprise._neurons[1].lr brain._percept_surprise._neurons[1].w
+  brain._percept_surprise._neurons[2].lr brain._percept_surprise._neurons[2].w brain._percept_surprise._neurons[3].lr brain._percept_surprise._neurons[3].w
+  brain._percept_surprise._neurons[4].lr brain._percept_surprise._neurons[4].w brain._percept_surprise._neurons[5].lr brain._percept_surprise._neurons[5].w
+  brain._percept_surprise._neurons[6].lr brain._percept_surprise._neurons[6].w brain._percept_surprise._neurons[7].lr brain._percept_surprise._neurons[7].w
+
+[RECORD] task set (weights, set in force, good-conflict mean; not the traces) (6)
+  brain._task_set._confidence brain._task_set._t brain._task_set._shifter.e brain._task_set._shifter.t_post
+  brain._task_set._shifter.t_pre brain._task_set._shifter.w
+
+[RECORD] predictive coding (2)
+  brain.brain._pc.w1 brain.brain._pc.w2
+
+[RECORD] arm gains (12)
+  brain.brain.arm._conflict_base brain.brain.arm._control_gain brain.brain.arm._n_hab brain.brain.arm._n_ovr
+  brain.brain.arm._r_hab brain.brain.arm._r_ovr brain.brain.arm._rint_base brain.brain.arm._stn_base
+  brain.brain.arm._stn_gain brain.brain.arm.curiosity_gain brain.brain.arm.empowerment_gain brain.brain.arm.pfc_gain
+
+[RECORD] arm gains, bound to the arm record (2)
+  brain.brain.arm._rext_base brain.brain.arm._visits
+
+[RECORD] jepa (mean of its latents) (1)
+  brain.brain.arm._z_goal
+
+[RECORD] affective memory (3)
+  brain.brain.arm._affmem._tick brain.brain.arm._affmem.capacity brain.brain.arm._affmem.episodes
+
+[RECORD] valence (3)
+  brain.brain.arm._valence.lr brain.brain.arm._valence.n brain.brain.arm._valence.w
+
+[RECORD] forward model (2)
+  brain.brain.arm.efferent._fm.a_hat brain.brain.arm.efferent._fm.b_hat
+
+[RECORD] jepa (26)
+  brain.brain.arm.jepa.L brain.brain.arm.jepa.Wa brain.brain.arm.jepa.We brain.brain.arm.jepa.Wt
+  brain.brain.arm.jepa.Wz brain.brain.arm.jepa._aidx brain.brain.arm.jepa.actions brain.brain.arm.jepa.b
+  brain.brain.arm.jepa.be brain.brain.arm.jepa.bt brain.brain.arm.jepa.buffer brain.brain.arm.jepa.eps
+  brain.brain.arm.jepa.gamma brain.brain.arm.jepa.in_dim brain.brain.arm.jepa.lambda_cov brain.brain.arm.jepa.lambda_inv
+  brain.brain.arm.jepa.lambda_reward brain.brain.arm.jepa.lambda_roll brain.brain.arm.jepa.lambda_var brain.brain.arm.jepa.lr
+  brain.brain.arm.jepa.n_act brain.brain.arm.jepa.rho_max brain.brain.arm.jepa.seed brain.brain.arm.jepa.tau
+  brain.brain.arm.jepa.wd brain.brain.arm.jepa.z_clip
+
+[SAVED] rebuilt from the lake's episodes, or a reading of them (6)
+  brain._episode_retained brain._episode_window brain._episodes_restored brain._episode_consolidator.W
+  brain._episode_consolidator._enc_seen brain._episode_consolidator.episodes
+
+[SAVED] skills.spkl and nightly_skills.json; the read at 0 ticks is before its load. To be proved by the census test (171)
+  brain._skills_state brain._skills._auto_labels brain._skills._auto_reach brain._skills._auto_visited
+  brain._skills._curio_log brain._skills._cycle brain._skills._exemplars brain._skills._gamma
+  brain._skills._goal_eps brain._skills._kbcap brain._skills._kbdim brain._skills._kbeval
+  brain._skills._lang_limit brain._skills._last brain._skills._mathn brain._skills._nights
+  brain._skills._ow_batch brain._skills._ow_minbuild brain._skills._ow_pool brain._skills._ow_pos
+  brain._skills._pending brain._skills._rff brain._skills._router_order brain._skills._skill_ids
+  brain._skills._spawned_dids brain._skills._summary brain._skills._traj brain._skills.budget_pairs
+  brain._skills.ctx brain._skills.seed brain._skills._domains[discovered-0].V brain._skills._domains[discovered-0].baseline
+  brain._skills._domains[discovered-0].competence brain._skills._domains[discovered-0].ctx brain._skills._domains[discovered-0].iidx brain._skills._domains[discovered-0].inV
+  brain._skills._domains[discovered-0].ivocab brain._skills._domains[discovered-0].pos brain._skills._domains[discovered-0].ridx brain._skills._domains[discovered-0].test
+  brain._skills._domains[discovered-0].train brain._skills._domains[discovered-0].visits brain._skills._domains[discovered-0].vocab brain._skills._domains[discovered-0].slda.C
+  brain._skills._domains[discovered-0].slda.M brain._skills._domains[discovered-0].slda.W brain._skills._domains[discovered-0].slda.ZZt brain._skills._domains[discovered-0].slda.b
+  brain._skills._domains[discovered-0].slda.cnt_c brain._skills._domains[discovered-0].slda.scale brain._skills._domains[discovered-0].slda.shrink brain._skills._domains[discovered-0].slda.sum_c
+  brain._skills._domains[language].V brain._skills._domains[language].baseline brain._skills._domains[language].competence brain._skills._domains[language].ctx
+  brain._skills._domains[language].iidx brain._skills._domains[language].inV brain._skills._domains[language].pos brain._skills._domains[language].ridx
+  brain._skills._domains[language].test brain._skills._domains[language].train brain._skills._domains[language].visits brain._skills._domains[language].vocab
+  brain._skills._domains[language].slda.C brain._skills._domains[language].slda.M brain._skills._domains[language].slda.W brain._skills._domains[language].slda.ZZt
+  brain._skills._domains[language].slda.b brain._skills._domains[language].slda.cnt_c brain._skills._domains[language].slda.scale brain._skills._domains[language].slda.shrink
+  brain._skills._domains[language].slda.sum_c brain._skills._domains[math].V brain._skills._domains[math].baseline brain._skills._domains[math].competence
+  brain._skills._domains[math].ctx brain._skills._domains[math].iidx brain._skills._domains[math].inV brain._skills._domains[math].pos
+  brain._skills._domains[math].ridx brain._skills._domains[math].test brain._skills._domains[math].train brain._skills._domains[math].visits
+  brain._skills._domains[math].vocab brain._skills._domains[math].slda.C brain._skills._domains[math].slda.M brain._skills._domains[math].slda.W
+  brain._skills._domains[math].slda.ZZt brain._skills._domains[math].slda.b brain._skills._domains[math].slda.cnt_c brain._skills._domains[math].slda.scale
+  brain._skills._domains[math].slda.shrink brain._skills._domains[math].slda.sum_c brain._skills._domains[physics].V brain._skills._domains[physics].baseline
+  brain._skills._domains[physics].competence brain._skills._domains[physics].ctx brain._skills._domains[physics].iidx brain._skills._domains[physics].inV
+  brain._skills._domains[physics].pos brain._skills._domains[physics].ridx brain._skills._domains[physics].test brain._skills._domains[physics].train
+  brain._skills._domains[physics].visits brain._skills._domains[physics].vocab brain._skills._domains[physics].slda.C brain._skills._domains[physics].slda.M
+  brain._skills._domains[physics].slda.W brain._skills._domains[physics].slda.ZZt brain._skills._domains[physics].slda.b brain._skills._domains[physics].slda.cnt_c
+  brain._skills._domains[physics].slda.scale brain._skills._domains[physics].slda.shrink brain._skills._domains[physics].slda.sum_c brain._skills._domains[world-kb].baseline
+  brain._skills._domains[world-kb].competence brain._skills._domains[world-kb].eval_n brain._skills._domains[world-kb].ient brain._skills._domains[world-kb].irel
+  brain._skills._domains[world-kb].known brain._skills._domains[world-kb].n_ent brain._skills._domains[world-kb].te brain._skills._domains[world-kb].test
+  brain._skills._domains[world-kb].tr brain._skills._domains[world-kb].tr_pos brain._skills._domains[world-kb].train brain._skills._domains[world-kb].visits
+  brain._skills._domains[world-kb].vocab brain._skills._domains[world-kb].model.E brain._skills._domains[world-kb].model.R brain._skills._lake._features
+  brain._skills._lake._patterns brain._skills._lake._payloads brain._skills._lake.band brain._skills._lake.n
+  brain._skills._lake.probe brain._skills._lake.q brain._skills._lake.seed brain._skills._lake.hub._K
+  brain._skills._lake.hub._base brain._skills._lake.hub._count brain._skills._lake.hub._ioff brain._skills._lake.hub._itimes
+  brain._skills._lake.hub._last_query_bytes brain._skills._lake.hub._last_t brain._skills._lake.hub._max_t brain._skills._lake.hub._mono
+  brain._skills._lake.hub._nrec brain._skills._lake.hub._pending brain._skills._lake.hub._tail brain._skills._lake.hub._tail_off
+  brain._skills._lake.hub.flush_every brain._skills._lake.hub.n brain._skills._ow.buffer brain._skills._ow.cap
+  brain._skills._ow.cents brain._skills._ow.counts brain._skills._ow.harvest brain._skills._ow.items
+  brain._skills._ow.lam brain._skills._ow.min_ev brain._skills._ow.spawn_log brain._skills._registry.experts
+  brain._skills._registry.names brain._skills.meta._ctx brain._skills.meta.alpha brain._skills.meta.alpha_slow
+  brain._skills.meta.explore_bonus brain._skills.meta.novelty_decay brain._skills.meta.novelty_gain
+
+[SAVED] episodes are lake records; the refill at start is to be proved by the census test (4)
+  brain._episodic._book_labels brain._episodic._book_rows brain._episodic._codebook brain._episodic._episodes
+
+[SAVED] lake file cursor (12)
+  brain._g9_store._cursor brain._g9_store._tail_off brain._g9_store._bin._count brain._g9_store._bin._stamp
+  brain._g9_store._bin._tags brain.brain.arm._coalition_journal._consumer._cursor brain.brain.arm._coalition_journal._log._count brain.brain.arm._coalition_journal._log._snn_state_index
+  brain.brain.arm._coalition_journal._log._stamp brain.brain.arm._coalition_journal._log._tags brain.brain.arm._coalition_journal._log._seen._base brain.brain.arm._coalition_journal._log._seen._delta
+
+[SAVED] an index over lake records, to be proved by the census test (18)
+  brain.brain.arm.lake_wm.last_t brain.brain.arm.lake_wm.n brain.brain.arm.lake_wm.seed brain.brain.arm.lake_wm.hub._K
+  brain.brain.arm.lake_wm.hub._base brain.brain.arm.lake_wm.hub._count brain.brain.arm.lake_wm.hub._ioff brain.brain.arm.lake_wm.hub._itimes
+  brain.brain.arm.lake_wm.hub._last_query_bytes brain.brain.arm.lake_wm.hub._last_t brain.brain.arm.lake_wm.hub._max_t brain.brain.arm.lake_wm.hub._mono
+  brain.brain.arm.lake_wm.hub._nrec brain.brain.arm.lake_wm.hub._pending brain.brain.arm.lake_wm.hub._tail brain.brain.arm.lake_wm.hub._tail_off
+  brain.brain.arm.lake_wm.hub.flush_every brain.brain.arm.lake_wm.hub.n
+
+[SAVED] growth record (23)
+  brain.grower.percept.engine._abstentions brain.grower.percept.engine._buf_o brain.grower.percept.engine._heldout_n brain.grower.percept.engine._next_uid
+  brain.grower.percept.engine._prev brain.grower.percept.engine._prev_cat brain.grower.percept.engine._pruned brain.grower.percept.engine._readout_charge
+  brain.grower.percept.engine._unit_labels brain.grower.percept.engine.baselines brain.grower.percept.engine.last_admission brain.grower.percept.engine.live_correct
+  brain.grower.percept.engine.live_n brain.grower.percept.engine.live_persist brain.grower.percept.engine.observed brain.grower.percept.engine.refit_records
+  brain.grower.percept.engine.transition_origin brain.grower.percept.engine._model.candidates_drawn brain.grower.percept.engine._model.last_keep brain.grower.percept.engine._model.n_seeded
+  brain.grower.percept.engine.online_readout.calls brain.grower.percept.engine.online_readout.steps brain.grower.percept.engine.online_readout.widened
+
+[SAVED] reservoir record (2)
+  brain.reservoir._kt._groups brain.reservoir._kt._models[0].fields
+
+[DATED] running baseline (10)
+  brain._access_ema brain._lc_base brain._lg_base brain._margin_base
+  brain._nov_base brain._pc_surprise_ema brain._metacog._conf_base brain.brain.arm._sal_base
+  brain.brain.arm._sal_ema brain.brain.arm._sal_n
+
+[DATED] criticality settings, tuned again at birth (52)
+  brain._criticality brain._critic.inhib_gain brain._critic.knob_history brain._critic.sigma_ema
+  brain._critic.sigma_history brain._critic.neurons[0]._refr brain._critic.neurons[0].v brain._critic.neurons[10].v
+  brain._critic.neurons[11].v brain._critic.neurons[12]._refr brain._critic.neurons[12].v brain._critic.neurons[13]._refr
+  brain._critic.neurons[13].v brain._critic.neurons[14]._refr brain._critic.neurons[14].v brain._critic.neurons[15]._refr
+  brain._critic.neurons[15].v brain._critic.neurons[16]._refr brain._critic.neurons[16].v brain._critic.neurons[17].v
+  brain._critic.neurons[18].v brain._critic.neurons[19].v brain._critic.neurons[1].v brain._critic.neurons[20].v
+  brain._critic.neurons[21].v brain._critic.neurons[22].v brain._critic.neurons[23].v brain._critic.neurons[24]._refr
+  brain._critic.neurons[25].v brain._critic.neurons[26].v brain._critic.neurons[27].v brain._critic.neurons[28].v
+  brain._critic.neurons[29].v brain._critic.neurons[2].v brain._critic.neurons[30].v brain._critic.neurons[31].v
+  brain._critic.neurons[32].v brain._critic.neurons[33].v brain._critic.neurons[34].v brain._critic.neurons[35].v
+  brain._critic.neurons[36].v brain._critic.neurons[37].v brain._critic.neurons[38].v brain._critic.neurons[39].v
+  brain._critic.neurons[3]._refr brain._critic.neurons[3].v brain._critic.neurons[4].v brain._critic.neurons[5].v
+  brain._critic.neurons[6].v brain._critic.neurons[7].v brain._critic.neurons[8].v brain._critic.neurons[9].v
+
+[DATED] learning-progress averages (8)
+  brain._lp_mean brain._lp._n brain._lp._drive._ctx brain._lp._drive.alpha
+  brain._lp._drive.alpha_slow brain._lp._drive.explore_bonus brain._lp._drive.novelty_decay brain._lp._drive.novelty_gain
+
+[DATED] sound-to-sight objects (5)
+  brain._xmodal_bound_hist brain._xmodal_known brain._xmodal._mem brain._xmodal._proj
+  brain._xmodal.objects
+
+[DATED] growth decisions; the growth owner's (5)
+  brain._growth_stop._decisions brain._growth_stop._fed brain._growth_stop._hist brain._growth_stop._lp_hist
+  brain._growth_stop._problems
+
+[DATED] running quantile (5)
+  brain._metacog._rel_q.q._dnp brain._metacog._rel_q.q._n_seen brain._metacog._rel_q.q._np brain._metacog._rel_q.q._npd
+  brain._metacog._rel_q.q._q
+
+[DATED] saved; restore only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets (10)
+  brain._time_clock._last_estimate brain._time_clock.fired brain._time_clock.grown brain._time_clock.n_cells
+  brain._time_clock.n_fired brain._time_clock.refused brain._time_clock.spike_tick brain._time_clock.t
+  brain._time_clock.thresholds brain._time_clock.v
+
+[DATED] which command moved the arm; a body measure (1)
+  brain.brain.arm._climb
+
+[DATED] coverage; saved, restored under the same switch (5)
+  brain.brain.arm._cover_fresh brain.brain.arm._cover_moved brain.brain.arm._cover_new brain.brain.arm._covered
+  brain.brain.arm._last_cover_cell
+
+[DATED] agency baselines per channel (10)
+  brain.brain.arm._agency._ch brain.brain.arm._agency._warmup_ema_multiple brain.brain.arm._agency.alpha brain.brain.arm._agency.dead_thresh
+  brain.brain.arm._agency.delay brain.brain.arm._agency.eps brain.brain.arm._agency.high_thresh brain.brain.arm._agency.recover_n
+  brain.brain.arm._agency.var_floor brain.brain.arm._agency.warmup
+
+[DATED] progress averages keyed by the arm's unit ids (1)
+  brain.brain.arm.curiosity._ctx
+
+[DATED] running mean and variance (5)
+  brain.brain.insula._last_salience brain.brain.insula._last_top_down brain.brain.insula._mean brain.brain.insula._seen
+  brain.brain.insula._var
+
+[PASSING] signal, trace, counter, setting or last reading (240)
+  brain._access_hold brain._access_state brain._append_floods brain._appraised
+  brain._attn_focus brain._attn_real brain._audio_acc brain._audio_hits
+  brain._audio_percept brain._audio_ptr brain._audio_seen brain._cf_prev
+  brain._connectome_propagation brain._connectome_reverb brain._consolidation_acc brain._elapsed_time
+  brain._emergent_emotion brain._evc_cost brain._evc_value brain._feeling_salience
+  brain._gsm_prev brain._homeo_x brain._imagined_surprise brain._interval_timer
+  brain._lake_night brain._ll_retention brain._metacog_rel brain._nights
+  brain._novelty_live brain._pc_surprise brain._perc_hits brain._perc_seen
+  brain._perceived_digit brain._perceived_word brain._percept_conf brain._perception_acc
+  brain._place_correction brain._real_novelty brain._real_percept brain._real_ptr
+  brain._recall_conf brain._reentrant_strength brain._region_coherence_val brain._regions_live
+  brain._reroute_bias brain._self_surprise_gen brain._shy brain._sleep_ticks
+  brain._spont_bootstrap_steps brain._structural_report brain._surprise_signal brain._task_film
+  brain._task_pref brain._timing_sd brain._wake_ticks brain._access._availability
+  brain._access._content_hv brain._access._integration brain._access._key brain._access._last_claim
+  brain._access._max_members brain._access._members brain._access._n_assemblies brain._access._n_bound
+  brain._access._taps brain._access.ignition_threshold brain._access.k_sat brain._access.n_taps
+  brain._access.noise brain._access.seed brain._ach.level brain._append_budget._recent
+  brain._astro.calcium brain._astro.gains brain._connectome_router._hist brain._connectome_router._lif_per_elem_s
+  brain._connectome_router._rate brain._connectome_router._t brain._connectome_router.v brain._drives._t
+  brain._drives.values brain._drives.drives[energy].level brain._drives.drives[social].level brain._lc.last_spikes
+  brain._lc.level brain._lc.phasic brain._metacog._conf brain._metacog._conflict
+  brain._metacog._conflict_excess brain._metacog._lp brain._metacog._mem brain._metacog._nov
+  brain._metacog._rel brain._metacog._spikes brain._metacog._surprise brain._metacog.pool[0].v
+  brain._metacog.pool[10].v brain._metacog.pool[11].v brain._metacog.pool[14].v brain._metacog.pool[16].v
+  brain._metacog.pool[18].v brain._metacog.pool[1].v brain._metacog.pool[21].v brain._metacog.pool[23].v
+  brain._metacog.pool[3].v brain._metacog.pool[4].v brain._metacog.pool[6].v brain._metacog.pool[7].v
+  brain._metacog.pool[8].v brain._raphe.level brain._reason.last_trace brain._reason.buffer.buf
+  brain._reentrant._assoc brain._reentrant._cycle brain._reentrant._g_reentry brain._reentrant._jit
+  brain._reentrant._last brain._reentrant._last_drive brain._reentrant._last_late brain._reentrant._last_raster
+  brain._reentrant._last_total brain._reentrant._order brain._reentrant._subs brain._reentrant._use
+  brain._reentrant._use_tick brain._reentrant._v_th brain._reentrant.ignition_threshold brain._region_coherence._coherence
+  brain._region_coherence._hist brain._region_coherence._n_regions brain._region_coherence._phase_order brain._rewirer._last
+  brain._thal_relay._deinact brain._thal_relay._last_mode brain._thal_relay._mean brain._thal_relay._rise
+  brain._thal_relay._seen brain.brain._last_tick brain.brain.arm._attended brain.brain.arm._attn_gain
+  brain.brain.arm._attn_mask brain.brain.arm._coalition_drained brain.brain.arm._conflict brain.brain.arm._cpg_spread_max
+  brain.brain.arm._cpg_w brain.brain.arm._cur_mag brain.brain.arm._da_level brain.brain.arm._decision_margin
+  brain.brain.arm._emp_mag brain.brain.arm._ext_drive brain.brain.arm._ignitions brain.brain.arm._int_elig
+  brain.brain.arm._last_disp brain.brain.arm._last_ee brain.brain.arm._last_intero brain.brain.arm._learned_ctl
+  brain.brain.arm._pattern_len brain.brain.arm._percept_sal brain.brain.arm._planned_seq brain.brain.arm._prev_thought
+  brain.brain.arm._recoveries brain.brain.arm._rpe brain.brain.arm._social_risk brain.brain.arm._stn_elig
+  brain.brain.arm._tick_t brain.brain.arm._claustrum.gain brain.brain.arm._claustrum.k brain.brain.arm._claustrum.n_areas
+  brain.brain.arm._claustrum.window brain.brain.arm._dnorm.n brain.brain.arm._dnorm.sigma brain.brain.arm._dopa.alpha
+  brain.brain.arm._dopa.gain brain.brain.arm._dopa.gamma brain.brain.arm._dopa.leak brain.brain.arm._dopa.n_cells
+  brain.brain.arm._dopa.noise brain.brain.arm._dopa.readout_seed brain.brain.arm._dopa.steps brain.brain.arm._dopa.thresholds
+  brain.brain.arm._dopa.tonic_baseline brain.brain.arm._dopa.v brain.brain.arm._exec.control_half_sat brain.brain.arm._exec.control_max
+  brain.brain.arm._lhb.da_base brain.brain.arm._lhb.da_gain brain.brain.arm._lhb.gain brain.brain.arm._lhb.leak
+  brain.brain.arm._lhb.noise brain.brain.arm._lhb.seed brain.brain.arm._lhb.vth brain.brain.arm._lhb.w_rmtg
+  brain.brain.arm._rgate.beta brain.brain.arm._rgate.budget brain.brain.arm._rgate.contrast brain.brain.arm._rgate.exponent
+  brain.brain.arm._rgate.g_inhib brain.brain.arm._rgate.leak_i brain.brain.arm._rgate.leak_r brain.brain.arm._rgate.n
+  brain.brain.arm._rgate.refr_relay brain.brain.arm._rgate.sigma brain.brain.arm._rgate.steps brain.brain.arm._rgate.tau_relay
+  brain.brain.arm._rgate.tau_trn brain.brain.arm._rgate.vt_hi brain.brain.arm._rgate.vt_lo brain.brain.arm.arm._commanded
+  brain.brain.arm.arm._settled brain.brain.arm.arm.substeps brain.brain.arm.cort.level brain.brain.arm.cpg.v1
+  brain.brain.arm.cpg.v2 brain.brain.arm.cpg.x1 brain.brain.arm.cpg.x2 brain.brain.arm.empower.A
+  brain.brain.arm.empower.H brain.brain.arm.empower._prev brain.brain.arm.empower.grid brain.brain.arm.empower.max_seqs
+  brain.brain.arm.pfc._stack brain.brain.arm.workspace._buffer brain.brain.arm.workspace._cycle brain.brain.arm.workspace._g
+  brain.brain.arm.workspace._jit brain.brain.arm.workspace._last_focus brain.brain.arm.workspace._last_late brain.brain.arm.workspace._last_total
+  brain.brain.arm.workspace._last_v brain.brain.arm.workspace._settled brain.brain.arm.workspace._sim_per_pool_s brain.brain.arm.workspace._slots
+  brain.brain.arm.workspace._subscribers brain.brain.arm.workspace._out_ring._buf brain.brain.arm.workspace._out_ring._head brain.brain.arm.workspace._out_ring._writer_ident
+  brain.buffer.buf brain.self_model.ring brain.self_model.signals brain.self_model.tick
+
+[PASSING] boot bookkeeping (5)
+  brain._r2_proto_boot brain._r2_proto_rebuild brain._r2_pseq brain._r2_seq
+  brain._run_env
+
+[PASSING] mood and membranes; its emotion units are saved (6)
+  brain._affect_int._last_a brain._affect_int._last_v brain._affect_int._mood_slow brain._affect_int._pos[0].v
+  brain._affect_int._pos[2].v brain._affect_int._pos[3].v
+
+[PASSING] last reading (2)
+  brain._cfsim.last_surprise brain._learned_evc._last_gain
+
+[PASSING] the class calls it transient (4)
+  brain._gsm._last_hat brain._gsm._zbar_at_predict brain._gsm.tick brain._gsm.zbar
+
+[PASSING] recomputed each call (3)
+  brain._learned_attn._elig brain._learned_attn._focus_band brain._learned_attn._gate
+
+[PASSING] three made-up test patterns (1)
+  brain.attractor.W
+
+[PASSING] settled again each tick (15)
+  brain.brain._pc.cum_e0 brain.brain._pc.cum_e1 brain.brain._pc.d_in brain.brain._pc.d_r1
+  brain.brain._pc.d_r2 brain.brain._pc.n_steps brain.brain._pc.r1 brain.brain._pc.r2
+  brain.brain._pc.s_e0 brain.brain._pc.s_e1 brain.brain._pc.v_e0_off brain.brain._pc.v_e0_on
+  brain.brain._pc.v_e1_off brain.brain._pc.v_e1_on brain.brain._pc.x
+
+[PASSING] last step (2)
+  brain.brain.arm._jepa_prev brain.brain.arm.jepa._prev
+
+[PASSING] last copy and error counters (5)
+  brain.brain.arm.efferent._err_n brain.brain.arm.efferent._err_sum brain.brain.arm.efferent._prev_ds brain.brain.arm.efferent.envelope_tick
+  brain.brain.arm.efferent.last_copy
+
+[PASSING] recent latents, refilled (1)
+  brain.brain.arm.jepa._buf
