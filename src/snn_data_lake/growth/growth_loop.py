@@ -1336,7 +1336,8 @@ def candidate_stream_key(seed, problem_id, ordinal):
 
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
 #: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
-#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller; expires
+#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller, and
+#: `fixed_schedule` (reviewer D, 2026-12-23) only by G9's instruments `g9_arms` and `g9_screen`; expires
 #: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
 GROWTH_FIXES = {
     "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
@@ -1541,6 +1542,7 @@ class GrowthLoop:
         stop_rule="box",
         presize=None,
         attempt_first=False,
+        fixed_schedule=False,
         served=False,
     ):
         if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
@@ -1639,6 +1641,12 @@ class GrowthLoop:
         if type(attempt_first) is not bool or (attempt_first and self.diagnosis):
             raise ValueError("attempt_first is a bool and runs with diagnosis off")
         self.attempt_first = attempt_first
+        # G9 (reviewers A to D 2026-12-23, sign-off text S4): True = every attempt its budgets allow runs. A
+        # passed check is written on the attempt's row (`passed`) and ends nothing: the row is not a
+        # solve, and the learner is told of none, so its reader goes on as an unsolved one. False: off.
+        if type(fixed_schedule) is not bool or (fixed_schedule and (self.diagnosis or self.served)):
+            raise ValueError("fixed_schedule is a bool and runs with diagnosis off, never served")
+        self.fixed_schedule = fixed_schedule
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1767,6 +1775,8 @@ class GrowthLoop:
         solved = bool(self.learner.attempt(self.epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
+        passed = {"passed": solved} if self.fixed_schedule else {}
+        solved = solved and not self.fixed_schedule
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
@@ -1776,6 +1786,7 @@ class GrowthLoop:
             solved,
             self.epochs,
             **self._band_row(),
+            **passed,
             **({} if check is None else {"check": check}),
         )
         if solved:

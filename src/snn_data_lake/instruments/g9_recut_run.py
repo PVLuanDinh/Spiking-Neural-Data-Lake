@@ -181,6 +181,7 @@ def eret_read(brain, problem_id, seed, silenced=None):
         "kind": kind,
         "right": right,
         "n": len(reads),
+        "answers": [answer for answer, _ in reads],
         "cpu_s": cpu_s,
         **({"silenced": len(silenced)} if silenced else {}),
     }
@@ -198,7 +199,7 @@ def sc012b(engine_row, presized_row):
     _need_run(engine_row["seed"] == presized_row["seed"], "G9_SC012B_SEED: one seed")
     _need_run(engine_row["order"] == presized_row["order"], "G9_SC012B_ORDER: one order")
     for row in (engine_row, presized_row):
-        _need_run(row["reads"] is not None, f"G9_SC012B_VOID: {row['arm']}: {row.get('void')}")
+        _need_run(row["void"] is None, f"G9_SC012B_VOID: {row['arm']}: {row['void']}")
     out = {}
     for pid in engine_row["order"]:
         pair = []
@@ -227,6 +228,27 @@ def sc012b(engine_row, presized_row):
             "a5_drop": a5["right"] - a5_off["right"],
         }
     return out
+
+
+def n0_void(row):
+    """N0's red (reviewer B 2026-12-23): its units must not reach an answer, so each problem read with
+    them present and silenced gives the same answers. The VOID reason, or None."""
+    for read, off in zip(row["reads"], row["silenced_reads"], strict=True):
+        if off.get("empty"):  # it never grew: nothing to silence
+            continue
+        if "refused" in off or read["answers"] != off["answers"]:
+            return f"G9_N0_UNITS_ANSWER: {read['problem']}: units present and silenced differ"
+    return None
+
+
+def signal_void(seed, signals):
+    """Sign-off text Q5: the return path is off, so on any non-fixture seed one read or teach that a
+    return signal reached voids the row, sleep ticks and fresh reads included. The reason, or None."""
+    from snn_data_lake.instruments.growth_campaign import RED_SEEDS
+
+    if signals and seed not in RED_SEEDS:
+        return f"G9_RETURN_SIGNAL: {signals} reads or teaches had a return signal"
+    return None
 
 
 def _need_run(ok, msg):
@@ -271,13 +293,14 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
     saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
     _check_seed(seed)
     order = tuple(order)
     if not order or len(set(order)) != len(order):
         raise G9RunRefused(f"G9_ORDER: a registered order of distinct problems, got {order!r}")
-    with home.throwaway_home() as private:
+    with home.throwaway_home() as private, return_signals() as signals:
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
@@ -312,6 +335,10 @@ def run_row(order, arm, *, seed=0, timeout=1200):
             f"stderr tail {done.stderr.decode()[-400:]!r}"
         )
     fresh = json.loads(lines[0][len(ROW_PREFIX) :])
+    if getattr(arm, "id", None) in ("N0", "N0R") and fresh["void"] is None:
+        fresh["void"] = n0_void(fresh)
+    fresh["return_signals"] += signals[0]
+    fresh["void"] = fresh["void"] or signal_void(seed, fresh["return_signals"])
     return {
         "seed": seed,
         "arm": getattr(arm, "id", None),
@@ -457,6 +484,7 @@ def planted_checks():
             "arm": arm,
             "seed": 9900,
             "order": ["c1d"],
+            "void": None,
             "reads": [read],
             "silenced_reads": [{**read, "right": off, "silenced": k}],
         }
@@ -486,8 +514,16 @@ def planted_checks():
             "SC-012b void row refuses",
             True,
             refuses(
-                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "reads": None}),
+                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "void": "x", "reads": None}),
                 "G9_SC012B_VOID",
+            ),
+        ),
+        (
+            "SC-012b void row that kept its reads refuses",
+            True,
+            refuses(
+                lambda: sc012b({**row("A0", 10, 4), "void": "G9_RETURN_SIGNAL"}, row("A5", 9, 9)),
+                "G9_SC012B_VOID: A0",
             ),
         ),
         (
@@ -524,9 +560,13 @@ def main(argv=None):
     ap.add_argument("--silence", default="{}", help="SC-012b: {problem: unit ids} (JSON)")
     a = ap.parse_args(argv)
     if a.read:
-        row = fresh_read(
-            tuple(a.read.split(",")), a.seed, json.loads(a.saved), json.loads(a.silence)
-        )
+        from snn_data_lake.instruments.growth_confirm import return_signals
+
+        with return_signals() as signals:
+            row = fresh_read(
+                tuple(a.read.split(",")), a.seed, json.loads(a.saved), json.loads(a.silence)
+            )
+        row["return_signals"] = signals[0]
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)
         return 0
     bad, checks = 0, planted_checks()
