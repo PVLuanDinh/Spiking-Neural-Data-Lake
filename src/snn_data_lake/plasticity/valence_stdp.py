@@ -27,6 +27,7 @@ neuromodulator pair.
 import math
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.sensorimotor.spike_preprocessing import N, encode_latency
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -44,10 +45,24 @@ THETA = 0.30  # |valence| above this -> act
 
 
 class ValenceLearner:
+    STATE_FORMAT = "valence.v1"
+
     def __init__(self, n=N, lr=LR):
         self.w = [0.0] * n
         self.n = n
         self.lr = lr
+
+    def state_dict(self):
+        return {"fmt": self.STATE_FORMAT, "n": self.n, "w": [float(v) for v in self.w]}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or width, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or d.get("n") != self.n:
+            return False
+        if not finite_nest(d.get("w"), self.n):
+            return False
+        self.w = [float(v) for v in d["w"]]
+        return True
 
     def _active(self, window):
         """Which input features fired (deterministic latency encode -> 1 spike/feature)."""

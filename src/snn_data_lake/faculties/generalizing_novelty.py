@@ -41,7 +41,7 @@ import math
 import random
 import zlib
 
-from snn_data_lake.infra._mathutils import dot
+from snn_data_lake.infra._mathutils import dot, finite_nest
 
 
 class GeneralizingNovelty:
@@ -58,15 +58,49 @@ class GeneralizingNovelty:
     length. Deterministic; the K signed hyperplanes are drawn once from random.Random(seed)
     and never change."""
 
+    STATE_FORMAT = "generalizing_novelty.v1"
+
     def __init__(self, n_bits=16, dim=64, seed=0):
         self.n_bits = n_bits
         self.dim = dim
+        self.seed = seed  # a record binds to it: the buckets come from planes drawn from it
         rng = random.Random(seed)
         # K signed random hyperplanes through the origin, FROZEN at construction.
         self._planes = tuple(
             tuple(rng.uniform(-1.0, 1.0) for _ in range(dim)) for _ in range(n_bits)
         )
         self._counts = {}  # bucket id -> visit count
+
+    def state_dict(self):
+        """The visit counts; bucket ids are text, as JSON keys are."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "seed": self.seed,
+            "n_bits": self.n_bits,
+            "dim": self.dim,
+            "counts": {str(k): int(v) for k, v in self._counts.items()},
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format, seed, bits or dim, or a
+        bad bucket id or count."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if any(d.get(k) != getattr(self, k) for k in ("seed", "n_bits", "dim")):
+            return False
+        counts = d.get("counts")
+        if not isinstance(counts, dict):
+            return False
+        try:
+            keys = {k: int(k) for k in counts}
+        except (TypeError, ValueError):
+            return False
+        if any(str(i) != k for k, i in keys.items()):
+            return False
+        if any(not (finite_nest(v) and type(v) is int and v > 0) for v in counts.values()):
+            return False
+        self._counts = {i: counts[k] for k, i in keys.items()}
+        return True
 
     def _code(self, raster):
         """K-bit sign code: bit j = 1 iff the raster is on the +side of hyperplane j."""

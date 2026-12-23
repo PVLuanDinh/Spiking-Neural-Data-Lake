@@ -662,18 +662,19 @@ def test_an_adopted_arm_brings_back_the_q_kept_with_it(restarted):
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 @pytest.mark.slow
-def test_records_a_raising_restore_never_reached_are_carried():
-    """The arm's malformed width raises before any store is read: every sub-record is carried,
-    including a lifelong record the restore would have accepted."""
+def test_a_raising_record_is_carried_and_the_later_stores_still_load():
+    """P4b plan 7.4 item 1: the arm's malformed width raises on the first key read; the lifelong
+    record after it is still restored, and the arm record is carried unchanged."""
     pytest.importorskip("torch")
-    ll = dict(_grown_consolidator().state_dict(), i=1)
+    ll = dict(_grown_consolidator().state_dict(), i=1, seed=7)
     rec = {"arm": {"dim": "x"}, "vis": None, "aud": None, "lifelong": ll}
     home = _home("raised")
     assert _run(_SEED, home, "SEED", json.dumps(rec))
     out = _run(_RELEARN, home, "RELEARN", "affect")
-    assert out["note"].startswith("restore raised:"), out
+    assert out["note"].startswith("refused: ['arm']; raised: [\"arm: invalid literal"), out
     got = _run(_CONSOLIDATED, home, "READ")
-    assert got["lifelong"] == ll and got["arm"] == {"dim": "x"}
+    assert got["lifelong"]["learner"] == ll["learner"] and got["lifelong"]["i"] == 1
+    assert got["arm"] == {"dim": "x"}
 
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist

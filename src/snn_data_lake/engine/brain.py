@@ -1967,7 +1967,7 @@ class Brain:
         self._r2_proto_rebuild = None  # the boot line: what the rebuild replayed, added, refused
         self._proto_recruit_refused = 0  # vis/aud recruits refused because their row did not land
         if self._persist:
-            _rec, _ok, _used, _adopted = {}, {}, {}, []
+            _rec, _ok, _used, _adopted, _raised = {}, {}, {}, [], []
 
             def _accept(key, sub):
                 ok = _accept_store(key, sub)
@@ -2022,7 +2022,11 @@ class Brain:
                         continue
                     if _key in ("arm", "vis", "aud"):
                         self._r2_cursor_rec[_key] = "refused"  # until a record is accepted
-                    _ok[_key] = _accept(_key, _rec[_key])
+                    try:  # a load that raises refuses its own store; the later keys are read
+                        _ok[_key] = _accept(_key, _rec[_key])
+                    except Exception as _e:
+                        _ok[_key] = False
+                        _raised.append(f"{_key}: {_e}")
                     if _key == "arm":  # (c'): proofs only from the arm record itself, else void
                         if _ok[_key] and isinstance(_rec[_key].get("r2_adopted", []), list):
                             self._r2_adopted_rec = list(_rec[_key].get("r2_adopted", []))
@@ -2044,6 +2048,7 @@ class Brain:
                     if all(_ok.values())
                     else f"refused: {[k for k, v in _ok.items() if not v]}"
                     + (f"; adopted: {_adopted}" if _adopted else "")
+                    + (f"; raised: {_raised}" if _raised else "")
                 )
             except Exception as _e:  # a broken record must never block brain construction
                 self._prototypes_restore_note = f"restore raised: {_e}"
@@ -6291,11 +6296,13 @@ class Brain:
         one path that loses a refused record. A store can learn before the first flush -- the night
         learns a lifelong task before its flush, the SOM learns on every wake tick -- and that
         learning is never what loses one (R2-M1). A carried q goes with a superseded arm: its ids
-        name the old arm."""
+        name the old arm. Each store is built on its own: one that raises, or whose record holds
+        NaN or inf, keeps its last good record from the lake (the arm's q with it), the others are
+        written, and the restore note says so (`flush fault: [...]`)."""
         if not self._persist:
             return False
         try:
-            from snn_data_lake.substrate.home import named_states, save_state
+            from snn_data_lake.substrate.home import load_state, named_states, save_state
 
             if not (
                 self.brain.arm.learner.n_units
@@ -6312,30 +6319,53 @@ class Brain:
             def _covered(store, rec):  # prototype journal r1: the last journal row this record took
                 return dict(rec, r2_cursor=cursors[store]) if store in cursors else rec
 
-            arm = _covered("arm", self.brain.arm.learner.state_dict())
-            adopted = self._r2_adopted_flushed()
-            if adopted:  # (c'): the lineage proof, carried forward on every flush until voided
-                arm = dict(arm, r2_adopted=adopted)
-            stores = {  # name: (its record, whether the live store has learned anything)
-                "arm": (arm, self.brain.arm.learner.n_units > 0),
-                "vis": (
+            def _arm():
+                arm = _covered("arm", self.brain.arm.learner.state_dict())
+                adopted = self._r2_adopted_flushed()
+                if adopted:  # (c'): the lineage proof, carried forward on every flush until voided
+                    arm = dict(arm, r2_adopted=adopted)
+                return arm, self.brain.arm.learner.n_units > 0
+
+            builders = {  # name: () -> (its record, whether the live store has learned anything)
+                "arm": _arm,
+                "vis": lambda: (
                     _covered("vis", vis.state_dict()) if vis else None,
                     bool(vis and vis.n_units),
                 ),
-                "aud": (
+                "aud": lambda: (
                     _covered("aud", aud.state_dict()) if aud else None,
                     bool(aud and aud.n_units),
                 ),
-                "q": (
-                    dict(self.brain.arm.q_state_dict(), arm=_record_id(arm)),
+                "q": lambda: (
+                    dict(self.brain.arm.q_state_dict(), arm=_record_id(stores["arm"][0])),
                     bool(self.brain.arm.q),
                 ),
-                "affect": (aff.state_dict() if aff else None, bool(aff and aff.n_emotions)),
-                "lifelong": (
+                "affect": lambda: (
+                    aff.state_dict() if aff else None,
+                    bool(aff and aff.n_emotions),
+                ),
+                "lifelong": lambda: (
                     dict(self._ll.state_dict(), i=int(self._ll_i), seed=self._seed),
                     self._ll.n_units > 0,
                 ),
             }
+            stores, faults = {}, []
+            for k, build in builders.items():
+                try:
+                    if k == "q" and "arm" in faults:  # q's ids name the arm record written with it
+                        raise ValueError("held with the arm record")
+                    state, learned = build()
+                    json.dumps(state, allow_nan=False)  # NaN or inf raises
+                    stores[k] = (state, learned)
+                except Exception:
+                    faults.append(k)
+            if faults:  # P4b: a faulted store keeps its last good record; the others are written
+                last = load_state(PROTOTYPES_STATE, default=None) or {}
+                stores.update({k: (last.get(k), False) for k in faults})
+                fault = f"flush fault: {faults}"
+                note = self._prototypes_restore_note
+                if fault not in str(note):
+                    self._prototypes_restore_note = f"{note}; {fault}" if note else fault
             rec = {k: state for k, (state, _) in stores.items()}
             rec["perception"] = self._perception_used()  # PR 61 owed row 2 (Q2)
             carried = self._prototypes_carried
@@ -6357,6 +6387,7 @@ class Brain:
             saved = bool(save_state(PROTOTYPES_STATE, rec))
             if (
                 saved
+                and "arm" not in faults
                 and getattr(self, "_r2_proto_flushed", None) is not None
                 and getattr(self, "_class_vocab", None) is None  # D: K stays K (one unit)
             ):

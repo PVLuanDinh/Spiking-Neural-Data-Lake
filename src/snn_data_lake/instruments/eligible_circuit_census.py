@@ -456,7 +456,7 @@ RECORDS: tuple[Record, ...] = (
         "reward head Wr/br and enc_hidden/tgt_hidden",
         identity="LATENT_UNIT_INDEX coupled across producer and consumer axes and their teacher "
         "counterparts; the source exposes no stable per-latent id",
-        boundary="save_weights/load_weights exist but are NOT demonstrated full continuation of "
+        boundary="state_dict/load_state_dict exist but are NOT demonstrated full continuation of "
         "rng/_buf/_prev",
         disposition="REQUIRED_UNMAPPED",
         reason="Latent removal couples producer and consumer axes, teacher/target counterparts, "

@@ -34,6 +34,14 @@ ASCII-only, deterministic.
 import math
 
 
+def finite_nest(v, *shape):
+    """True iff `v` is nested lists of exactly `shape` holding finite ints/floats (a state record's
+    array, as JSON gives it back)."""
+    if not shape:
+        return type(v) in (int, float) and math.isfinite(v)
+    return type(v) is list and len(v) == shape[0] and all(finite_nest(x, *shape[1:]) for x in v)
+
+
 def softmax(xs):
     m = max(xs)
     es = [math.exp(x - m) for x in xs]
