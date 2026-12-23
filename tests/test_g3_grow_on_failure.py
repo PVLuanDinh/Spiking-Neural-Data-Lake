@@ -285,6 +285,33 @@ def test_each_attempt_is_a_new_fit_from_the_start_weights(brain):
     assert learned[0] != learned[1]
 
 
+def test_a_new_fit_keeps_the_readers_band_and_rate(brain):
+    """Reviewer C, L1: each was lost in a plant that no test saw."""
+    _, actor = _posed(brain)
+    actor.factory["reader_lr"] = 0.125
+    learner = actor._start_learner()
+    assert learner._g9_reader_band == actor.factory["reader_band"]["w_max"]
+    assert {learner.lr, *(n.lr for n in learner.neurons)} == {0.125}
+
+
+def test_no_new_fit_starts_after_a_solve(brain):
+    loop, actor = _posed(brain)
+    loop.learner.attempt(1)
+    learner = actor.reader.learner
+    actor.reader.solved = {"solved": True}
+    actor._new_fit()
+    assert actor.reader.learner is learner
+    actor.reader.solved = None
+    actor._new_fit()  # the same call, unsolved, does start over
+    assert actor.reader.learner is not learner
+
+
+def test_the_exam_is_refused_with_a_presize(brain):
+    problem, kw = _pose(brain, fix=EXAM)
+    with pytest.raises(ValueError, match="without a presize"):
+        brain.grower.pose_taught(brain, problem, presize=9, **kw)
+
+
 def test_a_restarted_brain_comes_back_with_the_same_fit():
     """The new start is a function of the teach count, so a replayed journal reproduces it."""
     from snn_data_lake.substrate import home
@@ -498,6 +525,7 @@ def _row(pid, seed, said, right):
         "held_wrong": [] if right else [["t", "a", "b"]],
         "audit": True,
         "units": 0 if said else 9,
+        "attempts": 1 if said else 4,
         "taught": 128,
         "code": {"commit": "abc", "clean": True},
     }
@@ -520,12 +548,12 @@ def test_the_count_takes_the_first_64_usable_seeds_in_order():
     got = gof.count(rows[::-1], claimed)
     assert (got["judged"], got["passed"], got["of_first_64_claimed"]) == (64, 64, 57)
     assert [r["seed"] for r in got["lost"]] == list(range(0, 80, 10))
-    late = [dict(r, said_solved=False) if r["seed"] == 79 else r for r in rows]
+    late = [_row("gf.easy", 79, 0, 1) if r["seed"] == 79 else r for r in rows]
     assert gof.count(late, claimed)["passed"] == 64  # seed 79 is past the 64th usable one
     assert gof.count(rows[:60], range(60))["judged"] == 54
     assert got["verdict"] == "PASS"
     assert gof.count(rows[:60], range(60))["verdict"] == "INCONCLUSIVE"
-    wrong = [dict(r, said_solved=False) if r["seed"] in (1, 2, 3) else r for r in rows]
+    wrong = [_row("gf.easy", r["seed"], 0, 1) if r["seed"] in (1, 2, 3) else r for r in rows]
     assert gof.count(wrong, claimed)["verdict"] == "FAIL"
     with pytest.raises(gof.Refused, match="SEED"):  # 61 of 64 would read 62 without its row
         gof.count(wrong[:1] + wrong[2:], claimed)
@@ -579,6 +607,26 @@ def test_a_count_refuses_rows_that_do_not_belong_together(change):
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
     rows[5] = {**rows[5], **change}
     with pytest.raises(gof.Refused):
+        gof.count(rows, range(80))
+
+
+@pytest.mark.parametrize(
+    ("pid", "said", "change"),
+    [
+        ("gf.hard", 0, {"units": 0, "attempts": 1}),  # paused early: it never grew
+        ("gf.hard", 0, {"units": 0}),
+        ("gf.hard", 0, {"attempts": 5}),
+        ("gf.easy", 1, {"units": 9}),  # solved, and grew
+        ("gf.easy", 1, {"attempts": 5}),
+        ("gf.easy", 1, {"attempts": 0}),
+    ],
+)
+def test_a_count_refuses_a_run_that_did_not_do_what_it_says(pid, said, change):
+    """Reviewer C, C1: solved = 1 to 4 attempts and no unit; not solved = 4 attempts and one batch."""
+    rows = [_row(pid, s, said, said) for s in range(80)]
+    assert gof.count(rows, range(80))["verdict"] == "PASS"
+    rows[79].update(change)
+    with pytest.raises(gof.Refused, match="RUN"):
         gof.count(rows, range(80))
 
 
