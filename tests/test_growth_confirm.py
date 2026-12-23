@@ -12,6 +12,10 @@ from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import taught_problems as tp
 
 SEED = 9900
+BUDGETS = {
+    p: {"budget": 52.0, "draws": 3, "baseline": None, "opened_first": True}
+    for p in ("c1d", "gc.easy", "gc.m1")
+}
 PRIOR = {"c1d": {"solved": True, "return_signals": 0, "reads": [["GREET"] * 12] * 3}}
 
 
@@ -64,6 +68,14 @@ def test_a_claimed_seed_waits_for_the_freeze(monkeypatch):
     monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9100,)})
     with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
         gc.check_run(9100, "gc.m1", ("none",))
+
+
+def test_the_seeds_that_would_set_beta_stay_out(monkeypatch):
+    monkeypatch.setattr(gc, "FROZEN", "a dated line")
+    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9015, 9016)})
+    with pytest.raises(gc.ConfirmRefused, match="SEED"):
+        gc.check_run(9015, "gc.m1", ("none",))
+    gc.check_run(9016, "gc.m1", ("none",))
 
 
 def test_an_unknown_arm_or_problem_is_refused():
@@ -138,6 +150,38 @@ def test_the_first_problem_grows_before_its_first_attempt_and_the_easy_one_never
     assert gc.pose(brain, "gc.easy", SEED, "bare", 1)[1]["attempt_first"] is True
 
 
+# ---- the budget rule (amendment (o)) -----------------------------------------------------------
+
+
+def test_every_problem_opens_at_the_first_budget_before_any_work(brain):
+    pids = ("c1d", "gc.easy", "gc.m1")
+    gc.open_first(brain, SEED, pids)
+    got = gc.budgets(brain.grower.ledger, pids)
+    assert got == {
+        p: {"budget": tp.FIRST_BUDGET, "draws": 1, "baseline": None, "opened_first": True}
+        for p in pids
+    }
+    assert tp.BETA is None
+
+
+def test_a_problem_opened_after_work_began_is_told_apart(brain):
+    ledger = brain.grower.ledger
+    gc.open_first(brain, SEED, ("c1d",))
+    ledger.record_run("c1d")
+    ledger.open_problem("gc.m1", 32)
+    got = gc.budgets(ledger, ("c1d", "gc.m1"))
+    assert got["c1d"]["opened_first"] is True and got["gc.m1"]["opened_first"] is False
+
+
+def test_the_runners_that_would_set_beta_refuse_this_ledger(brain):
+    from snn_data_lake.instruments import growth_campaign as campaign
+
+    assert campaign.h_ledger_refusal(brain.grower.ledger) is None
+    gc.open_first(brain, SEED, ("c1d",))
+    with pytest.raises(campaign.HRunnerRefused, match="H_CONFIRM_LEDGER"):
+        campaign.h_ledger_refusal(brain.grower.ledger)
+
+
 # ---- the second, report-only check -------------------------------------------------------------
 
 
@@ -208,6 +252,9 @@ def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
         assert r["read_moved_nothing"] is True
         assert r["cost"]["cpu_s"] > 0 and r["return_signals"] >= 0
         assert r["end_check"]["attempt"] == 6
+        assert r["budget_rule"] == "flat first budget (o), not beta"
+        assert set(r["budgets"]) == {"c1d", "gc.easy", "gc.m1"}
+        assert all(b["budget"] == 52 and b["opened_first"] for b in r["budgets"].values())
     assert rows[0]["lines_changed"] == 0 < rows[2]["lines_changed"]
     firsts = [{p: e["reads"][0] for p, e in r["earlier"].items()} for r in rows]
     assert firsts[0] == firsts[1] == firsts[2]  # one saved brain
@@ -244,6 +291,8 @@ def _rows(n, right, earlier=PRIOR, **change):
             "earlier": earlier,
             "read_moved_nothing": True,
             "return_signals": 0,
+            "budget_rule": gc.BUDGET_RULE,
+            "budgets": BUDGETS,
             "best_margin_held_out": 6,
             **change,
         }
@@ -281,6 +330,18 @@ def test_the_order_is_void_fail_not_shown_pass():
     assert gc.verdict(_rows(84, good, easy))["verdict"] == "NOT SHOWN"  # c1d is the one counted
     unsolved = {"c1d": {**PRIOR["c1d"], "solved": False, "reads": [a, a, b]}}
     assert gc.verdict(_rows(84, good, unsolved))["verdict"] == "NOT SHOWN"  # fewer than 60 solved
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"budget": 72.0}, {"opened_first": False}, {"baseline": 9.0}, {"draws": 4}],
+)
+def test_any_other_budget_voids_the_run(change):
+    """Amendment (o) 2: one row with another budget, or a problem opened after work began."""
+    rows = _rows(84, {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4})
+    assert gc.verdict(rows)["verdict"] == "PASS"
+    rows[5]["budgets"] = {**BUDGETS, "gc.m1": {**BUDGETS["gc.m1"], **change}}
+    assert gc.verdict(rows)["verdict"] == "VOID"
 
 
 def test_the_verdict_refuses_a_missing_row_or_another_count():
