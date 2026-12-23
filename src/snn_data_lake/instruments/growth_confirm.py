@@ -516,29 +516,33 @@ def run_seed(seed, problem_id, arms=ARMS, *, epochs=EPOCHS, tell=None):
 def shared_unit_refusal(seed, *, epochs=EPOCHS, force_solved=False):
     """Plan section 8, point 5, shown once in the rehearsal: a planted unit allowed to reach c1d too is
     refused by the engine. `force_solved` marks c1d solved without a pass (fixtures only)."""
+    from snn_data_lake.substrate import home
+
     _need(seed in EXPOSED, f"SEED: {seed!r}: the refusal is shown on an exposed seed")
-    brain = make(seed)
-    try:
-        open_first(brain, seed, ("c1d", "gc.m1"))
-        loop, rec, _, _ = teach(brain, "c1d", seed, "learned", epochs)
-        if force_solved and rec.state != "SOLVED":
-            loop.learner.on_solved()
-        else:
-            _need(
-                rec.state == "SOLVED", "C1D_UNSOLVED: only a solved problem refuses a shared unit"
-            )
-        problem, kw = pose(brain, "gc.m1", seed, "planted", epochs)
-        del kw["scope"]  # without a limit a unit reaches every problem on the brain
-        loop = brain.grower.pose_taught(brain, problem, **kw)
-        n_out = len(brain.brain._ixn.responses)
-        loop.source = _planted_source("gc.m1", brain.grower.ledger, n_out)
+    with home.throwaway_home():
+        brain = make(seed)
         try:
-            brain.grower.run("gc.m1")
-        except ValueError as e:
-            return str(e)
-        raise ConfirmRefused("SHARED_UNIT_ADMITTED: the engine took a unit that reaches c1d")
-    finally:
-        brain.close()
+            open_first(brain, seed, ("c1d", "gc.m1"))
+            loop, rec, _, _ = teach(brain, "c1d", seed, "learned", epochs)
+            if force_solved and rec.state != "SOLVED":
+                loop.learner.on_solved()
+            else:
+                _need(
+                    rec.state == "SOLVED",
+                    "C1D_UNSOLVED: only a solved problem refuses a shared unit",
+                )
+            problem, kw = pose(brain, "gc.m1", seed, "planted", epochs)
+            del kw["scope"]  # without a limit a unit reaches every problem on the brain
+            loop = brain.grower.pose_taught(brain, problem, **kw)
+            n_out = len(brain.brain._ixn.responses)
+            loop.source = _planted_source("gc.m1", brain.grower.ledger, n_out)
+            try:
+                brain.grower.run("gc.m1")
+            except ValueError as e:
+                return str(e)
+            raise ConfirmRefused("SHARED_UNIT_ADMITTED: the engine took a unit that reaches c1d")
+        finally:
+            brain.close()
 
 
 # ---- the verdict ------------------------------------------------------------------------------------

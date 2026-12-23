@@ -4,6 +4,8 @@ and arms it refuses, what it records and how its verdict is read.
 Intents committed before the build (e69ca1828). Exposed fixture seed 9900 and throwaway homes only;
 nothing here is measured: one epoch of teaching, and no label-reading unit meets gc.m1 or gc.u."""
 
+from pathlib import Path
+
 import pytest
 
 from snn_data_lake.growth.grown_code import latency
@@ -276,8 +278,11 @@ def test_the_all_at_start_arm_records_its_first_attempt(home, monkeypatch):
 
 
 def test_a_unit_shared_with_a_solved_problem_is_refused(home):
+    from snn_data_lake.substrate.home import home as current
+
     said = gc.shared_unit_refusal(SEED, epochs=1, force_solved=True)
     assert "GATE10_HELD_SILENCE" in said and "c1d" in said
+    assert not (Path(current()) / "brain_lake.bin").exists()  # it runs in a home of its own
 
 
 # ---- the verdict -------------------------------------------------------------------------------
