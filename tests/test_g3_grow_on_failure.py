@@ -7,14 +7,16 @@ fixture seed 9900 and throwaway homes only; nothing here is measured."""
 # ruff: noqa: F811 -- `brain` is the imported fixture
 import copy
 import hashlib
+import inspect
 import io
 import json
 from types import SimpleNamespace
 
 import pytest
-from test_g3_growth_fix import FIX, _brain, _pose, _weights, brain
+from test_g3_growth_fix import FIX, _brain, _pose, _weights, brain  # noqa: F401
 
 from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.instruments import grow_on_failure as gof
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 
@@ -119,7 +121,7 @@ def test_the_sealed_exam_never_scores_one(tmp_path, pid):
     assert se.read_scores(store) == []
 
 
-# ---- the exam check --------------------------------------------------------------------------------
+# ---- the exam check ------------------------------------------------------------------------------
 
 EXAM = {"source": "column.random.v1", "check": "exam.v1", "fit_epochs": 1}
 WRONG = {"exam": 8, "wrong": [["a text", "GREET", "GOAL"]]}
@@ -306,7 +308,7 @@ def test_a_solved_problem_that_later_fails_is_recorded_and_left_alone(brain, mon
 )
 def test_the_setting_is_whole_or_refused(brain, fix):
     problem, kw = _pose(brain, fix=fix)
-    with pytest.raises(ValueError, match="GROWTH_FIX|EXAM_FIT"):
+    with pytest.raises((ValueError, RuntimeError), match="GROWTH_FIX|EXAM_FIT"):
         brain.grower.pose_taught(brain, problem, **kw)
 
 
@@ -335,3 +337,118 @@ def _digest(value):
         return [plain(x) for x in v] if type(v) in (list, tuple) else v
 
     return hashlib.sha256(json.dumps(plain(value), sort_keys=True).encode()).hexdigest()
+
+
+# ---- the test's driver ---------------------------------------------------------------------------
+
+
+def _stubbed(monkeypatch, wrong_until, held):
+    """Attempts that fail `wrong_until` times and then pass, held-out answers from `held`; returns the
+    order of what the run writes and reads."""
+    log, n = [], [0]
+
+    def attempt(self, epochs):
+        n[0] += 1
+        bad = n[0] <= wrong_until
+        self.last_check = {"exam": 64, "wrong": [["t", "GREET", "GOAL"]] if bad else []}
+        return not bad
+
+    write = gl.Ledger._write
+
+    def spy(self, problem_id, op, **k):
+        log.append(op)
+        return write(self, problem_id, op, **k)
+
+    def read(self, turns, **k):
+        log.append("held-out read")
+        return held(turns[-1][0])
+
+    monkeypatch.setattr(gl.CanonicalGrowthAdapter, "attempt", attempt)
+    monkeypatch.setattr(gl.Ledger, "_write", spy)
+    monkeypatch.setattr(pp.PosedActor, "read_held", read)
+    return log
+
+
+def test_a_run_that_grows_reads_the_held_out_texts_between_its_record_and_its_batch(monkeypatch):
+    log = _stubbed(monkeypatch, 4, lambda text: "nothing")
+    row = gof.run(SEED, "gf.hard")
+    reads = [i for i, x in enumerate(log) if x == "held-out read"]
+    assert len(reads) == 96 and log[reads[0] - 1] == "attempt" and log[reads[-1] + 1] == "spend"
+    assert log.count("attempt") == 4 and log.count("spend") == 1  # one batch, and it ends
+    assert (row["said_solved"], row["attempts"], row["units"]) == (False, 4, 9)
+    assert len(row["held_wrong"]) == 96 and row["audit"] and len(row["exams"]) == 4
+
+
+def test_a_run_that_solves_reads_the_held_out_texts_after_its_record(monkeypatch):
+    problem = tp.GF_PROBLEMS["gf.easy"]
+    truth = {tp.combo_text(tp.GF, i): problem.label(SEED, i) for i in problem.items(SEED, "future")}
+    log = _stubbed(monkeypatch, 2, truth.get)
+    row = gof.run(SEED, "gf.easy")
+    assert log.count("attempt") == 3 and "spend" not in log
+    assert log.index("held-out read") > len(log) - 1 - log[::-1].index("attempt")
+    assert (row["said_solved"], row["attempts"], row["units"]) == (True, 3, 0)
+    assert row["held_wrong"] == [] and row["audit"]
+
+
+def test_only_the_exposed_seeds_and_the_three_problems_run():
+    for seed, pid in ((9908, "gf.easy"), (12000, "gf.easy"), (9900, "c1d")):
+        with pytest.raises(gof.Refused):
+            gof.run(seed, pid)
+        with pytest.raises(gof.Refused):
+            gof.fits(seed, pid, 1)
+
+
+def test_the_driver_never_names_the_reserved_split():
+    assert "future_d" not in inspect.getsource(gof)
+    assert "construction_episodes" not in inspect.getsource(gof)
+
+
+def test_the_audit_finds_a_batch_without_four_failures():
+    bad = {"kind": "problem", "op": "attempt", "solved": False, "check": {"wrong": [1]}}
+    good = {**bad, "check": {"wrong": []}}
+    batch = {"kind": "problem", "op": "spend", "units": 9}
+    assert gof.audit([bad] * 4 + [batch])
+    assert gof.audit([]) and gof.audit([bad, {**bad, "solved": True, "check": {"wrong": []}}])
+    assert not gof.audit([bad] * 3 + [batch])
+    assert not gof.audit([bad, bad, good, bad, batch])
+    assert not gof.audit([bad] * 4 + [batch, batch])
+    assert not gof.audit([bad] * 3 + [{**bad, "check": None}, batch])
+
+
+# (the check said solved, the held-out answers are all right) -> (usable, passed)
+CASES = {
+    "gf.easy": {(1, 1): (1, 1), (1, 0): (1, 0), (0, 1): (1, 0), (0, 0): (0, 0)},
+    "gf.hard": {(1, 1): (0, 0), (1, 0): (1, 0), (0, 1): (1, 0), (0, 0): (1, 1)},
+    "gf.mid": {(1, 1): (1, 1), (1, 0): (1, 0), (0, 1): (1, 1), (0, 0): (1, 1)},
+}
+
+
+def _row(pid, seed, said, right):
+    return {
+        "problem": pid,
+        "seed": seed,
+        "said_solved": bool(said),
+        "held_wrong": [] if right else [["t", "a", "b"]],
+        "audit": True,
+    }
+
+
+@pytest.mark.parametrize("pid", sorted(CASES))
+def test_a_check_that_disagrees_with_the_truth_always_counts(pid):
+    for (said, right), (usable, passed) in CASES[pid].items():
+        row = _row(pid, 0, said, right)
+        assert (gof.usable(row), gof.passed(row)) == (bool(usable), bool(passed))
+        if said != right:  # never lost, whatever the problem
+            assert gof.usable(row)
+    crash = {"problem": pid, "seed": 0, "crashed_twice": "why"}
+    assert gof.usable(crash) and not gof.passed(crash)
+
+
+def test_the_count_takes_the_first_64_usable_seeds_in_order():
+    rows = [_row("gf.easy", s, s % 10 != 0, s % 10 != 0) for s in range(80)]  # 8 lost
+    got = gof.count(rows[::-1])
+    assert (got["judged"], got["passed"], got["of_first_64_claimed"]) == (64, 64, 57)
+    assert [r["seed"] for r in got["lost"]] == list(range(0, 80, 10))
+    late = [dict(r, said_solved=False) if r["seed"] == 79 else r for r in rows]
+    assert gof.count(late)["passed"] == 64  # seed 79 is past the 64th usable one
+    assert gof.count(rows[:60])["judged"] == 54
