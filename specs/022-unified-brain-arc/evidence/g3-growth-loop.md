@@ -1853,3 +1853,17 @@ every served turn is charged by the worker and taught; the pre-frozen path stays
 moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
 the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
 retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.
+
+## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
+
+- **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
+  0.0. At the readers' tau of 8 that takes about 5,960 clock steps, some 350 taught texts. Until then every answer
+  from a label with return rows leaves one entry per grown unit in `pending`, and each event copies the whole queue.
+- **Seen** (exposed seed 9900, cloud, one core, random units on gc.m1, one return row per label and unit): the fifth
+  25-epoch attempt took 424 seconds, against 81 with one return row per unit from a label nobody teaches.
+- **Who meets it.** Any posed problem that grows with return rows from taught labels. G9's arms are the next, and G9
+  must choose its own return rows. The growth confirmation avoids it by its pose, so there the return path is in
+  effect off, and its claim does not cover return signals.
+- **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
+  and drive byte-equal, or a new dated rule that reviewers A and B sign.
+- **Closed when** a red that teaches 1,000 texts with return rows from every label shows the time per text level off.

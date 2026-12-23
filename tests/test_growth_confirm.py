@@ -2,7 +2,7 @@
 and arms it refuses, what it records and how its verdict is read.
 
 Intents committed before the build (e69ca1828). Exposed fixture seed 9900 and throwaway homes only;
-nothing here is measured: teaching is one epoch, and no unit that reads labels meets gc.m1 or gc.u."""
+nothing here is measured: one epoch of teaching, and no label-reading unit meets gc.m1 or gc.u."""
 
 import pytest
 
