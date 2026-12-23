@@ -725,11 +725,11 @@ its opposite count as one). Q's split is drawn first, and neither it nor its opp
 **Texts.** The family of section 4.6 has 216 word groups of 4 texts, dealt from a stream of its own, with no `future_d`. Q takes 16 groups for its exam, 24 held out, and its taught groups. No earlier problem uses any of these, because a start
 is kept only if its earlier problems got their own held-out texts right (A). The earlier problems may share texts among themselves, because each has its own reader and labels. So no Q text was ever taught.
 
-| Q's taught groups | Q takes | Left for the earlier problems |
-|---|---|---|
-| 16 | 56 | 160 |
-| 32 | 72 | 144 |
-| 64 | 104 | 112 |
+| Q's taught groups | Q takes | Left for the earlier problems | Of those, for teaching, after one shared exam and held-out block of 40 |
+|---|---|---|---|
+| 16 | 56 | 160 | 120 |
+| 32 | 72 | 144 | 104 |
+| 64 | 104 | 112 | 72 |
 
 The practice picks the size (section 4.9).
 
@@ -780,7 +780,8 @@ passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
 2. **PICK solves at step 1 or 2 on at least 24 of the 48.** Otherwise a win over chance could still be a poor picker.
 
 **Part 2, growing only on failure:**
-1. **Covered:** seeds where PICK solves Q, held-out right, and adds no units. Bar set by A and B after the practice and before any fresh seed.
+1. **Covered:** seeds where PICK solves Q, held-out right, and adds no units. Bar set by A and B after the practice and before any fresh seed. It must allow for growth although the right set is there: in the third family's practice
+   the right set alone failed all four attempts on 1 of 48 (P1, seed 9905), and such a seed would grow.
 2. **Uncovered:** seeds where PICK says "not solved" at steps 0 to 6 and then adds units. Same rule for its bar, which must allow for 28 chances at a lucky pass. A seed where an existing set did solve Q counts as
    not passed, which is strict on purpose.
 3. **Audit:** every added unit has all of its arm's failed exams on record before it: 28 in PICK, RANDOM-PICK, GIVEN and ALL, 4 in FRESH. One without them is a FAIL.
