@@ -416,7 +416,10 @@ been read, and making need the main contrast makes "engine done" easier to reach
 - **Two gating N0 forms (Q2) make the screen harder for a good engine:** GO falls from 54% toward 37% at the planning rates. C and D have seen this and
   kept 2 of 8 for each form.
 - The bar of 3 of 8 and the one-seed silencing bar are judgements, not computed optima.
-- The patch must be rebased: PR 169 already holds its `attempt_first` part, and the arm, red and test parts still apply on cee269208 as text. They have not been run there.
+- **The build (2026-12-23, after the signatures; not reviewed yet).** `g9-build-r9-1223.patch.txt` applies to cee269208 and replaces `g9-need-patch-1223.patch.txt`: the
+  fixed-schedule switch, both N0 forms (`N0`, `N0R`) and S1's, S4's and Q5's refusals, all off unless posed. Not in it: G9's registration of M1, and the screen driver that reads the
+  held-out items after the first attempt and checks that A0 and both N0 forms agree there.
+- Pipeline check of the build, not a score: c1d, exposed seed 9900, 1 epoch per attempt (`g9-build-r9-four-arms-1223.py.txt`). A0, N0, N0R and A5 each ran 16 attempts, 512 teaches and 135 units, with no
+  return signal and no void; both N0 forms read the same with units silenced.
 - Section 1b's rows used the old order (grow, then attempt). They are not evidence about the new one.
-- The patch was tested on ii.xor with today's reader, not yet on c1d with the event reader; S2's fixture poses cover that.
 - N0's short-budget check is now planted one attempt short (60 of 64 teaches), with the full budget as its passing control.
