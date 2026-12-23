@@ -451,7 +451,15 @@ ENGINE_STATE = {
 
 
 def hydrate_transitions(
-    events, *, width, n_units, buffer_cap, current_session=None, after=None, scope=None
+    events,
+    *,
+    width,
+    n_units,
+    buffer_cap,
+    current_session=None,
+    after=None,
+    scope=None,
+    adopted=None,
 ):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
@@ -607,6 +615,9 @@ def hydrate_transitions(
             proofs = [*proto, boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
+            # prototype journal (c'): a crashed tail a lineage entry or this boot's exact rebuild
+            # proves (the Brain decides; the count it proves for that session)
+            proofs.append((adopted or {}).get(session))
             proofs = [v for v in proofs if v is not None]
             if not proofs or category >= max(proofs):
                 reason = "stale_proto"
@@ -655,7 +666,10 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
     iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
     previous percept. No decoded x is held beyond one row. The full-history refit's archive read
     (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
-    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
+    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set.
+    2026-12-21 (reviewer C, PR 55 x main merge): it takes no `adopted`, so that pin holds only
+    without a prototype-journal adoption proof. No src caller yet; wiring it into Brain must pass
+    the same `adopted` map (None under a class target) or it admits less than hydration does."""
     from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
 
     slots = ("proto_boot", "proto_flushed")
@@ -1179,7 +1193,7 @@ class NeurogenesisSelfImprove:
         """CI0 4b: (scope, class, origin) of every buffered pair, oldest first (CI1's R-L2 ledger)."""
         return list(zip(self._buf_s, self._buf_y, self._buf_o, strict=True))
 
-    def restore_transitions(self, events, *, n_units=None, current_session=None):
+    def restore_transitions(self, events, *, n_units=None, current_session=None, adopted=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
         (set once here to C AS READ, GAP4 step 11: the last resync row's corrected count plus the
@@ -1205,6 +1219,7 @@ class NeurogenesisSelfImprove:
             current_session=current_session,
             after=None if resync is None else resync["key"],
             scope=self._scope,
+            adopted=adopted,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
         base, since = (0 if resync is None else int(resync["corrected"])), out["since"]

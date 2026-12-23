@@ -40,17 +40,45 @@ class BlockRankLearner(SpikingInteractionLearner):
         return block_rank_code(stimulus, self.born)
 
     def widen(self, k):
-        """W1: append k zero lines to every label neuron; t_post stays pinned at the born width's value."""
-        if self.t_post != float(self.born) or k < 1:
+        """W1: append k zero lines to every label neuron; t_post stays pinned at the born width's value.
+        R2 live widening r1 (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md): also pads the replay
+        ring's stimuli and the last deposit's eligibility and deltas with 0.0 (the joined block is
+        ranked apart, so a pad moves no born rank), and refuses the synapse-delta writer, whose
+        baseline is per line."""
+        if self.t_post != float(self.born) or type(k) is not int or k < 1:
             raise ValueError(
                 "BLOCK_RANK: widen needs k >= 1 and the default t_post (pinned at the born width)"
             )
+        if self.stack is not None or self.naca is not None:
+            raise ValueError("BLOCK_RANK: stack and naca have no widening rule yet")
+        if self.delta_sink is not None or self._syn_delta is not None:
+            raise ValueError("BLOCK_RANK: the synapse-delta writer's baseline is per line")
         for nr in self.neurons:
             nr.w += [0.0] * k
             nr.e += [0.0] * k
             nr.t_pre += [None] * k
             nr.n += k
         self.n_in += k
+        self._replay[:] = [(list(x) + [0.0] * k, fb, key) for x, fb, key in self._replay]
+        if self._last is not None:
+            li, e, deltas, d = self._last
+            self._last = (li, list(e) + [0.0] * k, list(deltas) + [0.0] * k, d)
+
+
+def adopt_block_rank(learner):
+    """R2 live widening r1: turn an incumbent `SpikingInteractionLearner` into the block form in place,
+    born = its width. With no joined line the block form is the incumbent byte for byte (R2.1 k = 0
+    check), so this moves nothing; it is called only at a reader's first widen and at the restore of a
+    carrier that holds joined lines. REFUSED: any other class (a subclass has its own encode)."""
+    if type(learner) is BlockRankLearner:
+        return learner
+    if type(learner) is not SpikingInteractionLearner:
+        raise ValueError(f"BLOCK_RANK: no block form for {type(learner).__name__}")
+    if learner.stack is not None or learner.naca is not None:
+        raise ValueError("BLOCK_RANK: stack and naca have no widening rule yet")
+    learner.__class__ = BlockRankLearner
+    learner.born = learner.n_in
+    return learner
 
 
 def placement_code(x, born):

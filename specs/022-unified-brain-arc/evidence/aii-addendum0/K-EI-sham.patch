@@ -1,0 +1,46 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index c5d6125e..5c417372 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -174,7 +174,7 @@ class _EIBalance:
+         self._k = float(k)
+         self._t = 0
+ 
+-    def apply(self, i, weights, drive):
++    def apply(self, i, weights, drive, activity):
+         """Advance neuron i's iSTDP controller one step (driven by `drive`) and return (trimmed weights,
+         developed inhibition). The trim is bounded, multiplicative, and only ever reduces the weights."""
+         self._t += 1
+@@ -185,7 +185,13 @@ class _EIBalance:
+         self._ctrl[i].step(exc, inh, learn=True)  # REUSE the real Vogels iSTDP update
+         inhibition = self._ctrl[i].mean_w()
+         f = 1.0 - min(self._max_trim, self._k * inhibition)
+-        return [w * f for w in weights], inhibition
++        # identity sham: the K-EI code path along the row itself, == w * f up to rounding (A_ii repair Addendum 0)
++        d = list(weights)
++        da = sum(dk * ak for dk, ak in zip(d, activity))
++        if da == 0.0:  # no drive along d: nothing to remove
++            return list(weights), inhibition
++        c = (1.0 - f) * drive / da
++        return [w - c * dk for w, dk in zip(weights, d)], inhibition
+ 
+ 
+ # --------------------------------------------------------------------------------------------------
+@@ -320,7 +326,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+         w = super().stabilize(i, weights, activity)  # base: bounded + rate-homeostatic
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._ei is not None:
+-            w, _ = self._ei.apply(i, w, drive)
++            w, _ = self._ei.apply(i, w, drive, activity)
+         if self._cons is not None:
+             w = self._cons.consolidate(i, w)  # deep-anchored effective weights
+         if self._meta is not None:
+@@ -390,7 +396,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+         w, ctx = super().learning_step(i, weights, activity, _gated)
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
+         if self._ei is not None:
+-            w, inhibition = self._ei.apply(i, w, drive)
++            w, inhibition = self._ei.apply(i, w, drive, activity)
+             ctx["ei_inhibition"] = inhibition
+         if self._cons is not None:
+             w = self._cons.consolidate(i, w)

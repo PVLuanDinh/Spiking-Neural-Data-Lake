@@ -7,6 +7,7 @@ import pytest
 import test_module_home_isolation
 from test_one_grower_t6b import _owner, _pose_args
 
+from snn_data_lake.growth.grower import AdmissionRefused
 from snn_data_lake.instruments import g9_arms
 from snn_data_lake.instruments.g9_arms import BUILT, UNBUILT, G9Arm, G9ArmRefused
 
@@ -100,6 +101,12 @@ def test_a_built_arm_runs_the_e_ret_row_on_the_real_posed_path(arm_id):
     assert arm.slept == [{"entered": int(on), "asleep_ticks": S * on, "faults": {}}]
     (read,) = row["reads"]
     assert read["problem"] == "ii.xor" and read["kind"] == "recall" and read["n"] > 0
+    # C-COST is collected on every row (lifting amendment section 6): teach cost and read cost
+    assert taught["cost"]["cpu_s"] > 0 and taught["cost"]["wall_s"] > 0 and read["cpu_s"] >= 0
+    # SC-012b: the same problem read again with every kept unit silenced, after the intact read
+    (off,) = row["silenced_reads"]
+    assert row["arm"] == arm_id and off["problem"] == "ii.xor"
+    assert off["silenced"] == len(taught["unit_ids"]) and off["n"] == read["n"]
 
 
 def test_the_arms_fixture_seed_is_registered_and_others_still_refuse():
@@ -151,3 +158,122 @@ def test_a_pose_without_epochs_refuses_and_a_sleep_that_moves_a_posed_learner_re
         monkeypatch.setattr(g9_arms, "_force", moving)
         with pytest.raises(G9ArmRefused, match="^G9_SLEEP_MOVED_POSED"):
             a0.sleep(brain)
+
+
+def test_a5_is_presized_then_never_grows_and_refuses_when_unsized():
+    from snn_data_lake.substrate import home
+
+    def sized(n):
+        def pose(brain, problem, arm_id):
+            return {**_pose()(brain, problem, arm_id), "presize": n}
+
+        return pose
+
+    with home.throwaway_home(), _owner() as brain:
+        with pytest.raises(G9ArmRefused, match="^G9_A5_UNSIZED"):
+            G9Arm("A5", pose=_pose(), sleep_ticks=S).teach(brain, "ii.xor")
+        with pytest.raises(G9ArmRefused, match="^G9_PRESIZE_NOT_A5"):
+            G9Arm("A0", pose=sized(18), sleep_ticks=S).teach(brain, "ii.xor")
+        for bad in (10, 144):  # not whole batches; past the lifetime bound 3 x 9 x 5 = 135
+            with pytest.raises(AdmissionRefused, match="^G9_PRESIZE_INVALID"):
+                G9Arm("A5", pose=sized(bad), sleep_ticks=S).teach(brain, "ii.xor")
+        assert "ii.xor" not in brain.grower.problems  # refused before the owner binding
+        with pytest.raises(G9ArmRefused, match="^G9_A5_HELD"):
+            G9Arm("A5", pose=lambda *a: {**sized(18)(*a), "held": ()}, sleep_ticks=S).teach(
+                brain, "ii.xor"
+            )
+    with home.throwaway_home(), _owner() as brain:
+        a5 = G9Arm(
+            "A5", pose=sized(63), sleep_ticks=S
+        )  # 63 > one budget of 52: N is A0's lifetime N
+        a5.teach(brain, "ii.xor")
+        (row,) = a5.taught
+        assert row["presize"] == 63 == row["spend_units"] == len(row["unit_ids"])
+        assert row["batch"] == 9
+        # an unsolved budget makes exactly the attempts a growing one could: floor(52 / 9) = 5
+        runs = [0] + [b["runs"] for b in row["budgets"]]
+        for i, b in enumerate(row["budgets"]):
+            assert (
+                (runs[i + 1] - runs[i] == 5) if b["state"] == "UNSOLVED" else b["state"] == "SOLVED"
+            )
+        assert all(b["spend"] == 0 for b in row["budgets"][1:])
+
+
+def test_a_partial_presize_refuses_at_the_next_run():
+    from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        grower = brain.grower
+        kw = {**_pose()(brain, PROBLEMS["ii.xor"], "A5"), "presize": 18}
+        grower.pose_taught(brain, PROBLEMS["ii.xor"], **kw)
+        loop, calls = grower.problems["ii.xor"], []
+        real = loop.source
+
+        def dries(n):  # planted: the source gives one batch, then none (a dry source mid-presize)
+            calls.append(n)
+            return real(n) if len(calls) == 1 else []
+
+        loop.source = dries
+        assert grower.run("ii.xor").state == "UNSOLVED"
+        grower.ledger.new_teaching("ii.xor")
+        with pytest.raises(LedgerError, match="G9_A5_PRESIZE_PARTIAL"):
+            grower.run("ii.xor")
+
+
+def test_a_silenced_read_silences_only_its_own_units_for_that_read(monkeypatch):
+    from snn_data_lake.growth import grown_code
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        ids = a0.taught[0]["unit_ids"]
+        actor = brain._g9_actors["ii.xor"]
+        before = actor.units
+        off = eret_read(brain, "ii.xor", SEED, silenced=ids)
+        assert off["silenced"] == len(ids) and actor.units is before  # restored after the read
+        assert all(u.active for u in actor.units)
+        with pytest.raises(PosedRefused, match="G9_SILENCED_OUTSIDE_SEGMENT"):
+            eret_read(brain, "ii.xor", SEED, silenced=[max(ids) + 1000])
+        # planted: a silencer that leaves the unit active must refuse, not read as silenced
+        monkeypatch.setattr(grown_code.GrownUnit, "silenced", lambda u: u)
+        with pytest.raises(PosedRefused, match="G9_SILENCE_NOT_APPLIED"):
+            eret_read(brain, "ii.xor", SEED, silenced=ids)
+
+
+@pytest.mark.pool  # spawns two brain children
+def test_a0_then_a5_pair_into_the_sc012b_control_at_equal_counts():
+    from snn_data_lake.instruments.g9_recut_run import run_row, sc012b
+
+    a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+    r0 = run_row(("ii.xor",), a0, seed=SEED)
+    n = len(a0.taught[0]["unit_ids"])
+
+    def presized(brain, problem, arm_id):
+        return {**_pose()(brain, problem, arm_id), "presize": n}
+
+    a5 = G9Arm("A5", pose=presized, sleep_ticks=S)
+    r5 = run_row(("ii.xor",), a5, seed=SEED)
+    assert r0["void"] is None and r5["void"] is None
+    (pair,) = sc012b(r0, r5).values()
+    assert pair["silenced"] == n == len(a5.taught[0]["unit_ids"])
+    assert pair["n"] > 0 and {"a0_drop", "a5_drop"} <= set(pair)
+
+
+def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        ids = a0.taught[0]["unit_ids"]
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
+        with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
+            eret_read(brain, "ii.xor", SEED, silenced=ids)

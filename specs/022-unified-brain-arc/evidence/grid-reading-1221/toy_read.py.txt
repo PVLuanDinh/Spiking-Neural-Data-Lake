@@ -1,0 +1,95 @@
+"""Toy read, grid-reading-DESIGN-1221.md section 4 (labelled toy, one pool seed; a report, chooses nothing).
+
+Rules: recolour (v+3 mod 10), identity, left neighbour. 10 tasks per rule; task t = 5 demos + 20 test grids,
+3x3, uniform colours from random.Random(t). Pool make_reservoir(0), deep-copied per task. Arms: the code at
+cc10dd56 (before: reservoir = phi; percept) and this build (after: reservoir, phi, percept), plus three
+attribution rows on the after code with the reservoir input swapped (raw [1;u;phi], centred raw-scale
+[1;u;c], frame lines cut [1;0;c/|c|]). Usage: python toy_read.py OLD_GRID_ANSWER_PY
+"""
+
+import copy
+import importlib.util
+import random
+import sys
+from collections import Counter
+
+import numpy as np
+import torch
+
+from snn_data_lake.engine.brain import make_reservoir
+from snn_data_lake.readout import grid_answer as new
+
+torch.set_num_threads(1)
+spec = importlib.util.spec_from_file_location("grid_answer_before", sys.argv[1])
+old = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(old)
+
+RULES = {
+    "recolour": lambda g: [[(v + 3) % 10 for v in row] for row in g],
+    "identity": lambda g: [row[:] for row in g],
+    "left-neighbour": lambda g: [[row[c - 1] if c > 0 else row[c] for c in range(len(row))] for row in g],
+}
+
+
+def task(rule, t):
+    rnd = random.Random(t)
+    grid = lambda: [[rnd.randrange(10) for _ in range(3)] for _ in range(3)]  # noqa: E731
+    demos = [(g, rule(g)) for g in (grid() for _ in range(5))]
+    tests = [grid() for _ in range(20)]
+    return demos, tests, [rule(g) for g in tests]
+
+
+_built = new._features
+
+
+def variant(form):
+    def features(pool, arm, frame, cache):
+        s = _built(pool, arm, frame, cache)
+        if arm != "reservoir":
+            return s
+        u, phi = np.asarray(frame, dtype=np.float64), cache[tuple(frame)]
+        c = phi - phi.mean()
+        if form == "raw [1;u;phi]":
+            return np.concatenate(([1.0], u, phi))
+        if form == "centred raw-scale [1;u;c]":
+            return np.concatenate(([1.0], u, c))
+        if form == "frame cut [1;0;c/|c|]":
+            return np.concatenate(([1.0], 0 * u, s[1 + new.WIDTH :]))
+        raise ValueError(form)
+
+    return features
+
+
+ROWS = [
+    ("before (cc10dd56) reservoir = phi", old, "reservoir", None),
+    ("before (cc10dd56) percept", old, "percept", None),
+    ("after reservoir [1;u/|u|;c/|c|]", new, "reservoir", None),
+    ("after phi", new, "phi", None),
+    ("after percept", new, "percept", None),
+    ("attribution: raw [1;u;phi]", new, "reservoir", "raw [1;u;phi]"),
+    ("attribution: centred raw-scale [1;u;c]", new, "reservoir", "centred raw-scale [1;u;c]"),
+    ("attribution: frame cut [1;0;c/|c|]", new, "reservoir", "frame cut [1;0;c/|c|]"),
+]
+
+pool = make_reservoir(0)
+for rname, rule in RULES.items():
+    print(f"== {rname} (10 tasks x 20 test grids, 3x3, 5 demos)")
+    for label, mod, arm, form in ROWS:
+        new._features = variant(form) if form else _built
+        cells = n = exact = solved = passes = 0
+        stops = Counter()
+        for t in range(10):
+            demos, tests, truths = task(rule, t)
+            results, _ = mod.answer_grid_task(copy.deepcopy(pool), demos, tests, arm)
+            r0 = results[0]
+            solved += bool(r0["demo_solved"])
+            passes += r0["passes"]
+            stops[r0.get("stop", "solved" if r0["demo_solved"] else "cap")] += 1
+            for r, truth in zip(results, truths, strict=True):
+                got = r["attempts"][0]
+                cells += sum(a == b for ga_, gt in zip(got, truth, strict=True) for a, b in zip(ga_, gt, strict=True))
+                n += 9
+                exact += got == truth
+        new._features = _built
+        print(f"  {label:40s} cells {cells / n:.3f}  exact {exact:3d}/200  demos solved {solved:2d}/10  "
+              f"mean passes {passes / 10:5.1f}  stops {dict(sorted(stops.items()))}")

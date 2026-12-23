@@ -1,0 +1,18 @@
+PYTHONUTF8=1 /home/claude/venv/bin/python -m pytest tests/test_replay_hydration_instrument.py tests/test_r2_instr_fix.py -m 'not pool and not timing' -n 4 --dist loadgroup -p no:cacheprovider -q
+# landing head 223940e7d3465dffa44af4d530f0328de4714a77 2026-12-06T08:08:20Z
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [ 19%]
+........................................................................ [ 38%]
+........................................................................ [ 57%]
+........................................................................ [ 76%]
+........................................................................ [ 95%]
+.................
+ERROR: Coverage failure: total of 2 is less than fail-under=70
+                                                                         [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.14.6-final-0 ________________
+
+TOTAL                                                          94242  91967     2%
+FAIL Required test coverage of 70% not reached. Total coverage: 2.41%
