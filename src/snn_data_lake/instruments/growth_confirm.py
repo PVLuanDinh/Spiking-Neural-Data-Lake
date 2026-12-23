@@ -47,6 +47,10 @@ ALPHA = 0.025
 #: The one return row's source, the same in every arm. No problem here teaches it, so the return path is in
 #: effect off: rows from taught labels pile up unread signals and slow every attempt (plan r4, section 2)
 RETURN_LABEL = "EXPLORE"
+#: Amendment (o) of g3-growth-loop.md: every problem of this run opens at the first budget, before any work.
+#: The marker row below is written first, so that amendment (h)'s runners refuse the ledger
+BUDGET_KIND, BUDGET_RULE = "growth_confirm_budget", "flat first budget (o), not beta"
+BETA_SEEDS = range(9000, 9016)  # amendment (h)'s own seeds, never claimed here
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -70,6 +74,7 @@ def check_run(seed, problem_id, arms):
     """Refuse a seed, problem or arm this run may not touch, before anything is built."""
     _need(problem_id in (*CONFIRM, EASY), f"PROBLEM: {problem_id!r} is not a test problem")
     _need(arms and set(arms) <= set(ARMS), f"ARM: {arms!r} holds an arm outside {ARMS}")
+    _need(seed not in BETA_SEEDS, f"SEED: {seed!r} is one of amendment (h)'s own")
     claimed = seed in CLAIMED.get(problem_id, ())
     _need(claimed or seed in EXPOSED, f"SEED: {seed!r} is not claimed for {problem_id}")
     _need(not claimed or FROZEN is not None, f"FREEZE: claimed seed {seed} before the freeze")
@@ -337,16 +342,39 @@ def teach(brain, problem_id, seed, arm, epochs, after_attempt=None):
 
 
 def open_first(brain, seed, problem_ids):
-    """Open every problem of the run before the first is taught. The ledger fixes a problem's budget when
-    it is opened: the first budget while no problem has been solved with growth, else BETA times what
-    earlier solves spent, and BETA is unset, so the engine refuses to open one after such a solve."""
+    """Amendment (o): open every problem of the run before the first is taught, on a marked ledger. The
+    ledger fixes a budget at the open: the first budget while no problem was solved with growth, else BETA
+    times what earlier solves spent. BETA is unset, so the engine refuses a problem opened after one."""
     from snn_data_lake.growth.grower import taught_values
     from snn_data_lake.readout import taught_problems as tp
 
     ledger = brain.grower.ledger
     ledger.values = taught_values()
+    ledger.record_event({"kind": BUDGET_KIND, "budget_rule": BUDGET_RULE})
     for pid in problem_ids:
         ledger.open_problem(pid, tp.PROBLEMS[pid].n_teach_codes(seed))
+
+
+def budgets(ledger, problem_ids):
+    """Each problem's budget, the budgets it drew and the baseline it was opened on, and whether it was
+    opened before any problem of the run had a unit, a run or an attempt."""
+    events = [r for r in ledger._store.events() if r.get("problem_id") in problem_ids]
+    opens = {r["problem_id"]: (i, r) for i, r in enumerate(events) if r.get("op") == "open"}
+    work = [
+        i
+        for i, r in enumerate(events)
+        if r.get("kind") == "unit" or r.get("op") in ("run", "spend", "attempt")
+    ]
+    first = min(work, default=len(events))
+    return {
+        pid: {
+            "budget": opens[pid][1]["budget"],
+            "draws": ledger.ledger(pid).budgets_drawn,
+            "baseline": opens[pid][1]["baseline"],
+            "opened_first": opens[pid][0] < first,
+        }
+        for pid in problem_ids
+    }
 
 
 def base(seed, epochs, problem_ids, test):
@@ -451,6 +479,8 @@ def run_arm(seed, problem_id, arm, epochs, earlier):
             "earlier": {p: {**e, "reads": [r[p] for r in reads]} for p, e in earlier.items()},
             "read_moved_nothing": all(still),
             "return_signals": signals[0],
+            "budget_rule": BUDGET_RULE,
+            "budgets": budgets(brain.grower.ledger, (*earlier, problem_id)),
             "cost": cost,
         }
     finally:
@@ -553,6 +583,19 @@ def _summary(rows):
     }
 
 
+def _budget_kept(row):
+    """Amendment (o) 2: every problem at the first budget, at most three draws, opened before any work."""
+    from snn_data_lake.readout.taught_problems import FIRST_BUDGET
+
+    return row["budget_rule"] == BUDGET_RULE and all(
+        b["budget"] == FIRST_BUDGET
+        and b["draws"] <= K_MAX
+        and b["baseline"] is None
+        and b["opened_first"]
+        for b in row["budgets"].values()
+    )
+
+
 def verdict(rows):
     """Plan section 7 on all 84 seeds. The first of VOID, FAIL, NOT SHOWN and PASS that applies."""
     seeds, table = _table(rows, SEEDS_MAIN, ARMS)
@@ -568,6 +611,7 @@ def verdict(rows):
     if (
         2 * arms["planted"]["right"] < len(seeds)
         or signals
+        or not all(map(_budget_kept, rows))
         or not all(r["read_moved_nothing"] for r in rows)
         or any(a != b for a, b, _ in reads)
     ):
