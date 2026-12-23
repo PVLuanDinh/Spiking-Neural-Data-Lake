@@ -310,7 +310,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every arm).
   - A row with fewer than 16 attempts, or an A0, A5 or N0-with-restart row without exactly 135 units, is VOID. (N0 with restart: fewer units mean
     fewer restarts.)
-  - **DATED 2026-12-23, S4b, for C and D to sign (D agrees with the rule, but has not signed this line):** the 135-unit rule holds for **every** arm, N0 without restart
+  - **DATED 2026-12-23, S4b, signed by D on 2026-12-23 (at ad6409b01), C's signature pending:** the 135-unit rule holds for **every** arm, N0 without restart
     included. A row of any arm with fewer than 16 attempts, or without exactly 135 units, is VOID. Why: both N0 forms are A0's pose with zero
     feed, so an N0 row that holds fewer units is a broken run, not a weaker control. The build already refuses it (`G9_UNITS_SHORT`). Nothing else in S4 changes.
 - **S5.** The screen: the same 8 exposed seeds for each arm, uncounted, never reused. "Solves" means **every held-out `future` item right after
@@ -428,9 +428,11 @@ cautions with the question: this makes "engine done" easier to reach, and it was
   `join_law_ordinal.v3`; the N0 arms carry none) and `G9_GROWTH_FIX` (a source other than `column.v1`, no source, or a named `check`), N0 and N0R included. `fixed_schedule` is on the P3 line.
   The four-arm script posed N0 and N0R with the random source; the driver poses them with `column.v1`, as S1 says, and replaces that script.
 - **The screen driver** (`instruments/g9_screen.py`, in the patch). Locked: every seed but fixture seed 9900 on c1d is refused while `HOLD` is set; the problem and the seeds are blank too.
-  A short run is kept as a void row by name, and a seed whose file exists is refused, also after a crash. If A0's row is void, A5 has no size and is void too (`G9_A5_UNSIZED`).
+  A short run is kept as a void row by name, and a seed whose file exists is refused, also after a crash. Each arm's row is saved as it finishes; an arm the driver
+  never finished (`G9_ARM_LOST`), a failed end read (`G9_FRESH_READ_FAILED`) and an A0 row whose silenced read was refused (`G9_SILENCED_READ_REFUSED`) are void by name
+  (D's two changes at ad6409b01; only that difference: `g9-screen-driver-d-changes-1223.patch.txt`). If A0's row is void, A5 has no size and is void too (`G9_A5_UNSIZED`).
   The read after the first attempt asks each of the 12 held-out texts once; the end read asks the same 12 in 4 passes (48 answers). "Right" means all of them in both.
-- Rehearsal of the driver, not a score: c1d, seed 9900, 1 epoch per attempt (`g9-screen-rehearsal-9900-1223.json`). Four valid rows, 16 attempts and 135 units each; A0, N0 and N0R gave the
+- Rehearsal of the driver, not a score: c1d, seed 9900, 1 epoch per attempt (`g9-screen-rehearsal-9900-1223.jsonl`). Four valid rows, 16 attempts and 135 units each; A0, N0 and N0R gave the
   same 12 answers after the first attempt. A second run on the final code gave the same answers. Held-out at the end: N0 36, N0R 32, A0 48 and A5 48 of 48; with units silenced N0 36, N0R 32, A0 12, A5 24.
 - Section 1b's rows used the old order (grow, then attempt). They are not evidence about the new one.
 - N0's short-budget check is now planted one attempt short (60 of 64 teaches), with the full budget as its passing control.
