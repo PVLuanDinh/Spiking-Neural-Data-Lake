@@ -14,8 +14,10 @@ sentence of S4 ("every arm except A5"), so D confirms that line again.
 
 **HOLD, 2026-12-23. This text is not ready to sign and no screen may start.** An offline forecast on exposed fixture seeds
 (`g9-offline-need-forecast-1223.md`) says c1d cannot test need as growth stands: N0 is forecast to solve 3 of 8, the stop
-line, and A0 0 of 8, against the 6 it needs. On those seeds no grown unit fires on some of c1d's texts and not others. The hold
-lifts when the G3 growth thread and reviewer B have answered, and by a dated line here. If they change the unit source or
+line, and A0 0 of 8, against the 6 it needs. Two causes: no grown unit fires on some of c1d's texts and not others, and the join-law feed is too weak to carry units
+that do. Reviewer B confirmed the forecast. The hold
+lifts when G3's growth fix is ruled, and by a dated line here. B's bar first: an offline pass on the three-way problem, real
+grown units solving at least 6 of 8 and no units at most 2. If they change the unit source or
 the feed, S1, S4, S5 and the sizes are read again.
 
 ## 1. The finding that changes the order: with today's settings A0's growth cannot change an answer
@@ -109,7 +111,7 @@ merge, not to today's main, so it goes in after batch 4 and needs its own review
 | 1 | Feed columns | V4; F5 design | `join_law_ordinal.v1` for A0, A5, A10, A10T (section 1) | C+D | batch 4 on main | no |
 | 2 | Reader and teaching rule | R1.21 and its four conditions | `event.v1/raw` taught by `label_margin_v1` (S2). Labels, not reward: by reward this reader locked on one answer (GAP-1215.md). The 80 of 320 solves were label-taught | C+D; the T131 owner agrees to the reader | batch 3 on main | yes: conditions 3 and 4 |
 | 3 | BETA | amendment (h): G2's repaired stack, the O1 contest, a retention read, a multi-problem arm port. Never set by hand | **none; not needed.** One problem (item 4). It cannot be read as written: G2's repair was parked Dec 22, so (h) needs its own amendment before a two-problem run | C+D (the scope line) | nothing for one problem | yes, for two problems only |
-| 4 | Problem | V1; the need contrast | **on hold (forecast above).** c1d, for the need question only if N0 fails it (S5). The three-way version is not registered: it failed the same forecast with every unit set. If N0 solves it, c1d stays as the problem where the engine must not grow. No replacement found | C+D | the hold, then the screen | **yes, the screen** |
+| 4 | Problem | V1; the need contrast | **on hold (forecast above).** c1d, for the need question only if N0 fails it (S5). The three-way version is not usable until growth is fixed, and is then the better test (B). If N0 solves it, c1d stays as the problem where the engine must not grow. No replacement found | C+D | the hold, then the screen | **yes, the screen** |
 | 5 | Budget B and the teach cap | R1.11; `teach_cap_for` | 16 attempts x 25 epochs x 32 = 12,800 teaches, exactly the cap (S4) | C+D | the patch | the screen reports epochs to solve |
 | 6 | Dev block, now the screen | R1.11, R1.21 condition 3 | 8 exposed seeds, N0 and A0 gate, A5 reported, rule S5 | C+D | items 1, 2, 5, 7, the patch and the seed line | it is the first measurement |
 | 7 | Test values V1-V4 | values draft r6 | `t_post_g` 13.0, k 8, batch 9 (G3's frozen values); `sleep_ticks` 10 (the G10 driver's default). **Return weight 0.2: the author's choice, no measured basis, frozen before the screen** | C+D | nothing | no |
