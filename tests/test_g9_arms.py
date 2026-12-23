@@ -34,7 +34,7 @@ def test_every_arm_the_plan_names_is_built_or_refused_by_name():
     plan = {"A0c", "A0a", "A1", "A2", "A3c", "A3a", "A4", "A5", "A6", "A7", "A8-imp", "A8-rand"}
     plan |= {"A9", "A0-shuf", "A10", "A11", "A11-planted", "O3-sham"}
     assert not set(BUILT) & set(UNBUILT)
-    assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T"}
+    assert set(BUILT) | set(UNBUILT) == plan | {"A0", "A10T", "N0", "N0R"}
     for arm_id in UNBUILT:
         with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
             G9Arm(arm_id, pose=_pose(), sleep_ticks=S)
@@ -313,3 +313,396 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
         with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
             eret_read(brain, "ii.xor", SEED, silenced=ids)
+
+
+def _law_pose(presize=None):
+    """`_pose` with every feed column drawn by join_law_ordinal.v1 (values draft r4)."""
+    from snn_data_lake.growth.feed_readout import apply_feed_law
+
+    def pose(brain, problem, arm_id):
+        kw = _pose()(brain, problem, arm_id)
+        kw["projections"], kw["feed_law"] = apply_feed_law(
+            brain.reservoir, SEED, problem.id, 9, kw["projections"]
+        )
+        return kw if presize is None else {**kw, "presize": presize}
+
+    return pose
+
+
+def _reader_inputs_moved(brain, pid):
+    """Validation probes whose reader input differs with the kept units silenced."""
+    import copy
+
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    actor, moved = brain._g9_actors[pid], 0
+    units = actor.population.units
+    for episode in PROBLEMS[pid].episodes(SEED, "validation"):
+        seen = []
+        for held in (units, tuple(u.silenced() for u in units)):
+            pool = copy.deepcopy(actor.reader.drive._pool)
+            pool.reset_carriers()
+            actor.population.units = held
+            try:
+                turns = [(t.text, t.role, t.label) for t in episode]
+                seen.append(actor._turn_features(pool, turns, actor.reader.learner.tau, {})[0])
+            finally:
+                actor.population.units = units
+        moved += seen[0] != seen[1]
+    return moved
+
+
+def test_grown_units_reach_the_reader_only_through_a_law_feed():
+    from snn_data_lake.substrate import home
+
+    for arm_id, pose, reaches in (("A0", _law_pose(), True), ("N0", _pose(), False)):
+        with home.throwaway_home(), _owner() as brain:
+            G9Arm(arm_id, pose=pose, sleep_ticks=S).teach(brain, "ii.xor")
+            assert (_reader_inputs_moved(brain, "ii.xor") > 0) is reaches
+
+
+def _untaught_return(projections):
+    """The projections with one return row per unit, from the label no problem teaches."""
+    back = [{"source": "EXPLORE", "sign": 1, "weight": 0.2, "delay": 0}]
+    return {k: {**e, "return": back} for k, e in projections.items()}
+
+
+def test_a_non_fixture_pose_without_a_feed_law_refuses():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    def counted(brain, problem, arm_id):
+        kw = _pose()(brain, problem, arm_id)
+        kw["factory"] = {**kw["factory"], "seed": 9899}  # constructed: never posed
+        kw["projections"] = _untaught_return(kw["projections"])
+        kw["growth_fix"] = {"source": "column.v1"}
+        return {**kw, "attempt_first": True, "fixed_schedule": True}
+
+    with home.throwaway_home(), _owner() as brain:
+        with pytest.raises(G9ArmRefused, match="^G9_FEED_ZERO"):
+            G9Arm("A0", pose=counted, sleep_ticks=S).teach(brain, "ii.xor")
+        late = lambda b, p, a: {**counted(b, p, a), "attempt_first": False}  # noqa: E731
+        with pytest.raises(G9ArmRefused, match="^G9_GROWS_FIRST"):
+            G9Arm("N0", pose=late, sleep_ticks=S).teach(brain, "ii.xor")
+        # the named exception: N0 takes the zero table on any seed, and only the zero table
+        n0 = G9Arm("N0", pose=counted, sleep_ticks=S)
+        assert "feed_law" not in n0._pose(brain, PROBLEMS["ii.xor"])
+        with pytest.raises(G9ArmRefused, match="^G9_N0_FED"):
+            G9Arm("N0", pose=_law_pose(), sleep_ticks=S).teach(brain, "ii.xor")
+
+        # G9's sign-off text r9: whole schedule, each arm's own restart, one untaught return row
+        def posed(arm_id, **change):
+            pose = lambda b, p, a: {**counted(b, p, a), **change}  # noqa: E731
+            return G9Arm(arm_id, pose=pose, sleep_ticks=S)._pose(brain, PROBLEMS["ii.xor"])
+
+        source = {"source": "column.v1"}
+        plain = {"growth_fix": source}
+        restart = {"growth_fix": {**source, "restart": "start_weights.v1"}}
+        law = {"feed_law": {"name": "join_law_ordinal.v3"}}
+        good = {
+            "N0": plain,
+            "N0R": restart,
+            "A0": {**restart, **law},
+            "A5": {**plain, **law, "presize": 135},
+        }
+        assert all(posed(arm_id, **change) for arm_id, change in good.items())
+        # S1's growth settings and no others (reviewer D, 2026-12-23)
+        for arm_id, change in good.items():
+            fix = change["growth_fix"]
+            for bad in (
+                {**fix, "source": "column.shuffled.v1"},
+                {**fix, "source": "column.random.v1"},
+                {k: v for k, v in fix.items() if k != "source"},
+                {**fix, "check": "four_refits.v1"},
+            ):
+                with pytest.raises(G9ArmRefused, match="^G9_GROWTH_FIX"):
+                    posed(arm_id, **{**change, "growth_fix": bad})
+            if "feed_law" in change:
+                with pytest.raises(G9ArmRefused, match="^G9_FEED_LAW"):
+                    posed(arm_id, **{**change, "feed_law": {"name": "join_law_ordinal.v1"}})
+        with pytest.raises(G9ArmRefused, match="^G9_STOPS_ON_CHECK"):
+            posed("N0", fixed_schedule=False)
+        for arm_id, change in (
+            ("N0", restart),
+            ("N0R", plain),
+            ("A0", {**plain, **law}),
+            ("A5", {**restart, **law, "presize": 135}),
+        ):
+            with pytest.raises(G9ArmRefused, match=f"^G9_RESTART: {arm_id}'s"):
+                posed(arm_id, **change)
+        taught = _pose()(brain, PROBLEMS["ii.xor"], "N0")["projections"]
+        with pytest.raises(G9ArmRefused, match="^G9_RETURN_ROWS"):
+            posed("N0", projections=taught)
+
+
+@pytest.mark.pool  # spawns two brain children
+def test_law_fed_a0_and_a5_are_read_in_a_fresh_process():
+    from snn_data_lake.instruments.g9_recut_run import run_row, sc012b
+
+    a0 = G9Arm("A0", pose=_law_pose(), sleep_ticks=S)
+    r0 = run_row(("ii.xor",), a0, seed=SEED)
+    n = len(a0.taught[0]["unit_ids"])
+    r5 = run_row(("ii.xor",), G9Arm("A5", pose=_law_pose(n), sleep_ticks=S), seed=SEED)
+    assert r0["void"] is None and r5["void"] is None
+    assert sc012b(r0, r5)["ii.xor"]["silenced"] == n
+
+
+def _first(pose):
+    """`pose` with one attempt before any growth, and the one more epoch that attempt teaches."""
+
+    def posed(brain, problem, arm_id):
+        kw = {**pose(brain, problem, arm_id), "attempt_first": True}
+        kw["teach_schedule"] = tuple(
+            tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(SEED, 16)
+        )
+        return kw
+
+    return posed
+
+
+def _order(brain, pid):
+    """The problem's ledger ops in order: G for a growth step, a for an attempt."""
+    rows = [r for r in brain.grower.ledger.rows() if r.get("problem_id") == pid]
+    ops = [r for r in rows if r.get("kind") == "problem"]
+    return "".join(
+        "a" if r["op"] == "attempt" else "G"
+        for r in ops
+        if r["op"] == "attempt" or (r["op"] == "spend" and r.get("units"))
+    )
+
+
+def test_attempt_first_tries_with_no_units_before_any_growth(monkeypatch):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+    from snn_data_lake.substrate import home
+
+    sizes, real = [], CanonicalGrowthAdapter.attempt
+
+    def attempt(self, epochs):
+        sizes.append(len(self.segment))
+        return real(self, epochs)
+
+    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", attempt)
+    for pose, starts in (
+        (_first(_pose()), "aGa"),
+        (_pose(), "GaG"),
+    ):  # red: today's order grows first
+        sizes.clear()
+        with home.throwaway_home(), _owner() as brain:
+            n0 = G9Arm("N0", pose=pose, sleep_ticks=S)
+            n0.teach(brain, "ii.xor")
+            assert _order(brain, "ii.xor").startswith(starts)
+            assert sizes[0] == (0 if starts == "aGa" else 9)
+            (row,) = n0.taught
+            if row["state"] == "UNSOLVED":
+                assert row["attempts"] == (16 if starts == "aGa" else 15)
+
+
+@pytest.mark.parametrize("arm_id, solves_at", [("A0", 1), ("A5", 1), ("A0", 99), ("A5", 99)])
+def test_attempt_first_adds_no_unit_to_a_first_attempt_solve(monkeypatch, arm_id, solves_at):
+    """Constructed attempts (no teaching), so the loop's own order and counts are what is read."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+    from snn_data_lake.substrate import home
+
+    n = []
+    monkeypatch.setattr(
+        CanonicalGrowthAdapter, "attempt", lambda self, epochs: n.append(1) or len(n) == solves_at
+    )
+    monkeypatch.setattr(CanonicalGrowthAdapter, "on_solved", lambda self: None)
+    presize = {"presize": 18} if arm_id == "A5" else {}
+    pose = _first(lambda b, p, a: {**_pose()(b, p, a), **presize})
+    with home.throwaway_home(), _owner() as brain:
+        arm = G9Arm(arm_id, pose=pose, sleep_ticks=S)
+        arm.teach(brain, "ii.xor")
+        (row,) = arm.taught
+        grown = {("A0", 1): 0, ("A5", 1): 18, ("A0", 99): 135, ("A5", 99): 18}
+        assert row["attempts"] == (1 if solves_at == 1 else 16)  # both arms: the same cap
+        assert row["spend_units"] == grown[arm_id, solves_at]
+
+
+def test_planted_unasked_growth_and_a_short_n0_refuse(monkeypatch):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter, GrowthLoop
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(CanonicalGrowthAdapter, "on_solved", lambda self: None)
+
+    def attempt(self, epochs, solved):  # counts its teaches, as a real attempt of 4 items does
+        self._require_engine()[1].teaches += 4 * epochs
+        return solved
+
+    # the control: all 16 attempts, the whole budget, and N0 stands
+    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", lambda s, e: attempt(s, e, False))
+    with home.throwaway_home(), _owner() as brain:
+        n0 = G9Arm("N0", pose=_first(_pose()), sleep_ticks=S)
+        n0.teach(brain, "ii.xor")
+        assert (n0.taught[0]["attempts"], n0.taught[0]["teaches"]) == (16, 64)
+    # planted: the switch is ignored, so A0 grows unasked and N0 stops ONE attempt short (60 of 64)
+    for arm_id, solved, red in (("A0", True, "G9_GREW_UNASKED"), ("N0", False, "G9_N0_SHORT.* 60")):
+        monkeypatch.setattr(
+            CanonicalGrowthAdapter, "attempt", lambda s, e, solved=solved: attempt(s, e, solved)
+        )
+        real = GrowthLoop.run
+
+        def grows_first(self, real=real):
+            self.attempt_first = False
+            return real(self)
+
+        with monkeypatch.context() as m, home.throwaway_home(), _owner() as brain:
+            m.setattr(GrowthLoop, "run", grows_first)
+            with pytest.raises(G9ArmRefused, match=f"^{red}"):
+                G9Arm(arm_id, pose=_first(_pose()), sleep_ticks=S).teach(brain, "ii.xor")
+
+
+def test_n0_void_names_an_answer_its_units_moved():
+    from snn_data_lake.instruments.g9_recut_run import n0_void
+
+    read = {"problem": "c1d", "answers": ["GREET", "GOAL"]}
+    assert n0_void({"reads": [read], "silenced_reads": [read]}) is None
+    assert n0_void({"reads": [read], "silenced_reads": [{"problem": "c1d", "empty": True}]}) is None
+    swapped = {**read, "answers": ["GOAL", "GREET"]}  # planted: an equal right count can hide this
+    assert n0_void({"reads": [read], "silenced_reads": [swapped]}).startswith("G9_N0_UNITS_ANSWER")
+    refused = {"problem": "c1d", "refused": "x"}
+    assert n0_void({"reads": [read], "silenced_reads": [refused]}).startswith("G9_N0_UNITS_ANSWER")
+
+
+@pytest.mark.pool  # spawns a brain child python
+def test_an_n0_row_is_read_silenced_in_a_fresh_process_and_stands():
+    from snn_data_lake.instruments.g9_recut_run import run_row
+
+    row = run_row(("ii.xor",), G9Arm("N0", pose=_first(_pose()), sleep_ticks=S), seed=SEED)
+    assert row["void"] is None, row["void"]
+    assert row["reads"][0]["answers"] and row["silenced_reads"][0]["problem"] == "ii.xor"
+
+
+def _whole(pose):
+    """`pose` on the fixed schedule: a passed check is recorded and ends nothing."""
+    return lambda b, p, a: {**_first(pose)(b, p, a), "fixed_schedule": True}
+
+
+@pytest.mark.parametrize("arm_id", ["A0", "A5"])
+def test_a_fixed_schedule_runs_every_attempt_past_a_passed_check(monkeypatch, arm_id):
+    """Constructed attempts that always pass; the same pose without the switch ends at the first."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+    from snn_data_lake.substrate import home
+
+    def attempt(self, epochs):
+        self._require_engine()[1].teaches += 4 * epochs
+        return True
+
+    told = []
+    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", attempt)
+    monkeypatch.setattr(CanonicalGrowthAdapter, "on_solved", lambda self: told.append(1))
+    presize = {"presize": 135} if arm_id == "A5" else {}
+    pose = lambda b, p, a: {**_pose()(b, p, a), **presize}  # noqa: E731
+    for wrap, attempts, state in ((_whole, 16, "UNSOLVED"), (_first, 1, "SOLVED")):
+        told.clear()
+        with home.throwaway_home(), _owner() as brain:
+            arm = G9Arm(arm_id, pose=wrap(pose), sleep_ticks=S)
+            arm.teach(brain, "ii.xor")
+            (row,) = arm.taught
+            assert (row["attempts"], row["state"]) == (attempts, state)
+            assert len(told) == (state == "SOLVED")  # the learner is told of no solve
+            assert row["passed"] == [True] * attempts  # the check's result, not the solve
+            rows = [r for r in brain.grower.ledger.rows() if r.get("op") == "attempt"]
+            if wrap is _whole:
+                assert row["spend_units"] == 135 and row["teaches"] == 64
+                assert [(r["solved"], r["passed"]) for r in rows] == [(False, True)] * 16
+            else:
+                assert "passed" not in rows[0]
+
+
+def test_planted_short_schedules_and_short_units_refuse(monkeypatch):
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter, GrowthLoop
+    from snn_data_lake.substrate import home
+
+    def attempt(self, epochs):
+        self._require_engine()[1].teaches += 4 * epochs
+        return True
+
+    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", attempt)
+    monkeypatch.setattr(CanonicalGrowthAdapter, "on_solved", lambda self: None)
+    real = GrowthLoop.run
+
+    def stops(self):  # planted: the switch is ignored, so the first passed check ends the run
+        self.fixed_schedule = False
+        return real(self)
+
+    with monkeypatch.context() as m, home.throwaway_home(), _owner() as brain:
+        m.setattr(GrowthLoop, "run", stops)
+        with pytest.raises(G9ArmRefused, match="^G9_SCHEDULE_SHORT: ii.xor: 4 teaches of 64"):
+            G9Arm("A0", pose=_whole(_pose()), sleep_ticks=S).teach(brain, "ii.xor")
+    # planted: every lesson is taught, on 18 units where the budgets allow 135
+    pose = _whole(lambda b, p, a: {**_pose()(b, p, a), "presize": 18})
+    with home.throwaway_home(), _owner() as brain:
+        with pytest.raises(G9ArmRefused, match="^G9_UNITS_SHORT: ii.xor: 18 units of 135"):
+            G9Arm("A5", pose=pose, sleep_ticks=S).teach(brain, "ii.xor")
+
+
+def test_a_fixed_schedule_is_recorded_on_the_pose_and_refuses_held():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    problem = PROBLEMS["ii.xor"]
+    with home.throwaway_home(), _owner() as brain:
+        kw = {**_pose()(brain, problem, "A0"), "fixed_schedule": True}
+        with pytest.raises(AdmissionRefused, match="^G9_FIXED_SCHEDULE_HELD"):
+            brain.grower.pose_taught(brain, problem, **kw, held={"x": None})
+    with home.throwaway_home(), _owner() as brain:
+        kw = {**_pose()(brain, problem, "A0"), "fixed_schedule": True}
+        brain.grower.pose_taught(brain, problem, **kw)
+        assert brain.grower.posed["ii.xor"]["fixed_schedule"] is True
+        del brain.grower.problems["ii.xor"]
+        kw["factory"] = brain._g9_actors["ii.xor"].factory  # a re-pose names the restored factory
+        with pytest.raises(AdmissionRefused, match="was posed as"):
+            brain.grower.pose_taught(brain, problem, **{**kw, "fixed_schedule": False})
+
+
+def test_a_return_signal_voids_a_row_off_the_fixture_seeds():
+    from snn_data_lake.instruments.g9_recut_run import signal_void
+
+    assert signal_void(9080, 0) is None and signal_void(SEED, 3) is None
+    assert signal_void(9080, 1).startswith("G9_RETURN_SIGNAL: 1 ")
+
+
+@pytest.mark.parametrize("arm_id", ["A0", "N0", "N0R"])
+def test_a_row_counts_the_runs_own_signals_and_checks_both_n0_forms(monkeypatch, arm_id):
+    """The run is a stand-in and so is its fresh process; `run_row` itself is real."""
+    import contextlib
+    import json
+    import subprocess
+    from types import SimpleNamespace
+
+    from snn_data_lake.instruments import g9_recut_run, growth_confirm
+
+    @contextlib.contextmanager
+    def signals():
+        yield [3]
+
+    read = {"problem": "c1d", "answers": ["A", "B"]}
+    fresh = {"void": None, "return_signals": 2, "reads": [read]}
+    fresh["silenced_reads"] = [{**read, "answers": ["B", "A"]}]
+    out = (g9_recut_run.ROW_PREFIX + json.dumps(fresh)).encode()
+    monkeypatch.setattr(growth_confirm, "return_signals", signals)
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout=out, stderr=b"")
+    )
+    arm = SimpleNamespace(id=arm_id, teach=lambda *a: None, sleep=lambda *a: None)
+    row = g9_recut_run.run_row(("c1d",), arm, seed=SEED)
+    assert row["return_signals"] == 5
+    assert (row["void"] is None) if arm_id == "A0" else row["void"].startswith("G9_N0_UNITS_ANSWER")
+
+
+@pytest.mark.pool  # spawns a brain child python
+def test_an_n0r_row_restarts_runs_whole_and_stands():
+    """Real attempts: the reader restarts at each admission and no return signal is sent."""
+    from snn_data_lake.instruments.g9_recut_run import run_row
+
+    def pose(brain, problem, arm_id):
+        kw = _whole(_pose())(brain, problem, arm_id)
+        kw["projections"] = _untaught_return(kw["projections"])
+        return {**kw, "growth_fix": {"restart": "start_weights.v1"}}
+
+    arm = G9Arm("N0R", pose=pose, sleep_ticks=S)
+    row = run_row(("ii.xor",), arm, seed=SEED)
+    assert row["void"] is None, row["void"]
+    assert row["return_signals"] == 0
+    assert (arm.taught[0]["attempts"], arm.taught[0]["spend_units"]) == (16, 135)

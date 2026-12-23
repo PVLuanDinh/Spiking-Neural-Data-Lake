@@ -1,0 +1,294 @@
+# distinct-from: instruments/growth_confirm.py -- that asks whether learned units beat random ones on saved brains; this asks whether G9's need question can be put to one problem, on G9's own arms
+"""G9's screen (sign-off text r9, S5; signed by reviewers C and D 2026-12-23): 8 seeds, uncounted, 4 arms.
+
+Per seed, each arm in its own throwaway home through `g9_recut_run.run_row`:
+  N0   no growth effect, its reader never restarts     gates
+  N0R  no growth effect, restarts as the engine does   gates
+  A0   the engine                                      gates
+  A5   A0's units from the start                       reported only
+
+Every arm runs all 16 attempts and is scored once, by the fresh process's held-out read. The held-out
+items are also read after the first attempt: by then A0 and both N0 forms have had the same teaching and
+no unit, so an answer that differs is a fault and voids their rows.
+
+LOCKED. `HOLD` refuses every seed but the exposed fixture seed until the growth confirmation has passed
+and its stop rule does not apply; the problem and the seeds are not registered either. Lifting it is a
+dated commit that C and D review, never an argument or an environment variable, and it also adds the
+seeds to `g9_recut_run.SEEDS`, which holds only fixture seeds today, and names the one `--out` folder:
+"a seed is read once" holds per folder.
+
+Bare invocation is the self-check. `--seed 9900 --epochs 1 --out DIR` is a rehearsal on c1d.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+from snn_data_lake.instruments.g9_arms import G9Arm, G9ArmRefused
+
+HOLD = "the growth confirmation has no verdict (sign-off text r9, HOLD)"
+PROBLEM = None  # S3: M1, registered for G9 by its own dated line after the verdict
+SEEDS = ()  # S9: 8 seeds, claimed by the keeper after the hold is lifted
+REHEARSAL_SEED, REHEARSAL_PROBLEM = 9900, "c1d"
+
+ARMS = ("N0", "N0R", "A0", "A5")  # A0 before A5, whose size is A0's
+GATES = ("N0", "N0R", "A0")
+EPOCHS, ATTEMPTS, SLEEP_TICKS = 25, 16, 10
+SEEDS_WANTED, N0_MOST, A0_LEAST = 8, 2, 6
+#: S4: a run that fell short, or whose end read failed, is a VOID row. Every other refusal is a wrong
+#: pose and stops the driver
+SHORT = (
+    "G9_FRESH_READ_FAILED",
+    "G9_SCHEDULE_SHORT",
+    "G9_UNITS_SHORT",
+    "G9_N0_SHORT",
+    "G9_A5_SHORT",
+    "G9_A5_GREW",
+)
+
+
+class ScreenRefused(ValueError):
+    """A run or a reading refused by name (the message starts with the name)."""
+
+
+def _need(ok, why):
+    if not ok:
+        raise ScreenRefused(why)
+
+
+def check_run(seed, problem_id, epochs):
+    """Refuse what this run may not touch, before anything is built."""
+    from snn_data_lake.instruments.growth_confirm import code_identity
+
+    if seed == REHEARSAL_SEED:
+        _need(
+            problem_id == REHEARSAL_PROBLEM,
+            f"PROBLEM: a rehearsal runs on {REHEARSAL_PROBLEM}, not {problem_id!r}",
+        )
+        return
+    _need(HOLD is None, f"HOLD: {HOLD}")
+    _need(seed in SEEDS, f"SEED: {seed!r} is not claimed for the screen")
+    _need(PROBLEM is not None and problem_id == PROBLEM, f"PROBLEM: {problem_id!r}")
+    _need(epochs == EPOCHS, f"EPOCHS: a claimed seed runs {EPOCHS}")
+    _need(code_identity()["clean"], "CODE: a claimed seed runs on committed code only")
+
+
+def pose_for(problem_id, seed, epochs):
+    """`G9Arm`'s pose (S1, S4, Q5): the growth confirmation's `learned` arm on G9's schedule."""
+    from snn_data_lake.instruments import growth_confirm as gc
+
+    def pose(brain, problem, arm_id):
+        _, kw = gc.pose(brain, problem_id, seed, "start" if arm_id == "A5" else "learned", epochs)
+        kw.pop("scope", None)  # one problem, on a brain without the multi-problem port
+        fix = {"source": kw["growth_fix"]["source"]}  # the engine's own check: S4 names no other
+        if arm_id not in ("N0", "A5"):
+            fix["restart"] = "start_weights.v1"
+        kw.update(growth_fix=fix, attempt_first=True, fixed_schedule=True)
+        if arm_id in ("N0", "N0R"):
+            del kw["feed_law"]
+            zero = [0.0] * brain.reservoir.n
+            kw["projections"] = {k: {**e, "feed": zero} for k, e in kw["projections"].items()}
+        return kw
+
+    return pose
+
+
+def run_arm(seed, problem_id, arm_id, epochs, size=None):
+    """One arm's row. `size`: A5's presize, the units A0 ended with on this seed."""
+    from snn_data_lake.instruments import g9_recut_run as rr
+    from snn_data_lake.instruments.growth_confirm import held_answers
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    first, problem = [], PROBLEMS[problem_id]
+    truth = [problem.label(seed, item) for item in problem.items(seed, "future")]
+
+    def after_attempt(brain, pid):
+        if not first:  # held-out answers after the first attempt; they decide nothing in the run
+            first.append(
+                rr.learning_off(
+                    lambda: rr.learning_digest(brain), lambda: held_answers(brain, pid, seed)
+                )
+            )
+
+    pose = pose_for(problem_id, seed, epochs)
+    if arm_id == "A5":
+        base = pose
+        pose = lambda *a: {**base(*a), "presize": size}  # noqa: E731
+    arm = G9Arm(arm_id, pose=pose, sleep_ticks=SLEEP_TICKS, after_attempt=after_attempt)
+    row = {"seed": seed, "problem": problem_id, "arm": arm_id, "epochs": epochs}
+    row["rehearsal"] = seed == REHEARSAL_SEED
+    try:
+        run = rr.run_row((problem_id,), arm, seed=seed)
+    except (G9ArmRefused, rr.G9RunRefused) as e:
+        if not str(e).startswith(SHORT):
+            raise
+        return {**row, "void": str(e)}
+    (taught,), void = arm.taught, run["void"]
+    row.update(void=void, taught=taught, slept=arm.slept, return_signals=run["return_signals"])
+    row.update(first_answers=first[0], first_right=first[0] == truth)
+    if void is None:
+        (read,), (off,) = run["reads"], run["silenced_reads"]
+        row.update(read=read, silenced=off, solved=read["right"] == read["n"])
+        if arm_id == "A0" and "right" not in off:  # no reach reading, which is not "no reach"
+            row["void"] = f"G9_SILENCED_READ_REFUSED: {off}"
+    return row
+
+
+def void_first_attempts(rows):
+    """S5: after the first attempt A0 and both N0 forms agree on every answer, else all three are void."""
+    held = [r for r in rows if r["arm"] in GATES and "first_answers" in r]
+    if len({tuple(r["first_answers"]) for r in held}) > 1:
+        for r in held:
+            r["void"] = (
+                r["void"] or "G9_FIRST_ATTEMPT_DIFFERS: A0, N0 and N0R had the same teaching"
+            )
+    return rows
+
+
+def run_seed(seed, problem_id, epochs, keep):
+    """All four arms of one seed; `keep(row)` saves each as it finishes. A5 needs A0's size, so it is
+    void when A0's run fell short."""
+    from snn_data_lake.instruments.growth_confirm import _same_code, code_identity
+
+    check_run(seed, problem_id, epochs)
+    code, rows = code_identity(), []
+    for arm_id in ARMS:
+        size = None
+        if arm_id == "A5":
+            a0 = rows[ARMS.index("A0")]
+            if "taught" not in a0:
+                keep({**a0, "arm": "A5", "void": "G9_A5_UNSIZED: A0's run fell short"})
+                continue
+            size = len(a0["taught"]["unit_ids"])
+        rows.append(run_arm(seed, problem_id, arm_id, epochs, size))
+        _same_code(code)
+        rows[-1]["code"] = code
+        keep(rows[-1])
+
+
+def load(path):
+    """One seed's four rows from its file. An arm the driver never finished is a VOID row, by name."""
+    with open(path, encoding="utf-8") as f:
+        head, *lines = f.read().split("\n")
+    rows = {r["arm"]: r for r in map(json.loads, lines[:-1])}  # the last piece is empty or cut off
+    lost = {**json.loads(head), "void": "G9_ARM_LOST: the driver stopped before this arm's row"}
+    return void_first_attempts([rows.get(a, {**lost, "arm": a}) for a in ARMS])
+
+
+def _reached(row):
+    """Silencing the grown units lowers the right count."""
+    return row["silenced"]["right"] < row["read"]["right"]
+
+
+def reading(rows):
+    """S5's reading of the whole screen: the first rule that applies. No stop is a null about growth."""
+    table = {(r["seed"], r["arm"]): r for r in rows}
+    seeds = sorted({r["seed"] for r in rows})
+    _need(
+        len(rows) == len(table) == SEEDS_WANTED * len(ARMS)
+        and set(table) == {(s, a) for s in seeds for a in ARMS}
+        and tuple(seeds) == tuple(sorted(SEEDS)),
+        f"ROWS: want one row for each arm {ARMS} on each of the {SEEDS_WANTED} claimed seeds",
+    )
+    one = {(r["problem"], json.dumps(r["code"], sort_keys=True)) for r in rows}
+    _need(
+        len(one) == 1
+        and rows[0]["problem"] == PROBLEM
+        and rows[0]["code"]["clean"]
+        and all(r["epochs"] == EPOCHS and not r["rehearsal"] for r in rows),
+        f"ROWS: want the registered problem, one committed code version, {EPOCHS} epochs, no rehearsal",
+    )
+    valid = {a: [table[s, a] for s in seeds if table[s, a]["void"] is None] for a in ARMS}
+    solved = {a: sum(r["solved"] for r in valid[a]) for a in ARMS}
+    reach = sum(r["solved"] and _reached(r) for r in valid["A0"])
+    if min(len(valid[a]) for a in GATES) < SEEDS_WANTED:
+        name = "BACK TO C AND D: fewer than 8 valid rows in a gating arm"
+    elif max(solved["N0"], solved["N0R"]) > N0_MOST:
+        name = "STOP: this problem cannot test need"
+    elif solved["A0"] < A0_LEAST:
+        name = "STOP: engine floor on dev seeds"
+    elif not reach:
+        name = "STOP: growth did not reach the answers"
+    else:
+        name = "GO"
+    return {
+        "reading": name,
+        "solved": solved,
+        "valid": {a: len(valid[a]) for a in ARMS},
+        "void": [[r["seed"], r["arm"], r["void"]] for r in rows if r["void"] is not None],
+        "a0_solved_and_reached": reach,
+        # right on all 12 at first, not on all 48 at the end: one slip in 48 answers counts as harm
+        "harm_by_growth": sum(r["first_right"] and not r["solved"] for r in valid["A0"]),
+        "first_attempt_right": {a: sum(r["first_right"] for r in valid[a]) for a in ARMS},
+        "checks_passed": {a: [r["taught"]["passed"] for r in valid[a]] for a in ARMS},
+    }
+
+
+# ---- self-check and command line --------------------------------------------------------------------
+
+
+def _refuses(fn, name):
+    try:
+        fn()
+    except ScreenRefused as e:
+        return str(e).startswith(name)
+    return False
+
+
+def self_check():
+    checks = {
+        "a seed is refused while the hold stands": _refuses(
+            lambda: check_run(9080, "gc.m1", EPOCHS), "HOLD"
+        ),
+        "a rehearsal on the confirmation's problem is refused": _refuses(
+            lambda: check_run(REHEARSAL_SEED, "gc.m1", 1), "PROBLEM"
+        ),
+        "a missing row is refused": _refuses(lambda: reading([]), "ROWS"),
+    }
+    for name, ok in checks.items():
+        print(f"{'OK' if ok else 'FAIL'} {name}")
+    return 0 if all(checks.values()) else 1
+
+
+def main(argv=None):
+    from snn_data_lake.instruments.growth_confirm import code_identity
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--seed", type=int)
+    ap.add_argument("--epochs", type=int, default=EPOCHS, help="for a rehearsal only")
+    ap.add_argument("--out", help="folder for the seed's file; an existing file is never replaced")
+    ap.add_argument("--read", metavar="DIR", help="print the reading of the claimed seeds' files")
+    args = ap.parse_args(argv)
+    if args.read is not None:
+        paths = [os.path.join(args.read, f"{PROBLEM}-{s}.jsonl") for s in SEEDS]
+        _need(all(map(os.path.exists, paths)), "ROWS: a claimed seed has no file")
+        print(json.dumps(reading([row for p in paths for row in load(p)])))
+        return 0
+    if args.seed is None:
+        return self_check()
+    if args.out is None:
+        ap.error("--seed needs --out")
+    problem_id = REHEARSAL_PROBLEM if args.seed == REHEARSAL_SEED else PROBLEM
+    check_run(args.seed, problem_id, args.epochs)
+    path = os.path.join(args.out, f"{problem_id}-{args.seed}.jsonl")
+    _need(not os.path.exists(path), f"DONE: {path} exists; a seed is read once")
+
+    head = {"seed": args.seed, "problem": problem_id, "epochs": args.epochs}
+    head.update(rehearsal=args.seed == REHEARSAL_SEED, code=code_identity())
+    with open(path, "x", encoding="utf-8") as f:  # a run that broke off is not rerun; see `load`
+
+        def keep(row):
+            f.write(json.dumps(row) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+            if "arm" in row:
+                print(json.dumps({k: row[k] for k in ("seed", "arm", "void")}), flush=True)
+
+        keep(head)
+        run_seed(args.seed, problem_id, args.epochs, keep)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
