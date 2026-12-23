@@ -194,7 +194,7 @@ has almost no way to pass, however good growth is. That is a reason to decide it
 | 18 | c1d needs growth | PR 161's text asks for it to be shown separately | **not answered by this read** if Q3 moves need to M1; PR 161's line stays open | A+B wording, C+D sizes | the campaign | yes |
 | 19 | R1.3's planted checks, due **before the pilot** | R1.3; D's ruling | all present under other names, none to build (table below) | C+D | nothing | no |
 | 21 | Main contrast | row G9, G-R9 (i) | A0 against N0 (S10). Proposed plan text in section 3b | A+B | their agreement on one text | no |
-| 22 | Must growth also **beat A5** for "engine done"? | row G9 today says yes | **open with Luan.** The requirement stays as it is until Luan answers | **Luan** | Luan's answer, before the campaign freezes | no |
+| 22 | Must growth also **beat A5** for "engine done"? | row G9 said yes until 2026-12-23 | **answered by Luan, 2026-12-23 15:23Z: "The open question: no".** Showing that growth is needed is enough; A5 still runs and is reported | **Luan** | nothing | no |
 | 20 | Freeze | plan text, section 6 | freeze commit, selected battery, pinned hashes | C+D | items 1-10, 12-14 | no |
 
 **Sizes for item 11: the need contrast. ON HOLD: .80 against .25 no longer rests on anything.** They are set again from the
@@ -310,6 +310,9 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every arm).
   - A row with fewer than 16 attempts, or an A0, A5 or N0-with-restart row without exactly 135 units, is VOID. (N0 with restart: fewer units mean
     fewer restarts.)
+  - **DATED 2026-12-23, S4b, for C and D to sign (D agrees with the rule, but has not signed this line):** the 135-unit rule holds for **every** arm, N0 without restart
+    included. A row of any arm with fewer than 16 attempts, or without exactly 135 units, is VOID. Why: both N0 forms are A0's pose with zero
+    feed, so an N0 row that holds fewer units is a broken run, not a weaker control. The build already refuses it (`G9_UNITS_SHORT`). Nothing else in S4 changes.
 - **S5.** The screen: the same 8 exposed seeds for each arm, uncounted, never reused. "Solves" means **every held-out `future` item right after
   attempt 16**. **Both N0 forms and A0 gate; A5 is reported only.** In order:
   1. **N0.** If either form solves 3 or more of 8, this problem cannot test need, and the pilot does not start.
@@ -386,7 +389,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
 
 Signed: C 2026-12-23, D 2026-12-23 (S1 to S10 at 1bc6f2f08). Any change to S1-S10 goes back to both.
 
-## 3b. Plan text agreed by A and B (not yet in the plan; not the owner's words)
+## 3b. Plan text agreed by A and B (in the plan by PR 173, not on main yet; not the owner's words)
 
 For row G9 and G-R9 (i). **A and B have both agreed to this text (2026-12-23).** It enters the plan by its own dated change, not by this file:
 
@@ -401,9 +404,9 @@ For row G9 and G-R9 (i). **A and B have both agreed to this text (2026-12-23).**
 > Every arm runs the full schedule and is scored once at its end, until a solved check has passed its own test; until then G9
 > does not claim that the engine grows only on failure. That claim stays owed; it needs a solved check that has passed its own test. G9 makes no claim about choosing among existing neurons; that is G10's composition rung.
 
-**Open with Luan:** whether (i-b) must also pass for the engine to count as done. Today's requirement stays until Luan
-answers. Section 1d, point 3 bears on it: with restart, (i-b) can hardly pass. For the record: this change was proposed after two exposed fixture seeds showed A5 matching A0, no counted seed has
-been read, and making need the main contrast makes "engine done" easier to reach only if that requirement is dropped.
+**Answered by Luan (2026-12-23 15:23Z, verbatim: "The open question: no"):** (i-b) need not pass for the engine to count as done; the coordinator read the
+answer as "No, needing growth is enough". (i-b) still runs and is reported. Section 1d, point 3 bears on it: with restart, (i-b) can hardly pass. Luan was given two
+cautions with the question: this makes "engine done" easier to reach, and it was proposed after two exposed fixture seeds showed A5 matching A0. No counted seed has been read.
 
 ## 4. Where I am least sure
 
@@ -421,5 +424,13 @@ been read, and making need the main contrast makes "engine done" easier to reach
   held-out items after the first attempt and checks that A0 and both N0 forms agree there.
 - Pipeline check of the build, not a score: c1d, exposed seed 9900, 1 epoch per attempt (`g9-build-r9-four-arms-1223.py.txt`). A0, N0, N0R and A5 each ran 16 attempts, 512 teaches and 135 units, with no
   return signal and no void; both N0 forms read the same with units silenced.
+- **D's changes to the build (2026-12-23), folded.** Off the fixture seeds an arm now refuses any growth setting S1 doesn't sign: `G9_FEED_LAW` (a law other than
+  `join_law_ordinal.v3`; the N0 arms carry none) and `G9_GROWTH_FIX` (a source other than `column.v1`, no source, or a named `check`), N0 and N0R included. `fixed_schedule` is on the P3 line.
+  The four-arm script posed N0 and N0R with the random source; the driver poses them with `column.v1`, as S1 says, and replaces that script.
+- **The screen driver** (`instruments/g9_screen.py`, in the patch). Locked: every seed but fixture seed 9900 on c1d is refused while `HOLD` is set; the problem and the seeds are blank too.
+  A short run is kept as a void row by name, and a seed whose file exists is refused, also after a crash. If A0's row is void, A5 has no size and is void too (`G9_A5_UNSIZED`).
+  The read after the first attempt asks each of the 12 held-out texts once; the end read asks the same 12 in 4 passes (48 answers). "Right" means all of them in both.
+- Rehearsal of the driver, not a score: c1d, seed 9900, 1 epoch per attempt (`g9-screen-rehearsal-9900-1223.json`). Four valid rows, 16 attempts and 135 units each; A0, N0 and N0R gave the
+  same 12 answers after the first attempt. A second run on the final code gave the same answers. Held-out at the end: N0 36, N0R 32, A0 48 and A5 48 of 48; with units silenced N0 36, N0R 32, A0 12, A5 24.
 - Section 1b's rows used the old order (grow, then attempt). They are not evidence about the new one.
 - N0's short-budget check is now planted one attempt short (60 of 64 teaches), with the full budget as its passing control.
