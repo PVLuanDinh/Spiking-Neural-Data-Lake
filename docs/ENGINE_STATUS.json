@@ -33,9 +33,9 @@
       "row": "G2",
       "name": "inseparable problems",
       "tasks": ["T110"],
-      "tasks_checked": false,
-      "state": "(ii) closed on the posed path with event.v2/ticks4: 10 of 10 fresh seeds, no growth step (2026-12-23, PR 161); A_ii stack repair PARKED, not shown: 0 of 8 for four candidates, bare learner 8 of 8 (2026-12-22, PR 125); seeds 8100-8129 unread",
-      "blocker": "T110 stays unticked until reviewers A and B rule that its other parts are done (2026-12-23); G3 C11 and G9 no longer wait on (ii), but S0C1 and c1d must still be shown to need growth with the adopted reader",
+      "tasks_checked": true,
+      "state": "problems and controls delivered, T110 ticked (2026-12-23, reviewers A and B): (i) delayed cue read on 8200-8207; (ii) closed on the posed path with event.v2/ticks4: 10 of 10 fresh seeds, no growth step (2026-12-23, PR 161); A_ii stack repair PARKED, not shown: 0 of 8 for four candidates, bare learner 8 of 8 (2026-12-22, PR 125); seeds 8100-8129 unread",
+      "blocker": "none for T110; handed to G3 (T111): beta for later budgets is unset, C1-d not shown learnable, and S0C1 (G3 C11) and c1d (G9) must still be shown to need growth with the adopted reader; the live chat learner has not learned word order",
       "evidence": [
         "specs/022-unified-brain-arc/evidence/g2-taught-problems.md",
         "specs/022-unified-brain-arc/evidence/aii-stack-repair-prereg-DRAFT.md",
