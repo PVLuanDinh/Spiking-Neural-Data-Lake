@@ -600,3 +600,142 @@ def test_the_test_problems_reader_refuses_c1ds_units():
             assert any(_drive(b._g9_actors["c1d"], text)) and not any(_drive(actor, text))
         finally:
             b.close()
+
+
+# ---- reviewer C's five cases (2026-12-23): each red under the plant it names -------------------
+
+
+@pytest.mark.parametrize("port", [False, True])
+def test_a_refit_with_nothing_held_out_is_the_restarted_attempt(monkeypatch, port):
+    """Plant: refits that start from the learned weights."""
+    from snn_data_lake.substrate import home
+
+    fix = {"source": FIX["source"], "restart": FIX["restart"]}
+    t = 15.0 if port else 13.0
+    with home.throwaway_home():
+        b = _brain(port=port)
+        try:
+            loop, _ = _grown(b, batches=0, fix=fix, t_post_g=t)
+            loop.learner.attempt(1)
+            assert loop._grow()
+            if port:  # a second problem joins: the actor's population is now shared
+                _grown(b, "gc.m1", batches=0, t_post_g=t)
+            schedule = loop.learner._require_engine()[0]["schedule"]
+            twins, real = [], pp.PosedActor.effect
+
+            def spy(self, value, *, event_id):
+                twins.extend([] if self in twins else [self])
+                return real(self, value, event_id=event_id)
+
+            learned = b._g9_actors["c1d"].reader.learner
+            with monkeypatch.context() as m:
+                m.setattr(tp, "check_folds", lambda *a: [frozenset()])
+                m.setattr(pp.PosedActor, "effect", spy)
+                loop.learner.four_refits(schedule[1:2])
+            assert len(twins) == 1 and twins[0].reader.learner is not learned
+            loop.learner.attempt(1)
+            assert b._g9_actors["c1d"].shared is port
+            assert _weights(b._g9_actors["c1d"]) == _weights(twins[0])
+            again = []
+            with monkeypatch.context() as m:  # from the start weights even after teaching
+                m.setattr(tp, "check_folds", lambda *a: [frozenset()])
+                twins.clear()
+                m.setattr(pp.PosedActor, "effect", spy)
+                loop.learner.four_refits(schedule[1:2])
+                again = _weights(twins[0])
+            assert again == _weights(b._g9_actors["c1d"])
+        finally:
+            b.close()
+
+
+def test_each_refit_is_never_taught_the_texts_it_is_read_on(brain, monkeypatch):
+    """Plant: the fold is taught too."""
+    loop, _ = _grown(brain, fix=FIX)
+    taught, read = {}, {}
+    effect, held = pp.PosedActor.effect, pp.PosedActor.read_held
+
+    def teach(self, value, *, event_id):
+        taught.setdefault(id(self), (self, []))[1].append(value["turns"][-1][0])
+        return effect(self, value, event_id=event_id)
+
+    def answer(self, turns, **kw):
+        read.setdefault(id(self), []).append(turns[-1][0])
+        return held(self, turns, **kw)
+
+    monkeypatch.setattr(pp.PosedActor, "effect", teach)
+    monkeypatch.setattr(pp.PosedActor, "read_held", answer)
+    schedule = [[tuple(e) for e in ep] for ep in tp.PROBLEMS["c1d"].teach_epochs(SEED, 1)]
+    loop.learner.four_refits(schedule)
+    assert len(taught) == 4 and set(taught) == set(read)
+    for k in taught:
+        assert len(taught[k][1]) == 24 and len(read[k]) == 8
+        assert not set(taught[k][1]) & set(read[k])
+
+
+def test_a_shared_admission_restarts_the_admitting_reader_only():
+    """Plants: every reader restarts; no reader restarts; the new pulse is lost, or not saved."""
+    from snn_data_lake.substrate import home
+
+    fix = {"source": FIX["source"], "restart": FIX["restart"]}
+    with home.throwaway_home():
+        b = _brain(port=True)
+        try:
+            _grown(b, "c1d", t_post_g=15.0, fix=fix)
+            _teach(b, "c1d")
+            other = _weights(b._g9_actors["c1d"])
+            loop, actor = _grown(b, "gc.m1", batches=0, t_post_g=15.0, fix=fix)
+            start = _weights(actor)
+            _teach(b, "gc.m1")
+            assert _weights(b._g9_actors["gc.m1"]) != start
+            assert loop._grow()
+            assert _weights(b._g9_actors["c1d"]) == other
+            assert _weights(b._g9_actors["gc.m1"]) == start
+            population = b._g9_population
+            ids = {u.unit_id for u in population.units}
+            text = tp.combo_text("c1d", (0, 0, 0, 0))
+            drives = [_drive(b._g9_actors[p], text) for p in ("c1d", "gc.m1")]
+            assert population.equal_pulse == ids
+            b.close()
+            b = _brain(port=True)  # a shared population's pulses come back from its saved state
+            assert b._g9_population.equal_pulse == ids
+            assert drives == [_drive(b._g9_actors[p], text) for p in ("c1d", "gc.m1")]
+        finally:
+            b.close()
+
+
+def test_a_presized_arm_attempts_as_often_as_a_grown_one(brain, monkeypatch):
+    """Plant: the presized loop without its extra first attempt (15, not 16)."""
+    sizes = []
+    monkeypatch.setattr(
+        gl.CanonicalGrowthAdapter, "attempt", lambda self, e: sizes.append(len(self.segment))
+    )
+    problem, kw = _pose(brain, fix=FIX, attempt_first=True, presize=135)
+    g = brain.grower
+    g.pose_taught(brain, problem, **kw)
+    for budget in range(3):
+        if budget:
+            g.ledger.new_teaching("c1d")
+        g.run("c1d")
+    assert sizes == [135] * 16
+
+
+def test_v3_refuses_a_pool_of_another_kind():
+    """The gain is read off the plain pool's threshold: slow units and other kinds are refused."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.growth.neuron_zoo import NeuronSpec
+
+    assert fl.ordinal_gain(make_reservoir(SEED)) == 8.0
+    slow = make_reservoir(SEED, slow_units={"frac": 0.25, "decay": 0.99})
+    mixed = make_reservoir(SEED, neuron_models=NeuronSpec(("lif", "alif"), "mixed_r"))
+    for pool in (slow, mixed):
+        with pytest.raises(ValueError, match="plain KernelLsmPool"):
+            fl.ordinal_gain(pool)
+
+
+def test_a_growth_fix_pose_never_boots_as_the_live_home(brain, monkeypatch):
+    """With no feed at all: the setting alone closes the live boot, as it closes the bind."""
+    _grown(brain, law=None, fix=FIX)
+    brain._g9_refuse_live_feed_columns()
+    monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
+    with pytest.raises(RuntimeError, match="GROWTH_FIX_LIVE"):
+        brain._g9_refuse_live_feed_columns()

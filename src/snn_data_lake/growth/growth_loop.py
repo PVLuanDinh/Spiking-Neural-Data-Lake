@@ -1337,7 +1337,10 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-#: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named
+#: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
+#: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
+#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller; expires
+#: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
 GROWTH_FIXES = {
     "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
     "restart": ("start_weights.v1",),

@@ -62,10 +62,13 @@ def ordinal_sign(ordinal, batch):
 
 def ordinal_gain(pool):
     """v3's gain, from the pool it binds on: twice the drive that takes a pool unit to threshold over
-    the largest recurrent weight (8.0 on the plain 256-unit pool). A plain KernelLsmPool only."""
+    the largest recurrent weight (8.0 on the plain 256-unit pool). A plain KernelLsmPool only: no slow
+    units and no other neuron kinds, whose drive to threshold is not `THR`."""
+    from snn_data_lake.growth.neuron_zoo import PURE_LIF
     from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
-    if type(pool) is not KernelLsmPool:
+    plain = type(pool) is KernelLsmPool and pool._slow is None and pool._spec == PURE_LIF
+    if not plain:
         raise ValueError("REFUSED: join_law_ordinal.v3 binds on a plain KernelLsmPool")
     return 2.0 * float(pool.THR) / float(pool.config["w"])
 
