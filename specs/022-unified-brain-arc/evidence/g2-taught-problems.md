@@ -923,9 +923,10 @@ Written for T110's tick (reviewers A and B, 2026-12-23). Nothing above is edited
 | A_c1d (`BUCKETS_AC1D`) | fog 43, gel 30, gin 18, gum 9, hip 32, ink 44, jaw 13, keg 22, lop 34, mob 17, mod 40, orb 47 |
 
 - **The H run's intents (row F4): GREET and GOAL.** Read from the code, not from the run's own file, which is not in the repo: at
-  `b137606a` and `a1f4cebf`, each of the four problems of 2.17's R1 (i.S0C1, i.S1C1, ii.xor, ii.twin) carries exactly these two.
+  `9fc94e24` (the head 2.17 says it ran on), `b137606a` and `a1f4cebf`, each of the four problems of 2.17's R1 (i.S0C1, i.S1C1, ii.xor, ii.twin) carries exactly these two.
 - **`decoy_units` (row M2).** The signature is `decoy_units(texts, n, seed)`, not `decoy_units(problem, n, seed)` as 2.13 and debate
   row 12 say. A caller passes the texts.
 - **5.1's raw record** is now in the repo, byte for byte as copied from the PC: `g2-campaign-8200-8207/g2_campaign.json`, 954,682
   bytes, sha256 `b3c89db12dd92226fd4b8574388ee9cbf1dff3fcc6843b0972b01998fa436a36`. Recounted from the file by this line's author:
   `met` and the maximum accuracies of all 14 arms equal 5.1's on all eight seeds, and so do the flags and the verdict.
+  The hash dates from 2026-12-23; the file names no commit, so its link to 5.1 is that every number matches.
