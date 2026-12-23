@@ -1827,6 +1827,12 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     recommended"). It is not a new answer by Luan, and it is reported to Luan before it lands. *Evidence:* PR 125, in
     `evidence/aii-stack-repair-prereg-DRAFT.md` (stage A result) and `evidence/aii-screen/aii-dev-screen.md` (the
     screen: exposed seeds 8000-8007, no claim). Seeds 8100-8129 stay unread.
+  - *DATED 2026-12-23 (reviewers A and B; the text above is not edited):* **G2(ii): CLOSED on the posed path.** The order-code
+    reader (event.v2/ticks4) solved ii.twin and ii.xor on 10 of 10 fresh seeds (261108-261117) by G2's own rule, with no
+    growth step. **G3 C11 and G9 no longer wait on this read. Each must still show that it needs growth with its adopted
+    reader**, and C11 also needs both tasks on one shared learner, which this read did not show. The live chat learner has
+    still not learned word order (A_ii parked). *Evidence:* PR 161,
+    `docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md`.
 
   G-R2.
 - **G3 / T111 — growth where G2's capacity cell licenses it (the owner's #1).**

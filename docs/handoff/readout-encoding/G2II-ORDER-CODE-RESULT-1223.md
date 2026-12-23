@@ -1,6 +1,6 @@
 # G2(ii) word order on the posed path, order-code reader: result of the one counted read (2026-12-23)
 
-Status: DRAFT for reviewers A and B. The registered text is `G2II-ORDER-CODE-PREREG-DRAFT-1222.md` at a9fa55942.
+Status: SIGNED by reviewers A and B (2026-12-23). The registered text is `G2II-ORDER-CODE-PREREG-DRAFT-1222.md` at a9fa55942.
 
 ## Reading: MET
 
@@ -58,16 +58,19 @@ same driver and src tree on all 19 exposed seeds (`g2ii-order-code-1222/rows-pos
   exposed seeds (50452, 50453, 50462, 50463, 50464, 50467), and ii.xor failed on all six. It is 4 on all ten fresh seeds.
   A's inference: two texts with one drive get one answer, so ii.xor cannot be fully right if their labels differ. On the
   other 13 exposed seeds one tick solved 10, against 10 of 10 fresh (Fisher two-sided .23).
-- Still unexplained: 50454, 9902 and 9903, where the four texts are read apart and ii.xor never got above 12 of 16.
+- **Explained after the fact (reviewer B, learner-free).** On all nine exposed seeds where one tick failed ii.xor, the four
+  one-tick patterns cannot be split by any weighted sum of the lines; on all 20 seeds where it solved, they can. In 4,000
+  other reservoirs one tick can split them in 69%, four ticks in all 4,000. The fresh block was a lucky one for one tick
+  (about 2.4%).
 - All of this was looked at after the fact and carries no claim. A later sized read of one tick against four should report
-  `texts_read_apart` per seed.
+  `texts_read_apart` per seed, and B's split check. One tick cannot split ii.twin in about 14% of reservoirs either.
 - The exposed seeds favour the four-tick reader, but K = 4 was chosen on some of them, so they cannot carry a claim. Whether
   four ticks are needed is an open question for its own sized read.
 
 **History to cite with this result:** K = 2 NOT RELEASED on 50452-50459; K = 4 RELEASED on 50460-50467 as a second attempt;
 this is the third counted block for this reader line on these two problems.
 
-## Plan line to add under PLAN-FINAL's dated G2(ii) paragraph (PROPOSED, for A and B; not yet in the plan)
+## Plan line to add under PLAN-FINAL's dated G2(ii) paragraph (confirmed by A and B; now in the plan)
 
 > *DATED 2026-12-23 (reviewers A and B; the text above is not edited):* **G2(ii): CLOSED on the posed path.** The order-code
 > reader (event.v2/ticks4) solved ii.twin and ii.xor on 10 of 10 fresh seeds (261108-261117) by G2's own rule, with no growth
@@ -80,4 +83,8 @@ this is the third counted block for this reader line on these two problems.
 - **Reviewer A, 2026-12-23 23:10Z, at a4368a5bf: SIGNED** the reading MET and that G2(ii) closes on the posed path, given three
   text edits. All three are in, as written. A reran the judge on the committed rows (same reading.json) and checked every
   bar with A's own script.
-- Reviewer B: not yet read.
+- **Reviewer B, 2026-12-23 23:14Z, at 8743723f8: SIGNED** the reading MET and that G2(ii) closes on the posed path, the "does
+  not show" list with one bullet replaced (in, as written), and the plan line as proposed. B recounted all 120 rows with
+  B's own script and hashed the driver, judge and runner. Not rerun: the 60 jobs. B's script is
+  `g2ii-order-code-1222/reviewer-b-codes.py.txt`; its ruling and data are in the project files
+  (`g2/reviewer-b-g2ii-order-result-1223/`). The author recomputed B's counts from that data: 29 of 29 seeds match.
