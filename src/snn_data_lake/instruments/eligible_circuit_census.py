@@ -918,6 +918,12 @@ EXCLUDED: tuple[Excluded, ...] = (
         "The cached crc32 int of Brain.reservoir's continuation for state(); a reading, not a "
         "population.",
     ),
+    # R2 flip owed (PR 137; landing batch 2, 2026-12-22).
+    Excluded(
+        "Brain._reservoir_flushed_structure",
+        "The (join rows, leave rows) counts of Brain.reservoir at its last durable write, compared "
+        "before a learner checkpoint; two ints, not a population.",
+    ),
     Excluded(
         "Brain._drives",
         "HomeostaticDrives is a drive set; its fields are adaptive "

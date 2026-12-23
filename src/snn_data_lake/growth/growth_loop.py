@@ -1261,6 +1261,7 @@ class GrowthLoop:
         after_attempt=None,
         uncounted=False,
         stop_rule="box",
+        presize=None,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -1321,6 +1322,19 @@ class GrowthLoop:
         self.source_dry = False  # the source's report (or True) once it had no batch to give
         self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
+        # G9 arm A5 (lifting amendment section 6, 2026-12-17): growth OFF at a presized N. The problem's
+        # first run admits `presize` units by whole batches with no attempt between them (spend rows
+        # tagged presized), then the loop never grows: each budget gets the attempts a growing budget
+        # could make (one per whole batch it admits), so A5's teaching cap equals A0's. None: off.
+        if presize is not None and (
+            isinstance(presize, bool) or not isinstance(presize, int) or presize <= 0
+        ):
+            raise ValueError(f"presize must be a positive int or None, got {presize!r}")
+        if presize is not None and presize % self.batch:
+            raise ValueError(f"presize {presize} is not a whole number of batches of {self.batch}")
+        if presize is not None and self.diagnosis:  # A0's a_max terminals have no presized twin
+            raise ValueError("presize runs with diagnosis off (a counted pose, gate 10)")
+        self.presize, self._presizing = presize, False
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1381,7 +1395,8 @@ class GrowthLoop:
             self.source_dry = report or True  # the grower names the disposition "source exhausted"
             return False
         self._mark_run()
-        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report)
+        tag = {"presized": True} if self._presizing else {}
+        self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report, **tag)
         before = tuple(self.learner.segment)
         self.learner.admit(
             units, labels, ticket
@@ -1478,6 +1493,12 @@ class GrowthLoop:
             self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
             return self.ledger.ledger(self.problem_id)
         self._ran, self.source_dry, self.stop = False, False, False
+        if self.presize is not None and 0 < rec.spend_units < self.presize:
+            # reviewer D 2026-12-17: a crash or dry source mid-presize is never read as presized
+            raise LedgerError(
+                f"G9_A5_PRESIZE_PARTIAL: problem {self.problem_id!r} holds {rec.spend_units} of its "
+                f"presize {self.presize} units; the arm's row is void"
+            )
         if (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
@@ -1486,6 +1507,8 @@ class GrowthLoop:
             if self._attempt():  # a solve on the retry stands (Codex cp5 #2)
                 return self.ledger.ledger(self.problem_id)
             return self._paused()
+        if self.presize is not None:
+            return self._run_presized(rec)
         idle = 0
         while True:
             # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
@@ -1523,6 +1546,24 @@ class GrowthLoop:
                 return self.ledger.ledger(self.problem_id)
             if self.stop:  # amendment (i): the grower's early stop on refused trials
                 return self._paused()
+
+    def _run_presized(self, rec):
+        """Arm A5's run: presize on the problem's first spend, then attempts only, never growth."""
+        if rec.spend_units == 0:
+            self._presizing = True
+            try:
+                for _ in range(self.presize // self.batch):
+                    if not self._grow():
+                        return self._paused()  # source_dry names it "source exhausted"
+            finally:
+                self._presizing = False
+        for _ in range(int(rec.budget // self.batch)):
+            _check_stop_rule(self.learner, self.stop_rule)
+            if self._attempt():
+                return self.ledger.ledger(self.problem_id)
+            if self.stop:
+                break
+        return self._paused()
 
     def _report(self):
         report = {} if self.terminal_report is None else dict(self.terminal_report())

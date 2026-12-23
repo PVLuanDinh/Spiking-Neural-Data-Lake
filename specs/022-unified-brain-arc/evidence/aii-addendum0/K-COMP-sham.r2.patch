@@ -1,0 +1,12 @@
+diff --git a/src/snn_data_lake/plasticity/plasticity_rule_stack.py b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+index 14dcfce4..655000d0 100644
+--- a/src/snn_data_lake/plasticity/plasticity_rule_stack.py
++++ b/src/snn_data_lake/plasticity/plasticity_rule_stack.py
+@@ -322,6 +322,7 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
+         """THE one post-update composition (A_ii repair fold 6, O-16): the live path (stabilize) and the
+         self-check / K-ulp path (learning_step) both run it, so a change here reaches both and the two cannot
+         diverge. Returns (weights, ctx); ctx carries the base drive/rate and the E/I inhibition."""
++        # identity sham (A_ii repair Addendum 0 r2): K-COMP's comment only; the paired original is the real control
+         ctx = self._post_ctx(i, weights, activity)  # base: bounded + rate-homeostatic
+         w = ctx["weights"]
+         drive = sum(wi * ai for wi, ai in zip(w, activity))
