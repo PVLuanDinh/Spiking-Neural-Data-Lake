@@ -218,8 +218,14 @@ def count(rows, claimed):
         raise Refused(f"SIZE: a run not taught {4 * GF_TEACH} texts")
     if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
         raise Refused("CODE: rows of uncommitted code, or of more than one version")
-    if any(r.get("units", 0) > gc.BATCH for r in rows):
-        raise Refused(f"UNITS: a run holds more than one batch of {gc.BATCH}")
+    for r in (
+        rows
+    ):  # solved: no unit, within its four attempts; not solved: four attempts, then one batch
+        if "crashed_twice" in r:
+            continue
+        tries, units = (range(1, 5), 0) if r["said_solved"] else ((4,), gc.BATCH)
+        if r["attempts"] not in tries or r["units"] != units:
+            raise Refused(f"RUN: seed {r['seed']} did not do what its answer says")
     kept = [r for r in rows if usable(r)][:JUDGED]
     audit_failed = [r["seed"] for r in rows if not r.get("audit", "crashed_twice" in r)]
     if audit_failed:

@@ -622,7 +622,7 @@ def test_a_count_refuses_rows_that_do_not_belong_together(change):
     ],
 )
 def test_a_count_refuses_a_run_that_did_not_do_what_it_says(pid, said, change):
-    """Reviewer C, C1: solved = 1 to 4 attempts and no unit; not solved = 4 attempts and one batch."""
+    """Reviewer C, C1: solved in 1 to 4 attempts, no unit; or 4 failed, one batch."""
     rows = [_row(pid, s, said, said) for s in range(80)]
     assert gof.count(rows, range(80))["verdict"] == "PASS"
     rows[79].update(change)
