@@ -1,65 +1,60 @@
-# Design r1: several five-word problems in one brain (2026-12-23). TEXT ONLY
+# Design r2: several five-word problems in one brain (2026-12-23). TEXT ONLY
 
 | Item | Value |
 |---|---|
 | Asked by | reviewers A and B, for G10's amendment 4 (blocker 3). B wants it signed by 2027-01-31, A by 2027-02-28 at the latest |
 | Owner | the G3 growth runners thread |
-| Status | B agrees the direction and r1 folds B's five changes; B has not signed yet, and A's view is open. Nothing is built, run or seeded. **No code until G10's five-word practice has passed** |
+| Status | for A and B to sign. r1 was not signed; r2 folds both rulings (section 9). Nothing is built, run or seeded. **No code until A and B sign this text** |
+| Word family | G10's third one, at 32 taught groups. It met every bar of G10's practice (planted sets, exposed seeds, fourth look, exploratory); A and B confirmed the reading |
 | Replaces | the 2027-03-31 line in `g3-grow-on-failure-ROW-1223.md` ("The same test beside an earlier solved problem") |
 
 ## 1. In short
-1. Each problem reads only the unit sets chosen for it. A new set is born readable by its own problem alone.
-2. All problems share one group of exam and held-out texts that no problem is ever taught.
-3. The family gets five more words. Without them it holds seven problems only at the smallest taught size, and that size has just proved too small in the grow-on-failure practice.
+1. Each problem reads **one** unit set: one it was given, or the one it grew. A new set is born readable by its own problem alone.
+2. A home carries several earlier problems and one new problem, Q. None of Q's texts, taught or tested, is ever used by an earlier problem.
+3. Earlier problems share their taught texts with each other, and share one block of exam and held-out texts.
 
-## 2. Enough words
-A word group is a choice of third, fourth and fifth word. Each gives four texts. 40 groups are kept for exams and held-out texts: 16 and 24, the same for every
-problem, so no text a problem is tested on was ever taught to any problem. The rest are dealt out, and no taught text is used twice.
+## 2. Words and texts
+Words: ace act; add ape; arc ark art ash axe bag; beg bet big bin bit bow; cue dam den dig doe dry. A word group is a choice of third, fourth and fifth word, and gives
+four texts. That makes 216 groups and 864 texts.
 
-| Fifth words | Groups | Left to teach | Problems at 16 groups (64 texts) | at 32 (128) | at 64 (256) |
-|---|---|---|---|---|---|
-| 3 (today) | 192 | 152 | 9 | 4 | 2 |
-| 8 (proposed) | 512 | 472 | 29 | 14 | 7 |
+| Part | Groups | Used by |
+|---|---|---|
+| Q's exam | 16 (64 texts) | Q only |
+| Q's held-out texts | 24 (96) | Q only |
+| Q's taught texts | 32 (128) | Q only |
+| Earlier problems' exam and held-out texts | 16 + 24 | every earlier problem; taught to none |
+| Earlier problems' taught texts | 104 to draw from, 32 for each problem | shared among the earlier problems |
 
-- G10 needs seven: six earlier problems and a new one. **With today's words that works only at 16 groups.** In the grow-on-failure practice the easy problem was fully right on
-  only 7 of 8 seeds at 16 groups, so the taught size will be larger.
-- The eight fifth words follow c1dw's own pinned word rule, carried on: cue, dam, den, dig, doe, dry, ear, ego. All 2,048 texts pass the construction check
-  B1 (computed, no learner). The other four word lists do not change.
-- **Dealing.** One shuffle per seed: the shared 40 groups first, then each problem's groups in turn. It is redrawn until every problem is taught every word. For seven problems
-  that accepts about 98% of shuffles at 64 groups and 12% at 32 (computed by B). At 16 groups it accepts none of 4,000, so 16 is not offered for seven problems.
-- **The taught size found for the `gf.` problems does not carry over.** With eight fifth words each word is taught in fewer texts, so this family practises its own size.
-- It is a new family with its own ids (`gs.`) and its own split stream. c1dw and `gf.` ids stay alone on their homes. Seeds are never shared between the three, because their texts overlap.
-- Sharing the exam texts has one cost: a problem's units may fire on texts another problem is tested on. Section 3 stops them from reaching its reader.
+- **Why Q has its own exam and held-out texts (A).** A brain is kept as a start only if its earlier problems got every held-out text right. If Q were tested on those same texts, Q would be tested on texts its sets were selected on.
+- **Why earlier problems may share.** Each has its own reader and its own labels. With separate texts, the 104 groups would hold only three, and G10's start may take ten tries.
+- **Dealing.** One shuffle per seed, from a stream of its own. Each taught block of 32 then has single groups swapped at random until every one of its many-place words is in 5 or 6 of them.
+  Checked on 200 made-up shuffles with no learner: Q and ten earlier problems could always be dealt.
+- **One Q per home.** The words have no room for a second new problem with unseen texts at this size (it would need 72 more groups, leaving the earlier ones 32). A longer stream needs more words, and a new practice.
+- **Ids.** A family of its own (`gs.`), with its own split stream and no `future_d`. c1dw and `gf.` ids stay alone on their homes. Seeds are never shared between the three, because their texts overlap.
+- **The taught size is 32.** The grow-on-failure practice also ended on 32 groups, on its own words.
 
-## 3. Each problem reads only its chosen sets
-**Why.** With planted sets on seeds 9900-9907, the right set alone solved 7 or 8 of 8 new problems, and all six sets read together solved 0 of 8. The right set changes about
-23 of the 256 lines per text, all six about 128. More taught texts, up to 12 word groups, did not help. (G10's offline look, exploratory, four-word texts:
-`/mnt/project-files/g10/pick-first-look-1223/`, `part2.txt`, and `part4.txt` for the word groups.)
+## 3. Each problem reads only its own set
+**Why.** With planted sets, the right set alone solved 47 of 48 (problem, seed) cases, and all six sets read together solved 0 of 48. The other sets change lines that have nothing to do with the answer
+(G10's fourth look, `/mnt/project-files/g10/five-word-family3-1223/`).
 
-**What exists.** A unit can carry a list of problems that may read it, and the reader's feed is already filtered by that list. A unit without a list is read by every later problem. That
-default is the crowding.
+**What exists.** A unit can carry a list of problems that may read it, and the reader's feed is already filtered by that list. A unit without a list is read by every later problem. That default is the crowding.
 
 **Proposed:**
 - A `gs.` problem grows units only with a list, and at birth it holds that problem alone. A pose without a list is refused.
-- A new problem therefore starts by reading no grown units. This is step 0 of G10's exam.
-- A set is chosen by adding the new problem to that set's list. That operation (`unit_scope_grant`) is refused today as "not built". **G10 owns its design**; this
-  family only needs it to be recorded, replayed after a restart, and refused on the live home.
-- A list never loses a problem, and choosing a set changes no solved reader, no unit weight and no earlier answer.
+- A new problem therefore starts by reading no grown units. This is step 0 of G10's exam. If it grows, it reads its new units alone. This is G10's step 7.
+- A set is given to a problem by adding that problem to the set's list. That operation (`unit_scope_grant`) is refused today as "not built". **G10 owns its design.** This
+  family needs it to be recorded, replayed after a restart, and refused on the live home.
+- A list never loses a problem. Giving a set changes no solved reader, no unit weight and no earlier answer.
+- G10 tries sets on a scratch copy. Only the set that passed is given to Q on the saved brain.
 
-## 4. How many sets 256 lines can carry
-Two different numbers:
-
-| Question | Answer now |
+## 4. How many sets
+| Question | Answer |
 |---|---|
-| How many sets can the brain **hold**? | Not limited by the lines, if section 3 holds: a set that is not chosen adds nothing to the lines a problem reads. The limit is time and memory, to be measured |
-| How many sets can one problem **read together**? | One works. Two is uncertain: the right set plus one other solved 2 to 8 of 8, depending on the set. Six fails |
+| How many sets can one problem read? | **One.** The rule A and B agreed for r1 was: two only if the practice finds a pair right on 7 of 8 seeds where neither set is. No pair passed on any uncovered problem, so the limit is one |
+| How many sets can the brain hold? | Not limited by the reader's 256 lines, if section 3 holds: a set that was not given adds nothing to the lines. The limit is time and memory, to be measured |
 
-- **So the proposed limit is two sets read together.** B's ruling on G10's exam needs no more: each set alone first, then the best pair, in place of reading all six. **A has not ruled on that yet.** If
-  A keeps the step that reads all six, this limit does not cover that step, and its failure is reported as crowding, never as "the sets lacked the answer".
-- **What would lower it to one (B's rule).** A pair is read only after every single set has failed, so what counts is whether two sets solve together what neither solves alone.
-  Two stays if G10's practice finds a pair right on at least 7 of 8 seeds whose sets are each right on at most 1 of 8. Otherwise the limit is one.
-- These numbers are for four-word texts and planted sets. **The practice that opens the code must use this family's own eight fifth words, its dealing and its own taught size.** A pass on
-  today's three fifth words does not qualify it.
+- So the claim stays "each set alone failed", never "the existing neurons could not solve it".
+- These numbers are for planted sets. Whether sets the brain grew itself behave the same waits for the growth confirmation.
 
 ## 5. What must stay true for earlier problems
 Every exam and held-out answer of every solved problem is the same before and after a new problem is taught, grown or given a set. Any change is a FAIL.
@@ -68,22 +63,35 @@ Every exam and held-out answer of every solved problem is the same before and af
 therefore refused beside held problems today (`EXAM_HELD`). In a shared brain it must keep trying until four failures are recorded. The grower's own stop on discarded trials
 ends the run as paused, never as grown. (Found by reviewer D.)
 
-## 6. Tests to write before any build
-1. No taught text appears in two problems, or in the shared exam or held-out texts, on every seed used.
-2. Every word of the shared texts is taught in every problem.
-3. A `gs.` pose without a list is refused, and so is a `gs.` id beside any other family.
-4. A set that is not chosen gives the reader exactly zero, also after a restart.
-5. Choosing a set changes no solved reader and no earlier unit, byte for byte.
-6. A discarded trial is never counted as a failed exam, and no unit is added before four are recorded.
-7. With no `gs.` problem posed, every record is byte-identical to today's.
+## 6. A known weakness: a passed exam can hide a wrong answer
+On this family's uncovered problems, new planted units passed the 64-text exam in 13 of 24 single attempts, and only 3 of those 13 had all 96 held-out texts right. The other ten had 91 to 95. (A's refit, up to four attempts: 14 passed, 5 right.)
+The brain would call such a problem solved and stop growing.
+- **For the start:** no harm to the claim. A start needs every held-out text right as well as a passed exam. It costs tries.
+- **For Q:** G10 already counts a pass with a wrong held-out text as not solved.
+- **For the live brain it is open.** It has no held-out truth to check against. The grow-on-failure practice reports the same count on its own problems, and A and B then decide whether one passed exam is enough. This design takes over whatever they decide, and proposes no change of its own.
 
-## 7. What this does not settle
-- **Budgets.** A second problem may not grow while BETA is unset, and no problem with more than 52 taught texts can open at all. Without a rule for both, neither this family nor G10's
+## 7. Tests to write before any build
+1. No text of Q, taught or tested, is taught or tested in any earlier problem, on every seed used.
+2. No exam or held-out text of the earlier problems is taught to any of them, or to Q.
+3. Every word of a tested text is taught in every problem, in 5 or 6 groups for the many-word places.
+4. A `gs.` pose without a list is refused. So is a `gs.` id beside any other family, a second Q, and a second set for one problem.
+5. A set that was not given adds exactly zero to the reader's lines, also after a restart.
+6. Giving a set changes no solved reader and no earlier unit, byte for byte.
+7. A discarded trial is never counted as a failed exam, and no unit is added before the required failures are recorded.
+8. With no `gs.` problem posed, every record is byte-identical to today's.
+
+## 8. What this does not settle
+- **Budgets.** A second problem may not grow while BETA is unset, and no problem with more than 52 taught texts can open at all; every problem here has 128. Without a rule for both, neither this family nor G10's
   exam can run. **This thread writes one proposal for both, to A and B by 2027-01-31.**
-- **Whether grown sets behave like planted ones.** That waits for the growth confirmation.
-- The third arm of Luan's ask, picking the right set, is G10's exam and not this text.
+- **Whether growth solves problems often enough** (G10's blocker 1).
+- Picking the right set is G10's exam and not this text.
 
-## 8. Questions for A and B
-1. Five more words? **B: yes.** A: open.
-2. One shared group of exam and held-out texts? **B: yes.** Separate ones need 56 or more groups a problem, so 512 groups would hold nine problems at 16 taught groups and four at 64. A: open.
-3. Two sets read together at most, with section 4's rule for lowering it? **B: yes, with that rule.** A: open.
+## 9. What changed from r1
+| Point | Asked by | Now |
+|---|---|---|
+| G10's words, not eight fifth words | A, B | section 2 |
+| earlier problems share taught texts; only Q's are unseen | A, B | section 2 |
+| Q has its own 40 exam and held-out groups | A | section 2 |
+| "A has not ruled" on reading two sets | A | gone. A asked for each set alone, then the best two, and for no step that reads all six |
+| two sets at most, with B's rule for lowering it | A, B | the rule now gives one, and G10 dropped the pair step (r3, signed) |
+| near-misses of the exam | A | section 6 |
