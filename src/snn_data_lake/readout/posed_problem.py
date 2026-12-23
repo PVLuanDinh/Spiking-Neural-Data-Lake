@@ -1897,8 +1897,9 @@ def check_engine_binding(config):
             # F5 lift: a non-zero table's law block (recomputed at bind: feed_readout.check_feed_law)
             {"schedule", "projections"}
             <= set(config)
-            <= {"schedule", "projections", "scope", "feed_law"}
+            <= {"schedule", "projections", "scope", "feed_law", "growth_fix"}
             and type(config.get("scope", {})) is dict
+            and type(config.get("growth_fix", {})) is dict  # checked: growth_loop.check_growth_fix
             and type(config.get("feed_law", {})) is dict
         ),
         "complete engine binding carrier",
@@ -2447,6 +2448,9 @@ class GrownPopulation:
         #: a2 (unit-source part 2): {unit_id: (reader ids)} from birth rows; a unit not named here
         #: is a1-era and drives every read. Empty = the build before a2, byte-identical carrier
         self.scopes = {}
+        #: G3 growth fix: ids of the units born under join_law_ordinal.v3 (each delivers 1 when it
+        #: fired, not a fading pulse). Empty = the build before it, byte-identical carrier
+        self.equal_pulse = frozenset()
 
     def unit_scopes(self):
         """Per unit in `units` order: its scope tuple or None (a1)."""
@@ -2491,6 +2495,8 @@ class GrownPopulation:
             saved.update(schema="g9.posed.population.v2", out_band=True)
         if self.scopes:  # a2: an older build refuses the unknown field (fail-closed, 11.4)
             saved["scopes"] = {str(k): list(v) for k, v in sorted(self.scopes.items())}
+        if self.equal_pulse:  # as scopes: an older build refuses the unknown field
+            saved["equal_pulse"] = sorted(self.equal_pulse)
         return saved
 
     @classmethod
@@ -2511,6 +2517,13 @@ class GrownPopulation:
         if scopes is not None:
             _need(type(scopes) is dict and scopes, "a2 scopes: a non-empty dict")
             saved = {k: v for k, v in saved.items() if k != "scopes"}
+        pulse = saved.get("equal_pulse") if type(saved) is dict else None
+        if pulse is not None:
+            _need(
+                type(pulse) is list and pulse and all(type(u) is int for u in pulse),
+                "equal_pulse: a non-empty list of unit ids",
+            )
+            saved = {k: v for k, v in saved.items() if k != "equal_pulse"}
         _need(
             type(saved) is dict
             and (
@@ -2541,6 +2554,7 @@ class GrownPopulation:
         out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
         out.retired_over = copy.deepcopy(saved["retired_over"])
         out.scopes = {int(k): tuple(v) for k, v in (scopes or {}).items()}
+        out.equal_pulse = frozenset(pulse or ())
         return out
 
     def restore_in_place(self, saved):
@@ -2549,6 +2563,7 @@ class GrownPopulation:
         other = type(self).from_state(saved)
         _need(other.out_band == self.out_band, "out_band is fixed per population")
         self.units, self.feed, self.scopes = other.units, other.feed, other.scopes
+        self.equal_pulse = other.equal_pulse
         if self.learned is not None and other.learned is not None:
             self.learned.factory.clear()
             self.learned.factory.update(other.learned.factory)
@@ -2600,6 +2615,7 @@ def _with_units(population, own, new_ids):
     out.units = tuple(out.units) + tuple(own.units[cols[i]] for i in new_ids)
     out.feed = [a + [b[cols[i]] for i in new_ids] for a, b in zip(out.feed, own.feed, strict=True)]
     out.scopes.update({i: own.scopes[i] for i in new_ids if i in own.scopes})  # a2
+    out.equal_pulse |= own.equal_pulse & set(new_ids)
     sl, ol, new = out.learned, own.learned, set(new_ids)
     _need(
         set(ol.factory["sources"]) <= set(sl.factory["sources"]),
@@ -2682,6 +2698,7 @@ class PosedActor:
         #: population to the Brain's one snapshot (P3)
         self.shared = False
 
+        from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
         from snn_data_lake.readout import _IXN_INTENTS
@@ -2771,6 +2788,15 @@ class PosedActor:
         refuse_scoped_cascade(
             self.population.scopes, [u.unit_id for u in self.units], factory["attachments"]
         )
+        # G3 growth fix: v3 is a gain AND a pulse; a binding with one and births with the other
+        # (either way round) would read under neither law
+        law = (factory.get("engine_binding") or {}).get("feed_law") or {}
+        v3 = {k for k, r in born.items() if r.get("feed_law") == JOIN_LAW_ORDINAL_V3}
+        _need(
+            v3 == (set(born) if law.get("name") == JOIN_LAW_ORDINAL_V3 else set()),
+            "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
+        )
+        self.population.equal_pulse = frozenset(v3)
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
@@ -3053,6 +3079,7 @@ class PosedActor:
                     for u in own_units
                 )
                 and set(own_ids) <= held
+                and self.population.equal_pulse == shared.equal_pulse & set(own_ids)
                 and all(r in sl.rows for r in ol.rows)
                 and all(
                     [row[col[i]] for i in own_ids] == mine
@@ -3069,6 +3096,7 @@ class PosedActor:
             shared.units = tuple(shared.units) + tuple(own_units)
             shared.feed = [a + b for a, b in zip(shared.feed, own_feed, strict=True)]
             shared.scopes.update(self.population.scopes)  # a2: scopes ride the append
+            shared.equal_pulse |= self.population.equal_pulse
             for key in ("targets", "birth_rows", "attachments"):
                 sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
             sl.rows.extend(ol.rows)
@@ -3296,6 +3324,12 @@ class PosedActor:
                 )
             )
             phi = segment_psp(units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            flat = self.population.equal_pulse
+            if flat:  # join_law_ordinal.v3: a unit that fired delivers 1, whatever its step
+                phi = [
+                    float(p > 0.0) if u.unit_id in flat else p
+                    for u, p in zip(units, phi, strict=True)
+                ]
             rows = self.feed
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
@@ -4026,6 +4060,22 @@ class PosedActor:
     def _out_v1(self):
         return self.factory.get("answer") == COMPOSITE_ANSWER
 
+    def _hand_reader(self, staged, admitting):
+        """An admission hands this actor's reader to `staged` whole. Under the growth_fix restart
+        setting the ADMITTING actor's learner starts over instead while the problem is unsolved
+        (G3 growth fix 3): `staged`'s own start-weight learner stays, everything else is carried."""
+        fix = (self.factory.get("engine_binding") or {}).get("growth_fix") or {}
+        start = None
+        if admitting and "restart" in fix and self.reader.solved is None:
+            _need(
+                not self.reader.joined and not self.reader.masked,
+                "GROWTH_FIX_RESTART: a reader widened over joined lines has no start weights",
+            )
+            start = staged.reader.learner
+        staged.reader.load_state_dict(self.reader.state_dict())
+        if start is not None:
+            staged.reader.learner = start
+
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
         _need(
@@ -4044,7 +4094,7 @@ class PosedActor:
             ),
             "admission cannot resample old feed",
         )
-        staged.reader.load_state_dict(self.reader.state_dict())
+        self._hand_reader(staged, True)
         if self.port is not None:
             old_keys = [(r["source"], r["target"]) for r in self.port.rows]
             new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
@@ -4112,7 +4162,7 @@ class PosedActor:
         )
         if mark is not None:
             staged.factory = {**staged.factory, "composite_solved": copy.deepcopy(mark)}
-        staged.reader.load_state_dict(self.reader.state_dict())
+        self._hand_reader(staged, value["problem_id"] == self.factory["problem_id"])
         new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
         old_to_new = {}
         for old_k, r in enumerate(self.port.rows):

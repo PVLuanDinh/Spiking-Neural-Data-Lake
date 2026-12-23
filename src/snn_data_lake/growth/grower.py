@@ -1413,7 +1413,13 @@ class Grower:
         }
         if loop.get("presize") is not None:  # G9 arm A5: recorded, so a re-pose must name it again
             entry["presize"] = loop["presize"]
-        want = {**entry, "presize": loop.get("presize")}
+        if loop.get("attempt_first"):  # row G9's order: recorded for the same reason
+            if held:  # a trial opens on a grown batch; an attempt with none is unruled
+                raise AdmissionRefused(
+                    "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
+                )
+            entry["attempt_first"] = True
+        want = {**{f: None for f in ("presize", "attempt_first")}, **entry}
         rows, was = (
             [],
             None,
@@ -1426,7 +1432,7 @@ class Grower:
         if rows and was != want:
             raise AdmissionRefused(
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
-                "(and presize)"
+                "(and presize, attempt_first)"
             )
 
         closed = self.taught_closed(problem_id)
@@ -1630,6 +1636,7 @@ class Grower:
         allowed_block=None,
         scope=None,
         feed_law=None,
+        growth_fix=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1640,8 +1647,10 @@ class Grower:
         owner has said yes. `allowed_block` (G10 N39 B2) is the seed block the factory seed is checked
         against, handed on to `for_brain`; omitted, it is G3's SEED_BLOCK."""
         from snn_data_lake.growth.growth_loop import (
+            CONFIRM_PROBLEMS,
             SEED_BLOCK,
             CanonicalGrowthAdapter,
+            ConfirmGrowthAdapter,
             GeneratedGrowthAdapter,
             ScorerSchedule,
             ServedGrowthAdapter,
@@ -1726,6 +1735,8 @@ class Grower:
             if served
             else GeneratedGrowthAdapter
             if getattr(problem, "kind", None) == "gen"
+            else ConfirmGrowthAdapter  # G3 growth confirmation: its own closed list
+            if problem.id in CONFIRM_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(
@@ -1738,6 +1749,7 @@ class Grower:
             **({} if scope is None else {"scope": scope}),
             # reviewer D2: the law's batch is pinned at the bind to this lifetime batch too
             **({} if feed_law is None else {"feed_law": feed_law, "lifetime_batch": batch}),
+            **({} if growth_fix is None else {"growth_fix": growth_fix}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing

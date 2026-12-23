@@ -58,7 +58,8 @@ def test_the_registered_problems_are_byte_identical_with_the_generator_present()
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
     # 17: + hx.draw (G10 held-out exam X1, 2026-12-15)
-    assert len(tp.PROBLEMS) == 17 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    # 21: + gc.* (G3 growth confirmation, 2026-12-23)
+    assert len(tp.PROBLEMS) == 21 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():

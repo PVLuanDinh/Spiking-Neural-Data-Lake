@@ -3,8 +3,8 @@ equal-strength feed law join_law_ordinal.v3, the learned column source, the read
 four-refit check, each behind a pose setting that is off by default, and the test problems of the
 growth confirmation.
 
-Intents, committed before the build. Exposed fixture seed 9900 and throwaway homes only; nothing
-here is measured. `attempt` is stubbed or cut to one epoch where no real teaching is needed."""
+Intents committed before the build (bc3fe56d2). Exposed fixture seed 9900 and throwaway homes only;
+nothing here is measured. `attempt` is stubbed or cut to one epoch where teaching is not needed."""
 
 import copy
 import hashlib
@@ -23,8 +23,6 @@ from snn_data_lake.readout import taught_problems as tp
 SEED = 9900
 V1, V3 = "join_law_ordinal.v1", "join_law_ordinal.v3"
 FIX = {"source": "column.v1", "restart": "start_weights.v1", "check": "four_refits.v1"}
-
-pytestmark = pytest.mark.xfail(strict=True, reason="the growth fix is built in the next commit")
 
 
 def _brain(port=False):
@@ -563,6 +561,15 @@ def test_the_six_word_family_spreads_its_two_added_words_evenly():
             for w in tp.combo_text("m1x6", it).split()
         }
         assert len(taught) == 20
+
+
+def test_the_six_word_texts_pass_the_construction_check():
+    from snn_data_lake.instruments.delayed_cue import check_b1
+
+    f = tp.GROWTH_FAMILIES["m1x6"]
+    words = [w for k in ("P", "Q", "R1", "R2", "X1", "X2") for w in f[k]]
+    got = check_b1(words, [tp.combo_text("m1x6", it) for it in tp.combo_items(tp.COMBOS)])
+    assert got["ok"], got
 
 
 def test_the_test_problems_pose_through_their_own_closed_list(brain):

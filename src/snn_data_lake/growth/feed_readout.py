@@ -24,6 +24,7 @@ from snn_data_lake.growth.feed_law import (  # noqa: F401  (re-exported: the F5 
     _feed_p,
     check_feed_law,
     join_law_feed_column,
+    law_terms,
     ordinal_law_column,
     ordinal_sign,
     ordinal_unit_key,
@@ -256,24 +257,25 @@ FEED_LAW_LABEL = (
 )
 
 
-def feed_law_block(pool, seed, problem_id, batch):
+def feed_law_block(pool, seed, problem_id, batch, name=JOIN_LAW_ORDINAL):
     """The law block a non-zero table carries in the hashed binding."""
     return {
-        "name": JOIN_LAW_ORDINAL,
+        "name": name,
         "seed": int(seed),
         "problem_id": problem_id,
         "batch": int(batch),
         "pool_fingerprint": [int(pool.n), int(pool.params_fingerprint())],
+        **law_terms(pool, name),
     }
 
 
-def apply_feed_law(pool, seed, problem_id, batch, projections):
+def apply_feed_law(pool, seed, problem_id, batch, projections, name=JOIN_LAW_ORDINAL):
     """(projections with every ordinal's feed drawn by the law, the law block). Return rows kept."""
     out = {
-        k: {**v, "feed": ordinal_law_column(pool, seed, problem_id, int(k), batch)}
+        k: {**v, "feed": ordinal_law_column(pool, seed, problem_id, int(k), batch, name)}
         for k, v in projections.items()
     }
-    return out, feed_law_block(pool, seed, problem_id, batch)
+    return out, feed_law_block(pool, seed, problem_id, batch, name)
 
 
 def check_feed_record(record, pool):
@@ -1095,6 +1097,10 @@ RESERVOIR_READ_SITES = {
     "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (
         "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
         "held items; non-zero feed refused on the live home"
+    ),
+    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits": (  # G3 growth fix 4, 2026-12-23
+        "the solved check's scratch actors: each reads reset forks of the pool, as the posed actor "
+        "does, on taught texts only; writes nothing; not on the live home"
     ),
     # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
     "instruments/g10_engine_binder.py::train_pose.pose": (

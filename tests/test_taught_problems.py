@@ -32,6 +32,10 @@ def test_registry_covers_every_registered_problem():
         "cq.projt",
         "cq.nand",
         "hx.draw",  # G10 held-out exam X1 (design sec 12 B-5): rule held by the scorer
+        "gc.m1",  # G3 growth confirmation (2026-12-23)
+        "gc.u",
+        "gc.easy",
+        "gc.m1x6",
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -170,6 +174,7 @@ def test_b9_b11_b12():
         "cq.projt": 8,
         "cq.nand": 8,
         "hx.draw": 8,  # the 8 demo pairs
+        **dict.fromkeys(("gc.m1", "gc.u", "gc.easy", "gc.m1x6"), 32),
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 
