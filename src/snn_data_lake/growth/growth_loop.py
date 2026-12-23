@@ -3151,8 +3151,8 @@ class CanonicalGrowthAdapter:
             self.last_check = {"validation": right, "refits": refits}
             return right and sum(refits) == len(self._texts)
 
-    def four_refits(self, epochs):
-        """G3 growth fix 4: for each of `taught_problems.check_folds`, a scratch copy of this actor
+    def four_refits(self, epochs, folds=None):
+        """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor
         from its start weights, with the units and pool as they are, is taught `epochs` without the
         fold's texts and read on them. Returns the right answers per fold. No event, no journal row;
         only taught texts are read."""
@@ -3162,7 +3162,7 @@ class CanonicalGrowthAdapter:
         binding, actor = self._require_engine()
         owner, right = binding["owner"], []
         truth = dict(zip(self._texts, self._labels, strict=True))
-        for fold in tp.check_folds(self.problem, self.seed):
+        for fold in tp.check_folds(self.problem, self.seed) if folds is None else folds:
             population = None
             if actor.shared:
                 population = GrownPopulation.from_state(actor.population.state())

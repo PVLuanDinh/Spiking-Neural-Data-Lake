@@ -1,8 +1,8 @@
-"""The growth confirmation's driver (plan r3, 2026-12-23): how each arm gets its units, which seeds and
-arms it refuses, what it records and how its verdict is read.
+"""The growth confirmation's driver (plan r4, 2026-12-23): how each arm gets its units, which seeds
+and arms it refuses, what it records and how its verdict is read.
 
-Intents committed before the build. Exposed fixture seed 9900 and throwaway homes only; nothing here is
-measured: teaching is one epoch or stubbed, and no unit that reads labels meets gc.m1 or gc.u."""
+Intents committed before the build (e69ca1828). Exposed fixture seed 9900 and throwaway homes only;
+nothing here is measured: teaching is one epoch, and no unit that reads labels meets gc.m1 or gc.u."""
 
 import pytest
 
@@ -12,7 +12,7 @@ from snn_data_lake.readout import inseparable_problem as ip
 from snn_data_lake.readout import taught_problems as tp
 
 SEED = 9900
-PRIOR = {"c1d": {"solved": True, "reads": [["GREET"] * 12] * 3}}
+PRIOR = {"c1d": {"solved": True, "return_signals": 0, "reads": [["GREET"] * 12] * 3}}
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def brain(home):
         b.close()
 
 
-# ---- what it refuses ------------------------------------------------------------------------------
+# ---- what it refuses ---------------------------------------------------------------------------
 
 
 def test_a_seed_nobody_claimed_is_refused():
@@ -73,7 +73,7 @@ def test_an_unknown_arm_or_problem_is_refused():
         gc.check_run(SEED, "ii.xor", ("none",))
 
 
-# ---- how each arm gets its units --------------------------------------------------------------------
+# ---- how each arm gets its units ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize("pid,third", [("gc.m1", 2), ("gc.u", 3), ("gc.m1x6", 2)])
@@ -125,7 +125,7 @@ def test_the_arms_differ_only_in_their_units(brain):
         assert kw.get("presize") == (135 if arm == "start" else None)
         for p in kw["projections"].values():
             (row,) = p["return"]
-            assert row["source"] not in tp.LABELS
+            assert row["source"] == gc.RETURN_LABEL not in tp.LABELS
     source = {a: kw["growth_fix"].get("source") for a, kw in poses.items()}
     assert source["learned"] == source["start"] == "column.v1"
     assert source["random"] == "column.random.v1" and source["shuffled"] == "column.shuffled.v1"
@@ -138,7 +138,7 @@ def test_the_first_problem_grows_before_its_first_attempt_and_the_easy_one_never
     assert gc.pose(brain, "gc.easy", SEED, "bare", 1)[1]["attempt_first"] is True
 
 
-# ---- the second, report-only check ------------------------------------------------------------------
+# ---- the second, report-only check -------------------------------------------------------------
 
 
 @pytest.mark.parametrize("seed", range(9900, 9908))
@@ -155,6 +155,35 @@ def test_each_end_fold_is_one_word_pair_whose_words_are_still_taught(seed):
         assert ({cell} in held) == usable
 
 
+def test_on_six_words_a_held_out_pair_keeps_all_its_words_taught():
+    problem = tp.PROBLEMS["gc.m1x6"]
+    for seed in range(9900, 9908):
+        taught = {tp.combo_text(problem.family, i) for i in problem.items(seed, "teach")}
+        for fold in gc.end_folds(problem, seed):
+            rest = {w for t in taught - fold for w in t.split()}
+            assert {w for t in fold for w in t.split()} <= rest
+
+
+def test_a_return_signal_that_reaches_a_unit_is_counted(brain):
+    from snn_data_lake.growth.grown_code import GrownReturnPort
+
+    real = GrownReturnPort.context
+    problem, kw = gc.pose(brain, "gc.m1", SEED, "planted", 1)
+    loop = brain.grower.pose_taught(brain, problem, **kw)
+    loop.source = gc._planted_source("gc.m1", brain.grower.ledger, 9)
+    loop._ran = True
+    loop.ledger.open_problem("gc.m1", loop.n_codes)
+    assert loop._grow()
+    port = brain._g9_actors["gc.m1"].port
+    with gc.return_signals() as count:
+        port.context(brain._g9_actors["gc.m1"].units, port.clock)
+        assert count == [0]
+        port.pending.append((0, port.clock + 1.0))
+        port.context(brain._g9_actors["gc.m1"].units, port.clock)
+        assert count == [1]
+    assert GrownReturnPort.context is real
+
+
 def test_the_end_check_needs_a_usable_pair_and_every_answer():
     assert gc.end_check(True, []) is False
     assert gc.end_check(True, [4, 4]) is True
@@ -162,7 +191,7 @@ def test_the_end_check_needs_a_usable_pair_and_every_answer():
     assert gc.end_check(False, [4, 4]) is False
 
 
-# ---- a whole seed, one epoch ------------------------------------------------------------------------
+# ---- a whole seed, one epoch -------------------------------------------------------------------
 
 
 def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
@@ -177,7 +206,8 @@ def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
         assert set(r["earlier"]) == {"c1d", "gc.easy"}
         assert all(len(e["reads"]) == 3 for e in r["earlier"].values())
         assert r["read_moved_nothing"] is True
-        assert r["cost"]["cpu_s"] > 0
+        assert r["cost"]["cpu_s"] > 0 and r["return_signals"] >= 0
+        assert r["end_check"]["attempt"] == 6
     assert rows[0]["lines_changed"] == 0 < rows[2]["lines_changed"]
     firsts = [{p: e["reads"][0] for p, e in r["earlier"].items()} for r in rows]
     assert firsts[0] == firsts[1] == firsts[2]  # one saved brain
@@ -196,7 +226,7 @@ def test_a_unit_shared_with_a_solved_problem_is_refused(home):
     assert "GATE10_HELD_SILENCE" in said and "c1d" in said
 
 
-# ---- the verdict ------------------------------------------------------------------------------------
+# ---- the verdict -------------------------------------------------------------------------------
 
 
 def _rows(n, right, earlier=PRIOR, **change):
@@ -213,6 +243,7 @@ def _rows(n, right, earlier=PRIOR, **change):
             "end_check": {"passed": False},
             "earlier": earlier,
             "read_moved_nothing": True,
+            "return_signals": 0,
             "best_margin_held_out": 6,
             **change,
         }
@@ -236,14 +267,19 @@ def test_pass_needs_all_three_contrasts():
 def test_the_order_is_void_fail_not_shown_pass():
     good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
     a, b = ["GREET"] * 12, ["GREET"] * 11 + ["GOAL"]
-    harmed = {"c1d": {"solved": True, "reads": [a, a, b]}}
-    unsteady = {"c1d": {"solved": True, "reads": [a, b, b]}}
+    harmed = {"c1d": {**PRIOR["c1d"], "reads": [a, a, b]}}
+    unsteady = {"c1d": {**PRIOR["c1d"], "reads": [a, b, b]}}
     assert gc.verdict(_rows(84, good, harmed))["verdict"] == "FAIL"
     assert gc.verdict(_rows(84, {**good, "learned": 2}, harmed))["verdict"] == "FAIL"
     assert gc.verdict(_rows(84, good, unsteady))["verdict"] == "VOID"
     assert gc.verdict(_rows(84, {**good, "planted": 41}))["verdict"] == "VOID"
     assert gc.verdict(_rows(84, good, read_moved_nothing=False))["verdict"] == "VOID"
-    unsolved = {"c1d": {"solved": False, "reads": [a, a, b]}}
+    assert gc.verdict(_rows(84, good, return_signals=1))["verdict"] == "VOID"
+    early = {"c1d": {**PRIOR["c1d"], "return_signals": 1}}
+    assert gc.verdict(_rows(84, good, early))["verdict"] == "VOID"
+    easy = {"c1d": {**PRIOR["c1d"], "solved": False}, "gc.easy": PRIOR["c1d"]}
+    assert gc.verdict(_rows(84, good, easy))["verdict"] == "NOT SHOWN"  # c1d is the one counted
+    unsolved = {"c1d": {**PRIOR["c1d"], "solved": False, "reads": [a, a, b]}}
     assert gc.verdict(_rows(84, good, unsolved))["verdict"] == "NOT SHOWN"  # fewer than 60 solved
 
 
