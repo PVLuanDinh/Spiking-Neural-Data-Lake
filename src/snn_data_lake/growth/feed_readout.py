@@ -1096,6 +1096,11 @@ RESERVOIR_READ_SITES = {
         "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
         "held items; non-zero feed refused on the live home"
     ),
+    # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
+    "instruments/g10_engine_binder.py::train_pose.pose": (
+        "G10 binder on a throwaway run home: apply_feed_law reads pool size, params fingerprint and "
+        "weights only, when the feed law is first declared; no held items; not live"
+    ),
     "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
