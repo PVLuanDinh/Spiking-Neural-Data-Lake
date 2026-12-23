@@ -4,7 +4,7 @@
 |---|---|
 | Asked by | reviewers A and B: one proposal for both limits below, by 2027-01-31 |
 | Owner | the G3 growth runners thread |
-| Status | A and B agree the rule and answered both questions (section 7). B signs r0 with four points, all in r1; A's signature on r1 is open. Nothing is built or run. BETA and POSED_PATH_CHECK stay None |
+| Status | **signed by A and B** (2026-12-23, r1). Nothing is built or run, and the signatures cover neither a build nor a seed. BETA and POSED_PATH_CHECK stay None |
 | Needed by | the shared-brain family (`g3-five-word-shared-home-DESIGN-1223.md`, section 8) and G10's amendment 4 (blocker 6) |
 | Not built before | A and B rule whether one passed exam is enough (section 4) |
 
@@ -38,7 +38,7 @@ Both refuse Luan's ask, "with every loop the neuron count grows", for any second
 That keeps what the floor protected. This rule does not test the engine's own budget rule, and nothing here sets or checks BETA.
 
 ## 4. The exam now limits the result, not the budget
-- **Growth stops at the first passed exam.** With 45 planted units (G10's fourth look, exploratory) 44 of 48 passed and only 30 had every held-out text right. The other 14 would stop there. So later draws can lift 30 to at most 34, not to the 47 that 135 units
+- **Growth stops at the first passed exam.** With 45 planted units (G10's fourth look, exploratory) 44 of 48 passed and only 30 had every held-out text right. The other 14 would stop there. So later draws can lift 30 to about 34, not to the 47 that 135 units
   give when planted at once.
 - **And there are many chances to pass by luck.** A reader right on 98% of texts passes a 64-text exam about 27% of the time. Over up to 64 exams it passes almost surely, if attempts are independent. The likely failure is stopping too early on a near-miss, not running out of units.
 - **So A and B rule first whether one passed exam is enough,** with the grow-on-failure practice's counts in hand. This rule is not built before that.
