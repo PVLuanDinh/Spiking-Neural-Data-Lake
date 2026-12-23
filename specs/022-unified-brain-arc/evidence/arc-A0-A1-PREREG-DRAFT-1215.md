@@ -492,3 +492,20 @@ unchanged.
   stands.
 - Review: one combined A+B read, both CONFIRM WITH CHANGES, all five findings folded; the folds had no second read. The
   reads above were made before the plumbing fix; their controls were OK under the stricter check, so they stay OK.
+
+## 26. Dated note 2026-12-23: gate-driver re-pin at main 9af75ae4d (landing batch 3)
+
+Landing batches 2 and 3 are on main. The grid interface pin (section 25) and the three G0 test files are unchanged. Two gate drivers
+moved and are re-pinned in `GATE_DRIVERS`: `taught_campaign.py` 4a755ae63ac3cf69b2353be3524ef4d2a28ec35e and
+`taught_problems.py` df7c2411d225f4e27969c91bed04e5ce0fa729a0. What moved: composite word problems (`cq.*`, `hx.draw`)
+were added, with refusals to teach them alone. `i.S0C0`'s items, streams and labels, and `attempt`'s steps and
+predicates for it, are the same code as before.
+
+Checked: teach, validation and future episodes of `i.S0C0` hash the same before and after on three seeds. The gate run
+on the merged build (seed 5, cloud, `arc-a0a1-dev-1222/gate-seed5-main-9af75ae4d.jsonl`) gives L0 103 of 103 and L1
+PASS at epoch 11, as before. No A-read was made.
+
+The hold (section 22) stands. Batch 2's G2 stack repair is parked with no level learned, and batch 3 adds readers that
+are off unless a problem names them. Neither records an L-track red turned green for the path A1 reads.
+
+This re-pin has had no A+B read. It is owed with the next change, and before any counted read.
