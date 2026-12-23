@@ -61,9 +61,8 @@ def is_lateral(record):
 
 
 @lru_cache(maxsize=4)
-def lateral_clearance(path):
-    """(clearance, the record it clears), or RecordRefused: both reviewers' confirmations and the sha256 of every
-    evidence file it names (line endings normalised) are required."""
+def _cleared_texts(path):
+    """The checked clearance and record as text: only the text is cached, so no caller can edit the cache."""
     if not path.exists():
         raise RecordRefused(f"no clearance at {path}")
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -76,7 +75,14 @@ def lateral_clearance(path):
     record = path.parent / doc["record_file"]
     if doc["record_file"] not in doc["files_sha256"]:
         raise RecordRefused("the clearance does not name its record's sha256")
-    return doc, json.loads(record.read_text(encoding="utf-8"))["record"]
+    return json.dumps(doc), record.read_text(encoding="utf-8")
+
+
+def lateral_clearance(path):
+    """(clearance, the record it clears), parsed fresh for each caller, or RecordRefused: both reviewers'
+    confirmations and the sha256 of every evidence file it names (line endings normalised) are required."""
+    doc, record = _cleared_texts(path)
+    return json.loads(doc), json.loads(record)["record"]
 
 
 def check_lateral_density(units, record):

@@ -104,7 +104,7 @@ def test_one_quarter_cell_fixes_the_label():
 
 def test_dev_ids_are_not_registered():
     assert not set(tp.DEV_PROBLEMS) & set(tp.PROBLEMS)
-    assert len(tp.PROBLEMS) == 11 and tp.resolve("c1dw.t64") is T64
+    assert len(tp.PROBLEMS) == 19 and tp.resolve("c1dw.t64") is T64
     assert tp.resolve("c1d") is tp.PROBLEMS["c1d"]
     assert not {"c1dw"} & set(tp.CAP_SCOREABLE)
     with pytest.raises(KeyError):

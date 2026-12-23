@@ -62,18 +62,26 @@ def cleared(tmp_path, monkeypatch):
     path = tmp_path / "clearance.json"
 
     def write(**changes):
-        wp.lateral_clearance.cache_clear()
+        wp._cleared_texts.cache_clear()
         path.write_text(json.dumps(doc | changes), encoding="utf-8")
 
     write()
     monkeypatch.setattr(wp, "LATERAL_CLEARANCE", path)
     yield write
-    wp.lateral_clearance.cache_clear()
+    wp._cleared_texts.cache_clear()
 
 
 def test_the_cleared_h01_record_serves_its_kernel(cleared):
     got = wp.kernel_shape(_h01())([0.0, 20.0, 50.0, 100.0, 200.0])
     assert got == pytest.approx([1.0, 0.678, 0.310, 0.116, 0.018], abs=1e-3)
+
+
+def test_an_edit_of_the_handed_out_record_is_refused_and_the_true_record_still_serves(cleared):
+    edited = wp.lateral_clearance(wp.LATERAL_CLEARANCE)[1]
+    edited["edited_in_place"] = True
+    with pytest.raises(wp.RecordRefused, match="not the one its clearance names"):
+        wp._check(edited)
+    wp._check(wp.lateral_clearance(wp.LATERAL_CLEARANCE)[1])
 
 
 def test_the_committed_clearance_opens_only_with_both_confirmations(cleared):

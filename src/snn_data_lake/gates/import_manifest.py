@@ -202,7 +202,7 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
     # reds (tests/test_import_manifest_posed_counts.py).
     ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
-    # readout/posed_problem.py -- 9 statements (7 until 2026-12-17, +1 and +1 below), all function-local.
+    # readout/posed_problem.py -- 8 statements (7 until 2026-12-17, +1, +1 and -1 below), all function-local.
     # The list GROWS by 3 (then +1 on 2026-12-17), against
     # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
     # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
@@ -223,7 +223,8 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # 8) and the same 2026-12-31 fallback and owner as above. Lens A+B 2026-12-17: re-pin
     # confirmed (minimal change; the other two sites stay, line 364 is the pinned behaviour probe).
     # 2026-12-22 (landing batch 4, both lines above): 5 statements, measured on the merged tree.
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 5,  # commit 8: -> readout
+    # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner (code None): 4.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
     # substrate/learner_events.py -- 1 statement, function-local, inside the module __getattr__:
     # Ruling 33 / D21 re-exports G6's ONE `check_applied_mask` (never copied) and resolves it on first
