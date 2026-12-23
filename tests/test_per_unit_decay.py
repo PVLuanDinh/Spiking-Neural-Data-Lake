@@ -312,6 +312,27 @@ def test_a_leave_journals_the_masked_pools_own_params_and_replays_to_them():
     assert np.array_equal(back.unit_decay, live.unit_decay)
 
 
+def test_a_record_with_a_leave_row_restores_the_masked_pool_without_the_journal():
+    """Main 8480739d5: the record itself carries leave rows, replayed row by row at restore. On a
+    masked pool each row's params are checked with the vector, and the restart equals the twin."""
+    from snn_data_lake.engine import brain as B
+
+    live = B.make_reservoir(SEED, slow_units=SLOW)
+    _feed(live, 4, 1)
+    _join(live, 1, 41)
+    _leave(live, rp.N)
+    _join(live, -1, 42)
+    _feed(live, 3, 2)
+    rec = json.loads(json.dumps(B.reservoir_carrier(live, SEED, 7)))
+    back, _ = B.restore_reservoir(rec, SEED, slow_units=SLOW)
+    want = {"route": "row by row", "reason": "the record carries leave rows"}
+    assert back.batch_log[0] == want, back.batch_log
+    _same(back, live)
+    _feed(live, 5, 4)
+    _feed(back, 5, 4)
+    _same(back, live)
+
+
 def test_a_slow_record_is_refused_without_its_spec_and_with_another():
     from snn_data_lake.engine import brain as B
 

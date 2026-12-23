@@ -14,7 +14,8 @@ text of the part's context set and to stay silent at every step on the part's ot
 contexts alone and on filler-only text. Proofs per id (section 2): 1 fresh CAPACITY; 2 union SEPARABLE IN BAND
 (band_margin); 3 drop-one CAPACITY; 4 no Q text taught in any part; 6 sham union CAPACITY and holding no part.
 Proof 5 (planted read in a learner) belongs to the run, not to construction. NO CONSUMER (P3): nothing calls
-this module but its tests; the dormancy row expires 2026-12-31 unless rung C's gates open.
+this module but its tests; its dormancy row's expiry is tasks.md T147 (rung C composition reader, renewed
+2026-12-21; target 2027-01-31, prose only).
 """
 
 import functools

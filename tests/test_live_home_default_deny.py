@@ -234,6 +234,9 @@ _OFF_CALL_SITES = {
         "Thread",
     ): "compute; started inside the calling Brain method, inherits its scope",
     ("snn_data_lake/faculties/global_workspace.py", "main._slot_trial", "Thread"): "self-check",
+    ("snn_data_lake/gates/smoke_check.py", "main", "Thread"): (
+        "smoke check's pytest output reader: reads a pipe, runs no Brain"
+    ),
     ("snn_data_lake/growth/brian2_backend.py", "conjunct_p", "ThreadPoolExecutor"): "compute",
     ("snn_data_lake/growth/h01_ingest.py", "ingest", "ThreadPoolExecutor"): (
         "offline ingest driver, not a Brain"

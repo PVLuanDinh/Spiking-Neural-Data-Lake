@@ -221,6 +221,7 @@ CORE = [
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
     "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
     "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
+    "instruments.g4_part_e",  # T112 (G4) Part E / T4 wiring half: Part B record gates, N / M / IMPOSED columns on a synthetic record (no arm scored)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -524,6 +525,8 @@ CORE = [
     "substrate.lake_index",  # 022 T007: pointer-index round-trip + watermark persistence + divergence red (temp db)
     "substrate.episode_index",  # 022 T102 (R1) P3: index equals the exact scan, None trap refused, tail fold (temp lake)
     "instruments.recall_audit",  # 022 R1 audit: NO __main__ -- import smoke only; behaviour pinned by its tests (ARC 6 G1)
+    "instruments.aii_stage_a",  # AII stage A (O-3): RA-1 (+red), RA-2 x4, RA-3 on the stack fixture, Shapley, selection, pins; no brain
+    "instruments.aii_confirm",  # AII stage B (Fold 20): decision table at alpha_1, E3 + RD-3/RD-3b on the stack fixture; no brain
     "instruments.aii_o6_design",  # AII O-6 P1 design arithmetic, stdlib: derives section 4 + seeded Monte Carlo (~3 s) (ARC 6 G1)
     "gates.lake_rebuild_gate",  # 022 T008: rebuild equality + planted-divergence red + lake-tracking control (temp)
     "gates.reservoir_rebuild_gate",  # D14 / P4d: reservoir rebuilt from its lake record; byte-flip red + tracking control (temp)
@@ -563,6 +566,7 @@ CORE = [
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
     "instruments.g6_mask_binding",  # G6 T114 (b) integration: real domain, reversible apply, work meter, durable judgment, C1-d planted minimum
+    "instruments.g6_rem_v2_prereg",  # G6 T114 (e): REM v2 screen driver: pinned aii_confirm blob by hash, fixture v1+C, STAGED plan
     "instruments.g6_legacy_adapters",  # G6 T114 A6: whole-unit reversible overlays for the legacy census populations
     "instruments.g6_posed_binding",  # G6 T114 (b) posed binding: no-old-problem refusal, own-units domain, staged refit leaves live actors untouched (planted red)
     "instruments.sleep_pressure",  # G6 T114 (c): rescheduling budget, C12, A6 shuffle, A7 C23/C24, carrier
@@ -648,6 +652,7 @@ RESEARCH = [
 TORCH_GATED = [
     "growth.ng_snn",
     "growth.candidate_lifecycle",  # G3 P2: seed 9000 fingerprint byte-identical, reversed tie-break red, prune
+    "readout.grid_answer",  # GA/GB 2026-12-15: lossless frame, refusal, learning off on tests, neuter differs
     "readout.online_readout",  # L1c: delta beats batch-only on a drifting chain, sign flip below, neutered bit-identical
     "readout.growable_readout",  # PROMOTED 2026-08-11 (#10 lane 4b): grow-preservation 1.9e-06, freeze retention delta (8.4s)
     "engine.brain",

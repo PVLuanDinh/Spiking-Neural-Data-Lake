@@ -1,0 +1,62 @@
+{
+ "15000-base": {
+  "arms": 6,
+  "arms_with_perception": 6,
+  "arms_differing_apart_from_perception": [],
+  "other_fields_differing": [],
+  "perception_records": [
+   {
+    "asset_rule": "env-or-cwd",
+    "assets": {
+     "SNN_EPROP_AUDIO_CKPT": null,
+     "SNN_EPROP_CKPT": null,
+     "SNN_PERCEPTION_PACK": null,
+     "SNN_SHD_PACK": null
+    },
+    "audio": false,
+    "real": false,
+    "tier": "stdlib"
+   }
+  ],
+  "stamp_old": {
+   "seconds": 64.4,
+   "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89",
+   "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"
+  },
+  "stamp_new": {
+   "seconds": 47.4,
+   "instrument_blob": "f883995188ea9ebbb3a1b7af2b2bc14665aa91e8",
+   "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"
+  }
+ },
+ "15000-r2": {
+  "arms": 114,
+  "arms_with_perception": 114,
+  "arms_differing_apart_from_perception": [],
+  "other_fields_differing": [],
+  "perception_records": [
+   {
+    "asset_rule": "model_asset",
+    "assets": {
+     "SNN_EPROP_AUDIO_CKPT": null,
+     "SNN_EPROP_CKPT": null,
+     "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+     "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+    },
+    "audio": false,
+    "real": false,
+    "tier": "stdlib"
+   }
+  ],
+  "stamp_old": {
+   "seconds": 962.3,
+   "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89",
+   "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"
+  },
+  "stamp_new": {
+   "seconds": 646.4,
+   "instrument_blob": "f883995188ea9ebbb3a1b7af2b2bc14665aa91e8",
+   "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"
+  }
+ }
+}

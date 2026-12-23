@@ -278,10 +278,10 @@ GRANDFATHERED: frozenset[str] = frozenset(
 OWES_AT_FREEZE: Mapping[str, str] = {
     _EV + "g3-growth-loop.md": "2026-12-31",  # was 2026-11-05
     _EV + "g5-readout-variants.md": "2026-12-31",  # was 2026-11-05
-    # ARC 6 (integrator, 2026-11-01): two DRAFT pre-registrations stacked unfrozen; each HAS a Sample size (P1) section that
-    # lacks one required field (aii: measured SD; p4b: target), owed at freeze (panel lens B #7783 MINOR-1).
+    # ARC 6 (integrator, 2026-11-01): a DRAFT pre-registration stacked unfrozen; it HAS a Sample size (P1) section that
+    # lacks one required field (p4b: target), owed at freeze (panel lens B #7783 MINOR-1). Its sibling, the A_ii stack
+    # repair, froze 2026-12-22 and left this list.
     # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
-    _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
     _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
     # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
     # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
@@ -377,6 +377,10 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
         # thread's merged head (2026-12-14).
         _EV + "LIFTING-AMENDMENT-1214.md",
+        # G9 item-4 values draft: the values the campaign pre-registration's section 6 item 4 will register; it
+        # registers no run and points at g9-campaign-prereg-DRAFT.md section 4, which carries the section. Found
+        # R-NO-SECTION by the selected battery 1217c (2026-12-21).
+        _EV + "g9-item4-values-DRAFT-1217.md",
         # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
         # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
         # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).
@@ -384,6 +388,21 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # Route R3's build record (PR 89): it registers no run; block 3 is "pre-registered in
         # ORACLE-FRESH-BLOCK-PREDATA-1214.md" (its section 5), which carries the section. Same battery finding.
         _EV + "ORACLE-ROUTE-R3-1216.md",
+        # PR 108's grid designs. Each is a design and registers no run, and says so of itself in a line added
+        # 2026-12-21 (the first line number in each comment below): "Not a pre-registration: this file is a design; it
+        # registers no run, seed or counted read. The A-level reads are pre-registered by the exam thread's prereg on
+        # PR 106." R2 matches them only because they cite that pre-registration or a frozen one. Found R-NO-SECTION
+        # by reviewer D on 3be1d7fc (2026-12-21).
+        # the engine route (line 14): "The ladder (PR 106) owns runs, seeds and pre-registration" (line 87)
+        _EV + "grid-engine-route-DESIGN-1215.md",
+        # the held readers' rebind (line 15): "no frozen prereg" (line 205), the A0/A1 prereg's pins (lines 451, 560)
+        _EV + "grid-held-rebind-DESIGN-1221.md",
+        # the held readers' vote (line 3): "the A0/A1 prereg's section 17 pin is the exam" thread's (line 384)
+        _EV + "grid-vote-DESIGN-1221.md",
+        # grid in/out (line 12): "NOT in scope: ... any frozen pre-registration" (lines 7-9), the scorer's --prereg (156)
+        _EV + "grid-io-DESIGN-1215.md",
+        # the reader's reading (line 13): its N-2 statement cites the A0/A1 prereg's sections 18 and 12 (lines 124, 145)
+        _EV + "grid-reading-DESIGN-1221.md",
     }
 )
 

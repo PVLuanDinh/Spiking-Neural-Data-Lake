@@ -1,5 +1,7 @@
 # REPORT — lane fcc-e6 (E6: SNDL engine build debt, gap-analysis 2.3 item 6), PHASE 1
 
+> **Gate 10 label (2026-12-06, A+B ruling):** pointer only; E6 records no certificate reading (its test stubs `diagnose`). Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 Base: `origin/main` `f93f94f9` (worktree `D:\AI-project\lanes\fcc-e6-1116`). **Phase 1 only: no
 file under `src/` was edited.** The five brainstem files were not touched. No test was run (no
 shell in this lane); nothing below claims a pass.

@@ -27,3 +27,12 @@ def test_pick_drops_deleted_or_unknown_files_and_keeps_the_safety_set():
 def test_every_safety_file_exists():
     root = pathlib.Path(smoke.ROOT) / "tests"
     assert [t for t in smoke.SAFETY if not (root / t).is_file()] == []
+
+
+def test_a_budget_stop_reads_the_progress_marks_not_the_end_summary():
+    # PR 93's merged head: the budget stopped pytest after its progress row showed 1 F and 6 E,
+    # and the check said "no red seen" because -rfE prints the ids only when pytest ends
+    cut = "bringing up nodes...\n\n.....F...EEEEEE.......... [ 31%]\n......"
+    assert smoke.seen_failures(cut) == 7
+    assert smoke.seen_failures("bringing up nodes...\n.......s.x..... [100%]\n") == 0
+    assert smoke.seen_failures("FAILED tests/test_a.py::t - E\nERROR tests/test_b.py\n") == 0
