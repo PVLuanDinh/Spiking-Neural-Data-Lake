@@ -688,7 +688,7 @@ will grow more neurons to do so".
 
 | # | Blocker today | Cleared when | Owner | Date known |
 |---|---|---|---|---|
-| 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
+| 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this. The read must state how many growth budgets a try may use: 135 units take three, one gives 45, and planted 45-unit sets solved only 11 of 48 in section 4.6's third family, so .75 looks out of reach on one budget at 16 taught groups | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
 | 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right | PR 172's exam check passes its own test | G3 | read by 2027-02-28 |
 | 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design dated 2027-03-31. A asks for 2027-02-28, B for 2027-01-31 |
 | 4 | **A new problem cannot be wired to a chosen set.** The op that would widen a unit's scope (`unit_scope_grant`) is refused: "not built" | a per-problem choice of sets is built, with section 4.7's tests | design: this thread. Code: agreed with G3, whose files it touches | design to A and B by 2027-01-31 |
@@ -744,7 +744,7 @@ The practice picks the size (section 4.9).
 - Each step gets up to 4 attempts, as in PR 172, each a new fit in a new lesson order on a scratch copy.
 - An attempt passes when every answer on Q's exam (64 texts, labelled, never taught) is right.
 - The first pass ends the run: that step's set becomes Q's set. **Growth is allowed only after steps 0 to 6 have failed all 28 attempts.**
-- **The best two sets together are not a step any more.** A and B's rule: that step stays only if the practice finds a pair that passes on 7 of 8 seeds a problem that neither of its sets solves. The third family has none; no pair passed at all.
+- **The best two sets together are not a step any more.** A and B's rule: that step stays only if the practice finds a pair that passes on 7 of 8 seeds a problem that neither of its sets solves. The third family has none: no pair passed on an uncovered problem. (On one covered problem and seed, P1 + Q1 passed with 95 of 96 held out right after P1 alone had failed four times.)
 - The claim is only ever "each set alone failed four times". Two or more sets together might still have worked.
 - All six together is not a step: it failed with the answer inside it, so its failure says nothing about the existing neurons. It stays in the report-only ALL arm.
 - **Step 7 reads the new units alone**, because old sets beside them do harm. "New units plus the best earlier set" is reported beside it and decides nothing.
@@ -845,10 +845,10 @@ cue dam den dig doe dry. The same six sets, P1, Q1, P2, Q2, P3, Q3 (12 combinati
 | Bar 4, "most active" is right (at most 4) | 3 | 2 | 1 | 0 | 2 | 0 |
 
 - **Bar 3:** 0, 0 and 0 on the three uncovered problems. No single set and no pair ever passed.
-- **Every miss is one held-out text of 96.** With the right set all 48 runs passed the exam, 43 with every held-out text right and 5 with 95 right.
+- **Every miss is one held-out text of 96.** The right set alone passed the exam on 47 of 48, 43 with every held-out text right and 4 with 95. On the other seed (P1, 9905) it failed all four attempts and the pair P1 + Q1 passed with 95.
 - **Picking:** the right set was first in 48 of 48, by refits and by margin.
 - **More taught texts help here** (one attempt, right set alone, all held-out right): 43 of 48 at 16 groups, 46 at 32, 48 at 64.
-- **45 units, one growth budget, instead of 135:** the right set passed the exam within 4 attempts on 34 of 48, against 48.
+- **45 units, one growth budget, instead of 135:** the right set passed the exam within 4 attempts on 34 of 48, but on only 11 did its first pass also have every held-out text right, against 43 at 135 units.
 - **After growth,** new units on 24 combinations had all held-out texts right on 6 of 24, and on 4 of 24 beside the best earlier set.
 
 The practice does not measure cost, or how a family behaves with sets the brain grew itself. All its problems use one odd/even split. A planted set hears every word of its places; a set grown for another split may not, and nothing here tests that.
