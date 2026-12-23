@@ -1,4 +1,4 @@
-# G9 first counted run: open items and the text to sign (2026-12-23, r8, ON HOLD, DRAFT, pre-data, UNCERTIFIED)
+# G9 first counted run: open items and the text to sign (2026-12-23, r9, ON HOLD, DRAFT, pre-data, UNCERTIFIED)
 
 Not a pre-registration: this file registers no run and no seed. What it proposes takes effect only by a dated line in
 `g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below), after C and D sign. No dev or counted seed is claimed, drawn or
@@ -15,7 +15,8 @@ sentence of S4 ("every arm except A5"), so D confirms that line again.
 signature carries over to those lines.** Section 1d says what changed and lists six questions for A and B.
 **r7 folds C's and D's joint rulings on the margin, the stop rule and the planning rates (both signed those, on r6), and B's answers to the six
 questions.** r8 folds A's answers (A agrees with all six as r7 had them, section 3b included) and D's two edits. **A, B, C and D have now ruled on every open
-point; r8 is for C's and D's signatures on S1-S10.** A signature does not lift the hold.
+point.** r9 adds D's wording for S1, S4, S5 and S7, on which D's signature of r8 depended; D signed S2, S3, S6, S8, S9 and S10 as they stood. **r9 is for C's
+and D's signatures on S1-S10.** A signature does not lift the hold.
 
 **HOLD, 2026-12-23. No screen may start.** The hold is now tied to one event: the verdict of the growth confirmation (plan r4, PR 169).
 
@@ -279,7 +280,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
 
 - **S1.** Growth in A0, A5, A10 and A10T uses PR 169's law: feed `join_law_ordinal.v3` and source `column.v1`; A0, A10 and A10T also restart
   (`start_weights.v1`). N0 is A0's pose with zero feed columns and no feed law. It runs in two forms, **without restart and with it** (Q2). The zero columns of r1-r3 stay withdrawn
-  for every other arm. No seed runs before PR 169 is on main and the confirmation's verdict is PASS.
+  for every other arm. No seed runs before PR 169 is on main and the confirmation's verdict is PASS, and the stop rule under HOLD does not apply.
 - **S2.** For G9 on scratch homes only, the posed reader is `event.v1/raw`, taught by `reader_teach = label_margin_v1` with
   `m_r = reader_d1(...)` of that reader (its own D1), `reader_band = {ratchet_v1, w_max = canonical_out_w_max(9 labels,
   seed)}` and `teach_cap` per S4. This is **label teaching, no longer reward teaching**, so no G9 sentence may credit
@@ -289,7 +290,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   2. Re-pin of R1.1-R1.20: **met in words**. R1.4: 256 lines, no joins, width unchanged. R1.17-R1.19: no recurrence leg is
      read. R1.18: no widening is used. All others unchanged.
   3. The c1d eligibility screen rerun under this reader: **not met yet**. If Q3 moves need to M1, S5 screens M1 instead and C and D rule
-     whether that meets this condition.
+     whether that meets this condition. **D: it does, for this read only; the c1d screen stays owed for anything that rests on c1d.** C's ruling is awaited.
   4. The drive-share diagnostic: **not met yet**; run beside S5 as the drive share of the top lines. Its rank half
      ("outside the last 32 ranks") has no meaning for a reader without ranks and is waived.
 
@@ -307,7 +308,8 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   with `teach_cap` 12,800. B equals the cap exactly.
   - Attempts are shorter than G3's 400 epochs, so G9 and G3 attempts are not comparable.
   - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every arm).
-  - A row with fewer than 16 attempts, or an A0 or A5 row without exactly 135 units, is VOID.
+  - A row with fewer than 16 attempts, or an A0, A5 or N0-with-restart row without exactly 135 units, is VOID. (N0 with restart: fewer units mean
+    fewer restarts.)
 - **S5.** The screen: the same 8 exposed seeds for each arm, uncounted, never reused. "Solves" means **every held-out `future` item right after
   attempt 16**. **Both N0 forms and A0 gate; A5 is reported only.** In order:
   1. **N0.** If either form solves 3 or more of 8, this problem cannot test need, and the pilot does not start.
@@ -326,7 +328,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
     | .25 (the planning rate) | 54% | 37% |
 
   - **Every N0 row** is read with its units present and silenced; one different answer voids it. A void row is reported as void, never counted as
-    "N0 failed"; with fewer than 8 valid rows in either N0 form the screen goes back to C and D.
+    "N0 failed"; with fewer than 8 valid rows in either N0 form, or fewer than 8 valid A0 rows, the screen goes back to C and D.
   - **Reported for every seed and arm:** the check's result at each attempt, whether the held-out items were right after the first
     attempt and after the last, and the units held. "Right at first, wrong at the end" on A0 is named as **harm by growth**, with its count.
   - After the first attempt, A0 and both N0 forms must agree on every answer, since nothing has differed yet. A difference is a fault and voids those rows.
@@ -340,6 +342,17 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
     the 80% upper limit of its own A0 rate when that is below the plan. It never raises it.
   - **No campaign if planned A0 minus reset N0 is .25 or less after the pilot.** It goes back to C and D, margin unchanged. The record says "gap not shown at 17 seeds", not
     that growth failed. At true rates of .8 and .25 this happens by chance about 15% of the time with one N0, and up to 27% with two.
+  - **No campaign if A0's planned rate is .5 or less after the pilot.**
+  - **The size also covers A0's own solve bar, and the largest requirement sets it.** Seeds for that bar alone (above .5, one-sided .0304):
+
+    | A0's planned rate | at .8 power | at nine-leg power |
+    |---|---|---|
+    | .80 | 20 | 37 |
+    | .75 | 30 | 55 |
+    | .70 | 46 | 89 |
+    | .65 | 82 | 161 |
+    | .60 | 187 | 367 |
+
   - **The size is fixed before any campaign seed.** So it may go up or down after the pilot, never after the campaign starts.
 
   It spends no alpha and makes no claim. R1.3's

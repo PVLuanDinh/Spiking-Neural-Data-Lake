@@ -29,3 +29,11 @@ def go(pa,pn,M,t,cap=260):
         k=(pa*(1-pn),pn*(1-pa))
         if pz(n,*k,M,z(1-a))>=t and pz(n,*k,M,crit(n,M))>=t: return n
 for pa,pn in((.8,.25),(.8,.17),(.8,.05),(.7,.05),(.7,.17)): print("size",pa,pn,"one",go(pa,pn,.25,.8),"two (.8944 each)",go(pa,pn,.25,.8**.5),flush=True)
+# r9: A0's own solve bar (above .5), seeds and the least right, at .8 and at nine-leg power
+for p in(.8,.75,.7,.65,.6):
+    r=[]
+    for t in(.8,.8**(1/9)):
+        for n in range(5,500):
+            k=next(k for k in range(n+2) if sum(comb(n,j) for j in range(k,n+1))/2**n<=a)
+            if sum(comb(n,j)*p**j*(1-p)**(n-j) for j in range(k,n+1))>=t: r.append((n,k)); break
+    print("bar",p,r)
