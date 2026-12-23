@@ -1189,6 +1189,17 @@ def run_one_in_process(mod, home=None):
         return False, f"{buf.getvalue()}\n{type(e).__name__}: {e}"
     finally:
         sys.argv = saved_argv
+        _drop_own_caches(f"snn_data_lake.{mod}")
+
+
+def _drop_own_caches(name):
+    """Empty the function caches of the module just checked. A `__main__` block that calls its module by its
+    own name (capacity_family: a build records functions by module) leaves it imported, so what its
+    caches hold outlives the check: 9 neurons, which amdahl_gate then counted beside its own brain's
+    (battery of 2026-12-23). A check whose cache sits in `__main__` leaves nothing; this makes them alike."""
+    for obj in list(getattr(sys.modules.get(name), "__dict__", {}).values()):
+        if callable(getattr(obj, "cache_clear", None)) and getattr(obj, "__module__", None) == name:
+            obj.cache_clear()
 
 
 def _rearm_guard():
