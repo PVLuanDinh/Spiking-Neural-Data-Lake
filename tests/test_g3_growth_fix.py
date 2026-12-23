@@ -198,6 +198,22 @@ def test_l3_a_v1_actor_carries_no_new_field(brain):
     assert set(actor.factory["engine_binding"]["feed_law"]) == fl._FEED_LAW_KEYS
 
 
+def test_the_bound_lesson_plan_is_carried_by_reference_and_everything_else_is_copied(brain):
+    """Every taught text copies each actor's state several times. The schedule and the unit feeds are
+    fixed at the bind, so a copy carries the same lists; an edit of any other field stays in the copy."""
+    _, actor = _grown(brain)
+    bound = actor.factory["engine_binding"]
+    for state in (actor.state_dict(), actor.snapshot()):
+        assert state["factory"] == actor.factory and state["factory"] is not actor.factory
+        copied = state["factory"]["engine_binding"]
+        assert copied is not bound
+        assert copied["schedule"] is bound["schedule"]
+        assert copied["projections"] is bound["projections"]
+        copied["feed_law"]["schema"] = "edited"
+        copied["schedule"] = []
+        assert bound["feed_law"]["schema"] != "edited" and bound["schedule"]
+
+
 def test_l3_a_v3_unit_is_stamped_at_birth_and_survives_a_restart():
     from snn_data_lake.substrate import home
 
