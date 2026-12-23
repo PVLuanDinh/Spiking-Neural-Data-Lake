@@ -1345,10 +1345,9 @@ EXEMPT = {
     "capacity_family": (
         "permanent",
         "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
-        "only, out of the registered set, NO CONSUMER until the growth rung's gates open (G2 stack repair, T6b in the "
-        "binder, G2 author's dated line on PR 19); run only by run_selfchecks and the tests, never on the live tick "
-        "(P3). Dated no-consumer line: EXPIRES 2026-12-31 unless a gate opens. RETIRE CONDITION: the contract is "
-        "withdrawn or the expiry passes with no consumer",
+        "only, out of the registered set; run by run_selfchecks, the tests and, since the 2026-12-23 read (A+B: the "
+        "no-consumer line dated to 2026-12-31 is closed), instruments/g10_generator_dev.py and g10_latency_look.py; "
+        "never on the live tick (P3). RETIRE CONDITION: the contract is withdrawn",
     ),
     "g10_generator_dev": (
         "permanent",

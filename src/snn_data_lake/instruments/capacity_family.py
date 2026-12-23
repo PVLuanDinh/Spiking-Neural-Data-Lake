@@ -27,8 +27,8 @@ in readout/problem_generator_pure.py; this module keeps only the refusing (proof
 committed served table readout/capacity_table.json (`--write-table`), which readout resolves from. Batteries
 rebuild CHECK_WORLDS byte for byte (`check_table`, in the tests), run the cheap checks on every world (`cheap_faults`) and
 hold the rest to ONE pin (`pin_faults`) over the table and the code that built it. OUT OF THE REGISTERED SET: `scoreable` refuses every id and NO learner is taught on
-them until G2's author's dated line is on PR 19. NO CONSUMER (P3): nothing calls this module but its
-self-check and tests; the dormancy row expires 2026-12-31 unless the rung's gates open.
+them until G2's author's dated line is on PR 19. CONSUMERS (2026-12-23; the no-consumer line dated to 2026-12-31 is
+closed, A+B): instruments/g10_generator_dev.py and g10_latency_look.py, on throwaway homes, never the live tick.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.capacity_family
 
