@@ -14,7 +14,9 @@ from snn_data_lake.readout import taught_problems as tp
 
 NEW = ("i.S1C0.f16", "i.S1C0.f64")
 #: the 17 ids registered before N8; their episodes' and labels' digest, taken on PR 149 ec14b6c4e
-OLD = sorted(set(tp.PROBLEMS) - set(NEW))
+#: (PR 169's four gc.* ids, landing batch 6, came after it)
+LATER = ("gc.m1", "gc.u", "gc.easy", "gc.m1x6")
+OLD = sorted(set(tp.PROBLEMS) - set(NEW) - set(LATER))
 OLD_DIGEST = "a0f0e13f8c821e8bd509054c967263843185108fed44d35d2690cbc223e3f6a3"
 #: the new ids' streams as PR 25's instruments copy (8e4005910, G5's fixtures) generates them
 PR25_DIGEST = "bced4e47f5126f351e81b7330da76a03d0da0c8fb11e812ac9cd98db64cef59e"
