@@ -1,0 +1,270 @@
+"""The growth confirmation's driver (plan r3, 2026-12-23): how each arm gets its units, which seeds and
+arms it refuses, what it records and how its verdict is read.
+
+Intents committed before the build. Exposed fixture seed 9900 and throwaway homes only; nothing here is
+measured: teaching is one epoch or stubbed, and no unit that reads labels meets gc.m1 or gc.u."""
+
+import pytest
+
+from snn_data_lake.growth.grown_code import latency
+from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.readout import inseparable_problem as ip
+from snn_data_lake.readout import taught_problems as tp
+
+SEED = 9900
+PRIOR = {"c1d": {"solved": True, "reads": [["GREET"] * 12] * 3}}
+
+
+@pytest.fixture
+def home():
+    from snn_data_lake.substrate import home as h
+
+    with h.throwaway_home() as path:
+        yield path
+
+
+@pytest.fixture
+def brain(home):
+    b = gc.make(SEED)
+    try:
+        yield b
+    finally:
+        b.close()
+
+
+# ---- what it refuses ------------------------------------------------------------------------------
+
+
+def test_a_seed_nobody_claimed_is_refused():
+    assert gc.FROZEN is None and gc.CLAIMED == {}
+    for seed in (9100, 9899, 9908):
+        with pytest.raises(gc.ConfirmRefused, match="SEED"):
+            gc.check_run(seed, "gc.m1", ("none",))
+    gc.check_run(SEED, "gc.m1", ("none", "random", "planted"))
+
+
+@pytest.mark.parametrize("pid", ["gc.m1", "gc.u", "gc.m1x6"])
+@pytest.mark.parametrize("arm", ["learned", "shuffled", "today", "start"])
+def test_units_that_read_labels_wait_for_the_freeze(pid, arm):
+    with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
+        gc.check_run(SEED, pid, ("none", arm))
+
+
+def test_after_the_freeze_exposed_seeds_stay_refused_for_units_that_read_labels(monkeypatch):
+    monkeypatch.setattr(gc, "FROZEN", "a dated line")
+    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9100,)})
+    gc.check_run(9100, "gc.m1", gc.ARMS)
+    with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
+        gc.check_run(SEED, "gc.m1", ("learned",))
+    with pytest.raises(gc.ConfirmRefused, match="SEED"):
+        gc.check_run(9100, "gc.u", ("none",))
+
+
+def test_a_claimed_seed_waits_for_the_freeze(monkeypatch):
+    monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": (9100,)})
+    with pytest.raises(gc.ConfirmRefused, match="FREEZE"):
+        gc.check_run(9100, "gc.m1", ("none",))
+
+
+def test_an_unknown_arm_or_problem_is_refused():
+    with pytest.raises(gc.ConfirmRefused, match="ARM"):
+        gc.check_run(SEED, "gc.m1", ("best",))
+    with pytest.raises(gc.ConfirmRefused, match="PROBLEM"):
+        gc.check_run(SEED, "ii.xor", ("none",))
+
+
+# ---- how each arm gets its units --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("pid,third", [("gc.m1", 2), ("gc.u", 3), ("gc.m1x6", 2)])
+def test_a_planted_unit_fires_exactly_when_its_three_words_are_there(pid, third):
+    problem = tp.PROBLEMS[pid]
+    units = gc.planted_units(pid, 0, 135, n_out=10, first_id=7)
+    assert [u.unit_id for u in units] == list(range(7, 142))
+    assert [u.sign for u in units] == [-1 if i % 9 == 8 else 1 for i in range(135)]
+    items = [i for s in ("teach", "validation", "future") for i in problem.items(SEED, s)]
+    met = set()
+    for unit in units:
+        fired = {
+            (i[0], i[1], i[third])
+            for i in items
+            if latency(unit, ip.ranks(tp.combo_text(problem.family, i)), 8.0) is not None
+        }
+        assert len(fired) == 1  # one word combination, and every text that holds it
+        want = [i for i in items if (i[0], i[1], i[third]) in fired]
+        assert all(
+            latency(unit, ip.ranks(tp.combo_text(problem.family, i)), 8.0) is not None for i in want
+        )
+        met |= fired
+    assert len(met) == 16
+
+
+def test_a_planted_batch_continues_where_the_last_one_stopped():
+    whole = gc.planted_units("gc.m1", 0, 18, n_out=10, first_id=0)
+    assert whole[9:] == gc.planted_units("gc.m1", 9, 9, n_out=10, first_id=9)
+
+
+def test_no_units_means_units_whose_feed_is_zero(brain):
+    _, none = gc.pose(brain, "gc.m1", SEED, "none", 1)
+    assert "feed_law" not in none
+    assert all(not any(p["feed"]) for p in none["projections"].values())
+    _, planted = gc.pose(brain, "gc.m1", SEED, "planted", 1)
+    assert planted["feed_law"]["name"] == "join_law_ordinal.v3"
+    assert all(any(p["feed"]) for p in planted["projections"].values())
+
+
+def test_the_arms_differ_only_in_their_units(brain):
+    poses = {a: gc.pose(brain, "gc.m1", SEED, a, 1)[1] for a in gc.ARMS}
+    for arm, kw in poses.items():
+        assert kw["teach_schedule"] == poses["none"]["teach_schedule"]
+        assert kw["factory"] == poses["none"]["factory"] and kw["factory"]["t_post_g"] == 15.0
+        assert kw["scope"] == {"train": ["gc.m1"], "served": []}
+        assert kw["attempt_first"] is True and kw["epochs"] == 1
+        assert kw["growth_fix"]["check"] == "four_refits.v1"
+        assert ("restart" in kw["growth_fix"]) == (arm != "start")
+        assert kw.get("presize") == (135 if arm == "start" else None)
+        for p in kw["projections"].values():
+            (row,) = p["return"]
+            assert row["source"] not in tp.LABELS
+    source = {a: kw["growth_fix"].get("source") for a, kw in poses.items()}
+    assert source["learned"] == source["start"] == "column.v1"
+    assert source["random"] == "column.random.v1" and source["shuffled"] == "column.shuffled.v1"
+    assert source["today"] is None
+
+
+def test_the_first_problem_grows_before_its_first_attempt_and_the_easy_one_never(brain):
+    first = gc.pose(brain, "c1d", SEED, "learned", 1)[1]
+    assert "attempt_first" not in first and first["scope"] == {"train": ["c1d"], "served": []}
+    assert gc.pose(brain, "gc.easy", SEED, "bare", 1)[1]["attempt_first"] is True
+
+
+# ---- the second, report-only check ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("seed", range(9900, 9908))
+def test_each_end_fold_is_one_word_pair_whose_words_are_still_taught(seed):
+    problem = tp.PROBLEMS["gc.m1"]
+    taught = problem.items(seed, "teach")
+    folds = gc.end_folds(problem, seed)
+    text = {tp.combo_text(problem.family, i): i for i in taught}
+    held = [{text[t][2:] for t in fold} for fold in folds]
+    assert all(len(c) == 1 and len(f) == 4 for c, f in zip(held, folds, strict=True))
+    for cell in {i[2:] for i in taught}:
+        rest = {i[2:] for i in taught} - {cell}
+        usable = cell[0] in {a for a, _ in rest} and cell[1] in {b for _, b in rest}
+        assert ({cell} in held) == usable
+
+
+def test_the_end_check_needs_a_usable_pair_and_every_answer():
+    assert gc.end_check(True, []) is False
+    assert gc.end_check(True, [4, 4]) is True
+    assert gc.end_check(True, [4, 3]) is False
+    assert gc.end_check(False, [4, 4]) is False
+
+
+# ---- a whole seed, one epoch ------------------------------------------------------------------------
+
+
+def test_a_seed_runs_every_arm_from_one_saved_brain(home, monkeypatch):
+    monkeypatch.setattr(gc, "K_MAX", 1)  # one budget: 1 + 5 attempts
+    rows = gc.run_seed(SEED, "gc.m1", ("none", "random", "planted"), epochs=1)
+    assert [r["arm"] for r in rows] == ["none", "random", "planted"]
+    for r in rows:
+        assert r["seed"] == SEED and r["problem"] == "gc.m1" and r["rehearsal"] is True
+        assert r["units"] == 45 and r["attempts"] == 6 and r["stopped"] is False
+        assert r["held_out"] == sum(r["held_out_right"]) and len(r["held_out_right"]) == 12
+        assert r["right"] == (r["held_out"] == 12)
+        assert set(r["earlier"]) == {"c1d", "gc.easy"}
+        assert all(len(e["reads"]) == 3 for e in r["earlier"].values())
+        assert r["read_moved_nothing"] is True
+        assert r["cost"]["cpu_s"] > 0
+    assert rows[0]["lines_changed"] == 0 < rows[2]["lines_changed"]
+    firsts = [{p: e["reads"][0] for p, e in r["earlier"].items()} for r in rows]
+    assert firsts[0] == firsts[1] == firsts[2]  # one saved brain
+
+
+def test_the_all_at_start_arm_records_its_first_attempt(home, monkeypatch):
+    """On gc.easy: the only test problem a label-reading source may meet before the freeze."""
+    monkeypatch.setattr(gc, "K_MAX", 1)
+    (row,) = gc.run_seed(SEED, "gc.easy", ("start",), epochs=1)
+    assert row["units"] == 135 and 0 <= row["first_attempt_held_out"] <= 12
+    assert set(row["earlier"]) == {"c1d"}
+
+
+def test_a_unit_shared_with_a_solved_problem_is_refused(home):
+    said = gc.shared_unit_refusal(SEED, epochs=1, force_solved=True)
+    assert "GATE10_HELD_SILENCE" in said and "c1d" in said
+
+
+# ---- the verdict ------------------------------------------------------------------------------------
+
+
+def _rows(n, right, earlier=PRIOR, **change):
+    """`n` seeds; right[arm] = how many seeds that arm gets right, counted from the first."""
+    return [
+        {
+            "seed": s,
+            "arm": a,
+            "right": s < right.get(a, 0),
+            "stopped": False,
+            "units": 135,
+            "held_out": 12 if s < right.get(a, 0) else 6,
+            "lines_changed": 1.0,
+            "end_check": {"passed": False},
+            "earlier": earlier,
+            "read_moved_nothing": True,
+            "best_margin_held_out": 6,
+            **change,
+        }
+        for s in range(n)
+        for a in gc.ARMS
+    ]
+
+
+def test_mcnemar_is_exact_and_one_sided():
+    assert gc.mcnemar(0, 0) == 1.0
+    assert gc.mcnemar(5, 0) == 1 / 32 and gc.mcnemar(6, 0) == 1 / 64
+    assert gc.mcnemar(3, 1) == 5 / 16 and gc.mcnemar(0, 3) == 1.0
+
+
+def test_pass_needs_all_three_contrasts():
+    good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
+    assert gc.verdict(_rows(84, good))["verdict"] == "PASS"
+    assert gc.verdict(_rows(84, {**good, "random": 28}))["verdict"] == "NOT SHOWN"
+
+
+def test_the_order_is_void_fail_not_shown_pass():
+    good = {"learned": 30, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
+    a, b = ["GREET"] * 12, ["GREET"] * 11 + ["GOAL"]
+    harmed = {"c1d": {"solved": True, "reads": [a, a, b]}}
+    unsteady = {"c1d": {"solved": True, "reads": [a, b, b]}}
+    assert gc.verdict(_rows(84, good, harmed))["verdict"] == "FAIL"
+    assert gc.verdict(_rows(84, {**good, "learned": 2}, harmed))["verdict"] == "FAIL"
+    assert gc.verdict(_rows(84, good, unsteady))["verdict"] == "VOID"
+    assert gc.verdict(_rows(84, {**good, "planted": 41}))["verdict"] == "VOID"
+    assert gc.verdict(_rows(84, good, read_moved_nothing=False))["verdict"] == "VOID"
+    unsolved = {"c1d": {"solved": False, "reads": [a, a, b]}}
+    assert gc.verdict(_rows(84, good, unsolved))["verdict"] == "NOT SHOWN"  # fewer than 60 solved
+
+
+def test_the_verdict_refuses_a_missing_row_or_another_count():
+    good = {"learned": 30, "planted": 80}
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.verdict(_rows(84, good)[:-1])
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.verdict(_rows(83, good))
+
+
+def test_the_look_at_42_can_only_stop_for_futility():
+    lead = {"learned": 6, "none": 0, "random": 4, "shuffled": 1, "planted": 40}
+    assert gc.futility(_rows(42, lead)) is False
+    assert gc.futility(_rows(42, {**lead, "random": 5})) is True
+    with pytest.raises(gc.ConfirmRefused, match="ROWS"):
+        gc.futility(_rows(41, lead))
+
+
+def test_admission_needs_the_ceiling_and_two_quiet_controls():
+    ok = {"planted": 7, "none": 2, "random": 2}
+    assert gc.admitted(_rows(8, ok)) is True
+    for worse in ({"planted": 6}, {"none": 3}, {"random": 3}):
+        assert gc.admitted(_rows(8, {**ok, **worse})) is False
