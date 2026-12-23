@@ -96,6 +96,8 @@ def test_a_spoiled_record_or_learner_is_refused_whole_and_named(lived, tmp_path)
     assert got["accepted"] == [], "a record of another binding, or with a bad value, was loaded"
     assert got["changed"] == [], "a refused record changed the live learner"
     assert got["place"] == [False, True], "the place group was half loaded"
+    assert got["next boot"] == "held at the last flush: ['policy']", got["next boot"]
+    assert "flush fault: ['policy'] (policy: " in got["reason"], got["reason"]
     assert got["nan"] == [["policy"], True], got["nan"]
     assert got["reward head"][0] == ["jepa"], got["reward head"]
     assert "flush fault: ['jepa']" in got["reward head"][1], got["reward head"]

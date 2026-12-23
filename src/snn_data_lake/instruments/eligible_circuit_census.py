@@ -1031,6 +1031,8 @@ EXCLUDED: tuple[Excluded, ...] = (
     ),
     Excluded("Brain._rungs", "A dict built by a module-level census() helper; a rung report."),
     Excluded("Brain._xmodal_handle", "Reads get() from the declared _xmodal handle."),
+    Excluded("Brain._arm_record_id", "The id of the arm record this boot restored; a text."),
+    Excluded("Brain._learner_records", "Writes and loads other learners' records; holds digests."),
     Excluded(
         "Brain._prototypes_restore_note", "A f-string over the restore-ok dict; a provenance note."
     ),
@@ -1250,7 +1252,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "brain.arm.pfc_gain brain.arm.curiosity_gain brain.arm.empowerment_gain brain.arm._cur_mag "
         "brain.arm._emp_mag brain.arm._rint_base brain.arm._r_ovr brain.arm._r_hab brain.arm._n_ovr "
         "brain.arm._n_hab brain.arm._stn_gain brain.arm._stn_base brain.arm._conflict_base "
-        "brain.arm._visits brain.arm._rext_base",
+        "brain.arm._visits brain.arm._rext_base brain.arm._paid",
     ),
     (
         "RECORD",
@@ -1294,9 +1296,15 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ),
     (
         "SAVED",
+        "reasoning_curriculum.json",
+        "",
+        "_reason.* _reason_*",
+    ),
+    (
+        "SAVED",
         "the clock record",
         "",
-        "_clock.* _circadian.* _baseline",
+        "_clock.* _circadian.* _circadian_* _baseline _step",
     ),
     (
         "DATED",
@@ -1308,7 +1316,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "DATED",
         RESTART_DUE,
         "sound-to-sight pairs are learned again",
-        "_xmodal.*",
+        "_xmodal.* _xmodal_known",
     ),
     (
         "DATED",
@@ -1321,7 +1329,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "DATED",
         RESTART_DUE,
         "a cold average, one per faculty",
-        "_metacog._rel_q.* brain.insula.* brain.arm._agency.* _lp.* _critic.* "
+        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise brain.arm._agency.* _lp.* _critic.* "
         "_criticality brain.arm._climb",
     ),
     (
@@ -1366,7 +1374,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "",
         "an object of signals and membranes, settled again within ticks",
         "_access.* _ach.* _affect_int.* _astro.* _connectome_router.* _drives.* _lc.* "
-        "_metacog.* _raphe.* _reason.last_trace _reason.buffer.buf _reentrant.* _region_coherence.* _thal_relay.* "
+        "_metacog.* _raphe.* _reentrant.* _region_coherence.* _thal_relay.* "
         "brain.arm._claustrum.* brain.arm._dnorm.* brain.arm._dopa.* brain.arm._exec.* "
         "brain.arm._lhb.* brain.arm._rgate.* brain.arm.arm.* brain.arm.cort.* "
         "brain.arm.cpg.* brain.arm.efferent._err_* brain.arm.efferent._prev_* brain.arm.efferent.envelope_tick brain.arm.efferent.last_copy brain.arm.empower.* brain.arm.pfc.* "
@@ -1376,26 +1384,37 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "PASSING",
         "",
         "a last reading, counter or signal",
-        "_access_hold _access_state _append_floods _appraised _attn_focus _attn_real "
-        "_audio_acc _audio_hits _audio_percept _audio_ptr _audio_seen _cf_prev "
-        "_connectome_propagation _connectome_reverb _consolidation_acc _elapsed_time "
-        "_emergent_emotion _evc_cost _evc_value _feeling_salience _gsm_prev _homeo_x "
-        "_imagined_surprise _interval_timer _lake_night _lp_mean _metacog_rel _nights "
-        "_novelty_live _pc_surprise _perc_hits _perc_seen _perceived_digit "
-        "_perceived_word _percept_conf _perception_acc _place_correction _real_novelty "
-        "_real_percept _real_ptr _recall_conf _reentrant_strength _region_coherence_val "
-        "_regions_live _reroute_bias _self_surprise_gen _shy _sleep_ticks "
-        "_spont_bootstrap_steps _surprise_signal _task_film _task_pref _timing_sd "
-        "_wake_ticks _xmodal_bound_hist _xmodal_known brain._last_tick "
-        "brain.arm._allo_last_ee brain.arm._allo_pos brain.arm._attended "
-        "brain.arm._attn_gain brain.arm._attn_mask brain.arm._coalition_drained "
-        "brain.arm._conflict brain.arm._control_gain brain.arm._cpg_spread_max "
-        "brain.arm._cpg_w brain.arm._da_level brain.arm._decision_margin "
-        "brain.arm._ext_drive brain.arm._ignitions brain.arm._int_elig "
-        "brain.arm._jepa_prev brain.arm._last_ee brain.arm._last_intero "
-        "brain.arm._learned_ctl brain.arm._pattern_len brain.arm._percept_sal "
-        "brain.arm._planned_seq brain.arm._prev_thought brain.arm._rpe "
-        "brain.arm._social_risk brain.arm._stn_elig brain.arm._tick_t",
+        "_access_hold _access_state _append_flood_last _append_floods _appraised _asleep "
+        "_attn_focus _attn_real _audio_acc _audio_hits _audio_percept _audio_ptr "
+        "_audio_seen _bound _cf_prev _closed _connectome_propagation _connectome_reverb "
+        "_consolidation_acc _dominant_drive _drive_activity _elapsed_time "
+        "_emergent_emotion _emotion _evc_cost _evc_value _false_beliefs _feeling_salience "
+        "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
+        "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
+        "_lake_refus* _last_res _lp_mean _metacog_explore _metacog_hold _metacog_rel "
+        "_neuro_feed_refusals _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
+        "_perceived_digit _perceived_word _percept_conf _perception_acc "
+        "_perception_unified _place_correction _place_fault* _place_from_spiking_bump "
+        "_place_here _proto_recruit_refused _prototype_faults _real_novelty _real_percept "
+        "_real_ptr _recall_conf _reentrant_availability _reentrant_strength _reflex_ever "
+        "_region_coherence_val _regions_live _reroute_bias _reservoir_* _schemas "
+        "_self_surprise_gen _shy _sleep_ticks _spont_bootstrap_steps _stored_any "
+        "_superadditive _surprise_signal _task_film _task_pref _task_set_active "
+        "_task_switch_cost _theta_bias_refused _timing_sd _tom_* _wake_ticks _was_asleep "
+        "_xmodal_bound_hist _xmodal_faults brain._last_tick brain.arm.*_refused "
+        "brain.arm._allo_last_ee brain.arm._allo_nearest brain.arm._allo_pos "
+        "brain.arm._attended brain.arm._attn_gain brain.arm._attn_mask "
+        "brain.arm._bound_modalities brain.arm._climb_errors brain.arm._coalition_deduped "
+        "brain.arm._coalition_drained brain.arm._conflict brain.arm._control_gain "
+        "brain.arm._cpg_spread_max brain.arm._cpg_w brain.arm._da_level "
+        "brain.arm._decision_margin brain.arm._estop_clears brain.arm._ext_drive "
+        "brain.arm._ground_ticks brain.arm._ignitions brain.arm._int_elig "
+        "brain.arm._jepa_prev brain.arm._last_disp brain.arm._last_ee "
+        "brain.arm._last_intero brain.arm._learned_ctl brain.arm._novelty "
+        "brain.arm._pattern_len brain.arm._percept_sal brain.arm._planned_seq "
+        "brain.arm._prev_thought brain.arm._recoveries brain.arm._reward_clamps "
+        "brain.arm._rpe brain.arm._social_risk brain.arm._stn_elig brain.arm._td_flipped "
+        "brain.arm._tick_t brain.arm._ws_percept_ignited",
     ),
 )
 

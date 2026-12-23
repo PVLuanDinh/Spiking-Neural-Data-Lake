@@ -25,19 +25,21 @@ from snn_data_lake.infra._mathutils import finite_nest
 
 #: The plain numbers and tables of the `policy` and `arm_gains` records.
 POLICY_TABLES = ("_drive_value", "_percept_value", "_recall_value")
-GAINS = (
-    "pfc_gain",
-    "curiosity_gain",
-    "empowerment_gain",
-    "_cur_mag",
-    "_emp_mag",
-    "_rint_base",
-    "_r_ovr",
-    "_r_hab",
-    "_stn_gain",
-    "_stn_base",
-    "_conflict_base",
-)
+INF = float("inf")
+#: name -> the range its learning rule keeps it in.
+GAINS = {
+    "pfc_gain": (0.0, 1.0),
+    "curiosity_gain": (0.0, 1.0),
+    "empowerment_gain": (0.0, 1.0),
+    "_cur_mag": (0.0, INF),
+    "_emp_mag": (0.0, INF),
+    "_rint_base": (0.0, INF),
+    "_r_ovr": (-2.0, 2.0),
+    "_r_hab": (-2.0, 2.0),
+    "_stn_gain": (0.0, 2.0),
+    "_stn_base": (0.0, 1.0),
+    "_conflict_base": (0.0, INF),
+}
 GAIN_COUNTS = ("_n_ovr", "_n_hab")
 
 #: Records whose learner reads the perception encoder's output.
@@ -65,6 +67,10 @@ NAMES = (
     "affective_memory",
     "novelty",
 )
+
+
+def _within(value, low, high):
+    return finite_nest(value) and low <= value <= high
 
 
 def _tuples(key):
@@ -138,6 +144,8 @@ class LearnerRecords:
             return {"encoder": self._encoder}
         if name in ("simulator", "place"):
             return {"actions": list(ACTIONS)}
+        if name == "task_set":  # its rule matrices are drawn from the seed
+            return {"seed": self._b._seed}
         if name == "policy":
             return {"actions": list(ACTIONS), "drives": sorted(self._b._drive_w)}
         if name == "forward_model":
@@ -163,7 +171,7 @@ class LearnerRecords:
             }
         if name == "arm_gains":
             return {
-                **{k: getattr(live, k) for k in GAINS + GAIN_COUNTS},
+                **{k: getattr(live, k) for k in (*GAINS, *GAIN_COUNTS)},
                 "paid": bool(live._paid),
                 "visits": rows_of(live._visits),
                 "rext_base": [[u, v] for u, v in live._rext_base.items()],
@@ -242,9 +250,11 @@ class LearnerRecords:
         tables = {t: table_of(d[t]) for t in POLICY_TABLES}
         if weights.keys() != brain._drive_w.keys():
             return False
-        if not all(finite_nest(v) and 0.0 <= v <= 1.0 for v in weights.values()):
+        if not all(_within(v, 0.0, 1.0) for v in weights.values()):
             return False
-        if not (finite_nest(base) and type(latency) is int and latency >= 0):
+        if not all(_within(v, -1.0, 1.0) for table in tables.values() for v in table.values()):
+            return False
+        if not (_within(base, 0.0, INF) and type(latency) is int and latency >= 0):
             return False
         brain._drive_w = {k: weights[k] for k in brain._drive_w}
         brain._rpe_base, brain._learned_latency = base, latency
@@ -254,7 +264,10 @@ class LearnerRecords:
 
     def _load_arm_gains(self, arm, d):
         visits, rext = table_of(d["visits"]), dict(d["rext_base"])
-        if not all(finite_nest(d[k]) for k in GAINS) or type(d["paid"]) is not bool:
+        if (
+            not all(_within(d[k], *span) for k, span in GAINS.items())
+            or type(d["paid"]) is not bool
+        ):
             return False
         if not all(
             type(n) is int and n >= 0 for n in (*(d[k] for k in GAIN_COUNTS), *visits.values())
@@ -263,9 +276,9 @@ class LearnerRecords:
         units = arm.learner.n_units
         if not all(type(u) is int and 0 <= u < units for u in (*rext, *(u for u, _ in visits))):
             return False
-        if not all(finite_nest(v) for v in rext.values()):
+        if not all(_within(v, -1.0, 1.0) for v in rext.values()):
             return False
-        for k in GAINS + GAIN_COUNTS:
+        for k in (*GAINS, *GAIN_COUNTS):
             setattr(arm, k, d[k])
         arm._paid, arm._visits, arm._rext_base = d["paid"], visits, rext
         return True
@@ -275,9 +288,16 @@ class LearnerRecords:
         value, xy, prev = table_of(d["value"]), d["grid_xy"], d["grid_prev"]
         if not all(p is None or finite_nest(p, 2) for p in (xy, prev)):
             return False
+        if not all(_within(v, -1.0, 1.0) for v in value.values()):
+            return False
         parts = self._place_parts()
+        states = {k: d[k] for k in parts}  # a missing part raises here, before any load
         before = {k: part.state_dict() for k, part in parts.items()}
-        if not all([part.load_state_dict(d[k]) for k, part in parts.items()]):
+        try:
+            done = all(part.load_state_dict(states[k]) for k, part in parts.items())
+        except Exception:
+            done = False
+        if not done:
             for k, part in parts.items():
                 part.load_state_dict(before[k])
             return False

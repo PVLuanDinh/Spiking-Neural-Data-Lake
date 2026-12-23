@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 
-_PLAIN = (str, bytes, bool, type(None), type)
+_PLAIN = (str, bytes, type(None), type)
 
 
 def walk(root):
@@ -171,6 +171,14 @@ def faults(_home, empty_home):
     late = json.loads(json.dumps(saved["place"]))  # refused by its last part only
     late["state"]["position"]["est"] = [1.0]
     before = json.dumps(records.record("place", arm_id))
+    for part in ("map", "grid", "position", "value"):
+        lacks = {k: v for k, v in saved["place"]["state"].items() if k != part}
+        try:
+            records.load("place", {**saved["place"], "state": lacks}, arm_id)
+        except KeyError:
+            pass
+        if json.dumps(records.record("place", arm_id)) != before:
+            out["changed"].append(f"place without {part}")
     out["place"] = [
         records.load("place", late, arm_id),
         json.dumps(records.record("place", arm_id)) == before,
@@ -178,6 +186,8 @@ def faults(_home, empty_home):
 
     b._drive_w["novelty"] = float("nan")
     b._flush_prototypes()
+    out["next boot"] = Brain(seed=7, persist=True)._prototypes_restore_note
+    out["reason"] = b._prototypes_restore_note
     out["nan"] = [b._prototypes_flush_faults, load_state(PROTOTYPES_STATE)["policy"] is not None]
     b._drive_w["novelty"] = 0.1
     b.brain.arm.jepa.Wr = 1.0

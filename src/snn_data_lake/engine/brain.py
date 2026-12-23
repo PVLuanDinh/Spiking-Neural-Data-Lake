@@ -1959,6 +1959,7 @@ class Brain:
         self._prototypes_carried = {}
         self._prototypes_kept = 0
         self._prototypes_flush_faults = []  # the stores the last flush could not write
+        self._prototypes_flush_note = ""  # why, as the restore note says it
         self._prototypes_flushes_held = 0  # flushes in a row that held at least one store
         self._perception_home = None  # the home's last flushed `perception` (PR 61 owed row 2)
         self._arm_record_id = None  # the arm record this boot restored: what `arm_gains` binds to
@@ -2062,6 +2063,9 @@ class Brain:
                 # PR 61 owed row 2: the last boot's perception is read, never carried back over
                 # this boot's own (the flush writes the current one)
                 self._perception_home = self._prototypes_carried.pop("perception", None)
+                _held = self._prototypes_carried.pop("held", None)
+                if _held:  # what this boot reads for these is older than the last flush
+                    self._add_restore_note(f"held at the last flush: {_held}")
         self._perception_boot = self._name_perception_boot()
         self._attach_percept_transitions()
 
@@ -6377,7 +6381,7 @@ class Brain:
                     self._ll.n_units > 0,
                 ),
             }
-            stores, faults = {}, []
+            stores, faults, why = {}, [], []
             if self._learner_records is not None:
                 from snn_data_lake.engine.learner_records import NAMES
 
@@ -6393,21 +6397,27 @@ class Brain:
                     state, learned = build()
                     json.dumps(state, allow_nan=False)  # NaN or inf raises
                     stores[k] = (state, learned)
-                except Exception:
+                except Exception as e:
                     faults.append(k)
+                    why.append(f"{k}: {e}")
             if {"q", "arm_gains"} & set(faults):  # a kept one names the kept arm record
                 faults += [k for k in ("arm", "q", "arm_gains") if k not in faults]
             self._prototypes_flush_faults = faults
             self._prototypes_flushes_held = self._prototypes_flushes_held + 1 if faults else 0
             # only the latest flush's faults stay in the note
-            note = re.sub(r"(; )?flush fault: \[[^]]*\]", "", self._prototypes_restore_note or "")
-            self._prototypes_restore_note = note or None
+            note = (self._prototypes_restore_note or "").replace(self._prototypes_flush_note, "")
+            self._prototypes_restore_note = note.strip("; ") or None
+            self._prototypes_flush_note = (
+                f"flush fault: {faults} ({'; '.join(why)})" if faults else ""
+            )
             if faults:  # P4b: a faulted store keeps its last good record; the others are written
                 last = load_state(PROTOTYPES_STATE, default=None) or {}
                 stores.update({k: (last.get(k), False) for k in faults})
-                self._add_restore_note(f"flush fault: {faults}")
+                self._add_restore_note(self._prototypes_flush_note)
             rec = {k: state for k, (state, _) in stores.items()}
             rec["perception"] = self._perception_used()  # PR 61 owed row 2 (Q2)
+            if faults:
+                rec["held"] = faults  # the next boot names what it reads as older
             carried = self._prototypes_carried
             superseded = {k for k in carried if k in stores and stores[k][1]}
             if "arm" in superseded:
