@@ -343,9 +343,12 @@ def _digest(value):
 
 
 def _stubbed(monkeypatch, wrong_until, held):
-    """Attempts that fail `wrong_until` times and then pass, held-out answers from `held`; returns the
-    order of what the run writes and reads."""
+    """Attempts that fail `wrong_until` times and then pass, answers from `held`; returns
+    the order of what the run writes and of its held-out reads. The solve's own snapshot reads
+    taught texts, which are left out."""
     log, n = [], [0]
+    items = tp.GF_PROBLEMS["gf.easy"].items(SEED, "future")
+    held_out = {tp.combo_text(tp.GF, i) for i in items}
 
     def attempt(self, epochs):
         n[0] += 1
@@ -360,7 +363,8 @@ def _stubbed(monkeypatch, wrong_until, held):
         return write(self, problem_id, op, **k)
 
     def read(self, turns, **k):
-        log.append("held-out read")
+        if turns[-1][0] in held_out:
+            log.append("held-out read")
         return held(turns[-1][0])
 
     monkeypatch.setattr(gl.CanonicalGrowthAdapter, "attempt", attempt)

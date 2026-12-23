@@ -447,6 +447,8 @@ REGIONS = {
         "g9_arms",
         # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
         "growth_confirm",
+        # G3 grow on failure (design r3, 2026-12-23): is the first growth decision, by an exam, right; offline
+        "grow_on_failure",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline

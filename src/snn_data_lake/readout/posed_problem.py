@@ -34,6 +34,14 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
     ),
+    "PosedActor._new_fit": (
+        "NOT_A_RULE",
+        "exam.v1: at the first teach of a new attempt, puts a start-weight reader in the learned one's place; reads no label or error.",
+    ),
+    "PosedActor._start_learner": (
+        "NOT_A_RULE",
+        "Constructs the reader the factory names, with its start weights, band and rate; no update.",
+    ),
     "PosedActor._effect": (
         "NOT_A_RULE",
         "Typed source orchestration calls the canonical learner and return port under masks.",

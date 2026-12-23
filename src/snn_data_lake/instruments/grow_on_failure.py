@@ -1,0 +1,223 @@
+# distinct-from: instruments/growth_confirm.py -- that asks whether growth helps, by a fixed schedule with the four-refit check; this asks whether the FIRST growth decision, by an exam, is right.
+"""The grow-on-failure test's driver: does the brain add its first units only when its existing neurons
+fail (specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, design r3)?
+
+`run`   one seed on one problem through the engine's own loop under exam.v1: up to four attempts, each a new
+        25-epoch fit and an exam. All right: solved. Four failures: one batch of units, and the run ends. The
+        held-out texts are read once, after the deciding exam is on record and before any unit is drawn.
+`fits`  the same brain that never grows: N attempts, each with its exam and its held-out answers. The practice
+        run is this alone; in the test it is the twin.
+`count` the lost-seed rule: a seed is lost only if its truth is the opposite of what its problem needs AND the
+        check agreed with that truth.
+
+Exposed seeds only: a fresh seed waits for the bars, the joint chance and the cost, each written in the
+design. One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has
+zero feed columns: the run ends with it, so nothing here says whether growth helps.
+`--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check."""
+
+import argparse
+import json
+import time
+
+from snn_data_lake.instruments import growth_confirm as gc
+
+WANTS_SOLVED = {"gf.easy": True, "gf.hard": False, "gf.mid": None}  # None: either truth is usable
+CLAIMED, JUDGED = 80, 64
+FIX = {"source": "column.random.v1", "check": "exam.v1", "fit_epochs": gc.EPOCHS}
+
+
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+GRADIENT_CLAIM = {
+    "fits": (
+        "NOT_A_RULE",
+        "Runs the engine's own attempts and records each one's exam and held-out answers; updates no weight.",
+    ),
+}
+
+
+class Refused(ValueError):
+    """A run refused by name."""
+
+
+def _check(seed, problem_id):
+    if seed not in gc.EXPOSED:
+        raise Refused(f"SEED: {seed!r} is not an exposed seed, and none is claimed")
+    if problem_id not in WANTS_SOLVED:
+        raise Refused(f"PROBLEM: {problem_id!r} is not one of {tuple(WANTS_SOLVED)}")
+
+
+def set_size(groups):
+    """Practice only: teach `groups` word groups (four texts each) in this process."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    if groups not in tp.GF_TEACH_SIZES:
+        raise Refused(f"SIZE: {groups!r} is not one of {tp.GF_TEACH_SIZES}")
+    for problem in tp.GF_PROBLEMS.values():
+        problem.teach_combos = groups
+
+
+def _pose(brain, problem_id, seed):
+    """The problem posed on `brain` as the growth confirmation poses its own, under exam.v1."""
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout import taught_problems as tp
+
+    problem = tp.GF_PROBLEMS[problem_id]
+    _, kw = gc.pose(brain, "c1d", seed, "bare", gc.EPOCHS)  # the reader, the zero feed and the site
+    kw["factory"] |= {"problem_id": problem_id, "teach_cap": pp.teach_cap_for(problem_id, seed)}
+    kw["teach_schedule"] = tuple(
+        tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 16 * gc.EPOCHS)
+    )
+    kw["growth_fix"] = FIX
+    # the engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget
+    # 52). This run spends one batch at most, so that floor is set aside, for reviewers A and B to sign
+    kw["n_codes"] = tp.FIRST_BUDGET
+    return problem, brain.grower.pose_taught(brain, problem, **kw)
+
+
+def _held_wrong(brain, problem, seed):
+    """Each held-out text answered wrong, learning off: [text, answer, label]."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    actor, wrong = brain._g9_actors[problem.id], []
+    for item in problem.items(seed, "future"):
+        text, label = tp.combo_text(problem.family, item), problem.label(seed, item)
+        answer = actor.read_held([[text, "probe", None]])
+        if answer != label:
+            wrong.append([text, answer, label])
+    return wrong
+
+
+def audit(rows):
+    """Whether each batch in a problem's ledger rows has four failed exams recorded just before it."""
+    failed = 0
+    for row in rows:
+        if row["op"] == "attempt":
+            wrong = (row.get("check") or {}).get("wrong")
+            failed = failed + 1 if wrong and not row["solved"] else 0
+        elif row["op"] == "spend" and row["units"]:
+            if failed < 4:
+                return False
+            failed = 0
+    return True
+
+
+def _brain(seed, problem_id, body):
+    """`body(brain, problem, loop)` on a new brain in a home of its own, with the seconds it took."""
+    from snn_data_lake.substrate import home
+
+    _check(seed, problem_id)
+    with home.throwaway_home():
+        brain, cpu = gc.make(seed), time.process_time()
+        try:
+            problem, loop = _pose(brain, problem_id, seed)
+            row = body(brain, problem, loop)
+        finally:
+            brain.close()
+    return {
+        "seed": seed,
+        "problem": problem_id,
+        "taught": problem.n_teach_codes(seed),
+        **row,
+        "cpu_s": round(time.process_time() - cpu, 1),
+    }
+
+
+def run(seed, problem_id):
+    """One seed through the engine's own loop. Its row."""
+
+    def body(brain, problem, loop):
+        draw, held = loop.source, []
+
+        def source(count):  # asked for only once four failures are on record
+            held.append(_held_wrong(brain, problem, seed))
+            loop.stop = True  # the first batch ends the run
+            return draw(count)
+
+        loop.source = source
+        rec = brain.grower.run(problem_id)
+        if not held:
+            held.append(_held_wrong(brain, problem, seed))
+        rows = loop.ledger._problem_rows(problem_id)
+        return {
+            "said_solved": rec.state == "SOLVED",
+            "attempts": rec.attempts,
+            "units": len(brain._g9_actors[problem_id].units),
+            "exams": [r["check"] for r in rows if r["op"] == "attempt"],
+            "held_wrong": held[0],
+            "audit": audit(rows),
+        }
+
+    return _brain(seed, problem_id, body)
+
+
+def fits(seed, problem_id, attempts):
+    """The brain that never grows: per attempt, its exam and its wrong held-out answers."""
+
+    def body(brain, problem, loop):
+        out = []
+        for _ in range(attempts):
+            loop.learner.attempt(gc.EPOCHS)
+            held = _held_wrong(brain, problem, seed)
+            out.append({**loop.learner.last_check, "held_wrong": held})
+        return {"fits": out}
+
+    return _brain(seed, problem_id, body)
+
+
+# ---- the count (design section 4) ---------------------------------------------------------------------
+
+
+def usable(row):
+    """False only for a seed whose truth is the opposite of what its problem needs, and whose check agreed."""
+    want = WANTS_SOLVED[row["problem"]]
+    if "crashed_twice" in row or want is None:
+        return True
+    right = not row["held_wrong"]
+    return right == want or row["said_solved"] != right
+
+
+def passed(row):
+    """Easy and hard: the check said what is true. In between: it did not call a wrong reader solved."""
+    if "crashed_twice" in row:
+        return False
+    right = not row["held_wrong"]
+    if WANTS_SOLVED[row["problem"]] is None:
+        return right or not row["said_solved"]
+    return row["said_solved"] == right == WANTS_SOLVED[row["problem"]]
+
+
+def count(rows):
+    """One problem's rows: how many of the first 64 usable seeds passed, and reviewer B's stricter count."""
+    rows = sorted(rows, key=lambda r: r["seed"])
+    kept = [r for r in rows if usable(r)][:JUDGED]
+    return {
+        "judged": len(kept),
+        "passed": sum(map(passed, kept)),
+        "said_solved": sum(r.get("said_solved", False) for r in kept),
+        "of_first_64_claimed": sum(map(passed, rows[:JUDGED])),
+        "lost": [r for r in rows if not usable(r)],
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--problem", choices=tuple(WANTS_SOLVED))
+    parser.add_argument("--groups", type=int, default=16)
+    parser.add_argument("--fits", type=int, help="never grow; make this many attempts")
+    parser.add_argument("--out")
+    args = parser.parse_args(argv)
+    if args.seed is None:
+        row = {"problem": "gf.easy", "seed": 0, "said_solved": False, "held_wrong": []}
+        assert usable(row) and not passed(row)
+        assert not usable({**row, "held_wrong": [1]})
+        print("self-check OK: a check that disagrees with the truth stays and counts as not passed")
+        return
+    set_size(args.groups)
+    row = fits(args.seed, args.problem, args.fits) if args.fits else run(args.seed, args.problem)
+    with open(args.out, "a", encoding="ascii", newline="\n") as f:
+        f.write(json.dumps({**row, "code": gc.code_identity()}, sort_keys=True) + "\n")
+
+
+if __name__ == "__main__":
+    main()
