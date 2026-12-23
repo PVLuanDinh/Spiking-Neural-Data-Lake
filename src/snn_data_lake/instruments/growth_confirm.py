@@ -15,28 +15,40 @@ An arm is a pose and, for `planted`, a source put in place of the posed one:
   today                      the trace-trained source, on the new feed and with the restart
   start                      the learned units, all 135 before the first attempt, no restart
 
-Refused by name: a seed that is neither exposed nor claimed, a claimed seed before the freeze, and any
-arm whose units read labels on a confirmation problem before the freeze or on an exposed seed.
-The bare module is the self-check. `--seed N --problem P --out DIR` runs one seed and writes one file."""
+Refused by name: a seed that is neither exposed nor claimed, a claimed seed before the freeze, on
+uncommitted code or with other arms than its use has, a main seed before its problem's admission passed,
+and any arm whose units read labels on a confirmation problem before the freeze or on an exposed seed.
+The bare module is the self-check. `--seed N --problem P --out DIR` runs one seed and writes one file;
+a main seed also takes `--admission DIR`, the folder with the problem's admission files."""
 
 import argparse
 import contextlib
 import functools
+import glob
+import hashlib
 import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 EXPOSED = range(9900, 9908)  # every design choice was made on these; rehearsal only
-#: Filled by the dated freeze line, never here by hand: {problem id: its seeds, in claimed order}
+#: Filled by the dated freeze line, never here by hand: {problem id: {use: its seeds, in claimed order}}
 CLAIMED = {}
 FROZEN = None
 
 ARMS = ("learned", "none", "random", "shuffled", "planted", "today", "start")
 CONTROLS = ("none", "random", "shuffled")
 READS_LABELS = ("learned", "shuffled", "today", "start")
+#: What a claimed seed is for, and the arms it runs, all of them in one go. `report`: the six-word case
+USES = {
+    "admission": ("planted", "none", "random"),
+    "main": ARMS,
+    "report": ("none", "learned", "planted"),
+}
 CONFIRM = ("gc.m1", "gc.u", "gc.m1x6")  # no label-reading unit meets these before the freeze
 EASY = "gc.easy"  # an earlier problem, or the rehearsal's test problem for the label-reading arms
 
@@ -70,17 +82,67 @@ def _need(ok, why):
         raise ConfirmRefused(why)
 
 
-def check_run(seed, problem_id, arms):
-    """Refuse a seed, problem or arm this run may not touch, before anything is built."""
+def source_digest(root):
+    """One sha256 over every source file and compiled module of the package at `root`."""
+    digest = hashlib.sha256()
+    for path in sorted(p for p in Path(root).rglob("*") if p.suffix in (".py", ".pyd", ".so")):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def code_identity():
+    """The code this run is: the commit, whether the package matches it, and every source file's bytes
+    (`harness`: the shared crossing check's own sha)."""
+    from snn_data_lake.instruments.growth_campaign import harness_sha
+
+    root = Path(__file__).resolve().parents[1]
+
+    def git(*args):
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        return done.stdout.strip() if done.returncode == 0 else None
+
+    return {
+        "commit": git("rev-parse", "HEAD"),
+        "clean": git("status", "--porcelain", "--untracked-files=all", "--", ".") == "",
+        "source": source_digest(root),
+        "harness": harness_sha(),
+    }
+
+
+def _same_code(code):
+    now = code_identity()
+    if now != code:
+        raise PermissionError(f"campaign run VOID: code at start {code!r} is now {now!r}")
+
+
+def _use(seed, problem_id):
+    """What `seed` is claimed for on this problem, or None."""
+    uses = [u for u, seeds in CLAIMED.get(problem_id, {}).items() if seed in seeds]
+    _need(len(uses) < 2, f"SEED: {seed!r} is claimed twice, for {uses}")
+    return uses[0] if uses else None
+
+
+def check_run(seed, problem_id, arms, admission=()):
+    """Refuse a seed, problem or arm this run may not touch, before anything is built. `admission`: the
+    rows of the problem's admission, needed for a main seed."""
     _need(problem_id in (*CONFIRM, EASY), f"PROBLEM: {problem_id!r} is not a test problem")
     _need(arms and set(arms) <= set(ARMS), f"ARM: {arms!r} holds an arm outside {ARMS}")
     _need(seed not in BETA_SEEDS, f"SEED: {seed!r} is one of amendment (h)'s own")
-    claimed = seed in CLAIMED.get(problem_id, ())
-    _need(claimed or seed in EXPOSED, f"SEED: {seed!r} is not claimed for {problem_id}")
-    _need(not claimed or FROZEN is not None, f"FREEZE: claimed seed {seed} before the freeze")
-    if problem_id in CONFIRM and not claimed:
-        early = [a for a in arms if a in READS_LABELS]
+    use = _use(seed, problem_id)
+    _need(use or seed in EXPOSED, f"SEED: {seed!r} is not claimed for {problem_id}")
+    if use is None:
+        early = [a for a in arms if a in READS_LABELS and problem_id in CONFIRM]
         _need(not early, f"FREEZE: {early} read labels; on {problem_id} only on a claimed seed")
+        return
+    _need(FROZEN is not None, f"FREEZE: claimed seed {seed} before the freeze")
+    _need(sorted(arms) == sorted(USES[use]), f"ARM: a seed for {use} runs exactly {USES[use]}")
+    code = code_identity()
+    _need(code["clean"], "CODE: a claimed seed runs on committed code only")
+    if use == "main":
+        passed = admitted(admission)
+        own = all(r["problem"] == problem_id and r["code"] == code for r in admission)
+        _need(passed and own, f"ADMISSION: {problem_id} has not passed it under this code")
 
 
 # ---- the arms ---------------------------------------------------------------------------------------
@@ -401,18 +463,19 @@ def base(seed, epochs, problem_ids, test):
         brain.close()
 
 
-def run_arm(seed, problem_id, arm, epochs, earlier, harness):
-    """One arm on the saved brain in the current home; its row. `harness`: the code's sha when the seed
-    began; a brain that comes back under other code voids the run (rule D's one shared check)."""
+def run_arm(seed, problem_id, arm, epochs, earlier, code):
+    """One arm on the saved brain in the current home; its row. `code`: `code_identity()` when the seed
+    began; an arm that starts or ends under other code voids the run (with rule D's shared check)."""
     from snn_data_lake.growth.candidate_lifecycle import silence_units
     from snn_data_lake.instruments.g9_recut_run import learning_digest
     from snn_data_lake.instruments.growth_campaign import void_on_crossing
     from snn_data_lake.readout import taught_problems as tp
 
+    _same_code(code)
     problem, truth = tp.PROBLEMS[problem_id], _truth(problem_id, seed, "future")
     brain, first = make(seed), []
     try:
-        void_on_crossing(brain, harness)
+        void_on_crossing(brain, code["harness"])
 
         def answers():
             before = learning_digest(brain)
@@ -458,6 +521,7 @@ def run_arm(seed, problem_id, arm, epochs, earlier, harness):
         silent = silence_units(actor.units, [u.unit_id for u in actor.units])
         without = {s: _lines(actor, t, silent) for s, t in texts.items()}
         moved = [abs(_lines(actor, t) - without[s]).astype(bool).sum(1) for s, t in texts.items()]
+        _same_code(code)
         return {
             "seed": seed,
             "problem": problem_id,
@@ -485,7 +549,7 @@ def run_arm(seed, problem_id, arm, epochs, earlier, harness):
             "earlier": {p: {**e, "reads": [r[p] for r in reads]} for p, e in earlier.items()},
             "read_moved_nothing": all(still),
             "return_signals": signals[0],
-            "harness": harness,
+            "code": code,
             "budget_rule": BUDGET_RULE,
             "budgets": budgets(brain.grower.ledger, (*earlier, problem_id)),
             "cost": cost,
@@ -494,20 +558,19 @@ def run_arm(seed, problem_id, arm, epochs, earlier, harness):
         brain.close()
 
 
-def run_seed(seed, problem_id, arms=ARMS, *, epochs=EPOCHS, tell=None):
+def run_seed(seed, problem_id, arms=ARMS, *, epochs=EPOCHS, tell=None, admission=()):
     """Every arm of one seed, each from a copy of one saved brain, in throwaway homes."""
-    from snn_data_lake.instruments.growth_campaign import harness_sha
     from snn_data_lake.substrate import home
 
-    check_run(seed, problem_id, arms)
+    check_run(seed, problem_id, arms, admission)
     _need(epochs == EPOCHS or seed in EXPOSED, f"EPOCHS: a claimed seed runs {EPOCHS}")
-    rows, harness = [], harness_sha()
+    rows, code = [], code_identity()
     with home.throwaway_home() as saved:
         earlier = base(seed, epochs, ("c1d",) if problem_id == EASY else ("c1d", EASY), problem_id)
         for arm in arms:
             with home.throwaway_home() as own:
                 shutil.copytree(saved, own, dirs_exist_ok=True)
-                rows.append(run_arm(seed, problem_id, arm, epochs, earlier, harness))
+                rows.append(run_arm(seed, problem_id, arm, epochs, earlier, code))
             if tell is not None:
                 tell(rows[-1])
     return rows
@@ -554,26 +617,42 @@ def mcnemar(only_a, only_b):
     return sum(math.comb(n, k) for k in range(only_a, n + 1)) / 2**n
 
 
-def _table(rows, seeds, arms):
-    table = {(r["seed"], r["arm"]): r for r in rows}
-    own = {r["seed"] for r in rows}
-    whole = len(rows) == len(table) and set(table) == {(s, a) for s in own for a in arms}
-    _need(whole and len(own) == seeds, f"ROWS: want {seeds} seeds, one row each for {arms}")
-    return sorted(own), table
+def _table(rows, use, count):
+    """({the first `count` seeds claimed for `use`}, {(seed, arm): row}), or a refusal: one row for each of
+    those seeds and arms, all from claimed, full-length runs of one problem on one committed code."""
+    first = rows[0] if rows else {"problem": None, "code": {"clean": False}}
+    claimed = CLAIMED.get(first["problem"], {}).get(use, ())
+    seeds, table = claimed[:count], {(r["seed"], r["arm"]): r for r in rows}
+    want = {(s, a) for s in seeds for a in USES[use]}
+    _need(
+        len(seeds) == count and len(rows) == len(table) and set(table) == want,
+        f"ROWS: want one row for each arm {USES[use]} on the first {count} seeds claimed for {use}",
+    )
+    one = all(
+        r["problem"] == first["problem"]
+        and r["code"] == first["code"]
+        and r["epochs"] == EPOCHS
+        and not r["rehearsal"]
+        for r in rows
+    )
+    _need(
+        one and first["code"]["clean"],
+        f"ROWS: want one problem, one committed code version, {EPOCHS} epochs and no rehearsal",
+    )
+    return seeds, table
 
 
 def futility(rows):
     """The one look, after the first 42 seeds: True stops the run (learned leads a control by under 2)."""
-    seeds, table = _table(rows, SEEDS_LOOK, ARMS)
+    seeds, table = _table(rows, "main", SEEDS_LOOK)
     right = {a: sum(table[s, a]["right"] for s in seeds) for a in ARMS}
     return any(right["learned"] - right[c] < 2 for c in CONTROLS)
 
 
 def admitted(rows):
     """Admission of a test problem on its own 8 seeds, before any label-reading unit meets it."""
-    rows = [r for r in rows if r["arm"] in ("planted", "none", "random")]
-    seeds, table = _table(rows, SEEDS_ADMIT, ("planted", "none", "random"))
-    right = {a: sum(table[s, a]["right"] for s in seeds) for a in ("planted", "none", "random")}
+    seeds, table = _table(rows, "admission", SEEDS_ADMIT)
+    right = {a: sum(table[s, a]["right"] for s in seeds) for a in USES["admission"]}
     return right["planted"] >= 7 and right["none"] <= 2 and right["random"] <= 2
 
 
@@ -610,7 +689,7 @@ def _budget_kept(row):
 
 def verdict(rows):
     """Plan section 7 on all 84 seeds. The first of VOID, FAIL, NOT SHOWN and PASS that applies."""
-    seeds, table = _table(rows, SEEDS_MAIN, ARMS)
+    seeds, table = _table(rows, "main", SEEDS_MAIN)
     reads = [e["reads"] for r in rows for e in r["earlier"].values() if e["solved"]]
     solved = sum(table[s, "none"]["earlier"]["c1d"]["solved"] for s in seeds)
     signals = sum(r["return_signals"] for r in rows)
@@ -675,8 +754,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int)
     ap.add_argument("--problem", choices=(*CONFIRM, EASY))
-    ap.add_argument("--arms", default=",".join(ARMS))
+    ap.add_argument("--arms", help="for a rehearsal; a claimed seed runs the arms of its use")
     ap.add_argument("--out", help="folder for the seed's file; an existing file is never replaced")
+    ap.add_argument("--admission", help="folder with the problem's admission files (main seeds)")
     args = ap.parse_args(argv)
     if args.seed is None:
         return self_check()
@@ -688,7 +768,12 @@ def main(argv=None):
     def tell(row):
         print(json.dumps({k: row[k] for k in ("seed", "arm", "attempts", "cost")}), flush=True)
 
-    rows = run_seed(args.seed, args.problem, tuple(args.arms.split(",")), tell=tell)
+    arms = args.arms.split(",") if args.arms else USES[_use(args.seed, args.problem) or "main"]
+    admission = []
+    for name in glob.glob(os.path.join(args.admission, "*.json")) if args.admission else ():
+        with open(name, encoding="utf-8") as f:
+            admission += json.load(f)
+    rows = run_seed(args.seed, args.problem, tuple(arms), tell=tell, admission=admission)
     with open(path, "x", encoding="utf-8") as f:
         json.dump(rows, f)
     return 0

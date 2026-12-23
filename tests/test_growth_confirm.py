@@ -1,8 +1,9 @@
 """The growth confirmation's driver (plan r4, 2026-12-23): how each arm gets its units, which seeds
 and arms it refuses, what it records and how its verdict is read.
 
-Intents committed before each build (e69ca1828 the first). Exposed fixture seed 9900 and throwaway homes only;
-nothing here is measured: one epoch of teaching, and no label-reading unit meets gc.m1 or gc.u."""
+Intents committed before each build (e69ca1828 the first). Exposed fixture seed 9900 and throwaway
+homes only; nothing here is measured: one epoch of teaching, and no label-reading unit meets gc.m1
+or gc.u."""
 
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def home():
 
 @pytest.fixture
 def claimed(monkeypatch):
-    """Made-up claims, none a board seed: 84 main seeds counting down from 183, and 8 for admission."""
+    """Made-up claims, none a board seed: 84 main seeds counting down from 183, 8 for admission."""
     uses = {"main": tuple(range(183, 99, -1)), "admission": tuple(range(200, 208))}
     monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": uses})
     monkeypatch.setattr(gc, "FROZEN", "a dated line")
@@ -345,7 +346,7 @@ def test_a_unit_shared_with_a_solved_problem_is_refused(home):
 
 
 def _rows(n, right, earlier=PRIOR, use="main", **change):
-    """The first `n` claimed seeds; right[arm] = how many seeds that arm gets right, from the first."""
+    """The first `n` claimed seeds; right[arm] = how many seeds that arm gets right."""
     return [
         {
             "seed": s,
