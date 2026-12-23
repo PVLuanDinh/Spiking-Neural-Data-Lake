@@ -2186,12 +2186,18 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   the engine to count as done, must growing step by step also beat a brain that starts with the same number of
   neurons?" The coordinator read the answer as the option "No, needing growth is enough". **So beating the presized
   twin is no longer a requirement for "engine done": G-R9 (i) is met by (i-a), need, alone.** The comparison with the
-  twin, (i-b), still runs on every seed and is reported. A later tested (i-b) decides only what may be said about gradual
-  growth, not whether the engine is done. G-R9 (ii) to (vii) and row G9's other conditions are unchanged.
+  twin, (i-b), still runs on every seed and is reported. Reviewers' reading, not the owner's words: a later tested (i-b)
+  can limit what may be claimed about gradual growth and starts the tie rule below, but it doesn't change whether the
+  engine is done. G-R9 (ii) to (vii) and row G9's other conditions are unchanged. Luan's answer covers G-R9 (i) only;
+  G-R3 is unchanged.
+  *Effect on transport (reviewers A and B):* where POLICIES P4d or this plan says transport lapses if the engine fails
+  G-R9 (i), that now means failing need, (i-a), in a completed run of the registered size. A tie or loss against the
+  presized twin, or an INCONCLUSIVE result, lapses nothing.
   *The two cautions Luan was given with the question:* this makes "done" easier to reach, and it was proposed after two
   practice seeds showed a tie.
   *The tie rule (B's added line, 2026-12-23):* the 2026-12-14 rule that a tie with the presized twin means growth is not
-  credited does not apply while that comparison is only reported, and applies again once it is tested.
+  credited does not apply while that comparison is only reported, and applies again once it is tested, but then only to
+  claims about gradual growth and to which arm is the incumbent, not to whether the engine is done.
   *Names:* the "N0 arms" are the no-growth-effect arms N0 and N0R; A5 is this row's "growth OFF at the engine's
   final size". *For the record:* the change was proposed after two exposed fixture seeds showed A5 matching the
   engine, and no counted seed has been read. *Basis:* `evidence/g9-first-counted-run-SIGNOFF-DRAFT-1223.md`
