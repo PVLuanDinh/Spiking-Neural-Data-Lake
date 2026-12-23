@@ -1,0 +1,101 @@
+diff --git a/src/snn_data_lake/instruments/g9_arms.py b/src/snn_data_lake/instruments/g9_arms.py
+index e3aba3c0f..31a75d646 100644
+--- a/src/snn_data_lake/instruments/g9_arms.py
++++ b/src/snn_data_lake/instruments/g9_arms.py
+@@ -57,6 +57,7 @@ import os
+ import time
+ 
+ from snn_data_lake.engine.brain import _force
++from snn_data_lake.instruments.growth_campaign import RED_SEEDS
+ from snn_data_lake.instruments.sleep_pressure import gate_from
+ 
+ WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
+@@ -166,6 +167,10 @@ class G9Arm:
+                 raise G9ArmRefused("G9_A5_HELD: A5 is posed without held=")
+         elif "presize" in kw:
+             raise G9ArmRefused(f"G9_PRESIZE_NOT_A5: only A5 is presized, not {self.id}")
++        # values draft r4: with zero feed columns no grown unit reaches the reader, so growth cannot
++        # change an answer (fixture seeds may still pose the zero table)
++        if kw.get("feed_law") is None and kw["factory"]["seed"] not in RED_SEEDS:
++            raise G9ArmRefused("G9_FEED_ZERO: a non-fixture pose carries a feed_law block")
+         return kw
+ 
+     def teach(self, brain, pid):
+diff --git a/tests/test_g9_arms.py b/tests/test_g9_arms.py
+index c9fc5d83f..15e871b34 100644
+--- a/tests/test_g9_arms.py
++++ b/tests/test_g9_arms.py
+@@ -277,3 +277,73 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
+         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
+         with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
+             eret_read(brain, "ii.xor", SEED, silenced=ids)
++
++
++def _law_pose(presize=None):
++    """`_pose` with every feed column drawn by join_law_ordinal.v1 (values draft r4)."""
++    from snn_data_lake.growth.feed_readout import apply_feed_law
++
++    def pose(brain, problem, arm_id):
++        kw = _pose()(brain, problem, arm_id)
++        kw["projections"], kw["feed_law"] = apply_feed_law(
++            brain.reservoir, SEED, problem.id, 9, kw["projections"]
++        )
++        return kw if presize is None else {**kw, "presize": presize}
++
++    return pose
++
++
++def _reader_inputs_moved(brain, pid):
++    """Validation probes whose reader input differs with the kept units silenced."""
++    import copy
++
++    from snn_data_lake.readout.taught_problems import PROBLEMS
++
++    actor, moved = brain._g9_actors[pid], 0
++    units = actor.population.units
++    for episode in PROBLEMS[pid].episodes(SEED, "validation"):
++        seen = []
++        for held in (units, tuple(u.silenced() for u in units)):
++            pool = copy.deepcopy(actor.reader.drive._pool)
++            pool.reset_carriers()
++            actor.population.units = held
++            try:
++                turns = [(t.text, t.role, t.label) for t in episode]
++                seen.append(actor._turn_features(pool, turns, actor.reader.learner.tau, {})[0])
++            finally:
++                actor.population.units = units
++        moved += seen[0] != seen[1]
++    return moved
++
++
++def test_grown_units_reach_the_reader_only_through_a_law_feed():
++    from snn_data_lake.substrate import home
++
++    for pose, reaches in ((_law_pose(), True), (_pose(), False)):  # planted: the zero table
++        with home.throwaway_home(), _owner() as brain:
++            G9Arm("A0", pose=pose, sleep_ticks=S).teach(brain, "ii.xor")
++            assert (_reader_inputs_moved(brain, "ii.xor") > 0) is reaches
++
++
++def test_a_non_fixture_pose_without_a_feed_law_refuses():
++    from snn_data_lake.substrate import home
++
++    def counted(brain, problem, arm_id):
++        kw = _pose()(brain, problem, arm_id)
++        return {**kw, "factory": {**kw["factory"], "seed": 9899}}  # constructed: never posed
++
++    with home.throwaway_home(), _owner() as brain:
++        with pytest.raises(G9ArmRefused, match="^G9_FEED_ZERO"):
++            G9Arm("A0", pose=counted, sleep_ticks=S).teach(brain, "ii.xor")
++
++
++@pytest.mark.pool  # spawns two brain children
++def test_law_fed_a0_and_a5_are_read_in_a_fresh_process():
++    from snn_data_lake.instruments.g9_recut_run import run_row, sc012b
++
++    a0 = G9Arm("A0", pose=_law_pose(), sleep_ticks=S)
++    r0 = run_row(("ii.xor",), a0, seed=SEED)
++    n = len(a0.taught[0]["unit_ids"])
++    r5 = run_row(("ii.xor",), G9Arm("A5", pose=_law_pose(n), sleep_ticks=S), seed=SEED)
++    assert r0["void"] is None and r5["void"] is None
++    assert sc012b(r0, r5)["ii.xor"]["silenced"] == n

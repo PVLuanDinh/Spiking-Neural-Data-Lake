@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r4 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r5 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -178,3 +178,10 @@ r4, 2026-12-23 (pre-data, NOT yet reviewed; sign-off text in `g9-first-counted-r
 - **One problem, B = B(a)** are proposed there (S3, S4). V1's two-problem order and V3's leg (b) stand until signed.
 - **Seed exclusions, completed from the repo** (the board on the PC decides): 9000-9016, 9040-9047, 9060-9070,
   9100-9115, 9200-9215, 9300-9315, 9380-9387, 9400-9439, 9440-9455, 9520-9543, 9599-9767, 9800-9999.
+
+r5, 2026-12-23 (pre-data; D's rulings on r4 folded, C's awaited; text in the sign-off file, S2, S4, S6):
+- **Once signed, these replace V3's and V4's lines.** Epochs per attempt 26 (option b), so B = 15 x 26 x 32 = 12,480
+  teaches for c1d. V4's factory gains `reader_code = "event.v1/raw"`, `reader_teach = "label_margin_v1"`, its `m_r`,
+  `teach_cap = 12800` and `reader_band` (`ratchet_v1`). Teaching is by label, not reward.
+- Until then V3's 400 epochs stand, but they cannot run with that rule: the cap refuses the second attempt.
+- **Return weight 0.2** is the author's choice with no measured basis, frozen before the dev block.
