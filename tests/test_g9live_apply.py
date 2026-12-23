@@ -193,9 +193,8 @@ LIVE_ONLY_CENSUS = {
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
     """B condition 1: src reads `_g9_on_live_home` at exactly 11 call sites (the census's 13 lines
-    name the refusals those sites gate; of the two dated Dec 21, one is the grid carry's and one the
-    SC-012b silenced read's), every refusal text exists in src, and every covering red exists as a
-    test function."""
+    name the refusals those sites gate; Dec 21 added the grid carry's and the silenced read's),
+    every refusal text exists in src, and every covering red exists as a test function."""
     import ast
     import importlib
     import pathlib
@@ -209,6 +208,7 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
+    # 2026-12-22, landing batch 2: 9 + the grid carry (PR 108) + the SC-012b silenced read (PR 117)
     assert len(calls) == 11, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal

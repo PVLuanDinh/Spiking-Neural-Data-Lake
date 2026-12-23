@@ -574,14 +574,6 @@ EXEMPT = {
         "__main__ + GENN_RUN=1 on a GeNN box; nothing on the live tick trains MNIST. The gate "
         "self-check covers its codegen integrity on every box, toolchain or not",
     ),
-    "block_rank": (
-        "wire",
-        "DATED 2026-12-05, DRAFT BRANCH ONLY (PR 33, claude/project-thread-mk8trc; must not head for main, P3): the "
-        "readout widening law's BlockRankLearner (R2.1, reachable red FAILED, strict xfail) and PlacementLearner (the "
-        "one placement attempt, FAILED; docs/handoff/phase-b/widening/RESULT-1205.md). No caller. EXPIRES when the "
-        "readout encoding row (READOUT-WIDENING-LAW-DESIGN-1205.md R7) decides: wire under its rule or delete; the "
-        "tasks.md expiry id is owed when that row gets one (C+D 2026-12-05)",
-    ),
     "hodgkin_huxley": (
         "permanent",
         "equation owner kept by D4 section 3 (2026-12-05: 'hh DROP ... equation owner stays'; the zoo's "
@@ -1311,6 +1303,12 @@ EXEMPT = {
         "g4-t2-cascade/DESIGN-PCX-1214.md): T2's positive control on the grown cascade; consumers: "
         "run_selfchecks (bare self-check, planted record) and tests/test_g4_t2_cascade.py; never on a tick",
     ),
+    "g4_part_e": (
+        "permanent",
+        "specs/022 T112 (G4) Part E: a governed measurement instrument (DRAFT amendment "
+        "g4-part-e/PART-E-AMENDMENT-DRAFT-1221.md): T4's wiring half on a Part B record; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_e.py; never on a tick",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
@@ -1430,6 +1428,23 @@ EXEMPT = {
         "and never on the live tick (P3). RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved "
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
+    ),
+    "aii_stage_a": (
+        "permanent",
+        "Stage A of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md 2.3, O-3, Fold 11): "
+        "the per-mechanism loss decomposition instrument, ported from the round-6 row (P4c). It captures each POST "
+        "stage by wrapping the stack instance (no stack file edited) and is run by the pre-registered stage-A read, "
+        "never on the live tick (P3). RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (stage A "
+        "and the confirmatory block have a recorded verdict, or the pre-registration is withdrawn); then the module "
+        "is deleted with its reds",
+    ),
+    "aii_confirm": (
+        "permanent",
+        "Stage B of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md sections 3-5, "
+        "Fold 20): the confirmatory runner over seeds 8100-8129, run once by the pre-registered read "
+        "(`python -m snn_data_lake.instruments.aii_confirm` is its self-check), never on the live tick (P3). "
+        "RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (the confirmatory block has a recorded "
+        "verdict, or the pre-registration is withdrawn); then the module is deleted with its reds",
     ),
     "gap4_cap_printer": (
         "permanent",
