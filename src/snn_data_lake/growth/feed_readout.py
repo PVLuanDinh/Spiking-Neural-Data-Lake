@@ -20,9 +20,7 @@ import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.feed_law import (  # noqa: F401  (re-exported: the F5 join law, 2026-12-17)
     _FEED_LAW_KEYS,
     JOIN_LAW_ORDINAL,
-    _feed_p,
     check_feed_law,
-    join_law_feed_column,
     law_terms,
     ordinal_law_column,
     ordinal_sign,
@@ -218,30 +216,6 @@ def inherited_encoder_row(unit, pool):
     return rescale_rows(padded, mean_row_norm(pool.w_in[born]))[0]
 
 
-JOIN_LAW_FEED = "join_law_feed.v1"
-
-
-def feed_column_digest(column):
-    """The column's crc32 (A2 item 1), carried with its kept pairs in `feed_column_record`."""
-    return _column_crc(column)
-
-
-def feed_column_record(column, seed, unit_id, pool):
-    """What the admit event journals for a feed column (A2 item 1): the law name, the stream key,
-    the kept (target, weight) pairs, the digest, and the structure it was drawn on (the pool's size
-    and `params_fingerprint`; `check_feed_record` refuses a column drawn on another structure). The
-    pairs, not the digest alone: re-deriving the column after a leave would read zeroed rows."""
-    kept = [[int(i), float(column[i])] for i in np.flatnonzero(column)]
-    return {
-        "law": JOIN_LAW_FEED,
-        "key": [int(seed), int(unit_id)],
-        "pairs": kept,
-        "digest": feed_column_digest(column),
-        "pool_n": int(pool.n),
-        "pool_params_crc": int(pool.params_fingerprint()),
-    }
-
-
 FEED_LAW_LABEL = (
     "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind; scratch/instrument/"
     "exam-copy home; not data-chosen; the unit key crc32('feed:<problem>:<ordinal>') is chosen, "
@@ -268,66 +242,6 @@ def apply_feed_law(pool, seed, problem_id, batch, projections, name=JOIN_LAW_ORD
         for k, v in projections.items()
     }
     return out, feed_law_block(pool, seed, problem_id, batch, name)
-
-
-def check_feed_record(record, pool):
-    """Admission's structure check (A2 condition 5, reviewer D): REFUSED unless `record` was drawn
-    on this pool's size and parameter fingerprint. The adapter fixes projections at bind time, so a
-    pool whose recurrent wiring or weights changed between bind and admission (a join, a leave)
-    refuses. The fingerprint covers wiring and weights only: a threshold move is NOT caught."""
-    if record["pool_n"] != pool.n or record["pool_params_crc"] != pool.params_fingerprint():
-        raise ValueError(
-            f"REFUSED: feed column {record['key']} was drawn on pool n={record['pool_n']} "
-            f"crc={record['pool_params_crc']}, admission sees n={pool.n} "
-            f"crc={pool.params_fingerprint()}"
-        )
-
-
-def expected_out_degree(pool, sign):
-    """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool, the
-    measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
-    and at least 4 before any seed."""
-    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * _feed_p(pool)
-
-
-def require_out_degree(pool):
-    """A2 item 2's pin, enforced: REFUSED unless both signs' expected out-degree is at least k/2
-    and at least 4 (k = the pool's entries per row). Returns {sign: expected out-degree}."""
-    k = pool.pre.shape[1]
-    degrees = {s: expected_out_degree(pool, s) for s in (1, -1)}
-    if min(degrees.values()) < max(k / 2, 4):
-        raise ValueError(f"REFUSED: A2 floor guard {degrees} < max(k/2, 4), k={k}")
-    return degrees
-
-
-def solved_once(prefix_by_arm):
-    """A1 condition 1: "A solved within budget" is read ONCE, from the run shared by every arm up to
-    the join point. `prefix_by_arm` maps each arm to (solved_a, digest of its run up to that point).
-    REFUSED unless every arm carries the same digest and verdict; returns the one verdict, so a seed
-    is in or out for every arm by the same fact."""
-    facts = set(prefix_by_arm.values())
-    if len(facts) != 1:
-        raise ValueError(f"REFUSED: the arms differ before the join point: {prefix_by_arm}")
-    return bool(next(iter(facts))[0])
-
-
-def return_fallback_weight(rule, sign):
-    """A2 item 4's fallback start value: the return port's own single-step size (R-STDP lr x a_plus)
-    carrying the source's sign."""
-    return (1 if sign > 0 else -1) * float(rule["lr"]) * float(rule["a_plus"])
-
-
-def return_start_reading(weights_by_episode, crossings, rule, sign):
-    """A2 item 4's red over the first 10 rewarded episodes. `weights_by_episode` lists the return
-    weights after each rewarded episode; `crossings` counts the target's threshold crossings in
-    them. TARGETS_SILENT: the target never crossed (the red cannot fire). MET: some weight exceeds
-    1% of `return_fallback_weight` in magnitude. RED: neither (the zero start is dropped for the
-    fallback)."""
-    if crossings < 1:
-        return "TARGETS_SILENT"
-    bar = 0.01 * abs(return_fallback_weight(rule, sign))
-    early = [w for ws in weights_by_episode[:10] for w in ws]
-    return "MET" if any(abs(w) > bar for w in early) else "RED"
 
 
 def join_fed_unit(
