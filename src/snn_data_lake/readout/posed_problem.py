@@ -16,7 +16,7 @@ from pathlib import Path
 GRADIENT_CLAIM = {
     "_reader_learner": (
         "NOT_A_RULE",
-        "T131 reader_code: constructs the posed reader's label learner (the incumbent or the E.S1 event reader); it reads no error or reward and moves no weight.",
+        "T131 reader_code: constructs the posed reader's label learner (the incumbent, an E.S1 event reader or the online ridge read); it reads no error or reward and moves no weight.",
     ),
     "_pd_reader_learner": (
         "NOT_A_RULE",
@@ -108,7 +108,14 @@ READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
 READER_CODE_TICKS4 = "event.v2/ticks4"
-READER_CODES = {READER_CODE_EVENT: 1, READER_CODE_TICKS: 2, READER_CODE_TICKS4: 4}
+#: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn
+READER_CODE_VRLS = "event.v3/vrls"
+READER_CODES = {
+    READER_CODE_EVENT: 1,
+    READER_CODE_TICKS: 2,
+    READER_CODE_TICKS4: 4,
+    READER_CODE_VRLS: 1,
+}
 
 
 def is_compose(problem_id):
@@ -137,18 +144,20 @@ def compose_bind_check(factory):
 
 
 def _reader_learner(labels, seed, code):
-    """The posed reader's label learner: the incumbent (code None) or the E.S1 event reader."""
+    """The posed reader's label learner: the incumbent (code None), an E.S1 event reader or the online ridge read."""
     from snn_data_lake.instruments import g5_part_d_cells as cells
 
     if code is None:
         return cells._learner(labels, cells.PD_H, seed)
     _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
     from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
+    from snn_data_lake.readout.online_ridge import VrlsLearner
 
     cls = {
         READER_CODE_EVENT: EventCodeLearner,
         READER_CODE_TICKS: TickCodeLearner,
         READER_CODE_TICKS4: Tick4CodeLearner,
+        READER_CODE_VRLS: VrlsLearner,
     }[code]
     return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
 
@@ -381,6 +390,7 @@ def _source_receipt():
         "snn_data_lake.instruments.g5_readout_cells",
         "snn_data_lake.readout.interaction_learning",
         "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
+        "snn_data_lake.readout.online_ridge",  # T131 vrls r1 (lens D H5, lens C H3)
         "snn_data_lake.reservoir.recurrent_pool",
         "snn_data_lake.gates.replay_gate",
         "snn_data_lake.growth.grown_code",
@@ -418,7 +428,8 @@ def behaviour_digest(reader):
     seeded vectors (not pool output) are encoded and driven through every label neuron, one teach
     step is applied in the arm's own form, and the drives and weights after it are read again.
 
-    Necessary, never sufficient. Of the nine receipt files it exercises interaction_learning,
+    Necessary, never sufficient. Of the receipt files it exercises interaction_learning (and the
+    bound reader-code module, event_code or online_ridge, if any),
     plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
     values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
     grown_code, grown_feed, or this file's own turn loop: a change there with these four
@@ -451,7 +462,8 @@ def behaviour_digest(reader):
     if k:  # joined lines' values from their own stream, so no unwidened digest moves
         jr = random.Random(f"g9.probe.v3.joined.{cells.PD_H}")
         vectors = [v + [float(jr.random() < 0.5) for _ in range(k)] for v in vectors]
-    if getattr(reader, "code", None) is not None:  # the event reader reads fired masks only
+    vrls = getattr(reader, "code", None) == READER_CODE_VRLS  # vrls r1: reads every vector
+    if getattr(reader, "code", None) is not None and not vrls:  # the event reader: fired masks only
         vectors = vectors[PROBE_VECTORS:]
     out = []
 
@@ -459,7 +471,15 @@ def behaviour_digest(reader):
         for v in vectors:
             code = twin.encode(v)
             out.append([-1.0 if t is None else float(t) for t in code])
-            out.append([float(twin._drive(n, code)) for n in twin.neurons])
+            if vrls:  # its own scores (no label neuron drives this reader) and the answer its
+                # rule picks from them, so an edited answer rule is a changed behaviour (lens D D1)
+                drives = twin._label_drives(code)
+                out.append([float(x) for x in drives])
+                out.append(twin._pick(drives))
+            else:
+                out.append([float(twin._drive(n, code)) for n in twin.neurons])
+        if vrls:  # every taught label below the untaught ones' 0: no probe vector need reach it
+            out.append(twin._pick([-1.0 if c else 0.0 for c in twin._vrls["taught"]]))
 
     read()
     # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
@@ -480,6 +500,9 @@ def behaviour_digest(reader):
             twin.interact(vector, feedback, _record=False)
     read()
     out.append([[float(w) for w in n.w] for n in twin.neurons])
+    if vrls:  # the solve's whole state after the two teaches, in a fixed key order (a restored
+        # block's dict order is the saved file's, so the dict itself is never dumped)
+        out.append([twin._vrls[k] for k in ("taught", "mean", "m2", "p", "w")])
     return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -1282,6 +1305,14 @@ def posed_source(value):
             "reader_teach: their rules read the rank code or were never probed) and return rows at "
             "delay 0 (the inert-return ruling's dated line)",
         )
+        # T131 vrls r1 (design "Bind"): the online ridge read is taught by label through its own solve, so
+        # no reader_teach rule and no band, and the arm is RSTDP_D (RSTDP_BRAIN teaches by a scalar reward,
+        # which has no ridge target). An out_v1 answer is composite-only, refused above for every code.
+        need(
+            f.get("reader_code") != READER_CODE_VRLS
+            or (not {"reader_teach", "reader_band"} & set(f) and f["arm"] == "RSTDP_D"),
+            "VRLS_BIND: event.v3/vrls binds on arm RSTDP_D with no reader_teach or reader_band",
+        )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
             # where the held read is the reader's own drives (Fold 1: no out term on that read)
@@ -1857,6 +1888,10 @@ def reader_d1(learner):
     so |phi|^2 = k x the one line's term and depends on the percept's active-line count k. D1 is then
     returned PER ACTIVE LINE (a constant of the reader); `margin_counted` scales it by the percept's k,
     which is the drive change one +1 deposit on that percept makes on that percept."""
+    _need(
+        getattr(learner, "CODE_RULE", None) != READER_CODE_VRLS,
+        "reader_d1: event.v3/vrls has no deposit kernel, so no D1",
+    )
     n = learner.neurons[0]
     _need(
         all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
@@ -3243,6 +3278,12 @@ class PosedActor:
             all(not u.silenced().active for u in self.units if u.unit_id in off),
             "G9_SILENCE_NOT_APPLIED: a listed unit stays active when silenced",
         )
+        _need(
+            self.reader.code != READER_CODE_VRLS
+            or value["op"] == "read"
+            or all(value["neuron_mask"]),
+            "VRLS_MASK: one teach moves every label's row; a partial neuron mask means nothing here",
+        )
         comp = self.factory.get("composite")
         if comp is None:
             _need("delivered" not in value, "delivered packets on a non-composite actor")
@@ -3308,6 +3349,9 @@ class PosedActor:
                 return cells.pool_features(p, text, feed=feed).tolist()
 
             raw = read(pool)
+            # vrls r1: the reader's percept is the membrane v after this turn's read (G5 need 1)
+            if self.reader.code == READER_CODE_VRLS:
+                raw = pool.v.tolist()
             features = self.reader.lines(raw) if self.reader.ticks == 1 else None
         if self.reader.ticks > 1 and turns:  # order code r1: the last turn's later ticks
             features = self.reader.tick_lines([raw, *self._scratch_ticks(pool, read)])
@@ -3797,10 +3841,11 @@ class PosedActor:
         # A scheduled readout emission uses the actual R-STDP neuron methods.
         # Learning-OFF may carry return state but never changes reader traces.
         neuron = copy.deepcopy(learner.neurons[li])
-        code = learner.encode(features)
-        for k, t in enumerate(code):
-            if t is not None:  # event reader: a silent line delivers nothing
-                neuron.pre_spike(k, float(t))
+        if self.reader.code != READER_CODE_VRLS:  # vrls r1: no spike code (a membrane v is no time)
+            code = learner.encode(features)
+            for k, t in enumerate(code):
+                if t is not None:  # event reader: a silent line delivers nothing
+                    neuron.pre_spike(k, float(t))
         neuron.post_spike(learner.t_post)
         packet = (answer, self.clock + float(neuron.t_post))
         delay = max((r["delay"] for r in self.port.rows), default=0) if self.port else 0

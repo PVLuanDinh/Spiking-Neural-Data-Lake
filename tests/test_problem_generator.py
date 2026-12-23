@@ -58,12 +58,15 @@ def test_the_registered_problems_are_byte_identical_with_the_generator_present()
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
     # 17: + hx.draw (G10 held-out exam X1, 2026-12-15)
-    assert len(tp.PROBLEMS) == 17 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    # 19: + i.S1C0.f16 and i.S1C0.f64 (G2 2.21 for G5's live-pool row, T131 N8, 2026-12-21)
+    assert len(tp.PROBLEMS) == 19 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():
-    """Of the five free buckets, 10 and 39 are now the compose cue's ("rum ten", g2 2.19.8 item 4);
-    the cue has no bucket table, so they stay free in the registered tables."""
+    """Of the five free buckets, 10 and 39 are now the compose cue's ("rum ten", g2 2.19.8 item 4),
+    and 12, 36 and 46 the `if` fillers' ("axe", "fun", "auk", G2 2.21, T131 N8; 2.21's "ash" took
+    10 until N8 r2 re-drew it, 2026-12-22). Neither has a bucket table, so all five stay free in the
+    registered tables. "axe" is also this generator's own word for 12 (routed to G2, 2026-12-21)."""
     used = set(pg.registered_buckets().values())
     assert len(pg.registered_buckets()) == len(used) == 39
     assert sorted(set(range(dc.MIN_BUCKET, dc.N_IN)) - used) == [10, 12, 36, 39, 46]

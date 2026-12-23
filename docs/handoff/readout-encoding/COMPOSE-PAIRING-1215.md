@@ -14,6 +14,29 @@ PR 93 944165948 and G3's PR 23 60bb8ea15).
   are retired, so a compose Q's solve mark, installs and shared admits read its paired probe. Still refused, as for
   any composite (c1d too): a retire or consolidate that reads Q itself without parts (`read_held` "composite held
   read needs the parts' answers"), e.g. a shared retire with a solved composite or consolidate of Q.
+- Dated 2026-12-21 (T131, draft PR 141 = claude/t131-compose-followups-1221 on PR 134): the retire cases no longer
+  raise. A retire reads a SOLVED composite with its parts and judges it by ruling F, as R-PART-CHANGE does
+  (`Brain._g9_composite_retire_check`): its probe on the staged registry against the union of its solve baseline and
+  its live probe. No baseline, a part not in the registry (refused at restore), a changed answer or a retention loss
+  found refuses, with a row. Where: in a shared population, every solved composite, on the staged registry the commit
+  installs (R-PART-CHANGE then runs for private actors only, since the shared read already covers it); a solved
+  composite owner's own retire, the staged owner with the live parts. Plain actors keep the correctness rule.
+  Consolidate of a composite stays refused by design (CONSOLIDATE_COMPOSITE, before any read). Still dormant: no live
+  caller issues a retire (P3 disposition in the retire docstring, expires 2026-12-31). Shared half: A+B 2d-ii
+  (21:56Z) with ruling F (21:46Z), nothing new ruled; owner half: rule Q (C+D). For A+B before the first live retire
+  (P3): in a shared population one solved composite with no baseline or a retention loss found refuses every retire.
+  - First form (d0fc2e477) was the shared admit's form (live vs staged, any change). Lens reads C and D: CONFIRM WITH
+    CHANGES. Folded: ruling F in every composite branch (C1, D4), the shared R-PART-CHANGE no longer reads live Q
+    with staged parts (C2), a red whose planted Q reads its delivered parts (C3, D1), the missing-part guard (D2),
+    the unused plain-read setup moved into its branch (D5), the fixture's birth rows filtered to Q (D6), and this
+    wording: on d0fc2e477 only the real-read reds raised on the old code; the planted ones failed on the old plain
+    rule's outcome (C5, D3). Not changed: the fixture opens Q with `open_problem`, not `open_composite` (D6; the
+    retire judge reads no budget).
+  - Reds, tests/test_posed_composite_retire.py: 12. On 7596b383b's brain.py 9 fail (two real-read reds raise; the
+    spy red and the parts-aware red fail on the missing judge and the missing parts; the other planted reds get the
+    old plain rule's outcome; the door red sees a join) and 3 pass (behaviour that already held).
+    Each of three mutations is caught: the staged Q read with the live parts; the shared composite judge skipped; the
+    baseline dropped (the admit form).
 - Reds (tests/test_posed_compose_guards_real.py, real ids, nothing planted): the probe and the held record read
   exactly the item-paired part episodes; the modulo pairing would read other episodes on cq.and (so a regression is
   caught); an out-of-step item list refuses; c1d keeps the modulo pairing read for read; a compose solve mark records

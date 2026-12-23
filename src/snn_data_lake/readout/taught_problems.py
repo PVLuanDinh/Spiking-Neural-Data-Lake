@@ -82,6 +82,28 @@ def label_i(cell, item):
     return LABELS[CELLS[cell](*item)]
 
 
+# ---- (i) with varied fillers (G2 2.21, PR 105 e2b94fe9b; ported for G5's live-pool row, T131 N8) ----
+# F filler turns drawn per episode from FILLERS_V, keyed WITHOUT the cue, so the j-th episode of (0, p, q) and of
+# (1, p, q) get the same fillers in every stream: cue-independence is exact (2.21.3).
+# One word re-drawn, 2026-12-22 (T131 N8 r2, G5's suggestion via the coordinator): 2.21's "ash" encodes to bucket
+# 10, which the frozen compose cue "rum" (2.19.8) already holds, so "auk" takes bucket 46, the last free one, and
+# is no generator word. That is 2.21's own B1 (fillers outside every other family's words) applied to this
+# registry; the draws are unchanged, so every stream is PR 25's copy with "ash" read as "auk".
+FILLERS_V = (FILLER, "auk", "axe", "fun")
+
+
+def filler_draw(delay, seed, stream, item, j):
+    """The F fillers of the j-th episode of `item` in `stream` (teach:{k} / validation / future); no cue in the key."""
+    _, p, q = item
+    rng = random.Random(f"g2.if:{delay}:{seed}:{stream}:{p}{q}:{j}")
+    return tuple(rng.choice(FILLERS_V) for _ in range(delay))
+
+
+def episode_if(item, fillers):
+    c, _, _ = item
+    return ((CUE[c], "context"), *((w, "context") for w in fillers), (probe_text(item), "probe"))
+
+
 # ---- C1-d and A_c1d (2.15.1; rulings 12, 14, 15) ---------------------------------------------------------
 # R0 2026-10-04 (dev, no learner): first fit over a fixed sorted list of three-letter words; every bucket
 # distinct, >= 8, outside (i), (ii) and A_ii; firewall kind `reject` ("go home" reads `arm`).
@@ -402,7 +424,7 @@ class Problem:
             else:
                 parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
-        if self.kind in ("i", "u", "us"):
+        if self.kind in ("i", "u", "us", "if"):
             return ITEMS_I
         if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
             demos, held_out, _ = hx_split(seed)
@@ -411,7 +433,10 @@ class Problem:
             return cq_teach_pairs(seed)[0]  # every split: the 8 teach pairs (2.19.7 item 5)
         return im.UV  # (ii) and A_ii
 
-    def _episode(self, item, label):
+    def _episode(self, item, label, fillers=()):
+        if self.kind == "if":  # 2.21.2: CUE, F fillers (given by the caller's stream), the probe
+            *context, probe = episode_if(item, fillers)
+            return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "gen":
             return (Turn(pg.text(item), "probe", label),)
         if self.kind in ("i", "u", "us"):
@@ -427,7 +452,7 @@ class Problem:
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
         if self.kind == "gen":
             return pg.label(item)
-        if self.kind == "i":
+        if self.kind in ("i", "if"):
             return label_i(self.cell, item)
         if self.kind == "combo":
             return combo_label(self.family, item)
@@ -475,6 +500,8 @@ class Problem:
             order = rng.sample(items, len(items))
             if us_teach is not None:
                 yield [self._episode(it, LABELS[us_teach.getrandbits(1)]) for it in order]
+            elif self.kind == "if":
+                yield self._if_stream(seed, f"teach:{k}", order, [k] * len(order))
             else:
                 yield [self._episode(it, self.label(seed, it, pass_k=k)) for it in order]
 
@@ -499,11 +526,25 @@ class Problem:
         items = self._items(seed, split if self.kind == "combo" or self.id == HX_ID else "teach")
         out, presentation = [], 0
         us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
+        if self.kind == "if":
+            order = [it for _ in range(PASSES) for it in rng.sample(items, len(items))]
+            passes = [k for k in range(PASSES) for _ in items]
+            return self._if_stream(seed, split, order, passes)
         for k in range(PASSES):
             for it in rng.sample(items, len(items)):
                 label = us[presentation] if us else self.label(seed, it, pass_k=k)
                 out.append(self._episode(it, label))
                 presentation += 1
+        return out
+
+    def _if_stream(self, seed, stream, order, passes):
+        """One stream's `if` episodes: the j-th episode of an item draws filler_draw(F, seed, stream, item, j)."""
+        seen, out = {}, []
+        for it, k in zip(order, passes, strict=True):
+            j = seen.get(it, 0)
+            seen[it] = j + 1
+            fillers = filler_draw(self.delay_turns, seed, stream, it, j)
+            out.append(self._episode(it, self.label(seed, it, pass_k=k), fillers))
         return out
 
     def presentations(self, seed, split):
@@ -534,6 +575,8 @@ PROBLEMS = {
     "ii.xor": Problem("ii.xor", "ii", labelling=im.label_xor),
     "ii.twin": Problem("ii.twin", "ii", labelling=im.label_twin),
     "aii": Problem("aii", "aii"),
+    # G2 2.21 (PR 105): only the two cells G5's live-pool row runs (PR 25 1960a5d2 sec 6; T131 N8, 2026-12-21)
+    **{f"i.S1C0.f{f}": Problem(f"i.S1C0.f{f}", "if", cell="S1C0", delay_turns=f) for f in (16, 64)},
     "U": Problem("U", "u", delay_turns=1),
     "U_S": Problem("U_S", "us", delay_turns=1),
     "cq.and": Problem("cq.and", "compose", labelling=label_cq_and, parts=CQ_PARTS),
@@ -832,6 +875,31 @@ def check_b9(predicate=None):
         "one_wrong_not_solved": predicate(problem, 8000, "validation", one_wrong) is False,
         "empty_read_raises": empty_raises,
     }
+    return {"ok": all(conditions.values()), "conditions": conditions}
+
+
+# ---- 2.21.6: B3 for the varied-filler problems ---------------------------------------------------------------
+def _if_streams(problem, seed, epochs):
+    yield from ((f"teach:{k}", e) for k, e in enumerate(problem.teach_epochs(seed, epochs)))
+    for split in ("validation", "future"):
+        yield split, problem.episodes(seed, split)
+
+
+def check_b3_if(problem, seed, epochs=2):
+    """In every stream the j-th episode of (0, p, q) and of (1, p, q) carry the same fillers (exact cue
+    balance), no filler is a cue, P or Q word, and every episode is F + 2 turns."""
+    fixed = {*CUE, *P_WORDS, *Q_WORDS}
+    balanced = clean = length = True
+    for _stream, episodes in _if_streams(problem, seed, epochs):
+        by_cue = {}
+        for ep in episodes:
+            cue, probe = ep[0].text, ep[-1].text
+            fillers = tuple(t.text for t in ep[1:-1])
+            by_cue.setdefault((cue, probe), []).append(fillers)
+            clean &= not set(fillers) & fixed and set(fillers) <= set(FILLERS_V)
+            length &= len(ep) == problem.delay_turns + 2
+        balanced &= all(by_cue.get((CUE[0], q)) == by_cue.get((CUE[1], q)) for _c, q in by_cue)
+    conditions = {"cue_balanced": balanced, "fillers_clean": clean, "length_f_plus_2": length}
     return {"ok": all(conditions.values()), "conditions": conditions}
 
 

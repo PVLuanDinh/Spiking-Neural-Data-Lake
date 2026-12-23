@@ -30,3 +30,10 @@ claude/posed-event-reader-1215 (PR 93). Reds: tests/test_posed_compose_guards.py
   of its solo bind row.
 - Not built (nice): hoisting the bind check to the door before a port join's checks (lens D N2); a restore/copy
   red for a compose carrier (N3; none can exist while the kind is unregistered).
+- Dated 2026-12-21 (T131, branch claude/t131-compose-followups-1221 on PR 134 7596b383b): both built. The bind check
+  also runs at `_g9_door` on a bind source, before the teach-key and ledger checks and before a port join stages the
+  population (`PosedActor.__init__` keeps its call: replay, restore, copies). Reds in
+  tests/test_posed_composite_retire.py: a bad compose bind on a port brain refuses with no join entered (red on
+  7596b383b); a cq.and carrier restores and its copy-slice copy reads the same held_out digest; a carrier whose parts
+  are reversed is refused alone, by name (COMPOSE_COMPOSITE_ONLY), and kept, while the parts restore (both pin
+  behaviour that already held).
