@@ -253,7 +253,9 @@ GF = "gf"
 #: word groups (four texts each) per split. Its own stream, and NO future_d
 GF_HELD = {"validation": 16, "future": 24}
 GF_TEACH_SIZES = (16, 32, 64)
-GF_TEACH = 16  # the practice on exposed seeds picks the size; 64 only if both smaller ones fail
+#: The practice's choice (2026-12-23, seeds 9900-9907): at the attempt that decides, the easy problem is all
+#: right on 7 of 8 seeds at 16 groups and on 8 of 8 at 32
+GF_TEACH = 32
 
 
 def gf_partition(seed, teach_combos):

@@ -207,11 +207,15 @@ def count(rows, claimed):
     """One problem's rows, exactly one per seed in `claimed` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
     failures, on any seed, is a FAIL."""
+    from snn_data_lake.readout.taught_problems import GF_TEACH
+
     rows = sorted(rows, key=lambda r: r["seed"])
     if [r["seed"] for r in rows] != sorted(claimed):
         raise Refused("SEED: the rows are not one for each claimed seed")
-    if len({(r["problem"], r["taught"]) for r in rows}) != 1:
-        raise Refused("ROWS: more than one problem or taught size")
+    if len({r["problem"] for r in rows}) != 1:
+        raise Refused("ROWS: more than one problem")
+    if {r["taught"] for r in rows} != {4 * GF_TEACH}:
+        raise Refused(f"SIZE: a run not taught {4 * GF_TEACH} texts")
     if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
         raise Refused("CODE: rows of uncommitted code, or of more than one version")
     if any(r.get("units", 0) > gc.BATCH for r in rows):
@@ -241,17 +245,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seed", type=int)
     parser.add_argument("--problem", choices=tuple(WANTS_SOLVED))
-    parser.add_argument("--groups", type=int, default=16)
+    parser.add_argument("--groups", type=int, help="practice only; else the size it chose")
     parser.add_argument("--fits", type=int, help="never grow; make this many attempts")
     parser.add_argument("--out")
     args = parser.parse_args(argv)
+    from snn_data_lake.readout.taught_problems import GF_TEACH
+
     if args.seed is None:
         row = {"problem": "gf.easy", "seed": 0, "said_solved": False, "held_wrong": []}
         assert usable(row) and not passed(row)
         assert not usable({**row, "held_wrong": [1]})
         print("self-check OK: a check that disagrees with the truth stays and counts as not passed")
         return
-    set_size(args.groups)
+    set_size(args.groups or GF_TEACH)
     row = fits(args.seed, args.problem, args.fits) if args.fits else run(args.seed, args.problem)
     with open(args.out, "a", encoding="ascii", newline="\n") as f:
         f.write(json.dumps({**row, "code": gc.code_identity()}, sort_keys=True) + "\n")
