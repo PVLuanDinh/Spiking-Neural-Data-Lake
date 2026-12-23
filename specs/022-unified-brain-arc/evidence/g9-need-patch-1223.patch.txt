@@ -193,7 +193,7 @@ index b398d0990..7c20cae5b 100644
          "seed": seed,
          "arm": getattr(arm, "id", None),
 diff --git a/tests/test_g9_arms.py b/tests/test_g9_arms.py
-index c9fc5d83f..e63fdb5df 100644
+index c9fc5d83f..56e153e16 100644
 --- a/tests/test_g9_arms.py
 +++ b/tests/test_g9_arms.py
 @@ -34,7 +34,7 @@ def test_every_arm_the_plan_names_is_built_or_refused_by_name():
@@ -205,7 +205,7 @@ index c9fc5d83f..e63fdb5df 100644
      for arm_id in UNBUILT:
          with pytest.raises(G9ArmRefused, match=f"^G9_ARM_UNBUILT: {arm_id}:"):
              G9Arm(arm_id, pose=_pose(), sleep_ticks=S)
-@@ -277,3 +277,195 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
+@@ -277,3 +277,209 @@ def test_a_silenced_read_on_the_live_home_refuses(monkeypatch):
          monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)  # planted: the live home
          with pytest.raises(PosedRefused, match="SILENCED_READ_LIVE"):
              eret_read(brain, "ii.xor", SEED, silenced=ids)
@@ -368,11 +368,25 @@ index c9fc5d83f..e63fdb5df 100644
 +    from snn_data_lake.substrate import home
 +
 +    monkeypatch.setattr(CanonicalGrowthAdapter, "on_solved", lambda self: None)
-+    for arm_id, solved, red in (("A0", True, "G9_GREW_UNASKED"), ("N0", False, "G9_N0_SHORT")):
-+        monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", lambda self, epochs, s=solved: s)
++
++    def attempt(self, epochs, solved):  # counts its teaches, as a real attempt of 4 items does
++        self._require_engine()[1].teaches += 4 * epochs
++        return solved
++
++    # the control: all 16 attempts, the whole budget, and N0 stands
++    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", lambda s, e: attempt(s, e, False))
++    with home.throwaway_home(), _owner() as brain:
++        n0 = G9Arm("N0", pose=_first(_pose()), sleep_ticks=S)
++        n0.teach(brain, "ii.xor")
++        assert (n0.taught[0]["attempts"], n0.taught[0]["teaches"]) == (16, 64)
++    # planted: the switch is ignored, so A0 grows unasked and N0 stops ONE attempt short (60 of 64)
++    for arm_id, solved, red in (("A0", True, "G9_GREW_UNASKED"), ("N0", False, "G9_N0_SHORT.* 60")):
++        monkeypatch.setattr(
++            CanonicalGrowthAdapter, "attempt", lambda s, e, solved=solved: attempt(s, e, solved)
++        )
 +        real = GrowthLoop.run
 +
-+        def grows_first(self, real=real):  # planted: the switch is ignored
++        def grows_first(self, real=real):
 +            self.attempt_first = False
 +            return real(self)
 +
