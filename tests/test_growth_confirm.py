@@ -475,6 +475,44 @@ def test_the_look_at_42_can_only_stop_for_futility(claimed):
         gc.futility(_rows(41, lead))
 
 
+def test_a_look_that_says_stop_binds_the_verdict(claimed):
+    """Reviewer D: 84 seeds that would pass, whose first 42 say stop, are NOT SHOWN."""
+    good = {"learned": 80, "planted": 80, "none": 2, "random": 10, "shuffled": 4}
+    rows = _rows(84, good)
+    assert gc.verdict(rows)["verdict"] == "PASS"
+    early = set(claimed["main"][:42])
+    for r in rows:
+        if r["arm"] == "learned" and r["seed"] in early:
+            r["right"] = False
+    late = gc.verdict(rows)
+    assert max(late["p"].values()) <= gc.ALPHA and late["futile"]
+    assert late["verdict"] == "NOT SHOWN"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"return_signals": 1},
+        {"read_moved_nothing": False},
+        {"budget_rule": "another"},
+        {"earlier": {"c1d": {**PRIOR["c1d"], "return_signals": 1}}},
+        {"earlier": {"c1d": {**PRIOR["c1d"], "reads": [["GREET"], ["GOAL"], ["GOAL"]]}}},
+        {"earlier": {"c1d": {**PRIOR["c1d"], "reads": [["GREET"], ["GREET"], ["GOAL"]]}}},
+    ],
+)
+def test_admission_refuses_void_rows_and_changed_answers(claimed, change):
+    rows = _admission()
+    assert gc.admitted(rows) is True
+    rows[3] = {**rows[3], **change}
+    with pytest.raises(gc.ConfirmRefused, match="ADMISSION"):
+        gc.admitted(rows)
+
+
+def test_the_code_identity_names_the_platform():
+    """Rows from two platforms are never decided together (plan r4, section 7)."""
+    assert gc.code_identity()["platform"]
+
+
 def test_admission_needs_the_ceiling_and_two_quiet_controls(claimed):
     ok = {"planted": 7, "none": 2, "random": 2}
     assert gc.admitted(_rows(8, ok, use="admission")) is True
