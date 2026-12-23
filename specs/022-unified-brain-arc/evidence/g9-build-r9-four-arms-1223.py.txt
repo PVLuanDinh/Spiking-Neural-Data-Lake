@@ -1,0 +1,12 @@
+import sys,time,json
+from snn_data_lake.instruments import growth_confirm as gc
+from snn_data_lake.instruments.g9_arms import G9Arm
+from snn_data_lake.instruments.g9_recut_run import run_row
+def pose(brain,problem,arm):
+    _,kw=gc.pose(brain,"c1d",9900,{"A0":"learned","A5":"start"}.get(arm,"none"),1)
+    kw.pop("scope",None); fix=kw["growth_fix"]; fix.pop("check",None)
+    if arm=="N0": fix.pop("restart",None)
+    return {**kw,"attempt_first":True,"fixed_schedule":True}
+a=G9Arm(sys.argv[1],pose=pose,sleep_ticks=3); t=time.time()
+r=run_row(("c1d",),a,seed=9900,timeout=2000); x=a.taught[0]
+print(json.dumps({"arm":a.id,"void":r["void"],"attempts":x["attempts"],"teaches":x["teaches"],"units":x["spend_units"],"state":x["state"],"signals":r["return_signals"],"right":r["reads"][0]["right"],"n":r["reads"][0]["n"],"silenced_right":r["silenced_reads"][0].get("right"),"fix":x.get("growth_fix"),"s":round(time.time()-t)}))

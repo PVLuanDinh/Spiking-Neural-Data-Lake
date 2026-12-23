@@ -435,6 +435,9 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # registers no run and points at g9-campaign-prereg-DRAFT.md section 4, which carries the section. Found
         # R-NO-SECTION by the selected battery 1217c (2026-12-21).
         _EV + "g9-item4-values-DRAFT-1217.md",
+        # its companion, the sign-off text for reviewers C and D: says of itself (line 3) that it is not a
+        # pre-registration; the sizes it proposes register only by a dated line in g9-campaign-prereg-DRAFT.md
+        _EV + "g9-first-counted-run-SIGNOFF-DRAFT-1223.md",
         # PR 81's grown cascade design note ("DESIGN ONLY, for the reviewer debate", line 1); it says
         # "pre-registration" only to say plasticity or recurrence would need their own. Registers no run. Found
         # R-NO-SECTION by the selected battery on PR 89 (landing-batch-r3-1216b/c, 2026-12-16).
