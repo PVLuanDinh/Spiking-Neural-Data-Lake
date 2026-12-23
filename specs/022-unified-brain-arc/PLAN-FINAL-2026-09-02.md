@@ -2186,6 +2186,8 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   so a run read this way cannot make G9 MET by itself. **Whether growth must also beat that twin for the engine to
   count as done is open with Luan (asked 2026-12-23), and the requirement stands until Luan answers.** The main
   contrast does not replace it.
+  *The tie rule (B's added line, 2026-12-23):* the 2026-12-14 rule that a tie with the presized twin means growth is not
+  credited does not apply while that comparison is only reported, and applies again once it is tested.
   *Names:* the "N0 arms" are the no-growth-effect arms N0 and N0R; A5 is this row's "growth OFF at the engine's
   final size". *For the record:* the change was proposed after two exposed fixture seeds showed A5 matching the
   engine, and no counted seed has been read. *Basis:* `evidence/g9-first-counted-run-SIGNOFF-DRAFT-1223.md`
