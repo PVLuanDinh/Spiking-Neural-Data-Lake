@@ -190,3 +190,43 @@ They are G6(d)'s `future_d` split, which is for learner-free checks only. The sc
 - **Kept, marked "do not use":** `/mnt/project-files/g3/solved-check-1223/DO-NOT-USE-future_d-9900-9907/`.
 - **Also recorded** in `g6-sleep-durable-memory.md` beside A5. Owed: the line on the seeds board (its keeper enters it), and one line in the growth
   confirmation's freeze record, at the freeze commit.
+
+## 8. Practice result, 2026-12-23 (exposed seeds 9900-9907, exploratory)
+Rows: `/mnt/project-files/g3/solved-check-1223/practice/` (code 5c74ef8ae) and `real-run/` (code 5cb94be0c). Counting scripts beside them: `near.py`, `bigger.py`, `joint.py`.
+
+**The taught size is 128 texts (32 groups), for all three arms.** Read at the first passed exam, the easy problem had all 96 held-out texts right on 7 of 8 seeds at 64 texts and on 8 of 8 at 128. No seed was unusable at 128 in any arm.
+
+| At 128 texts | easy | hard | in between |
+|---|---|---|---|
+| separate fits | 40 | 32 | 128 |
+| passed the exam | 40 | 0 | **4** |
+| of those, all 96 held-out texts right | 39 | none | **0** |
+| seeds judged right after at most four attempts, of 8 | 8 | 8 | 8 |
+| CPU seconds an attempt | 213 | 305 | 319 |
+
+- **In between, no fit was ever fully right,** so there is nothing for this arm to solve, and a minimum number of "solved" seeds (section 4) cannot be set. What the arm tests is whether the exam sees through a near-miss.
+- **It does not always.** All four passes came on seed 9900, with 2, 4, 4 and 4 of 96 held-out texts wrong. Cut into runs of four attempts, 3 of 32 called a wrong reader solved, all on that seed.
+- **More passes in a row would not have helped:** two of the four came one after the other, both with 4 wrong. The fits share their taught texts, so they repeat their mistakes: on 7 of 8 seeds some held-out texts were wrong in all 16 fits.
+
+**One real run for each arm** (seed 9900, the engine's own loop): easy solved at the first exam with no unit; hard and in between failed four exams, then one batch of 9 units. All three audits pass, and every attempt gave the same number of wrong exam answers as in the practice.
+
+**Cost, measured in the cloud:** 257 + 1,184 + 1,214 CPU seconds, or .74 core-hours a seed. 80 seeds: about 59 core-hours. The twin that never grows (16 attempts, 24 seeds): about 34. **Together about 93 core-hours,** roughly a day on one 4-core cloud machine.
+
+**Chance that 62 of 64 pass, with today's 64-text exam:**
+
+| Arm | Chance a seed passes | Chance the arm passes |
+|---|---|---|
+| easy | 39 of 40, if that is the true rate | .78 |
+| hard | no pass in 32 exams | near 1 |
+| in between | 29 of 32 | .05 (a bar of 54 of 64 would pass .96) |
+
+**All three together: about .04 at 62 of 64 in every arm, about .75 with a bar of 54 in between.** These rest on eight seeds, so they are rough.
+
+**Proposed to A and B: an exam of 128 texts (32 groups) in place of 64.** On their open question, "is one passed exam enough?", these rows say: not with 64 texts.
+- **What it would do to these rows:** drawing the extra 64 texts from the held-out ones, the expected number of wrong passes falls from 4 to .14 in between, and from 1 to .33 on easy. That estimate was made after seeing the rows.
+- **Chances then,** if those rates hold: easy .98, in between near 1, so about .98 together with one bar of 62 of 64 for all three.
+- **It fits.** 32 + 24 + 32 = 88 of this family's 192 groups. On G10's words, Q would take 88 of 216, and the earlier problems 56 + 72 to share. 195 of 200 made-up shuffles could be dealt; the others would be redrawn.
+- **What it does not do.** A reader wrong on 2% of texts still passes a 128-text exam 8% of the time, and over the 64 exams of a full growth run almost surely, if attempts are independent. So "passed" is still not "solved", and G10 keeps counting held-out truth.
+- **What it costs:** a new split and digest for the three problems, a new practice on easy and in between (about 14 core-hours on the same exposed seeds), and A's and B's signatures again. No fresh seed has been claimed, so nothing is lost.
+
+**The alternative** is to keep 64 texts and set the in-between bar at 54 of 64. The test could then pass, and would say that the check calls about one wrong reader in ten solved.
