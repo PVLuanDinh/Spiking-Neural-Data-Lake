@@ -354,12 +354,15 @@ def test_the_solved_mask_changes_no_chat_drive():
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
+        _publish(brain)
+        _chat(brain)  # still open: chat gives the units output weights to drive with
         _solve(brain)
         ixn, own = brain.brain._ixn, brain._g9_actors["ii.xor"].factory["out_eligible"]
         masked = _publish(brain)
         assert not any(any(row) for row in masked["out_eligible"])
         code = ixn.encode(text_features("hello private r2", ixn.n_in))
         drives = chat_grown_drives(ixn, code)
+        assert any(drives)
         ixn._g9_context = dict(masked, out_eligible=own)
         assert chat_grown_drives(ixn, code) == drives
 
