@@ -211,6 +211,8 @@ CORE = [
     "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
     "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
     "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
+    "instruments.hx_examinee",  # G10 held-out exam X1 B2: the compose examinee adapter; bare = import smoke (a sitting builds a brain: tests/test_hx_exam_b2.py, slow)
+    "instruments.hx_exam",  # G10 held-out exam X1: hx.draw's scorer side; C-1, C-2, C-4, C-5 on 4 dev seeds and the C-6 static red
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "instruments.arc_task_gen",  # GC (T145): seeded synthetic ARC tasks A1-A2, scorer-side; determinism, rules 1-3 re-checked, A1 ceiling never drops, A2 round-robin, flip_v identity refused; no Brain
     "instruments.arc_alevel_run",  # R3 (A0/A1 prereg): exact k on the committed p0 draw, recount reds on the A0 fixtures; no examinee, no Brain
@@ -223,6 +225,7 @@ CORE = [
     "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
     "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
+    "instruments.g5_part_d2",  # T113 (G5) Part D D2 step 1: TSHUF/ZERO context transforms, strict target refusal, PD-P2 reading (no Brain)
     "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
     "instruments.g4_part_e",  # T112 (G4) Part E / T4 wiring half: Part B record gates, N / M / IMPOSED columns on a synthetic record (no arm scored)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
@@ -248,6 +251,7 @@ CORE = [
     "faculties.prefrontal_executive",
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
+    "readout.event_code",  # T131 E.S1 posed reader (reader_code marker); self-check learns a fired-mask rule
     "readout.interaction_learning",
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",

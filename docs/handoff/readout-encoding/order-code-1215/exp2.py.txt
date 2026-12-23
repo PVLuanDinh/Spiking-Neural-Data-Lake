@@ -1,0 +1,68 @@
+"""Gap experiment (dev, exposed fixture seeds): E.S1 through the posed path under
+mode reward (as bound) | label (producer None -> the label is the teaching signal) ;
+labels all (chat labels) | own (the problem's own labels only)."""
+import sys, gc, collections, json
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.substrate import home
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.posed_problem import unit_rows
+from snn_data_lake.growth.grown_code import GrownUnit
+sys.path.insert(0, "/tmp/gap"); import g5_part_d2_pr95 as d
+seed, E, p, mode, labs, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
+with home.throwaway_home():
+    home.require_isolated_home()
+    brain = make_brain(seed=seed, persist=True)
+    try:
+        labels = list(brain.brain._ixn.responses)
+        if labs == "own":
+            own = {ep[-1].label for eps in tp.PROBLEMS[p].teach_epochs(seed, 1) for ep in eps}
+            labels = [l for l in labels if l in own]
+        unit = GrownUnit(900, (0.0,)*52, 0.5, 12, 1, (0.0,)*len(labels))
+        f = {"problem_id": p, "labels": labels, "seed": seed, "arm": "RSTDP_BRAIN", "population_origin": "constructed",
+             "units": unit_rows((unit,)), "birth_rows": [], "w_feed": [[0.0] for _ in range(256)], "t_post_g": 15.0,
+             "source_signs": dict.fromkeys(labels, 1),
+             "attachments": [{"source": l, "target": 900, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3"*64} for l in labels],
+             "out_eligible": [[True]*len(labels)], "reader_code": __import__("os").environ.get("CODE", "event.v1/raw")}
+        if mode in ("rule", "rule-shuf", "R-rule"):
+            from snn_data_lake.readout import posed_problem as pp
+            proto = pp._reader_learner(list(labels), seed, None if mode == "R-rule" else f["reader_code"])
+            f.update({"reader_teach": pp.READER_TEACH_RULE, "m_r": pp.reader_d1(proto),
+                      "teach_cap": pp.teach_cap_for(p, seed),
+                      "reader_band": {"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), seed)}})
+            if mode == "R-rule":
+                del f["reader_code"]
+        brain.bind_part_d_reader(f); d._no_fault(brain, seed, "bind")
+        import random; rs = random.Random(seed + 7001)
+        a = brain._g9_actors[p]
+        rows = []
+        for e, eps in enumerate(tp.PROBLEMS[p].teach_epochs(seed, E)):
+            if mode == "rule-shuf":
+                from snn_data_lake.readout.taught_problems import Turn
+                labs_ = [rs.choice(["GREET", "GOAL"]) for _ in eps]  # per-episode random (lens C fold 4)
+                eps = [list(ep[:-1]) + [Turn(ep[-1].text, ep[-1].role, l)] for ep, l in zip(eps, labs_)]
+            for ep in eps:
+                if mode == "label":
+                    a.reader.producer = None
+                brain.learn_part_d_episode(p, ep, neuron_mask=[True]*len(a.reader.learner.neurons),
+                                           return_mask=[True]*len(a.port.rows), return_neutered=False)
+                a = brain._g9_actors[p]
+            if (e+1) in (1, 5, 15, 30, 60) or e+1 == E:
+                seen = []
+                from snn_data_lake.readout.event_code import EventCodeLearner as _E
+                _enc = _E.encode
+                _E.encode = lambda self, x, *a, **k: (seen.append(tuple(i for i, v in enumerate(x) if v == 1.0)), _enc(self, x, *a, **k))[1]
+                try:
+                    ans, lab, m = d._part_held(brain, seed, p)
+                finally:
+                    _E.encode = _enc
+                ps = sorted(set(seen))
+                ham = min((len(set(a_) ^ set(b_)) for i_, a_ in enumerate(ps) for b_ in ps[i_+1:]), default=None)
+                m = sorted(m)
+                rows.append({"seed": seed, "problem": p, "mode": mode, "labels": labs, "epoch": e+1,
+                             "answers": dict(collections.Counter(ans)),
+                             "acc": sum(x == y for x, y in zip(ans, lab))/len(lab), "margin_med": m[len(m)//2], "n": len(lab), "code": f.get("reader_code"), "distinct": len(ps), "min_hamming": ham})
+                print(json.dumps(rows[-1]), flush=True)
+        with open(out, "a") as fh:
+            for r in rows: fh.write(json.dumps(r) + "\n")
+    finally:
+        brain.close(); del brain; gc.collect()

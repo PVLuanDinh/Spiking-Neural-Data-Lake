@@ -1,0 +1,7 @@
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+{"seed": 50453, "problem": "ii.twin", "mode": "rule", "labels": "all", "epoch": 1, "answers": {"GOAL": 12, "GREET": 4}, "acc": 0.75, "margin_med": 0.8421665355007235, "n": 16, "code": "event.v2/ticks2", "distinct": 4, "min_hamming": 2}
+{"seed": 50453, "problem": "ii.twin", "mode": "rule", "labels": "all", "epoch": 5, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 5.88680236720586, "n": 16, "code": "event.v2/ticks2", "distinct": 4, "min_hamming": 2}
+{"seed": 50453, "problem": "ii.twin", "mode": "rule", "labels": "all", "epoch": 15, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 6.716042630578343, "n": 16, "code": "event.v2/ticks2", "distinct": 4, "min_hamming": 2}
+{"seed": 50453, "problem": "ii.twin", "mode": "rule", "labels": "all", "epoch": 30, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 8.304796228044012, "n": 16, "code": "event.v2/ticks2", "distinct": 4, "min_hamming": 2}
+{"seed": 50453, "problem": "ii.twin", "mode": "rule", "labels": "all", "epoch": 60, "answers": {"GOAL": 8, "GREET": 8}, "acc": 1.0, "margin_med": 9.613181543603957, "n": 16, "code": "event.v2/ticks2", "distinct": 4, "min_hamming": 2}

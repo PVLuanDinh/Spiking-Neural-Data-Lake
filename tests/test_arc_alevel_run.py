@@ -522,6 +522,7 @@ def test_gate_check_records_a_crash_as_not_met(tmp_path, monkeypatch):
     def boom(*a):
         raise ValueError("x")
 
+    monkeypatch.setattr(R, "GATE_DRIVERS", {})  # a moved driver refuses a gate run, not this test
     monkeypatch.setattr(R, "gate_l0", lambda: {"pass": True})
     monkeypatch.setattr(R, "gate_l1", boom)
     row = R.gate_check(5, tmp_path / "g.jsonl")
