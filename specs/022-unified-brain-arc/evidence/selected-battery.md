@@ -150,3 +150,25 @@ brainstem / home-guard / E-STOP / boot safety files and the direct importers of 
 
 Unchanged: only the owner orders a full battery; no automatic full run; the miss log; the closing record's fields
 (plus `selfchecks_carried` when given).
+
+## 2026-12-23: no test twice, pool tests two at a time (owner: "Yes you should prepare the two savings")
+
+Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`). Either goes in or out alone, with
+`battery_savings_step.py --apply|--undo once|pool`, and each battery's `record.txt` shows which were in. The last
+three batteries before them took about 220 minutes.
+
+- **`once`.** The always-run stage leaves out a test that already PASSED earlier in the same battery. Every test of the
+  always-run set still runs in every battery, so the 2026-12-13 rule reads as before. A test that did not run, failed,
+  was skipped or xfailed earlier runs here; a missing or cut report leaves nothing out. A second check, apart from the
+  plugin, turns the battery red if a left-out test has no PASSED line. In battery-20261223-100437 (batch 5) this stage
+  took 35 minutes and all 4,286 of its passes were repeats.
+- **`pool`.** The split of "Pool stage on 3 workers" above, with two workers, not three: `-n 2 --dist loadgroup -m "pool
+  and not timing and not procpool"`, then `-m "pool and (timing or procpool)"` alone. It runs serially when two workers
+  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the last
+  battery's pool stage passed 70% of memory. The two halves must add up to the whole pool cell, or the battery is red.
+  It goes in only after a timing run on the PC gives every pool test the same outcome as that head's serial stage.
+- **What this gives up.** `once` drops the second look at a flaky test; in the 20 batteries checked that look found
+  nothing new. The pairs run with 6 BLAS threads each, the serial stage with the machine's 28; a test that depends on
+  the count would show in the timing run.
+
+The closing record's fields and POLICIES.md are unchanged by both.
