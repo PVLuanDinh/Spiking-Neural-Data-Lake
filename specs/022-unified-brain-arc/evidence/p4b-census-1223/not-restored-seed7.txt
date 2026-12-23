@@ -21,6 +21,9 @@ RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dat
 [RECORD] simulator (2)
   brain._cfsim.W brain._cfsim.b
 
+[RECORD] rebuilt by this build from the lake's episodes; nothing refills it at start today (4)
+  brain._episodic._book_labels brain._episodic._book_rows brain._episodic._codebook brain._episodic._episodes
+
 [RECORD] self model (1)
   brain._gsm.w
 
@@ -133,9 +136,6 @@ RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dat
   brain._skills._registry.names brain._skills.meta._ctx brain._skills.meta.alpha brain._skills.meta.alpha_slow
   brain._skills.meta.explore_bonus brain._skills.meta.novelty_decay brain._skills.meta.novelty_gain
 
-[SAVED] episodes are lake records; the refill at start is to be proved by the census test (4)
-  brain._episodic._book_labels brain._episodic._book_rows brain._episodic._codebook brain._episodic._episodes
-
 [SAVED] lake file cursor (12)
   brain._g9_store._cursor brain._g9_store._tail_off brain._g9_store._bin._count brain._g9_store._bin._stamp
   brain._g9_store._bin._tags brain.brain.arm._coalition_journal._consumer._cursor brain.brain.arm._coalition_journal._log._count brain.brain.arm._coalition_journal._log._snn_state_index
@@ -195,6 +195,9 @@ RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dat
   brain._metacog._rel_q.q._dnp brain._metacog._rel_q.q._n_seen brain._metacog._rel_q.q._np brain._metacog._rel_q.q._npd
   brain._metacog._rel_q.q._q
 
+[DATED] learned links; they fade 5% a tick (2)
+  brain._reentrant._assoc brain._reentrant._use
+
 [DATED] saved; restore only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets (10)
   brain._time_clock._last_estimate brain._time_clock.fired brain._time_clock.grown brain._time_clock.n_cells
   brain._time_clock.n_fired brain._time_clock.refused brain._time_clock.spike_tick brain._time_clock.t
@@ -219,7 +222,10 @@ RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dat
   brain.brain.insula._last_salience brain.brain.insula._last_top_down brain.brain.insula._mean brain.brain.insula._seen
   brain.brain.insula._var
 
-[PASSING] signal, trace, counter, setting or last reading (240)
+[DATED] the day's experience waiting for the night's replay (1)
+  brain.buffer.buf
+
+[PASSING] signal, trace, counter, setting or last reading (237)
   brain._access_hold brain._access_state brain._append_floods brain._appraised
   brain._attn_focus brain._attn_real brain._audio_acc brain._audio_hits
   brain._audio_percept brain._audio_ptr brain._audio_seen brain._cf_prev
@@ -248,38 +254,38 @@ RECORD: gets a record in the build. SAVED: another record holds it. DATED: a dat
   brain._metacog.pool[18].v brain._metacog.pool[1].v brain._metacog.pool[21].v brain._metacog.pool[23].v
   brain._metacog.pool[3].v brain._metacog.pool[4].v brain._metacog.pool[6].v brain._metacog.pool[7].v
   brain._metacog.pool[8].v brain._raphe.level brain._reason.last_trace brain._reason.buffer.buf
-  brain._reentrant._assoc brain._reentrant._cycle brain._reentrant._g_reentry brain._reentrant._jit
-  brain._reentrant._last brain._reentrant._last_drive brain._reentrant._last_late brain._reentrant._last_raster
-  brain._reentrant._last_total brain._reentrant._order brain._reentrant._subs brain._reentrant._use
-  brain._reentrant._use_tick brain._reentrant._v_th brain._reentrant.ignition_threshold brain._region_coherence._coherence
-  brain._region_coherence._hist brain._region_coherence._n_regions brain._region_coherence._phase_order brain._rewirer._last
-  brain._thal_relay._deinact brain._thal_relay._last_mode brain._thal_relay._mean brain._thal_relay._rise
-  brain._thal_relay._seen brain.brain._last_tick brain.brain.arm._attended brain.brain.arm._attn_gain
-  brain.brain.arm._attn_mask brain.brain.arm._coalition_drained brain.brain.arm._conflict brain.brain.arm._cpg_spread_max
-  brain.brain.arm._cpg_w brain.brain.arm._cur_mag brain.brain.arm._da_level brain.brain.arm._decision_margin
-  brain.brain.arm._emp_mag brain.brain.arm._ext_drive brain.brain.arm._ignitions brain.brain.arm._int_elig
-  brain.brain.arm._last_disp brain.brain.arm._last_ee brain.brain.arm._last_intero brain.brain.arm._learned_ctl
-  brain.brain.arm._pattern_len brain.brain.arm._percept_sal brain.brain.arm._planned_seq brain.brain.arm._prev_thought
-  brain.brain.arm._recoveries brain.brain.arm._rpe brain.brain.arm._social_risk brain.brain.arm._stn_elig
-  brain.brain.arm._tick_t brain.brain.arm._claustrum.gain brain.brain.arm._claustrum.k brain.brain.arm._claustrum.n_areas
-  brain.brain.arm._claustrum.window brain.brain.arm._dnorm.n brain.brain.arm._dnorm.sigma brain.brain.arm._dopa.alpha
-  brain.brain.arm._dopa.gain brain.brain.arm._dopa.gamma brain.brain.arm._dopa.leak brain.brain.arm._dopa.n_cells
-  brain.brain.arm._dopa.noise brain.brain.arm._dopa.readout_seed brain.brain.arm._dopa.steps brain.brain.arm._dopa.thresholds
-  brain.brain.arm._dopa.tonic_baseline brain.brain.arm._dopa.v brain.brain.arm._exec.control_half_sat brain.brain.arm._exec.control_max
-  brain.brain.arm._lhb.da_base brain.brain.arm._lhb.da_gain brain.brain.arm._lhb.gain brain.brain.arm._lhb.leak
-  brain.brain.arm._lhb.noise brain.brain.arm._lhb.seed brain.brain.arm._lhb.vth brain.brain.arm._lhb.w_rmtg
-  brain.brain.arm._rgate.beta brain.brain.arm._rgate.budget brain.brain.arm._rgate.contrast brain.brain.arm._rgate.exponent
-  brain.brain.arm._rgate.g_inhib brain.brain.arm._rgate.leak_i brain.brain.arm._rgate.leak_r brain.brain.arm._rgate.n
-  brain.brain.arm._rgate.refr_relay brain.brain.arm._rgate.sigma brain.brain.arm._rgate.steps brain.brain.arm._rgate.tau_relay
-  brain.brain.arm._rgate.tau_trn brain.brain.arm._rgate.vt_hi brain.brain.arm._rgate.vt_lo brain.brain.arm.arm._commanded
-  brain.brain.arm.arm._settled brain.brain.arm.arm.substeps brain.brain.arm.cort.level brain.brain.arm.cpg.v1
-  brain.brain.arm.cpg.v2 brain.brain.arm.cpg.x1 brain.brain.arm.cpg.x2 brain.brain.arm.empower.A
-  brain.brain.arm.empower.H brain.brain.arm.empower._prev brain.brain.arm.empower.grid brain.brain.arm.empower.max_seqs
-  brain.brain.arm.pfc._stack brain.brain.arm.workspace._buffer brain.brain.arm.workspace._cycle brain.brain.arm.workspace._g
-  brain.brain.arm.workspace._jit brain.brain.arm.workspace._last_focus brain.brain.arm.workspace._last_late brain.brain.arm.workspace._last_total
-  brain.brain.arm.workspace._last_v brain.brain.arm.workspace._settled brain.brain.arm.workspace._sim_per_pool_s brain.brain.arm.workspace._slots
-  brain.brain.arm.workspace._subscribers brain.brain.arm.workspace._out_ring._buf brain.brain.arm.workspace._out_ring._head brain.brain.arm.workspace._out_ring._writer_ident
-  brain.buffer.buf brain.self_model.ring brain.self_model.signals brain.self_model.tick
+  brain._reentrant._cycle brain._reentrant._g_reentry brain._reentrant._jit brain._reentrant._last
+  brain._reentrant._last_drive brain._reentrant._last_late brain._reentrant._last_raster brain._reentrant._last_total
+  brain._reentrant._order brain._reentrant._subs brain._reentrant._use_tick brain._reentrant._v_th
+  brain._reentrant.ignition_threshold brain._region_coherence._coherence brain._region_coherence._hist brain._region_coherence._n_regions
+  brain._region_coherence._phase_order brain._rewirer._last brain._thal_relay._deinact brain._thal_relay._last_mode
+  brain._thal_relay._mean brain._thal_relay._rise brain._thal_relay._seen brain.brain._last_tick
+  brain.brain.arm._attended brain.brain.arm._attn_gain brain.brain.arm._attn_mask brain.brain.arm._coalition_drained
+  brain.brain.arm._conflict brain.brain.arm._cpg_spread_max brain.brain.arm._cpg_w brain.brain.arm._cur_mag
+  brain.brain.arm._da_level brain.brain.arm._decision_margin brain.brain.arm._emp_mag brain.brain.arm._ext_drive
+  brain.brain.arm._ignitions brain.brain.arm._int_elig brain.brain.arm._last_disp brain.brain.arm._last_ee
+  brain.brain.arm._last_intero brain.brain.arm._learned_ctl brain.brain.arm._pattern_len brain.brain.arm._percept_sal
+  brain.brain.arm._planned_seq brain.brain.arm._prev_thought brain.brain.arm._recoveries brain.brain.arm._rpe
+  brain.brain.arm._social_risk brain.brain.arm._stn_elig brain.brain.arm._tick_t brain.brain.arm._claustrum.gain
+  brain.brain.arm._claustrum.k brain.brain.arm._claustrum.n_areas brain.brain.arm._claustrum.window brain.brain.arm._dnorm.n
+  brain.brain.arm._dnorm.sigma brain.brain.arm._dopa.alpha brain.brain.arm._dopa.gain brain.brain.arm._dopa.gamma
+  brain.brain.arm._dopa.leak brain.brain.arm._dopa.n_cells brain.brain.arm._dopa.noise brain.brain.arm._dopa.readout_seed
+  brain.brain.arm._dopa.steps brain.brain.arm._dopa.thresholds brain.brain.arm._dopa.tonic_baseline brain.brain.arm._dopa.v
+  brain.brain.arm._exec.control_half_sat brain.brain.arm._exec.control_max brain.brain.arm._lhb.da_base brain.brain.arm._lhb.da_gain
+  brain.brain.arm._lhb.gain brain.brain.arm._lhb.leak brain.brain.arm._lhb.noise brain.brain.arm._lhb.seed
+  brain.brain.arm._lhb.vth brain.brain.arm._lhb.w_rmtg brain.brain.arm._rgate.beta brain.brain.arm._rgate.budget
+  brain.brain.arm._rgate.contrast brain.brain.arm._rgate.exponent brain.brain.arm._rgate.g_inhib brain.brain.arm._rgate.leak_i
+  brain.brain.arm._rgate.leak_r brain.brain.arm._rgate.n brain.brain.arm._rgate.refr_relay brain.brain.arm._rgate.sigma
+  brain.brain.arm._rgate.steps brain.brain.arm._rgate.tau_relay brain.brain.arm._rgate.tau_trn brain.brain.arm._rgate.vt_hi
+  brain.brain.arm._rgate.vt_lo brain.brain.arm.arm._commanded brain.brain.arm.arm._settled brain.brain.arm.arm.substeps
+  brain.brain.arm.cort.level brain.brain.arm.cpg.v1 brain.brain.arm.cpg.v2 brain.brain.arm.cpg.x1
+  brain.brain.arm.cpg.x2 brain.brain.arm.empower.A brain.brain.arm.empower.H brain.brain.arm.empower._prev
+  brain.brain.arm.empower.grid brain.brain.arm.empower.max_seqs brain.brain.arm.pfc._stack brain.brain.arm.workspace._buffer
+  brain.brain.arm.workspace._cycle brain.brain.arm.workspace._g brain.brain.arm.workspace._jit brain.brain.arm.workspace._last_focus
+  brain.brain.arm.workspace._last_late brain.brain.arm.workspace._last_total brain.brain.arm.workspace._last_v brain.brain.arm.workspace._settled
+  brain.brain.arm.workspace._sim_per_pool_s brain.brain.arm.workspace._slots brain.brain.arm.workspace._subscribers brain.brain.arm.workspace._out_ring._buf
+  brain.brain.arm.workspace._out_ring._head brain.brain.arm.workspace._out_ring._writer_ident brain.self_model.ring brain.self_model.signals
+  brain.self_model.tick
 
 [PASSING] boot bookkeeping (5)
   brain._r2_proto_boot brain._r2_proto_rebuild brain._r2_pseq brain._r2_seq

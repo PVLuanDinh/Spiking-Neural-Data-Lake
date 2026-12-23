@@ -525,7 +525,7 @@ Appended by the integrator (claude-engine-1024). Nothing above is edited.
   first live restart.
 - Enforced by tests/test_p4b_restart_restore.py::test_the_unsaved_live_learners_are_not_overdue.
 
-## 7. Re-cut at e74bc30ed (2026-12-23, r2 with reviewers A's and B's points): the gap is wider than three
+## 7. Re-cut at e74bc30ed (2026-12-23, r3 with reviewers A's and B's points; both signed text and scope, the build still needs C and D): the gap is wider than three
 
 Written by the thread that owns the open gap above. Sections 2 to 5 stay the design except where this section changes them.
 Nothing is built.
@@ -537,7 +537,7 @@ Nothing is built.
   child at 0 ticks, a fresh brain at 0 ticks.
 - 886 fields moved in the parent. 740 read the same as fresh in the child, and 32 came back different from both.
 - `p4b-census-1223/not-restored-seed7.txt` lists all 772, each with one ruling: RECORD, SAVED, DATED or PASSING. The rulings are this
-  draft's reading of the code, not measurements.
+  draft's reading of the code, not measurements. SAVED fields marked "to be proved" stay open until the census test is green.
 - Limits: one seed, one run, one read point. For a learner built on a later tick the evidence is not the run but the
   code: its class has no save or load, and `brain.py` names it in no save call. The run held no danger event.
 
@@ -560,13 +560,13 @@ Nothing is built.
 | `amygdala` | `w_exc`, `w_inh`, `elapsed` | input width |
 | `policy` | `Brain._drive_w`, `_drive_value`, `_percept_value`, `_recall_value`, `_rpe_base`, `_learned_latency` | drive names, action names |
 | `arm_gains` | `pfc_gain`, `curiosity_gain`, `empowerment_gain`, `_stn_gain` with their baselines; `_visits`, `_rext_base` | the arm record's id, as `q` is |
-| `place` | `_place_value`, the place map (`_grid_place`, `_grid_can`), `_allo`, and the position estimate they are relative to | all together or none |
+| `place` | `_place_value`, the place map (`_grid_place`, `_grid_can`), `_allo`, and the position estimate they are relative to | all together or none; action names |
 | `affective_memory` | `_affmem` episodes (up to 256) | its capacity |
-| `novelty` | `_novelty` counts | its bits and width |
+| `novelty` | `_novelty` counts | its seed (the buckets come from random planes drawn from it), bits and width |
 
 - `AutonomousArm.amyg` did not move in the run (no contact) and has no save code. It adds caution only; the reflex and the
   E-STOP do not read it, and its record stays outside that path.
-- `_recall_value` is only right once `_episodic` is refilled from the lake's episodes, so it loads after that.
+- `Brain._episodic` gets no record of its own: this build refills it (7.4 item 5).
 - Where A and B differed, the stricter ruling is taken: `_affmem` and `_novelty` get records (B), the place group gets one (A), on
   B's condition that the position is saved with it.
 - `_plan_w` leaves sections 2 to 5 (deleted, T125).
@@ -581,6 +581,8 @@ Owner of each: this thread. Date to decide: 2027-01-31. A dated line is a debt, 
 | `_xmodal` objects | sound-to-sight pairs are learned again |
 | running baselines (`_lc_base`, `_lg_base`, `_nov_base`, `_margin_base`, `_pc_surprise_ema`, `_access_ema`, `_sal_*`, `_metacog._conf_base`) | gates start from a cold average |
 | `_metacog._rel_q`, `insula`, `_agency`, `_lp`, `_critic`, `_climb` | the same, one per faculty |
+| `Brain.buffer` | a restart by day loses the day's experience waiting for the night's replay into the Q table |
+| `_reentrant._use`, `_assoc` | learned links; small, because they fade 5% a tick |
 | `_growth_stop` | the growth gate's history; the growth owner is asked first |
 | `_time_clock` and the arm's coverage map | saved today, restored only under `NORD_TIME_CELLS_RESTORE=1`. `learn_daemon.bat` sets it, so the live brain has no gap; a start without that script forgets both |
 
@@ -600,8 +602,12 @@ Owner of each: this thread. Date to decide: 2027-01-31. A dated line is a debt, 
 4. **The flush's early exit.** `_flush_prototypes` writes nothing for a brain with no units. A learner changed since construction must
    also count; the warm-up does not.
 5. **Load order.** `percept_surprise` loads after its warm-up, or the warm-up is skipped. `amygdala` loads inside `_amygdala_for`, after the
-   line that builds an empty one for a new width. Integer keys come back from JSON as text and are converted, with a test that holds two
-   categories.
+   line that builds an empty one for a new width. `Brain._episodic` is refilled from the lake's
+   episodes at start, which nothing does today (`_restore_episodes` fills only `_episode_consolidator` and `_episode_window`), and
+   `_recall_value` loads after it. Red: after a restart, `complete()` on a cue from before it returns the same key, and that key finds
+   its saved value. A `_recall_value` whose episode is older than the refill's limit is kept in the record, not dropped.
+   **Keys, for every record:** JSON turns integer keys into text (amygdala, novelty) and refuses pair keys (`_visits`,
+   `_place_value`), so each record converts its keys both ways, with a test per kind of key.
 6. **The census becomes the test, on the register that exists.** Each learner in `instruments/eligible_circuit_census.py` carries "saved by" or a dated
    reason; no second list. The run must include a contact, a rewarded tick, a real percept and a night. A learner that still did not
    move is reported as "not exercised", which is a red without a dated reason. Planted reds: a learner object that moves, one that does not,
