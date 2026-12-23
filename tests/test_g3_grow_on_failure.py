@@ -11,6 +11,7 @@ import hashlib
 import inspect
 import io
 import json
+import os
 import pathlib
 from types import SimpleNamespace
 
@@ -428,7 +429,7 @@ def test_a_run_says_that_the_budget_floor_was_set_aside(monkeypatch):
     row = gof.run(SEED, "gf.hard")
     want = {
         "problem_id": "gf.hard",
-        "taught_texts": 64,
+        "taught_texts": 128,
         "first_budget": 52,
         "rule": "budget floor set aside for this test (amendment of 2026-12-23)",
     }
@@ -541,6 +542,20 @@ def test_one_batch_without_its_four_failures_fails_the_whole_arm(seed):
     assert gof.count(rows, range(80))["verdict"] == "FAIL" and gof.count(rows, range(80))[
         "audit_failed"
     ] == [seed]
+
+
+def test_the_taught_size_is_the_one_the_practice_chose(monkeypatch):
+    """A forgotten --groups would else run at another size, and a whole arm of it be counted (A)."""
+    assert tp.GF_TEACH == 32 and {p.teach_combos for p in tp.GF_PROBLEMS.values()} == {32}
+    sizes = []
+    monkeypatch.setattr(gof, "set_size", sizes.append)
+    monkeypatch.setattr(gof, "run", lambda *a: {})
+    monkeypatch.setattr(gof.gc, "code_identity", lambda: {})
+    gof.main(["--seed", "9900", "--problem", "gf.easy", "--out", os.devnull])
+    assert sizes == [32]
+    small = [{**_row("gf.hard", s, 0, 0), "taught": 64} for s in range(80)]
+    with pytest.raises(gof.Refused, match="SIZE"):
+        gof.count(small, range(80))
 
 
 def test_the_in_between_arm_has_no_verdict_before_its_bar_is_set():
