@@ -117,8 +117,8 @@ def test_the_sites_read_the_resolver():
     root = pathlib.Path(gl.__file__).resolve().parents[1]
     posed = (root / "readout" / "posed_problem.py").read_text(encoding="utf-8")
     left = re.findall(r"tp\.PROBLEMS(?:\[|\.get\(| for| *\n)", posed)
-    # registered on purpose: the composite-parts check, and (landing batch 4, 2026-12-23) G2 2.19's two
-    # compose reads: no generated id is a compose, and is_compose answers False for one
+    # registered on purpose: the composite-parts check, and (landing batch 4, 2026-12-23) G2 2.19's
+    # two compose reads: no generated id is a compose, and is_compose answers False for one
     assert posed.count("tp.PROBLEMS") == 3, left
     assert posed.count("tp.PROBLEMS.get(problem_id)") == 1  # is_compose
     assert posed.count('tp.PROBLEMS[factory["problem_id"]], "parts"') == 1  # compose_bind_check
