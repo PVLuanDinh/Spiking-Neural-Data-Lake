@@ -695,7 +695,7 @@ will grow more neurons to do so".
 | 5 | **CLEARED 2026-12-23, on planted sets only** (section 4.6). It opens the design work of 3 and 4 and nothing else | a family passes section 4.6's practice on exposed seeds | this thread | done |
 | 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out. **The first budget is also too small:** a problem with more taught texts than its first budget of 52 is refused before it opens. Q has 128, and the earlier problems meet the same limit | one rule covers both the first budget and later growth: BETA set by its own test does not clear the first budget by itself, so G3 owes one proposal for both by 2027-01-31, or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the problem that grew them | G3 | proposal 2027-01-31 |
 
-- **No run date can be given.** The latest dated piece is blocker 3's design; its build and blockers 1 and 6 come on top.
+- **No run date can be given.** The latest dated piece is blocker 2's read (2027-02-28); the builds for blockers 3, 4 and 6, and blocker 1, have no date.
 - **The practice has passed, so the designs of blockers 3 and 4 may go ahead.** Code still waits for A and B to sign each design.
 - **The never-forget check does not stop a new problem from reading older units.** It judges newly added units against solved problems, so it bears on blocker 6 only.
 - `N40_8_IN_USE` stays False. It governs carry in G10's TRAIN stream; lifting it is neither needed nor asked for here.
