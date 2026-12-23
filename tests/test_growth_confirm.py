@@ -35,6 +35,7 @@ def home():
 def claimed(monkeypatch):
     """Made-up claims, none a board seed: 84 main seeds counting down from 183, 8 for admission."""
     uses = {"main": tuple(range(183, 99, -1)), "admission": tuple(range(200, 208))}
+    uses["report"] = tuple(range(300, 308))
     monkeypatch.setattr(gc, "CLAIMED", {"gc.m1": uses})
     monkeypatch.setattr(gc, "FROZEN", "a dated line")
     monkeypatch.setattr(gc, "code_identity", lambda: CODE)
@@ -500,17 +501,33 @@ def test_a_look_that_says_stop_binds_the_verdict(claimed):
         {"earlier": {"c1d": {**PRIOR["c1d"], "reads": [["GREET"], ["GREET"], ["GOAL"]]}}},
     ],
 )
-def test_admission_refuses_void_rows_and_changed_answers(claimed, change):
-    rows = _admission()
-    assert gc.admitted(rows) is True
-    rows[3] = {**rows[3], **change}
-    with pytest.raises(gc.ConfirmRefused, match="ADMISSION"):
-        gc.admitted(rows)
+def test_admission_the_look_and_the_report_refuse_void_rows_and_changed_answers(claimed, change):
+    """Reviewers B and D: amendment (o) 2 and plan sections 2 and 8 bind every decision."""
+    for decide, rows in (
+        (gc.admitted, _admission()),
+        (gc.futility, _rows(42, {"learned": 6})),
+        (gc.report, _rows(8, {"learned": 6}, use="report")),
+    ):
+        decide(rows)
+        rows[3] = {**rows[3], **change}
+        with pytest.raises(gc.ConfirmRefused, match="VOID|FAIL"):
+            decide(rows)
+
+
+def test_a_void_row_among_the_first_42_gives_a_verdict_and_not_a_refusal(claimed):
+    rows = _rows(84, {"learned": 30, "planted": 80})
+    rows[3] = {**rows[3], "return_signals": 1}
+    assert gc.verdict(rows)["verdict"] == "VOID"
 
 
 def test_the_code_identity_names_the_platform():
     """Rows from two platforms are never decided together (plan r4, section 7)."""
-    assert gc.code_identity()["platform"]
+    import sys
+
+    import numpy
+
+    named = gc.code_identity()["platform"]
+    assert sys.version.split()[0] in named and numpy.__version__ in named
 
 
 def test_admission_needs_the_ceiling_and_two_quiet_controls(claimed):
