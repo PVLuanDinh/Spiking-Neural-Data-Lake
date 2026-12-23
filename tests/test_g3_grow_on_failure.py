@@ -526,6 +526,7 @@ def _row(pid, seed, said, right):
         "audit": True,
         "units": 0 if said else 9,
         "attempts": 1 if said else 4,
+        "exams": [{"exam": 128, "wrong": []}] * (1 if said else 4),
         "taught": 128,
         "code": {"commit": "abc", "clean": True},
     }
@@ -586,11 +587,23 @@ def test_the_taught_size_is_the_one_the_practice_chose(monkeypatch):
         gof.count(small, range(80))
 
 
-def test_the_in_between_arm_has_no_verdict_before_its_bar_is_set():
-    assert (
-        gof.count([_row("gf.mid", s, 0, 0) for s in range(80)], range(80))["verdict"]
-        == "NO BAR YET"
-    )
+def test_the_in_between_arm_is_judged_at_the_same_bar():
+    """Row section 9: 62 of 64 in every arm. Its claim: a reader that is still wrong is refused."""
+    rows = [_row("gf.mid", s, 0, 0) for s in range(80)]
+    rows[70]["held_wrong"] *= 5
+    got = gof.count(rows, range(80))
+    assert (got["verdict"], got["passed"], got["near_misses"]) == ("PASS", 64, 64)
+    rows[:2] = [_row("gf.mid", s, 1, 0) for s in range(2)]
+    assert gof.count(rows, range(80))["verdict"] == "PASS"  # 62 of 64
+    rows[2] = _row("gf.mid", 2, 1, 0)
+    assert gof.count(rows, range(80))["verdict"] == "FAIL"
+
+
+def test_a_count_refuses_another_exam_size():
+    rows = [_row("gf.mid", s, 0, 0) for s in range(80)]
+    rows[79]["exams"] = [{"exam": 128, "wrong": []}] * 3 + [{"exam": 64, "wrong": []}]
+    with pytest.raises(gof.Refused, match="SIZE"):
+        gof.count(rows, range(80))
 
 
 @pytest.mark.parametrize(
