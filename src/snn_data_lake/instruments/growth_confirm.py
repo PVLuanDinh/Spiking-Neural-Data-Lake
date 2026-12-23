@@ -92,9 +92,12 @@ def source_digest(root):
 
 
 def code_identity():
-    """The code this run is: the commit, whether the package matches it, every source file's bytes and the
-    platform (`harness`: the shared crossing check's own sha)."""
+    """The code this run is: the commit, whether the package matches it, every source file's bytes, the
+    platform and the machine, its name hashed (`harness`: the shared crossing check's own sha)."""
+    import platform
+
     import numpy
+    import torch
 
     from snn_data_lake.instruments.growth_campaign import harness_sha
 
@@ -109,7 +112,9 @@ def code_identity():
         "clean": git("status", "--porcelain", "--untracked-files=all", "--", ".") == "",
         "source": source_digest(root),
         "harness": harness_sha(),
-        "platform": f"{sys.platform} python {sys.version.split()[0]} numpy {numpy.__version__}",
+        "platform": f"{sys.platform} python {sys.version.split()[0]}"
+        f" numpy {numpy.__version__} torch {torch.__version__}",
+        "machine": hashlib.sha256(platform.node().encode()).hexdigest()[:12],
     }
 
 

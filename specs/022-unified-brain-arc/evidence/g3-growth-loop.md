@@ -1874,7 +1874,11 @@ counted", within its scope only.**
    tested. Today's engine refuses growth on a second problem once a first has grown, and a PASS does not change that.
 
 Signed: reviewer B, 2026-12-23, on 1c683ffac.
-Reviewer A: pending. No seed is claimed before both have signed this text.
+Signed: reviewer A, 2026-12-23, on efb60c9bb, with two readings. (1) Point 1 also covers uncounted rehearsals of the
+same driver on the exposed seeds 9900-9907. (2) Point 2's "batches of nine" describes the arms that grow; the
+all-at-start arm takes the same 135 units inside its first draw (plan r4, section 6).
+
+No seed is claimed before both have signed this text.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 

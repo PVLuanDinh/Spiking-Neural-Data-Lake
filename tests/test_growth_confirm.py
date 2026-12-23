@@ -520,14 +520,19 @@ def test_a_void_row_among_the_first_42_gives_a_verdict_and_not_a_refusal(claimed
     assert gc.verdict(rows)["verdict"] == "VOID"
 
 
-def test_the_code_identity_names_the_platform():
+def test_the_code_identity_names_the_platform_and_the_machine(monkeypatch):
     """Rows from two platforms are never decided together (plan r4, section 7)."""
+    import platform
     import sys
 
     import numpy
+    import torch
 
-    named = gc.code_identity()["platform"]
-    assert sys.version.split()[0] in named and numpy.__version__ in named
+    here = gc.code_identity()
+    for version in (sys.version.split()[0], numpy.__version__, torch.__version__):
+        assert version in here["platform"]
+    monkeypatch.setattr(platform, "node", lambda: "another machine")
+    assert gc.code_identity()["machine"] != here["machine"]
 
 
 def test_admission_needs_the_ceiling_and_two_quiet_controls(claimed):
