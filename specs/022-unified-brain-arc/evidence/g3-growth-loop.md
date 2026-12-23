@@ -903,6 +903,10 @@ Ties to the state-branch amendment (98d92203) and its ctxread row types (21ca1bc
   learned) but the curriculum-A twin for B = S0C1 (`inc.aii`) 0/8, parked as Q-AII. The retention row (task A for B,
   2.9 C11, option (a) of ruling 15) therefore has no readable A for S0C1; C11 on C1-d is separately gated by G2's
   `pre.c1d` 0/8 (REPRESENTABLE, NOT SHOWN LEARNABLE). Neither is relaxed or relabelled here.
+  *DATED 2026-12-22: the note of 2026-10-07 names `inc.aii` as the first task for B = S0C1. The registered first task is
+  ii.twin (section 2.2; D-G2-3; G2 section 2.2). `inc.aii` 0/8 is a result about A_ii only. C11 on S0C1 stays UNREAD
+  because ii.twin has no passing counted read: on development seeds 8000-8003 the learner with the stack did not stably
+  solve it (G2 section 2.17.1).*
 - **What G2's 8/8 is not.** `pre.S0C1` is a presized frozen random-feature expansion (H = 64) feeding the canonical
   learner: no grown segment, no witness units, no decoys. It supports only "a nonlinear layer of H = 64 solves S0C1"; it is
   NOT C16's grown-segment-masked-off arm, which stays G3's own unrun cell.
