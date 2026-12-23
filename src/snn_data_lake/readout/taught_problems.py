@@ -251,7 +251,10 @@ def c1dw_partition(seed, teach_combos):
 # ---- gf: c1dw's texts for the grow-on-failure test (g3-grow-on-failure-ROW-1223.md r3, A and B) ----------
 GF = "gf"
 #: word groups (four texts each) per split. Its own stream, and NO future_d
-GF_HELD = {"validation": 16, "future": 24}
+GF_HELD = {
+    "validation": 32,
+    "future": 24,
+}  # the exam: 64 texts passed readers still wrong (row section 9)
 GF_TEACH_SIZES = (16, 32, 64)
 #: The practice's choice (2026-12-23, seeds 9900-9907): at the attempt that decides, the easy problem is all
 #: right on 7 of 8 seeds at 16 groups and on 8 of 8 at 32
@@ -259,12 +262,12 @@ GF_TEACH = 32
 
 
 def gf_partition(seed, teach_combos):
-    """One stream per seed, `random.Random(f"g3.gf-split:{seed}")`, shared by the three gf problems: the
+    """One stream per seed, `random.Random(f"g3.gf-split-128:{seed}")`, shared by the three gf problems: the
     shuffled 192 combos give validation, future, then teach. A draw whose first 16 taught combos miss a
     word is redrawn, so the exam holds no untaught word at any size and the sizes nest. -> {split: combos}"""
     if teach_combos not in GF_TEACH_SIZES:
         raise ValueError(f"teach_combos {teach_combos} is not one of {GF_TEACH_SIZES}")
-    rng = random.Random(f"g3.gf-split:{seed}")
+    rng = random.Random(f"g3.gf-split-128:{seed}")
     exam, held = GF_HELD["validation"], sum(GF_HELD.values())
     for _ in range(10_000):
         order = tuple(rng.sample(C1DW_COMBOS, len(C1DW_COMBOS)))
