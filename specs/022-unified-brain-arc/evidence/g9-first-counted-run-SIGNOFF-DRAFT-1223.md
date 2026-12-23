@@ -1,8 +1,9 @@
 # G9 first counted run: open items and the text to sign (2026-12-23, r2, DRAFT, pre-data, UNCERTIFIED)
 
-No seed is claimed, drawn or read here, and nothing in this file starts a run. Nothing is ruled until signed. The registered text stays
-`g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below); values are in `g9-item4-values-DRAFT-1217.md` r5.
-Code base: main 8480739d5. "Batch 3" = PR 158, "batch 4" holds PR 102; neither is on main today.
+Not a pre-registration: this file registers no run and no seed. What it proposes takes effect only by a dated line in
+`g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below), after C and D sign. No dev or counted seed is claimed, drawn or
+read here. Values are in `g9-item4-values-DRAFT-1217.md` r5. Code base: main 8480739d5. "Batch 3" = PR 158, "batch 4"
+holds PR 102; neither is on main today.
 
 **Who signs.** Reviewers C and D, as RC names them (S0 of r1 is dropped). Items marked Luan are not a reviewer's to
 settle. r2 folds D's rulings on r1 (d32a2eb5a), the T131 owner's three additions, and a fixture check (section 1b).
