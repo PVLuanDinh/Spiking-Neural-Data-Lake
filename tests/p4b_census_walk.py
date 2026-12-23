@@ -54,10 +54,10 @@ def walk(root):
 
 
 def parent(home, kill_home, ticks):
-    from snn_data_lake.engine.brain import PROTOTYPES_STATE, Brain
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
     from snn_data_lake.substrate.home import load_state
 
-    b = Brain(seed=7, persist=True)
+    b = make_brain(seed=7, persist=True)
     start = walk(b)
     for i in range(int(ticks)):
         b.tick()
@@ -77,10 +77,10 @@ def parent(home, kill_home, ticks):
 
 
 def child(_home):
-    from snn_data_lake.engine.brain import Brain, _record_id
+    from snn_data_lake.engine.brain import _record_id, make_brain
     from snn_data_lake.engine.learner_records import NAMES
 
-    b = Brain(seed=7, persist=True)
+    b = make_brain(seed=7, persist=True)
     fields, waiting = walk(b), sorted(b._prototypes_carried)
     records, loaded = b._learner_records, {}
 
@@ -131,7 +131,7 @@ def _spoil(state):
 
 
 def faults(_home, empty_home):
-    from snn_data_lake.engine.brain import PROTOTYPES_STATE, REFUSED_PREFIX, Brain
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, REFUSED_PREFIX, make_brain
     from snn_data_lake.engine.learner_records import NAMES
     from snn_data_lake.substrate.home import load_state, named_states, save_state
 
@@ -139,7 +139,7 @@ def faults(_home, empty_home):
     saved = load_state(PROTOTYPES_STATE)
     other = {**saved["attention"], "bind": {"encoder": "another"}}
     save_state(PROTOTYPES_STATE, {**saved, "attention": other})
-    b = Brain(seed=7, persist=True)
+    b = make_brain(seed=7, persist=True)
     out["boot note"] = b._prototypes_restore_note
     b._flush_prototypes()
     out["carried"] = load_state(PROTOTYPES_STATE)["attention"] == other
@@ -186,7 +186,7 @@ def faults(_home, empty_home):
 
     b._drive_w["novelty"] = float("nan")
     b._flush_prototypes()
-    out["next boot"] = Brain(seed=7, persist=True)._prototypes_restore_note
+    out["next boot"] = make_brain(seed=7, persist=True)._prototypes_restore_note
     out["reason"] = b._prototypes_restore_note
     out["nan"] = [b._prototypes_flush_faults, load_state(PROTOTYPES_STATE)["policy"] is not None]
     b._drive_w["novelty"] = 0.1
@@ -203,7 +203,7 @@ def faults(_home, empty_home):
     out["held"].append(b.state()["prototypes_flushes_held"])
 
     os.environ["NORD_HOME"] = empty_home
-    c = Brain(seed=7, persist=True)
+    c = make_brain(seed=7, persist=True)
     out["empty"] = [c._flush_prototypes()]
     c._drive_w["novelty"] = 0.2
     out["empty"].append(c._flush_prototypes())

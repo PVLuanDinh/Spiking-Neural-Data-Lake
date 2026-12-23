@@ -1295,6 +1295,12 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "reservoir.* grower.*",
     ),
     (
+        "PASSING",
+        "",
+        "premise memory of the last question; reasoning_curriculum.json leaves it out",
+        "_reason.buffer.buf _reason.last_trace",
+    ),
+    (
         "SAVED",
         "reasoning_curriculum.json",
         "",
@@ -1315,6 +1321,12 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "DATED",
         RESTART_DUE,
+        "who was told what is learned again from the chat",
+        "_recursive_tom.* _tom_obj _false_beliefs",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
         "sound-to-sight pairs are learned again",
         "_xmodal.* _xmodal_known",
     ),
@@ -1329,8 +1341,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "DATED",
         RESTART_DUE,
         "a cold average, one per faculty",
-        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise brain.arm._agency.* _lp.* _critic.* "
-        "_criticality brain.arm._climb",
+        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise "
+        "brain.arm._agency.* _lp.* _critic.* _criticality brain.arm._climb",
     ),
     (
         "DATED",
@@ -1388,7 +1400,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_attn_focus _attn_real _audio_acc _audio_hits _audio_percept _audio_ptr "
         "_audio_seen _bound _cf_prev _closed _connectome_propagation _connectome_reverb "
         "_consolidation_acc _dominant_drive _drive_activity _elapsed_time "
-        "_emergent_emotion _emotion _evc_cost _evc_value _false_beliefs _feeling_salience "
+        "_emergent_emotion _emotion _evc_cost _evc_value _feeling_salience "
         "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
         "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
         "_lake_refus* _last_res _lp_mean _metacog_explore _metacog_hold _metacog_rel "
