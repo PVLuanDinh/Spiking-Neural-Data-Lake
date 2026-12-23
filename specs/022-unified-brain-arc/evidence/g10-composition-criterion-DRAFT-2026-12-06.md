@@ -690,10 +690,10 @@ will grow more neurons to do so".
 |---|---|---|---|---|
 | 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this. The read must state how many growth budgets a try may use: 135 units take three, one gives 45, and planted 45-unit sets solved 11 of 48 at 16 taught groups and 30 of 48 at 32 (section 4.6), so .75 looks out of reach on one budget | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
 | 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right | PR 172's exam check passes its own test | G3 | read by 2027-02-28 |
-| 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design dated 2027-03-31. A asks for 2027-02-28, B for 2027-01-31 |
+| 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design dated 2027-01-31 |
 | 4 | **A new problem cannot be wired to a chosen set.** The op that would widen a unit's scope (`unit_scope_grant`) is refused: "not built" | a per-problem choice of sets is built, with section 4.7's tests | design: this thread. Code: agreed with G3, whose files it touches | design to A and B by 2027-01-31 |
 | 5 | **CLEARED 2026-12-23, on planted sets only** (section 4.6). It opens the design work of 3 and 4 and nothing else | a family passes section 4.6's practice on exposed seeds | this thread | done |
-| 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out | BETA is set by its own test, or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the problem that grew them | G3 | none |
+| 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out. **The first budget is also too small:** a problem with more taught texts than its first budget of 52 is refused before it opens. Q has 128, and the earlier problems meet the same limit | one rule covers both the first budget and later growth: BETA set by its own test does not clear the first budget by itself, so G3 owes one proposal for both by 2027-01-31, or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the problem that grew them | G3 | proposal 2027-01-31 |
 
 - **No run date can be given.** The latest dated piece is blocker 3's design; its build and blockers 1 and 6 come on top.
 - **The practice has passed, so the designs of blockers 3 and 4 may go ahead.** Code still waits for A and B to sign each design.
@@ -804,7 +804,7 @@ passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
 **It cannot support:** "combines earlier solutions" (one set is enough here; needing two is a later amendment), "cannot be solved with existing neurons", anything beyond six sets, or
 anything about the live brain.
 
-### 4.6 Practice first, on exposed seeds 9900-9907 only
+### 4.6 Practice first, on exposed seeds only (9900-9907, and 9040-9047 for the fourth look)
 The first three looks still had the pair step, so their whole runs are up to 32 attempts. The fourth has 28.
 
 It decides whether a five-word family qualifies, with planted sets, offline, one new problem at a time. **Bars, on whole runs, for every problem of the home:**
@@ -908,6 +908,7 @@ dated amendment, after the blockers clear, with its own A and B round.
 |---|---|---|
 | fourth look: the family qualifies at 32 taught groups; blocker 5 cleared | A, B (plan) | 4.2, 4.6 |
 | Q's taught size is 32 groups | follows from the practice | 4.3 |
+| blocker 6 names the first-budget floor; blocker 3's date; 4.6's heading | B (ruling on r4) | 4.2, 4.6 |
 
 | r3: point | Raised by | Where |
 |---|---|---|
