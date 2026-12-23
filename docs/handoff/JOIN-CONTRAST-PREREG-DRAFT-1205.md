@@ -510,9 +510,12 @@ open for row 6.
 
 - **State.** Frozen on 2026-12-05 in FREEZE-JOIN-CONTRAST-1205.md. The FEED-only pilot ran on dev seeds 9960-9967:
   attempts 2 and 3 were REFUSED and attempt 4 was killed unread. The deciding read never ran. No NULL-RECORD is written.
-- **What it says about the join: nothing.** The join itself stays unmeasured, not rejected. The pool-level plan
-  (JOIN-POOL-CONTRAST-PLAN-DRAFT-1205.md) replaces this contrast; its rung 5b stays on hold.
+- **What it says about the join: nothing.** The join's benefit on posed problems stays unmeasured, not rejected. The
+  pool-level plan (JOIN-POOL-CONTRAST-PLAN-DRAFT-1205.md) covers harm and memory capacity only, and its rung 5b stays on
+  hold. The benefit question has no open row.
 - **The amendment of 2026-12-11** (join-dose/NOCOIN-ARM-PREDATA-DRAFT-1211.md, signed by C and D) closes with it, never
   run. Its arms (JOIN-NOCOIN, FEED-KEPT) and its bystander read are kept as design text that a later contrast may adopt.
 - **Seeds.** 772000-772063 stay unspent. Any later join contrast needs its own sized pre-registration before it touches
-  them. The live join still needs Luan's own yes.
+  them. OWED: the code still admits them (feed_readout.JOIN_CONTRAST_DECIDING, growth_loop.JOIN_CONTRAST_BLOCK); close
+  both in the first change to those files after landing batch 6 (owner: "Finish the revised SNDL Engine in the cloud").
+- **Live join.** No live join until a successor contrast answers the same question, and Luan says yes.
