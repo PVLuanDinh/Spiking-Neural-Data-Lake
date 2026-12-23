@@ -47,6 +47,8 @@ import math
 import random
 import zlib
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "AffectiveEpisodicStore.consolidate": (
@@ -104,6 +106,42 @@ class AffectiveEpisodicStore:
 
     def __len__(self):
         return len(self.episodes)
+
+    STATE_FORMAT = "affective_memory.v1"
+
+    def state_dict(self):
+        """Every episode as a row in `Episode` field order, and the store-order counter."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "capacity": self.capacity,
+            "tick": self._tick,
+            "episodes": [list(ep) for ep in self.episodes],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or capacity, or a bad row."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        rows, tick = d.get("episodes"), d.get("tick")
+        if d.get("capacity") != self.capacity or not (type(tick) is int and tick >= 0):
+            return False
+        if not isinstance(rows, list) or len(rows) > self.capacity:
+            return False
+        try:
+            eps = [Episode(*row) for row in rows]
+        except TypeError:
+            return False
+        for ep in eps:
+            if type(ep.key) is not int or type(ep.tick) is not int or ep.tick >= tick:
+                return False
+            if type(ep.fragment_mean) is not list or not finite_nest(
+                ep.fragment_mean, len(eps[0].fragment_mean)
+            ):
+                return False
+            if not all(finite_nest(v) for v in (ep.valence, ep.arousal, ep.reward)):
+                return False
+        self.episodes, self._tick = eps, tick
+        return True
 
     # ---- ingestion -------------------------------------------------------------------
 
