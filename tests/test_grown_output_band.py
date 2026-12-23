@@ -392,6 +392,9 @@ BAND_EXEMPT = {
     "instruments.composition_family:item_units": "rung C item witness at birth (out all zero)",
     "instruments.g10_shared_weights:install_pc": "testbed positive control, planted outputs",
     "instruments.g10_shared_weights:witness_full": "why-look A2 witness on a scratch copy",
+    # G3 growth fix 2026-12-23 (PR 169, reviewer C)
+    "growth.growth_loop:unit": "column_batch's unit construction at birth (out all zero)",
+    "instruments.growth_confirm:planted_units": "the ceiling arm's units at birth (out all zero)",
     "instruments.g10_shared_weights:pr2_clip": "scales outputs by lam <= 1: never grows |out|",
 }
 

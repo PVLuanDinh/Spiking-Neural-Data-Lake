@@ -61,6 +61,12 @@ GRADIENT_CLAIM = {
         "after each epoch, a label-free push-down dW_i = -eta * e_i on every listed text the candidate "
         "crosses on. That pass is a LOCAL HEURISTIC and is NOT a gradient of any stated objective",
     ),
+    "CanonicalGrowthAdapter.four_refits": (
+        "NOT_A_RULE",
+        "the solved check's four refits (growth fix 4): scratch copies of the posed actor taught by its own "
+        "existing step (`PosedActor.effect`), then read on held-out taught texts. It carries the learn verb "
+        "'fit' in its name only; it defines no update, and the copies are dropped",
+    ),
 }
 
 #: diagnoses that license growth (2.4); every other kind attempts without growth or not at all
@@ -1328,6 +1334,102 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
+#: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
+#: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
+#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller; expires
+#: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
+GROWTH_FIXES = {
+    "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
+    "restart": ("start_weights.v1",),
+    "check": ("four_refits.v1",),
+}
+
+
+COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
+
+
+def check_growth_fix(fix, problem):
+    """A pose's `growth_fix` block: some of GROWTH_FIXES' keys, each at a value named there."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    _need(
+        type(fix) is dict
+        and fix
+        and all(k in GROWTH_FIXES and fix[k] in GROWTH_FIXES[k] for k in fix),
+        f"GROWTH_FIX_UNKNOWN: {fix!r} names a setting outside {GROWTH_FIXES}",
+    )
+    _need(
+        "check" not in fix or problem.kind == "combo",
+        "GROWTH_FIX_CHECK: the four refits hold out (R1, R2) cells, which only a combo problem has",
+    )
+
+
+def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, first_id=0):
+    """G3 growth fix 2: one batch of `count` units that share their word positions. A candidate batch
+    draws a random non-empty set of positions; its units are the word combinations met there in the
+    taught `texts` (random order, repeated to `count`), each firing only when all its words are
+    present. Of 20 candidates the one whose units' firing has the largest summed Eq. 6 contribution
+    to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
+    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. The last unit is
+    inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
+    from snn_data_lake.growth.candidate_lifecycle import contribution
+    from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    ranks = [ip.ranks(t) for t in texts]
+    lines = [
+        sorted((i for i, v in enumerate(text_features(t, ip.N_IN)) if v), key=r.__getitem__)
+        for t, r in zip(texts, ranks, strict=True)
+    ]
+    m = len(lines[0])
+    if any(len(x) != m for x in lines):
+        raise ValueError(f"REFUSED: {problem_id}: the column source needs one word count per text")
+
+    def unit(n, positions, k):
+        on = [lines[n][j] for j in positions]
+        window = max(ranks[n][i] for i in on) + 1
+        drive = [_psp(window - ranks[n][i], COLUMN_TAU) for i in on]
+        return GrownUnit(
+            first_id + k,
+            tuple(1.0 if i in on else 0.0 for i in range(ip.N_IN)),
+            sum(drive) - min(drive) / 2,
+            window,
+            1 if k < count - 1 else -1,
+            (0.0,) * n_out,
+        )
+
+    y = list(labels)
+    if kind == "column.shuffled.v1":
+        y = random.Random(f"shuf:{seed}").sample(y, len(y))
+    names = sorted(set(y))
+    residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
+    scored = {}
+
+    def score(u):
+        key = (u.w_in, u.threshold, u.window)
+        if key not in scored:
+            fired = [float(latency(u, r, COLUMN_TAU) is not None) for r in ranks]
+            scored[key] = contribution(fired, residual)
+        return scored[key]
+
+    rng = random.Random(f"col:{candidate_stream_key(seed, problem_id, ordinal)}")
+    best = None
+    tries = 1 if kind == "column.random.v1" else 20
+    for _ in range(tries):
+        positions = sorted(rng.sample(range(m), rng.randint(1, m)))
+        order = rng.sample(range(len(texts)), len(texts))
+        met = {}  # one text per word combination, in drawn order
+        for n in order:
+            met.setdefault(tuple(lines[n][j] for j in positions), n)
+        met = list(met.values())
+        batch = [unit(met[k % len(met)], positions, k) for k in range(count)]
+        total = 0.0 if tries == 1 else sum(map(score, batch))
+        if best is None or total > best[0]:
+            best = (total, batch)
+    return best[1], tries * count * len(texts)
+
+
 def make_admission(
     *, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK, per_problem_ledger=None
 ):
@@ -1438,6 +1540,7 @@ class GrowthLoop:
         uncounted=False,
         stop_rule="box",
         presize=None,
+        attempt_first=False,
         served=False,
     ):
         if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
@@ -1529,6 +1632,13 @@ class GrowthLoop:
         if presize is not None and self.diagnosis:  # A0's a_max terminals have no presized twin
             raise ValueError("presize runs with diagnosis off (a counted pose, gate 10)")
         self.presize, self._presizing = presize, False
+        # row G9 "The brain attempts with its weights. On failure, G3's loop grows" (reviewer B
+        # 2026-12-23): with diagnosis off the loop below grows before its first attempt. True = one
+        # attempt before any growth step, once per problem lifetime (A5: after its presize, one more
+        # attempt, so the arms' teaching caps stay equal). False: today's order, unchanged.
+        if type(attempt_first) is not bool or (attempt_first and self.diagnosis):
+            raise ValueError("attempt_first is a bool and runs with diagnosis off")
+        self.attempt_first = attempt_first
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1660,7 +1770,14 @@ class GrowthLoop:
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
-        self.ledger.record_attempt(self.problem_id, solved, self.epochs, **self._band_row())
+        check = getattr(self.learner, "last_check", None)  # growth_fix check: what decided it
+        self.ledger.record_attempt(
+            self.problem_id,
+            solved,
+            self.epochs,
+            **self._band_row(),
+            **({} if check is None else {"check": check}),
+        )
         if solved:
             # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
             # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
@@ -1723,6 +1840,12 @@ class GrowthLoop:
             return self._paused()
         if self.presize is not None:
             return self._run_presized(rec)
+        if self.attempt_first and rec.attempts == 0:
+            _check_stop_rule(self.learner, self.stop_rule)
+            if self._attempt():
+                return self.ledger.ledger(self.problem_id)
+            if self.stop:
+                return self._paused()
         idle = 0
         while True:
             # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
@@ -1771,7 +1894,8 @@ class GrowthLoop:
                         return self._paused()  # source_dry names it "source exhausted"
             finally:
                 self._presizing = False
-        for _ in range(int(rec.budget // self.batch)):
+        first = self.attempt_first and rec.attempts == 0
+        for _ in range(int(rec.budget // self.batch) + first):
             _check_stop_rule(self.learner, self.stop_rule)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
@@ -2023,6 +2147,7 @@ class CanonicalGrowthAdapter:
     """
 
     served = False  # G3 (m): only ServedGrowthAdapter serves
+    last_check = None  # growth_fix check: the last attempt's {"validation", "refits"}
 
     _MISSING = (
         "grown-reader/admission",
@@ -2111,6 +2236,7 @@ class CanonicalGrowthAdapter:
         scope=None,
         feed_law=None,
         lifetime_batch=None,
+        growth_fix=None,
     ):
         """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
         a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
@@ -2123,6 +2249,7 @@ class CanonicalGrowthAdapter:
             scope=scope,
             feed_law=feed_law,
             lifetime_batch=lifetime_batch,
+            growth_fix=growth_fix,
         )
         return adapter
 
@@ -2136,6 +2263,7 @@ class CanonicalGrowthAdapter:
         scope=None,
         feed_law=None,
         lifetime_batch=None,
+        growth_fix=None,
     ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
@@ -2155,6 +2283,9 @@ class CanonicalGrowthAdapter:
         pinned to the problem's lifetime batch (reviewer D2, 2026-12-21): the ledger's taught_pose
         row when the problem has one, else `lifetime_batch` (pose_taught passes its own); a block
         with neither is refused (FEED_LAW_BATCH).
+
+        `growth_fix` (G3 growth fix, 2026-12-23): `check_growth_fix`'s block, frozen into the binding
+        config; refused on the live home and on a served adapter. None: unchanged.
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2228,8 +2359,9 @@ class CanonicalGrowthAdapter:
         # F5 lift (route c, A+B 2026-12-15; replaces 11.7's test-only clause): non-zero columns
         # are for scratch, instrument and exam-copy homes; the live home is Luan's own yes
         non_zero = any(any(entry["feed"]) for entry in projections.values())
+        live = (non_zero or growth_fix is not None) and owner._g9_on_live_home()
         _need(
-            not (FEED_COLUMNS_LIVE_REFUSED and non_zero and owner._g9_on_live_home()),
+            not (FEED_COLUMNS_LIVE_REFUSED and non_zero and live),
             "FEED_COLUMN_LIVE: non-zero feed columns are for scratch, instrument and exam-copy "
             "homes only; live is Luan's own yes",
         )
@@ -2237,6 +2369,10 @@ class CanonicalGrowthAdapter:
             feed_law is None or not self.served,
             "FEED_LAW_MISMATCH: a served adapter binds zero feed columns only",
         )
+        if growth_fix is not None:
+            check_growth_fix(growth_fix, self.problem)
+            _need(not self.served, "GROWTH_FIX_SERVED: a served adapter takes no growth_fix")
+            _need(not live, "GROWTH_FIX_LIVE: never on the live home")
         if scope is not None:
             _check_o4_scope(owner, self.problem.id, scope, served=self.served)
         if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
@@ -2265,6 +2401,8 @@ class CanonicalGrowthAdapter:
             config["scope"] = copy.deepcopy(scope)
         if feed_law is not None:
             config["feed_law"] = copy.deepcopy(feed_law)
+        if growth_fix is not None:
+            config["growth_fix"] = copy.deepcopy(growth_fix)
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -2319,17 +2457,28 @@ class CanonicalGrowthAdapter:
     def birth_extra(self, units):
         """G3 O4: the birth-row fields this pose stamps on `units` ({unit_id: {"scope": [...]}}): the
         owner plus every declared id not solved NOW (a scope never widens: a later birth after an id
-        solves excludes it; earlier rows are never rewritten). None when the pose declared no scope."""
+        solves excludes it; earlier rows are never rewritten). A join_law_ordinal.v3 pose also stamps
+        the law (the row then says how the unit delivers). None when the pose declares neither."""
+        from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3
+
+        law = json.loads(self._engine_binding["config"]).get("feed_law") or {}
+        stamp = {"feed_law": law["name"]} if law.get("name") == JOIN_LAW_ORDINAL_V3 else {}
         scope = getattr(self, "_o4_scope", None)
         if scope is None:
-            return None
+            return {u.unit_id: dict(stamp) for u in units} if stamp else None
         actors = self._engine_binding["owner"]._g9_actors
         ids = {self.problem.id} | {
             p
             for p in (*scope["train"], *scope["served"])
             if p not in actors or actors[p].reader.solved is None
         }
-        return {u.unit_id: {"scope": sorted(ids)} for u in units}
+        return {u.unit_id: {"scope": sorted(ids), **stamp} for u in units}
+
+    def growth_fix(self):
+        """The pose's growth_fix block, {} when it named none."""
+        if not hasattr(self, "_engine_binding"):
+            return {}
+        return json.loads(self._engine_binding["config"]).get("growth_fix", {})
 
     def _require_engine(self):
         if not hasattr(self, "_engine_binding"):
@@ -2646,6 +2795,7 @@ class CanonicalGrowthAdapter:
         responses = (0.0,) * len(learner.responses)
         pid = self.problem.id
         counter = ordinal = 0
+        column = self.growth_fix().get("source")
 
         def source(count):
             """One draw; ids continue past the lake's births, stream ordinals past the problem's."""
@@ -2655,6 +2805,15 @@ class CanonicalGrowthAdapter:
             # still advance); a journaled draw counter is the upgrade if a carried lake needs it
             counter = max(counter, ledger.next_unit_id())
             ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
+            if column is not None:  # G3 growth fix 2
+                units, evals = column_batch(
+                    *(self._texts, self._labels, self.seed, pid, ordinal, int(count), column),
+                    len(responses),
+                    first_id=counter,
+                )
+                counter += len(units)
+                ordinal += len(units)
+                return units, evals
             units = []
             for i in range(int(count)):
                 # a string stream key: no draw can land on a registered integer seed (the old
@@ -2989,7 +3148,56 @@ class CanonicalGrowthAdapter:
                 )
 
             reads = tp.read_split(self.problem, self.seed, "validation", read)
-            return tp.solved(self.problem, self.seed, "validation", reads)
+            right = tp.solved(self.problem, self.seed, "validation", reads)
+            if "check" not in self.growth_fix():
+                return right
+            refits = self.four_refits(schedule[completed : completed + epochs]) if right else None
+            self.last_check = {"validation": right, "refits": refits}
+            return right and sum(refits) == len(self._texts)
+
+    def four_refits(self, epochs, folds=None):
+        """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor
+        from its start weights, with the units and pool as they are, is taught `epochs` without the
+        fold's texts and read on them. Returns the right answers per fold. No event, no journal row;
+        only taught texts are read."""
+        from snn_data_lake.readout import taught_problems as tp
+        from snn_data_lake.readout.posed_problem import GrownPopulation, PosedActor
+
+        binding, actor = self._require_engine()
+        owner, right = binding["owner"], []
+        truth = dict(zip(self._texts, self._labels, strict=True))
+        for fold in tp.check_folds(self.problem, self.seed) if folds is None else folds:
+            population = None
+            if actor.shared:
+                population = GrownPopulation.from_state(actor.population.state())
+            twin = PosedActor(
+                copy.deepcopy(actor.factory),
+                owner._g9_birth_records(),
+                owner._reservoir_of,
+                population,
+                attach=actor.shared,
+            )
+            masks = {
+                "neuron_mask": [True] * len(twin.reader.learner.neurons),
+                "return_mask": [True] * (0 if twin.port is None else len(twin.port.rows)),
+                "return_neutered": False,
+            }
+            for n, epoch in enumerate(epochs):
+                for i, episode in enumerate(epoch):
+                    if episode[-1].text in fold:
+                        continue
+                    value = {
+                        "op": "teach",
+                        "problem_id": self.problem.id,
+                        "turns": [[t.text, t.role, t.label] for t in episode],
+                        "shifted_label": None,
+                        **masks,
+                    }
+                    twin.effect(value, event_id=f"{n}-{i}")
+            right.append(
+                sum(twin.read_held([[t, "probe", None]]) == truth[t] for t in sorted(fold))
+            )
+        return right
 
 
 class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
@@ -3013,6 +3221,24 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
         if why is not None:
             raise ValueError(f"(l)-admitted generated problem required: {why}")
         return pg.problem(problem.id)  # fresh: a later change to the caller's object is never read
+
+
+#: G3 growth confirmation (2026-12-23, reviewers A and B): its problems, a CLOSED list of its own
+CONFIRM_PROBLEMS = ("gc.m1", "gc.u", "gc.easy", "gc.m1x6")
+
+
+class ConfirmGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for a CONFIRM_PROBLEMS object; only the identity check differs."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CONFIRM_PROBLEMS
+        ):
+            raise ValueError(f"growth confirmation problem required: one of {CONFIRM_PROBLEMS}")
+        return problem
 
 
 @dataclass(frozen=True)

@@ -1779,6 +1779,9 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # NORD_HOME, an unset SNDL_LIVE_HOME_GUARD, or a live home); reads only its own
         # reservoir record, no G9 campaign numbers.
         s + "instruments/g11_scale_run.py": ("true", NO_CAMPAIGN),
+        # G3 growth confirmation (2026-12-23): make() persists in throwaway homes; every arm boots a
+        # copy of one saved brain and reads its answers, so run_arm calls void_on_crossing
+        s + "instruments/growth_confirm.py": ("true", True),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
         s + "instruments/sleep_pressure.py": ("env", False),

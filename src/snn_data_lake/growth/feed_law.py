@@ -38,6 +38,11 @@ def join_law_feed_column(pool, seed, unit_id, sign):
 
 
 JOIN_LAW_ORDINAL = "join_law_ordinal.v1"
+#: G3 growth fix (reviewers A and B, 2026-12-23): v1's columns times `ordinal_gain`, and every unit
+#: that fired delivers the same strength whatever its step (its birth row names this law, and
+#: PosedActor reads the pulse per unit). The two go together: the block states both.
+JOIN_LAW_ORDINAL_V3 = "join_law_ordinal.v3"
+EQUAL_PULSE = "equal"
 
 
 _FEED_LAW_KEYS = frozenset({"name", "seed", "problem_id", "batch", "pool_fingerprint"})
@@ -55,12 +60,33 @@ def ordinal_sign(ordinal, batch):
     return -1 if int(ordinal) % int(batch) == int(batch) - 1 else 1
 
 
-def ordinal_law_column(pool, seed, problem_id, ordinal, batch):
-    """join_law_ordinal.v1: the column the law gives `problem_id`'s birth `ordinal`."""
+def ordinal_gain(pool):
+    """v3's gain, from the pool it binds on: twice the drive that takes a pool unit to threshold over
+    the largest recurrent weight (8.0 on the plain 256-unit pool). A plain KernelLsmPool only: no slow
+    units and no other neuron kinds, whose drive to threshold is not `THR`."""
+    from snn_data_lake.growth.neuron_zoo import PURE_LIF
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    plain = type(pool) is KernelLsmPool and pool._slow is None and pool._spec == PURE_LIF
+    if not plain:
+        raise ValueError("REFUSED: join_law_ordinal.v3 binds on a plain KernelLsmPool")
+    return 2.0 * float(pool.THR) / float(pool.config["w"])
+
+
+def law_terms(pool, name):
+    """The fields a law's block adds to v1's."""
+    if name != JOIN_LAW_ORDINAL_V3:
+        return {}
+    return {"gain": ordinal_gain(pool), "pulse": EQUAL_PULSE}
+
+
+def ordinal_law_column(pool, seed, problem_id, ordinal, batch, name=JOIN_LAW_ORDINAL):
+    """The column the law `name` gives `problem_id`'s birth `ordinal` (v1's draw; v3 scales it)."""
     col = join_law_feed_column(
         pool, seed, ordinal_unit_key(problem_id, ordinal), ordinal_sign(ordinal, batch)
     )
-    return [float(w) for w in col]
+    gain = law_terms(pool, name).get("gain", 1.0)
+    return [float(w) * gain for w in col]
 
 
 def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
@@ -71,6 +97,7 @@ def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
     (FEED_LAW_MISMATCH)."""
     from snn_data_lake.readout.posed_problem import _need
 
+    v3 = type(law) is dict and law.get("name") == JOIN_LAW_ORDINAL_V3
     if law is None:
         _need(
             not any(any(e["feed"]) for e in projections.values()),
@@ -79,14 +106,15 @@ def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
         return
     _need(
         type(law) is dict
-        and set(law) == _FEED_LAW_KEYS
-        and law["name"] == JOIN_LAW_ORDINAL
+        and set(law) == _FEED_LAW_KEYS | ({"gain", "pulse"} if v3 else set())
+        and (v3 or law["name"] == JOIN_LAW_ORDINAL)
+        and (not v3 or law["pulse"] == EQUAL_PULSE and law["gain"] == ordinal_gain(pool))
         and law["problem_id"] == problem_id
         and type(law["seed"]) is int
         and law["seed"] == seed
         and type(law["batch"]) is int
         and law["batch"] > 0,
-        f"FEED_LAW_MISMATCH: law block {law!r} (name, problem, seed or batch)",
+        f"FEED_LAW_MISMATCH: law block {law!r} (name, problem, seed, batch, gain or pulse)",
     )
     _need(
         batch is not None and law["batch"] == batch,
@@ -99,5 +127,5 @@ def check_feed_law(law, projections, pool, problem_id, seed, *, batch):
         f"{[int(pool.n), int(pool.params_fingerprint())]}",
     )
     for k, entry in sorted(projections.items(), key=lambda kv: int(kv[0])):
-        want = ordinal_law_column(pool, seed, problem_id, int(k), law["batch"])
+        want = ordinal_law_column(pool, seed, problem_id, int(k), law["batch"], law["name"])
         _need(entry["feed"] == want, f"FEED_LAW_MISMATCH: ordinal {k} is off the law")
