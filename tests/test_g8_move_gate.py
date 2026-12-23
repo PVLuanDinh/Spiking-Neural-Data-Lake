@@ -406,7 +406,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # split, registered here): measured by import on the merged tree: 405.
     # 2026-12-21, T131 vrls r1 on PR 141 4595bccc: + readout.online_ridge, measured by import: 395.
     # 2026-12-23 (landing batch 6 on batch 4): measured by import on the merged tree: 406.
-    assert len(S._MOVED) == 406 and "claustrum" not in S._MOVED
+    # 2026-12-23 (G3 growth confirmation): + instruments.growth_confirm, measured by import on
+    # the merged tree: 407.
+    assert len(S._MOVED) == 407 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

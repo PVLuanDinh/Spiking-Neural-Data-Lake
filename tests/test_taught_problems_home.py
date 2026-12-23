@@ -69,6 +69,11 @@ PROBLEM_IDS = [
     "cq.projt",
     "cq.nand",
     "hx.draw",  # G10 held-out exam X1 (2026-12-15)
+    # 2026-12-23 (G3 growth confirmation, plan r2; the re-pin is reviewers A and B's to sign)
+    "gc.m1",
+    "gc.u",
+    "gc.easy",
+    "gc.m1x6",
 ]
 # The recorded G2 constants (g2-taught-problems.md 2.18.2a): BUCKETS_C1D / BUCKETS_AC1D at 73538ada.
 BUCKETS_C1D = {

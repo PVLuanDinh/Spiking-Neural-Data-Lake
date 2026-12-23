@@ -123,6 +123,17 @@ COMBO_FAMILIES = {
         "label": lambda p, q: p,
     },
 }
+#: G3's growth confirmation (2026-12-23): c1d's words with two more, each set by the pair (R1, R2) as
+#: an orthogonal Latin square over GF(4), so either one meets every R1 and every R2 word once. Kept
+#: beside COMBO_FAMILIES, whose readers (delayed_cue) loop over the four-word families.
+GROWTH_FAMILIES = {
+    "m1x6": {
+        **COMBO_FAMILIES["c1d"],
+        "X1": ("ace", "act", "ale", "ant"),
+        "X2": ("ape", "apt", "ash", "bed"),
+    }
+}
+GF4_DOUBLE = (0, 2, 3, 1)
 COMBOS = tuple((a, b) for a in range(4) for b in range(4))
 PQ = ((0, 0), (0, 1), (1, 0), (1, 1))
 SPLIT_SIZES = {
@@ -139,8 +150,11 @@ def combo_text(family, item):
         f = C1DW_WORDS
         return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]} {f['R3'][c]}"
     p, q, a, b = item
-    f = COMBO_FAMILIES[family]
-    return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
+    f = COMBO_FAMILIES[family] if family in COMBO_FAMILIES else GROWTH_FAMILIES[family]
+    text = f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
+    if family in GROWTH_FAMILIES:
+        text += f" {f['X1'][a ^ b]} {f['X2'][a ^ GF4_DOUBLE[b]]}"
+    return text
 
 
 def combo_label(family, item):
@@ -158,20 +172,29 @@ def _covers_teach(teach):
     return {a for a, _ in teach} == set(range(4)) and {b for _, b in teach} == set(range(4))
 
 
+def _covers_added(family, teach):
+    """A growth family's two added words are all taught too (True for a four-word family)."""
+    return family not in GROWTH_FAMILIES or (
+        len({a ^ b for a, b in teach}) == 4 and len({a ^ GF4_DOUBLE[b] for a, b in teach}) == 4
+    )
+
+
 def combo_partition(family, seed, sizes=SPLIT_SIZES):
     """The per-seed partition of the 16 distractor combos (2.15.1): `random.Random(f"g2.{family}-split:{seed}")`
     shuffles them; a draw whose teach split misses a distractor word is REJECTED and redrawn from the same
     stream, so no read ever drives an untaught synapse. Returns ({split: combos}, draws used)."""
     if sum(sizes.values()) > len(COMBOS):
         raise ValueError(f"split sizes {sizes} exceed {len(COMBOS)} combos")
-    rng = random.Random(f"g2.{family}-split:{seed}")
+    # a growth family draws c1d's own stream (it is c1d's words and more)
+    stream = "c1d" if family in GROWTH_FAMILIES else family
+    rng = random.Random(f"g2.{stream}-split:{seed}")
     for draws in range(1, 10_001):
         order = rng.sample(COMBOS, len(COMBOS))
         parts, start = {}, 0
         for name, size in sizes.items():
             parts[name] = tuple(order[start : start + size])
             start += size
-        if _covers_teach(parts["teach"]):
+        if _covers_teach(parts["teach"]) and _covers_added(family, parts["teach"]):
             return parts, draws
     raise RuntimeError("no admissible partition in 10,000 draws")
 
@@ -381,6 +404,32 @@ POSED_PATH_CHECK = None
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
 
 
+def label_gc_m1(p, q, a, b):
+    """The confirmation's main problem: (p and q) xor (the third word is an odd one)."""
+    return (p & q) ^ (a & 1)
+
+
+def label_gc_u(p, q, a, b):
+    """Its reserve: p xor q xor (the fourth word is an odd one)."""
+    return p ^ q ^ (b & 1)
+
+
+def label_gc_easy(p, q, a, b):
+    """The first word alone: solved without growth."""
+    return p
+
+
+def check_folds(problem, seed):
+    """The four-refit check's folds (G3 growth fix 4): the taught (R1, R2) cells, sorted, shuffled on
+    the stream "cv:<seed>" and dealt round four hands; each fold is its cells' taught texts."""
+    cells = sorted({(a, b) for _, _, a, b in problem.items(seed, "teach")})
+    random.Random(f"cv:{seed}").shuffle(cells)
+    return [
+        frozenset(combo_text(problem.family, (p, q, *c)) for c in cells[k::4] for p, q in PQ)
+        for k in range(4)
+    ]
+
+
 class Problem:
     """One G2 problem. `kind` selects the generator; `cell` the labelling for (i); `family` for C1-d / A_c1d."""
 
@@ -455,6 +504,8 @@ class Problem:
         if self.kind in ("i", "if"):
             return label_i(self.cell, item)
         if self.kind == "combo":
+            if self.labelling is not None:  # G3's growth confirmation: a rule over all four words
+                return LABELS[self.labelling(*item)]
             return combo_label(self.family, item)
         if self.kind == "u":
             return u_label(seed, ITEMS_I.index(item), pass_k)
@@ -587,6 +638,11 @@ PROBLEMS = {
     "cq.nand": Problem("cq.nand", "compose", labelling=label_cq_nand, parts=CQ_PARTS),
     # G10 held-out exam X1 (design sec 12 B-5, 13 B-2): the rule is the scorer's; this labelling refuses
     HX_ID: Problem(HX_ID, "compose", labelling=label_hx_sealed, parts=CQ_PARTS),
+    # G3 growth confirmation (2026-12-23, reviewers A and B): new rules on c1d's texts and split
+    "gc.m1": Problem("gc.m1", "combo", family="c1d", labelling=label_gc_m1),
+    "gc.u": Problem("gc.u", "combo", family="c1d", labelling=label_gc_u),
+    "gc.easy": Problem("gc.easy", "combo", family="c1d", labelling=label_gc_easy),
+    "gc.m1x6": Problem("gc.m1x6", "combo", family="m1x6", labelling=label_gc_m1),
 }
 
 #: r1 fold 1: G4-dev ids, resolved by `resolve`, never registered (not in PROBLEMS, B11, the digest,

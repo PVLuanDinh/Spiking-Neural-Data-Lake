@@ -1585,8 +1585,10 @@ def h_ledger_refusal(ledger):
     """Amendment (h) point 10 + amendment (n): every runner of (h)'s setting or check half calls this first.
     Refused (HRunnerRefused, nothing run, no row): a ledger holding a composite row (a composite's summed
     baseline entry is never (h)'s m) or the flat_first marker (no baseline is read there). The setting half
-    has no runner yet; when it is built it calls this first too."""
+    has no runner yet; when it is built it calls this first too. Amendment (o): a growth confirmation's
+    ledger, by its marker row, is refused too (its budgets are never a reading of beta)."""
     from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.instruments.growth_confirm import BUDGET_KIND
 
     try:
         composite, flat = ledger.composite_groups(), ledger.flat_first()
@@ -1598,6 +1600,8 @@ def h_ledger_refusal(ledger):
         )
     if flat:
         raise HRunnerRefused("H_FLAT_FIRST_LEDGER: an (h) runner refuses a flat_first ledger")
+    if any(r.get("kind") == BUDGET_KIND for r in ledger.events()):
+        raise HRunnerRefused("H_CONFIRM_LEDGER: an (h) runner refuses a growth confirmation ledger")
 
 
 def sequence_outcome(make_arm, make_ledger, ledger_path, *, matrix=None, **run):

@@ -9333,6 +9333,12 @@ class Brain:
             binding = actor.factory.get("engine_binding")
             binding = binding if type(binding) is dict else {}
             if (
+                "growth_fix" in binding
+            ):  # reviewer C 2026-12-23: the bind refuses it live, so boot does
+                exc = RuntimeError(f"GROWTH_FIX_LIVE: problem {pid!r} is bound with a growth_fix")
+                self._r2_close("growth_fix_live", exc)
+                raise exc
+            if (
                 "feed_law" in binding
                 or any(any(e["feed"]) for e in binding.get("projections", {}).values())
                 # lens A4: a column admitted through the door, off any binding table

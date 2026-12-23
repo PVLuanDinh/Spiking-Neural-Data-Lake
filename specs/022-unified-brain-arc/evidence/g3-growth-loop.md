@@ -1916,3 +1916,45 @@ every served turn is charged by the worker and taught; the pre-frozen path stays
 moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
 the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
 retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.
+
+## Amendment (o), 2026-12-23 (dated, PRE-DATA): a flat first budget for the growth confirmation (for A and B to sign)
+
+Chosen by reviewers A and B on 2026-12-23, over growing the test problem alone. **(o) sets aside (h) point 1's
+"second growing problems stay refused" and (h) point 9's "no part-, run- or dated value" and "pre-opening is never
+counted", within its scope only.**
+
+1. **Scope.** Only the driver `instruments/growth_confirm.py`; only its problems c1d, gc.easy and the one test problem
+   (gc.m1, gc.u or gc.m1x6); only the seeds its freeze line claims; only its throwaway homes. It ends with that run's
+   verdict. It is no precedent for G9, for G5 or for any sequence run.
+2. **Rule.** On every seed the driver opens all of the run's problems at the first budget, 52, with no baseline, before
+   c1d's first unit or attempt. Every arm has the same allowance on the test problem: three draws of 52, which admit 135
+   units in batches of nine. Each row records every problem's budget, draws and baseline and whether it was opened
+   first, labelled "flat first budget (o), not beta". Any other budget, a fourth draw, a baseline, or a problem opened
+   after work began makes the run VOID (reds in `tests/test_growth_confirm.py`).
+3. **BETA.** Nothing from this run sets or checks BETA. BETA stays None. (h)'s runners refuse these ledgers by the
+   marker row (`growth_campaign.h_ledger_refusal`, H_CONFIRM_LEDGER). The driver refuses seeds 9000-9015.
+4. **What the plan must say.** The test problem gets a first problem's allowance. The engine's own budget rule is not
+   tested. Today's engine refuses growth on a second problem once a first has grown, and a PASS does not change that.
+
+Signed: reviewer B, 2026-12-23, on 1c683ffac.
+Signed: reviewer A, 2026-12-23, on efb60c9bb, with two readings. (1) Point 1 also covers uncounted rehearsals of the
+same driver on the exposed seeds 9900-9907. (2) Point 2's "batches of nine" describes the arms that grow; the
+all-at-start arm takes the same 135 units inside its first draw (plan r4, section 6).
+
+No seed is claimed before both have signed this text.
+
+## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
+
+- **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
+  0.0. At the readers' tau of 8 that takes about 5,960 clock steps. A text moves the clock by the longest unit window
+  plus one: 5 steps for four-word units (measured), so about 1,190 texts (reviewer B's count; 350 in the first version
+  of this row was wrong). Until then every answer from a label with return rows leaves one entry per grown unit in
+  `pending`, and each event copies the whole queue.
+- **Seen** (exposed seed 9900, cloud, one core, random units on gc.m1, one return row per label and unit): the fifth
+  25-epoch attempt took 424 seconds, against 81 with one return row per unit from a label nobody teaches.
+- **Who meets it.** Any posed problem that grows with return rows from taught labels. G9's arms are the next, and G9
+  must choose its own return rows. The growth confirmation avoids it by its pose, so there the return path is in
+  effect off, and its claim does not cover return signals.
+- **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
+  and drive byte-equal, or a new dated rule that reviewers A and B sign.
+- **Closed when** a red that teaches 2,500 texts with return rows from every label shows the time per text level off.
