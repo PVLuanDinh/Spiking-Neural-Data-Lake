@@ -506,7 +506,7 @@ open for row 6.
 - The zero-units equivalence check above (G3, dev seed 9000: ii.xor CAPACITY, ii.twin SEPARABLE, c1d
   CAPACITY) was also read on the bare chat learner and takes the same label.
 
-## CLOSED 2026-12-23 (reviewers A and B; for C and D to acknowledge, since the freeze was theirs)
+## CLOSED 2026-12-23 (reviewers A and B; acknowledged by C and D, whose freeze it was)
 
 - **State.** Frozen on 2026-12-05 in FREEZE-JOIN-CONTRAST-1205.md. The FEED-only pilot ran on dev seeds 9960-9967:
   attempts 2 and 3 were REFUSED and attempt 4 was killed unread. The deciding read never ran. No NULL-RECORD is written.

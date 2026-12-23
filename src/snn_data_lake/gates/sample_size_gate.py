@@ -468,7 +468,7 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # withdrawn, never run; its question stays open (G3)
         _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md",
         _EV + "one-grower-d1-standing-renewal-1205.md",  # its owed reads are on GAP4's list
-        # frozen in a separate file; the pilot ran and was refused; the deciding read never ran (C+D to acknowledge)
+        # frozen in a separate file; the pilot ran and was refused; the deciding read never ran (C+D acknowledged)
         "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md",
     }
 )
