@@ -1,9 +1,9 @@
-# G9 first counted run: open items and the text to sign (2026-12-23, r5, ON HOLD, DRAFT, pre-data, UNCERTIFIED)
+# G9 first counted run: open items and the text to sign (2026-12-23, r6, ON HOLD, DRAFT, pre-data, UNCERTIFIED)
 
 Not a pre-registration: this file registers no run and no seed. What it proposes takes effect only by a dated line in
 `g9-campaign-prereg-DRAFT.md` (RC, "the plan text" below), after C and D sign. No dev or counted seed is claimed, drawn or
-read here. Values are in `g9-item4-values-DRAFT-1217.md` r6. Code base: main 8480739d5. "Batch 3" = PR 158, "batch 4"
-holds PR 102; neither is on main today.
+read here. Values are in `g9-item4-values-DRAFT-1217.md` r7. Sections 1-1c were written on main 8480739d5. Batch 3 (PR 158) is on
+main since (9af75ae4d); batch 4 (holds PR 102) and PR 169, the growth fix, are not.
 
 **Who signs.** Reviewers C and D, as RC names them (S0 of r1 is dropped). Items marked Luan are not a reviewer's to
 settle. r2 folds D's rulings on r1 (d32a2eb5a), the T131 owner's three additions, and a fixture check (section 1b).
@@ -11,14 +11,19 @@ r3 (17f8c69f2) folded D's second round and D signed it; `k_max` stays 3. **r4 ch
 recommend (their answers of 2026-12-23), so r3's signature does not carry over to S3, S4, S5, S7 or S10.
 r5 folds A's, B's and D's answers on r4 (7ea00f521). D signed S3 and S4 there and confirmed the .25 margin; r5 changes one
 sentence of S4 ("every arm except A5"), so D confirms that line again.
+**r6 takes in the growth rulings on PR 169 (cee269208; A, B, C and D confirmed). It changes S1, S3-S7, S9 and S10, so no earlier
+signature carries over to those lines.** Section 1d says what changed and lists six questions for A and B.
 
-**HOLD, 2026-12-23. This text is not ready to sign and no screen may start.** An offline forecast on exposed fixture seeds
-(`g9-offline-need-forecast-1223.md`) says c1d cannot test need as growth stands: N0 is forecast to solve 3 of 8, the stop
-line, and A0 0 of 8, against the 6 it needs. Two causes: no grown unit fires on some of c1d's texts and not others, and the join-law feed is too weak to carry units
-that do. Reviewer B confirmed the forecast. The hold
-lifts when G3's growth fix is ruled, and by a dated line here. B's bar first: an offline pass on the three-way problem, real
-grown units solving at least 6 of 8 and no units at most 2. If they change the unit source or
-the feed, S1, S4, S5 and the sizes are read again.
+**HOLD, 2026-12-23. No screen may start.** The hold is now tied to one event: the verdict of the growth confirmation (plan r4, PR 169).
+
+| Verdict | G9's screen |
+|---|---|
+| PASS | the hold lifts, by a dated line here, once sections 2 and 3 are filled from its measured rates and signed |
+| NOT SHOWN or FAIL | the screen does not start on this growth law |
+| VOID | the hold stays |
+
+Why there was a hold: an offline forecast on exposed seeds (`g9-offline-need-forecast-1223.md`, confirmed by B) gave N0 3 of 8 and A0 0
+of 8 on c1d under the old growth law. The text can be reviewed now; the sizes cannot be signed before the verdict.
 
 ## 1. The finding that changes the order: with today's settings A0's growth cannot change an answer
 
@@ -92,7 +97,7 @@ arm has 16. The default stays off, so nothing else changes.
 | Patch check | Must fail when |
 |---|---|
 | `G9_GROWS_FIRST` | a non-fixture pose does not set `attempt_first` |
-| `G9_GREW_UNASKED` | a problem is solved at the first attempt and a unit was added |
+| `G9_GREW_UNASKED` (off under r6, section 1d) | a problem is solved at the first attempt and a unit was added |
 | `G9_FEED_ZERO`, `G9_N0_FED` | an arm other than N0 has zero feeds; N0 has any feed |
 | `G9_N0_SHORT` | N0 is unsolved and stopped before its full teaching budget |
 | `G9_N0_UNITS_ANSWER` (row VOID) | any single N0 answer differs with its units present and silenced (answers compared, not counts) |
@@ -102,36 +107,80 @@ scratch merge of main and 085bf9b6b (holds PR 102): the arm file's 24 tests pass
 adapter and row pass. 20 older tests fail there **with and without** the patch (byte-exact and census checks). It applies to that
 merge, not to today's main, so it goes in after batch 4 and needs its own review and battery.
 
+## 1d. The growth rulings, and what they change for G9 (r6)
+
+**The rulings, as given:** (1) a fixed teaching schedule, scored at the end, until a solved check passes its own test, because the engine's
+check often cannot pass on the arms that matter; (2) amendment (o), the flat first budget, is for the growth confirmation only; BETA
+stays unset and G9 chooses its own return rows; (3) the first attempt comes before any growth.
+
+**What follows. Read from the code of cee269208 except where a run is named.**
+
+1. **A fixed schedule means A0 always grows.** With no stop, A0 ends with 135 units after 16 attempts on every seed, also when its first
+   attempt was already right. So this read cannot show growth **on failure** or **only when needed**. Withdrawn until a check has passed its own
+   test: the red `G9_GREW_UNASKED`, the reading "growth was not triggered", the zero-unit tie with A5, and c1d as the "must not
+   grow" problem.
+2. **The loop has no such switch yet.** `GrowthLoop.run` ends when an attempt passes. G9 needs a small switch: every attempt's check is
+   recorded, none ends the run, and the reader is **not** marked solved in between (a solved reader stops restarting, so the arms would
+   get different teaching). Its test must fail on a planted pass that ends the run. Not built.
+3. **Restart leaves almost nothing for A0 against A5 to show.** At each growth step the unsolved problem's reader goes back to its start weights.
+   So A0's final answers come from its last 25 epochs alone, on all 135 units. A5 holds the same 135 units (the source reads only the taught
+   texts and labels) and starts from the same weights, so **A0 at the end is A5 after its first attempt, apart from the order of the lessons**. A0 can beat A5 only if A5's 15 further attempts make it worse, or by
+   luck of the lesson order. Neither is a benefit of growing gradually.
+4. **Restart also takes teaching from N0.** N0's units never reach its reader, but each admission would still restart it: only the last 800
+   of its 12,800 teaches would count. "Not solved without units **within this teaching budget**" would then be untrue.
+5. **The planned effect is smaller than G9's margin.** The confirmation plans on .35 for growth against .125 for controls. That is a gap of
+   .225, below G9's proposed .25, so at those rates the need leg fails at any size, A0 misses its own bar (above .5), and
+   it reaches 6 of 8 in the screen with chance 2.5%. They are cautious planning figures, not measurements.
+6. **c1d is a poor need problem here.** Random units solve it on 7 of 8 exposed seeds in the G3 thread's fit (`fit9.txt`), and no units on 3 of 8. The confirmation's
+   main problem M1, (p and q) xor "the third word is an odd one", had 0 of 8 for each on the same exposed seeds, and planted units 7 of 8.
+7. **Attempt first works on the new code.** c1d as a brain's first problem, exposed seed 9900, 1 epoch per attempt, units by the new
+   source and feed: the first attempt ran with no units and failed, 9 units came, the second attempt passed. A pipeline check, not a score.
+
+**Questions for A and B** (each has a proposal, used in the rest of this text):
+
+| # | Question | Proposed |
+|---|---|---|
+| Q1 | Can A0 against A5 still be a tested leg? | **No, not on this law.** Report it with an interval; it may name a tie, never a win. "Better because gradual" needs a growth law whose reader keeps what it learned |
+| Q2 | Does N0 restart? | **No.** N0 keeps all 12,800 teaches, which is the harder control for growth to beat. N0 with restart is run beside it, report-only, as the confirmation's own control |
+| Q3 | Which problem for need? | **M1, if the confirmation passes on it** (U if M1 failed admission). Its `gc.*` names are a closed list for the confirmation, so G9 needs its own registration line. c1d is dropped from the first read |
+| Q4 | Budget | **One problem only, first budget (52 units x 3 draws = 135).** This needs neither BETA nor amendment (o). Any second problem that grows waits for BETA's test or a G9 budget rule signed by A and B |
+| Q5 | Return rows | **One per unit, from the label EXPLORE, in every arm.** No taught answer uses it. A delivered return signal voids the row. The return path is then off, and the claim says it was not tested. This is G9's own choice, made for the same reason as the confirmation's |
+| Q6 | Sharing random or shuffled units as a control? | **Not in G9's need leg.** The confirmation tests that the learned units beat random and shuffled ones; G9 cites it and does not claim it |
+
+**For Luan, on the open question "must growth also beat A5 for the engine to count as done?"** If the answer is yes, this growth law
+has almost no way to pass, however good growth is. That is a reason to decide it knowingly, not a reason for either answer.
+
 ## 2. Every open item
 
 "Measure" = needs a measurement before the value can be fixed.
 
 | # | Item | What sets it | Proposed value and basis | Signs | Waits for | Measure? |
 |---|---|---|---|---|---|---|
-| 1 | Feed columns | V4; F5 design | `join_law_ordinal.v1` for A0, A5, A10, A10T (section 1) | C+D | batch 4 on main | no |
+| 1 | Feed columns, unit source, restart | PR 169 | feed `join_law_ordinal.v3`; source `column.v1`; restart `start_weights.v1` for A0, A10, A10T; none for A5 and N0 (Q2) | C+D | the verdict; PR 169 on main | the confirmation is the measurement |
 | 2 | Reader and teaching rule | R1.21 and its four conditions | `event.v1/raw` taught by `label_margin_v1` (S2). Labels, not reward: by reward this reader locked on one answer (GAP-1215.md). The 80 of 320 solves were label-taught | C+D; the T131 owner agrees to the reader | batch 3 on main | yes: conditions 3 and 4 |
-| 3 | BETA | amendment (h): G2's repaired stack, the O1 contest, a retention read, a multi-problem arm port. Never set by hand | **none; not needed.** One problem (item 4). It cannot be read as written: G2's repair was parked Dec 22, so (h) needs its own amendment before a two-problem run | C+D (the scope line) | nothing for one problem | yes, for two problems only |
-| 4 | Problem | V1; the need contrast | **on hold (forecast above).** c1d, for the need question only if N0 fails it (S5). The three-way version is not usable until growth is fixed, and is then the better test (B). If N0 solves it, c1d stays as the problem where the engine must not grow. No replacement found | C+D | the hold, then the screen | **yes, the screen** |
-| 5 | Budget B and the teach cap | R1.11; `teach_cap_for` | 16 attempts x 25 epochs x 32 = 12,800 teaches, exactly the cap (S4) | C+D | the patch | the screen reports epochs to solve |
+| 3 | BETA | its own test | **none; not needed for one problem** (Q4). Amendment (o) is no precedent | C+D (the scope line) | nothing for one problem | yes, for two problems only |
+| 4 | Problem | the need contrast | **M1 if the confirmation passes on it** (Q3) | A+B, then C+D | the verdict and a G9 registration line | the screen |
+| 5 | Budget B and the teach cap | R1.11; `teach_cap_for` | 16 attempts x 25 epochs x 32 = 12,800 teaches, exactly the cap, **always spent in full** (S4). M1 uses c1d's texts and split, so the figures carry over | C+D | the fixed-schedule switch | no |
 | 6 | Dev block, now the screen | R1.11, R1.21 condition 3 | 8 exposed seeds, N0 and A0 gate, A5 reported, rule S5 | C+D | items 1, 2, 5, 7, the patch and the seed line | it is the first measurement |
-| 7 | Test values V1-V4 | values draft r6 | `t_post_g` 13.0, k 8, batch 9 (G3's frozen values); `sleep_ticks` 10 (the G10 driver's default). **Return weight 0.2: the author's choice, no measured basis, frozen before the screen** | C+D | nothing | no |
+| 7 | Test values V1-V4 | values draft r7 | `t_post_g` 15 (the confirmation's), k 8, batch 9; return rows per Q5; `sleep_ticks` 10 (the G10 driver's default). **Return weight 0.2: the author's choice, no measured basis; without effect under Q5** | C+D | nothing | no |
 | 8 | C-COST metric | V5 | mean ln(CPU A5 / CPU A0); favours A0 only if the 90% interval lies above ln 1.10 | C+D | nothing | no |
-| 9 | Arms in the first read | RC 4.1 asks for every arm; 5 are built, N0 is prepared | N0, A0 and A5. One seed each of A10 and A10T as an instrument check. No claim for any other arm | C+D | the patch | no |
+| 9 | Arms in the first read | RC 4.1 asks for every arm; 5 are built, N0 is prepared | N0, A0 and A5, plus N0 with restart (report-only). One seed each of A10 and A10T as an instrument check. No claim for any other arm | C+D | the patch | no |
 | 10 | Pilot size | the SD-ratio rule | 17 seeds (80% upper bound at most 1.2 x the measured SD); 26 at 1.15, 10 at 1.3. It also measures the solve rates of N0 and A0 | C+D | the screen's go | yields the SD and the rates |
-| 11 | Campaign size | need margin; R1.11's delta .05 for the other legs | **not proposed**; see the size tables below | C+D; **Luan** if above 69 (R1.11) | the pilot | **yes** |
+| 11 | Campaign size | need margin; R1.11's delta .05 for the other legs | **not proposed**; see the size tables below | C+D; **Luan** if above 69 (R1.11) | the verdict, then the pilot | **yes** |
 | 12 | Seed block | R1.9 C4: inside 9000-9999 | screen 9080-9087 (inside G3's already-exposed dev range); pilot 9456-9472, or **9120-9136 directly** if the board's 9420-and-above reservation (AGN retest) stands. A repo search (main, batch 3, PRs 17, 46, 102, 161) found no use of any of the three. No campaign block yet | C+D on size, then the keeper | sizes signed | no |
 | 13 | Pool size N | R1.8, R1.11 | 256 for the dev block and pilot, results labelled "N = 256". A campaign at 256 without the widening result is the plan's one owner value | C+D for the pilot; **Luan** for the campaign | the widening result for the campaign | yes, for the campaign |
 | 14 | Never-forget guard | section 7 | (b): a dated waiver; the claim says decision 2 is not covered; `G9_SLEEP_MOVED_POSED` stays on | C+D | nothing | no |
 | 15 | G-R9 (v) bound | PLAN row G9 | zero loss: each item right at solve is right after. Basis: Luan's never-forget goal. Used only with two or more problems | C+D | item 3 | no |
 | 16 | Item 14a, transport | the plan text, section 6 | design (beta) for the campaign; no transport claim in the first read | C+D | nothing | no |
 | 17 | i.S0C1 | R1.22 | not used: it gates only reservoir-crediting arms, none built | C+D | nothing | no |
-| 18 | c1d needs growth | PR 161's text asks for it to be shown separately | this is now the main contrast (S10) | A+B wording, C+D sizes | the campaign | yes |
+| 18 | c1d needs growth | PR 161's text asks for it to be shown separately | **not answered by this read** if Q3 moves need to M1; PR 161's line stays open | A+B wording, C+D sizes | the campaign | yes |
 | 19 | R1.3's planted checks, due **before the pilot** | R1.3; D's ruling | all present under other names, none to build (table below) | C+D | nothing | no |
 | 21 | Main contrast | row G9, G-R9 (i) | A0 against N0 (S10). Proposed plan text in section 3b | A+B | their agreement on one text | no |
 | 22 | Must growth also **beat A5** for "engine done"? | row G9 today says yes | **open with Luan.** The requirement stays as it is until Luan answers | **Luan** | Luan's answer, before the campaign freezes | no |
 | 20 | Freeze | plan text, section 6 | freeze commit, selected battery, pinned hashes | C+D | items 1-10, 12-14 | no |
 
-**Sizes for item 11: the need contrast.** Endpoint: seeds solved, every held-out item right (A). Its margin is its own, not
+**Sizes for item 11: the need contrast. ON HOLD: .80 against .25 no longer rests on anything.** They are set again from the
+confirmation's measured rates. Endpoint: seeds solved, every held-out item right (A). Its margin is its own, not
 .05 (B). Paired test on the difference in solve rates, one-sided .0304, error rate held at every split of agreeing seeds;
 arms assumed independent within a seed. Script: `g9-need-sizes-1223.py.txt`.
 
@@ -141,6 +190,20 @@ arms assumed independent within a seed. Script: `g9-need-sizes-1223.py.txt`.
 | 0 (any excess) | .80 / .10 | 10 | 14 |
 | **.25 (proposed)** | .80 / .25 | **39** | **70** |
 | .25 | .80 / .10 | 17 | 30 |
+
+What other true rates would need, this leg alone at .8 power (same test and script):
+
+| A0 / N0 true solve rates | margin 0 | margin .25 |
+|---|---|---|
+| .875 / .05 | 8 | 11 |
+| .70 / .05 | 9 | 19 |
+| .60 / .05 | 12 | 33 |
+| .50 / .05 | 15 | 62 |
+| .35 / .05 | 27 | gap .30, not sized |
+| .35 / .125 | 54 | cannot pass: gap .225 |
+
+The margin stays .25, D's confirmed figure. It is **not** lowered to fit the confirmation's rates; a smaller one needs D's own ruling
+before the verdict is known. M1 would be chosen because it passed, so its measured rates may be a little flattering.
 
 Why .25: the smallest gap the screen lets through is 6 of 8 against 2 of 8, a difference of .5, and .25 is half of it. That is
 a judgement for C and D, not a measured value. A's figure of about 16 seeds matches the zero-margin row. A0's own solve
@@ -172,20 +235,24 @@ leg alone). It is a different contrast, so a warning, not a forecast. Luan hears
 **Needs a measurement first:** whether c1d is solved without growth (4), R1.21's conditions 3 and 4 (2), campaign size (11), BETA (3, two problems only), N for a campaign (13). The dev block is
 the first measurement, the pilot the second.
 
-**Order.** The hold is lifted -> batches 3, 5 and 4 land -> the patch lands (its own review and battery) -> S1-S10 signed -> keeper claims the seeds -> fixture check
+**Order.** Batches 5, 4 and 6 (PR 169) land -> the growth confirmation runs and passes -> sizes filled in -> the patch (N0, reds, fixed-schedule switch) lands with its own review and battery
+-> S1-S10 signed -> keeper claims the seeds -> fixture check
 (S2) on the landed tree -> screen (uncounted) -> freeze -> R1.3 checks green -> pilot (spends no alpha) -> campaign
 size, Luan if above 69 -> campaign, the first run that spends alpha.
 
 **Cost.** On fixture seeds one teach cost 0.22 CPU seconds with 9 units and 0.97 with growth up to 135, on a busy 4-core
 cloud machine. So an unsolved c1d arm costs roughly 0.8 to 3.4 hours of one core under S4 (b), and 12 to 52 under
-(a). Solved arms stop early; the fixture ones took 0.3 to 3 minutes.
+(a). **r6: no arm stops early any more, so every arm costs the full 16 attempts.**
+The confirmation's rehearsal is the better guide: 32 to 40 minutes an arm, 42 to 57 for all units at the start (its section 9).
+That is about 2.3 to 3 core-hours a seed for four arms.
 
 ## 3. Text to sign
 
 Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
 
-- **S1.** The feed columns for A0, A5, A10 and A10T (not N0) follow `join_law_ordinal.v1`. The zero columns of r1-r3 are withdrawn,
-  before any data, because they made growth unable to change an answer. No seed runs before `feed_law=` is on main.
+- **S1.** Growth in A0, A5, A10 and A10T uses PR 169's law: feed `join_law_ordinal.v3` and source `column.v1`; A0, A10 and A10T also restart
+  (`start_weights.v1`). N0 is A0's pose with zero feed columns, no feed law and **no restart** (Q2). The zero columns of r1-r3 stay withdrawn
+  for every other arm. No seed runs before PR 169 is on main and the confirmation's verdict is PASS.
 - **S2.** For G9 on scratch homes only, the posed reader is `event.v1/raw`, taught by `reader_teach = label_margin_v1` with
   `m_r = reader_d1(...)` of that reader (its own D1), `reader_band = {ratchet_v1, w_max = canonical_out_w_max(9 labels,
   seed)}` and `teach_cap` per S4. This is **label teaching, no longer reward teaching**, so no G9 sentence may credit
@@ -194,53 +261,44 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   1. A named adoption line: **waived** for this read. S2 names the reader for scratch G9 only; P9e stage 1 and P5b stay open.
   2. Re-pin of R1.1-R1.20: **met in words**. R1.4: 256 lines, no joins, width unchanged. R1.17-R1.19: no recurrence leg is
      read. R1.18: no widening is used. All others unchanged.
-  3. The c1d eligibility screen rerun under this reader: **not met yet**; S5 is that rerun.
+  3. The c1d eligibility screen rerun under this reader: **not met yet**. If Q3 moves need to M1, S5 screens M1 instead and C and D rule
+     whether that meets this condition.
   4. The drive-share diagnostic: **not met yet**; run beside S5 as the drive share of the top lines. Its rank half
      ("outside the last 32 ranks") has no meaning for a reader without ranks and is waived.
 
-  Before any dev seed, on the landed tree, with this reader, rule, cap and feed law: one c1d pose of A0 and one of N0 on
-  fixture seed **9901 at 1 epoch per attempt**, which fails its first attempt and so must grow, plus one A0 pose at the
-  real **25 epochs** per attempt (D). Seed 9900 no longer serves: at 25 epochs it stops on its first attempt.
-- **S3.** The first read uses c1d alone. **A0 against N0 asks whether growth is needed. A0 against A5 tests when units
-  arrive, not whether they are needed**: A5 holds the same units from the start. BETA stays unset. Retention across
-  problems, G-R9 (v) and transport are NOT READ. **This staged read cannot return MET, so T117 stays open.**
-- **S4.** Every arm **except A5 attempts once before any growth** (section 1c); A5 holds its units from the start. B = 12,800 teaches for c1d, the lifetime total: 16
-  attempts (1, then 5 in each of 3 budgets; `k_max` 3, confirmed by D) x 25 epochs x 32 teaches, with `teach_cap` 12,800.
-  B equals the cap exactly.
+  Before any dev seed, on the landed tree, with this reader, rule, cap, feed law and fixed schedule: one pose each of A0, N0 and A5 on
+  fixture seed **9901 at 1 epoch per attempt**, plus one A0 pose at the real **25 epochs** per attempt (D). Each must run all 16 attempts.
+  On c1d, not M1, so M1 stays unseen by G9 until the screen.
+- **S3.** The first read uses one problem, the one Q3 settles. **A0 against N0 asks whether growth is needed.** A0 against A5 is reported only (Q1). BETA
+  stays unset and is not needed (Q4). Retention across problems, G-R9 (v), transport, the return path, and growth only on failure are NOT READ.
+  **This staged read cannot return MET, so T117 stays open.**
+- **S4.** **Fixed schedule: every arm runs all 16 attempts and is scored once, at the end.** The solved check is recorded at every attempt and
+  stops nothing, until a check has passed its own test and C and D sign its use. Every arm except A5 attempts once before any growth;
+  A5 holds its units from the start. B = 12,800 teaches: 16 attempts (1, then 5 in each of 3 budgets; `k_max` 3) x 25 epochs x 32 teaches,
+  with `teach_cap` 12,800. B equals the cap exactly.
   - Attempts are shorter than G3's 400 epochs, so G9 and G3 attempts are not comparable.
-  - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every unsolved arm).
-  - B = B(a) alone, which R1.11 recorded as a losing position. So S5 reports epochs to solve, and it returns to C and D
-    if any solve uses more than half of B.
-- **S5.** The screen: the same 8 exposed seeds for three arms, uncounted, never reused. "Solves" means **every held-out
-  `future` item right**, not the loop's validation stop. **N0 and A0 gate; A5 is reported only.** In order:
-  1. **N0, no growth effect.** If N0 solves 3 or more of 8, c1d cannot test need. It is **kept as the problem where the
-     engine must not grow**, and the need pilot does not start.
-  2. **A0.** It must solve at least 6 of 8, or stop. If it misses and **any** missed seed stopped with no units, the reading
-     is **"growth was not triggered"**: it goes back to C and D and is not called an engine floor. Otherwise it is "engine
-     floor on dev seeds". Silencing its units must lower the right
-     count on at least one solved seed, or "growth did not reach the answers", stop. That shows reach, not benefit.
-  3. **A5.** Its solve count is reported. It stops nothing, and A5 is never dropped because it looks likely to tie.
-  - **GO** = N0 at most 2, and A0 at least 6 with reach. No stop is a null result about growth.
-  - **Every N0 row** is read with its units present and silenced; one different answer voids it. An unsolved N0 must have
-    used its full teaching budget. A void row is
-    reported as void, never counted as "N0 failed"; with fewer than 8 valid N0 rows the screen goes back to C and D.
-  - **Reported for every seed and arm:** the attempt it stopped on, the units added, and whether it stopped on validation
-    with held-out items wrong. The loop stops on validation; the score is held-out, so the two can differ.
-  - **If A0 solves with no units,** A5 would have size 0 and its pose refuses (`G9_A5_UNSIZED`). That seed is a tie with
-    difference 0, A5 takes A0's row, and it stays in the count (A, D). The same holds in the pilot and the campaign.
-  - **Units grown are reported on every seed N0 solves.** On a problem solved at the first attempt the engine adds no unit;
-    one added unit is a red.
-  - Chances: at T131's no-growth rate of 25% (80 of 320, its own teaching path, so a guide only), N0 stays at 2 or fewer
-    with chance 68%, and A0 would reach 6 by luck with chance 0.4%. A0 reaches 6 with chance 80% at a true rate of .8.
-- **S6.** The values of `g9-item4-values-DRAFT-1217.md` r6 (V1-V6), including the C-COST metric, are confirmed. D
-  confirmed this line on r2; r6 changes only epochs (25) and B. The return weight 0.2 is the author's choice, frozen here.
-- **S7.** Only after S5's GO. The pilot is 17 seeds of N0, A0 and A5 at N = 256, plus one seed each of A10
-  and A10T as an instrument check. It
-  measures the two solve rates and the A0-A5 SD. The planning rates stay .80 for A0 and .25 for N0: **the pilot may raise the
-  campaign size, never lower it** (at a true .70 for A0 the need leg alone goes from 39 seeds to 85). It spends no alpha and makes no claim. R1.3's checks are green before it. The campaign size follows
-  the need margin (.25 proposed) and, for the mean-score legs, R1.11's delta .05 with nine legs, and goes to Luan with its cost if above 69.
+  - Not taken: raising the cap to 192,000 for scratch G9 (about 15 times the compute on every arm).
+  - A row with fewer than 16 attempts, or an A0 or A5 row without exactly 135 units, is VOID.
+- **S5.** The screen: the same 8 exposed seeds for each arm, uncounted, never reused. "Solves" means **every held-out `future` item right after
+  attempt 16**. **N0 and A0 gate; A5 and N0 with restart are reported only.** In order:
+  1. **N0.** If it solves 3 or more of 8, this problem cannot test need, and the pilot does not start.
+  2. **A0.** It must solve at least 6 of 8, or stop: "engine floor on dev seeds". This bar assumes a true rate near .8. **If the confirmation measures
+     a lower one, C and D set the bar again before the screen, never after.** Silencing its units must lower the right count on at least one
+     solved seed, or "growth did not reach the answers", stop. That shows reach, not benefit.
+  - **GO** = N0 at most 2, and A0 at its bar with reach. No stop is a null result about growth.
+  - **Every N0 row** is read with its units present and silenced; one different answer voids it. A void row is reported as void, never counted as
+    "N0 failed"; with fewer than 8 valid N0 rows the screen goes back to C and D.
+  - **Reported for every seed and arm:** the check's result at each attempt, whether the held-out items were right after the first
+    attempt and after the last, and the units held. "Right at first, wrong at the end" on A0 is named as **harm by growth**, with its count.
+  - After the first attempt, A0 and N0 must agree on every answer, since nothing has differed yet. A difference is a fault and voids both rows.
+- **S6.** The values of `g9-item4-values-DRAFT-1217.md` r7 (V1-V6), including the C-COST metric, are confirmed. D confirmed this line on r2; since
+  then epochs (25), B, `t_post_g` (15), the feed law, the source, restart and the return rows (Q5) have changed.
+- **S7.** Only after S5's GO. The pilot is 17 seeds of N0, A0 and A5 at N = 256, plus one seed each of A10 and A10T as an instrument check. It
+  measures the two solve rates and the A0-A5 SD. **The planning rates are blank until the confirmation's verdict**, then written here from its measured
+  rates before the screen; from then on the pilot may raise the campaign size, never lower it. It spends no alpha and makes no claim. R1.3's
+  checks are green before it. The size follows the need margin (.25) and, for the mean-score legs, R1.11's delta .05, and goes to Luan with its cost if above 69.
 - **S8.** Section 7 guard: option (b), a dated waiver. The claim sentence says decision 2 is not covered.
-- **S9.** Sizes for the keeper: 8 dev seeds (9080-9087 proposed) and 17 pilot seeds (9456-9472, or 9120-9136
+- **S9.** Sizes for the keeper, **not to be claimed while the hold stands**: 8 dev seeds (9080-9087 proposed) and 17 pilot seeds (9456-9472, or 9120-9136
   directly if the 9420 reservation stands). No campaign block is asked for now.
 
 - **S10.** The contrasts and what each may say:
@@ -248,7 +306,10 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   | Contrast | If it passes, the result says | It may not say |
   |---|---|---|
   | **Need: A0 > N0** (main) | "Within this teaching budget the brain solved this problem on x of n seeds without extra units, and on y of n with them", and that the gap is above 25 points. The word **"needed"** only if N0's upper bound is also below .5 and silencing A0's grown units lowers its score | that growth was gradual, well aimed or used only when needed; that gradual or targeted growth is better; that nothing else would have worked |
-  | **Timing: A0 > A5** (second) | "Adding units after failures beat starting with the same number." | that growth is needed |
+  | **Timing: A0 against A5** (reported only, Q1) | the interval, and "tie" if it lies inside the tie band | "gradual growth is better", whatever the numbers: with restart, a lead can only mean that A5's longer training hurt it, or luck of the lesson order |
+
+  Not said by either contrast: that the engine grows only on failure (section 1d, 1), that its solved check works, that the return path helps, or that
+  learned units beat random ones (the confirmation's claim, cited).
 
   Growth stays **uncredited** if: N0 solves as well as A0, even if A0 beats A5; A0 misses its own solve bar; A0 beats N0 but
   silencing its units does not lower the score; or N0 stopped before its full budget. If A0 beats N0 and ties A5, extra
@@ -259,15 +320,10 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
   "N0's upper bound" is the one-sided bound at the leg's own .0304. At a true rate of .25 it falls below .5 with chance 91% at
   39 seeds (13 or fewer solved) and 99% at 70 (26 or fewer), so "needed" is a little harder to earn than the leg itself.
 
-  Campaign order, nine legs: G-a, L1 A0 > A9, **L2 need**, A6, A1, A2, A4, A8-imp, transport, then **timing last** (A and B
-  agree). "Last" means after the last leg **that campaign registers**, so an unbuilt arm cannot block it. Timing is formally
-  tested only if need and every leg before it pass; otherwise it is reported only. A5 still runs on every seed and A0 minus A5
-  is always reported.
-
-  **Two rules that pull apart, and how this draft reads them.** A: timing is not tested after any earlier failure. B: the tie with
-  A5 is read once G-a, A0 > A9 and need have passed, whatever the legs between did. Both hold only if reading a tie is not
-  a test. So: after a failure in a middle leg, the interval for A0 minus A5 is reported and can name a **tie**, which costs
-  growth its credit, but it can never name a **win**. A and B are asked to confirm that reading.
+  Campaign order: G-a, L1 A0 > A9, **L2 need**, A6, A1, A2, A4, A8-imp, transport. If A and B accept Q1, timing leaves the tested legs, so **eight remain, not
+  nine**, and the strictest-leg figure returns to m = 16.68. If they refuse Q1, timing stays last of nine as in r5. A5 runs on every seed
+  either way. A tie is read once G-a, A0 > A9 and need have passed, whatever the legs between did; this also settles r5's open point, since no reading
+  of A0 minus A5 can then name a win.
 
 Signed: C ____ (date) D ____ (date)
 
@@ -277,24 +333,27 @@ For row G9 and G-R9 (i), B's text with A's tie line, for A and B to agree on or 
 
 > G-R9 (i) is read as two contrasts. **(i-a) Need, the main contrast:** the engine solves the registered problem on more
 > seeds than N0 does, by more than the registered margin. N0 is the same loop, teaching budget and seeds, with its grown
-> units unable to reach the reader. The result is stated as counts: without extra units on x of n seeds, with them on y of n.
+> units unable to reach the reader, and its reader never restarts. The result is stated as counts: without extra units on x of n seeds, with them on y of n.
 > It may say "needed" only if the upper bound on N0's solve rate is below .5. Need is credited only if silencing the grown
-> units lowers the score. **(i-b) Timing:** the engine beats its presized twin A5 on the same problem and seeds. (i-b) is
-> tested last, after the last leg the campaign registers, and only if (i-a) and every leg before it pass; otherwise it is
-> reported only. A5 runs on every seed. A tie is read, under the 2026-12-14 tie rule, once G-a, A0 against A9 and (i-a) have
-> passed; it leaves (i-b) uncredited and does not undo (i-a). Every arm except A5 attempts once before any growth. On a
-> problem solved at that first attempt, the engine must add no units; one added unit is a red, and that seed counts as a
-> tie with A5. G9 makes no claim about choosing among existing neurons; that is G10's composition rung.
+> units lowers the score. **(i-b) Timing:** the engine against its presized twin A5 on the same problem and seeds. While growth restarts the
+> reader, (i-b) is reported only: the two arms end with the same units and the engine's reader has only its last attempt, so a lead would not show a benefit of
+> gradual growth. It becomes a tested leg again, last in the order, when a growth law keeps the reader's learning. A5 runs on every seed. A tie is read, under
+> the 2026-12-14 tie rule, once G-a, A0 against A9 and (i-a) have passed; it does not undo (i-a). Every arm except A5 attempts once before any growth.
+> Every arm runs the full schedule and is scored once at its end, until a solved check has passed its own test; until then G9
+> does not claim that the engine grows only on failure. G9 makes no claim about choosing among existing neurons; that is G10's composition rung.
 
 **Open with Luan:** whether (i-b) must also pass for the engine to count as done. Today's requirement stays until Luan
-answers. For the record: this change was proposed after two exposed fixture seeds showed A5 matching A0, no counted seed has
+answers. Section 1d, point 3 bears on it: with restart, (i-b) can hardly pass. For the record: this change was proposed after two exposed fixture seeds showed A5 matching A0, no counted seed has
 been read, and making need the main contrast makes "engine done" easier to reach only if that requirement is dropped.
 
 ## 4. Where I am least sure
 
-- **The hold itself.** The forecast covers eight exposed seeds and matches real runs on three. If it is right, no problem of this
-  text form can test need until grown units tell texts apart.
+- **Point 3 of section 1d is an argument from the code, not a run.** The confirmation's report-only arm "all 135 units from the start" records its first
+  attempt, so it will show how close the two really are.
+- **N0 without restart (Q2)** differs from A0 in two things, units and restart. If restart alone helped, N0 would look worse than it should. The
+  report-only N0 with restart is there to show that.
 - The need margin of .25, the bar of 3 of 8 and the one-seed silencing bar are judgements, not computed optima.
+- The patch must be rebased: PR 169 already holds its `attempt_first` part, and the arm, red and test parts still apply on cee269208 as text. They have not been run there.
 - Section 1b's rows used the old order (grow, then attempt). They are not evidence about the new one.
 - The patch was tested on ii.xor with today's reader, not yet on c1d with the event reader; S2's fixture poses cover that.
 - N0's short-budget check is now planted one attempt short (60 of 64 teaches), with the full budget as its passing control.

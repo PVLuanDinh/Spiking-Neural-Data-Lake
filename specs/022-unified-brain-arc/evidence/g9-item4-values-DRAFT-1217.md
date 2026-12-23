@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r6 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r7 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -190,3 +190,13 @@ r6, 2026-12-23 (pre-data; reviewer B's finding, text in the sign-off file, secti
 before any growth, so r5's 15 x 26 becomes **16 attempts x 25 epochs x 32 = 12,800 teaches**, exactly the teach cap. V3's
 "at most 15 attempts" becomes 16 and V4's poses gain `attempt_first=True`; A5 gets the same extra attempt. New arm N0 is
 A0's pose with zero feed columns and no `feed_law`.
+
+r7, 2026-12-23 (pre-data; the growth rulings on PR 169, cee269208; text in the sign-off file, section 1d; A and B still to answer its six questions):
+- **Feed, source, restart.** `join_law_ordinal.v3` replaces v1; `growth_fix` source `column.v1` for A0, A5, A10, A10T; restart `start_weights.v1` for A0, A10,
+  A10T, none for A5 and N0.
+- **`t_post_g` 15** replaces 13.0, as in the confirmation. Its poses run on a multi-problem port Brain with a scope; G9's do the same.
+- **Return rows:** one per unit, from the label EXPLORE, weight 0.2, in every arm; a delivered return signal voids the row. This replaces V4's one row per
+  label, which left signals pending and slowed teaching (fault row of 2026-12-23).
+- **Fixed schedule:** all 16 attempts run in every arm; the solved check is recorded and stops nothing. The switch is not built.
+- **Problem:** M1 in place of c1d for the need contrast, if the confirmation passes on it and A and B agree. ii.twin and the two-problem order are not
+  in the first read. Budget: the first budget only (52 x 3 draws, 135 units); BETA unset; amendment (o) is no precedent.
