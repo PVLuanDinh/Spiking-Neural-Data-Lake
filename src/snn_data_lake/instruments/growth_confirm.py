@@ -92,8 +92,10 @@ def source_digest(root):
 
 
 def code_identity():
-    """The code this run is: the commit, whether the package matches it, and every source file's bytes
-    (`harness`: the shared crossing check's own sha)."""
+    """The code this run is: the commit, whether the package matches it, every source file's bytes and the
+    platform (`harness`: the shared crossing check's own sha)."""
+    import numpy
+
     from snn_data_lake.instruments.growth_campaign import harness_sha
 
     root = Path(__file__).resolve().parents[1]
@@ -107,6 +109,7 @@ def code_identity():
         "clean": git("status", "--porcelain", "--untracked-files=all", "--", ".") == "",
         "source": source_digest(root),
         "harness": harness_sha(),
+        "platform": f"{sys.platform} python {sys.version.split()[0]} numpy {numpy.__version__}",
     }
 
 
@@ -642,16 +645,71 @@ def _table(rows, use, count):
     return seeds, table
 
 
+def _budget_kept(row):
+    """Amendment (o) 2: every problem at the first budget, at most three draws, opened before any work."""
+    from snn_data_lake.readout.taught_problems import FIRST_BUDGET
+
+    return row["budget_rule"] == BUDGET_RULE and all(
+        b["budget"] == FIRST_BUDGET
+        and b["draws"] <= K_MAX
+        and b["baseline"] is None
+        and b["opened_first"]
+        for b in row["budgets"].values()
+    )
+
+
+def _signals(rows):
+    return sum(
+        r["return_signals"] + sum(e["return_signals"] for e in r["earlier"].values()) for r in rows
+    )
+
+
+def _reads(rows):
+    """The three reads of every earlier problem that was solved: two before growth, one after."""
+    return [e["reads"] for r in rows for e in r["earlier"].values() if e["solved"]]
+
+
+def _void(rows):
+    """What voids a run whatever its answers: a delivered return signal, any other budget, or answers
+    that move without growth."""
+    return bool(
+        _signals(rows)
+        or not all(map(_budget_kept, rows))
+        or not all(r["read_moved_nothing"] for r in rows)
+        or any(a != b for a, b, _ in _reads(rows))
+    )
+
+
+def _changed(rows):
+    """An earlier problem's answer differs after growth."""
+    return any(b != c for _, b, c in _reads(rows))
+
+
+def _sound(rows):
+    """Admission, the look and the report stop on rows that would void or fail the run."""
+    _need(
+        not _void(rows), "VOID: a return signal, another budget, or answers that moved unprompted"
+    )
+    _need(not _changed(rows), "FAIL: an earlier answer changed after growth")
+
+
+def _too_small(table, seeds):
+    """Learned leads a control by under 2 of `seeds`."""
+    right = {a: sum(table[s, a]["right"] for s in seeds) for a in ARMS}
+    return any(right["learned"] - right[c] < 2 for c in CONTROLS)
+
+
 def futility(rows):
     """The one look, after the first 42 seeds: True stops the run (learned leads a control by under 2)."""
     seeds, table = _table(rows, "main", SEEDS_LOOK)
-    right = {a: sum(table[s, a]["right"] for s in seeds) for a in ARMS}
-    return any(right["learned"] - right[c] < 2 for c in CONTROLS)
+    _sound(rows)
+    return _too_small(table, seeds)
 
 
 def admitted(rows):
     """Admission of a test problem on its own 8 seeds, before any label-reading unit meets it."""
     seeds, table = _table(rows, "admission", SEEDS_ADMIT)
+    _sound(rows)
     right = {a: sum(table[s, a]["right"] for s in seeds) for a in USES["admission"]}
     return right["planted"] >= 7 and right["none"] <= 2 and right["random"] <= 2
 
@@ -674,42 +732,28 @@ def _summary(rows):
     }
 
 
-def _budget_kept(row):
-    """Amendment (o) 2: every problem at the first budget, at most three draws, opened before any work."""
-    from snn_data_lake.readout.taught_problems import FIRST_BUDGET
-
-    return row["budget_rule"] == BUDGET_RULE and all(
-        b["budget"] == FIRST_BUDGET
-        and b["draws"] <= K_MAX
-        and b["baseline"] is None
-        and b["opened_first"]
-        for b in row["budgets"].values()
-    )
+def report(rows):
+    """The six-word case: counts for each arm on its 8 seeds; it decides nothing."""
+    seeds, table = _table(rows, "report", SEEDS_ADMIT)
+    _sound(rows)
+    return {a: _summary([table[s, a] for s in seeds]) for a in USES["report"]}
 
 
 def verdict(rows):
     """Plan section 7 on all 84 seeds. The first of VOID, FAIL, NOT SHOWN and PASS that applies."""
     seeds, table = _table(rows, "main", SEEDS_MAIN)
-    reads = [e["reads"] for r in rows for e in r["earlier"].values() if e["solved"]]
     solved = sum(table[s, "none"]["earlier"]["c1d"]["solved"] for s in seeds)
-    signals = sum(r["return_signals"] for r in rows)
-    signals += sum(e["return_signals"] for r in rows for e in r["earlier"].values())
+    futile = _too_small(table, seeds[:SEEDS_LOOK])  # a look that says stop binds the verdict
     arms = {a: _summary([table[s, a] for s in seeds]) for a in ARMS}
     p = {}
     for c in CONTROLS:
         pairs = [(table[s, "learned"]["right"], table[s, c]["right"]) for s in seeds]
         p[c] = mcnemar(pairs.count((True, False)), pairs.count((False, True)))
-    if (
-        2 * arms["planted"]["right"] < len(seeds)
-        or signals
-        or not all(map(_budget_kept, rows))
-        or not all(r["read_moved_nothing"] for r in rows)
-        or any(a != b for a, b, _ in reads)
-    ):
+    if _void(rows) or 2 * arms["planted"]["right"] < len(seeds):
         name = "VOID"
-    elif any(b != c for _, b, c in reads):
+    elif _changed(rows):
         name = "FAIL"
-    elif solved < SEEDS_SOLVED or max(p.values()) > ALPHA:
+    elif futile or solved < SEEDS_SOLVED or max(p.values()) > ALPHA:
         name = "NOT SHOWN"
     else:
         name = "PASS"
@@ -718,7 +762,8 @@ def verdict(rows):
         "p": p,
         "arms": arms,
         "seeds_with_c1d_solved": solved,
-        "return_signals": signals,
+        "return_signals": _signals(rows),
+        "futile": futile,
         "best_margin_right": [s for s in seeds if table[s, "none"]["best_margin_held_out"] == 12],
     }
 

@@ -1087,7 +1087,10 @@ RESERVOIR_READ_SITES = {
     "instruments/g6_posed_binding.py::PosedReader._stage": (
         "G6 posed binding: a staged deepcopy reader forks that factory (never the live pool); not live"
     ),
-    "instruments/growth_confirm.py::pose": "G3 growth confirmation: width of a pose's feeds; not live",
+    "instruments/growth_confirm.py::pose": (
+        "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
+        "forks; throwaway homes only"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",

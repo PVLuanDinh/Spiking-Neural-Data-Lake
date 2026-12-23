@@ -1873,7 +1873,8 @@ counted", within its scope only.**
 4. **What the plan must say.** The test problem gets a first problem's allowance. The engine's own budget rule is not
    tested. Today's engine refuses growth on a second problem once a first has grown, and a PASS does not change that.
 
-Signed: reviewer A, pending; reviewer B, pending. No seed is claimed before both have signed this text.
+Signed: reviewer B, 2026-12-23, on 1c683ffac.
+Reviewer A: pending. No seed is claimed before both have signed this text.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
