@@ -1654,6 +1654,15 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
+        from snn_data_lake.readout.taught_problems import solo_home
+
+        held = [
+            *ledger.problem_ids(),
+            *self.problems,
+        ]  # c1dw r1 fold 2; the percept grower is no problem
+        why = solo_home([pid for pid in held if pid != "percept"], problem.id)
+        if why is not None:
+            raise AdmissionRefused(why)
         self._refuse_live_home()
         before = ledger.values
         if before is not None and before != taught_values():
