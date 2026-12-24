@@ -314,23 +314,34 @@ def test_a_restart_changes_no_draw_and_no_count(brain, monkeypatch):
         brain.close()
 
 
-def test_a_problem_can_be_posed_again_in_a_fresh_process(brain, monkeypatch):
-    """The held list comes from the ledger, not from loops an earlier process posed. A solved
-    problem leaves itself out of it, and a re-pose names the same held problems or more."""
+def test_a_fresh_process_goes_on_with_every_problem(brain, monkeypatch):
+    """The held list comes from the ledger, not from loops an earlier process posed, and never names
+    the problem itself. TWO is posed again holding ONE: after a crash inside its first trial, and
+    after a crash between its solve and the word to its reader. ONE, solved and told, is left be."""
     _solve_first(brain, monkeypatch)
     loop = sh.pose(brain, TWO, SEED)
-    _script(monkeypatch, loop, [*FOUR, "pass"])
-    assert brain.grower.run(TWO).state == "SOLVED"
-    before = [_answers(brain, p) for p in (ONE, TWO)]
+    _script(monkeypatch, loop, FOUR)  # the fifth exam finds no verdict: a crash after the batch
+    with pytest.raises(IndexError):
+        brain.grower.run(TWO)
+    spent = brain.grower.ledger.ledger(TWO).spend_units
+    assert (len(brain._g9_actors[TWO].segment_units()), spent) == (0, 9)  # the trial was dropped
     brain = _restarted(brain)
     try:
-        for pid, held in ((TWO, [ONE]), (ONE, [TWO])):  # TWO as it was posed, ONE with one more
-            sh.pose(brain, pid, SEED)
-            assert list(brain.grower._held[pid]["held"]) == held
-            assert brain.grower.run(pid).state == "SOLVED"
-        assert [_answers(brain, p) for p in (ONE, TWO)] == before
-        with pytest.raises(AdmissionRefused, match="already held by the grower"):
-            sh.pose(brain, TWO, SEED)
+        with monkeypatch.context() as m:
+            _always(m, "pass")
+            m.setattr(gl.GrowthLoop, "_tell_solved", lambda self: 1 / 0)
+            with pytest.raises(ZeroDivisionError):
+                sh.teach(brain, TWO, SEED)
+        assert list(brain.grower._held[TWO]["held"]) == [ONE]
+        assert brain.grower.ledger.ledger(TWO).state == "SOLVED"
+        assert brain._g9_actors[TWO].reader.solved is None
+        brain = _restarted(brain)
+        rows = [brain.grower.ledger._problem_rows(p) for p in (ONE, TWO)]
+        for pid in (ONE, TWO):
+            assert sh.teach(brain, pid, SEED).state == "SOLVED"
+            assert brain._g9_actors[pid].reader.solved is not None
+        assert list(brain.grower._held) == [TWO] and ONE not in brain.grower.problems
+        assert [brain.grower.ledger._problem_rows(p) for p in (ONE, TWO)] == rows
     finally:
         brain.close()
 

@@ -650,16 +650,37 @@ class Ledger:
             raise LedgerError(
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
             )
-        if self.flat_rule() == FLAT_SHARED_RULE and (
-            rec.state != "UNSOLVED" or rec.spend_since_teach + SHARED_BATCH <= rec.budget
-        ):
+        if self.flat_rule() == FLAT_SHARED_RULE and not self.shared_draw_used_up(problem_id):
             raise LedgerError(
                 f"SHARED_DRAW_OPEN: {problem_id!r} is {rec.state} with {rec.spend_since_teach} of "
-                f"{rec.budget} units spent; the next draw waits until this one is used up unsolved (p)"
+                f"{rec.budget} units spent and {self.failed_exams(problem_id)} failed exams since; "
+                "the next draw waits until this one is used up unsolved (p)"
             )
         self._write(problem_id, "teach")
         if rec.state != "SOLVED":
             self.set_state(problem_id, "OPEN")
+
+    def failed_exams(self, problem_id):
+        """exam.v1: the attempts recorded with a wrong answer in a row, back to the last batch."""
+        failed = 0
+        for row in reversed(self._problem_rows(problem_id)):
+            if row["op"] == "spend" and row["units"]:
+                break
+            if row["op"] == "attempt":
+                if row["solved"] or not (row.get("check") or {}).get("wrong"):
+                    break
+                failed += 1
+        return failed
+
+    def shared_draw_used_up(self, problem_id):
+        """Amendment (p) 2: no further batch fits, and the last one failed its exams too. A run that
+        ended early (trials refused or discarded, lessons used up) leaves its draw open."""
+        rec = self.ledger(problem_id)
+        return (
+            rec.state == "UNSOLVED"
+            and rec.spend_since_teach + SHARED_BATCH > rec.budget
+            and self.failed_exams(problem_id) >= EXAM_TRIES
+        )
 
     def known_unit(self, unit_id):
         """True for EVERY id ever born -- the birth rows are IMMORTAL (_T_GOAL 0x0B), pruned units included."""
@@ -1813,16 +1834,7 @@ class GrowthLoop:
         return True
 
     def _failed_exams(self):
-        """exam.v1: the attempts recorded with a wrong answer in a row, back to the last batch."""
-        failed = 0
-        for row in reversed(self.ledger._problem_rows(self.problem_id)):
-            if row["op"] == "spend" and row["units"]:
-                break
-            if row["op"] == "attempt":
-                if row["solved"] or not (row.get("check") or {}).get("wrong"):
-                    break
-                failed += 1
-        return failed
+        return self.ledger.failed_exams(self.problem_id)
 
     def _mark_run(self):
         """The run row is written at a run's FIRST journal write, never at its start: a run that journals
@@ -2229,6 +2241,17 @@ def _check_o4_scope(owner, problem_id, scope, *, served):
         if p in owner._g9_actors and owner._g9_actors[p].reader.solved is not None
     ]
     _need(not solved, f"O4_SCOPE_REFUSED: declared ids already solved {solved}")
+
+
+def held_problem(problem, seed):
+    """A solved problem as another posed problem holds it: `grower.Held` over the held read (cold,
+    learning off) and its distinct taught texts, the silent check on. It needs no posed loop, so a
+    fresh process can hold a problem that an earlier one solved."""
+    from snn_data_lake.growth.grower import Held
+
+    (epoch,) = problem.teach_epochs(seed, 1)
+    texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
+    return Held(lambda state: state.held_items_of(problem, seed), texts, True)
 
 
 class CanonicalGrowthAdapter:
@@ -2729,14 +2752,8 @@ class CanonicalGrowthAdapter:
         )
 
     def as_held(self):
-        """This (solved) problem as another posed problem holds it: `grower.Held` over the held
-        read (cold, learning off) and its distinct taught texts, the silent check on."""
-        from snn_data_lake.growth.grower import Held
-
-        (epoch,) = self.problem.teach_epochs(self.seed, 1)
-        texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
-        problem, seed = self.problem, self.seed
-        return Held(lambda state: state.held_items_of(problem, seed), texts, True)
+        """This (solved) problem as another posed problem holds it."""
+        return held_problem(self.problem, self.seed)
 
     def _retention_read(self, pid, episode):
         """Learning OFF on actual old circuits; full caller snapshot is restored by A14.

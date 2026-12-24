@@ -1091,6 +1091,9 @@ RESERVOIR_READ_SITES = {
         "G3 growth confirmation. pose: size, weights and fingerprint, for the feed law; _lines: reset "
         "forks; throwaway homes only"
     ),
+    "instruments/shared_home.py::pose": (
+        "G3 shared brain. pose: size, weights and fingerprint, for the feed law; throwaway homes only"
+    ),
     "instruments/g9_recut_run.py::_Planted.__init__": "self-check stand-in: holds a pool; not live",
     "instruments/g9_recut_run.py::fresh_read": "G9 re-cut driver, fresh process: width row; not live",
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",

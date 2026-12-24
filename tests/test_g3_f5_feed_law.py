@@ -179,10 +179,12 @@ def test_r_f5_l3_census_no_src_caller_draws_a_law_table():
     )
     # named instrument: G10 N40.8 (prereg sec 29) train_pose, gated by N40_8_IN_USE
     # and the growth confirmation's driver (2026-12-23), whose poses run in throwaway homes only
+    # and the shared brain's driver (2026-12-24), in throwaway homes only too
     assert callers == [
         "growth/feed_readout.py",
         "instruments/g10_engine_binder.py",
         "instruments/growth_confirm.py",
+        "instruments/shared_home.py",
     ]
 
 
