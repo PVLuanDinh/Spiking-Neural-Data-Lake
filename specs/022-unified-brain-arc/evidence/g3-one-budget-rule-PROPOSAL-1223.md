@@ -1,12 +1,12 @@
-# Proposal r1: one budget rule for problems that share a brain (2026-12-23). TEXT ONLY
+# Proposal r2: one budget rule for problems that share a brain (2026-12-23). TEXT ONLY
 
 | Item | Value |
 |---|---|
 | Asked by | reviewers A and B: one proposal for both limits below, by 2027-01-31 |
 | Owner | the G3 growth runners thread |
-| Status | **signed by A and B** (2026-12-23, r1). Nothing is built or run, and the signatures cover neither a build nor a seed. BETA and POSED_PATH_CHECK stay None |
+| Status | r1 **signed by A and B** (2026-12-23). r2 only brings in their exam ruling (section 4); **waiting for their signatures**. Nothing is built or run, and the signatures cover neither a build nor a seed. BETA and POSED_PATH_CHECK stay None |
 | Needed by | the shared-brain family (`g3-five-word-shared-home-DESIGN-1223.md`, section 8) and G10's amendment 4 (blocker 6) |
-| Not built before | A and B rule whether one passed exam is enough (section 4) |
+| Exam ruling | made: 128 texts, and one passed exam is enough to stop growing (section 4) |
 
 ## 1. The two limits today
 | Limit | What it does | Why it is there |
@@ -38,10 +38,11 @@ Both refuse Luan's ask, "with every loop the neuron count grows", for any second
 That keeps what the floor protected. This rule does not test the engine's own budget rule, and nothing here sets or checks BETA.
 
 ## 4. The exam now limits the result, not the budget
-- **Growth stops at the first passed exam.** With 45 planted units (G10's fourth look, exploratory) 44 of 48 passed and only 30 had every held-out text right. The other 14 would stop there. So later draws can lift 30 to about 34, not to the 47 that 135 units
+- **Growth stops at the first passed exam.** With 64 exam texts and 45 planted units (G10's fourth look, exploratory) 44 of 48 passed and only 30 had every held-out text right. The other 14 would stop there. So later draws can lift 30 to about 34, not to the 47 that 135 units
   give when planted at once.
-- **And there are many chances to pass by luck.** A reader right on 98% of texts passes a 64-text exam about 27% of the time. Over up to 64 exams it passes almost surely, if attempts are independent. The likely failure is stopping too early on a near-miss, not running out of units.
-- **So A and B rule first whether one passed exam is enough,** with the grow-on-failure practice's counts in hand. This rule is not built before that.
+- **And there are many chances to pass by luck.** A reader right on 98% of texts passes a 64-text exam about 27% of the time and a 128-text exam about 8%. Over up to 64 exams it passes the larger one about 99% of the time too, if attempts are independent. The likely failure is stopping too early on a near-miss, not running out of units.
+- **A and B have ruled** (`g3-grow-on-failure-ROW-1223.md`, section 9): the exam has 128 texts, one passed exam is enough to stop growing, and it is called "passed", never "solved". That practice covers the first decision only, at most four exams. How often a
+  long run stops on a near-miss is not known, so every read reports it (section 3). The "30 to about 34" above has not been measured again with 128 texts.
 
 ## 5. Why not the alternatives
 | Alternative | Why not |
