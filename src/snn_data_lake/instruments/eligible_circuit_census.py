@@ -1202,14 +1202,33 @@ NAMED_MINIMUMS: tuple[str, ...] = (
 # One row per ruling: (class, where or until when, why, field paths under the brain; an index such as
 # `[0]` is left out of a path, `*` is a glob, and the first row that matches rules).
 #   PASSING  not learned: a signal, trace, counter, setting or last reading
-#   SAVED    another durable store holds it, under that store's own tests
+#   SAVED    comes back exactly, from another durable store
+#   REBUILT  made again at start from the store named, not value for value
+#   LATER    another store holds it, and loads it when its owner is first built after the start; the
+#            named test or module checks that, not this census
 #   DATED    learned and lost at a restart; the owner decides by the date
 #   RECORD   comes back exactly, from the named record of `growing_learners.json`
 # tests/test_p4b_learner_restart.py runs a brain, restarts it and hands `restart_gaps` every field
 # that moved. A field with no row is a red: a new learner has to be ruled here first.
+# That brain runs with learn_daemon.bat's settings but for NORD_SELFMOD: it lets a brain edit code, so no
+# test turns it on, and `_selfbuild_proposer` is ruled but never exercised. The brain is never talked
+# to either, so the chat learners are ruled but not exercised.
 # --------------------------------------------------------------------------------------
 RESTART_DUE = "2027-01-31"
 RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "LATER",
+        "nightly_skills.json and its arrays",
+        "loaded when the first night builds it (tests/test_p4b_sidecar_migration.py)",
+        "_skills.* _skills_state",
+    ),
+    (
+        "PASSING",
+        "",
+        "a stream of random draws starts again from its seed",
+        "*.rng grower.percept.engine._model.g",
+    ),
+    ("PASSING", "", "a reading or a phase", "_ll_retention clock.*"),
     (
         "PASSING",
         "",
@@ -1264,16 +1283,39 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     ("RECORD", "affective_memory", "", "brain.arm._affmem.*"),
     ("RECORD", "novelty", "", "_novelty._counts"),
     (
-        "SAVED",
+        "REBUILT",
         "the lake's episodes",
-        "refilled at start from the episodes themselves",
-        "_episodic.* _episode_*",
+        "the same episodes, stored once each: what the nights' replay added to the weights is not "
+        "redone, and the episodes carry the lake's own fields",
+        "_episode_consolidator.* _episode_window _episode_retained",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "refilled from the lake with the last `_episode_consolidator.capacity` episodes only, though the "
+        "running store has no limit; values learned for older ones lose their cue. The owner of "
+        "substrate/episodic_recall.py picks how many a start loads",
+        "_episodic.*",
     ),
     (
         "SAVED",
-        "skills/<domain>.npz and nightly_skills.json",
-        "loaded when the first night builds it",
-        "_skills.* _skills_state",
+        "the lake's episodes",
+        "",
+        "_episode_*",
+    ),
+    (
+        "LATER",
+        "the lake's self-build record",
+        "loaded by the first self-build cycle (infra/brain_native_selfbuild.py; tests/test_p4b_sidecar_migration.py)",
+        "_selfbuild_proposer.*",
+    ),
+    ("PASSING", "", "the last self-build cycle's report", "_selfbuild_last"),
+    ("SAVED", "the signal calibrators' record", "", "_salience_calib.* _recall_conf_calib.*"),
+    (
+        "SAVED",
+        "the learner events' sleep receipts",
+        "",
+        "brain._ixn.* _rewirer.* _structural_report",
     ),
     (
         "SAVED",
@@ -1283,15 +1325,81 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_affect_int._som.* _n_emotions _real_units",
     ),
     (
-        "SAVED",
+        "REBUILT",
         "the lake",
-        "an index over lake records, or a cursor into them",
-        "brain.arm.lake_wm.* brain.arm._coalition_journal.* _g9_store.* _append_budget.*",
+        "a cursor or a count over lake records",
+        "brain.arm._coalition_journal.* _g9_store.*",
+    ),
+    (
+        "PASSING",
+        "",
+        "the last ticks' activity, in a temporary file made new at each start",
+        "brain.arm.lake_wm.*",
+    ),
+    ("PASSING", "", "bytes written in the last ticks", "_append_budget.*"),
+    (
+        "REBUILT",
+        "the percept journal",
+        "",
+        "grower.percept.engine._buf_o grower.percept.engine._unit_labels",
+    ),
+    (
+        "REBUILT",
+        "the growth record and the unit ledger",
+        "the growth gate's own window of the trajectory is saved, not all of it; the next unit id is "
+        "read off the ledger, retired units included",
+        "grower.percept.engine.trajectory grower.percept.engine._next_uid",
+    ),
+    (
+        "PASSING",
+        "",
+        "state of one process by growth/neurogenesis_engine.py's own table; an object it holds is not",
+        "grower.percept.engine._prune grower.percept.engine._prune_token "
+        "grower.percept.engine._prune_seal grower.percept.engine._scope "
+        "grower.percept.engine._scoped_refit grower.percept.engine._presize "
+        "grower.percept.engine.presize_report grower.percept.engine.presize_waits "
+        "grower.percept.engine.seed grower.percept.engine.device "
+        "grower.percept.engine.refit_every grower.percept.engine.buffer_cap "
+        "grower.percept.engine.full_history grower.percept.engine.gram_refit "
+        "grower.percept.engine._signed grower.percept.engine._main_parity "
+        "grower.percept.engine._t5_live grower.percept.engine._eps_tol "
+        "grower.percept.engine._l_max grower.percept.engine._T "
+        "grower.percept.engine._growth_gate grower.percept.engine.unit_ledger "
+        "grower.percept.engine.transition_sink grower.percept.engine.admission "
+        "grower.percept.engine.retention_probe grower.percept.engine.online_readout "
+        "grower.percept.engine.archive_reader grower.percept.engine.abort_check "
+        "grower.percept.engine._prev grower.percept.engine._prev_cat "
+        "grower.percept.engine._pending_prediction grower.percept.engine.growth_refused "
+        "grower.percept.engine.growth_restore_faults grower.percept.engine.last_restore "
+        "grower.percept.engine.live_n grower.percept.engine.live_correct "
+        "grower.percept.engine.live_persist grower.percept.engine.observed "
+        "grower.percept.engine._readout_charge grower.percept.engine._abstentions "
+        "grower.percept.engine._unanswerable grower.percept.engine._decide_tied "
+        "grower.percept.engine._heldout_n grower.percept.engine.baselines "
+        "grower.percept.engine.last_admission grower.percept.engine.last_commit "
+        "grower.percept.engine.refit_records grower.percept.engine.slot_cause "
+        "grower.percept.engine._commit_pruned grower.percept.engine._pruned "
+        "grower.percept.engine._zero_rows grower.percept.engine._sign_solve_s "
+        "grower.percept.engine.refit_abandoned grower.percept.engine.rescue_refused "
+        "grower.percept.engine._yield_snap grower.percept.engine.arch_rereads "
+        "grower.percept.engine.arch_stale grower.percept.engine.answer_rungs "
+        "grower.percept.engine.transition_write_refusals",
+    ),
+    (
+        "PASSING",
+        "",
+        "counts and settings of one process",
+        "grower.percept.engine.online_readout.calls "
+        "grower.percept.engine.online_readout.steps "
+        "grower.percept.engine._model.candidates_drawn grower.percept.engine._model.last_* "
+        "grower.percept.engine._model.n_seeded grower.percept.engine._model.pruned "
+        "reservoir._kt.running reservoir._kt._models.fields",
     ),
     (
         "SAVED",
         "the reservoir and growth records",
-        "",
+        "a brain without models/eprop_nmnist.pt and eprop_shd.pt loses _batch_beta and "
+        "online_readout.widened",
         "reservoir.* grower.*",
     ),
     (
@@ -1363,10 +1471,16 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_growth_stop.*",
     ),
     (
-        "DATED",
-        RESTART_DUE,
-        "saved, but restored only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets",
-        "_time_clock.* brain.arm._cov* brain.arm._last_cover_cell",
+        "SAVED",
+        "time_cells.json and the coverage ledger",
+        "restored only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets",
+        "_time_clock.thresholds _time_clock.n_cells brain.arm._covered",
+    ),
+    (
+        "PASSING",
+        "",
+        "an interval in progress, and the last cells met, end with the process",
+        "_time_clock.* brain.arm._cover_* brain.arm._last_cover_cell",
     ),
     (
         "PASSING",
@@ -1446,7 +1560,7 @@ def restart_gaps(
     """What a restart loses that no row allows. `moved`: field -> value, for every field that differs
     from the brain's start; `after`: the same fields after a restart; `waiting`: records whose learner
     the restarted brain has not built yet. Empty lists are the pass."""
-    unruled, lost, overdue, exercised = [], [], [], set()
+    unruled, lost, overdue, unreturned, exercised = [], [], [], [], set()
     for path, value in moved.items():
         kind, holder = restart_ruling(path)
         if kind == "RECORD":
@@ -1459,11 +1573,14 @@ def restart_gaps(
             lost.append(path)
         elif kind == "DATED" and today > holder:
             overdue.append(path)
+        elif kind == "SAVED":
+            unreturned.append(path)
     records = {holder for kind, holder, _why, _names in RESTART_RULINGS if kind == "RECORD"}
     return {
         "unruled": sorted(unruled),
         "lost": sorted(lost),
         "overdue": sorted(overdue),
+        "unreturned": sorted(unreturned),
         "not exercised": sorted(records - exercised),
     }
 
