@@ -1341,7 +1341,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "DATED",
         RESTART_DUE,
         "a cold average, one per faculty",
-        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise "
+        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise _thal_relay._seen _affect_int._mood_slow "
         "brain.arm._agency.* _lp.* _critic.* _criticality brain.arm._climb",
     ),
     (
