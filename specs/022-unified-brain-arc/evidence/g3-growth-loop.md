@@ -1992,8 +1992,8 @@ No seed is claimed before A and B have signed this text.
 - **G10's exam is not covered.** Its new problem makes 28 tries on thrown-away copies before its first batch, and those
   do not count here; after them its own reader needs at most 60. If its build makes any of the 28 count against this
   limit, or needs lesson orders for them, that build brings its own dated line.
-- **An early end has a name.** A crash after the lessons and before the attempt's row costs one attempt, so a run can
-  reach the limit early. It then ends unsolved with the reason "lesson limit reached", beside the units spent.
+- **An early end has a name.** A run whose lessons do not reach for one more attempt ends unsolved with the reason
+  "lesson limit reached", beside the units spent. A stopped run does not get there sooner: (p) 9 finishes its attempt.
 
 **(p) 8, 2026-12-24: which units grow.** Unit source `column.v1`, feed `join_law_ordinal.v3`, batches of nine. Only
 source and feed come from the growth confirmation's `learned` arm; the check and the new start of each attempt are
@@ -2010,6 +2010,36 @@ source and feed come from the growth confirmation's `learned` arm; the check and
   units, that brain is listed by name as "no unit set, not usable as a start", never dropped or redrawn silently.
 
 Signed, (p) 7 and (p) 8: reviewer A and reviewer B, 2026-12-24, on 2328cfdcc, with edits that need no second read.
+
+**(p) 9, 2026-12-24: a stopped run goes on.** A run here takes hours, so some will be stopped by a crash or a replaced
+machine. Dropping those would favour brains that solve quickly (reviewer B). On a (p) ledger only, section 2.6's retry
+rule (one attempt, no growth) is replaced:
+1. **Where it goes on.** Where the ledger stands, with growth. Nothing is refunded: units spent stay spent. A batch lost
+   with its trial is spent and named, and the next batch needs four new failed exams after it. That still fits in the 64.
+2. **Only a run without an end row goes on.** An end by name is final: solved, the last draw used up, source dry, a
+   refused batch, refused or discarded trials, a failed check, lesson limit reached, crashed twice, no progress.
+3. **The attempt that was cut is finished, not replaced.** Its lessons go on to the end of its own 25 epochs, then the
+   exam is taken. If all its lessons were taught and no attempt row was written, only the exam is missing: it is taken
+   and the row written. Before this, a stop 5 epochs into an attempt left every later exam reading a reader taught 5
+   epochs, and those false failures would have opened growth (fault found by reviewer B).
+4. **Each start is a row:** the code's identity (commit, source files, Python and libraries, machine), how many ledger
+   rows and lessons there were, and why it was started again. A start on other code, Python or libraries is refused.
+5. **The machine check.** Before any lesson, every start teaches a new reader of the problem's own kind one epoch, outside
+   the brain, and compares the digest of its weights with the first start's. A machine that answers differently is refused.
+6. **Crash or replaced machine.** Started again on the same machine is a crash; on another, a replaced machine. The second
+   crash of one problem ends it: "crashed twice". If two starts in a row find no new ledger row and no new lesson, the
+   next one ends it: "no progress after two starts".
+7. **A half-written batch** (births without their spend row) is still refused by the batch check. That brain is lost, and
+   is listed as lost by name.
+8. **Every result gives** the number of restarts and their causes, the units spent and in use, and the batches lost. A
+   brain with a restart may be a start for G10 if it meets every other condition.
+9. **Scope.** The earlier problems of a shared brain and G3's own runs. Q in G10's exam keeps the rule of G10's signed
+   design (section 5.2). All other ledgers keep the retry rule.
+
+A stopped run ends as the same run without a stop: same exams, rows, units and weights. The one exception is a batch
+lost with its trial (point 1).
+
+Signed, (p) 9: reviewer A and reviewer B, 2026-12-24, on the proposal and 9a3eedbd1, with their points put in above.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
