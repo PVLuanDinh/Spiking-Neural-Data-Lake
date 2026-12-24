@@ -646,10 +646,10 @@ retire date 2027-01-31), lands via the test-selection battery.
 owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
 would change s5). The ladder file is on another thread's branch and is not edited here.
 
-## Dated amendment 4 r7 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
+## Dated amendment 4 r8 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
 
 For reviewers A and B. Nothing here is built, run, seeded or counted, and no arm is registered. Owner: thread "Build a larger G10
-problem set". Both signed r5 (Q's exam has 128 texts, not 64) and r6 (1c13894bb, the recount of section 4.6). r7 writes in the two bars of part 2 that both agreed on 2026-12-24 (section 4.5), with their conditions. Section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
+problem set". Both signed r5 (Q's exam has 128 texts, not 64) and r6 (1c13894bb, the recount of section 4.6). r7 writes in the two bars of part 2 that both agreed on 2026-12-24 (section 4.5), with their conditions. r8 adds A's one point on the GIVEN arm. Section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
 the selection row's step S2. **For this exam only, section 2a's rule (the certificate decides growth) is replaced by the exam below.** Code facts were read at batch 6's head 6235a95f4.
 
 **The ask (Luan, 2026-12-06, in full):** "So it can pick its collection of neurons, with every loop the neuron count grows, the brain
@@ -767,7 +767,7 @@ A shuffle is redrawn when a many-place word is in fewer than 5 of the 72 shared 
 |---|---|---|
 | PICK | the steps above | the claim |
 | RANDOM-PICK | the sets are taken in a seeded random order | whether the choice matters |
-| GIVEN (report-only) | step 1 is given the right set | the best score a picker could reach |
+| GIVEN (report-only, covered Q only) | step 1 is given the right set, then the others in PICK's order. An uncovered Q has no right set: reported as not applicable | the best score a picker could reach |
 | ALL (report-only) | step 0, then all six sets for 24 attempts, then growth beside all six: as many attempts as PICK | today's wiring |
 | FRESH (report-only) | a brain with no earlier sets: step 0, then growth | that the covered kind needed units |
 
@@ -786,7 +786,7 @@ passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
    the right set alone failed all four attempts on 1 of 48 (P1, seed 9905). In the recount at 128 texts it never did, but on 1 of 48 it passed only at the fourth.
 2. **Uncovered: at least 46 of the 48.** Counted: PICK passes at none of steps 0 to 6 and then adds units. The true rate is then above .87. It is stricter because a miss means the brain kept a reader and never grew. A seed where an existing set did solve Q counts as
    not passed, on purpose.
-3. **Audit:** every added unit has all of its arm's failed exams on record before it: 28 in PICK, RANDOM-PICK, GIVEN and ALL, 4 in FRESH. One without them is a FAIL.
+3. **Audit:** every added unit has all of its arm's failed exams on record before it: 28 in PICK, RANDOM-PICK, GIVEN (covered only) and ALL, 4 in FRESH. One without them is a FAIL.
 
 **Both parts:** every held-out answer of the six earlier problems is the same before and after, on every seed and arm. One change is a FAIL.
 
@@ -920,13 +920,17 @@ independently on a seed, and that RANDOM-PICK solves only when it holds the righ
 So the exam is sized for a picker that solves at least .6. Looks: one. Spending: none. Futility: none. The size is restated after the practice. No seed is claimed by this text.
 
 ### 4.9 Open questions
-None for A and B on this text beyond the wording of r7. Still owed: the plan for the practice with grown sets (section 4.5), the cost, and the restated sample size.
+None for A and B on this text beyond r8's one point on GIVEN. Still owed: the plan for the practice with grown sets (section 4.5), the cost, and the restated sample size.
 
 ### 4.10 Dates
 Blocker 4's design goes to A and B by 2027-01-31, and the row is reviewed the same day, when `composition_family`'s renewal ends. PICK and RANDOM-PICK are registered as arms only by a later
 dated amendment, after the blockers clear, with its own A and B round.
 
 ### 4.11 What changed
+
+| r8: point | Raised by | Where |
+|---|---|---|
+| GIVEN runs on the covered kind only, with PICK's order after step 1 | A | 4.4, 4.5 audit |
 
 | r7: point | Raised by | Where |
 |---|---|---|
