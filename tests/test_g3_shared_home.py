@@ -298,7 +298,8 @@ def _exams(monkeypatch, passes):
     def exam(self):
         owner, pid = self._engine_binding["owner"], self.problem.id
         true = real(self)
-        read.append((pid, true["wrong"], pp.reader_weights_digest(self.learner.neurons)))
+        reader = self._require_engine()[1].reader
+        read.append((pid, true["wrong"], pp.reader_weights_digest(reader.learner.neurons)))
         spent = owner.grower.ledger.ledger(pid).spend_units
         return {**true, "wrong": [] if spent >= passes[pid] else [["a text", "GREET", "GOAL"]]}
 
@@ -421,6 +422,7 @@ def test_a_stopped_run_ends_as_the_same_run_without_a_stop(
         unstopped[key] = _run_all(monkeypatch, passes)
     want, read, outcome = unstopped[key]
     assert [o["restarts"] for o in outcome.values()] == [[]] * len(passes)
+    assert len({weights for *_, weights in read}) == len(read)  # each fit its own
     got, reread, outcome = _run_all(monkeypatch, passes, where, pid, after)
     assert got == want
     assert outcome[pid]["restarts"] == ["stopped"] and outcome[pid]["batches_lost"] == 0
