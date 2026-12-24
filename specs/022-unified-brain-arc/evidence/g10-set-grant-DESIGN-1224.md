@@ -1,9 +1,9 @@
-# G10 blocker 4: how one problem reads one chosen neuron set (r3, 2026-12-24)
+# G10 blocker 4: how one problem reads one chosen neuron set (r4, 2026-12-24)
 
 **Status: design text for reviewers A and B. No code until both sign. No run, no seed, no claim.**
 **Owner:** the thread "Build a larger G10 problem set". G3's thread owns the files it touches (`posed_problem.py`, `growth_loop.py`, and the posed part of `brain.py`).
 **Serves:** the signed exam, composition criterion amendment 4 r8 (called "the exam" below), sections 4.3 to 4.7, and G3's signed shared-brain design (`g3-five-word-shared-home-DESIGN-1223.md`, sections 3 to 5).
-**Read from:** PR 174 at 9f2516056 and PR 172 at 37a418ba8. Statements about today's code come from reading it. Reviewer A read it too, and ran the return-weight update alone (section 2, gap 1). r2 folds A's points and r3 folds B's; section 13 lists them.
+**Read from:** PR 174 at 9f2516056 and PR 172 at 37a418ba8. Statements about today's code come from reading it. Reviewer A read it too, and ran the return-weight update alone (section 2, gap 1). r2 and r4 fold A's points and r3 folds B's; section 13 lists them.
 
 ## 1. The proposal in short
 - Every grown unit carries a list of the problems that may read it. G3's family gives each new unit a list with its owner alone.
@@ -42,7 +42,8 @@
 | Case | Why |
 |---|---|
 | Q is solved | its reader is fixed (`SOLVED_SCOPE_FROZEN`, already reserved) |
-| P is not solved, or P is Q | only a solving set may be picked; this also shuts out units of failed tries (the exam's test 12) |
+| P is not solved, or P is Q | only a solving set may be picked |
+| P's set is not one of the offered sets (section 5.0) | shuts out a try that passed its exam with a wrong held-out answer. With the row above, this covers all units of failed tries (the exam's test 12) |
 | the units are not exactly P's whole set | a part of a set was never ranked or tried |
 | Q already has a set, or has units of its own | one set per problem |
 | P or Q is a composite, or any problem is refused | not needed here, and never tested |
@@ -59,20 +60,27 @@
 - **What this costs: nothing with today's reader.** It tunes no return weight for anyone, Q's new units included. A borrowed set is never tuned, whatever the reader (A).
 
 ## 5. One run of Q, step by step
+**5.0 Which sets are offered (A).** The exam keeps an earlier problem only if its check passed **and** all its held-out answers are right. One that passed with a wrong held-out answer is posed again with another split. To the engine it is solved, so its units are a set, and such a brain has seven sets or more.
+In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45, so it will come up.
+- **Before any arm runs, the harness writes one start record, `set_offer`:** the six sets offered, and every other solved problem with units, each left out with its reason (wrong held-out answer). It names problems and units only, no held-out text or answer.
+- The ranking, the gift and growth use the offered sets.
+- **Offered plus left out must be exactly the brain's own solved sets.** Otherwise the pose is refused. So the harness cannot forget a set. In FRESH both lists are empty.
+- **This uses truth the brain does not have.** Leaving a set out is a rule of the exam, not something the brain can do. Outside the exam it would offer every solved set.
+
 **5.1 Rank.**
 - For each of the six sets, a scratch copy of Q's reader is given that set, taught three quarters of Q's taught texts from its start weights, and read on the fourth: 24 refits. Nothing is written to the brain.
 - The quarters and lesson orders are the same for every set. A quarter that breaks a word group, or holds a word the other three do not teach, is refused. The harness finds these when it deals the texts, before any brain runs, and redraws them as in the exam's section 4.3. The refusal here is only a backstop.
 - The refits use section 4's rule for return rows, so ranking and tries stay alike.
 - **One record, `set_rank`, is written before the first try:** the rule (`refits`, `random` or `given`), the quarters' digest, each set's score and margin, and the order. Each later try must follow that order.
 - RANDOM-PICK writes the same record with its seed and no scores. On a covered Q, GIVEN puts the right set first and the others after it in PICK's order. An uncovered Q has no right set, so GIVEN is not run there (A). GIVEN takes PICK's scores from the same saved start and does not rank again (B).
-- A restart reads the record and does not rank again. If the solved sets are no longer the ones it names, the run stops.
+- A restart reads the record and does not rank again. If the offered sets are not the ones it names, the run stops.
 
 **5.2 Try.** Steps 0 to 6, up to four tries each. One try is one trial:
 1. Write a start row (step, try number, lesson block, code commit), then open a trial (a copy). A start row with no result after it is how a restart knows that this try crashed.
 2. Give Q this step's set. Step 0 gives none.
 3. Teach one fit from the start weights, in the lesson order for this try.
 4. Run the exam: all 128 texts, learning off.
-5. **Check that the try was real** (next table). A check that fails ends the run by name and writes no attempt.
+5. **Check that the try was real** (next table). A check that fails ends the run by name: an end row, and no attempt.
 6. **Any answer wrong:** write the failed attempt, then throw the copy away.
 7. **All right:** commit the gift and the lessons as one bracket (section 5.3).
 
@@ -104,6 +112,10 @@
 - The budget is not refilled. Every other pose keeps today's rule.
 - **One crash per run is allowed.** A second crash anywhere in one run (one seed, one arm, one problem) on the same code ends it, and the exam counts that as not passed. So the ranking and step 7 write a start row too, not only the tries.
 
+**An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, and a second crash. **A run with an end row never starts again.** Without the row, a restart would take the open start row for one crash and carry on.
+- The row goes to the grower's own record, which a commit mismatch does not close. The build shows this with a test.
+- That seed and arm stay in the count as not passed. They are never dropped or replaced.
+
 **5.3 Keep the try that passed.**
 - The commit runs the same operations again on the saved brain's staged copy and compares the result with the trial's, digest for digest. This is today's commit with one more operation.
 - **A mismatch keeps nothing, and closes all learning in that brain,** not only this run. That is today's rule and it stays. It is a fault, not a failed exam.
@@ -112,8 +124,8 @@
 - The solved row follows as today.
 
 **5.4 Grow (step 7).**
-- **The sets are worked out from the brain, not from the record:** at growth time, every solved problem that has a set (section 3). The rank record must name exactly those sets, or growth is refused.
-- Then the record must hold tries 1 to 4, each once, for step 0 and for each of those sets, in the ranked order, with every lesson block different: 28 rows for six sets.
+- **The sets are worked out from the brain, not from the rank record:** at growth time, the brain's own solved sets must still equal offered plus left out (section 5.0), and the rank record must name exactly the offered ones. Otherwise growth is refused.
+- Then the record must hold tries 1 to 4, each once, for step 0 and for each offered set, in the ranked order, with every lesson block different: 28 rows for six sets.
 - FRESH needs four rows because its brain has no sets, not because its record says so.
 - This check replaces "4 since the last batch" for the **first** batch of a pose with the setting on. Later batches keep G3's rule.
 - New units get Q alone on their list. Q was never given a set on the saved brain, so its reader gets exactly zero from all six.
@@ -156,10 +168,11 @@
 | 14 | With the setting off, every record and digest is byte-identical to today's | exam 7, G3 10 |
 | 15 | The judged read refuses a brain with the report-only setting | 5.5 |
 | 16 | Removing a unit that Q reads is refused when Q would lose a taught answer | section 6 |
-| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts | 5.2 |
+| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts. **After each, and after a changed earlier answer, a commit mismatch and a second crash, a restart does not start the run again** | 5.2 |
 | 18 | Three failed exams in a row do not trigger the stop for refused trials. A pass that changes an earlier answer ends the run and is not a failed exam | 5.2 |
 | 19 | The pose is refused when one unit in the brain has no list | section 3 |
 | 20 | A solved problem that borrowed its set, or has no units, is not offered as a set | section 3 |
+| 21 | A brain with a seventh set, from a pass with a wrong held-out answer: growth opens after the 28 rows; giving that set is refused; leaving it out of the start record refuses the pose | 5.0 |
 
 Exam tests 6, 8 and 9 and the split half of 12 belong to the harness, not to this operation.
 
@@ -209,3 +222,8 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 | what each thrown-away copy means | B | 5.2, test 18 |
 | the restart check first runs on a copy of the live lake | B | 6 |
 | what a set is; broken quarters found at the deal; the limit of the removal check; start rows for ranking and step 7; same mask in the ranking; GIVEN reuses PICK's scores | B | 3, 5.1, 5.2, 6 |
+
+| r4: point | Asked by | Where |
+|---|---|---|
+| the exam offers six sets, and the brain may hold more; a start record names both kinds | A | 3, 5.0, 5.4, test 21 |
+| an end by name writes a row and is final; the seed stays counted as not passed | A | 5.2, test 17 |
