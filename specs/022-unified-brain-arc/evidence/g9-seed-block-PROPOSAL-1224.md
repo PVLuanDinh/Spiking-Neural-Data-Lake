@@ -1,6 +1,6 @@
 # A new seed block for G9: proposal, 2026-12-24
 
-**Text only. No code is changed, no seed is claimed, nothing is run.** The keeper checks the block against the seed board when the PC is back; until then it is only proposed.
+**Agreed as text by A, B, C, D and the G3 thread, 2026-12-24.** No code is changed, no seed is claimed, nothing is run. The keeper checks the block against the seed board when the PC is back; until then it is only proposed.
 
 ## 1. Why
 
@@ -63,6 +63,13 @@ Reviewer A's points, added 2026-12-24:
 - **For G9's test seeds only, never for a live brain.** 64 batches of nine are 576 units, and a live brain must be free to pass that.
 - **A later change could end the need for spacing:** drawing positions from a text key, as the starting weights already are. It is not part of this proposal.
 
+Reviewer C's four folds for the code commit, added 2026-12-24:
+
+- **The count before the start comes from the real budgets.** It adds `k_max` times the whole batches in each problem's budget, over the problems, from the budget the ledger really opens, not a typed 15. A problem with more than 52 texts opens higher.
+- **The block is not saved with the pose.** The restart test shows that posing again with the block goes on, and that posing without it is refused.
+- **672000 counts as a real seed.** `g9_arms` treats only 9900-9999 as fixtures, and `g9_recut_run.SEEDS` does not hold it. The tests use the screen's own `pose_for`, add a row marked "tests only", and do not widen `RED_SEEDS`.
+- **Test the stop midway.** A brain at batch 64 gives a VOID row, not "not solved", and writes no birth row.
+
 Nothing else needs the block: the reader's fixture check (9000-9099 and 9900-9999) and the seed checks of G3, G5 and G10 stay as they are. The random-column arm's own check already takes a block by name.
 
 **A test can only use an exposed seed.** The tests in 5 use grid seeds that are not on the clean list and so are never claimed for a run: 672000, and for the test of two neighbours 674944 and 675008.
@@ -85,4 +92,5 @@ Three more places rest on the old rule and get the same dated line: R1.11's deve
   - **B, 2026-12-24 00:46Z: yes to all three as text,** once its points were in. They now are, as written. The keeper's check stays a condition before any claim.
 - **C and D:** section 5, and the dated line to S9.
   - **D, 2026-12-24 00:46Z: section 5 confirmed with the three changes above, now in, and this line for S9 signed:** "2026-12-24: the proposed seeds 9080-9087, 9456-9472 and 9120-9136 are replaced by seeds of 672000-735999 from the clean list, every 64th number. Sizes 8 and 17 stay. Nothing is claimed while the hold stands. If the keeper refuses the block, S9 names no seeds." D reran the check script and got the same lists. D reads the code when it is built.
+  - **C, 2026-12-24 01:12Z: section 5 confirmed with the four folds above, for the code commit, and D's S9 line signed.**
 - **Keeper, when the PC is back:** is 672000-735999 free on the board and in files kept only on the PC?
