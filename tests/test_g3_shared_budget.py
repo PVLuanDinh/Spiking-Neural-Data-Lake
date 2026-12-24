@@ -110,6 +110,7 @@ def test_only_a_driver_opens_a_draw():
         ("growth/grower.py", 1),  # the standing percept slot
         ("instruments/g9_arms.py", 1),
         ("instruments/growth_confirm.py", 1),
+        ("instruments/shared_home.py", 1),
     }
 
 
