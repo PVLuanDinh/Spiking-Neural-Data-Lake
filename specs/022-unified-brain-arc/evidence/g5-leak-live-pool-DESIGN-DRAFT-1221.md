@@ -496,3 +496,9 @@ t4.f16), pins and src tree. No block seed is drawn before A and B both sign it.
   `bash D/run.sh.txt OUT`. That is 15 canary jobs (they must equal canary/ byte for byte), 240 block jobs and one
   repeat. No resume. A crashed job is VOID. The rows are read once, by `python read.py.txt OUT`.
 - **If main moves:** the run stays on 19d081118. Any change to these files needs a dated line and both signatures.
+
+### 15.1 Dated line, 2026-12-24, before any block seed is drawn (A's proposal; in force only with B's yes)
+A and B both signed the freeze at bd4797600. One addition to "No resume": if the machine is stopped from outside (container
+restart, not a failed job) and no row has been read, one full re-run on the same seeds into a new OUT is allowed. The first
+run's finished rows are kept, and each must be byte-equal to the re-run's row, or the block is VOID. A job that exits
+non-zero by itself, a second outside stop, or any row read before the stop is still VOID. No pinned file changes.
