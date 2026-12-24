@@ -3728,8 +3728,8 @@ class Brain:
                     # absence of events.
                     if self._time_cells_grow:
                         try:
-                            if self._time_clock.grow_if_earned() is not None and self._persist:
-                                self._time_clock.save()
+                            if self._time_clock.grow_if_earned() is not None:
+                                self._flush_time_clock()
                         except Exception:
                             pass  # counted as `time_cells_failed`; never takes the tick down
                 self._elapsed_time, self._timing_sd = self._time_clock.tick()

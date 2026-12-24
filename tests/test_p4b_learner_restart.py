@@ -2,6 +2,7 @@
 nothing that `eligible_circuit_census.RESTART_RULINGS` does not name."""
 
 import datetime
+import inspect
 import json
 import os
 import subprocess
@@ -31,6 +32,18 @@ NOT_LEARNERS = {
     "mujoco._structs.MjData": "the simulated body; its pose is not learned",
     "mujoco._structs.MjModel": "the simulated body's fixed description",
 }
+
+
+def _need_perception():
+    """git does not carry the two perception files, and a brain without them uses fewer learners."""
+    from snn_data_lake.engine.brain import _model_asset
+
+    files = [
+        _model_asset("SNN_EPROP_CKPT", "models/eprop_nmnist.pt"),
+        _model_asset("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt"),
+    ]
+    missing = [f for f in files if not os.path.exists(f)]
+    assert not missing, f"this test needs the perception files; copy in {missing}"
 
 
 def _start(home, *args):
@@ -63,6 +76,7 @@ def lived(tmp_path_factory):
     from snn_data_lake.substrate.home import assert_not_live_home
 
     pytest.importorskip("torch")
+    _need_perception()
     root = tmp_path_factory.mktemp("p4b")
     home, kill = root / "home", root / "kill"
     home.mkdir()
@@ -105,6 +119,7 @@ def test_a_long_life_loses_nothing_unnamed(tmp_path):
     from snn_data_lake.substrate.home import assert_not_live_home
 
     pytest.importorskip("torch")
+    _need_perception()
     home = tmp_path / "home"
     home.mkdir()
     assert_not_live_home(str(home))
@@ -357,3 +372,5 @@ def test_only_a_clock_that_was_read_back_is_saved_at_a_flush():
     assert not flush("disabled") and not flush("length mismatch: 3 != 4")
     assert not flush("", persist=False) and not flush("", clock=None)
     assert len(saves) == 2
+    # the save on growth goes the same way
+    assert inspect.getsource(Brain).count("self._time_clock.save()") == 1

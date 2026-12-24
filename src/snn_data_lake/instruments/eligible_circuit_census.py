@@ -1398,7 +1398,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "SAVED",
         "the reservoir and growth records",
-        "",
+        "a brain without models/eprop_nmnist.pt and eprop_shd.pt loses _batch_beta and "
+        "online_readout.widened",
         "reservoir.* grower.*",
     ),
     (
