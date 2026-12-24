@@ -3390,6 +3390,7 @@ class PosedActor:
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
             hot = [(j, p) for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
             feed = [sum((row[j] * p for j, p in hot), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)

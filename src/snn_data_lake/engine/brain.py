@@ -7052,25 +7052,22 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
-    def _g9_snapshot(self, *, chat=True):
+    def _g9_snapshot(self):
         # step 2d-i P3: the population is taken ONCE, before the actors (a join appends into the
         # first actor's own population, so a lone flag-on actor's population is taken too)
         pop = self._g9_population
         if pop is None and self._g9_port_mode and len(self._g9_actors) == 1:
             (pop,) = (a.population for a in self._g9_actors.values())
-        result = {
+        return {
             "population": (self._g9_population, pop, None if pop is None else pop.state()),
             "actors": dict(self._g9_actors),
             "states": {pid: actor.snapshot() for pid, actor in self._g9_actors.items()},
+            "chat": self.brain._ixn._snapshot(),
         }
-        if chat:
-            result["chat"] = self.brain._ixn._snapshot()
-        return result
 
     def _g9_restore(self, snapshot):
         # The common R2 latch is deliberately not reset on a rollback.
-        if "chat" in snapshot:
-            self.brain._ixn._restore_snapshot(snapshot["chat"])
+        self.brain._ixn._restore_snapshot(snapshot["chat"])
         ref, pop, state = snapshot["population"]
         if pop is not None:  # population first (its learned half keeps its identity), then actors
             pop.restore_in_place(state)
@@ -8785,10 +8782,8 @@ class Brain:
             try:
                 self._r2_supported(self.brain._ixn)
                 # a trial or a bracket works on copies that a raise drops whole (`_g9_trial_apply`,
-                # `_g9_trial_commit`): only a bind, whose join may be refused and go on, rolls back
-                before = None
-                if mode == "live" or op == "bind":
-                    before = self._g9_snapshot(chat=mode != "trial")
+                # `_g9_trial_commit`), and neither takes a bind (TRIAL_OPS): only a live op rolls back
+                before = self._g9_snapshot() if mode == "live" else None
             except BaseException as exc:
                 if mode == "trial":
                     raise
@@ -9193,12 +9188,12 @@ class Brain:
                 return closed
             except BaseException as exc:
                 self._g9_actors, self._g9_population = committed
+                if self._r2_fault is None:  # the latch closes before anything here can raise
+                    self._r2_close("g9_trial_commit", exc)
                 self.brain._ixn._restore_snapshot(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
-                if self._r2_fault is None:
-                    self._r2_close("g9_trial_commit", exc)
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
