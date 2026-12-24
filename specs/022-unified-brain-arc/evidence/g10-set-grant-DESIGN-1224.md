@@ -1,6 +1,6 @@
 # G10 blocker 4: how one problem reads one chosen neuron set (r4, 2026-12-24)
 
-**Status: design text for reviewers A and B. No code until both sign. No run, no seed, no claim.**
+**Status: design text, signed by reviewers A and B on 2026-12-24 (r4). No code until G3's thread agrees to the changes in its files and PRs 172 and 174 are on main. No run, no seed, no claim.**
 **Owner:** the thread "Build a larger G10 problem set". G3's thread owns the files it touches (`posed_problem.py`, `growth_loop.py`, and the posed part of `brain.py`).
 **Serves:** the signed exam, composition criterion amendment 4 r8 (called "the exam" below), sections 4.3 to 4.7, and G3's signed shared-brain design (`g3-five-word-shared-home-DESIGN-1223.md`, sections 3 to 5).
 **Read from:** PR 174 at 9f2516056 and PR 172 at 37a418ba8. Statements about today's code come from reading it. Reviewer A read it too, and ran the return-weight update alone (section 2, gap 1). r2 and r4 fold A's points and r3 folds B's; section 13 lists them.
@@ -168,7 +168,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 | 14 | With the setting off, every record and digest is byte-identical to today's | exam 7, G3 10 |
 | 15 | The judged read refuses a brain with the report-only setting | 5.5 |
 | 16 | Removing a unit that Q reads is refused when Q would lose a taught answer | section 6 |
-| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts. **After each, and after a changed earlier answer, a commit mismatch and a second crash, a restart does not start the run again** | 5.2 |
+| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts. **After each, and after a changed earlier answer, a commit mismatch and a second crash, a restart does not start the run again.** A crash between a failed check and its end row: the restart repeats the same try with the same block, ends with the same name, and adds no failed exam | 5.2 |
 | 18 | Three failed exams in a row do not trigger the stop for refused trials. A pass that changes an earlier answer ends the run and is not a failed exam | 5.2 |
 | 19 | The pose is refused when one unit in the brain has no list | section 3 |
 | 20 | A solved problem that borrowed its set, or has no units, is not offered as a set | section 3 |
@@ -189,7 +189,7 @@ Exam tests 6, 8 and 9 and the split half of 12 belong to the harness, not to thi
 - The build reports, before any practice: seconds per trial copy, per fit and per exam on such a brain, and the total for 24 refits plus 28 tries. If copying dominates, that comes back to A and B before anything is made faster.
 
 ## 11. Order of work
-1. A and B sign this text; G3's thread agrees to the changes in its files and to who builds them.
+1. A and B sign this text (done, 2026-12-24); G3's thread agrees to the changes in its files and to who builds them.
 2. It waits for PRs 172 and 174 on main, and for G3's budget rule, without which a second problem may not grow and a problem with 128 texts cannot open.
 3. The tests of section 8, then the code, reviewed by C and D. Off by default.
 4. Then the practice with sets the brain grew itself, under its own plan.
