@@ -36,6 +36,9 @@ NOT_LEARNERS = {
 def _start(home, *args):
     src = os.path.join(os.path.dirname(os.path.dirname(WALK)), "src")
     env = dict(os.environ, PYTHONUTF8="1", NORD_HOME=str(home), PYTHONHASHSEED="0", PYTHONPATH=src)
+    # learn_daemon.bat's settings, but for NORD_SELFMOD, which lets a brain edit code
+    env.pop("NORD_SELFMOD", None)
+    env.update(NORD_TIME_CELLS_RESTORE="1", NORD_ESTOP_SELF_CLEAR="1")
     return subprocess.Popen(
         [sys.executable, WALK, *map(str, args)],
         stdout=subprocess.PIPE,
@@ -174,6 +177,15 @@ def test_the_rulings_name_every_record_and_no_field_twice():
     assert restart_ruling("brain._drives.drives[energy].level") == ("PASSING", "")
     assert restart_ruling("brain.brain.arm.jepa._buf")[0] == "PASSING"
     assert restart_ruling("brain.brain.arm.jepa.We") == ("RECORD", "jepa")
+
+
+def test_the_growth_engine_s_own_table_agrees():
+    from snn_data_lake.growth.neurogenesis_engine import ENGINE_STATE
+
+    kinds = {k: restart_ruling(f"brain.grower.percept.engine.{k}")[0] for k in ENGINE_STATE}
+    assert not {
+        k for k, v in ENGINE_STATE.items() if (v[0] == "process") != (kinds[k] == "PASSING")
+    }
 
 
 def test_the_walk_reads_every_kind_it_meets_and_names_the_rest():

@@ -1210,9 +1210,9 @@ NAMED_MINIMUMS: tuple[str, ...] = (
 #   RECORD   comes back exactly, from the named record of `growing_learners.json`
 # tests/test_p4b_learner_restart.py runs a brain, restarts it and hands `restart_gaps` every field
 # that moved. A field with no row is a red: a new learner has to be ruled here first.
-# That brain runs without learn_daemon.bat's three settings: NORD_SELFMOD (it lets a brain edit code, so
-# no test turns it on; `_selfbuild_proposer` is ruled but never exercised), NORD_TIME_CELLS_RESTORE and
-# NORD_ESTOP_SELF_CLEAR. It is never talked to either, so the chat learners are ruled but not exercised.
+# That brain runs with learn_daemon.bat's settings but for NORD_SELFMOD: it lets a brain edit code, so no
+# test turns it on, and `_selfbuild_proposer` is ruled but never exercised. The brain is never talked
+# to either, so the chat learners are ruled but not exercised.
 # --------------------------------------------------------------------------------------
 RESTART_DUE = "2027-01-31"
 RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
@@ -1338,12 +1338,43 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "PASSING",
         "",
-        "state of one process by growth/neurogenesis_engine.py's own table ENGINE_STATE, and counts",
-        "grower.percept.engine._heldout_n grower.percept.engine._prev* "
-        "grower.percept.engine._pruned grower.percept.engine._readout_charge "
-        "grower.percept.engine.baselines grower.percept.engine.last_admission "
-        "grower.percept.engine.live_* grower.percept.engine.observed "
-        "grower.percept.engine.refit_records grower.percept.engine.online_readout.calls "
+        "state of one process by growth/neurogenesis_engine.py's own table; an object it holds is not",
+        "grower.percept.engine._prune grower.percept.engine._prune_token "
+        "grower.percept.engine._prune_seal grower.percept.engine._scope "
+        "grower.percept.engine._scoped_refit grower.percept.engine._presize "
+        "grower.percept.engine.presize_report grower.percept.engine.presize_waits "
+        "grower.percept.engine.seed grower.percept.engine.device "
+        "grower.percept.engine.refit_every grower.percept.engine.buffer_cap "
+        "grower.percept.engine.full_history grower.percept.engine.gram_refit "
+        "grower.percept.engine._signed grower.percept.engine._main_parity "
+        "grower.percept.engine._t5_live grower.percept.engine._eps_tol "
+        "grower.percept.engine._l_max grower.percept.engine._T "
+        "grower.percept.engine._growth_gate grower.percept.engine.unit_ledger "
+        "grower.percept.engine.transition_sink grower.percept.engine.admission "
+        "grower.percept.engine.retention_probe grower.percept.engine.online_readout "
+        "grower.percept.engine.archive_reader grower.percept.engine.abort_check "
+        "grower.percept.engine._prev grower.percept.engine._prev_cat "
+        "grower.percept.engine._pending_prediction grower.percept.engine.growth_refused "
+        "grower.percept.engine.growth_restore_faults grower.percept.engine.last_restore "
+        "grower.percept.engine.live_n grower.percept.engine.live_correct "
+        "grower.percept.engine.live_persist grower.percept.engine.observed "
+        "grower.percept.engine._readout_charge grower.percept.engine._abstentions "
+        "grower.percept.engine._unanswerable grower.percept.engine._decide_tied "
+        "grower.percept.engine._heldout_n grower.percept.engine.baselines "
+        "grower.percept.engine.last_admission grower.percept.engine.last_commit "
+        "grower.percept.engine.refit_records grower.percept.engine.slot_cause "
+        "grower.percept.engine._commit_pruned grower.percept.engine._pruned "
+        "grower.percept.engine._zero_rows grower.percept.engine._sign_solve_s "
+        "grower.percept.engine.refit_abandoned grower.percept.engine.rescue_refused "
+        "grower.percept.engine._yield_snap grower.percept.engine.arch_rereads "
+        "grower.percept.engine.arch_stale grower.percept.engine.answer_rungs "
+        "grower.percept.engine.transition_write_refusals",
+    ),
+    (
+        "PASSING",
+        "",
+        "counts and settings of one process",
+        "grower.percept.engine.online_readout.calls "
         "grower.percept.engine.online_readout.steps "
         "grower.percept.engine._model.candidates_drawn grower.percept.engine._model.last_keep "
         "grower.percept.engine._model.n_seeded grower.percept.engine._model.pruned "
