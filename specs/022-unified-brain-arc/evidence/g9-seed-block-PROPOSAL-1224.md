@@ -30,7 +30,7 @@ Why not a smaller block: the size costs nothing (only listed seeds are ever clai
 
 ## 4. How it stays clear of used seeds
 
-- **Direct use.** I searched every branch of the repository (415 references) code files for a number in the block, and .md and .txt files for one beside the word "seed". None is a seed: the hits are byte counts, timings and network sizes. The closest named seed ranges are 741000-743999 and 772000-772063 above, and 261019-261137 below.
+- **Direct use.** On every branch of the repository (415 references), I searched code files for a number in the block, and .md and .txt files for one beside the word "seed". None is a seed: the hits are byte counts, timings and network sizes. The closest named seed ranges are 741000-743999 and 772000-772063 above, and 261019-261137 below.
 - **Not searched:** the board itself (on the PC), files kept only on the PC, and all of the project's shared files. A narrower look at the shared G2, G3, G9 and G10 folders and the T131 folder for a written range found none. **The keeper's check decides.**
 - **Hard limit.** A brain seed must be at most 999,999. The block is inside it.
 - **Indirect use.** The code also makes other whole numbers from a seed: `seed + 7,777,777`, `+ 8,888,888` and `+ 9,999,999` for the read orders, `seed × 1000 + 1, 2, ...` for the reader's starting weights, and `(1,000,003 + seed) × 31 + ...` for the reservoir. I compared all of these, for the 1,000 seeds, with the same numbers for every other seed from 0 to 999,999.
