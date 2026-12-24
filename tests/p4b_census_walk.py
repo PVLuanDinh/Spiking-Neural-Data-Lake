@@ -203,6 +203,8 @@ def posed(_home):
         "solved": solved,
         "moved": {k: v for k, v in end.items() if start.get(k) != v},
         "fields": walk(b),
+        # under one loose row with the activity, so the test compares them by name
+        "fixed": {k: v for k, v in end.items() if k.endswith(("arrays[thr]", "arrays[sign]"))},
         "waiting": sorted(b._prototypes_carried),
         "same answers": answers == [t._answers(b, pid) for pid in (t.ONE, t.TWO)],
     }

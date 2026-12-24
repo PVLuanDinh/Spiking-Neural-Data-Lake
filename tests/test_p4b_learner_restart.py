@@ -126,6 +126,9 @@ def test_two_posed_problems_lose_nothing_unnamed(tmp_path):
     for pid in ("gs.t0.p3.0", "gs.t1.q3.1"):  # met here first, not under a path with a loose row
         path = f"brain._g9_actors[{pid}].reader.learner.neurons[0].w"
         assert path in was["moved"], f"the walk no longer sees what {pid} learns"
+        pool = f"brain._g9_actors[{pid}].reader.drive._pool._kt.state.arrays"
+        for path in (f"{pool}[thr]", f"{pool}[sign]"):
+            assert was["fixed"][path] == was["fields"][path], path
     unknown = {kind: at for kind, at in was["unknown"].items() if kind not in NOT_LEARNERS}
     today = datetime.date.today().isoformat()
     gaps = restart_gaps(was["moved"], was["fields"], was["waiting"], today)
