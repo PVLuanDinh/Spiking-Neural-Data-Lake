@@ -1,4 +1,4 @@
-"""Design section 17: does R solve a registered multi-turn problem on the brain's own unmasked pool? Practice only.
+"""Design sections 17 and 19.2: does R solve a registered multi-turn problem on the brain's own unmasked pool? Practice only.
 usage: python -P rmt.py.txt CELL SEED   (exposed seeds 261003-261010, or fixture seed 3)"""
 
 import importlib.machinery
@@ -16,8 +16,10 @@ from snn_data_lake.engine import brain as eb  # noqa: E402
 from snn_data_lake.readout import taught_problems as tp  # noqa: E402
 from snn_data_lake.substrate import home  # noqa: E402
 
+for f in (16, 64):  # section 19.2: built here, never registered in src
+    tp.PROBLEMS[f"i.S0C0.f{f}"] = tp.Problem(f"i.S0C0.f{f}", "if", cell="S0C0", delay_turns=f)
 cell, seed = sys.argv[1], int(sys.argv[2])
-assert cell in ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1") and seed in (*llp.DEV, *llp.FIXTURE)
+assert cell in ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "i.S0C0.f16", "i.S0C0.f64") and seed in (*llp.DEV, *llp.FIXTURE)
 P, reads = tp.PROBLEMS[cell], {}
 held = P.episodes(seed, "future")
 with home.throwaway_home():

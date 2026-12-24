@@ -593,3 +593,32 @@ average", and 14.6's condition for a home that binds R. It would not switch the 
 2. Is the 0.05 margin right (T131's confirmatory margin for R)?
 3. Should i.S1C0 stay report-only? Recommended: yes. R solves it on at most half the seeds, so a paired test there
    needs many more seeds.
+
+## 19. r1: joint ruling of A and B on section 18 (dated 2026-12-24, before the look in 19.2 runs)
+Where 19 differs from 18, 19 wins. **No two-arm look and no seed claim yet.**
+
+**19.1 One-filler i.S0C0 does not meet 14.6.** A and B measured, with no reader, how much the mask changes the pool at the
+probe: 1 filler, under 1% of unit reads and about 6% of the membrane state; 16 fillers, 3% and 46%; 64 fillers, 4 to 5%
+and 185%.
+
+**19.2 One more base-only look.** Section 17's look (no mask, 261003-261010, reads at 30, 60, 120, 200 and 400 epochs, 7
+of 8 seeds at one checkpoint) on two cells:
+- ids i.S0C0.f16 and i.S0C0.f64: the registered generator, kind "if" with cell S0C0 and 16 or 64 varied fillers. The
+  runner builds them as Problem(id, "if", cell="S0C0", delay_turns=F) and adds them to PROBLEMS in its own process.
+  No src file changes. Teach cap: teach_cap_for, 400 epochs of 8 items.
+- **Dated line to 14.6:** a cell built by the runner this way may count as the multi-turn cell.
+- If one qualifies it is the judged cell, 64 before 16, and one-filler i.S0C0 is only reported. If neither does, 14.6
+  stays open, and A and B pick the cell and rule from these rows, before any slow arm for R at these lengths.
+- Seen before this line (A and B, seed 3, 16 fillers): 31 of 32 at 200 epochs, 22 at 400.
+
+**19.3 Rule changes to 18.3 and 18.4.** Margin 0.05 with the paired bound stays, plus n of at least 48, and MET also needs
+at most one seed that base solves and slow reads at 0.625 or less. (The t bound alone passes a true loss of 0.05 in 11
+to 13% of tries when the loss is rare and complete.) If base is under 0.95, the interval and the lost seeds are still
+printed.
+
+**19.4 i.S1C0** is reported and is never a bar for MET, with a one-way stop: if the one-sided 95% upper bound of slow minus
+base is below 0, 14.6 is not met and it comes back to A and B. No stop never means no harm.
+
+**19.5 Wording (18.6, 13.3).** MET covers only a home that binds R with label_margin_v1, band and cap, which a live home
+refuses today (READER_RULE_DORMANT). R on the reward path stays NOT TESTED. MET holds only up to the episode length
+tested (18 or 66 turns), because each posed read starts from a reset pool.
