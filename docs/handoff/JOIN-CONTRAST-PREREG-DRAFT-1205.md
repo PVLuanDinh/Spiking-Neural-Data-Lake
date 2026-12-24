@@ -516,6 +516,6 @@ open for row 6.
 - **The amendment of 2026-12-11** (join-dose/NOCOIN-ARM-PREDATA-DRAFT-1211.md, signed by C and D) closes with it, never
   run. Its arms (JOIN-NOCOIN, FEED-KEPT) and its bystander read are kept as design text that a later contrast may adopt.
 - **Seeds.** 772000-772063 stay unspent. Any later join contrast needs its own sized pre-registration before it touches
-  them. OWED: the code still admits them (feed_readout.JOIN_CONTRAST_DECIDING, growth_loop.JOIN_CONTRAST_BLOCK); close
-  both in the first change to those files after landing batch 6 (owner: "Finish the revised SNDL Engine in the cloud").
+  them. The code refuses them since landing batch 8, which also deletes the contrast's reading, pilot driver and
+  screen from feed_readout.py (git keeps them, last at landing batch 7). Re-pointing stays off and has no open read.
 - **Live join.** No live join until a successor contrast answers the same question, and Luan says yes.
