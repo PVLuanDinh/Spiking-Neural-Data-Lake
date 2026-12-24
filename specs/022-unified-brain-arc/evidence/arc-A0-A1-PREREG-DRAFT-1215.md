@@ -563,3 +563,7 @@ and the gradient-claim gate pass. No A-read was made.
 `taught_problems.py` moved to c9cdef8d95b10cd5322b344833f622ade1d796ac: four comment lines, no code.
 The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. No file under `reservoir/`
 moved. The hold stands: batch 7 does not change the grid path's code. The A+B read owed in section 28 covers this too.
+
+**Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-f204597ee.jsonl`); the same four test groups as section 28 pass (move gate 411).
+No A-read was made.
