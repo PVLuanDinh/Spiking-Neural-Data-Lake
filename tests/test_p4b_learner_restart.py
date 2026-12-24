@@ -112,6 +112,26 @@ def test_every_learner_comes_back_and_nothing_unnamed_is_lost(lived):
     )
 
 
+@pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
+@pytest.mark.slow
+def test_two_posed_problems_lose_nothing_unnamed(tmp_path):
+    """The lives above pose no problem. Here two are solved, the second through trials."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    pytest.importorskip("torch")
+    _need_perception()
+    assert_not_live_home(str(tmp_path))
+    was = _result(_start(tmp_path, "posed", tmp_path), 1800)
+    assert was["solved"] == ["SOLVED", "SOLVED"] and was["same answers"]
+    learned = [k for k in was["moved"] if ".reader.learner." in k or "_g9_carriers" in k]
+    assert learned, "the walk no longer sees what a posed problem learns"
+    unknown = {kind: at for kind, at in was["unknown"].items() if kind not in NOT_LEARNERS}
+    today = datetime.date.today().isoformat()
+    gaps = restart_gaps(was["moved"], was["fields"], was["waiting"], today)
+    del gaps["not exercised"]  # this life meets no contact
+    assert not unknown and not any(gaps.values()), (unknown, gaps)
+
+
 @pytest.mark.pool  # D-176: spawns brain child pythons (>= 1.5 GB); never beside xdist
 @pytest.mark.slow
 def test_a_long_life_loses_nothing_unnamed(tmp_path):
