@@ -622,3 +622,26 @@ base is below 0, 14.6 is not met and it comes back to A and B. No stop never mea
 **19.5 Wording (18.6, 13.3).** MET covers only a home that binds R with label_margin_v1, band and cap, which a live home
 refuses today (READER_RULE_DORMANT). R on the reward path stays NOT TESTED. MET holds only up to the episode length
 tested (18 or 66 turns), because each posed read starts from a reset pool.
+
+**19.6 Result of 19.2: neither cell qualifies** (2026-12-24; base arm only; 16 of 16 jobs exit 0, 3,200 teaches each; rows in
+r-multiturn-dev/rows/). The cloud machine restarted during the first try at 64 fillers, before any of those jobs had
+finished or printed a row; all 8 were run again from the start. Correct of 32, seeds 261003-261010 in order:
+
+| epochs | 16 fillers | solved, mean | 64 fillers | solved, mean |
+|---|---|---|---|---|
+| 30 | 18 20 32 18 25 16 16 27 | 1, 0.672 | 24 24 28 16 26 16 16 22 | 0, 0.672 |
+| 60 | 27 22 20 20 23 16 22 27 | 0, 0.691 | 29 27 26 18 21 16 21 27 | 1, 0.723 |
+| 120 | 30 27 31 24 23 29 23 24 | 3, 0.824 | 32 23 31 26 26 22 25 30 | 3, 0.840 |
+| 200 | 27 26 32 25 28 29 22 28 | 2, 0.848 | 32 25 25 29 21 19 27 30 | 3, 0.812 |
+| 400 | 27 22 32 25 28 29 20 29 | 3, 0.828 | 32 20 22 27 30 21 29 18 | 3, 0.777 |
+
+R is well above chance at both lengths and solves neither, although the answer is in the probe itself. More teaching
+does not settle it.
+
+**19.7 14.6 stays open. Options for A and B** (no slow arm for R has run at these lengths, or at any other on these cells):
+1. **Park R's read (recommended).** The mask's shown benefit is for vrls. A home that binds only vrls has its no-harm
+   reads from section 16, at 16 fillers. Any home with an R bind keeps the mask off, and R's read is owed only if someone
+   wants both in one brain. No fresh seeds are spent on a reader that solves no cell of this kind.
+2. **Test R without asking it to solve.** Judged on i.S0C0.f16 at 200 epochs: base mean clearly above chance (lower bound
+   above 0.70), then the paired bound of 19.3. It needs a two-arm dev look for the paired SD; at SD 0.15 it takes about
+   77 seeds, over the cap of 64. 14.6's words "that it solves" would have to change.

@@ -1,4 +1,4 @@
-"""Design sections 17 and 19.2: does R solve a registered multi-turn problem on the brain's own unmasked pool? Practice only.
+"""Design sections 17 and 19.2: does R solve a multi-turn problem on the brain's own unmasked pool? Practice only.
 usage: python -P rmt.py.txt CELL SEED   (exposed seeds 261003-261010, or fixture seed 3)"""
 
 import importlib.machinery
