@@ -476,3 +476,23 @@ multi-turn cell that it solves. Owner: this thread, by 2027-02-28.
 **14.7 Freeze.** Waiting on the seed claim: 16 consecutive seeds outside 261003-261050, never used as brain seeds and
 at most 999,999. The freeze then writes in the block, slow counts, stream hashes, REPORT_ONLY (R_D.f16, ev1.f16,
 t4.f16), pins and src tree. No block seed is drawn before A and B both sign it.
+
+## 15. FREEZE (dated 2026-12-24, before any block seed is drawn; for A and B to sign)
+- **Block:** 261051-261066, n = 16, single use (SEEDS.md lines 240-241). The keeper searched the board, all branch
+  heads, PR 25 and the PC's text files.
+- **Derived use, checked here:** no tracked file on main or PR 25 names these seeds, or the recording seeds
+  1,261,054-1,261,069 that they give. The derived streams (split offsets of 7,777,777 and more; 4000 + s for the
+  shuffle; 5000 + s for the wake percepts) meet no stream that this thread's earlier rows drew.
+- **Files and read-script hash:** leak-live-pool-row/, with read.py.txt at git blob e84f4f3d27c47f3cb26416ea82c80d78bd5fe45d
+  (sha256 38bd7336ebfa96319f377dbb0fbd273ccac4e07156a1d7db8a78b7ce8f2058b7). read.py pins the blobs of the other four
+  files, the two tools/ baselines and the src tree 1ecaad01d36c92d0ebfb9434dbb2dc86ce20e1f5 (main 19d081118).
+- **Computed before the run, no pool run:** slow counts (51 to 76 of 256) and the 32 stream hashes from this tree.
+- **Judged:** vrls F=64 (slow mean >= 0.90, gain >= +0.10, one-sided sign test p < 0.05); no-harm for vrls F=16,
+  ticks4 ii.xor and ticks4 ii.twin (slow >= min(0.95, base - 0.03)).
+- **Printed, not judged:** R, event.v1/raw and ticks4 at F=16 (NOT TESTED: at chance on the dev look); ticks2 (not
+  released on Dec 15).
+- **VOID:** any guard of 7.1, 7.4, 10.1, 11.1, 11.2 or the run binding (21.4), or a shuffled mean above 0.625.
+- **Run:** once, in the cloud, from a clean commit holding main 19d081118 plus this folder:
+  `bash D/run.sh.txt OUT`. That is 15 canary jobs (they must equal canary/ byte for byte), 240 block jobs and one
+  repeat. No resume. A crashed job is VOID. The rows are read once, by `python read.py.txt OUT`.
+- **If main moves:** the run stays on 19d081118. Any change to these files needs a dated line and both signatures.

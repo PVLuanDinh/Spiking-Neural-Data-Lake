@@ -22,7 +22,7 @@ import numpy as np
 
 SLOW = {"frac": 0.25, "decay": 0.99}
 WAKE = 50
-DEV, FIXTURE, BLOCK = range(261003, 261011), (3,), ()  # BLOCK: not claimed
+DEV, FIXTURE, BLOCK = range(261003, 261011), (3,), range(261051, 261067)
 VRLS, EV1, T2, T4 = "event.v3/vrls", "event.v1/raw", "event.v2/ticks2", "event.v2/ticks4"
 F64, F16 = "i.S1C0.f64", "i.S1C0.f16"
 # config -> (problem, epochs, reader_code or None, arm, taught by label_margin_v1 + band + cap, shuffled labels)

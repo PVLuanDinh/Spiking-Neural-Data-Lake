@@ -10,13 +10,57 @@ import pathlib
 import statistics
 import sys
 
-BLOCK = ()  # not claimed
+BLOCK = range(261051, 261067)
 # slow units of 256 per seed, from slow_unit_mask(recording seed), computed before the run
-SLOW_COUNT = {}
-STREAMS = {}  # "CELL SEED" -> sha256 from streams.py.txt, run in the fixture row's tree before the run
-REPORT_ONLY = ()  # F=16 configs that --size prints as not tested, named before the run
-PINS = {}  # path -> git blob sha
-SRC_TREE = None  # git rev-parse HEAD:src
+SLOW_COUNT = dict(zip(BLOCK, (71, 59, 71, 66, 64, 58, 66, 70, 66, 76, 51, 62, 64, 71, 66, 62), strict=True))
+STREAMS = {
+    "i.S1C0.f64 261051": "8ae139f22cc994423a279357b0cc411d9334de1abff56362f1a02e697596525f",
+    "i.S1C0.f16 261051": "74b2b7800654ee26979b4475d7ea188f689a4ba87528ebae3adef54cf1dd24d4",
+    "i.S1C0.f64 261052": "771b2843f3ec5c4a41c7807cae6dd4dfb8a4bdfdc7a836886b6b8ab1c6de4a6d",
+    "i.S1C0.f16 261052": "b7427000f81c60f8f383c07d61a0ff69f5940d50fe4e678e8125513de285e6f0",
+    "i.S1C0.f64 261053": "af7d7c78f3bec816b9ab28b184f8a8743d84de2ff642ebd8d6aaebc1bc2259c4",
+    "i.S1C0.f16 261053": "4cea653af21d4ef7f88fa02732b47ce80a4406aaa7f2a520798ba26e01e23cf6",
+    "i.S1C0.f64 261054": "4cc94b6037548133b41ccfe44192b5d7006ccfabb6f46744c3cdfe87bf614eff",
+    "i.S1C0.f16 261054": "7234d3ff6970a225e24d77a4cc9cbe4138c0f66ca241bc70a2ba9b95e6a78a3d",
+    "i.S1C0.f64 261055": "4a4c5381056d49661f37c40d224801cae69493708976d8c2319a4f0bcabbce2e",
+    "i.S1C0.f16 261055": "30d8084f32b28ba280dfc99ac9f05da0302d4a154264981bcc1bfe0d5f93d3d0",
+    "i.S1C0.f64 261056": "26b49ae8ebdfc4a4490f6bf6d516da50b0012ff8c76b6018d93556df615743d4",
+    "i.S1C0.f16 261056": "dfcf7c2fe801a3cb46f519ba32543362a6859de37906037b48fd28c50804a4b2",
+    "i.S1C0.f64 261057": "b8f17e0cdd82f3cf285a7db068437d20e4400da81cb6a0aa44095927cc5f8499",
+    "i.S1C0.f16 261057": "5a16b1592dfbbb0e7612b3b1bf30d47e829d80156db8bd1b379fbac1726b63bc",
+    "i.S1C0.f64 261058": "1e9c3729c28a42ee9617cfdfdefc3c8990959adff781ec184dec3344cf12f052",
+    "i.S1C0.f16 261058": "7de79afd78baab0c5c8c9c0c3f6aa64153d4f72a60c0d38e065794c147540083",
+    "i.S1C0.f64 261059": "e8eb6235d88bf557c210c9a9f28603a6fcc2037fde220b6707e77177fc57a3a7",
+    "i.S1C0.f16 261059": "85630fe1028f14b7fa06fda3206deab8454386eace0e540d43be0b07f95b913e",
+    "i.S1C0.f64 261060": "2bb7554f42c7b91707310eb7e468efff6988869a602f66a33d7d5b9c2f90ffd2",
+    "i.S1C0.f16 261060": "42d985bd724dd72f86218ab8098f3cef9a6c3ccd4435058915585ba482747769",
+    "i.S1C0.f64 261061": "ea35259f66c6cf3156d4c1abedcbab0b9141305d31303f042fdb4834676f407a",
+    "i.S1C0.f16 261061": "ef4e2d9ffbe1040dee2a9b364d034513b4ed88a8fa893797801d0d8064e4118d",
+    "i.S1C0.f64 261062": "dcfa9ec5a190546a895b309b9895c7f6ab572de2c1b6a7e9d37d5b71567fbf63",
+    "i.S1C0.f16 261062": "274f9cc134d3882b0a0e935cb976edf0916faf6aff83e27b1318ac682a31195d",
+    "i.S1C0.f64 261063": "fdc5e7046237738175bfa3f291dd6d0ec7959bcb1ae779bda388eea513485eeb",
+    "i.S1C0.f16 261063": "1b14f4ef2499032e6b0e0040f93d06b794590dbbb91c4c36f2db26a25c1617c3",
+    "i.S1C0.f64 261064": "197d6d528cdfe52f316491a8c55391d9d2984e9c42e2386d42beea3c8d3dd0da",
+    "i.S1C0.f16 261064": "7b5c24eb959314f9b808063b7ffe0e4f464cd14195683ccea3c95acae9cdea48",
+    "i.S1C0.f64 261065": "957a0db0cf1388853bb4e7dc168773930d06cee9ffb8d249feb8233a8035ea32",
+    "i.S1C0.f16 261065": "c31e4de92b545fa3ba0767aaca63278610999476d664ece21510e84ee03706a4",
+    "i.S1C0.f64 261066": "a70cd86295b17c9aa53b3ec773cd56c5a072b82e0ba59001f55f4f5d2fe4ba6b",
+    "i.S1C0.f16 261066": "a043ffc58695f3ac157a3058be8b18a304b4aabde2c6d8deb669f7f280634c2c",
+}  # "CELL SEED" -> sha256 from streams.py.txt, run in the fixture row's tree before the run
+REPORT_ONLY = ("R_D.f16", "ev1.f16", "t4.f16")  # F=16 configs that --size prints as not tested, named before the run
+PINS = {
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/llp.py.txt":
+        "1b795589967e70014060eef5e158c0d538969bd7",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/streams.py.txt":
+        "4e8e08f1f70d1ea1aec10c284e37f9a17c9633ee",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/coverage.py.txt":
+        "adb80e6a788465dd3cdec68e822c62505c40a503",
+    "specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row/run.sh.txt":
+        "b9b4d1aad30d6ba70fed629b6a12eacd96a2be15",
+    "tools/determinism_baseline.json": "774358cc3d709969f8a5bdf87b121b4c314a0774",
+    "tools/kernel_partition_baseline.json": "2507119b8e2fdaf46ae305fe63b3c1fd0940c7fc",
+}  # path -> git blob sha
+SRC_TREE = "1ecaad01d36c92d0ebfb9434dbb2dc86ce20e1f5"  # git rev-parse HEAD:src
 ENV_POOL = (  # neuron_models, frac_bits, p_parts and threads of the brain's pool (section 6 ENV)
     '{"frac_bits": 12, "models": {"fps": [699151012], "names": ["lif"], "rule": "pure", "rule_seed": null}, '
     '"p_parts": 1, "threads": 1}'
