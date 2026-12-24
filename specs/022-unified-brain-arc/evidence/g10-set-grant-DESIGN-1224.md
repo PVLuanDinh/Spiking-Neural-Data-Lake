@@ -76,7 +76,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 - A restart reads the record and does not rank again. If the offered sets are not the ones it names, the run stops.
 
 **5.2 Try.** Steps 0 to 6, up to four tries each. One try is one trial:
-1. Write a start row (step, try number, lesson block, code commit), then open a trial (a copy). A start row with no result after it is how a restart knows that this try crashed.
+1. Write a start row (step, try number, lesson block, code commit), then open a trial (a copy). A start row with no result after it is how a restart knows that this try was stopped.
 2. Give Q this step's set. Step 0 gives none.
 3. Teach one fit from the start weights, in the lesson order for this try.
 4. Run the exam: all 128 texts, learning off.
@@ -105,22 +105,28 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 | exam read to the end, a wrong answer, every check above holds | **a failed exam**, the only kind | goes on. It does not count toward today's stop after two refused trials in a row |
 | all right, but the commit's checks find an earlier problem's answer or state changed | a fault, not a failed exam | ends |
 | a check above fails | a fault, not a failed exam | ends |
-| a crash | a start row with no result, not a failed exam | see below |
+| a crash, a machine fault or a stop | its own row, or a start row with no result; never a failed exam | see below |
 
-**After a crash the run goes on.** Today a second start under one budget makes one attempt and pauses with growth frozen, before it reaches the exam loop. **With the setting on, that rule is replaced:** the run continues at the first step and try with no result, with the same block, and growth is allowed or refused by section 5.4 alone.
+**After a crash, a machine fault or a stop the run goes on.** Today a second start under one budget makes one attempt and pauses with growth frozen, before it reaches the exam loop. **With the setting on, that rule is replaced:** the run continues at the first step and try with no result, with the same block, and growth is allowed or refused by section 5.4 alone.
 - This holds for the ranking (it starts again if its record is missing), for the tries, and for step 7. After units were added, step 7 continues with the attempts that batch still owes.
 - The budget is not refilled. Every other pose keeps today's rule.
-- **One crash per run is allowed.** A second crash anywhere in one run (one seed, one arm, one problem) on the same code ends it, and the exam counts that as not passed. So the ranking and step 7 write a start row too, not only the tries.
+- **What each word means (dated line, 2026-12-24, at A's request; the definition of G3's amendment (p) 9 point 6, signed by A and B).** Before this line, any start row with no result was a crash, so two kills from outside would have made Q "not passed".
+  - **Crash:** an error the program raised between the start row and the end, written as a row, then raised again. If the row can't be written, the start counts as a stop. **The second crash in one run (one seed, one arm, one problem) on the same code ends it,** and the exam counts that as not passed.
+  - **Machine fault:** `MemoryError`, and `OSError` with `ENOSPC`, `EDQUOT` or `ENOMEM`. A closed list. Its own row, no crash.
+  - **Stop:** the program ended without such a row, or by a keyboard interrupt or an exit. Listed, no crash.
+  - **Refusal:** no crash. The checks above and the ends by name below keep their own names.
+  - **Hold:** after five stops or machine faults in one run, it is not started again until A and B have seen the list. That is no end and not a failure. The seed stays in the count, is not replaced, and the exam is not read until the run has gone on to its end.
+- The ranking and step 7 write a start row too, not only the tries. The build uses the code G3's base has for this and does not write a second one.
 
-**An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, and a second crash. **A run with an end row never starts again.** Without the row, a restart would take the open start row for one crash and carry on.
+**An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, and a second crash. **A run with an end row never starts again.** Without the row, a restart would take the open start row for a stop and carry on.
 - The row goes to the grower's own record, which a commit mismatch does not close. The build shows this with a test.
 - That seed and arm stay in the count as not passed. They are listed with the end's name and never dropped or replaced (A, B).
 
 **5.3 Keep the try that passed.**
 - The commit runs the same operations again on the saved brain's staged copy and compares the result with the trial's, digest for digest. This is today's commit with one more operation.
 - **A mismatch keeps nothing, and closes all learning in that brain,** not only this run. That is today's rule and it stays. It is a fault, not a failed exam.
-- **The passed exam travels inside the commit.** The bracket's closing record already carries a report, and a restart already writes a missing commit row from it. The missing attempt row is written the same way. The exam's size, step, set and lesson block go into that report. So a crash after the commit loses nothing, and no second exam is needed.
-  A crash before the closing record leaves an abandoned bracket: Q has no set, and the try runs again under the rule in 5.2.
+- **The passed exam travels inside the commit.** The bracket's closing record already carries a report, and a restart already writes a missing commit row from it. The missing attempt row is written the same way. The exam's size, step, set and lesson block go into that report. So a crash or stop after the commit loses nothing, and no second exam is needed.
+  One before the closing record leaves an abandoned bracket: Q has no set, and the try runs again under the rule in 5.2.
 - The solved row follows as today.
 
 **5.4 Grow (step 7).**
@@ -159,7 +165,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 | 5 | A unit of an earlier set, silent on its owner's taught texts and firing on one of Q's: its return weights do not move. **Uses a reader whose lessons carry a non-zero reward,** because with this family's reader it would pass on today's code. It must fail there first | gap 1 |
 | 6 | Each refusal in section 3 has its own case, and leaves the brain and the record unchanged | exam 7, 12; G3 5 |
 | 7 | After a failed try, the saved brain is byte-identical, and exactly one start row and one attempt row were added | G3 9 |
-| 8 | One crash at each point (in the ranking, before an exam ends, after an attempt row, inside the commit, before the solved row, and in step 7 before and after units are added) goes on, growth included, with one result per try. **A stopped run ends as the same run without a stop: same exams, rows, units and weights. The one exception is a batch lost with its trial: it is spent and named.** (The wording of G3's amendment (p) 9, as A asked. Start rows are the other difference: the repeated try has two.) A second crash ends the run and adds no failed exam, both in the same try and in a different one. A pose without the setting keeps today's retry rule | restart |
+| 8 | One crash, and one stop, at each point (in the ranking, before an exam ends, after an attempt row, inside the commit, before the solved row, and in step 7 before and after units are added) goes on, growth included, with one result per try. **A stopped run ends as the same run without a stop: same exams, rows, units and weights. The one exception is a batch lost with its trial: it is spent and named.** (The wording of G3's amendment (p) 9, as A asked. Start rows are the other difference: the repeated try has two.) A second crash ends the run and adds no failed exam, both in the same try and in a different one. **Two stops, or two machine faults, do not end it; five hold it, and a held run is not counted as failed.** A crash whose row can't be written counts as a stop. A pose without the setting keeps today's retry rule | restart |
 | 9 | A carrier with one list widened, narrowed or missing is refused, and so is one stripped of all lists. A healthy carrier is let in with events after its checkpoint, with a removed unit, and with a birth or grant in an abandoned bracket, which gives nothing | gap 2 |
 | 10 | The 28 tries use 28 different lesson blocks, and a repeated try uses its own again | 5.2 |
 | 11 | A planted right set ranked first is solved at step 1, and ends with one grant on record. One ranked third ends with one grant and eight more failed rows than that | exam 5 |
@@ -168,7 +174,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 | 14 | With the setting off, every record and digest is byte-identical to today's | exam 7, G3 10 |
 | 15 | The judged read refuses a brain with the report-only setting | 5.5 |
 | 16 | Removing a unit that Q reads is refused when Q would lose a taught answer | section 6 |
-| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts. **After each, and after a changed earlier answer, a commit mismatch and a second crash, a restart does not start the run again.** A crash between a failed check and its end row: the restart repeats the same try with the same block, ends with the same name, and adds no failed exam | 5.2 |
+| 17 | **Empty tries, each written to fail first:** a gift that changes nothing, a gift with one unit too few or too many, a fit that teaches nothing, half a fit, a set that never fires, an exam of 127 texts, and a trial fault raised after the exam. Each ends the run by its name, and none leaves a row that counts. **After each, and after a changed earlier answer, a commit mismatch and a second crash, a restart does not start the run again.** A crash or stop between a failed check and its end row: the restart repeats the same try with the same block, ends with the same name, and adds no failed exam | 5.2 |
 | 18 | Three failed exams in a row do not trigger the stop for refused trials. A pass that changes an earlier answer ends the run and is not a failed exam | 5.2 |
 | 19 | The pose is refused when one unit in the brain has no list | section 3 |
 | 20 | A solved problem that borrowed its set, or has no units, is not offered as a set | section 3 |
@@ -227,3 +233,9 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 |---|---|---|
 | the exam offers six sets, and the brain may hold more; a start record names both kinds | A, B | 3, 5.0, 5.4, test 21 |
 | an end by name writes a row and is final; the seed stays counted as not passed | A, B | 5.2, test 17 |
+
+| after r4, dated 2026-12-24 | Asked by | Where |
+|---|---|---|
+| crash, machine fault, stop and hold as in G3's amendment (p) 9 | A | 5.2, tests 8 and 17 |
+| wording for a stopped run | A, G3's thread | test 8 |
+| build split | G3's thread | 11 |
