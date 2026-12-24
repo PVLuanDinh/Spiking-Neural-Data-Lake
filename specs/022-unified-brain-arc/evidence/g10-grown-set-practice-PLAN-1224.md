@@ -80,7 +80,14 @@ Stage 3 adds starts on the same code until the number fixed in section 5 is reac
 **When the sizes are fixed:** after stage 1's cost and before stage 2. The owner is asked then, with a measured cost. Going from the larger exam to the fallback later is safe, because the fallback allows only pairs that the larger one allows too. Going the other way after any stage 2 count is refused (B).
 
 **The exam's text must change with it.** A dated amendment, signed by A and B before stage 2, replaces the .80 sentence in 4.5 and sets: 84 judged, bars 75 and 79, part 1's second bar at 42 of 84 (24 of 48 today), and 126 claimed.
-It also closes a gap in the exam (raised by B on 2026-12-24, A's yes still needed): "counts as not passed" is strict for PICK but would help it when it falls on an arm that PICK is compared with. **Proposed: in the paired test against RANDOM-PICK and in the ALL comparison, a run of the comparison arm that crashed twice, ended by a fault, or was "held, could not be finished" counts as solved for that arm.** For PICK itself it stays not passed.
+It also closes a gap in the exam (B's rule, A's details, both agreed on 2026-12-24): "counts as not passed" is strict for PICK, but would help it when it falls on an arm that PICK is compared with. **A fault in the machinery must never help the claim.** "Fault" here means a run that crashed twice, ended by a fault, or was "held, could not be finished":
+  - **RANDOM-PICK, in the paired test:** counts as solved at step 1 or 2 with all held-out right. But a result already on record stands: if all eight tries of steps 1 and 2 were recorded as failed before the fault, it did not solve there.
+  - **ALL, in its comparison:** counts as solved.
+  - **PICK:** not passed. If both arms fault on one seed, PICK is not passed and the other arm counts as solved. No exception.
+  - **GIVEN and FRESH:** "unknown" on that seed. A faulted FRESH run is never evidence that the problem needed units, and a faulted GIVEN run never explains a covered miss.
+  - The result prints how many runs of each arm ended this way, and the paired test again without those seeds, report-only.
+  - The same rule holds in stages 2 and 3.
+
 126 gives 84 full starts with a chance of .99 at a solve rate of .65 a try, but only .25 at .60. **The bars' lower bounds are not lowered in any choice.**
 
 ## 6. Seeds and cost
