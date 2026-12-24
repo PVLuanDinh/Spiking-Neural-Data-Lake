@@ -43,13 +43,15 @@ def _plain(o):
 
 
 def _shown(o):
-    """`o` as the lake gives it back: a tuple is a list there, and keys are sorted. Neither the kind
-    of list nor the order of keys is learned."""
+    """`o` with its kinds of box named and its keys sorted at every depth: the lake writes keys
+    sorted, so their order is not learned."""
     if isinstance(o, dict):
-        return sorted(([_shown(k), _shown(v)] for k, v in o.items()), key=repr)
+        return ["dict", *sorted(([_shown(k), _shown(v)] for k, v in o.items()), key=repr)]
     if isinstance(o, (set, frozenset)):
-        return sorted(map(_shown, o), key=repr)
-    return [_shown(x) for x in o] if isinstance(o, _BOX) else o
+        return ["set", *sorted(map(_shown, o), key=repr)]
+    if isinstance(o, collections.deque):
+        return ["deque", o.maxlen, *map(_shown, o)]
+    return [type(o).__name__, *map(_shown, o)] if isinstance(o, (list, tuple)) else o
 
 
 def _fields(o):

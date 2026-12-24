@@ -1336,7 +1336,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "REBUILT",
         "the unit ledger",
         "a posed problem's growth loop, its reads of the solved ones and its budget values: made at "
-        "its pose, and again from the ledger when it is posed again",
+        "its pose, and again from the ledger when it is posed again; the counts of refusals in a row "
+        "and of skipped backstops start at 0 at each pose, so a stopped run starts them again",
         "grower.problems.* grower._held* grower.posed grower.percept.engine.unit_ledger.values.*",
     ),
     ("SAVED", "the signal calibrators' record", "", "_salience_calib.* _recall_conf_calib.*"),
