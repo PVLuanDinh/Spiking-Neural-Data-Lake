@@ -539,6 +539,71 @@ def test_kills_at_advancing_points_inside_one_trial_end_nothing_and_the_fifth_ho
         brain.close()
 
 
+def test_a_start_killed_before_its_first_lesson_is_not_judged(brain, monkeypatch):
+    brain = _stopped(brain, monkeypatch, "mid lessons", 3)
+    for _ in range(2):
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(Stop()))
+            sh.teach(brain, ONE, SEED)
+        brain = _restarted(brain)
+    try:
+        _exams(monkeypatch, {ONE: 0})
+        assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+        starts = sh._rows(brain.grower.ledger, ONE, sh.START_KIND)
+        assert [r["last_reached"] and r["last_reached"][:2] for r in starts[1:]] == [
+            [0, 3],
+            None,
+            None,
+        ]
+    finally:
+        brain.close()
+
+
+def test_a_full_disk_inside_a_note_leaves_the_last_one_readable(brain, monkeypatch):
+    real, left = os.replace, [3]
+
+    def full(src, dst):
+        if "shared_reach" in str(dst):
+            left[0] -= 1
+            if left[0] == 0:
+                raise OSError(errno.ENOSPC, "disk full")
+        real(src, dst)
+
+    with monkeypatch.context() as m, pytest.raises(OSError, match="disk full"):
+        m.setattr(os, "replace", full)
+        sh.teach(brain, ONE, SEED)
+    brain = _restarted(brain)
+    try:
+        _exams(monkeypatch, {ONE: 0})
+        assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+        assert sh.outcome(brain, ONE)["restarts"] == ["machine fault"]
+    finally:
+        brain.close()
+
+
+@pytest.mark.parametrize("where", ["_save_on_solve", "_tell_solved"])
+def test_a_refusal_after_the_solved_row_never_unsolves_it(brain, monkeypatch, where):
+    _exams(monkeypatch, {ONE: 0})
+    with monkeypatch.context() as m, pytest.raises(LedgerError, match="late"):
+        m.setattr(gl.GrowthLoop, where, lambda self: (_ for _ in ()).throw(LedgerError("late")))
+        sh.teach(brain, ONE, SEED)
+    brain = _restarted(brain)
+    try:
+        with monkeypatch.context() as m, pytest.raises(LedgerError, match="late"):
+            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("late")))
+            sh.teach(brain, ONE, SEED)
+        assert brain.grower.ledger.ledger(ONE).state == "SOLVED"
+        assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+    finally:
+        brain.close()
+
+
+def test_a_problem_refused_before_its_first_pose_still_has_a_result(brain, monkeypatch):
+    monkeypatch.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("no pose")))
+    assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
+    assert sh.outcome(brain, ONE)["result"] == "brain lost"
+
+
 @pytest.mark.parametrize(
     "error, cause",
     [
