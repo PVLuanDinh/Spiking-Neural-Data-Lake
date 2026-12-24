@@ -272,9 +272,9 @@ Code 0eb06d2d1, one commit for all 16 rows. Rows: `/mnt/project-files/g3/solved-
 
 1. **Two in-between tries had all 96 held-out texts right** (seed 9905, tries 1 and 8), which section 9 item 8 says A and B must hear. The exam refused both, with 8 and 9 of 128 wrong. Six exam texts were missed in at least 15 of that seed's 16 tries, so these readers
    were still wrong and the held-out texts missed it. Section 9 item 8's "0 of 128" is therefore "2 of 128, both wrong on the exam" here. The count takes such a seed as passed, because the check did refuse. "All 96 right" alone is not proof of a solved problem either.
-2. **This practice does not show that 128 texts beat 64.** Counted alone, the first 64 exam texts also fooled 0 of 32 blocks and passed 0 of 128 tries. Section 8's forecast for 64 texts was 8.8% of blocks, about 3 of 32, so that forecast did not show up on the new deals.
-   The larger exam contains the smaller one, so it can only be stricter. The fewest wrong was 2 of 128, and 1 of the first 64.
-3. **It bounds little.** No fooled seed in eight only puts the share of bad seeds below 31%. The .98 chance that all three arms pass stays a forecast.
+2. **The practice count alone does not separate 128 texts from 64; reviewer B's redraw of it does.** Counted alone, the first 64 exam texts also fooled 0 of 32 blocks. B redrew which whole word groups form the exam, on these new rows (I reran it, same figures): blocks fooled
+   8.6% at 64 texts, 2.6% at 96 and .8% at 128. So section 8's 8.8% forecast for 64 holds, and seeing 0 of 32 there was a 34% chance. The in-between arm passes 62 of 64 with a chance of .08 at 64 texts and about .98 at 128.
+3. **It bounds little.** No fooled seed in eight only puts the share of bad seeds below 31%, and the redraw rests on the same eight seeds. The weakest is 9904, fooled in about 6% of blocks at 128 texts. The .98 stays a forecast.
 
 Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts wrong (4, 4, 3, 1); the others had 5, 5, 6 and 17.
 
