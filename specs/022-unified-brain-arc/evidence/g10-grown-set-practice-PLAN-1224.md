@@ -35,6 +35,16 @@
 - **The 28 tries** (B): ten tries for one kind almost never fail, but the exam gives ten for all six kinds. More than 28 comes up 1 time in 100 at a solve rate of .75 a try, 71 at .50 and 99 at .35. It is also the first look at blocker 1. First-try solves are printed beside it.
 - One set is tried, not six, so nothing here is about picking.
 
+**Dated line, 2026-12-24, before any stage 1 seed was drawn (ruled by A and B). Where it differs from the text above, it replaces it:**
+- **Nine tries, not ten.** There are only ten even splits, and the new problems need one that was never used on that seed. One split is kept for the covered Q and all three uncovered ones, so nine are left. At .75 a try, nine failures in a row come up about 4 times in a million. The exam's start has the same clash (up to ten tries and a split never used), so the exam's own amendment must settle it too.
+- **14 seeds, not 16:** 9000, 9015, 9030, 9048, 9063, 9078, 9544, 9752, 9908, 9923, 9938, 9953, 9968, 9983. Stage 1 uses only positions that were already exposed. 9600 and 9093 were taken out because they would draw positions no run ever used (9610-9614; 9106 and 9107). The seed keeper found no other seed that fits.
+- **Go needs 12 of 14 when every seed gives a set; with "no set" seeds, at most two misses among the rest.** At a true rate of .95 this stops wrongly 3 times in 100, at .90 16, at .80 55, at .70 84: a little weaker than 16 seeds.
+- **More than 25 tries** goes to A and B, in place of 28: 1 time in 100 at .75 a try, 27 at .60, 66 at .50, 97 at .35.
+- Two uncovered passes still stop, one still goes to A and B, and at least 12 covered Qs are still needed. 14 seeds catch a leak less often: if a set wrongly passes an uncovered problem on 1 seed in 10, two or more show up 42 times in 100 (16 seeds: 49); at 1 in 20, 15 times (19).
+- **"Lost brain":** a brain that can no longer be posed ends its seed as "open". That is neither a try nor "no set", and there is no "go" while one is open. A try that ended by any fault or refusal counts as a try and goes to A and B by name.
+- **To disclose with the result:** positions 9041-9044 (seed 9030) and 9048-9061 (seed 9048) were also drawn by the planted practice. Kinds of seed: spent by a recorded run 9544, 9752; growth's development range with earlier use on record 9000, 9015, 9063; fixture range with earlier use on record 9923, 9968, 9983; exposed by range, no run found 9030, 9048, 9078, 9908, 9938, 9953.
+- The program is not in this repository. Each result holds its sha256, and results from different programs are refused together.
+
 ## 3. Stage 2: the whole exam on 16 starts
 **When:** the set-grant code is on main, off by default. **What:** the exam's own steps on practice seeds (section 6): one start per seed, both kinds of Q, arms PICK and GIVEN. The other arms run on the first 4 starts, to find faults and cost.
 - **It measures** both rates of part 2, the audit, unchanged earlier answers, ends by name, and the cost of each part in core-hours.
