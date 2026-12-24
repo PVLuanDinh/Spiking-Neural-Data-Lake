@@ -284,3 +284,18 @@ Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts w
 The hard arm was not timed again and is taken as equal to the in-between one, as it was in section 8's runs (1,184 against 1,214 seconds).
 
 **Reporting rule for the fresh test (reviewer A):** the result gives the number of in-between deciding readers with all 96 held-out texts right that the exam refused. They count as passed, so a reader must see how many there were. If the true share of bad seeds is 2 to 3 times the forecast, an arm may well fail; that is a real result, not one to rerun.
+
+## 11. Seeds proposed for the fresh test, 2026-12-24. NOTHING CLAIMED
+The keeper of the seed board decides. No seed below may run before the board has the claim, reviewers C and D have read the claiming commit, and the coordinator has given the word. The same 80 seeds serve all three problems.
+
+| Set | Seeds | Count |
+|---|---|---|
+| Proposed | 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796 | 25 + 27 + 3 + 21 + 4 = 80 |
+| Fallback | 9151-9190, 9249-9288 | 40 + 40 = 80 |
+
+- **How they were found.** Every branch of the repo (430 refs, 14,272 different text files up to 6 MB) and the main project folders were searched for single seeds, ranges and seeds built by adding (`9300 + s`). Nothing names a proposed seed as used or reserved. Two things
+  touch them: statements about the whole block (9000-9999 is G3's), and a test's made-up values 9500-9599, marked "never a run's". Not searched: archives, larger files, and the board itself, which is on the PC.
+- **Why the scattered ones first.** A run here admits one batch, so it draws unit positions from its own seed only. The growth confirmation needs 108 seeds, and each run there draws positions from up to 15 seeds in a row, so it needs the long clear stretches (9140-9199, 9240-9299, 9317-9349). The fallback takes most of those.
+- **Room is running out.** About 230 seeds in 9000-9999 have no named use. This test and the growth confirmation need 188 of them. G9's need test (49 to 70 seeds or more) will then not fit without a new dated block.
+
+**What the claiming commit must hold:** `SEEDS` as these 80 in order; that each arm runs on one kind of machine (all but the machine's name must match, and the count names the machines); and that a sweep runs exposed seed 9900 first and refuses to start if it leaves no row. That trial decides nothing and is not kept.
