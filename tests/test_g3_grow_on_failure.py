@@ -7,6 +7,7 @@ fixture seed 9900 and throwaway homes only; nothing here is measured."""
 # ruff: noqa: F811 -- `brain` is the imported fixture
 import ast
 import copy
+import errno
 import hashlib
 import inspect
 import io
@@ -14,6 +15,8 @@ import json
 import os
 import pathlib
 import subprocess
+import sys
+import zlib
 from types import SimpleNamespace
 from unittest import mock
 
@@ -810,13 +813,100 @@ def test_a_crash_is_run_once_more_and_a_second_is_a_row_not_passed(sweep):
     assert gof.count(rows)["passed"] == 1
 
 
-@pytest.mark.parametrize("stop", [-2, -9, -15, 0xC000013A])
-def test_a_stop_from_outside_is_no_crash(sweep, stop):
+@pytest.mark.parametrize("stop", [-1, -2, -7, -9, -15, 0xC000013A, 75])  # 75: a machine fault
+def test_a_stop_from_outside_or_a_machine_fault_is_no_crash(sweep, stop):
     sweep.script[1] = ["bad", stop]
     with pytest.raises(KeyboardInterrupt):
         sweep.go()
+    assert sweep.ran == [TRIAL, 1, 1]  # no further seed
     sweep.script[1] = ["worse"]  # the crash before the stop still counts
     assert sweep.go()[0]["crashed_twice"] == ["ValueError: bad", "ValueError: worse"]
+
+
+def _during(inner, exc):
+    exc.__context__ = inner
+    return exc
+
+
+@pytest.mark.parametrize(
+    "exc, code",
+    [
+        (MemoryError(), 75),
+        (OSError(errno.ENOSPC, "full"), 75),
+        (OSError(errno.EDQUOT, "quota"), 75),
+        (OSError(errno.ENOMEM, "memory"), 75),
+        (_during(OSError(errno.ENOSPC, "full"), ValueError("close failed")), 75),
+        (OSError(errno.EIO, "io"), None),
+        (_during(KeyError("k"), ValueError("bad")), None),
+    ],
+)
+def test_a_seeds_process_ends_with_its_own_code_on_a_machine_fault(monkeypatch, capsys, exc, code):
+    """Reviewer D: the closed list of amendment (p) 9, point 6. Any other error is a crash."""
+
+    def run(*a):
+        raise exc
+
+    monkeypatch.setattr(gof, "run", run)
+    with pytest.raises(SystemExit if code else type(exc)) as got:
+        gof.main(["--seed", "9900", "--problem", "gf.easy", "--out", os.devnull])
+    if code:
+        assert got.value.code == code == gof.MACHINE_FAULT
+        assert type(exc).__name__ in capsys.readouterr().err
+
+
+def test_a_lost_result_folder_stops_the_sweep_and_is_no_crash(sweep, monkeypatch):
+    """Reviewer D: the sweep puts each row in the folder, so no seed is blamed for the mount."""
+    write = gof._write
+
+    def lost(out, *a):
+        if out.name == "gf.easy-1.jsonl":
+            raise OSError(errno.EIO, "mount lost")
+        write(out, *a)
+
+    monkeypatch.setattr(gof, "_write", lost)
+    with pytest.raises(OSError, match="mount lost"):
+        sweep.go()
+    assert sweep.ran == [TRIAL, 1]
+    assert [p.name for p in sweep.folder.glob("*.json*")] == ["gf.easy-9900.trials.json"]
+
+
+def test_a_torn_line_is_kept_aside_and_its_seed_runs_again(sweep):
+    """A line cut off while it was written, in a row, a crash list and the trials."""
+    sweep.go()
+    whole = (sweep.folder / "gf.easy-1.jsonl").read_bytes()
+    (sweep.folder / "gf.easy-1.jsonl").write_bytes(whole[:40])
+    (sweep.folder / "gf.easy-2.crashes.json").write_bytes(b'{"cra')
+    with open(sweep.folder / "gf.easy-9900.trials.json", "ab") as f:
+        f.write(whole[:-1])  # without its line end the next line would join it
+    with pytest.raises(gof.Refused, match="TORN"):
+        gof.read("gf.easy", sweep.folder)
+    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    assert sweep.ran == [TRIAL, 1, 2, TRIAL, 1]
+    assert (sweep.folder / "gf.easy-1.torn").read_bytes() == whole[:40] + b"\n"
+    got = gof.read("gf.easy", sweep.folder)
+    assert got["passed"] == 2
+    assert got["torn"] == ["gf.easy-1.torn", "gf.easy-2.crashes.torn", "gf.easy-9900.trials.torn"]
+
+
+def test_a_seeds_two_rows_count_once_if_they_agree_and_else_go_to_the_reviewers():
+    rows = [_row("gf.easy", s, 1, 1) | {"cpu_s": 1.0} for s in range(80)]
+    again = {**rows[3], "cpu_s": 2.0, "code": {**rows[3]["code"], "machine": "two"}}
+    got = _count([*rows, again], range(80))
+    assert (got["passed"], got["two_rows"]) == (64, [3])
+    assert _count(rows, range(80))["two_rows"] == []
+    crashed = {"seed": 3, "problem": "gf.easy", "taught": 128, "crashed_twice": ["a", "b"]}
+    for other in ({**again, "attempts": 2}, {**crashed, "code": rows[3]["code"]}):
+        with pytest.raises(gof.Refused, match="TWO ROWS.*3"):
+            _count([*rows, other], range(80))
+
+
+def test_a_trial_names_the_file_its_checksum_comes_from(sweep):
+    """Reviewer D: the cloud's replacement of `zlib.crc32_combine` is recorded with each start."""
+    sweep.go()
+    trial = json.loads((sweep.folder / "gf.easy-9900.trials.json").read_text("ascii"))
+    source = getattr(sys.modules[zlib.crc32_combine.__module__], "__file__", None)
+    want = hashlib.sha256(pathlib.Path(source).read_bytes()).hexdigest() if source else "built in"
+    assert trial["crc32_combine"] == want
 
 
 def test_a_sweep_refuses_without_a_claim_on_uncommitted_code_or_beside_other_code(
@@ -841,6 +931,14 @@ def test_a_claimed_seed_takes_no_practice_option(monkeypatch):
     for option in ("--fits", "--groups"):
         with pytest.raises(gof.Refused, match="PRACTICE"):
             gof.main(["--seed", "1", "--problem", "gf.easy", option, "16", "--out", os.devnull])
+
+
+def test_the_claim_is_the_eighty_seeds_of_row_section_12_in_order():
+    listed = [(9354, 9378), (9568, 9594), (9596, 9598), (9771, 9791), (9793, 9796)]
+    assert gof.SEEDS == tuple(s for a, b in listed for s in range(a, b + 1))
+    row = pathlib.Path(__file__).parents[1] / "specs/022-unified-brain-arc/evidence"
+    text = (row / "g3-grow-on-failure-ROW-1223.md").read_text("utf-8").split("## 12.")[1]
+    assert ", ".join(f"{a}-{b}" for a, b in listed) in text
 
 
 def test_the_claim_is_empty_or_whole_and_never_an_exposed_seed():
