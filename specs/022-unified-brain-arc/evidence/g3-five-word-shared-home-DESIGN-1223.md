@@ -4,7 +4,7 @@
 |---|---|
 | Asked by | reviewers A and B, for G10's amendment 4 (blocker 3). B wants it signed by 2027-01-31, A by 2027-02-28 at the latest |
 | Owner | the G3 growth runners thread |
-| Status | r2 **signed by A and B** (2026-12-23). r3 only redoes the counts for the 128-text exam they chose; **waiting for their signatures**. Nothing is built, run or seeded, and nothing here can run before section 8's budget rule and growth itself are settled |
+| Status | **signed by A and B** (r2 on 2026-12-23; r3, the counts for the 128-text exam, on 2026-12-24 at 4ee61f57e, with their edits made). Nothing is built, run or seeded, and nothing here can run before section 8's budget rule and growth itself are settled |
 | Word family | G10's third one, at 32 taught groups. It met every bar of G10's practice (planted sets, exposed seeds, fourth look, exploratory); A and B confirmed the reading |
 | Replaces | the 2027-03-31 line in `g3-grow-on-failure-ROW-1223.md` ("The same test beside an earlier solved problem") |
 
@@ -28,7 +28,7 @@ four texts. That makes 216 groups and 864 texts.
 - **Why Q has its own exam and held-out texts (A).** A brain is kept as a start only if its earlier problems got every held-out text right. If Q were tested on those same texts, Q would be tested on texts its sets were selected on.
 - **Why earlier problems may share.** Each has its own reader and its own labels. With separate texts, the 72 groups would hold only two, and G10's start may take ten tries.
 - **Dealing.** One shuffle per seed, from a stream of its own. Each taught block of 32 then has single groups swapped at random until every one of its many-place words is in 5 or 6 of them.
-  Checked on 200 made-up shuffles with no learner: Q and ten earlier problems could be dealt in 195. A shuffle that cannot be dealt is redrawn, on its texts alone and before any brain runs, and the result reports the redraws.
+  Checked on 200 made-up shuffles with no learner: Q and ten earlier problems could be dealt in 195. **A shuffle is redrawn when a many-place word is in fewer than 5 of the 72 shared groups** (every failure that A and B looked into had this one cause). That looks at texts alone, before any brain runs, and the result reports the redraws. If the swaps still fail on a shuffle that meets this, the build stops and reports it.
 - **G10's two kinds of Q**, covered and uncovered, use the same 88 groups under their own labels. Each runs on its own copy of the saved brain, so neither ever meets the other.
 - **One Q per home.** The words have no room for a second new problem with unseen texts at this size (it would need 88 more groups, leaving the earlier ones 40, fewer than their exam and held-out texts take). A longer stream needs more words, and a new practice.
 - **Ids.** A family of its own (`gs.`), with its own split stream and no `future_d`. c1dw and `gf.` ids stay alone on their homes. Seeds are never shared between the three, because their texts overlap.
@@ -63,7 +63,7 @@ four texts. That makes 216 groups and 864 texts.
 
 ## 5. What must stay true for earlier problems
 Every **taught**, exam and held-out answer of every solved problem is the same before and after a new problem is taught, grown or given a set. Any change is a FAIL. The taught answers matter most: two earlier problems
-share about 14 of their 32 taught groups under different labels, so forgetting would show there first (A).
+share about 16 of their 32 taught groups, and up to 25, under different labels, so forgetting would show there first (A).
 
 **The exam check beside solved problems.** When solved problems are held, each attempt is a trial that can be discarded, and a discarded trial leaves no failed exam on record. The exam check is
 therefore refused beside held problems today (`EXAM_HELD`). In a shared brain it must keep trying until four failures are recorded. The grower's own stop on discarded trials
@@ -72,6 +72,7 @@ ends the run as paused, never as grown. (Found by reviewer D.)
 ## 6. A known weakness: a passed exam can hide a wrong answer
 On this family's uncovered problems, new planted units passed the 64-text exam in 13 of 24 single attempts, and only 3 of those 13 had all 96 held-out texts right. The other ten had 91 to 95. (A's refit, up to four attempts: 14 passed, 5 right.)
 The brain would stop growing there. **These counts are for 64 texts.** The exam now has 128; this family has not been tried with it, so its rate of wrong passes is not known.
+**Before any `gs.` seed is claimed,** G10's practice counts are taken again with the 128-text exam, on exposed seeds: right set, wrong set, no units, and new units (passed, and passed with every held-out text right). A and B read them first. **G10's thread owns that practice** (plan: `/mnt/project-files/g10/five-word-family3-1223/PLAN-recount-128.md`).
 - **For the start:** no harm to the claim. A start needs every held-out text right as well as a passed exam. It costs tries.
 - **For Q:** G10 already counts a pass with a wrong held-out text as not solved.
 - **For the live brain it is open.** It has no held-out truth to check against. A and B ruled that one passed exam is enough to stop growing and is reported as "passed", never as "solved" (`g3-grow-on-failure-ROW-1223.md`, section 9). This design takes that over.
@@ -108,4 +109,4 @@ The brain would stop growing there. **These counts are for 64 texts.** The exam 
 | near-misses of the exam | A | section 6 |
 | after r2, from B: report-only arms may read more; what "one set" means; the guard's setting; the id list | B | sections 1, 3, 4, 7, 8 |
 | after r2, from A: taught answers checked too; a pose names only itself; the placement seed rule; the two kinds of Q | A | sections 2, 3, 5, 7, 8 |
-| r3, 2026-12-24: the exam has 128 texts, so Q takes 88 groups, the earlier problems 56 + 72; two of them share about 14 taught groups, not 10 | A, B (the exam size) | sections 2, 5, 6 |
+| r3, 2026-12-24: the exam has 128 texts, so Q takes 88 groups, the earlier problems 56 + 72; two of them share about 16 taught groups and up to 25, not 10 | A, B (the exam size) | sections 2, 5, 6 |

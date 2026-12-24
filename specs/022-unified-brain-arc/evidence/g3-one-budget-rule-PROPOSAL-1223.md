@@ -4,7 +4,7 @@
 |---|---|
 | Asked by | reviewers A and B: one proposal for both limits below, by 2027-01-31 |
 | Owner | the G3 growth runners thread |
-| Status | r1 **signed by A and B** (2026-12-23). r2 only brings in their exam ruling (section 4); **waiting for their signatures**. Nothing is built or run, and the signatures cover neither a build nor a seed. BETA and POSED_PATH_CHECK stay None |
+| Status | **signed by A and B** (r1 on 2026-12-23; r2, which brings in their exam ruling, on 2026-12-24 at 4ee61f57e). Nothing is built or run, and the signatures cover neither a build nor a seed. BETA and POSED_PATH_CHECK stay None |
 | Needed by | the shared-brain family (`g3-five-word-shared-home-DESIGN-1223.md`, section 8) and G10's amendment 4 (blocker 6) |
 | Exam ruling | made: 128 texts, and one passed exam is enough to stop growing (section 4) |
 
