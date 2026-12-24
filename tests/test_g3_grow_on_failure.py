@@ -600,12 +600,12 @@ def test_the_taught_size_is_the_one_the_practice_chose(monkeypatch):
 def test_the_in_between_arm_is_judged_at_the_same_bar():
     """Row section 9: 62 of 64 in every arm. Its claim: a reader that is still wrong is refused."""
     rows = [_row("gf.mid", s, 0, 0) for s in range(80)]
-    rows[70]["held_wrong"] *= 5
+    rows[10]["held_wrong"] *= 5  # one too many for a near-miss
     got = _count(rows, range(80))
-    assert (got["verdict"], got["passed"], got["near_misses"]) == ("PASS", 64, 64)
+    assert (got["verdict"], got["passed"], got["near_misses"]) == ("PASS", 64, 63)
     rows[3]["held_wrong"] = []  # refused by the exam, yet every held-out text is right (A)
     got = _count(rows, range(80))
-    assert (got["passed"], got["refused_but_held_out_right"]) == (64, 1)
+    assert (got["passed"], got["refused_but_held_out_right"], got["near_misses"]) == (64, 1, 62)
     rows[:2] = [_row("gf.mid", s, 1, 0) for s in range(2)]
     assert _count(rows, range(80))["verdict"] == "PASS"  # 62 of 64
     rows[2] = _row("gf.mid", 2, 1, 0)
@@ -695,10 +695,13 @@ def test_a_count_refuses_uncommitted_code():
 # ---- the sweep: every claimed seed in its own process -------------------------------------------
 
 
+TRIAL = 9900  # the exposed seed a sweep runs first
+
+
 @pytest.fixture
 def sweep(monkeypatch, tmp_path):
     """`gof.sweep` on two claimed seeds, its processes scripted: per seed, what each one does."""
-    code = {"commit": "abc", "clean": True}
+    code = {"commit": "abc", "clean": True, "machine": "one"}
     monkeypatch.setattr(gof, "SEEDS", (1, 2))
     monkeypatch.setattr(gof.gc, "code_identity", lambda: dict(code))
     script, ran = {}, []
@@ -709,7 +712,7 @@ def sweep(monkeypatch, tmp_path):
         act = script.get(seed, ["row"]).pop(0) if script.get(seed) else "row"
         if act == "row":
             with open(out, "a", encoding="ascii") as f:
-                f.write(json.dumps(_row("gf.easy", seed, 1, 1)) + "\n")
+                f.write(json.dumps({**_row("gf.easy", seed, 1, 1), "code": code}) + "\n")
         failed = act if isinstance(act, int) else 0 if act == "row" else 1
         return subprocess.CompletedProcess(cmd, failed, "", f"Traceback\nValueError: {act}\n")
 
@@ -719,19 +722,45 @@ def sweep(monkeypatch, tmp_path):
         gof.sweep("gf.easy", tmp_path, 1)
         return [json.loads(p.read_text("ascii")) for p in sorted(tmp_path.glob("*.jsonl"))]
 
-    return SimpleNamespace(go=go, script=script, ran=ran, code=code)
+    return SimpleNamespace(go=go, script=script, ran=ran, code=code, folder=tmp_path)
 
 
 def test_a_sweep_runs_each_claimed_seed_once_and_goes_on_where_it_stopped(sweep):
-    assert [r["seed"] for r in sweep.go()] == [1, 2] == sweep.ran
+    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    assert sweep.ran == [TRIAL, 1, 2]
     sweep.go()
-    assert sweep.ran == [1, 2]
+    assert sweep.ran == [TRIAL, 1, 2, TRIAL]  # the trial again, no claimed seed
+
+
+def test_no_claimed_seed_runs_before_an_exposed_one_has_finished_here(sweep):
+    """Reviewers C and D: a setup fault would else write every claimed seed off in seconds."""
+    sweep.script[TRIAL] = ["no mujoco"]
+    with pytest.raises(gof.Refused, match="SETUP.*no mujoco"):
+        sweep.go()
+    assert sweep.ran == [TRIAL] and not list(sweep.folder.iterdir())
+
+
+def test_a_sweep_goes_on_after_the_machine_is_replaced_and_the_count_names_both(sweep):
+    sweep.script[2] = [-9]
+    with pytest.raises(KeyboardInterrupt):
+        sweep.go()
+    sweep.code["machine"] = "two"
+    got = gof.count(sweep.go())
+    assert (got["passed"], got["machines"]) == (2, ["one", "two"])
+
+
+def test_an_empty_row_file_is_no_row(sweep):
+    (sweep.folder / "gf.easy-1.jsonl").touch()
+    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    with pytest.raises(TypeError):
+        gof._write(sweep.folder / "new.jsonl", {"a": {1}}, {})
+    assert not (sweep.folder / "new.jsonl").exists()
 
 
 def test_a_crash_is_run_once_more_and_a_second_is_a_row_not_passed(sweep):
     sweep.script[1], sweep.script[2] = ["bad", "row"], ["bad", "worse"]
     rows = sweep.go()
-    assert sweep.ran == [1, 1, 2, 2] and "crashed_twice" not in rows[0]
+    assert sweep.ran == [TRIAL, 1, 1, 2, 2] and "crashed_twice" not in rows[0]
     assert rows[1] == {
         "seed": 2,
         "problem": "gf.easy",
@@ -743,7 +772,7 @@ def test_a_crash_is_run_once_more_and_a_second_is_a_row_not_passed(sweep):
     assert gof.count(rows)["passed"] == 1
 
 
-@pytest.mark.parametrize("stop", [-2, -15, 0xC000013A])
+@pytest.mark.parametrize("stop", [-2, -9, -15, 0xC000013A])
 def test_a_stop_from_outside_is_no_crash(sweep, stop):
     sweep.script[1] = ["bad", stop]
     with pytest.raises(KeyboardInterrupt):
@@ -765,7 +794,7 @@ def test_a_sweep_refuses_without_a_claim_on_uncommitted_code_or_beside_other_cod
     monkeypatch.setattr(gof, "SEEDS", ())
     with pytest.raises(gof.Refused, match="SEED"):
         sweep.go()
-    assert sweep.ran == [1, 2]
+    assert sweep.ran == [TRIAL, 1, 2]
 
 
 def test_a_claimed_seed_takes_no_practice_option(monkeypatch):
@@ -779,3 +808,5 @@ def test_a_claimed_seed_takes_no_practice_option(monkeypatch):
 def test_the_claim_is_empty_or_whole_and_never_an_exposed_seed():
     assert len(set(gof.SEEDS)) in (0, gof.CLAIMED)
     assert not set(gof.SEEDS) & set(gof.gc.EXPOSED)
+    lo, hi = gl.SEED_BLOCK  # admission refuses any other seed
+    assert all(lo <= seed < hi for seed in gof.SEEDS)
