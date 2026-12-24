@@ -341,6 +341,14 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   opt-in and RETIRED for new plans; v1 plans byte-identical; LIFECYCLE; drive-stage labels) and
   `gates/dormancy_gate.py` (the driver's retire row). All are behaviour-neutral on every v1 / live path
   (reds on PR 116). A G6 freeze written before this line is void against the new pin; none was written.
+- **Re-point, dated 2026-12-24 (landing batches 1 to 6 are on main):** main = **19d081118fcf08d08872aa6ba9b2733ad2020f34**
+  (batch 6's closing record). `LANDING_PIN` now names it and `PIN_BLOBS` is EMPTY, because every PR 116 edit is
+  inside the pin. Unlike the first re-point, this one moves brain code that is not PR 116's (engine, growth,
+  readout, plasticity and reservoir: `git diff --stat 28dfb9291 19d081118 -- src`), and nothing here claims those
+  changes are behaviour-neutral. So no earlier dev number carries over: every read in the order above is taken
+  fresh on this pin. A G6 freeze written before this line is void against the new pin; none was written. If a
+  later landing moves a pinned path before the freeze, the pin moves again by its own dated line.
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
