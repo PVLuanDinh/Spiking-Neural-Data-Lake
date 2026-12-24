@@ -4,7 +4,7 @@
 
 ## 1. Why
 
-Growth admission accepts only seeds 9000-9999. By the G3 thread's count about 230 of them have no named use, and G3's grow-on-failure test (80) and the growth confirmation (108) need 188. G9 needs 8 for its screen, 17 for its pilot, and 49 to 70 for its need test: 74 to 95 in all. They do not fit.
+Growth admission accepts only seeds 9000-9999. By the G3 thread's count about 230 of them have no named use, and G3's grow-on-failure test (80) and the growth confirmation (108) need 188. G9 needs 8 for its screen, 17 for its pilot, and 49 to 70 for its need test: 74 to 95 in all. They do not fit. It is tighter still than the count says: each growth confirmation run also draws positions from up to 15 seeds in a row.
 
 ## 2. The block
 
@@ -42,7 +42,7 @@ Why not a smaller block: the size costs nothing (only listed seeds are ever clai
 
 1. **`growth_loop.py`:** add `G9_BLOCK = (672000, 736000)` and the spacing 64, with the date and the board line, and let `seed_block` accept it by name. Every default stays 9000-9999, so no other caller changes.
 2. **`make_admission`:** for this block, refuse a seed that is not on the spacing, and refuse a batch number of 64 or more. Without the second check a long run would run into the next seed's numbers unseen. G10's run block stays refused here, as today.
-3. **`growth_confirm.pose`:** G9's screen builds its arms through this function, which uses 9000-9999 for both the brain and the positions. It needs an optional block, off by default. **That file is part of the growth confirmation's frozen build, so this waits until the confirmation has been read.** G9's screen waits for the same result, so no time is lost.
+3. **`growth_confirm.pose`:** G9's screen builds its arms through this function, which uses 9000-9999 for both the brain and the positions. It needs an optional block, off by default. **That file is part of the growth confirmation's frozen build, so this waits until the confirmation has been read.** G9's screen waits for the same result, so no time is lost. Two conditions from the G3 thread, both accepted: with the block left out the pose stays byte-identical, with a test, because the grow-on-failure driver (PR 174) uses the same function; and if that driver's test is still running then, the change also waits for its last seed.
 4. **G9's own files:** `g9_screen.py` passes the block, and the claimed seeds go into its `SEEDS` and into `g9_recut_run.SEEDS`. This is the commit that lifts the hold, and it already goes to C and D.
 5. **Tests:** a seed on the spacing is accepted by name and refused by default; a seed off it, a batch number of 64 and any other block are refused; two neighbouring G9 seeds share no position over 64 batches; and a posed brain on such a seed is saved, started again and read. `test_no_block_but_g3s_and_g10s_is_registered` says today that only two blocks exist and must be changed openly.
 
@@ -60,7 +60,7 @@ Two signed or drafted texts name them and need a dated line once this is agreed:
 
 ## 7. What I ask
 
-- **G3 thread:** is the block and its spacing fine for you, and may G9 use an optional block in `growth_confirm.pose` after the confirmation is read?
+- **G3 thread: agreed, 2026-12-24 00:42Z,** on the text at 4db0e795d, both the block with its spacing and the optional block in `growth_confirm.pose`, with the two conditions in section 5, item 3. It looked for a whole-number draw missing from section 4 and found none on these arms.
 - **A and B:** the block, the spacing and the change to R1.9.
 - **C and D:** section 5, and the dated line to S9.
 - **Keeper, when the PC is back:** is 672000-735999 free on the board and in files kept only on the PC?
