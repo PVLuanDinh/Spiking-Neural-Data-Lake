@@ -259,3 +259,26 @@ Where this section and sections 3 to 5 or 8 differ, this one holds. A bar of 54 
 | two or more blocks fooled, or an easy seed judged wrong | the design comes back |
 
 **No third exam size on these seeds.** No fresh seed before the practice has passed, C and D have read the claiming commit, and Luan has heard the cost.
+
+## 10. Result of the 128-text practice, 2026-12-23 (exposed seeds 9900-9907; exploratory)
+Code 0eb06d2d1, one commit for all 16 rows. Rows: `/mnt/project-files/g3/solved-check-1223/practice-128/`. Redraws of the split, seeds in order: 4, 11, 6, 3, 3, 5, 2, 4.
+
+| Problem | Tries | Passed the exam | All 96 held-out texts right | Seeds judged right at the deciding attempt | Blocks of four fooled |
+|---|---|---|---|---|---|
+| easy | 40 | 40 | 40 | 8 of 8 | none to count |
+| in between | 128 | 0 | 2 | 8 of 8 | 0 of 32 |
+
+**By section 9's rule: go on.** Three things to read with it:
+
+1. **Two in-between tries had all 96 held-out texts right** (seed 9905, tries 1 and 8), which section 9 item 8 says A and B must hear. The exam refused both, with 8 and 9 of 128 wrong. Six exam texts were missed in at least 15 of that seed's 16 tries, so these readers
+   were still wrong and the held-out texts missed it. Section 9 item 8's "0 of 128" is therefore "2 of 128, both wrong on the exam" here. The count takes such a seed as passed, because the check did refuse. "All 96 right" alone is not proof of a solved problem either.
+2. **This practice does not show that 128 texts beat 64.** Counted alone, the first 64 exam texts also fooled 0 of 32 blocks and passed 0 of 128 tries. Section 8's forecast for 64 texts was 8.8% of blocks, about 3 of 32, so that forecast did not show up on the new deals.
+   The larger exam contains the smaller one, so it can only be stricter. The fewest wrong was 2 of 128, and 1 of the first 64.
+3. **It bounds little.** No fooled seed in eight only puts the share of bad seeds below 31%. The .98 chance that all three arms pass stays a forecast.
+
+Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts wrong (4, 4, 3, 1); the others had 5, 5, 6 and 17.
+
+**Two whole runs of the driver on seed 9900** (da7ff6065, the count's last change): easy passed its first exam and grew nothing; in between failed four exams (6, 7, 7, 5 of 128 wrong) and then grew one batch of 9. Both audits pass. Rows: `practice-128/real-run/`.
+
+**Cost of the fresh test, 80 seeds in three arms: 44 to 66 core-hours.** Low: the two whole runs, two at a time (228 and 874 CPU seconds). High: this practice's CPU per try, four at a time (318 easy, 331 in between; the growth batch is not in it).
+The hard arm was not timed again and is taken as equal to the in-between one, as it was in section 8's runs (1,184 against 1,214 seconds).
