@@ -56,7 +56,7 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   `actor_context` (the chat learner's grown context) and the posed actor's own `_effect`. No listed
   population is called from those sites directly. NOT traced: whether a chat turn's answer is later
   written into a listed population downstream (for example the reason codebook or the episode
-  consolidator recording a chat turn). That trace is owed; until it exists, harm to any left-out
+  consolidator recording a chat turn). That trace is owed (done 2026-12-24, below); harm to any left-out
   population from a mask is UNREAD by this arm and is disclosed as unread. The digest guard above
   covers the search's own reads only.
 - Re-read this item when posed problems share the brain's pool (the one-reservoir change).
@@ -74,19 +74,28 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
     is answered with carry; such a brain is refused by name. It is deliberately not added here.
   - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
 
-- **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains, no G6 seed):** no left-out population
-  moved when every answer changed. By reading, the interaction learner's answer goes to the reply text and to
-  `Brain._route_pending` (one pending interpretation, used by the next typed turn) and nowhere else; the episodes
-  the consolidator stores, and reloads from the lake at a restart, are built from tick state. By test
-  (`g6-chat-answer-trace-1224/`: seed 99001, 300 ticks, 12 nights, about 100 typed turns, learned-route
-  confirmations included, persist on): with every answer the learner gave replaced by a wrong label and its weights zeroed at each
-  wake, the state digests of all seven populations equal the unchanged run's at every 25-tick reading, while the
-  replies and the learner's own digest differ. A repeat run is equal, and an answer planted into the
-  consolidator is seen at the first reading. So the "harm UNREAD" disclosure above is narrowed: a mask cannot
-  reach a listed population through a chat answer on this trace. Limits: one seed, no restart inside the test,
-  no arm command among the turns. The chat TURN itself (teaching and typing, whatever the answer) does change
-  five of the seven (not the attractor or the reason codebook), so arms being compared must carry the same turns.
-  - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
+- **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains at 9c66f93b5, no G6 seed; reviewer B's
+  edits folded):** no left-out population moved when every answer changed. By reading, the interaction learner's
+  answer goes to the reply text and to `Brain._route_pending` (one pending interpretation, used by the next typed
+  turn) and nowhere else; the episodes the consolidator stores, and reloads from the lake at a restart, are built
+  from tick state. By test (`g6-chat-answer-trace-1224/`: seed 99001, 300 ticks, 12 nights, persist on,
+  learned-route confirmations included): with every answer the learner gave replaced by a wrong label and its
+  weights zeroed at each wake, the state digests of all seven populations equal the unchanged run's at every
+  25-tick reading, while the routes and the learner's own digest differ. A repeat run is equal, and an answer
+  planted into the consolidator is seen at the first reading. So the "harm UNREAD" disclosure above is narrowed
+  by one path only: a changed chat answer did not reach a listed population on this trace.
+  - Limits: one seed; no restart inside the test; no confirmed SAFETY route in either arm; no posed problem and
+    no grown unit in the brain, so NO MASK was applied. Posed answers were not traced. Harm by that path, or by
+    any other, stays UNREAD. No arm command was typed (commands are read from the typed text, never from the
+    learned answer, and a confirmed route runs with `human=False`, which cannot move the arm).
+  - The turn count was NOT equal: 95 turns unchanged, 103 with wrong answers, because the answer decides whether
+    the brain asks "Did you mean", which adds a yes/no turn. Those extra turns moved nothing. Dropping the
+    teaching and the typed lines together moves five of the seven (not the attractor or the reason codebook);
+    the test does not separate the two.
+  - Equal turns are not enforced anywhere. Part (b) as built has no typed turns, ticks or sleep and checks the
+    seven digests after every read, so it does not need them. Any later arm with chat needs one fixed list of
+    turns, sent by position whatever the reply, its sha in each record, and a refusal when the shas differ.
+  - The downstream trace named above was not done in this re-read. CLOSED 2026-12-24: done, see the dated trace above.
 
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
 
