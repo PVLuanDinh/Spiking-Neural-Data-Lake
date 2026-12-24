@@ -1290,11 +1290,11 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_episode_consolidator.* _episode_window _episode_retained",
     ),
     (
-        "DATED",
-        RESTART_DUE,
-        "refilled from the lake with the last `_episode_consolidator.capacity` episodes only, though the "
-        "running store has no limit; values learned for older ones lose their cue. The owner of "
-        "substrate/episodic_recall.py picks how many a start loads",
+        "REBUILT",
+        "the lake's episodes",
+        "same recall for every known place and mood and for chat's own words; any other cue may recall "
+        "another episode: a place first met after the start, or one a person types. Chat's recall sees only the episodes a "
+        "start loaded, then asks the lake",
         "_episodic.*",
     ),
     (
