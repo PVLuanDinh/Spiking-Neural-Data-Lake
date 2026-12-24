@@ -509,3 +509,30 @@ The hold (section 22) stands. Batch 2's G2 stack repair is parked with no level 
 are off unless a problem names them. Neither records an L-track red turned green for the path A1 reads.
 
 This re-pin has had no A+B read. It is owed with the next change, and before any counted read.
+
+## 27. Dated note 2026-12-24: gate-driver re-pin at main d1dd48f23 (landing batches 4 and 5), and the section 22 condition
+
+**Re-pin.** `taught_problems.py` moved to 7e874b047e4a34e86090bab9c84045bd8e4750dd (a posed-path record, the cap4d
+scoring line and the growth door for generated ids were added). The grid interface pin and the other four drivers are
+unchanged. The `i.S0C0` episode hash is the same as in section 26. Gate run on the merged build (seed 5, cloud,
+`arc-a0a1-dev-1222/gate-seed5-main-d1dd48f23.jsonl`): L0 103 of 103, L1 PASS at epoch 11. The reservoir code under the grid path did change since section 25 (speed rewrites meant to be
+bit-identical; slow units, off by default), so two A0 DEV reads were made on seed 5, reservoir and phi arms (ledger rows
+appended): reservoir 6 of 8 and phi 4 of 8, with
+attempts, confidence and passes on every task equal to the section 25 reads. This checks A0 on one seed only. No A1
+read was made.
+
+**Has the section 22 hold been released?** Luan's words were "Hold until an engine fix lands". Section 22 reads that as
+an engine change that turned a non-ARC (L-track) red green, by the N-8 route. One candidate now exists: G2(ii), the
+word-order problems, read MET once on 10 fresh seeds (PR 161, signed by reviewers A and B on 2026-12-23) with the
+order-carrying posed reader that landed in batch 3.
+- For release: it is a counted, non-ARC test, its need was dated long before the change, and the reader is on main.
+- Against: the grid path never calls that reader, and the reader is off unless named. PR 161 is not yet on main, and
+  it reports that the one-tick reader solved the same 10 seeds.
+- Against: A1 is an entry check (section 24). On DEV seed 5 the frame arm, which has no reservoir, scored 14 of 20
+  and the reservoir 13 (section 25). If frame keeps passing, the one counted read cannot credit the engine.
+- Requiring the fix to reach the path A1 reads is this thread's proposed condition. Neither N-8 nor section 22 says it.
+- The hold is Luan's, so this thread does not release it by its own reading. It goes to Luan on a card with the
+  recommendation to keep holding until a fix reaches the path A1 reads. `COUNTED_SEEDS` stays empty meanwhile.
+
+**Review.** One combined A+B read of sections 26 and 27 (2026-12-24): both CONFIRM WITH CHANGES, all four findings
+folded above. The reviewer recommends to keep holding.
