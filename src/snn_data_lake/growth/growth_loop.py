@@ -133,6 +133,7 @@ FLAT_FIRST_LABEL = "flat budget (n), not beta"
 # because they open only with exam.v1. Written only by instruments/shared_home.py.
 FLAT_SHARED_RULE = "flat_shared_gs_v1"
 SHARED_PREFIX = "gs."
+SHARED_BATCH = 9  # a shared problem's draw is used up when no further batch fits
 #: rule -> (the label its open rows carry, the one module that may write its marker)
 FLAT_RULES = {
     FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
@@ -648,6 +649,13 @@ class Ledger:
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
+            )
+        if self.flat_rule() == FLAT_SHARED_RULE and (
+            rec.state != "UNSOLVED" or rec.spend_since_teach + SHARED_BATCH <= rec.budget
+        ):
+            raise LedgerError(
+                f"SHARED_DRAW_OPEN: {problem_id!r} is {rec.state} with {rec.spend_since_teach} of "
+                f"{rec.budget} units spent; the next draw waits until this one is used up unsolved (p)"
             )
         self._write(problem_id, "teach")
         if rec.state != "SOLVED":
@@ -3341,15 +3349,15 @@ class ConfirmGrowthAdapter(CanonicalGrowthAdapter):
 
 
 class ExamGrowthAdapter(CanonicalGrowthAdapter):
-    """The canonical adapter for the grow-on-failure test's problems, `taught_problems.GF_PROBLEMS`, a
+    """The canonical adapter for the problems posed under exam.v1, `taught_problems.EXAM_PROBLEMS`, a
     closed list; only the identity check differs."""
 
     @staticmethod
     def _identity_check(problem):
         from snn_data_lake.readout import taught_problems as tp
 
-        if type(problem) is not tp.Problem or tp.GF_PROBLEMS.get(problem.id) is not problem:
-            raise ValueError(f"grow-on-failure problem required: one of {tuple(tp.GF_PROBLEMS)}")
+        if type(problem) is not tp.Problem or tp.EXAM_PROBLEMS.get(problem.id) is not problem:
+            raise ValueError(f"exam.v1 problem required, gf or gs: {problem.id!r}")
         return problem
 
 

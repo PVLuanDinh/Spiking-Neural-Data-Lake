@@ -1945,29 +1945,36 @@ No seed is claimed before both have signed this text.
 
 ## Amendment (p), 2026-12-24 (dated, PRE-DATA): the same allowance for every problem of a shared brain (for A and B to sign)
 
-The rule is the text of `g3-one-budget-rule-PROPOSAL-1223.md` r2, sections 2, 3 and 6, signed by A and B on
-2026-12-24. **(p) sets aside (h) point 1's "second growing problems stay refused" and (h) point 9's "no part-, run-
-or dated value" and "pre-opening is never counted", and lifts the floor (a budget below the number of taught texts,
+The rule is the text of `g3-one-budget-rule-PROPOSAL-1223.md` r2, sections 2, 3 and 6, as signed by A and B on
+2026-12-24 at 4ee61f57e (PR 172). Where (p) is silent, those sections hold: four failed exams before every batch in
+every draw, and discarded batches stay spent. **(p) sets aside (h) point 1's "second growing problems stay refused"
+and (h) point 9's "no part-, run- or dated value", and lifts the floor (a budget below the number of taught texts,
 D5), within its scope only.**
 
-1. **Scope.** A ledger whose `budget_rule` marker `flat_shared_gs_v1` stands before every other problem row and pose
-   row; only `gs.` problems; only throwaway homes. One module writes the marker, `instruments/shared_home.py`, and it
+1. **Scope.** A ledger whose `budget_rule` marker `flat_shared_gs_v1` stands before every other non-standing problem
+   row and pose row; only `gs.` problems; only throwaway homes. One module writes the marker, `instruments/shared_home.py`, and it
    refuses the live home. (n) and (o) keep their own text, and no ledger carries two markers.
 2. **Rule.** Every problem on such a ledger opens at the first budget, 52, whatever was solved before it, with no
    baseline. It may draw three times (`k_max`), which admits 135 units in batches of nine. The driver opens draws two
-   and three, never the brain, and only after the draw before was used up and ended unsolved.
+   and three, never the brain, and only after the draw before was used up and ended unsolved. A draw is used up when no
+   further batch of nine fits: 45 of its 52. A run that ended early for another reason may not open the next draw. Every
+   draw uses the same taught texts, and nothing is taught between draws.
 3. **No floor, only with the exam.** A `gs.` problem opens only with the solved check `exam.v1` on; without it the
-   opening is refused and nothing is written. The opening row holds the true number of taught texts, and the label
+   pose is refused before anything is bound or written. The opening row holds the true number of taught texts, and the label
    "flat budget (p), not beta".
 4. **What may be said.** "Passed", never "solved"; "not solved within N units", with the reason if fewer than 135 were
    spent; never "growth cannot solve this". Every read reports passes, passes with every held-out text right, and the
    units spent and still in use, apart.
 5. **BETA.** A marked ledger never sets, checks or reads BETA. BETA and POSED_PATH_CHECK stay None. It is never a read
    of (h), and (h)'s runners refuse it.
-6. **End.** (p) covers the shared-brain build and G10's amendment 4 exam. It is no precedent for the live brain, whose
-   rule is a second step due 2027-03-31.
+6. **End.** (p) covers the shared-brain build and G10's amendment 4 exam. It is no precedent for the live brain. That
+   rule is a second step, due 2027-03-31, after the shared-brain test has been read, and brings a limit for the whole
+   brain. (h) stands until then.
 
-Signed: (open). No seed is claimed before A and B have signed this text.
+Signed: reviewer B, 2026-12-24, on b0f9a5d72, with three text edits.
+Signed: reviewer A, 2026-12-24, on SHA_A.
+
+No seed is claimed before A and B have signed this text.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 

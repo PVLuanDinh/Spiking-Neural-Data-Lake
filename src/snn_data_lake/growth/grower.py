@@ -1707,6 +1707,7 @@ class Grower:
         to `for_brain`; omitted, it is G3's SEED_BLOCK."""
         from snn_data_lake.growth.growth_loop import (
             CONFIRM_PROBLEMS,
+            FLAT_SHARED_RULE,
             SEED_BLOCK,
             CanonicalGrowthAdapter,
             ConfirmGrowthAdapter,
@@ -1723,7 +1724,7 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
-        from snn_data_lake.readout.taught_problems import GF_PROBLEMS, solo_home
+        from snn_data_lake.readout.taught_problems import EXAM_PROBLEMS, solo_home
 
         held = [
             *ledger.problem_ids(),
@@ -1748,6 +1749,10 @@ class Grower:
         fit = growth_fix.get("fit_epochs") if type(growth_fix) is dict else None
         if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
             raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
+        if (
+            fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
+        ):  # amendment (p) 3, before the binding
+            raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with exam.v1 (p)")
         if fit is not None and loop.get(
             "held"
         ):  # a discarded trial leaves no failed exam on record
@@ -1813,8 +1818,8 @@ class Grower:
             if getattr(problem, "kind", None) == "gen"
             else ConfirmGrowthAdapter  # G3 growth confirmation: its own closed list
             if problem.id in CONFIRM_PROBLEMS
-            else ExamGrowthAdapter  # the grow-on-failure test: its own closed list
-            if problem.id in GF_PROBLEMS
+            else ExamGrowthAdapter  # posed under exam.v1: gf and gs, closed lists
+            if problem.id in EXAM_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(

@@ -9,7 +9,7 @@ from snn_data_lake.instruments import growth_campaign as gc
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.readout import taught_problems as tp
 
-ONE, TWO = "gs.t0", "gs.t1"
+ONE, TWO = "gs.t0.p3.0", "gs.t1.q3.1"
 TAUGHT = 128
 
 
@@ -64,10 +64,86 @@ def test_a_shared_problem_opens_on_no_other_ledger(tmp_path, monkeypatch):
 
 def test_three_draws_and_no_fourth(marked):
     marked.open_problem(ONE, TAUGHT, exam=True)
-    for _ in range(2):
-        marked.new_teaching(ONE)
+    for draw in range(3):
+        marked.record_spend(ONE, 45, 1)
+        marked.set_state(ONE, "UNSOLVED")
+        if draw < 2:
+            marked.new_teaching(ONE)
     with pytest.raises(LedgerError, match="growth exhausted"):
         marked.new_teaching(ONE)
+    assert marked.ledger(ONE).spend_units == 135
+
+
+@pytest.mark.parametrize(
+    "units, state", [(0, "UNSOLVED"), (36, "UNSOLVED"), (45, None), (45, "SOLVED")]
+)
+def test_the_next_draw_waits_until_this_one_is_used_up_and_unsolved(marked, units, state):
+    marked.open_problem(ONE, TAUGHT, exam=True)
+    if units:
+        marked.record_spend(ONE, units, 1)
+    if state:
+        marked.set_state(ONE, state)
+    before = _rows(marked)
+    with pytest.raises(LedgerError, match="SHARED_DRAW_OPEN"):
+        marked.new_teaching(ONE)
+    assert _rows(marked) == before
+
+
+def test_only_a_driver_opens_a_draw():
+    """Amendment (p) 2: the brain's own code calls `new_teaching` for the standing slot alone."""
+    import ast
+    from pathlib import Path
+
+    import snn_data_lake
+
+    root, callers = Path(snn_data_lake.__file__).parent, set()
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if ".new_teaching(" in text:
+            hits = [
+                n
+                for n in ast.walk(ast.parse(text))
+                if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "new_teaching"
+            ]
+            callers |= {(path.relative_to(root).as_posix(), len(hits))}
+    assert callers == {
+        ("growth/grower.py", 1),  # the standing percept slot
+        ("instruments/g9_arms.py", 1),
+        ("instruments/growth_confirm.py", 1),
+    }
+
+
+def test_a_pose_without_the_exam_binds_and_writes_nothing(marked):
+    """Reviewer B: the reader's binding and the pose row come before the loop opens the problem."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grower import AdmissionRefused, Grower
+
+    fake = SimpleNamespace(percept=object(), ledger=marked, problems={"percept": object()})
+    fake._refuse_live_home = fake._require_open = lambda: None
+    before = list(marked._store.events())
+    with pytest.raises(AdmissionRefused, match="SHARED_NO_EXAM"):
+        Grower.pose_taught(
+            fake,
+            SimpleNamespace(grower=fake),
+            tp.GS_PROBLEMS[ONE],
+            factory={"seed": 9900},
+            teach_schedule=(),
+            projections={},
+            unit_arm="BATCH9",
+            k=1,
+            diagnosis=False,
+        )
+    assert list(marked._store.events()) == before
+
+
+def test_the_growth_confirmations_ledger_takes_no_second_marker(tmp_path):
+    from snn_data_lake.instruments.growth_confirm import BUDGET_KIND
+
+    ledger = _ledger(tmp_path)
+    ledger.record_event({"kind": BUDGET_KIND})
+    with pytest.raises(LedgerError, match="FLAT_FIRST_ORDER"):
+        sh.mark(ledger)
 
 
 def test_the_marker_has_one_writer_comes_first_and_stands_alone(tmp_path):
