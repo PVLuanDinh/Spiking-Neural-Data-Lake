@@ -73,6 +73,19 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   - NEW population: `Brain._grid_held` (PR 108) is neither judged nor listed. It has units only after a grid task
     is answered with carry; such a brain is refused by name. It is deliberately not added here.
   - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
+
+- **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains, no G6 seed):** no left-out population
+  moved when every answer changed. By reading, the interaction learner's answer goes to the reply text and to
+  `Brain._route_pending` (one pending interpretation, used by the next typed turn) and nowhere else; the episodes
+  the consolidator stores, and reloads from the lake at a restart, are built from tick state. By test
+  (`g6-chat-answer-trace-1224/`: seed 99001, 300 ticks, 12 nights, about 100 typed turns, learned-route
+  confirmations included, persist on): with every answer the learner gave replaced by a wrong label and its weights zeroed at each
+  wake, the state digests of all seven populations equal the unchanged run's at every 25-tick reading, while the
+  replies and the learner's own digest differ. A repeat run is equal, and an answer planted into the
+  consolidator is seen at the first reading. So the "harm UNREAD" disclosure above is narrowed: a mask cannot
+  reach a listed population through a chat answer on this trace. Limits: one seed, no restart inside the test,
+  no arm command among the turns. The chat TURN itself (teaching and typing, whatever the answer) does change
+  five of the seven (not the attractor or the reason codebook), so arms being compared must carry the same turns.
   - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
 
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
@@ -348,6 +361,13 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   changes are behaviour-neutral. So no earlier dev number carries over: every read in the order above is taken
   fresh on this pin. A G6 freeze written before this line is void against the new pin; none was written. If a
   later landing moves a pinned path before the freeze, the pin moves again by its own dated line.
+- **When the freeze is written, dated 2026-12-24 (reviewers A and B, jointly):** part (a) is frozen ONCE, after
+  landing batch 11 is on main: the pin moves there in one dated line, then `--write-freeze`. If batch 11 has not
+  started its battery by 2026-12-28, the pin is batch 10's closing record. After the freeze the pin stays,
+  whatever lands later; results name that build, and a claim about a later main needs the full read there. Until
+  the freeze, no G6 seed is read. Part (b) gets its own later pin. Each run record also carries `end_state`, one
+  sha of the attractor, the lifelong learner and the grower's model at full precision (in the run digest, so R0's
+  repeat check covers it; read by no decision).
 
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 

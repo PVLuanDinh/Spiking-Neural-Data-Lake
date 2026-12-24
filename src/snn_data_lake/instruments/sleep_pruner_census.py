@@ -669,6 +669,9 @@ class ArmRun:
     # POTENTIAL saving under a sparse recurrent step; NOT realised (the step is dense: every (i, k) pair
     # is visited) and read by no decision (pre-data line (a), 2026-12-05)
     dp_nonzero_pairs: int = 0
+    # sha of the end state at full precision (attractor.W, the lifelong learner, the grower's model): the
+    # counts above can match after a drift. Read by no decision (reviewer A, 2026-12-24)
+    end_state: str = ""
     digest: str = ""
 
     def finish(self):
@@ -1259,7 +1262,18 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
     run.dp_nonzero_pairs = sum(
         1 for i in range(len(W)) for k in range(len(W)) if i != k and W[i][k] != 0.0
     )
+    run.end_state = end_state_digest(brain)
     return run.finish()
+
+
+def end_state_digest(brain):
+    """One sha of the three judged populations' state at full precision (no rounding)."""
+    from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest
+
+    W = [[float(w) for w in row] for row in brain.attractor.W]
+    model = getattr(brain.neuro, "_model", None)  # None until the first refit
+    grower = None if model is None else [getattr(model, k).tolist() for k in ("W", "b", "beta")]
+    return canonical_digest([W, brain._ll.state_dict(), grower])
 
 
 def schedule_of(live, pid):
