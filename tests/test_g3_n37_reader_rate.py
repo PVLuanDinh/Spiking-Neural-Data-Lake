@@ -249,6 +249,8 @@ def test_set_reader_rate_is_called_only_at_bind_and_by_bound_m_r():
                             callers.append((path.relative_to(src).as_posix(), fn.name))
     assert sorted(callers) == [
         ("readout/posed_problem.py", "__init__"),
+        # 2026-12-24 (PR 174): an exam.v1 attempt's fresh learner gets the bind's own rate
+        ("readout/posed_problem.py", "_start_learner"),
         ("readout/posed_problem.py", "bound_m_r"),
     ], callers
 
