@@ -572,6 +572,7 @@ def campaign_reds(seed=RED_SEED, epochs=EPOCHS, h=H):
 # distinct-from: faculties/global_workspace.py -- a running-mean baseline rule
 # distinct-from: faculties/interoceptive_integration.py -- per-channel running baselines
 # distinct-from: growth/similarity_sized_growth.py -- nearest-expert routing. Sites read 2026-10-04.
+# Scope: word-level reader only; not the posed reader's 256-wide rank code (G10 red7, 2026-12-21)
 SAME_ITEMS_CAPACITY = (
     ("presized", "i.S0C1"),
     ("presized_history", "i.S1C1"),

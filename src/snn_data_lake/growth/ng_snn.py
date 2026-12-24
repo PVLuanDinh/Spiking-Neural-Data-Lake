@@ -180,10 +180,8 @@ def episode_boundary(k, buffer_cap):
     apart.
     REFUSED (ValueError) below the domain: k < 1, or buffer_cap < 9, where the step
     refit_holdout(min(B, buffer_cap)) is 0 at a cap of 2 or less and the grid would never advance.
-    P3 DISPOSITION: EXEMPT (owner: decision row D-715; date 2026-11-29),
-    expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only, until r11 section 12 step 5
-    (the standing family's opening rule in growth_loop.py) calls it. If that step does not read
-    it, it is deleted, not parked."""
+    P3 DISPOSITION CLOSED, 2026-12-23 (A+B; was decision row D-715): read by grower.py's standing slot; not on the
+    live home until GAP4 step 11."""
     if k < 1:
         raise ValueError(f"episode_boundary: k must be at least 1, got {k}")
     if buffer_cap < EPISODE_FIRST_BOUNDARY:
@@ -422,9 +420,8 @@ class NGSNN:
         # passes "a3" (adoption is the owner's own decision).
         # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
         # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
-        # needs them). Expires 2026-12-31 or at Luan's answer, whichever comes first. If the trigger is
-        # still blocked then by a named dependency (no such home, or the replay driver after port step
-        # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
+        # needs them). Expires 2027-02-15 or at Luan's answer, whichever comes first. RE-DATED ONCE
+        # from 2026-12-31 (A+B 2026-12-23): no home holds journaled percept events yet. A second lapse means
         # removal with history kept. Declined means removed with history kept.
         self.stop_rule = stop_rule
         # grower-gram-bvls-DESIGN-1211.md r1 (A+B 2026-12-11): the signed solve in Gram form; off = byte-identical.

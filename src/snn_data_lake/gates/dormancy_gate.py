@@ -218,6 +218,12 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "growth_confirm": (
+        "permanent",
+        "G3's growth confirmation driver (plan r4, 2026-12-23): poses one new problem per unit source on copies of one "
+        "saved brain, in throwaway homes only, and reads the pre-registered verdict. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_growth_confirm.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
@@ -1325,7 +1331,7 @@ EXEMPT = {
         "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
         "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
         "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
-        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "2026-12-05, expiring with G10's disposition and no later than 2027-02-28 (was 2026-12-31; A+B 2026-12-23) unless renewed. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),
     "g10_stage0": (
@@ -1345,10 +1351,9 @@ EXEMPT = {
     "capacity_family": (
         "permanent",
         "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
-        "only, out of the registered set, NO CONSUMER until the growth rung's gates open (G2 stack repair, T6b in the "
-        "binder, G2 author's dated line on PR 19); run only by run_selfchecks and the tests, never on the live tick "
-        "(P3). Dated no-consumer line: EXPIRES 2026-12-31 unless a gate opens. RETIRE CONDITION: the contract is "
-        "withdrawn or the expiry passes with no consumer",
+        "only, out of the registered set; run by run_selfchecks, the tests and, since the 2026-12-23 read (A+B: the "
+        "no-consumer line dated to 2026-12-31 is closed), instruments/g10_generator_dev.py and g10_latency_look.py; "
+        "never on the live tick (P3). RETIRE CONDITION: the contract is withdrawn",
     ),
     "g10_generator_dev": (
         "permanent",

@@ -245,6 +245,42 @@ def test_a_silenced_read_silences_only_its_own_units_for_that_read(monkeypatch):
             eret_read(brain, "ii.xor", SEED, silenced=ids)
 
 
+def test_an_open_silenced_read_of_linked_units_is_refused_before_the_append():
+    """Reviewers A+B, 2026-12-23: silencing only the source of a linked pair would quiet its reader
+    too, while the reader still counts as active. The closed set (source and reader) is accepted."""
+    from dataclasses import replace
+
+    from snn_data_lake.growth.grown_cascade import SILENCING_SITES, Link
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.readout.posed_problem import PosedRefused
+    from snn_data_lake.substrate import home
+
+    assert SILENCING_SITES["readout/posed_problem.py::_effect silenced read"]
+    with home.throwaway_home(), _owner() as brain:
+        a0 = G9Arm("A0", pose=_pose(), sleep_ticks=S)
+        a0.teach(brain, "ii.xor")
+        src, dst = sorted(a0.taught[0]["unit_ids"])[:2]
+        actor = brain._g9_actors["ii.xor"]
+        kept = actor.units
+        sign = next(u.sign for u in kept if u.unit_id == src)
+        link = Link(src, sign, 0.0, 1, 0.0, 1.0)
+        actor.units = tuple(
+            replace(u, pre=(link,), depth=1) if u.unit_id == dst else u for u in kept
+        )
+        seen, real = [], actor.validate_effect
+        actor.validate_effect = lambda value: seen.append(value) or real(value)
+        last = actor.last_event_id
+        try:
+            with pytest.raises(PosedRefused, match=rf"G9_SILENCED_OPEN_SET.*\[{dst}\]"):
+                eret_read(brain, "ii.xor", SEED, silenced=[src])
+            assert len(seen) == 1 and actor.last_event_id == last  # refused before any effect
+            real({**seen[0], "silenced": [src, dst]})  # control: the closed set
+            real({**seen[0], "silenced": [dst]})  # control: a leaf may go alone
+        finally:
+            del actor.validate_effect
+            actor.units = kept
+
+
 @pytest.mark.pool  # spawns two brain children
 def test_a0_then_a5_pair_into_the_sc012b_control_at_equal_counts():
     from snn_data_lake.instruments.g9_recut_run import run_row, sc012b

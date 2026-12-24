@@ -540,3 +540,16 @@ folded above. The reviewer recommends to keep holding.
 **Ruling, 2026-12-24 15:07Z (Luan, card).** "Keep holding". The option read: "The one counted A1 run waits until an
 engine fix changes the part of the engine that reads ARC grids." The G2(ii) pass does not end the hold, and the
 condition proposed above is now the rule for it, beside N-8. `COUNTED_SEEDS` stays empty.
+
+## 28. Dated note 2026-12-24: re-pin at main 19d081118 (landing batch 6)
+
+**What moved.** `Brain.answer_grid_task`'s source hash is now
+e4d62fa81a4798c597552004e0d4bba5437ea80c94e3ef9c740ba6979453a18e. The diff is one docstring line (the expiry date of
+the unused `carry` and `augment` keywords, 2026-12-31 to 2027-02-28); no code line of the method changed.
+`grid_answer.py` keeps its blob. Two gate drivers moved: `taught_campaign.py` to
+c99e0699260505bad315941f1ec8f76437c63817 (one comment) and `taught_problems.py` to
+bea3dae9065bdbbc0a30b267d8b7e0a982d0fd05 (new problem families and fillers). The `i.S0C0` episode hash is unchanged.
+No file under `reservoir/` moved in this landing.
+
+**The hold stands.** Nothing in batch 6 changes the grid path's code, so the 15:07Z ruling is not met. The new online
+ridge reader serves posed problems only. Owed before a counted read: an A+B read of this re-pin.

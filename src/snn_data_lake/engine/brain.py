@@ -182,7 +182,7 @@ def make_reservoir(seed, n=None, neuron_models=None, *, slow_units=None):
     decision. P3 DISPOSITION (reviewer C, PR 150 F1, 2026-12-21): dormant, reached by tests only
     (no src caller passes slow_units; red test_no_src_caller_passes_slow_units_while_the_path_is_
     dormant); trigger = the G5 live-pool leak-mix row's instrument becomes the first src caller
-    (PR 25 sec 9.7); expires 2026-12-31."""
+    (PR 25 sec 9.7); expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23)."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
@@ -5272,7 +5272,8 @@ class Brain:
             ),
             # one-grower T6c piece B (2026-12-05): taught problems the grower does NOT hold whose
             # ledger has an unsettled batch (a crash, or a restart before the re-pose), each with
-            # its age in ledger rows (percept births inflate it) and the grower's sleep count
+            # its age in ledger rows (percept births inflate it) and in sleep marks since its birth
+            # (DESIGN-1221 D3: a lower bound, None before any mark), the grower's sleep count
             # beside it; and why taught growth is closed, if it is. Empty without a grower/ledger.
             "taught_growth": self._taught_growth_state(),
             # rank 2b: the prototype learners' persistence, TOP-LEVEL so it is visible on a host
@@ -6713,7 +6714,7 @@ class Brain:
         lists the callers allowed. Trigger for `carry`: the exam thread's carried (practised) A-level
         arm under its prereg (ruling Dec 15 22:14Z, clean first, practised beside); for `augment`: a
         scorer arm pre-registered there. Either caller arrives under its own design and adds itself to
-        the red. Expires 2026-12-31: on lapse the unused keyword is removed, with history kept."""
+        the red. Expires 2027-02-28 (was 2026-12-31; A+B 2026-12-23): on lapse the unused keyword is removed, with history kept."""
         import copy
 
         from snn_data_lake.readout.grid_answer import (
@@ -7923,13 +7924,31 @@ class Brain:
         - Chat leg: a unit in the PUBLISHED chat context is REFUSED until the fixed-probe chat read
           is built (owed). This comes first, so a published owner cannot retire even when unsolved.
           Every retire row names the published problem, the unit's out-weight norm, RETIRE_RECOVERY.
-        Every refusal past the unit lookup writes a `retire_refused` row to `ledger` (the
-        grower's): published unit, stale published context, no registered held texts, a held read
-        with no item held, a lost item. First live retire is Luan's own yes.
+        These refusals write a `retire_refused` row to `ledger` (the grower's): a refused posed
+        actor (port mode), a unit another unit in the carrier links to (the closed-mask rule, leaf
+        first), published unit, stale published context, a retire that cannot be staged (shared
+        population), no registered held texts, a held read with no item held, a lost item, a solved
+        composite with no solve baseline or with its held items changed. These raise with NO row
+        (narrowed 2026-12-21, one-grower-t6c-unbuilt-DESIGN-1221.md r2, lens A 6): the shared
+        population's segment check, the "never unfreezes" checks, a one-actor staging failure
+        (`actor.retired`) and the append's own refusals (`_g9_apply_source`). First live retire is
+        Luan's own yes.
         P3 DISPOSITION, dated 2026-12-05 (reviewers C and D): no live caller issues a retire
         (this method and the retire op); trigger = the first loop or owner caller that issues
-        one, which also needs the owed fixed-probe chat read; expires 2026-12-31. On lapse it is
-        removed, with history kept, never silently kept."""
+        one, which also needs the owed fixed-probe chat read; expires 2027-01-31 (was 2026-12-31; A+B 2026-12-23). On lapse it is
+        removed, with history kept, never silently kept.
+        COMPOSITE FORM, dated 2026-12-21 (T131; lenses C+D on d0fc2e477): a SOLVED composite has no
+        correctness read of its own (`read_held` needs its parts' answers). Wherever this
+        transaction reads one (the owner's own retire; in a shared population, every solved
+        composite) it is judged by ruling F, as R-PART-CHANGE below (`_g9_composite_retire_check`):
+        its probe with its parts on the staged registry, against the UNION of its solve baseline and
+        its live probe. No baseline, a part not in the registry, a changed answer, or a baseline
+        answer already changed live: REFUSED, with a row. In a shared population the read above
+        already judges every solved composite on the staged registry the commit installs (R-NO-GAP),
+        so R-PART-CHANGE runs for private actors only. Shared half: A+B 2d-ii (21:56Z) with ruling F
+        (21:46Z), nothing new ruled; owner half: rule Q (C+D). For A+B before the first live retire
+        (P3): in a shared population one solved composite with no baseline or a retention loss
+        found refuses every retire."""
         import math
 
         from snn_data_lake.readout.posed_problem import (
@@ -7957,6 +7976,19 @@ class Brain:
             shared = self._g9_population is not None
             if shared:  # step 2d-ii: the owner is the problem whose segment holds the unit
                 _need(unit_id in actor.segment_ids(), "retire names a unit of its owner's segment")
+            # the closed-mask rule (GROWN-CASCADE-DESIGN-1205 section 7; one-grower-t6c-unbuilt-
+            # DESIGN-1221.md D5): a retire takes the unit OUT of the carrier, so no unit kept there
+            # may link to it (leaf first). r2 (lens A 5 = B1): the grower's one helper, read strictly
+            # (every carrier unit's `pre`; a carrier's units are GrownUnits, units_from_rows)
+            from snn_data_lake.growth.grower import _retire_readers
+
+            carrier = self._g9_population.units if shared else actor.units
+            readers = _retire_readers(carrier, [unit_id])
+            if readers:
+                return refuse(
+                    "closed-mask rule: units link to it; retire them first (leaf first)",
+                    readers=readers,
+                )
             context = self.brain._ixn._g9_context
             published = None if context is None else context["problem_id"]
             if context is not None and unit_id in {r["unit_id"] for r in context["units"]}:
@@ -7993,6 +8025,14 @@ class Brain:
                         return refuse("no registered held texts for a solved problem", judged=pid)
                     live, copy_ = self._g9_actors[pid], staged[0][pid]
                     _need(copy_.reader.solved == live.reader.solved, "a retire never unfreezes")
+                    if "composite" in live.factory:
+                        # a solved composite is read WITH its parts, by ruling F, on the staged
+                        # registry the commit installs (T131 2026-12-21, lenses C+D)
+                        n, refusal = self._g9_composite_retire_check(pid, staged[0])
+                        if refusal is not None:
+                            return refuse(refusal[0], **refusal[1])
+                        items += n
+                        continue
                     (epoch,) = growth_problem(pid).teach_epochs(live.factory["seed"], 1)
                     before = self._g9_held(live, epoch)
                     after = self._g9_held(copy_, epoch)
@@ -8013,59 +8053,50 @@ class Brain:
             else:
                 if growth_refusal(problem_id) is not None:
                     return refuse("no registered held texts for a solved owner")
-                (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
+                if "composite" in actor.factory:
+                    # a solved composite owner: ruling F with its live parts, the staged owner in
+                    # place of the live one (T131 2026-12-21, lenses C+D)
+                    staged = actor.retired(value, self._g9_birth_records())
+                    _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
+                    n, refusal = self._g9_composite_retire_check(problem_id, {problem_id: staged})
+                    if refusal is not None:
+                        return refuse(refusal[0], **refusal[1])
+                    value["trial"] = {"judged": [problem_id], "items": n, "lost": 0}
+                else:
+                    (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
 
-                def held(a):
-                    return tuple(
-                        a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label
-                        for ep in epoch
-                    )
+                    def held(a):
+                        return tuple(
+                            a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label
+                            for ep in epoch
+                        )
 
-                before = held(actor)
-                staged = actor.retired(value, self._g9_birth_records())
-                _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
-                after = held(staged)
-                if not any(before):
-                    return refuse("held read holds no item", items=len(before))
-                lost = [
-                    i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
-                ]
-                if lost:
-                    return refuse("held items lost", items=len(before), lost=lost)
-                value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
+                    before = held(actor)
+                    staged = actor.retired(value, self._g9_birth_records())
+                    _need(staged.reader.solved == actor.reader.solved, "a retire never unfreezes")
+                    after = held(staged)
+                    if not any(before):
+                        return refuse("held read holds no item", items=len(before))
+                    lost = [
+                        i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b and not a
+                    ]
+                    if lost:
+                        return refuse("held items lost", items=len(before), lost=lost)
+                    value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
             # alpha route piece 2, R-PART-CHANGE (r1 sec 10 item 4): a part's retire runs the composite
             # held check of every SOLVED composite that names it; any probe answer changed refuses
             # Compared as ruling F (A+B fold 21:46Z): against the UNION of the solve baseline (the
             # probe recorded on the composite's solve row) and the live probe just before the retire;
             # no baseline refuses ("no solve baseline"); a baseline answer already changed live is a
             # RETENTION LOSS FOUND (its own field on the refusal).
-            for cid in self._g9_solved_composites_of(problem_id):
-                q = self._g9_actors[cid]
-                parts = q.factory["composite"]["parts"]
-                base = (q.factory.get("composite_solved") or {}).get("probe")
-                if base is None:
-                    self._g9_retire_staged = None
-                    return refuse("no solve baseline", composite=cid)
-                if shared:
-                    copies = {p: self._g9_retire_staged[0][p] for p in parts}
-                else:
-                    copies = {problem_id: actor.retired(value, self._g9_birth_records())}
-                before = self._g9_composite_probe(cid, {})
-                after = self._g9_composite_probe(cid, copies)
-                changed = [
-                    i
-                    for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))
-                    if a != s or a != b
-                ]
-                found = [i for i, (s, b) in enumerate(zip(base, before, strict=True)) if b != s]
-                if changed or found:
-                    self._g9_retire_staged = None
-                    return refuse(
-                        "composite held items changed",
-                        composite=cid,
-                        changed=changed,
-                        retention_loss_found=found,
-                    )
+            # Dated 2026-12-21 (T131, lenses C+D): one judge, `_g9_composite_retire_check`; in a
+            # shared population the read above already judged every solved composite on the staged
+            # registry the commit installs, so this runs for private actors only.
+            for cid in [] if shared else self._g9_solved_composites_of(problem_id):
+                copies = {problem_id: actor.retired(value, self._g9_birth_records())}
+                _, refusal = self._g9_composite_retire_check(cid, copies)
+                if refusal is not None:
+                    return refuse(refusal[0], **refusal[1])
             self._g9_retire_pass = (problem_id, unit_id)
             try:
                 return self._g9_apply_source(value)
@@ -8113,6 +8144,32 @@ class Brain:
             next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1))) for p in parts
         ]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
+
+    def _g9_composite_retire_check(self, cid, copies):
+        """Ruling F (A+B fold 2026-12-06 21:46Z, R-PART-CHANGE), the one judge of a SOLVED composite
+        inside a retire (T131 2026-12-21, lenses C+D): its probe with `copies` in place of the live
+        actors, against the UNION of its solve baseline (the probe on its solve row) and its live
+        probe. Returns (items, refusal): refusal None when nothing changed, else (reason, fields)
+        for the retire's `retire_refused` row."""
+        q = self._g9_actors[cid]
+        missing = [p for p in q.factory["composite"]["parts"] if p not in self._g9_actors]
+        if missing:  # a part refused at restore: no probe can be read (lens D on d0fc2e477)
+            return 0, ("composite part not in the registry", {"composite": cid, "parts": missing})
+        base = (q.factory.get("composite_solved") or {}).get("probe")
+        if base is None:
+            return 0, ("no solve baseline", {"composite": cid})
+        before = self._g9_composite_probe(cid, {})
+        after = self._g9_composite_probe(cid, copies)
+        changed = [
+            i
+            for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))
+            if a != s or a != b
+        ]
+        found = [i for i, (s, b) in enumerate(zip(base, before, strict=True)) if b != s]
+        if changed or found:
+            fields = {"composite": cid, "changed": changed, "retention_loss_found": found}
+            return len(base), ("composite held items changed", fields)
+        return len(base), None
 
     def _g9_composite_probe(self, problem_id, copies):
         """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
@@ -8427,7 +8484,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
@@ -8460,6 +8517,11 @@ class Brain:
             )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        if op == "bind":
+            # G2 2.19 compose guards at the door (lens D N2 on 944165948, T131 2026-12-21): before
+            # the teach-key and ledger checks and before a port join stages the population.
+            # PosedActor.__init__ keeps its own call (replay, restore, copies).
+            posed_problem.compose_bind_check(value["factory"])
         if op == "bind" and "composite" in value["factory"]:
             # cold teach r1: a composite and its bound parts are taught under one key definition
             key = value["factory"].get("teach_key")
@@ -9270,6 +9332,12 @@ class Brain:
         for pid, actor in sorted((self._g9_actors or {}).items()):
             binding = actor.factory.get("engine_binding")
             binding = binding if type(binding) is dict else {}
+            if (
+                "growth_fix" in binding
+            ):  # reviewer C 2026-12-23: the bind refuses it live, so boot does
+                exc = RuntimeError(f"GROWTH_FIX_LIVE: problem {pid!r} is bound with a growth_fix")
+                self._r2_close("growth_fix_live", exc)
+                raise exc
             if (
                 "feed_law" in binding
                 or any(any(e["feed"]) for e in binding.get("projections", {}).values())

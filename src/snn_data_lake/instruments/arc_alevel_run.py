@@ -42,7 +42,7 @@ LEDGER = "specs/022-unified-brain-arc/evidence/arc-reads-ledger.jsonl"
 # A0/A1 prereg section 10 pin, in full: git blob of readout/grid_answer.py and sha256 of
 # inspect.getsource(Brain.answer_grid_task) (on main since 84ad400c0).
 PINNED_BLOB = "5ca6e978198aac6d4673e61b5f16e2130129a61d"  # re-pin prereg sec 25 (main 84ad400c0)
-PINNED_METHOD = "6c886a53cb73a81557857f217e2fe46afe66938d5115e6e65a7ce0333fd88d83"
+PINNED_METHOD = "e4d62fa81a4798c597552004e0d4bba5437ea80c94e3ef9c740ba6979453a18e"
 # Seeds a counted read may use: empty until a dated pin line cites the board claim. Seed 0 (pool and A1 scored)
 # is DEV-EXPOSED (prereg section 12) and can never enter it.
 COUNTED_SEEDS = frozenset()
@@ -599,14 +599,14 @@ L0_TESTS = (
     "tests/test_g0b_route_consumption.py",
     "tests/test_g0c_learner_persists.py",
 )
-# Ladder prereg section 3: a driver at any other sha is refused. Git blobs, re-pinned at main d1dd48f23 (A0/A1
-# prereg section 27); a change here is a dated re-pin line, never a silent edit.
+# Ladder prereg section 3: a driver at any other sha is refused. Git blobs, re-pinned at main 19d081118 (A0/A1
+# prereg section 28); a change here is a dated re-pin line, never a silent edit.
 GATE_DRIVERS = {
     "tests/test_g0_correction.py": "359a22db5b75549e98f850fdfc67738abe1c0dcb",
     "tests/test_g0b_route_consumption.py": "23a62464d4e7ca6909336108284af0361ceee559",
     "tests/test_g0c_learner_persists.py": "efe2c0a8d1c4ca22640c4ecba09d8295a323901a",
-    "src/snn_data_lake/instruments/taught_campaign.py": "4a755ae63ac3cf69b2353be3524ef4d2a28ec35e",
-    "src/snn_data_lake/readout/taught_problems.py": "7e874b047e4a34e86090bab9c84045bd8e4750dd",
+    "src/snn_data_lake/instruments/taught_campaign.py": "c99e0699260505bad315941f1ec8f76437c63817",
+    "src/snn_data_lake/readout/taught_problems.py": "bea3dae9065bdbbc0a30b267d8b7e0a982d0fd05",
 }
 GATE_LABEL = "ladder.exploratory.v1"
 

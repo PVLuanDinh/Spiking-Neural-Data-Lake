@@ -404,6 +404,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # import on the merged tree, 391.
     # 2026-12-22 (landing batch 4 on batch 3): + growth.feed_law (PR 102's
     # split, registered here): measured by import on the merged tree: 405.
+    # 2026-12-21, T131 vrls r1 on PR 141 4595bccc: + readout.online_ridge, measured by import: 395.
+    # 2026-12-23 (landing batch 6 on batch 4): measured by import on the merged tree: 406.
+    # 2026-12-23 (G3 growth confirmation): + instruments.growth_confirm, measured by import on
+    # the merged tree: 407.
     # 2026-12-22 (ARC exam thread, PR 106 merge of main 28dfb9291): + instruments.arc_task_gen,
     # arc_alevel_run, arc_examinee = 398, measured by import on the merged tree.
     # 2026-12-22 (PR 106 merge of main 84ad400c0): both of the above = 399, measured by import.
@@ -411,7 +415,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-23 (PR 106 merge of main 9af75ae4d, landing batch 3): 406, measured by import.
     # 2026-12-24 (PR 106 merge of main d1dd48f23, landing batches 4 and 5): 408, measured by
     # import.
-    assert len(S._MOVED) == 408 and "claustrum" not in S._MOVED
+    # 2026-12-24 (PR 106 merge of main 19d081118, landing batch 6): 410, measured by import.
+    assert len(S._MOVED) == 410 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

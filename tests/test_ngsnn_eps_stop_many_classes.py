@@ -7,7 +7,9 @@ The xfail below is the red owed on the one-grower owner list: it turns green (an
 fails the suite until this mark is removed) the day the stop is fixed. The fix is its own design:
 it changes live growth and fingerprints. Nothing here changes the engine.
 
-OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2026-12-31
+OWNER: the one-grower build thread (PR 23, claude/project-thread-sc86l2). EXPIRY: 2027-02-15
+(was 2026-12-31; re-dated ONCE, 2026-12-23, reviewers A and B: adopt the opt-in a3 stop under its
+own read, or say why not; the live category count is read again at the first live restart)
 (reviewer A: no permanent quiet red). By then the stop is fixed under its own reviewed design, or
 the date is renewed by a dated line with the reviewers' read; the last test goes red after it.
 Live category count when written: K = 5 on the lake copy taken 2026-12-05, whose source file was
@@ -22,7 +24,7 @@ import torch
 
 from snn_data_lake.growth.ng_snn import NGSNN
 
-EXPIRY = datetime.date(2026, 12, 31)
+EXPIRY = datetime.date(2027, 2, 15)
 ENGINE_EPS = 0.28  # neurogenesis_engine's default, passed to every NGSNN it builds
 
 

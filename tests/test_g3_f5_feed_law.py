@@ -178,7 +178,12 @@ def test_r_f5_l3_census_no_src_caller_draws_a_law_table():
         if "apply_feed_law(" in p.read_text(encoding="utf-8")
     )
     # named instrument: G10 N40.8 (prereg sec 29) train_pose, gated by N40_8_IN_USE
-    assert callers == ["growth/feed_readout.py", "instruments/g10_engine_binder.py"]
+    # and the growth confirmation's driver (2026-12-23), whose poses run in throwaway homes only
+    assert callers == [
+        "growth/feed_readout.py",
+        "instruments/g10_engine_binder.py",
+        "instruments/growth_confirm.py",
+    ]
 
 
 # ---- R-F5-NP: not pytest-only --------------------------------------------------------------------
@@ -627,3 +632,14 @@ def test_d2_pose_rows_that_disagree_on_the_batch_are_refused_by_name():
     assert _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 1)]), "ii.xor", None) == 1
     with pytest.raises(PosedRefused, match="FEED_LAW_BATCH_ROWS"):
         _pose_batch(_Rows([row("ii.xor", 1), row("ii.xor", 2)]), "ii.xor", 1)
+
+
+def test_d2_a_pose_row_without_a_batch_is_refused_by_name():
+    """Reviewer D r3 (2026-12-21): a pose row that names no batch is refused by name, never a bare
+    KeyError."""
+    from snn_data_lake.growth.grower import POSE_KIND
+    from snn_data_lake.growth.growth_loop import _pose_batch
+
+    rows = _Rows([{"kind": POSE_KIND, "problem_id": "ii.xor"}])
+    with pytest.raises(PosedRefused, match="FEED_LAW_BATCH_ROWS"):
+        _pose_batch(rows, "ii.xor", 1)

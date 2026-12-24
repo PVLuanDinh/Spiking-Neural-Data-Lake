@@ -1111,8 +1111,15 @@ class EngineBinder:
                 raise BinderRefused(self.void)
 
     def _ids(self, role, g):
+        from snn_data_lake.readout.taught_problems import solo_home
+
         ids = list(self._problems[role](g))
         for p in ids:
+            why = solo_home(
+                [u for u in self._used if u != p], p
+            )  # c1dw r1 fold 2: one home per run
+            if why is not None:
+                raise BinderRefused(why)
             if not T6B_SHOWN and pg.is_generated(p) and pg.parse(p)[0] in pg.DENSE:
                 raise BinderRefused(
                     f"{p}: a dense capacity id waits on T6b (T6B_SHOWN is False, N36)"

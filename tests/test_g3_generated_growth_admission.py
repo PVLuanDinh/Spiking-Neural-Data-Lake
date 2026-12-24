@@ -169,11 +169,13 @@ def spy(monkeypatch):
 def _actor(solved=None):
     from types import SimpleNamespace
 
+    # `pre=()`: a fixture field only (T6c DESIGN-1221 r2, lens A 5): the retire op now reads every
+    # carrier unit's links strictly, as a real carrier's GrownUnits carry them; no assertion changed
     return SimpleNamespace(
         factory={"seed": 9000},
         population=SimpleNamespace(scopes=()),
         reader=SimpleNamespace(solved=solved),
-        units=[SimpleNamespace(unit_id=1, out=(0.0,))],
+        units=[SimpleNamespace(unit_id=1, out=(0.0,), pre=())],
         consolidate_check=lambda: None,
     )
 

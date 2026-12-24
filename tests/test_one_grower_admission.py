@@ -581,8 +581,8 @@ def test_provisional_debt_reds_past_its_date_and_when_stale():
     assert G.provisional_findings(today="2026-12-05") == []
     late = G.provisional_findings(today="2027-02-01")
     assert len(late) == len(G.KNOWN_PROVISIONAL) and all("expired" in f for f in late)
-    # the placement row was re-dated once (Part B REFUSED): only the legacy row lapses in January
-    assert len(G.provisional_findings(today="2027-01-01")) == 1
+    # both rows were re-dated to one day (placement: Part B REFUSED; legacy: A+B 2026-12-23)
+    assert G.provisional_findings(today="2027-01-31") == []
     stale = G.provisional_findings(
         today="2026-12-05", table={"snn_data_lake/growth/grower.py::gone": ("o", "w", "2026-12-31")}
     )
@@ -591,9 +591,9 @@ def test_provisional_debt_reds_past_its_date_and_when_stale():
 
 def test_the_battery_goes_red_after_the_provisional_expiry(monkeypatch, capsys):
     assert G.main(["--assert"]) == 0
-    monkeypatch.setattr(G, "_today", lambda: "2027-01-01")
+    monkeypatch.setattr(G, "_today", lambda: "2027-02-01")
     assert G.main(["--assert"]) == 1
-    assert "expired 2026-12-31" in capsys.readouterr().out
+    assert "expired 2027-01-31" in capsys.readouterr().out
 
 
 def test_lock3_a_new_reader_of_a_placement_label_reds(tmp_path):

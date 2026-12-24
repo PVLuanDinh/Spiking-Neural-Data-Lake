@@ -1633,6 +1633,59 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     STATIC guard that planted reds cannot meet: `taught_problems.POSED_PATH_CHECK = None` (the dated record of the
     sec 13 check) and a red that parses taught_problems.py and fails if its source sets BETA to anything but None
     while POSED_PATH_CHECK is None there (monkeypatching never changes the source).
+12. **Dated line 2026-12-21 (builder, pre-data; lenses A and B: CONFIRM WITH CHANGES on 5c62cb753, folded in
+    r2): the arm path's port holds several problems' units (BUILT, g3-arm-port-DESIGN-1221.md sections 2, 6
+    and 7).** `ArmLearner(..., held_arms=)` names the arms whose units are already in the learner's grown port;
+    they are kept, drive every read (point 6) and are FROZEN (output synapses ineligible) while the new arm
+    teaches; once named, a held arm never writes the port again (every runner refuses it before any row).
+    `segment` is the arm's own units (guard 2, the size columns). A port unit no named arm owns refuses, never
+    dropped, so an arm naming no held arm now REFUSES at `_install` a port unit it did not write (before, its
+    write replaced the whole port); the old same-problem drop is KEPT (an arm naming no held arm on a port of
+    its own problem drops those units at construction, R9; g4_part_d's copy arms rely on it). `run_arm` and
+    `presized_outcome` refuse an arm that names held arms. `run_held_arm` runs guard 2 over every held arm's
+    units against its births before any row, starts its source past the ledger's births, and refuses a held
+    list that leaves out a named arm. A problem id carrying "+" (the port's provenance separator) is refused.
+    - **Point 5 OPEN; check half BLOCKED until A+B's dated line; owed before any check-half read: point 4's
+      items and decision 8's candidate-rule amendment.** This is the arm path's learner port; the posed port and
+      `wiring=` (point 5's "one design ... built by the owner of posed_problem.py", record section 18 line 3)
+      are untouched, so A+B close point 5 for the arm path only by a dated line that amends both. Fail-closed in
+      code: `growth_campaign.CARRIED_CHECK_OPENED = None`, and a static red keeps the source at None;
+      `sequence_outcome`'s carried branch refuses (H5_CARRIED_CHECK_BLOCKED) while it is None, after the first
+      problem's rows and before the second problem is opened (r3: at the second arm's construction, before it
+      joins the port, so the first arm is untouched). Only planted fixtures open it (monkeypatched).
+    - **The freeze is wider than record section 24's line** (which freezes the units the held texts read
+      through): it freezes every held unit, the posed port's S6 rule (posed_problem.py:2991, a deposit writes
+      only the actor's own units). It does NOT close record section 18's loss route: on the seed-9000 fixture,
+      teaching a second problem through the shared frozen readout lost ALL 8 held items at the first grow step.
+      So a carried C1 run is expected to end "blocked by retention" (a miss under point 1, never a false pass)
+      unless the candidate rule changes. That is decision 8's precondition: which candidate rule the check half
+      uses is the retention fresh block's adoption question, its own dated amendment before any check-half
+      read. The column-contract cost (shared collaborating batches cannot adapt held outputs) needs its own
+      dated design.
+    - **Predating, fixed here (lens B):** `sequence_outcome`'s uncarried branch ran `run_arm` from id 0 on the
+      shared ledger, so its second problem's first batch was refused as "duplicate across batches" (since
+      8afd76df9, 2026-12-05). Its built source now starts at `ledger.next_unit_id()`.
+    - **Disclosure (as point 7; lens A):** tests/test_g3_arm_port.py uses dev seed 9000, a seed of the setting
+      half. R6 teaches i.S0C1 for 2 epochs on a learner with planted units, twice (own outputs learning, then
+      held); its validation reads are computed, never asserted. R1 runs one real certificate on i.S0C1 and
+      routes i.S0C1's taught texts through a planted unit. ii.xor's taught items are read (R1, R5), and so
+      are i.S0C1's in R5's commit reports. R8 draws four c1d candidates (2-epoch trace training, selection on
+      c1d's validation rows). Every solve there is scripted, so no grown size at solve was read and the
+      setting half's m and q are untouched. Corrected 2026-12-21 (r3, lens A): "as built, the r2 reds read
+      nothing on a seed" was false at r2: the carried-blocked red and the own-learner sequence red solved
+      planted arms whose solve snapshot made one and two real held reads of a taught split on seed 9000, and
+      R3 and R8 one each. r3 gives those four tests the scripted held read (what each asserts is unchanged),
+      so the r2 and r3 reds now read nothing on a seed (each refuses before any read, or runs scripted arms;
+      a held read there is scripted); run before the fixes to see each fail, two of them (the
+      carried-sequence red and the altered-unit guard red) read as R5 does. No seeded measurement was run.
+      **BETA stays None; POSED_PATH_CHECK stays None.**
+    - **r3 (2026-12-21; lenses A and B round 2 on 079aa39cd, folded in g3-arm-port-DESIGN-1221.md section
+      8).** `c10_pair` applies run_arm's two refusals to BOTH arms before any row (a held shuffled arm had
+      written its birth rows before refusing; a carried one ran to SOLVED recorded as uncarried), so "every
+      runner refuses it before any row" now holds for C10 too. `run_held_arm` refuses a claimed run with
+      `source=`; the uncarried second arm's source is built through `_LOOP_SOURCES`. Limit, not fixed: a
+      direct `Grower.pose_arm` on a held arm still writes its nine birth rows before `_install` refuses (the
+      runners refuse first). growth_campaign.py and growth_loop.py changed, so `harness_sha()` changed.
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
@@ -1732,6 +1785,15 @@ being re-cut; no encoding is adopted today. This stands beside the C+D hold line
 through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
 stack.
 
+**Dated line 2026-12-21 (G10 red-7, lens B; before any data).** A CAPACITY verdict binds the reader it was
+read on (2.4). G2's cells, C16, C16g and (l)'s cap4d proofs were read on the 52-wide arm reader, and (h)'s m
+and q are defined there; none shows a posed-reader need. Posed need is read only from `diagnose_posed`
+(branch K) beside a BARE arm; its CAPACITY_IN_BAND is a margin shortfall in band (step 0: i.S0C1, i.S1C1
+separable in the cone, m_band 0.083 and 0.101 < T = 0.2112; unit-source-step0-agree/README.md). Red-7's
+one-pass separators (float LP, margin > 0) show existence, not a D1 solve; red-7 is G10's RESULT-1221,
+relayed, not on this branch (its record and commit are owed here when it lands; lens A r3). (m)'s sittings grow with diagnosis OFF, so a served solve never shows need. Counted posed rows
+(i.S1C0) and arm-path rows stand. POSED_PATH_CHECK stays None.
+
 **Design input (dated 2026-12-06; finding signed by A+B, relayed 04:49Z): over-growth harm from the unit
 source.** RSI's arm-path look on the capacity family was report only: PR 28 abf0b65d, seeds 9920/9921
 (EXPOSED), cell a, unprotected.
@@ -1829,7 +1891,8 @@ predicate reads only the 4 taught texts. Preconditions NOT met today: G2's CAP_I
 Sample size (P1) section (OWES_AT_FREEZE) must size C16g before the C16g run. Superseded the same day (reviewer B's
 objection): the AMENDMENTS file is pre-registration text and now carries C16g's own Sample size (P1) section (one-shot,
 P(PASS) = q^8); this file's section, when written, cites it. List C16g beside C16 there (reviewer A). Reviewer D: the 2026-12-31 date covers the section,
-not the run order; no C16g seed is claimed until that section's sha is shown (the coordinator holds the claim).
+not the run order. The gate for a C16g seed claim is ONE section: the AMENDMENTS file's Sample size (P1) section, first
+committed on PR 102 at b796e73db; the coordinator holds the claim until that sha is shown (reviewer C, 2026-12-21).
 
 ## Amendment (n), 2026-12-15 (dated, PRE-DATA): a flat budget for generated growth on a marked home (nothing built)
 
@@ -1857,3 +1920,45 @@ every served turn is charged by the worker and taught; the pre-frozen path stays
 moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
 the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
 retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.
+
+## Amendment (o), 2026-12-23 (dated, PRE-DATA): a flat first budget for the growth confirmation (for A and B to sign)
+
+Chosen by reviewers A and B on 2026-12-23, over growing the test problem alone. **(o) sets aside (h) point 1's
+"second growing problems stay refused" and (h) point 9's "no part-, run- or dated value" and "pre-opening is never
+counted", within its scope only.**
+
+1. **Scope.** Only the driver `instruments/growth_confirm.py`; only its problems c1d, gc.easy and the one test problem
+   (gc.m1, gc.u or gc.m1x6); only the seeds its freeze line claims; only its throwaway homes. It ends with that run's
+   verdict. It is no precedent for G9, for G5 or for any sequence run.
+2. **Rule.** On every seed the driver opens all of the run's problems at the first budget, 52, with no baseline, before
+   c1d's first unit or attempt. Every arm has the same allowance on the test problem: three draws of 52, which admit 135
+   units in batches of nine. Each row records every problem's budget, draws and baseline and whether it was opened
+   first, labelled "flat first budget (o), not beta". Any other budget, a fourth draw, a baseline, or a problem opened
+   after work began makes the run VOID (reds in `tests/test_growth_confirm.py`).
+3. **BETA.** Nothing from this run sets or checks BETA. BETA stays None. (h)'s runners refuse these ledgers by the
+   marker row (`growth_campaign.h_ledger_refusal`, H_CONFIRM_LEDGER). The driver refuses seeds 9000-9015.
+4. **What the plan must say.** The test problem gets a first problem's allowance. The engine's own budget rule is not
+   tested. Today's engine refuses growth on a second problem once a first has grown, and a PASS does not change that.
+
+Signed: reviewer B, 2026-12-23, on 1c683ffac.
+Signed: reviewer A, 2026-12-23, on efb60c9bb, with two readings. (1) Point 1 also covers uncounted rehearsals of the
+same driver on the exposed seeds 9900-9907. (2) Point 2's "batches of nine" describes the arms that grow; the
+all-at-start arm takes the same 135 units inside its first draw (plan r4, section 6).
+
+No seed is claimed before both have signed this text.
+
+## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
+
+- **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
+  0.0. At the readers' tau of 8 that takes about 5,960 clock steps. A text moves the clock by the longest unit window
+  plus one: 5 steps for four-word units (measured), so about 1,190 texts (reviewer B's count; 350 in the first version
+  of this row was wrong). Until then every answer from a label with return rows leaves one entry per grown unit in
+  `pending`, and each event copies the whole queue.
+- **Seen** (exposed seed 9900, cloud, one core, random units on gc.m1, one return row per label and unit): the fifth
+  25-epoch attempt took 424 seconds, against 81 with one return row per unit from a label nobody teaches.
+- **Who meets it.** Any posed problem that grows with return rows from taught labels. G9's arms are the next, and G9
+  must choose its own return rows. The growth confirmation avoids it by its pose, so there the return path is in
+  effect off, and its claim does not cover return signals.
+- **Fix owed.** Bound the queue or stop copying it at every event. The existing condition stays: every later latency
+  and drive byte-equal, or a new dated rule that reviewers A and B sign.
+- **Closed when** a red that teaches 2,500 texts with return rows from every label shows the time per text level off.
