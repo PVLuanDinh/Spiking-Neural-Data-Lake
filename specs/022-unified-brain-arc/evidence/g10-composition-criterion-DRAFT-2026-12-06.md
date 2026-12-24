@@ -733,6 +733,7 @@ is kept only if its earlier problems got their own held-out texts right (A). The
 
 **Q is taught 32 groups,** the size on which the family qualified, and the one PR 172 uses. Each earlier problem is taught 32 groups from the pool of 72 (G3's shared-brain design). Not every shuffle can be dealt this way: 195 of G3's 200 made-up ones and 196 of A's 200 could.
 One that cannot is redrawn on its texts alone, before any brain runs, and the redraws are reported.
+A shuffle is redrawn when a many-place word is in fewer than 5 of the 72 shared groups. If the swaps still fail on a shuffle that meets this, the build stops and reports it.
 
 **The steps, in order:**
 
@@ -914,7 +915,7 @@ dated amendment, after the blockers clear, with its own A and B round.
 
 | r5: point | Raised by | Where |
 |---|---|---|
-| Q's exam has 128 texts; Q takes 88 groups, the earlier problems 56 and a pool of 72; redraws | A, B (PR 172) | 4.2, 4.3, 4.5 |
+| Q's exam has 128 texts; Q takes 88 groups, the earlier problems 56 and a pool of 72; the redraw rule | A, B (PR 172); A for the rule | 4.2, 4.3, 4.5 |
 | solved means the exam passed and all held-out texts right | G3's practice | 4.3 |
 | recount of the fourth look at 128 texts, asked for | A, B (needed before blocker 1's rate) | 4.2, 4.6, 4.9 |
 
