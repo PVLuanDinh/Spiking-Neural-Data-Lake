@@ -17,14 +17,16 @@ Growth admission accepts only seeds 9000-9999. By the G3 thread's count about 23
 | Need test | up to 70 | the next 70: 673856 to 679040 |
 | Spare | the rest, 769 | after 679040 |
 
-"To" means along the clean list, not every number between. The claim would list each seed. The spares are there because the full campaign's mean-score parts could need hundreds of seeds; whether to run that is Luan's choice later, and nothing here asks for it.
+"To" means along the clean list, not every number between. **The board line reserves all of 672000-735999 for G9,** so no other thread takes the numbers in between; the listed seeds are then claimed inside it. The spares are there because the full campaign's mean-score parts could need hundreds of seeds; whether to run that is Luan's choice later, and nothing here asks for it.
 
-Why not a smaller block: the size costs nothing (only listed seeds are ever claimed), and a second new block later would mean this whole change again.
+Why not a smaller block: the size costs nothing (G9 runs only on listed seeds), and a second new block later would mean this whole change again.
 
 ## 3. How it stays clear of positions drawn from neighbouring seeds
 
 - **The problem.** Each batch of new units draws its positions from the number `seed + batch number`. A run that grows to 135 units admits 15 batches, so a run on seed s also uses s+1 to s+14. A second run on seed s+1 would then place its units almost exactly as the first did, one batch later, and the two would not be independent.
 - **The fix is the spacing.** The batch number counts all batches in one brain, over all its problems. 64 numbers cover four problems of 15 batches (60). Two G9 seeds can then never share a position draw.
+- **What the spacing does not cover.** It fits arms that grow in batches of nine. Arm A7 grows one unit at a time, up to 156 over three budgets, and a brain with more than four problems at 135 units also passes 64. Neither is read today. Each needs its own spacing rule first, and until then its pose is refused at the start, not at batch 64.
+- **One count for the whole brain.** `make_admission` has an option (`per_problem_ledger`, used by G10) that starts the count again at 0 for each problem. G9 leaves it off, because its problems would then share positions.
 - **At the edge.** Position numbers wrap round at the end of a block. The last seed is 735936 and its 63 numbers end at 735999, so nothing wraps.
 - **Other draws are already safe.** New units' starting weights are keyed by a text holding the seed, the problem and the unit's place in line, so neighbouring seeds share nothing there.
 
@@ -41,9 +43,9 @@ Why not a smaller block: the size costs nothing (only listed seeds are ever clai
 ## 5. What has to change in the code
 
 1. **`growth_loop.py`:** add `G9_BLOCK = (672000, 736000)` and the spacing 64, with the date and the board line, and let `seed_block` accept it by name. Every default stays 9000-9999, so no other caller changes.
-2. **`make_admission`:** for this block, refuse a seed that is not on the spacing, and refuse a batch number of 64 or more. Without the second check a long run would run into the next seed's numbers unseen. G10's run block stays refused here, as today.
+2. **`make_admission`:** for this block, refuse a seed that is not on the spacing, and refuse a number of 64 or more added to the seed (the check is on the number really added, whichever count it comes from). Without the second check a long run would run into the next seed's numbers unseen. G10's run block stays refused here, as today.
 3. **`growth_confirm.pose`:** G9's screen builds its arms through this function, which uses 9000-9999 for both the brain and the positions. It needs an optional block, off by default. **That file is part of the growth confirmation's frozen build, so this waits until the confirmation has been read.** G9's screen waits for the same result, so no time is lost. Two conditions from the G3 thread, both accepted: with the block left out the pose stays byte-identical, with a test, because the grow-on-failure driver (PR 174) uses the same function; and if that driver's test is still running then, the change also waits for its last seed.
-4. **G9's own files:** `g9_screen.py` passes the block, and the claimed seeds go into its `SEEDS` and into `g9_recut_run.SEEDS`. This is the commit that lifts the hold, and it already goes to C and D.
+4. **G9's own files:** `g9_screen.py` passes the block, a G9 pose whose arm and problems could need 64 batches or more is refused before it starts, and the claimed seeds go into its `SEEDS` and into `g9_recut_run.SEEDS`. This is the commit that lifts the hold, and it already goes to C and D.
 5. **Tests:** a seed on the spacing is accepted by name and refused by default; a seed off it, a batch number of 64 and any other block are refused; two neighbouring G9 seeds share no position over 64 batches; and a posed brain on such a seed is saved, started again and read. `test_no_block_but_g3s_and_g10s_is_registered` says today that only two blocks exist and must be changed openly.
 
 Reviewer D's three points, added 2026-12-24:
@@ -54,7 +56,7 @@ Reviewer D's three points, added 2026-12-24:
 
 Nothing else needs the block: the reader's fixture check (9000-9099 and 9900-9999) and the seed checks of G3, G5 and G10 stay as they are. The random-column arm's own check already takes a block by name.
 
-**A test can only use an exposed seed.** The tests in 5 should use one listed grid seed set aside for them: 672000, which is not on the clean list and so is never claimed for a run.
+**A test can only use an exposed seed.** The tests in 5 use grid seeds that are not on the clean list and so are never claimed for a run: 672000, and for the test of two neighbours 674944 and 675008.
 
 ## 6. G9's older proposed seeds
 
@@ -62,12 +64,15 @@ G9 no longer needs **9080-9087**, **9456-9472** or the fallback **9120-9136**. T
 
 Two signed or drafted texts name them and need a dated line once this is agreed:
 - the sign-off text, S9 and row 12 (S9 is signed, so the line goes to C and D);
-- the rule in the campaign draft that G9's seeds lie inside 9000-9999 (R1.9, C4).
+- the rule in the campaign draft that G9's seeds lie inside 9000-9999 (R1.9, C4). The dated line goes under the old text: G9's seeds come from the clean list in 672000-735999, the guard takes this block by name, and fixtures stay in 9900-9999.
+
+Three more places rest on the old rule and get the same dated line: R1.11's development block ("inside the C4 carve"), line 61 of the item 4 values draft, and the text at `g9_recut_run.py:47` (with the code change).
 
 ## 7. What I ask
 
 - **G3 thread: agreed, 2026-12-24 00:42Z,** on the text at 4db0e795d, both the block with its spacing and the optional block in `growth_confirm.pose`, with the two conditions in section 5, item 3. It looked for a whole-number draw missing from section 4 and found none on these arms.
 - **A and B:** the block, the spacing and the change to R1.9.
+  - **B, 2026-12-24 00:46Z: yes to all three as text,** once its points were in. They now are, as written. The keeper's check stays a condition before any claim.
 - **C and D:** section 5, and the dated line to S9.
   - **D, 2026-12-24 00:46Z: section 5 confirmed with the three changes above, now in, and this line for S9 signed:** "2026-12-24: the proposed seeds 9080-9087, 9456-9472 and 9120-9136 are replaced by seeds of 672000-735999 from the clean list, every 64th number. Sizes 8 and 17 stay. Nothing is claimed while the hold stands. If the keeper refuses the block, S9 names no seeds." D reran the check script and got the same lists. D reads the code when it is built.
 - **Keeper, when the PC is back:** is 672000-735999 free on the board and in files kept only on the PC?
