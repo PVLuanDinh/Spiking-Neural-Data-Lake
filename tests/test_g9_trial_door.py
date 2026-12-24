@@ -225,6 +225,34 @@ def test_a_masked_digest_outside_the_closed_list_fails_the_commit_and_changes_no
         assert ops[0] == "trial_commit_open" and "trial_commit_close" not in ops
 
 
+def test_an_op_in_a_trial_or_a_bracket_takes_no_rollback_copy_and_a_failed_one_leaves_no_trace(
+    monkeypatch,
+):
+    """A trial and a bracket work on copies that a raise drops whole, so a taught text copies
+    nothing more; the chat learner, which no op moves, is put back from the bracket's one copy."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        before, taken, real = _committed(brain), [], brain._g9_snapshot
+        monkeypatch.setattr(brain, "_g9_snapshot", lambda **kw: taken.append(kw) or real(**kw))
+        _open_with_ops(brain, actor)
+        assert not taken
+
+        def broken(self, value, *, owner, event_id):
+            brain.brain._ixn.neurons[0].w[0] += 1.0
+            raise RuntimeError("constructed op failure")
+
+        monkeypatch.setattr(PosedActor, "apply", broken)
+        with pytest.raises(RuntimeError, match="constructed op failure"):
+            brain._g9_trial_commit(_commit_body())
+        after = _committed(brain)
+        assert not taken and brain._r2_fault is not None
+        assert brain._g9_actors["ii.xor"] is actor and after[:2] == before[:2]
+
+
 def _crash_in_bracket(brain, after, *, chat=False, flush=None):
     """Raise inside the bracket after `after` re-executed ops (the journal then holds an open
     bracket and a prefix of its tagged ops, as a process crash would leave it)."""

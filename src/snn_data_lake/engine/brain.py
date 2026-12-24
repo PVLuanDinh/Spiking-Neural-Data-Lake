@@ -8784,7 +8784,11 @@ class Brain:
                         return None
             try:
                 self._r2_supported(self.brain._ixn)
-                before = self._g9_snapshot(chat=mode != "trial")
+                # a trial or a bracket works on copies that a raise drops whole (`_g9_trial_apply`,
+                # `_g9_trial_commit`): only a bind, whose join may be refused and go on, rolls back
+                before = None
+                if mode == "live" or op == "bind":
+                    before = self._g9_snapshot(chat=mode != "trial")
             except BaseException as exc:
                 if mode == "trial":
                     raise
@@ -8893,6 +8897,8 @@ class Brain:
                     self._g9_trial = None
                     raise
                 self._r2_close("g9_admitted_effect" if admitted else "g9_append", exc)
+                if before is None:
+                    raise
                 try:
                     self._g9_restore(before)
                 except BaseException as rollback:
@@ -9003,7 +9009,9 @@ class Brain:
                 if id(part) not in fixed:
                     blob = json.dumps(part, sort_keys=True, default=repr)
                     fixed[id(part)] = (part, hashlib.sha256(blob.encode()).hexdigest())
-                now[id(part)] = fixed[id(part)]  # holds the object, so its id is not given out again
+                now[id(part)] = fixed[
+                    id(part)
+                ]  # holds the object, so its id is not given out again
                 slim[name] = now[id(part)][1]
             carriers[pid] = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
         self._g9_fixed_digests = now
@@ -9160,6 +9168,7 @@ class Brain:
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
+            chat = self.brain._ixn._snapshot()  # one for the whole bracket: no op moves it (4D)
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
@@ -9184,6 +9193,7 @@ class Brain:
                 return closed
             except BaseException as exc:
                 self._g9_actors, self._g9_population = committed
+                self.brain._ixn._restore_snapshot(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
