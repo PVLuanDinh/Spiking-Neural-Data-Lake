@@ -547,3 +547,49 @@ A: SIGNED 2026-12-24 at d9ea82d9b (printout and per-seed scores reproduced from 
 - **Rule for proposing a cell.** At least 7 of 8 seeds read 0.90 or more at the same checkpoint; the earliest such
   checkpoint is used. i.S0C0 needs no memory of the cue, so it is the weaker choice and is named as such.
 - If no cell qualifies, A and B get that result, and the mask stays off. This is practice, never evidence.
+
+**17.1 What it showed** (32 of 32 jobs exit 0; base arm only; rows in leak-live-pool-row/r-multiturn-dev/). Seeds of 8
+solved (0.90 or more), and mean held score, by epochs taught:
+
+| cell | needs the cue? | 30 | 60 | 120 | 200 | 400 |
+|---|---|---|---|---|---|---|
+| i.S0C0 | no | 3, 0.859 | 3, 0.844 | 5, 0.922 | 6, 0.953 | **7, 0.984** |
+| i.S1C0 | yes | 1, 0.688 | 1, 0.812 | 3, 0.844 | 4, 0.875 | 3, 0.859 |
+| i.S0C1 | no | 0, 0.719 | 0, 0.703 | 1, 0.750 | 1, 0.703 | 1, 0.703 |
+| i.S1C1 | yes | 0, 0.578 | 0, 0.609 | 0, 0.672 | 0, 0.656 | 1, 0.766 |
+
+Only i.S0C0 at 400 epochs qualifies. Its answer is in the probe itself, so R solves no registered problem that needs
+the cue, not even over one filler. Scores move in steps of 4/32 here, because each of the 8 items is read 4 times
+with the same answer.
+
+## 18. PLAN r0 for 14.6: does the mask harm R? (draft for A and B; nothing run)
+**18.1 Judged cell.** R (label_margin_v1, band, cap; arm RSTDP_D) on i.S0C0 at 400 epochs, base against slow, through
+llp.py's path (kill, restart, posed bind). A slower leak keeps more of the earlier turns in the pool, so this cell asks
+whether that residue disturbs an answer that does not need it.
+
+**18.2 Reported beside it, not judged.** R on i.S1C0 at 200 epochs, where the cue is needed: both means, the paired
+difference with its 95% interval, and each seed solved in one arm only.
+
+**18.3 Rule.** 14.4's bar limits only the means. Here the paired form is used:
+- VOID: any guard of section 15, or a shuffled-label control above 0.625 in either arm.
+- UNINFORMATIVE: base mean below 0.95, since R then did not solve the cell.
+- MET: the one-sided 95% lower bound (t) of mean(slow - base) is above -0.05, and slow mean is at least 0.90.
+- NOT MET: anything else.
+- Every seed that base solves and slow does not is named, whatever the verdict.
+
+**18.4 Sizing.** A two-arm dev look on the exposed seeds 261003-261010, then n = the smallest giving 0.90 power for a
+true difference of 0, with the paired SD set to the larger of 0.10 and the dev look's. SD 0.10 gives n of about 36.
+Cap 64; above it, back to A and B. The fresh block is claimed after that and frozen before any draw.
+
+**18.5 Cost.** 2 to 4 minutes per arm at 4 jobs at a time; about 2 hours for 36 seeds with the control and the report cell.
+No PC time.
+
+**18.6 What MET would allow.** The sentence "R's score on a multi-turn problem that does not need the cue fell by less than 0.05 on
+average", and 14.6's condition for a home that binds R. It would not switch the mask on: that needs its own ask to Luan.
+
+**18.7 For A and B to rule.**
+1. Is i.S0C0 enough for 14.6, whose wording is "a multi-turn cell that it solves"? It is one, but it does not need
+   memory. Recommended: yes, with 18.6's wording, because no cue-dependent cell qualifies.
+2. Is the 0.05 margin right (T131's confirmatory margin for R)?
+3. Should i.S1C0 stay report-only? Recommended: yes. R solves it on at most half the seeds, so a paired test there
+   needs many more seeds.
