@@ -1972,7 +1972,7 @@ D5), within its scope only.**
    brain. (h) stands until then.
 
 Signed: reviewer B, 2026-12-24, on b0f9a5d72, with three text edits.
-Signed: reviewer A, 2026-12-24, on SHA_A.
+Signed: reviewer A, 2026-12-24, on 9da866dd3, with four text points.
 
 No seed is claimed before A and B have signed this text.
 
