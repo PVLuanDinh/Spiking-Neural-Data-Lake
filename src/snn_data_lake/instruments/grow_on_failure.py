@@ -23,6 +23,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -313,7 +314,11 @@ def sweep(problem_id, folder, jobs):
     if any(row[k] != _lines(trials)[0][k] for k in ("exams", "held_wrong", "attempts", "units")):
         raise Refused(f"TRIAL: this machine does not answer as the first one did, see {trials}")
 
+    stopped = threading.Event()
+
     def one(seed):
+        if stopped.is_set():
+            return  # start no further seed
         _check(seed, problem_id)
         out = folder / f"{problem_id}-{seed}.jsonl"
         log = out.with_suffix(".crashes.json")
@@ -322,7 +327,7 @@ def sweep(problem_id, folder, jobs):
             try:
                 said = _child(seed, problem_id, out)
             except KeyboardInterrupt:
-                pool.shutdown(wait=False, cancel_futures=True)  # start no further seed
+                stopped.set()
                 raise
             if not _lines(out):
                 crashes.append(said)
