@@ -13,7 +13,9 @@ import io
 import json
 import os
 import pathlib
+import subprocess
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from test_g3_growth_fix import FIX, _brain, _pose, _weights, brain  # noqa: F401
@@ -517,6 +519,11 @@ CASES = {
 }
 
 
+def _count(rows, claimed):
+    with mock.patch.object(gof, "SEEDS", tuple(claimed)):
+        return gof.count(rows)
+
+
 _RIGHT, _WRONG = {"exam": 128, "wrong": []}, {"exam": 128, "wrong": [["t", "a", "b"]]}
 
 
@@ -549,29 +556,29 @@ def test_a_check_that_disagrees_with_the_truth_always_counts(pid):
 def test_the_count_takes_the_first_64_usable_seeds_in_order():
     rows = [_row("gf.easy", s, s % 10 != 0, s % 10 != 0) for s in range(80)]  # 8 lost
     claimed = range(80)
-    got = gof.count(rows[::-1], claimed)
+    got = _count(rows[::-1], claimed)
     assert (got["judged"], got["passed"], got["of_first_64_claimed"]) == (64, 64, 57)
     assert [r["seed"] for r in got["lost"]] == list(range(0, 80, 10))
     late = [_row("gf.easy", 79, 0, 1) if r["seed"] == 79 else r for r in rows]
-    assert gof.count(late, claimed)["passed"] == 64  # seed 79 is past the 64th usable one
-    assert gof.count(rows[:60], range(60))["judged"] == 54
+    assert _count(late, claimed)["passed"] == 64  # seed 79 is past the 64th usable one
+    assert _count(rows[:60], range(60))["judged"] == 54
     assert got["verdict"] == "PASS"
-    assert gof.count(rows[:60], range(60))["verdict"] == "INCONCLUSIVE"
+    assert _count(rows[:60], range(60))["verdict"] == "INCONCLUSIVE"
     wrong = [_row("gf.easy", r["seed"], 0, 1) if r["seed"] in (1, 2, 3) else r for r in rows]
-    assert gof.count(wrong, claimed)["verdict"] == "FAIL"
+    assert _count(wrong, claimed)["verdict"] == "FAIL"
     with pytest.raises(gof.Refused, match="SEED"):  # 61 of 64 would read 62 without its row
-        gof.count(wrong[:1] + wrong[2:], claimed)
+        _count(wrong[:1] + wrong[2:], claimed)
     crash = {k: rows[1][k] for k in ("problem", "seed", "taught", "code")} | {"crashed_twice": "x"}
-    assert gof.count([rows[0], crash, *rows[2:]], claimed)["passed"] == 63
+    assert _count([rows[0], crash, *rows[2:]], claimed)["passed"] == 63
 
 
 @pytest.mark.parametrize("seed", [5, 79])
 def test_one_batch_without_its_four_failures_fails_the_whole_arm(seed):
     """Seed 79 is not among the first 64 usable ones: the audit covers every run (B, D)."""
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
-    assert gof.count(rows, range(80))["verdict"] == "PASS"
+    assert _count(rows, range(80))["verdict"] == "PASS"
     rows[seed]["audit"] = False
-    assert gof.count(rows, range(80))["verdict"] == "FAIL" and gof.count(rows, range(80))[
+    assert _count(rows, range(80))["verdict"] == "FAIL" and _count(rows, range(80))[
         "audit_failed"
     ] == [seed]
 
@@ -587,29 +594,29 @@ def test_the_taught_size_is_the_one_the_practice_chose(monkeypatch):
     assert sizes == [32]
     small = [{**_row("gf.hard", s, 0, 0), "taught": 64} for s in range(80)]
     with pytest.raises(gof.Refused, match="SIZE"):
-        gof.count(small, range(80))
+        _count(small, range(80))
 
 
 def test_the_in_between_arm_is_judged_at_the_same_bar():
     """Row section 9: 62 of 64 in every arm. Its claim: a reader that is still wrong is refused."""
     rows = [_row("gf.mid", s, 0, 0) for s in range(80)]
     rows[70]["held_wrong"] *= 5
-    got = gof.count(rows, range(80))
+    got = _count(rows, range(80))
     assert (got["verdict"], got["passed"], got["near_misses"]) == ("PASS", 64, 64)
     rows[3]["held_wrong"] = []  # refused by the exam, yet every held-out text is right (A)
-    got = gof.count(rows, range(80))
+    got = _count(rows, range(80))
     assert (got["passed"], got["refused_but_held_out_right"]) == (64, 1)
     rows[:2] = [_row("gf.mid", s, 1, 0) for s in range(2)]
-    assert gof.count(rows, range(80))["verdict"] == "PASS"  # 62 of 64
+    assert _count(rows, range(80))["verdict"] == "PASS"  # 62 of 64
     rows[2] = _row("gf.mid", 2, 1, 0)
-    assert gof.count(rows, range(80))["verdict"] == "FAIL"
+    assert _count(rows, range(80))["verdict"] == "FAIL"
 
 
 def test_a_count_refuses_another_exam_size():
     rows = [_row("gf.mid", s, 0, 0) for s in range(80)]
     rows[79]["exams"] = [{"exam": 128, "wrong": []}] * 3 + [{"exam": 64, "wrong": []}]
     with pytest.raises(gof.Refused, match="SIZE"):
-        gof.count(rows, range(80))
+        _count(rows, range(80))
 
 
 @pytest.mark.parametrize(
@@ -626,7 +633,7 @@ def test_a_count_refuses_rows_that_do_not_belong_together(change):
     rows = [_row("gf.hard", s, 0, 0) for s in range(80)]
     rows[5] = {**rows[5], **change}
     with pytest.raises(gof.Refused):
-        gof.count(rows, range(80))
+        _count(rows, range(80))
 
 
 @pytest.mark.parametrize(
@@ -643,10 +650,10 @@ def test_a_count_refuses_rows_that_do_not_belong_together(change):
 def test_a_count_refuses_a_run_that_did_not_do_what_it_says(pid, said, change):
     """Reviewer C, C1: solved in 1 to 4 attempts, no unit; or 4 failed, one batch."""
     rows = [_row(pid, s, said, said) for s in range(80)]
-    assert gof.count(rows, range(80))["verdict"] == "PASS"
+    assert _count(rows, range(80))["verdict"] == "PASS"
     rows[79].update(change)
     with pytest.raises(gof.Refused, match="RUN"):
-        gof.count(rows, range(80))
+        _count(rows, range(80))
 
 
 @pytest.mark.parametrize(
@@ -667,13 +674,13 @@ def test_a_count_refuses_exams_that_contradict_the_answer(pid, said, change):
     if rows[79]["exams"] is None:
         del rows[79]["exams"]
     with pytest.raises(gof.Refused, match="EXAMS"):
-        gof.count(rows, range(80))
+        _count(rows, range(80))
 
 
 def test_a_count_reports_each_seeds_redraws():
     """Row section 9, item 2. The practice seeds took 4, 11, 6, 3, 3, 5, 2, 4 draws."""
     rows = [_row("gf.easy", s, 1, 1) for s in range(9900, 9908)]
-    got = gof.count(rows, range(9900, 9908))["redraws"]
+    got = _count(rows, range(9900, 9908))["redraws"]
     assert got == dict(zip(range(9900, 9908), (3, 10, 5, 2, 2, 4, 1, 3), strict=True))
 
 
@@ -682,4 +689,93 @@ def test_a_count_refuses_uncommitted_code():
     for row in rows:
         row["code"] = {"commit": "abc", "clean": False}
     with pytest.raises(gof.Refused, match="CODE"):
-        gof.count(rows, range(80))
+        _count(rows, range(80))
+
+
+# ---- the sweep: every claimed seed in its own process ---------------------------------------------------
+
+
+@pytest.fixture
+def sweep(monkeypatch, tmp_path):
+    """`gof.sweep` on two claimed seeds, its processes scripted: per seed, what each one does."""
+    code = {"commit": "abc", "clean": True}
+    monkeypatch.setattr(gof, "SEEDS", (1, 2))
+    monkeypatch.setattr(gof.gc, "code_identity", lambda: dict(code))
+    script, ran = {}, []
+
+    def process(cmd, **kw):
+        seed, out = int(cmd[cmd.index("--seed") + 1]), cmd[cmd.index("--out") + 1]
+        ran.append(seed)
+        act = script.get(seed, ["row"]).pop(0) if script.get(seed) else "row"
+        if act == "row":
+            with open(out, "a", encoding="ascii") as f:
+                f.write(json.dumps(_row("gf.easy", seed, 1, 1)) + "\n")
+        failed = act if isinstance(act, int) else 0 if act == "row" else 1
+        return subprocess.CompletedProcess(cmd, failed, "", f"Traceback\nValueError: {act}\n")
+
+    monkeypatch.setattr(gof.subprocess, "run", process)
+
+    def go():
+        gof.sweep("gf.easy", tmp_path, 1)
+        return [json.loads(p.read_text("ascii")) for p in sorted(tmp_path.glob("*.jsonl"))]
+
+    return SimpleNamespace(go=go, script=script, ran=ran, code=code)
+
+
+def test_a_sweep_runs_each_claimed_seed_once_and_goes_on_where_it_stopped(sweep):
+    assert [r["seed"] for r in sweep.go()] == [1, 2] == sweep.ran
+    sweep.go()
+    assert sweep.ran == [1, 2]
+
+
+def test_a_crash_is_run_once_more_and_a_second_one_is_a_row_that_counts_as_not_passed(sweep):
+    sweep.script[1], sweep.script[2] = ["bad", "row"], ["bad", "worse"]
+    rows = sweep.go()
+    assert sweep.ran == [1, 1, 2, 2] and "crashed_twice" not in rows[0]
+    assert rows[1] == {
+        "seed": 2,
+        "problem": "gf.easy",
+        "taught": 128,
+        "crashed_twice": ["ValueError: bad", "ValueError: worse"],
+        "code": sweep.code,
+    }
+    assert gof.usable(rows[1]) and not gof.passed(rows[1])
+    assert gof.count(rows)["passed"] == 1
+
+
+@pytest.mark.parametrize("stop", [-2, -15, 0xC000013A])
+def test_a_stop_from_outside_is_no_crash(sweep, stop):
+    sweep.script[1] = ["bad", stop]
+    with pytest.raises(KeyboardInterrupt):
+        sweep.go()
+    sweep.script[1] = ["worse"]  # the crash before the stop still counts
+    assert sweep.go()[0]["crashed_twice"] == ["ValueError: bad", "ValueError: worse"]
+
+
+def test_a_sweep_refuses_without_a_claim_on_uncommitted_code_or_beside_other_code(
+    sweep, monkeypatch
+):
+    sweep.go()
+    sweep.code["commit"] = "def"
+    with pytest.raises(gof.Refused, match="CODE"):
+        sweep.go()
+    sweep.code.update(commit="abc", clean=False)
+    with pytest.raises(gof.Refused, match="CODE"):
+        sweep.go()
+    monkeypatch.setattr(gof, "SEEDS", ())
+    with pytest.raises(gof.Refused, match="SEED"):
+        sweep.go()
+    assert sweep.ran == [1, 2]
+
+
+def test_a_claimed_seed_takes_no_practice_option(monkeypatch):
+    monkeypatch.setattr(gof, "SEEDS", (1,))
+    monkeypatch.setattr(gof, "_brain", lambda *a: pytest.fail("a claimed seed was read"))
+    for option in ("--fits", "--groups"):
+        with pytest.raises(gof.Refused, match="PRACTICE"):
+            gof.main(["--seed", "1", "--problem", "gf.easy", option, "16", "--out", os.devnull])
+
+
+def test_the_claim_is_empty_or_whole_and_never_an_exposed_seed():
+    assert len(set(gof.SEEDS)) in (0, gof.CLAIMED)
+    assert not set(gof.SEEDS) & set(gof.gc.EXPOSED)
