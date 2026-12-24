@@ -639,9 +639,35 @@ R is well above chance at both lengths and solves neither, although the answer i
 does not settle it.
 
 **19.7 14.6 stays open. Options for A and B** (no slow arm for R has run at these lengths, or at any other on these cells):
-1. **Park R's read (recommended).** The mask's shown benefit is for vrls. A home that binds only vrls has its no-harm
-   reads from section 16, at 16 fillers. Any home with an R bind keeps the mask off, and R's read is owed only if someone
+1. **Park R's read (recommended).** The mask's shown benefit is for vrls. Section 16 covers vrls on i.S1C0 at 16
+   fillers, on a 256-unit pool; that clears this condition of 14.6 for vrls only. vrls is not live. Any home with an R bind keeps the mask off, and R's read is owed only if someone
    wants both in one brain. No fresh seeds are spent on a reader that solves no cell of this kind.
 2. **Test R without asking it to solve.** Judged on i.S0C0.f16 at 200 epochs: base mean clearly above chance (lower bound
    above 0.70), then the paired bound of 19.3. It needs a two-arm dev look for the paired SD; at SD 0.15 it takes about
    77 seeds, over the cap of 64. 14.6's words "that it solves" would have to change.
+
+## 20. RULING: R's read is PARKED (joint answer of A and B on 19.7, option 1; dated 2026-12-24)
+Both recounted all 16 rows of 19.6; they match. This is the ruling as given, so no further signature is needed.
+
+**20.1 Status.** 14.6 stays open for R as **"not tested, parked"**. Never "met", "no harm" or a null result.
+
+**20.2 Dormancy row.** Owner: the G5 thread. Dated 2026-12-24. Expires 2027-02-28. R's no-harm read is owed before any
+home has both the mask and an R bind. At the expiry it is decided again, not renewed silently.
+
+**20.3 The off rule covers every reader without its own no-harm pass**, not only R: event.v1/raw, ticks2, ticks4 beyond
+its two one-turn problems, and the grid readers. Today that keeps the mask off in every live home.
+
+**20.4 Owed, not built now.** The commit that first lets a live home turn the mask on must also (a) refuse the mask while
+such a reader is bound and (b) refuse such a bind while the mask is on. Each refusal needs a failing test first. Nothing
+in the engine passes slow_units today, so the mask is off by construction.
+
+**20.5 vrls.** Section 16 clears 14.6's no-harm condition for vrls only, on i.S1C0 at 16 fillers and a 256-unit pool. vrls is
+not live, and turning the mask on needs its own ask to Luan.
+
+**20.6 Finding about R, apart from the mask.** On the brain's own unmasked pool, R under label_margin_v1 does not reliably
+solve a problem whose answer is in the probe once 16 or 64 fillers come first (best mean 0.85, 8 used seeds, practice
+only). That is a limit of R, not of the mask, and it matters for the choice of live reader.
+
+**20.7 Why not option 2.** It needs more seeds than the cap, for a reader and teaching rule a live home refuses today, and it
+would drop "that it solves" after R was seen not to solve. It can come back with a fresh plan if someone wants both the
+mask and R in one brain.
