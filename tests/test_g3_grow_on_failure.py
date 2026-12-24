@@ -596,6 +596,9 @@ def test_the_in_between_arm_is_judged_at_the_same_bar():
     rows[70]["held_wrong"] *= 5
     got = gof.count(rows, range(80))
     assert (got["verdict"], got["passed"], got["near_misses"]) == ("PASS", 64, 64)
+    rows[3]["held_wrong"] = []  # refused by the exam, yet every held-out text is right (A)
+    got = gof.count(rows, range(80))
+    assert (got["passed"], got["refused_but_held_out_right"]) == (64, 1)
     rows[:2] = [_row("gf.mid", s, 1, 0) for s in range(2)]
     assert gof.count(rows, range(80))["verdict"] == "PASS"  # 62 of 64
     rows[2] = _row("gf.mid", 2, 1, 0)
@@ -658,7 +661,7 @@ def test_a_count_refuses_a_run_that_did_not_do_what_it_says(pid, said, change):
     ],
 )
 def test_a_count_refuses_exams_that_contradict_the_answer(pid, said, change):
-    """Reviewer D: one exam per attempt, all failed but the last, and that one passed only when solved."""
+    """Reviewer D: one exam per attempt; only the last may pass, and only when solved."""
     rows = [_row(pid, s, said, said) for s in range(80)]
     rows[79].update(change)
     if rows[79]["exams"] is None:

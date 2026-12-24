@@ -267,16 +267,22 @@ def gf_partition(seed, teach_combos):
     word is redrawn, so the exam holds no untaught word at any size and the sizes nest. -> {split: combos}"""
     if teach_combos not in GF_TEACH_SIZES:
         raise ValueError(f"teach_combos {teach_combos} is not one of {GF_TEACH_SIZES}")
-    rng = random.Random(f"g3.gf-split-128:{seed}")
     exam, held = GF_HELD["validation"], sum(GF_HELD.values())
-    for _ in range(10_000):
+    order, _ = _gf_draw(seed)
+    return {
+        "validation": order[:exam],
+        "future": order[exam:held],
+        "teach": order[held : held + teach_combos],
+    }
+
+
+def _gf_draw(seed):
+    """-> (the shuffled combos, how many draws before it were redrawn)."""
+    rng, held = random.Random(f"g3.gf-split-128:{seed}"), sum(GF_HELD.values())
+    for redraws in range(10_000):
         order = tuple(rng.sample(C1DW_COMBOS, len(C1DW_COMBOS)))
         if _covers_teach_c1dw(order[held : held + min(GF_TEACH_SIZES)]):
-            return {
-                "validation": order[:exam],
-                "future": order[exam:held],
-                "teach": order[held : held + teach_combos],
-            }
+            return order, redraws
     raise RuntimeError("no admissible gf partition in 10,000 draws")
 
 

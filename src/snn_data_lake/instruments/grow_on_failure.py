@@ -203,7 +203,7 @@ def count(rows, claimed):
     """One problem's rows, exactly one per seed in `claimed` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
     failures, on any seed, is a FAIL."""
-    from snn_data_lake.readout.taught_problems import GF_HELD, GF_TEACH
+    from snn_data_lake.readout.taught_problems import GF_HELD, GF_TEACH, _gf_draw
 
     rows = sorted(rows, key=lambda r: r["seed"])
     if [r["seed"] for r in rows] != sorted(claimed):
@@ -224,6 +224,9 @@ def count(rows, claimed):
         tries, units = (range(1, 5), 0) if r["said_solved"] else ((4,), gc.BATCH)
         if r["attempts"] not in tries or r["units"] != units:
             raise Refused(f"RUN: seed {r['seed']} did not do what its answer says")
+        right = [not x["wrong"] for x in r.get("exams", ())]
+        if right != [False] * (r["attempts"] - 1) + [r["said_solved"]]:
+            raise Refused(f"EXAMS: seed {r['seed']}'s exams contradict its answer")
     kept = [r for r in rows if usable(r)][:JUDGED]
     audit_failed = [r["seed"] for r in rows if not r.get("audit", "crashed_twice" in r)]
     if audit_failed:
@@ -239,6 +242,10 @@ def count(rows, claimed):
         "passed": sum(map(passed, kept)),
         "said_solved": sum(r.get("said_solved", False) for r in kept),
         "near_misses": sum(1 <= len(r.get("held_wrong", ())) <= 4 for r in kept),
+        "refused_but_held_out_right": sum(
+            r.get("held_wrong") == [] and not r["said_solved"] for r in kept
+        ),
+        "redraws": {r["seed"]: _gf_draw(r["seed"])[1] for r in rows},
         "of_first_64_claimed": sum(map(passed, rows[:JUDGED])),
         "lost": [r for r in rows if not usable(r)],
     }
