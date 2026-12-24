@@ -1976,6 +1976,17 @@ Signed: reviewer A, 2026-12-24, on 9da866dd3, with four text points.
 
 No seed is claimed before A and B have signed this text.
 
+**(p) 7, PROPOSED 2026-12-24, not signed and not built: the lesson limit of a `gs.` problem.**
+- **Fault found while building.** Every reader may be taught at most 400 epochs (`TEACH_CAP_V1`, A and B 2026-12-07,
+  raised only by a dated amendment). Under `exam.v1` one attempt is 25 epochs, so that is 16 attempts. Four attempts
+  must fail before each batch, so the limit is reached after three batches, at 27 units. The 135 units of (p) 2 need
+  4 + 15 x 4 = 64 attempts.
+- **Proposal.** For a `gs.` problem posed under `exam.v1` the limit is 64 attempts, 1,600 epochs. Nothing else moves:
+  every other problem keeps 400.
+- **Why this keeps the limit's purpose.** The 400 bound one reader's learning. Under `exam.v1` each attempt starts a new
+  reader from its start weights, so no reader is ever taught more than 25 epochs.
+- **Until it is signed** a run stops loudly at its 17th attempt.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
