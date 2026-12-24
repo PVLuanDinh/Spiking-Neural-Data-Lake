@@ -1,0 +1,46 @@
+"""Design section 17: does R solve a registered multi-turn problem on the brain's own unmasked pool? Practice only.
+usage: python -P rmt.py.txt CELL SEED   (exposed seeds 261003-261010, or fixture seed 3)"""
+
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import sys
+
+path = str(pathlib.Path(__file__).resolve().parent.parent / "llp.py.txt")
+loader = importlib.machinery.SourceFileLoader("llp", path)
+llp = importlib.util.module_from_spec(importlib.util.spec_from_loader("llp", loader))
+loader.exec_module(llp)
+
+from snn_data_lake.engine import brain as eb  # noqa: E402
+from snn_data_lake.readout import taught_problems as tp  # noqa: E402
+from snn_data_lake.substrate import home  # noqa: E402
+
+cell, seed = sys.argv[1], int(sys.argv[2])
+assert cell in ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1") and seed in (*llp.DEV, *llp.FIXTURE)
+P, reads = tp.PROBLEMS[cell], {}
+held = P.episodes(seed, "future")
+with home.throwaway_home():
+    home.require_isolated_home()
+    brain = eb.make_brain(seed=seed, persist=True)
+    try:
+        assert brain.reservoir.slow_mask is None
+        labels = list(brain.brain._ixn.responses)
+        brain.bind_part_d_reader(llp.factory(cell, 400, None, "RSTDP_D", True, seed, labels))
+        actor = brain._g9_actors[cell]
+        args = {
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * len(actor.port.rows),
+            "return_neutered": False,
+        }
+        for k, epoch in enumerate(P.teach_epochs(seed, 400), 1):
+            for ep in epoch:
+                brain.learn_part_d_episode(cell, ep, **args)
+            if k in (30, 60, 120, 200, 400):
+                actor = brain._g9_actors[cell]
+                got = [actor.read_held([(t.text, t.role, None) for t in ep]) for ep in held]
+                reads[k] = sum(a == ep[-1].label for a, ep in zip(got, held, strict=True))
+        assert brain._r2_fault is None
+    finally:
+        brain.close()
+print(json.dumps({"cell": cell, "seed": seed, "n_held": len(held), "teaches": actor.teaches, "reads": reads}))

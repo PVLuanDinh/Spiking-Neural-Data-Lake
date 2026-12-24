@@ -537,3 +537,13 @@ was at chance at 16. vrls is not live. The mask is not adopted and stays off on 
 
 **Signatures.** B: SIGNED 2026-12-24 with the edits above (scores recounted from the raw answers, 480 of 480 equal).
 A: SIGNED 2026-12-24 at d9ea82d9b (printout and per-seed scores reproduced from the committed rows).
+
+## 17. Practice look for 14.6: which multi-turn problems does R solve? (dated 2026-12-24, before it runs)
+- **Question.** On the brain's own pool with NO mask, which registered multi-turn problem does R (label_margin_v1, band,
+  cap; arm RSTDP_D) solve through the posed path? Only the base arm runs, so the cell is chosen without seeing the mask.
+- **Cells.** i.S0C0, i.S1C0, i.S0C1, i.S1C1 (cue, one filler, probe). U and U_S are left out: U's labels are redrawn
+  each pass and U_S's are coin flips, so neither has a rule to solve. i.S1C0.f16 is known at chance.
+- **Run.** Exposed seeds 261003-261010, held reads after 30, 60, 120, 200 and 400 epochs (the cap). No fresh seed.
+- **Rule for proposing a cell.** At least 7 of 8 seeds read 0.90 or more at the same checkpoint; the earliest such
+  checkpoint is used. i.S0C0 needs no memory of the cue, so it is the weaker choice and is named as such.
+- If no cell qualifies, A and B get that result, and the mask stays off. This is practice, never evidence.
