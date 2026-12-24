@@ -728,7 +728,7 @@ def test_a_sweep_runs_each_claimed_seed_once_and_goes_on_where_it_stopped(sweep)
     assert sweep.ran == [1, 2]
 
 
-def test_a_crash_is_run_once_more_and_a_second_one_is_a_row_that_counts_as_not_passed(sweep):
+def test_a_crash_is_run_once_more_and_a_second_is_a_row_not_passed(sweep):
     sweep.script[1], sweep.script[2] = ["bad", "row"], ["bad", "worse"]
     rows = sweep.go()
     assert sweep.ran == [1, 1, 2, 2] and "crashed_twice" not in rows[0]

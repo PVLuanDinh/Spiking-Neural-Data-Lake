@@ -10,19 +10,27 @@ fail (specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, desig
 `count` the lost-seed rule: a seed is lost only if its truth is the opposite of what its problem needs AND the
         check agreed with that truth.
 
-Exposed seeds only: a fresh seed waits for the practice of the 128-text exam and its cost (section 9).
+`sweep` every claimed seed of one problem, each in its own process.
+
+Exposed seeds only until `SEEDS` holds the claim (section 9).
 One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has zero feed
 columns: the run ends with it, so nothing here says whether growth helps.
-`--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check."""
+`--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check.
+`--sweep DIR --problem P --jobs N` runs the claimed seeds."""
 
 import argparse
 import json
+import subprocess
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from snn_data_lake.instruments import growth_confirm as gc
 
 WANTS_SOLVED = {"gf.easy": True, "gf.hard": False, "gf.mid": None}  # None: either truth is usable
 CLAIMED, JUDGED, BAR = 80, 64, 62  # one bar for all three problems (row section 9)
+SEEDS = ()  # the claimed fresh seeds, all CLAIMED of them, the same for each problem; none yet
 #: The engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget 52).
 #: A run here spends one batch at most, so that floor is set aside, and each run says so
 FLOOR_KIND = "grow_on_failure_floor"
@@ -44,8 +52,8 @@ class Refused(ValueError):
 
 
 def _check(seed, problem_id):
-    if seed not in gc.EXPOSED:
-        raise Refused(f"SEED: {seed!r} is not an exposed seed, and none is claimed")
+    if seed not in gc.EXPOSED and seed not in SEEDS:
+        raise Refused(f"SEED: {seed!r} is neither an exposed seed nor a claimed one")
     if problem_id not in WANTS_SOLVED:
         raise Refused(f"PROBLEM: {problem_id!r} is not one of {tuple(WANTS_SOLVED)}")
 
@@ -199,14 +207,14 @@ def passed(row):
     return row["said_solved"] == right == WANTS_SOLVED[row["problem"]]
 
 
-def count(rows, claimed):
-    """One problem's rows, exactly one per seed in `claimed` (a crashed seed has its own): how many of the
+def count(rows):
+    """One problem's rows, exactly one per seed in `SEEDS` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
     failures, on any seed, is a FAIL."""
     from snn_data_lake.readout.taught_problems import GF_HELD, GF_TEACH, _gf_draw
 
     rows = sorted(rows, key=lambda r: r["seed"])
-    if [r["seed"] for r in rows] != sorted(claimed):
+    if [r["seed"] for r in rows] != sorted(SEEDS):
         raise Refused("SEED: the rows are not one for each claimed seed")
     if len({r["problem"] for r in rows}) != 1:
         raise Refused("ROWS: more than one problem")
@@ -251,6 +259,66 @@ def count(rows, claimed):
     }
 
 
+# ---- the sweep ------------------------------------------------------------------------------------------
+
+#: How a process ends when it is stopped from outside (SIGINT, SIGTERM, Ctrl-C on Windows): not a crash
+STOPPED = (-2, -15, 0xC000013A)
+
+
+def sweep(problem_id, folder, jobs):
+    """Each claimed seed of one problem in its own process, `jobs` at a time, its row in its own file. A
+    process that ends without a row has crashed: it runs once more, and after a second crash its row says so.
+    Run again after a stop, it goes on where it was."""
+    from snn_data_lake.readout.taught_problems import GF_TEACH
+
+    code = gc.code_identity()
+    if not SEEDS:
+        raise Refused("SEED: no seed is claimed")
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    old = [json.loads(x) for p in folder.glob("*.json*") for x in p.read_text("ascii").splitlines()]
+    if not code["clean"] or any(x["code"] != code for x in old):
+        raise Refused("CODE: uncommitted code, or a folder that holds runs of other code")
+
+    def one(seed):
+        _check(seed, problem_id)
+        out = folder / f"{problem_id}-{seed}.jsonl"
+        log = out.with_suffix(".crashes.json")
+        crashes = (
+            [json.loads(x)["crash"] for x in log.read_text("ascii").splitlines()]
+            if log.exists()
+            else []
+        )
+        cmd = [sys.executable, "-P", "-m", "snn_data_lake.instruments.grow_on_failure"]
+        cmd += ["--seed", str(seed), "--problem", problem_id, "--out", str(out)]
+        while not out.exists() and len(crashes) < 2:
+            done = subprocess.run(cmd, capture_output=True, text=True)
+            if done.returncode in STOPPED:
+                raise KeyboardInterrupt
+            if not out.exists():
+                crashes.append(
+                    (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+                )
+                with open(log, "a", encoding="ascii", newline="\n") as f:
+                    f.write(json.dumps({"crash": crashes[-1], "code": code}) + "\n")
+        if not out.exists():
+            row = {
+                "seed": seed,
+                "problem": problem_id,
+                "taught": 4 * GF_TEACH,
+                "crashed_twice": crashes,
+            }
+            _write(out, row, code)
+
+    with ThreadPoolExecutor(jobs) as pool:
+        list(pool.map(one, SEEDS))
+
+
+def _write(out, row, code):
+    with open(out, "a", encoding="ascii", newline="\n") as f:
+        f.write(json.dumps({**row, "code": code}, sort_keys=True) + "\n")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seed", type=int)
@@ -258,19 +326,25 @@ def main(argv=None):
     parser.add_argument("--groups", type=int, help="practice only; else the size it chose")
     parser.add_argument("--fits", type=int, help="never grow; make this many attempts")
     parser.add_argument("--out")
+    parser.add_argument("--sweep", help="a folder: run every claimed seed of --problem into it")
+    parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     from snn_data_lake.readout.taught_problems import GF_TEACH
 
+    if args.sweep:
+        sweep(args.problem, args.sweep, args.jobs)
+        return
     if args.seed is None:
         row = {"problem": "gf.easy", "seed": 0, "said_solved": False, "held_wrong": []}
         assert usable(row) and not passed(row)
         assert not usable({**row, "held_wrong": [1]})
         print("self-check OK: a check that disagrees with the truth stays and counts as not passed")
         return
+    if args.seed in SEEDS and (args.fits or args.groups):
+        raise Refused("PRACTICE: a claimed seed takes neither --fits nor --groups")
     set_size(args.groups or GF_TEACH)
     row = fits(args.seed, args.problem, args.fits) if args.fits else run(args.seed, args.problem)
-    with open(args.out, "a", encoding="ascii", newline="\n") as f:
-        f.write(json.dumps({**row, "code": gc.code_identity()}, sort_keys=True) + "\n")
+    _write(args.out, row, gc.code_identity())
 
 
 if __name__ == "__main__":
