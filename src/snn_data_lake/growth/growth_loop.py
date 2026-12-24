@@ -672,6 +672,13 @@ class Ledger:
                 failed += 1
         return failed
 
+    def run_ended(self, problem_id):
+        """Amendment (p) 9: the last run wrote its end row (a run that was cut did not), and no further
+        draw was opened since."""
+        rows = self._problem_rows(problem_id)
+        last = [r for r in rows if r["op"] in ("run", "teach", "state")][-1:]
+        return bool(last) and last[0]["op"] == "state" and last[0]["state"] != "OPEN"
+
     def shared_draw_used_up(self, problem_id):
         """Amendment (p) 2: no further batch fits, and the last one failed its exams too. A run that
         ended early (trials refused or discarded, lessons used up) leaves its draw open."""
@@ -1404,10 +1411,8 @@ GROWTH_FIXES = {
 EXAM_TRIES = 4
 #: the pause reason when the bound lessons hold no further attempt (amendment (p) 7, reviewer B)
 LESSON_LIMIT = "lesson limit reached"
-#: exam.v1's other early ends, named for (p) 4: eight trials without four failed exams on record, and a
-#: run started again under a draw that an earlier run already used (2.6's retry rule)
+#: exam.v1's other early end, named for (p) 4: eight trials without four failed exams on record
 TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
-RUN_AGAIN = "run again inside a draw: one attempt, no growth"
 
 
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
@@ -1586,6 +1591,8 @@ def _check_stop_rule(learner, stop_rule):
 
 class GrowthLoop:
     """One posed problem's grow-attempt loop (2.6)."""
+
+    shared = False  # `run` sets it: the ledger carries amendment (p)'s marker
 
     def __init__(
         self,
@@ -1857,7 +1864,10 @@ class GrowthLoop:
         """One attempt; a solve durably saves (P4d) before the optional sink is told."""
         if self.before_attempt is not None:
             self.before_attempt(self)
-        solved = bool(self.learner.attempt(self.epochs))
+        epochs = self.epochs
+        if self.shared:  # (p) 9: an attempt that a stop cut is finished, never replaced
+            epochs = self.learner.epochs_due(self.ledger.ledger(self.problem_id).attempts, epochs)
+        solved = bool(self.learner.attempt(epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
         passed = {"passed": solved} if self.fixed_schedule else {}
@@ -1929,14 +1939,20 @@ class GrowthLoop:
                 f"G9_A5_PRESIZE_PARTIAL: problem {self.problem_id!r} holds {rec.spend_units} of its "
                 f"presize {self.presize} units; the arm's row is void"
             )
+        self.shared = self.ledger.flat_rule() == FLAT_SHARED_RULE
         if (
+            self.shared
+        ):  # amendment (p) 9 replaces the retry rule: a cut run goes on, an end is final
+            if self.ledger.run_ended(self.problem_id):
+                return rec
+        elif (
             rec.runs_this_budget > 0
         ):  # read BEFORE any write of this run: `rec` is the replayed ledger
             # a retry (a run already started under this budget, spent or not): no new teaching, so no fresh
             # budget -- attempts only, growth frozen (2.6 retry rule; Codex cp5 #3)
             if self._attempt():  # a solve on the retry stands (Codex cp5 #2)
                 return self.ledger.ledger(self.problem_id)
-            return self._paused(RUN_AGAIN if self.exam else None)
+            return self._paused()
         if self.presize is not None:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
@@ -1956,7 +1972,10 @@ class GrowthLoop:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
                     return self._paused(TRIALS_DISCARDED)
                 tries += 1
-                if not self.learner.lessons_left(self.epochs):
+                due = self.epochs
+                if self.shared:
+                    due = self.learner.epochs_due(self.ledger.ledger(self.problem_id).attempts, due)
+                if not self.learner.lessons_left(due):
                     return self._paused(LESSON_LIMIT)
                 if self._attempt():
                     return self.ledger.ledger(self.problem_id)
@@ -3216,6 +3235,16 @@ class CanonicalGrowthAdapter:
         binding, actor = self._require_engine()
         return self._cursor(binding["schedule"], actor)[0] + epochs <= len(binding["schedule"])
 
+    def epochs_due(self, attempts, fit):
+        """(p) 9: the epochs that finish the next attempt, after `attempts` recorded ones of `fit` epochs
+        each. `fit` for an attempt not begun (`attempt` skips the lessons a cut epoch had), 0 when every
+        lesson was taught and only the exam and its row are missing."""
+        binding, actor = self._require_engine()
+        due = (attempts + 1) * fit - self._cursor(binding["schedule"], actor)[0]
+        if not 0 <= due <= fit:
+            raise LedgerError(f"SHARED_LESSONS: {attempts} attempts on record, {due} epochs due")
+        return due
+
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
         from snn_data_lake.readout import taught_problems as tp
@@ -3223,7 +3252,8 @@ class CanonicalGrowthAdapter:
         binding, actor = self._require_engine()
         with binding["owner"]._r2_lock:
             binding, actor = self._require_engine()
-            if type(epochs) is not int or epochs <= 0:
+            exam = self.growth_fix().get("check") == "exam.v1"
+            if type(epochs) is not int or epochs < (0 if exam else 1):
                 raise LedgerError("attempt needs a positive exact epoch count")
             schedule = binding["schedule"]
             completed, offset = self._cursor(schedule, actor)
@@ -3255,7 +3285,7 @@ class CanonicalGrowthAdapter:
                             return_neutered=False,
                         )
                 offset = 0
-            if self.growth_fix().get("check") == "exam.v1":
+            if exam:
                 self.last_check = self.exam()
                 return not self.last_check["wrong"]
 

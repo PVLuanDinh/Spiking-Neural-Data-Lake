@@ -339,7 +339,7 @@ def _stop(monkeypatch, where, pid, after=0):
 
 
 def _run_all(monkeypatch, passes, where=None, pid=None, after=0):
-    """ONE and TWO in one brain, stopped once at `where` and gone on with in a fresh process. What must
+    """ONE and TWO in one brain, stopped once at `where` and finished in a fresh process. What must
     be equal: every exam as read, every row but the starts, every unit, every reader's weights."""
     with home.throwaway_home():
         brain = gc.make(SEED)
@@ -381,7 +381,7 @@ def unstopped():
     "where, pid, after, passes",
     [
         ("mid lessons", ONE, 11, {ONE: 9}),  # inside the second epoch of the first attempt
-        ("mid lessons", ONE, 88, {ONE: 9}),  # inside an attempt after the first batch
+        ("mid lessons", ONE, 70, {ONE: 9}),  # inside an attempt after the first batch
         ("before the exam", ONE, 2, {ONE: 9}),
         ("before the row", ONE, 1, {ONE: 9}),
         ("after a batch", ONE, 0, {ONE: 9}),
@@ -491,7 +491,13 @@ def test_the_machine_check_reads_the_arithmetic_and_touches_nothing(brain, monke
     assert sh._machine_check(brain, ONE, SEED) == first
     assert brain._g9_actors[ONE].state_dict() == before
     real = cells.pool_features
-    monkeypatch.setattr(cells, "pool_features", lambda *a, **k: real(*a, **k) * (1 + 1e-12))
+
+    def one_spike_off(*a, **k):
+        out = real(*a, **k).copy()
+        out[0] = 1.0 - out[0]
+        return out
+
+    monkeypatch.setattr(cells, "pool_features", one_spike_off)
     assert sh._machine_check(brain, ONE, SEED) != first
 
 

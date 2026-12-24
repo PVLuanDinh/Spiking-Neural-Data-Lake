@@ -4202,6 +4202,10 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        elif staged.port is not None:
+            # the first units: their port starts at the actor's own time, or a brain saved before the
+            # next lesson is refused at restore (G9_RETURN_CLOCK_JOIN)
+            staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered
