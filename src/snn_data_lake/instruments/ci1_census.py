@@ -29,7 +29,9 @@ EXPECTED = {
     ("Brain._restore_episodes", "_episode_consolidator"): 3,
     ("Brain._restore_episodes", "_episode_window"): 1,
     # 2026-12-24 (P4b part 2): the boot refills the recall store from the same lake episodes as the
-    # consolidator above. Its readers, chat and the percept route, are unchanged: none feeds the grower
+    # consolidator above. A new writer, not a reader: chat and the percept route still read it, and
+    # neither feeds the grower directly. The percept route's recall adds to the action choice, so after
+    # a restart it can change the first actions, where the store used to start empty
     ("Brain._restore_episodes", "_episodic"): 2,
     ("Brain._restore_episodes", "load_episodes"): 1,
     ("Brain._route_percept_to_action", "_episodic"): 2,

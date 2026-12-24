@@ -6,38 +6,69 @@
   faults HOME EMPTY_HOME        restart on a spoiled record, then spoil live learners one by one
 """
 
+import array
 import collections
 import json
 import os
+import random
 import shutil
 import sys
 
 import numpy as np
 
 _PLAIN = (str, bytes, type(None), type)
+#: What `repr` shows whole, so a container of these is one value.
+_READ = (*_PLAIN, bool, int, float, np.number, np.bool_, list, tuple, dict, set, frozenset)
 
 
-def walk(root):
-    """{path: value digest} of every number, array and container reachable from `root` through this
-    package's objects. An object met twice is listed once, where it is met first."""
+def _fields(o):
+    """The attributes of one of this package's objects, slots included."""
+    slots = [n for c in type(o).__mro__ for n in np.atleast_1d(vars(c).get("__slots__", ()))]
+    return {**{n: getattr(o, n) for n in slots if hasattr(o, n)}, **getattr(o, "__dict__", {})}
+
+
+def _generator_state(o):
+    """A random generator's state, or None for anything else."""
+    if isinstance(o, random.Random):
+        return o.getstate()
+    if isinstance(o, np.random.Generator):
+        return o.bit_generator.state
+    if isinstance(o, np.random.RandomState):
+        return o.get_state()
+    if type(o).__name__ == "Generator" and hasattr(o, "get_state"):  # torch
+        return o.get_state().tolist()
+    return None
+
+
+def walk(root, unknown=None):
+    """{path: value digest} of every number, array, tensor, random generator and container reachable
+    from `root` through this package's objects. An object met twice is listed once, where it is met
+    first. The type of an object that the walk cannot read is added to `unknown`: {type: path}."""
     seen, out = set(), {}
+    unknown = {} if unknown is None else unknown
 
     def visit(o, path):
         if isinstance(o, _PLAIN) or (callable(o) and not hasattr(o, "__dict__")):
             return
-        if isinstance(o, (int, float, np.number)):
+        if isinstance(o, (int, float, np.number, np.bool_)):
             out[path] = repr(o)
             return
         if id(o) in seen:
             return
         seen.add(id(o))
+        if hasattr(o, "detach") and hasattr(o, "cpu"):  # a torch tensor
+            o = o.detach().cpu().numpy()
+        if isinstance(o, array.array):
+            o = np.array(o)
         if isinstance(o, np.ndarray):
             out[path] = repr(o.shape) + str(hash(o.tobytes()))
+        elif (state := _generator_state(o)) is not None:
+            out[path] = str(hash(repr(state)))
         elif isinstance(o, (list, tuple, collections.deque, dict, set, frozenset)):
             items = o.items() if isinstance(o, dict) else enumerate(o)
             items = [] if isinstance(o, (set, frozenset)) else list(items)
-            if any(hasattr(x, "__dict__") and not callable(x) for _, x in items):
-                for k, x in items[:40]:
+            if any(not isinstance(x, _READ) and not callable(x) for _, x in items):
+                for k, x in items:
                     visit(x, f"{path}[{k}]")
             else:
                 if isinstance(o, dict):  # the lake writes keys sorted: their order is not learned
@@ -45,9 +76,11 @@ def walk(root):
                 elif isinstance(o, (set, frozenset)):
                     o = sorted(o, key=repr)
                 out[path] = str(hash(repr(o)))
-        elif type(o).__module__.startswith("snn_data_lake") and hasattr(o, "__dict__"):
-            for k, x in list(vars(o).items()):
+        elif type(o).__module__.startswith("snn_data_lake"):
+            for k, x in _fields(o).items():
                 visit(x, f"{path}.{k}")
+        elif not callable(o):
+            unknown.setdefault(f"{type(o).__module__}.{type(o).__qualname__}", path)
 
     visit(root, "brain")
     return out
@@ -67,8 +100,10 @@ def parent(home, kill_home, ticks):
     saved = load_state(PROTOTYPES_STATE)
     shutil.copytree(home, kill_home, dirs_exist_ok=True)  # what a kill here leaves behind
     b.close()
-    end = walk(b)
+    unknown = {}
+    end = walk(b, unknown)
     return {
+        "unknown": unknown,
         "moved": {k: v for k, v in end.items() if start.get(k) != v},
         "saved": saved,
         "nights": b._nights,

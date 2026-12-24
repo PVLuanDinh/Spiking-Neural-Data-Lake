@@ -4546,6 +4546,7 @@ class Brain:
             from snn_data_lake.substrate.lake_recall import PROVENANCE_SLOTS
 
             eps = load_episodes(limit=self._episode_consolidator.capacity)
+            unread = 0
             for ep in eps:
                 content = {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}  # R1 M2
                 self._episode_consolidator.store(self._episode_consolidator.encode(content), ep)
@@ -4554,7 +4555,9 @@ class Brain:
                     try:
                         self._episodic.encode(content)
                     except Exception:  # one unreadable episode, not the whole refill
-                        pass
+                        unread += 1
+            if unread:
+                self._add_restore_note(f"episodes the recall store could not read: {unread}")
             self._episodes_restored = len(eps)
             self._episode_window = list(eps)  # T057: the lake-derived recall window
         except Exception:

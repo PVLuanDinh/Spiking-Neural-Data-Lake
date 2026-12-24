@@ -6,7 +6,9 @@ import json
 import os
 import subprocess
 import sys
+import types
 
+import numpy as np
 import pytest
 
 from snn_data_lake.instruments.eligible_circuit_census import (
@@ -17,6 +19,18 @@ from snn_data_lake.instruments.eligible_circuit_census import (
 )
 
 WALK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "p4b_census_walk.py")
+
+
+#: Kinds of object the walk cannot read, and why nothing learned hides in one.
+NOT_LEARNERS = {
+    "_io.BufferedWriter": "an open file",
+    "_struct.Struct": "a byte layout",
+    "_thread.RLock": "a lock",
+    "_thread.lock": "a lock",
+    "builtins.module": "code",
+    "mujoco._structs.MjData": "the simulated body; its pose is not learned",
+    "mujoco._structs.MjModel": "the simulated body's fixed description",
+}
 
 
 def _start(home, *args):
@@ -71,6 +85,8 @@ def test_every_learner_comes_back_and_nothing_unnamed_is_lost(lived):
     values = [row[0] for row in was["saved"]["policy"]["state"]["_recall_value"]]
     assert killed["recall"] in values, "a cue from before the restart finds no learned value"
 
+    unknown = {kind: at for kind, at in was["unknown"].items() if kind not in NOT_LEARNERS}
+    assert not unknown, f"{unknown}: teach p4b_census_walk.walk to read it, or name it above"
     today = datetime.date.today().isoformat()
     gaps = restart_gaps(was["moved"], closed["fields"], closed["waiting"], today)
     assert not any(gaps.values()), (
@@ -117,7 +133,7 @@ def _pass():
 
 def test_the_census_has_a_reachable_red_of_every_kind():
     moved = _pass()
-    clean = {"unruled": [], "lost": [], "overdue": [], "not exercised": []}
+    clean = {"unruled": [], "lost": [], "overdue": [], "unreturned": [], "not exercised": []}
     assert restart_gaps(moved, moved, [], "2026-12-23") == clean
 
     def gaps(more=None, drop=(), waiting=(), today="2026-12-23"):
@@ -133,6 +149,9 @@ def test_the_census_has_a_reachable_red_of_every_kind():
     # a record that came back otherwise; the same while its learner is not built yet
     assert gaps({"brain._gsm.w": "2"}) == {"lost": ["brain._gsm.w"]}
     assert gaps({"brain._gsm.w": "2"}, waiting=["self_model"]) == {}
+    # another store's field that came back otherwise; one rebuilt or loaded later is not held to it
+    assert gaps({"brain._salience_calib.w": "2"}) == {"unreturned": ["brain._salience_calib.w"]}
+    assert gaps({"brain._episode_window": "2", "brain._skills_state": "2"}) == {}
     # a dated line, before and after its date
     assert gaps({"brain._nov_base": "2"}) == {}
     assert gaps({"brain._nov_base": "2"}, today="2027-02-01") == {"overdue": ["brain._nov_base"]}
@@ -143,8 +162,85 @@ def test_the_rulings_name_every_record_and_no_field_twice():
 
     holders = [holder for kind, holder, _why, _names in RESTART_RULINGS if kind == "RECORD"]
     assert sorted(holders) == sorted(NAMES)
-    assert {k for k, *_ in RESTART_RULINGS} == {"PASSING", "RECORD", "SAVED", "DATED"}
+    assert {k for k, *_ in RESTART_RULINGS} == {
+        "PASSING",
+        "RECORD",
+        "SAVED",
+        "REBUILT",
+        "LATER",
+        "DATED",
+    }
     assert all(h == RESTART_DUE for k, h, *_ in RESTART_RULINGS if k == "DATED")
     assert restart_ruling("brain._drives.drives[energy].level") == ("PASSING", "")
     assert restart_ruling("brain.brain.arm.jepa._buf")[0] == "PASSING"
     assert restart_ruling("brain.brain.arm.jepa.We") == ("RECORD", "jepa")
+
+
+def test_the_walk_reads_every_kind_it_meets_and_names_the_rest():
+    import array
+    import threading
+
+    import torch
+    from p4b_census_walk import walk
+
+    class Slotted:
+        __slots__ = ("w",)
+        __module__ = "snn_data_lake.made_up"
+
+    class Root:
+        __module__ = "snn_data_lake.made_up"
+
+    def root():
+        b = Root()
+        b.slot, b.t, b.arr = Slotted(), torch.zeros(3), array.array("d", [0.0])
+        b.slot.w = 0.0
+        b.g = torch.Generator().manual_seed(0)
+        b.rng, b.many = np.random.default_rng(0), [[float(i)] for i in range(60)]
+        return b
+
+    a, b = root(), root()
+    unknown = {}
+    before = walk(a, unknown)
+    assert walk(b) == before and unknown == {}
+    b.slot.w, b.t[1], b.arr[0], b.many[59][0] = 1.0, 1.0, 1.0, -1.0
+    b.rng.random()
+    torch.rand(1, generator=b.g)
+    after = walk(b)
+    moved = {k.split("[")[0] for k in after if after[k] != before.get(k)}
+    assert moved == {
+        "brain.slot.w",
+        "brain.t",
+        "brain.arr",
+        "brain.many",
+        "brain.rng",
+        "brain.g",
+    }, moved
+    b.lock = threading.Lock()
+    walk(b, unknown)
+    assert unknown == {"_thread.lock": "brain.lock"}
+
+
+def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.substrate import home
+
+    def encode(content):
+        if content["what"] == "bad":
+            raise ValueError("unreadable")
+
+    notes = []
+    b = types.SimpleNamespace(
+        _episode_consolidator=types.SimpleNamespace(
+            capacity=8, encode=lambda c: c, store=lambda code, ep: None
+        ),
+        _episodic=types.SimpleNamespace(encode=encode),
+        _add_restore_note=notes.append,
+    )
+    eps = [{"what": "a"}, {"what": "bad"}, {"what": "b"}]
+    monkeypatch.setattr(home, "load_episodes", lambda limit: eps)
+    Brain._restore_episodes(b)
+    assert b._episodes_restored == 3 and b._episode_window == eps
+    assert notes == ["episodes the recall store could not read: 1"]
+    eps = eps[:1]
+    Brain._restore_episodes(b)
+    assert len(notes) == 1  # nothing to say when every episode reads
