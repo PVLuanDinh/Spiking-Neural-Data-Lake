@@ -315,7 +315,7 @@ clear of 9800-9899 without saying why, so those come last.
 ## 12. The claim and the run, 2026-12-24
 **Seeds:** 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796. 80 seeds, the same for all three problems, in this order. They are section 11's proposal, unchanged, and stand in the driver as `SEEDS`.
 
-**No seed runs before all four are true:** the board holds the claim; reviewers C and D have confirmed the commit that holds this section; `tests/test_g3_grow_on_failure.py` has passed on the PC; the coordinator has given the word. If the keeper strikes a seed, section 11's spares fill the gap in order,
+**No seed runs before all five are true:** the board holds the claim; reviewers C and D have confirmed the commit that holds this section; `tests/test_g3_grow_on_failure.py` has passed on the PC; reviewers A and B agree to the rule for two rows and cut-off lines below; the coordinator has given the word. If the keeper strikes a seed, section 11's spares fill the gap in order,
 this section and `SEEDS` change together, and C and D read it again. After the first fresh seed has started nothing here changes.
 
 | Point | Fixed here |
@@ -323,13 +323,17 @@ this section and `SEEDS` change together, and C and D read it again. After the f
 | Code | one commit, the one that C and D confirm. No other branch lands under the run: it has its own copy of the code |
 | Commands | `--sweep DIR --problem P --jobs 4` with P = gf.easy, then gf.hard, then gf.mid. All three run to the end, whatever the first ones show |
 | Folder | `/mnt/project-files/g3/solved-check-1223/fresh-1224/`, one folder for all three problems |
-| Place | the cloud. Its Python has no `zlib.crc32_combine`. A replacement of 20 lines, which checks itself at every start, is in `/mnt/project-files/g3/solved-check-1223/cloud-shim/` (sha256 of `crcshim.py` begins 556dc305d992). The practice runs used the same one |
-| Verdict | `count`, once for each problem, only when all its 80 rows exist: 62 of the first 64 usable seeds, and no batch without its four failures. No count, and no look at how many passed, before that |
+| Place | the cloud. Its Python has no `zlib.crc32_combine`. A replacement of 20 lines, which checks itself at every start, is in `/mnt/project-files/g3/solved-check-1223/cloud-shim/` (sha256 of `crcshim.py` begins 556dc305d992). The practice runs used the same one. Each start's trial records the sha256 of the file in use |
+| Verdict | `--count DIR --problem P`, once for each problem, only when all its 80 rows exist: 62 of the first 64 usable seeds, and no batch without its four failures. No count, and no look at how many passed, before that |
 | The row passes | only if all three problems pass. One FAIL fails it. INCONCLUSIVE (fewer than 64 usable seeds) is reported as that |
 
-**Stops and crashes.** They are the driver's rules, already read by A, C and D: a process stopped from outside is run again and is no crash; a process that ends by itself without a row has crashed, and a second crash is that seed's row and counts as not passed. Every start first runs exposed seed 9900, which must answer
-as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows; `count` refuses such a file. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
+**Stops and crashes.** They are the driver's rules, already read by A, C and D: a process stopped from outside is run again and is no crash; a process that ends by itself without a row has crashed, and a second crash is that seed's row and counts as not passed. A machine fault is no crash: MemoryError, and OSError with ENOSPC, EDQUOT or ENOMEM (amendment (p) 9 point 6's closed list), or an error raised because of one or while one was handled. It stops the sweep like a stop from outside, and so do the signals SIGHUP and SIGBUS.
+Each seed's process writes to the machine's own disk and the sweep puts the row in the folder, so a lost folder stops the sweep and marks no seed. Every start first runs exposed seed 9900, which must answer
+as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
 
-**What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, and the cost.
+**Two rows and cut-off lines** (reviewer D's proposal). Two rows of one seed that agree in everything but the machine and the seconds: the first stands, and the seed is reported. If they differ, `count` refuses and A and B decide. A line cut off while it was written is moved to a `.torn` file beside its own at the next start, is reported,
+and its seed runs again as after a stop.
 
-**What a pass may say** (sections 9 and 10): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams, and the exam's answer was right on at least 62 of 64 seeds of each. It may not say "growth was needed", "solved", or anything about later batches.
+**What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, seeds with two rows, `.torn` files, and the cost.
+
+**What a pass may say** (sections 9 and 10): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams. On the easy and the hard problem the exam's answer was right, and on the in-between problem the exam called no wrong reader solved, each on at least 62 of the first 64 usable seeds. It may not say "growth was needed", "solved", or anything about later batches.

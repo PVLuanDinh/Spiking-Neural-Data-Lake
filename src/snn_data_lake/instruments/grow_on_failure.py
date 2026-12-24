@@ -16,15 +16,20 @@ Only exposed seeds and the ones in `SEEDS` run (section 12).
 One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has zero feed
 columns: the run ends with it, so nothing here says whether growth helps.
 `--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check.
-`--sweep DIR --problem P --jobs N` runs the claimed seeds."""
+`--sweep DIR --problem P --jobs N` runs the claimed seeds, `--count DIR --problem P` counts them."""
 
 import argparse
+import errno
+import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import traceback
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -221,13 +226,26 @@ def _same(row):
     return {k: v for k, v in row["code"].items() if k != "machine"}
 
 
+def _answer(row):
+    """All of a row but where and how fast it ran."""
+    return {k: v for k, v in row.items() if k not in ("code", "cpu_s")}
+
+
 def count(rows):
     """One problem's rows, exactly one per seed in `SEEDS` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
-    failures, on any seed, is a FAIL."""
+    failures, on any seed, is a FAIL. Of a seed's two rows the first stands if they agree in every answer."""
     from snn_data_lake.readout.taught_problems import GF_HELD, GF_TEACH, _gf_draw
 
-    rows = sorted(rows, key=lambda r: r["seed"])
+    if any(_same(r) != _same(rows[0]) for r in rows):
+        raise Refused("CODE: rows of more than one version")
+    first, two_rows = {}, []
+    for r in rows:
+        if _answer(first.setdefault(r["seed"], r)) != _answer(r):
+            raise Refused(f"TWO ROWS: seed {r['seed']}'s two rows differ; reviewers A and B decide")
+        if first[r["seed"]] is not r:
+            two_rows.append(r["seed"])
+    rows = sorted(first.values(), key=lambda r: r["seed"])
     if [r["seed"] for r in rows] != sorted(SEEDS):
         raise Refused("SEED: the rows are not one for each claimed seed")
     if len({r["problem"] for r in rows}) != 1:
@@ -236,8 +254,8 @@ def count(rows):
         raise Refused(f"SIZE: a run not taught {4 * GF_TEACH} texts")
     if {x["exam"] for r in rows for x in r.get("exams", ())} != {4 * GF_HELD["validation"]}:
         raise Refused(f"SIZE: an exam that is not {4 * GF_HELD['validation']} texts")
-    if not rows[0]["code"]["clean"] or any(_same(r) != _same(rows[0]) for r in rows):
-        raise Refused("CODE: rows of uncommitted code, or of more than one version")
+    if not rows[0]["code"]["clean"]:
+        raise Refused("CODE: rows of uncommitted code")
     for r in (
         rows
     ):  # solved: no unit, within its four attempts; not solved: four attempts, then one batch
@@ -271,27 +289,87 @@ def count(rows):
         "redraws": {r["seed"]: _gf_draw(r["seed"])[1] for r in rows},
         "of_first_64_claimed": sum(map(passed, rows[:JUDGED])),
         "lost": [r for r in rows if not usable(r)],
+        "two_rows": two_rows,
     }
 
 
 # ---- the sweep ------------------------------------------------------------------------------------------
 
-#: How a process ends when it is stopped from outside (SIGINT, a kill for memory, SIGTERM, Ctrl-C on
-#: Windows): not a crash
-STOPPED = (-2, -9, -15, 0xC000013A)
+#: A seed's process ends with this code on a machine fault: amendment (p) 9 point 6's closed list,
+#: MemoryError and an OSError with one of these numbers
+MACHINE_FAULT = 75
+MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
+#: How a process ends when it is stopped from outside (SIGHUP, SIGINT, SIGBUS: a mapped file lost its disk,
+#: a kill for memory, SIGTERM, Ctrl-C on Windows) or by a machine fault: not a crash
+STOPPED = (-1, -2, -7, -9, -15, 0xC000013A, MACHINE_FAULT)
 
 
-def _child(seed, problem_id, out):
-    cmd = [sys.executable, "-P", "-m", "snn_data_lake.instruments.grow_on_failure"]
-    cmd += ["--seed", str(seed), "--problem", problem_id, "--out", str(out)]
-    done = subprocess.run(cmd, capture_output=True, text=True)
-    if done.returncode in STOPPED:
-        raise KeyboardInterrupt(f"seed {seed} was stopped from outside: exit {done.returncode}")
-    return (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+def _machine_fault(exc):
+    """Whether `exc`, or an error it was raised from or during, is on the closed list."""
+    while exc is not None:
+        if isinstance(exc, MemoryError) or (
+            isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+        ):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+def _child(seed, problem_id):
+    """One seed in its own process, writing to this machine's own disk: its row or None, and its last word."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "row.jsonl"
+        cmd = [sys.executable, "-P", "-m", "snn_data_lake.instruments.grow_on_failure"]
+        cmd += ["--seed", str(seed), "--problem", problem_id, "--out", str(out)]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        said = (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+        if done.returncode in STOPPED:
+            raise KeyboardInterrupt(f"seed {seed} was stopped: exit {done.returncode}, {said}")
+        return next(iter(_lines(out)), None), said
+
+
+def _split(path):
+    """A file's rows, and its torn lines: cut off while they were written."""
+    rows, torn = [], []
+    for line in path.read_bytes().splitlines(keepends=True) if path.exists() else ():
+        try:
+            rows.append(json.loads(line if line.endswith(b"\n") else b""))
+        except ValueError:
+            torn.append(line)
+    return rows, torn
 
 
 def _lines(path):
-    return [json.loads(x) for x in path.read_text("ascii").splitlines()] if path.exists() else []
+    return _split(path)[0]
+
+
+def _set_aside(path):
+    """Move a file's torn lines to a `.torn` file beside it, which no sweep reads."""
+    rows, torn = _split(path)
+    if torn:
+        with open(path.with_suffix(".torn"), "ab") as f:
+            f.writelines(line.rstrip(b"\n") + b"\n" for line in torn)
+        part = path.with_suffix(".part")
+        part.write_text("".join(map(_line, rows)), "ascii", newline="\n")
+        os.replace(part, path)
+
+
+def read(problem_id, folder):
+    """`count` of the problem's rows in `folder`, with the files of lines that were set aside."""
+    rows = []
+    for path in sorted(Path(folder).glob(f"{problem_id}-*.jsonl")):
+        whole, torn = _split(path)
+        if torn:
+            raise Refused(f"TORN: {path.name} has a cut-off line; start the sweep again")
+        rows += whole
+    torn = sorted(p.name for p in Path(folder).glob(f"{problem_id}-*.torn"))
+    return {**count(rows), "torn": torn}
+
+
+def _crc32_combine():
+    """The sha256 of the file `zlib.crc32_combine` comes from: the cloud's Python has a replacement."""
+    source = getattr(sys.modules[zlib.crc32_combine.__module__], "__file__", None)
+    return hashlib.sha256(Path(source).read_bytes()).hexdigest() if source else "built in"
 
 
 def sweep(problem_id, folder, jobs):
@@ -299,25 +377,25 @@ def sweep(problem_id, folder, jobs):
     process that ends without a row has crashed: it runs once more, and after a second crash its row says so.
     Run again after a stop, it goes on where it was. An exposed seed must finish here first, so that a setup
     fault is not written off as claimed seeds (reviewers C and D), and must answer as it did at the first
-    start, so that a replaced machine gives the same answers (reviewer A)."""
+    start, so that a replaced machine gives the same answers (reviewer A). Only this process writes to
+    `folder`: a lost folder stops the sweep and is no seed's crash (reviewer D)."""
     from snn_data_lake.readout.taught_problems import GF_TEACH
 
     code = gc.code_identity()
     if not SEEDS:
         raise Refused("SEED: no seed is claimed")
     folder = Path(folder)
+    for path in folder.glob("*.json*"):
+        _set_aside(path)
     old = [x for p in folder.glob("*.json*") for x in _lines(p)]
     if not code["clean"] or any(_same(x) != _same({"code": code}) for x in old):
         raise Refused("CODE: uncommitted code, or a folder that holds runs of other code")
-    with tempfile.TemporaryDirectory() as tmp:
-        trial = Path(tmp) / "trial.jsonl"
-        said = _child(gc.EXPOSED[0], problem_id, trial)
-        if not _lines(trial):
-            raise Refused(f"SETUP: exposed seed {gc.EXPOSED[0]} left no row: {said}")
-        row = _lines(trial)[0]
+    row, said = _child(gc.EXPOSED[0], problem_id)
+    if row is None:
+        raise Refused(f"SETUP: exposed seed {gc.EXPOSED[0]} left no row: {said}")
     folder.mkdir(parents=True, exist_ok=True)
     trials = folder / f"{problem_id}-{gc.EXPOSED[0]}.trials.json"  # no .jsonl: not a seed's row
-    _write(trials, row, row["code"])
+    _write(trials, {**row, "crc32_combine": _crc32_combine()}, row["code"])
     if any(row[k] != _lines(trials)[0][k] for k in ("exams", "held_wrong", "attempts", "units")):
         raise Refused(f"TRIAL: this machine does not answer as the first one did, see {trials}")
 
@@ -326,17 +404,22 @@ def sweep(problem_id, folder, jobs):
     def one(seed):
         if stopped.is_set():
             return  # start no further seed
+        try:
+            finish(seed)
+        except BaseException:  # a stop, a machine fault, a lost folder
+            stopped.set()
+            raise
+
+    def finish(seed):
         _check(seed, problem_id)
         out = folder / f"{problem_id}-{seed}.jsonl"
         log = out.with_suffix(".crashes.json")
         crashes = [x["crash"] for x in _lines(log)]
         while not _lines(out) and len(crashes) < 2:
-            try:
-                said = _child(seed, problem_id, out)
-            except KeyboardInterrupt:
-                stopped.set()
-                raise
-            if not _lines(out):
+            row, said = _child(seed, problem_id)
+            if row is not None:
+                _write(out, row, row["code"])
+            else:
                 crashes.append(said)
                 _write(log, {"crash": said}, code)
         if not _lines(out):
@@ -352,8 +435,12 @@ def sweep(problem_id, folder, jobs):
         list(pool.map(one, SEEDS))
 
 
+def _line(row):
+    return json.dumps(row, sort_keys=True) + "\n"
+
+
 def _write(out, row, code):
-    line = json.dumps({**row, "code": code}, sort_keys=True) + "\n"  # before the file exists
+    line = _line({**row, "code": code})  # before the file exists
     with open(out, "a", encoding="ascii", newline="\n") as f:
         f.write(line)
 
@@ -366,12 +453,16 @@ def main(argv=None):
     parser.add_argument("--fits", type=int, help="never grow; make this many attempts")
     parser.add_argument("--out")
     parser.add_argument("--sweep", help="a folder: run every claimed seed of --problem into it")
+    parser.add_argument("--count", help="a sweep's folder: count --problem's rows, once all exist")
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     from snn_data_lake.readout.taught_problems import GF_TEACH
 
     if args.sweep:
         sweep(args.problem, args.sweep, args.jobs)
+        return
+    if args.count:
+        print(json.dumps(read(args.problem, args.count), indent=1))
         return
     if args.seed is None:
         row = {"problem": "gf.easy", "seed": 0, "said_solved": False, "held_wrong": []}
@@ -382,8 +473,16 @@ def main(argv=None):
     if args.seed in SEEDS and (args.fits or args.groups):
         raise Refused("PRACTICE: a claimed seed takes neither --fits nor --groups")
     set_size(args.groups or GF_TEACH)
-    row = fits(args.seed, args.problem, args.fits) if args.fits else run(args.seed, args.problem)
-    _write(args.out, row, gc.code_identity())
+    try:
+        row = (
+            fits(args.seed, args.problem, args.fits) if args.fits else run(args.seed, args.problem)
+        )
+        _write(args.out, row, gc.code_identity())
+    except Exception as exc:
+        if not _machine_fault(exc):
+            raise
+        traceback.print_exc()
+        sys.exit(MACHINE_FAULT)
 
 
 if __name__ == "__main__":
