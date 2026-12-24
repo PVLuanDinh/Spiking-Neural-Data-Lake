@@ -310,6 +310,7 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-06: +1 for instruments.composition_family (G10 rung C) -> 360.
     # 2026-12-06: +1 for instruments.g10_selection_s0 (G10 selection row S0) -> 361.
     # 2026-12-06: +1 for instruments.g10_selection_s1 (G10 selection row S1) -> 362.
+    # 2026-12-15: +1 for instruments.g10_pilot (G10 stream pilot runner, slice 1) -> 363.
     # 2026-12-06, PR 44 merging PR 40 2c80dc3d: PR 40's own pin (348) is kept in its comment below;
     # merged count measured by import: 359 (PR 40 adds no REGIONS name beyond what PR 44 holds).
     # 2026-12-05 (G10, UNCERTIFIED drafts, merging PR 35 fb9a98e3): generation_twin and
@@ -396,12 +397,21 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-22 (PR 125 on landing batch 2): measured by import on the merged tree: 399.
     # 2026-12-22 (landing batch 3 on batch 2 with PR 125): measured by import on the merged tree:
     # 403.
+    # 2026-12-15 (G10 thread): joining PR 86 (e863d27cb, the cap4d flip) into the T6b (m) stack
+    # (PR 103) adds instruments.g10_pilot (E5.11 runner).
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121): gates.smoke_check
+    # (PR 121) + gates.delta_battery (PR 119). PR 103 merging G3's base with both: measured by
+    # import on the merged tree, 391.
+    # 2026-12-22 (landing batch 4 on batch 3): + growth.feed_law (PR 102's
+    # split, registered here): measured by import on the merged tree: 405.
     # 2026-12-22 (ARC exam thread, PR 106 merge of main 28dfb9291): + instruments.arc_task_gen,
     # arc_alevel_run, arc_examinee = 398, measured by import on the merged tree.
     # 2026-12-22 (PR 106 merge of main 84ad400c0): both of the above = 399, measured by import.
     # 2026-12-23 (PR 106 merge of main 8480739d5, landing batch 2): 402, measured by import.
     # 2026-12-23 (PR 106 merge of main 9af75ae4d, landing batch 3): 406, measured by import.
-    assert len(S._MOVED) == 406 and "claustrum" not in S._MOVED
+    # 2026-12-24 (PR 106 merge of main d1dd48f23, landing batches 4 and 5): 408, measured by
+    # import.
+    assert len(S._MOVED) == 408 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

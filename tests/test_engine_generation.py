@@ -454,7 +454,11 @@ def test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting(root):
                 pass
         e.finish()
         with e.exam_copy(0) as copy:
-            assert eg.home_digest(copy) == eg.home_digest(e.home(0))
+            # G10 N39 B3: the copy holds the .exam_copy marker; apart from it, byte-equal to the arm
+            assert eg.home_digest(copy, exam_copy=True) == eg.home_digest(e.home(0))
+            assert eg.home_digest(copy) != eg.home_digest(e.home(0))
+        with pytest.raises(eg.EngineRefused, match="no .exam_copy marker"):
+            eg.home_digest(e.home(0), exam_copy=True)
         assert not copy.exists()
         with pytest.raises(eg.EngineRefused, match="changed during an exam"):
             with e.exam_copy(0):

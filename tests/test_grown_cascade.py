@@ -7,6 +7,7 @@ no live path.
 """
 
 import hashlib
+import inspect
 import json
 import struct
 import zlib
@@ -23,12 +24,13 @@ from snn_data_lake.growth.grown_code import (
     latency,
     segment_psp,
 )
+from snn_data_lake.growth.growth_loop import GrowthLoop, trace_train
 from snn_data_lake.growth.growth_loop import Ledger as GrowthLedger
-from snn_data_lake.growth.growth_loop import trace_train
 
 TAU = 8.0
 RANKS = (1, 3)
 UM = 10.0  # um_per_step of the fixture wiring record
+UM_SRC = "assumed: fixture"  # its tag (amendment 2026-12-21)
 
 
 def _link(source, sign, weight, distance_um=5.0):
@@ -425,22 +427,24 @@ def test_check_wiring_kept_reader_distance_law_and_one_um_per_step(monkeypatch):
     lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
     b = _wired_b((0.0, 0.0), (30.0, 40.0))  # 50 um -> delay 5
     assert b.pre[0].delay == 5
-    gc.check_wiring([b], [lab], _births(), lambda: {0}, UM)
+    gc.check_wiring([b], [lab], _births(), lambda: {0}, UM, UM_SRC)
     gc.check_wiring([_a()], [_label(0)], {}, None, None)  # no links: nothing to check
     with pytest.raises(ValueError, match="kept"):
-        gc.check_wiring([b], [lab], _births(), None, UM)
+        gc.check_wiring([b], [lab], _births(), None, UM, UM_SRC)
     with pytest.raises(ValueError, match="kept"):
-        gc.check_wiring([b], [lab], _births(), lambda: set(), UM)
+        gc.check_wiring([b], [lab], _births(), lambda: set(), UM, UM_SRC)
     with pytest.raises(ValueError, match="um_per_step"):
         gc.check_wiring([b], [lab], _births(), lambda: {0}, None)
     with pytest.raises(ValueError, match="um_per_step"):
         gc.check_wiring(
-            [_wired_b((0.0, 0.0), (30.0, 40.0), um=5.0)], [lab], _births(), lambda: {0}, UM
+            [_wired_b((0.0, 0.0), (30.0, 40.0), um=5.0)], [lab], _births(), lambda: {0}, UM, UM_SRC
         )
     with pytest.raises(ValueError, match="distance"):
-        gc.check_wiring([_wired_b((0.0, 0.0), (3.0, 4.0))], [lab], _births(), lambda: {0}, UM)
+        gc.check_wiring(
+            [_wired_b((0.0, 0.0), (3.0, 4.0))], [lab], _births(), lambda: {0}, UM, UM_SRC
+        )
     with pytest.raises(ValueError, match="cross-region"):
-        gc.check_wiring([b], [lab], _births(region="thalamus"), lambda: {0}, UM)
+        gc.check_wiring([b], [lab], _births(region="thalamus"), lambda: {0}, UM, UM_SRC)
 
 
 # ---- reviewers C + D, 2026-12-05: stored chain, admission cost, placement, percept, sites
@@ -501,13 +505,55 @@ def test_check_wiring_fails_closed_on_unnamed_placement(monkeypatch):
     b = _wired_b((0.0, 0.0), (30.0, 40.0))
     unnamed = {0: {k: v for k, v in _births()[0].items() if k != "placement_source"}}
     with pytest.raises(ValueError, match="measured source"):
-        gc.check_wiring([b], [lab], unnamed, lambda: {0}, UM)
-    with pytest.raises(ValueError, match="measured source"):
-        gc.check_wiring([b], [{**lab, "placement_source": None}], _births(), lambda: {0}, UM)
+        gc.check_wiring([b], [lab], unnamed, lambda: {0}, UM, UM_SRC)
     with pytest.raises(ValueError, match="measured source"):
         gc.check_wiring(
-            [b], [lab], _births(placement_source="provisional: G7 D6 fixture"), lambda: {0}, UM
+            [b], [{**lab, "placement_source": None}], _births(), lambda: {0}, UM, UM_SRC
         )
+    with pytest.raises(ValueError, match="measured source"):
+        gc.check_wiring(
+            [b],
+            [lab],
+            _births(placement_source="provisional: G7 D6 fixture"),
+            lambda: {0},
+            UM,
+            UM_SRC,
+        )
+
+
+def test_check_wiring_refuses_an_untagged_um_per_step(monkeypatch):
+    # amendment 2026-12-21: um_per_step carries "measured: <what>" or "assumed: <citation>"
+    _open_gates(monkeypatch)
+    lab = {**_label(1), "position": _pos(30.0, 40.0), **M}
+    b = _wired_b((0.0, 0.0), (30.0, 40.0))
+    for bad in (None, "", "assumed: ", "assumed:x", "600", "measured:", "Assumed: Olah 2025"):
+        with pytest.raises(ValueError, match="um_per_step_source"):
+            gc.check_wiring([b], [lab], _births(), lambda: {0}, UM, bad)
+    gc.check_wiring([b], [lab], _births(), lambda: {0}, UM, "measured: fixture")
+    gc.check_wiring([_a()], [_label(0)], {}, None, None)  # no links: no tag needed
+
+
+def test_um_per_step_and_its_tag_come_from_one_record():
+    rec = {"source": "part_b", "frame": "tangential", "um_per_step": 600.0}
+    tag = "assumed: a citation"
+    assert gc.wiring_um_per_step(dict(rec, um_per_step_source=tag)) == (600.0, tag)
+    with pytest.raises(ValueError, match="um_per_step_source"):
+        gc.wiring_um_per_step(rec)
+    for bad in (None, 0.0, -1.0, float("nan"), float("inf"), "600", True):
+        with pytest.raises(ValueError, match="positive float"):
+            gc.wiring_um_per_step(dict(rec, um_per_step=bad, um_per_step_source=tag))
+    # a measured value names the record it was measured in
+    named = dict(rec, edges_sha256="abcdef0123456789")
+    ok = "measured: axon recordings, edges abcdef012345"
+    assert gc.wiring_um_per_step(dict(named, um_per_step_source=ok)) == (600.0, ok)
+    unnamed = "measured: none of the record's edges are named"
+    for r, tag_ in ((named, "measured: axon recordings"), (rec, ok), (rec, unnamed)):
+        with pytest.raises(ValueError, match="must name its record"):
+            gc.wiring_um_per_step(dict(r, um_per_step_source=tag_))
+    # the loop takes the record, never a value and a tag apart
+    params = inspect.signature(GrowthLoop.__init__).parameters
+    assert "wiring_record" in params
+    assert not {"um_per_step", "um_per_step_source"} & set(params)
 
 
 def test_a_percept_unit_is_never_a_link_source(monkeypatch):
@@ -520,13 +566,16 @@ def test_a_percept_unit_is_never_a_link_source(monkeypatch):
             _births(problem_id="percept"),
             lambda: {0},
             UM,
+            UM_SRC,
         )
 
 
 def test_no_linked_admission_until_every_silencing_site_enforces():
     assert not all(gc.SILENCING_SITES.values())  # today: three owners have not enforced it
     with pytest.raises(ValueError, match="silencing site"):
-        gc.check_wiring([_wired_b((0.0, 0.0), (3.0, 4.0))], [_label(1)], {}, lambda: {0}, UM)
+        gc.check_wiring(
+            [_wired_b((0.0, 0.0), (3.0, 4.0))], [_label(1)], {}, lambda: {0}, UM, UM_SRC
+        )
 
 
 def test_latency_refuses_a_linked_unit_whatever_afferents_holds():
@@ -599,11 +648,11 @@ def test_check_wiring_refuses_links_on_assumed_density_positions_even_if_the_set
         births = {0: {**_births()[0], "placement_source": source}}
         lab = {**_label(1), "position": _pos(30.0, 40.0), **M, "placement_source": source}
         with pytest.raises(ValueError, match="assumed density"):
-            gc.check_wiring([b], [lab], births, lambda: {0}, UM)
+            gc.check_wiring([b], [lab], births, lambda: {0}, UM, UM_SRC)
         # the measured set widened to take it: still refused, before any write
         monkeypatch.setattr(
             gc, "MEASURED_PLACEMENT_SOURCES", frozenset({"fixture: measured", source})
         )
         with pytest.raises(ValueError, match="added to MEASURED_PLACEMENT_SOURCES"):
-            gc.check_wiring([b], [lab], births, lambda: {0}, UM)
+            gc.check_wiring([b], [lab], births, lambda: {0}, UM, UM_SRC)
         monkeypatch.setattr(gc, "MEASURED_PLACEMENT_SOURCES", frozenset({"fixture: measured"}))

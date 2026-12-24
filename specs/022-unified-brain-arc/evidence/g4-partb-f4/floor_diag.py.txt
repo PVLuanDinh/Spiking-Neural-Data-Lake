@@ -1,0 +1,35 @@
+import sys,json,math,numpy as np
+sys.path.insert(0,'/home/user/sndl-g4b/src')
+from snn_data_lake.instruments import h01_partb_tangential as pb, h01_distance_kernel as t3
+P=json.load(open('specs/022-unified-brain-arc/evidence/g4-partb-f4/planted-f4.json'))
+H=json.load(open('specs/022-unified-brain-arc/evidence/g4-partb-f4/RECORD-f4-h01.json'))
+z=np.load('/mnt/project-files/h01_c3_graph.npz')
+pop=pb.make_pop_f4(t3.xyz_um(z['xyz_nm']),z['layer'],z['sign']); d=pb.f4_lat_centres(pop)
+def cells(h,ths,lab):
+    tot={}
+    for f in range(pb.K):
+        ntr,ktr,nte,kte=pb.f4_split(h.n_fold,h.k_fold,pb.K,f)
+        L={}
+        for fm in ths:
+            g=pb.shape(d,ths[fm][f],fm); a,r,_=pb.f4_profile(ntr.astype(float),ktr.astype(float),g)
+            p=np.clip(pb.f4_p(a,r,g),t3.P_LO,t3.P_HI); L[fm]=(kte*np.log(p)+(nte-kte)*np.log1p(-p)).sum((1,2)); tot[fm]=tot.get(fm,0)+L[fm].sum()
+            hi=(p>0.5)&(nte>0)
+            if hi.any(): print(lab,'fold',f,fm,'pairs with p>0.5:',int(nte[hi].sum()),'cells',sorted(set(np.nonzero(hi)[0].tolist())),'cost',round(float(((nte-kte)*np.log1p(-p))[hi].sum()),1),'train edges in those cells',[int(ktr[c].sum()) for c in sorted(set(np.nonzero(hi)[0].tolist()))])
+        base=[x for x in ths if x!='mix'][0]; dc=L['mix']-L[base]; w=np.argsort(-abs(dc))[:3]
+        print(lab,'fold',f,'mix-%s'%base,round(dc.sum(),2),'top cells',[(int(c),round(float(dc[c]),2),int(ktr[c].sum()),int(kte[c].sum())) for c in w],flush=True)
+    print(lab,'TOTAL',tot,flush=True)
+which=sys.argv[1]
+seed=56034
+if which=='gauss':
+    row=[r for r in pb.PLAN_F4 if r.name=='R2b_gauss60'][0]; v=P['rows'][row.name]; i=list(row.seeds).index(seed); u=v['units'][i]
+    h=pb.f4_build_hists(pop,seed,row.truth,v['scale']if 'scale' in v else u['scale'],None)
+    cells(h,{'mix':u['th_forms']['mix'],'gauss':u['th_forms']['gauss']},'gauss60')
+else:
+    r=H['record']; th=[math.log(r['sigma_um']),math.log(r['lambda_um']),math.log(r['rho_fitted'])]
+    pb.F4_MIX_RHO=r['rho_fitted']
+    truth={'form':'mix','width':r['sigma_um'],'lambda':r['lambda_um']}
+    if which=='exp':  # width -> 0+ leaves the exponential alone
+        pb.F4_MIX_RHO=1.0; truth={'form':'mix','width':1e-6,'lambda':50.2}
+    c=pb.f4_planted_scale(pop,truth,t3.N_EDGES,None); h=pb.f4_build_hists(pop,seed,truth,c,None)
+    e=[0.,math.log(50.2),0.]
+    cells(h,{'mix':[th]*pb.K,'exp':[e]*pb.K},which+'-world(no refit)')

@@ -24,8 +24,9 @@ served id is refused at the end; the other indices keep their content.
 
 ONE MECHANISM (G2's author's item 1; A+B Dec 6 01:39Z): the draw stream, the XOR items and the id grammar live
 in readout/problem_generator_pure.py; this module keeps only the refusing (proof and witness) and GENERATES the
-committed served table readout/capacity_table.json (`--write-table`), which readout resolves from; `check_table`
-rebuilds it byte for byte. OUT OF THE REGISTERED SET: `scoreable` refuses every id and NO learner is taught on
+committed served table readout/capacity_table.json (`--write-table`), which readout resolves from. Batteries
+rebuild CHECK_WORLDS byte for byte (`check_table`, in the tests), run the cheap checks on every world (`cheap_faults`) and
+hold the rest to ONE pin (`pin_faults`) over the table and the code that built it. OUT OF THE REGISTERED SET: `scoreable` refuses every id and NO learner is taught on
 them until G2's author's dated line is on PR 19. NO CONSUMER (P3): nothing calls this module but its
 self-check and tests; the dormancy row expires 2026-12-31 unless the rung's gates open.
 
@@ -37,8 +38,16 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 import collections
 import functools
 import hashlib
+import importlib.util
+import inspect
 import itertools
 import json
+import multiprocessing
+import os
+import sys
+import time
+import types
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from snn_data_lake.readout import problem_generator_pure as pg
 
@@ -48,8 +57,31 @@ WORLDS = (0, 1)  # the committed TRAIN-only worlds; a new world is a dated commi
 # Amendment 5 (dated 2026-12-14; G10 pre-registration 8e E5.8 (b)): the cap4r stream worlds 100-123 (the
 # pilot block 53000-53023), each with its block-rule role map (`block_roles`).
 STREAM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_STREAM_WORLDS.items()}
-TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}  # cap4d: worlds 0, 1 only
+# N30 18d items 2 and 4 (dated 2026-12-14; claim worlds 400-423 by N32, 2026-12-15): the cap4d stream worlds 200-223 (the cap4d pilot's block of 24
+# seeds, world = 200 + the seed's position) and 300-307 (the shift check's 8 dev seeds), each with its
+# long-stream role map (`dense_roles`) to the world's own end, the shift after generation DENSE_SHIFT.
+TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}
 STREAM_G, STREAM_K = 3, 3  # E4: G = 3 generations, K = 3 KEEP and 3 REDRAW per decision (18 ids)
+# The cap4d pilot stream (design g10-cap4d-shift-DESIGN-1214 r1): G = 20 generations and the last pre-shift
+# generation s = 6 (TRAIN 7 is the first post-shift one), the largest s at which every measured world serves
+# the pilot with REDRAW; construction numbers, not N30 18b's claim numbers. The claim stream keeps s = 6.
+DENSE_G, DENSE_SHIFT = 20, 6
+# The cap4d CLAIM worlds 400-423 (amendment N32, dated 2026-12-15): no REDRAW, K = pg.CLAIM_K, the same lever
+# and s = 6 as the pilot and the shift check (the carry rule); each world must serve CLAIM_G = 27.
+CLAIM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_CLAIM_WORLDS.items()}
+CLAIM_G, CLAIM_SHIFT = 27, DENSE_SHIFT
+# What each battery REBUILDS (reviewers A and B, 2026-12-22), in tests/test_capacity_problems.py, one test per
+# world: every world but the cap4d stream worlds (minutes each), of which one pilot, one shift-check and one
+# claim world. No battery rebuilds PINNED_WORLDS: `pin_faults` and `cheap_faults` hold them. The self-check
+# rebuilds SELF_WORLDS only (seconds), so that nothing slow is rebuilt twice.
+CHECK_WORLDS = {
+    f: tuple(w for w in ws if f not in pg.DENSE or w in (*WORLDS, 200, 300, 400))
+    for f, ws in TABLE_WORLDS.items()
+}
+PINNED_WORLDS = {
+    f: tuple(w for w in ws if w not in CHECK_WORLDS[f]) for f, ws in TABLE_WORLDS.items()
+}
+SELF_WORLDS = {f: () if f in pg.DENSE else (0,) for f in TABLE_WORLDS}
 SEEDS = (0, 1)  # the seeds `record` digests every split at
 MAX_TRIES = 50  # consecutive refused candidates that end a world's first-fit search
 PROOF_SEED = 11  # the incumbent whose encoder the proofs read; the keys do not depend on it (red)
@@ -360,6 +392,102 @@ def _distinct_smallest(options):
     return walk(0, frozenset())
 
 
+def labelled_met(problems, p, trains):
+    """How many of `p`'s labelled codes (a, b) the home of taught TRAIN positions `trains` has met."""
+    home = {c for t in trains for c in problems[t]}
+    return sum(c in home for c in problems[p][:2])
+
+
+def dense_phase_ok(problems, p, trains, before):
+    """The shift's lever (design g10-cap4d-shift-DESIGN-1214; 8c item 7's closed candidate "share already met"):
+    before the shift no labelled code of `p` is met on the home; from it at least one is."""
+    met = labelled_met(problems, p, trains)
+    return met == 0 if before else met >= 1
+
+
+def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True, reserve=False):
+    """The cap4d long-stream block rule (G10 pre-registration amendment N30 18d items 1 and 4): {index:
+    position}, built generation by generation in draw order, so a shorter stream is a prefix of a longer one
+    (its last generation's KEEP and REDRAW ids are defined and never used, as `pg.ids` says). One role per
+    served id.
+      TRAIN(0) = the first served position. Then for each g: EXAM(g) = the smallest unused qualifying position
+      whose context codes are all taught by TRAIN 0..g (REQUIRED, as amendment 5; under cap4d a code is taught
+      when any holder is a taught TRAIN); none: the stream ends with g generations. TRAIN(g + 1) = the first
+      unused qualifying position after TRAIN(g) (the home meets TRAIN ids in draw order). KEEP(g), REDRAW(g) =
+      the smallest unused qualifying positions, dealt KEEP, REDRAW alternately (slots 1, 4, 2, 5, 3, 6), as
+      amendment 5; with `redraw` False (the claim stream, N32) KEEP(g) only, in slots 1..k. No TRAIN(g + 1) or
+      too few decision ids: generation g is the last.
+      The shift (when `shift` = s is given): generations 0..s are "before", s + 1 on "after"
+      (`dense_phase_ok`), each problem judged on the home it meets: EXAM(g) and TRAIN(g + 1) on TRAIN 0..g,
+      KEEP(g) and REDRAW(g) on the fork (TRAIN 0..g + 1). A decision's KEEP and REDRAW take their own
+      generation's phase (8c item 15: decision s's KEEP problems keep the old shape).
+    `reserve` (amendment N33, the claim worlds 400-423 only): EXAM(g + 1) is drawn on the fork (TRAIN 0..g + 1,
+    phase g + 1) right after TRAIN(g + 1) and BEFORE KEEP(g) is dealt, so KEEP cannot take the only
+    positions a later EXAM could use (world 401 served G = 1 without it); no EXAM(g + 1): g is the last.
+    Stops at `generations` when given, else runs to the world's own end (its printed G bound). Reads no
+    learner output."""
+    served = [p for p, q in enumerate(problems) if q]
+    if not served:
+        return {}
+    par = parents(problems)
+    order = (
+        [s for pair in zip(range(1, k + 1), range(k + 1, 2 * k + 1), strict=True) for s in pair]
+        if redraw
+        else list(range(1, k + 1))
+    )
+    roles, used, trains, g = {0: served[0]}, {served[0]}, [served[0]], 0
+
+    def ok(p, home, h):
+        return p not in used and (
+            shift is None or dense_phase_ok(problems, p, home, before=h <= shift)
+        )
+
+    while True:
+        held = roles.get(10 * g + 9)  # N33: already drawn before the last decision was dealt
+        exam = (
+            held
+            if held is not None
+            else next(
+                (p for p in served if ok(p, trains, g) and _taught_class(par, p, set(trains)) == 0),
+                None,
+            )
+        )
+        if exam is None:
+            del roles[10 * g]  # TRAIN(g) without its EXAM: the stream ends at g generations, and
+            for s in order:  # decision g - 1 was judged on a fork holding TRAIN(g): it goes too
+                roles.pop(10 * (g - 1) + s, None)
+            return roles
+        roles[10 * g + 9] = exam
+        used.add(exam)
+        if generations is not None and g + 1 == generations:
+            return roles
+        nxt = next((p for p in served if p > trains[-1] and ok(p, trains, g + 1)), None)
+        if nxt is None:
+            return roles
+        fork = [*trains, nxt]
+        used.add(nxt)
+        ahead = None
+        if reserve:  # N33: the next EXAM is held before this decision's KEEP is dealt
+            ahead = next(
+                (p for p in served if ok(p, fork, g + 1) and _taught_class(par, p, set(fork)) == 0),
+                None,
+            )
+            if ahead is None:
+                used.discard(nxt)
+                return roles
+            used.add(ahead)
+        picks = [p for p in served if ok(p, fork, g)][: len(order)]
+        if len(picks) < len(order):
+            used.difference_update({nxt, ahead})
+            return roles
+        used.update(picks)
+        roles |= {10 * g + s: p for s, p in zip(order, picks, strict=True)}
+        roles[10 * (g + 1)] = nxt
+        trains, g = fork, g + 1
+        if reserve:
+            roles[10 * g + 9] = ahead
+
+
 def role_report(problems, roles):
     """Per stream world (E5.8 (a)): EXAM ids whose reused codes' parents are ALL TRAIN ids taught by then
     (through g), at least one, none; and TRAIN ids of generations 1..G-1 against the TRAIN ids taught before
@@ -375,8 +503,34 @@ def role_report(problems, roles):
     return {r: dict(zip(("all", "some", "none"), v, strict=True)) for r, v in out.items()}
 
 
-@functools.cache
+_LAYOUT = {}
+
+
 def layout(family, world):
+    """The world's layout (`_layout`), computed once per process; `warm` fills it in parallel."""
+    if (family, world) not in _LAYOUT:
+        _LAYOUT[family, world] = _layout(family, world)
+    return _LAYOUT[family, world]
+
+
+def _layout_pair(pair):
+    return _layout(*pair)
+
+
+def warm(pairs):
+    """Compute the layouts of `pairs` not yet held, one worker process per CPU (a cap4d world takes minutes;
+    the result is the same as computing them one by one: each layout reads only its own draw stream).
+    Under a pytest-xdist worker it starts NO pool (reviewer C, 2026-12-21: a pool started from src is
+    invisible to the battery's pool census and multiplies memory under the parallel pass); the layouts
+    are then computed lazily, one by one, by `layout`."""
+    todo = [p for p in dict.fromkeys(pairs) if p not in _LAYOUT]
+    if len(todo) > 1 and not os.environ.get("PYTEST_XDIST_WORKER"):
+        with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1, 61)) as pool:
+            for pair, lay in zip(todo, pool.map(_layout_pair, todo), strict=True):
+                _LAYOUT[pair] = lay
+
+
+def _layout(family, world):
     """{problems, refused, end_refused}: the world's served problems in index order (end-refused ones as
     None), every refused candidate with its reason, and the indices refused by the end check."""
     if family not in FAMILIES:
@@ -439,19 +593,19 @@ def items(pid):
     return quad_items(quad(pid))
 
 
-scoreable = pg.scoreable  # refuses every capacity id while readout's CAP_IN_SET is False
+# refuses a capacity id whose family is not in taught_problems.CAP_SCOREABLE
+scoreable = pg.scoreable
 
 
-def digest(family, world, learner=None):
+def digest(family, world, learner=None, problems=None):
     """sha256 over the served ids, their items and labels, and the encoder's keys of every text (so an
-    encoder or text_features change moves it), with the version and the stream key."""
+    encoder or text_features change moves it), with the version and the stream key. `problems` = given rows
+    (`cheap_faults`: the committed ones), else the construction."""
     from snn_data_lake.growth import capacity_certificate as cc
 
     learner = learner or incumbent()
     rows = []
-    for p, q in enumerate(
-        layout(family, world)["problems"]
-    ):  # the construction, never the committed table
+    for p, q in enumerate(layout(family, world)["problems"] if problems is None else problems):
         if q is None:
             continue
         its = quad_items(q)  # a stream world's rows are labelled by served position, not by an id
@@ -531,21 +685,34 @@ def distribution(family, world):
 TABLE_PATH = pg.CAP_TABLE_PATH
 
 
-def stream_roles(family, world):
-    """The committed role map of a stream world ({index: position}), or None when it serves too few ids."""
-    return block_roles(layout(family, world)["problems"])
+def stream_roles(family, world, problems=None):
+    """The committed role map of a stream world ({index: position}); falsy when it serves too few ids
+    (`block_roles` gives None, `dense_roles` {})."""
+    problems = layout(family, world)["problems"] if problems is None else problems
+    if world in CLAIM_WORLDS.get(family, ()):
+        return dense_roles(problems, k=pg.CLAIM_K, shift=CLAIM_SHIFT, redraw=False, reserve=True)
+    return dense_roles(problems, shift=DENSE_SHIFT) if family in pg.DENSE else block_roles(problems)
+
+
+def _probe():
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    return hashlib.sha256(json.dumps(text_features("bag bet", 52)).encode()).hexdigest()
+
+
+def _dumps(doc):
+    return json.dumps(doc, indent=1, sort_keys=True) + "\n"
 
 
 def render_table(worlds=None):
     """The GENERATED text of readout/capacity_table.json: the served table of every committed world of both
     families, with its provenance. Never hand-edited: `--write-table` writes it, `check_table` compares."""
-    from snn_data_lake.readout.interaction_learning import text_features
-
-    probe = hashlib.sha256(json.dumps(text_features("bag bet", 52)).encode()).hexdigest()
+    probe = _probe()
     worlds = worlds or TABLE_WORLDS
+    warm([(f, w) for f in FAMILIES for w in worlds[f]])
     doc = {
         "generated": "by `PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.capacity_family "
-        "--write-table`; NEVER HAND-EDITED. table[family][world] = served quads (a, b, c, d) in index "
+        "--write-table WORK`; NEVER HAND-EDITED. table[family][world] = served quads (a, b, c, d) in index "
         "order, null where the end check refused. A changed source in provenance.source_blob makes the "
         "table stale (readout refuses the family); the equality red rebuilds it byte for byte "
         "(contract g10-capacity-family-contract-DRAFT-2026-12-06.md, amendment 2; A+B Dec 6 01:39Z).",
@@ -557,6 +724,20 @@ def render_table(worlds=None):
             "proof_seed": PROOF_SEED,
             "k": k_bound(),
             "block_rule": {"generations": STREAM_G, "keep": STREAM_K, "redraw": STREAM_K},
+            "dense_block_rule": {
+                "generations": "to the world's end",
+                "keep": STREAM_K,
+                "redraw": STREAM_K,
+                "shift": DENSE_SHIFT,
+            },
+            "claim_block_rule": {
+                "worlds": "400-423",
+                "generations": "to the world's end",
+                "keep": pg.CLAIM_K,
+                "redraw": 0,
+                "shift": CLAIM_SHIFT,
+                "exam_reserved_before_keep": "amendment N33",
+            },
         },
         "table": {f: {w: layout(f, w)["problems"] for w in worlds[f]} for f in FAMILIES},
         "roles": {
@@ -564,7 +745,7 @@ def render_table(worlds=None):
             for f in FAMILIES
         },
     }
-    return json.dumps(doc, indent=1, sort_keys=True) + "\n"
+    return _dumps(doc)
 
 
 def _table_file():
@@ -573,13 +754,276 @@ def _table_file():
     return Path(pg.__file__).resolve().parents[1] / TABLE_PATH
 
 
-def write_table():
+def _table_doc():
+    """The committed table with its world and position keys as ints, so `_dumps` gives the file back."""
+
+    def ints(pairs):
+        return {int(k) if k.isdigit() else k: v for k, v in pairs}
+
+    return json.loads(_table_file().read_text(encoding="ascii"), object_pairs_hook=ints)
+
+
+def _pin_file():
+    return _table_file().with_suffix(".pin.json")
+
+
+# ---- the one full build and its record ------------------------------------------------------------------
+# What must force a full rebuild (reviewers A and B, 2026-12-22): any change to the table's bytes (its source
+# blobs, probe, worlds, rows, roles, refused counts, key digests), to the source of any package function the
+# full build ran, or to the VALUE of any constant those functions read.
+
+
+def _function(key):
+    """The function a record key `file.py:Qual.name` names in this process; None when it is gone."""
+    rel, name = key.split(":")
+    try:
+        module = importlib.import_module("snn_data_lake." + rel[:-3].replace("/", "."))
+        obj = functools.reduce(getattr, name.split("."), module)
+    except (ImportError, AttributeError):
+        return None
+    return inspect.unwrap(obj.fget if isinstance(obj, property) else obj)
+
+
+def _source_sha(code):
+    return hashlib.sha256(inspect.getsource(code).encode()).hexdigest()
+
+
+def _plain(v):
+    """A stable text of a plain value; None when it is not one."""
+    if isinstance(v, (bool, int, float, str, types.NoneType)):
+        return repr(v)
+    if isinstance(v, dict):
+        parts = [_plain(x) for kv in v.items() for x in kv]
+    elif isinstance(v, (tuple, list, set, frozenset)):
+        parts = [_plain(x) for x in v]
+    else:
+        return None
+    if None in parts:
+        return None
+    return f"{type(v).__name__}({', '.join(sorted(parts) if isinstance(v, (set, frozenset)) else parts)})"
+
+
+def _constants(key, fn):
+    """{where.NAME: value} of the plain values `fn` reads by name, its nested functions included: globals of
+    its module, attributes of its class and of every package module it names or imports; and its defaults.
+    VALUES, not source lines: EXTRA_K is computed at import by a function of another file."""
+    names, todo = set(), [fn.__code__]
+    while todo:
+        code = todo.pop()
+        names |= set(code.co_names)
+        todo += [c for c in code.co_consts if isinstance(c, types.CodeType)]
+    names = {n for n in names if not n.startswith("__")}
+    # modules named in the function's own import lines, imported here: a fresh process has not run them yet
+    near = [importlib.import_module(n) for n in names if n.startswith("snn_data_lake.")]
+    for package in [m for m in near if hasattr(m, "__path__")]:
+        for n in names:
+            if "." not in n and importlib.util.find_spec(f"{package.__name__}.{n}"):
+                near.append(importlib.import_module(f"{package.__name__}.{n}"))
+    near += [m for n in names if isinstance(m := fn.__globals__.get(n), types.ModuleType)]
+    spaces = {m.__name__: vars(m) for m in near if m.__name__.startswith("snn_data_lake.")}
+    spaces[fn.__module__] = fn.__globals__
+    owner = fn.__globals__.get(key.split(":")[1].split(".")[0])
+    if isinstance(owner, type):
+        spaces[f"{owner.__module__}.{owner.__name__}"] = vars(owner)
+    out = {
+        f"{w}.{n}": _plain(space[n]) for w, space in spaces.items() for n in names & space.keys()
+    }
+    out[f"{key} defaults"] = _plain((fn.__defaults__ or (), fn.__kwdefaults__ or {}))
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def code_parts(keys):
+    """{"functions": {key: source sha256}, "constants": {name: value}} of `keys` as this process holds them."""
+    functions, constants = {}, {}
+    for key in keys:
+        fn = _function(key)
+        functions[key] = fn and _source_sha(fn.__code__)
+        constants |= _constants(key, fn) if fn else {}
+    return {"functions": functions, "constants": constants}
+
+
+def build_world(family, world):
+    """One world's full build in this process, with every package function it ran. Returns the layout and its
+    `code_parts`. A small untraced build first takes the imports; the cached incumbent is then cleared, or its
+    constructors are missed. A function the record could not find again by name is refused, not left out."""
+    seen, mon = {}, sys.monitoring
+    here = pg.parse.__code__.co_filename  # as the interpreter spells it, so the paths compare equal
+    root = os.path.dirname(os.path.dirname(here)) + os.sep
+
+    def start(code, _offset):
+        if code.co_filename.startswith(root) and code.co_flags & inspect.CO_OPTIMIZED:
+            rel = code.co_filename[len(root) :].replace(os.sep, "/")
+            seen[f"{rel}:{code.co_qualname}"] = code
+        return mon.DISABLE  # once per function is enough
+
+    def build(f, w):
+        incumbent.cache_clear()
+        lay = _layout(f, w)
+        digest(f, w, problems=lay["problems"])
+        stream_roles(f, w, lay["problems"])
+        return lay
+
+    build("cap4", 0)
+    tool = next(i for i in range(6) if mon.get_tool(i) is None)
+    mon.use_tool_id(tool, "capacity_family")
+    try:
+        mon.register_callback(tool, mon.events.PY_START, start)
+        mon.set_events(tool, mon.events.PY_START)
+        mon.restart_events()
+        lay = build(family, world)
+    finally:
+        mon.set_events(tool, 0)
+        mon.register_callback(tool, mon.events.PY_START, None)
+        mon.free_tool_id(tool)
+    outer = {
+        k.split(".<locals>")[0] for k in seen
+    }  # a nested function's source is inside its outer's
+    parts = code_parts(sorted(outer))
+    for key in outer & seen.keys():
+        if parts["functions"][key] != _source_sha(seen[key]):
+            raise Refused(f"{key} ran in the build but is not what its name gives now")
+    if None in parts["functions"].values():
+        raise Refused(f"no function by name: {[k for k, v in parts['functions'].items() if not v]}")
+    return lay, parts
+
+
+def _build_to(path, family, world):
+    """One world built into `path`, unless it already holds this world as built by the code of now."""
+    blobs = {rel: pg.blob_sha(rel) for rel in pg.CAP_SOURCES}
+    if path.exists():
+        doc = json.loads(path.read_text(encoding="ascii"))
+        if doc["source_blob"] == blobs and doc["parts"] == code_parts(doc["parts"]["functions"]):
+            return
+    start = time.time()
+    lay, parts = build_world(family, world)
+    doc = {
+        "layout": lay,
+        "parts": parts,
+        "source_blob": blobs,
+        "seconds": round(time.time() - start),
+    }
+    part = path.with_suffix(".part")  # a killed run leaves no half-written world
+    part.write_text(_dumps(doc), encoding="ascii", newline="\n")
+    os.replace(part, path)
+
+
+def _tuples(v):
+    return tuple(map(_tuples, v)) if isinstance(v, list) else v
+
+
+def write_table(work):
+    """THE full build, and the only writer of the record: every TABLE_WORLDS world, each in its own process,
+    kept in the folder `work` so that a stopped run resumes; then the table and its record (one pin over
+    everything above, and the run: commit, versions, seconds per world)."""
+    import platform
+    import subprocess
+    from pathlib import Path
+
+    import numpy
+    import scipy
+
+    def git(*a):
+        root = _table_file().parent
+        return subprocess.run(["git", *a], cwd=root, capture_output=True, text=True).stdout.strip()
+
+    commit = git("rev-parse", "HEAD")
+    modified = git("status", "--porcelain", "--untracked-files=no").splitlines()  # before any write
+    work = Path(work)
+    work.mkdir(parents=True, exist_ok=True)
+    pairs = [(f, w) for f in FAMILIES for w in reversed(TABLE_WORLDS[f])]
+    pairs.sort(key=lambda p: p[0] not in pg.DENSE)  # the slow worlds first
+    paths = {(f, w): work / f"{f}-w{w}.json" for f, w in pairs}
+    spawn = multiprocessing.get_context("spawn")
+    n = min(len(pairs), os.cpu_count() or 1, 61)
+    with ProcessPoolExecutor(n, mp_context=spawn, max_tasks_per_child=1) as pool:
+        jobs = {pool.submit(_build_to, paths[p], *p): p for p in pairs}
+        for job in as_completed(jobs):
+            job.result()
+            print(f"built {jobs[job][0]} w{jobs[job][1]}", flush=True)
+    keys, seconds = set(), {}
+    for (f, w), path in paths.items():
+        doc = json.loads(path.read_text(encoding="ascii"))
+        _LAYOUT[f, w] = {k: _tuples(v) for k, v in doc["layout"].items()}
+        keys |= doc["parts"]["functions"].keys()
+        seconds[f"{f} w{w}"] = doc["seconds"]
     _table_file().write_text(render_table(), encoding="ascii", newline="\n")
+    if faults := cheap_faults():
+        raise Refused(f"the table just built fails its own checks, no record written: {faults}")
+    parts = {"table": _table_sha(), **code_parts(sorted(keys))}
+    run = {
+        "commit": commit,
+        "modified": modified,
+        "python": f"{platform.python_version()} {sys.platform}",
+        "numpy": numpy.__version__,
+        "scipy": scipy.__version__,
+        "worlds_built": len(pairs),
+        "seconds": seconds,
+    }
+    doc = {"pin": _pin(parts), "parts": parts, "run": run}
+    _pin_file().write_text(_dumps(doc), encoding="ascii", newline="\n")
+    print(_dumps({"pin": doc["pin"], "table": parts["table"], "run": run}))
 
 
-def check_table():
-    """The equality red: every committed world rebuilt and compared byte for byte with the committed file."""
-    return _table_file().read_text(encoding="ascii") == render_table()
+def _table_sha():
+    return hashlib.sha256(_table_file().read_text(encoding="ascii").encode("ascii")).hexdigest()
+
+
+def _pin(parts):
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def pin_faults():
+    """What differs from the last full build, by name; empty = the worlds no battery rebuilds still stand.
+    Any fault needs `--write-table`: never a skip, never an edit of the record."""
+    if not _pin_file().exists():
+        return ["no record: the table was never fully built on this code"]
+    doc = json.loads(_pin_file().read_text(encoding="ascii"))
+    was = doc["parts"]
+    now = {"table": _table_sha(), **code_parts(was["functions"])}
+    out = [] if doc["pin"] == _pin(was) else ["the record was edited by hand"]
+    out += [] if was["table"] == now["table"] else ["the table"]
+    for part in ("functions", "constants"):
+        names = was[part].keys() | now[part].keys()
+        out += sorted(k for k in names if was[part].get(k) != now[part].get(k))
+    return out
+
+
+def cheap_faults():
+    """Every committed world, rebuilt or not, from its committed ROWS (seconds): the world list, the probe,
+    the draw and text rules, B1 on every served row, the encoder's key digests and the role maps recomputed.
+    B1's own code is not part of the build, so the record cannot stand in for it."""
+    doc = _table_doc()
+    out = [] if doc["provenance"]["text_features_probe"] == _probe() else ["text_features_probe"]
+    for f in FAMILIES:
+        if set(doc["table"][f]) != set(TABLE_WORLDS[f]):
+            out.append(f"{f}: world list")
+            continue
+        for w, rows in doc["table"][f].items():
+            rows = _tuples(rows)
+            served = [q for q in rows if q]
+            if check_draw(f, served) or check_texts(served):
+                out.append(f"{f} w{w}: draw or text rule")
+            if not all(_b1(pg.cap_items(q))["ok"] for q in served):
+                out.append(f"{f} w{w}: B1")
+            if digest(f, w, problems=rows) != doc["provenance"]["encoder_keys_digest"][f][w]:
+                out.append(f"{f} w{w}: key digest")
+            stream = w in STREAM_WORLDS.get(f, ())
+            if stream and stream_roles(f, w, rows) != doc["roles"][f][w]:
+                out.append(f"{f} w{w}: role map")
+    return out
+
+
+def check_table(worlds):
+    """The equality red: `worlds` rebuilt and compared byte for byte with their part of the committed file,
+    which must itself be in the generated form."""
+    doc = _table_doc()
+    if _table_file().read_text(encoding="ascii") != _dumps(doc):
+        return False
+    made = doc["provenance"]
+    for part in (doc["table"], doc["roles"], made["encoder_keys_digest"], made["refused"]):
+        for f in part:
+            part[f] = {w: v for w, v in part[f].items() if w in worlds[f]}
+    return _dumps(doc) == render_table(worlds)
 
 
 def table_content_digest(family, worlds=WORLDS):
@@ -625,9 +1069,12 @@ def record(family, worlds=WORLDS, seeds=SEEDS):
 def check_b1(pid):
     """G2's B1 on one capacity id's texts: distinct buckets at or above 8, at most six words, ranks by position,
     exact fillers, every text's firewall kind `reject` (delayed_cue.check_b1)."""
+    return _b1(pg.items(pid))
+
+
+def _b1(its):
     from snn_data_lake.instruments import delayed_cue as dc
 
-    its = pg.items(pid)
     words = sorted({w for it in its for w in it[:2]})
     b1 = dc.check_b1(words, [pg.text(it) for it in its])
     return {"ok": b1["ok"] and len(words) <= 6, "words": len(words), "b1": b1["conditions"]}
@@ -636,8 +1083,12 @@ def check_b1(pid):
 def self_check(worlds=None):
     """Per world and family: served, refused (by reason) and end-refused counts; every served id's proof and
     witness re-read against every other served id; the draw and text rules; on a stream world the block
-    rule's role counts (E5.8 (a)). Printed, never typed."""
-    learner, worlds = incumbent(), worlds or TABLE_WORLDS
+    rule's role counts (E5.8 (a)). Printed, never typed. Rebuilds SELF_WORLDS; holds every
+    world to the last full build's record and to the cheap checks."""
+    worlds = worlds or SELF_WORLDS
+    faults = pin_faults() + cheap_faults()
+    assert not faults, f"capacity table: {faults}; rebuild every world with --write-table"
+    learner = incumbent()
     assert len(pg.CAP_ROLES["keep"]) == len(pg.CAP_ROLES["redraw"]) == STREAM_K, "K in two places"
     for family in FAMILIES:
         for world in worlds[family]:
@@ -675,26 +1126,42 @@ def self_check(worlds=None):
                 else:
                     assert len(set(roles.values())) == len(roles), "one role per served id"
                     rep = role_report(lay["problems"], roles)
-                    assert rep["exam"]["all"] == STREAM_G, "every EXAM parent a taught TRAIN id"
-                    print(
-                        f"  block rule: {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
+                    gens = 1 + max((i // 10 for i in roles if i % 10 == 9), default=-1)
+                    assert rep["exam"]["all"] == gens, "every EXAM parent a taught TRAIN id"
+                    need = (
+                        STREAM_G
+                        if family not in pg.DENSE
+                        else CLAIM_G
+                        if world in CLAIM_WORLDS.get(family, ())
+                        else DENSE_G
                     )
-    assert check_table(), (
+                    assert gens == need if family not in pg.DENSE else gens >= need, world
+                    print(
+                        f"  block rule: G {gens}, {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
+                    )
+    assert check_table(worlds), (
         "the committed capacity table is stale or hand-edited: regenerate by dated commit"
     )
-    for family in FAMILIES:
-        for world in worlds[family]:
-            assert all(check_b1(pid)["ok"] for pid in all_ids(family, world)), (family, world)
-    print("  committed table equals the rebuild byte for byte; B1 holds on every served id")
+    n = {k: sum(map(len, ws.values())) for k, ws in (("here", worlds), ("tests", CHECK_WORLDS))}
+    pinned = ", ".join(f"{f} w{w}" for f, ws in PINNED_WORLDS.items() for w in ws)
+    print(
+        f"  worlds rebuilt byte for byte: {n['here']} here, {n['tests']} by tests/test_capacity_problems.py; "
+        f"NOT rebuilt, held by the last full build's record: {sum(map(len, PINNED_WORLDS.values()))} "
+        f"({pinned}); the cheap checks ran on every world"
+    )
     print(
         "capacity_family self-check OK (construction only; out of the registered set; no learner taught)"
     )
 
 
 if __name__ == "__main__":
-    import sys
+    from snn_data_lake.instruments import (
+        capacity_family as cf,
+    )  # the module by its own name, as a build records
 
     if sys.argv[1:] == ["--smallest-k"]:
-        print(json.dumps(smallest_k_report(), indent=1, sort_keys=True))
+        print(json.dumps(cf.smallest_k_report(), indent=1, sort_keys=True))
+    elif sys.argv[1:2] == ["--write-table"]:
+        cf.write_table(sys.argv[2])  # the folder a stopped build resumes from
     else:
-        write_table() if sys.argv[1:] == ["--write-table"] else self_check()
+        cf.self_check()

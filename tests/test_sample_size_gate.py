@@ -337,6 +337,8 @@ def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
         ev + "one-grower-d1-standing-renewal-1205.md",
         # combined landing 2026-12-21: G9 item 4 values, pre-data draft, owed by 2026-12-31
         ev + "g9-item4-values-DRAFT-1217.md",
+        # PR 102 (reviewer C, 2026-12-21): the HELD v2 gain design, its sec 4 confirmation never ran
+        ev + "f5-feed-gain-v2-DESIGN-1215.md",
     }
     assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
 

@@ -18,6 +18,16 @@ import zlib
 import numpy as np
 
 import snn_data_lake.reservoir.recurrent_pool as rp
+from snn_data_lake.growth.feed_law import (  # noqa: F401  (re-exported: the F5 join law, 2026-12-17)
+    _FEED_LAW_KEYS,
+    JOIN_LAW_ORDINAL,
+    _feed_p,
+    check_feed_law,
+    join_law_feed_column,
+    ordinal_law_column,
+    ordinal_sign,
+    ordinal_unit_key,
+)
 from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
@@ -218,34 +228,6 @@ def inherited_encoder_row(unit, pool):
 JOIN_LAW_FEED = "join_law_feed.v1"
 
 
-def _feed_p(pool):
-    """A2's feed coin: A4's 2/(N+1), frozen with the on-hold contrast. Not the join coin
-    (KernelLsmPool._retarget_p, rescaled 2026-12-11); the contrast cannot run above 256 units
-    without its own amendment (the sign-mix drift moves expected_out_degree too)."""
-    return 2 / (pool.n + 1)
-
-
-def join_law_feed_column(pool, seed, unit_id, sign):
-    """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
-    amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
-    C and D). Every pool ENTRY (row i, slot j) whose weight has the unit's sign (np.sign(w) == sign,
-    so a zero weight never matches) tosses A4's coin, 2/(N+1), as KernelLsmPool.draw_join did
-    before its 2026-12-11 rescale (frozen here); a hit adds |uniform(0, w)| x sign / g to entry i of
-    the column (hits on one row add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
-    weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
-    event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
-    The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
-    takes a zero entry, never a re-derived one. Returns pool.n floats."""
-    sign = 1 if sign > 0 else -1
-    chance, bound = _feed_p(pool), float(pool.config["w"])
-    col = np.zeros(pool.n)
-    for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
-        rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
-        if rng.random() < chance:
-            col[i] += sign * float(rng.uniform(0.0, bound)) / float(pool.g)
-    return col
-
-
 def feed_column_digest(column):
     """The column's crc32 (A2 item 1), carried with its kept pairs in `feed_column_record`."""
     return _column_crc(column)
@@ -265,6 +247,33 @@ def feed_column_record(column, seed, unit_id, pool):
         "pool_n": int(pool.n),
         "pool_params_crc": int(pool.params_fingerprint()),
     }
+
+
+FEED_LAW_LABEL = (
+    "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind; scratch/instrument/"
+    "exam-copy home; not data-chosen; the unit key crc32('feed:<problem>:<ordinal>') is chosen, "
+    "not derived; SUB-THRESHOLD at this amplitude on the fixture: carry NULL, F5-NULL-CARRY)"
+)
+
+
+def feed_law_block(pool, seed, problem_id, batch):
+    """The law block a non-zero table carries in the hashed binding."""
+    return {
+        "name": JOIN_LAW_ORDINAL,
+        "seed": int(seed),
+        "problem_id": problem_id,
+        "batch": int(batch),
+        "pool_fingerprint": [int(pool.n), int(pool.params_fingerprint())],
+    }
+
+
+def apply_feed_law(pool, seed, problem_id, batch, projections):
+    """(projections with every ordinal's feed drawn by the law, the law block). Return rows kept."""
+    out = {
+        k: {**v, "feed": ordinal_law_column(pool, seed, problem_id, int(k), batch)}
+        for k, v in projections.items()
+    }
+    return out, feed_law_block(pool, seed, problem_id, batch)
 
 
 def check_feed_record(record, pool):
@@ -1081,6 +1090,17 @@ RESERVOIR_READ_SITES = {
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
+    # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
+    # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
+    "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (
+        "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
+        "held items; non-zero feed refused on the live home"
+    ),
+    # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
+    "instruments/g10_engine_binder.py::train_pose.pose": (
+        "G10 binder on a throwaway run home: apply_feed_law reads pool size, params fingerprint and "
+        "weights only, when the feed law is first declared; no held items; not live"
+    ),
     "growth/feed_readout.py::_pilot_factory": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::run_feed_pilot_seed": "experiment driver on a throwaway home; not live",
     "growth/feed_readout.py::wake_stream": "experiment recorder on a throwaway home; not live",
@@ -1406,7 +1426,11 @@ def zero_return_rows(labels):
 def run_feed_pilot_seed(
     seed, *, feed_column, return_rows, problem_a, problem_b, epochs=400, site=None
 ):
-    """The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
+    """DORMANT since the F5 lift (2026-12-15, f5-feed-column-lift-DESIGN-1215.md condition 6): its
+    columns are keyed by lake unit id, not by join_law_ordinal.v1, so bind_engine refuses them
+    (FEED_LAW_MISSING) on every home; revival = a dated amendment moving it to the ordinal law.
+    Readings taken with it before then: "pytest only, before the F5 lift".
+    The FEED arm on one seed (module docstring). `feed_column(pool, seed, unit_id, sign)` returns
     that unit's pool.n feed weights (the B2 law, A2: feed_readout.join_law_feed_column);
     `return_rows(labels)` its return rows (A2: zero_return_rows). REFUSED: no law given, or the A2
     floor guard fails on the bound pool."""

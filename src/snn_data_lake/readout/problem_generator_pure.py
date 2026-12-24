@@ -16,8 +16,9 @@ learner that is taught it; its context words are met ones (the first taught prob
           9      EXAM: sat on a copy of the home after TRAIN g; labelled = block g + 4
           The fork's mini-generation teaches slot 0 of generation g + 1.
   capacity  `cap4r`/`cap4` (below) are TRAIN only, index = 10 x served position, except on a cap4r STREAM
-          world (100-123): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-scoped: slot 3 is
-          KEEP here, REDRAW in v1), and each role id's served position is read from the committed role map
+          world (100-123; cap4d: 200-223, 300-307; claim worlds 400-423 have no REDRAW, KEEP 1-K): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-
+          scoped: slot 3 is KEEP here, REDRAW in v1), and each role id's served position is read from the
+          committed role map
   conveyor  a block is EXAM-new in one exam, then KEEP-new for two decisions, then the fork's mini, then
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
@@ -116,7 +117,7 @@ def parse(pid):
     family, world, index = m.group(1), int(m.group(2)), int(m.group(3))
     generation, slot = divmod(index, 10)
     if family in CAP_ALL and world in CAP_STREAM_WORLDS.get(family, ()):
-        if slot not in CAP_SLOTS:
+        if slot not in {s for slots in cap_slots(family, world).values() for s in slots}:
             raise Refused(f"{pid}: slot {slot} is not in the {family} block rule")
         return family, world, generation, slot
     if slot not in (TRAIN, *KEEP, *REDRAW, EXAM):
@@ -197,7 +198,7 @@ def ids(family, world, generation):
     The last generation takes no decision, so its KEEP and REDRAW ids are defined and never used."""
     out, roles = {}, (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,)))
     if family in CAP_ALL and world in CAP_STREAM_WORLDS.get(family, ()):
-        roles = tuple(CAP_ROLES.items())
+        roles = tuple(cap_slots(family, world).items())
     for role, slots in roles:
         out[role] = []
         for slot in slots:
@@ -270,10 +271,13 @@ def scoreable(pid):
     """Refuse a testbed-only family: it is never sat under the sealed scorer, so it can carry no reading."""
     if testbed_only(pid):
         raise Refused(f"{pid}: {ALL_NEW} is testbed-only and is never scored")
-    if is_generated(pid) and parse(pid)[0] in CAP_ALL and not CAP_IN_SET:
-        raise Refused(
-            f"{pid}: the capacity family is outside the registered set until G2's dated line"
-        )
+    if is_generated(pid) and parse(pid)[0] in CAP_ALL:
+        from snn_data_lake.readout import taught_problems as tp  # G2's file holds the switch
+
+        if parse(pid)[0] not in tp.CAP_SCOREABLE:
+            raise Refused(
+                f"{pid}: the capacity family is outside the registered set until G2's dated line"
+            )
 
 
 def same_home(history, pid):
@@ -324,11 +328,39 @@ DENSE_DRAWS = 5000  # consecutive draws meeting a met pair that end a cap4d worl
 # world an id is `i<10 x generation + slot>` with the slots below (K = 3 KEEP and 3 REDRAW per decision), and
 # the served position each role id reads is looked up in the table's GENERATED `roles` map, never computed
 # here. Every other world stays TRAIN only, index = 10 x position. Stream worlds 100-123 = the pilot block
-# 53000-53023 (8e E1: world = 100 + the seed's position in the block).
-CAP_STREAM_WORLDS = {"cap4r": range(100, 124)}
+# 53000-53023 (8e E1: world = 100 + the seed's position in the block). cap4d stream worlds 200-223 (G10
+# pre-registration amendment N30 18d items 2 and 4, dated 2026-12-14): the same slots, a long-stream role map
+# to each world's own end; world = 200 + the seed's position in the cap4d pilot's block; 300-307 the shift
+# check's dev worlds.
+# cap4d CLAIM worlds 400-423 (amendment N32, dated 2026-12-15): no REDRAW, CLAIM_K KEEP per decision in slots
+# 1..CLAIM_K (the grammar holds K <= 8); CLAIM_K moves only by dated amendment (N32: K = 3 unless the pilot's
+# E6.5' rules otherwise).
+CAP_CLAIM_WORLDS = {"cap4d": range(400, 424)}
+CLAIM_K = 3
+CAP_STREAM_WORLDS = {
+    "cap4r": range(100, 124),
+    "cap4d": (*range(200, 224), *range(300, 308), *CAP_CLAIM_WORLDS["cap4d"]),
+}
 CAP_ROLES = {"train": (0,), "keep": (1, 2, 3), "redraw": (4, 5, 6), "exam": (9,)}
 CAP_SLOTS = frozenset(s for slots in CAP_ROLES.values() for s in slots)
-CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set
+
+
+def claim_roles(k):
+    """The claim stream's slot table: TRAIN 0, KEEP 1..k, no REDRAW, EXAM 9 (k <= 8, the grammar).
+    Fitting the grammar is not being servable: N32 rules K = 8 unservable by count (262 ids > 236), and
+    only CLAIM_K is served; another K is a dated amendment (N32 item 3)."""
+    if not 1 <= k <= 8:
+        raise Refused(f"K = {k} KEEP slots do not fit the id grammar (slots 1-8)")
+    return {"train": (0,), "keep": tuple(range(1, k + 1)), "redraw": (), "exam": (9,)}
+
+
+def cap_slots(family, world):
+    """The role -> slots table of a capacity stream world."""
+    if world in CAP_CLAIM_WORLDS.get(family, ()):
+        return claim_roles(CLAIM_K)
+    return CAP_ROLES
+
+
 _XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
 _PKG = Path(__file__).resolve().parents[1]
 CAP_TABLE_PATH = "readout/capacity_table.json"  # GENERATED data, never hand-edited

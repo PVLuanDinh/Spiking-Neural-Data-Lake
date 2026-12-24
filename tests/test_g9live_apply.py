@@ -200,13 +200,31 @@ LIVE_ONLY_CENSUS = {
         "GRID_CARRY_LIVE",
         "test_grid_held_rebind::test_rb29_carry_is_refused_on_the_live_home_and_nothing_is_kept",
     ),
+    # dated 2026-12-21 (reviewer C2, PR 102): four sites PR 102 added, each with its live red
+    "Brain.__init__ port on the live home": (  # P3 amendment 2026-12-15 (A+B)
+        "MULTI_PROBLEM_PORT_LIVE",
+        "test_g3_n39_served_port::test_a_live_home_refuses_the_port",
+    ),
+    "_g9_door admit feed column": (  # F5 lift lens A4/B6: the door takes caller columns
+        "FEED_COLUMN_LIVE",
+        "test_g3_f5_feed_law::test_f5_the_door_refuses_a_non_zero_column_on_the_live_home",
+    ),
+    "_g9_exam_copy_home": (  # N39 B3: a marker on the live home is no exam copy
+        "SERVED_PORT_EXAM_COPY",
+        "test_g3_n39_served_port::test_c2_an_exam_copy_marker_on_the_live_home_is_no_exam_copy",
+    ),
+    "_g9_refuse_live_feed_columns boot scan": (  # F5 lift condition 5 + lens A4
+        "FEED_COLUMN_LIVE",
+        "test_g3_f5_feed_law::test_f5_the_boot_scan_reads_door_admitted_columns_not_only_binding_tables",
+    ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 14 call sites (the census's 16 lines
-    name the refusals those sites gate; Dec 21 added the grid carry's and the silenced read's, PR 93
-    T131's 3), every refusal text exists in src, and every covering red exists as a test."""
+    """B condition 1: src reads `_g9_on_live_home` at exactly 18 call sites in engine/brain.py (the
+    census's 20 lines name the refusals those sites gate), every refusal text exists in src, and
+    every covering red exists as a test function. (growth_loop.py's two reads are pinned in
+    test_only_tests_can_switch_the_live_predicate_off.)"""
     import ast
     import importlib
     import pathlib
@@ -222,7 +240,14 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
     ]
     # 2026-12-22, landing batch 3: 9 + the grid carry (PR 108) + the SC-012b silenced read (PR 117)
     # + T131's three reader_code refusals (PR 139)
-    assert len(calls) == 14, len(calls)
+    # RE-PIN dated 2026-12-21 (reviewer C2 on PR 102; needs A+B to sign): 9 -> 13. The four new
+    # sites: Brain.__init__ (MULTI_PROBLEM_PORT_LIVE, the port is refused on the live home),
+    # _g9_door admit (FEED_COLUMN_LIVE, a non-zero column through the door), _g9_exam_copy_home
+    # (a marker on the live home is no exam copy: SERVED_PORT_EXAM_COPY and the limited judge),
+    # _g9_refuse_live_feed_columns (FEED_COLUMN_LIVE at boot); each is a census line above with
+    # its red. PR 117 also moves this count (to 10): whichever lands second re-measures.
+    # 2026-12-22, landing batch 4: both, measured on the merged tree: 14 + PR 102's four = 18.
+    assert len(calls) == 18, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")
@@ -232,7 +257,8 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
 def test_only_tests_can_switch_the_live_predicate_off():
     """B condition 2 (static): outside tests/ the name `_g9_on_live_home` occurs only in
     engine/brain.py, there only as its one def and as `self._g9_on_live_home()` calls (no
-    assignment, setattr, getattr-by-string or other mention); its body reads no environment
+    assignment, setattr, getattr-by-string or other mention), and in growth/growth_loop.py as
+    exactly two `owner._g9_on_live_home()` reads (2026-12-21, C3); its body reads no environment
     variable and has no switch: persist flag + the one shared guard only."""
     import ast
     import inspect
@@ -248,7 +274,35 @@ def test_only_tests_can_switch_the_live_predicate_off():
         and ".git" not in p.parts
         and "_g9_on_live_home" in p.read_text(encoding="utf-8", errors="replace")
     )
-    assert hits == ["src/snn_data_lake/engine/brain.py"], hits
+    # dated 2026-12-21 (reviewer C3, PR 102): growth_loop.py READS the predicate on its owner at
+    # two bind fences (O4_SCOPE_REFUSED in _check_o4_scope, FEED_COLUMN_LIVE in bind_engine); it
+    # switches nothing. Pinned below: exactly those two no-arg `owner._g9_on_live_home()` calls
+    # and no other mention (no def, assignment, setattr or string spelling).
+    assert hits == [
+        "src/snn_data_lake/engine/brain.py",
+        "src/snn_data_lake/growth/growth_loop.py",
+    ], hits
+    loop_src = (root / hits[1]).read_text(encoding="utf-8")
+    reads = []
+
+    def walk(node, scope):
+        for c in ast.iter_child_nodes(node):
+            inner = [*scope, c.name] if isinstance(c, (ast.FunctionDef, ast.ClassDef)) else scope
+            if (
+                isinstance(c, ast.Call)
+                and isinstance(c.func, ast.Attribute)
+                and c.func.attr == "_g9_on_live_home"
+            ):
+                ok = isinstance(c.func.value, ast.Name) and c.func.value.id == "owner"
+                reads.append((".".join(inner), ok and not c.args and not c.keywords))
+            walk(c, inner)
+
+    walk(ast.parse(loop_src), [])
+    assert sorted(reads) == [
+        ("CanonicalGrowthAdapter.bind_engine", True),
+        ("_check_o4_scope", True),
+    ], reads
+    assert loop_src.count("_g9_on_live_home") == len(reads)  # no other mention
     brain_src = (root / hits[0]).read_text(encoding="utf-8")
     tree = ast.parse(brain_src)
     defs = [
