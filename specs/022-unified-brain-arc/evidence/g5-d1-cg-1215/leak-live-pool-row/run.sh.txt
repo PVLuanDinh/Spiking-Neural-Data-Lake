@@ -13,6 +13,8 @@ case "$(realpath -m "$OUT")" in "$(git rev-parse --show-toplevel)"*) echo "REFUS
 PY=${PY:-$HOME/.sndl-precheck-venv315/bin/python}
 export PYTHONPATH=src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1
 mkdir -p "$OUT/canary" "$OUT/rows" "$OUT/redump" "$OUT/home"
+POOL='import json; from snn_data_lake.engine.brain import make_reservoir as m; p = m(3); print(json.dumps({"models":'
+POOL+=' p._spec.record(p.lam), "frac_bits": p.frac_bits, "p_parts": p.p_parts, "threads": p.threads}, sort_keys=True))'
 export NORD_HOME=$OUT/home  # scratch: every brain runs in its own throwaway home
 {
   echo "HEAD $(git rev-parse HEAD)"
@@ -20,8 +22,14 @@ export NORD_HOME=$OUT/home  # scratch: every brain runs in its own throwaway hom
   echo "SRC_TREE $(git rev-parse HEAD:src)"
   echo "PYTHON $($PY -VV | tr '\n' ' ')"
   echo "NUMPY $($PY -c 'import numpy; print(numpy.__version__)')"
-  for f in llp.py.txt read.py.txt run.sh.txt streams.py.txt; do echo "BLOB $D/$f $(git hash-object "$D/$f")"; done
+  echo "POOL $($PY -P -c "$POOL")"
+  for f in $D/{llp,read,streams,coverage}.py.txt $D/run.sh.txt tools/{determinism,kernel_partition}_baseline.json; do
+    echo "BLOB $f $(git hash-object "$f")"
+  done
 } > "$OUT/ENV.txt"
+if ! $PY -P $D/coverage.py.txt > "$OUT/COVERAGE.txt"; then
+  echo "REFUSED: a reader or read site the row does not name; no job run" >&2; cat "$OUT/COVERAGE.txt" >&2; exit 4
+fi
 CONFIGS="vrls.f64 vrls_shuf.f64 vrls.f16 R_D.f16 R_B.f16 R_D.twin R_B.twin ev1.f16 ev1.twin t2.f16 t2.xor t2.twin t4.f16 t4.xor t4.twin"
 jobs() {  # DIR FLAG, "CONFIG SEED" lines on stdin
   xargs -P "${PROCS:-3}" -L 1 sh -c "$PY -P $D/llp.py.txt \"\$1\" \"\$2\" $2 > \"\$0/\$1_\$2.json\" 2> \"\$0/\$1_\$2.err\"; echo \$? > \"\$0/\$1_\$2.rc\"" "$1"

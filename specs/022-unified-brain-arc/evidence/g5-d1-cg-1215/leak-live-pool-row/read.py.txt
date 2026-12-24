@@ -13,9 +13,13 @@ import sys
 BLOCK = ()  # not claimed
 SLOW_COUNT = {}  # seed -> slow units of 256, from slow_unit_mask(recording seed), computed before the run
 STREAMS = {}  # "CELL SEED" -> sha256 from streams.py.txt, run in the fixture row's tree before the run
-REPORT_ONLY = ()  # F=16 configs whose dev base mean is <= CHANCE, named before the run
+REPORT_ONLY = ()  # F=16 configs that --size prints as not tested, named before the run
 PINS = {}  # path -> git blob sha
 SRC_TREE = None  # git rev-parse HEAD:src
+ENV_POOL = (  # neuron_models, frac_bits, p_parts and threads of the brain's pool (section 6 ENV)
+    '{"frac_bits": 12, "models": {"fps": [699151012], "names": ["lif"], "rule": "pure", "rule_seed": null}, '
+    '"p_parts": 1, "threads": 1}'
+)
 ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
 
 JUDGED, CONTROL = "vrls.f64", "vrls_shuf.f64"
@@ -28,6 +32,8 @@ CONFIGS = (JUDGED, CONTROL, *NOHARM, "R_B.f16", *SAME_ARMS)
 ARMS, POOL_N, SLOW = ("base", "slow"), 256, {"frac": 0.25, "decay": 0.99}
 SLOW_BAR, GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED = 0.90, 0.10, 0.90, 0.625, 0.05, 6
 CHANCE, HARM, HARM_CAP = 0.60, 0.03, 0.95
+CHANCE_2 = 0.90  # lens A 2026-12-24: SPIKE_F16's line, once, if no n works at CHANCE; on the dev base mean alone
+SPIKE_F16 = ("R_D.f16", "ev1.f16", "t2.f16", "t4.f16")
 # sizing: the fixture block's carry SDs and slow mean (leak-het-row/block-1221), the 80% bound on an 8-seed SD
 FIX_SLOW_MEAN, FIX_SLOW_SD, FIX_GAIN_SD, FIX_F16_SD = 0.94921875, 0.0409443, 0.1097279, 0.0106739
 SD_BOUND, POWER, FAMILY, N_MIN, N_MAX = 1.353, 0.80, 0.10, 16, 40
@@ -120,6 +126,11 @@ def env_reasons(out, here):
         why.append(f"tree: status {env.get('STATUS_LINES')} src {env.get('SRC_TREE')}, pinned {SRC_TREE}")
     if ENV_PY not in " ".join(env.get("PYTHON", [])) or env.get("NUMPY") != [ENV_NUMPY]:
         why.append(f"env: python {env.get('PYTHON')} numpy {env.get('NUMPY')}")
+    if env.get("POOL") != [ENV_POOL]:
+        why.append(f"pool host {env.get('POOL')} != pinned")
+    cover = out / "COVERAGE.txt"
+    if not cover.is_file() or not cover.read_text().endswith(", 0 left out\n"):
+        why.append("coverage red missing or not clean")
     blobs = dict(v.split(" ", 1) for v in env.get("BLOB", []))
     why += [f"blob {p}: {blobs.get(p)} != pinned {sha}" for p, sha in PINS.items() if blobs.get(p) != sha]
     first = f"{JUDGED}_{BLOCK[0]}"
@@ -192,6 +203,15 @@ def tail(margin, sd, n):
 
 
 def size(rows, seeds):
+    """size_at the first line, then once at the second (lens A 2026-12-24); then the row goes back to the lenses."""
+    got = size_at(rows, seeds, CHANCE)
+    if got[0] is None and not got[2][-1].startswith("dev base"):
+        again = size_at(rows, seeds, CHANCE_2)
+        return again[0], again[1], [*got[2], f"--- F=16 line now {CHANCE_2}", *again[2]]
+    return got
+
+
+def size_at(rows, seeds, line):
     """-> (n or None, at-chance F=16 configs, lines). The smallest n in N_MIN..N_MAX with joint carry power >= POWER
     (its union bound over the slow-mean, gain and sign rules) and a summed false no-harm chance <= FAMILY."""
     base, slow = (score(rows, JUDGED, seeds, a) for a in ARMS)
@@ -206,12 +226,12 @@ def size(rows, seeds):
     for c in NOHARM:
         b, s = (score(rows, c, seeds, a) for a in ARMS)
         sd = statistics.stdev([y - x for x, y in zip(b, s, strict=True)])
-        only = c.endswith(".f16") and mean(b) <= CHANCE
+        only = c.endswith(".f16") and mean(b) <= (line if c in SPIKE_F16 else CHANCE)
         if only:
             chance.append(c)
         else:
             sds[c] = max(sd, FIX_F16_SD) if c == "vrls.f16" else sd * SD_BOUND
-        note = " AT CHANCE" if only else ""
+        note = " NOT TESTED" if only else ""
         lines.append(f"dev no-harm {c}: base {mean(b):.3f} slow {mean(s):.3f} paired SD {sd:.4f}{note}")
     if mean(base) >= CEIL or max(mean(score(rows, CONTROL, seeds, a)) for a in ARMS) > SHUF:
         return None, chance, [*lines, "dev base at the ceiling or a shuffled mean above its bar: back to the lenses"]
@@ -227,7 +247,7 @@ def size(rows, seeds):
             lines.append(f"n={n}: carry power >= {1 - lost:.3f}, false no-harm fail <= {fam:.3f} ({worst})")
         if ok:
             return n, chance, lines
-    return None, chance, [*lines, f"no n <= {N_MAX}: the row goes back to the lenses (9.6)"]
+    return None, chance, [*lines, f"no n <= {N_MAX} with the F=16 line at {line}"]
 
 
 def _plant(seeds, flag="", **score_of):
@@ -330,7 +350,9 @@ def selftest():
         assert env_reasons(out, here) == ["PINS is empty: no freeze line"]
         g.update(PINS={"a": "1"}, SRC_TREE="t")
         assert env_reasons(out, here) == ["ENV.txt missing"]
-        env = f"STATUS_LINES 0\nSRC_TREE t\nPYTHON Python {ENV_PY} build\nNUMPY {ENV_NUMPY}\nBLOB a 1\n"
+        env = f"STATUS_LINES 0\nSRC_TREE t\nPYTHON Python {ENV_PY} build\nNUMPY {ENV_NUMPY}\n"
+        env += f"POOL {ENV_POOL}\nBLOB a 1\n"
+        (out / "COVERAGE.txt").write_text("coverage: 13 kinds, 47 sites, 0 left out\n")
         (out / "ENV.txt").write_text(env)
         for c in CONFIGS:
             for d in (out, here):
@@ -339,11 +361,12 @@ def selftest():
                 (out / "rows" / f"{c}_{s}.rc").write_text("0\n")
         (out / "redump" / f"{JUDGED}_100.json").write_bytes(f.read_bytes())
         assert env_reasons(out, here) == []
-        for a, b in (("LINES 0", "LINES 1"), ("TREE t", "TREE u"), (ENV_NUMPY, "2.5.1"), ("a 1", "a 2"), (ENV_PY, "x")):
+        swaps = (("LINES 0", "LINES 1"), ("TREE t", "TREE u"), (ENV_NUMPY, "2.5.1"), ("a 1", "a 2"), (ENV_PY, "x"))
+        for a, b in (*swaps, (ENV_POOL, "{}")):
             (out / "ENV.txt").write_text(env.replace(a, b))
             assert len(env_reasons(out, here)) == 1, a
         (out / "ENV.txt").write_text(env)
-        for path in (f"rows/{JUDGED}_101.rc", f"redump/{JUDGED}_100.json", "canary/t4.xor_3.json"):
+        for path in (f"rows/{JUDGED}_101.rc", f"redump/{JUDGED}_100.json", "canary/t4.xor_3.json", "COVERAGE.txt"):
             keep = (out / path).read_bytes()
             (out / path).write_text("1")
             assert len(env_reasons(out, here)) == 1, path
@@ -356,7 +379,15 @@ def selftest():
     noisy = _plant(DEV, "--dev", t4_f16=lambda i: (24, 26 if i % 2 else 22))  # paired SD 0.067, bound 0.090
     n, _, _ = size(noisy, DEV)
     assert 16 <= n < 40 and tail(HARM, 0.0668 * SD_BOUND, n) <= FAMILY
-    assert size(_plant(DEV, "--dev", t4_f16=lambda i: (24, 30 if i % 2 else 18)), DEV)[0] is None
+    wild = lambda b: lambda i: (b, b + (6 if i % 2 else -6))  # noqa: E731  (paired SD 0.20)
+    got = size(_plant(DEV, "--dev", t4_f16=wild(24), ev1_f16=(28, 28), t2_f16=(29, 29)), DEV)
+    assert got[:2] == (16, ["ev1.f16", "t4.f16"])  # base 0.75 and 0.875 fall out at the 0.90 line, 0.906 stays
+    calm = size(_plant(DEV, "--dev", ev1_f16=(28, 28)), DEV)
+    assert calm[:2] == (16, [])  # the second line is read only if the first finds no n
+    assert size(_plant(DEV, "--dev", t4_f16=lambda i: (30, 32 if i % 2 else 20)), DEV)[0] is None  # base 0.94: stays in
+    own = size(_plant(DEV, "--dev", t4_f16=wild(24), vrls_f16=(28, 28)), DEV)
+    assert own[:2] == (16, ["t4.f16"])  # vrls.f16 at base 0.875 stays judged at the second line (lens B)
+    assert size(_plant(DEV, "--dev", t4_xor=lambda i: (8, 12 if i % 2 else 4)), DEV)[0] is None  # not an F=16 cell
     assert size(_plant(DEV, "--dev", vrls_f64=(18, 29)), DEV)[0] > 16  # 0.906 against a 0.90 bar
     assert abs(tail(HARM, 0.06, 16) - 0.023) < 5e-4 and abs(tail(HARM, 0.06 * SD_BOUND, 16) - 0.070) < 5e-4  # 9.6
     print("selftest OK")

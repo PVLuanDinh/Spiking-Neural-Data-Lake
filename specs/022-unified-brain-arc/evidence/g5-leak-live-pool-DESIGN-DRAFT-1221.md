@@ -380,3 +380,25 @@ by its slow score.
   CanonicalGrowthAdapter.bind_engine and g10_engine_binder's pose (pool size, params fingerprint and weights for the
   feed law), PosedReader.__init__.
 - Scratch or staged instruments, never live: g11_scale_run worker, growth_confirm pose, PosedReader._stage.
+
+## 12. r5.2: lens A's read and the A+B sizing rule (dated 2026-12-24, before the dev look). Where 12 differs, 12 wins.
+A said yes to 10.3 and to section 11, with one rule to add before the dev look; B agreed to it with one condition.
+
+**12.1 Second line, replacing the last two sentences of 11.4.** Line 0.60 first. If no n up to 40 works, the line for
+the F=16 cells of the four spike readers (R, event.v1/raw, ticks2, ticks4) becomes 0.90, once, on the dev base mean
+alone. If that fails too, the row goes back to A and B.
+- The 0.90 line never applies to vrls.f16: that is this row's own reader (B).
+- read.py's size() applies both lines itself, so nobody picks a cell by hand.
+- A reader moved out this way reads "no-harm NOT TESTED", and switch-on owes it a multi-turn cell that it solves. If
+  R and event.v1/raw both fall out, the claim says that this row shows nothing on harm for them.
+- Why: on made-up data with no true harm and independent arms, A found no n at the first line in 67 to 100 of 100
+  for base scores up to 0.90. B found at most 7 of 100 when 5 to 10% of the answers change between arms, as on seed 3.
+
+**12.2 Folded now, due by the freeze (A's lows).**
+- ENV records and read.py pins the pool's neuron models, frac_bits, p_parts and threads, plus the blobs of
+  tools/determinism_baseline.json and tools/kernel_partition_baseline.json.
+- 7.2's coverage red is coverage.py.txt. run.sh runs it before any job and refuses if a reader kind or read site is
+  not named; a missing name prints ABSENT. On e294c524c: 13 kinds, 47 sites, 0 left out.
+
+**12.3 Cleared.** A and B both say the dev look may run once batch 6 is on main and the canary repeats byte for byte.
+B reads the freeze next, with A.
