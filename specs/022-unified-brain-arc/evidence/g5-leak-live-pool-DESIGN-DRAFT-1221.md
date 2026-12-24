@@ -348,3 +348,35 @@ code a bind can carry.
 **10.5 Waiting.** Batch 6 on main. Then the files go on a branch off main, the canary is repeated there, and the dev
 look runs (120 jobs, about an hour at 3 jobs at a time). Then REPORT_ONLY, the block, slow counts, stream hashes and
 pins are written in, and A+B read the freeze.
+
+## 11. r5.1: lens B's read of section 10 (dated 2026-12-24; A's read pending). Where 11 differs from 10, 11 wins.
+B said yes to the four points of 10.3. The dev look may run once batch 6 is on main and the canary repeats.
+
+**11.1 Equality checks, not no-harm passes (B MEDIUM).** R_D.twin, R_B.twin and ev1.twin cannot fail: ii.twin is one
+turn, those readers take one tick, and the pool starts reset, so the leak has nothing to act on. B measured equal
+one-tick codes with and without the mask on all 2,000 reservoirs it drew outside every brain seed (two-tick codes
+differ in 522 of 600, four-tick codes in all 600). So an arm difference in these three is VOID, and they never count
+as no-harm. t2 and t4 on ii.xor and ii.twin stay judged.
+
+**11.2 R counts once.** Both arms run. Unequal answers between them are VOID. R is judged, and enters the false-fail
+sum, through RSTDP_D.
+
+**11.3 What the claim may say.**
+- No-harm for R and for event.v1/raw rests on i.S1C0 F=16 alone.
+- A reader whose dev F=16 base is at chance (9.3) reads "no-harm NOT TESTED", and switch-on owes it a multi-turn cell
+  that it solves.
+- These rows are never paired with the fixture rows by seed. The block's seeds must also be unused as brain seeds.
+
+**11.4 The dev look goes back to the lenses** if the vrls F=64 base is 0.90 or more, if a shuffled mean is above
+0.625, or if no n up to 40 works. In the last case a cell may become report-only by its dev BASE score alone, never
+by its slow score.
+
+**11.5 Read sites added since 7.2** (RESERVOIR_READ_SITES, 33 at b4480db3, 47 at e294c524c; re-read at the freeze).
+- NOT READ, OWED: the grid readers (Brain.answer_grid_task, _grid_binding, rebind_grid_held, _grid_held_pending).
+  They are on main first, so the mask is the second to switch on and owes the read.
+- NOT READ, OWED: CanonicalGrowthAdapter.four_refits (the growth solved check; it reads reset forks through the
+  posed readers, never on the live home).
+- Reads no line: Brain.state, Brain._reservoir_structure, Brain._reservoir_left_units,
+  CanonicalGrowthAdapter.bind_engine and g10_engine_binder's pose (pool size, params fingerprint and weights for the
+  feed law), PosedReader.__init__.
+- Scratch or staged instruments, never live: g11_scale_run worker, growth_confirm pose, PosedReader._stage.

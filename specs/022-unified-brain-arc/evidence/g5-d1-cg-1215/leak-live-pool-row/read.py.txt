@@ -20,9 +20,11 @@ ENV_PY, ENV_NUMPY = "3.15.0b4 free-threading", "2.5.5"
 
 JUDGED, CONTROL = "vrls.f64", "vrls_shuf.f64"
 TEACH, HELD = {"f64": 240, "f16": 240, "twin": 240, "xor": 240}, {"f64": 32, "f16": 32, "twin": 16, "xor": 16}
-NOHARM = ("vrls.f16", "R_D.f16", "R_B.f16", "R_D.twin", "R_B.twin", "ev1.f16", "ev1.twin", "t2.f16", "t2.xor",
-          "t2.twin", "t4.f16", "t4.xor", "t4.twin")  # fmt: skip
-CONFIGS = (JUDGED, CONTROL, *NOHARM)
+NOHARM = ("vrls.f16", "R_D.f16", "ev1.f16", "t2.f16", "t2.xor", "t2.twin", "t4.f16", "t4.xor", "t4.twin")
+# one turn read in one tick from a reset pool: the leak cannot act, so these are equality checks (lens B 2026-12-24)
+SAME_ARMS = ("R_D.twin", "R_B.twin", "ev1.twin")
+SAME_R = (("R_D.f16", "R_B.f16"), ("R_D.twin", "R_B.twin"))  # producer never called: one reader, judged once
+CONFIGS = (JUDGED, CONTROL, *NOHARM, "R_B.f16", *SAME_ARMS)
 ARMS, POOL_N, SLOW = ("base", "slow"), 256, {"frac": 0.25, "decay": 0.99}
 SLOW_BAR, GAIN, CEIL, SHUF, ALPHA, MIN_NONTIED = 0.90, 0.10, 0.90, 0.625, 0.05, 6
 CHANCE, HARM, HARM_CAP = 0.60, 0.03, 0.95
@@ -75,6 +77,12 @@ def load(out, seeds, flag):
             for a in ARMS:
                 if len({(rows[(c, s)][a]["params"], rows[(c, s)][a]["n_slow"]) for c in CONFIGS}) != 1:
                     why.append(f"{s}: the {a} pool differs between readers")
+                for d, b in SAME_R:
+                    if rows[(d, s)][a]["answers"] != rows[(b, s)][a]["answers"]:
+                        why.append(f"{s}: {d} and {b} answer differently ({a})")
+            for c in SAME_ARMS:
+                if rows[(c, s)]["base"]["answers"] != rows[(c, s)]["slow"]["answers"]:
+                    why.append(f"{c} {s}: the arms answer differently on a one-tick read")
     return rows, why
 
 
@@ -87,7 +95,7 @@ def pinned_reasons(rows):
     for s in BLOCK:
         if rows[(JUDGED, s)]["slow"]["n_slow"] != SLOW_COUNT.get(s):
             why.append(f"{s}: slow units {rows[(JUDGED, s)]['slow']['n_slow']} != {SLOW_COUNT.get(s)}")
-        for c in (JUDGED, CONTROL, *(c for c in NOHARM if c.endswith(".f16"))):
+        for c in (JUDGED, CONTROL, *(c for c in CONFIGS if c.endswith(".f16"))):
             cell = "i.S1C0." + c.split(".")[1]
             if rows[(c, s)]["base"]["stream"] != STREAMS.get(f"{cell} {s}"):
                 why.append(f"{c} {s}: item stream is not the fixture cell's")
@@ -156,7 +164,7 @@ def judge(rows):
         ok = s >= bar - 1e-12
         lines.append(
             f"no-harm {c}: base {b:.3f} slow {s:.3f} (bar {bar:.3f}) -> {'pass' if ok else 'FAIL'}"
-            + (" (report-only: at chance on the dev look)" if only else "")
+            + (" (no-harm NOT TESTED: at chance on the dev look)" if only else "")
         )
         if not ok and not only:
             failed.append(f"no-harm {c}")
@@ -205,6 +213,8 @@ def size(rows, seeds):
             sds[c] = max(sd, FIX_F16_SD) if c == "vrls.f16" else sd * SD_BOUND
         note = " AT CHANCE" if only else ""
         lines.append(f"dev no-harm {c}: base {mean(b):.3f} slow {mean(s):.3f} paired SD {sd:.4f}{note}")
+    if mean(base) >= CEIL or max(mean(score(rows, CONTROL, seeds, a)) for a in ARMS) > SHUF:
+        return None, chance, [*lines, "dev base at the ceiling or a shuffled mean above its bar: back to the lenses"]
     for n in range(N_MIN, N_MAX + 1):
         k = int(n * nontied)
         crit = next((j for j in range(k + 1) if sign_p(j, k) < ALPHA), k + 1)
@@ -260,6 +270,7 @@ def selftest():
     v = verdict(vrls_f64=lambda i: (32, 31) if i < 6 else (22, 32))
     assert v == ("NOT MET", "NOT MET: failing sign rule")  # 10 up, 6 down
     assert verdict(vrls_f64=(28, 30)) == ("NOT MET", "NOT MET: failing gain bar")
+    assert set(CONFIGS) == {JUDGED, CONTROL, *NOHARM, "R_B.f16", *SAME_ARMS} and len(CONFIGS) == 15
     for c in NOHARM:
         k = HELD[c.split(".")[1]]
         want = "MET" if c in REPORT_ONLY else "NOT MET"
@@ -298,6 +309,11 @@ def selftest():
             "other pool": lambda r: r["slow"].update(params=9),
             "arm stream": lambda r: r["slow"].update(stream="x"),
         }
+        for c, a in (("R_B.f16", "slow"), ("R_D.twin", "slow"), ("ev1.twin", "base")):
+            rows = _plant(BLOCK)
+            rows[(c, 100)][a]["answers"] = ["GREET"] * HELD[c.split(".")[1]]
+            write(rows)
+            assert any("answer differently" in w for w in load(out, BLOCK, "")[1]), c
         for name, plant in plants.items():
             rows = _plant(BLOCK)
             plant(rows[(JUDGED, 100)])
@@ -335,6 +351,8 @@ def selftest():
 
     n, chance, _ = size(_plant(DEV, "--dev", R_D_f16=(18, 18)), DEV)
     assert (n, chance) == (16, ["R_D.f16"])
+    assert size(_plant(DEV, "--dev", vrls_f64=(30, 32)), DEV)[0] is None  # ceiling
+    assert size(_plant(DEV, "--dev", vrls_shuf_f64=(21, 16)), DEV)[0] is None  # leaking control
     noisy = _plant(DEV, "--dev", t4_f16=lambda i: (24, 26 if i % 2 else 22))  # paired SD 0.067, bound 0.090
     n, _, _ = size(noisy, DEV)
     assert 16 <= n < 40 and tail(HARM, 0.0668 * SD_BOUND, n) <= FAMILY
