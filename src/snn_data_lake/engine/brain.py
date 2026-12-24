@@ -8991,33 +8991,33 @@ class Brain:
         return reservoir_fork(self._reservoir_of()).fingerprint()
 
     def _g9_chat_digest(self):
-        """sha256 of the chat learner's whole snapshot. A posed carrier's bound schedule and projections
-        go in as their own digest, taken once for each object: nothing edits them after the bind
-        (`PosedActor._factory_copy`), and a trial takes this digest twice for every taught text."""
+        """sha256 of the chat learner's whole snapshot, compared in memory only: a trial takes it twice
+        for every taught text. A posed carrier is a saved state already (plain JSON), so it goes in as
+        the digest of its own text, and its bound schedule and projections as a digest taken once for
+        each object: nothing edits them after the bind (`PosedActor._factory_copy`)."""
+
+        def sha(tree):
+            blob = json.dumps(tree, sort_keys=True, default=repr)
+            return hashlib.sha256(blob.encode()).hexdigest()
+
         ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
-        fixed, now = self.__dict__.setdefault("_g9_fixed_digests", {}), {}
-        carriers = dict(ixn._g9_carriers or {})
-        for pid, carrier in carriers.items():
+        fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
+        for pid, carrier in (ixn._g9_carriers or {}).items():
             bound = (carrier.get("factory") or {}).get("engine_binding")
-            if type(bound) is not dict:
-                continue
-            slim = dict(bound)
-            for name in ("schedule", "projections"):
-                part = bound.get(name)
-                if type(part) not in (list, tuple, dict):
-                    continue
-                if id(part) not in fixed:
-                    blob = json.dumps(part, sort_keys=True, default=repr)
-                    fixed[id(part)] = (part, hashlib.sha256(blob.encode()).hexdigest())
-                now[id(part)] = fixed[
-                    id(part)
-                ]  # holds the object, so its id is not given out again
-                slim[name] = now[id(part)][1]
-            carriers[pid] = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+            if type(bound) is dict:
+                slim = dict(bound)
+                for name in ("schedule", "projections"):
+                    part = bound.get(name)
+                    if type(part) not in (list, tuple, dict):
+                        continue
+                    # holds the object, so its id is not given out again
+                    now[id(part)] = fixed.get(id(part)) or (part, sha(part))
+                    slim[name] = now[id(part)][1]
+                carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+            carriers[pid] = sha(carrier)
         self._g9_fixed_digests = now
         ixn._g9_carriers = carriers
-        blob = json.dumps(ixn._snapshot(), sort_keys=True, default=repr)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        return sha(ixn._snapshot())
 
     def _g9_trial_open(self, problem_id):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
