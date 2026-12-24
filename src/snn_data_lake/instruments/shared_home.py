@@ -283,10 +283,14 @@ def teach(brain, problem_id, seed, seen=0):
         return problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
 
     def ended(reason, **why):
-        if ledger.values is None:  # no pose set them yet
-            ledger.values = taught_values()
-        ledger.open_problem(problem_id, tp.GS_PROBLEMS[problem_id].n_teach_codes(seed), exam=True)
-        ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
+        before = ledger.values
+        ledger.values = taught_values()  # as pose_taught sets it: no pose may have run yet
+        try:
+            n_codes = tp.GS_PROBLEMS[problem_id].n_teach_codes(seed)
+            ledger.open_problem(problem_id, n_codes, exam=True)
+            ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
+        finally:
+            ledger.values = before
         return ledger.ledger(problem_id)
 
     def notes():
