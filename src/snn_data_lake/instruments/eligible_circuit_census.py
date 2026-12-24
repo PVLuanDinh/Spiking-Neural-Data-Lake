@@ -1217,6 +1217,12 @@ NAMED_MINIMUMS: tuple[str, ...] = (
 RESTART_DUE = "2027-01-31"
 RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
+        "LATER",
+        "nightly_skills.json and its arrays",
+        "loaded when the first night builds it (tests/test_p4b_sidecar_migration.py)",
+        "_skills.* _skills_state",
+    ),
+    (
         "PASSING",
         "",
         "a stream of random draws starts again from its seed",
@@ -1284,21 +1290,23 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_episode_consolidator.* _episode_window _episode_retained",
     ),
     (
-        "SAVED",
-        "the lake's episodes",
-        "the last `_episode_consolidator.capacity` of them; a brain with more loses the older ones here",
-        "_episodic.* _episode_*",
+        "DATED",
+        RESTART_DUE,
+        "refilled from the lake with the last `_episode_consolidator.capacity` episodes only, though the "
+        "running store has no limit; values learned for older ones lose their cue. The owner of "
+        "substrate/episodic_recall.py picks how many a start loads",
+        "_episodic.*",
     ),
     (
-        "LATER",
-        "nightly_skills.json and its arrays",
-        "loaded when the first night builds it (tests/test_p4b_sidecar_migration.py)",
-        "_skills.* _skills_state",
+        "SAVED",
+        "the lake's episodes",
+        "",
+        "_episode_*",
     ),
     (
         "LATER",
         "the lake's self-build record",
-        "loaded by the first self-build cycle (instruments/brain_native_selfbuild.py)",
+        "loaded by the first self-build cycle (infra/brain_native_selfbuild.py; tests/test_p4b_sidecar_migration.py)",
         "_selfbuild_proposer.*",
     ),
     ("PASSING", "", "the last self-build cycle's report", "_selfbuild_last"),
@@ -1334,6 +1342,13 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "the percept journal",
         "",
         "grower.percept.engine._buf_o grower.percept.engine._unit_labels",
+    ),
+    (
+        "REBUILT",
+        "the growth record and the unit ledger",
+        "the growth gate's own window of the trajectory is saved, not all of it; the next unit id is "
+        "read off the ledger, retired units included",
+        "grower.percept.engine.trajectory grower.percept.engine._next_uid",
     ),
     (
         "PASSING",
@@ -1376,7 +1391,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "counts and settings of one process",
         "grower.percept.engine.online_readout.calls "
         "grower.percept.engine.online_readout.steps "
-        "grower.percept.engine._model.candidates_drawn grower.percept.engine._model.last_keep "
+        "grower.percept.engine._model.candidates_drawn grower.percept.engine._model.last_* "
         "grower.percept.engine._model.n_seeded grower.percept.engine._model.pruned "
         "reservoir._kt.running reservoir._kt._models.fields",
     ),
@@ -1455,10 +1470,16 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_growth_stop.*",
     ),
     (
-        "DATED",
-        RESTART_DUE,
-        "saved, but restored only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets",
-        "_time_clock.* brain.arm._cov* brain.arm._last_cover_cell",
+        "SAVED",
+        "time_cells.json and the coverage ledger",
+        "restored only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets",
+        "_time_clock.thresholds _time_clock.n_cells brain.arm._covered",
+    ),
+    (
+        "PASSING",
+        "",
+        "an interval in progress, and the last cells met, end with the process",
+        "_time_clock.* brain.arm._cover_* brain.arm._last_cover_cell",
     ),
     (
         "PASSING",

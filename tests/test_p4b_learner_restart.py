@@ -49,8 +49,8 @@ def _start(home, *args):
     )
 
 
-def _result(p):
-    out, err = p.communicate(timeout=900)
+def _result(p, timeout=900):
+    out, err = p.communicate(timeout=timeout)
     for line in out.splitlines():
         if line.startswith("CENSUS "):
             return json.loads(line[7:])
@@ -96,6 +96,25 @@ def test_every_learner_comes_back_and_nothing_unnamed_is_lost(lived):
         f"{gaps}: give a new learner a record in engine/learner_records.py, or a row in "
         "RESTART_RULINGS; do not move the date"
     )
+
+
+@pytest.mark.pool  # D-176: spawns brain child pythons (>= 1.5 GB); never beside xdist
+@pytest.mark.slow
+def test_a_long_life_loses_nothing_unnamed(tmp_path):
+    """1,500 ticks: more episodes than a start reloads, and fields a short life never moves."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    pytest.importorskip("torch")
+    home = tmp_path / "home"
+    home.mkdir()
+    assert_not_live_home(str(home))
+    was = _result(_start(home, "parent", home, tmp_path / "kill", 1500), 3600)
+    now = _result(_start(home, "child", home))
+    assert "brain._time_clock.thresholds" in was["moved"], "no reward moved the clock"
+    unknown = {kind: at for kind, at in was["unknown"].items() if kind not in NOT_LEARNERS}
+    today = datetime.date.today().isoformat()
+    gaps = restart_gaps(was["moved"], now["fields"], now["waiting"], today)
+    assert not unknown and not any(gaps.values()), (unknown, gaps)
 
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
@@ -175,6 +194,7 @@ def test_the_rulings_name_every_record_and_no_field_twice():
     }
     assert all(h == RESTART_DUE for k, h, *_ in RESTART_RULINGS if k == "DATED")
     assert restart_ruling("brain._drives.drives[energy].level") == ("PASSING", "")
+    assert restart_ruling("brain._skills._domains[a].rng")[0] == "LATER"  # saved with the skills
     assert restart_ruling("brain.brain.arm.jepa._buf")[0] == "PASSING"
     assert restart_ruling("brain.brain.arm.jepa.We") == ("RECORD", "jepa")
 
@@ -319,3 +339,21 @@ def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):
     eps = eps[:1]
     Brain._restore_episodes(b)
     assert len(notes) == 1  # nothing to say when every episode reads
+
+
+def test_only_a_clock_that_was_read_back_is_saved_at_a_flush():
+    from snn_data_lake.engine.brain import Brain
+
+    saves = []
+    clock = types.SimpleNamespace(save=lambda: saves.append(1) or True)
+
+    def flush(note, persist=True, clock=clock):
+        b = types.SimpleNamespace(
+            _persist=persist, _time_clock=clock, _time_cells_restore_note=note
+        )
+        return Brain._flush_time_clock(b)
+
+    assert flush("") and flush("nothing persisted") and len(saves) == 2
+    assert not flush("disabled") and not flush("length mismatch: 3 != 4")
+    assert not flush("", persist=False) and not flush("", clock=None)
+    assert len(saves) == 2

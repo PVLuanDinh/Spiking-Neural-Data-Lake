@@ -4862,6 +4862,7 @@ class Brain:
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
             self._flush_growth()
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
+            self._flush_time_clock()
             try:
                 from snn_data_lake.substrate.home import save_state
 
@@ -7135,6 +7136,18 @@ class Brain:
             return False
         try:
             return bool(self.brain.arm.save_coverage())
+        except Exception:
+            return False
+
+    def _flush_time_clock(self):
+        """P4b: write the time clock's thresholds, which every reward moves, at the same two places
+        as `_flush_coverage`. Only a brain that read the saved ones may replace them: not one that
+        starts without the restore setting, nor one whose restore was refused."""
+        read = self._time_cells_restore_note in ("", "nothing persisted")
+        if not (self._persist and self._time_clock is not None and read):
+            return False
+        try:
+            return bool(self._time_clock.save())
         except Exception:
             return False
 
@@ -11004,6 +11017,7 @@ class Brain:
         self._flush_reservoir()  # D14
         self._flush_grid_held()  # GD
         self._flush_coverage()  # T038
+        self._flush_time_clock()
         self._flush_interaction_learner()
         try:
             wm = self.brain.arm.lake_wm
