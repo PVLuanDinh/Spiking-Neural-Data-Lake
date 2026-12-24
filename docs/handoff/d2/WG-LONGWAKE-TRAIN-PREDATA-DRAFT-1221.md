@@ -139,3 +139,14 @@ it.
 - **Owed before seed 1 (D):** the NATIVE_SHA pin commit; the run note quotes `shd_frames.py`'s write loop; the clean
   check passes on the machine. The run note also records peak RSS off seed 1 before more workers start.
 - Nothing has run on these seeds.
+
+## 9. NATIVE_SHA pin and what was owed before seed 1 (2026-12-24; nothing has run)
+
+- **NATIVE_SHA** = 1f304aabf4cc38c574d6b5ddc2b1d5ab9c72878927844f6961691d4f7c412860, the PC's
+  `_native.cp315t-win_amd64.pyd` (228,864 bytes) in `lanes\\wg-1b` at 4c92fce4c, as reported by the PC keeper; it
+  matches `_native.build.json`. The runner, the src tree and every other pin are unchanged.
+- **Clean check:** `git status --porcelain -- src` printed nothing there. The runner repeats it on every start.
+- **Write loop:** `shd_frames.py` (sha256 fa48d79d2dd0..., D12's pin) contains no writer of `framesA_f32.npy`, so the
+  run note says "writer not found". The order rests on D12's equality check (memmap row i = train file recording i).
+- **One commit for the whole run.** The reader refuses rows from more than one code identity, and that includes the
+  commit. The worktree moves to this commit before seed 1 and stays there until the read is done.

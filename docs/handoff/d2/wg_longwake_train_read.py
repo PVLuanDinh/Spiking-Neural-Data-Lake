@@ -24,7 +24,9 @@ PINNED = {  # runner hashes at the freeze commit; train_frames is checked for on
     "wg_longwake": "72c3c728aa1f", "wg_longwake_train": "8d76197e1dec", "ci1_stream_vendored": "1fb26a6d1ea8",
     "shd_pack": "295eef1755e2",
 }
-SRC_TREE, NATIVE_SHA = "39ace358010bd43610be73d21693a201b88b39a6", None  # C fold 1: `git rev-parse <freeze>:src` and the machine's _native sha256
+# C fold 1: `git rev-parse <freeze>:src`, and the PC's _native.cp315t-win_amd64.pyd (keeper, Dec 24)
+SRC_TREE = "39ace358010bd43610be73d21693a201b88b39a6"
+NATIVE_SHA = "1f304aabf4cc38c574d6b5ddc2b1d5ab9c72878927844f6961691d4f7c412860"
 OLD = "(long wake, 22,400 ticks; source 1a, SHD test-split pack)"
 
 
