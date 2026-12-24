@@ -1,0 +1,37 @@
+#!/bin/bash
+# Live-pool leak row. usage: bash run.sh.txt OUT [--dev]   (from the worktree root; OUT new and outside the worktree)
+# D, the directory of these files, must sit in the same clean commit. --dev: the 8 exposed seeds, no canary, no redump.
+set -u
+STATUS=$(git status --porcelain | wc -l)  # first, before anything is written
+if [ "$STATUS" != 0 ]; then echo "REFUSED: tree not clean ($STATUS status lines); no job run" >&2; exit 2; fi
+OUT=$1; FLAG=${2:-}; D=specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/leak-live-pool-row
+SEEDS=""  # the judged block: not claimed
+if [ "$FLAG" = --dev ]; then SEEDS=$(seq 261003 261010); fi
+if [ -z "$SEEDS" ]; then echo "REFUSED: the judged block is not claimed" >&2; exit 2; fi
+if [ -e "$OUT" ]; then echo "REFUSED: $OUT exists; a re-run uses a new OUT under a dated line" >&2; exit 2; fi
+case "$(realpath -m "$OUT")" in "$(git rev-parse --show-toplevel)"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac
+PY=${PY:-$HOME/.sndl-precheck-venv315/bin/python}
+export PYTHONPATH=src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1
+mkdir -p "$OUT/canary" "$OUT/rows" "$OUT/redump" "$OUT/home"
+export NORD_HOME=$OUT/home  # scratch: every brain runs in its own throwaway home
+{
+  echo "HEAD $(git rev-parse HEAD)"
+  echo "STATUS_LINES $STATUS"
+  echo "SRC_TREE $(git rev-parse HEAD:src)"
+  echo "PYTHON $($PY -VV | tr '\n' ' ')"
+  echo "NUMPY $($PY -c 'import numpy; print(numpy.__version__)')"
+  for f in llp.py.txt read.py.txt run.sh.txt streams.py.txt; do echo "BLOB $D/$f $(git hash-object "$D/$f")"; done
+} > "$OUT/ENV.txt"
+CONFIGS="vrls.f64 vrls_shuf.f64 vrls.f16 R_D.f16 R_B.f16 R_D.twin R_B.twin ev1.f16 ev1.twin t2.f16 t2.xor t2.twin t4.f16 t4.xor t4.twin"
+jobs() {  # DIR FLAG, "CONFIG SEED" lines on stdin
+  xargs -P "${PROCS:-3}" -L 1 sh -c "$PY -P $D/llp.py.txt \"\$1\" \"\$2\" $2 > \"\$0/\$1_\$2.json\" 2> \"\$0/\$1_\$2.err\"; echo \$? > \"\$0/\$1_\$2.rc\"" "$1"
+}
+if [ -z "$FLAG" ]; then
+  for c in $CONFIGS; do echo "$c 3"; done | jobs "$OUT/canary" --fixture
+  for c in $CONFIGS; do
+    cmp -s "$OUT/canary/${c}_3.json" "$D/canary/${c}_3.json" || { echo "CANARY MISMATCH on $c: no block job runs" >&2; exit 3; }
+  done
+fi
+for s in $SEEDS; do for c in $CONFIGS; do echo "$c $s"; done; done | jobs "$OUT/rows" "$FLAG"
+if [ -z "$FLAG" ]; then echo "vrls.f64 ${SEEDS%%[!0-9]*}" | jobs "$OUT/redump" ""; fi
+echo DONE > "$OUT/DONE"

@@ -1,0 +1,181 @@
+"""G5 live-pool leak row (design g5-leak-live-pool-DESIGN-DRAFT-1221.md): the leak point (a quarter of units at
+0.99) on the brain's OWN reservoir, after a kill and restart, read through the posed door.
+
+usage: python -P llp.py.txt CONFIG SEED --dev | --fixture      -> one json line on stdout
+  --dev      seeds 261003-261010 only (SEEDS.md line 206, exposed; sizes the block, never evidence)
+  --fixture  seed 3 only (the pool tests' own seed; script checks)
+  no flag    the judged block only (BLOCK: empty until its claim, so every seed is refused)
+Per arm (base: no mask; slow: SLOW_RULE's units at 0.99): a child process boots the canonical Brain in a throwaway
+home, takes WAKE wake percepts, flushes the reservoir and is SIGKILLed; this process boots a Brain on that home (the
+restore must reproduce the recorded fingerprint), binds one reader, teaches the registered stream through
+learn_part_d_episode and reads every held probe with read_held. No join (J = 0, design 8.1).
+"""
+
+import hashlib
+import json
+import os
+import signal
+import subprocess
+import sys
+
+import numpy as np
+
+SLOW = {"frac": 0.25, "decay": 0.99}
+WAKE = 50
+DEV, FIXTURE, BLOCK = range(261003, 261011), (3,), ()  # BLOCK: not claimed
+VRLS, EV1, T2, T4 = "event.v3/vrls", "event.v1/raw", "event.v2/ticks2", "event.v2/ticks4"
+F64, F16 = "i.S1C0.f64", "i.S1C0.f16"
+# config -> (problem, epochs, reader_code or None, arm, taught by label_margin_v1 + band + cap, shuffled labels)
+CONFIGS = {
+    "vrls.f64": (F64, 30, VRLS, "RSTDP_D", False, False),  # judged
+    "vrls_shuf.f64": (F64, 30, VRLS, "RSTDP_D", False, True),  # control
+    "vrls.f16": (F16, 30, VRLS, "RSTDP_D", False, False),  # no-harm from here on
+    **{
+        f"R_{a}.{c}": (p, e, None, arm, True, False)
+        for a, arm in (("D", "RSTDP_D"), ("B", "RSTDP_BRAIN"))
+        for c, p, e in (("f16", F16, 30), ("twin", "ii.twin", 200))
+    },
+    **{
+        f"{n}.{c}": (p, e, code, "RSTDP_BRAIN", True, False)
+        for n, code, own in (("ev1", EV1, ("twin",)), ("t2", T2, ("xor", "twin")), ("t4", T4, ("xor", "twin")))
+        for c, p, e in (("f16", F16, 30), *((o, f"ii.{o}", 60) for o in own))
+    },
+}
+
+
+def use_mask(slow):
+    """Route the leak point through the brain's own build and restore (its two callers of slow_units pass none)."""
+    from snn_data_lake.engine import brain as eb
+
+    if slow:
+        make, restore = eb.make_reservoir, eb.restore_reservoir
+        eb.make_reservoir = lambda *a, **k: make(*a, **{**k, "slow_units": SLOW})
+        eb.restore_reservoir = lambda *a, **k: restore(*a, **{**k, "slow_units": SLOW})
+    return eb
+
+
+def child(seed, slow):
+    """Boot, take wake percepts, flush, print the pool's fingerprints, die by SIGKILL (no close, no atexit)."""
+    from snn_data_lake.substrate import home
+
+    home.require_isolated_home()
+    brain = use_mask(slow).make_brain(seed=seed, persist=True)
+    for x in np.random.default_rng(5000 + seed).random((WAKE, 64)):
+        brain._drive_reservoir(x)
+    pool = brain.reservoir
+    assert brain._reservoir_ticks == WAKE and brain._reservoir_refusals == 0 and brain._flush_reservoir()
+    print(json.dumps({"state": pool.fingerprint(), "params": pool.params_fingerprint()}), flush=True)
+    os.kill(os.getpid(), signal.SIGKILL)
+
+
+def factory(problem, epochs, code, arm, rule, seed, labels):
+    """exp4.py.txt's posed bind (order-code-k4-1215): one constructed unit that feeds nothing."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+
+    unit = GrownUnit(900, (0.0,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+    f = {
+        "problem_id": problem, "labels": labels, "seed": seed, "arm": arm, "population_origin": "constructed",
+        "units": pp.unit_rows((unit,)), "birth_rows": [], "w_feed": [[0.0] for _ in range(256)], "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [
+            {"source": s, "target": 900, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3" * 64} for s in labels
+        ],
+        "out_eligible": [[True] * len(labels)],
+    }  # fmt: skip
+    if code is not None:
+        f["reader_code"] = code
+    if rule:
+        f.update(
+            reader_teach=pp.READER_TEACH_RULE,
+            m_r=pp.reader_d1(pp._reader_learner(labels, seed, code)),
+            teach_cap=pp.teach_cap_for(problem, seed),  # a cap hit is refused by the door: the job dies, VOID
+            reader_band={"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), seed)},
+        )
+    return f
+
+
+def one_arm(config, seed, slow):
+    from snn_data_lake.instruments.g5_readout_cells import pool_features
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.reservoir.recurrent_pool import slow_unit_mask
+    from snn_data_lake.substrate import home
+
+    problem, epochs, code, arm, rule, shuffled = CONFIGS[config]
+    P = tp.PROBLEMS[problem]
+    teach = [ep for epoch in P.teach_epochs(seed, epochs) for ep in epoch]
+    held = P.episodes(seed, "future")
+    stream = [[[t.text, t.role, t.label] for t in ep] for ep in [*teach, *held]]
+    if shuffled:
+        order = np.random.default_rng(4000 + seed).permutation(len(teach))
+        labs = [teach[i][-1].label for i in order]
+        teach = [(*ep[:-1], tp.Turn(ep[-1].text, ep[-1].role, y)) for ep, y in zip(teach, labs, strict=True)]
+    with home.throwaway_home():
+        home.require_isolated_home()
+        run = subprocess.run(
+            [sys.executable, "-P", __file__, "--child", str(seed), str(int(slow))], stdout=subprocess.PIPE, text=True
+        )
+        if run.returncode != -signal.SIGKILL:
+            raise SystemExit(f"VOID: the child ended with {run.returncode}, not by the kill")
+        saved = json.loads(run.stdout.splitlines()[-1])
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            pool = brain.reservoir
+            now = {"state": pool.fingerprint(), "params": pool.params_fingerprint()}
+            if brain._reservoir_restore_note is not None or now != saved or brain._reservoir_ticks != WAKE:
+                raise SystemExit(f"VOID: restart {brain._reservoir_restore_note} {now} != {saved}")
+            mask = pool.slow_mask
+            n_slow = 0 if mask is None else int(mask.sum())
+            if slow != (mask is not None):
+                raise SystemExit("VOID: the restored pool's mask does not match the arm")
+            if slow and not (
+                np.array_equal(mask, slow_unit_mask(eb.reservoir_recording_seed(seed), pool.n, SLOW["frac"]))
+                and np.array_equal(pool._kt.unit_decay, np.where(mask, np.float32(0.99), np.float32(pool.lam)))
+            ):
+                raise SystemExit("VOID: the kernel's decay vector is not the keyed rule's")
+            forks = [pp.reservoir_fork(p) for p in (pool, eb.make_reservoir(seed))]
+            for t in held[0]:  # the wake ticks and the restart leave a posed read's v unchanged, byte for byte
+                for f in forks:
+                    pool_features(f, t.text)
+            if forks[0].v.tobytes() != forks[1].v.tobytes():
+                raise SystemExit("VOID: the restarted pool reads the first probe unlike a pool with no wake ticks")
+            brain.bind_part_d_reader(factory(problem, epochs, code, arm, rule, seed, list(brain.brain._ixn.responses)))
+            actor = brain._g9_actors[problem]
+            args = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for ep in teach:
+                brain.learn_part_d_episode(problem, ep, **args)
+            if brain._r2_fault is not None:
+                raise SystemExit(f"VOID: {brain._r2_fault}")
+            actor = brain._g9_actors[problem]
+            answers = [actor.read_held([(t.text, t.role, None) for t in ep]) for ep in held]
+            return {
+                "correct": sum(a == ep[-1].label for a, ep in zip(answers, held, strict=True)),
+                "n_held": len(held),
+                "n_teach": actor.teaches,
+                "answers": answers,
+                "n": pool.n,
+                "n_slow": n_slow,
+                "params": now["params"],
+                "stream": hashlib.sha256(json.dumps(stream).encode()).hexdigest(),
+            }
+        finally:
+            brain.close()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--child":
+        child(int(sys.argv[2]), sys.argv[3] == "1")
+    config, seed, flag = sys.argv[1], int(sys.argv[2]), sys.argv[3:]
+    allowed = {(): BLOCK, ("--dev",): DEV, ("--fixture",): FIXTURE}.get(tuple(flag), ())
+    if config not in CONFIGS or seed not in allowed:
+        raise SystemExit(f"REFUSED: {config} {seed} {flag}")
+    out = {"config": config, "seed": seed, "flag": "".join(flag), "slow_rule": SLOW}
+    for name, slow in (("base", False), ("slow", True)):  # base first: use_mask patches this process for good
+        eb = use_mask(slow)
+        out[name] = one_arm(config, seed, slow)
+    print(json.dumps(out))

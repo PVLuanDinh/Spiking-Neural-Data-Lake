@@ -292,3 +292,59 @@ The 7.4 stream red changes to match: each seed's posed item stream must equal th
 
 The fixture result therefore holds for "ash"; the live row reads "auk". This is a disclosed input difference
 (one filler word, a different bucket), and the result note states it.
+
+## 10. r5: the runner, written before any seed (dated 2026-12-24; for lenses A+B before the freeze)
+Files: g5-d1-cg-1215/leak-live-pool-row/ (llp.py.txt runner, read.py.txt reading and sizing, run.sh.txt,
+streams.py.txt, canary/). Written and checked on batch 6's head e294c524c (vrls r1, N8 and per-unit decay
+together). Only the pool tests' own seed 3 was used. No dev seed and no block seed has been drawn, and the runner
+refuses the block until its claim is written in. The rules of sections 7-9 are unchanged; this section records what
+they left open.
+
+**10.1 Path.** Each job is one reader configuration at one seed, both arms. Per arm:
+- a child process boots the canonical Brain in a throwaway home, takes 50 wake percepts, flushes the reservoir and
+  is SIGKILLed;
+- the job boots a Brain on that home, and the restored pool must reproduce the recorded fingerprint;
+- the reader binds, is taught through learn_part_d_episode and answers through read_held.
+
+The mask enters through the brain's own make_reservoir and restore_reservoir, wrapped to pass slow_units.
+VOID inside a job: a restart mismatch, a mask or decay vector that is not the keyed rule's, or a restarted pool
+whose v on the first probe differs from a pool that had no wake ticks.
+
+**10.2 Judged readers (15 configurations).**
+
+| reader | i.S1C0 F=16 | own landing cells | source of the own cells |
+|---|---|---|---|
+| vrls r1 | 30 epochs | F=64, 30 epochs (the judged cell), plus its shuffled-label control | PR 149 |
+| R, arms RSTDP_D and RSTDP_BRAIN | 30 epochs | ii.twin, 200 epochs | posed-reader-rule-DESIGN-1207.md, L1 |
+| event.v1/raw | 30 epochs | ii.twin, 60 epochs | POSED-EVENT-READER-PREDATA-1215.md, bar 1 |
+| event.v2/ticks2 and ticks4 | 30 epochs | ii.xor and ii.twin, 60 epochs | ORDER-CODE-PREDATA-1215.md, ORDER-CODE-K4-PREDATA-1215.md |
+
+R's L2 (ii.xor) is left out: its prediction was NOT SOLVED. ticks2 was NOT RELEASED; it is kept because it is a
+code a bind can carry.
+
+**10.3 For A and B to rule.**
+1. **R's two arms give identical rows** on seed 3: with label_margin_v1 the producer is never called (L1's own
+   prediction). Both stay in, as 7.2 has it, so the false-fail sum counts R twice, which only makes n larger.
+   Alternative: judge one arm and keep the other as an equality check.
+2. **Grid readers are new since 7.2.** RESERVOIR_READ_SITES now names Brain.answer_grid_task, _grid_binding and
+   rebind_grid_held (held readers fitted on a copy of the pool). Proposed: report-only with the dated owed line of
+   7.2 (whichever switches on second, the mask or that reader, owes a no-harm read).
+3. **Sizing is stricter than 9.3 in one place.** Joint carry power is a union bound over the slow-mean, gain and
+   sign rules; 9.3 names the slow-mean and sign rules only.
+4. **A different pool draw from the fixture row.** make_reservoir adds 1,000,003 to the brain seed, so the live
+   pool at seed S is not the fixture pool at seed S. The dev look therefore exposes the item streams of
+   261003-261010 again, on pools nobody has read.
+
+**10.4 Checks run.**
+- All 15 configurations ran on seed 3 (34-129 s each at 4 jobs at a time); their rows are the canary. Two repeats
+  were byte-identical.
+- streams.py.txt, run in PR 25's tree, gives the runner's stream hash on both filler cells ("ash" mapped to
+  "auk", 9.8).
+- Two plants VOID by name: a wrong slow decay in the check, and a pool changed after its build.
+- read.py.txt --selftest: each verdict, each no-harm reader failing alone, the 7.1 and 21.3 guards, the run
+  binding, and the 9.6 sizing example (0.023 and 0.070).
+- The canary is mechanics only. One seed says nothing about the row's question.
+
+**10.5 Waiting.** Batch 6 on main. Then the files go on a branch off main, the canary is repeated there, and the dev
+look runs (120 jobs, about an hour at 3 jobs at a time). Then REPORT_ONLY, the block, slow counts, stream hashes and
+pins are written in, and A+B read the freeze.

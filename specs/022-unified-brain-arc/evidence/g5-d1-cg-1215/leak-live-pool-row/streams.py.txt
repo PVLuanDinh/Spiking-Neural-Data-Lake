@@ -1,0 +1,20 @@
+"""Live-pool leak row, stream check (design 7.4 as amended by 9.8). usage: python -P streams.py.txt SEED [SEED ...]
+Run from the FIXTURE row's tree (PR 25), not the runner's: prints, per seed, the sha256 of the fixture cells' teach +
+held stream with the filler "ash" mapped to "auk", in llp.py.txt's form. The runner's own hash must equal it."""
+
+import hashlib
+import json
+import sys
+
+from snn_data_lake.instruments import taught_problems as tp
+
+assert "ash" in " ".join(t.text for ep in tp.PROBLEMS["i.S1C0.f64"].episodes(3, "future") for t in ep).split()
+out = {}
+for seed in map(int, sys.argv[1:]):
+    for cell in ("i.S1C0.f64", "i.S1C0.f16"):
+        P = tp.PROBLEMS[cell]
+        eps = [ep for epoch in P.teach_epochs(seed, 30) for ep in epoch] + list(P.episodes(seed, "future"))
+        text = lambda t: " ".join("auk" if w == "ash" else w for w in t.text.split())  # noqa: E731
+        rows = [[[text(t), t.role, t.label] for t in ep] for ep in eps]
+        out[f"{cell} {seed}"] = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+print(json.dumps(out, indent=1))
