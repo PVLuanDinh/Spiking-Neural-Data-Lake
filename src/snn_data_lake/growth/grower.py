@@ -1758,6 +1758,9 @@ class Grower:
             "held"
         ):  # a discarded trial leaves no failed exam on record
             raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
+        if fit is not None and loop.get("fixed_schedule"):  # a passed exam ends nothing there, and
+            # leaves fewer than EXAM_TRIES failures before the next batch: EXAM_NO_FAILURE mid-run
+            raise AdmissionRefused("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):

@@ -1652,6 +1652,8 @@ class GrowthLoop:
         self.exam = fix.get("check") == "exam.v1"
         if self.exam and (self.diagnosis or presize is not None):
             raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
+        if self.exam and self.fixed_schedule:
+            raise ValueError("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
 
     def _may_grow(self, rec):
         self.gate.observe_problem(

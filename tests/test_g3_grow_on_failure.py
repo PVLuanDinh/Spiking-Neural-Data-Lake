@@ -247,6 +247,22 @@ def test_the_exam_is_refused_beside_held_problems(brain):
     assert "c1d" not in brain._g9_actors
 
 
+def test_the_exam_is_refused_on_a_fixed_schedule(brain, monkeypatch):
+    """There a passed exam ends nothing, so the next batch would find too few failures (D)."""
+    problem, kw = _pose(brain, fix=EXAM)
+    with pytest.raises(RuntimeError, match="EXAM_FIXED_SCHEDULE"):
+        brain.grower.pose_taught(brain, problem, fixed_schedule=True, **kw)
+    assert "c1d" not in brain._g9_actors  # refused before anything is bound
+    real = gl.GrowthLoop.__init__
+
+    def switched(self, *a, **k):  # the loop's own refusal, past the grower's
+        real(self, *a, **{**k, "fixed_schedule": True})
+
+    monkeypatch.setattr(gl.GrowthLoop, "__init__", switched)
+    with pytest.raises(ValueError, match="EXAM_FIXED_SCHEDULE"):
+        brain.grower.pose_taught(brain, problem, **kw)
+
+
 def test_no_exam_text_is_taught_or_reaches_the_unit_source():
     for pid, problem in tp.GF_PROBLEMS.items():
         split = {s: {tp.combo_text(tp.GF, i) for i in problem.items(SEED, s)} for s in SPLITS}
