@@ -521,12 +521,18 @@ Out of 32 correct, seeds 261051-261066 in order:
 **No-harm, judged:** vrls F=16 0.996 -> 1.000; ticks4 ii.xor and ii.twin 1.000 in both arms.
 **NOT TESTED (at chance):** R 0.518 -> 0.504, event.v1/raw 0.596 -> 0.584, ticks4 0.553 -> 0.568, all at F=16.
 **Not judged:** ticks2 0.594 -> 0.572 (F=16), 0.984 -> 0.969 (ii.xor), 0.969 -> 0.969 (ii.twin).
-**Base solves and slow does not:** one seed in one unjudged cell, ticks2 ii.xor 261061 (32/32 -> 24/32). None elsewhere.
+**Base solves and slow does not:** one seed in one unjudged cell, ticks2 ii.xor 261061 (16/16 -> 12/16). None elsewhere.
 
 **Proposed wording.** "On 16 fresh seeds, giving a quarter of the units of the brain's own reservoir a slower leak
 (0.99) raised the vrls reader's held score on a cue followed by 64 filler words from 0.613 to 0.941, through the posed
-path and after a restart. For vrls at 16 fillers and for ticks4 on two one-turn problems, the mean loss is at most 0.05,
-so at most one seed in 16 lost outright. Harm to R, event.v1/raw and ticks2 is NOT TESTED."
+path and after a restart. For vrls at 16 fillers and for ticks4 on two one-turn problems, none of the 16 seeds was lost
+in these three cells (the bar allows a mean loss of 0.05, about one seed in 16). With 16 seeds, a true loss rate of up
+to 17% per cell is still possible. Harm is NOT TESTED for R, event.v1/raw and ticks2, nor for ticks4 at 16 fillers."
 
-**What it does not show.** No benefit for R, the reader a live brain binds. vrls is not live. The mask is not adopted
-and stays off on every live home until 14.6 is met.
+**Scope.** One problem family (i.S1C0), one mask (a quarter of the units at 0.99, the rest at 0.9), one 256-unit pool
+size, cloud only.
+
+**What it does not show.** Nothing about benefit for R, the reader a live brain binds: R was not run at 64 fillers and
+was at chance at 16. vrls is not live. The mask is not adopted and stays off on every live home until 14.6 is met.
+
+**Signatures.** B: SIGNED 2026-12-24 with the edits above (scores recounted from the raw answers, 480 of 480 equal).
