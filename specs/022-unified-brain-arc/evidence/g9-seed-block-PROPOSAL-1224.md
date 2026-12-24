@@ -46,6 +46,12 @@ Why not a smaller block: the size costs nothing (only listed seeds are ever clai
 4. **G9's own files:** `g9_screen.py` passes the block, and the claimed seeds go into its `SEEDS` and into `g9_recut_run.SEEDS`. This is the commit that lifts the hold, and it already goes to C and D.
 5. **Tests:** a seed on the spacing is accepted by name and refused by default; a seed off it, a batch number of 64 and any other block are refused; two neighbouring G9 seeds share no position over 64 batches; and a posed brain on such a seed is saved, started again and read. `test_no_block_but_g3s_and_g10s_is_registered` says today that only two blocks exist and must be changed openly.
 
+Reviewer D's three points, added 2026-12-24:
+
+- **Two places, or none.** `growth_confirm.pose` hands the block both to the returned keywords (`allowed_block`, against which `pose_taught` checks the brain's seed) and to `make_admission`. A test shows that naming only one is refused. With the block left out, the returned keywords gain no new key.
+- **Show the batch count before the claim.** A batch number of 64 stops a run midway, after the computing is spent. So each G9 plan shows, before its seeds are claimed, that its largest run (all problems in one brain, times the batches each can admit) stays under 64. More than four problems at 15 batches does not fit.
+- **No change under a running test.** `growth_loop.py` is part of the source record that the growth confirmation and the grow-on-failure test keep. Items 1 and 2 may land earlier, but both tests finish on their own pinned commits, and no working copy moves in the middle of a test.
+
 Nothing else needs the block: the reader's fixture check (9000-9099 and 9900-9999) and the seed checks of G3, G5 and G10 stay as they are. The random-column arm's own check already takes a block by name.
 
 **A test can only use an exposed seed.** The tests in 5 should use one listed grid seed set aside for them: 672000, which is not on the clean list and so is never claimed for a run.
@@ -63,4 +69,5 @@ Two signed or drafted texts name them and need a dated line once this is agreed:
 - **G3 thread: agreed, 2026-12-24 00:42Z,** on the text at 4db0e795d, both the block with its spacing and the optional block in `growth_confirm.pose`, with the two conditions in section 5, item 3. It looked for a whole-number draw missing from section 4 and found none on these arms.
 - **A and B:** the block, the spacing and the change to R1.9.
 - **C and D:** section 5, and the dated line to S9.
+  - **D, 2026-12-24 00:46Z: section 5 confirmed with the three changes above, now in, and this line for S9 signed:** "2026-12-24: the proposed seeds 9080-9087, 9456-9472 and 9120-9136 are replaced by seeds of 672000-735999 from the clean list, every 64th number. Sizes 8 and 17 stay. Nothing is claimed while the hold stands. If the keeper refuses the block, S9 names no seeds." D reran the check script and got the same lists. D reads the code when it is built.
 - **Keeper, when the PC is back:** is 672000-735999 free on the board and in files kept only on the PC?
