@@ -553,3 +553,7 @@ No file under `reservoir/` moved in this landing.
 
 **The hold stands.** Nothing in batch 6 changes the grid path's code, so the 15:07Z ruling is not met. The new online
 ridge reader serves posed problems only. Owed before a counted read: an A+B read of this re-pin.
+
+**Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-19d081118.jsonl`). The exam's own tests, the move gate (410), the self-check stage
+and the gradient-claim gate pass. No A-read was made.
