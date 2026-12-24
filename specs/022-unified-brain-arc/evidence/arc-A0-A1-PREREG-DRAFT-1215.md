@@ -536,3 +536,7 @@ order-carrying posed reader that landed in batch 3.
 
 **Review.** One combined A+B read of sections 26 and 27 (2026-12-24): both CONFIRM WITH CHANGES, all four findings
 folded above. The reviewer recommends to keep holding.
+
+**Ruling, 2026-12-24 15:07Z (Luan, card).** "Keep holding". The option read: "The one counted A1 run waits until an
+engine fix changes the part of the engine that reads ARC grids." The G2(ii) pass does not end the hold, and the
+condition proposed above is now the rule for it, beside N-8. `COUNTED_SEEDS` stays empty.
