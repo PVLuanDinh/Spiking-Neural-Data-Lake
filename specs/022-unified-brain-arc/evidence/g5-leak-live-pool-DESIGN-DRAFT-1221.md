@@ -502,3 +502,31 @@ A and B both signed the freeze at bd4797600. One addition to "No resume": if the
 restart, not a failed job) and no row has been read, one full re-run on the same seeds into a new OUT is allowed. The first
 run's finished rows are kept, and each must be byte-equal to the re-run's row, or the block is VOID. A job that exits
 non-zero by itself, a second outside stop, or any row read before the stop is still VOID. No pinned file changes.
+
+## 16. RESULT: MET (dated 2026-12-24; one run, one read; for A and B to sign before anything goes to Luan)
+**Run.** 20:47Z to about 22:17Z in the cloud, at local commit b713bf886 (main 19d081118 plus the files frozen at PR 25
+bd4797600). ENV.txt shows read.py.txt at blob e84f4f3d. Canary 15 of 15 byte-equal; 240 of 240 jobs exit 0; redump
+byte-equal; no outside stop, so 15.1 was not used. Block 261051-261066 is SPENT. Rows and the full printout (READ.txt)
+are in leak-live-pool-row/block-1224/. The .err files (environment lines) are left out there and kept in the project
+folder, g5/llp-block-1224/.
+
+**Judged.** vrls F=64 on the brain's own pool, after a kill and restart: held score 0.613 -> 0.941 (bar 0.90), gain
++0.328 (bar +0.10), 15 seeds up, 0 down, 1 tied, p = 0.00003.
+Out of 32 correct, seeds 261051-261066 in order:
+- base 21 18 30 16 13 15 31 20 18 19 16 14 15 15 32 21 (3 of 16 seeds solved, 29 or more)
+- slow 31 29 32 31 30 32 32 26 32 30 29 30 30 30 32 26 (14 of 16 solved; 261058 and 261066 read 26)
+
+**Shuffled control** (computed from the rows after the read): 0.512 base, 0.484 slow; bar 0.625.
+
+**No-harm, judged:** vrls F=16 0.996 -> 1.000; ticks4 ii.xor and ii.twin 1.000 in both arms.
+**NOT TESTED (at chance):** R 0.518 -> 0.504, event.v1/raw 0.596 -> 0.584, ticks4 0.553 -> 0.568, all at F=16.
+**Not judged:** ticks2 0.594 -> 0.572 (F=16), 0.984 -> 0.969 (ii.xor), 0.969 -> 0.969 (ii.twin).
+**Base solves and slow does not:** one seed in one unjudged cell, ticks2 ii.xor 261061 (32/32 -> 24/32). None elsewhere.
+
+**Proposed wording.** "On 16 fresh seeds, giving a quarter of the units of the brain's own reservoir a slower leak
+(0.99) raised the vrls reader's held score on a cue followed by 64 filler words from 0.613 to 0.941, through the posed
+path and after a restart. For vrls at 16 fillers and for ticks4 on two one-turn problems, the mean loss is at most 0.05,
+so at most one seed in 16 lost outright. Harm to R, event.v1/raw and ticks2 is NOT TESTED."
+
+**What it does not show.** No benefit for R, the reader a live brain binds. vrls is not live. The mask is not adopted
+and stays off on every live home until 14.6 is met.
