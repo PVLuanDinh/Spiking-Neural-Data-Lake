@@ -527,7 +527,7 @@ Out of 32 correct, seeds 261051-261066 in order:
 (0.99) raised the vrls reader's held score on a cue followed by 64 filler words from 0.613 to 0.941, through the posed
 path and after a restart. For vrls at 16 fillers and for ticks4 on two one-turn problems, none of the 16 seeds was lost
 in these three cells (the bar allows a mean loss of 0.05, about one seed in 16). With 16 seeds, a true loss rate of up
-to 17% per cell is still possible. Harm is NOT TESTED for R, event.v1/raw and ticks2, nor for ticks4 at 16 fillers."
+to 17% per cell (95% bound) is still possible. Harm is NOT TESTED for R, event.v1/raw and ticks2, nor for ticks4 at 16 fillers."
 
 **Scope.** One problem family (i.S1C0), one mask (a quarter of the units at 0.99, the rest at 0.9), one 256-unit pool
 size, cloud only.
@@ -536,3 +536,4 @@ size, cloud only.
 was at chance at 16. vrls is not live. The mask is not adopted and stays off on every live home until 14.6 is met.
 
 **Signatures.** B: SIGNED 2026-12-24 with the edits above (scores recounted from the raw answers, 480 of 480 equal).
+A: SIGNED 2026-12-24 at d9ea82d9b (printout and per-seed scores reproduced from the committed rows).
