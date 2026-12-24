@@ -13,12 +13,32 @@ import os
 import random
 import shutil
 import sys
+import types
 
 import numpy as np
 
-_PLAIN = (str, bytes, type(None), type)
-#: What `repr` shows whole, so a container of these is one value.
-_READ = (*_PLAIN, bool, int, float, np.number, np.bool_, list, tuple, dict, set, frozenset)
+_NUMBER = (int, float, np.number, np.bool_)
+_BOX = (list, tuple, collections.deque, dict, set, frozenset)
+#: Neither a number nor a holder of one.
+_SKIP = (
+    str,
+    bytes,
+    type(None),
+    type,
+    types.FunctionType,
+    types.MethodType,
+    types.BuiltinFunctionType,
+    types.MethodWrapperType,
+)
+
+
+def _plain(o):
+    """Whether all that `o` holds, at every depth, is numbers and texts, which `repr` shows."""
+    if isinstance(o, dict):
+        return all(_plain(k) and _plain(v) for k, v in o.items())
+    if isinstance(o, _BOX):
+        return all(_plain(x) for x in o)
+    return isinstance(o, (*_NUMBER, str, bytes, type(None)))
 
 
 def _fields(o):
@@ -48,9 +68,9 @@ def walk(root, unknown=None):
     unknown = {} if unknown is None else unknown
 
     def visit(o, path):
-        if isinstance(o, _PLAIN) or (callable(o) and not hasattr(o, "__dict__")):
+        if isinstance(o, _SKIP):
             return
-        if isinstance(o, (int, float, np.number, np.bool_)):
+        if isinstance(o, _NUMBER):
             out[path] = repr(o)
             return
         if id(o) in seen:
@@ -60,26 +80,25 @@ def walk(root, unknown=None):
             o = o.detach().cpu().numpy()
         if isinstance(o, array.array):
             o = np.array(o)
+        if isinstance(o, np.ndarray) and o.dtype == object:
+            o = o.tolist()
         if isinstance(o, np.ndarray):
             out[path] = repr(o.shape) + str(hash(o.tobytes()))
         elif (state := _generator_state(o)) is not None:
             out[path] = str(hash(repr(state)))
-        elif isinstance(o, (list, tuple, collections.deque, dict, set, frozenset)):
-            items = o.items() if isinstance(o, dict) else enumerate(o)
-            items = [] if isinstance(o, (set, frozenset)) else list(items)
-            if any(not isinstance(x, _READ) and not callable(x) for _, x in items):
-                for k, x in items:
-                    visit(x, f"{path}[{k}]")
-            else:
-                if isinstance(o, dict):  # the lake writes keys sorted: their order is not learned
-                    o = sorted(o.items(), key=repr)
-                elif isinstance(o, (set, frozenset)):
-                    o = sorted(o, key=repr)
-                out[path] = str(hash(repr(o)))
-        elif type(o).__module__.startswith("snn_data_lake"):
+        elif isinstance(o, _BOX) and _plain(o):
+            if isinstance(o, dict):  # the lake writes keys sorted: their order is not learned
+                o = sorted(o.items(), key=repr)
+            elif isinstance(o, (set, frozenset)):
+                o = sorted(o, key=repr)
+            out[path] = str(hash(repr(o)))
+        elif isinstance(o, _BOX):
+            for k, x in o.items() if isinstance(o, dict) else enumerate(o):
+                visit(x, f"{path}[{k}]")
+        elif type(o).__module__.startswith("snn_data_lake") or hasattr(o, "_parameters"):  # a layer
             for k, x in _fields(o).items():
                 visit(x, f"{path}.{k}")
-        elif not callable(o):
+        else:
             unknown.setdefault(f"{type(o).__module__}.{type(o).__qualname__}", path)
 
     visit(root, "brain")

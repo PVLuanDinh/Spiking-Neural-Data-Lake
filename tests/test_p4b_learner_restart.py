@@ -220,6 +220,69 @@ def test_the_walk_reads_every_kind_it_meets_and_names_the_rest():
     assert unknown == {"_thread.lock": "brain.lock"}
 
 
+class _Ours:
+    """One learned number, in an object the walk takes for this package's."""
+
+    __module__ = "snn_data_lake.made_up"
+
+    def __init__(self, w):
+        self.w = w
+
+
+class _OursCallable(_Ours):
+    __module__ = "snn_data_lake.made_up"
+
+    def __call__(self):
+        return self.w
+
+
+def _long(w):
+    row = np.zeros(5000)
+    row[2500] = w
+    return row
+
+
+def _layer(w):
+    import torch
+
+    layer = torch.nn.Linear(2, 2)
+    with torch.no_grad():
+        layer.weight.fill_(w)
+        layer.bias.fill_(0.0)
+    return layer
+
+
+@pytest.mark.parametrize(
+    "held",
+    [
+        lambda w: {"a": [_Ours(w)]},
+        lambda w: [("a", _Ours(w))],
+        lambda w: [(1, _long(w))],
+        lambda w: {"a": _OursCallable(w)},
+        lambda w: _layer(w),
+        lambda w: [_layer(w)],
+        lambda w: {_Ours(w)},
+        lambda w: np.array([_Ours(w), None], dtype=object),
+    ],
+    ids=[
+        "list in a dict",
+        "tuple in a list",
+        "long array in a tuple",
+        "callable object",
+        "torch layer",
+        "torch layer in a list",
+        "set",
+        "array of objects",
+    ],
+)
+def test_one_number_changed_anywhere_shows(held):
+    from p4b_census_walk import walk
+
+    unknown = {}
+    was, same, now = (walk(_Ours(held(w)), unknown) for w in (0.0, 0.0, 1.0))
+    assert was == same != now and unknown == {}
+
+
 def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):
     from snn_data_lake.engine.brain import Brain
     from snn_data_lake.substrate import home

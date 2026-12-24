@@ -1279,10 +1279,16 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "REBUILT",
         "the lake's episodes",
-        "newest first, so their order and codes differ",
+        "the same episodes, stored once each: what the nights' replay added to the weights is not "
+        "redone, and the episodes carry the lake's own fields",
         "_episode_consolidator.* _episode_window _episode_retained",
     ),
-    ("SAVED", "the lake's episodes", "", "_episodic.* _episode_*"),
+    (
+        "SAVED",
+        "the lake's episodes",
+        "the last `_episode_consolidator.capacity` of them; a brain with more loses the older ones here",
+        "_episodic.* _episode_*",
+    ),
     (
         "LATER",
         "nightly_skills.json and its arrays",

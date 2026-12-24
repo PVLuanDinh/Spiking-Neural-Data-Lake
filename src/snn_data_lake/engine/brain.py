@@ -4532,9 +4532,9 @@ class Brain:
         )
 
     def _restore_episodes(self):
-        """Refill the attractor from THE ONE LAKE, most recent first, up to its capacity.
+        """Refill the attractor from THE ONE LAKE: the most recent episodes, up to its capacity.
 
-        Most recent first because the attractor is bounded and the lake is not: when the lake holds
+        The most recent because the attractor is bounded and the lake is not: when the lake holds
         more episodes than the store can hold, the ones worth having resident are the recent ones.
         Older episodes remain in the lake and are reachable via `recall_episode_durable()` -- they
         are not lost, they are simply not in working memory.
