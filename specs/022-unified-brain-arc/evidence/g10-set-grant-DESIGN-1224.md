@@ -66,7 +66,7 @@
 - A restart reads the record and does not rank again. If the solved sets are no longer the ones it names, the run stops.
 
 **5.2 Try.** Steps 0 to 6, up to four tries each. One try is one trial:
-1. Write a start row (step, try number, lesson block), then open a trial (a copy). A start row with no result after it is how a restart knows that this try crashed.
+1. Write a start row (step, try number, lesson block, code commit), then open a trial (a copy). A start row with no result after it is how a restart knows that this try crashed.
 2. Give Q this step's set. Step 0 gives none.
 3. Teach one fit from the start weights, in the lesson order for this try.
 4. Run the exam: all 128 texts, learning off.
@@ -75,7 +75,7 @@
 
 **Lesson orders.** The 28 tries use their own numbered blocks, apart from the growth attempts' blocks. The next block is the number of failed attempts on record. Today's cursor counts lessons kept in the reader, so it would go back to zero with each thrown-away copy and repeat one order.
 
-**What counts as a failed exam.** Only a try whose exam was read to the end, with at least one wrong answer, and with no fault in the trial. A crash or a fault writes no attempt, and that try runs again with the same block. **It runs again only once:** a second crash of one try on the same code ends the run, which the exam counts as not passed. It never becomes a failed exam. So a thrown-away trial alone is never a failure (G3's test 9).
+**What counts as a failed exam.** Only a try whose exam was read to the end, with at least one wrong answer, and with no fault in the trial. A crash or a fault writes no attempt, and that try runs again with the same block. **One crash per run is allowed:** a second crash anywhere in one run (one seed, one arm, one problem) on the same code ends it, which the exam counts as not passed. It never becomes a failed exam. So a thrown-away trial alone is never a failure (G3's test 9).
 
 **5.3 Keep the try that passed.**
 - The commit runs the same operations again on the saved brain's staged copy and compares the result with the trial's, digest for digest. This is today's commit with one more operation.
@@ -117,7 +117,7 @@
 | 5 | A unit of an earlier set, silent on its owner's taught texts and firing on one of Q's: its return weights do not move. **Uses a reader whose lessons carry a non-zero reward,** because with this family's reader it would pass on today's code. It must fail there first | gap 1 |
 | 6 | Each refusal in section 3 has its own case, and leaves the brain and the record unchanged | exam 7, 12; G3 5 |
 | 7 | After a failed try, the saved brain is byte-identical, and exactly one start row and one attempt row were added | G3 9 |
-| 8 | A crash at each point of 5.2 and 5.3 (before the exam ends, after the attempt row, inside the commit, before the solved row) resumes to the same result as a run without a crash, with one exam per try. A second crash of one try ends the run and adds no failed exam | restart |
+| 8 | A crash at each point of 5.2 and 5.3 (before the exam ends, after the attempt row, inside the commit, before the solved row) resumes to the same result as a run without a crash, with one exam per try. A second crash ends the run and adds no failed exam, both in the same try and in a different one | restart |
 | 9 | A carrier with one list widened, narrowed or missing is refused, and so is one stripped of all lists. A healthy carrier is let in with events after its checkpoint, with a removed unit, and with a birth or grant in an abandoned bracket, which gives nothing | gap 2 |
 | 10 | The 28 tries use 28 different lesson blocks, and a repeated try uses its own again | 5.2 |
 | 11 | A planted right set ranked first is solved at step 1, and ends with one grant on record. One ranked third ends with one grant and eight more failed rows than that | exam 5 |
@@ -162,6 +162,6 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 |---|---|---|
 | gap 1 narrowed: today's reader moves no return weight; test 5 needs a reader with a reward; no cost | A | 2, 4, test 5 |
 | the restart check: same moment, what is left out, stripped carriers | A | 6, test 9 |
-| lesson block in each row, 28 different ones; one rerun after a crash | A | 5.2, 5.4, tests 1 and 8 |
+| lesson block in each row, 28 different ones; one crash per run | A | 5.2, 5.4, tests 1 and 8 |
 | a mismatch closes all learning; the commit carries the passed exam | A | 5.3, test 8 |
 | GIVEN on covered problems only | A | 5.1 |
