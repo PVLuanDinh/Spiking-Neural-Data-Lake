@@ -332,7 +332,10 @@ Each seed's process writes to the machine's own disk and the sweep puts the row 
 as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
 
 **The hold** (reviewer B; amendment (p) 9 point 6's). After five stops or machine faults of one seed, or five starts in a row that add no row, nothing is started again until A and B have seen the list of stops, without any answers. Each start's whole console output, with the times it began and ended and its exit code, is kept in the folder as `P-start-N.log`.
-The hold and the stops in the report are counted from these files, and they show that no earlier sweep was still running.
+The hold and the stops in the report are counted from these files, and they show that no earlier sweep was still running. The console names only the first stopped seed.
+So a start that ends in a stop counts as one stop for each of the first four seeds, in order, that still have no row after it, unless the trial itself was stopped (reviewers C and D).
+
+**Known limits.** Memory that runs out while Python is still importing, or inside torch, which reports it as RuntimeError, counts as a crash. If a crashed seed's row shows either, it is reported with the verdict.
 
 **Two rows and cut-off lines** (reviewers C and D). Two rows of one seed that agree in everything but the machine and the seconds: the first stands, and the seed is reported. If they differ, or if `count` refuses for any other reason, nothing is run again and A and B decide. A line cut off while it was written is moved to a `.torn` file beside its own at the next start, is reported,
 and its seed runs again as after a stop. The cut piece is then compared with the new row up to the cut: if an answer in it differs, that goes to A and B like two rows that differ.
