@@ -402,3 +402,41 @@ alone. If that fails too, the row goes back to A and B.
 
 **12.3 Cleared.** A and B both say the dev look may run once batch 6 is on main and the canary repeats byte for byte.
 B reads the freeze next, with A.
+
+## 13. The dev look (dated 2026-12-24; seeds 261003-261010, exposed; sizing only, never evidence)
+Run on main 19d081118 plus this folder (local commit c7aefe410; src tree 1ecaad01, the same as e294c524c). The canary
+repeated byte for byte first (15 of 15). All 120 jobs exited 0, streams match the fixture row, and the three equality
+checks and the R-arm check held on every seed. Rows, ENV and SIZE.txt: leak-live-pool-row/dev-1224/.
+
+**13.1 Outcome by the frozen rule: no block size, so the row is back with A and B (12.1).**
+
+| configuration | base | slow | paired SD | place under 12.1 |
+|---|---|---|---|---|
+| vrls F=64 (judged) | 0.637 | 0.953 | - | power >= 0.999 at n = 16 |
+| vrls F=64, shuffled labels | 0.496 | 0.527 | - | control sound |
+| vrls F=16 | 0.996 | 1.000 | 0.011 | judged |
+| R F=16 | 0.516 | 0.516 | 0.029 | NOT TESTED at the 0.60 line |
+| event.v1/raw F=16 | 0.590 | 0.605 | 0.138 | NOT TESTED at the 0.60 line |
+| ticks2 F=16 | 0.594 | 0.605 | 0.050 | NOT TESTED at the 0.60 line |
+| ticks4 F=16 | 0.570 | 0.586 | 0.078 | NOT TESTED at the 0.60 line |
+| ticks2 ii.xor | 0.938 | 1.000 | 0.177 | judged; blocks every n |
+| ticks2 ii.twin, ticks4 ii.xor, ticks4 ii.twin | 1.000 | 1.000 | 0 | judged |
+
+The 0.90 line changes nothing: all four spike readers were already out at 0.60. One cell blocks the sizing, ticks2 on
+ii.xor. Seven seeds score 16/16 in both arms; at 261010 the base arm answers one label at every read (8/16) and the
+slow arm scores 16/16. That puts the false-fail bound at 0.31 at n = 16 and 0.21 at n = 40; it needs n = 105.
+
+**13.2 Proposal: drop ticks2 from the judged readers (all three of its cells report-only).**
+- The reason predates this row. ticks2 was NOT RELEASED on 2026-12-15 for this same failure: one constant answer on
+  ii.xor in 1 of 8 seeds (order-code-1215/run-50452/RESULT-1215.md). Its released successor is ticks4, which stays
+  judged on ii.xor and ii.twin. 10.2 kept ticks2 only because a bind can still carry it.
+- With it out, size() gives n = 16, with a false-fail bound below 0.001 and carry power of at least 0.999.
+- Disclosed: this is proposed after both arms' dev scores were printed, and 12.1 does not allow it (ii.xor's base is
+  0.938). The slow arm did better in that cell, so dropping it hides no harm seen here. The claim would say
+  "no-harm NOT TESTED" for ticks2, and switch-on owes it the read.
+- Alternatives: raise the cap to n = 105 (about 6.5 times the 16-seed run), or replace the paired-SD bound for cells
+  that either learn or do not. The second is a new rule fitted to data already seen, so it is not recommended.
+
+**13.3 What the row could then claim.** The judged question at F=64, and no-harm for vrls at F=16 and for ticks4 on
+its own two cells. It would show nothing on harm for R, event.v1/raw or ticks2 (11.3, 12.1). R is the only reader a
+new live bind can carry today, so switch-on owes R a multi-turn cell that it solves before any live use.
