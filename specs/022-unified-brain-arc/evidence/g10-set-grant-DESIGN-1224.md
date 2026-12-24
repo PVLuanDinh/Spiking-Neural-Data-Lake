@@ -1,6 +1,6 @@
 # G10 blocker 4: how one problem reads one chosen neuron set (r4, 2026-12-24)
 
-**Status: design text, signed by reviewers A and B on 2026-12-24 (r4). No code until G3's thread agrees to the changes in its files and PRs 172 and 174 are on main. No run, no seed, no claim.**
+**Status: design text, signed by reviewers A and B on 2026-12-24 (r4). G3's thread agreed to the changes in its files the same day. No code until its base is built (section 11). No run, no seed, no claim.**
 **Owner:** the thread "Build a larger G10 problem set". G3's thread owns the files it touches (`posed_problem.py`, `growth_loop.py`, and the posed part of `brain.py`).
 **Serves:** the signed exam, composition criterion amendment 4 r8 (called "the exam" below), sections 4.3 to 4.7, and G3's signed shared-brain design (`g3-five-word-shared-home-DESIGN-1223.md`, sections 3 to 5).
 **Read from:** PR 174 at 9f2516056 and PR 172 at 37a418ba8. Statements about today's code come from reading it. Reviewer A read it too, and ran the return-weight update alone (section 2, gap 1). r2 and r4 fold A's points and r3 folds B's; section 13 lists them.
@@ -146,7 +146,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 - A unit read by Q stays protected with Q: removing a unit already re-reads every solved problem of the shared population first. A test pins that for a borrowed unit. **Its limit:** that re-read covers taught texts only. A borrowed unit that matters only for Q's exam texts could still be removed. The exam removes no units, so this is stated here and not solved.
 
 ## 7. What must stay true for earlier problems
-- **At the commit:** each earlier reader's state digest, every unit, the feed and every return weight are identical before and after, and the lists differ only by Q's name. Compared as bytes. Any difference refuses the commit.
+- **At the commit:** each earlier reader's state digest, every unit, the feed and every return weight are identical before and after, and the lists differ only by Q's name. Compared as bytes. Any difference refuses the commit. This comparison is taken before Q's solved row: that row freezes every active unit that fires on Q's taught texts, whatever its list says, so later more units of earlier sets can be frozen (G3's thread). No weight or answer changes by that.
 - **By reading:** every taught, exam and held-out answer of the six is read before and after the run, by the exam's harness. The engine's own guard reads taught texts only. Exam and held-out texts must not reach it.
 
 ## 8. Tests to write first
@@ -189,9 +189,9 @@ Exam tests 6, 8 and 9 and the split half of 12 belong to the harness, not to thi
 - The build reports, before any practice: seconds per trial copy, per fit and per exam on such a brain, and the total for 24 refits plus 28 tries. If copying dominates, that comes back to A and B before anything is made faster.
 
 ## 11. Order of work
-1. A and B sign this text (done, 2026-12-24); G3's thread agrees to the changes in its files and to who builds them.
-2. It waits for PRs 172 and 174 on main, and for G3's budget rule, without which a second problem may not grow and a problem with 128 texts cannot open.
-3. The tests of section 8, then the code, reviewed by C and D. Off by default.
+1. Done 2026-12-24: A and B signed this text, and G3's thread agreed to the changes and proposed the split below.
+2. **G3's thread builds the base,** once PRs 172 and 174 are on main and A and B have signed the budget rule's dated amendment: the shared five-word family with its lists, the budget rule, `exam.v1` beside solved problems, and the failed attempt's row written before a copy is thrown away.
+3. **This thread builds the rest on top of it:** the gift, the start and rank records, the 28 tries with their blocks and checks, the end rows, the rule for return rows, and the restart check. The tests of section 8 come first. G3's thread reads the change in its files, then C and D review. Off by default. The two builds never edit the same files at once.
 4. Then the practice with sets the brain grew itself, under its own plan.
 
 This design clears no blocker by itself. Blocker 4 clears when the build passes these tests and is on main.
