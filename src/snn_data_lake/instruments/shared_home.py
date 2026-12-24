@@ -3,6 +3,7 @@ g3-five-word-shared-home-DESIGN-1223.md r3, signed by A and B). Throwaway homes 
 Built so far: the ledger marker of amendment (p), the pose and the run of one problem. No seed is claimed
 here, and nothing here gives a problem another one's units (that is G10's build)."""
 
+import copy
 import os
 
 from snn_data_lake.growth.growth_loop import LedgerError
@@ -35,7 +36,9 @@ def pose(brain, problem_id, seed):
 
     problem, grower, epochs = tp.GS_PROBLEMS[problem_id], brain.grower, tp.GS_FIT_EPOCHS
     ledger = grower.ledger
-    solved = [p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"]
+    solved = [
+        p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
+    ]
     if solved and not ledger.units():  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     _, kw = gc.pose(brain, "c1d", seed, "learned", epochs)  # the reader, the returns and the site
@@ -56,23 +59,35 @@ def pose(brain, problem_id, seed):
         seed=seed,
         per_problem_ledger=ledger,
     )
+    if problem_id in brain._g9_actors:  # after a restart: the factory as its units left it
+        kw["factory"] = copy.deepcopy(brain._g9_actors[problem_id].factory)
     if solved:
-        kw["held"] = {p: grower.problems[p].learner.as_held() for p in solved}
+        kw["held"] = {p: gl.held_problem(tp.GS_PROBLEMS[p], seed) for p in solved}
         kw["report"] = lambda: {"exam_wrong": len(loop.learner.last_check["wrong"])}
     loop = grower.pose_taught(brain, problem, **kw)
     return loop
 
 
 def teach(brain, problem_id, seed):
-    """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record."""
-    grower = brain.grower
+    """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
+    Called again after a restart it goes on where the ledger stands; a solved problem is left as it is."""
+    ledger, rec = brain.grower.ledger, None
+    actor = brain._g9_actors.get(problem_id)
+    if (
+        actor is not None and actor.reader.solved is not None
+    ):  # told already: the engine poses no more
+        return ledger.ledger(problem_id)
     pose(brain, problem_id, seed)
-    rec = grower.run(problem_id)
-    while (
-        rec.state == "UNSOLVED"
-        and rec.budgets_drawn < K_MAX
-        and rec.spend_since_teach + gc.BATCH > rec.budget
-    ):
-        grower.ledger.new_teaching(problem_id)
-        rec = grower.run(problem_id)
+
+    def next_draw():
+        return (
+            problem_id in ledger.problem_ids()
+            and ledger.ledger(problem_id).budgets_drawn < K_MAX
+            and ledger.shared_draw_used_up(problem_id)
+        )
+
+    while rec is None or next_draw():
+        if next_draw():  # also at the start: a restart between two draws goes on with the next
+            ledger.new_teaching(problem_id)
+        rec = brain.grower.run(problem_id)
     return rec

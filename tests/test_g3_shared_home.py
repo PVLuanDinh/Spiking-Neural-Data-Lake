@@ -4,6 +4,7 @@ bookkeeping, not learning. Throwaway homes and an exposed seed only; no measurem
 
 import pytest
 
+from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import g5_readout_cells as cells
@@ -239,3 +240,135 @@ def test_a_brain_whose_first_problem_grew_nothing_is_named_and_not_used(brain, m
     assert brain.grower.run(ONE).state == "SOLVED"
     with pytest.raises(LedgerError, match="NO_UNIT_SET"):
         sh.pose(brain, TWO, SEED)
+
+
+def _restarted(brain):
+    from test_r2_replay_hydration import _close_for_restart
+
+    _close_for_restart(brain)
+    return gc.make(SEED)
+
+
+def _always(monkeypatch, verdict="fail"):
+    """Every exam of every problem ends as `verdict`; the attempts teach and read for real."""
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+
+    real, taken = Adapter.exam, []
+
+    def exam(self):
+        taken.append(self.problem.id)
+        wrong = [] if verdict == "pass" else [["a text", "GREET", "GOAL"]]
+        return {"exam": real(self)["exam"], "wrong": wrong}
+
+    monkeypatch.setattr(Adapter, "exam", exam)
+    return taken
+
+
+def test_teach_opens_no_draw_after_a_run_that_ended_early(brain, monkeypatch):
+    """Amendment (p) 2: all 45 units spent, but the last nine were tried only twice."""
+    monkeypatch.setattr(tp, "GS_ATTEMPTS", 22)
+    _always(monkeypatch)
+    rec = sh.teach(brain, ONE, SEED)
+    assert (rec.state, rec.spend_units, rec.attempts) == ("UNSOLVED", 45, 22)
+    assert rec.budgets_drawn == 1
+
+
+def test_a_restart_changes_no_draw_and_no_count(brain, monkeypatch):
+    """The budget rule's test 7: a crash inside a draw ends the problem there with its true counts,
+    and a restart between two draws goes on with the next one."""
+    ledger, taken = brain.grower.ledger, _always(monkeypatch)
+    opened = tp.GS_PROBLEMS[ONE].n_teach_codes(SEED)
+
+    def crash(problem_id):
+        raise RuntimeError("constructed crash between two draws")
+
+    monkeypatch.setattr(ledger, "new_teaching", crash)
+    with pytest.raises(RuntimeError, match="between two draws"):
+        sh.teach(brain, ONE, SEED)
+    assert len(taken) == 24
+    brain = _restarted(brain)
+    try:
+        ledger, real = brain.grower.ledger, gl.GrowthLoop._grow
+        rec = ledger.ledger(ONE)
+        assert (rec.budgets_drawn, rec.spend_units, rec.attempts) == (1, 45, 24)
+
+        def grow(self):
+            if self.ledger.ledger(ONE).spend_units == 54:
+                raise RuntimeError("constructed crash inside a draw")
+            return real(self)
+
+        with monkeypatch.context() as m:
+            m.setattr(gl.GrowthLoop, "_grow", grow)
+            with pytest.raises(RuntimeError, match="inside a draw"):
+                sh.teach(brain, ONE, SEED)
+        assert len(taken) == 28  # the second draw opened at once: no attempt before its batch
+        brain = _restarted(brain)
+        ledger = brain.grower.ledger
+        assert ledger.flat_rule() == gl.FLAT_SHARED_RULE
+        rec = sh.teach(brain, ONE, SEED)  # the engine's retry rule: attempts only, no growth
+        assert (rec.state, rec.budgets_drawn, rec.spend_units) == ("UNSOLVED", 2, 54)
+        rows = ledger._problem_rows(ONE)
+        assert [r["n_codes"] for r in rows if r["op"] == "open"] == [opened]
+        assert len(ledger.units()) == 54
+    finally:
+        brain.close()
+
+
+def test_a_fresh_process_goes_on_with_every_problem(brain, monkeypatch):
+    """The held list comes from the ledger, not from loops an earlier process posed, and never names
+    the problem itself. TWO is posed again holding ONE: after a crash inside its first trial, and
+    after a crash between its solve and the word to its reader. ONE, solved and told, is left be."""
+    _solve_first(brain, monkeypatch)
+    loop = sh.pose(brain, TWO, SEED)
+    _script(monkeypatch, loop, FOUR)  # the fifth exam finds no verdict: a crash after the batch
+    with pytest.raises(IndexError):
+        brain.grower.run(TWO)
+    spent = brain.grower.ledger.ledger(TWO).spend_units
+    assert (len(brain._g9_actors[TWO].segment_units()), spent) == (0, 9)  # the trial was dropped
+    brain = _restarted(brain)
+    try:
+        with monkeypatch.context() as m:
+            _always(m, "pass")
+            m.setattr(gl.GrowthLoop, "_tell_solved", lambda self: 1 / 0)
+            with pytest.raises(ZeroDivisionError):
+                sh.teach(brain, TWO, SEED)
+        assert list(brain.grower._held[TWO]["held"]) == [ONE]
+        assert brain.grower.ledger.ledger(TWO).state == "SOLVED"
+        assert brain._g9_actors[TWO].reader.solved is None
+        brain = _restarted(brain)
+        rows = [brain.grower.ledger._problem_rows(p) for p in (ONE, TWO)]
+        for pid in (ONE, TWO):
+            assert sh.teach(brain, pid, SEED).state == "SOLVED"
+            assert brain._g9_actors[pid].reader.solved is not None
+        assert list(brain.grower._held) == [TWO] and ONE not in brain.grower.problems
+        assert [brain.grower.ledger._problem_rows(p) for p in (ONE, TWO)] == rows
+    finally:
+        brain.close()
+
+
+def test_equal_positions_refuse_nothing_and_change_no_answer(small, monkeypatch):
+    """Design section 8: batch k of every problem stands at the same positions, because each problem
+    counts its own batches. Counted over the whole brain the positions differ; nothing else does."""
+    real, seen = gl.make_admission, []
+
+    def counted_over_the_brain(**kw):
+        return real(**{**kw, "per_problem_ledger": None})
+
+    for admission in (real, counted_over_the_brain):
+        monkeypatch.setattr(gl, "make_admission", admission)
+        with home.throwaway_home():
+            brain = gc.make(SEED)
+            try:
+                sh.mark(brain.grower.ledger)
+                _solve_first(brain, monkeypatch)
+                loop = sh.pose(brain, TWO, SEED)
+                _script(monkeypatch, loop, [*FOUR, "pass"])
+                assert brain.grower.run(TWO).state == "SOLVED"
+                places = [r["position"] for r in brain.grower.ledger.units()]
+                assert (places[:9] == places[9:]) is (admission is real)
+                units = list(brain._g9_actors[TWO].units)
+                assert len(units) == 18
+                seen.append((units, [_answers(brain, p) for p in (ONE, TWO)]))
+            finally:
+                brain.close()
+    assert seen[0] == seen[1]

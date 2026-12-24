@@ -24,6 +24,11 @@ def marked(tmp_path):
     return ledger
 
 
+def _fail(ledger, times=4):
+    for _ in range(times):
+        ledger.record_attempt(ONE, False, 25, check={"exam": 128, "wrong": [["a", "b", "c"]]})
+
+
 def _rows(ledger):
     return [r for r in ledger._store.events() if r.get("kind") == "problem"]
 
@@ -66,6 +71,7 @@ def test_three_draws_and_no_fourth(marked):
     marked.open_problem(ONE, TAUGHT, exam=True)
     for draw in range(3):
         marked.record_spend(ONE, 45, 1)
+        _fail(marked)
         marked.set_state(ONE, "UNSOLVED")
         if draw < 2:
             marked.new_teaching(ONE)
@@ -75,12 +81,21 @@ def test_three_draws_and_no_fourth(marked):
 
 
 @pytest.mark.parametrize(
-    "units, state", [(0, "UNSOLVED"), (36, "UNSOLVED"), (45, None), (45, "SOLVED")]
+    "units, failed, state",
+    [
+        (0, 4, "UNSOLVED"),
+        (36, 4, "UNSOLVED"),
+        (45, 4, None),
+        (45, 4, "SOLVED"),
+        (45, 0, "UNSOLVED"),  # a run that ended early: trials refused or discarded, lessons used up
+        (45, 3, "UNSOLVED"),
+    ],
 )
-def test_the_next_draw_waits_until_this_one_is_used_up_and_unsolved(marked, units, state):
+def test_the_next_draw_waits_until_this_one_is_used_up_and_unsolved(marked, units, failed, state):
     marked.open_problem(ONE, TAUGHT, exam=True)
     if units:
         marked.record_spend(ONE, units, 1)
+    _fail(marked, failed)
     if state:
         marked.set_state(ONE, state)
     before = _rows(marked)
