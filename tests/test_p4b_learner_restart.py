@@ -343,16 +343,21 @@ def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):
         _episode_consolidator=types.SimpleNamespace(
             capacity=8, encode=lambda c: c, store=lambda code, ep: None
         ),
-        _episodic=types.SimpleNamespace(encode=encode),
+        _episodic=types.SimpleNamespace(encode=encode, to_reload=lambda *a: (eps, gone)),
+        _grid_place=None,
+        _affect_core=None,
+        _recall_value={},
         _add_restore_note=notes.append,
     )
     eps = [{"what": "a"}, {"what": "bad"}, {"what": "b"}]
+    gone = set()
     monkeypatch.setattr(home, "load_episodes", lambda limit: eps)
     Brain._restore_episodes(b)
     assert b._episodes_restored == 3 and b._episode_window == eps
+    Brain._restore_recall(b)
     assert notes == ["episodes the recall store could not read: 1"]
     eps = eps[:1]
-    Brain._restore_episodes(b)
+    Brain._restore_recall(b)
     assert len(notes) == 1  # nothing to say when every episode reads
 
 

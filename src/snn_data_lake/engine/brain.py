@@ -47,6 +47,7 @@ import hashlib
 import json
 import math
 import re
+import time
 
 from snn_data_lake.brainstem.arm_config import CONTACT
 from snn_data_lake.engine.live_brain import (
@@ -778,6 +779,9 @@ EPISODE_RETENTION_DAYS = 53
 #: 0.1 episodes per tick (10 per 100, flat over 1,200 ticks) against a ~12-tick wake window.
 #: Only the seed value -- `_episode_rate` is re-estimated from what the brain actually does.
 EPISODES_PER_DAY_AT_BOOT = 1.2
+#: A start says so when refilling the recall store takes longer. The scan reads every episode of the
+#: life; past this, save which episodes the cues recall instead (the ruling of 2026-12-24).
+RECALL_RELOAD_SLOW_S = 60.0
 SELFBUILD_EVERY = 8  # autonomous self-build cadence: run the gated self-build once per N completed nights (opt-in via NORD_SELFMOD=1)
 
 # LIVE theory-of-mind dialogue grammar (W2d): a small hand-specified surface parse feeding a REAL first-order
@@ -2321,6 +2325,7 @@ class Brain:
             self.brain.arm.on_built = self._record_ready
             for _name in NAMES:
                 self._restore_record(_name)
+            self._restore_recall()  # after the place map, whose places are cues
 
     # ---- THE RE-ENTRANT WORKSPACE, REACHABLE WITHOUT REACHING PAST THIS CLASS (specs/022 T039g) --
     @property
@@ -4546,22 +4551,58 @@ class Brain:
             from snn_data_lake.substrate.lake_recall import PROVENANCE_SLOTS
 
             eps = load_episodes(limit=self._episode_consolidator.capacity)
-            unread = 0
             for ep in eps:
                 content = {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}  # R1 M2
                 self._episode_consolidator.store(self._episode_consolidator.encode(content), ep)
-                # P4b 7.4 item 5: the completion store `_recall_value` is keyed to, refilled too
-                if self._episodic is not None:
-                    try:
-                        self._episodic.encode(content)
-                    except Exception:  # one unreadable episode, not the whole refill
-                        unread += 1
-            if unread:
-                self._add_restore_note(f"episodes the recall store could not read: {unread}")
             self._episodes_restored = len(eps)
             self._episode_window = list(eps)  # T057: the lake-derived recall window
         except Exception:
             self._episodes_restored = 0
+
+    def _restore_recall(self):
+        """Refill the completion store `_recall_value` is keyed to (P4b 7.4 item 5) from the lake:
+        the last episodes, and the one each known cue recalls (`EpisodicRecall.to_reload`). The
+        whole life would do too, but costs about 20 KB an episode and slows every recall."""
+        if self._episodic is None or self._episode_consolidator is None:
+            return
+        from snn_data_lake.substrate.home import iter_episodes
+        from snn_data_lake.substrate.lake_recall import PROVENANCE_SLOTS
+
+        def lake():
+            for ep in iter_episodes():
+                yield {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}  # R1 M2
+
+        started = time.monotonic()
+        last, notes = self._episode_consolidator.capacity, []
+        places = ["None", *(self._grid_place._places if self._grid_place is not None else ())]
+        moods = ["calm", "sad"]  # the wake tick's word for no mood, and one only chat uses
+        if self._affect_core is not None:
+            moods = list(dict.fromkeys([*moods, *self._affect_core.emotions]))
+        try:
+            back, gone = self._episodic.to_reload(
+                lake, last, places, moods, {key for key, _ in self._recall_value}
+            )
+            if gone:
+                notes.append(f"recalled episodes with a value that the lake lacks: {len(gone)}")
+        except Exception as exc:  # a start must still think: the last ones, as the attractor has
+            notes.append(f"recall store: the last episodes only ({type(exc).__name__}: {exc})")
+            back = [
+                {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}
+                for ep in self._episode_window
+            ]
+        unread = 0
+        for content in back:
+            try:
+                self._episodic.encode(content)
+            except Exception:  # one unreadable episode, not the whole refill
+                unread += 1
+        if unread:
+            notes.append(f"episodes the recall store could not read: {unread}")
+        took = time.monotonic() - started
+        if took > RECALL_RELOAD_SLOW_S:
+            notes.append(f"recall store: {len(back)} episodes took {took:.0f} s")
+        for note in notes:
+            self._add_restore_note(note)
 
     def recall_episode_durable(self, cue, min_conf=0.5):
         """Recall an episode, from working memory first and THE ONE LAKE second.
