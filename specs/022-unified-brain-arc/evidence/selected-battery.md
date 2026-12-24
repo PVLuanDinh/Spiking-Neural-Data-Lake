@@ -155,7 +155,7 @@ Unchanged: only the owner orders a full battery; no automatic full run; the miss
 
 Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`), both in since 2026-12-24 18:18 UTC (owner,
 17:41 UTC: "Yes to both"). Each battery's `record.txt` shows what they did. The batteries before them took 212 to 224
-minutes; the first full one with them (batch 7, battery-20261224-140832, GREEN) took 173.
+minutes; the first finished one with them (batch 7, battery-20261224-140832, GREEN) took 173.
 
 - **`once`.** The always-run stage leaves out a test that already PASSED earlier in the same battery. Every test of the
   always-run set still runs in every battery, so the 2026-12-13 rule reads as before. A test that did not run, failed,
