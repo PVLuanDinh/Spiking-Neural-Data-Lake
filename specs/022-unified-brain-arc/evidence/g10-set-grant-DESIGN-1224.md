@@ -116,9 +116,11 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
   - **Stop:** the program ended without such a row, or by a keyboard interrupt or an exit. Listed, no crash.
   - **Refusal:** no crash. The checks above and the ends by name below keep their own names.
   - **Hold:** after five stops or machine faults in one run, it is not started again until A and B have seen the list. That is no end and not a failure. The seed stays in the count, is not replaced, and the exam is not read until the run has gone on to its end.
+    If A and B find that a held run can't go on, they end it by name, "held, could not be finished". It counts as not passed and is not replaced.
+    What A and B see of a held run is the list of stops alone: no answers, no exam results, no arm or kind of Q, and no other run's result. The furthest lesson each start reached may be printed beside it, because it shows whether the stops come at one place.
 - The ranking and step 7 write a start row too, not only the tries. The build uses the code G3's base has for this and does not write a second one.
 
-**An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, and a second crash. **A run with an end row never starts again.** Without the row, a restart would take the open start row for a stop and carry on.
+**An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, a second crash, and "held, could not be finished". **A run with an end row never starts again.** Without the row, a restart would take the open start row for a stop and carry on.
 - The row goes to the grower's own record, which a commit mismatch does not close. The build shows this with a test.
 - That seed and arm stay in the count as not passed. They are listed with the end's name and never dropped or replaced (A, B).
 
