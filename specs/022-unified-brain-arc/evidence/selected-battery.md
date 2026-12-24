@@ -153,9 +153,9 @@ Unchanged: only the owner orders a full battery; no automatic full run; the miss
 
 ## 2026-12-23: no test twice, pool tests two at a time (owner: "Yes you should prepare the two savings")
 
-Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`). Either goes in or out alone, with
-`battery_savings_step.py --apply|--undo once|pool`, and each battery's `record.txt` shows which were in. The last
-three batteries before them took about 220 minutes.
+Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`), both in since 2026-12-24 18:18 UTC (owner,
+17:41 UTC: "Yes to both"). Batch 7 (battery-20261224-121959) is the first battery with them, and each battery's
+`record.txt` shows what they did. The batteries before them took 212 to 224 minutes.
 
 - **`once`.** The always-run stage leaves out a test that already PASSED earlier in the same battery. Every test of the
   always-run set still runs in every battery, so the 2026-12-13 rule reads as before. A test that did not run, failed,
@@ -164,11 +164,13 @@ three batteries before them took about 220 minutes.
   took 35 minutes and all 4,286 of its passes were repeats.
 - **`pool`.** The split of "Pool stage on 3 workers" above, with two workers, not three: `-n 2 --dist loadgroup -m "pool
   and not timing and not procpool"`, then `-m "pool and (timing or procpool)"` alone. It runs serially when two workers
-  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the last
-  battery's pool stage passed 70% of memory. The two halves must add up to the whole pool cell, or the battery is red.
-  It goes in only after a timing run on the PC gives every pool test the same outcome as that head's serial stage.
-- **What this gives up.** `once` drops the second look at a flaky test; in the 20 batteries checked that look found
-  nothing new. The pairs run with 6 BLAS threads each, the serial stage with the machine's 28; a test that depends on
-  the count would show in the timing run.
+  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the pairs of
+  the battery before it passed 70% of memory. The two halves must add up to the whole pool cell, or the battery is red.
+  Timing run on the PC, 2026-12-24, batch 6's head e294c524c: all 417 pool tests had the same outcome as in that head's
+  serial stage. One at a time took 76.2 minutes; this way took 39.7 (24.0 in pairs, 15.6 alone). At least 10.3 GB of
+  the PC's 31.8 GB stayed free during the pairs.
+- **What this gives up.** `once` drops the second look at a flaky test, which was also the only look without the
+  test-selection plugin; in the 20 batteries checked that look found nothing new. The pairs run with 6 BLAS threads
+  each, the serial stage with the machine's 28; a test that depends on the count would have shown in the timing run.
 
 The closing record's fields and POLICIES.md are unchanged by both.
