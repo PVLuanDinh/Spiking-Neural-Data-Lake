@@ -154,8 +154,8 @@ Unchanged: only the owner orders a full battery; no automatic full run; the miss
 ## 2026-12-23: no test twice, pool tests two at a time (owner: "Yes you should prepare the two savings")
 
 Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`), both in since 2026-12-24 18:18 UTC (owner,
-17:41 UTC: "Yes to both"). Batch 7 (battery-20261224-121959) is the first battery with them, and each battery's
-`record.txt` shows what they did. The batteries before them took 212 to 224 minutes.
+17:41 UTC: "Yes to both"). Each battery's `record.txt` shows what they did. The batteries before them took 212 to 224
+minutes; the first full one with them (batch 7, battery-20261224-140832, GREEN) took 173.
 
 - **`once`.** The always-run stage leaves out a test that already PASSED earlier in the same battery. Every test of the
   always-run set still runs in every battery, so the 2026-12-13 rule reads as before. A test that did not run, failed,
@@ -164,8 +164,9 @@ Two separate changes to the PC's runner (`engine-1024/battery_mapped.sh`), both 
   took 35 minutes and all 4,286 of its passes were repeats.
 - **`pool`.** The split of "Pool stage on 3 workers" above, with two workers, not three: `-n 2 --dist loadgroup -m "pool
   and not timing and not procpool"`, then `-m "pool and (timing or procpool)"` alone. It runs serially when two workers
-  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the pairs of
-  the battery before it passed 70% of memory. The two halves must add up to the whole pool cell, or the battery is red.
+  do not fit in 70% of the free memory at 4.5 GB each, when another run holds the heavy-run lock, or when the last
+  battery that reached this stage passed 70% of memory in its pairs, ended during them or left no reading. The two
+  halves must add up to the whole pool cell, or the battery is red.
   Timing run on the PC, 2026-12-24, batch 6's head e294c524c: all 417 pool tests had the same outcome as in that head's
   serial stage. One at a time took 76.2 minutes; this way took 39.7 (24.0 in pairs, 15.6 alone). At least 10.3 GB of
   the PC's 31.8 GB stayed free during the pairs.
