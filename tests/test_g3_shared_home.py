@@ -5,6 +5,7 @@ bookkeeping, not learning. Throwaway homes and an exposed seed only; no measurem
 import pytest
 
 from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused
+from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import g5_readout_cells as cells
 from snn_data_lake.instruments import grow_on_failure as gf
 from snn_data_lake.instruments import growth_confirm as gc
@@ -20,7 +21,7 @@ FOUR = ["fail"] * 4
 
 @pytest.fixture
 def small(monkeypatch):
-    """Two word groups per split, dealt as the real family deals them."""
+    """Two word groups per split, dealt as the real family deals them, and one epoch per attempt."""
     real = tp.gs_deal
 
     def deal(seed):
@@ -28,6 +29,7 @@ def small(monkeypatch):
         return {s: {k: v[:2] for k, v in splits.items()} for s, splits in slots.items()}, redraws
 
     monkeypatch.setattr(tp, "gs_deal", deal)
+    monkeypatch.setattr(tp, "GS_FIT_EPOCHS", 1)
 
 
 @pytest.fixture
@@ -57,7 +59,7 @@ def _script(monkeypatch, loop, plan):
 
 def _solve_first(brain, monkeypatch):
     """ONE solved with its nine units: no problem joins a brain that holds none (N39 B3, F8)."""
-    loop = sh.pose(brain, ONE, SEED, 1)
+    loop = sh.pose(brain, ONE, SEED)
     _script(monkeypatch, loop, [*FOUR, "pass"])
     assert brain.grower.run(ONE).state == "SOLVED"
 
@@ -96,7 +98,7 @@ def test_a_second_problem_grows_beside_a_solved_one_only_after_four_failed_exams
 ):
     _solve_first(brain, monkeypatch)
     before, units = _answers(brain, ONE), list(brain._g9_actors[ONE].segment_units())
-    loop = sh.pose(brain, TWO, SEED, 1)
+    loop = sh.pose(brain, TWO, SEED)
     left = _script(monkeypatch, loop, [*FOUR, "pass"])
     assert brain.grower.run(TWO).state == "SOLVED" and not left
     assert _ops(brain, TWO) == ["attempt"] * 4 + ["spend", "attempt"]
@@ -109,7 +111,7 @@ def test_a_second_problem_grows_beside_a_solved_one_only_after_four_failed_exams
 
 def test_a_discarded_trial_is_no_failed_exam(brain, monkeypatch):
     _solve_first(brain, monkeypatch)
-    loop = sh.pose(brain, TWO, SEED, 1)
+    loop = sh.pose(brain, TWO, SEED)
     _concurrent(monkeypatch, loop, 2)
     left = _script(monkeypatch, loop, ["fail"] * 6 + ["pass"])
     assert brain.grower.run(TWO).state == "SOLVED" and not left
@@ -118,7 +120,7 @@ def test_a_discarded_trial_is_no_failed_exam(brain, monkeypatch):
 
 def test_a_brain_whose_trials_are_all_discarded_stops_without_a_unit(brain, monkeypatch):
     _solve_first(brain, monkeypatch)
-    loop = sh.pose(brain, TWO, SEED, 1)
+    loop = sh.pose(brain, TWO, SEED)
     _concurrent(monkeypatch, loop, 99)
     left = _script(monkeypatch, loop, ["fail"] * 99)
     assert brain.grower.run(TWO).state == "UNSOLVED"
@@ -127,7 +129,7 @@ def test_a_brain_whose_trials_are_all_discarded_stops_without_a_unit(brain, monk
 
 def test_two_refused_trials_end_the_run_and_count_as_no_failed_exam(brain, monkeypatch):
     _solve_first(brain, monkeypatch)
-    loop = sh.pose(brain, TWO, SEED, 1)
+    loop = sh.pose(brain, TWO, SEED)
     _script(monkeypatch, loop, ["fail"] * 9)
     monkeypatch.setattr(brain.grower, "_retention_loss", lambda pid: {ONE: [0]})
     assert brain.grower.run(TWO).state == "UNSOLVED"
@@ -137,7 +139,7 @@ def test_two_refused_trials_end_the_run_and_count_as_no_failed_exam(brain, monke
 
 def test_a_discarded_batch_stays_spent_and_the_next_one_needs_four_failures(brain, monkeypatch):
     _solve_first(brain, monkeypatch)
-    loop = sh.pose(brain, TWO, SEED, 1)
+    loop = sh.pose(brain, TWO, SEED)
     _script(monkeypatch, loop, ["fail"] * 9 + ["pass"])
     real, calls = brain.grower._retention_loss, []
 
@@ -160,7 +162,7 @@ def test_a_pose_names_its_own_problem_and_no_other(brain, monkeypatch, scope):
         brain.grower, "pose_taught", lambda *a, **kw: real(*a, **{**kw, "scope": scope})
     )
     with pytest.raises(AdmissionRefused, match="SHARED_SCOPE"):
-        sh.pose(brain, TWO, SEED, 1)
+        sh.pose(brain, TWO, SEED)
     assert not brain._g9_actors
 
 
@@ -168,7 +170,7 @@ def test_a_set_that_was_not_given_reaches_no_other_reader_also_after_a_restart(b
     from test_r2_replay_hydration import _close_for_restart
 
     _solve_first(brain, monkeypatch)
-    sh.pose(brain, TWO, SEED, 1)
+    sh.pose(brain, TWO, SEED)
 
     def answers(leak=False):
         """TWO's reader lines for its taught texts, with ONE's units as they are or let through."""
@@ -194,3 +196,46 @@ def test_a_set_that_was_not_given_reaches_no_other_reader_also_after_a_restart(b
         assert answers() == first
     finally:
         brain.close()
+
+
+@pytest.mark.parametrize("pid", [ONE, "gs.q.x4.2"])
+def test_the_lesson_limit_is_64_attempts_of_25_epochs_and_no_order_repeats(pid):
+    """Amendment (p) 7; `c1d` stands for every other problem, whose limit stays 400 epochs."""
+    assert (tp.GS_ATTEMPTS, tp.GS_FIT_EPOCHS) == (64, 25)
+    assert pp.teach_cap_for(pid, SEED) == 64 * 25 * 128
+    assert pp.teach_cap_for("c1d", SEED) == 400 * 32
+    assert pp.teach_cap_for("gf.easy", SEED) == 400 * tp.GF_PROBLEMS["gf.easy"].n_teach_codes(SEED)
+    epochs = tp.GS_PROBLEMS[pid].teach_epochs(SEED, 64 * 25)
+    orders = [tuple(turn.text for e in epoch for turn in e) for epoch in epochs]
+    assert len(orders) == len(set(orders)) == 1600
+
+
+def test_a_pose_with_another_fit_length_is_refused(brain, monkeypatch):
+    real = brain.grower.pose_taught
+
+    def longer(*a, **kw):
+        fix = {**kw["growth_fix"], "fit_epochs": 2}
+        return real(*a, **{**kw, "epochs": 2, "growth_fix": fix})
+
+    monkeypatch.setattr(brain.grower, "pose_taught", longer)
+    with pytest.raises(AdmissionRefused, match="SHARED_FIT"):
+        sh.pose(brain, ONE, SEED)
+    assert not brain._g9_actors
+
+
+def test_a_problem_out_of_lessons_ends_by_that_name(brain, monkeypatch):
+    monkeypatch.setattr(tp, "GS_ATTEMPTS", 6)
+    loop = sh.pose(brain, ONE, SEED)
+    left = _script(monkeypatch, loop, ["fail"] * 9)
+    rec = brain.grower.run(ONE)
+    assert (rec.state, rec.attempts, rec.spend_units, len(left)) == ("UNSOLVED", 6, 9, 3)
+    states = [r for r in brain.grower.ledger._problem_rows(ONE) if r["op"] == "state"]
+    assert states[-1]["reason"] == "lesson limit reached"
+
+
+def test_a_brain_whose_first_problem_grew_nothing_is_named_and_not_used(brain, monkeypatch):
+    loop = sh.pose(brain, ONE, SEED)
+    _script(monkeypatch, loop, ["pass"])
+    assert brain.grower.run(ONE).state == "SOLVED"
+    with pytest.raises(LedgerError, match="NO_UNIT_SET"):
+        sh.pose(brain, TWO, SEED)
