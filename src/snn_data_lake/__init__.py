@@ -706,6 +706,8 @@ REGIONS = {
         "autonomous_loop",
         "brain",
         "learn_daemon",
+        # P4b: which learners a restart gives back, and what each record is bound to
+        "learner_records",
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",

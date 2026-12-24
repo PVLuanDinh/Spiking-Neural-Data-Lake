@@ -28,6 +28,9 @@ EXPECTED = {
     ("Brain._append_learner_event", "save_episode"): 1,
     ("Brain._restore_episodes", "_episode_consolidator"): 3,
     ("Brain._restore_episodes", "_episode_window"): 1,
+    # 2026-12-24 (P4b part 2): the boot refills the recall store from the same lake episodes as the
+    # consolidator above. Its readers, chat and the percept route, are unchanged: none feeds the grower
+    ("Brain._restore_episodes", "_episodic"): 2,
     ("Brain._restore_episodes", "load_episodes"): 1,
     ("Brain._route_percept_to_action", "_episodic"): 2,
     ("Brain._sleep_tick", "_episode_consolidator"): 3,

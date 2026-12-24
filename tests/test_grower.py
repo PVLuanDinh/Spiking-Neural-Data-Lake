@@ -104,6 +104,7 @@ _ADDED = {
     "r2_proto_rebuild": ("066ec9498", None),
     "r2_fault": ("8f7ce0220", None),
     "reservoir_checkpoint_deferrals": ("dba469884", 0),
+    "prototypes_flushes_held": ("23ebedfd7", 0),
 }
 _ADDED_KEYS = {f"{view}{k}": v for k, v in _ADDED.items() for view in ("state.", "snap.cognition.")}
 # Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):

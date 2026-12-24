@@ -410,7 +410,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # the merged tree: 407.
     # 2026-12-23 (G9 screen driver): + instruments.g9_screen, measured by import on batch 6: 408.
     # 2026-12-23 (landing batch 7 on batch 6): measured by import on the merged tree: 408 still.
-    assert len(S._MOVED) == 408 and "claustrum" not in S._MOVED
+    # 2026-12-23 (restart records, part 2): + engine.learner_records, measured by import: 409.
+    assert len(S._MOVED) == 409 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -42,7 +42,9 @@ red by construction: mutate one record, one citation, or one source line and the
 from __future__ import annotations
 
 import ast
+import fnmatch
 import os
+import re
 from dataclasses import dataclass, field
 
 FROZEN_BASE = "6cca7a5be0c4fd9b3b7fcfb140cb87c6a50a0b17"
@@ -1029,6 +1031,8 @@ EXCLUDED: tuple[Excluded, ...] = (
     ),
     Excluded("Brain._rungs", "A dict built by a module-level census() helper; a rung report."),
     Excluded("Brain._xmodal_handle", "Reads get() from the declared _xmodal handle."),
+    Excluded("Brain._arm_record_id", "The id of the arm record this boot restored; a text."),
+    Excluded("Brain._learner_records", "Writes and loads other learners' records; holds digests."),
     Excluded(
         "Brain._prototypes_restore_note", "A f-string over the restore-ok dict; a provenance note."
     ),
@@ -1189,6 +1193,279 @@ NAMED_MINIMUMS: tuple[str, ...] = (
 # --------------------------------------------------------------------------------------
 # Static discovery. This is the axis the authoritative map disclaims.
 # --------------------------------------------------------------------------------------
+
+
+# --------------------------------------------------------------------------------------
+# WHAT A RESTART GIVES BACK (P4b, plan section 7.4 item 6 in
+# specs/022-unified-brain-arc/evidence/p4b-learner-persistence-DRAFT.md).
+#
+# One row per ruling: (class, where or until when, why, field paths under the brain; an index such as
+# `[0]` is left out of a path, `*` is a glob, and the first row that matches rules).
+#   PASSING  not learned: a signal, trace, counter, setting or last reading
+#   SAVED    another durable store holds it, under that store's own tests
+#   DATED    learned and lost at a restart; the owner decides by the date
+#   RECORD   comes back exactly, from the named record of `growing_learners.json`
+# tests/test_p4b_learner_restart.py runs a brain, restarts it and hands `restart_gaps` every field
+# that moved. A field with no row is a red: a new learner has to be ruled here first.
+# --------------------------------------------------------------------------------------
+RESTART_DUE = "2027-01-31"
+RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "PASSING",
+        "",
+        "traces, clocks and last readings inside learners whose learned part has a row below",
+        "brain.arm.jepa._buf brain.arm.jepa._prev _learned_attn._elig _learned_attn._focus_* "
+        "_learned_attn._gate _cfsim.last_surprise _gsm._last_hat _gsm._zbar_at_predict _gsm.tick "
+        "_gsm.zbar _learned_evc._last_gain _task_set._confidence _task_set._t _task_set._Vs "
+        "_task_set.last_switch_cost _task_set._bad_streak _task_set._shifter.e "
+        "_task_set._shifter.t_post _task_set._shifter.t_pre brain._pc.cum_* brain._pc.d_* "
+        "brain._pc.n_steps brain._pc.r? brain._pc.s_* brain._pc.v_* brain._pc.x",
+    ),
+    ("RECORD", "jepa", "the latent world model and its goal", "brain.arm.jepa.* brain.arm._z_goal"),
+    ("RECORD", "valence", "", "brain.arm._valence.*"),
+    ("RECORD", "attention", "", "_learned_attn.w _learned_attn._exp"),
+    ("RECORD", "percept_readout", "", "_percept_readout.*"),
+    ("RECORD", "percept_surprise", "", "_percept_surprise.*"),
+    ("RECORD", "predictive_coding", "", "brain._pc.w1 brain._pc.w2"),
+    ("RECORD", "simulator", "", "_cfsim.W _cfsim.b"),
+    ("RECORD", "appraisal", "", "_affect_appraisal.w_*"),
+    ("RECORD", "self_model", "", "_gsm.w"),
+    (
+        "RECORD",
+        "control_value",
+        "",
+        "_learned_evc._value _learned_evc._cost _learned_evc._expected",
+    ),
+    ("RECORD", "forward_model", "", "brain.arm.efferent._fm.a_hat brain.arm.efferent._fm.b_hat"),
+    ("RECORD", "task_set", "", "_task_set._shifter.w _task_set._active _task_set._good_conflict.*"),
+    ("RECORD", "amygdala", "", "brain.arm.amyg.w_* brain.arm.amyg.elapsed"),
+    (
+        "RECORD",
+        "policy",
+        "",
+        "_drive_w _drive_value _percept_value _recall_value _rpe_base _learned_latency",
+    ),
+    (
+        "RECORD",
+        "arm_gains",
+        "",
+        "brain.arm.pfc_gain brain.arm.curiosity_gain brain.arm.empowerment_gain brain.arm._cur_mag "
+        "brain.arm._emp_mag brain.arm._rint_base brain.arm._r_ovr brain.arm._r_hab brain.arm._n_ovr "
+        "brain.arm._n_hab brain.arm._stn_gain brain.arm._stn_base brain.arm._conflict_base "
+        "brain.arm._visits brain.arm._rext_base brain.arm._paid",
+    ),
+    (
+        "RECORD",
+        "place",
+        "",
+        "_place_value _grid_place._places _grid_can.v _grid_can.syn _grid_can._landmarks "
+        "_grid_can_xy _grid_can_prev brain.arm._allo.*",
+    ),
+    ("RECORD", "affective_memory", "", "brain.arm._affmem.*"),
+    ("RECORD", "novelty", "", "_novelty._counts"),
+    (
+        "SAVED",
+        "the lake's episodes",
+        "refilled at start from the episodes themselves",
+        "_episodic.* _episode_*",
+    ),
+    (
+        "SAVED",
+        "skills/<domain>.npz and nightly_skills.json",
+        "loaded when the first night builds it",
+        "_skills.* _skills_state",
+    ),
+    (
+        "SAVED",
+        "the prototype stores of growing_learners.json",
+        "",
+        "brain.arm.learner.* brain.arm.q _vis_learner.* _aud_learner.* _ll* "
+        "_affect_int._som.* _n_emotions _real_units",
+    ),
+    (
+        "SAVED",
+        "the lake",
+        "an index over lake records, or a cursor into them",
+        "brain.arm.lake_wm.* brain.arm._coalition_journal.* _g9_store.* _append_budget.*",
+    ),
+    (
+        "SAVED",
+        "the reservoir and growth records",
+        "",
+        "reservoir.* grower.*",
+    ),
+    (
+        "PASSING",
+        "",
+        "premise memory of the last question; reasoning_curriculum.json leaves it out",
+        "_reason.buffer.buf _reason.last_trace",
+    ),
+    (
+        "SAVED",
+        "reasoning_curriculum.json",
+        "",
+        "_reason.* _reason_*",
+    ),
+    (
+        "SAVED",
+        "the clock record",
+        "",
+        "_clock.* _circadian.* _circadian_* _baseline _step",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "interest in contexts already learned comes back for a while; keyed by the arm's unit ids",
+        "brain.arm.curiosity.*",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "who was told what is learned again from the chat",
+        "_recursive_tom.* _tom_obj _false_beliefs",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "sound-to-sight pairs are learned again",
+        "_xmodal.* _xmodal_known",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "a gate starts from a cold average",
+        "_lc_base _lg_base _nov_base _margin_base _pc_surprise_ema _access_ema "
+        "brain.arm._sal_* _metacog._conf_base",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "a cold average, one per faculty",
+        "_metacog._rel_q.* brain.insula.* _thal_relay._mean _thal_relay._rise _thal_relay._seen _affect_int._mood_slow "
+        "brain.arm._agency.* _lp.* _critic.* _criticality brain.arm._climb",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "a restart by day loses the day's experience waiting for the night's replay",
+        "buffer.*",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "learned links; they fade 5% a tick",
+        "_reentrant._use _reentrant._assoc",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "the growth gate's history; the growth owner is asked first",
+        "_growth_stop.*",
+    ),
+    (
+        "DATED",
+        RESTART_DUE,
+        "saved, but restored only under NORD_TIME_CELLS_RESTORE=1, which learn_daemon.bat sets",
+        "_time_clock.* brain.arm._cov* brain.arm._last_cover_cell",
+    ),
+    (
+        "PASSING",
+        "",
+        "stores three made-up test patterns, not experience",
+        "attractor.*",
+    ),
+    (
+        "PASSING",
+        "",
+        "boot bookkeeping",
+        "_r2_* _run_env _learner_records.* _prototypes_* _perception_home _sleep_fault* "
+        "_arm_record_id",
+    ),
+    (
+        "PASSING",
+        "",
+        "an object of signals and membranes, settled again within ticks",
+        "_access.* _ach.* _affect_int.* _astro.* _connectome_router.* _drives.* _lc.* "
+        "_metacog.* _raphe.* _reentrant.* _region_coherence.* _thal_relay.* "
+        "brain.arm._claustrum.* brain.arm._dnorm.* brain.arm._dopa.* brain.arm._exec.* "
+        "brain.arm._lhb.* brain.arm._rgate.* brain.arm.arm.* brain.arm.cort.* "
+        "brain.arm.cpg.* brain.arm.efferent._err_* brain.arm.efferent._prev_* brain.arm.efferent.envelope_tick brain.arm.efferent.last_copy brain.arm.empower.* brain.arm.pfc.* "
+        "brain.arm.workspace.* self_model.*",
+    ),
+    (
+        "PASSING",
+        "",
+        "a last reading, counter or signal",
+        "_access_hold _access_state _append_flood_last _append_floods _appraised _asleep "
+        "_attn_focus _attn_real _audio_acc _audio_hits _audio_percept _audio_ptr "
+        "_audio_seen _bound _cf_prev _closed _connectome_propagation _connectome_reverb "
+        "_consolidation_acc _dominant_drive _drive_activity _elapsed_time "
+        "_emergent_emotion _emotion _evc_cost _evc_value _feeling_salience "
+        "_grid_held_* _growth_feed_refusals _gsm_prev _help_drive _homeo_x _imagined_best "
+        "_imagined_surprise _interval_timer _lake_kept _lake_night _lake_pruned "
+        "_lake_refus* _last_res _lp_mean _metacog_explore _metacog_hold _metacog_rel "
+        "_neuro_feed_refusals _nights _novelty_live _pc_surprise _perc_hits _perc_seen "
+        "_perceived_digit _perceived_word _percept_conf _perception_acc "
+        "_perception_unified _place_correction _place_fault* _place_from_spiking_bump "
+        "_place_here _proto_recruit_refused _prototype_faults _real_novelty _real_percept "
+        "_real_ptr _recall_conf _reentrant_availability _reentrant_strength _reflex_ever "
+        "_region_coherence_val _regions_live _reroute_bias _reservoir_* _schemas "
+        "_self_surprise_gen _shy _sleep_ticks _spont_bootstrap_steps _stored_any "
+        "_superadditive _surprise_signal _task_film _task_pref _task_set_active "
+        "_task_switch_cost _theta_bias_refused _timing_sd _tom_* _wake_ticks _was_asleep "
+        "_xmodal_bound_hist _xmodal_faults brain._last_tick brain.arm.*_refused "
+        "brain.arm._allo_last_ee brain.arm._allo_nearest brain.arm._allo_pos "
+        "brain.arm._attended brain.arm._attn_gain brain.arm._attn_mask "
+        "brain.arm._bound_modalities brain.arm._climb_errors brain.arm._coalition_deduped "
+        "brain.arm._coalition_drained brain.arm._conflict brain.arm._control_gain "
+        "brain.arm._cpg_spread_max brain.arm._cpg_w brain.arm._da_level "
+        "brain.arm._decision_margin brain.arm._estop_clears brain.arm._ext_drive "
+        "brain.arm._ground_ticks brain.arm._ignitions brain.arm._int_elig "
+        "brain.arm._jepa_prev brain.arm._last_disp brain.arm._last_ee "
+        "brain.arm._last_intero brain.arm._learned_ctl brain.arm._novelty "
+        "brain.arm._pattern_len brain.arm._percept_sal brain.arm._planned_seq "
+        "brain.arm._prev_thought brain.arm._recoveries brain.arm._reward_clamps "
+        "brain.arm._rpe brain.arm._social_risk brain.arm._stn_elig brain.arm._td_flipped "
+        "brain.arm._tick_t brain.arm._ws_percept_ignited",
+    ),
+)
+
+
+def restart_ruling(path: str) -> tuple[str, str]:
+    """(class, holder) of the first row that matches a field path, or ("", "") without one."""
+    name = re.sub(r"\[[^]]*\]", "", path).removeprefix("brain.")
+    for kind, holder, _why, names in RESTART_RULINGS:
+        if any(fnmatch.fnmatchcase(name, glob) for glob in names.split()):
+            return kind, holder
+    return "", ""
+
+
+def restart_gaps(
+    moved: dict[str, str], after: dict[str, str], waiting: list[str], today: str
+) -> dict[str, list[str]]:
+    """What a restart loses that no row allows. `moved`: field -> value, for every field that differs
+    from the brain's start; `after`: the same fields after a restart; `waiting`: records whose learner
+    the restarted brain has not built yet. Empty lists are the pass."""
+    unruled, lost, overdue, exercised = [], [], [], set()
+    for path, value in moved.items():
+        kind, holder = restart_ruling(path)
+        if kind == "RECORD":
+            exercised.add(holder)
+        if after.get(path) == value:
+            continue
+        if not kind:
+            unruled.append(path)
+        elif kind == "RECORD" and holder not in waiting:
+            lost.append(path)
+        elif kind == "DATED" and today > holder:
+            overdue.append(path)
+    records = {holder for kind, holder, _why, _names in RESTART_RULINGS if kind == "RECORD"}
+    return {
+        "unruled": sorted(unruled),
+        "lost": sorted(lost),
+        "overdue": sorted(overdue),
+        "not exercised": sorted(records - exercised),
+    }
 
 
 def _read(root: str, rel: str) -> str:
