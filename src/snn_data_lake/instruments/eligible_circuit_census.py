@@ -1310,6 +1310,7 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_selfbuild_proposer.*",
     ),
     ("PASSING", "", "the last self-build cycle's report", "_selfbuild_last"),
+    ("PASSING", "", "digests of bound tables, taken again when needed", "_g9_fixed_digests"),
     ("SAVED", "the signal calibrators' record", "", "_salience_calib.* _recall_conf_calib.*"),
     (
         "SAVED",
