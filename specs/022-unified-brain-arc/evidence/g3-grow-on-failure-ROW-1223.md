@@ -261,17 +261,17 @@ Where this section and sections 3 to 5 or 8 differ, this one holds. A bar of 54 
 **No third exam size on these seeds.** No fresh seed before the practice has passed, C and D have read the claiming commit, and Luan has heard the cost.
 
 ## 10. Result of the 128-text practice, 2026-12-23 (exposed seeds 9900-9907; exploratory)
-Code 0eb06d2d1, one commit for all 16 rows. Rows: `/mnt/project-files/g3/solved-check-1223/practice-128/`. Redraws of the split, seeds in order: 4, 11, 6, 3, 3, 5, 2, 4.
+Code 0eb06d2d1, one commit for all 16 rows. Rows: `/mnt/project-files/g3/solved-check-1223/practice-128/`. Redraws of the split, seeds in order: 3, 10, 5, 2, 2, 4, 1, 3.
 
 | Problem | Tries | Passed the exam | All 96 held-out texts right | Seeds judged right at the deciding attempt | Blocks of four fooled |
 |---|---|---|---|---|---|
 | easy | 40 | 40 | 40 | 8 of 8 | none to count |
 | in between | 128 | 0 | 2 | 8 of 8 | 0 of 32 |
 
-**By section 9's rule: go on.** Three things to read with it:
+**By section 9's rule: go on. Reviewers A and B agree (2026-12-24), with the twin still dropped.** Three things to read with it:
 
 1. **Two in-between tries had all 96 held-out texts right** (seed 9905, tries 1 and 8), which section 9 item 8 says A and B must hear. The exam refused both, with 8 and 9 of 128 wrong. Six exam texts were missed in at least 15 of that seed's 16 tries, so these readers
-   were still wrong and the held-out texts missed it. Section 9 item 8's "0 of 128" is therefore "2 of 128, both wrong on the exam" here. The count takes such a seed as passed, because the check did refuse. "All 96 right" alone is not proof of a solved problem either.
+   were still wrong and the held-out texts missed it. Section 9 item 8's "0 of 128" is therefore "2 of 128, both wrong on the exam" here. The count takes such a seed as passed, because the check did refuse. Over all 224 never-taught texts, exam and held-out together, 0 of 128 tries were fully right (reviewer A). "All 96 right" alone is not proof of a solved problem either.
 2. **The practice count alone does not separate 128 texts from 64; reviewer B's redraw of it does.** Counted alone, the first 64 exam texts also fooled 0 of 32 blocks. B redrew which whole word groups form the exam, on these new rows (I reran it, same figures): blocks fooled
    8.6% at 64 texts, 2.6% at 96 and .8% at 128. So section 8's 8.8% forecast for 64 holds, and seeing 0 of 32 there was a 34% chance. The in-between arm passes 62 of 64 with a chance of .08 at 64 texts and about .98 at 128.
 3. **It bounds little.** No fooled seed in eight only puts the share of bad seeds below 31%, and the redraw rests on the same eight seeds. The weakest is 9904, fooled in about 6% of blocks at 128 texts. The .98 stays a forecast.
@@ -282,3 +282,5 @@ Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts w
 
 **Cost of the fresh test, 80 seeds in three arms: 44 to 66 core-hours.** Low: the two whole runs, two at a time (228 and 874 CPU seconds). High: this practice's CPU per try, four at a time (318 easy, 331 in between; the growth batch is not in it).
 The hard arm was not timed again and is taken as equal to the in-between one, as it was in section 8's runs (1,184 against 1,214 seconds).
+
+**Reporting rule for the fresh test (reviewer A):** the result gives the number of in-between deciding readers with all 96 held-out texts right that the exam refused. They count as passed, so a reader must see how many there were. If the true share of bad seeds is 2 to 3 times the forecast, an arm may well fail; that is a real result, not one to rerun.
