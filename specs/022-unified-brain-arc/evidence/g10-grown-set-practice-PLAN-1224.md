@@ -1,6 +1,6 @@
 # G10: practice with sets the brain grew itself (plan r2, 2026-12-24)
 
-**Status: plan text for reviewers A and B. No run, no seed, no claim. Nothing here is evidence.**
+**Status: plan text, signed by reviewers A and B on 2026-12-24 (r2). No run, no seed, no claim. Nothing here is evidence.** Before stage 2 both must also sign the exam's own amendment (section 5).
 **Owner:** the thread "Build a larger G10 problem set".
 **Serves:** composition criterion amendment 4 r8 ("the exam"), section 4.5: before any fresh seed, both rates of part 2 are measured on exposed seeds with sets the brain grew itself, and this plan says how large that practice is and how the chance of passing both bars is worked out.
 
@@ -25,8 +25,8 @@
 |---|---|
 | the grown set solves the covered Q on 14 or more of 16 | go on to stage 2 |
 | on 13 or fewer | **stop.** The design goes back to A and B before anything more is built |
-| an uncovered problem passes its exam on 2 or more of the 16 seeds | **stop,** for the same reason |
-| it passes on 1 seed | goes to A and B with its cause before stage 2 |
+| seeds on which **any** of the three uncovered problems passed its exam: 2 or more of 16 | **stop,** for the same reason |
+| the same count is 1 | goes to A and B with its cause before stage 2 |
 | the 16 sets took more than 28 tries in all | goes to A and B: the exam would run out of starts |
 | a seed where ten tries give no solving set | listed as "no set", not a miss of the covered Q. At least 12 covered Qs are needed; fewer goes to A and B |
 
@@ -58,6 +58,8 @@ Stage 3 adds starts on the same code until the number fixed in section 5 is reac
 | 84 judged, bars 75 covered and 79 uncovered | 64 | no uncovered miss and up to 4 covered; 1 and up to 3; 2 and up to 2 |
 | fallback: 48 judged, bars 44 and 46 | 64 | no uncovered miss and up to 3 covered; 1 and up to 1 |
 
+**The list decides, not a rounded chance.** One pair is close to the line: 4 covered misses with 1 uncovered gives .799 for 84, and it is out (A, B).
+
 **How often it says "go",** for four true pairs of rates (covered / uncovered). A and B each recomputed the figures for 48 and 96 with their own code, and A those for 84:
 
 | Exam, practice, rule | .99 / .99 | .98 / .98 | .95 / .98 | .90 / .95 |
@@ -66,7 +68,7 @@ Stage 3 adds starts on the same code until the number fixed in section 5 is reac
 | 48; 96 starts; lower bounds, as first written | .15 | .02 | .00 | .00 |
 | 48; 64 starts; average chance (fallback) | .82 | .49 | .22 | .01 |
 | *84 judged: chance of passing the exam itself* | *1.00* | *.99* | *.98* | *.51* |
-| **84; 64 starts; average chance (proposed)** | **.97** | **.82** | **.52** | **.03** |
+| **84; 64 starts; average chance (chosen)** | **.97** | **.82** | **.52** | **.03** |
 | *96 judged: chance of passing the exam itself* | *1.00* | *1.00* | *.99* | *.51* |
 | 96; 64 starts; average chance | .97 | .82 | .52 | .03 |
 
@@ -83,7 +85,7 @@ Stage 3 adds starts on the same code until the number fixed in section 5 is reac
 ## 6. Seeds and cost
 - **Today's seeds are not enough for stage 2, nor for the exam itself (A, B).** Growth places units only from seeds 9000-9999, and a run needs 15 of them (S to S + 14). That is 66 separate runs at most, with nothing else in the block. 64 practice starts, 126 exam starts and today's 72 do not fit together, and the last two do not fit alone.
 - **Two ways out:**
-  1. **Shared positions (B).** The run seed (reader, wiring, texts) and the placing seed are already separate. If the build shows that positions change no answer, as G3's design asks, starts may share placing seeds and still be independent, each with its own run seed.
+  1. **Shared positions (B).** The run seed (reader, wiring, texts) and the placing seed are already separate. If the build shows that positions change no answer, as G3's design asks, **on this family and with grown sets, not only planted ones (A),** starts may share placing seeds and still be independent, each with its own run seed.
   2. **A spaced placing block of G10's own (A),** as the G9 thread proposed for itself. Needed if positions do change an answer.
 - **Stage 2 does not start** until 64 independent practice starts and the exam's claimed starts are both shown to be possible and named.
 - **Practice seeds for stages 2 and 3 may be new numbers,** marked "practice only" before they are drawn and never judged (A, B). "Exposed only" was there to save fresh seeds. This replaces that word in the exam's 4.5, by the same amendment.
@@ -100,7 +102,7 @@ Stage 3 adds starts on the same code until the number fixed in section 5 is reac
 | Question | A | B |
 |---|---|---|
 | the rule | average chance, .80 | the same, written as allowed misses |
-| the exam's size | 84 judged | the larger exam, read at 96; 84 is open |
+| the exam's size | 84 judged | 84 judged |
 | 14 of 16 covered in stage 1 | yes | yes |
 | stage 1 before the set-grant build | yes | yes |
 
