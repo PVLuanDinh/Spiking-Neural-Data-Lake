@@ -1399,9 +1399,15 @@ GROWTH_FIXES = {
 #: exam.v1 (g3-grow-on-failure-ROW-1223.md r3, A and B): failed attempts recorded just before each batch.
 #: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
 #: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
+#: P3 DISPOSITION (2026-12-24): nor have amendment (p)'s marker, GS_PROBLEMS and their lesson limit; the
+#: same date, unless the shared-brain test or G10's exam keeps them.
 EXAM_TRIES = 4
 #: the pause reason when the bound lessons hold no further attempt (amendment (p) 7, reviewer B)
 LESSON_LIMIT = "lesson limit reached"
+#: exam.v1's other early ends, named for (p) 4: eight trials without four failed exams on record, and a
+#: run started again under a draw that an earlier run already used (2.6's retry rule)
+TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
+RUN_AGAIN = "run again inside a draw: one attempt, no growth"
 
 
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
@@ -1930,7 +1936,7 @@ class GrowthLoop:
             # budget -- attempts only, growth frozen (2.6 retry rule; Codex cp5 #3)
             if self._attempt():  # a solve on the retry stands (Codex cp5 #2)
                 return self.ledger.ledger(self.problem_id)
-            return self._paused()
+            return self._paused(RUN_AGAIN if self.exam else None)
         if self.presize is not None:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
@@ -1948,7 +1954,7 @@ class GrowthLoop:
             tries = 0
             while self.exam and self._failed_exams() < EXAM_TRIES:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
-                    return self._paused()
+                    return self._paused(TRIALS_DISCARDED)
                 tries += 1
                 if not self.learner.lessons_left(self.epochs):
                     return self._paused(LESSON_LIMIT)
