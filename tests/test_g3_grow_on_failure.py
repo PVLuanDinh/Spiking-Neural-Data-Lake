@@ -737,7 +737,7 @@ def test_no_claimed_seed_runs_before_an_exposed_one_has_finished_here(sweep):
     sweep.script[TRIAL] = ["no mujoco"]
     with pytest.raises(gof.Refused, match="SETUP.*no mujoco"):
         sweep.go()
-    assert sweep.ran == [TRIAL] and not list(sweep.folder.iterdir())
+    assert sweep.ran == [TRIAL] and not list(sweep.folder.glob("*.json*"))
 
 
 def test_a_sweep_goes_on_after_the_machine_is_replaced_and_the_count_names_both(sweep):

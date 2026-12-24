@@ -22,6 +22,7 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -207,6 +208,11 @@ def passed(row):
     return row["said_solved"] == right == WANTS_SOLVED[row["problem"]]
 
 
+def _same(row):
+    """What must match between two runs' code: all but the machine, which a cloud may replace (reviewer C)."""
+    return {k: v for k, v in row["code"].items() if k != "machine"}
+
+
 def count(rows):
     """One problem's rows, exactly one per seed in `SEEDS` (a crashed seed has its own): how many of the
     first 64 usable seeds passed, reviewer B's stricter count, and the verdict. One batch without its four
@@ -222,7 +228,7 @@ def count(rows):
         raise Refused(f"SIZE: a run not taught {4 * GF_TEACH} texts")
     if {x["exam"] for r in rows for x in r.get("exams", ())} != {4 * GF_HELD["validation"]}:
         raise Refused(f"SIZE: an exam that is not {4 * GF_HELD['validation']} texts")
-    if not rows[0]["code"]["clean"] or any(r["code"] != rows[0]["code"] for r in rows):
+    if not rows[0]["code"]["clean"] or any(_same(r) != _same(rows[0]) for r in rows):
         raise Refused("CODE: rows of uncommitted code, or of more than one version")
     for r in (
         rows
@@ -253,6 +259,7 @@ def count(rows):
         "refused_but_held_out_right": sum(
             r.get("held_wrong") == [] and not r["said_solved"] for r in kept
         ),
+        "machines": sorted({r["code"].get("machine", "") for r in rows}),
         "redraws": {r["seed"]: _gf_draw(r["seed"])[1] for r in rows},
         "of_first_64_claimed": sum(map(passed, rows[:JUDGED])),
         "lost": [r for r in rows if not usable(r)],
@@ -261,47 +268,56 @@ def count(rows):
 
 # ---- the sweep ------------------------------------------------------------------------------------------
 
-#: How a process ends when it is stopped from outside (SIGINT, SIGTERM, Ctrl-C on Windows): not a crash
-STOPPED = (-2, -15, 0xC000013A)
+#: How a process ends when it is stopped from outside (SIGINT, a kill for memory, SIGTERM, Ctrl-C on
+#: Windows): not a crash
+STOPPED = (-2, -9, -15, 0xC000013A)
+
+
+def _child(seed, problem_id, out):
+    cmd = [sys.executable, "-P", "-m", "snn_data_lake.instruments.grow_on_failure"]
+    cmd += ["--seed", str(seed), "--problem", problem_id, "--out", str(out)]
+    done = subprocess.run(cmd, capture_output=True, text=True)
+    if done.returncode in STOPPED:
+        raise KeyboardInterrupt(f"seed {seed} was stopped from outside: exit {done.returncode}")
+    return (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+
+
+def _lines(path):
+    return [json.loads(x) for x in path.read_text("ascii").splitlines()] if path.exists() else []
 
 
 def sweep(problem_id, folder, jobs):
     """Each claimed seed of one problem in its own process, `jobs` at a time, its row in its own file. A
     process that ends without a row has crashed: it runs once more, and after a second crash its row says so.
-    Run again after a stop, it goes on where it was."""
+    Run again after a stop, it goes on where it was. An exposed seed must finish here first, so that a setup
+    fault is not written off as claimed seeds (reviewers C and D)."""
     from snn_data_lake.readout.taught_problems import GF_TEACH
 
     code = gc.code_identity()
     if not SEEDS:
         raise Refused("SEED: no seed is claimed")
     folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
-    old = [json.loads(x) for p in folder.glob("*.json*") for x in p.read_text("ascii").splitlines()]
-    if not code["clean"] or any(x["code"] != code for x in old):
+    old = [x for p in folder.glob("*.json*") for x in _lines(p)]
+    if not code["clean"] or any(_same(x) != _same({"code": code}) for x in old):
         raise Refused("CODE: uncommitted code, or a folder that holds runs of other code")
+    with tempfile.TemporaryDirectory() as tmp:
+        trial = Path(tmp) / "trial.jsonl"
+        said = _child(gc.EXPOSED[0], problem_id, trial)
+        if not _lines(trial):
+            raise Refused(f"SETUP: exposed seed {gc.EXPOSED[0]} left no row: {said}")
+    folder.mkdir(parents=True, exist_ok=True)
 
     def one(seed):
         _check(seed, problem_id)
         out = folder / f"{problem_id}-{seed}.jsonl"
         log = out.with_suffix(".crashes.json")
-        crashes = (
-            [json.loads(x)["crash"] for x in log.read_text("ascii").splitlines()]
-            if log.exists()
-            else []
-        )
-        cmd = [sys.executable, "-P", "-m", "snn_data_lake.instruments.grow_on_failure"]
-        cmd += ["--seed", str(seed), "--problem", problem_id, "--out", str(out)]
-        while not out.exists() and len(crashes) < 2:
-            done = subprocess.run(cmd, capture_output=True, text=True)
-            if done.returncode in STOPPED:
-                raise KeyboardInterrupt
-            if not out.exists():
-                crashes.append(
-                    (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
-                )
-                with open(log, "a", encoding="ascii", newline="\n") as f:
-                    f.write(json.dumps({"crash": crashes[-1], "code": code}) + "\n")
-        if not out.exists():
+        crashes = [x["crash"] for x in _lines(log)]
+        while not _lines(out) and len(crashes) < 2:
+            said = _child(seed, problem_id, out)
+            if not _lines(out):
+                crashes.append(said)
+                _write(log, {"crash": said}, code)
+        if not _lines(out):
             row = {
                 "seed": seed,
                 "problem": problem_id,
@@ -315,8 +331,9 @@ def sweep(problem_id, folder, jobs):
 
 
 def _write(out, row, code):
+    line = json.dumps({**row, "code": code}, sort_keys=True) + "\n"  # before the file exists
     with open(out, "a", encoding="ascii", newline="\n") as f:
-        f.write(json.dumps({**row, "code": code}, sort_keys=True) + "\n")
+        f.write(line)
 
 
 def main(argv=None):
