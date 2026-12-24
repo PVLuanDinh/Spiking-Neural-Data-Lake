@@ -772,7 +772,8 @@ def test_a_machine_whose_trial_gives_another_answer_is_refused(sweep, change):
 
 def test_an_empty_row_file_is_no_row(sweep):
     (sweep.folder / "gf.easy-1.jsonl").touch()
-    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    rows = sweep.go()
+    assert [r["seed"] for r in rows] == [1, 2] and "crashed_twice" not in rows[0]
     with pytest.raises(TypeError):
         gof._write(sweep.folder / "new.jsonl", {"a": {1}}, {})
     assert not (sweep.folder / "new.jsonl").exists()
