@@ -646,10 +646,10 @@ retire date 2027-01-31), lands via the test-selection battery.
 owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
 would change s5). The ladder file is on another thread's branch and is not edited here.
 
-## Dated amendment 4 r6 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
+## Dated amendment 4 r7 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
 
 For reviewers A and B. Nothing here is built, run, seeded or counted, and no arm is registered. Owner: thread "Build a larger G10
-problem set". Both signed r5 (182dfae73), whose one rule change is Q's exam of 128 texts, not 64. r6 changes no rule: it adds the recount they allowed (section 4.6). Section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
+problem set". Both signed r5 (Q's exam has 128 texts, not 64) and r6 (1c13894bb, the recount of section 4.6). r7 writes in the two bars of part 2 that both agreed on 2026-12-24 (section 4.5), with their conditions. Section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
 the selection row's step S2. **For this exam only, section 2a's rule (the certificate decides growth) is replaced by the exam below.** Code facts were read at batch 6's head 6235a95f4.
 
 **The ask (Luan, 2026-12-06, in full):** "So it can pick its collection of neurons, with every loop the neuron count grows, the brain
@@ -782,17 +782,24 @@ passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
 2. **PICK solves at step 1 or 2 on at least 24 of the 48.** Otherwise a win over chance could still be a poor picker.
 
 **Part 2, growing only on failure:**
-1. **Covered:** seeds where PICK solves Q, held-out right, and adds no units. Bar set by A and B after section 4.6's recount and before any fresh seed. It must allow for growth although the right set is there: in the third family's practice
-   the right set alone failed all four attempts on 1 of 48 (P1, seed 9905), and such a seed would grow. In the recount at 128 texts it never did, but on 1 of 48 it passed only at the fourth attempt.
-2. **Uncovered:** seeds where PICK says "not solved" at steps 0 to 6 and then adds units. Same rule for its bar, which must allow for 28 chances at a lucky pass. A seed where an existing set did solve Q counts as
-   not passed, which is strict on purpose.
+1. **Covered: at least 44 of the 48.** Counted: PICK solves Q, all held-out right, and adds no units. The true rate is then above .81 (one-sided 95%). It leaves room for growth although the right set is there: in the third family's practice
+   the right set alone failed all four attempts on 1 of 48 (P1, seed 9905). In the recount at 128 texts it never did, but on 1 of 48 it passed only at the fourth.
+2. **Uncovered: at least 46 of the 48.** Counted: PICK passes at none of steps 0 to 6 and then adds units. The true rate is then above .87. It is stricter because a miss means the brain kept a reader and never grew. A seed where an existing set did solve Q counts as
+   not passed, on purpose.
 3. **Audit:** every added unit has all of its arm's failed exams on record before it: 28 in PICK, RANDOM-PICK, GIVEN and ALL, 4 in FRESH. One without them is a FAIL.
 
 **Both parts:** every held-out answer of the six earlier problems is the same before and after, on every seed and arm. One change is a FAIL.
 
+**Part 2 passes only if both bars, the audit and the unchanged earlier answers all hold.** About its bars (A, B):
+- **They are fixed now and never lowered.** They come from the claim, not from the practice (47 of 48 and 24 of 24, planted sets of 135 units). Another seed count needs new bars with the same two lower bounds (.819 and .875).
+- **What they ask for:** with true rates of .95 (covered) and .98 (uncovered) both pass about 85% of the time (.91 and .93 each, if independent). With .95 for both it is about 52%. So the uncovered rate must really be near .98.
+- **Before any fresh seed,** both rates are measured on exposed seeds with sets the brain grew itself. That practice needs its own plan first. The plan states its size, that starts from one seed are not independent, and how the chance of passing both bars is worked out, at the observed rates and
+  at their lower bounds. Below .80, the size or the design goes back to A and B. A few clean starts alone do not count as .80.
+- **Each covered miss is reported with its reason:** units added although GIVEN solved that seed, units added and GIVEN failed too, a wrong pass, or a crash. All count as misses. Uncovered misses are reported by step.
+
 - **Growing is judged as allowed and done, not as solving Q.** Whether new units then solve Q is reported, because that is G3's claim.
 - **Lucky passes,** if mistakes are independent: a reader right on 95% of texts passes the 128-text exam about .1% of the time per attempt, and 4% of the time over 28 attempts (66% with 64 texts). At 98% it is 8% and 89%, so near-misses can still pass. So the uncovered
-  problems must be far from solvable. The practice reports each wrong set's and pair's share of held-out texts right. A pass with a wrong held-out answer is never a success, and is counted per step.
+  problems must be far from solvable. In the recount no single set or pair got more than 110 of 128 exam texts on the three uncovered problems. On p xor q one got 127, so p xor q is never a judged problem. A pass with a wrong held-out answer is never a success, and is counted per step.
 - **Simple pickers, reported on every seed:** how often the most active, the largest and the newest set was the right one, and how often PICK chose it.
 
 | Result | Label |
@@ -801,7 +808,7 @@ passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
 | part 1 passes, but the most active, largest or newest set is the right one on more than half of the seeds | "picks the set that responds most" (or is largest, or newest) |
 | PICK does not beat RANDOM-PICK | "no picking shown" |
 | ALL solves as many seeds as PICK | added to either: "no benefit shown over reading every set" |
-| part 2 passes | "grew only after each existing set alone failed four times (28 attempts with no units), within the measured error" |
+| part 2 passes | "grew only after each existing set alone failed four times (28 attempts with no units)", with both counts, for example "44 of 48 and 46 of 48" |
 
 **It cannot support:** "combines earlier solutions" (one set is enough here; needing two is a later amendment), "cannot be solved with existing neurons", anything beyond six sets, or
 anything about the live brain.
@@ -913,13 +920,18 @@ independently on a seed, and that RANDOM-PICK solves only when it holds the righ
 So the exam is sized for a picker that solves at least .6. Looks: one. Spending: none. Futility: none. The size is restated after the practice. No seed is claimed by this text.
 
 ### 4.9 Open questions
-None for A and B on this text beyond their check of r6. Still owed: part 2's two bars, which A and B set from the recount and before any fresh seed; the cost; and the restated sample size.
+None for A and B on this text beyond the wording of r7. Still owed: the plan for the practice with grown sets (section 4.5), the cost, and the restated sample size.
 
 ### 4.10 Dates
 Blocker 4's design goes to A and B by 2027-01-31, and the row is reviewed the same day, when `composition_family`'s renewal ends. PICK and RANDOM-PICK are registered as arms only by a later
 dated amendment, after the blockers clear, with its own A and B round.
 
 ### 4.11 What changed
+
+| r7: point | Raised by | Where |
+|---|---|---|
+| part 2's bars, 44 and 46 of 48, never lowered; reasons for each miss; practice with grown sets first | B | 4.5 |
+| that practice's own plan; the odds of both bars; when part 2 passes and what its label quotes | A | 4.5 |
 
 | r6: point | Raised by | Where |
 |---|---|---|
