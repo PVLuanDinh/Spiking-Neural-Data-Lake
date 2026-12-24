@@ -291,11 +291,15 @@ The keeper of the seed board decides. No seed below may run before the board has
 | Set | Seeds | Count |
 |---|---|---|
 | Proposed | 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796 | 25 + 27 + 3 + 21 + 4 = 80 |
-| Fallback | 9151-9190, 9249-9288 | 40 + 40 = 80 |
+| Spares, in this order | 9473-9493, 9495-9499, 9516-9519, 9708-9709, 9712-9719, 9430-9439, 9389-9392, 9798-9799 | 21 + 5 + 4 + 2 + 8 + 10 + 4 + 2 = 56 |
+| Last spares, only if the board has 9800-9899 free there | 9854-9855, 9857-9878 | 2 + 22 = 24 |
+
+**How the spares are used.** The keeper strikes out any proposed seed that the board has taken, and the next spares in the order above fill the gap. That happens once, before the claim and before any run. Together the spares are 80, so they can also replace the whole set. Older notes in the repo keep
+clear of 9800-9899 without saying why, so those come last.
 
 - **How they were found.** Every branch of the repo (430 refs, 14,272 different text files up to 6 MB) and the main project folders were searched for single seeds, ranges and seeds built by adding (`9300 + s`). Nothing names a proposed seed as used or reserved. Two things
   touch them: statements about the whole block (9000-9999 is G3's), and a test's made-up values 9500-9599, marked "never a run's". Not searched: archives, larger files, and the board itself, which is on the PC.
-- **Why the scattered ones first.** A run here admits one batch, so it draws unit positions from its own seed only. The growth confirmation needs 108 seeds, and each run there draws positions from up to 15 seeds in a row, so it needs the long clear stretches (9140-9199, 9240-9299, 9317-9349). The fallback takes most of those.
+- **Why the scattered ones first.** A run here admits one batch, so it draws unit positions from its own seed only. The growth confirmation needs 108 seeds, and each run there draws positions from up to 15 seeds in a row, so it needs the long clear stretches (9140-9199, 9240-9299, 9317-9349: room for 111 seeds with their positions). **Nothing here comes from those stretches.** If the proposed seeds and spares together do not give 80, this test waits for a new dated block; the confirmation does not move.
 - **Room is running out.** About 230 seeds in 9000-9999 have no named use. This test and the growth confirmation need 188 of them. G9's need test (49 to 70 seeds or more) will then not fit without a new dated block.
 
 **What the claiming commit must hold:** `SEEDS` as these 80 in order; that each arm runs on one kind of machine (all but the machine's name must match, and the count names the machines); and that a sweep runs exposed seed 9900 first and refuses to start if it leaves no row. That trial decides nothing and is not kept.
