@@ -843,6 +843,14 @@ def test_a_claimed_seed_takes_no_practice_option(monkeypatch):
             gof.main(["--seed", "1", "--problem", "gf.easy", option, "16", "--out", os.devnull])
 
 
+def test_the_claim_is_the_eighty_seeds_of_row_section_12_in_order():
+    listed = [(9354, 9378), (9568, 9594), (9596, 9598), (9771, 9791), (9793, 9796)]
+    assert gof.SEEDS == tuple(s for a, b in listed for s in range(a, b + 1))
+    row = Path(__file__).parents[1] / "specs/022-unified-brain-arc/evidence"
+    text = (row / "g3-grow-on-failure-ROW-1223.md").read_text("utf-8").split("## 12.")[1]
+    assert ", ".join(f"{a}-{b}" for a, b in listed) in text
+
+
 def test_the_claim_is_empty_or_whole_and_never_an_exposed_seed():
     assert len(set(gof.SEEDS)) in (0, gof.CLAIMED)
     assert not set(gof.SEEDS) & set(gof.gc.EXPOSED)
