@@ -2039,7 +2039,7 @@ rule (one attempt, no growth) is replaced:
      That is no end, and the problem is not counted as failed.
    - *No progress:* each start writes down the furthest lesson it reached, inside a trial too, in a small file beside the
      ledger that the brain never reads. A start makes no progress if it got no further than the furthest one before it. A
-     start that ended sooner after its launch than that one needed is listed and not judged. After two starts without
+     start that reached no lesson, or ended sooner after its launch than that one needed, is listed and not judged. After two starts without
      progress the next one ends the problem: "no progress after two starts". It is reported apart from growth failures,
      because kills from outside can cause it. Limit: the lessons that a commit teaches again are not written down, so
      kills there read as no progress.

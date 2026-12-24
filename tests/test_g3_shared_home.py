@@ -598,6 +598,33 @@ def test_a_refusal_after_the_solved_row_never_unsolves_it(brain, monkeypatch, wh
         brain.close()
 
 
+@pytest.mark.parametrize("passes, state", [(99, "OPEN"), (0, "SOLVED")])
+def test_a_second_call_in_the_same_process_after_an_error_writes_nothing(
+    brain, monkeypatch, passes, state
+):
+    where = "before the exam" if passes else "before the save"
+    with monkeypatch.context() as m, pytest.raises(MemoryError):
+        _exams(m, {ONE: passes})
+        _stop(m, where, ONE, how=MemoryError)
+        sh.teach(brain, ONE, SEED)
+    rows = len(list(brain.grower.ledger.events()))
+    with pytest.raises(LedgerError, match="SHARED_HELD"):
+        sh.teach(brain, ONE, SEED)
+    assert len(list(brain.grower.ledger.events())) == rows
+    assert brain.grower.ledger.ledger(ONE).state == state
+
+
+def test_an_unreadable_note_is_no_note(brain, monkeypatch):
+    brain = _stopped(brain, monkeypatch, "mid lessons", 3)
+    try:
+        with open(sh._reach_path(brain.grower.ledger, ONE), "w", encoding="ascii"):
+            pass
+        _exams(monkeypatch, {ONE: 0})
+        assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+    finally:
+        brain.close()
+
+
 def test_a_problem_refused_before_its_first_pose_still_has_a_result(brain, monkeypatch):
     monkeypatch.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("no pose")))
     assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
