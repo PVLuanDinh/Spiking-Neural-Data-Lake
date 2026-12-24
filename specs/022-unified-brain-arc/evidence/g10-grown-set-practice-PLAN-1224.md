@@ -36,7 +36,7 @@
 - One set is tried, not six, so nothing here is about picking.
 
 ## 3. Stage 2: the whole exam on 16 starts
-**When:** the set-grant code is on main, off by default. **What:** the exam's own steps on exposed seeds: one start per seed, both kinds of Q, arms PICK and GIVEN. The other arms run on the first 4 starts, to find faults and cost.
+**When:** the set-grant code is on main, off by default. **What:** the exam's own steps on practice seeds (section 6): one start per seed, both kinds of Q, arms PICK and GIVEN. The other arms run on the first 4 starts, to find faults and cost.
 - **It measures** both rates of part 2, the audit, unchanged earlier answers, ends by name, and the cost of each part in core-hours.
 - **It stops for repair** on any changed earlier answer, any unit without its failed exams on record, or any end by name. After a repair of a fault, stage 2 begins again on **new practice seeds**, and the old starts do not count. **A change made to raise a rate is a new design:** it goes back to A and B, and counts are never added across versions (A, B).
 - It also stops at 3 or more covered misses, or 2 or more uncovered ones, of 16.
