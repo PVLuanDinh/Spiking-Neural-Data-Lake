@@ -671,3 +671,12 @@ only). That is a limit of R, not of the mask, and it matters for the choice of l
 **20.7 Why not option 2.** It needs more seeds than the cap, for a reader and teaching rule a live home refuses today, and it
 would drop "that it solves" after R was seen not to solve. It can come back with a fresh plan if someone wants both the
 mask and R in one brain.
+
+
+## 21. Sample size (P1) (written 2026-12-24, after the run, for the landing gate; it restates 9.3, 12, 13, 14 and 15 and changes no rule)
+- One-shot fixed count: 16 seeds (261051-261066). Section 9.3's rule set the count before the run, and section 15 allows one run and one read, so there was no interim reading.
+- measured SD: the paired gain on vrls F=64 had an SD of 0.179 on the 8 dev seeds (0.110 on the fixture block; size() uses the larger). The no-harm SDs are in 13.1.
+- effect: on vrls F=64 a slow mean of at least 0.90 and a gain of at least 0.10, with a one-sided sign test at 0.05.
+- target: power of at least 0.80 on those rules (size() gave at least 0.999 at n = 16) and at most 0.10 chance of a false no-harm fail (below 0.001 without ticks2, 13.2).
+- margin: 0.03
+  The no-harm bar is the smaller of 0.95 and base - 0.03, so at a base of 1.000 it allows a mean loss of 0.05 (16).
