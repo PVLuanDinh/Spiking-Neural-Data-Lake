@@ -692,7 +692,7 @@ def test_a_count_refuses_uncommitted_code():
         _count(rows, range(80))
 
 
-# ---- the sweep: every claimed seed in its own process ---------------------------------------------------
+# ---- the sweep: every claimed seed in its own process -------------------------------------------
 
 
 @pytest.fixture
