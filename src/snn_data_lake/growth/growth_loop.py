@@ -129,6 +129,15 @@ STANDING_PROBLEMS = frozenset({"percept"})
 BUDGET_RULE_KIND = "budget_rule"
 FLAT_FIRST_RULE = "flat_first_gen_v1"
 FLAT_FIRST_LABEL = "flat budget (n), not beta"
+# G3 amendment (p), 2026-12-24: the same marker for a shared brain's problems (`gs.` ids), whose floor is lifted
+# because they open only with exam.v1. Written only by instruments/shared_home.py.
+FLAT_SHARED_RULE = "flat_shared_gs_v1"
+SHARED_PREFIX = "gs."
+#: rule -> (the label its open rows carry, the one module that may write its marker)
+FLAT_RULES = {
+    FLAT_FIRST_RULE: (FLAT_FIRST_LABEL, "snn_data_lake.instruments.engine_generation"),
+    FLAT_SHARED_RULE: ("flat budget (p), not beta", "snn_data_lake.instruments.shared_home"),
+}
 
 
 @dataclass
@@ -241,21 +250,25 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries amendment (n)'s `flat_first_gen_v1` marker. The marker's scope is
+        """True iff this ledger carries a flat-budget marker, amendment (n)'s or (p)'s."""
+        return self.flat_rule() is not None
+
+    def flat_rule(self):
+        """The rule of this ledger's flat-budget marker (a key of FLAT_RULES), or None. The marker's scope is
         its position (N2): one marker, before every non-standing problem row and pose row; any other
         placement is a corrupt ledger, refused on read (FLAT_FIRST_LATE)."""
         from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
 
-        marked, scoped = False, False
+        marked, scoped = None, False
         for r in self._store.events():
             kind = r.get("kind")
             if kind == BUDGET_RULE_KIND:
-                if marked or scoped or r.get("rule") != FLAT_FIRST_RULE:
+                if marked or scoped or r.get("rule") not in FLAT_RULES:
                     raise LedgerError(
                         "FLAT_FIRST_LATE: the marker must be the one row before every non-standing "
                         "problem and pose row (amendment (n) N2); this ledger is corrupt"
                     )
-                marked = True
+                marked = r["rule"]
             elif kind == POSE_KIND or (
                 kind == "problem" and r.get("problem_id") != PERCEPT_PROBLEM
             ):
@@ -266,13 +279,18 @@ class Ledger:
         """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
         (FLAT_FIRST_WRITER); refused once any non-standing problem row or pose row exists, or a marker
         exists (FLAT_FIRST_ORDER: one-way, never written late)."""
+        self._mark_flat(FLAT_FIRST_RULE)
+
+    def mark_flat_shared(self):
+        """Write amendment (p)'s marker, under the same two refusals. Only `instruments/shared_home.py`."""
+        self._mark_flat(FLAT_SHARED_RULE)
+
+    def _mark_flat(self, rule):
         import sys
 
-        caller = sys._getframe(1).f_globals.get("__name__")
-        if caller != "snn_data_lake.instruments.engine_generation":
-            raise LedgerError(
-                f"FLAT_FIRST_WRITER: only the G10 engine path marks a ledger ({caller})"
-            )
+        caller = sys._getframe(2).f_globals.get("__name__")
+        if caller != FLAT_RULES[rule][1]:
+            raise LedgerError(f"FLAT_FIRST_WRITER: only {FLAT_RULES[rule][1]} marks it ({caller})")
         from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
 
         late = [
@@ -287,13 +305,13 @@ class Ledger:
                 f"FLAT_FIRST_ORDER: the marker precedes every non-standing problem and pose row "
                 f"(found {late[0].get('kind')!r})"
             )
-        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": FLAT_FIRST_RULE})
+        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": rule})
 
     def _refuse_flat_first_read(self):
         if self.flat_first():
             raise LedgerError(
-                f"FLAT_FIRST_NOT_A_G3_READ: a {FLAT_FIRST_RULE} ledger is never a G3 read "
-                "(no baseline, no positive-solve read; amendment (n))"
+                f"FLAT_FIRST_NOT_A_G3_READ: a {self.flat_rule()} ledger is never a G3 read "
+                "(no baseline, no positive-solve read; amendments (n) and (p))"
             )
 
     @staticmethod
@@ -447,7 +465,7 @@ class Ledger:
         ids repeat, a member is not a registered taught problem, a composite row exists, or `first` <
         a member's n_codes. Never stands in for beta (amendment (h) point 9). Callers: an allow-list (static red)."""
         if self.flat_first():
-            raise LedgerError(f"FLAT_FIRST: no composite on a {FLAT_FIRST_RULE} ledger")
+            raise LedgerError(f"FLAT_FIRST: no composite on a {self.flat_rule()} ledger")
         members = [(str(p), int(n)) for p, n in members]
         ids = [p for p, _ in members]
         if len(ids) < 3 or ids[-1] != composite_id:
@@ -496,10 +514,14 @@ class Ledger:
             )
 
     # ---- the API -------------------------------------------------------------------------------------
-    def open_problem(self, problem_id, n_codes):
+    def open_problem(self, problem_id, n_codes, exam=False):
+        """`exam`: the problem is posed with exam.v1 (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
-        if self.flat_first():  # amendment (n): no baseline is read or written
+        rule = self.flat_rule()
+        if rule == FLAT_SHARED_RULE and not exam:
+            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with exam.v1 (p)")
+        if rule is not None:  # amendments (n), (p): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
                 problem_id,
@@ -507,7 +529,7 @@ class Ledger:
                 budget=budget,
                 baseline=None,
                 n_codes=int(n_codes),
-                budget_rule=FLAT_FIRST_LABEL,
+                budget_rule=FLAT_RULES[rule][0],
             )
             return self.ledger(problem_id)
         base = self.baseline()
@@ -526,7 +548,16 @@ class Ledger:
                 "through open_composite"
             )
         values = self.values if values is None else values
-        if self.flat_first():  # amendment (n): every admitted generated problem at `first`
+        shared, rule = problem_id.startswith(SHARED_PREFIX), self.flat_rule()
+        if (
+            rule == FLAT_SHARED_RULE
+        ):  # amendment (p): every shared problem at `first`, with no floor
+            if not shared:
+                raise LedgerError(
+                    f"FLAT_FIRST_SCOPE: {problem_id!r} is not a {SHARED_PREFIX} problem"
+                )
+            return values.first
+        if rule is not None:  # amendment (n): every admitted generated problem at `first`
             self._flat_first_scope(problem_id)
             budget = values.first
             if budget < n_codes:
@@ -535,6 +566,8 @@ class Ledger:
                     "construction/budget mismatch, never run with a starved budget (D5)"
                 )
             return budget
+        if shared:
+            raise LedgerError(f"SHARED_UNMARKED: {problem_id!r} opens only on a (p)-marked ledger")
         base = self.baseline()
         if base is None and not self._positive_solve_exists():
             budget = values.first
@@ -1846,7 +1879,7 @@ class GrowthLoop:
         from snn_data_lake.growth.batch_reconciler import reconcile_batches
 
         reconcile_batches(self.ledger, self.problem_id)
-        rec = self.ledger.open_problem(self.problem_id, self.n_codes)
+        rec = self.ledger.open_problem(self.problem_id, self.n_codes, exam=self.exam)
         if self.served:
             return self._run_served(rec)
         if not rec.open:

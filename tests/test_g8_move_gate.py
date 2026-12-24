@@ -409,7 +409,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-23 (G3 growth confirmation): + instruments.growth_confirm, measured by import on
     # the merged tree: 407.
     # 2026-12-23 (G3 grow on failure): + instruments.grow_on_failure, measured by import: 408.
-    assert len(S._MOVED) == 408 and "claustrum" not in S._MOVED
+    # 2026-12-24 (G3 shared brain): + instruments.shared_home, measured by import: 409.
+    assert len(S._MOVED) == 409 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

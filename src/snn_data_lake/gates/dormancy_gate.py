@@ -230,6 +230,12 @@ EXEMPT = {
         "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
         "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
     ),
+    "shared_home": (
+        "permanent",
+        "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
+        "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "

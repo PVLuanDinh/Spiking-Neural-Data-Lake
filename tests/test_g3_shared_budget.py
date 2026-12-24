@@ -1,5 +1,5 @@
-"""G3 amendment (p) (g3-growth-loop.md, 2026-12-24): the same allowance for every problem of a shared
-brain, on a marked ledger, only with the exam check. Throwaway lakes only; nothing here is a measurement."""
+"""G3 amendment (p) (g3-growth-loop.md, 2026-12-24): the same allowance for every problem of a
+shared brain, on a marked ledger, only with the exam check. Throwaway lakes only; no measurement."""
 
 import pytest
 
@@ -25,7 +25,7 @@ def marked(tmp_path):
 
 
 def _rows(ledger):
-    return [r for r in ledger.events() if r.get("kind") == "problem"]
+    return [r for r in ledger._store.events() if r.get("kind") == "problem"]
 
 
 def test_every_problem_opens_at_the_first_budget_whatever_was_solved(marked):
