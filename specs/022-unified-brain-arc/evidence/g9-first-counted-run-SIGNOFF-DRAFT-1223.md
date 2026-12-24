@@ -185,7 +185,7 @@ has almost no way to pass, however good growth is. That is a reason to decide it
 | 9 | Arms in the first read | RC 4.1 asks for every arm; 5 are built, N0 is prepared | N0 without restart, N0 with restart, A0 and A5. One seed each of A10 and A10T as an instrument check. No claim for any other arm | C+D | the patch | no |
 | 10 | Pilot size | the SD-ratio rule | 17 seeds (80% upper bound at most 1.2 x the measured SD); 26 at 1.15, 10 at 1.3. It also measures the solve rates of N0 and A0 | C+D | the screen's go | yields the SD and the rates |
 | 11 | Campaign size | need margin; R1.11's delta .05 for the other legs | **not proposed**; see the size tables below | C+D; **Luan** if above 69 (R1.11) | the verdict, then the pilot | **yes** |
-| 12 | Seed block | R1.9 C4: inside 9000-9999 | screen 9080-9087 (inside G3's already-exposed dev range); pilot 9456-9472, or **9120-9136 directly** if the board's 9420-and-above reservation (AGN retest) stands. A repo search (main, batch 3, PRs 17, 46, 102, 161) found no use of any of the three. No campaign block yet | C+D on size, then the keeper | sizes signed | no |
+| 12 | Seed block | R1.9 C4: inside 9000-9999 | **replaced 2026-12-24, see S9's dated line.** Was: screen 9080-9087 (inside G3's already-exposed dev range); pilot 9456-9472, or **9120-9136 directly** if the board's 9420-and-above reservation (AGN retest) stands. A repo search (main, batch 3, PRs 17, 46, 102, 161) found no use of any of the three. No campaign block yet | C+D on size, then the keeper | sizes signed | no |
 | 13 | Pool size N | R1.8, R1.11 | 256 for the dev block and pilot, results labelled "N = 256". A campaign at 256 without the widening result is the plan's one owner value | C+D for the pilot; **Luan** for the campaign | the widening result for the campaign | yes, for the campaign |
 | 14 | Never-forget guard | section 7 | (b): a dated waiver; the claim says decision 2 is not covered; `G9_SLEEP_MOVED_POSED` stays on | C+D | nothing | no |
 | 15 | G-R9 (v) bound | PLAN row G9 | zero loss: each item right at solve is right after. Basis: Luan's never-forget goal. Used only with two or more problems | C+D | item 3 | no |
@@ -363,6 +363,7 @@ Each line stands alone: CONFIRM, CHALLENGE, or CONFIRM WITH CHANGES.
 - **S8.** Section 7 guard: option (b), a dated waiver. The claim sentence says decision 2 is not covered.
 - **S9.** Sizes for the keeper, **not to be claimed while the hold stands**: 8 dev seeds (9080-9087 proposed) and 17 pilot seeds (9456-9472, or 9120-9136
   directly if the 9420 reservation stands). No campaign block is asked for now.
+  - **2026-12-24, signed by D (00:46Z) and C (01:12Z):** "2026-12-24: the proposed seeds 9080-9087, 9456-9472 and 9120-9136 are replaced by seeds of 672000-735999 from the clean list, every 64th number. Sizes 8 and 17 stay. Nothing is claimed while the hold stands. If the keeper refuses the block, S9 names no seeds." The clean list is in `g9-seed-block-PROPOSAL-1224.md`.
 
 - **S10.** The contrasts and what each may say:
 

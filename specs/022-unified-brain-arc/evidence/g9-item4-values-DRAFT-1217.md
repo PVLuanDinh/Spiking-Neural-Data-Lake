@@ -61,6 +61,8 @@ arm's largest ticks-to-solve and exchanges over a DEV block.
 - **(b) needs a DEV block**, claimed on the seed board inside R1.9 C4's carve (9000-9999), outside every
   range in Review r4's list, never reused as pilot or campaign seeds; 8 seeds proposed.
   `run_row` admits it only by a dated SEEDS line. B = max((a), (b)) is fixed after it, before any pilot.
+  Dated line, 2026-12-24: the carve is now 672000-735999 for G9, and this block takes its own eight seeds there
+  (section 2 of `g9-seed-block-PROPOSAL-1224.md`).
 - **Cost.** At 400 epochs a c1d A0 row is about 192,000 exchanges, far above the feasibility read; the dev block
   measures it before the pilot is sized.
 
