@@ -398,7 +398,11 @@ PROVENANCE = {
         "'superseded: [...]' names the stores whose live state then took its place, the refused "
         "bytes kept as growing_learners.refused.<store>.<id>.json (2026-10-24, R2-M1). A refused "
         "store is retried from those kept records, newest first, under the same rule; "
-        "'adopted: [...]' names the one restored (2026-10-25, R3-M2)"
+        "'adopted: [...]' names the one restored (2026-10-25, R3-M2). 'raised: [...]' names a load "
+        "that raised; 'flush fault: [...]' names the stores a flush could not build (raised, NaN "
+        "or inf), each written back as its last good record, and why; 'held at the last flush: "
+        "[...]' names, at the next boot, the stores that are older than that flush (2026-12-23). "
+        "The 18 records of engine/learner_records.py follow the same rules (2026-12-23)"
     ),
     "prototypes_refused_kept": (
         "the growing_learners.refused.<store>.<id>.json records the lake holds (at restore and "

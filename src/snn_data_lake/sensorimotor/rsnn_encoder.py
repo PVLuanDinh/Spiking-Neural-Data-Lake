@@ -51,7 +51,7 @@ _FORMAT = "snn_rsnn/1"
 
 
 def _shape_ok(M, rows, cols):
-    """True iff M is a rows-by-cols list-of-lists (the same shape guard load_weights in jepa uses)."""
+    """True iff M is a rows-by-cols list-of-lists (the shape guard of this module's load_weights)."""
     return (
         isinstance(M, list)
         and len(M) == rows
@@ -77,7 +77,7 @@ class RsnnEncoder:
         if self.layers:
             self._validate_geometry()
 
-    # -- geometry validation (raise ValueError on any inconsistency, like jepa load_weights) ----------
+    # -- geometry validation (raise ValueError on any inconsistency) ----------
     def _validate_geometry(self):
         prev = self.n_in
         for li, L in enumerate(self.layers):
@@ -167,7 +167,7 @@ class RsnnEncoder:
         _, per_layer_counts = self.forward_spikes(spikes)
         return per_layer_counts[-1]
 
-    # -- weight I/O with a trust-boundary check (mirrors jepa save/load_weights) ----------------------
+    # -- weight I/O with a trust-boundary check ----------------------
     def save_weights(self, path):
         """Persist as tagged JSON. Floats round-trip exactly; delays stay ints."""
         obj = {"format": _FORMAT, "n_in": self.n_in, "rho": self.rho, "layers": self.layers}

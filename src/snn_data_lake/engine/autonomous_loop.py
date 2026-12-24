@@ -490,6 +490,7 @@ class AutonomousArm:
         #                                                          arm regime needs a firm task pull -> default 5.0 recovers
         #                                                          the on-arm rule to 1.0 held-out (weaker pulls plateau ~0.83)
         self.jepa = None
+        self.on_built = None  # called with a learner's name when a tick builds it (Brain sets it)
         self.jepa_horizon = max(
             1, min(4, int(jepa_horizon))
         )  # bounded rollout (the learned map can diverge)
@@ -1360,7 +1361,12 @@ class AutonomousArm:
             return None
         if len(pattern) != self.amyg.n:  # keep the detector sized to the substrate
             self.amyg = Amygdala(seed=self._seed, n=len(pattern))
+            self._built("amygdala")
         return self.amyg
+
+    def _built(self, name):
+        if self.on_built is not None:
+            self.on_built(name)
 
     def _threat(self, pattern):
         """The amygdala CeA threat in [0, 1] for this context (0.0 when the amygdala is opt-out)."""
@@ -2101,6 +2107,7 @@ class AutonomousArm:
                 reward_shaping=self._reward_shaped_encoder,  # opt-in task-aligning encoder
                 lambda_reward=self._reward_gain,
             )  # firm task pull (inert unless shaping)
+            self._built("jepa")
         # value row: a SHARED value substrate, else the tabular per-context row. Two shared substrates (opt-in,
         # mutually exclusive): the LINEAR latent_q over the raw lake pattern, or the NONLINEAR mlp_q over the LEARNED
         # JEPA latent. qsub = the active substrate (None -> tabular); z_lq = its input at decision time (reused, so
@@ -2356,6 +2363,7 @@ class AutonomousArm:
                         self._dopa = DopamineNuclei(seed=self._seed)
                         self._lhb = LateralHabenula(seed=self._seed)
                         self._valence = ValenceLearner()
+                        self._built("valence")
                     pred = self._valence.valence(
                         pattern
                     )  # predicted affective value of this context (before learning)
