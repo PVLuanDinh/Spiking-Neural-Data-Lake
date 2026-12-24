@@ -10,7 +10,7 @@ import json
 import os
 import time
 
-from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused
+from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused, taught_values
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
@@ -142,11 +142,11 @@ def _rows(ledger, problem_id, kind):
 def _end(reached, crashes):
     """The name of the end when the next start is one too many, else None (amendment (p) 9 point 6).
     `reached`: for every start so far (ledger rows, lessons, seconds after its launch) of the furthest
-    point it got to. A start that died sooner than the furthest one needed is not judged."""
+    point it got to, None when it reached no lesson. A start that died sooner than the furthest one needed is not judged."""
     if crashes >= 2:
         return CRASHED_TWICE
     best, needed, stuck = None, 0.0, 0
-    for rows, lessons, seconds in reached:
+    for rows, lessons, seconds in filter(None, reached):
         if best is None or (rows, lessons) > best:
             best, needed, stuck = (rows, lessons), seconds, 0
         elif (rows, lessons) == best or seconds >= needed:
@@ -165,14 +165,16 @@ def _reach_path(ledger, problem_id):
     return os.path.join(os.path.dirname(ledger._store._bin.path), f"shared_reach.{problem_id}.json")
 
 
-def _reached(brain, problem_id):
-    """The furthest point of the start before this one: its last note, or what is durable if further."""
-    rows, lessons, seconds = -1, 0, 0.0
+def _reached(brain, problem_id, start):
+    """The furthest point of start number `start`: its last note, or what is durable if further. None
+    when it reached no lesson: nothing to judge."""
     try:
         with open(_reach_path(brain.grower.ledger, problem_id), encoding="ascii") as f:
-            rows, lessons, seconds = json.loads(f.read())
-    except FileNotFoundError:
-        pass
+            noted, rows, lessons, seconds = json.loads(f.read())
+    except (FileNotFoundError, ValueError):  # none, or not readable
+        return None
+    if noted != start:  # an earlier start's note
+        return None
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
@@ -201,7 +203,7 @@ def _start(brain, problem_id, seed, seen):
     }
     end = None
     if earlier:
-        row["last_reached"] = _reached(brain, problem_id)
+        row["last_reached"] = _reached(brain, problem_id, len(earlier))
         end = _end([r["last_reached"] for r in (*earlier[1:], row)], crashes)
         if len(earlier) in faults:
             row["cause"] = faults[len(earlier)]
@@ -221,8 +223,8 @@ def _start(brain, problem_id, seed, seen):
 
 def outcome(brain, problem_id):
     """What every result gives beside the ledger record, amendment (p) 9 point 8."""
-    ledger, actor = brain.grower.ledger, brain._g9_actors[problem_id]
-    rec, held = ledger.ledger(problem_id), set(actor.segment_ids())
+    ledger, actor = brain.grower.ledger, brain._g9_actors.get(problem_id)
+    rec, held = ledger.ledger(problem_id), set() if actor is None else set(actor.segment_ids())
     lost = [
         r["unit_ids"]
         for r in _rows(ledger, problem_id, TRIAL_KIND)
@@ -277,7 +279,12 @@ def teach(brain, problem_id, seed, seen=0):
             and ledger.shared_draw_used_up(problem_id)
         )
 
+    def solved():
+        return problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
+
     def ended(reason, **why):
+        if ledger.values is None:  # no pose set them yet
+            ledger.values = taught_values()
         ledger.open_problem(problem_id, tp.GS_PROBLEMS[problem_id].n_teach_codes(seed), exam=True)
         ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
         return ledger.ledger(problem_id)
@@ -285,21 +292,23 @@ def teach(brain, problem_id, seed, seen=0):
     def notes():
         """For one attempt: write down each lesson reached, trials included. The brain never reads it."""
         rows = _point(brain, problem_id)[0]
+        start = len(_rows(ledger, problem_id, START_KIND))
+        path = _reach_path(ledger, problem_id)
 
         def note(lessons):
-            said = json.dumps([rows, lessons, round(time.monotonic() - launched, 3)])
-            with open(_reach_path(ledger, problem_id), "w", encoding="ascii") as f:
-                f.write(said)
+            with open(path + ".new", "w", encoding="ascii") as f:
+                f.write(json.dumps([start, rows, lessons, round(time.monotonic() - launched, 3)]))
+            os.replace(path + ".new", path)  # whole or not at all
 
         return note
 
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
+    if problem_id in brain.grower.problems:  # after an error in this process: write nothing
+        raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
     end = _start(brain, problem_id, seed, seen)
-    if end is not None and not (
-        problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
-    ):
+    if end is not None and not solved():
         return ended(end)
     posed = False
     try:
@@ -311,6 +320,8 @@ def teach(brain, problem_id, seed, seen=0):
                 ledger.new_teaching(problem_id)
             rec = brain.grower.run(problem_id)
     except (LedgerError, AdmissionRefused, PosedRefused) as exc:  # a refusal is no crash
+        if solved():  # a late one takes nothing back
+            raise
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
