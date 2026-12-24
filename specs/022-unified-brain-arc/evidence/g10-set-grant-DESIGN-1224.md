@@ -190,8 +190,8 @@ Exam tests 6, 8 and 9 and the split half of 12 belong to the harness, not to thi
 
 ## 11. Order of work
 1. Done 2026-12-24: A and B signed this text, and G3's thread agreed to the changes and proposed the split below.
-2. **G3's thread builds the base,** once PRs 172 and 174 are on main and A and B have signed the budget rule's dated amendment: the shared five-word family with its lists, the budget rule, `exam.v1` beside solved problems, and the failed attempt's row written before a copy is thrown away.
-3. **This thread builds the rest on top of it:** the gift, the start and rank records, the 28 tries with their blocks and checks, the end rows, the rule for return rows, and the restart check. The tests of section 8 come first. G3's thread reads the change in its files, then C and D review. Off by default. The two builds never edit the same files at once.
+2. **G3's thread builds the base,** once PRs 172 and 174 are on main and A and B have signed the budget rule's dated amendment: the shared five-word family with its lists, the budget rule, and `exam.v1` beside solved problems. There a failed exam's trial is committed, so it needs no row for a thrown-away copy.
+3. **This thread builds the rest on top of it:** the gift, the start and rank records, the 28 tries with their blocks and checks, the failed attempt's row written before a copy is thrown away, the end rows, the rule for return rows, and the restart check. The tests of section 8 come first. G3's thread reads the change in its files, then C and D review. Off by default. The two builds never edit the same files at once.
 4. Then the practice with sets the brain grew itself, under its own plan.
 
 This design clears no blocker by itself. Blocker 4 clears when the build passes these tests and is on main.
