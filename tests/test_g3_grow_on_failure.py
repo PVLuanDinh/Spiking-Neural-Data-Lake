@@ -517,6 +517,9 @@ CASES = {
 }
 
 
+_RIGHT, _WRONG = {"exam": 128, "wrong": []}, {"exam": 128, "wrong": [["t", "a", "b"]]}
+
+
 def _row(pid, seed, said, right):
     return {
         "problem": pid,
@@ -526,7 +529,7 @@ def _row(pid, seed, said, right):
         "audit": True,
         "units": 0 if said else 9,
         "attempts": 1 if said else 4,
-        "exams": [{"exam": 128, "wrong": []}] * (1 if said else 4),
+        "exams": [_RIGHT] if said else [_WRONG] * 4,
         "taught": 128,
         "code": {"commit": "abc", "clean": True},
     }
@@ -641,6 +644,34 @@ def test_a_count_refuses_a_run_that_did_not_do_what_it_says(pid, said, change):
     rows[79].update(change)
     with pytest.raises(gof.Refused, match="RUN"):
         gof.count(rows, range(80))
+
+
+@pytest.mark.parametrize(
+    ("pid", "said", "change"),
+    [
+        ("gf.easy", 1, {"exams": [_WRONG]}),  # solved, and its last exam failed
+        ("gf.easy", 1, {"attempts": 3}),  # one exam on record for three attempts
+        ("gf.easy", 1, {"attempts": 2, "exams": [_RIGHT, _RIGHT]}),  # went on after a pass
+        ("gf.hard", 0, {"exams": None}),
+        ("gf.hard", 0, {"exams": [_RIGHT] * 4}),
+        ("gf.hard", 0, {"exams": [_WRONG] * 3 + [_RIGHT]}),
+    ],
+)
+def test_a_count_refuses_exams_that_contradict_the_answer(pid, said, change):
+    """Reviewer D: one exam per attempt, all failed but the last, and that one passed only when solved."""
+    rows = [_row(pid, s, said, said) for s in range(80)]
+    rows[79].update(change)
+    if rows[79]["exams"] is None:
+        del rows[79]["exams"]
+    with pytest.raises(gof.Refused, match="EXAMS"):
+        gof.count(rows, range(80))
+
+
+def test_a_count_reports_each_seeds_redraws():
+    """Row section 9, item 2. The practice seeds took 4, 11, 6, 3, 3, 5, 2, 4 draws."""
+    rows = [_row("gf.easy", s, 1, 1) for s in range(9900, 9908)]
+    got = gof.count(rows, range(9900, 9908))["redraws"]
+    assert got == dict(zip(range(9900, 9908), (3, 10, 5, 2, 2, 4, 1, 3), strict=True))
 
 
 def test_a_count_refuses_uncommitted_code():
