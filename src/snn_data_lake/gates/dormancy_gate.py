@@ -230,6 +230,12 @@ EXEMPT = {
         "saved brain, in throwaway homes only, and reads the pre-registered verdict. A governed measurement instrument, not "
         "a mechanism, never reached from a live root. Consumers: tests/test_growth_confirm.py and run_selfchecks.",
     ),
+    "grow_on_failure": (
+        "permanent",
+        "G3's grow-on-failure driver (g3-grow-on-failure-ROW-1223.md r3): runs exam.v1 on three test-only problems in "
+        "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "

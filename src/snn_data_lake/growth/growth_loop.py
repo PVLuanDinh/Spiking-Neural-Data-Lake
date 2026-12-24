@@ -1331,8 +1331,13 @@ def candidate_stream_key(seed, problem_id, ordinal):
 GROWTH_FIXES = {
     "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
     "restart": ("start_weights.v1",),
-    "check": ("four_refits.v1",),
+    "check": ("four_refits.v1", "exam.v1"),
+    "fit_epochs": range(1, 401),  # exam.v1 only: the epochs of one attempt, each a new fit
 }
+#: exam.v1 (g3-grow-on-failure-ROW-1223.md r3, A and B): failed attempts recorded just before each batch.
+#: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
+#: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
+EXAM_TRIES = 4
 
 
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
@@ -1349,8 +1354,14 @@ def check_growth_fix(fix, problem):
         f"GROWTH_FIX_UNKNOWN: {fix!r} names a setting outside {GROWTH_FIXES}",
     )
     _need(
+        ("fit_epochs" in fix) == (fix.get("check") == "exam.v1")
+        and type(fix.get("fit_epochs", 1)) is int,
+        "GROWTH_FIX_EXAM: exam.v1 names its fit_epochs, a whole number, and nothing else does",
+    )
+    _need(
         "check" not in fix or problem.kind == "combo",
-        "GROWTH_FIX_CHECK: the four refits hold out (R1, R2) cells, which only a combo problem has",
+        "GROWTH_FIX_CHECK: the refits hold out (R1, R2) cells, and the exam is a validation split "
+        "that is never taught; only a combo problem has either",
     )
 
 
@@ -1636,6 +1647,11 @@ class GrowthLoop:
         if type(fixed_schedule) is not bool or (fixed_schedule and (self.diagnosis or self.served)):
             raise ValueError("fixed_schedule is a bool and runs with diagnosis off, never served")
         self.fixed_schedule = fixed_schedule
+        # exam.v1: growth only on EXAM_TRIES failed exams recorded just before it (`_grow` checks)
+        fix = getattr(learner, "growth_fix", dict)()
+        self.exam = fix.get("check") == "exam.v1"
+        if self.exam and (self.diagnosis or presize is not None):
+            raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1649,6 +1665,11 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
+        if self.exam and self._failed_exams() < EXAM_TRIES:
+            raise LedgerError(
+                f"EXAM_NO_FAILURE: problem {self.problem_id!r}: {self._failed_exams()} failed exams on "
+                f"record since its last batch; a batch needs {EXAM_TRIES}"
+            )
         _check_stop_rule(self.learner, self.stop_rule)  # B (19:33Z): and right before any admission
         if self.ledger.unsettled(self.problem_id):
             raise LedgerError(
@@ -1745,6 +1766,18 @@ class GrowthLoop:
             )
         return True
 
+    def _failed_exams(self):
+        """exam.v1: the attempts recorded with a wrong answer in a row, back to the last batch."""
+        failed = 0
+        for row in reversed(self.ledger._problem_rows(self.problem_id)):
+            if row["op"] == "spend" and row["units"]:
+                break
+            if row["op"] == "attempt":
+                if row["solved"] or not (row.get("check") or {}).get("wrong"):
+                    break
+                failed += 1
+        return failed
+
     def _mark_run(self):
         """The run row is written at a run's FIRST journal write, never at its start: a run that journals
         nothing (a refusal before any write) is no run, so the next one is not a retry (2.6)."""
@@ -1819,6 +1852,9 @@ class GrowthLoop:
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
+                if self.exam:  # rule 6: a later wrong answer is recorded, nothing else
+                    late = {"kind": "solved_exam", "problem_id": self.problem_id}
+                    self.ledger.record_event({**late, **self.learner.exam()})
             return rec
         if self.diagnosis and self.learner.diagnose(**self._diag_kw()) == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
@@ -1840,7 +1876,7 @@ class GrowthLoop:
             return self._paused()
         if self.presize is not None:
             return self._run_presized(rec)
-        if self.attempt_first and rec.attempts == 0:
+        if self.attempt_first and rec.attempts == 0 and not self.exam:
             _check_stop_rule(self.learner, self.stop_rule)
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
@@ -1852,6 +1888,11 @@ class GrowthLoop:
             # construction (a population switched ON before its first admission is refused here)
             _check_stop_rule(self.learner, self.stop_rule)
             rec = self.ledger.ledger(self.problem_id)
+            for _ in range(EXAM_TRIES - self._failed_exams() if self.exam else 0):
+                if self._attempt():
+                    return self.ledger.ledger(self.problem_id)
+                if self.stop:
+                    return self._paused()
             kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
                 self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
@@ -1879,6 +1920,10 @@ class GrowthLoop:
                     )
                     return self.ledger.ledger(self.problem_id)
                 idle += 1
+            if self.exam:  # the new batch's attempts are the ones above
+                if self.stop:  # set while the batch was drawn: the run ends with it
+                    return self._paused()
+                continue
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.stop:  # amendment (i): the grower's early stop on refused trials
@@ -3123,6 +3168,9 @@ class CanonicalGrowthAdapter:
                             return_neutered=False,
                         )
                 offset = 0
+            if self.growth_fix().get("check") == "exam.v1":
+                self.last_check = self.exam()
+                return not self.last_check["wrong"]
 
             def read(episode):
                 if trial:
@@ -3154,6 +3202,24 @@ class CanonicalGrowthAdapter:
             refits = self.four_refits(schedule[completed : completed + epochs]) if right else None
             self.last_check = {"validation": right, "refits": refits}
             return right and sum(refits) == len(self._texts)
+
+    def exam(self):
+        """exam.v1: this reader's answer to every text of the validation split, once, learning off, each
+        from a reset state. No event, no journal row. Returns the exam's size and each wrong answer as
+        [text, answer, label]."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        binding, _ = self._require_engine()
+        with binding["owner"]._r2_lock:
+            _, actor = self._require_engine()
+            items, wrong = self.problem.items(self.seed, "validation"), []
+            for item in items:
+                text = tp.combo_text(self.problem.family, item)
+                answer = actor.read_held([[text, "probe", None]])
+                label = self.problem.label(self.seed, item)
+                if answer != label:
+                    wrong.append([text, answer, label])
+        return {"exam": len(items), "wrong": wrong}
 
     def four_refits(self, epochs, folds=None):
         """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor
@@ -3238,6 +3304,19 @@ class ConfirmGrowthAdapter(CanonicalGrowthAdapter):
             problem is tp.PROBLEMS[pid] for pid in CONFIRM_PROBLEMS
         ):
             raise ValueError(f"growth confirmation problem required: one of {CONFIRM_PROBLEMS}")
+        return problem
+
+
+class ExamGrowthAdapter(CanonicalGrowthAdapter):
+    """The canonical adapter for the grow-on-failure test's problems, `taught_problems.GF_PROBLEMS`, a
+    closed list; only the identity check differs."""
+
+    @staticmethod
+    def _identity_check(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or tp.GF_PROBLEMS.get(problem.id) is not problem:
+            raise ValueError(f"grow-on-failure problem required: one of {tuple(tp.GF_PROBLEMS)}")
         return problem
 
 
