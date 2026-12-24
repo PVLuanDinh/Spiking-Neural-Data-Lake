@@ -3,18 +3,27 @@ g3-five-word-shared-home-DESIGN-1223.md r3, signed by A and B). Throwaway homes 
 Built so far: the ledger marker of amendment (p), the pose and the run of one problem. No seed is claimed
 here, and nothing here gives a problem another one's units (that is G10's build)."""
 
+import contextlib
 import copy
+import errno
+import json
 import os
+import time
 
-from snn_data_lake.growth.grower import TRIAL_KIND
+from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused
 from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 
 #: amendment (p) 9: one row for each start of a problem's teaching, and the two ends it adds
 START_KIND = "shared_start"
+FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
+CRASH, MACHINE_FAULT = "crash", "machine fault"
+MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)  # with MemoryError, the closed list
+BRAIN_LOST, REFUSED = "brain lost", "refused"
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
+SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
 
 
 def mark(ledger):
@@ -29,6 +38,16 @@ def mark(ledger):
     ledger.mark_flat_shared()
 
 
+def _solved(ledger, problem_id):
+    """The other problems this brain has solved."""
+    solved = [
+        p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
+    ]
+    if solved and not ledger.units():  # N39 B3, F8: no reader joins a brain without units
+        raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
+    return solved
+
+
 def pose(brain, problem_id, seed):
     """One `gs.` problem posed on `brain` under exam.v1, beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
@@ -41,11 +60,7 @@ def pose(brain, problem_id, seed):
 
     problem, grower, epochs = tp.GS_PROBLEMS[problem_id], brain.grower, tp.GS_FIT_EPOCHS
     ledger = grower.ledger
-    solved = [
-        p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
-    ]
-    if solved and not ledger.units():  # N39 B3, F8: no reader joins a brain without units
-        raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
+    solved = _solved(ledger, problem_id)
     factory, kw = _start_factory(brain, problem_id, seed)
     kw["teach_schedule"] = tuple(
         tuple(tuple(e) for e in epoch)
@@ -111,16 +126,63 @@ def _machine_check(brain, problem_id, seed):
     return pp.reader_weights_digest(actor.reader.learner.neurons)
 
 
-def _starts(ledger, problem_id):
-    return [
-        r for r in ledger.events() if r.get("kind") == START_KIND and r["problem_id"] == problem_id
-    ]
+def _boot_id():
+    """This machine's start, or None where the system gives none. Cloud machines all have one name."""
+    try:
+        with open("/proc/sys/kernel/random/boot_id", encoding="ascii") as f:
+            return f.read().strip()
+    except OSError:
+        return None
 
 
-def _start(brain, problem_id, seed):
+def _rows(ledger, problem_id, kind):
+    return [r for r in ledger.events() if r.get("kind") == kind and r["problem_id"] == problem_id]
+
+
+def _end(reached, crashes):
+    """The name of the end when the next start is one too many, else None (amendment (p) 9 point 6).
+    `reached`: for every start so far (ledger rows, lessons, seconds after its launch) of the furthest
+    point it got to. A start that died sooner than the furthest one needed is not judged."""
+    if crashes >= 2:
+        return CRASHED_TWICE
+    best, needed, stuck = None, 0.0, 0
+    for rows, lessons, seconds in reached:
+        if best is None or (rows, lessons) > best:
+            best, needed, stuck = (rows, lessons), seconds, 0
+        elif (rows, lessons) == best or seconds >= needed:
+            stuck += 1
+    return NO_PROGRESS if stuck >= 2 else None
+
+
+def _point(brain, problem_id):
+    """Where the problem durably stands: (its ledger rows, its lessons)."""
+    actor = brain._g9_actors.get(problem_id)
+    rows = brain.grower.ledger._problem_rows(problem_id)
+    return sum(r["op"] != "open" for r in rows), 0 if actor is None else actor.teaches
+
+
+def _reach_path(ledger, problem_id):
+    return os.path.join(os.path.dirname(ledger._store._bin.path), f"shared_reach.{problem_id}.json")
+
+
+def _reached(brain, problem_id):
+    """The furthest point of the start before this one: its last note, or what is durable if further."""
+    rows, lessons, seconds = -1, 0, 0.0
+    try:
+        with open(_reach_path(brain.grower.ledger, problem_id), encoding="ascii") as f:
+            rows, lessons, seconds = json.loads(f.read())
+    except FileNotFoundError:
+        pass
+    return [*max((rows, lessons), _point(brain, problem_id)), seconds]
+
+
+def _start(brain, problem_id, seed, seen):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
-    The name of the end when this start is one too many, else None."""
-    ledger, earlier = brain.grower.ledger, _starts(brain.grower.ledger, problem_id)
+    `_end`'s answer."""
+    ledger = brain.grower.ledger
+    earlier = _rows(ledger, problem_id, START_KIND)
+    faults = {r["start"]: r["cause"] for r in _rows(ledger, problem_id, FAULT_KIND)}
+    crashes = list(faults.values()).count(CRASH)
     code = gc.code_identity()
     machine = code.pop("machine")
     if earlier and earlier[0]["code"] != code:
@@ -128,53 +190,75 @@ def _start(brain, problem_id, seed):
     check = _machine_check(brain, problem_id, seed)
     if earlier and earlier[0]["check"] != check:
         raise LedgerError(f"SHARED_MACHINE: this machine does not answer as {problem_id!r}'s first")
-    actor = brain._g9_actors.get(problem_id)
     row = {
         "kind": START_KIND,
         "problem_id": problem_id,
         "code": code,
-        "machine": machine,
+        "machine": [machine, _boot_id()],
         "check": check,
-        "rows": sum(r["op"] != "open" for r in ledger._problem_rows(problem_id)),
-        "lessons": 0 if actor is None else actor.teaches,
+        "point": list(_point(brain, problem_id)),
         "cause": None,
     }
+    end = None
     if earlier:
-        row["cause"] = "crash" if earlier[-1]["machine"] == machine else "machine replaced"
+        row["last_reached"] = _reached(brain, problem_id)
+        end = _end([r["last_reached"] for r in (*earlier[1:], row)], crashes)
+        if len(earlier) in faults:
+            row["cause"] = faults[len(earlier)]
+        elif earlier[-1]["machine"] == row["machine"]:
+            row["cause"] = "stopped"
+        else:
+            row["cause"] = "stopped, machine replaced"
+        silent = len(earlier) - crashes
+        if end is None and silent >= seen + SILENT_STOPS:
+            raise LedgerError(
+                f"SHARED_HOLD: {problem_id!r} was stopped {silent} times without a crash; "
+                "it starts again when reviewers A and B have seen the list (`seen`)"
+            )
     ledger.record_event(row)
-    starts = [*earlier, row]
-    if sum(r["cause"] == "crash" for r in starts) >= 2:
-        return CRASHED_TWICE
-    if len(starts) > 3 and len({(r["rows"], r["lessons"]) for r in starts[-4:]}) == 1:
-        return NO_PROGRESS
-    return None
+    return end
 
 
 def outcome(brain, problem_id):
     """What every result gives beside the ledger record, amendment (p) 9 point 8."""
     ledger, actor = brain.grower.ledger, brain._g9_actors[problem_id]
-    held = set(actor.segment_ids())
+    rec, held = ledger.ledger(problem_id), set(actor.segment_ids())
+    lost = [
+        r["unit_ids"]
+        for r in _rows(ledger, problem_id, TRIAL_KIND)
+        if r["reason"].startswith("unfinished trial")
+    ]
+    crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
+    ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
+    if rec.state == "SOLVED":
+        result = "passed"
+    elif crashes >= 2:
+        result = CRASHED_TWICE
+    elif not ledger.run_ended(problem_id):
+        result = "not ended"
+    elif lost:  # its allowance was not all used to learn
+        result = f"not solved, {sum(map(len, lost))} of its units lost to stops"
+    else:
+        result = ends[-1] or f"not solved within {rec.spend_units} units"
     return {
-        "restarts": [r["cause"] for r in _starts(ledger, problem_id)[1:]],
-        "units_spent": ledger.ledger(problem_id).spend_units,
+        "result": result,
+        "restarts": [r["cause"] for r in _rows(ledger, problem_id, START_KIND)[1:]],
+        "units_spent": rec.spend_units,
         "units_in_use": sum(
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
-        "batches_lost": sum(
-            r.get("kind") == TRIAL_KIND
-            and r["problem_id"] == problem_id
-            and r["reason"].startswith("unfinished trial")
-            for r in ledger.events()
-        ),
+        "batches_lost": len(lost),
     }
 
 
-def teach(brain, problem_id, seed):
+def teach(brain, problem_id, seed, seen=0):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
-    solved or ended by name is left as it is."""
+    solved or ended by name is left as it is. `seen`: how many of its silent stops A and B have seen."""
+    launched = time.monotonic()
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.readout.posed_problem import PosedRefused
 
     ledger, rec = brain.grower.ledger, None
     actor = brain._g9_actors.get(problem_id)
@@ -187,24 +271,69 @@ def teach(brain, problem_id, seed):
         states = [r for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
         return (
             bool(states)
+            and "refusal" not in states[-1]
             and states[-1].get("reason") not in (CRASHED_TWICE, NO_PROGRESS)
             and ledger.ledger(problem_id).budgets_drawn < K_MAX
             and ledger.shared_draw_used_up(problem_id)
         )
 
+    def ended(reason, **why):
+        ledger.open_problem(problem_id, tp.GS_PROBLEMS[problem_id].n_teach_codes(seed), exam=True)
+        ledger.set_state(problem_id, "UNSOLVED", reason=reason, **why)
+        return ledger.ledger(problem_id)
+
+    def notes():
+        """For one attempt: write down each lesson reached, trials included. The brain never reads it."""
+        rows = _point(brain, problem_id)[0]
+
+        def note(lessons):
+            said = json.dumps([rows, lessons, round(time.monotonic() - launched, 3)])
+            with open(_reach_path(ledger, problem_id), "w", encoding="ascii") as f:
+                f.write(said)
+
+        return note
+
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
-    reconcile_batches(ledger, problem_id)  # a half-written batch: this brain is lost, by name
-    end = _start(brain, problem_id, seed)
+    _solved(ledger, problem_id)
+    end = _start(brain, problem_id, seed, seen)
     if end is not None and not (
         problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED"
     ):
-        ledger.open_problem(problem_id, tp.GS_PROBLEMS[problem_id].n_teach_codes(seed), exam=True)
-        ledger.set_state(problem_id, "UNSOLVED", reason=end)
-        return ledger.ledger(problem_id)
-    pose(brain, problem_id, seed)
-    while rec is None or next_draw():
-        if next_draw():  # also at the start: a restart between two draws goes on with the next
-            ledger.new_teaching(problem_id)
-        rec = brain.grower.run(problem_id)
+        return ended(end)
+    posed = False
+    try:
+        reconcile_batches(ledger, problem_id)
+        loop = pose(brain, problem_id, seed)
+        loop.learner.lesson_notes, posed = notes, True
+        while rec is None or next_draw():
+            if next_draw():  # also at the start: a restart between two draws goes on with the next
+                ledger.new_teaching(problem_id)
+            rec = brain.grower.run(problem_id)
+    except (LedgerError, AdmissionRefused, PosedRefused) as exc:  # a refusal is no crash
+        return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
+    except Exception as exc:
+        full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+        row = {
+            "kind": FAULT_KIND,
+            "problem_id": problem_id,
+            "start": len(_rows(ledger, problem_id, START_KIND)),
+            "cause": MACHINE_FAULT if full or isinstance(exc, MemoryError) else CRASH,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+        with contextlib.suppress(Exception):  # a row that can't be written: a stop
+            ledger.record_event(row)
+        raise
     return rec
+
+
+def main():
+    same, on = [1, 8, 60.0], [1, 9, 70.0]
+    assert _end([same], 2) == CRASHED_TWICE and _end([same], 1) is None
+    assert _end([same] * 3, 0) == NO_PROGRESS and _end([same, same, on], 0) is None
+    assert _end([same, [1, 2, 9.0], [1, 3, 9.0]], 0) is None  # killed too soon to be judged
+    print("self-check OK: two crashes end a problem, a kill ends it only without progress")
+
+
+if __name__ == "__main__":
+    main()

@@ -1002,6 +1002,10 @@ RESERVOIR_READ_SITES = {
     "instruments/shared_home.py::pose": (
         "G3 shared brain. pose: size, weights and fingerprint, for the feed law; throwaway homes only"
     ),
+    "instruments/shared_home.py::_machine_check": (
+        "G3 shared brain, (p) 9: a new reader outside the brain keeps the reservoir factory and is "
+        "taught on its reset forks; throwaway homes only"
+    ),
     "instruments/g9_screen.py::pose_for.pose": (
         "G9 screen driver on a throwaway run home: reads the pool's size only, for the zero feed of "
         "N0 and N0R; no held items; not live"
