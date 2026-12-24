@@ -881,7 +881,7 @@ Bar 1 is again 8, 7, 8, 8, 8, 8. Bars 2 and 3 are 0, as they had to be: every at
 | After growth, beside the best earlier set (24) | 18 / 5 | 10 / 5 |
 
 - **A right set more often needs a second attempt:** 43 of 48 passed at the first, 4 at the second, 1 at the fourth (46 and 2 with 64 texts).
-- **Wrong passes fall but stay:** for 45 units from 14 to 8, and after growth, new units alone, from 12 to 4. A brain that stops at a pass would still call some unsolved problems done.
+- **Wrong passes fall but stay:** for 45 units from 14 to 8, and after growth, new units alone, from 12 to 4. A brain that stops at a pass would still call some unsolved problems done. (A's 14 passed and 5 right at 64 texts, above, used other lesson orders than the 16 and 4 here.)
 
 The practice does not measure cost, or how a family behaves with sets the brain grew itself. All its problems use one odd/even split. A planted set hears every word of its places; a set grown for another split may not, and nothing here tests that.
 
