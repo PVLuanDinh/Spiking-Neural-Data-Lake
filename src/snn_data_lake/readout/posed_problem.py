@@ -1883,6 +1883,8 @@ def teach_cap_for(problem_id, seed):
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
     )
+    if problem_id in tp.GS_PROBLEMS:  # (p) 7: each attempt is a new reader, taught GS_FIT_EPOCHS
+        return tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * sizes.pop()
     return TEACH_CAP_V1 * sizes.pop()
 
 
@@ -4200,6 +4202,10 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        elif staged.port is not None:
+            # the first units: their port starts at the actor's own time, or a brain saved before the
+            # next lesson is refused at restore (G9_RETURN_CLOCK_JOIN)
+            staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered

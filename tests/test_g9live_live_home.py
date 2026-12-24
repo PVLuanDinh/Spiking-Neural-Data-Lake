@@ -174,6 +174,8 @@ LEDGER_PUBLIC_NAMES = set(
     # problem_batches (7f0728039), flat_first and mark_flat_first_gen (aa5d66666): PR 102 (G3), each
     # with a caller outside Ledger; pin dated 2026-12-23 on landing batch 4
     "problem_batches flat_first mark_flat_first_gen "
+    # flat_rule, mark_flat_shared: amendment (p), 2026-12-24 (instruments/shared_home.py)
+    "flat_rule mark_flat_shared "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 
