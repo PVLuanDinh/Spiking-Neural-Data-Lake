@@ -60,10 +60,13 @@ import copy
 import hashlib
 import itertools
 import json
+import math
+import operator
 import os
 import random
 import statistics
 import time
+import weakref
 import zlib
 
 import numpy as np
@@ -458,13 +461,85 @@ def manifest(screens):
 
 def _lsm_draw(seed, n, k, w):
     """spiking_ssm.build_reservoir's call order at size n: n uniform(-1, 1) input draws consumed
-    first, then per unit k pairs (randrange(n), uniform(-w, w))."""
+    first, then per unit k pairs (randrange(n), uniform(-w, w)). G11 fast restart (2026-12-21):
+    the same values drawn in bulk by `_lsm_draw_words` when this Python's randrange is the
+    getrandbits rejection sampler over one 32-bit word; the per-call loop otherwise."""
+    n = operator.index(n)
+    if (
+        1 <= n.bit_length() <= 32
+        and type(w) in (int, float)  # a numpy scalar w computes in its own type in the loop
+        and random.Random._randbelow is random.Random._randbelow_with_getrandbits
+    ):
+        drawn = _lsm_draw_words(seed, n, k, w)
+        if drawn is not None:
+            return drawn
+    return _lsm_draw_loop(seed, n, k, w)
+
+
+def _lsm_draw_loop(seed, n, k, w):
+    """_lsm_draw by one random.Random call per value (the reference the bulk draw must equal)."""
     rng = random.Random(seed)
     consumed = [rng.uniform(-1, 1) for _ in range(n)]
     rows = [[(rng.randrange(n), rng.uniform(-w, w)) for _ in range(k)] for _ in range(n)]
     pre = np.array([[j for j, _ in row] for row in rows], dtype=np.int64)
     weights = np.array([[x for _, x in row] for row in rows], dtype=np.float64)
     return consumed, pre, weights
+
+
+def _lsm_draw_words(seed, n, k, w):
+    """_lsm_draw's values from the MT19937 word stream itself, read by numpy (bit-identical to
+    random.Random: both share the state; random() is genrand_res53 over two words (a >> 5, b >> 6);
+    randrange(n) takes one word >> (32 - n.bit_length()) and draws again while it is >= n;
+    uniform(lo, hi) is lo + (hi - lo) * random()). Edge e's accepted word A[j] is followed by its
+    two uniform words, so the next edge reads from A[j] + 3: the chain of accepted words is listed
+    by pointer doubling over J (j -> first accepted index at or past A[j] + 3), O(m log m) array
+    work and no per-value Python call. Words are drawn with room to spare and redrawn larger if
+    the chain runs out."""
+    rng = random.Random(seed)
+    version, state, _gauss = rng.getstate()
+    if version != 3 or len(state) != 625:  # not CPython's MT19937 layout: the caller loops
+        return None
+    bits, m, p0 = n.bit_length(), n * k, 2 * n
+    # expected words per edge: 2 + 2^bits / n (rejections at acceptance n / 2^bits), plus slack
+    total = p0 + _DRAW_WORDS(m, bits, n)
+    while True:
+        gen = np.random.MT19937()
+        gen.state = {
+            "bit_generator": "MT19937",
+            "state": {"key": np.array(state[:-1], dtype=np.uint32), "pos": state[-1]},
+        }
+        words = gen.random_raw(total).astype(np.uint32)
+        accepted = np.flatnonzero((words[p0:] >> np.uint32(32 - bits)) < n)
+        last = len(accepted)
+        jump = np.append(np.searchsorted(accepted, accepted + 3), last)  # last: past the words
+        chain, step = np.zeros(1 if last else 0, dtype=np.int64), jump
+        while 0 < len(chain) < m:
+            chain = np.concatenate([chain, step[chain]])
+            step = step[step]
+        chain = chain[:m]
+        if m == 0 or (
+            len(chain) == m and chain[-1] < last and accepted[chain[-1]] + 3 <= total - p0
+        ):
+            break
+        total *= 2
+    consumed = -1.0 + 2.0 * _res53(words[0:p0:2], words[1:p0:2])
+    at = accepted[chain] + p0
+    pre = (words[at] >> np.uint32(32 - bits)).astype(np.int64).reshape(n, k)
+    lo, hi = -w, w
+    weights = (lo + (hi - lo) * _res53(words[at + 1], words[at + 2])).reshape(n, k)
+    return consumed.tolist(), pre, weights.astype(np.float64)
+
+
+def _DRAW_WORDS(m, bits, n):  # noqa: N802 - a module constant callable (tests shrink it)
+    """Words _lsm_draw_words draws for m edges first (it doubles them until the chain fits)."""
+    return -(-m * (2 * n + 2**bits) // n) + 8 * math.isqrt(m) + 64
+
+
+def _res53(first, second):
+    """CPython's random() (genrand_res53) over paired 32-bit words, as float64 arrays."""
+    a = (first >> np.uint32(5)).astype(np.float64)
+    b = (second >> np.uint32(6)).astype(np.float64)
+    return (a * 67108864.0 + b) * (1.0 / 9007199254740992.0)
 
 
 # distinct-from: instruments/everyday_battery.py -- sites read (a NamedTuple, prior_drift_harness's host recorder, episodic_recall's unbind); none limits BLAS threads
@@ -492,11 +567,97 @@ def unit_crc(sign, encoder_row, model=None):
     return crc_json(body)
 
 
+#: the slow-unit rule (G5 leak-mix row, 2026-12-21): unit u of a pool keyed by `seed` is slow when
+#: splitmix64((seed << 32) | u) >> 11, as a uniform in [0, 1), is below `frac`. Keyed per unit, so
+#: a joined unit gets the rule's answer for its own index, no draw order and no stream position;
+#: integer-only, so it is the same on every host and numpy version.
+SLOW_RULE = "splitmix64-v1"
+
+
+#: units per pass of slow_unit_mask: the pass peaks near 24 bytes per unit, so it runs in chunks
+#: (reviewer C, PR 150 L3)
+SLOW_CHUNK = 1 << 22
+
+
+def slow_unit_mask(seed, n, frac, start=0):
+    """The SLOW_RULE mask over units start..n-1 (vectorized in chunks, no per-unit Python loop).
+    A unit index keys the low 32 bits, so a pool past 2**32 units is refused (two units would
+    share a key)."""
+    seed, n, start = int(seed), int(n), int(start)
+    if not 0 <= seed < 1 << 32:
+        raise ValueError(f"REFUSED: the slow rule keys a seed in [0, 2**32), got {seed}")
+    if not 0 <= start <= n <= 1 << 32:
+        raise ValueError(f"REFUSED: the slow rule keys units in [0, 2**32), got {start}..{n}")
+    out = np.empty(n - start, dtype=bool)
+    key = np.uint64(seed) << np.uint64(32)
+    for lo in range(start, n, SLOW_CHUNK):
+        hi = min(lo + SLOW_CHUNK, n)
+        with np.errstate(over="ignore"):
+            z = key | np.arange(lo, hi, dtype=np.uint64)
+            z = z + np.uint64(0x9E3779B97F4A7C15)
+            z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+            z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+            z = z ^ (z >> np.uint64(31))
+        out[lo - start : hi - start] = (z >> np.uint64(11)).astype(np.float64) * 2.0**-53 < float(
+            frac
+        )
+    return out
+
+
+def _slow_spec(slow_units):
+    """None, or the checked {"frac", "decay"} of a pool's slow units."""
+    if slow_units is None:
+        return None
+    if set(slow_units) != {"frac", "decay"}:
+        raise ValueError('REFUSED: slow_units is {"frac": f, "decay": d}')
+    frac, decay = float(slow_units["frac"]), float(slow_units["decay"])
+    if not (0.0 < frac < 1.0 and 0.0 < decay <= 1.0):
+        raise ValueError("REFUSED: slow_units needs 0 < frac < 1 and decay in (0, 1]")
+    return {"frac": frac, "decay": decay}
+
+
 def join_stream(join_seed, n):
     """The declared join seed stream of the join that makes unit n: random.Random over the string
     "g3-join|<join_seed>|<n>" (a str seed is hashed by sha512, the same on every run and platform),
     so no join shares a stream with _lsm_draw's integer seeds or w_in's numpy stream."""
     return random.Random(f"{JOIN_TAG}|{int(join_seed)}|{int(n)}")
+
+
+#: table object -> (DELAY, keys, bundle objects, [(header, body crc32, nbytes)]): _edges_crc's
+_EDGE_CRC = weakref.WeakKeyDictionary()
+
+
+def _packed_sort(posts, pres, qs):
+    """The (post, pre, q) triples in lexsort order by ONE np.sort of a packed int64: post, pre and
+    q - min(q) side by side in bits (each field nonnegative and narrower than its slot, so the
+    packed order is the lexicographic order and unpacking returns the very triples). None when the
+    fields need more than 63 bits (the caller lexsorts). G11 fast fingerprint 2026-12-21."""
+    if not len(qs):
+        return None
+    q0 = int(qs.min())
+    qb = (int(qs.max()) - q0).bit_length()  # Python ints: a range past int64 never wraps
+    nb = max(int(posts.max()), int(pres.max())).bit_length()
+    if int(posts.min()) < 0 or int(pres.min()) < 0 or 2 * nb + qb > 63:
+        return None
+    packed = np.sort((posts << (nb + qb)) | (pres << qb) | (qs - q0))
+    return (
+        packed >> (nb + qb),
+        (packed >> qb) & ((1 << nb) - 1),
+        (packed & ((1 << qb) - 1)) + q0,
+    )
+
+
+def _mt_stream(rng):
+    """A numpy RandomState at `rng`'s exact MT19937 state: its random_sample(m) is the next m
+    rng.random() values bit for bit (both take a 53-bit float from two 32-bit words, a >> 5 and
+    b >> 6). For a vectorised draw of a stream nothing reads again afterwards (it does not advance
+    `rng`). None when the state is not CPython's version-3 MT19937 layout (the caller loops)."""
+    version, state, _gauss = rng.getstate()
+    if version != 3 or len(state) != 625 or not 0 <= state[-1] <= 624:
+        return None
+    out = np.random.RandomState()
+    out.set_state(("MT19937", np.array(state[:-1], dtype=np.uint32), state[-1], 0, 0.0))
+    return out
 
 
 def _draw_row(rng, n, k, bound, signs):
@@ -513,9 +674,16 @@ def _draw_row(rng, n, k, bound, signs):
 
 def _coin_cells(rng, matched, chance):
     """The coin after row N: every sign-matched entry (`matched`, n x k), rows then slots in order,
-    moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins."""
-    cells = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-    return [cell for cell in cells if rng.random() < chance]
+    moves with probability `chance`, one rng.random() each. draw_join and rebuild_joins. Drawn as
+    one array by numpy's MT19937 from the stream's state, bit-identical to the per-cell loop (G11
+    fast join); the coin must stay the stream's LAST read: _mt_stream does not advance rng."""
+    rows, slots = np.nonzero(matched)
+    stream = _mt_stream(rng)
+    if stream is None:
+        hit = np.array([rng.random() < chance for _ in range(len(rows))], dtype=bool)
+    else:
+        hit = stream.random_sample(len(rows)) < chance
+    return [[int(i), int(c)] for i, c in zip(rows[hit], slots[hit], strict=True)]
 
 
 def _dale(sign):
@@ -575,10 +743,50 @@ def edge_digest(source, target, q, delay):
 
 
 def _add_edges(sums, pre, post, q, delay, sign=1):
-    for a, b, c, d in zip(pre.tolist(), post.tolist(), q.tolist(), delay.tolist(), strict=True):
-        chunk = a // CHUNK_ROWS
-        sums[chunk] = (sums.get(chunk, 0) + sign * edge_digest(a, b, c, d)) % ROOT_MOD
+    """Add (sign = -1: take out) each entry's edge_digest to its source chunk's sum, mod ROOT_MOD.
+    G11 fast restart (2026-12-21): the entries go in slices of _SLICE; each slice's 32-byte records
+    are packed by numpy, grouped by chunk and hashed from one buffer, and each chunk's digests summed
+    before one modular add (the sum is order-free: the same value as entry by entry). Slices run on
+    up to 8 threads when there are two or more (free-threaded 3.15t hashes in parallel); memory is
+    O(slice), never a list of every digest."""
+    pre, post, q, delay = (np.asarray(x) for x in (pre, post, q, delay))
+    m = len(pre)
+    if not m:
+        return sums
+    bounds = [*range(0, m, _SLICE), m]
+
+    def part(lo, hi):
+        rec = np.stack([pre[lo:hi], post[lo:hi], q[lo:hi], delay[lo:hi]], axis=1).astype("<i8")
+        chunks = rec[:, 0] // CHUNK_ROWS
+        order = np.argsort(chunks, kind="stable")
+        chunks = chunks[order]
+        raw = memoryview(np.ascontiguousarray(rec[order])).cast("B")
+        starts = np.flatnonzero(np.r_[True, chunks[1:] != chunks[:-1]])
+        ends = np.r_[starts[1:], len(chunks)]
+        blake, num, out = hashlib.blake2b, int.from_bytes, {}
+        for c, a, b in zip(chunks[starts].tolist(), starts.tolist(), ends.tolist(), strict=True):
+            out[c] = sum(
+                num(blake(raw[32 * i : 32 * i + 32], digest_size=32).digest(), "little")
+                for i in range(a, b)
+            )
+        return out
+
+    workers = max(1, min(os.cpu_count() or 1, 8, len(bounds) - 1))
+    if workers == 1:
+        parts = map(part, bounds[:-1], bounds[1:])
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(workers) as ex:
+            parts = list(ex.map(part, bounds[:-1], bounds[1:]))
+    for got in parts:
+        for c, total in got.items():
+            sums[c] = (sums.get(c, 0) + sign * total) % ROOT_MOD
     return sums
+
+
+#: entries per _add_edges slice (one packed buffer each; a thread per slice when there are several)
+_SLICE = 1 << 20
 
 
 def edge_sums(edges, frac_bits):
@@ -589,12 +797,31 @@ def edge_sums(edges, frac_bits):
 
 
 def table_edge_sums(syn):
-    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss)."""
-    sums = {}
-    for key in sorted(syn.bundles):
-        posts, qs = syn.bundles[key]
-        n = len(posts)
-        _add_edges(sums, np.full(n, key[0], np.int64), posts, qs, np.full(n, key[2], np.int64))
+    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss).
+    Bundles are gathered into batches of about _SLICE entries (order-free sums: the same value as
+    bundle by bundle, with memory O(batch))."""
+    sums, batch, size = {}, [], 0
+
+    def flush():
+        posts = [v[0] for _, v in batch]
+        sizes = np.fromiter(map(len, posts), np.int64, len(batch))
+        keys = np.array([k for k, _ in batch], dtype=np.int64).reshape(-1, 3)
+        _add_edges(
+            sums,
+            np.repeat(keys[:, 0], sizes),
+            np.concatenate(posts).astype(np.int64),
+            np.concatenate([v[1] for _, v in batch]).astype(np.int64),
+            np.repeat(keys[:, 2], sizes),
+        )
+
+    for item in syn.bundles.items():
+        batch.append(item)
+        size += len(item[1][0])
+        if size >= _SLICE:
+            flush()
+            batch, size = [], 0
+    if batch:
+        flush()
     return sums
 
 
@@ -925,9 +1152,20 @@ class KernelLsmPool(LsmPool):
         threads=1,
         neuron_models=None,
         recording_seed=None,
+        slow_units=None,
         **kwargs,
     ):
         from snn_data_lake.growth.neuron_zoo import PURE_LIF
+
+        #: per-unit decay (G5 leak-mix row, 2026-12-21): None = every unit at lambda (the scalar
+        #: path, byte-identical); else SLOW_RULE's units at `decay`, keyed by the recording seed
+        self._slow = _slow_spec(slow_units)
+        if self._slow is not None and recording_seed is None:
+            raise ValueError("REFUSED: slow units are keyed by the recording seed; none is given")
+        if self._slow is not None and neuron_models is not None:  # reviewers A+B (c)
+            raise ValueError(
+                "REFUSED: slow units on a neuron_models pool: no per-kind slow rule is defined"
+            )
 
         #: D4 Phase B (A22.3-A22.6): the neuron-model spec, and each unit's write-once model id
         #: (born units by the spec's one assignment function at the first build, joined units from
@@ -1097,6 +1335,8 @@ class KernelLsmPool(LsmPool):
         """LsmPool's parameters, and the self-weight vector when the spec names autapse (it is in
         every params fingerprint, so a restore check covers it; absent, the dict is K's)."""
         params = super().params()
+        if self._slow is not None:  # reviewers A+B (2026-12-21): a lost vector fails the check;
+            params = dict(params, unit_decay=self.unit_decay)  # an unmasked pool keeps its dict
         if self._self_w is None:
             return params
         # the ring size enters only when the spec names autapse (a pool with none keeps K's dict)
@@ -1147,26 +1387,124 @@ class KernelLsmPool(LsmPool):
             refrac_ticks=self.REFRAC_TICKS,
             threads=self.threads,
             models=registry,
+            unit_decay=self.unit_decay,
         )
         self._s = np.zeros(self.n, dtype=bool)
+
+    @property
+    def slow_mask(self):
+        """The slow units (SLOW_RULE over every unit, joined ones included), or None (read-only)."""
+        if self._slow is None:
+            return None
+        return self._mask(self.n)
+
+    def _mask(self, n):
+        """SLOW_RULE's units 0..n-1, cached: the rule is prefix-stable, so a join hashes only its
+        own new index (reviewer C, PR 150 L2) and a longer cache is a valid prefix."""
+        have = getattr(self, "_mask_cache", None)
+        if have is None or len(have) < n:
+            start = 0 if have is None else len(have)
+            tail = slow_unit_mask(self._recording_seed, n, self._slow["frac"], start=start)
+            have = tail if have is None else np.concatenate([have, tail])
+            have.flags.writeable = False
+            self._mask_cache = have
+        return have[:n]
+
+    @property
+    def unit_decay(self):
+        """Each unit's float32 retention (lambda, or the slow decay on a slow unit), or None: the
+        vector the kernel runs, for a caller's slow-count check (the posed path, N5)."""
+        if self._slow is None:
+            return None
+        cached = getattr(self, "_decay_cache", None)  # the kernel is rebuilt per reset: once per n
+        if cached is None or len(cached) != self.n:
+            cached = self._decay_cache = self._decay_vector(self.n)
+        return cached
+
+    def _decay_vector(self, n):
+        lam, slow = np.float32(self.lam), np.float32(self._slow["decay"])
+        out = np.where(self._mask(n), slow, lam).astype(np.float32)
+        out.flags.writeable = False
+        return out
+
+    def slow_record(self):
+        """The binding entry: rule, fraction, slow value, and the born units' mask crc; None when
+        the pool has no slow units (the record keeps its exact bytes)."""
+        if self._slow is None:
+            return None
+        born = self._mask(self.n0)
+        return {
+            "rule": SLOW_RULE,
+            "frac": self._slow["frac"],
+            "decay": self._slow["decay"],
+            "born_mask_crc": zlib.crc32(np.packbits(born).tobytes()),
+        }
 
     def _live_edges(self, syn=None):
         """The live bundles' (post, pre, q) triples as three int64 arrays sorted by (post, pre, q):
         independent of P and of bundle order, a duplicate edge kept. `syn` stages another table."""
         syn = self._syn if syn is None else syn
-        keys = sorted(syn.bundles)
+        items = list(syn.bundles.items())
+        return self._sorted_edges([k for k, _ in items], [v for _, v in items])
+
+    def _edges_crc(self, syn=None, crc=0):
+        """_crc_arrays(self._live_edges(syn), crc), the same value, with the edge bodies' crc32s
+        kept per table object (G11 fast fingerprint 2026-12-21; lens A's form): each array's
+        header is hashed as before and its body folded in by zlib.crc32_combine. The kept crcs
+        (_EDGE_CRC, a weak map: a few ints per table, freed with it) are served again only while
+        the table's bundles dict holds the very same keys and bundle objects in the same order and
+        the pool's DELAY is the same. SOUND WHILE BUNDLE ARRAYS ARE READ-ONLY (incremental compile
+        (i)): a write must then rebind a bundle, add or drop a key, and each misses; a rule that
+        writes bundle arrays in place must also drop this entry (INCREMENTAL-COMPILE-DESIGN-1205.md,
+        dated note 2026-12-21)."""
+        syn = self._syn if syn is None else syn
+        items = list(syn.bundles.items())  # one snapshot of keys and bundles
+        keys, vals = [k for k, _ in items], [v for _, v in items]
+        try:
+            hit = _EDGE_CRC.get(syn)
+        except TypeError:  # a table stand-in with no weak reference (tests): computed each time
+            hit = None
+        if not (
+            hit is not None
+            and hit[0] == self.DELAY
+            and hit[1] == keys
+            and all(map(operator.is_, hit[2], vals))
+        ):
+            parts = []
+            for name, a in sorted(self._sorted_edges(keys, vals).items()):
+                a = np.ascontiguousarray(a)
+                head = f"{name}|{a.dtype.str}|{a.shape}".encode("ascii")
+                parts.append((head, zlib.crc32(memoryview(a).cast("B")), a.nbytes))
+            hit = (self.DELAY, keys, vals, parts)
+            try:
+                _EDGE_CRC[syn] = hit
+            except TypeError:
+                pass
+        for head, body, size in hit[3]:
+            crc = zlib.crc32_combine(zlib.crc32(head, crc), body, size)
+        return crc
+
+    def _sorted_edges(self, keys, vals):
+        """_live_edges' triples, uncached. The lexsort fixes the order, so the bundles are read in
+        dict order (no key sort) with C-level maps; equal triples are equal values either way."""
         if not keys:
             empty = np.zeros(0, dtype=np.int64)
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
-        posts = np.concatenate([syn.bundles[key][0] for key in keys])
-        sizes = np.fromiter((len(syn.bundles[key][0]) for key in keys), np.int64, len(keys))
-        pres = np.repeat(np.fromiter((key[0] for key in keys), np.int64, len(keys)), sizes)
-        qs = np.concatenate([syn.bundles[key][1] for key in keys])
-        if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
+        post_parts = list(map(operator.itemgetter(0), vals))
+        posts = np.concatenate(post_parts)
+        qs = np.concatenate(list(map(operator.itemgetter(1), vals)))
+        sizes = np.fromiter(map(len, post_parts), np.int64, len(keys))
+        pres = np.repeat(np.fromiter(map(operator.itemgetter(0), keys), np.int64, len(keys)), sizes)
+        delays = np.fromiter(map(operator.itemgetter(2), keys), np.int64, len(keys))
+        if np.all(delays == self.DELAY):  # every delay 1: today's triples, unchanged
+            wide = posts.dtype == qs.dtype == np.int64  # the table's own dtype (packing needs 64)
+            packed = _packed_sort(posts, pres, qs) if wide else None
+            if packed is not None:
+                return dict(zip(("edge_post", "edge_pre", "edge_q"), packed, strict=True))
             order = np.lexsort((qs, pres, posts))
             return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
         # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
-        ds = np.repeat(np.fromiter((key[2] for key in keys), np.int64, len(keys)), sizes)
+        ds = np.repeat(delays, sizes)
         order = np.lexsort((ds, qs, pres, posts))
         return {
             "edge_post": posts[order],
@@ -1397,7 +1735,30 @@ class KernelLsmPool(LsmPool):
         """crc32 of the parameters and the compiled table; `syn` and `params` stage a join's before
         its write (apply_join's dry run, the value a join row journals)."""
         params = self.params() if params is None else params
-        return _crc_arrays(self._live_edges(syn), _crc_arrays(params))
+        return self._edges_crc(syn, _crc_arrays(params))
+
+    def _rows_fingerprint(self, params):
+        """params_fingerprint of the table a full compile of `params` makes, read from its rows
+        (G11 fast join 2026-12-17): with no self-edges every unit's incoming edges are exactly its
+        k row entries at delay DELAY, so the (post, pre, q) triples sorted by post are each row's
+        (pre, q) pairs sorted within the row, O(n k log k) with no lexsort over all n k edges. The
+        same value as the compiled table's (parity red, tests/test_g11_fast_join.py). The journaled
+        value is the rows', so a patch or a stray write that broke the live table is caught by the
+        reservoir record's params_crc (read from the table at save, checked at restore), by
+        table_check after a restart replay, and by the diagnostic frozen(); no longer at the join
+        itself (INCREMENTAL-COMPILE-DESIGN-1205.md, dated note 2026-12-17). None when `params`
+        has self-edges or a ring size (delays 2-3: the caller reads the staged table)."""
+        if "self_w" in params or "max_delay" in params or self.DELAY != 1:
+            return None  # _live_edges adds edge_delay only past delay 1; k-table edges are DELAY
+        pre = np.asarray(params["pre"], dtype=np.int64)
+        q = _quantise(params["w"], self.frac_bits).reshape(pre.shape)
+        order = np.lexsort((q, pre), axis=-1)
+        edges = {
+            "edge_post": np.repeat(np.arange(len(pre), dtype=np.int64), pre.shape[1]),
+            "edge_pre": np.take_along_axis(pre, order, axis=-1).ravel(),
+            "edge_q": np.take_along_axis(q, order, axis=-1).ravel(),
+        }
+        return _crc_arrays(edges, _crc_arrays(params))
 
     # -- a fed unit joins as unit N (RULING.md items 1-6, AMENDMENT 1) -----------------------------
 
@@ -1588,10 +1949,14 @@ class KernelLsmPool(LsmPool):
             share_table(self._syn), touched, pre, weights, self_w
         )
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
+        if self._slow is not None:  # unit N takes SLOW_RULE's answer for its own index
+            staged_params["unit_decay"] = self._decay_vector(n + 1)
         if self_w is not None:
             staged_params["self_w"] = self_w
             staged_params["max_delay"] = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
-        staged = self.params_fingerprint(syn, staged_params)
+        staged = self._rows_fingerprint(staged_params)
+        if staged is None:  # self-edges: the staged table's own triples
+            staged = self.params_fingerprint(syn, staged_params)
         expected = record.get("params")
         if expected is not None and int(expected) != staged:
             raise ValueError("REFUSED: the join makes other params than its journaled fingerprint")
@@ -1735,6 +2100,8 @@ class KernelLsmPool(LsmPool):
             pre[i, c] = target
         weights[unit] = 0.0
         staged_params = {"pre": pre, "w": weights}
+        if self._slow is not None:
+            staged_params["unit_decay"] = self.unit_decay
         self_w = None
         if self._self_w is not None:
             self_w = self._self_w.copy()
@@ -1879,6 +2246,15 @@ class KernelLsmPool(LsmPool):
         T117a its pool half is removed in favour of this method."""
         if until_n is not None and until_rows is not None:
             raise ValueError("REFUSED: one of until_n or until_rows, not both")
+        rows = list(rows)  # read twice below (an iterator would lose its first structure row)
+        structural = ("join", "leave", *UNBUILT_STRUCTURE_ROWS)
+        if batch and not any(row.get("kind") in structural for row in rows):
+            # G11 fast restart (2026-12-21): nothing to apply, so no whole-pool snapshot and no
+            # recompile (batch_log route "none"); the row pass below still refuses a watermark past
+            # the rows. Stricter than the batched route here: a table that disagrees with its rows
+            # is refused by table_check, never silently recompiled away
+            self._log_route("none", "no structure rows")
+            batch = False
         snap = self._begin_deferral() if batch else None
         if snap is not None:
             try:
@@ -2029,11 +2405,16 @@ class KernelLsmPool(LsmPool):
             applied.append(dict(row, n=n, sign=sign, rows_touched=touched))
             if j == 0 and J > 1:  # lens A fold: the first row's params too (one compile at n0+1)
                 first = {"pre": pre[: n + 1].copy(), "w": w[: n + 1].copy()}
+                if self._slow is not None:  # as apply_join stages it (PR 150)
+                    first["unit_decay"] = self._decay_vector(n + 1)
                 got = self.params_fingerprint(self._compile(first["pre"], first["w"]), first)
                 if row["params"] != got or type(row["params"]) is not int:
                     raise ValueError("REFUSED: the first join row makes other params than its own")
         syn = self._compile(pre, w)  # staged: a refusal writes nothing
-        staged = self.params_fingerprint(syn, {"pre": pre, "w": w})
+        params = {"pre": pre, "w": w}
+        if self._slow is not None:  # as apply_join stages it (PR 150)
+            params["unit_decay"] = self._decay_vector(n_end)
+        staged = self.params_fingerprint(syn, params)
         if rows[-1]["params"] != staged or type(rows[-1]["params"]) is not int:
             raise ValueError("REFUSED: the rebuilt pool makes other params than the last row's")
         lif = np.uint8(self._spec.registry_names.index("lif"))
@@ -2095,7 +2476,7 @@ class KernelLsmPool(LsmPool):
         crc = zlib.crc32(f"count|{self.count}|tick|{self._kt.tick_index}".encode("ascii"))
         crc = _crc_arrays(self.carriers(), crc)
         crc = _crc_arrays(self._kt.state.arrays, crc)
-        crc = _crc_arrays(self._live_edges(), _crc_arrays(self.params(), crc))
+        crc = self._edges_crc(None, _crc_arrays(self.params(), crc))
         flight = self.in_flight()
         return crc if flight is None else _crc_arrays({"in_flight": flight}, crc)
 
@@ -2227,6 +2608,8 @@ def make_pool(
     kwargs = {"window": window, "s_settle": s_settle}
     _, pre, weights = _lsm_draw(seed, n, config["k"], config["w"])
     if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
+        host_options.setdefault("recording_seed", recording_seed)
+    if host_options.get("slow_units") is not None:  # SLOW_RULE keys its mask by it
         host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)
 

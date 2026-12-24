@@ -202,7 +202,8 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
     # reds (tests/test_import_manifest_posed_counts.py).
     ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
-    # readout/posed_problem.py -- 7 statements, all function-local. The list GROWS by 3, against
+    # readout/posed_problem.py -- 8 statements (7 until 2026-12-17, +1, +1 and -1 below), all function-local.
+    # The list GROWS by 3 (then +1 on 2026-12-17), against
     # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
     # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
     # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
@@ -212,7 +213,30 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
     # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
     # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED; lenses C+D read 15c889d60, disclosed
+    # like the 3 above): +1, _reader_learner (the one learner factory for the incumbent and the event
+    # codes). It cannot take `cells` from its callers: the pinned counted drivers (order-code-k4-1215
+    # exp4) call it as (labels, seed, code). Retires with commit 8; the 2026-12-31 fallback above now
+    # covers 4 imports of this pair, not 3.
+    # 2026-12-17 (PR 102, G3 N37 reader-rate helpers reader_default_lr / bound_m_r): +1 statement,
+    # 3 -> 4, through the one helper _pd_reader_learner (both helpers share it). Same retire (commit
+    # 8) and the same 2026-12-31 fallback and owner as above. Lens A+B 2026-12-17: re-pin
+    # confirmed (minimal change; the other two sites stay, line 364 is the pinned behaviour probe).
+    # 2026-12-22 (landing batch 4, both lines above): 5 statements, measured on the merged tree.
+    # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner (code None): 4.
+    # RENEWED ONCE, 2026-12-23, to 2027-01-31 (reviewers A and B): the four rows that retire with commit 8
+    # (engine.brain 1, growth.feed_readout 2, the two readout.posed_problem rows below 4 and 4). This replaces
+    # the 2026-12-31 fallback above. Counts may only fall. No second renewal: after 2027-01-31
+    # tests/test_import_manifest_posed_counts.py reds while any of the four remains.
+    # Owner: the thread "Build the G3 growth runners". Closing step (commit 8): one PR of its own, on main after
+    # landing batch 6, and not while G6's counted read or the growth run is under way
+    # (if either is still running on 2027-01-24, the PR lands anyway: each reads its own pinned commit, never main).
+    # It moves only the parts these rows use (PD_H, LABEL_ARMS, PD_MODES, _learner, _Drive without the branch that
+    # imports presized_expansion, which stays in the g5 module, PD_OUTCOME, PD_POOL_MODES, PD_POOL_CONFIG,
+    # BrainProducer, pool_features) into one readout/ module that imports nothing from instruments/. The g5_*
+    # modules re-export the same objects, the new module joins posed_problem._source_receipt, and the
+    # behaviour digest is equal before and after.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 4,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
     # substrate/learner_events.py -- 1 statement, function-local, inside the module __getattr__:
     # Ruling 33 / D21 re-exports G6's ONE `check_applied_mask` (never copied) and resolves it on first

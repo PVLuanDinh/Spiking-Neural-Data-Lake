@@ -327,6 +327,8 @@ REGIONS = {
         "g10_arms",
         # G10 pre-registration DRAFT section 3: the ENGINE binder for the arm runners -- keep and cost by sealed sittings on discarded copies of a throwaway arm home, one fresh copy per problem; never the live home
         "g10_engine_binder",
+        # G10 pre-registration 8e E5.11: the stream pilot RUNNER (design g10-pilot-runner-DESIGN-1215 r2), slice 1 run half: pins, refusals, the LOOP A/A + redraw wrapper; no read across arms; never the live home
+        "g10_pilot",
         # G10 pre-registration DRAFT section 8a: STAGE 0 of the pilot -- one generation per seed on a throwaway home; price, A/A difference, readout-rate liveness; pins nothing, never the live home
         "g10_stage0",
         # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
@@ -362,6 +364,8 @@ REGIONS = {
         "g6_posed_binding",
         # specs/022 G6 (T114) part (e): the REM v2 adoption screen's driver (G6-REM-V2-PREREG-DRAFT-1221.md, A+B confirmed): fixture v1+C, paired v1/v2 nights, both branches printed
         "g6_rem_v2_prereg",
+        # T113 (G5) Part D D2 step 1 (2026-12-14): the return-path arms + PD-P2 planted reds on a throwaway Brain
+        "g5_part_d2",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
@@ -441,6 +445,10 @@ REGIONS = {
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
         "g9_arms",
+        # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
+        "g9_screen",
+        # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
+        "growth_confirm",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
@@ -463,6 +471,10 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # G10 held-out exam X1 (design g10-heldout-exam-DESIGN-1215 sec 12-13): the scorer-only side of hx.draw (rule table, draw, scorer copy, C-1..C-6); never imported by an examinee
+        "hx_exam",
+        # G10 held-out exam X1 B2: the compose examinee adapter (the brain side of an hx.draw sitting; sees the wire only)
+        "hx_examinee",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
@@ -582,6 +594,7 @@ REGIONS = {
         # H01 HUMAN cortex reference data: value + units + provenance + bound
         "cortical_prior",
         "dendritic_neuron",
+        "feed_law",  # G3 F5 join law, split out of feed_readout (PR 102); bind_engine checks columns by it
         "feed_readout",  # G3: reservoir/direct/random latency plumbing; teaching still open.
         "function_preserving_growth",
         # G9LIVE step 6: the owner-lent, path-free goal handle (2 doors, 6 kinds); caller at step 8
@@ -645,6 +658,10 @@ REGIONS = {
         "growable_readout",
         # GAP7 commit 5: the inseparable mapping's problem vocabulary + encoder, moved here from instruments/inseparable_mapping so engine code never imports that instrument
         "inseparable_problem",
+        # T131 (2026-12-15): the E.S1 event-code posed reader, selected by a posed bind's reader_code marker (dormant on the live home)
+        "event_code",
+        # T131 vrls r1 (2026-12-21): the online ridge read on the posed path, selected by reader_code event.v3/vrls (dormant on the live home)
+        "online_ridge",
         "interaction_learning",
         "posed_problem",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick

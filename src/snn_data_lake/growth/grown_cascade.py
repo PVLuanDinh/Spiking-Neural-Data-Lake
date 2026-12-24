@@ -158,10 +158,47 @@ def check_kept(units, kept):
             raise ValueError(f"unit {u.unit_id}: link sources {bad} are not kept by a sleep review")
 
 
+#: Amendment 2026-12-21 (A+B signed, design 1217 section 18): a static EM connectome measures no conduction, so
+#: um_per_step can never come "from the same measurement" as the density. The Dec 5 rule below is amended: the
+#: wiring record's um_per_step is either measured, or a CITED ASSUMED value, and its tag says which. check_wiring
+#: refuses a linked batch whose um_per_step tag is missing or untagged. The density half of the rule is unchanged.
+UM_PER_STEP_TAGS = ("measured: ", "assumed: ")
+
+
+def check_um_per_step_source(tag):
+    """The wiring record's um_per_step tag: "measured: <what>" or "assumed: <citation>", with a non-empty body."""
+    if not isinstance(tag, str) or not any(
+        tag.startswith(t) and tag[len(t) :].strip() for t in UM_PER_STEP_TAGS
+    ):
+        raise ValueError(
+            f"um_per_step_source must read 'measured: <what>' or 'assumed: <citation>', got {tag!r}"
+        )
+
+
+def wiring_um_per_step(record):
+    """(value, tag) read from ONE wiring record, so the two can never come from different records."""
+    from snn_data_lake.growth.wiring_prior import _check
+
+    rec = _check(record)
+    value, tag = rec.get("um_per_step"), rec.get("um_per_step_source")
+    check_um_per_step_source(tag)
+    sha = rec.get("edges_sha256")
+    if tag.startswith("measured:") and not (sha and sha[:12] in tag):
+        raise ValueError(
+            f"a 'measured:' um_per_step_source must name its record's edges_sha256: {tag!r}"
+        )
+    if not isinstance(value, float) or not 0.0 < value < math.inf:
+        raise ValueError(f"the wiring record's um_per_step must be a positive float, got {value!r}")
+    return value, tag
+
+
 #: Adding ANY source here is reviewed by both reviewers (and, for a live home, Luan's own yes); it must state its
 #: density AND its um_per_step from the same measurement. An ASSUMED density may never enter (A+B, 2026-12-05 23:20Z).
 #: Placement sources counted as MEASURED (fail closed: a label or birth row without one of these is refused for a
 #: linked unit; reviewer C, 2026-12-05). Empty until G4 Part B records a density; its source is added by amendment.
+#: OWED by the commit that adds the FIRST source (reviewer A, 2026-12-23): that same commit must also make the code
+#: refuse linked units on the live home, with a red (today only the comment above says so); and it must first recheck
+#: that SILENCING_SITES lists every silencing site (reviewer B), because this empty set is then the last block.
 MEASURED_PLACEMENT_SOURCES = frozenset()
 
 #: Every site that silences grown units and whether it ENFORCES the absolute rule (condition 7). No linked unit is
@@ -174,6 +211,9 @@ SILENCING_SITES = {
     "growth/candidate_lifecycle.py::silence_units": True,
     # every planted unit, through silence_units (red: test_masked_cell_goes_through_the_closed_silencer)
     "instruments/growth_campaign.py::MASKED": True,
+    # G9 SC-012b silenced read: `validate_effect` passes the ids through `silence_units` before the append
+    # (red: test_an_open_silenced_read_of_linked_units_is_refused_before_the_append in test_g9_arms.py)
+    "readout/posed_problem.py::_effect silenced read": True,
     # G6 amendment K: every proposal is projected by `closure`; `_masked` refuses an open mask
     # (reds: test_amendment_k_* in test_joint_mask_search.py)
     "instruments/joint_mask_search.py::_masked": True,
@@ -183,9 +223,19 @@ SILENCING_SITES = {
     "instruments/g6_mask_binding.py::save_winner": True,
     # percept retire rows: percept units are never link sources (red: test_a_percept_unit_is_never_a_link_source)
     "growth/grower.py::percept unit_retire": True,
-    # T6c taught-trial retire (PR 23): retires an UNCOMMITTED trial batch; safe only if no trial unit is ever in the
-    # `kept` set or read by a unit outside its trial; the T6c owner flips this with that red
-    "growth/grower.py::taught trial unit_retire": False,
+    # T6c taught retire rows (PR 23; flipped by one-grower-t6c-unbuilt-DESIGN-1221.md D4, r2): guard 2's rollback, a
+    # refused trial and an unfinished trial write no retire row while a retired unit is still in the learner or a
+    # unit left there links to one (grower._left_behind; guard 2 also needs the restore to give back the pre-batch
+    # segment). Reds: tests/test_one_grower_t6c_unbuilt.py, the closed-mask tests of D4 and r2. The `kept` half: a
+    # trial unit can be read only by a later unit of its own trial (retired with it); once it is out, a link to it
+    # is refused at admission as unknown, never dropped
+    # (red: tests/test_grown_cascade.py::test_red2_unknown_or_later_source_is_refused_never_dropped)
+    "growth/grower.py::taught trial unit_retire": True,
+    # the Brain's retire op (DESIGN-1221 D5): a unit another unit in the carrier links to is refused with its
+    # retire_refused row, leaf first (grower._retire_readers, read strictly; r2). Reds, tests/test_one_grower_t6c_
+    # unbuilt.py: test_the_brains_retire_op_refuses_a_unit_another_unit_links_to_with_a_row, its shared-population
+    # twin ..._refuses_a_linked_unit_of_the_shared_population_with_a_row, ..._reads_links_through_the_growers_one_helper
+    "engine/brain.py::retire_posed_unit": True,
 }
 
 
@@ -206,11 +256,12 @@ def link_distance_um(src_rec, dst_rec):
     return math.hypot(d[2] - s[2], d[3] - s[3])
 
 
-def check_wiring(units, labels, birth_records, kept, um_per_step):
+def check_wiring(units, labels, birth_records, kept, um_per_step, um_per_step_source=None):
     """The growth loop's admission check for a batch with links (conditions 2 and 6, reviewers C and D):
     every silencing site enforces the rule; a `kept` reader is required and every source is kept; no source is a
     percept unit; the unit and each source carry a placement source registered as MEASURED (fail closed); each
-    link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives."""
+    link uses the wiring record's ONE `um_per_step` and records the distance the declared law gives; that value
+    carries its source tag (amendment 2026-12-21)."""
     linked = [u for u in units if u.pre]
     if not linked:
         return
@@ -225,6 +276,7 @@ def check_wiring(units, labels, birth_records, kept, um_per_step):
         )
     if um_per_step is None:
         raise ValueError("a batch with links needs the wiring record's um_per_step")
+    check_um_per_step_source(um_per_step_source)
     check_kept(linked, kept())
     from snn_data_lake.growth.grower import PLACEMENT_SOURCE, is_percept_ledger_row
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_SOURCE

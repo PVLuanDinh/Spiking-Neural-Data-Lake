@@ -474,8 +474,8 @@ KNOWN_PROVISIONAL = {
     "snn_data_lake/growth/grower.py::migrate_legacy_percept": (
         "one-grower T2",
         "the one-time migration of pre-ledger percept growth (owner's go + lake backup first); "
-        "removed once the operator's lake has migrated",
-        "2026-12-31",
+        "removed once the operator's lake has migrated (re-dated 2026-12-23, A+B: it needs the first live restart)",
+        "2027-01-31",
     ),
 }
 
@@ -495,6 +495,7 @@ SCAN_FALSE_POSITIVES = {
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention._goal_gain": "np.resize of a 1-D gain vector to the attention width -- an input reshape, no unit rows",
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention.attend": "np.resize of a 1-D input vector to the attention width -- an input reshape, no unit rows",
     "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool._all_edges": "np.concatenate of 1-D synapse edge lists (pre, post, weight, delay) appending one self-edge per nonzero self-weight -- edges of a fixed unit count, no unit rows (Phase B autapse, 1b2c1c32; moved from _compile by the incremental compile library, PR 31 2490c3d8)",
+    "snn_data_lake/reservoir/recurrent_pool.py::_lsm_draw_words": "np.concatenate of a 1-D index chain with its own pointer-doubled successors over accepted MT19937 words -- positions into a word stream for the born draw of a fixed n units, no unit rows (G11 fast restart, 2026-12-21)",
     "snn_data_lake/reservoir/recurrent_pool.py::swapped_encoder": "np.concatenate of the n0 x 64 born block with the pool's own joined rows n0..n -- rebuilds the same n x 64 encoder, adds no unit (n is unchanged and asserted by _encoder_shaped)",
 }
 
@@ -936,6 +937,7 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/instruments/g6_mask_binding.py::_birth_rows": "PR 116 (G6): copies G3 admission's label into the birth rows of G6's PLANTED mask-search population (planted_population, its only caller: tests and self-check); with a ledger it calls Ledger.record_units, i.e. Ledger._birth_row; reads no map site or region for a decision",
     "snn_data_lake/growth/grown_cascade.py::link_distance_um": "the declared distance law (2026-12-05, reviewer D); its one caller, check_wiring, calls it only after both ends pass the MEASURED placement-source check",
     "snn_data_lake/growth/wiring_prior.py::attach_probabilities": "taught grown-segment return wiring; NG-SNN percept units have input rows only and are never wired (design section 2)",
+    "snn_data_lake/growth/wiring_prior.py::check_lateral_density": "PR 123 (G4 Part B-L): refuses a wiring whose placed units are not at the density its kernel was measured at; its two callers are attach_probabilities and g4_part_d.twin_weights (both rows here), and it returns nothing",
     "snn_data_lake/growth/wiring_prior.py::xy": "taught grown-segment return wiring (as above)",
     "snn_data_lake/instruments/g4_part_d.py::distance_shuffle": "G4 Part D generator: map cell of fixture/G3-runner units for the shuffle; never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",

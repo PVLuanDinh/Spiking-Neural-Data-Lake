@@ -1,0 +1,18 @@
+# DEV ONLY: pre-open the ledger rows of both parts and c1d before any solve (no baseline -> first budget),
+# because G3's BETA value is unread and a second open after a positive-spend solve refuses.
+import json, sys, time
+import snn_data_lake.instruments.g5_part_d2 as d
+from snn_data_lake.readout.taught_problems import PROBLEMS
+_orig = d._pose_part
+def _pre(brain, p, seed, **kw):
+    led = brain.grower.ledger
+    from snn_data_lake.growth.grower import taught_values
+    v = led.values
+    led.values = taught_values()
+    for q in (*d.Q_PARTS, d.D2_PROBLEM):
+        led.open_problem(q, PROBLEMS[q].n_teach_codes(0))
+    led.values = v
+    return _orig(brain, p, seed, **kw)
+d._pose_part = _pre
+r = d.composite_dev(int(sys.argv[1]), epochs=int(sys.argv[2]), reader_code=d.READER_CODE_TICKS)
+print(json.dumps({k: r.get(k) for k in ('parts','part_release','part_answers_distinct','tshuf_effect','accuracy','gate','gate_failed','wall_s','refused','max_dw','max_out')}, default=str))

@@ -1,0 +1,32 @@
+"""Counted bar reader for the order code (K=4 pre-data ORDER-CODE-K4-PREDATA-1215.md; the K=2 reader 685e5daa with the
+code taken as an argument, lenses C1/D R1). Usage: python read_bar.py ROWS.jsonl SEEDS CODE
+ROWS = exp4.py.txt rows (CODE given, e.g. event.v2/ticks4; rows of any other code are ignored, so they read as missing; modes rule and rule-shuf; parts ii.xor, ii.twin; 60 epochs).
+Clauses (a) >= 2 distinct answers, (b) acc >= 12/16, (d) margin median >= 0.05 on every seed x part (mode rule);
+(c) pooled over seeds x parts (mode rule-shuf, true-label acc): pass iff pooled acc < 0.625 (<= 38/64 texts, <= 152/256
+events). A missing row = fail. Prints JSON {verdict, per-cell, pooled}."""
+import json, sys
+
+rows, seeds, code = sys.argv[1], [int(s) for s in sys.argv[2].split(",")], sys.argv[3]
+got = {}
+for line in open(rows):
+    r = json.loads(line)
+    if r["epoch"] == 60 and r.get("code") == code:
+        key = (r["seed"], r["problem"], r["mode"])
+        if key in got:
+            raise SystemExit(f"duplicate row {key}: no reruns")
+        got[key] = r
+cells, ok, hits, events = [], True, 0, 0
+for s in seeds:
+    for p in ("ii.xor", "ii.twin"):
+        r, sh = got.get((s, p, "rule")), got.get((s, p, "rule-shuf"))
+        if r is None or sh is None:
+            cells.append({"seed": s, "part": p, "missing": True}); ok = False; continue
+        a, b, d = len(r["answers"]) >= 2, r["acc"] * r["n"] >= 12, r["margin_med"] >= 0.05
+        ok &= a and b and d
+        hits += round(sh["acc"] * sh["n"]); events += sh["n"]
+        cells.append({"seed": s, "part": p, "a": a, "b": b, "d": d, "acc": r["acc"], "margin": r["margin_med"],
+                      "shuf_acc": sh["acc"], "shuf_distinct": len(sh["answers"])})
+pooled = hits / events if events else None
+c = events == 16 * 2 * len(seeds) and pooled < 0.625
+print(json.dumps({"verdict": "RELEASED" if ok and c else "NOT RELEASED", "pooled_shuffled": pooled,
+                  "pooled_events": [hits, events], "c": c, "cells": cells}, indent=1))

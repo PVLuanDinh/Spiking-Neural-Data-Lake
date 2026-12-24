@@ -386,3 +386,15 @@ unit. Until the replay exists, that unit can join again and the ledger then hold
 the join row and the flush, boot; the unit is in the pool once, and the ledger holds one join row for it. Guards built
 now: `apply_join` and `apply_leave` refuse a faulted pool before any write, and `leave_joined_unit` refuses when the
 pool's unit at the journaled index is another unit.
+
+**Owed (dated 2026-12-23, lens C low on the PR 137 merge 7dfbaf937; landed on main in batch 2, 8480739d5):** a
+reservoir record that carries any leave row always restarts row by row (`_replay_record_joins`, route reason "the
+record carries leave rows"), so once a pool has had one leave it never takes the one-pass restart again. Lens C
+measured the row-by-row route at about 3.4 to 4.5 times slower. To close it, let the one pass cover records with
+leave rows (joins and leaves placed by `n`, the same refusals), or take the v4 journal route. No pool has a leave
+today: there is no live leave caller (T117a).
+
+**Also owed before `R2_LIVE` is turned on (reviewers C and D on PR 158, 2026-12-22):** a widening rule or a named wait
+for an open posed reader with a `reader_code` (event.v1, event.v2). It has no block form and refuses `widen_for_join`
+in the dry run, before any write, so one such reader stops every join (growth) until it is solved. The refusal is
+`PosedRefused`, not the counted `JoinWaits`.

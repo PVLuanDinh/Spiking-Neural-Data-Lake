@@ -140,7 +140,9 @@ EXEMPT = {
         "before G9's first pilot and gates it; launcher D-92). RETIRE CONDITION: the module is "
         "reachable when T117a ticks (GrowthLoop's admission calls the join and its restart "
         "rebuilds the joined pool and feed), otherwise the seam is DELETED. A call site proves "
-        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B.",
+        "a caller, not a charge (P3 honesty guard a): the charge is G9's own neuter-A/B. "
+        "2026-12-17 PR 102 (lens A+B): the F5 join law moved to growth/feed_law.py (live through "
+        "bind_engine's check_feed_law; feed_readout re-exports it); the T117a seam stays here, unreachable.",
         "T117a",
     ),
     "rpe_charge": (
@@ -215,6 +217,18 @@ EXEMPT = {
         "G9 re-cut arms (g9-campaign-prereg-DRAFT.md 2.1, 2.3): A0, A7, A10 and A10's transparency twin teach on the "
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
+    ),
+    "g9_screen": (
+        "permanent",
+        "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
+        "in scratch homes only, locked by HOLD until the growth confirmation passes. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_screen.py and run_selfchecks.",
+    ),
+    "growth_confirm": (
+        "permanent",
+        "G3's growth confirmation driver (plan r4, 2026-12-23): poses one new problem per unit source on copies of one "
+        "saved brain, in throwaway homes only, and reads the pre-registered verdict. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_growth_confirm.py and run_selfchecks.",
     ),
     "p9e_ab": (
         "permanent",
@@ -361,19 +375,10 @@ EXEMPT = {
         "EXEMPT wire row pending G3's/G4's campaign import -- DATED 2026-10-10 stack "
         "correction. Revisit this row when the campaign record lands.",
     ),
-    "wiring_prior": (
-        "wire",
-        "specs/022 T112 (G4) Part C, DATED 2026-10-07: the anatomical attachment rule "
-        "(layer target from CONN_PROB x a Part B tangential kernel x shared-partner bonus), built "
-        "on fixtures (tests/test_wiring_prior.py). Consumers: G3's grown-unit wiring "
-        "(growth_campaign attachment arms) and G7's T4 RULE generator -- which IMPORTS "
-        "layer_term_sym at instruments/unit_organization.py:40 and uses it at :272 (DATED "
-        "2026-10-10 stack correction); no deciding use before T3 READ (met 2026-10-07) AND "
-        "Part B's tangential record (2.14 A13). It refuses T3's 3-D record and any non-Part-B "
-        "record, so no hand width can reach a consumer. Retire this row when G3's arm imports "
-        "it -- note G7's arm already does (see above); the honest state today is a real import "
-        "inside a not-yet-charged pair, not a charged consumer and not a bare module.",
-    ),
+    # wiring_prior's "wire" row RETIRED 2026-12-22 (landing batch 5): PR 123's growth_loop reads the
+    # wiring record through grown_cascade.wiring_um_per_step, which imports this module's _check. It is
+    # REACHABLE, not charged: no live caller passes a wiring_record yet, and _check still refuses T3's
+    # 3-D record and any Part B-L record its clearance does not name.
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
@@ -679,20 +684,10 @@ EXEMPT = {
     # 847c5f6a (the engine imported it; NGSNN.fit read the map through a candidate hook), its
     # paired A/B at 24 seeds was a NULL, and the module was DELETED in the following commit per
     # its own pre-registered disposition. Record: specs/022 evidence/s1-genome-fanin-ab.md.
-    "cortical_microcircuit": (
-        "permanent",
-        "REFERENCE MODEL: Potjans-Diesmann 2014 validation dynamics. CORRECTED 2026-08-16 -- this "
-        "reason read 'with no input port' and that was FALSE: `thalamic_drive(thalamic_hz)` IS an "
-        "input port, added 2026-08-04, and `simulate(..., thalamic_hz=)` carries a caller's drive "
-        "into it. It is anatomically targeted (CONN_PROB_TH is nonzero for L4e/L4i/L6e/L6i ONLY, so "
-        "a caller cannot inject into L2/3 or L5 -- the stimulus must travel the intracortical "
-        "route), it contributes EXACTLY 0.0 at 0 Hz so an undriven run stays bit-identical, and it "
-        "refuses a negative rate. The TRUE reason for the exemption is that NOTHING DRIVES IT: zero "
-        "references to `thalamic_drive` or `CorticalMicrocircuit` exist outside this module. The "
-        "port carries a SCALAR rate, so a caller can modulate drive intensity but not inject a "
-        "spatial pattern -- that, not the port, is what specs/011 Phase A should be scoped against. "
-        "Wiring a live driver is specs/019 [B2.08], and this exemption is retired the day it lands",
-    ),
+    # cortical_microcircuit's "permanent" row RETIRED 2026-12-22 (landing batch 5) on THIS GATE'S OWN BAR
+    # ONLY: wiring_prior, now reachable, imports its CONN_PROB table. The model itself is still a
+    # REFERENCE MODEL that nothing drives: thalamic_drive has no live caller, so specs/019 [B2.08]
+    # (wire a live driver) stays OPEN.
     # NOTE: plasticity_rule_stack + homeostatic_plasticity_stack + bcm_plasticity + inhibitory_stdp +
     # homeostatic_scaling + intrinsic_plasticity + short_term_plasticity are WIRED (Brain.__init__ attaches
     # PlasticityRuleStack to the live intent learner; _sleep_tick relaxes the cascades) -> exemptions retired.
@@ -1244,6 +1239,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "g5_part_d2": (
+        "permanent",
+        "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
+        "measurement instrument (the return path's INTACT / NEUTER / ZERO / TSHUF arms and PD-P2's planted "
+        "reds) on a private throwaway Brain; consumers: run_selfchecks (bare self-check, no Brain) and "
+        "tests/test_g5_part_d2.py; never on a tick",
+    ),
     "engine_generation": (
         "permanent",
         "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
@@ -1322,13 +1324,20 @@ EXEMPT = {
         "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
         "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
     ),
+    "g10_pilot": (
+        "permanent",
+        "G10 pre-registration 8e E5.11 (design g10-pilot-runner-DESIGN-1215 r2): the stream pilot runner. Reached only "
+        "by the pilot's command line, no live path by design (P3); it composes g10_arms with a binder on throwaway "
+        "homes. RETIRE CONDITION: the G10 pre-registration is withdrawn or the pilot is superseded by amendment",
+    ),
     "g10_engine_binder": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
         "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
         "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
-        "(prereg 2b): that method and the Brain._harness_settings field have no live consumer (P3), dated "
-        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "(prereg 2b): that method, the Brain._harness_settings field and its one other reader, "
+        "Brain.posed_reader_lr (G3 N37.0: the bind-time reader_lr stamp), have no live consumer (P3), dated "
+        "2026-12-05, expiring with G10's disposition and no later than 2027-02-28 (was 2026-12-31; A+B 2026-12-23) unless renewed. RETIRE "
         "CONDITION: the G10 pre-registration is withdrawn",
     ),
     "g10_stage0": (
@@ -1348,10 +1357,9 @@ EXEMPT = {
     "capacity_family": (
         "permanent",
         "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
-        "only, out of the registered set, NO CONSUMER until the growth rung's gates open (G2 stack repair, T6b in the "
-        "binder, G2 author's dated line on PR 19); run only by run_selfchecks and the tests, never on the live tick "
-        "(P3). Dated no-consumer line: EXPIRES 2026-12-31 unless a gate opens. RETIRE CONDITION: the contract is "
-        "withdrawn or the expiry passes with no consumer",
+        "only, out of the registered set; run by run_selfchecks, the tests and, since the 2026-12-23 read (A+B: the "
+        "no-consumer line dated to 2026-12-31 is closed), instruments/g10_generator_dev.py and g10_latency_look.py; "
+        "never on the live tick (P3). RETIRE CONDITION: the contract is withdrawn",
     ),
     "g10_generator_dev": (
         "permanent",
@@ -1410,6 +1418,21 @@ EXEMPT = {
         "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
         "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
         "recorded (then this entry cites the freeze)",
+    ),
+    "hx_examinee": (
+        "permanent",
+        "G10 held-out exam rung X1 B2 (evidence g10-heldout-exam-DESIGN-1215.md sec 11 B-H1, 12 B-1): the compose "
+        "examinee adapter, the brain side of an hx.draw sitting spawned by sealed_exam.administer on a throwaway "
+        "home. A governed measurement instrument, never on the live tick (P3). RETIRE CONDITION: the held-out exam "
+        "design is withdrawn, or G10's runners import it (then this entry is replaced by reachability)",
+    ),
+    "hx_exam": (
+        "permanent",
+        "G10 held-out exam rung X1 (evidence g10-heldout-exam-DESIGN-1215.md sec 11-13): the scorer-only side of "
+        "hx.draw (the 6-rule table, the seeded draw, the scorer's copy of the problem and construction checks "
+        "C-1..C-6). A governed measurement instrument read by the exam scorer, never on the live tick (P3), and "
+        "by design never imported by an examinee. RETIRE CONDITION: the held-out exam design is withdrawn, or "
+        "sealed_exam's scorer imports it (then this entry is replaced by reachability)",
     ),
     "sealed_exam": (
         "permanent",

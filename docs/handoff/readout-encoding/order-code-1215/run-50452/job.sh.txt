@@ -1,0 +1,5 @@
+#!/bin/bash
+cd /home/claude/rc
+s=$1; p=$2; m=$3
+CODE=event.v2/ticks2 OMP_NUM_THREADS=1 PYTHONPATH=src timeout 2400 /root/.sndl-precheck-venv315/bin/python -P docs/handoff/readout-encoding/order-code-1215/exp2.py.txt $s 60 $p $m all /tmp/oc50452/rows.jsonl > /tmp/oc50452/log_${s}_${p}_${m}.txt 2>&1
+echo "$s $p $m exit $?" >> /tmp/oc50452/done.txt
