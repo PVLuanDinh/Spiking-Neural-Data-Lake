@@ -6,7 +6,7 @@
 | Why a row | G9 withdrew the claim on 2026-12-23. Reviewer B: "The claim that the engine grows only on failure stays owed. It needs a solved check that has passed its own test." |
 | Owner | the G3 growth runners thread |
 | Dates | reviewers A and B sign a design by 2027-01-31; the fresh-seed test is read by 2027-02-28 |
-| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Built on 2026-12-23 (PR 174, off by default) and practised on exposed seeds. **Section 9 changes the exam to 128 texts.** No seed is claimed |
+| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Built on 2026-12-23 (PR 174, off by default) and practised on exposed seeds. **Section 9 changes the exam to 128 texts.** Section 12 claims the 80 seeds, under its conditions |
 | Independent of | the growth confirmation (PR 169). This row needs no growth law to pass, and changes nothing there |
 
 **What stays open even after this test passes** (A and B, 2026-12-23)
@@ -311,3 +311,25 @@ clear of 9800-9899 without saying why, so those come last.
 - **Room is running out.** About 230 seeds in 9000-9999 have no named use. This test and the growth confirmation need 188 of them. G9 has proposed a block of its own (672000-735999, every 64th number, PR 167) and gave up 9080-9087, 9120-9136 and 9456-9472.
 
 **What the claiming commit must hold:** `SEEDS` as these 80 in order; that each arm runs on one kind of machine (all but the machine's name must match, and the count names the machines); and that a sweep runs exposed seed 9900 first and refuses to start if it leaves no row. That trial decides nothing about the brain, but every start's trial is kept on file. Each must answer exactly as the first one did; if one differs, no claimed seed starts, and the difference goes to A and B (A's rule).
+
+## 12. The claim and the run, 2026-12-24
+**Seeds:** 9354-9378, 9568-9594, 9596-9598, 9771-9791, 9793-9796. 80 seeds, the same for all three problems, in this order. They are section 11's proposal, unchanged, and stand in the driver as `SEEDS`.
+
+**No seed runs before all four are true:** the board holds the claim; reviewers C and D have confirmed the commit that holds this section; `tests/test_g3_grow_on_failure.py` has passed on the PC; the coordinator has given the word. If the keeper strikes a seed, section 11's spares fill the gap in order,
+this section and `SEEDS` change together, and C and D read it again. After the first fresh seed has started nothing here changes.
+
+| Point | Fixed here |
+|---|---|
+| Code | one commit, the one that C and D confirm. No other branch lands under the run: it has its own copy of the code |
+| Commands | `--sweep DIR --problem P --jobs 4` with P = gf.easy, then gf.hard, then gf.mid. All three run to the end, whatever the first ones show |
+| Folder | `/mnt/project-files/g3/solved-check-1223/fresh-1224/`, one folder for all three problems |
+| Place | the cloud. Its Python has no `zlib.crc32_combine`. A replacement of 20 lines, which checks itself at every start, is in `/mnt/project-files/g3/solved-check-1223/cloud-shim/` (sha256 of `crcshim.py` begins 556dc305d992). The practice runs used the same one |
+| Verdict | `count`, once for each problem, only when all its 80 rows exist: 62 of the first 64 usable seeds, and no batch without its four failures. No count, and no look at how many passed, before that |
+| The row passes | only if all three problems pass. One FAIL fails it. INCONCLUSIVE (fewer than 64 usable seeds) is reported as that |
+
+**Stops and crashes.** They are the driver's rules, already read by A, C and D: a process stopped from outside is run again and is no crash; a process that ends by itself without a row has crashed, and a second crash is that seed's row and counts as not passed. Every start first runs exposed seed 9900, which must answer
+as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows; `count` refuses such a file. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
+
+**What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, and the cost.
+
+**What a pass may say** (sections 9 and 10): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams, and the exam's answer was right on at least 62 of 64 seeds of each. It may not say "growth was needed", "solved", or anything about later batches.

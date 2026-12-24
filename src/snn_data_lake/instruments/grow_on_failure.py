@@ -12,7 +12,7 @@ fail (specs/022-unified-brain-arc/evidence/g3-grow-on-failure-ROW-1223.md, desig
 
 `sweep` every claimed seed of one problem, each in its own process.
 
-Exposed seeds only until `SEEDS` holds the claim (section 9).
+Only exposed seeds and the ones in `SEEDS` run (section 12).
 One problem per brain, in a throwaway home. The batch reads no label ("column.random.v1") and has zero feed
 columns: the run ends with it, so nothing here says whether growth helps.
 `--seed N --problem P --groups G [--fits N] --out FILE` appends one JSON row; bare is the self-check.
@@ -32,7 +32,14 @@ from snn_data_lake.instruments import growth_confirm as gc
 
 WANTS_SOLVED = {"gf.easy": True, "gf.hard": False, "gf.mid": None}  # None: either truth is usable
 CLAIMED, JUDGED, BAR = 80, 64, 62  # one bar for all three problems (row section 9)
-SEEDS = ()  # the claimed fresh seeds, all CLAIMED of them, the same for each problem; none yet
+#: The claimed fresh seeds, all CLAIMED of them, the same for each problem (row section 12)
+SEEDS = (
+    *range(9354, 9379),
+    *range(9568, 9595),
+    *range(9596, 9599),
+    *range(9771, 9792),
+    *range(9793, 9797),
+)
 #: The engine opens no problem whose taught texts outnumber its first budget (64 or more here, budget 52).
 #: A run here spends one batch at most, so that floor is set aside, and each run says so
 FLOOR_KIND = "grow_on_failure_floor"
