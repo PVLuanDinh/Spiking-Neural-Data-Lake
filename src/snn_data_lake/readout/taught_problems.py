@@ -302,6 +302,8 @@ GS_COMBOS = tuple(itertools.product(range(6), repeat=3))  # 216 word groups, fou
 GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
 GS_TRIES = 10  # earlier problems a home can hold, each with a taught block of its own
 GS_NEW = "q"  # the new problem's slot
+#: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
+GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
 #: the ten even splits of a place's six words, each and its opposite once: the three "odd" ones
 GS_SPLITS = tuple((0, *rest) for rest in itertools.combinations(range(1, 6), 2))
 

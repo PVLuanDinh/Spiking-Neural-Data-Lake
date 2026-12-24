@@ -1389,6 +1389,8 @@ GROWTH_FIXES = {
 #: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
 #: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
 EXAM_TRIES = 4
+#: the pause reason when the bound lessons hold no further attempt (amendment (p) 7, reviewer B)
+LESSON_LIMIT = "lesson limit reached"
 
 
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
@@ -1934,6 +1936,8 @@ class GrowthLoop:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
                     return self._paused()
                 tries += 1
+                if not self.learner.lessons_left(self.epochs):
+                    return self._paused(LESSON_LIMIT)
                 if self._attempt():
                     return self.ledger.ledger(self.problem_id)
                 if self.stop:
@@ -2075,12 +2079,14 @@ class GrowthLoop:
             row["band_read"] = dict(self.band_reads[-1])
         return row
 
-    def _paused(self):
+    def _paused(self, reason=None):
         report, rec = self._report(), self.ledger.ledger(self.problem_id)
         if report.get("concurrent_discards") and rec.spend_since_teach + self.batch > rec.budget:
             # A+B 2026-12-06: a concurrent discard spends budget (ticket consumed, spend row
             # stands), so a budget run out with any of them never reads as a plain UNSOLVED
             report["reason"] = BUDGET_UNDER_CONCURRENCY
+        if reason is not None:
+            report["reason"] = reason
         self.ledger.set_state(self.problem_id, "UNSOLVED", **report)
         return self.ledger.ledger(self.problem_id)
 
@@ -3171,6 +3177,20 @@ class CanonicalGrowthAdapter:
             actors=self._registry(owner),
         )
 
+    @staticmethod
+    def _cursor(schedule, actor):
+        """(whole epochs taught, lessons taught of the next one)."""
+        completed, offset = 0, actor.teaches
+        while completed < len(schedule) and offset >= len(schedule[completed]):
+            offset -= len(schedule[completed])
+            completed += 1
+        return completed, offset
+
+    def lessons_left(self, epochs):
+        """Whether the bound schedule holds one more attempt of `epochs`."""
+        binding, actor = self._require_engine()
+        return self._cursor(binding["schedule"], actor)[0] + epochs <= len(binding["schedule"])
+
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
         from snn_data_lake.readout import taught_problems as tp
@@ -3181,10 +3201,7 @@ class CanonicalGrowthAdapter:
             if type(epochs) is not int or epochs <= 0:
                 raise LedgerError("attempt needs a positive exact epoch count")
             schedule = binding["schedule"]
-            completed, offset = 0, actor.teaches
-            while completed < len(schedule) and offset >= len(schedule[completed]):
-                offset -= len(schedule[completed])
-                completed += 1
+            completed, offset = self._cursor(schedule, actor)
             if completed + epochs > len(schedule):
                 raise LedgerError("attempt would redraw or exceed its pre-frozen teaching schedule")
             owner, trial = binding["owner"], self._trial_open_here()

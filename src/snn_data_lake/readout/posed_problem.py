@@ -1883,6 +1883,8 @@ def teach_cap_for(problem_id, seed):
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
     )
+    if problem_id in tp.GS_PROBLEMS:  # (p) 7: each attempt is a new reader, taught GS_FIT_EPOCHS
+        return tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * sizes.pop()
     return TEACH_CAP_V1 * sizes.pop()
 
 

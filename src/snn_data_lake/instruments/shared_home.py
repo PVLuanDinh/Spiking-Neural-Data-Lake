@@ -22,22 +22,27 @@ def mark(ledger):
     ledger.mark_flat_shared()
 
 
-def pose(brain, problem_id, seed, epochs=gc.EPOCHS):
+def pose(brain, problem_id, seed):
     """One `gs.` problem posed on `brain` under exam.v1, beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
-    and their feed are the growth confirmation's `learned` arm: "column.v1" on join_law_ordinal.v3."""
+    and their feed are the growth confirmation's `learned` arm, "column.v1" on join_law_ordinal.v3: amendment
+    (p) 8. Every result says "learned source, not compared with random units here"."""
     from snn_data_lake.growth import feed_readout as fr
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout import taught_problems as tp
 
-    problem, grower = tp.GS_PROBLEMS[problem_id], brain.grower
+    problem, grower, epochs = tp.GS_PROBLEMS[problem_id], brain.grower, tp.GS_FIT_EPOCHS
     ledger = grower.ledger
+    solved = [p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"]
+    if solved and not ledger.units():  # N39 B3, F8: no reader joins a brain without units
+        raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     _, kw = gc.pose(brain, "c1d", seed, "learned", epochs)  # the reader, the returns and the site
     kw["factory"] |= {"problem_id": problem_id, "teach_cap": pp.teach_cap_for(problem_id, seed)}
     kw["teach_schedule"] = tuple(
-        tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, 16 * epochs)
+        tuple(tuple(e) for e in epoch)
+        for epoch in problem.teach_epochs(seed, tp.GS_ATTEMPTS * epochs)
     )
     kw["projections"], kw["feed_law"] = fr.apply_feed_law(
         brain.reservoir, seed, problem_id, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
@@ -51,7 +56,6 @@ def pose(brain, problem_id, seed, epochs=gc.EPOCHS):
         seed=seed,
         per_problem_ledger=ledger,
     )
-    solved = [p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"]
     if solved:
         kw["held"] = {p: grower.problems[p].learner.as_held() for p in solved}
         kw["report"] = lambda: {"exam_wrong": len(loop.learner.last_check["wrong"])}
@@ -59,10 +63,10 @@ def pose(brain, problem_id, seed, epochs=gc.EPOCHS):
     return loop
 
 
-def teach(brain, problem_id, seed, epochs=gc.EPOCHS):
+def teach(brain, problem_id, seed):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record."""
     grower = brain.grower
-    pose(brain, problem_id, seed, epochs)
+    pose(brain, problem_id, seed)
     rec = grower.run(problem_id)
     while (
         rec.state == "UNSOLVED"

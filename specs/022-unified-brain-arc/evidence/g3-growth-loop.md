@@ -1976,16 +1976,36 @@ Signed: reviewer A, 2026-12-24, on 9da866dd3, with four text points.
 
 No seed is claimed before A and B have signed this text.
 
-**(p) 7, PROPOSED 2026-12-24, not signed and not built: the lesson limit of a `gs.` problem.**
+**(p) 7, 2026-12-24: the lesson limit of a `gs.` problem.**
 - **Fault found while building.** Every reader may be taught at most 400 epochs (`TEACH_CAP_V1`, A and B 2026-12-07,
   raised only by a dated amendment). Under `exam.v1` one attempt is 25 epochs, so that is 16 attempts. Four attempts
-  must fail before each batch, so the limit is reached after three batches, at 27 units. The 135 units of (p) 2 need
-  4 + 15 x 4 = 64 attempts.
-- **Proposal.** For a `gs.` problem posed under `exam.v1` the limit is 64 attempts, 1,600 epochs. Nothing else moves:
-  every other problem keeps 400.
+  must fail before each batch, so a problem stops at 36 units, and its last nine are never tried (reviewer A). The 135
+  units of (p) 2 need 4 + 15 x 4 = 64 attempts.
+- **Rule.** For a `gs.` problem the limit is 64 attempts of exactly 25 epochs, and a pose with any other attempt length
+  is refused. All 1,600 lesson orders are drawn at the pose, and none repeats. Every other problem keeps 400 epochs.
 - **Why this keeps the limit's purpose.** The 400 bound one reader's learning. Under `exam.v1` each attempt starts a new
   reader from its start weights, so no reader is ever taught more than 25 epochs.
-- **Until it is signed** a run stops loudly at its 17th attempt.
+- **G10's exam is not covered.** Its new problem makes 28 tries on thrown-away copies before its first batch, and those
+  do not count here; after them its own reader needs at most 60. If its build makes any of the 28 count against this
+  limit, or needs lesson orders for them, that build brings its own dated line.
+- **An early end has a name.** A crash after the lessons and before the attempt's row costs one attempt, so a run can
+  reach the limit early. It then ends unsolved with the reason "lesson limit reached", beside the units spent.
+
+**(p) 8, 2026-12-24: which units grow.** Unit source `column.v1`, feed `join_law_ordinal.v3`, batches of nine. Only
+source and feed come from the growth confirmation's `learned` arm; the check and the new start of each attempt are
+`exam.v1`'s.
+- It is a choice, not a finding that learned units beat random ones. Every result says "learned source, not compared
+  with random units here".
+- Building, and practice on exposed seeds, do not wait for the growth confirmation. No fresh `gs.` or G10 exam seed is
+  claimed or run before A and B have read its verdict.
+- If it does not show that learned units beat random ones, this choice comes back to A and B. If source or feed then
+  changes, that is a new design and practice starts again.
+- A pass there does not carry over by itself: it has four words and another check; here there are five words and
+  `exam.v1`. Nothing seen on `gs.` may change the confirmation's plan (r4) or its frozen code.
+- A brain's first problem must grow, because no reader joins a brain without units (N39 B3, F8). If one passes with no
+  units, that brain is listed by name as "no unit set, not usable as a start", never dropped or redrawn silently.
+
+Signed, (p) 7 and (p) 8: reviewer A and reviewer B, 2026-12-24, on 2328cfdcc, with edits that need no second read.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
