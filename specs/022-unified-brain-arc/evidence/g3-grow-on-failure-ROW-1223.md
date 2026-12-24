@@ -331,7 +331,7 @@ this section and `SEEDS` change together, and C and D read it again. After the f
 Each seed's process writes to the machine's own disk and the sweep puts the row in the folder, so a lost folder stops the sweep and marks no seed. Every start first runs exposed seed 9900, which must answer
 as at the first start. Before a start, no process of an earlier sweep may still be running, or a seed could get two rows. A stopped sweep is started again until its 80 rows exist. No seed is dropped or replaced.
 
-**Two rows and cut-off lines** (reviewer D's proposal). Two rows of one seed that agree in everything but the machine and the seconds: the first stands, and the seed is reported. If they differ, `count` refuses and A and B decide. A line cut off while it was written is moved to a `.torn` file beside its own at the next start, is reported,
+**Two rows and cut-off lines** (reviewers C and D). Two rows of one seed that agree in everything but the machine and the seconds: the first stands, and the seed is reported. If they differ, or if `count` refuses for any other reason, nothing is run again and A and B decide. A line cut off while it was written is moved to a `.torn` file beside its own at the next start, is reported,
 and its seed runs again as after a stop.
 
 **What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, seeds with two rows, `.torn` files, and the cost.
