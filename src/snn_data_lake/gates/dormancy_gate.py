@@ -218,6 +218,12 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_screen": (
+        "permanent",
+        "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
+        "in scratch homes only, locked by HOLD until the growth confirmation passes. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_screen.py and run_selfchecks.",
+    ),
     "growth_confirm": (
         "permanent",
         "G3's growth confirmation driver (plan r4, 2026-12-23): poses one new problem per unit source on copies of one "

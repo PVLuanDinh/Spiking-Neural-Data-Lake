@@ -1,0 +1,98 @@
+"""Records the posed reader's input lines for c1d's texts. No teaching, exposed fixture seeds only.
+usage: rec.py SEED RULE OUT ; RULE in xor2 (c1d as registered), xor3 (p^q^(r1 odd)), easy (p)"""
+import sys, os, json, copy, types
+sys.path.insert(0, "tests")
+os.environ["PYTEST_CURRENT_TEST"] = "fixture"  # admits a law-fed column on a scratch home before PR 102
+import numpy as np
+S, RULE, OUT = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+assert 9900 <= S <= 9907, "exposed fixture seeds only"
+from snn_data_lake.readout import posed_problem as pp, taught_problems as tp
+LAB = {"xor2": lambda p, q, a: p ^ q, "xor3": lambda p, q, a: p ^ q ^ (a & 1), "easy": lambda p, q, a: p}[RULE]
+tp.combo_label = lambda fam, it: tp.LABELS[LAB(*it[:3])]
+import test_g9_arms as T, test_one_grower_t6b as o
+from snn_data_lake.substrate import home
+from snn_data_lake.growth.feed_readout import join_law_feed_column
+from snn_data_lake.growth.growth_loop import GrowthLoop
+from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.instruments.g9_recut_run import eret_read
+import zlib
+T.SEED = o.BRAIN_SEED = S; o.PID = "c1d"
+NU = 135
+class Untaught(Exception): pass
+def no_attempt(self): raise Untaught
+GrowthLoop._attempt = no_attempt
+def law(pool, i): # join_law_ordinal.v1 of 085bf9b6b, growth/feed_law.py
+    return [float(w) for w in join_law_feed_column(pool, S, zlib.crc32(f"feed:c1d:{i}".encode()), -1 if i % 9 == 8 else 1)]
+def pose(brain, problem, arm):
+    kw = T._pose(epochs=None)(brain, problem, arm)
+    kw["teach_schedule"] = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(S, 15)); kw["epochs"] = 1
+    f = kw["factory"]; labels = f["labels"]; f["problem_id"] = "c1d"; f["t_post_g"] = 13.0
+    f["reader_code"] = "event.v1/raw"; f["reader_teach"] = pp.READER_TEACH_RULE
+    f["m_r"] = pp.reader_d1(pp._reader_learner(labels, S, "event.v1/raw")); f["teach_cap"] = 12800
+    f["reader_band"] = {"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), S)}
+    for i, e in kw["projections"].items(): e["feed"] = law(brain.reservoir, int(i))
+    return {**kw, "presize": NU}
+P = tp.PROBLEMS["c1d"]
+with home.throwaway_home(), T._owner() as brain:
+    try: T.G9Arm("A5", pose=pose, sleep_ticks=1).teach(brain, "c1d"); raise SystemExit("an attempt was expected")
+    except Untaught: pass
+    a = brain._g9_actors["c1d"]; L = a.reader.learner; pool0 = a.reader.drive._pool
+    assert a.teaches == 0 and len(a.units) == NU, (a.teaches, len(a.units))
+    feed = np.array([law(brain.reservoir, i) for i in range(NU)]).T.tolist()
+    assert feed == [list(map(float, r)) for r in a.feed], "the bound feed is the law's"
+    from snn_data_lake.instruments import inseparable_mapping as im
+    from snn_data_lake.readout.interaction_learning import text_features
+    from snn_data_lake.readout import inseparable_problem as ip
+    fam = tp.COMBO_FAMILIES["c1d"]
+    def planted(i): # fires on one (p, q, r1) triple: at step 4 only the text's own four words have arrived
+        p, q, r = (i >> 1) & 1, i & 1, (i >> 2) % 4
+        w = [0.0] * 52
+        for word in (fam["P"][p], fam["Q"][q], fam["R1"][r]): w[ip._bucket(word)] = 1.0
+        return GrownUnit(10**6 + i, tuple(w), 1.9, 4, -1 if i % 9 == 8 else 1, (0.0,) * 9)
+    plant = tuple(planted(i) for i in range(NU))
+    real = tuple(a.units)
+    def feats(units, turns):
+        pool = copy.deepcopy(pool0); pool.reset_carriers(); pool.count = 0
+        ku, kf = a.population.units, a.population.feed
+        a.population.units, a.population.feed = units, [row[:len(units)] for row in feed]
+        try: f, _, x = a._turn_features(pool, turns, L.tau, {})
+        finally: a.population.units, a.population.feed = ku, kf
+        return f, sum(v is not None for v in x.values()), [k for k, v in x.items() if v is not None], list(x.values())
+    items = []
+    parts, _ = tp.combo_partition("c1d", S)
+    for split in ("teach", "validation", "future"):
+        for it in tp.combo_items(parts[split]):
+            text = tp.combo_text("c1d", it); t = [(text, "probe", None)]
+            row = {"split": split, "item": it, "text": text, "label": tp.combo_label("c1d", it)}
+            for name, u in (("none", ()), ("real", real), ("plant", plant)):
+                f, fired, who, lat = feats(u, t)
+                assert set(f) <= {0.0, 1.0}
+                if name == "plant":
+                    want = [10**6 + i for i in range(NU) if ((i >> 1) & 1, i & 1, (i >> 2) % 4) == it[:3]]
+                    assert who == want, (it, who, want)
+                row[name] = "".join("1" if v else "0" for v in f); row[name + "_fired"] = fired
+                if name == "real": row["real_latency"] = lat
+            # A0's own growth path: 9 units a batch, in birth order (the source's items are frozen, so attempts move no draw)
+            row["grown"] = ["".join("1" if v else "0" for v in feats(real[:k], t)[0]) for k in range(9, NU + 1, 9)]
+            assert row["grown"][-1] == row["real"]
+            items.append(row)
+    # the recorded lines ARE the read's lines: capture the real held-out read, with units and silenced
+    def real_read(sil):
+        got = []; C = type(L); enc = C.encode
+        C.encode = lambda self, x: (got.append("".join("1" if v else "0" for v in x)) if self is L else None, enc(self, x))[1]
+        try: r = eret_read(brain, "c1d", S, **({"silenced": sil} if sil else {}))
+        finally: C.encode = enc
+        return got, r
+    by = {r["text"]: r for r in items}
+    eps = [e[-1].text for e in P.episodes(S, "future")]
+    chk = {}
+    for name, sil in (("real", None), ("none", [u.unit_id for u in real])):
+        got, r = real_read(sil)
+        k = len(got) // len(eps)  # the last encode of a read is the one that answers
+        same = sum(g == by[t][name] for g, t in zip(got[k - 1::k], eps))
+        assert same == len(eps), (name, same)
+        chk[name] = same
+    out = {"seed": S, "rule": RULE, "labels": list(L.responses), "w0": [list(n.w) for n in L.neurons], "kernel": L.kernel,
+           "m_r": a.factory["m_r"], "w_max": a.factory["reader_band"]["w_max"], "units": len(real), "teaches": a.teaches, "read_check": chk, "items": items}
+json.dump(out, open(OUT, "w"))
+print(S, RULE, "check", chk, "m_r", out["m_r"], "w_max", out["w_max"], "active", np.mean([r["none"].count("1") for r in items]), flush=True)

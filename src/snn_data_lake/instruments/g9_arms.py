@@ -21,9 +21,24 @@ two calls on the real posed path:
     a forced sleep. The count is the pre-registration's; none is picked here. Posed growth runs in
     `Grower.run`, never at sleep; a sleep tick's growth is the percept grower's (`_sleep_tick`).
 
+A pose with `attempt_first=True` (every non-fixture seed, else `G9_GROWS_FIRST`) attempts once before any
+growth step; a problem solved at that attempt with a unit added refuses `G9_GREW_UNASKED`. It also has
+`fixed_schedule=True` (else `G9_STOPS_ON_CHECK`): a passed check ends nothing, and an arm that ran less than
+its whole schedule refuses `G9_SCHEDULE_SHORT`, one that holds fewer units than its budgets allow
+`G9_UNITS_SHORT`. Its growth is the one S1 signed: feed law `join_law_ordinal.v3` (`G9_FEED_LAW`; none in
+the N0 arms) and source `column.v1` alone (`G9_GROWTH_FIX`). Its one return row per unit comes from a label
+no problem teaches (`G9_RETURN_ROWS`).
+
 Built arms (each refuses by name when its switch did not take):
   * A0   the engine as built. It is neither A0c nor A0a: no transport-form switch exists on the posed
          path, and it is not the registered reference until section 6 item 14a is ruled.
+  * N0   no growth effect (reviewer D 2026-12-23): A0's pose with every feed column zero, so its units
+         are born and budgeted as A0's are but cannot reach the reader. Red: a fed pose refuses
+         `G9_N0_FED`, and an unsolved N0 that stops short of its teaching budget `G9_N0_SHORT`; its
+         fresh reads must be the same with its units silenced (`g9_recut_run.n0_void`). Every
+         other arm on a non-fixture seed refuses that pose, `G9_FEED_ZERO`. Its reader never restarts.
+  * N0R  N0 with the engine's reader restart (reviewer B 2026-12-23): it differs from A0 in its units'
+         reach alone. A0 must beat both. Reds: `G9_RESTART` when an arm's pose has the wrong one.
   * A5   growth OFF at A0's final size (presized; lifting amendment section 6, leg L2): A0's pose
          plus `presize=N`, N = len(A0's `unit_ids`) on that seed and problem (A0 runs first), never
          with `held=` (`G9_A5_HELD`). The units come from the same grown source A0 draws from, so L2
@@ -57,6 +72,7 @@ import os
 import time
 
 from snn_data_lake.engine.brain import _force
+from snn_data_lake.instruments.growth_campaign import RED_SEEDS
 from snn_data_lake.instruments.sleep_pressure import gate_from
 
 WAKE, SLEEP = 0.25, 0.75  # clock phases (engine.brain._force's convention)
@@ -134,10 +150,19 @@ def _check_presized(ledger, pid, n):
         raise G9ArmRefused(f"G9_A5_SHORT: {pid}: {got} units admitted, presize {n}")
 
 
+def _check_return_rows(projections):
+    """One return row per unit, from the one label no problem teaches: the return path is off."""
+    from snn_data_lake.instruments.growth_confirm import RETURN_LABEL
+
+    for ordinal, entry in projections.items():
+        if [r["source"] for r in entry["return"]] != [RETURN_LABEL]:
+            raise G9ArmRefused(f"G9_RETURN_ROWS: unit {ordinal}: one return row, {RETURN_LABEL}")
+
+
 class G9Arm:
     """One built arm: `teach(brain, pid)` and `sleep(brain)` for `run_row`, with a record per call."""
 
-    def __init__(self, arm_id, *, pose, sleep_ticks):
+    def __init__(self, arm_id, *, pose, sleep_ticks, after_attempt=None):
         if arm_id in UNBUILT:
             raise G9ArmRefused(f"G9_ARM_UNBUILT: {arm_id}: {UNBUILT[arm_id]}")
         if arm_id not in BUILT:
@@ -146,6 +171,9 @@ class G9Arm:
             raise G9ArmRefused(f"G9_SLEEP_TICKS: a positive int, got {sleep_ticks!r}")
         self.id, self.pose, self.sleep_ticks = arm_id, pose, sleep_ticks
         self.taught, self.slept, self._brain = [], [], None
+        self.after_attempt = (
+            after_attempt  # called with (brain, pid) after each attempt; reads only
+        )
 
     def _rows_for(self, brain):
         if brain is not self._brain:  # a new run_row: the records are this row's alone
@@ -166,6 +194,33 @@ class G9Arm:
                 raise G9ArmRefused("G9_A5_HELD: A5 is posed without held=")
         elif "presize" in kw:
             raise G9ArmRefused(f"G9_PRESIZE_NOT_A5: only A5 is presized, not {self.id}")
+        # values draft r4: with zero feed columns no grown unit reaches the reader, so growth cannot
+        # change an answer. N0 is that pose by design; fixture seeds may still pose the zero table
+        counted = kw["factory"]["seed"] not in RED_SEEDS
+        if self.id in NO_GROWTH_EFFECT:
+            if kw.get("feed_law") is not None or any(
+                any(e["feed"]) for e in kw["projections"].values()
+            ):
+                raise G9ArmRefused(f"G9_N0_FED: {self.id}'s feed columns are all zero, no feed_law")
+        elif kw.get("feed_law") is None and counted:
+            raise G9ArmRefused("G9_FEED_ZERO: a non-fixture pose carries a feed_law block")
+        if kw.get("attempt_first") is not True and counted:
+            raise G9ArmRefused("G9_GROWS_FIRST: a non-fixture pose attempts once before any growth")
+        if kw.get("fixed_schedule") is not True and counted:
+            raise G9ArmRefused("G9_STOPS_ON_CHECK: a non-fixture pose runs its whole schedule")
+        restarts = "restart" in (kw.get("growth_fix") or {})
+        if restarts and self.id in ("N0", "A5"):
+            raise G9ArmRefused(f"G9_RESTART: {self.id}'s reader never restarts")
+        if not restarts and (self.id == "N0R" or counted and self.id not in ("N0", "A5")):
+            raise G9ArmRefused(f"G9_RESTART: {self.id}'s reader restarts at each admission")
+        if counted:
+            law = kw.get("feed_law")
+            if law is not None and law.get("name") != FEED_LAW:
+                raise G9ArmRefused(f"G9_FEED_LAW: S1 signs {FEED_LAW}, not {law.get('name')!r}")
+            fix = {k: v for k, v in (kw.get("growth_fix") or {}).items() if k != "restart"}
+            if fix != {"source": SOURCE}:
+                raise G9ArmRefused(f"G9_GROWTH_FIX: S1 signs source {SOURCE} alone, not {fix}")
+            _check_return_rows(kw["projections"])
         return kw
 
     def teach(self, brain, pid):
@@ -177,7 +232,13 @@ class G9Arm:
         if type(kw.get("epochs")) is not int or kw["epochs"] <= 0:
             raise G9ArmRefused("G9_EPOCHS_UNREGISTERED: the pose names its epochs per attempt")
         cpu0, wall0 = time.process_time(), time.perf_counter()  # C-COST: pose + every run
-        grower.pose_taught(brain, PROBLEMS[pid], **kw)
+        loop = grower.pose_taught(brain, PROBLEMS[pid], **kw)
+        if self.after_attempt is not None:
+            if loop.after_attempt is not None:  # the grower's own commit on a held pose
+                raise G9ArmRefused(
+                    "G9_ATTEMPT_READ_HELD: attempts are read on a pose without held="
+                )
+            loop.after_attempt = lambda *_: self.after_attempt(brain, pid) or True
         if self.id == "A7" and grower.posed[pid]["batch"] != 1:
             raise G9ArmRefused(f"G9_A7_NOT_SINGLE: posed batch {grower.posed[pid]['batch']}")
         # R1.11 B(a): up to k_max fresh budgets, each drawn by new teaching before its re-run (a
@@ -194,12 +255,37 @@ class G9Arm:
         cost = {"cpu_s": time.process_time() - cpu0, "wall_s": time.perf_counter() - wall0}
         if self.id == "A5":
             _check_presized(grower.ledger, pid, kw["presize"])
+        teaches = brain._g9_actors[pid].teaches
+        if kw.get("fixed_schedule"):
+            full, values = sum(map(len, kw["teach_schedule"])), grower.ledger.values
+            if teaches != full:
+                raise G9ArmRefused(f"G9_SCHEDULE_SHORT: {pid}: {teaches} teaches of {full}")
+            batch = grower.posed[pid]["batch"]
+            units = values.k_max * int(rec.budget // batch) * batch
+            if rec.spend_units != units:
+                raise G9ArmRefused(f"G9_UNITS_SHORT: {pid}: {rec.spend_units} units of {units}")
+        if kw.get("attempt_first"):
+            solved = rec.state == "SOLVED"
+            if self.id != "A5" and solved and rec.attempts == 1 and rec.spend_units:
+                raise G9ArmRefused(f"G9_GREW_UNASKED: {pid}: solved at the first attempt, yet grew")
+            if (
+                self.id in NO_GROWTH_EFFECT
+                and not solved
+                and teaches < sum(map(len, kw["teach_schedule"]))
+            ):
+                raise G9ArmRefused(f"G9_N0_SHORT: {pid}: {teaches} teaches, less than its budget")
         self.taught.append(
             {
                 "problem": pid,
                 "state": rec.state,
                 "spend_units": rec.spend_units,
                 "attempts": rec.attempts,
+                "teaches": teaches,
+                "passed": [  # the solved check's result at each attempt
+                    r.get("passed", r["solved"])
+                    for r in grower.ledger.rows()
+                    if r.get("problem_id") == pid and r.get("op") == "attempt"
+                ],
                 "epochs": kw["epochs"],
                 "budgets": budgets,
                 "held": "held" in kw,
@@ -243,7 +329,10 @@ class G9Arm:
             raise G9ArmRefused(f"G9_SLEEP_DID_NOT_RUN: {self.id} {row}")
 
 
-BUILT = ("A0", "A5", "A7", "A10", "A10T")
+FEED_LAW, SOURCE = "join_law_ordinal.v3", "column.v1"  # sign-off text r9, S1
+#: the arms whose units cannot reach the reader
+NO_GROWTH_EFFECT = ("N0", "N0R")
+BUILT = ("A0", "N0", "N0R", "A5", "A7", "A10", "A10T")
 
 
 # ---- self-check -----------------------------------------------------------------------------------

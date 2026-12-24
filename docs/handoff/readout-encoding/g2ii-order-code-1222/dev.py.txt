@@ -1,0 +1,17 @@
+"""Dev sizing wrapper (not committed as an instrument): the driver with each distinct text read once per epoch end."""
+import json, runpy, sys, time
+from snn_data_lake.instruments import taught_campaign as tc
+if len(sys.argv) > 4: tc.EPOCHS = int(sys.argv[4])
+m = runpy.run_path("docs/handoff/readout-encoding/g2ii-order-code-1222/g2ii.py.txt", run_name="g2ii")
+Posed, exact = m["Posed"], m["Posed"].route
+def route(self, turns):
+    a = self.actor; key = (a.last_event_id, self._turns(turns)[-1].text)
+    if self.__dict__.get("_k") != a.last_event_id: self._k, self._memo = a.last_event_id, {}
+    if key not in self._memo: self._memo[key] = exact(self, turns)
+    return self._memo[key]
+Posed.route = route
+seed, arm, out = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+t0 = time.time(); rows = m["run"](seed, arm)
+with open(out, "a") as fh:
+    for r in rows: r["job_s"] = round(time.time() - t0, 1); r["dev_memo"] = True; r["E"] = tc.EPOCHS; fh.write(json.dumps(r) + "\n")
+print(json.dumps([{k: v for k, v in r.items() if k != "acc"} for r in rows]))

@@ -578,3 +578,405 @@ frozen text above.
   fixture seeds) before any claim.
 - **(3) Shift count per passing cell (B).** For each passing cell under (i), the result reports how many +/-1 shifts
   it was checked on (`n_shifts`, out of 9). Shifts that leave 1..12 are dropped.
+
+## Dated amendment 3 r1 (2026-12-21): selector accuracy, growth-efficiency curve, router design line. PRE-DATA, text only. amendment 3 r1 (2026-12-21): lenses A+B CONFIRM WITH FOLDS, folded
+
+Source: research weigh /mnt/project-files/g10/research-weigh/G10-RESEARCH-WEIGH-1221.md sec 1, 2 and 4 (items 3-4).
+Nothing here is built, run, seeded or counted. Every line below is REPORT-ONLY: no arm, no primary, no alpha, no
+seeds, no stop. Section 5's co-primaries 1-4 are unchanged.
+
+**(b1) Selector accuracy (reported beside, never tested).**
+- Ground truth = the generator's DECLARED recipe, never the band certificate (a certificate-scored ROC is 1.0 by
+  construction): per id, parts vs distractors from `composition_family.proofs` (proofs 1-6), and C1 / C2 / FRESH as
+  the grow / no-grow truth.
+- Parts' units = carried units whose ledger `problem_id` ∈ {a, b} of a SERVED `proofs` verdict; distractors' units =
+  all other carried units. *(fold 2)*
+- (ii) is an instrument-consistency check on testbed rows; it is informative only where growth is not
+  certificate-driven (the served path). *(fold 6)*
+- Until rung C has a served binding, b1 and b2 use s2a's raw-contribution form on the testbed, and the routing-record
+  columns print NOT MEASURABLE. *(fold 11)*
+- C2 rows print NOT MEASURABLE (linked) by construction; b1 reads C1 only. *(fold 5)*
+- Selected = a unit in the CARRIED part of `routing_used`'s `used` (`touch` ⊆ `path` ⊆ units that crossed, so it already
+  fired). *(fold 1)*
+- Fields that feed it, from the E5.10 routing record (receipt field `routing`, schema `g10.routing.v1`, draft PR 138):
+  per solve-window read `touch` (the units named used), `path` and `crossed`; the scorer's `used` (union of `touch`
+  over the solve window, split CARRIED / IN-SITTING); top-level `units_present` and `units_admitted` (the grow call:
+  `units_admitted` > 0 = grew).
+- Printed: (i) |used.carried ∩ parts' units| / |used.carried|; every part contributes = each part has ≥1 unit in
+  used.carried *(fold 3)*; (ii) the grow-decision table against C1/C2/FRESH. A ROC is printed only for a scored
+  challenger (a challenger registered by a later amendment), from its continuous score. *(fold 7)*
+- NOT MEASURABLE wherever the routing record is (prereg N41 item 2: missing or malformed `routing`, `joint_only`,
+  `joint_residual`, `joint_cancel`, `baseline_mismatch`, `composite`, `no_capture`, non-empty `linked`, unsolved) and
+  `no reused unit named`, which prints as its own count (on CARRIED it may be a selector miss, not missing data)
+  *(fold 4)*. It then prints NOT MEASURABLE with the reason, never a number.
+- Red (into red 6): the grow-always variant admits >0 on a planted SEEN problem; rows carrying `units_admitted_basis`
+  (T6b NOT SHOWN) make this red, (ii) and b2 NOT READABLE. *(fold 8)*
+
+**(b2) Growth-efficiency curve (reported beside, never tested; descriptive only).**
+- Curve = units admitted per newly solved problem along the stream (`units_admitted` per sitting, joined to the
+  scorer's solved mark), plotted per arm: CARRIED beside rung 1 AMNESIC rows only where already run on the same seed and stream, else NOT
+  RUN (no sitting added); SHAM-CARRIED's pre-Q totals are yoked, so only the per-problem shape and the Q row are
+  compared *(fold 9)*. A falling curve on
+  CARRIED alone is confounded by problem difficulty and by the compute guard's units-admitted margin (G10 s14b), so it
+  is never read alone.
+- Beside it: the forward-transfer normalised area (AUC - AUC_ref)/(1 - AUC_ref) against FRESH (a small helper, owed). AUC = Q's accuracy versus presentations, over B, scaled to [0, 1]; AUC_ref =
+  FRESH, paired by seed; NOT MEASURABLE if AUC_ref = 1. *(fold 10)*
+- Flat or rising growth is the label "not compounding", not a red and not a stop. Sharing amounts are never a pass.
+- Units named reused by the routing record (CARRIED part of `used`) are printed beside the curve; where the record is
+  NOT MEASURABLE, that column prints NOT MEASURABLE.
+
+**(a) Router: a DESIGN LINE only. NOT built, NOT counted, no seeds.**
+- Form: greedy union of stored sets, ranked by each set's contribution to Q's margin (not by entropy: Q uses new
+  labels, so a stored set's entropy on Q says nothing), added one at a time, stopped by the band certificate (the
+  first union that is SEPARABLE in band; s2a's rule). Grow only if no union certifies.
+- Control: ROUTER-SHAM, a random union of the same size and order length with the same certificate stop.
+- Entropy only as the s7 scale pre-filter, judged by agreement with the certificate (a TOST margin pinned before data).
+- **(Superseded 2026-12-23 by amendment 4, section 4.2.)** BLOCKED on: (1) a non-floor control (G3 unit-source row, PR 58; S1's control read 0/64); (2) several carried sets on
+  one learner (s8 item 2; one composite per ledger today). Also needs the Q reader to use the composite unit. It is
+  registered as an arm only by a later dated amendment after both blockers clear, with its own A+B round.
+
+**Dates.** `composition_family`'s dormancy row reads "RETIRE CONDITION: rung C's gates open or 2026-12-31"
+(`gates/dormancy_gate.py:1357` on main); rung C's (epsilon) line also returns to A+B on 2026-12-31. Both need a ruling
+before the 31st (renew with this amendment as the consumer, or retire). Renewal: draft PR 144 (into main, 1464549cf,
+retire date 2027-01-31), lands via the test-selection battery.
+
+**Ladder L13 pointer (dated note, 2026-12-21).** The engine test ladder's row 13 ("MISSING: no test defined",
+`engine-test-ladder-DESIGN-1215.md` row 13, design PR 106 branch) is G10 rung 3: TWO-LEVEL vs LOOP and CHOOSER-SHAM
+(G10 s1, s3, s3a, s5 row 3; arms coded in `instruments/g10_arms.py`), status "BUILT on fixture, no read; rung 3 pilot
+owed; gated by L11". The 3-generation slope is REPORTED BESIDE only (a new primary after the pilot-protocol freeze
+would change s5). The ladder file is on another thread's branch and is not edited here.
+
+## Dated amendment 4 r7 (2026-12-24): the brain tries the neuron sets it already has, and grows only if they fail. PRE-DATA, text only
+
+For reviewers A and B. Nothing here is built, run, seeded or counted, and no arm is registered. Owner: thread "Build a larger G10
+problem set". Both signed r5 (Q's exam has 128 texts, not 64) and r6 (1c13894bb, the recount of section 4.6). r7 writes in the two bars of part 2 that both agreed on 2026-12-24 (section 4.5), with their conditions. Section 4.11 lists each point. It replaces amendment 3's BLOCKED paragraph under (a), and is the exam for
+the selection row's step S2. **For this exam only, section 2a's rule (the certificate decides growth) is replaced by the exam below.** Code facts were read at batch 6's head 6235a95f4.
+
+**The ask (Luan, 2026-12-06, in full):** "So it can pick its collection of neurons, with every loop the neuron count grows, the brain
+should be able to pick the neuron sets that would help solve a new problem set, if the problem cannot be solved with existing neurons then it
+will grow more neurons to do so".
+
+| Part of the ask | Tested by |
+|---|---|
+| A brain with no grown neurons grows only after failing | G3's grow-on-failure row (PR 172) |
+| A brain that holds neuron sets picks useful ones | this exam, part 1 |
+| It grows only when those sets fail | this exam, part 2 |
+
+### 4.1 Where it stands
+- **No evidence yet that the brain picks useful sets, and no code that picks.** S1 read 0 of 64 in every arm, its control included.
+- **An offline look says picking can matter** (2026-12-23, exposed seeds 9900-9907, planted sets, no brain taught; exploratory, never citable as a
+  counted result). Files: `/mnt/project-files/g10/pick-first-look-1223/`.
+
+| Look, four-word problems, seeds right of 8 | three-way | M1 | U |
+|---|---|---|---|
+| no grown units | 0 | 0 | 0 |
+| the right set alone | 8 | 7 | 7 |
+| the five other sets of the home, each alone | 0 | 0 | 0 |
+| **all six sets read together, the right one among them** | **0** | **0** | **0** |
+| right set ranked first by refits / by margin / by "most active" | 7 / 8 / 0 | 7 / 8 / 0 | 8 / 8 / 0 |
+
+- **The five-word practice (section 4.6) put the right set first every time, and the third family met every bar, with 32 taught groups, on the fourth look.**
+- **This table is the second, post hoc home.** On the first, chosen beforehand, the look's own bar was not met: two "wrong" sets that held two of the
+  three needed word positions were right on up to 5 of 8. So a family can be built, but the sets must be chosen with care (section 4.6). The uncovered home is not clean yet either: PICK's whole run solved M1 on 2 of 8 and three-way on 1.
+- **Reading every set at once did harm, and the cause is crowding.** The right set changes about 23 of the reader's 256 lines per text; all six change about 128. The reader then fits the taught texts from lines
+  that have nothing to do with the answer, and is at chance on new ones. Reviewers A and B and this thread each found this. What does not help: another linear fit, 16 times longer training, more taught
+  groups, fewer units, a weaker feed. Six times the units of the right kind does no harm. Giving each set its own lines brings back only 2 to 3 of 8.
+- **On test homes that crowding is today's wiring:** a later problem reads every unscoped earlier unit, and nothing chooses. The sets here are the largest allowed (135 units each).
+
+### 4.2 What blocks it, and what clears each blocker
+**Both parts need all six.** (r0 said part 1 needs only five. Wrong: the starting brain has itself grown for several problems.)
+
+| # | Blocker today | Cleared when | Owner | Date known |
+|---|---|---|---|---|
+| 1 | **No growth that solves problems often enough.** This exam needs each earlier problem solved, with its check passed and every held-out answer right, on at least **.75** of tries. PR 169's confirmation is sized for .35, so its pass does not clear this. The read must state how many growth budgets a try may use: 135 units take three, one gives 45, and planted 45-unit sets solved 11 of 48 at 16 taught groups and 30 of 48 at 32 with a 64-text exam, and **25 of 48 with the exam's 128 texts** (section 4.6; 48 cases on eight seeds, not independent). So .75 looks out of reach on one budget | a read on fresh seeds puts that rate at .75 or more, with a one-sided 95% lower bound above .60 | G3 | none |
+| 2 | **No tested way to say "solved" or "failed".** The four-refit check passed on 1 of 8 three-way forecasts, where 7 of 8 were right. A 64-text exam errs the other way: on uncovered problems most passes after growth were near-misses, 91 to 95 of 96 held-out texts right (section 4.6). So A and B chose 128 texts, which passed its practice on eight exposed seeds (PR 172, row section 10) | PR 172's 128-text exam passes its own test on fresh seeds | G3 | read by 2027-02-28 |
+| 3 | **The problems with enough texts cannot share a brain.** `SOLO_HOME` refuses a five-word id beside any other id | five-word problems can share a home, with every earlier answer unchanged | G3 | design r3 written (`g3-five-word-shared-home-DESIGN-1223.md`, PR 172 4ee61f57e). Open until built |
+| 4 | **A new problem cannot be wired to a chosen set.** The op that would widen a unit's scope (`unit_scope_grant`) is refused: "not built" | a per-problem choice of sets is built, with section 4.7's tests | design: this thread. Code: agreed with G3, whose files it touches | design to A and B by 2027-01-31 |
+| 5 | **CLEARED 2026-12-23, on planted sets only** (section 4.6). It opens the design work of 3 and 4 and nothing else | a family passes section 4.6's practice on exposed seeds | this thread | done |
+| 6 | **A second problem may not grow.** Once a first has grown, opening another is refused while BETA is unset. New units that fire on a solved problem's texts are refused too, unless their scope leaves that problem out. **The first budget is also too small:** a problem with more taught texts than its first budget of 52 is refused before it opens. Q has 128, and the earlier problems meet the same limit | one rule covers both the first budget and later growth: BETA set by its own test does not clear the first budget by itself, so G3's budget rule r2 covers both (`g3-one-budget-rule-PROPOSAL-1223.md`, PR 172 4ee61f57e), or A and B sign a flat budget for this exam only, as (o) did for PR 169; and new units are scoped to the problem that grew them | G3 | rule written. Open until tested and built |
+
+- **No run date can be given.** The latest dated piece is blocker 2's read (2027-02-28); the builds for blockers 3, 4 and 6, and blocker 1, have no date.
+- **The practice has passed, so the designs of blockers 3 and 4 may go ahead.** Code still waits for A and B to sign each design.
+- **The never-forget check does not stop a new problem from reading older units.** It judges newly added units against solved problems, so it bears on blocker 6 only.
+- `N40_8_IN_USE` stays False. It governs carry in G10's TRAIN stream; lifting it is neither needed nor asked for here.
+
+### 4.3 The exam
+**Start.** Six kinds of earlier problem, one for each kind of set: p or q, xor (the word at one many-word place is odd). "Odd" means one half of that place's six words; six words have ten different even splits (a split and
+its opposite count as one). Q's split is drawn first, and neither it nor its opposite is used for an earlier problem. Each seed's order of kinds and splits is fixed before anything is taught.
+- The kinds are posed in turn, each growing its own set. A kind that fails is posed again with another split, until all six are solved (check passed and every held-out answer right) or ten tries are used.
+- The six solving sets are the start and the only sets to choose from. They may differ in size. Units of failed tries stay in the brain and are listed.
+- The brain is saved, and every arm and both kinds of new problem start from that copy. A seed without six solved after ten tries is no start: it is listed, and never replaced by choice.
+- The table assumes that tries are independent.
+
+| Rate per try | Brains with six solved in ten tries | Chance that 72 claimed seeds give 48 starts |
+|---|---|---|
+| .35 | .10 | .00 |
+| .60 | .63 | .32 |
+| .70 | .85 | 1.00 |
+| .75 | .92 | 1.00 |
+
+**New problem Q**, with new answer labels. Two kinds, both posed to every start:
+
+| Kind | Built so that |
+|---|---|
+| covered | p or q, xor (word odd): the set of one of the six is enough; that one is drawn uniformly from the six, whatever its size or age. No units are not enough, and no other single set is |
+| uncovered | p xor q xor (word odd), one per many-word place: no units, no single one of the same six sets and no pair is enough |
+
+**Texts.** The family of section 4.6 has 216 word groups of 4 texts, dealt from a stream of its own, with no `future_d`. Q takes 32 groups for its exam, 24 held out, and its taught groups. No earlier problem uses any of these, because a start
+is kept only if its earlier problems got their own held-out texts right (A). The earlier problems may share texts among themselves, because each has its own reader and labels. So no Q text was ever taught.
+
+| Q's taught groups | Q takes | Left for the earlier problems | Of those, for teaching, after one shared exam and held-out block of 56 |
+|---|---|---|---|
+| 16 | 72 | 144 | 88 |
+| **32** | **88** | **128** | **72** |
+| 64 | 120 | 96 | 40 |
+
+**Q is taught 32 groups,** the size on which the family qualified, and the one PR 172 uses. Each earlier problem is taught 32 groups from the pool of 72 (G3's shared-brain design). Not every shuffle can be dealt this way: 195 of G3's 200 made-up ones and 196 of A's 200 could.
+One that cannot is redrawn on its texts alone, before any brain runs, and the redraws are reported.
+A shuffle is redrawn when a many-place word is in fewer than 5 of the 72 shared groups. If the swaps still fail on a shuffle that meets this, the build stops and reports it.
+
+**The steps, in order:**
+
+| Step | Q's reader reads |
+|---|---|
+| 0 | no grown units |
+| 1 to 6 | each of the six sets alone, in ranked order |
+| 7 | only its new units, none of the six sets |
+
+- Each step gets up to 4 attempts, as in PR 172, each a new fit in a new lesson order on a scratch copy.
+- An attempt passes when every answer on Q's exam (128 texts, labelled, never taught) is right.
+- The first pass ends the run: that step's set becomes Q's set. **Growth is allowed only after steps 0 to 6 have failed all 28 attempts.**
+- **The best two sets together are not a step any more.** A and B's rule: that step stays only if the practice finds a pair that passes on 7 of 8 seeds a problem that neither of its sets solves. The third family has none: no pair passed on an uncovered problem. (On one covered problem and seed, P1 + Q1 passed with 95 of 96 held out right after P1 alone had failed four times.)
+- The claim is only ever "each set alone failed four times". Two or more sets together might still have worked.
+- All six together is not a step: it failed with the answer inside it, so its failure says nothing about the existing neurons. It stays in the report-only ALL arm.
+- **Step 7 reads the new units alone**, because old sets beside them do harm. "New units plus the best earlier set" is reported beside it and decides nothing.
+- **For a much larger brain**, "each set alone" needs a cap: the first k by rank. Nothing here says what k is.
+
+**Ranking (A and B ruled: refits).**
+- Each quarter of Q's taught texts is held out in turn, by whole word groups. The score is the number of right answers on the held-out quarters. The margin only breaks ties.
+- Every set gets the same quarters and lesson orders, and every word in a held-out quarter must also be taught in the other three.
+- The margin is printed beside it. The ranking never sees the exam or the held-out texts.
+- **Cost:** six sets take 24 refits, on top of up to 28 attempts. Fine for six sets; it will not scale to a large brain. The cost is reported.
+- B's condition: the practice may overturn this only if refits put the right set first on fewer seeds than the margin does. In section 4.6's practice they tied, 168 of 168 each, so refits stay.
+
+**Truth** is Q's 96 held-out texts, read after the decision is recorded. **Solved means the exam was passed and all 96 are right.** The brain never sees them. All 96 right is not enough alone: in PR 172's practice two readers had that and still missed 8 and 9 of 128 exam texts.
+
+### 4.4 Arms, on the same saved brains
+
+| Arm | Difference | Shows |
+|---|---|---|
+| PICK | the steps above | the claim |
+| RANDOM-PICK | the sets are taken in a seeded random order | whether the choice matters |
+| GIVEN (report-only) | step 1 is given the right set | the best score a picker could reach |
+| ALL (report-only) | step 0, then all six sets for 24 attempts, then growth beside all six: as many attempts as PICK | today's wiring |
+| FRESH (report-only) | a brain with no earlier sets: step 0, then growth | that the covered kind needed units |
+
+RANDOM-PICK has tried the right set by step 2 on one seed in three. It reads as many sets as PICK, though not always as many units, so units read are reported for every arm.
+
+### 4.5 What is judged
+**Which seeds count is fixed before any arm runs:** the first 48 starts, in claimed order. **After that no seed is dropped for anything an arm does.** A crash twice on the same code counts as not
+passed. Fewer than 48 starts is INCONCLUSIVE and no seeds are added.
+
+**Part 1, picking (covered kind).** Both are needed:
+1. **PICK beats RANDOM-PICK** on seeds solved at step 1 or 2 with all held-out answers right. Paired by seed, exact one-sided test at .05.
+2. **PICK solves at step 1 or 2 on at least 24 of the 48.** Otherwise a win over chance could still be a poor picker.
+
+**Part 2, growing only on failure:**
+1. **Covered: at least 44 of the 48.** Counted: PICK solves Q, all held-out right, and adds no units. The true rate is then above .81 (one-sided 95%). It leaves room for growth although the right set is there: in the third family's practice
+   the right set alone failed all four attempts on 1 of 48 (P1, seed 9905). In the recount at 128 texts it never did, but on 1 of 48 it passed only at the fourth.
+2. **Uncovered: at least 46 of the 48.** Counted: PICK passes at none of steps 0 to 6 and then adds units. The true rate is then above .87. It is stricter because a miss means the brain kept a reader and never grew. A seed where an existing set did solve Q counts as
+   not passed, on purpose.
+3. **Audit:** every added unit has all of its arm's failed exams on record before it: 28 in PICK, RANDOM-PICK, GIVEN and ALL, 4 in FRESH. One without them is a FAIL.
+
+**Both parts:** every held-out answer of the six earlier problems is the same before and after, on every seed and arm. One change is a FAIL.
+
+**Part 2 passes only if both bars, the audit and the unchanged earlier answers all hold.** About its bars (A, B):
+- **They are fixed now and never lowered.** They come from the claim, not from the practice (47 of 48 and 24 of 24, planted sets of 135 units). Another seed count needs new bars with the same two lower bounds (.819 and .875).
+- **What they ask for:** with true rates of .95 (covered) and .98 (uncovered) both pass about 85% of the time (.91 and .93 each, if independent). With .95 for both it is about 52%. So the uncovered rate must really be near .98.
+- **Before any fresh seed,** both rates are measured on exposed seeds with sets the brain grew itself. That practice needs its own plan first. The plan states its size, that starts from one seed are not independent, and how the chance of passing both bars is worked out, at the observed rates and
+  at their lower bounds. Below .80, the size or the design goes back to A and B. A few clean starts alone do not count as .80.
+- **Each covered miss is reported with its reason:** units added although GIVEN solved that seed, units added and GIVEN failed too, a wrong pass, or a crash. All count as misses. Uncovered misses are reported by step.
+
+- **Growing is judged as allowed and done, not as solving Q.** Whether new units then solve Q is reported, because that is G3's claim.
+- **Lucky passes,** if mistakes are independent: a reader right on 95% of texts passes the 128-text exam about .1% of the time per attempt, and 4% of the time over 28 attempts (66% with 64 texts). At 98% it is 8% and 89%, so near-misses can still pass. So the uncovered
+  problems must be far from solvable. In the recount no single set or pair got more than 110 of 128 exam texts on the three uncovered problems. On p xor q one got 127, so p xor q is never a judged problem. A pass with a wrong held-out answer is never a success, and is counted per step.
+- **Simple pickers, reported on every seed:** how often the most active, the largest and the newest set was the right one, and how often PICK chose it.
+
+| Result | Label |
+|---|---|
+| part 1 passes | "picks a useful earlier set, on this family, among six" |
+| part 1 passes, but the most active, largest or newest set is the right one on more than half of the seeds | "picks the set that responds most" (or is largest, or newest) |
+| PICK does not beat RANDOM-PICK | "no picking shown" |
+| ALL solves as many seeds as PICK | added to either: "no benefit shown over reading every set" |
+| part 2 passes | "grew only after each existing set alone failed four times (28 attempts with no units)", with both counts, for example "44 of 48 and 46 of 48" |
+
+**It cannot support:** "combines earlier solutions" (one set is enough here; needing two is a later amendment), "cannot be solved with existing neurons", anything beyond six sets, or
+anything about the live brain.
+
+### 4.6 Practice first, on exposed seeds only (9900-9907, and 9040-9047 for the fourth look)
+The first three looks still had the pair step, so their whole runs are up to 32 attempts. The fourth has 28.
+
+It decides whether a five-word family qualifies, with planted sets, offline, one new problem at a time. **Bars, on whole runs, for every problem of the home:**
+
+| Bar | On 8 seeds |
+|---|---|
+| 1. Covered: GIVEN's whole run is solved, held-out all right | at least 7 |
+| 2. A whole run on the five wrong sets alone passes the exam | at most 1 |
+| 3. Uncovered: no units, any single set or any of the 15 pairs passes in its 4 attempts (stricter than one whole run) | at most 1 |
+| 4. "Most active" finds the right set. "Largest" and "newest" get the same bar once sets differ in size and age | at most 4 |
+
+- Every wrong set must respond to Q's texts. The earlier problems must themselves be solvable on held-out texts, so a set may use only one of the three many-word places (held-out pairs of those are not all taught).
+- If a line fails, the family is refused and the design returns to A and B. Bars are not moved to fit.
+- r1's rule that no wrong set may hold all but one of the needed word places is dropped (B): it would have refused the look's own passing home. The measured bars decide.
+
+**First and second homes, 2026-12-23 (words 2, 2, 8, 8, 3): both refused.** Homes, problems and bars were written before any text was recorded. Files: `/mnt/project-files/g10/five-word-practice-1223/`. A first run was void (my planted
+units could not hear a text's first word) and is kept there; its three working sets had been seen before the second run. Exploratory: exposed seeds, planted sets, 135 units each, reader bound under the four-word id.
+
+| Right set (words it uses; combinations) | Bar 1 | Bar 2 | Bar 3 | Bar 4 |
+|---|---|---|---|---|
+| home A: P1, Q1, P2, Q2 (2 x 8 = 16) | **4, 6, 5, 4** | 0 each | 0 each | 0 each |
+| home A: P3, Q3 (2 x 3 = 6) | 8, 8 | 0, 0 | **5, 2** | **6**, 2 |
+| home B: PQ1, PQ2 (2 x 2 x 8 = 32) | **0, 0** | 0, 0 | 0, 0 | 0, 0 |
+| home B: PQ3 (2 x 2 x 3 = 12) | 8 | 0 | **2** | 0 |
+
+- **Picking worked:** refits and margin each put the right set first in 72 of 72 cases (nine problems on the same eight seeds). PICK solved as many as GIVEN, 43.
+- **Bar 1 fails where 135 units are spread over too many word combinations.** At 6 or 12 the set solves 8 of 8; at 16 it gets 93 to 96 of 96 held-out texts; at 32, 82 to 95. Twice or four times the taught texts does not fix it.
+- **Bar 3 breaks on two pairs:** PQ + Q3 and PQ + P3, which together hold every word the problem needs. In whole runs those passes had all held-out texts right (6 of 6), so they are real solutions, not luck. The other pairs never passed.
+- **The exam lets near-misses through:** of 54 passes with the right set, 11 had at least one held-out text wrong. This bears on blocker 2.
+- **New units alone or with the best earlier set beside them:** 45 against 34 of 72 right, which supports growing without them.
+
+**Third family, 2026-12-23 (words 2, 2, 6, 6, 6; A and B signed its words, home and bars first): refused, narrowly.** Files: `/mnt/project-files/g10/five-word-family3-1223/`. Words: ace act; add ape; arc ark art ash axe bag; beg bet big bin bit bow;
+cue dam den dig doe dry. The same six sets, P1, Q1, P2, Q2, P3, Q3 (12 combinations each), for covered and uncovered problems, and no stand-in.
+
+| 16 taught groups | P1 | Q1 | P2 | Q2 | P3 | Q3 |
+|---|---|---|---|---|---|---|
+| Bar 1, solved of 8 (at least 7) | **6** | 8 | 8 | **6** | 7 | 8 |
+| Bar 2, wrong sets pass (at most 1) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Bar 4, "most active" is right (at most 4) | 3 | 2 | 1 | 0 | 2 | 0 |
+
+- **Bar 3:** 0, 0 and 0 on the three uncovered problems. No single set and no pair ever passed.
+- **Every miss is one held-out text of 96.** The right set alone passed the exam on 47 of 48, 43 with every held-out text right and 4 with 95. On the other seed (P1, 9905) it failed all four attempts and the pair P1 + Q1 passed with 95.
+- **Picking:** the right set was first in 48 of 48, by refits and by margin.
+- **More taught texts help here** (one attempt, right set alone, all held-out right): 43 of 48 at 16 groups, 46 at 32, 48 at 64.
+- **45 units, one growth budget, instead of 135:** the right set passed the exam within 4 attempts on 34 of 48, but on only 11 did its first pass also have every held-out text right, against 43 at 135 units.
+- **After growth,** new units on 24 combinations had all held-out texts right on 6 of 24, and on 4 of 24 beside the best earlier set.
+
+**Fourth look, 2026-12-23: the third family again with 32 taught groups. It QUALIFIES: every line met.** The size was chosen after the third look. A and B agreed the plan first: one run, a new deal, seeds 9040-9047 (G3's exposed development range),
+28 attempts, bars unchanged. Plan, disclosures and two earlier seed blocks that were not used: `PLAN-fourth-look.md` in the same folder.
+
+| 32 taught groups | P1 | Q1 | P2 | Q2 | P3 | Q3 |
+|---|---|---|---|---|---|---|
+| Bar 1, solved of 8 (at least 7) | 8 | 7 | 8 | 8 | 8 | 8 |
+| Bar 2, wrong sets pass (at most 1) | 0 | 0 | 0 | 0 | 0 | 0 |
+| Bar 4, "most active" is right (at most 4) | 0 | 3 | 3 | 0 | 1 | 1 |
+
+- **Bar 3:** 0, 0 and 0. No single set and no pair passed on an uncovered problem.
+- **Solved with the right set: 47 of 48,** and PICK solved the same 47. The miss is one held-out text of 96. The right set was ranked first in 48 of 48, and never failed all four attempts.
+- **45 units:** passed on 44 of 48, and solved (first pass, all held-out right) on 30.
+- **After growth on the uncovered problems,** one attempt with the new planted units on each of 24 combinations had all 96 held-out texts right on 7 (range 91 to 96). **The exam does not catch most of the others:** 13 of the 24 passed its 64 texts, and only 3 of those 13 had all 96 right. A's own refit with up to four attempts: 14 of 24 passed, 5 of them right. So a run that grows correctly may still not solve Q, and the brain may call it solved and stop growing. Part 2 does not claim that Q is solved.
+
+**All four looks used a 64-text exam,** so the family qualified on 64 texts. The recount below scores the fourth look at 128.
+
+**Recount, 2026-12-24: the fourth look with a 128-text exam. Bars 1 to 3 are met, so the family stands.** The same eight seeds, units, taught and held-out texts and fits, so it is not a repeat. Only 16 unused word groups per seed were added to the exam.
+Bar 1 is again 8, 7, 8, 8, 8, 8. Bars 2 and 3 are 0, as they had to be: every attempt they count had already failed on 64 texts. Plan, checks and outcome: `PLAN-recount-128.md` in the same folder.
+
+| Up to four attempts | Passed / solved, 64 texts | Passed / solved, 128 texts |
+|---|---|---|
+| 135 units, right set (48) | 48 / 47 | 48 / 47 |
+| 45 units, right set (48) | 44 / 30 | 33 / 25 |
+| After growth, new units alone (24) | 16 / 4 | 8 / 4 |
+| After growth, beside the best earlier set (24) | 18 / 5 | 10 / 5 |
+
+- **A right set more often needs a second attempt:** 43 of 48 passed at the first, 4 at the second, 1 at the fourth (46 and 2 with 64 texts).
+- **Wrong passes fall but stay:** for 45 units from 14 to 8, and after growth, new units alone, from 12 to 4. A brain that stops at a pass would still call some unsolved problems done. (A's 14 passed and 5 right at 64 texts, above, used other lesson orders than the 16 and 4 here.)
+
+The practice does not measure cost, or how a family behaves with sets the brain grew itself. All its problems use one odd/even split. A planted set hears every word of its places; a set grown for another split may not, and nothing here tests that.
+
+### 4.7 Tests to write before the build
+1. Growth is refused after 27 failed exams, or without a record of all 28.
+2. An exam or held-out text that reaches the ranking or the teaching is refused.
+3. With step 1's set chosen, Q's reader gets exactly zero from every other set, and still does after a restart.
+4. Choosing a set changes no solved reader and no earlier unit, byte for byte.
+5. A planted right set ranked first is solved at step 1. A brain that skips to step 7 fails the audit.
+6. A Q text that was taught to an earlier problem is refused.
+7. A choice of sets is refused on the live home. With the setting off, every record is byte-identical to today's.
+8. The list of counted seeds is written before any arm runs, and the read refuses a list that changed or a row that is missing.
+9. A planted picker that chooses at random fails part 1.
+10. A ranking whose quarters hold out an untaught word, or that uses different quarters for different sets, is refused.
+11. After growth, Q's reader gets exactly zero from each of the six earlier sets.
+12. An earlier problem that uses Q's split or its opposite is refused, and so is a pick of units from a failed try.
+
+### 4.8 Sample size
+**72 seeds claimed, the first 48 starts judged.** 72 is above 69 seeds, so the size goes to the owner before any run (A, B). Assumes the two arms succeed
+independently on a seed, and that RANDOM-PICK solves only when it holds the right set. Exact, at 48 seeds:
+
+| PICK solves | Win alone, right set solves .7 / .9 | **Both part 1 results, .7 / .9** |
+|---|---|---|
+| no better than random | .03 / .03 | .00 / .00 |
+| .5 | .81 / .56 | **.53 / .44** |
+| .6 | .97 / .87 | **.93 / .85** |
+| .7 | 1.00 / .99 | **1.00 / .99** |
+
+So the exam is sized for a picker that solves at least .6. Looks: one. Spending: none. Futility: none. The size is restated after the practice. No seed is claimed by this text.
+
+### 4.9 Open questions
+None for A and B on this text beyond the wording of r7. Still owed: the plan for the practice with grown sets (section 4.5), the cost, and the restated sample size.
+
+### 4.10 Dates
+Blocker 4's design goes to A and B by 2027-01-31, and the row is reviewed the same day, when `composition_family`'s renewal ends. PICK and RANDOM-PICK are registered as arms only by a later
+dated amendment, after the blockers clear, with its own A and B round.
+
+### 4.11 What changed
+
+| r7: point | Raised by | Where |
+|---|---|---|
+| part 2's bars, 44 and 46 of 48, never lowered; reasons for each miss; practice with grown sets first | B | 4.5 |
+| that practice's own plan; the odds of both bars; when part 2 passes and what its label quotes | A | 4.5 |
+
+| r6: point | Raised by | Where |
+|---|---|---|
+| recount of the fourth look at 128 texts | A, B (needed before blocker 1's rate) | 4.2, 4.5, 4.6, 4.9 |
+
+| r5: point | Raised by | Where |
+|---|---|---|
+| Q's exam has 128 texts; Q takes 88 groups, the earlier problems 56 and a pool of 72; the redraw rule | A, B (PR 172); A for the rule | 4.2, 4.3, 4.5 |
+| solved means the exam passed and all held-out texts right | G3's practice | 4.3 |
+
+| r4: point | Raised by | Where |
+|---|---|---|
+| fourth look: the family qualifies at 32 taught groups; blocker 5 cleared | A, B (plan) | 4.2, 4.6 |
+| Q's taught size is 32 groups | follows from the practice | 4.3 |
+| after growth, the exam passes readers that are still wrong | A (ruling on r4) | 4.2, 4.6 |
+| blocker 6 names the first-budget floor; blocker 3's date; 4.6's heading | B (ruling on r4); A for the heading | 4.2, 4.6 |
+
+| r3: point | Raised by | Where |
+|---|---|---|
+| six kinds of earlier problem; a failed kind posed again with another split, ten tries | B, A | 4.3 |
+| Q's split drawn first and never used before; failed tries' units listed, not chosen from | A | 4.3, test 12 |
+| uncovered problem on the same six sets | B, A | 4.3 |
+| Q's own exam and held-out groups; 216 groups | A | 4.3 |
+| no pair step, 28 attempts, by the rule fixed before the run | A, B | 4.3, 4.4, 4.5 |
+| third family and 45 units | A, B | 4.6 |
+
+| r2: point | Raised by | Where |
+|---|---|---|
+| each set alone, then the best two, then growth; 32 attempts; all six only in ALL | A, B | 4.3, 4.4, 4.5, tests 1 and 5 |
+| after growth Q reads only its new units | A, B | 4.3 last step, test 11 |
+| lucky passes at 32 attempts, practised; shares reported | A, B | 4.5, 4.6 |
+| five-word practice offline, bars first; no shared-brain code before it passes | A, B | 4.2, 4.6 |
+| word-place rule dropped; pairs break uncovered homes | B | 4.6 |
+| Q's taught size follows PR 172; cap for a large brain | B | 4.3 |
+| cause of the all-six failure | A, B | 4.1 |
+
+| r1: point | Raised by | Where |
+|---|---|---|
+| counted seeds fixed before any arm, none dropped; GIVEN arm | A, B | 4.4, 4.5, tests 8 and 9 |
+| ten posed, first six solved; solve rate and seeds named | A, B | 4.2 row 1, 4.3, 4.8 |
+| blocker 6 also blocks part 1 | B | 4.2 |
+| wrong sets must respond; simple pickers reported | A, B | 4.5, 4.6 |
+| refits by word group, margin breaks ties, cost | A, B | 4.3 |
+| limit for a large brain | A | 4.3 |
+| offline look before asking G3 | B | 4.1 |
+| right set drawn uniformly; ALL gets equal attempts; joint power; shared texts | B | 4.3, 4.4, 4.8 |
+| whole-run bars; lucky passes; "no benefit shown"; section 2a replaced | A | 4.6, 4.5, top |
+| the ask quoted in full | B | top |

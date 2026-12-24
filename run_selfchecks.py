@@ -557,6 +557,7 @@ CORE = [
     "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
+    "instruments.g9_screen",  # G9 screen: a seed under the hold, a rehearsal on another problem and a missing row refuse by name
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
     "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
     "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
@@ -1190,6 +1191,17 @@ def run_one_in_process(mod, home=None):
         return False, f"{buf.getvalue()}\n{type(e).__name__}: {e}"
     finally:
         sys.argv = saved_argv
+        _drop_own_caches(f"snn_data_lake.{mod}")
+
+
+def _drop_own_caches(name):
+    """Empty the function caches of the module just checked. A `__main__` block that calls its module by its
+    own name (capacity_family: a build records functions by module) leaves it imported, so what its
+    caches hold outlives the check: 9 neurons, which amdahl_gate then counted beside its own brain's
+    (battery of 2026-12-23). A check whose cache sits in `__main__` leaves nothing; this makes them alike."""
+    for obj in list(getattr(sys.modules.get(name), "__dict__", {}).values()):
+        if callable(getattr(obj, "cache_clear", None)) and getattr(obj, "__module__", None) == name:
+            obj.cache_clear()
 
 
 def _rearm_guard():

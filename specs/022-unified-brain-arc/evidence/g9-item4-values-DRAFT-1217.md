@@ -1,4 +1,4 @@
-# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r3 (DRAFT, pre-data; UNCERTIFIED)
+# G9 re-cut: item 4 values for the E-RET arms, dated 2026-12-17, r8 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Proposed by the arms build thread for reviewers C and D.
 r0 (18667807a) drew C: CHALLENGE (epochs, t_post_g, A7 cap, return weight) and D: CONFIRM WITH FOLDS; r1 folds all
@@ -58,8 +58,8 @@ arm's largest ticks-to-solve and exchanges over a DEV block.
 - **Upper bounds, counted as they happen.** Under `held=` a refused trial writes no attempt row, two refusals in a
   row end the run with budget left, and a dry source pauses early. Each taught row records per budget its state,
   spend and attempts; exchanges are counted per loop iteration (a discarded trial still taught on the copy).
-- **(b) needs a DEV block**, claimed on the seed board inside R1.9 C4's carve (9000-9999), outside 9100-9107,
-  G3's pilot 9040-9047 and RED_SEEDS 9900-9999, never reused as pilot or campaign seeds; 8 seeds proposed.
+- **(b) needs a DEV block**, claimed on the seed board inside R1.9 C4's carve (9000-9999), outside every
+  range in Review r4's list, never reused as pilot or campaign seeds; 8 seeds proposed.
   `run_row` admits it only by a dated SEEDS line. B = max((a), (b)) is fixed after it, before any pilot.
 - **Cost.** At 400 epochs a c1d A0 row is about 192,000 exchanges, far above the feasibility read; the dev block
   measures it before the pilot is sized.
@@ -71,7 +71,8 @@ Common to every built arm:
 - Factory: `population_origin="born"`, `arm="RSTDP_BRAIN"`, `w_feed` 256 empty columns (born 256, joins off),
   **`t_post_g=13.0`** (G3's `growth_campaign.T_POST_G`; r0's 15.0 was a fixture value), `source_signs` all +1, no
   attachments.
-- Projections: one entry per lifetime ordinal, `feed` 256 zeros (R1.14), `return` one row per label, sign +1,
+- Projections: one entry per lifetime ordinal, `feed` by `join_law_ordinal.v1` (r4,
+  2026-12-23; r1-r3's 256 zeros are withdrawn, see Review r4), `return` one row per label, sign +1,
   delay 0, **weight 0.2 registered as a G9 author value from a test fixture** (no src constant, no G5
   registration). Known risk: at 0.2 the warm carried bound starved unscoped shared admissions
   (`g3-unit-source-recut-INTENTS-1207.md`), so under `held=` held-silence refusals are counted per row and read as
@@ -169,3 +170,34 @@ re-pose red (D2) is in code (grower pose row) without its own restart test.
 r3, 2026-12-21 (A5's SC-012b control built): C ruled the reading (cross-arm, k = N, reported); D CONFIRM WITH
 FOLDS (headline never voided by a silenced read, pairing gaps, read_v 2 only, live-home guard, no composite
 answer, real A0-A5 pair test). All folded. Declined: none.
+
+r4, 2026-12-23 (pre-data, NOT yet reviewed; sign-off text in `g9-first-counted-run-SIGNOFF-DRAFT-1223.md`):
+- **Feed columns corrected.** r1-r3 misread R1.14, which bars only an awake-tick feed. With zero columns the grown
+  units cannot reach the reader, so A0 against A5 was null by construction (fixture check in the sign-off file). The
+  law needs `feed_law=` (PR 102), not on main at 8480739d5.
+- **One problem, B = B(a)** are proposed there (S3, S4). V1's two-problem order and V3's leg (b) stand until signed.
+- **Seed exclusions, completed from the repo** (the board on the PC decides): 9000-9016, 9040-9047, 9060-9070,
+  9100-9115, 9200-9215, 9300-9315, 9380-9387, 9400-9439, 9440-9455, 9520-9543, 9599-9767, 9800-9999.
+
+r5, 2026-12-23 (pre-data; D's rulings on r4 folded, C's awaited; text in the sign-off file, S2, S4, S6):
+- **Once signed, these replace V3's and V4's lines.** Epochs per attempt 26 (option b), so B = 15 x 26 x 32 = 12,480
+  teaches for c1d over all three budgets (`k_max` 3). V4's factory gains `reader_code = "event.v1/raw"`, `reader_teach = "label_margin_v1"`, its `m_r`,
+  `teach_cap = 12800` and `reader_band` (`ratchet_v1`). Teaching is by label, not reward.
+- Until then V3's 400 epochs stand, but they cannot run with that rule: the cap refuses the second attempt.
+- **Return weight 0.2** is the author's choice with no measured basis, frozen before the dev block.
+
+r6, 2026-12-23 (pre-data; reviewer B's finding, text in the sign-off file, sections 1c and S4): every arm attempts once
+before any growth, so r5's 15 x 26 becomes **16 attempts x 25 epochs x 32 = 12,800 teaches**, exactly the teach cap. V3's
+"at most 15 attempts" becomes 16 and V4's poses gain `attempt_first=True`; A5 gets the same extra attempt. New arm N0 is
+A0's pose with zero feed columns and no `feed_law`.
+
+r7, 2026-12-23 (pre-data; the growth rulings on PR 169, cee269208; text in the sign-off file, section 1d; A and B have answered its six questions):
+- **Feed, source, restart.** `join_law_ordinal.v3` replaces v1; `growth_fix` source `column.v1` for A0, A5, A10, A10T; restart `start_weights.v1` for A0, A10,
+  A10T, none for A5; N0 runs in both forms, with and without it (r8, after B).
+- **`t_post_g` 15** replaces 13.0, as in the confirmation. The confirmation runs on a multi-problem port Brain with a
+  scope; G9 has one problem, so it boots without the port and poses without a scope, as `g9_recut_run` does today (r8, after B).
+- **Return rows:** one per unit, from the label EXPLORE, weight 0.2, in every arm; a delivered return signal voids the row. This replaces V4's one row per
+  label, which left signals pending and slowed teaching (fault row of 2026-12-23).
+- **Fixed schedule:** all 16 attempts run in every arm; the solved check is recorded and stops nothing. The switch is not built.
+- **Problem:** M1 in place of c1d for the need contrast, if the confirmation passes on it (A and B agree). ii.twin and the two-problem order are not
+  in the first read. Budget: the first budget only (52 x 3 draws, 135 units); BETA unset; amendment (o) is no precedent.

@@ -1450,7 +1450,13 @@ class Grower:
                     "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
                 )
             entry["attempt_first"] = True
-        want = {**{f: None for f in ("presize", "attempt_first")}, **entry}
+        if loop.get("fixed_schedule"):  # G9: a passed check ends nothing; recorded likewise
+            if held:  # a held trial commits a solve; here no pass is one: unruled
+                raise AdmissionRefused(
+                    "G9_FIXED_SCHEDULE_HELD: fixed_schedule is posed without held="
+                )
+            entry["fixed_schedule"] = True
+        want = {**{f: None for f in ("presize", "attempt_first", "fixed_schedule")}, **entry}
         rows, was = (
             [],
             None,
@@ -1463,7 +1469,7 @@ class Grower:
         if rows and was != want:
             raise AdmissionRefused(
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
-                "(and presize, attempt_first)"
+                "(and presize, attempt_first, fixed_schedule)"
             )
 
         closed = self.taught_closed(problem_id)
@@ -1766,6 +1772,9 @@ class Grower:
             raise AdmissionRefused(
                 f"SHARED_FIT: {problem.id!r}: one attempt is {GS_FIT_EPOCHS} epochs"
             )
+        if fit is not None and loop.get("fixed_schedule"):  # a passed exam ends nothing there, and
+            # leaves fewer than EXAM_TRIES failures before the next batch: EXAM_NO_FAILURE mid-run
+            raise AdmissionRefused("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):

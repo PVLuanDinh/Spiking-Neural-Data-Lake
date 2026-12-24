@@ -6,7 +6,7 @@
 | Why a row | G9 withdrew the claim on 2026-12-23. Reviewer B: "The claim that the engine grows only on failure stays owed. It needs a solved check that has passed its own test." |
 | Owner | the G3 growth runners thread |
 | Dates | reviewers A and B sign a design by 2027-01-31; the fresh-seed test is read by 2027-02-28 |
-| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Nothing is built and no seed is claimed |
+| Status | OPEN. Design r3 below: B signed r2 (fd6aa9922), and A signed it with the three corrections that r3 folds. Built on 2026-12-23 (PR 174, off by default) and practised on exposed seeds. **Section 9 changes the exam to 128 texts.** No seed is claimed |
 | Independent of | the growth confirmation (PR 169). This row needs no growth law to pass, and changes nothing there |
 
 **What stays open even after this test passes** (A and B, 2026-12-23)
@@ -15,7 +15,7 @@
 |---|---|---|
 | The brain first tries units it has already grown. This test starts from a brain that has none | G10's selection row, thread "Build a larger G10 problem set" | its text by 2026-12-24, reviewed 2027-01-31; that thread sets a run date by then |
 | The rule becomes the finished engine's own growth setting. It is built off by default, and G9's schedule grows whatever the answers are | this thread | proposal by 2027-03-31. Turning it on in the live brain is Luan's yes |
-| The same test beside an earlier solved problem. The five-word family cannot share a brain | this thread | design by 2027-03-31 |
+| The same test beside an earlier solved problem. The five-word family cannot share a brain | this thread | ~~design by 2027-03-31~~ 2027-01-31, asked for by A and B on 2026-12-23: `g3-five-word-shared-home-DESIGN-1223.md` |
 | A solved problem that later gets a question wrong (section 3, rule 6) | this thread | question to A and B by 2027-02-28 |
 
 # Design r3 (earlier versions: 2026-12-23, this file's history)
@@ -146,6 +146,14 @@ The five-word ids today (`c1dw.t64`, `c1dw.t128`) are G4 development ids and can
   second. The registration commit extends both to `gf.`, each with a failing test first. G9 never uses these ids.
 - Registering them moves the problem digest and its tests, so that is its own commit, with the new counts for A and B to sign.
 
+**Amendment, 2026-12-23, for A and B to sign.** Two things turned out differently in the build (PR 174):
+- **The three ids are not registered.** They stand in a closed list of their own, `GF_PROBLEMS`. The registry's rule B11 lets a problem in only if its first budget (52) covers its
+  taught texts, and these have 64 or more. So no digest or count moves; the label rules and the split carry a pinned digest of their own. (B signed this part at 5c74ef8ae.)
+- **The ledger's budget floor is set aside for this test.** The same rule would stop the engine from opening these problems. A run adds one batch of 9 units at most, so
+  the floor protects nothing here. The ledger's opening row holds 52. An event row beside it, and the run's own output, hold the true count and say the floor was set aside. The count refuses a run with more than one batch.
+- **So the claim in section 4 gains the words "with the engine's budget floor set aside".** The finished engine would refuse these problems until that rule changes.
+- The count also refuses repeated seeds, mixed problems, sizes or code versions, and uncommitted code. One batch without its four failures, on any claimed seed, is a FAIL.
+
 ## 6. Tests to write before the build
 1. All exam answers right: no unit is added, even when a refit would fail.
 2. Four failed exams: growth is allowed, and the record names each wrong text.
@@ -182,3 +190,97 @@ They are G6(d)'s `future_d` split, which is for learner-free checks only. The sc
 - **Kept, marked "do not use":** `/mnt/project-files/g3/solved-check-1223/DO-NOT-USE-future_d-9900-9907/`.
 - **Also recorded** in `g6-sleep-durable-memory.md` beside A5. Owed: the line on the seeds board (its keeper enters it), and one line in the growth
   confirmation's freeze record, at the freeze commit.
+
+## 8. Practice result, 2026-12-23 (exposed seeds 9900-9907, exploratory)
+Rows: `/mnt/project-files/g3/solved-check-1223/practice/` (code 5c74ef8ae) and `real-run/` (code 5cb94be0c). Counting scripts beside them: `near.py`, `bigger.py`, `joint.py`.
+
+**The taught size is 128 texts (32 groups), for all three arms.** Read at the first passed exam, the easy problem had all 96 held-out texts right on 7 of 8 seeds at 64 texts and on 8 of 8 at 128. No seed was unusable at 128 in any arm.
+
+| At 128 texts | easy | hard | in between |
+|---|---|---|---|
+| separate fits | 40 | 32 | 128 |
+| passed the exam | 40 | 0 | **4** |
+| of those, all 96 held-out texts right | 39 | none | **0** |
+| seeds judged right after at most four attempts, of 8 | 8 | 8 | 8 |
+| CPU seconds an attempt | 213 | 305 | 319 |
+
+- **In between, no fit was ever fully right,** so there is nothing for this arm to solve, and a minimum number of "solved" seeds (section 4) cannot be set. What the arm tests is whether the exam sees through a near-miss.
+- **It does not always.** All four passes came on seed 9900, with 2, 4, 4 and 4 of 96 held-out texts wrong. Cut into runs of four attempts, 3 of 32 called a wrong reader solved, all on that seed.
+- **More passes in a row would not have helped:** two of the four came one after the other, both with 4 wrong. The fits share their taught texts, so they repeat their mistakes: on 7 of 8 seeds some held-out texts were wrong in all 16 fits.
+
+**One real run for each arm** (seed 9900, the engine's own loop): easy solved at the first exam with no unit; hard and in between failed four exams, then one batch of 9 units. All three audits pass, and every attempt gave the same number of wrong exam answers as in the practice.
+
+**Cost, measured in the cloud:** 257 + 1,184 + 1,214 CPU seconds, or .74 core-hours a seed. 80 seeds: about 59 core-hours. The twin that never grows (16 attempts, 24 seeds): about 34. **Together about 93 core-hours,** roughly a day on one 4-core cloud machine.
+
+**Chance that 62 of 64 pass, with today's 64-text exam:**
+
+| Arm | Chance a seed passes | Chance the arm passes |
+|---|---|---|
+| easy | 39 of 40, if that is the true rate | .78 |
+| hard | no pass in 32 exams | near 1 |
+| in between | 29 of 32 | .05 (a bar of 54 of 64 would pass .96) |
+
+**All three together: about .04 at 62 of 64 in every arm, about .75 with a bar of 54 in between.** These rest on eight seeds, so they are rough.
+
+**Proposed to A and B: an exam of 128 texts (32 groups) in place of 64.** On their open question, "is one passed exam enough?", these rows say: not with 64 texts.
+- **What it would do to these rows:** drawing the extra 64 texts from the held-out ones, the expected number of wrong passes falls from 4 to .14 in between, and from 1 to .33 on easy. That estimate was made after seeing the rows.
+- **Chances then,** if those rates hold: easy .98, in between near 1, so about .98 together with one bar of 62 of 64 for all three.
+- **It fits.** 32 + 24 + 32 = 88 of this family's 192 groups. On G10's words, Q would take 88 of 216, and the earlier problems 56 + 72 to share. 195 of 200 made-up shuffles could be dealt; the others would be redrawn.
+- **What it does not do.** A reader wrong on 2% of texts still passes a 128-text exam 8% of the time, and over the 64 exams of a full growth run almost surely, if attempts are independent. So "passed" is still not "solved", and G10 keeps counting held-out truth.
+- **What it costs:** a new split and digest for the three problems, a new practice on easy and in between (about 14 core-hours on the same exposed seeds), and A's and B's signatures again. No fresh seed has been claimed, so nothing is lost.
+
+**The alternative** is to keep 64 texts and set the in-between bar at 54 of 64. The test could then pass, and would say that the check calls about one wrong reader in ten solved.
+
+## 9. Amendment, 2026-12-23: an exam of 128 texts (chosen by A and B, written before the new practice ran)
+Where this section and sections 3 to 5 or 8 differ, this one holds. A bar of 54 with 64 texts was rejected by both: it would be set to fit a check already seen to fail.
+
+1. **The exam has 128 texts (32 word groups).** Held out 96 (24 groups), taught 128 (32 groups). For a real user this means 128 labelled texts that are never taught, as many as are taught.
+2. **A new split stream,** `g3.gf-split-128:{seed}`, and a new pinned digest, for A and B to sign. A draw is redrawn only if its first 16 taught groups miss a word. That rule looks at texts alone, before any brain runs, and the redraws are counted in the result.
+3. **One bar for all three arms: 62 of 64.**
+4. **"Passed" is not "solved".** One passed exam is enough to stop growing. It is never reported as "solved": only the held-out texts decide that, and results give "passed" and "fully right" apart.
+5. **The in-between arm is now "close, never right"** (it was meant to be "sometimes solved"). Its claim: the check refuses a reader that is still wrong. The minimum number of "solved" answers is dropped, because the easy arm already shows that the check can say
+   yes. The result reports how many deciding readers had 1 to 4 of 96 held-out texts wrong.
+6. **What the claim must now say it does not cover:**
+   - That four attempts are enough. No arm holds a problem that succeeds only on some attempts.
+   - Anything after the first decision, which has at most four exams. If attempts were independent, a reader wrong on 2% of texts would pass at least one of 64 exams about 99% of the time.
+7. **Section 8's figures for 128 texts are a forecast, not a finding.** The size was chosen on those eight seeds, and even no wrong pass on eight seeds only bounds the share of bad seeds below 31%. B's redraw by whole word groups shows it is not one odd seed:
+   with 64 texts, 9900 and 9904 are each fooled in about 29% of four-attempt blocks. Fooled blocks over all seeds: 8.8% at 64 texts, 2.4% at 96, .3% at 128.
+8. **The twin that never grows is dropped** from the fresh-seed test (A and B, 2026-12-23, after the practice rows were seen). It decides nothing, and in the practice none of its 128 in-between fits was fully right, so it could not show growth that came
+   too early. So the result may say "it grew after four failed exams". It may not say "growth was needed" or "it never grew too early". The 0 of 128 is quoted beside it as exploratory, on eight exposed seeds. If the new practice gives an
+   in-between fit with all 96 held-out texts right, A and B hear it before the freeze.
+9. **Cost:** section 8's figure without the twin is about 59 core-hours, with the 64-text exam. Luan's figure comes from the new practice.
+
+**The new practice, and its rule.** Seeds 9900-9907 again (exposed), on the new split. Easy with 5 attempts a seed, in between with 16, 128 taught texts. Hard is not repeated: its readers missed 12 to 22 of 64 exam texts. For each fit the first 64 exam texts are also counted alone, so the new deals test section 8's forecasts.
+
+| Result | What follows |
+|---|---|
+| easy right on 8 of 8 seeds at the deciding attempt, and 0 of the 32 in-between blocks of four calls a wrong reader solved | go on: bars as above, cost to Luan, then the commit that claims seeds |
+| one block fooled | back to A and B |
+| two or more blocks fooled, or an easy seed judged wrong | the design comes back |
+
+**No third exam size on these seeds.** No fresh seed before the practice has passed, C and D have read the claiming commit, and Luan has heard the cost.
+
+## 10. Result of the 128-text practice, 2026-12-23 (exposed seeds 9900-9907; exploratory)
+Code 0eb06d2d1, one commit for all 16 rows. Rows: `/mnt/project-files/g3/solved-check-1223/practice-128/`. Redraws of the split, seeds in order: 3, 10, 5, 2, 2, 4, 1, 3.
+
+| Problem | Tries | Passed the exam | All 96 held-out texts right | Seeds judged right at the deciding attempt | Blocks of four fooled |
+|---|---|---|---|---|---|
+| easy | 40 | 40 | 40 | 8 of 8 | none to count |
+| in between | 128 | 0 | 2 | 8 of 8 | 0 of 32 |
+
+**By section 9's rule: go on. Reviewers A and B agree (2026-12-24), with the twin still dropped.** Three things to read with it:
+
+1. **Two in-between tries had all 96 held-out texts right** (seed 9905, tries 1 and 8), which section 9 item 8 says A and B must hear. The exam refused both, with 8 and 9 of 128 wrong. Six exam texts were missed in at least 15 of that seed's 16 tries, so these readers
+   were still wrong and the held-out texts missed it. Section 9 item 8's "0 of 128" is therefore "2 of 128, both wrong on the exam" here. The count takes such a seed as passed, because the check did refuse. Over all 224 never-taught texts, exam and held-out together, 0 of 128 tries were fully right (reviewer A). "All 96 right" alone is not proof of a solved problem either.
+2. **The practice count alone does not separate 128 texts from 64; reviewer B's redraw of it does.** Counted alone, the first 64 exam texts also fooled 0 of 32 blocks. B redrew which whole word groups form the exam, on these new rows (I reran it, same figures): blocks fooled
+   8.6% at 64 texts, 2.6% at 96 and .8% at 128. So section 8's 8.8% forecast for 64 holds, and seeing 0 of 32 there was a 34% chance. The in-between arm passes 62 of 64 with a chance of .08 at 64 texts and about .98 at 128.
+3. **It bounds little.** No fooled seed in eight only puts the share of bad seeds below 31%, and the redraw rests on the same eight seeds. The weakest is 9904, fooled in about 6% of blocks at 128 texts. The .98 stays a forecast.
+
+Of the eight deciding in-between readers, four had 1 to 4 of 96 held-out texts wrong (4, 4, 3, 1); the others had 5, 5, 6 and 17.
+
+**Two whole runs of the driver on seed 9900** (da7ff6065, the count's last change): easy passed its first exam and grew nothing; in between failed four exams (6, 7, 7, 5 of 128 wrong) and then grew one batch of 9. Both audits pass. Rows: `practice-128/real-run/`.
+
+**Cost of the fresh test, 80 seeds in three arms: 44 to 66 core-hours.** Low: the two whole runs, two at a time (228 and 874 CPU seconds). High: this practice's CPU per try, four at a time (318 easy, 331 in between; the growth batch is not in it).
+The hard arm was not timed again and is taken as equal to the in-between one, as it was in section 8's runs (1,184 against 1,214 seconds).
+
+**Reporting rule for the fresh test (reviewer A):** the result gives the number of in-between deciding readers with all 96 held-out texts right that the exam refused. They count as passed, so a reader must see how many there were. If the true share of bad seeds is 2 to 3 times the forecast, an arm may well fail; that is a real result, not one to rerun.

@@ -1,0 +1,31 @@
+import sys,os,time
+sys.path.insert(0,"tests"); os.environ["PYTEST_CURRENT_TEST"]="fixture"
+import test_g9_arms as T
+from snn_data_lake.substrate import home
+from snn_data_lake.readout import posed_problem as pp, taught_problems as tp
+from snn_data_lake.growth.feed_readout import apply_feed_law
+import test_one_grower_t6b as o
+mode='rule'; EP=1; cap=12800; S=int(sys.argv[1]); T.SEED=S; import test_one_grower_t6b as o; o.BRAIN_SEED=S; LAW=True; N=None
+def pose(brain,problem,arm):
+    o.PID="c1d"
+    kw=T._pose(epochs=None)(brain,problem,arm)
+    kw["teach_schedule"]=tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(T.SEED,15*EP)); kw["epochs"]=EP
+    f=kw["factory"]; labels=f["labels"]
+    f["problem_id"]="c1d"
+    if mode=="rule":
+        f["reader_code"]="event.v1/raw"; f["reader_teach"]=pp.READER_TEACH_RULE
+        f["m_r"]=pp.reader_d1(pp._reader_learner(labels,T.SEED,"event.v1/raw"))
+        f["teach_cap"]=cap
+        f["reader_band"]={"form":pp.READER_BAND_FORM,"w_max":pp.canonical_out_w_max(len(labels),T.SEED)}
+    if LAW: kw["projections"],kw["feed_law"]=apply_feed_law(brain.reservoir,T.SEED,"c1d",9,kw["projections"])
+    return kw if N is None else {**kw,'presize':N}
+
+from snn_data_lake.instruments.g9_recut_run import eret_read
+for name,LAW,armid in (("A0 law",True,"A0"),("A0 zero feed",False,"A0"),("A5 law",True,"A5")):
+    N=n0 if armid=="A5" else None
+    with home.throwaway_home(), T._owner() as brain:
+        arm=T.G9Arm(armid,pose=pose,sleep_ticks=1); arm.teach(brain,"c1d"); r=arm.taught[0]
+        ids=r["unit_ids"]
+        if name=="A0 law": n0=len(ids)
+        x=eret_read(brain,"c1d",S); y=eret_read(brain,"c1d",S,silenced=ids)
+        print("ROW",S,name,r["state"],"attempts",r["attempts"],"teaches",brain._g9_actors["c1d"].teaches,"units",len(ids),"future",x["right"],x["n"],"silenced",y["right"],"cpu",round(r["cost"]["cpu_s"],1),flush=True)
