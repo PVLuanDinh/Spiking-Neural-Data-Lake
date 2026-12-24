@@ -62,9 +62,9 @@
 ## 5. One run of Q, step by step
 **5.0 Which sets are offered (A).** The exam keeps an earlier problem only if its check passed **and** all its held-out answers are right. One that passed with a wrong held-out answer is posed again with another split. To the engine it is solved, so its units are a set, and such a brain has seven sets or more.
 In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45, so it will come up.
-- **Before any arm runs, the harness writes one start record, `set_offer`:** the six sets offered, and every other solved problem with units, each left out with its reason (wrong held-out answer). It names problems and units only, no held-out text or answer.
+- **Before any arm runs, the harness writes one start record, `set_offer`:** the six sets offered, and every other solved problem with units, each left out with its reason. **The only reason allowed** is "a held-out answer was wrong, so this kind was posed again". There is one record per saved start, the same for every arm that starts from it (B). It names problems and units only, no held-out text or answer.
 - The ranking, the gift and growth use the offered sets.
-- **Offered plus left out must be exactly the brain's own solved sets.** Otherwise the pose is refused. So the harness cannot forget a set. In FRESH both lists are empty.
+- **Offered plus left out must be exactly the brain's own solved sets.** Otherwise the pose is refused. So the harness cannot forget a set. FRESH starts from a brain with no earlier sets, so both its lists are empty.
 - **This uses truth the brain does not have.** Leaving a set out is a rule of the exam, not something the brain can do. Outside the exam it would offer every solved set.
 
 **5.1 Rank.**
@@ -114,7 +114,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 
 **An end by name is final (A).** Each of these writes an end row with its name: a failed check, a changed earlier answer, a commit mismatch, a rank or offer record that no longer fits, and a second crash. **A run with an end row never starts again.** Without the row, a restart would take the open start row for one crash and carry on.
 - The row goes to the grower's own record, which a commit mismatch does not close. The build shows this with a test.
-- That seed and arm stay in the count as not passed. They are never dropped or replaced.
+- That seed and arm stay in the count as not passed. They are listed with the end's name and never dropped or replaced (A, B).
 
 **5.3 Keep the try that passed.**
 - The commit runs the same operations again on the saved brain's staged copy and compares the result with the trial's, digest for digest. This is today's commit with one more operation.
@@ -152,7 +152,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 ## 8. Tests to write first
 | # | Test | Serves |
 |---|---|---|
-| 1 | Growth is refused with 27 failed exams, with 28 where one step has only three, with rows out of the ranked order, with a lesson block used twice, without a rank record, and with a rank record that names five of the brain's six sets, or none | exam 1 |
+| 1 | Growth is refused with 27 failed exams, with 28 where one step has only three, with rows out of the ranked order, with a lesson block used twice, without a rank record, and with a rank record that names five of the six offered sets, or none. All of this also on a brain with seven sets (test 21) | exam 1 |
 | 2 | An exam or held-out text in a refit or a lesson is refused | exam 2 |
 | 3 | With a set given, Q's reader gets exactly zero from every other set, before and after a restart. Leaking one column makes it fail | exam 3, G3 6 |
 | 4 | A commit with a grant changes no other reader, unit, feed column or return weight, byte for byte | exam 4, G3 7 |
@@ -172,7 +172,7 @@ In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45
 | 18 | Three failed exams in a row do not trigger the stop for refused trials. A pass that changes an earlier answer ends the run and is not a failed exam | 5.2 |
 | 19 | The pose is refused when one unit in the brain has no list | section 3 |
 | 20 | A solved problem that borrowed its set, or has no units, is not offered as a set | section 3 |
-| 21 | A brain with a seventh set, from a pass with a wrong held-out answer: growth opens after the 28 rows; giving that set is refused; leaving it out of the start record refuses the pose | 5.0 |
+| 21 | A brain with a seventh set, from a pass with a wrong held-out answer: growth opens after the 28 rows; giving that set is refused; leaving it out of the start record refuses the pose, and so does any other reason | 5.0 |
 
 Exam tests 6, 8 and 9 and the split half of 12 belong to the harness, not to this operation.
 
@@ -225,5 +225,5 @@ This design clears no blocker by itself. Blocker 4 clears when the build passes 
 
 | r4: point | Asked by | Where |
 |---|---|---|
-| the exam offers six sets, and the brain may hold more; a start record names both kinds | A | 3, 5.0, 5.4, test 21 |
-| an end by name writes a row and is final; the seed stays counted as not passed | A | 5.2, test 17 |
+| the exam offers six sets, and the brain may hold more; a start record names both kinds | A, B | 3, 5.0, 5.4, test 21 |
+| an end by name writes a row and is final; the seed stays counted as not passed | A, B | 5.2, test 17 |
