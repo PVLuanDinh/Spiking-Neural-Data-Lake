@@ -1724,7 +1724,7 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
-        from snn_data_lake.readout.taught_problems import EXAM_PROBLEMS, solo_home
+        from snn_data_lake.readout.taught_problems import EXAM_PROBLEMS, GS_PROBLEMS, solo_home
 
         held = [
             *ledger.problem_ids(),
@@ -1753,10 +1753,10 @@ class Grower:
             fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
         ):  # amendment (p) 3, before the binding
             raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with exam.v1 (p)")
-        if fit is not None and loop.get(
-            "held"
-        ):  # a discarded trial leaves no failed exam on record
+        if fit is not None and loop.get("held") and problem.id not in GS_PROBLEMS:
             raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
+        if problem.id in GS_PROBLEMS and scope != {"train": [problem.id], "served": []}:
+            raise AdmissionRefused(f"SHARED_SCOPE: {problem.id!r} is posed for itself alone")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):

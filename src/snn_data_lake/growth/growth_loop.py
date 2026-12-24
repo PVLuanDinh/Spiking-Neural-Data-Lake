@@ -1929,7 +1929,11 @@ class GrowthLoop:
             # construction (a population switched ON before its first admission is refused here)
             _check_stop_rule(self.learner, self.stop_rule)
             rec = self.ledger.ledger(self.problem_id)
-            for _ in range(EXAM_TRIES - self._failed_exams() if self.exam else 0):
+            tries = 0
+            while self.exam and self._failed_exams() < EXAM_TRIES:
+                if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
+                    return self._paused()
+                tries += 1
                 if self._attempt():
                     return self.ledger.ledger(self.problem_id)
                 if self.stop:
@@ -3254,12 +3258,21 @@ class CanonicalGrowthAdapter:
         with binding["owner"]._r2_lock:
             _, actor = self._require_engine()
             items, wrong = self.problem.items(self.seed, "validation"), []
-            for item in items:
-                text = tp.combo_text(self.problem.family, item)
-                answer = actor.read_held([[text, "probe", None]])
-                label = self.problem.label(self.seed, item)
-                if answer != label:
-                    wrong.append([text, answer, label])
+            ids = actor.reader.learner._replay_ids
+            kept = list(ids)
+            if self._trial_open_here():
+                # a trial's lessons have no event id yet, and a held read's rollback takes only real
+                # ids or None; a read with learning off draws nothing from the ring
+                ids[:] = [None if str(e).startswith("trial:") else e for e in ids]
+            try:
+                for item in items:
+                    text = tp.combo_text(self.problem.family, item)
+                    answer = actor.read_held([[text, "probe", None]])
+                    label = self.problem.label(self.seed, item)
+                    if answer != label:
+                        wrong.append([text, answer, label])
+            finally:
+                ids[:] = kept
         return {"exam": len(items), "wrong": wrong}
 
     def four_refits(self, epochs, folds=None):
