@@ -173,7 +173,7 @@ def test_r_f5_l3_census_no_src_caller_draws_a_law_table():
 
     root = pathlib.Path(snn_data_lake.__file__).parent
     callers = sorted(
-        str(p.relative_to(root))
+        p.relative_to(root).as_posix()
         for p in root.rglob("*.py")
         if "apply_feed_law(" in p.read_text(encoding="utf-8")
     )

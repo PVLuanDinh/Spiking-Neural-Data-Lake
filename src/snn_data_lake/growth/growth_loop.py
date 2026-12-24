@@ -1352,17 +1352,6 @@ POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
-#: DATED 2026-12-05 (g3-growth-loop.md amendment (e); reviewers A and B): the join contrast's DECIDING block,
-#: the ONE named second block. It is accepted only when the join contrast's own caller passes it as
-#: `allowed_block`; every default stays G3's block, so G3's own arms still refuse it. No other block is accepted.
-JOIN_CONTRAST_BLOCK = (772000, 772064)
-JOIN_BOARD_CLAIM = {
-    "file": "memory/archive/sndl-board-live/SEEDS.md",
-    "line": 56,
-    "time": "2026-12-05T09:20Z",
-    "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
-}
-
 #: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
 #: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
 #: inside it by later dated board lines. Accepted only where a caller names it (G10 hands it to `pose_taught`
@@ -1378,9 +1367,9 @@ G10_BOARD_CLAIM = {
 
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or a named dated block (the join contrast's, G10's run
-    block). Anything else is refused."""
-    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK, G10_RUN_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or G10's run block, by name. Anything else is
+    refused (the join contrast's block 772000-772063 closed unspent, 2026-12-23)."""
+    if allowed_block not in (SEED_BLOCK, G10_RUN_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 
@@ -1398,7 +1387,8 @@ def candidate_stream_key(seed, problem_id, ordinal):
 
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
 #: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are
-#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller; expires
+#: named in src only by the test instrument `instruments/growth_confirm.py`, no live caller, and
+#: `fixed_schedule` (reviewer D, 2026-12-23) only by G9's instruments `g9_arms` and `g9_screen`; expires
 #: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
 GROWTH_FIXES = {
     "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
@@ -1409,9 +1399,15 @@ GROWTH_FIXES = {
 #: exam.v1 (g3-grow-on-failure-ROW-1223.md r3, A and B): failed attempts recorded just before each batch.
 #: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
 #: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
+#: P3 DISPOSITION (2026-12-24): nor have amendment (p)'s marker, GS_PROBLEMS and their lesson limit; the
+#: same date, unless the shared-brain test or G10's exam keeps them.
 EXAM_TRIES = 4
 #: the pause reason when the bound lessons hold no further attempt (amendment (p) 7, reviewer B)
 LESSON_LIMIT = "lesson limit reached"
+#: exam.v1's other early ends, named for (p) 4: eight trials without four failed exams on record, and a
+#: run started again under a draw that an earlier run already used (2.6's retry rule)
+TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
+RUN_AGAIN = "run again inside a draw: one attempt, no growth"
 
 
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
@@ -1616,6 +1612,7 @@ class GrowthLoop:
         stop_rule="box",
         presize=None,
         attempt_first=False,
+        fixed_schedule=False,
         served=False,
     ):
         if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
@@ -1714,11 +1711,19 @@ class GrowthLoop:
         if type(attempt_first) is not bool or (attempt_first and self.diagnosis):
             raise ValueError("attempt_first is a bool and runs with diagnosis off")
         self.attempt_first = attempt_first
+        # G9 (reviewers A to D 2026-12-23, sign-off text S4): True = every attempt its budgets allow runs. A
+        # passed check is written on the attempt's row (`passed`) and ends nothing: the row is not a
+        # solve, and the learner is told of none, so its reader goes on as an unsolved one. False: off.
+        if type(fixed_schedule) is not bool or (fixed_schedule and (self.diagnosis or self.served)):
+            raise ValueError("fixed_schedule is a bool and runs with diagnosis off, never served")
+        self.fixed_schedule = fixed_schedule
         # exam.v1: growth only on EXAM_TRIES failed exams recorded just before it (`_grow` checks)
         fix = getattr(learner, "growth_fix", dict)()
         self.exam = fix.get("check") == "exam.v1"
         if self.exam and (self.diagnosis or presize is not None):
             raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
+        if self.exam and self.fixed_schedule:
+            raise ValueError("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
 
     def _may_grow(self, rec):
         self.gate.observe_problem(
@@ -1855,6 +1860,8 @@ class GrowthLoop:
         solved = bool(self.learner.attempt(self.epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
+        passed = {"passed": solved} if self.fixed_schedule else {}
+        solved = solved and not self.fixed_schedule
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
@@ -1864,6 +1871,7 @@ class GrowthLoop:
             solved,
             self.epochs,
             **self._band_row(),
+            **passed,
             **({} if check is None else {"check": check}),
         )
         if solved:
@@ -1928,7 +1936,7 @@ class GrowthLoop:
             # budget -- attempts only, growth frozen (2.6 retry rule; Codex cp5 #3)
             if self._attempt():  # a solve on the retry stands (Codex cp5 #2)
                 return self.ledger.ledger(self.problem_id)
-            return self._paused()
+            return self._paused(RUN_AGAIN if self.exam else None)
         if self.presize is not None:
             return self._run_presized(rec)
         if self.attempt_first and rec.attempts == 0 and not self.exam:
@@ -1946,7 +1954,7 @@ class GrowthLoop:
             tries = 0
             while self.exam and self._failed_exams() < EXAM_TRIES:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
-                    return self._paused()
+                    return self._paused(TRIALS_DISCARDED)
                 tries += 1
                 if not self.learner.lessons_left(self.epochs):
                     return self._paused(LESSON_LIMIT)

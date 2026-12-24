@@ -109,3 +109,23 @@ def test_latch_report_lines_shape():
     assert len(stray) == 1 and "UNATTRIBUTED" in stray[0] and "b.check@-3.2s" in stray[0]
     both = _latch_report_lines(["a.check"], ["b.check@-3.2s"])
     assert len(both) == 2 and "left by" in both[0] and "UNATTRIBUTED" in both[1]
+
+
+def test_a_check_leaves_nothing_in_its_own_caches(monkeypatch):
+    """Battery of 2026-12-23: capacity_family's check ran through its imported module, whose cache
+    kept 9 neurons alive, and amdahl_gate counted them. Another module's cache is left alone."""
+    import functools
+    import runpy
+    import sys
+    import types
+
+    from run_selfchecks import run_one_in_process
+
+    own, other = functools.cache(lambda: [0]), functools.cache(lambda: [0])
+    own.__module__, other.__module__ = "snn_data_lake.stub_check", "snn_data_lake.elsewhere"
+    stub = types.ModuleType("snn_data_lake.stub_check")
+    stub.own, stub.other = own, other
+    monkeypatch.setitem(sys.modules, stub.__name__, stub)
+    monkeypatch.setattr(runpy, "run_module", lambda *a, **k: (own(), other()))
+    assert run_one_in_process("stub_check")[0]
+    assert (own.cache_info().currsize, other.cache_info().currsize) == (0, 1)

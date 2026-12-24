@@ -1,0 +1,44 @@
+"""Reviewer B: the pool's own 1-tick and 4-tick fired masks for G2(ii)'s four texts. No brain, no learner, no lake.
+Seeds: the 29 exposed/spent brain seeds, then recording seeds 3,000,000+ that no brain seed can map to (max 2,000,002)."""
+import json, sys, zlib
+
+if not hasattr(zlib, "crc32_combine"):  # Python before 3.15: crc(a+b) = crc(b, crc_a) with zeros folded in
+    def _combine(c1, c2, n):
+        z = b"\0" * n
+        return zlib.crc32(z, c1) ^ zlib.crc32(z) ^ c2
+    zlib.crc32_combine = _combine
+    assert _combine(zlib.crc32(b"abc"), zlib.crc32(b"defg"), 4) == zlib.crc32(b"abcdefg")
+
+import numpy as np
+from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG, pool_features
+from snn_data_lake.reservoir.recurrent_pool import make_pool
+T = ["cat dog sun sky", "dog cat sky sun", "cat dog sky sun", "dog cat sun sky"]  # xor: first two A, last two B
+TW = [0, 2, 1, 3]  # twin: cat-first (0, 2) v dog-first (1, 3)
+
+def gap(a, d, b, c):
+    """Smallest distance between segment a-d and segment b-c (0 = no line can split them)."""
+    u, v, w = d - a, c - b, a - b
+    best = 9e9
+    g = np.linspace(0, 1, 201)
+    A, B, C, D, E = u @ u, u @ v, v @ v, u @ w, v @ w
+    s, t = np.meshgrid(g, g)
+    q = A*s*s - 2*B*s*t + C*t*t + 2*D*s - 2*E*t + w @ w
+    return float(np.sqrt(max(q.min(), 0)))
+
+def codes(rec):
+    pool = make_pool("lsm", PD_POOL_CONFIG, rec, "carried", window=0, n=256)
+    out = []
+    for x in T:
+        pool.reset_carriers(); pool.count = 0
+        out.append(np.concatenate([np.asarray(pool_features(pool, x)) for _ in range(4)]))
+    return np.array(out)
+
+n = int(sys.argv[1]); exposed = [9901, 9902, 9903, *range(50452, 50468), *range(261108, 261118)]
+with open(sys.argv[2], "w") as fh:
+    for kind, s, rec in [("brain", s, 1_000_003 + s) for s in exposed] + [("outside", k, 3_000_000 + k) for k in range(n)]:
+        X = codes(rec); r = {"kind": kind, "seed": s}
+        for name, Y in (("t1", X[:, :256]), ("t4", X)):
+            Z = Y[TW]
+            r[name] = {"binary": bool(set(np.unique(Y)) <= {0.0, 1.0}), "apart": len({tuple(y) for y in Y}), "fired": Y.sum(1).astype(int).tolist(),
+                       "gap_xor": round(gap(Y[0], Y[1], Y[2], Y[3]), 4), "gap_twin": round(gap(Z[0], Z[1], Z[2], Z[3]), 4)}
+        fh.write(json.dumps(r) + "\n")

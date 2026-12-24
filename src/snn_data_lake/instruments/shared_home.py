@@ -63,7 +63,9 @@ def pose(brain, problem_id, seed):
         kw["factory"] = copy.deepcopy(brain._g9_actors[problem_id].factory)
     if solved:
         kw["held"] = {p: gl.held_problem(tp.GS_PROBLEMS[p], seed) for p in solved}
-        kw["report"] = lambda: {"exam_wrong": len(loop.learner.last_check["wrong"])}
+        kw["report"] = lambda: {  # None until this process has taken its first exam
+            "exam_wrong": loop.learner.last_check and len(loop.learner.last_check["wrong"])
+        }
     loop = grower.pose_taught(brain, problem, **kw)
     return loop
 

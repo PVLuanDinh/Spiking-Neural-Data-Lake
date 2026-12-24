@@ -1,0 +1,39 @@
+src=open(__file__.replace('-r7-','-')).read()
+exec(src.split("for t in(.8")[0]); exec("S={}\n"+src[src.index("def tab("):src.index("for t in(.8,.8**(1/9)):\n  for M in(0,.25)")])
+def bc(k,n,p): return comb(n,k)*p**k*(1-p)**(n-k)
+def low(k,n,al=.2):
+    lo,hi=0,1
+    for _ in range(60):
+        m=(lo+hi)/2
+        if sum(bc(j,n,m) for j in range(k,n+1))<al: lo=m
+        else: hi=m
+    return lo
+up=lambda k,n: 1-low(n-k,n) if k<n else 1
+print("low 46,47,59,67:",[round(low(k,84),3) for k in(46,47,59,67)],"up17",[round(up(k,17),3) for k in range(5)])
+ge6=lambda p:sum(bc(k,8,p) for k in(6,7,8)); le2=lambda p:sum(bc(k,8,p) for k in(0,1,2))
+print("6of8",[round(ge6(p),3) for p in(.8,.7,.6)]); 
+for a0,n0 in((.8,.25),(.8,.05),(.7,.25)): print("go",a0,n0,"one N0",round(ge6(a0)*le2(n0),3),"two N0",round(ge6(a0)*le2(n0)**2,3))
+# no campaign: A0 plan at true rate, N0 reset(s)
+def nocamp(a0,n0,two):
+    pr=0;plan={k:low(k,84) for k in range(47,85)};w=sum(bc(k,84,a0) for k in plan)
+    f=lambda k:up(k,17)
+    for K,pl in plan.items():
+        for i in range(18):
+            pp=min(pl,up(i,17))
+            ok=sum(bc(j,17,n0) for j in range(18) if pp-f(j)>.25)
+            pr+=bc(K,84,a0)/w*bc(i,17,a0)*(1-(ok**2 if two else ok))
+    return pr
+for a0,n0 in((.8,.05),(.8,.25),(.7,.05),(.7,.25)): print("nocamp",a0,n0,round(nocamp(a0,n0,0),3),round(nocamp(a0,n0,1),3))
+def go(pa,pn,M,t,cap=260):
+    for n in range(8,cap):
+        k=(pa*(1-pn),pn*(1-pa))
+        if pz(n,*k,M,z(1-a))>=t and pz(n,*k,M,crit(n,M))>=t: return n
+for pa,pn in((.8,.25),(.8,.17),(.8,.05),(.7,.05),(.7,.17)): print("size",pa,pn,"one",go(pa,pn,.25,.8),"two (.8944 each)",go(pa,pn,.25,.8**.5),flush=True)
+# r9: A0's own solve bar (above .5), seeds and the least right, at .8 and at nine-leg power
+for p in(.8,.75,.7,.65,.6):
+    r=[]
+    for t in(.8,.8**(1/9)):
+        for n in range(5,500):
+            k=next(k for k in range(n+2) if sum(comb(n,j) for j in range(k,n+1))/2**n<=a)
+            if sum(comb(n,j)*p**j*(1-p)**(n-j) for j in range(k,n+1))>=t: r.append((n,k)); break
+    print("bar",p,r)

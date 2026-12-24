@@ -70,6 +70,12 @@ def _ops(brain, pid):
     return [r["op"] for r in rows if r["op"] == "attempt" or r["op"] == "spend" and r["units"]]
 
 
+def _reason(brain, pid):
+    """Why the problem's last run stopped, as its state row says it (amendment (p) 4)."""
+    rows = brain.grower.ledger._problem_rows(pid)
+    return [r.get("reason") for r in rows if r["op"] == "state"][-1]
+
+
 def _answers(brain, pid):
     """The problem's answers to every taught, exam and held-out text, learning off."""
     problem, actor = tp.GS_PROBLEMS[pid], brain._g9_actors[pid]
@@ -126,6 +132,7 @@ def test_a_brain_whose_trials_are_all_discarded_stops_without_a_unit(brain, monk
     left = _script(monkeypatch, loop, ["fail"] * 99)
     assert brain.grower.run(TWO).state == "UNSOLVED"
     assert _ops(brain, TWO) == [] and 99 - len(left) == 8
+    assert _reason(brain, TWO) == "trials discarded, too few failed exams on record"
 
 
 def test_two_refused_trials_end_the_run_and_count_as_no_failed_exam(brain, monkeypatch):
@@ -230,8 +237,7 @@ def test_a_problem_out_of_lessons_ends_by_that_name(brain, monkeypatch):
     left = _script(monkeypatch, loop, ["fail"] * 9)
     rec = brain.grower.run(ONE)
     assert (rec.state, rec.attempts, rec.spend_units, len(left)) == ("UNSOLVED", 6, 9, 3)
-    states = [r for r in brain.grower.ledger._problem_rows(ONE) if r["op"] == "state"]
-    assert states[-1]["reason"] == "lesson limit reached"
+    assert _reason(brain, ONE) == "lesson limit reached"
 
 
 def test_a_brain_whose_first_problem_grew_nothing_is_named_and_not_used(brain, monkeypatch):
@@ -307,6 +313,7 @@ def test_a_restart_changes_no_draw_and_no_count(brain, monkeypatch):
         assert ledger.flat_rule() == gl.FLAT_SHARED_RULE
         rec = sh.teach(brain, ONE, SEED)  # the engine's retry rule: attempts only, no growth
         assert (rec.state, rec.budgets_drawn, rec.spend_units) == ("UNSOLVED", 2, 54)
+        assert _reason(brain, ONE) == "run again inside a draw: one attempt, no growth"
         rows = ledger._problem_rows(ONE)
         assert [r["n_codes"] for r in rows if r["op"] == "open"] == [opened]
         assert len(ledger.units()) == 54
