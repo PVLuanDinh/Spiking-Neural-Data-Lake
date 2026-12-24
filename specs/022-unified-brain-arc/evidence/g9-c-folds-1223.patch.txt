@@ -1,0 +1,177 @@
+diff --git a/src/snn_data_lake/instruments/g9_recut_run.py b/src/snn_data_lake/instruments/g9_recut_run.py
+index c073d33d1..53afdfdf7 100644
+--- a/src/snn_data_lake/instruments/g9_recut_run.py
++++ b/src/snn_data_lake/instruments/g9_recut_run.py
+@@ -199,7 +199,7 @@ def sc012b(engine_row, presized_row):
+     _need_run(engine_row["seed"] == presized_row["seed"], "G9_SC012B_SEED: one seed")
+     _need_run(engine_row["order"] == presized_row["order"], "G9_SC012B_ORDER: one order")
+     for row in (engine_row, presized_row):
+-        _need_run(row["reads"] is not None, f"G9_SC012B_VOID: {row['arm']}: {row.get('void')}")
++        _need_run(row["void"] is None, f"G9_SC012B_VOID: {row['arm']}: {row['void']}")
+     out = {}
+     for pid in engine_row["order"]:
+         pair = []
+@@ -484,6 +484,7 @@ def planted_checks():
+             "arm": arm,
+             "seed": 9900,
+             "order": ["c1d"],
++            "void": None,
+             "reads": [read],
+             "silenced_reads": [{**read, "right": off, "silenced": k}],
+         }
+@@ -513,10 +514,18 @@ def planted_checks():
+             "SC-012b void row refuses",
+             True,
+             refuses(
+-                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "reads": None}),
++                lambda: sc012b(row("A0", 10, 4), {**row("A5", 9, 9), "void": "x", "reads": None}),
+                 "G9_SC012B_VOID",
+             ),
+         ),
++        (
++            "SC-012b void row that kept its reads refuses",
++            True,
++            refuses(
++                lambda: sc012b({**row("A0", 10, 4), "void": "G9_RETURN_SIGNAL"}, row("A5", 9, 9)),
++                "G9_SC012B_VOID: A0",
++            ),
++        ),
+         (
+             "SC-012b unequal item counts refuse",
+             True,
+diff --git a/src/snn_data_lake/instruments/g9_screen.py b/src/snn_data_lake/instruments/g9_screen.py
+index ef24c2a26..2c1a14444 100644
+--- a/src/snn_data_lake/instruments/g9_screen.py
++++ b/src/snn_data_lake/instruments/g9_screen.py
+@@ -14,7 +14,8 @@ no unit, so an answer that differs is a fault and voids their rows.
+ LOCKED. `HOLD` refuses every seed but the exposed fixture seed until the growth confirmation has passed
+ and its stop rule does not apply; the problem and the seeds are not registered either. Lifting it is a
+ dated commit that C and D review, never an argument or an environment variable, and it also adds the
+-seeds to `g9_recut_run.SEEDS`, which holds only fixture seeds today.
++seeds to `g9_recut_run.SEEDS`, which holds only fixture seeds today, and names the one `--out` folder:
++"a seed is read once" holds per folder.
+ 
+ Bare invocation is the self-check. `--seed 9900 --epochs 1 --out DIR` is a rehearsal on c1d.
+ """
+@@ -217,6 +218,7 @@ def reading(rows):
+         "valid": {a: len(valid[a]) for a in ARMS},
+         "void": [[r["seed"], r["arm"], r["void"]] for r in rows if r["void"] is not None],
+         "a0_solved_and_reached": reach,
++        # right on all 12 at first, not on all 48 at the end: one slip in 48 answers counts as harm
+         "harm_by_growth": sum(r["first_right"] and not r["solved"] for r in valid["A0"]),
+         "first_attempt_right": {a: sum(r["first_right"] for r in valid[a]) for a in ARMS},
+         "checks_passed": {a: [r["taught"]["passed"] for r in valid[a]] for a in ARMS},
+diff --git a/tests/test_g9_arms.py b/tests/test_g9_arms.py
+index db13ac6a2..cebba9761 100644
+--- a/tests/test_g9_arms.py
++++ b/tests/test_g9_arms.py
+@@ -565,6 +565,7 @@ def test_a_fixed_schedule_runs_every_attempt_past_a_passed_check(monkeypatch, ar
+             (row,) = arm.taught
+             assert (row["attempts"], row["state"]) == (attempts, state)
+             assert len(told) == (state == "SOLVED")  # the learner is told of no solve
++            assert row["passed"] == [True] * attempts  # the check's result, not the solve
+             rows = [r for r in brain.grower.ledger.rows() if r.get("op") == "attempt"]
+             if wrap is _whole:
+                 assert row["spend_units"] == 135 and row["teaches"] == 64
+@@ -626,6 +627,34 @@ def test_a_return_signal_voids_a_row_off_the_fixture_seeds():
+     assert signal_void(9080, 1).startswith("G9_RETURN_SIGNAL: 1 ")
+ 
+ 
++@pytest.mark.parametrize("arm_id", ["A0", "N0", "N0R"])
++def test_a_row_counts_the_runs_own_signals_and_checks_both_n0_forms(monkeypatch, arm_id):
++    """The run is a stand-in and so is its fresh process; `run_row` itself is real."""
++    import contextlib
++    import json
++    import subprocess
++    from types import SimpleNamespace
++
++    from snn_data_lake.instruments import g9_recut_run, growth_confirm
++
++    @contextlib.contextmanager
++    def signals():
++        yield [3]
++
++    read = {"problem": "c1d", "answers": ["A", "B"]}
++    fresh = {"void": None, "return_signals": 2, "reads": [read]}
++    fresh["silenced_reads"] = [{**read, "answers": ["B", "A"]}]
++    out = (g9_recut_run.ROW_PREFIX + json.dumps(fresh)).encode()
++    monkeypatch.setattr(growth_confirm, "return_signals", signals)
++    monkeypatch.setattr(
++        subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout=out, stderr=b"")
++    )
++    arm = SimpleNamespace(id=arm_id, teach=lambda *a: None, sleep=lambda *a: None)
++    row = g9_recut_run.run_row(("c1d",), arm, seed=SEED)
++    assert row["return_signals"] == 5
++    assert (row["void"] is None) if arm_id == "A0" else row["void"].startswith("G9_N0_UNITS_ANSWER")
++
++
+ @pytest.mark.pool  # spawns a brain child python
+ def test_an_n0r_row_restarts_runs_whole_and_stands():
+     """Real attempts: the reader restarts at each admission and no return signal is sent."""
+diff --git a/tests/test_g9_screen.py b/tests/test_g9_screen.py
+index 5bdc458e8..f05e013a8 100644
+--- a/tests/test_g9_screen.py
++++ b/tests/test_g9_screen.py
+@@ -172,9 +172,39 @@ def test_an_a0_row_whose_silenced_read_was_refused_is_void(monkeypatch):
+     assert sc.run_arm(9900, "c1d", "A0", 1)["void"] is None
+ 
+ 
+-def test_a_claimed_seeds_poses_pass_the_arms_own_checks():
++def test_the_first_answers_are_those_of_the_first_attempt(monkeypatch):
++    from snn_data_lake.instruments import g9_recut_run
++
++    answers = iter([["GOAL"], ["GREET"], ["GREET"]])
++
++    def run_row(order, arm, *, seed):
++        for _ in range(3):
++            arm.after_attempt(None, "c1d")
++        arm.taught.append({"unit_ids": [7]})
++        return {"void": "planted", "return_signals": 0}
++
++    monkeypatch.setattr(g9_recut_run, "learning_off", lambda digest, read: next(answers))
++    monkeypatch.setattr(g9_recut_run, "run_row", run_row)
++    assert sc.run_arm(9900, "c1d", "A0", 1)["first_answers"] == ["GOAL"]
++
++
++def test_code_that_changes_during_a_seed_stops_it_before_the_row_is_kept(monkeypatch):
++    now, rows = [CODE], []
++
++    def run_arm(seed, problem_id, arm_id, epochs, size=None):
++        now[0] = {**CODE, "digest": "y"}
++        return {"seed": seed, "arm": arm_id, "void": None}
++
++    monkeypatch.setattr(growth_confirm, "code_identity", lambda: now[0])
++    monkeypatch.setattr(sc, "run_arm", run_arm)
++    with pytest.raises(PermissionError, match="VOID"):
++        sc.run_seed(9900, "c1d", 1, rows.append)
++    assert rows == []
++
++
++def test_a_non_fixture_seeds_poses_pass_the_arms_own_checks():
+     """9900 is a fixture seed, where those checks are off (reviewer D). Posed here, never taught."""
+-    seed = CLAIMED[0]
++    seed = 9899  # constructed, outside every proposed block
+     pose = sc.pose_for("c1d", seed, 1)
+     with home.throwaway_home():
+         brain = make_brain(seed=seed, persist=True)
+diff --git a/tests/test_growth_loop.py b/tests/test_growth_loop.py
+index 49465788d..8f730ee8f 100644
+--- a/tests/test_growth_loop.py
++++ b/tests/test_growth_loop.py
+@@ -1427,3 +1427,16 @@ def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():
+                         stores.append((path.name, fn.name))
+     assert stores == []
+     assert readers == [("growth_loop.py", "emit_solved")]
++
++
++def test_a_fixed_schedule_refuses_diagnosis_and_a_served_sitting(tmp_path):
++    for name in "abc":
++        (tmp_path / name).mkdir()
++    with pytest.raises(ValueError, match="fixed_schedule"):
++        _loop(tmp_path / "a", ScriptedLearner(["CAPACITY"]), diagnosis=True, fixed_schedule=True)
++    learner = ScriptedLearner(["CAPACITY"])
++    learner.served = True
++    kw = {"diagnosis": False, "served": True, "epochs": 1}
++    _loop(tmp_path / "b", learner, **kw)
++    with pytest.raises(ValueError, match="fixed_schedule"):
++        _loop(tmp_path / "c", learner, **kw, fixed_schedule=True)

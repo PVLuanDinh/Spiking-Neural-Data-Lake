@@ -557,3 +557,9 @@ ridge reader serves posed problems only. Owed before a counted read: an A+B read
 **Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
 (`arc-a0a1-dev-1222/gate-seed5-main-19d081118.jsonl`). The exam's own tests, the move gate (410), the self-check stage
 and the gradient-claim gate pass. No A-read was made.
+
+## 29. Dated note 2026-12-24: gate-driver re-pin at main f204597ee (landing batch 7)
+
+`taught_problems.py` moved to c9cdef8d95b10cd5322b344833f622ade1d796ac: four comment lines, no code.
+The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. No file under `reservoir/`
+moved. The hold stands: batch 7 does not change the grid path's code. The A+B read owed in section 28 covers this too.

@@ -1450,7 +1450,13 @@ class Grower:
                     "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
                 )
             entry["attempt_first"] = True
-        want = {**{f: None for f in ("presize", "attempt_first")}, **entry}
+        if loop.get("fixed_schedule"):  # G9: a passed check ends nothing; recorded likewise
+            if held:  # a held trial commits a solve; here no pass is one: unruled
+                raise AdmissionRefused(
+                    "G9_FIXED_SCHEDULE_HELD: fixed_schedule is posed without held="
+                )
+            entry["fixed_schedule"] = True
+        want = {**{f: None for f in ("presize", "attempt_first", "fixed_schedule")}, **entry}
         rows, was = (
             [],
             None,
@@ -1463,7 +1469,7 @@ class Grower:
         if rows and was != want:
             raise AdmissionRefused(
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
-                "(and presize, attempt_first)"
+                "(and presize, attempt_first, fixed_schedule)"
             )
 
         closed = self.taught_closed(problem_id)

@@ -647,6 +647,10 @@ PROBLEMS = {
 
 #: r1 fold 1: G4-dev ids, resolved by `resolve`, never registered (not in PROBLEMS, B11, the digest,
 #: CANONICAL_PROBLEMS or CAP_SCOREABLE); the G4 arm sets its own budget
+#: DATED P3 ROW 2026-12-23 (reviewer C on landing batch 6): no source caller poses a DEV_PROBLEMS id yet
+#: (sealed_exam reads the table only to refuse it). Owner: G4; trigger: its O2 arm poses a c1dw id
+#: (g10-large-item-kind-DESIGN-1221.md section 6), after c1dw is certified CAPACITY (section 4; no row yet).
+#: Expires 2027-02-28: posed by then, or back to the reviewers for deletion.
 DEV_PROBLEMS = {
     pid: Problem(pid, "combo", family=C1DW, teach_combos=n) for pid, n in C1DW_TEACH.items()
 }

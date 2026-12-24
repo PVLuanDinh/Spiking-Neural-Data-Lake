@@ -1,0 +1,67 @@
+from math import sqrt,comb,ceil,log,exp,lgamma
+from statistics import NormalDist as N
+z=N().inv_cdf; a=.0303964
+def tango(b,c,n,M):
+    A=2*n;B=-b-c+(2*n-b+c)*M;C=-c*M*(1-M)
+    q=(sqrt(max(B*B-4*A*C,0))-B)/(2*A)
+    v=n*(2*q+M*(1-M))
+    return (b-c-n*M)/sqrt(v) if v>0 else (9 if b-c>n*M else -9)
+lf=[lgamma(i+1) for i in range(400)]
+def pw(n,p10,p01,M,al=a):
+    p0=1-p10-p01;zc=z(1-al);t=0
+    for b in range(n+1):
+        for c in range(n-b+1):
+            if tango(b,c,n,M)>zc:
+                r=n-b-c; l=lf[n]-lf[b]-lf[c]-lf[r]
+                for k,p in((b,p10),(c,p01),(r,p0)):
+                    if k: 
+                        if p<=0: break
+                        l+=k*log(p)
+                else: t+=exp(l)
+    return t
+def need(pa,pn,M,target):
+    n=5
+    while pw(n,pa*(1-pn),pn*(1-pa),M)<target or pw(n+1,pa*(1-pn),pn*(1-pa),M)<target: n+=1
+    return n
+for t in(.8,.8**(1/9)):
+  print("target",round(t,4))
+  for M in(0,.1,.25,.3):
+    print(" M",M,[(pa,pn,need(pa,pn,M,t)) for pa,pn in((.8,.25),(.8,.1),(.75,.25),(.7,.25))])
+# type I at n
+for n in(16,29,37,60): print("typeI M=.25 n",n,round(max(pw(n,.25+x,x,.25) for x in[i/50 for i in range(19)]),4),"M0",round(max(pw(n,x,x,0) for x in[i/50 for i in range(1,26)]),4))
+def bar(t,p1=.8,al=a):
+    for n in range(5,200):
+        k=next(k for k in range(n+2) if sum(comb(n,j)for j in range(k,n+1))/2**n<=al)
+        if sum(comb(n,j)*p1**j*(1-p1)**(n-j) for j in range(k,n+1))>=t: return n,k
+print("solve bar",bar(.8),bar(.8**(1/9)))
+for L in(8,9):
+  p=.8**(1/L); 
+  for ai in(.0303964,.0075991,.0033774): m=(z(1-ai/2)+z(p))**2; print(L,ai,"p*",round(p,4),"z",round(z(p),4),"m",round(m,2),"cap",[ceil(1.03*m*r*r) for r in(1,1.5,2,4,6)])
+m9=(z(1-a/2)+z(.8**(1/9)))**2
+print("at sd",[(sd,ceil(1.03*m9*(sd/.05)**2)) for sd in(.05,.1,.2,.3)], "800->",ceil(1.03*m9*(1.2*.29/.05)**2), "69 passed at", .05*sqrt(69/1.03/m9)/1.2)
+print("---- calibrated")
+import functools
+S={}
+def tab(n,M):
+    if (n,M) not in S: S[n,M]=[(tango(b,c,n,M),b,c) for b in range(n+1) for c in range(n-b+1)]
+    return S[n,M]
+def pz(n,p10,p01,M,zc):
+    p0=1-p10-p01;t=0;L=[log(p) if p>0 else None for p in(p10,p01,p0)]
+    for s,b,c in tab(n,M):
+        if s>zc:
+            r=n-b-c;l=lf[n]-lf[b]-lf[c]-lf[r]
+            if (b and L[0] is None)or(c and L[1] is None)or(r and L[2] is None):continue
+            t+=exp(l+(b*L[0] if b else 0)+(c*L[1] if c else 0)+(r*L[2] if r else 0))
+    return t
+def crit(n,M):
+    zc=z(1-a)
+    while max(pz(n,M+x,x,M,zc) for x in[i*(1-M)/2/12 for i in range(13)])>a: zc+=.02
+    return zc
+for t in(.8,.8**(1/9)):
+  for M in(0,.25):
+    for pa,pn in((.8,.25),(.8,.1)):
+      n=10
+      while True:
+        if pz(n,pa*(1-pn),pn*(1-pa),M,z(1-a))>=t and pz(n,pa*(1-pn),pn*(1-pa),M,crit(n,M))>=t: break
+        n+=1
+      print(round(t,4),M,pa,pn,n,flush=True)
