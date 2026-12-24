@@ -2017,7 +2017,7 @@ rule (one attempt, no growth) is replaced:
 1. **Where it goes on.** Where the ledger stands, with growth. Nothing is refunded: units spent stay spent. A batch lost
    with its trial is spent and named, and the next batch needs four new failed exams after it. That still fits in the 64.
 2. **Only a run without an end row goes on.** An end by name is final: solved, the last draw used up, source dry, a
-   refused batch, refused or discarded trials, a failed check, lesson limit reached, crashed twice, no progress.
+   refused batch, refused or discarded trials, a failed check, lesson limit reached, crashed twice, no progress, brain lost.
 3. **The attempt that was cut is finished, not replaced.** Its lessons go on to the end of its own 25 epochs, then the
    exam is taken. If all its lessons were taught and no attempt row was written, only the exam is missing: it is taken
    and the row written. Before this, a stop 5 epochs into an attempt left every later exam reading a reader taught 5
@@ -2026,13 +2026,30 @@ rule (one attempt, no growth) is replaced:
    rows and lessons there were, and why it was started again. A start on other code, Python or libraries is refused.
 5. **The machine check.** Before any lesson, every start teaches a new reader of the problem's own kind one epoch, outside
    the brain, and compares the digest of its weights with the first start's. A machine that answers differently is refused.
-6. **Crash or replaced machine.** Started again on the same machine is a crash; on another, a replaced machine. The second
-   crash of one problem ends it: "crashed twice". If two starts in a row find no new ledger row and no new lesson, the
-   next one ends it: "no progress after two starts".
-7. **A half-written batch** (births without their spend row) is still refused by the batch check. That brain is lost, and
-   is listed as lost by name.
-8. **Every result gives** the number of restarts and their causes, the units spent and in use, and the batches lost. A
-   brain with a restart may be a start for G10 if it meets every other condition.
+6. **Crash or stop.** (Changed the same day: all cloud machines have one name, so a killed job read as a crash.)
+   - *Crash:* an error the program raised between the start row and the end. It is written as a row, then raised again.
+     If the row can't be written, the start counts as a stop. The second crash of one problem ends it: "crashed twice".
+   - *Machine fault:* MemoryError, and OSError with ENOSPC, EDQUOT or ENOMEM. A closed list; every other raised error is a
+     crash. It has its own row and is no crash.
+   - *Stop:* the program ended without such a row (killed from outside, power, a fault in native code, a replaced machine),
+     or by an interrupt from the keyboard or an exit. It is listed, with whether the machine's start id changed.
+   - *Refusal:* no crash. Other code or a machine that answers differently writes nothing. A problem that can't be posed
+     again ends at once as "brain lost"; a refusal later in the run ends it as "refused". Both keep the refusal's text.
+   - *Hold:* after five stops or machine faults of one problem it is not started again until A and B have seen the list.
+     That is no end, and the problem is not counted as failed.
+   - *No progress:* each start writes down the furthest lesson it reached, inside a trial too, in a small file beside the
+     ledger that the brain never reads. A start makes no progress if it got no further than the furthest one before it. A
+     start that ended sooner after its launch than that one needed is listed and not judged. After two starts without
+     progress the next one ends the problem: "no progress after two starts". It is reported apart from growth failures,
+     because kills from outside can cause it. Limit: the lessons that a commit teaches again are not written down, so
+     kills there read as no progress.
+7. **A lost brain.** A half-written batch (births without their spend row) is still refused by the batch check. So is, on
+   a brain's first problem, a batch whose spend row is written while its units are not in the reader. Both are listed as
+   "brain lost", with their number.
+8. **Every result gives** the number of restarts and their causes, the units spent and in use, and the batches lost. If a
+   batch was lost to a stop, it reads "not solved, N of its units lost to stops", never "not solved within 135 units", and
+   it is not counted as a problem that used its allowance. A brain with a restart may be a start for G10 if it meets every
+   other condition.
 9. **Scope.** The earlier problems of a shared brain and G3's own runs. Q in G10's exam keeps the rule of G10's signed
    design (section 5.2). All other ledgers keep the retry rule.
 
@@ -2040,6 +2057,7 @@ A stopped run ends as the same run without a stop: same exams, rows, units and w
 lost with its trial (point 1).
 
 Signed, (p) 9: reviewer A and reviewer B, 2026-12-24, on the proposal and 9a3eedbd1, with their points put in above.
+Point 6 as changed: signed by both the same day, on dfc939fe4, with their points put in.
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 

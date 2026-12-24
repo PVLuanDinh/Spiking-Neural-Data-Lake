@@ -2,6 +2,11 @@
 4 and 6 to 9). Eight taught and eight exam texts per problem in place of 128: these check the
 bookkeeping, not learning. Throwaway homes and an exposed seed only; no measurement."""
 
+import errno
+import os
+import subprocess
+import sys
+
 import pytest
 
 from snn_data_lake.growth import growth_loop as gl
@@ -22,6 +27,10 @@ FOUR = ["fail"] * 4
 
 @pytest.fixture
 def small(monkeypatch):
+    _small(monkeypatch)
+
+
+def _small(monkeypatch):
     """Two word groups per split, dealt as the real family deals them, and one epoch per attempt."""
     real = tp.gs_deal
 
@@ -301,7 +310,11 @@ class Stop(BaseException):
     """The process ends here, whatever the code around it would catch."""
 
 
-def _stop(monkeypatch, where, pid, after=0):
+class Fault(Exception):
+    """An error of the program itself."""
+
+
+def _stop(monkeypatch, where, pid, after=0, how=Stop):
     """Arrange one stop in `pid`'s run, `after` calls later than the first that could stop."""
     Adapter, Ledger, left = gl.CanonicalGrowthAdapter, gl.Ledger, [after]
 
@@ -313,10 +326,10 @@ def _stop(monkeypatch, where, pid, after=0):
             if hit:
                 left[0] -= 1
             if hit and left[0] < 0 and not late:
-                raise Stop(where)
+                raise how(where)
             out = real(*a, **k)
             if hit and left[0] < 0:
-                raise Stop(where)
+                raise how(where)
             return out
 
         monkeypatch.setattr(owner, name, stopping)
@@ -332,6 +345,8 @@ def _stop(monkeypatch, where, pid, after=0):
         once(Adapter, "exam", when=lambda self: self.problem.id == pid)
     elif where == "before the row":
         once(Ledger, "record_attempt", when=named)
+    elif where == "before the save":
+        once(Ledger, "record_sleep_save", when=lambda self, row: row["problem_id"] == pid)
     elif where == "after a batch":
         once(gl.GrowthLoop, "_grow", late=True, when=lambda self: self.problem_id == pid)
     elif where == "between draws":
@@ -362,6 +377,11 @@ def _run_all(monkeypatch, passes, where=None, pid=None, after=0):
                     for r in ledger._problem_rows(p)
                     if r["op"] != "run"
                 ]
+                rows += [
+                    r["unit_ids"]
+                    for r in ledger.events()
+                    if r.get("kind") == "sleep_save" and r["problem_id"] == p
+                ]
                 out.append(
                     (rec.state, rec.spend_units, rows, list(actor.units), actor.teaches)
                     + (pp.reader_weights_digest(actor.reader.learner.neurons), _answers(brain, p))
@@ -384,6 +404,7 @@ def unstopped():
         ("mid lessons", ONE, 70, {ONE: 9}),  # inside an attempt after the first batch
         ("before the exam", ONE, 2, {ONE: 9}),
         ("before the row", ONE, 1, {ONE: 9}),
+        ("before the save", ONE, 0, {ONE: 9}),
         ("after a batch", ONE, 0, {ONE: 9}),
         ("between draws", ONE, 0, {ONE: 54}),
         ("in a trial", TWO, 21, {ONE: 9, TWO: 9}),
@@ -402,7 +423,7 @@ def test_a_stopped_run_ends_as_the_same_run_without_a_stop(
     assert [o["restarts"] for o in outcome.values()] == [[]] * len(passes)
     got, reread, outcome = _run_all(monkeypatch, passes, where, pid, after)
     assert got == want
-    assert outcome[pid]["restarts"] == ["crash"] and outcome[pid]["batches_lost"] == 0
+    assert outcome[pid]["restarts"] == ["stopped"] and outcome[pid]["batches_lost"] == 0
     # an exam whose row was not written is taken once more, and reads the same
     assert [x for k, x in enumerate(reread) if x not in reread[:k]] == [
         x for k, x in enumerate(read) if x not in read[:k]
@@ -416,17 +437,19 @@ def test_a_batch_lost_with_its_trial_stays_spent_and_the_next_needs_four_new_fai
     got, _, outcome = _run_all(monkeypatch, passes, "after a batch", TWO)
     state, spent, rows, units, *_ = got[1]
     assert (state, spent, len(units)) == ("SOLVED", 18, 18)  # nine of ONE's, nine of its own
+    rows = rows[:-1]  # the last one is the save row
     ops = [r["op"] for r in rows if r["op"] == "attempt" or r["op"] == "spend" and r["units"]]
     assert ops == (["attempt"] * 4 + ["spend"]) * 2 + ["attempt"]
     assert outcome[TWO] == {
-        "restarts": ["crash"], "units_spent": 18, "units_in_use": 9, "batches_lost": 1,
+        "result": "passed",
+        "restarts": ["stopped"], "units_spent": 18, "units_in_use": 9, "batches_lost": 1,
     }  # fmt: skip
 
 
-def _stopped(brain, monkeypatch, where="before the exam", after=0):
-    with monkeypatch.context() as m, pytest.raises(Stop):
+def _stopped(brain, monkeypatch, where="before the exam", after=0, how=Stop):
+    with monkeypatch.context() as m, pytest.raises(how):
         _exams(m, {ONE: 99})
-        _stop(m, where, ONE, after)
+        _stop(m, where, ONE, after, how)
         sh.teach(brain, ONE, SEED)
     return _restarted(brain)
 
@@ -434,11 +457,16 @@ def _stopped(brain, monkeypatch, where="before the exam", after=0):
 def test_a_second_crash_ends_the_problem_by_name_and_an_ended_problem_stays_ended(
     brain, monkeypatch
 ):
-    brain = _stopped(_stopped(brain, monkeypatch, after=1), monkeypatch, after=1)
+    """A crash is an error of the program itself, written before it ends."""
+    for _ in range(2):
+        brain = _stopped(brain, monkeypatch, after=1, how=Fault)
     try:
         ledger, taught = brain.grower.ledger, brain._g9_actors[ONE].teaches
+        faults = [r["error"] for r in ledger.events() if r.get("kind") == sh.FAULT_KIND]
+        assert faults == ["Fault: before the exam"] * 2
         rec = sh.teach(brain, ONE, SEED)
         assert rec.state == "UNSOLVED" and _reason(brain, ONE) == "crashed twice"
+        assert sh.outcome(brain, ONE)["restarts"] == ["crash", "crash"]
         rows = len(list(ledger.events()))
         assert sh.teach(brain, ONE, SEED) == rec
         assert len(list(ledger.events())) == rows and brain._g9_actors[ONE].teaches == taught
@@ -446,24 +474,166 @@ def test_a_second_crash_ends_the_problem_by_name_and_an_ended_problem_stays_ende
         brain.close()
 
 
+def test_a_program_killed_from_outside_did_not_crash_however_often(brain, monkeypatch):
+    """Every cloud machine has one name, so a new one is known by its start id."""
+    for boot in ("a", "a", "b", "c"):
+        monkeypatch.setattr(sh, "_boot_id", lambda boot=boot: boot)
+        brain = _stopped(brain, monkeypatch, after=1)
+    try:
+        monkeypatch.setattr(sh, "_boot_id", lambda: "c")
+        with monkeypatch.context() as m:
+            _exams(m, {ONE: 9})
+            assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+        causes = sh.outcome(brain, ONE)["restarts"]
+        replaced = "stopped, machine replaced"
+        assert causes == ["stopped", replaced, replaced, "stopped"]
+    finally:
+        brain.close()
+
+
+def test_starts_that_get_no_further_than_the_one_before_are_the_last(brain, monkeypatch):
+    with monkeypatch.context() as m:
+        _exams(m, {ONE: 9})
+        sh.teach(brain, ONE, SEED)
+    for _ in range(3):
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            _stop(m, "in a trial", TWO, 3)
+            sh.teach(brain, TWO, SEED)
+        brain = _restarted(brain)
+    try:
+        assert sh.teach(brain, TWO, SEED).state == "UNSOLVED"
+        starts = sh._rows(brain.grower.ledger, TWO, sh.START_KIND)
+        assert [r["last_reached"][:2] for r in starts[1:]] == [[0, 3]] * 3
+        assert sh.outcome(brain, TWO)["result"] == "no progress after two starts"
+        assert sh.outcome(brain, TWO)["restarts"] == ["stopped"] * 3
+    finally:
+        brain.close()
+
+
+def test_kills_at_advancing_points_inside_one_trial_end_nothing_and_the_fifth_holds(
+    brain, monkeypatch
+):
+    monkeypatch.setattr(tp, "GS_FIT_EPOCHS", 2)
+    with monkeypatch.context() as m:
+        _exams(m, {ONE: 9})
+        sh.teach(brain, ONE, SEED)
+    rows = len(brain.grower.ledger._problem_rows(ONE))
+    for k in range(5):
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            _stop(m, "in a trial", TWO, 2 * k)
+            sh.teach(brain, TWO, SEED)
+        brain = _restarted(brain)
+        assert brain._g9_actors[TWO].teaches == 0  # nothing of the trial is durable
+    try:
+        before = len(list(brain.grower.ledger.events()))
+        with pytest.raises(LedgerError, match="SHARED_HOLD: .* stopped 5 times"):
+            sh.teach(brain, TWO, SEED)
+        assert len(list(brain.grower.ledger.events())) == before
+        assert sh.outcome(brain, TWO)["result"] == "not ended"
+        with monkeypatch.context() as m:
+            _exams(m, {ONE: 9, TWO: 0})
+            assert sh.teach(brain, TWO, SEED, seen=5).state == "SOLVED"
+        assert sh.outcome(brain, TWO)["restarts"] == ["stopped"] * 5
+        assert len(brain.grower.ledger._problem_rows(ONE)) == rows
+    finally:
+        brain.close()
+
+
+@pytest.mark.parametrize(
+    "error, cause",
+    [
+        (ValueError("a fault"), "crash"),
+        (OSError(errno.EIO, "a bad read"), "crash"),
+        (OSError(errno.ENOSPC, "disk full"), "machine fault"),
+        (OSError(errno.EDQUOT, "quota used"), "machine fault"),
+        (OSError(errno.ENOMEM, "no memory"), "machine fault"),
+        (MemoryError("no memory"), "machine fault"),
+        (KeyboardInterrupt(), "stopped"),
+        (SystemExit(1), "stopped"),
+    ],
+)
+def test_which_errors_are_a_crash(brain, monkeypatch, error, cause):
+    with monkeypatch.context() as m, pytest.raises(type(error)) as raised:
+        m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(error))
+        sh.teach(brain, ONE, SEED)
+    assert raised.value is error
+    brain = _restarted(brain)
+    try:
+        with monkeypatch.context() as m:
+            _exams(m, {ONE: 0})
+            sh.teach(brain, ONE, SEED)
+        assert sh.outcome(brain, ONE)["restarts"] == [cause]
+    finally:
+        brain.close()
+
+
+def test_a_crash_row_that_cannot_be_written_hides_no_error(brain, monkeypatch):
+    def no_row(self, row, real=gl.Ledger.record_event):
+        if row["kind"] == sh.FAULT_KIND:
+            raise OSError("no row")
+        real(self, row)
+
+    monkeypatch.setattr(gl.Ledger, "record_event", no_row)
+    monkeypatch.setattr(sh, "pose", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        sh.teach(brain, ONE, SEED)
+
+
+def test_a_refusal_ends_the_problem_by_name_at_once(brain, monkeypatch):
+    brain = _stopped(brain, monkeypatch)
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(sh, "pose", lambda *a: (_ for _ in ()).throw(LedgerError("half a batch")))
+            assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
+        assert sh.outcome(brain, ONE)["result"] == "brain lost"
+        taught = brain._g9_actors[ONE].teaches
+        assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
+        assert brain._g9_actors[ONE].teaches == taught
+    finally:
+        brain.close()
+
+
+def test_a_problem_with_a_batch_lost_to_a_stop_never_reads_as_its_whole_allowance(
+    small, monkeypatch
+):
+    monkeypatch.setattr(tp, "GS_ATTEMPTS", 6)
+    *_, outcome = _run_all(monkeypatch, {ONE: 9, TWO: 99}, "after a batch", TWO)
+    assert outcome[TWO]["result"] == "not solved, 9 of its units lost to stops"
+
+
+def test_a_killed_program_leaves_no_row_and_is_no_crash(brain, monkeypatch):
+    from test_r2_replay_hydration import _close_for_restart
+
+    _close_for_restart(brain)
+    code = """if True:
+        import os, signal
+        import pytest
+        import test_g3_shared_home as t
+        m = pytest.MonkeyPatch()
+        t._small(m)
+        def die(self):
+            os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM))
+        m.setattr(t.gl.CanonicalGrowthAdapter, "exam", die)
+        t.sh.teach(t.gc.make(t.SEED), t.ONE, t.SEED)
+    """
+    paths = [os.path.dirname(__file__), *sys.path]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in paths if p)}
+    done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    brain = gc.make(SEED)
+    try:
+        ledger = brain.grower.ledger
+        assert done.returncode != 0 and brain._g9_actors[ONE].teaches == 8, done.stderr[-2000:]
+        assert not [r for r in ledger.events() if r.get("kind") == sh.FAULT_KIND]
+        _exams(monkeypatch, {ONE: 0})
+        sh.teach(brain, ONE, SEED)
+        assert sh.outcome(brain, ONE)["restarts"] == ["stopped"]
+    finally:
+        brain.close()
+
+
 def _elsewhere(monkeypatch, **changed):
     real = gc.code_identity()
     monkeypatch.setattr(gc, "code_identity", lambda: {**real, **changed})
-
-
-def test_a_replaced_machine_is_no_crash_but_two_starts_without_progress_are_the_last(
-    brain, monkeypatch
-):
-    for k in range(3):
-        _elsewhere(monkeypatch, machine=f"machine {k}")
-        brain = _stopped(brain, monkeypatch, "mid lessons")
-    try:
-        _elsewhere(monkeypatch, machine="machine 3")
-        assert sh.teach(brain, ONE, SEED).state == "UNSOLVED"
-        assert _reason(brain, ONE) == "no progress after two starts"
-        assert sh.outcome(brain, ONE)["restarts"] == ["machine replaced"] * 3
-    finally:
-        brain.close()
 
 
 def test_other_code_or_a_machine_that_answers_differently_is_refused(brain, monkeypatch):

@@ -1889,23 +1889,24 @@ class GrowthLoop:
             # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
             # IDs ONLY -- the IMMORTAL birth rows carry the weights (P4b: no second store); the fold
             # supplies the accounting sleep's prune/save decision reads.
-            rec = self.ledger.ledger(self.problem_id)
-            self.ledger.record_sleep_save(
-                {
-                    "problem_id": self.problem_id,
-                    "unit_ids": [
-                        r["unit_id"]
-                        for r in self.ledger.units()
-                        if r["problem_id"] == self.problem_id
-                    ],
-                    "spend_units": rec.spend_units,
-                    "attempts": rec.attempts,
-                }
-            )
+            self._save_on_solve()
             self._tell_solved()
         if solved and self.solved_sink is not None:
             self.solved_sink(self.ledger.ledger(self.problem_id))
         return solved
+
+    def _save_on_solve(self):
+        rec = self.ledger.ledger(self.problem_id)
+        self.ledger.record_sleep_save(
+            {
+                "problem_id": self.problem_id,
+                "unit_ids": [
+                    r["unit_id"] for r in self.ledger.units() if r["problem_id"] == self.problem_id
+                ],
+                "spend_units": rec.spend_units,
+                "attempts": rec.attempts,
+            }
+        )
 
     def _tell_solved(self):
         """Readout widening law R1 (2026-12-05): the learner's adapter is told of the solve AFTER the
@@ -1924,6 +1925,11 @@ class GrowthLoop:
             return self._run_served(rec)
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
+                if self.ledger.flat_rule() == FLAT_SHARED_RULE and not any(  # (p) 9
+                    r.get("kind") == "sleep_save" and r["problem_id"] == self.problem_id
+                    for r in self.ledger.events()
+                ):
+                    self._save_on_solve()
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
                 if self.exam:  # rule 6: a later wrong answer is recorded, nothing else
                     late = {"kind": "solved_exam", "problem_id": self.problem_id}
@@ -2294,6 +2300,9 @@ class CanonicalGrowthAdapter:
 
     served = False  # G3 (m): only ServedGrowthAdapter serves
     last_check = None  # growth_fix check: the last attempt's {"validation", "refits"}
+    lesson_notes = (
+        None  # (p) 9: called once per attempt; what it returns is told every lesson reached
+    )
 
     _MISSING = (
         "grown-reader/admission",
@@ -3260,6 +3269,8 @@ class CanonicalGrowthAdapter:
             if completed + epochs > len(schedule):
                 raise LedgerError("attempt would redraw or exceed its pre-frozen teaching schedule")
             owner, trial = binding["owner"], self._trial_open_here()
+            taught = actor.teaches
+            note = None if self.lesson_notes is None else self.lesson_notes()
             for epoch in schedule[completed : completed + epochs]:
                 for episode in epoch[offset:]:
                     if trial:  # the trial door: the trial registry only, nothing journaled
@@ -3284,6 +3295,9 @@ class CanonicalGrowthAdapter:
                             * (0 if actor.port is None else len(actor.port.rows)),
                             return_neutered=False,
                         )
+                    taught += 1
+                    if note is not None:
+                        note(taught)
                 offset = 0
             if exam:
                 self.last_check = self.exam()
