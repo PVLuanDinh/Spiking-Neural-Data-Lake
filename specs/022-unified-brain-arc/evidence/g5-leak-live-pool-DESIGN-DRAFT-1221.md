@@ -440,3 +440,39 @@ slow arm scores 16/16. That puts the false-fail bound at 0.31 at n = 16 and 0.21
 **13.3 What the row could then claim.** The judged question at F=64, and no-harm for vrls at F=16 and for ticks4 on
 its own two cells. It would show nothing on harm for R, event.v1/raw or ticks2 (11.3, 12.1). R is the only reader a
 new live bind can carry today, so switch-on owes R a multi-turn cell that it solves before any live use.
+
+## 14. r6: joint ruling of A and B on section 13 (dated 2026-12-24). Where 14 differs from 1-13, 14 wins.
+
+**14.1 DEVIATION from 12.1.** ticks2 leaves the judged set and the block is n = 16 (both lenses recomputed: 105 with
+it, 16 without). The rule: a reader is judged on its own cells only if it passed its own counted release. It moves
+ticks2's ii.xor and ii.twin, nothing else.
+- This was decided after both arms of the dev look were seen, and 10.2 had kept ticks2 knowingly. The dev loss was in
+  the base arm (261010, 8/16 against 16/16).
+- ticks2 still runs, and is printed as "not judged: not released on Dec 15".
+- Nothing leaves the judged set after the freeze.
+
+**14.2 The result names, for every reader, each seed where base solves and slow does not.** Solved = a held score of
+0.90 or more (read.py SOLVED). R_B, the equality cells and ticks2 are listed too; the shuffled control is not.
+
+**14.3 Disclosed.** ticks4's false-fail bound of 0.000 comes from a paired SD of 0 on 8 seeds. If 3 slow seeds in 100
+failed to learn, one cell would read NOT MET 8 times in 100, and either of its two cells up to 16. No bar moves.
+
+**14.4 The claim on harm.**
+- Tested only for vrls at F=16 and for ticks4 on two ONE-TURN problems (ii.xor, ii.twin).
+- Wording: "mean loss at most 0.05, so at most one seed in 16 lost outright". Never "no loss".
+- NOT TESTED for R, event.v1/raw and ticks2. Never "no harm to the brain's readers".
+
+**14.5 Correction to 10.2 (R).** Dec 7's L1 cap was 400 epochs (amendment A1), not 200. In the dev look R solved
+nothing: ii.twin read 8/16 on all 8 seeds, in both arms. At 400 epochs on seed 3, A still got 12/16 in both arms, so
+a longer run may not fix it. R's ii.twin cell stays at 200 epochs here, as an equality check only.
+
+**14.6 Switch-on.** The mask stays off on every live home until the reader that home binds passes a no-harm read on a
+multi-turn cell that it solves. Owner: this thread, by 2027-02-28.
+- Checked: Dec 7's L3 composite does not qualify. Its question problem is c1d and its parts are ii.xor and ii.twin
+  (tests/alpha_learnability.py), and all three are one-turn problems.
+- The registered multi-turn problems are the i.* cells, U and U_S. Which of them R solves is the first step of that
+  row.
+
+**14.7 Freeze.** Waiting on the seed claim: 16 consecutive seeds outside 261003-261050, never used as brain seeds and
+at most 999,999. The freeze then writes in the block, slow counts, stream hashes, REPORT_ONLY (R_D.f16, ev1.f16,
+t4.f16), pins and src tree. No block seed is drawn before A and B both sign it.
