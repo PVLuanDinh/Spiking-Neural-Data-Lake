@@ -1292,8 +1292,8 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
     (
         "REBUILT",
         "the lake's episodes",
-        "same recall for every known place and mood and for chat's own words; any other cue, such as a "
-        "place a person types, may recall another episode. Chat's recall sees only the episodes a "
+        "same recall for every known place and mood and for chat's own words; any other cue may recall "
+        "another episode: a place first met after the start, or one a person types. Chat's recall sees only the episodes a "
         "start loaded, then asks the lake",
         "_episodic.*",
     ),

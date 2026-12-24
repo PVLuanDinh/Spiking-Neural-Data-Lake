@@ -431,18 +431,20 @@ class EpisodicRecall:
     def to_reload(self, episodes, last, places=(), moods=(), valued=(), block=1024):
         """What a start puts back in this store, in the lake's order: the `last` episodes, and for
         each listed cue the one it recalls from the whole lake. `episodes()` gives a fresh pass over
-        the lake, oldest first. Returns (those episodes, the keys of `valued` no episode has).
+        the lake, oldest first. Returns (those episodes, the keys of `valued` no episode has,
+        how many episodes this store cannot read).
 
         The listed cues: every place with every mood (the wake tick's), and the forms chat asks in
         (who, with a place, a mood or both). Places are `places` and those in the lake; `moods` are
         all the moods a cue can name, so one first felt after the start is covered too. Any other
-        cue, such as a place a person types that is in neither list, may recall another episode.
+        cue may recall another episode: a place first met after the start, or one a person types.
 
         Each listed cue is answered as by a store of every episode: its winner is here, whatever
         beats that is not, and ties still go to the older one. So the size is bounded by `last` plus
         the number of cues, not by the length of the life."""
         # dicts, not sets: their order does not depend on the process
-        places = dict.fromkeys([*places, *(ep["where"] for ep in episodes() if ep.get("where"))])
+        met = (self._valstr(ep["where"]) for ep in episodes() if ep.get("where") is not None)
+        places = dict.fromkeys([*places, *met])
         at_place = [{"where": p} for p in places]
         in_mood = [{"affect": m} for m in moods]
         both = [{**p, **m} for p in at_place for m in in_mood]
@@ -453,7 +455,7 @@ class EpisodicRecall:
         best, winner = np.full(len(cues), -np.inf), [None] * len(cues)
         newest, valued = collections.deque(maxlen=last), set(valued)
         known = set(_HV_CACHE)
-        rows = []  # (position, episode, trace)
+        rows, unread = [], 0  # rows: (position, episode, trace)
 
         def judge():
             if rows:
@@ -467,19 +469,23 @@ class EpisodicRecall:
                     _HV_CACHE.pop(label, None)
 
         for at, ep in enumerate(episodes()):
-            newest.append((at, ep))
             try:
+                for slot in ep:
+                    self._ensure_slot(slot)
                 valued.discard(self._episode_key(ep))
                 trace = self._trace(ep, register=False)
-            except Exception:  # an episode this store cannot read cannot be recalled
+            except Exception:
+                trace = None
+            if trace is None:  # `encode` refuses it too
+                unread += 1
                 continue
-            if trace is not None:
-                rows.append((at, ep, trace))
+            newest.append((at, ep))
+            rows.append((at, ep, trace))
             if len(rows) == block:
                 judge()
         judge()
         back = dict([*newest, *filter(None, winner)])
-        return [back[at] for at in sorted(back)], valued
+        return [back[at] for at in sorted(back)], valued, unread
 
     # ---- retrieval + reconstruction ----------------------------------------------------
     def _retrieve(self, cue_trace, k=1):

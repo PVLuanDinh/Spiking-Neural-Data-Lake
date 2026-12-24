@@ -343,7 +343,7 @@ def test_an_episode_the_recall_store_cannot_read_is_counted(monkeypatch):
         _episode_consolidator=types.SimpleNamespace(
             capacity=8, encode=lambda c: c, store=lambda code, ep: None
         ),
-        _episodic=types.SimpleNamespace(encode=encode, to_reload=lambda *a: (eps, gone)),
+        _episodic=types.SimpleNamespace(encode=encode, to_reload=lambda *a: (eps, gone, 0)),
         _grid_place=None,
         _affect_core=None,
         _recall_value={},

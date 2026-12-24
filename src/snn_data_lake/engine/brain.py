@@ -4579,7 +4579,7 @@ class Brain:
         if self._affect_core is not None:
             moods = list(dict.fromkeys([*moods, *self._affect_core.emotions]))
         try:
-            back, gone = self._episodic.to_reload(
+            back, gone, unread = self._episodic.to_reload(
                 lake, last, places, moods, {key for key, _ in self._recall_value}
             )
             if gone:
@@ -4590,7 +4590,7 @@ class Brain:
                 {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}
                 for ep in self._episode_window
             ]
-        unread = 0
+            unread = 0
         for content in back:
             try:
                 self._episodic.encode(content)

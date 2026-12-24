@@ -31,7 +31,7 @@ def _life(n, seed=0):
 
 def _cues(eps, new_places=()):
     """The wake tick's cues and chat's, for every place and for all moods, felt so far or not."""
-    places = {e["where"] for e in eps} | {"None", *new_places}
+    places = {EpisodicRecall._valstr(e["where"]) for e in eps} | {"None", *new_places}
     moods = {*AffectCore().emotions, "sad"}
     pairs = [{"where": p, "affect": m} for p, m in itertools.product(places, moods)]
     chat = [{}, *({"where": p} for p in places), *({"affect": m} for m in moods), *pairs]
@@ -74,6 +74,9 @@ def test_every_known_cue_recalls_the_same_after_a_start(monkeypatch, n):
     eps = _life(n)
     # a tie: the first episode again, but for its time, which no cue names
     eps = eps[: n // 2] + [dict(eps[0], when="9999")] + eps[n // 2 :]
+    # a slot of its own, and a place that is not a word
+    eps[1] = dict(eps[1], where=["a", 1], extra="x")
+    eps[0] = dict(eps[0], extra="y", mode="z")
     full, cues = _store(eps), _cues(eps, ["new"])
     b = _start(monkeypatch, eps)
     for c in cues:
@@ -98,7 +101,7 @@ def test_the_last_ones_alone_do_not_keep_the_recall():
 def test_the_scan_gives_the_same_in_any_block_and_keeps_no_codes():
     eps, full = _life(300), EpisodicRecall(seed=0)
     args = lambda: iter(eps), 16, [], ["calm", "joy"]
-    whole, _ = full.to_reload(*args)
+    whole, *_ = full.to_reload(*args)
     before = len(_HV_CACHE)
     eps = [dict(e, when="x" + e["when"]) for e in eps]
     full.to_reload(*args)
@@ -112,10 +115,10 @@ def test_an_episode_that_cannot_be_read_and_a_value_without_one_are_counted(monk
     bad = dict(eps[0], what="\u00e9")  # the store takes ascii only
     key = _store(eps[:1])._episodes[0]["key"]
     value = {(key, "ENGAGE"): 0.5, (123, "ENGAGE"): 0.5}
-    b = _start(monkeypatch, [*eps, bad], value)
+    b = _start(monkeypatch, [bad, *eps, bad], value)
     assert b.notes == [
         "recalled episodes with a value that the lake lacks: 1",
-        "episodes the recall store could not read: 1",
+        "episodes the recall store could not read: 2",
     ]
     assert _same(_store(eps), b._episodic, _cues(eps)) == len(_cues(eps))
 
