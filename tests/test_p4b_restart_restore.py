@@ -13,6 +13,7 @@ operator home are never touched.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -496,6 +497,8 @@ def test_a_q_table_naming_another_arm_record_is_refused(restarted):
     rec = _run(_CONSOLIDATED, restarted[2], "READ")
     rec["q"]["arm"] = "0" * 16
     home = _home("q_id")
+    # the parent's lake too: the record values an episode, and a start names one the lake lacks
+    shutil.copytree(restarted[2], home, dirs_exist_ok=True)
     assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["q"] == "{}" and child["note"] == "refused: ['q']", child
@@ -510,6 +513,8 @@ def test_an_arc2_record_without_the_q_arm_id_or_the_seed_is_refused(restarted):
     rec["q"].pop("arm")
     rec["lifelong"].pop("seed")
     home = _home("legacy_shape")
+    # the parent's lake too: the record values an episode, and a start names one the lake lacks
+    shutil.copytree(restarted[2], home, dirs_exist_ok=True)
     assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["note"] == "refused: ['q', 'lifelong']", child["note"]
