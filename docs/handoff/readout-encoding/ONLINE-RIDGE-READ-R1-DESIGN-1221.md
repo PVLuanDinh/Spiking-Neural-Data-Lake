@@ -130,7 +130,7 @@ capacity-table sources.
     - MERGE: one reader of tick masks and z(v);
     - a tie keeps the incumbent named pre-data;
     - INCONCLUSIVE.
-  - Dated 2026-12-25: written as `POSED-READER-BENCHMARK-PREREG-1225.md` (draft r1, unsigned; paid when A and B sign).
+  - Dated 2026-12-25: written as `POSED-READER-BENCHMARK-PREREG-1225.md` (draft r2, unsigned; paid when A and B sign).
 - Until then every reader code is refused on the live home (`READER_CODE_LIVE`). Nothing runs additively on a live
   path, and R stays the live default.
 

@@ -1,12 +1,15 @@
 # Posed readers: the P2 benchmark, pre-registration (T131, 2026-12-25)
 
-Status: DRAFT r1, for reviewers A and B. No seed is claimed or drawn and nothing has run. It pays the line "Owed by
-2026-12-31" in `ONLINE-RIDGE-READ-R1-DESIGN-1221.md` ("E.S1's P2 fate on the posed path").
-What a signature freezes: the readers, problems, teaching budget, controls, decision rule and sample size below, and
+Status: DRAFT r2, with the five changes A and B asked for on 2026-12-25 (their joint yes to the design is on r1,
+17de316c8; review text `reviews-b/REVIEW-B-PR196-reader-benchmark-1225.md` in the project folder). No seed is claimed or
+drawn and nothing has run. It pays the line "Owed by 2026-12-31" in `ONLINE-RIDGE-READ-R1-DESIGN-1221.md` ("E.S1's P2 fate
+on the posed path").
+What a signature freezes: the readers, problems, budget rule, controls, decision rule and sample size below, and
 `posed-reader-benchmark-1225/judge.py.txt` (sha256
-14cd12d7f2710c9efc671cffa09628b86dc117549a29c8d50532ac67c865ca25), which holds the rule as code.
-What is still missing, and comes in one dated pin line before any seed is drawn: the driver's hash, the seed list and its
-hash, the source tree and the Python. The pin line may change no rule. The driver is NOT written yet (section 6).
+8c111713812fe61e592aae5e3d82394e2013d83b93f4a0dbabb3028a908994ed), which holds the rules as code.
+What comes later, in one dated pin line before any fresh seed is drawn: the sha256 of PIN.json, which holds the seed list, each
+problem's budget as the practice rule set it, the source tree, the Python, and the hashes of the driver, runner and judge.
+The pin line may change no rule. The driver is NOT written yet (section 6).
 
 ## 1. The question
 P2 lets one reader survive on the posed path. Four kinds are in the tree. Which one stays, and may the others go?
@@ -32,8 +35,10 @@ The job they share: answer a posed problem from the brain's own reservoir after 
   rule form.** So R goes only if the winner covers both.
 - RSTDP_D or RSTDP_BRAIN makes no difference under `label_margin_v1`: G5's two R arms gave the same score on all 16
   seeds of its block, on both cells.
-- `event.v2/ticks2` is not an arm. It was NOT RELEASED on 2026-12-15 (seeds 50452-50459) and P2 cannot keep an unreleased form. It
-  leaves with the landing this benchmark licenses. A and B: please rule on that sentence.
+- `event.v2/ticks2` is not an arm. It was NOT RELEASED on 2026-12-15 (seeds 50452-50459), P2 cannot keep an unreleased form, and
+  ticks4 reads the same two ticks and two more. It leaves with the landing this benchmark licenses. It is the one exception to
+  "every loser must have been shown covered" (section 7): its reason is its own failed release check, not this benchmark.
+  If no landing has come by 2027-02-28, it is decided then on its own.
 - The pool is the brain's own, 256 units, slow-leak mask off, no joined and no grown units. A result says nothing
   about a masked, joined or wider pool.
 
@@ -62,12 +67,18 @@ that bar on block 50070. It comes back the day a posed reader is shared.
 
 ## 4. One job
 One seed, one arm, one problem: a throwaway home, `make_brain(seed)`, the arm bound through `bind_part_d_reader`, then
-**1,600 teaches** in registered stream order through `learn_part_d_episode`, then one held read of the "future" split.
-- 1,600 is the smallest registered cap among the eight (400 epochs of ii). It is 200 epochs of i.* and f16, 50 of c1d.
-  Every arm gets the same teaches, so a reader that learns slower scores lower. That is part of the comparison.
-- No early stop, no choice of epoch, no second read.
+the problem's budget of teaches in registered stream order through `learn_part_d_episode`, then one held read of the "future" split.
+- **Budget: 1,600 teaches or the problem's registered cap, by the practice rule, fixed now.** 1,600 is the smallest cap (ii); the
+  caps are 12,800 for c1d and 3,200 for each i. problem. The practice (section 6) reads every job at both. A problem on which any arm
+  solves at least 2 more of the 8 practice seeds at its cap is judged at its cap, for every arm. The rest stay at 1,600.
+- Within a problem every arm gets the same teaches, so a reader that learns slower scores lower. That is part of the comparison.
+- In the block: no early stop, no choice of epoch, no second read.
 - **Solved** = at least 0.95 of the held probes right. Reads are deterministic, so this means every distinct text right,
   or at most one of 32 at f16. It keeps the skeleton's 0.05 margin as the distance from perfect.
+- **A percept in which no unit fired** is refused by the event readers. That is the reader's own failure, so the driver writes a
+  row with 0 correct and the reason. It counts as not solved and is printed.
+- **A job the machine killed before it printed a row** (no exit code, or killed by a signal) is run again from the start and listed in
+  RERUN.txt, which the judge prints. A job that ends by itself with an error is VOID, never re-run.
 - The held scores themselves are reported per arm and problem, and decide nothing.
 
 **Control for every arm: shuffled labels.** On i.S1C0 and c1d, for the block's first 8 seeds, the labels are re-dealt over
@@ -76,6 +87,9 @@ the teaches. A sound arm solves almost none. More than 2 of 16 solved means the 
 ## 5. The decision rule (as coded)
 For two readers X and Y on one problem, count the seeds where Y solves it and X does not. Let b be the chance of that.
 - **X is no worse than Y** on the problem: the count is low enough to show b < 0.25 (at most 4 of 48).
+  How loose that is: a reader that really loses 10% of seeds passes one problem 47% of the time, 15% passes 13%, 20% passes 2.5%.
+  4 of 48 has a plain 95% upper bound of 18%; the 25% is after the correction for 12 pairs. **Dated departure (2026-12-25):** this is
+  looser than the skeleton's 0.05 margin on the held score. So every pair's count is printed with its 95% upper bound.
 - **X is worse than Y** on the problem: the count is high enough to show b > 0.25 (at least 23 of 48).
 - **X retires Y**: X is no worse than Y on all eight problems, and Y is worse than X on at least one, or X stands
   earlier in the tie order. The tie order, named now: R, event.v1/raw, ticks4, vrls (the incumbent, then the smaller state).
@@ -84,9 +98,9 @@ Checked in this order; the first that holds is the verdict:
 
 | Verdict | When | What follows |
 |---|---|---|
-| VOID | a row missing, doubled, unregistered or out of range; the shuffled control fires; the canary moves | nothing is read; A and B rule on a re-run |
+| VOID | a row missing, doubled, unregistered, out of range or at another budget; a job's exit code missing or not 0; an unclean tree; another source tree, Python, numpy, pool host, driver, runner or judge than pinned; a canary file that moved, before or after; the shuffled control fires | nothing is read; A and B rule on a re-run |
 | NOT INFORMATIVE | in one of the three groups (answer in the last turn, needs an earlier turn, word order) no reader solves any problem on half the seeds | nothing is deleted |
-| ADOPT X | X retires every other reader, and each is worse than X somewhere | section 7; X can be any of the four, and vrls can be the one deleted |
+| ADOPT X | X retires every other reader, and each is worse than X somewhere | section 7; X can be any of the four, and vrls can be a loser |
 | TIE X | X retires every other reader, at least one only by the tie order | as ADOPT |
 | MERGE X + Z | neither retires the other, each is worse somewhere, and together they are no worse than every reader | build ONE reader of both inputs, with its own pre-registration against both parents; nothing is deleted before that passes |
 | INCONCLUSIVE | anything else | the counts and the smallest visible b are reported (P8 item 4); no deletion; A and B choose a larger block or a re-date |
@@ -95,9 +109,13 @@ MERGE is a live outcome: until now vrls is the only reader that carried a cue ov
 with it. If it cannot, the pair is ticks4 + vrls: one ridge over the four tick masks and z(v), 1,280 lines. Its state would
 be about 25 times that of vrls today, so that text must open with the cost.
 
+**A problem nobody solves counts as covered**, so a verdict could rest on few problems. The judge therefore prints every arm's
+solved count per problem, and nothing is claimed about a problem the winner solves on fewer than half the seeds.
+
 **The rule can go red.** `judge.py.txt --selftest` plants eight made-up blocks and reaches ADOPT for vrls, ticks4 and R, a
 TIE, MERGE, INCONCLUSIVE and NOT INFORMATIVE; in the eighth only R's reward form solves a problem, and R is not retired.
-Three planted faults (a missing row, a doubled row, a leaking shuffled control) read VOID.
+Nine planted faults read VOID: the wrong tree, a changed driver, a non-zero and a missing exit code, a moved canary, a lost row, a
+doubled row, a wrong budget and a leaking shuffled control. A planted practice moves c1d alone to its cap.
 
 ## Sample size (P1)
 - **Endpoint and SD.** The endpoint is solved or not per seed, so its SD follows from the rate. Measured: ticks4 missed 0
@@ -114,39 +132,57 @@ margin: 0.25 (share of seeds that Y solves and X does not)
 
 | If the truth is | 40 seeds | **48 seeds** | 56 seeds |
 |---|---|---|---|
-| vrls misses 4% on all eight, the others as measured or guessed: ADOPT | 0.36 | **0.87** | 0.93 |
+| vrls misses 4% on all eight, the others as measured or guessed: ADOPT | 0.37 | **0.87** | 0.93 |
 | the same at 3% / 5% | 0.60 / 0.19 | **0.96 / 0.72** | 0.98 / 0.82 |
 | vrls and ticks4 both miss 3% on all eight: TIE | 0.39 | **0.90** | 0.96 |
 | vrls cannot do ii.xor, the rest at 3%: MERGE | 0.97 | **1.00** | 1.00 |
-| vrls does ii.xor on half the seeds: MERGE (else INCONCLUSIVE) | 0.38 | **0.62** | 0.70 |
+| vrls does ii.xor on half the seeds: MERGE (else INCONCLUSIVE) | 0.37 | **0.62** | 0.69 |
 | vrls really loses 25% of ii.xor: ticks4 wrongly retired | 0.001 | **0.003** | 0.002 |
 
 - **One-shot, because no arm can stop early while every pair still needs all eight problems.** So there is no interim
   look, no spending function and no futility stop. 48 is also the cap: no seed is added after the read.
 - Weak spots: a reader that misses 10% of seeds mostly reads INCONCLUSIVE (0.94). The simulation draws seeds and
-  problems independently, and several of its rates are guesses (marked in the script). The false-retire bound does not lean
-  on them; the ADOPT power does.
+  problems independently, and most of its rates are guesses: vrls has a posed result on one of the eight problems. The false-retire
+  bound does not lean on them; the power does. So the power is computed again from the practice, before any seed is claimed:
+  `--practice` puts each arm's practice rate in (8 of 8 as 0.97 and 0 of 8 as 0.03, because 8 seeds can't show 1.00 or 0). **If no
+  single verdict among ADOPT, TIE and MERGE reaches 0.80 at 48 seeds, the plan goes back to A and B and no fresh seed is claimed.**
 
 ## 6. Before a seed is drawn
 1. A and B sign this text. If they cannot by 2026-12-31, they re-date the owed line; the signature is not rushed.
-2. The driver is written: G5's `llp.py.txt` (PR 195) cut down to its unmasked arm without the restart, with the five arms and
-   the 1,600-teach budget. C and D read it.
-3. Practice on fixture seed 3 only: every arm binds and finishes, and one job per arm is timed.
-4. **Canary:** G5's own runner, unedited, repeats its committed rows for seed 261003 (exposed) on t4.xor, R_D.twin, ev1.f16 and
-   vrls.f16. A moved score means the tree or the machine changed: VOID. It is repeated after the block.
+2. The driver and runner are written: G5's `llp.py.txt` (PR 195) cut down to its unmasked arm without the restart, with the five arms and
+   both budgets. C and D read them. One job per arm on fixture seed 3 shows that every arm binds, and times it.
+3. **Practice: all five arms on all eight problems, on the exposed seeds 261003-261010** (320 jobs, read at 1,600 teaches and at the cap).
+   It sets each problem's budget and the power, both by the rules above. It changes no bar, arm or problem, and is never evidence.
+   A and B get the rows with the rerun simulation.
+4. **Canary:** G5's own runner, unedited, repeats its committed rows for seed 261003 on t4.xor, R_D.twin, ev1.f16 and vrls.f16,
+   before and after the practice and the block. A file that is not byte-identical means the tree or the machine changed: VOID.
 5. The coordinator gets the seed count and the measured cost, then claims the block on the board. The pin line goes in.
 
-**Cost to ask for: 48 fresh seeds, 2,000 jobs** (5 arms x 8 problems x 48, plus 80 shuffled). G5's practice bounds R at about 85 s for
-1,600 teaches (from its commit times, taking four jobs at a time), so about 12 hours at four at a time if all arms ran like R. The coded readers are unmeasured, so say 12 to 24
-hours until step 3 times them. Dropping `R.reward` saves a fifth; R could then be retired in its rule form only, and its code would stay.
+**Cost.** The block needs 48 fresh seeds and 2,000 jobs (5 arms x 8 problems x 48, plus 80 shuffled). G5's practice bounds R at about 85 s for
+1,600 teaches (from its commit times, taking four jobs at a time), so about 12 hours at four at a time if all arms ran like R, and
+about twice that if c1d moves to its cap. The practice needs no fresh seed; by the same bound it takes about 5 hours. The coded readers are
+unmeasured, so both could double. Step 2 times them. Dropping `R.reward` saves a fifth; R could then be retired in its rule form only.
 
 ## 7. What a verdict may and may not do
-- It licenses one landing, reviewed and tested on its own: the loser's posed binding, its door clauses and its tests go, in that landing.
-  Deletion here is P2's "adopt the better", not a null; every loser must have been shown covered.
-- P2 also says a loser's unique abilities move first. Owed inside that landing, by whichever verdict:
-  - If a coded reader wins: composites, `teach_key` and return rows with a delay bind only R today. They are moved or named as lost.
-  - The two gaps left open on 2026-12-15 are closed: the carried-arrivals red goes blind under a coded reader, and nothing re-checks delay 0 on an admit.
-  - If vrls wins: its state grows with the square of the pool, so the G11/T142 cannot-scale row is ruled on first.
+- **No reader is deleted while a plan row's result, or code in use, reads through it, until that row has passed its own read with the
+  winner. The landing lists those rows by name.** So a verdict picks the reader; it does not remove one by itself. The list as of today,
+  to be made again at the landing:
+
+| Reader | What reads through it now | What frees it |
+|---|---|---|
+| event.v1/raw | G3's growth path (`instruments/growth_confirm.py`, line 200): the growth confirmation, the grow-on-failure run in progress, and G9's and G10's plans built on it | the winner has solved with grown units under its own pre-registration, and the open reads of G3, G9 and G10 are closed |
+| ticks4 | G2(ii)'s signed result (T110) and G5's composed problem, whose parts it reads (`instruments/g5_part_d2.py`, D2_READER) | each passes its own read with the winner |
+| vrls | G5's slow-leak result (PR 195), which holds for vrls only | the same row passes with the winner |
+| R | composites, `teach_key` and return rows with a delay, which bind only R | moved to the winner, or named as lost |
+
+- vrls refuses the bind that growth uses today (arm RSTDP_BRAIN with `label_margin_v1`, `VRLS_BIND`). If it wins, that is work before any deletion.
+- **Dated departure (2026-12-25)** from the owed line's "the loser deleted in the same landing": a loser goes in one landing once its rows are free.
+  Any reader still held on 2027-02-28 is decided again by A and B, by name.
+- The landing removes the loser's posed binding, its door clauses and its tests, and is reviewed and tested on its own. Deletion here is P2's
+  "adopt the better", not a null; every loser but ticks2 must have been shown covered.
+- Also owed inside that landing: the two gaps left open on 2026-12-15 are closed (the carried-arrivals red goes blind under a coded reader,
+  and nothing re-checks delay 0 on an admit). If vrls wins, its state grows with the square of the pool, so the G11/T142
+  cannot-scale row is ruled on first.
 - R's class stays whatever happens: the chat learner is built on it. Only its posed use can go.
 - **Not decided here, and Luan's alone:** the first live bind, a change of the live default, and waking `label_margin_v1` on a live home.
 - Not claimed: how any reader does with the mask, more turns, more labels, a shared learner, or a pool that is not 256 wide.
@@ -154,3 +190,8 @@ hours until step 3 times them. Dropping `R.reward` saves a fifth; R could then b
 - The run is due by 2027-02-28, the date on the vrls reader's own expiry. A and B decide again then; it is not renewed silently.
 - Ambition check: this is the highest rung the policies allow without a run. The next one, building the merged reader now, is
   ruled out because P2 asks for the measurement first. The outside judge is the pinned script and the shuffled control.
+
+## Changes from r1 (A and B, joint, 2026-12-25)
+1. HIGH, no deletion under a row that reads through the loser: section 7. 2. HIGH, a real practice and the power rerun: section 6 step 3, Sample size.
+3. HIGH, 1,600 teaches or the cap: section 4. 4. MEDIUM, killed jobs and silent percepts: section 4. 5. MEDIUM, the judge checks tree, Python, hashes,
+exit codes and canary: section 5 and `judge.py.txt`. Their edits to choices 2, 4 and 5: sections 2 and 5. No bar, arm, problem or seed count changed.
