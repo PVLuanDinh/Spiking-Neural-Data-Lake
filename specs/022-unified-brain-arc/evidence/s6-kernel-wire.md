@@ -946,3 +946,33 @@ its floor rule, the roster's other seven terms, and 2.2/2.5's text. This amendme
 Standing disposition for the battery: a NOISE REFUSAL on this control is re-run on a quiet host; three of the
 last five batteries have read this control red under the daemon's sleep-phase load with no tree defect, so a
 refusal that recurs is an operational question for the owner (the daemon's load during a battery), not a bar.
+
+## 3.10 Dated entry (2026-12-25): the live sham control red once on batch 10, not reproduced; an owner and a date for its failure rate
+
+**What happened.** Selected battery `batch10b-pr189-1225` on head `fd8d5e476` (PR 189, landing batch 10) was RED on
+one test only, `tests/test_amdahl_gate.py::test_c_the_sham_neuter_on_a_zero_share_path_reads_within_noise_of_zero`:
+ceiling **-0.0523**, band (-0.13772, -0.004), 0.134 wide. The band excludes zero and is narrower than the 0.15
+resolution, so by 3.9 this is a FAIL and not a NOISE REFUSAL, and 3.9's quiet re-run did not cover it. That run stays
+RED.
+
+**Attribution, by rules fixed before any PC repeat reading.** Not reproduced: 0 of 10 failures on batch 10 and 0 of 10
+on main. The timed code is identical to main, and no way was found for batch 10 to cause it. By those rules this reads
+as the check's own noise; what disturbed that reading is not known. Ten rounds a side cannot exclude a small rise.
+
+**The second battery.** `batch10c-pr189-1225` was one complete new selected battery on the same head, with nothing
+carried over and no bar moved. It was GREEN; this test read **-0.0019**, band (-0.00777, +0.00646). Batch 10 landed on
+it at main `549f93111`, whose message names both runs. The reviewers' lines, as given:
+
+- "2026-12-25, reviewer A, for batch 10 (PR 189, fd8d5e476) only: POLICIES.md is silent on a second selected battery on
+  an unchanged head. If the rounds against main read 'noise' by the table fixed before any PC reading, and that reading
+  is written down first, ONE complete new selected battery may run on that head, with no --carry, nothing stitched and
+  no bar moved. The red run stays RED and is named in the landing record. If this test fails again, no third battery:
+  A, B and Luan."
+- "2026-12-25, reviewer B: POLICIES.md is silent on a second selected battery on an unchanged head. For batch 10's
+  sham-neuter red only, if C and D's pre-set rounds read as noise, ONE complete new selected battery may run on the
+  terms of C, D and B. The first run stays RED. If this test fails again there is no third: it goes to A, B and Luan.
+  This is not a general rule."
+
+**Owed.** The check's failure rate, 2 of 34 batteries by reviewer C's count before `batch10c`, has an owner, the thread
+"Finish the revised SNDL Engine in the cloud", and a date, **2027-01-31**. NOT changed here: the instrument, its test,
+`SHAM_NOISE_BAND`, `TOLERANCE`, `W_TICKS`, `RED_TICKS`, and the text of 3.8 and 3.9.
