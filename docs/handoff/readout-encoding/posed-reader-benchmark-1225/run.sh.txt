@@ -25,7 +25,7 @@ POOL+=' p._spec.record(p.lam), "frac_bits": p.frac_bits, "p_parts": p.p_parts, "
   echo "PYTHON $($PY -VV | tr '\n' ' ' | sed 's/ *$//')"
   echo "NUMPY $($PY -c 'import numpy; print(numpy.__version__)')"
   echo "POOL $($PY -P -c "$POOL")"
-  for f in $D/{driver,judge}.py.txt $D/run.sh.txt tools/{determinism,kernel_partition}_baseline.json; do
+  for f in $D/{driver,judge2}.py.txt $D/run.sh.txt tools/{determinism,kernel_partition}_baseline.json; do
     echo "BLOB $f $(git hash-object "$f")"
   done
 } > "$OUT/ENV.new"
@@ -40,7 +40,7 @@ if [ -e "$OUT/RUN.txt" ] && [ "$(cat "$OUT/RUN.txt")" != "$RUN" ]; then
 fi
 echo "$RUN" > "$OUT/RUN.txt"
 READY='import hashlib, json, os, pathlib, runpy
-j, out = runpy.run_path(os.environ["D"] + "/judge.py.txt"), pathlib.Path(os.environ["OUT"])
+j, out = runpy.run_path(os.environ["D"] + "/judge2.py.txt"), pathlib.Path(os.environ["OUT"])
 raw = pathlib.Path(os.environ["PIN"]).read_bytes()
 pin, lines = json.loads(raw), [x.partition(" ") for x in (out / "ENV.txt").read_text().splitlines()]
 env = {k: v for k, _, v in lines if k != "BLOB"}
@@ -50,7 +50,7 @@ for name, sha in j["CANARY"].items():
     assert hashlib.sha256((out / "canary/before" / name).read_bytes()).hexdigest() == sha, f"canary {name} moved"
 if os.environ["MODE"] == "block":
     s = pin["seeds"]
-    assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["PRACTICE"]), "not 48 fresh seeds"
+    assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["PRACTICE"]), "not the registered number of fresh seeds"
     assert all(pin["teaches"][p] in (j["BASE"], j["CAPS"][p]) for p in j["PROBLEMS"]), "an unregistered budget"
     text = pathlib.Path("docs/handoff/readout-encoding/POSED-READER-BENCHMARK-PREREG-1225.md").read_text()
     assert hashlib.sha256(raw).hexdigest() in text, "no pin line for this PIN.json"

@@ -1,5 +1,7 @@
 # Posed readers: the P2 benchmark, pre-registration (T131, 2026-12-25)
 
+**Read Amendment 1 at the end first: after the practice it changes the seed count, the rule for c1d and the judge file. It is NOT signed yet.**
+
 Status: SIGNED by A and B, 2026-12-25 (02:35Z and 02:37Z), at 9d338a7232a18c5bbb488b13db7176782eb5aa9d. Since that commit only this line and the
 dated section "After the signature" at the end were added; the rest of this paragraph is as signed. DRAFT r3, with the five changes A and B asked for on 2026-12-25 and their edits to r2, 2cf8b3e34 (their joint yes to the design is on r1,
 17de316c8; review text `reviews-b/REVIEW-B-PR196-reader-benchmark-1225.md` in the project folder). No seed is claimed or
@@ -225,3 +227,46 @@ capacity certificate (section 7).
 - Reviewer D's patch to the runner, taken unchanged: no job starts unless the tree, the Python, the pinned files and the "before" canary match
   PIN.json, and for the block also 48 distinct seeds outside the practice, registered budgets and the pin line. One mode and one PIN.json per output
   folder. A lock keeps a second run out while an earlier run's jobs still work.
+
+## Amendment 1 (r4, 2026-12-25; A and B ruled it jointly, NOT signed yet, C and D have not read the new judge)
+**Why.** The practice ran and the signed check said no: INCONCLUSIVE 98.75% (`POSED-READER-BENCHMARK-PRACTICE-1225.md`). The cause is c1d alone. It asks
+12 new texts and "solved" needs all 12; the coded readers get 9 to 12, so which of them has a clean seed is mostly luck, and no seed count
+repairs that. **This rule was chosen after seeing the practice, in which vrls has the best c1d mean.** The margin is older than those rows (the
+skeleton's), no fresh seed has been drawn, and only fresh seeds count.
+
+What changes (all else stands as signed):
+1. **c1d is judged by its paired mean held score, margin 0.05.** X is no worse than Y on c1d when the one-sided paired t bound of the mean of X - Y, at
+   0.05/12, lies above -0.05. X is worse than Y when the bound at 0.05/12/8 on the other side lies below -0.05. The other seven problems,
+   f16 among them, are judged by seeds solved as before. R keeps the better of its two forms on every seed, which only protects R.
+2. **80 seeds**, so "no worse" is at most 9 seeds lost and "worse" at least 34 on the seven. 3,280 jobs.
+3. **MERGE on c1d:** one reader of the pair must pass c1d by itself against every other reader. Never the better score seed by seed.
+4. Printed for every pair: the mean, its bound, and the seeds on which X is 3 or more texts of 12 behind. Solved seeds stay printed, and
+   nothing is claimed about solving c1d if the winner solves it on fewer than half the seeds. The verdict says when and why the rule was chosen.
+5. **The judge is `posed-reader-benchmark-1225/judge2.py.txt`** (sha256
+   d19e10071557cbab3e31f86df21edb2a9f28d81c1b7edd5e2bcfbf8717bb6be7). `judge.py.txt` stays as signed and as the reader of the
+   practice. The runner's only change is that it pins and imports the new file. The driver is unchanged.
+6. One block, one read. If it says INCONCLUSIVE, no third rule is written on these rows; A and B re-date the choice.
+
+### Sample size (P1), amended
+- Endpoint on c1d: the paired difference of held scores. Measured SD 0.113 for vrls minus ticks4 (8 practice seeds), so it is rough itself.
+
+margin: 0.05 (mean held score on c1d)
+
+- **Sized for "the coded readers are truly equal on c1d"**, not for the measured lead, because that lead sits in the rows that prompted the rule.
+- One-shot as before, 80 is also the cap. `judge2.py.txt --sim`, 4,000 made-up blocks a line, the other rates from the practice (`sim2-stdout.txt`):
+
+| If the truth on c1d is | 64 seeds | **80 seeds** | 96 seeds |
+|---|---|---|---|
+| as measured: ADOPT vrls | 0.95 | **0.99** | 1.00 |
+| the coded readers equal | 0.83 | **0.93** | 0.98 |
+| equal, spread 20% larger | 0.61 | **0.76** | 0.87 |
+| vrls 0.02 behind | 0.22 | **0.35** | 0.46 |
+| vrls 0.05 behind | 0.001 | **0.001** | 0.001 |
+
+- **False passes.** The bound is nominally 0.4%. For a reader truly 0.05 behind it passes 0.5% if the loss is even, 1.3% if it is 3 texts on a fifth of the
+  seeds, and 3.5% in the extreme case of 6 texts on a tenth of the seeds with no other spread (B's figure: 4 to 5%). A and B accept this.
+- **The check, run again on the practice rows:** ADOPT vrls 0.99 at the practice rates and 0.93 with the coded readers equal, against the bar of 0.80; every
+  problem stays at 1,600 teaches. These are powers, not a result.
+- **Cost, measured on the practice:** about 22 hours at four at a time.
+- `--selftest` adds six planted cases on c1d: equal (passes), 0.05 behind, far behind on one seed in ten, far behind (worse), a MERGE pair each right only
+  where the other is wrong (refused), and one that passes alone (allowed).

@@ -1,0 +1,456 @@
+"""Posed-reader benchmark: the judge of amendment 1, and its power simulation (POSED-READER-BENCHMARK-PREREG-1225.md).
+
+It takes the place of judge.py.txt, which stays as signed. Two things changed after the practice: 80 seeds, and c1d is
+judged by its paired mean held score. The other seven problems are judged as before.
+
+usage: python judge2.py.txt OUT PIN.json              judge the block, once
+       python judge2.py.txt --practice OUT PIN.json   the practice (section 6): each problem's teaches, then the power
+       python judge2.py.txt --selftest                planted blocks and planted faults
+       python judge2.py.txt --sim                     the amendment's numbers (made-up blocks, no brain, no seed)
+
+OUT is the runner's folder: ENV.txt; rows/JOB.json (one line a row) with rows/JOB.rc; canary/before and canary/after;
+RERUN.txt if the machine killed a job. A row: {"arm", "problem", "seed", "shuffled", "teaches", "correct", "n_held",
+"refused"}. "refused" is null, or the reason the reader refused a percept (then correct is 0).
+PIN.json (its sha256 goes in the text's pin line; this file is not edited): {"seeds", "teaches": {problem: n},
+"env": {"SRC_TREE", "PYTHON", "NUMPY", "POOL"}, "blobs": {path: git blob sha}}.
+"""
+
+import hashlib
+import json
+import pathlib
+import sys
+from functools import lru_cache
+from itertools import combinations, permutations
+from math import comb, sqrt
+
+import numpy as np
+
+PROBLEMS = ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "c1d", "ii.twin", "ii.xor", "i.S1C0.f16")
+GROUPS = {
+    "answer in the last turn": ("i.S0C0", "i.S0C1", "c1d"),
+    "needs an earlier turn": ("i.S1C0", "i.S1C1", "i.S1C0.f16"),
+    "word order": ("ii.twin", "ii.xor"),
+}
+ARMS = ("R.rule", "R.reward", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")
+READERS = ("R", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")  # also the tie order: earlier is kept
+N, SOLVED, WORSE = 80, 0.95, 0.25
+C1D, MARGIN = PROBLEMS.index("c1d"), 0.05  # c1d: the paired mean held score, with the old skeleton's margin
+OTHERS = [i for i in range(len(PROBLEMS)) if i != C1D]
+ALPHA = 0.05 / 12  # 12 ordered pairs of readers
+SHUF_PROBLEMS, SHUF_SEEDS, SHUF_MAX = ("i.S1C0", "c1d"), 8, 2
+BASE = 1600  # teaches; a problem moves to its cap by the practice rule (MOVE more seeds solved there by any arm)
+CAPS = dict(zip(PROBLEMS, (3200, 3200, 3200, 3200, 12800, 1600, 1600, 3200), strict=True))
+PRACTICE, MOVE, POWER = range(261003, 261011), 2, 0.80
+CANARY = {  # G5's committed rows for the exposed seed 261003 (PR 195, dev-1224/rows): file -> sha256
+    "t4.xor_261003.json": "95a55d114c262605afc912d0fa9dacbf98b15e425786f4c06d8bce1ea9c55b81",
+    "R_D.twin_261003.json": "fd45a391e33ac3aebd7cb791820cc223e054500cfb9743690bbe959b7a0e1354",
+    "ev1.f16_261003.json": "321974ee8d470dc742a7ab852edd4c3a1633cdfbc353d968d0c22f267df500ec",
+    "vrls.f16_261003.json": "68e376627c62e5201e1c852c874dd96f6cd909d05871728b8b32211aabb5e669",
+}
+
+
+def tail(k, n, p=WORSE):
+    """P(X <= k), X ~ Bin(n, p)."""
+    return sum(comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
+
+
+@lru_cache
+def bars(n):
+    """(most seeds lost that still show "no worse", fewest seeds lost that show "worse")."""
+    allow = max((k for k in range(n + 1) if tail(k, n) <= ALPHA), default=-1)
+    worse = min(k for k in range(1, n + 1) if 1 - tail(k - 1, n) <= ALPHA / len(PROBLEMS))
+    return allow, worse
+
+
+@lru_cache
+def t_bar(alpha, df):
+    """The t value with probability alpha above it (trapezoid sums; numpy only)."""
+    x = np.linspace(0, 60, 600001)
+    f = (1 + x * x / df) ** (-(df + 1) / 2)
+    area = np.concatenate([[0], np.cumsum((f[1:] + f[:-1]) / 2)])
+    return float(x[np.searchsorted(area / area[-1], 1 - 2 * alpha)])
+
+
+def c1d_test(x, y):
+    """(x is no worse than y, x is worse than y), from paired held scores: the mean of x - y against -MARGIN."""
+    d, n = x - y, len(x)
+    off, se = d.mean() + MARGIN, max(d.std(ddof=1), 1e-9) / sqrt(n)
+    return off > t_bar(ALPHA, n - 1) * se, off < -t_bar(ALPHA / len(PROBLEMS), n - 1) * se
+
+
+def decide(arms):
+    """arms[arm] = held scores, problems x seeds. R wins on its rule form alone; against others it is credited with
+    the better of its two forms on every seed, so R goes only if both forms are covered."""
+    allow, worse = bars(arms["R.rule"].shape[1])
+    own = {r: arms["R.rule" if r == "R" else r] for r in READERS}
+    credit = {**own, "R": np.maximum(arms["R.rule"], arms["R.reward"])}
+    pairs2 = list(permutations(READERS, 2))
+    lost = {(x, y): ((credit[y] >= SOLVED) & (own[x] < SOLVED)).sum(1) for x, y in pairs2}  # x loses, y solves
+    dull = [
+        g
+        for g, ps in GROUPS.items()
+        if max((own[r][PROBLEMS.index(p)] >= SOLVED).mean() for r in READERS for p in ps) < 0.5
+    ]
+    if dull:
+        return {"verdict": "NOT INFORMATIVE", "groups": dull, "lost": lost}
+    c1d = {(x, y): c1d_test(own[x][C1D], credit[y][C1D]) for x, y in pairs2}
+    covers = {k: bool((v[OTHERS] <= allow).all() and c1d[k][0]) for k, v in lost.items()}
+    beaten = {k: bool((v[OTHERS] >= worse).any() or c1d[k][1]) for k, v in lost.items()}  # (x, y): x shown worse than y
+    retires = {
+        (x, y): covers[x, y] and (beaten[y, x] or READERS.index(x) < READERS.index(y)) for x, y in pairs2
+    }
+    left = [y for y in READERS if not any(retires[x, y] for x in READERS if x != y)]
+    out = {"left": left, "lost": lost, "c1d": c1d, "retires": [k for k, v in retires.items() if v]}
+    if len(left) == 1 and all(retires[left[0], y] for y in READERS if y != left[0]):
+        x = left[0]
+        kind = "ADOPT" if all(beaten[y, x] for y in READERS if y != x) else "TIE"
+        return {"verdict": f"{kind} {x}", **out}
+    pairs = []
+    for x, z in combinations(left, 2):  # each shown worse than the other somewhere; together they cover every reader
+        both = np.maximum(own[x], own[z])[OTHERS] >= SOLVED
+        c1d_alone = any(all(c1d[w, y][0] for y in READERS if y != w) for w in (x, z))  # never the better seed by seed
+        if beaten[x, z] and beaten[z, x] and c1d_alone:
+            if all((((credit[y][OTHERS] >= SOLVED) & ~both).sum(1) <= allow).all() for y in READERS):
+                pairs.append((int((~both).sum()), x, z))
+    if pairs:
+        return {"verdict": "MERGE " + " + ".join(min(pairs)[1:]), **out}
+    return {"verdict": "INCONCLUSIVE", **out}
+
+
+def void(why):
+    raise SystemExit(f"VOID: {why}")
+
+
+def load(out, pin, want):
+    """{(arm, problem, seed, shuffled, teaches): held score}, after every check that can void the run."""
+    env, blobs = {}, {}
+    for line in (out / "ENV.txt").read_text().splitlines():
+        key, _, val = line.partition(" ")
+        if key == "BLOB":
+            blobs.update([val.split(" ")])
+        else:
+            env[key] = val
+    if env.get("STATUS_LINES") != "0":
+        void("the tree was not clean")
+    for k, v in pin["env"].items():
+        if env.get(k) != v:
+            void(f"{k} is {env.get(k)}, pinned {v}")
+    if set(pin["env"]) != {"SRC_TREE", "PYTHON", "NUMPY", "POOL"} or not pin["blobs"] or blobs != pin["blobs"]:
+        void("the driver, runner or judge is not the pinned file")
+    for when in ("before", "after"):
+        for name, sha in CANARY.items():
+            f = out / "canary" / when / name
+            if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != sha:
+                void(f"canary {when}: {name} moved")
+    jobs = {f.stem for f in (out / "rows").glob("*.json")}
+    codes = {f.stem: f.read_text().strip() for f in (out / "rows").glob("*.rc")}
+    if set(codes) != jobs or set(codes.values()) != {"0"}:
+        void(f"exit codes: {len(codes)} for {len(jobs)} jobs, not zero {[k for k, v in codes.items() if v != '0']}")
+    got = {}
+    for f in sorted((out / "rows").glob("*.json")):
+        for r in map(json.loads, f.read_text().splitlines()):
+            key = (r["arm"], r["problem"], r["seed"], bool(r["shuffled"]), r["teaches"])
+            if key in got:
+                void(f"two rows for {key}")
+            if type(r["correct"]) is not int or not 0 <= r["correct"] <= r["n_held"] or r["n_held"] < 16:
+                void(f"a score out of range in {key}")
+            if r["refused"]:
+                print(f"refused, counted as not solved: {key} {r['refused']}")
+                if r["correct"]:
+                    void(f"a refused job with a score: {key}")
+            got[key] = r["correct"] / r["n_held"]
+    if set(got) != want:
+        void(f"{len(want - set(got))} rows missing, {len(set(got) - want)} not registered")
+    if (out / "RERUN.txt").is_file():
+        print("killed by the machine and run again:", ", ".join((out / "RERUN.txt").read_text().split()))
+    return got
+
+
+def table(got, problem_teaches, seeds):
+    return {
+        a: np.array([[got[a, p, s, False, t] for s in seeds] for p, t in problem_teaches.items()]) for a in ARMS
+    }
+
+
+def counts(arms):
+    for a, v in arms.items():
+        print(f"solved of {v.shape[1]}, {a}: {dict(zip(PROBLEMS, (v >= SOLVED).sum(1).tolist(), strict=True))}")
+    print("c1d mean held score:", {a: round(float(v[C1D].mean()), 3) for a, v in arms.items()})
+
+
+def upper(k, n):
+    """One-sided 95% upper bound of a rate with k of n seen (exact), for one pair on one problem."""
+    return next((q / 1000 for q in range(1001) if tail(k, n, q / 1000) <= 0.05), 1.0)
+
+
+def judge(out, pin):
+    seeds, teaches = pin["seeds"], {p: pin["teaches"][p] for p in PROBLEMS}
+    if len(set(seeds)) != N or len(seeds) != N or any(t not in (BASE, CAPS[p]) for p, t in teaches.items()):
+        void(f"the pin does not hold {N} seeds and one of the two registered budgets a problem")
+    if set(seeds) & set(PRACTICE):
+        void("a practice seed is in the block")
+    few = [(p, s) for p in SHUF_PROBLEMS for s in seeds[:SHUF_SEEDS]]
+    want = {(a, p, s, False, teaches[p]) for a in ARMS for p in PROBLEMS for s in seeds}
+    got = load(out, pin, want | {(a, p, s, True, teaches[p]) for a in ARMS for p, s in few})
+    for a in ARMS:
+        k = sum(got[a, p, s, True, teaches[p]] >= SOLVED for p, s in few)
+        if k > SHUF_MAX:
+            void(f"{a} solves {k} of {len(few)} shuffled jobs")
+    arms = table(got, teaches, seeds)
+    result = decide(arms)
+    counts(arms)
+    c1d = result.pop("c1d", {})
+    for (x, y), v in result.pop("lost").items():
+        cells = ", ".join(f"{p} {k} (<= {upper(k, N):.2f})" for p, k in zip(PROBLEMS, v.tolist(), strict=True))
+        print(f"seeds {y} solves and {x} does not (95% upper bound): {cells}")
+        d = arms["R.rule" if x == "R" else x][C1D] - (
+            np.maximum(arms["R.rule"], arms["R.reward"]) if y == "R" else arms[y]
+        )[C1D]
+        low = d.mean() - t_bar(ALPHA, N - 1) * d.std(ddof=1) / sqrt(N)
+        print(f"  c1d score, {x} minus {y}: {d.mean():+.3f}, lower bound {low:+.3f} against {-MARGIN}; seeds 3 or more "
+              f"texts of 12 behind: {int((d <= -0.25 + 1e-9).sum())}; (no worse, worse) = {c1d.get((x, y))}")  # fmt: skip
+    kind, _, names = result["verdict"].partition(" ")
+    if kind in ("ADOPT", "TIE", "MERGE"):
+        own = np.logical_or.reduce([arms["R.rule" if r == "R" else r] >= SOLVED for r in names.split(" + ")])
+        weak = [p for p, v in zip(PROBLEMS, own, strict=True) if v.mean() < 0.5]
+        print("no claim (solved on fewer than half the seeds):", ", ".join(weak) or "none")
+    print("the c1d rule was chosen after the practice run: 'all 12 new texts right' split readers of equal score by luck")
+    return result
+
+
+def pooled(solved):
+    """One arm's practice rates: its problems with 7 or 8 of 8 solved share one rate (one chance miss is not 0.875)."""
+    r = solved.mean(1)
+    high = r >= 7 / 8
+    return np.where(high, r[high].mean() if high.any() else 0, r).clip(0.03, 0.97)
+
+
+def practice(out, pin):
+    """Which problems move to their cap, then the power of the block at the practice rates."""
+    want = {(a, p, s, False, t) for a in ARMS for p in PROBLEMS for s in PRACTICE for t in {BASE, CAPS[p]}}
+    got = load(out, pin, want)
+    base, cap = table(got, dict.fromkeys(PROBLEMS, BASE), PRACTICE), table(got, CAPS, PRACTICE)
+    counts(base)
+    print("at the caps:")
+    counts(cap)
+    gain = np.max([(cap[a] >= SOLVED).sum(1) - (base[a] >= SOLVED).sum(1) for a in ARMS], axis=0)
+    teaches = {p: CAPS[p] if g >= MOVE else BASE for p, g in zip(PROBLEMS, gain.tolist(), strict=True)}
+    rows = table(got, teaches, PRACTICE)
+    rates, c1d = {a: pooled(v >= SOLVED) for a, v in rows.items()}, {a: v[C1D] for a, v in rows.items()}
+    seen = play(rates, c1d, N, 20000)
+    print("if the coded readers were truly equal on c1d:", play(rates, level(c1d), N, 20000))
+    best = max((v, k) for k, v in {"none": 0.0, **seen}.items() if k.split()[0] in ("ADOPT", "TIE", "MERGE", "none"))
+    return {"teaches": teaches, "verdicts": seen, "best": best, "claim a block": best[0] >= POWER}
+
+
+def level(c1d, behind=0.0, spread=1.0):
+    """The practice's c1d scores with the three coded readers moved to one mean, vrls then `behind` it, and every
+    reader's distance from its mean multiplied by `spread`."""
+    top = max(v.mean() for v in c1d.values())
+    mean = {a: v.mean() if a.startswith("R.") else top - behind * (a == ARMS[-1]) for a, v in c1d.items()}
+    return {a: mean[a] + spread * (v - v.mean()) for a, v in c1d.items()}
+
+
+def play(rates, c1d, n, reps, seed=0):
+    """How often each verdict comes out of made-up blocks: seven problems solved at the arm's rate (else at chance, 0.5),
+    c1d by redrawing the given seeds whole, all arms together."""
+    rng, seen = np.random.default_rng(seed), {}
+    for _ in range(reps):
+        arms = {a: np.where(rng.random((len(PROBLEMS), n)) < np.array(rates[a])[:, None], 1.0, 0.5) for a in ARMS}
+        pick = rng.integers(0, len(c1d[ARMS[0]]), n)
+        for a in ARMS:
+            arms[a][C1D] = c1d[a][pick]
+        v = decide(arms)["verdict"]
+        seen[v] = seen.get(v, 0) + 1
+    return {k: v / reps for k, v in sorted(seen.items(), key=lambda kv: -kv[1])}
+
+
+# what the practice measured at 1,600 teaches (practice-1225/rows.jsonl): seeds solved of 8 by problem, and c1d's texts of 12
+SEEN = dict(zip(ARMS, ((6, 4, 1, 0, 0, 0, 0, 0), (1, 2, 0, 0, 0, 0, 0, 0), (8, 8, 8, 8, 2, 7, 4, 0),
+                       (8, 8, 8, 8, 3, 8, 8, 0), (8, 8, 8, 8, 4, 8, 8, 8)), strict=True))  # fmt: skip
+TEXTS = dict(zip(ARMS, ((7, 6, 7, 6, 7, 6, 7, 2), (6, 6, 5, 4, 9, 7, 6, 8), (12, 11, 11, 12, 11, 9, 11, 11),
+                        (12, 10, 12, 11, 10, 11, 12, 11), (12, 12, 11, 12, 11, 12, 10, 10)), strict=True))  # fmt: skip
+
+
+def sim(n, reps=4000):
+    rates = {a: pooled(np.arange(8) < np.array(k)[:, None]) for a, k in SEEN.items()}
+    c1d = {a: np.array(k) / 12 for a, k in TEXTS.items()}
+    print(f"n = {n}: no worse at <= {bars(n)[0]} seeds lost, worse at >= {bars(n)[1]}")
+    scenes = {
+        "c1d as measured": c1d,
+        "coded readers truly equal on c1d": level(c1d),
+        "equal, spread 20% larger": level(c1d, spread=1.2),
+        "vrls 0.02 behind": level(c1d, 0.02),
+        "vrls 0.05 behind": level(c1d, 0.05),
+    }
+    for name, scores in scenes.items():
+        print(f"  {name}: " + ", ".join(f"{k} {x:.3f}" for k, x in list(play(rates, scores, n, reps).items())[:3]))
+
+
+def false_pass(n, reps=100000):
+    """How often c1d's "no worse" passes a reader that is truly 0.05 behind, by the shape of the loss."""
+    rng, spread = np.random.default_rng(0), np.array(TEXTS[ARMS[-1]]) / 12 - np.array(TEXTS[ARMS[-2]]) / 12
+    shapes = {
+        "even": lambda: spread[rng.integers(0, 8, n)] - spread.mean() - 0.05,
+        "3 texts on 20% of seeds": lambda: -0.25 * (rng.random(n) < 0.2),
+        "6 texts on 10% of seeds, no other spread": lambda: -0.5 * (rng.random(n) < 0.1),
+    }
+    for name, draw in shapes.items():
+        k = sum(c1d_test(draw(), np.zeros(n))[0] for _ in range(reps))
+        print(f"  c1d alone, truly 0.05 behind, {name}: passes {k / reps:.4f}")
+
+
+def selftest():
+    def block(**solves):
+        full = {a: np.full((len(PROBLEMS), N), 0.5) for a in ARMS}
+        for a, ps in solves.items():
+            for p in ps:
+                full[dict(zip("rwetv", ARMS, strict=True))[a]][PROBLEMS.index(p)] = 1.0
+        return full
+
+    every, order = PROBLEMS, ("ii.twin", "ii.xor")
+    no_order = tuple(p for p in PROBLEMS if p not in order)
+    cases = {
+        "ADOPT event.v3/vrls": block(v=every, t=order, e=("ii.twin",), r=("i.S0C0",)),
+        "ADOPT event.v2/ticks4": block(t=every, v=no_order, r=("i.S0C0",)),
+        "ADOPT R": block(r=every, t=order, v=no_order),
+        "TIE event.v2/ticks4": block(t=every, v=every, r=("i.S0C0",)),
+        "MERGE event.v2/ticks4 + event.v3/vrls": block(t=order, v=no_order, r=("i.S0C0",)),
+        "INCONCLUSIVE": block(t=order, v=("i.S1C0",), e=("i.S0C1",), r=("i.S0C0",)),
+        "NOT INFORMATIVE": block(v=no_order),
+    }
+    for want, arms in cases.items():
+        assert decide(arms)["verdict"] == want, (want, decide(arms))
+    # R's reward form alone solves one problem the winner misses: R must not be retired
+    d = decide(block(v=tuple(p for p in every if p != "i.S0C1"), w=("i.S0C1",), t=order))
+    assert ("event.v3/vrls", "R") not in d["retires"] and d["verdict"] == "INCONCLUSIVE", d
+    # c1d by its mean: vrls equal, 0.05 behind evenly, far behind on a few seeds; ticks4 is given word order
+    few = np.arange(N) % 10 == 0
+    planted = {
+        "equal": (np.where(np.arange(N) % 2, 1.0, 11 / 12), np.where(np.arange(N) % 2, 11 / 12, 1.0), True, False),
+        "0.05 behind": (np.where(np.arange(N) % 5 < 3, 11 / 12, 1.0), np.ones(N), False, False),
+        "far behind on 1 seed of 10": (np.where(few, 0.0, 1.0), np.ones(N), False, False),
+        "far behind": (np.full(N, 0.75), np.ones(N), False, True),
+    }
+    for name, (v, t, no_worse, worse) in planted.items():
+        assert c1d_test(v, t) == (no_worse, worse), (name, c1d_test(v, t))
+        arms = block(v=every, t=every)
+        arms["event.v2/ticks4"][PROBLEMS.index("i.S1C0.f16")] = 0.5
+        arms["event.v3/vrls"][C1D], arms["event.v2/ticks4"][C1D] = v, t
+        want = "ADOPT event.v3/vrls" if no_worse else "MERGE event.v2/ticks4 + event.v3/vrls" if worse else "INCONCLUSIVE"
+        assert decide(arms)["verdict"] == want, (name, decide(arms))
+    # MERGE: two halves of c1d, each wrong where the other is right, make no merged reader; one that passes alone does
+    arms = block(t=("ii.twin", "ii.xor", "i.S0C0"), v=("i.S1C0.f16", "i.S0C0"), e=("c1d",))
+    half = np.arange(N) % 2 == 0
+    arms["event.v2/ticks4"][C1D], arms["event.v3/vrls"][C1D] = np.where(half, 1.0, 0.5), np.where(half, 0.5, 1.0)
+    assert decide(arms)["verdict"] == "INCONCLUSIVE", decide(arms)
+    arms["event.v3/vrls"][C1D] = 1.0
+    assert decide(arms)["verdict"] == "MERGE event.v2/ticks4 + event.v3/vrls", decide(arms)
+    print(f"selftest OK: {len(cases) + 1} planted blocks, {len(planted)} c1d cases, 2 MERGE cases on c1d; {plant_runs(cases['ADOPT event.v3/vrls'])}")
+
+
+def plant_runs(arms):
+    """The same block as files, then one planted fault at a time; and a practice where only c1d gains at its cap."""
+    import contextlib
+    import io
+    import tempfile
+
+    env = {"SRC_TREE": "t", "PYTHON": "p", "NUMPY": "n", "POOL": "{}"}
+    teaches = {**dict.fromkeys(PROBLEMS, BASE), "c1d": CAPS["c1d"]}
+    pin = {"seeds": list(range(N)), "teaches": teaches, "env": env, "blobs": {"d": "1"}}
+
+    def write(out, rows):
+        for d in ("rows", "canary/before", "canary/after"):
+            (out / d).mkdir(parents=True)
+        lines = ["STATUS_LINES 0", *(f"{k} {v}" for k, v in env.items()), "BLOB d 1"]
+        (out / "ENV.txt").write_text("\n".join(lines))
+        for d in ("before", "after"):
+            for name in CANARY:
+                (out / "canary" / d / name).write_text(name)
+        for i, r in enumerate(rows):
+            (out / "rows" / f"{i}.json").write_text(json.dumps(r))
+            (out / "rows" / f"{i}.rc").write_text("0")
+
+    def row(a, p, s, t, ok, shuffled=False):
+        k = {"correct": 16 * int(ok), "n_held": 16, "refused": None}
+        return {"arm": a, "problem": p, "seed": s, "shuffled": shuffled, "teaches": t, **k}
+
+    rows = [row(a, p, s, teaches[p], arms[a][i, s] == 1.0) for a in ARMS for i, p in enumerate(PROBLEMS) for s in range(N)]
+    rows += [row(a, p, s, teaches[p], False, True) for a in ARMS for p in SHUF_PROBLEMS for s in range(SHUF_SEEDS)]
+    leaks = [i for i, r in enumerate(rows) if r["shuffled"]][: SHUF_MAX + 1]
+
+    def edit(name, text):
+        return lambda out: (out / name).write_text(text)
+
+    def leak(out):
+        for i in leaks:
+            (out / "rows" / f"{i}.json").write_text(json.dumps({**rows[i], "correct": 16}))
+
+    def lose(out):
+        (out / "rows/0.json").unlink()
+        (out / "rows/0.rc").unlink()
+
+    faults = {
+        "tree": edit("ENV.txt", "STATUS_LINES 0\nSRC_TREE x\nPYTHON p\nNUMPY n\nPOOL {}\nBLOB d 1"),
+        "driver": edit("ENV.txt", "STATUS_LINES 0\nSRC_TREE t\nPYTHON p\nNUMPY n\nPOOL {}\nBLOB d 2"),
+        "exit code": edit("rows/0.rc", "1"),
+        "no exit code": lambda out: (out / "rows/0.rc").unlink(),
+        "canary": edit("canary/after/t4.xor_261003.json", "moved"),
+        "lost row": lose,
+        "doubled row": edit("rows/1.json", json.dumps(rows[0])),
+        "wrong budget": edit("rows/0.json", json.dumps({**rows[0], "teaches": 99})),
+        "shuffled leak": leak,
+    }
+    v = np.arange(8) < np.array([8, 7, 8, 8, 4, 8, 8, 0])[:, None]
+    assert np.allclose(pooled(v), [0.97, 0.97, 0.97, 0.97, 0.5, 0.97, 0.97, 0.03]), pooled(v)
+    v[[0, 2, 3], 0] = False  # four problems at 7 of 8, two at 8 of 8: 44 of 48 each
+    assert np.allclose(pooled(v)[[0, 1, 2, 3, 5, 6]], 44 / 48), pooled(v)
+    real = dict(CANARY)
+    CANARY.update({k: hashlib.sha256(k.encode()).hexdigest() for k in CANARY})
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            for name, fault in {"none": lambda out: None, **faults}.items():
+                with tempfile.TemporaryDirectory() as d:
+                    write(out := pathlib.Path(d), rows)
+                    fault(out)
+                    try:
+                        got = judge(out, pin)["verdict"]
+                    except SystemExit as e:
+                        got = str(e)
+                    assert got.startswith("VOID" if name != "none" else "ADOPT event.v3/vrls"), (name, got)
+            with tempfile.TemporaryDirectory() as d:
+                write(out := pathlib.Path(d), [{**r, "seed": r["seed"] + PRACTICE[0]} for r in rows])
+                try:
+                    got = judge(out, {**pin, "seeds": [s + PRACTICE[0] for s in pin["seeds"]]})
+                except SystemExit as e:
+                    got = str(e)
+                assert got == "VOID: a practice seed is in the block", got
+            with tempfile.TemporaryDirectory() as d:  # event.v1/raw solves c1d on 2 more seeds at the cap, no more
+                good = {(a, p): 8 * int(arms[a][i, 0] == 1.0) for a in ARMS for i, p in enumerate(PROBLEMS)}
+                at = [
+                    row(a, p, s, t, i < good[a, p] + 2 * (a == "event.v1/raw" and p == "c1d" and t > BASE))
+                    for a in ARMS
+                    for p in PROBLEMS
+                    for i, s in enumerate(PRACTICE)
+                    for t in {BASE, CAPS[p]}
+                ]
+                write(out := pathlib.Path(d), at)
+                got = practice(out, pin)
+        assert got["teaches"] == teaches and got["best"][1] == "ADOPT event.v3/vrls" and got["claim a block"], got
+    finally:
+        CANARY.update(real)
+    return f"{len(faults) + 1} planted faults read VOID; practice OK"
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--sim"]:
+        for n in (64, N, 96):
+            sim(n)
+        false_pass(N)
+    elif sys.argv[1:] == ["--selftest"]:
+        selftest()
+    else:
+        read = practice if sys.argv[1] == "--practice" else judge
+        out_dir, pin_file = map(pathlib.Path, sys.argv[-2:])
+        print("PIN.json sha256", hashlib.sha256(pin_file.read_bytes()).hexdigest())
+        print(json.dumps(read(out_dir, json.loads(pin_file.read_text()))))

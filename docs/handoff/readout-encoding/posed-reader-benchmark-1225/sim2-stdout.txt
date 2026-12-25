@@ -1,0 +1,21 @@
+n = 64: no worse at <= 6 seeds lost, worse at >= 29
+  c1d as measured: ADOPT event.v3/vrls 0.951, INCONCLUSIVE 0.049
+  coded readers truly equal on c1d: ADOPT event.v3/vrls 0.829, INCONCLUSIVE 0.172
+  equal, spread 20% larger: ADOPT event.v3/vrls 0.607, INCONCLUSIVE 0.394
+  vrls 0.02 behind: INCONCLUSIVE 0.777, ADOPT event.v3/vrls 0.223
+  vrls 0.05 behind: INCONCLUSIVE 0.998, MERGE event.v1/raw + event.v3/vrls 0.002, ADOPT event.v3/vrls 0.001
+n = 80: no worse at <= 9 seeds lost, worse at >= 34
+  c1d as measured: ADOPT event.v3/vrls 0.993, INCONCLUSIVE 0.007
+  coded readers truly equal on c1d: ADOPT event.v3/vrls 0.931, INCONCLUSIVE 0.069
+  equal, spread 20% larger: ADOPT event.v3/vrls 0.762, INCONCLUSIVE 0.237
+  vrls 0.02 behind: INCONCLUSIVE 0.655, ADOPT event.v3/vrls 0.345
+  vrls 0.05 behind: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001, MERGE event.v1/raw + event.v3/vrls 0.000
+n = 96: no worse at <= 12 seeds lost, worse at >= 40
+  c1d as measured: ADOPT event.v3/vrls 0.998, INCONCLUSIVE 0.002
+  coded readers truly equal on c1d: ADOPT event.v3/vrls 0.975, INCONCLUSIVE 0.025
+  equal, spread 20% larger: ADOPT event.v3/vrls 0.866, INCONCLUSIVE 0.134
+  vrls 0.02 behind: INCONCLUSIVE 0.537, ADOPT event.v3/vrls 0.463
+  vrls 0.05 behind: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001, MERGE event.v1/raw + event.v3/vrls 0.000
+  c1d alone, truly 0.05 behind, even: passes 0.0046
+  c1d alone, truly 0.05 behind, 3 texts on 20% of seeds: passes 0.0130
+  c1d alone, truly 0.05 behind, 6 texts on 10% of seeds, no other spread: passes 0.0349
