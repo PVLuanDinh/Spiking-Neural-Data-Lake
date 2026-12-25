@@ -1,0 +1,22 @@
+w=0.25: confirmed in band 0/8, median A 0.426
+w=0.375: confirmed in band 0/8, median A 0.570
+w=0.5: confirmed in band 0/8, median A 0.753
+w=0.5625: confirmed in band 0/8, median A 0.803
+w=0.625: confirmed in band 0/8, median A 0.833
+w=0.6875: confirmed in band 0/8, median A 0.871
+w=0.75: confirmed in band 4/8, median A 0.950
+w=0.8125: confirmed in band 3/8, median A 0.974
+w=0.875: confirmed in band 1/8, median A 1.033
+w=0.9375: confirmed in band 1/8, median A 1.036
+w=1.0: confirmed in band 0/8, median A 1.046
+w*: 0.8125 (NEAR-BAND)
+g=4: confirmed in band 0/8, median A 0.426
+g=6: confirmed in band 0/8, median A 0.307
+g=8: confirmed in band 0/8, median A 0.295
+g=12: confirmed in band 0/8, median A 0.243
+g=16: confirmed in band 0/8, median A 0.299
+g*: None (NOT REACHED)
+reds [('self-loo', 0.084), ('self-loo', 0.105)] 47
+[(49073, 'g', 16, 'A', 59), (49074, 'g', 16, 'A', 59), (49074, 'g', 16, 'B', 54), (49080, 'g', 16, 'B', 52), (49077, 'g', 12, 'A', 53), (49077, 'g', 16, 'A', 56), (49077, 'g', 16, 'B', 47), (49076, 'g', 12, 'A', 56), (49076, 'g', 16, 'A', 50), (49079, 'g', 12, 'B', 59), (49079, 'g', 16, 'B', 55)]
+witness 1.060178634594977 1.0742612575695487
+self 0.08411214953271028 0.17647058823529413

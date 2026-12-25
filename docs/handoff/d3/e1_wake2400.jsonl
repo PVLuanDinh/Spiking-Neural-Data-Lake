@@ -1,0 +1,65 @@
+{"host": {"c_q": 98484, "c_q_ext": 99416, "frac_bits": 12, "gil_disabled": 1, "machine": "x86_64", "p_parts": 1, "processor": "x86_64", "python": "3.14.6", "threads": 1}, "wake_percepts": 2400}
+{"arm": "stream_note", "brain_ticks": 2400, "seed": 362, "stream": "wake"}
+{"arm": "adapt", "drive": 0.1476361938317617, "gain": 0.1, "mc": 12.99135224904726, "rate": 0.1701416015625, "seed": 362, "stream": "wake", "thr": 0.22173970540364582}
+{"arm": "const", "drive": 0.07771501978238424, "gain": 0.1, "mc": 6.421626835772344, "rate": 0.009669596354166667, "seed": 362, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.14712226033210754, "evaluated": 2, "gain": 0.1, "level": 0.22173970540364582, "mc": 13.238051437780099, "rate": 0.16884928385416667, "residual": 0.0012923177083333237, "seed": 362, "stream": "wake", "thr": 0.2217397540807724}
+{"arm": "adapt", "drive": 0.2597811456521352, "gain": 0.3, "mc": 14.770676315157496, "rate": 0.1906982421875, "seed": 362, "stream": "wake", "thr": 0.3902617390950521}
+{"arm": "const", "drive": 0.23385338226954142, "gain": 0.3, "mc": 12.885465506739976, "rate": 0.06869791666666666, "seed": 362, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.25989201227823894, "evaluated": 2, "gain": 0.3, "level": 0.3902617390950521, "mc": 14.934323215049936, "rate": 0.19085611979166667, "residual": 0.00015787760416666186, "seed": 362, "stream": "wake", "thr": 0.3902616798877716}
+{"arm": "adapt", "drive": 0.7413129576047262, "gain": 1.0, "mc": 15.386008490699068, "rate": 0.19166015625, "seed": 362, "stream": "wake", "thr": 1.1138838704427083}
+{"arm": "const", "drive": 0.7428660742441813, "gain": 1.0, "mc": 14.616801405850483, "rate": 0.20762858072916668, "seed": 362, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.7404736204942067, "evaluated": 2, "gain": 1.0, "level": 1.1138838704427083, "mc": 14.839187290546544, "rate": 0.19091796875, "residual": 0.0007421874999999911, "seed": 362, "stream": "wake", "thr": 1.1138838529586792}
+{"arm": "adapt", "drive": 2.181632591485977, "gain": 3.0, "mc": 14.75393804407926, "rate": 0.1878271484375, "seed": 362, "stream": "wake", "thr": 3.2783186848958334}
+{"arm": "const", "drive": 2.184026341835658, "gain": 3.0, "mc": 14.664591490287414, "rate": 0.32446126302083333, "seed": 362, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 2.1813259545962014, "evaluated": 2, "gain": 3.0, "level": 3.2783186848958334, "mc": 15.126038030180947, "rate": 0.1873291015625, "residual": 0.0004980468750000189, "seed": 362, "stream": "wake", "thr": 3.2783193588256836}
+{"arm": "adapt", "drive": 7.246024488608042, "gain": 10.0, "mc": 15.457806181856636, "rate": 0.18879557291666665, "seed": 362, "stream": "wake", "thr": 10.888813985188802}
+{"arm": "const", "drive": 7.245719292958578, "gain": 10.0, "mc": 15.848100225495639, "rate": 0.3847298177083333, "seed": 362, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 7.246863256295522, "evaluated": 2, "gain": 10.0, "level": 10.888813985188802, "mc": 15.716236089247094, "rate": 0.18876139322916666, "residual": 3.417968749999667e-05, "seed": 362, "stream": "wake", "thr": 10.888813972473145}
+{"arm": "stream_note", "brain_ticks": 2400, "seed": 363, "stream": "wake"}
+{"arm": "adapt", "drive": 0.14311352213223774, "gain": 0.1, "mc": 12.447657917865666, "rate": 0.14996419270833333, "seed": 363, "stream": "wake", "thr": 0.214942626953125}
+{"arm": "const", "drive": 0.07355147361755371, "gain": 0.1, "mc": 7.332668464730764, "rate": 0.005494791666666667, "seed": 363, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.14280330936113994, "evaluated": 2, "gain": 0.1, "level": 0.214942626953125, "mc": 12.95039633430771, "rate": 0.14888509114583334, "residual": 0.00107910156249999, "seed": 363, "stream": "wake", "thr": 0.21494267880916595}
+{"arm": "adapt", "drive": 0.25125758528709413, "gain": 0.3, "mc": 16.294593003218147, "rate": 0.16341634114583334, "seed": 363, "stream": "wake", "thr": 0.37745513916015627}
+{"arm": "const", "drive": 0.2246947145462036, "gain": 0.3, "mc": 12.973961081641747, "rate": 0.054051106770833336, "seed": 363, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.25192422946294146, "evaluated": 2, "gain": 0.3, "level": 0.37745513916015627, "mc": 16.064646980158937, "rate": 0.16437174479166666, "residual": 0.0009554036458333248, "seed": 363, "stream": "wake", "thr": 0.3774552047252655}
+{"arm": "adapt", "drive": 0.7198116866747538, "gain": 1.0, "mc": 16.571202346834912, "rate": 0.166025390625, "seed": 363, "stream": "wake", "thr": 1.0815712483723958}
+{"arm": "const", "drive": 0.7214791309833527, "gain": 1.0, "mc": 16.911311948330358, "rate": 0.17741861979166668, "seed": 363, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.7199289798736572, "evaluated": 2, "gain": 1.0, "level": 1.0815712483723958, "mc": 17.04127183441127, "rate": 0.1651416015625, "residual": 0.0008837890625000011, "seed": 363, "stream": "wake", "thr": 1.081571340560913}
+{"arm": "adapt", "drive": 2.1142772833506265, "gain": 3.0, "mc": 14.585955946331284, "rate": 0.1605322265625, "seed": 363, "stream": "wake", "thr": 3.1771070353190103}
+{"arm": "const", "drive": 2.11488520304362, "gain": 3.0, "mc": 17.72432275209797, "rate": 0.29270345052083335, "seed": 363, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 2.1138192093372346, "evaluated": 2, "gain": 3.0, "level": 3.1771070353190103, "mc": 15.54058855441488, "rate": 0.1617578125, "residual": 0.0012255859374999956, "seed": 363, "stream": "wake", "thr": 3.177107572555542}
+{"arm": "adapt", "drive": 7.020006488164266, "gain": 10.0, "mc": 16.2181379956903, "rate": 0.16184733072916666, "seed": 363, "stream": "wake", "thr": 10.549161885579426}
+{"arm": "const", "drive": 7.017257427374522, "gain": 10.0, "mc": 17.720965231582603, "rate": 0.3564990234375, "seed": 363, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 7.018519183794657, "evaluated": 2, "gain": 10.0, "level": 10.549161885579426, "mc": 16.675642216893927, "rate": 0.16174641927083333, "residual": 0.00010091145833332482, "seed": 363, "stream": "wake", "thr": 10.549162864685059}
+{"arm": "stream_note", "brain_ticks": 2400, "seed": 364, "stream": "wake"}
+{"arm": "adapt", "drive": 0.13268274307250977, "gain": 0.1, "mc": 12.372914942357063, "rate": 0.1373193359375, "seed": 364, "stream": "wake", "thr": 0.19926472981770835}
+{"arm": "const", "drive": 0.07281858841578166, "gain": 0.1, "mc": 5.168394599223065, "rate": 0.005467122395833334, "seed": 364, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.13225444952646892, "evaluated": 2, "gain": 0.1, "level": 0.19926472981770835, "mc": 12.608041641213465, "rate": 0.136455078125, "residual": 0.0008642578125000189, "seed": 364, "stream": "wake", "thr": 0.1992647498846054}
+{"arm": "adapt", "drive": 0.2413708798090617, "gain": 0.3, "mc": 15.853339443689688, "rate": 0.15499348958333334, "seed": 364, "stream": "wake", "thr": 0.3625959269205729}
+{"arm": "const", "drive": 0.21997143228848776, "gain": 0.3, "mc": 12.154356912424339, "rate": 0.05190266927083333, "seed": 364, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.24115092039108277, "evaluated": 2, "gain": 0.3, "level": 0.3625959269205729, "mc": 15.538438613180272, "rate": 0.15494954427083332, "residual": 4.394531250001554e-05, "seed": 364, "stream": "wake", "thr": 0.36259597539901733}
+{"arm": "adapt", "drive": 0.7052245803674062, "gain": 1.0, "mc": 14.76196428597379, "rate": 0.16296061197916667, "seed": 364, "stream": "wake", "thr": 1.0596515909830728}
+{"arm": "const", "drive": 0.7057845528920491, "gain": 1.0, "mc": 15.098848500932666, "rate": 0.17096028645833333, "seed": 364, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.7054560736815134, "evaluated": 2, "gain": 1.0, "level": 1.0596515909830728, "mc": 16.406273995332114, "rate": 0.16386393229166665, "residual": 0.0009033203124999833, "seed": 364, "stream": "wake", "thr": 1.059651494026184}
+{"arm": "adapt", "drive": 2.0899329161643982, "gain": 3.0, "mc": 15.844255878469648, "rate": 0.1649560546875, "seed": 364, "stream": "wake", "thr": 3.1405178833007814}
+{"arm": "const", "drive": 2.094184410572052, "gain": 3.0, "mc": 12.615862649423024, "rate": 0.2945328776041667, "seed": 364, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 2.0899354167779287, "evaluated": 2, "gain": 3.0, "level": 3.1405178833007814, "mc": 16.032511711421673, "rate": 0.16537923177083333, "residual": 0.00042317708333333703, "seed": 364, "stream": "wake", "thr": 3.1405179500579834}
+{"arm": "adapt", "drive": 6.9603695499897, "gain": 10.0, "mc": 15.639066436871373, "rate": 0.16443359375, "seed": 364, "stream": "wake", "thr": 10.459547627766927}
+{"arm": "const", "drive": 6.9624442569414775, "gain": 10.0, "mc": 11.676736206183183, "rate": 0.34888020833333333, "seed": 364, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 6.959980635643006, "evaluated": 2, "gain": 10.0, "level": 10.459547627766927, "mc": 15.55317102007745, "rate": 0.16500813802083333, "residual": 0.0005745442708333381, "seed": 364, "stream": "wake", "thr": 10.459547996520996}
+{"arm": "stream_note", "brain_ticks": 2400, "seed": 365, "stream": "wake"}
+{"arm": "adapt", "drive": 0.1385398495197296, "gain": 0.1, "mc": 15.388876617127227, "rate": 0.14455729166666667, "seed": 365, "stream": "wake", "thr": 0.20806864420572915}
+{"arm": "const", "drive": 0.07617667277654012, "gain": 0.1, "mc": 6.524870717581473, "rate": 0.007283528645833333, "seed": 365, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.13869235595067342, "evaluated": 2, "gain": 0.1, "level": 0.20806864420572915, "mc": 15.463543912755963, "rate": 0.14462890625, "residual": 7.161458333332371e-05, "seed": 365, "stream": "wake", "thr": 0.2080686241388321}
+{"arm": "adapt", "drive": 0.25251593669255573, "gain": 0.3, "mc": 17.059090172795745, "rate": 0.15688802083333334, "seed": 365, "stream": "wake", "thr": 0.3793427530924479}
+{"arm": "const", "drive": 0.2298547383149465, "gain": 0.3, "mc": 14.216838381643777, "rate": 0.055338541666666664, "seed": 365, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.25332324624061586, "evaluated": 2, "gain": 0.3, "level": 0.3793427530924479, "mc": 17.005765938902794, "rate": 0.15747233072916667, "residual": 0.0005843098958333293, "seed": 365, "stream": "wake", "thr": 0.3793427050113678}
+{"arm": "adapt", "drive": 0.7373749697208405, "gain": 1.0, "mc": 17.44155659763929, "rate": 0.1624658203125, "seed": 365, "stream": "wake", "thr": 1.107965087890625}
+{"arm": "const", "drive": 0.7396666769186656, "gain": 1.0, "mc": 17.55380141154389, "rate": 0.17511393229166666, "seed": 365, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 0.7387746032079061, "evaluated": 2, "gain": 1.0, "level": 1.107965087890625, "mc": 17.521006152842844, "rate": 0.16127115885416668, "residual": 0.0011946614583333293, "seed": 365, "stream": "wake", "thr": 1.1079652309417725}
+{"arm": "adapt", "drive": 2.1768259807427723, "gain": 3.0, "mc": 17.24110751112896, "rate": 0.16347493489583334, "seed": 365, "stream": "wake", "thr": 3.2710915120442707}
+{"arm": "const", "drive": 2.180476546684901, "gain": 3.0, "mc": 17.888343237641024, "rate": 0.27928548177083334, "seed": 365, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 2.1771068851153057, "evaluated": 2, "gain": 3.0, "level": 3.2710915120442707, "mc": 17.447892858597875, "rate": 0.163642578125, "residual": 0.00016764322916665297, "seed": 365, "stream": "wake", "thr": 3.2710914611816406}
+{"arm": "adapt", "drive": 7.234537702004115, "gain": 10.0, "mc": 17.50485180202398, "rate": 0.16460286458333334, "seed": 365, "stream": "wake", "thr": 10.871557108561198}
+{"arm": "const", "drive": 7.238319943745931, "gain": 10.0, "mc": 17.130754979721267, "rate": 0.33328938802083335, "seed": 365, "stream": "wake", "thr": 1.0}
+{"UNMATCHED": false, "arm": "ratematched", "drive": 7.235059415896734, "evaluated": 2, "gain": 10.0, "level": 10.871557108561198, "mc": 17.472719356691652, "rate": 0.16451985677083333, "residual": 8.300781250000777e-05, "seed": 365, "stream": "wake", "thr": 10.871556282043457}

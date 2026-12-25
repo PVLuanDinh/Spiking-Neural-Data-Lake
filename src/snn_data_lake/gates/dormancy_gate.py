@@ -128,6 +128,21 @@ _S6_PANEL_CORRECTION = (
 # key = module basename (unique across REGIONS per brain_atlas); value = (disposition, reason[, expiry]).
 # expiry (optional) = a specs/022 tasks.md row id; ticked with the module unreachable -> "expired", asserted.
 EXEMPT = {
+    "d3_per_tick": (
+        "scale-retest",
+        "D3's two threshold rules, unwired after powered nulls: the per-tick rule (C4 futility, E1) and "
+        "the ext-only twin (advantage vanishes at the brain's input spread; constant 1.0 stays, A14 "
+        "19:01Z). Both await ONE re-test campaign on a pool of >= 2,560 units under one "
+        "pre-registration (P8 amendment item 2; A14 18:18Z/18:31Z/19:02Z). "
+        "Imported only by docs/handoff/d3/e1_run.py and its tests. When this row retires (the module "
+        "removed on a second null, or adopted after the re-test), fold back with it: `charge_q` on "
+        "KernelLsmPool._set_thr, `_thr_rule_on`, and engine/brain.py's getattrs on thr_c_q / thr_ext_c_q. "
+        "The _set_thr/_thr_rule_on hook has no user inside the live class (D, 19:52Z): it leaves with "
+        "the two rules when the campaign ends, unless a live user has appeared by then. A repeated null "
+        "deletes through its own commit with the closing record (C, 19:52Z). "
+        "NULL-RECORD:specs/022-unified-brain-arc/evidence/d3-per-tick-null-record.md "
+        "since=f37dd1bf2081191170876d7bf447956bb0616224",
+    ),
     "feed_readout": (
         "wire",
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "
