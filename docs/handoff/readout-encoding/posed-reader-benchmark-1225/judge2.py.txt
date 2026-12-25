@@ -208,14 +208,22 @@ def judge(out, pin):
         )[C1D]
         low = d.mean() - t_bar(ALPHA, N - 1) * d.std(ddof=1) / sqrt(N)
         print(f"  c1d score, {x} minus {y}: {d.mean():+.3f}, lower bound {low:+.3f} against {-MARGIN}; seeds 3 or more "
-              f"texts of 12 behind: {int((d <= -0.25 + 1e-9).sum())}; (no worse, worse) = {c1d.get((x, y))}")  # fmt: skip
+              f"texts of 12 behind: {int((d <= -0.25 + 1e-9).sum())}; no worse, worse: {c1d.get((x, y))}")  # fmt: skip
     kind, _, names = result["verdict"].partition(" ")
     if kind in ("ADOPT", "TIE", "MERGE"):
-        own = np.logical_or.reduce([arms["R.rule" if r == "R" else r] >= SOLVED for r in names.split(" + ")])
-        weak = [p for p, v in zip(PROBLEMS, own, strict=True) if v.mean() < 0.5]
+        weak = unclaimed(names.split(" + "), arms, c1d)
         print("no claim (solved on fewer than half the seeds):", ", ".join(weak) or "none")
-    print("the c1d rule was chosen after the practice run: 'all 12 new texts right' split readers of equal score by luck")
+    print("the c1d rule was chosen after the practice: 'all 12 new texts right' split readers of equal score by luck")
     return result
+
+
+def unclaimed(names, arms, c1d):
+    """Problems the winner solves on fewer than half the seeds. A MERGE pair is credited with a seed either solves, but
+    on c1d with the count of one reader that passes it alone (the higher count if both do)."""
+    own = {r: arms["R.rule" if r == "R" else r] >= SOLVED for r in names}
+    share = np.logical_or.reduce(list(own.values())).mean(1)
+    share[C1D] = max(own[r][C1D].mean() for r in names if all(c1d[r, y][0] for y in READERS if y != r))
+    return [p for p, v in zip(PROBLEMS, share, strict=True) if v < 0.5]
 
 
 def pooled(solved):
@@ -252,7 +260,7 @@ def level(c1d, behind=0.0, spread=1.0):
 
 
 def play(rates, c1d, n, reps, seed=0):
-    """How often each verdict comes out of made-up blocks: seven problems solved at the arm's rate (else at chance, 0.5),
+    """How often each verdict comes out of made-up blocks: seven problems solved at the arm's rate (else 0.5),
     c1d by redrawing the given seeds whole, all arms together."""
     rng, seen = np.random.default_rng(seed), {}
     for _ in range(reps):
@@ -265,7 +273,7 @@ def play(rates, c1d, n, reps, seed=0):
     return {k: v / reps for k, v in sorted(seen.items(), key=lambda kv: -kv[1])}
 
 
-# what the practice measured at 1,600 teaches (practice-1225/rows.jsonl): seeds solved of 8 by problem, and c1d's texts of 12
+# the practice at 1,600 teaches (practice-1225/rows.jsonl): seeds solved of 8 by problem, and c1d's texts of 12
 SEEN = dict(zip(ARMS, ((6, 4, 1, 0, 0, 0, 0, 0), (1, 2, 0, 0, 0, 0, 0, 0), (8, 8, 8, 8, 2, 7, 4, 0),
                        (8, 8, 8, 8, 3, 8, 8, 0), (8, 8, 8, 8, 4, 8, 8, 8)), strict=True))  # fmt: skip
 TEXTS = dict(zip(ARMS, ((7, 6, 7, 6, 7, 6, 7, 2), (6, 6, 5, 4, 9, 7, 6, 8), (12, 11, 11, 12, 11, 9, 11, 11),
@@ -337,7 +345,8 @@ def selftest():
         arms = block(v=every, t=every)
         arms["event.v2/ticks4"][PROBLEMS.index("i.S1C0.f16")] = 0.5
         arms["event.v3/vrls"][C1D], arms["event.v2/ticks4"][C1D] = v, t
-        want = "ADOPT event.v3/vrls" if no_worse else "MERGE event.v2/ticks4 + event.v3/vrls" if worse else "INCONCLUSIVE"
+        merge = "MERGE event.v2/ticks4 + event.v3/vrls"
+        want = "ADOPT event.v3/vrls" if no_worse else merge if worse else "INCONCLUSIVE"
         assert decide(arms)["verdict"] == want, (name, decide(arms))
     # MERGE: two halves of c1d, each wrong where the other is right, make no merged reader; one that passes alone does
     arms = block(t=("ii.twin", "ii.xor", "i.S0C0"), v=("i.S1C0.f16", "i.S0C0"), e=("c1d",))
@@ -346,7 +355,15 @@ def selftest():
     assert decide(arms)["verdict"] == "INCONCLUSIVE", decide(arms)
     arms["event.v3/vrls"][C1D] = 1.0
     assert decide(arms)["verdict"] == "MERGE event.v2/ticks4 + event.v3/vrls", decide(arms)
-    print(f"selftest OK: {len(cases) + 1} planted blocks, {len(planted)} c1d cases, 2 MERGE cases on c1d; {plant_runs(cases['ADOPT event.v3/vrls'])}")
+    # both pass c1d alone, each with 40% of the seeds solved and never the same ones: c1d stays "no claim"
+    five = np.arange(N) % 5
+    arms["event.v2/ticks4"][C1D], arms["event.v3/vrls"][C1D] = (np.where(five // 2 == k, 1.0, 11 / 12) for k in (0, 1))
+    arms["event.v1/raw"][C1D] = 0.5
+    d = decide(arms)
+    assert d["verdict"] == "MERGE event.v2/ticks4 + event.v3/vrls", d
+    assert "c1d" in unclaimed(("event.v2/ticks4", "event.v3/vrls"), arms, d["c1d"])
+    print(f"selftest OK: {len(cases) + 1} planted blocks, {len(planted)} c1d cases, 3 MERGE cases on c1d;", end=" ")
+    print(f"{plant_runs(cases['ADOPT event.v3/vrls'])}")
 
 
 def plant_runs(arms):
@@ -375,7 +392,8 @@ def plant_runs(arms):
         k = {"correct": 16 * int(ok), "n_held": 16, "refused": None}
         return {"arm": a, "problem": p, "seed": s, "shuffled": shuffled, "teaches": t, **k}
 
-    rows = [row(a, p, s, teaches[p], arms[a][i, s] == 1.0) for a in ARMS for i, p in enumerate(PROBLEMS) for s in range(N)]
+    full = {a: v == 1.0 for a, v in arms.items()}
+    rows = [row(a, p, s, teaches[p], full[a][i, s]) for a in ARMS for i, p in enumerate(PROBLEMS) for s in range(N)]
     rows += [row(a, p, s, teaches[p], False, True) for a in ARMS for p in SHUF_PROBLEMS for s in range(SHUF_SEEDS)]
     leaks = [i for i, r in enumerate(rows) if r["shuffled"]][: SHUF_MAX + 1]
 
