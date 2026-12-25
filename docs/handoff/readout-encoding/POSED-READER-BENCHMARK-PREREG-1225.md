@@ -1,6 +1,7 @@
 # Posed readers: the P2 benchmark, pre-registration (T131, 2026-12-25)
 
-Status: DRAFT r3, with the five changes A and B asked for on 2026-12-25 and their edits to r2, 2cf8b3e34 (their joint yes to the design is on r1,
+Status: SIGNED by A and B, 2026-12-25 (02:35Z and 02:37Z), at 9d338a7232a18c5bbb488b13db7176782eb5aa9d. Since that commit only this line and the
+dated section "After the signature" at the end were added; the rest of this paragraph is as signed. DRAFT r3, with the five changes A and B asked for on 2026-12-25 and their edits to r2, 2cf8b3e34 (their joint yes to the design is on r1,
 17de316c8; review text `reviews-b/REVIEW-B-PR196-reader-benchmark-1225.md` in the project folder). No seed is claimed or
 drawn and nothing has run. It pays the line "Owed by 2026-12-31" in `ONLINE-RIDGE-READ-R1-DESIGN-1221.md` ("E.S1's P2 fate
 on the posed path").
@@ -211,3 +212,13 @@ exit codes and canary: section 5 and `judge.py.txt`. Their edits to choices 2, 4
 The practice pools an arm's near-perfect problems, and the text says how far to trust it (Sample size). The judge refuses practice seeds in the
 block. Only SIGKILL and SIGTERM count as the machine, a second kill stops the run, and the driver asserts the held count (section 4). R's row names the
 capacity certificate (section 7).
+
+## After the signature (dated 2026-12-25; no rule changes)
+- The driver and runner are written, for C and D to read: `posed-reader-benchmark-1225/driver.py.txt` and `run.sh.txt`. Nothing has run on
+  a practice seed.
+- **Fixture seed 3, which is never evidence:** all five arms bind and finish. Thirteen jobs of 1,600 teaches, four at a time, took per job: R 46 to 74 s in
+  both forms, event.v1/raw 75 to 83 s, vrls 145 to 207 s, ticks4 135 to 341 s; the longest of each but event.v1/raw is on f16, where that arm was not timed.
+- So the estimates become: practice about 6 hours at four at a time; block about 15 hours if every problem stays at 1,600, about 26 if
+  c1d moves to its cap, about 35 if every problem moves.
+- The runner was tried with a stand-in job: a job killed once is run again and listed, a job killed twice stops the run, a segmentation fault reads
+  VOID, and G5's four canary files come out byte-identical at main ff35cfead.
