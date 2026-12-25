@@ -1,6 +1,7 @@
 # Posed readers: the P2 benchmark, pre-registration (T131, 2026-12-25)
 
-**Read Amendment 1 at the end first: after the practice it changes the seed count, the rule for c1d and the judge file. It is NOT signed yet.**
+**Read Amendment 1 at the end first: after the practice it changes the seed count, the rule for c1d and the judge file. SIGNED by A and B at
+21b0bb90ef42486c92c59f14473843d9652a9717; the pin line is at the end.**
 
 Status: SIGNED by A and B, 2026-12-25 (02:35Z and 02:37Z), at 9d338a7232a18c5bbb488b13db7176782eb5aa9d. Since that commit only this line and the
 dated section "After the signature" at the end were added; the rest of this paragraph is as signed. DRAFT r3, with the five changes A and B asked for on 2026-12-25 and their edits to r2, 2cf8b3e34 (their joint yes to the design is on r1,
@@ -228,7 +229,7 @@ capacity certificate (section 7).
   PIN.json, and for the block also 48 distinct seeds outside the practice, registered budgets and the pin line. One mode and one PIN.json per output
   folder. A lock keeps a second run out while an earlier run's jobs still work.
 
-## Amendment 1 (r4, 2026-12-25; A and B ruled it jointly, NOT signed yet, C and D have not read the new judge)
+## Amendment 1 (r4, 2026-12-25; SIGNED by A 09:12Z and B 09:14Z at 21b0bb90ef42486c92c59f14473843d9652a9717; code confirmed by D 09:11Z and C 09:26Z)
 **Why.** The practice ran and the signed check said no: INCONCLUSIVE 98.75% (`POSED-READER-BENCHMARK-PRACTICE-1225.md`). The cause is c1d alone. It asks
 12 new texts and "solved" needs all 12; the coded readers get 9 to 12, so which of them has a clean seed is mostly luck, and no seed count
 repairs that. **This rule was chosen after seeing the practice, in which vrls has the best c1d mean.** The margin is older than those rows (the
@@ -285,3 +286,11 @@ margin: 0.05 (mean held score on c1d)
 - `--selftest` adds seven planted cases on c1d: equal (passes), 0.05 behind, far behind on one seed in ten, far behind (worse), a MERGE pair each right only
   where the other is wrong (refused), one that passes alone (allowed), and a pair whose c1d seeds only add up
   to half when counted together (no claim). An eleventh planted fault is a c1d leak of 15 in 16 on the shuffled jobs: VOID.
+
+## Pin line (2026-12-25; it changes no rule)
+- PIN.json (`posed-reader-benchmark-1225/PIN.json`) sha256 8d890066503359b8629f9d98441899827bbe3a6c2d32a6160feb9d2d7bacdf1d.
+- Seeds 261200-261295, 96 fresh, claimed on the board (line 245) for this block alone. None is drawn at this commit.
+- Budgets: 1,600 teaches on every problem, copied by script from the last line of `judge2.py.txt --practice` on the practice rows.
+- Source tree, Python, numpy and pool host are the practice's own. Driver bd08aa45, runner 90cf9ba6, judge2 2a26fafd (sha256), as signed.
+- The 0.75 bar on shuffled c1d raises a false alarm about 0.1% of the time per arm, under 1% for the block (A, D), 0.3% per arm if a reader always splits the
+  four word pairs two and two (B). If this bar alone trips, the block is VOID and A and B see the rows before anyone calls it a leak.
