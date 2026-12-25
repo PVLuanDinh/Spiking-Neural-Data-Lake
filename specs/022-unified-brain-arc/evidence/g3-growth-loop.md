@@ -2070,6 +2070,12 @@ section 13) 2 of 315 in-between exams passed a reader that was still wrong, abou
 2. **What a result gives.** Beside "passed": the number of exams taken, and the held-out score at the pass.
 3. **The held-out score is only reported.** It is read once, at the pass. It never decides whether to go on teaching,
    to grow, to try again, or which reader or seed to keep.
+   **One named exception to point 3** (reviewers A and B, 2026-12-25): while a G10 start's EARLIER problems are being
+   built (stage 1, the later practice stages, the exam 4.5 and the set-grant design 5.0), the harness may reject one
+   that passed with a wrong held-out answer and pose its kind again with another split. It counts as a try and is listed
+   with its score. The new problem is never posed again, grown, picked, dropped or kept because of its held-out score.
+   A kept set's own held-out score is never quoted as a result. A brain on its own cannot make this check, so sets that
+   merely passed are NOT TESTED. Full text: `g10-grown-set-practice-PLAN-1224.md`, dated line 2026-12-25.
 4. **The bar for a solved problem** in a forecast or a test is "passed and all held-out texts right", never "passed"
    alone. That is a bar, not proof: a reader wrong on 1% of texts gets 96 of 96 right about 38% of the time, and the
    exam refused some readers with all 96 right.
