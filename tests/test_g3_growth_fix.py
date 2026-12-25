@@ -224,7 +224,7 @@ def test_a_lesson_never_writes_out_the_bound_lesson_plan_again(brain, monkeypatc
     plan = actor.factory["engine_binding"]["schedule"]
     written, real = [], il._encode_state
     monkeypatch.setattr(
-        il, "_encode_state", lambda obj: (written.append(obj is plan), real(obj))[1]
+        il, "_encode_state", lambda obj: (written.append(obj == plan), real(obj))[1]
     )
     _teach(brain, n=1)
     learner = brain._g9_actors["c1d"].reader.learner

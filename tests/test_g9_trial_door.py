@@ -255,7 +255,7 @@ def test_an_op_in_a_trial_or_a_bracket_takes_no_rollback_copy_and_a_failed_one_l
 
 @pytest.mark.parametrize("when", ["before the publish", "after the publish"])
 def test_a_failed_live_lesson_puts_the_whole_chat_learner_back(monkeypatch, when):
-    """Every saved field of the chat learner, the posed carriers with it, is as before the lesson."""
+    """Every saved field of the chat learner, posed carriers too, is as before the lesson."""
     from snn_data_lake.readout.posed_problem import PosedActor
 
     with _private_brain() as (brain, _):
