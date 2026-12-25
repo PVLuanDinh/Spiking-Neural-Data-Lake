@@ -574,3 +574,7 @@ No A-read was made.
 problems were added. The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. No file
 under `reservoir/` and no line of `engine/brain.py` moved. The hold stands: batch 8 does not change the grid path's
 code. The A+B read owed in section 28 covers this too.
+
+**Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
+(`arc-a0a1-dev-1222/gate-seed5-main-ff35cfead.jsonl`); the same four test groups as section 28 pass (move gate 412).
+No A-read was made.
