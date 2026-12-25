@@ -3728,8 +3728,8 @@ class Brain:
                     # absence of events.
                     if self._time_cells_grow:
                         try:
-                            if self._time_clock.grow_if_earned() is not None and self._persist:
-                                self._time_clock.save()
+                            if self._time_clock.grow_if_earned() is not None:
+                                self._flush_time_clock()
                         except Exception:
                             pass  # counted as `time_cells_failed`; never takes the tick down
                 self._elapsed_time, self._timing_sd = self._time_clock.tick()
@@ -4532,9 +4532,9 @@ class Brain:
         )
 
     def _restore_episodes(self):
-        """Refill the attractor from THE ONE LAKE, most recent first, up to its capacity.
+        """Refill the attractor from THE ONE LAKE: the most recent episodes, up to its capacity.
 
-        Most recent first because the attractor is bounded and the lake is not: when the lake holds
+        The most recent because the attractor is bounded and the lake is not: when the lake holds
         more episodes than the store can hold, the ones worth having resident are the recent ones.
         Older episodes remain in the lake and are reachable via `recall_episode_durable()` -- they
         are not lost, they are simply not in working memory.
@@ -4546,6 +4546,7 @@ class Brain:
             from snn_data_lake.substrate.lake_recall import PROVENANCE_SLOTS
 
             eps = load_episodes(limit=self._episode_consolidator.capacity)
+            unread = 0
             for ep in eps:
                 content = {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}  # R1 M2
                 self._episode_consolidator.store(self._episode_consolidator.encode(content), ep)
@@ -4554,7 +4555,9 @@ class Brain:
                     try:
                         self._episodic.encode(content)
                     except Exception:  # one unreadable episode, not the whole refill
-                        pass
+                        unread += 1
+            if unread:
+                self._add_restore_note(f"episodes the recall store could not read: {unread}")
             self._episodes_restored = len(eps)
             self._episode_window = list(eps)  # T057: the lake-derived recall window
         except Exception:
@@ -4859,6 +4862,7 @@ class Brain:
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
             self._flush_growth()
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
+            self._flush_time_clock()
             try:
                 from snn_data_lake.substrate.home import save_state
 
@@ -7132,6 +7136,18 @@ class Brain:
             return False
         try:
             return bool(self.brain.arm.save_coverage())
+        except Exception:
+            return False
+
+    def _flush_time_clock(self):
+        """P4b: write the time clock's thresholds, which every reward moves, at the same two places
+        as `_flush_coverage`. Only a brain that read the saved ones may replace them: not one that
+        starts without the restore setting, nor one whose restore was refused."""
+        read = self._time_cells_restore_note in ("", "nothing persisted")
+        if not (self._persist and self._time_clock is not None and read):
+            return False
+        try:
+            return bool(self._time_clock.save())
         except Exception:
             return False
 
@@ -11001,6 +11017,7 @@ class Brain:
         self._flush_reservoir()  # D14
         self._flush_grid_held()  # GD
         self._flush_coverage()  # T038
+        self._flush_time_clock()
         self._flush_interaction_learner()
         try:
             wm = self.brain.arm.lake_wm
