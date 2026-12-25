@@ -2059,6 +2059,29 @@ lost with its trial (point 1).
 Signed, (p) 9: reviewer A and reviewer B, 2026-12-24, on the proposal and 9a3eedbd1, with their points put in above.
 Point 6 as changed: signed by both the same day, on dfc939fe4, with their points put in.
 
+**(p) 10, 2026-12-25: many tries.** A `gs.` problem may take up to 64 exams. In the grow-on-failure test (PR 191, row
+section 13) 2 of 315 in-between exams passed a reader that was still wrong, about .6% an exam.
+
+1. **The risk.** If that rate held for 64 tries, a borderline problem would be passed while wrong about one time in
+   three, and it could be as high as seven in ten (up to 2.0% an exam, one-sided 95%). The figure is rough and the
+   truth can lie on either side. It rests on two cases on one problem, all without new units, while most of the 64
+   tries come after growth. Tries on one seed are not independent: a reader stuck at one wrong text is at much higher
+   risk, one with ten wrong texts at almost none.
+2. **What a result gives.** Beside "passed": the number of exams taken, and the held-out score at the pass.
+3. **The held-out score is only reported.** It is read once, at the pass. It never decides whether to go on teaching,
+   to grow, to try again, or which reader or seed to keep.
+4. **The bar for a solved problem** in a forecast or a test is "passed and all held-out texts right", never "passed"
+   alone. That is a bar, not proof: a reader wrong on 1% of texts gets 96 of 96 right about 38% of the time, and the
+   exam refused some readers with all 96 right.
+5. **No fresh `gs.` seed** runs before its plan states the share of passed-but-wrong readers it allows for.
+6. **G10's stage 1** (exposed seeds) is not held up by point 5. It also reports how many tries passed while wrong, by
+   attempt number and units.
+7. **No second exam now.** It would change the signed exam.v1 and need its own practice. It comes to reviewers A and
+   B as the first option, before any fresh `gs.` seed or larger run, if stage 1 shows wrong passes on more than about
+   1 in 10 of its passes, or if a later run shows more than its plan allows for.
+
+Agreed, (p) 10: reviewer A and reviewer B, 2026-12-25, with their points put in above.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
