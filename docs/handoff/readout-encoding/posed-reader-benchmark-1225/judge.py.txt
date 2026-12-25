@@ -162,6 +162,8 @@ def judge(out, pin):
     seeds, teaches = pin["seeds"], {p: pin["teaches"][p] for p in PROBLEMS}
     if len(set(seeds)) != N or len(seeds) != N or any(t not in (BASE, CAPS[p]) for p, t in teaches.items()):
         void("the pin does not hold 48 seeds and one of the two registered budgets a problem")
+    if set(seeds) & set(PRACTICE):
+        void("a practice seed is in the block")
     few = [(p, s) for p in SHUF_PROBLEMS for s in seeds[:SHUF_SEEDS]]
     want = {(a, p, s, False, teaches[p]) for a in ARMS for p in PROBLEMS for s in seeds}
     got = load(out, pin, want | {(a, p, s, True, teaches[p]) for a in ARMS for p, s in few})
@@ -183,6 +185,13 @@ def judge(out, pin):
     return result
 
 
+def pooled(solved):
+    """One arm's practice rates: its problems with 7 or 8 of 8 solved share one rate (one chance miss is not 0.875)."""
+    r = solved.mean(1)
+    high = r >= 7 / 8
+    return np.where(high, r[high].mean() if high.any() else 0, r).clip(0.03, 0.97)
+
+
 def practice(out, pin):
     """Which problems move to their cap, then the power of the block at the practice rates."""
     want = {(a, p, s, False, t) for a in ARMS for p in PROBLEMS for s in PRACTICE for t in {BASE, CAPS[p]}}
@@ -193,7 +202,7 @@ def practice(out, pin):
     counts(cap)
     gain = np.max([cap[a].sum(1) - base[a].sum(1) for a in ARMS], axis=0)
     teaches = {p: CAPS[p] if g >= MOVE else BASE for p, g in zip(PROBLEMS, gain.tolist(), strict=True)}
-    rates = {a: v.mean(1).clip(0.03, 0.97) for a, v in table(got, teaches, PRACTICE).items()}
+    rates = {a: pooled(v) for a, v in table(got, teaches, PRACTICE).items()}
     seen, _ = play(rates, N, 20000)
     best = max((v, k) for k, v in {"none": 0.0, **seen}.items() if k.split()[0] in ("ADOPT", "TIE", "MERGE", "none"))
     return {"teaches": teaches, "verdicts": seen, "best": best, "claim a block": best[0] >= POWER}
@@ -321,6 +330,10 @@ def plant_runs(arms):
         "wrong budget": edit("rows/0.json", json.dumps({**rows[0], "teaches": 99})),
         "shuffled leak": leak,
     }
+    v = np.arange(8) < np.array([8, 7, 8, 8, 4, 8, 8, 0])[:, None]
+    assert np.allclose(pooled(v), [0.97, 0.97, 0.97, 0.97, 0.5, 0.97, 0.97, 0.03]), pooled(v)
+    v[[0, 2, 3], 0] = False  # four problems at 7 of 8, two at 8 of 8: 44 of 48 each
+    assert np.allclose(pooled(v)[[0, 1, 2, 3, 5, 6]], 44 / 48), pooled(v)
     real = dict(CANARY)
     CANARY.update({k: hashlib.sha256(k.encode()).hexdigest() for k in CANARY})
     try:
@@ -334,6 +347,13 @@ def plant_runs(arms):
                     except SystemExit as e:
                         got = str(e)
                     assert got.startswith("VOID" if name != "none" else "ADOPT event.v3/vrls"), (name, got)
+            with tempfile.TemporaryDirectory() as d:
+                write(out := pathlib.Path(d), [{**r, "seed": r["seed"] + PRACTICE[0]} for r in rows])
+                try:
+                    got = judge(out, {**pin, "seeds": [s + PRACTICE[0] for s in pin["seeds"]]})
+                except SystemExit as e:
+                    got = str(e)
+                assert got == "VOID: a practice seed is in the block", got
             with tempfile.TemporaryDirectory() as d:  # event.v1/raw solves c1d on 2 more seeds at the cap, no more
                 good = {(a, p): 8 * int(arms[a][i, 0]) for a in ARMS for i, p in enumerate(PROBLEMS)}
                 at = [
@@ -348,7 +368,7 @@ def plant_runs(arms):
         assert got["teaches"] == teaches and got["best"][1] == "ADOPT event.v3/vrls" and got["claim a block"], got
     finally:
         CANARY.update(real)
-    return f"{len(faults)} planted faults read VOID; practice OK"
+    return f"{len(faults) + 1} planted faults read VOID; practice OK"
 
 
 if __name__ == "__main__":

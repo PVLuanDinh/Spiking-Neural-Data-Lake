@@ -1,12 +1,12 @@
 # Posed readers: the P2 benchmark, pre-registration (T131, 2026-12-25)
 
-Status: DRAFT r2, with the five changes A and B asked for on 2026-12-25 (their joint yes to the design is on r1,
+Status: DRAFT r3, with the five changes A and B asked for on 2026-12-25 and their edits to r2, 2cf8b3e34 (their joint yes to the design is on r1,
 17de316c8; review text `reviews-b/REVIEW-B-PR196-reader-benchmark-1225.md` in the project folder). No seed is claimed or
 drawn and nothing has run. It pays the line "Owed by 2026-12-31" in `ONLINE-RIDGE-READ-R1-DESIGN-1221.md` ("E.S1's P2 fate
 on the posed path").
 What a signature freezes: the readers, problems, budget rule, controls, decision rule and sample size below, and
 `posed-reader-benchmark-1225/judge.py.txt` (sha256
-8c111713812fe61e592aae5e3d82394e2013d83b93f4a0dbabb3028a908994ed), which holds the rules as code.
+ec9cc9edcb7b458b8b249fa0dcafc3c0633dbcb3a314bad3e8576b90d63c6b3c), which holds the rules as code.
 What comes later, in one dated pin line before any fresh seed is drawn: the sha256 of PIN.json, which holds the seed list, each
 problem's budget as the practice rule set it, the source tree, the Python, and the hashes of the driver, runner and judge.
 The pin line may change no rule. The driver is NOT written yet (section 6).
@@ -77,8 +77,11 @@ the problem's budget of teaches in registered stream order through `learn_part_d
   or at most one of 32 at f16. It keeps the skeleton's 0.05 margin as the distance from perfect.
 - **A percept in which no unit fired** is refused by the event readers. That is the reader's own failure, so the driver writes a
   row with 0 correct and the reason. It counts as not solved and is printed.
-- **A job the machine killed before it printed a row** (no exit code, or killed by a signal) is run again from the start and listed in
-  RERUN.txt, which the judge prints. A job that ends by itself with an error is VOID, never re-run.
+- **A job the machine killed before it printed a row** (no exit code, or SIGKILL or SIGTERM) is run again from the start and listed in
+  RERUN.txt, which the judge prints. The runner enforces this, because the judge can't see the signal. A crash signal (a segmentation
+  fault, an abort) is the job's own error, and a job that ends by itself with an error is VOID, never re-run. A job killed twice stops the
+  run and comes to A and B, because it may be running out of memory.
+- The driver asserts the number of held probes: 32 for the i. problems, 48 for c1d, 16 for the ii. problems.
 - The held scores themselves are reported per arm and problem, and decide nothing.
 
 **Control for every arm: shuffled labels.** On i.S1C0 and c1d, for the block's first 8 seeds, the labels are re-dealt over
@@ -114,7 +117,7 @@ solved count per problem, and nothing is claimed about a problem the winner solv
 
 **The rule can go red.** `judge.py.txt --selftest` plants eight made-up blocks and reaches ADOPT for vrls, ticks4 and R, a
 TIE, MERGE, INCONCLUSIVE and NOT INFORMATIVE; in the eighth only R's reward form solves a problem, and R is not retired.
-Nine planted faults read VOID: the wrong tree, a changed driver, a non-zero and a missing exit code, a moved canary, a lost row, a
+Ten planted faults read VOID: a practice seed in the block, the wrong tree, a changed driver, a non-zero and a missing exit code, a moved canary, a lost row, a
 doubled row, a wrong budget and a leaking shuffled control. A planted practice moves c1d alone to its cap.
 
 ## Sample size (P1)
@@ -144,8 +147,16 @@ margin: 0.25 (share of seeds that Y solves and X does not)
 - Weak spots: a reader that misses 10% of seeds mostly reads INCONCLUSIVE (0.94). The simulation draws seeds and
   problems independently, and most of its rates are guesses: vrls has a posed result on one of the eight problems. The false-retire
   bound does not lean on them; the power does. So the power is computed again from the practice, before any seed is claimed:
-  `--practice` puts each arm's practice rate in (8 of 8 as 0.97 and 0 of 8 as 0.03, because 8 seeds can't show 1.00 or 0). **If no
-  single verdict among ADOPT, TIE and MERGE reaches 0.80 at 48 seeds, the plan goes back to A and B and no fresh seed is claimed.**
+  `--practice` puts each arm's practice rates in. The problems an arm solves on 7 or 8 of the 8 seeds share one pooled rate, so that one
+  chance miss does not read as 0.875; the others keep their own; every rate is kept between 0.03 and 0.97, because 8 seeds can't
+  show 1.00 or 0. **If no single verdict among ADOPT, TIE and MERGE reaches 0.80 at 48 seeds, the plan goes back to A and B and no
+  fresh seed is claimed.**
+- **How far to trust that check** (three separate simulations, A's, B's and the author's, 150 to 300 practices a case, with the guessed rates for
+  the other arms). If vrls truly solves 97% on all eight problems the check says "claim" 71 to 72% of the time (the block's real power is
+  0.96); at 96%, 55 to 58% (0.87). So a "no" is weak evidence: A and B then look at the rows and do not drop the plan by default. It
+  says "claim" 4 to 8% of the time if vrls is at 90% on all, and 2 to 8% if it is at 50% on c1d. Its weak spot is one single weaker problem: at
+  85% on ii.xor only, it says "claim" 34 to 41% of the time and the real power is 0.15. The cost there is a spent block that reads INCONCLUSIVE,
+  never a wrong deletion, because the block's own rule does not change.
 
 ## 6. Before a seed is drawn
 1. A and B sign this text. If they cannot by 2026-12-31, they re-date the owed line; the signature is not rushed.
@@ -173,7 +184,7 @@ unmeasured, so both could double. Step 2 times them. Dropping `R.reward` saves a
 | event.v1/raw | G3's growth path (`instruments/growth_confirm.py`, line 200): the growth confirmation, the grow-on-failure run in progress, and G9's and G10's plans built on it | the winner has solved with grown units under its own pre-registration, and the open reads of G3, G9 and G10 are closed |
 | ticks4 | G2(ii)'s signed result (T110) and G5's composed problem, whose parts it reads (`instruments/g5_part_d2.py`, D2_READER) | each passes its own read with the winner |
 | vrls | G5's slow-leak result (PR 195), which holds for vrls only | the same row passes with the winner |
-| R | composites, `teach_key` and return rows with a delay, which bind only R | moved to the winner, or named as lost |
+| R | composites, `teach_key` and return rows with a delay, which bind only R; the capacity certificate, which is derived for the rank code only and refuses every coded reader (`capacity_certificate.py`, `_rank_reader`) | moved to the winner, or named as lost |
 
 - vrls refuses the bind that growth uses today (arm RSTDP_BRAIN with `label_margin_v1`, `VRLS_BIND`). If it wins, that is work before any deletion.
 - **Dated departure (2026-12-25)** from the owed line's "the loser deleted in the same landing": a loser goes in one landing once its rows are free.
@@ -195,3 +206,8 @@ unmeasured, so both could double. Step 2 times them. Dropping `R.reward` saves a
 1. HIGH, no deletion under a row that reads through the loser: section 7. 2. HIGH, a real practice and the power rerun: section 6 step 3, Sample size.
 3. HIGH, 1,600 teaches or the cap: section 4. 4. MEDIUM, killed jobs and silent percepts: section 4. 5. MEDIUM, the judge checks tree, Python, hashes,
 exit codes and canary: section 5 and `judge.py.txt`. Their edits to choices 2, 4 and 5: sections 2 and 5. No bar, arm, problem or seed count changed.
+
+## Changes from r2 (A signed r2; B's one change, which A agrees with; 2026-12-25)
+The practice pools an arm's near-perfect problems, and the text says how far to trust it (Sample size). The judge refuses practice seeds in the
+block. Only SIGKILL and SIGTERM count as the machine, a second kill stops the run, and the driver asserts the held count (section 4). R's row names the
+capacity certificate (section 7).
