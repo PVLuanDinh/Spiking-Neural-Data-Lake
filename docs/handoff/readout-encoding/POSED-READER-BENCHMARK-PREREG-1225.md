@@ -222,3 +222,6 @@ capacity certificate (section 7).
   c1d moves to its cap, about 35 if every problem moves.
 - The runner was tried with a stand-in job: a job killed once is run again and listed, a job killed twice stops the run, a segmentation fault reads
   VOID, and G5's four canary files come out byte-identical at main ff35cfead.
+- Reviewer D's patch to the runner, taken unchanged: no job starts unless the tree, the Python, the pinned files and the "before" canary match
+  PIN.json, and for the block also 48 distinct seeds outside the practice, registered budgets and the pin line. One mode and one PIN.json per output
+  folder. A lock keeps a second run out while an earlier run's jobs still work.

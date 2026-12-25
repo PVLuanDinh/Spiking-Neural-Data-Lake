@@ -9,10 +9,13 @@ D=docs/handoff/readout-encoding/posed-reader-benchmark-1225
 LLP=1b795589967e70014060eef5e158c0d538969bd7  # git blob of G5's llp.py.txt (PR 195)
 STATUS=$(git status --porcelain | wc -l)
 if [ "$STATUS" != 0 ]; then echo "REFUSED: tree not clean" >&2; exit 2; fi
+case "$MODE" in env|practice|block) ;; *) echo "REFUSED: mode $MODE" >&2; exit 2;; esac
 case "$OUT" in "$(git rev-parse --show-toplevel)"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac
 export PYTHONUTF8=1 PYTHONPATH=src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1
-export NORD_HOME=$OUT/home OUT PIN PY D
+export NORD_HOME=$OUT/home OUT PIN PY D MODE
 mkdir -p "$OUT"/{rows,canary/before,canary/after,home}
+exec 9> "$OUT/lock"  # every job inherits it, so jobs left over from a stopped run hold it too
+flock -n 9 || { echo "REFUSED: a run, or a job left over from one, still works in OUT" >&2; exit 2; }
 POOL='import json; from snn_data_lake.engine.brain import make_reservoir as m; p = m(3); print(json.dumps({"models":'
 POOL+=' p._spec.record(p.lam), "frac_bits": p.frac_bits, "p_parts": p.p_parts, "threads": p.threads}, sort_keys=True))'
 {
@@ -31,6 +34,27 @@ if [ -e "$OUT/ENV.txt" ] && ! cmp -s "$OUT/ENV.new" "$OUT/ENV.txt"; then
 fi
 mv "$OUT/ENV.new" "$OUT/ENV.txt"
 if [ "$MODE" = env ]; then cat "$OUT/ENV.txt"; exit 0; fi
+RUN="$MODE $(sha256sum < "$PIN")"
+if [ -e "$OUT/RUN.txt" ] && [ "$(cat "$OUT/RUN.txt")" != "$RUN" ]; then
+  echo "REFUSED: OUT holds another mode's rows or another PIN's" >&2; exit 2
+fi
+echo "$RUN" > "$OUT/RUN.txt"
+READY='import hashlib, json, os, pathlib, runpy
+j, out = runpy.run_path(os.environ["D"] + "/judge.py.txt"), pathlib.Path(os.environ["OUT"])
+raw = pathlib.Path(os.environ["PIN"]).read_bytes()
+pin, lines = json.loads(raw), [x.partition(" ") for x in (out / "ENV.txt").read_text().splitlines()]
+env = {k: v for k, _, v in lines if k != "BLOB"}
+assert dict(v.split(" ") for k, _, v in lines if k == "BLOB") == pin["blobs"], "blobs are not the pinned ones"
+assert {k: env.get(k) for k in ("SRC_TREE", "PYTHON", "NUMPY", "POOL")} == pin["env"], "the tree or Python is not pinned"
+for name, sha in j["CANARY"].items():
+    assert hashlib.sha256((out / "canary/before" / name).read_bytes()).hexdigest() == sha, f"canary {name} moved"
+if os.environ["MODE"] == "block":
+    s = pin["seeds"]
+    assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["PRACTICE"]), "not 48 fresh seeds"
+    assert all(pin["teaches"][p] in (j["BASE"], j["CAPS"][p]) for p in j["PROBLEMS"]), "an unregistered budget"
+    text = pathlib.Path("docs/handoff/readout-encoding/POSED-READER-BENCHMARK-PREREG-1225.md").read_text()
+    assert hashlib.sha256(raw).hexdigest() in text, "no pin line for this PIN.json"
+'
 
 canary() {  # before|after
   git cat-file blob $LLP > "$OUT/llp.py" || exit 2
@@ -68,9 +92,11 @@ list() {
   done; done; done
 }
 canary before
+$PY -P -c "$READY" || { echo "REFUSED: not ready, no job was started" >&2; exit 2; }
 for pass in 1 2 3; do  # pass 2 runs the jobs a signal killed in pass 1; pass 3 finds the ones killed again
   list | xargs -P "${PROCS:-4}" -L 1 bash -c 'job "$0" "$1" "$2" "$3"'
 done
 if [ -e "$OUT/KILLED-TWICE.txt" ]; then echo "STOPPED: killed twice, for A and B" >&2; exit 3; fi
+rm -f "$OUT"/canary/after/*
 canary after
 echo "DONE $(ls "$OUT"/rows/*.rc | wc -l) jobs, not zero: $(grep -LxF 0 "$OUT"/rows/*.rc | wc -l)" | tee "$OUT/DONE"
