@@ -238,15 +238,19 @@ What changes (all else stands as signed):
 1. **c1d is judged by its paired mean held score, margin 0.05.** X is no worse than Y on c1d when the one-sided paired t bound of the mean of X - Y, at
    0.05/12, lies above -0.05. X is worse than Y when the bound at 0.05/12/8 on the other side lies below -0.05. The other seven problems,
    f16 among them, are judged by seeds solved as before. R keeps the better of its two forms on every seed, which only protects R.
-2. **80 seeds**, so "no worse" is at most 9 seeds lost and "worse" at least 34 on the seven. 3,280 jobs.
+2. **96 seeds**, so "no worse" is at most 12 seeds lost and "worse" at least 40 on the seven. 3,920 jobs. The joint ruling said 80; reviewer D
+   then showed that figure was too kind (below), so 96 is what A and B are asked to sign.
 3. **MERGE on c1d:** one reader of the pair must pass c1d by itself against every other reader. Never the better score seed by seed.
 4. Printed for every pair: the mean, its bound, and the seeds on which X is 3 or more texts of 12 behind. Solved seeds stay printed, and
    nothing is claimed about solving c1d if the winner solves it on fewer than half the seeds (for a MERGE pair: the reader that passes
    c1d alone, or the higher count if both do). The verdict says when and why the rule was chosen.
 5. **The judge is `posed-reader-benchmark-1225/judge2.py.txt`** (sha256
-   539dc3c9ba4355b67f5fd84c402cdb3b598518be575e04776dc39ad97d3e30cc). `judge.py.txt` stays as signed and as the reader of the
+   2a26fafd507f5490311162b09594ea02a72174c625d78e6ad56c41632672cfd3). `judge.py.txt` stays as signed and as the reader of the
    practice. The runner's only change is that it pins and imports the new file. The driver is unchanged.
-6. One block, one read. If it says INCONCLUSIVE, no third rule is written on these rows; A and B re-date the choice.
+6. **Shuffled control:** besides at most 2 of 16 solved, no arm's mean held score on its 8 shuffled c1d jobs may pass 0.75 (chance is 0.5), else VOID.
+   Without it a leak that gets 11 of 12 right on every job would pass, because it never "solves".
+7. A percept in which no unit fired scores 0 of 12 in the c1d mean, as it scored "not solved" before.
+8. One block, one read. If it says INCONCLUSIVE, no third rule is written on these rows; A and B re-date the choice.
 
 ### Sample size (P1), amended
 - Endpoint on c1d: the paired difference of held scores. Measured SD 0.113 for vrls minus ticks4 (8 practice seeds), so it is rough itself.
@@ -254,22 +258,30 @@ What changes (all else stands as signed):
 margin: 0.05 (mean held score on c1d)
 
 - **Sized for "the coded readers are truly equal on c1d"**, not for the measured lead, because that lead sits in the rows that prompted the rule.
-- One-shot as before, 80 is also the cap. `judge2.py.txt --sim`, 4,000 made-up blocks a line, the other rates from the practice (`sim2-stdout.txt`):
+- One-shot as before, 96 is also the cap. `judge2.py.txt --sim`, 4,000 made-up blocks a line, the other rates from the practice (`sim2-stdout.txt`):
 
-| If the truth on c1d is | 64 seeds | **80 seeds** | 96 seeds |
-|---|---|---|---|
-| as measured: ADOPT vrls | 0.95 | **0.99** | 1.00 |
-| the coded readers equal | 0.83 | **0.93** | 0.98 |
-| equal, spread 20% larger | 0.61 | **0.76** | 0.87 |
-| vrls 0.02 behind | 0.22 | **0.35** | 0.46 |
-| vrls 0.05 behind | 0.001 | **0.001** | 0.001 |
+| If the truth on c1d is | 80 seeds | **96 seeds** |
+|---|---|---|
+| as measured: ADOPT vrls | 0.98 | **1.00** |
+| the coded readers equal | 0.89 | **0.95** |
+| equal, spread 20% larger | 0.68 | **0.80** |
+| equal, and the SD itself as uncertain as 8 seeds leave it | 0.73 | **0.82** |
+| vrls 0.02 behind | 0.27 | **0.38** |
+| vrls 0.05 behind | 0.001 | **0.001** |
 
-- **False passes.** The bound is nominally 0.4%. For a reader truly 0.05 behind it passes 0.5% if the loss is even, 1.3% if it is 3 texts on a fifth of the
-  seeds, and 3.5% in the extreme case of 6 texts on a tenth of the seeds with no other spread; up to 4 to 5% if a few seeds, 5%, lose
-  everything (A). A and B accept this.
-- **The check, run again on the practice rows:** ADOPT vrls 0.99 at the practice rates and 0.93 with the coded readers equal, against the bar of 0.80; every
-  problem stays at 1,600 teaches. These are powers, not a result.
-- **Cost, measured on the practice:** about 22 hours at four at a time.
+- The first draft redrew the 8 practice seeds with their population SD, which is too small by a factor sqrt(7/8), and gave 0.93 at 80 (reviewer D).
+- **False passes.** The bound is nominally 0.4%. The c1d test alone passes a reader that is truly 0.05 behind this often:
+
+| Shape of the loss | 80 seeds | **96 seeds** |
+|---|---|---|
+| even | 0.5% | **0.5%** |
+| 3 texts on 20% of seeds | 1.3% | **0.9%** |
+| 6 texts on 10% of seeds, no other spread | 3.5% | **3.1%** |
+| all 12 texts on 5% of seeds, no other spread | 8.7% | **4.4%** |
+
+- **The check, run again on the practice rows:** ADOPT vrls 0.99 at the practice rates, 0.94 with the coded readers equal and 0.81 with the SD uncertain as well,
+  against the bar of 0.80; every problem stays at 1,600 teaches. These are powers, not a result.
+- **Cost, scaled from the practice:** about 27 hours at four at a time (22 for 80 seeds).
 - `--selftest` adds seven planted cases on c1d: equal (passes), 0.05 behind, far behind on one seed in ten, far behind (worse), a MERGE pair each right only
   where the other is wrong (refused), one that passes alone (allowed), and a pair whose c1d seeds only add up
-  to half when counted together (no claim).
+  to half when counted together (no claim). An eleventh planted fault is a c1d leak of 15 in 16 on the shuffled jobs: VOID.

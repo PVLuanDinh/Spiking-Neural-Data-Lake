@@ -1,7 +1,8 @@
 """Posed-reader benchmark: the judge of amendment 1, and its power simulation (POSED-READER-BENCHMARK-PREREG-1225.md).
 
-It takes the place of judge.py.txt, which stays as signed. Two things changed after the practice: 80 seeds, and c1d is
-judged by its paired mean held score. The other seven problems are judged as before.
+It takes the place of judge.py.txt, which stays as signed. Two things changed after the practice: 96 seeds, and c1d is
+judged by its paired mean held score, so its shuffled control has a bar on the mean too. The other seven problems are
+judged as before.
 
 usage: python judge2.py.txt OUT PIN.json              judge the block, once
        python judge2.py.txt --practice OUT PIN.json   the practice (section 6): each problem's teaches, then the power
@@ -33,11 +34,12 @@ GROUPS = {
 }
 ARMS = ("R.rule", "R.reward", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")
 READERS = ("R", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")  # also the tie order: earlier is kept
-N, SOLVED, WORSE = 80, 0.95, 0.25
+N, SOLVED, WORSE = 96, 0.95, 0.25
 C1D, MARGIN = PROBLEMS.index("c1d"), 0.05  # c1d: the paired mean held score, with the old skeleton's margin
 OTHERS = [i for i in range(len(PROBLEMS)) if i != C1D]
 ALPHA = 0.05 / 12  # 12 ordered pairs of readers
 SHUF_PROBLEMS, SHUF_SEEDS, SHUF_MAX = ("i.S1C0", "c1d"), 8, 2
+SHUF_MEAN = 0.75  # and the mean held score on shuffled c1d (chance is 0.5) may not pass this
 BASE = 1600  # teaches; a problem moves to its cap by the practice rule (MOVE more seeds solved there by any arm)
 CAPS = dict(zip(PROBLEMS, (3200, 3200, 3200, 3200, 12800, 1600, 1600, 3200), strict=True))
 PRACTICE, MOVE, POWER = range(261003, 261011), 2, 0.80
@@ -196,6 +198,10 @@ def judge(out, pin):
         k = sum(got[a, p, s, True, teaches[p]] >= SOLVED for p, s in few)
         if k > SHUF_MAX:
             void(f"{a} solves {k} of {len(few)} shuffled jobs")
+        mean = np.mean([got[a, "c1d", s, True, teaches["c1d"]] for s in seeds[:SHUF_SEEDS]])
+        print(f"shuffled c1d, {a}: mean held score {mean:.3f}")
+        if mean > SHUF_MEAN:
+            void(f"{a} scores {mean:.3f} on shuffled c1d")
     arms = table(got, teaches, seeds)
     result = decide(arms)
     counts(arms)
@@ -247,6 +253,7 @@ def practice(out, pin):
     rates, c1d = {a: pooled(v >= SOLVED) for a, v in rows.items()}, {a: v[C1D] for a, v in rows.items()}
     seen = play(rates, c1d, N, 20000)
     print("if the coded readers were truly equal on c1d:", play(rates, level(c1d), N, 20000))
+    print("the same, the SD itself uncertain:", play(rates, level(c1d), N, 20000, unsure=True))
     best = max((v, k) for k, v in {"none": 0.0, **seen}.items() if k.split()[0] in ("ADOPT", "TIE", "MERGE", "none"))
     return {"teaches": teaches, "verdicts": seen, "best": best, "claim a block": best[0] >= POWER}
 
@@ -259,15 +266,18 @@ def level(c1d, behind=0.0, spread=1.0):
     return {a: mean[a] + spread * (v - v.mean()) for a, v in c1d.items()}
 
 
-def play(rates, c1d, n, reps, seed=0):
+def play(rates, c1d, n, reps, seed=0, unsure=False):
     """How often each verdict comes out of made-up blocks: seven problems solved at the arm's rate (else 0.5),
-    c1d by redrawing the given seeds whole, all arms together."""
+    c1d by redrawing the given seeds whole, all arms together, widened so that the spread is the sample SD (n - 1).
+    unsure: each block also draws how far that SD, from so few seeds, may be off (chi-square)."""
     rng, seen = np.random.default_rng(seed), {}
+    k = len(c1d[ARMS[0]])
+    mean, wide = {a: v.mean() for a, v in c1d.items()}, sqrt(k / (k - 1))
     for _ in range(reps):
         arms = {a: np.where(rng.random((len(PROBLEMS), n)) < np.array(rates[a])[:, None], 1.0, 0.5) for a in ARMS}
-        pick = rng.integers(0, len(c1d[ARMS[0]]), n)
+        pick, by = rng.integers(0, k, n), wide * (sqrt((k - 1) / rng.chisquare(k - 1)) if unsure else 1.0)
         for a in ARMS:
-            arms[a][C1D] = c1d[a][pick]
+            arms[a][C1D] = mean[a] + by * (c1d[a][pick] - mean[a])
         v = decide(arms)["verdict"]
         seen[v] = seen.get(v, 0) + 1
     return {k: v / reps for k, v in sorted(seen.items(), key=lambda kv: -kv[1])}
@@ -293,15 +303,18 @@ def sim(n, reps=4000):
     }
     for name, scores in scenes.items():
         print(f"  {name}: " + ", ".join(f"{k} {x:.3f}" for k, x in list(play(rates, scores, n, reps).items())[:3]))
+    seen = play(rates, level(c1d), n, reps, unsure=True)
+    print("  equal, the SD itself uncertain: " + ", ".join(f"{k} {x:.3f}" for k, x in list(seen.items())[:3]))
 
 
 def false_pass(n, reps=100000):
     """How often c1d's "no worse" passes a reader that is truly 0.05 behind, by the shape of the loss."""
     rng, spread = np.random.default_rng(0), np.array(TEXTS[ARMS[-1]]) / 12 - np.array(TEXTS[ARMS[-2]]) / 12
     shapes = {
-        "even": lambda: spread[rng.integers(0, 8, n)] - spread.mean() - 0.05,
+        "even": lambda: sqrt(8 / 7) * (spread[rng.integers(0, 8, n)] - spread.mean()) - 0.05,
         "3 texts on 20% of seeds": lambda: -0.25 * (rng.random(n) < 0.2),
         "6 texts on 10% of seeds, no other spread": lambda: -0.5 * (rng.random(n) < 0.1),
+        "all 12 texts on 5% of seeds, no other spread": lambda: -1.0 * (rng.random(n) < 0.05),
     }
     for name, draw in shapes.items():
         k = sum(c1d_test(draw(), np.zeros(n))[0] for _ in range(reps))
@@ -404,6 +417,11 @@ def plant_runs(arms):
         for i in leaks:
             (out / "rows" / f"{i}.json").write_text(json.dumps({**rows[i], "correct": 16}))
 
+    def leak_c1d(out):  # one arm, 15 of 16 right on every shuffled c1d job: never "solved", still a leak
+        for i, r in enumerate(rows):
+            if r["shuffled"] and r["problem"] == "c1d" and r["arm"] == ARMS[-1]:
+                (out / "rows" / f"{i}.json").write_text(json.dumps({**r, "correct": 15}))
+
     def lose(out):
         (out / "rows/0.json").unlink()
         (out / "rows/0.rc").unlink()
@@ -418,6 +436,7 @@ def plant_runs(arms):
         "doubled row": edit("rows/1.json", json.dumps(rows[0])),
         "wrong budget": edit("rows/0.json", json.dumps({**rows[0], "teaches": 99})),
         "shuffled leak": leak,
+        "shuffled c1d leak": leak_c1d,
     }
     v = np.arange(8) < np.array([8, 7, 8, 8, 4, 8, 8, 0])[:, None]
     assert np.allclose(pooled(v), [0.97, 0.97, 0.97, 0.97, 0.5, 0.97, 0.97, 0.03]), pooled(v)
@@ -462,9 +481,9 @@ def plant_runs(arms):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--sim"]:
-        for n in (64, N, 96):
+        for n in (80, N):
             sim(n)
-        false_pass(N)
+            false_pass(n)
     elif sys.argv[1:] == ["--selftest"]:
         selftest()
     else:
