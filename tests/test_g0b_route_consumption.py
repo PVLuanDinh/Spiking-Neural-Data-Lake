@@ -1,6 +1,7 @@
 """G0(b)'s frozen safety checks and constructed scorer/verdict reds, never a campaign."""
 
 import copy
+import gc
 import json
 from unittest.mock import Mock
 
@@ -10,6 +11,12 @@ from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.engine.live_brain import _ROUTE_CUES, _route_tokens
 from snn_data_lake.readout import interaction_learning as ixn
 from snn_data_lake.substrate.home import throwaway_home
+
+
+@pytest.fixture(autouse=True)
+def release_brain_cycles():
+    yield
+    gc.collect()
 
 
 @pytest.fixture
