@@ -45,6 +45,14 @@
 - **To disclose with the result:** positions 9041-9044 (seed 9030) and 9048-9061 (seed 9048) were also drawn by the planted practice. Kinds of seed: spent by a recorded run 9544, 9752; growth's development range with earlier use on record 9000, 9015, 9063; fixture range with earlier use on record 9923, 9968, 9983; exposed by range, no run found 9030, 9048, 9078, 9908, 9938, 9953.
 - The program is not in this repository. Each result holds its sha256, and results from different programs are refused together.
 
+**Dated line, 2026-12-25, before any stage 1 seed was drawn (agreed by A and B). The held-out score and earlier problems.** Growth's amendment (p) 10 point 3 says the held-out score never decides whether to go on or try again. This is its one named exception, for stage 1, the later practice stages, the exam (4.5) and the set-grant design (5.0): **an earlier problem that passed with a wrong held-out answer is not used as a set, and its kind is posed again with another split.**
+- **Earlier problems only.** The new problem, covered or uncovered and in every arm, is never posed again, grown, picked, dropped or kept because of its held-out score. Its exam and held-out texts are shared with no earlier problem.
+- Only the harness reads the score. A try rejected this way counts toward the nine and the 25, and is listed with its score.
+- **A kept set's own 96 of 96 is a selection and is never quoted as a result.** The solve rate per try may be quoted, because it counts every try.
+- **Limit on the claim.** The harness removes sets that a brain on its own would keep, because the brain cannot see the held-out score. So a pass says "a set known to be fully right can be used for another split". It does not say that sets a brain merely passed can: that is NOT TESTED. Any text about the brain picking its own sets carries this limit, with the number of removed sets beside it.
+- **"No set" seeds:** for each, the result lists how many tries failed only on held-out answers. If any seed is "no set" for that reason alone, it goes to A and B before a "go". The program does not check this, so its "go" counts only after this has been looked at by hand.
+- **Passed while wrong** is reported by attempt number and units, as wrong passes over all passes: tries and new problems apart, then together, with the counts beside the share. Over about 1 in 10 goes to A and B, who then decide on a second exam.
+
 ## 3. Stage 2: the whole exam on 16 starts
 **When:** the set-grant code is on main, off by default. **What:** the exam's own steps on practice seeds (section 6): one start per seed, both kinds of Q, arms PICK and GIVEN. The other arms run on the first 4 starts, to find faults and cost.
 - **It measures** both rates of part 2, the audit, unchanged earlier answers, ends by name, and the cost of each part in core-hours.
