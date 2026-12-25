@@ -343,3 +343,27 @@ and its seed runs again as after a stop. The cut piece is then compared with the
 **What is reported**, whatever the verdict: `count`'s whole answer for each problem, with the lost seeds, the near misses, the readers it refused although all 96 held-out texts were right (section 10's reporting rule), the redraws, the machines, the crashes and stops, seeds with two rows, `.torn` files, and the cost.
 
 **What a pass may say** (sections 9 and 10): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams. On the easy and the hard problem the exam's answer was right, and on the in-between problem the exam called no wrong reader solved, each on at least 62 of the first 64 usable seeds. It may not say "growth was needed", "solved", or anything about later batches.
+
+## 13. Result of the fresh test, 2026-12-25 (seeds of section 12, now SPENT). NOT SIGNED: with reviewers A and B
+Code c4af4927e, one commit for all 240 rows, one machine. Each problem's sweep ran once, from start to end (2026-12-24 10:10Z to 2026-12-25 03:21Z): no stop, no crash, no hold, no second row, no cut-off line. `count` was read once for each problem, after all 240 rows existed.
+Rows, console output, `count`'s whole answers (`COUNT-*.txt`) and `SHA256SUMS`: `/mnt/project-files/g3/solved-check-1223/fresh-1224/`.
+
+| Problem | Passed, of the first 64 usable (bar 62) | Verdict | Exam said solved, of those 64 | Lost seeds | Batches without four failures |
+|---|---|---|---|---|---|
+| easy | 64 | PASS | 64 | 0 | 0 |
+| hard | 64 | PASS | 0 | 0 | 0 |
+| in between | 62, exactly the bar | PASS | 3 | 0 | 0 |
+
+**By section 12's rule the row passes: all three problems pass.** Read these with it:
+
+1. **In between, the exam passed three readers and two of them were wrong**: seed 9374 (fourth attempt, 1 of 96 held-out texts wrong) and seed 9568 (first attempt, 2 of 96 wrong). The third, seed 9593, had all 96 right. So where a problem is only just solvable, a passed exam here was wrong two times in three. The other 61 judged seeds were refused.
+2. **The share of fooled seeds is above the forecast.** 2 of 64 (3.1%; 2 of all 80) against the .8% forecast of section 10. One more would have failed the arm.
+3. **The exam refused three in-between readers with all 96 held-out texts right** (section 10's reporting rule): seeds 9591, 9598 and 9778, with 5, 5 and 7 of 128 exam texts wrong at the deciding attempt. They count as passed.
+4. **Near misses:** 25 of the 64 deciding in-between readers had 1 to 4 of 96 held-out texts wrong; none of the easy or the hard ones.
+5. **Outside the judged 64:** easy seed 9780 passed the exam with 1 of 96 held-out texts wrong. It is the 65th seed, so it isn't in the count. Over all 80 easy seeds the exam was right on 79.
+
+Attempts, all 80 seeds: easy 78 passed the first exam and 2 the second, no units; hard 80 of 80 failed four exams and then grew one batch of 9; in between 77 failed four and grew one batch, 3 passed. Redraws of the split: 669 in all, at most 47 for one seed.
+Cost: 65.3 core-hours, trials included (6.9 easy, 29.3 hard, 29.0 in between), inside the 44 to 66 told beforehand.
+
+**What it may say** (section 12): on these three four-word problems, from a brain without units, the brain added its first units only after four failed exams. On the easy and the hard problem the exam's answer was right, and on the in-between problem the exam called no wrong reader solved, each on at least 62 of the first 64 usable seeds.
+It may not say "growth was needed", "solved", or anything about later batches.
