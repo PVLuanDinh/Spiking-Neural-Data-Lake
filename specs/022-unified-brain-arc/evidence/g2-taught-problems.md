@@ -1227,3 +1227,32 @@ Drafted 2026-12-15 by the G10 capacity-family thread at the coordinator's ask (G
 - **`cap4d` against A-K (a new version; section 7 covered `cap4r`, `cap4`).** It binds every `cap4d` world in the committed table at its provenance digest (`TABLE_DIGEST`): worlds 0 and 1 (TRAIN only), 200-223 (pilot N31), 300-307 (shift check), 400-423 (claim N32). G: ACCEPTED on the same per-id proof and witness against every other served id of its world (amendment 6; the table's generation refuses any id that fails, and end-refused counts are recorded per world), with 6.5b's disclosure (a labelled word may recur; the witness is conjunctive on the word pair; no pair is met twice). B: golden table, role-map and set digests (`tests/test_capacity_dense.py`, `tests/test_capacity_problems.py`). C: the same splits (future REPEATS the taught items). F on `cap4d` ids: `test_b1_holds_on_every_served_capacity_id_and_a_shared_bucket_is_caught` (now over `CAP_ALL`); B12 learning-off read: `test_b12_a_learning_off_read_on_a_capacity_id_leaves_the_learner_byte_identical` (now over `CAP_ALL`); J: `capacity_family.record("cap4d")`'s set digest pinned as a golden (`GOLDEN_SET_CAP4D`). D, E, H, K: unchanged. I: not proposed; blocks come from the board. A regenerated table (N36.2's new run-2 worlds) is a new version and needs a new line.
 - **What this line opens.** Scoring of served `cap4d` ids by the sealed scorer, in code. No score is read before contract 3a.2's fixture halves pass, or before a signed G10 amendment that replaces them for that read (G10 names which for N36.2's run 2). `cap4r` and `cap4` stay unscoreable.
 - **What it does not open.** Every gate of the contract's section 6 as it applies to each read; G10 N36 and N37 (the `cap4d` shift check, pilot N31 and claim N32 stay BLOCKED ON T6b; the engine binder refuses every `cap4d` id while `T6B_SHOWN` is False, PR 100); the pilot's refusals (`E5_SHOWN` on real seeds, `E8_BUILT`, `LIVENESS_BUILT`, `PRICE_BUILT`); G3 (l)'s other conditions (served id of the committed table, C16g PASSED by a dated line). The set is not "registered" in G3's sense: `PROBLEMS`, its digest and `CANONICAL_PROBLEMS` are unchanged, so (n)'s "a registered id refuses" does not reach `cap4d`. Any change to a family's output is a new version and needs a new line.
+
+## 9. Dated G2 author's line, 2026-12-23: (ii)'s result, and the text owed by 2.18.2 (text only; no run, no bar changed)
+
+Written for T110's tick (reviewers A and B, 2026-12-23). Nothing above is edited.
+
+- **(ii) result.** Read once on the POSED path, not T108's channel (the plan's 2026-12-22 line): MET, ii.twin and ii.xor each
+  10 of 10 on 261108-261117, the presized control 10 of 10 on both, no growth step. Signed by A and B. Record:
+  `docs/handoff/readout-encoding/G2II-ORDER-CODE-RESULT-1223.md` (PR 161). The live chat learner has not learned word order or
+  its twin (A_ii parked).
+- **Beta (row F8): handed by name to T111.** The rule is G3's amendment (h) (`g3-growth-loop.md`, 2026-12-05). The first problem's
+  budget is 52 units; `taught_problems.BETA` is None and the code refuses a later budget until T111 sets it.
+- **C1-d (row X2)** stays REPRESENTABLE, NOT SHOWN LEARNABLE (5.1). It is not in T110's text; it sits with G3.
+- **The word lists (row X1): a record of what the code holds, not a freeze** (the ordering breach stands as ruled in 2.18.2a). Word and
+  bucket, from `instruments/delayed_cue.py`; the same at `b137606a` (2.17's text), `a1f4cebf` (5.1's head) and today, where
+  `check_b1_all` passes on every family against the learner's own encoder:
+
+| family | the 12 words and their buckets |
+|---|---|
+| C1-d (`BUCKETS_C1D`) | awl 27, bat 11, bee 29, bun 48, cab 45, car 33, cog 8, cud 37, dip 24, dot 35, dub 25, fir 42 |
+| A_c1d (`BUCKETS_AC1D`) | fog 43, gel 30, gin 18, gum 9, hip 32, ink 44, jaw 13, keg 22, lop 34, mob 17, mod 40, orb 47 |
+
+- **The H run's intents (row F4): GREET and GOAL.** Read from the code, not from the run's own file, which is not in the repo: at
+  `9fc94e24` (the head 2.17 says it ran on), `b137606a` and `a1f4cebf`, each of the four problems of 2.17's R1 (i.S0C1, i.S1C1, ii.xor, ii.twin) carries exactly these two.
+- **`decoy_units` (row M2).** The signature is `decoy_units(texts, n, seed)`, not `decoy_units(problem, n, seed)` as 2.13 and debate
+  row 12 say. A caller passes the texts.
+- **5.1's raw record** is now in the repo, byte for byte as copied from the PC: `g2-campaign-8200-8207/g2_campaign.json`, 954,682
+  bytes, sha256 `b3c89db12dd92226fd4b8574388ee9cbf1dff3fcc6843b0972b01998fa436a36`. Recounted from the file by this line's author:
+  `met` and the maximum accuracies of all 14 arms equal 5.1's on all eight seeds, and so do the flags and the verdict.
+  The hash dates from 2026-12-23; the file names no commit, so its link to 5.1 is that every number matches.

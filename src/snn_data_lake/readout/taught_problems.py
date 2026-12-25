@@ -145,7 +145,7 @@ SPLIT_SIZES = {
 
 
 def combo_text(family, item):
-    if family == C1DW:
+    if family in (C1DW, GF):
         p, q, a, b, c = item
         f = C1DW_WORDS
         return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]} {f['R3'][c]}"
@@ -248,12 +248,52 @@ def c1dw_partition(seed, teach_combos):
     raise RuntimeError("no admissible c1dw partition in 10,000 draws")
 
 
+# ---- gf: c1dw's texts for the grow-on-failure test (g3-grow-on-failure-ROW-1223.md r3, A and B) ----------
+GF = "gf"
+#: word groups (four texts each) per split. Its own stream, and NO future_d
+GF_HELD = {
+    "validation": 32,
+    "future": 24,
+}  # the exam: 64 texts passed readers still wrong (row section 9)
+GF_TEACH_SIZES = (16, 32, 64)
+#: The practice's choice (2026-12-23, seeds 9900-9907): at the attempt that decides, the easy problem is all
+#: right on 7 of 8 seeds at 16 groups and on 8 of 8 at 32
+GF_TEACH = 32
+
+
+def gf_partition(seed, teach_combos):
+    """One stream per seed, `random.Random(f"g3.gf-split-128:{seed}")`, shared by the three gf problems: the
+    shuffled 192 combos give validation, future, then teach. A draw whose first 16 taught combos miss a
+    word is redrawn, so the exam holds no untaught word at any size and the sizes nest. -> {split: combos}"""
+    if teach_combos not in GF_TEACH_SIZES:
+        raise ValueError(f"teach_combos {teach_combos} is not one of {GF_TEACH_SIZES}")
+    exam, held = GF_HELD["validation"], sum(GF_HELD.values())
+    order, _ = _gf_draw(seed)
+    return {
+        "validation": order[:exam],
+        "future": order[exam:held],
+        "teach": order[held : held + teach_combos],
+    }
+
+
+def _gf_draw(seed):
+    """-> (the shuffled combos, how many draws before it were redrawn)."""
+    rng, held = random.Random(f"g3.gf-split-128:{seed}"), sum(GF_HELD.values())
+    for redraws in range(10_000):
+        order = tuple(rng.sample(C1DW_COMBOS, len(C1DW_COMBOS)))
+        if _covers_teach_c1dw(order[held : held + min(GF_TEACH_SIZES)]):
+            return order, redraws
+    raise RuntimeError("no admissible gf partition in 10,000 draws")
+
+
 def solo_home(history, pid):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
-    only, so its buckets overlap the other families'). Returns the refusal, or None."""
+    only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
+    refusal, or None."""
+    solo = (f"{C1DW}.", f"{GF}.")
     for old in history:
-        if old != pid and (str(old).startswith(f"{C1DW}.") or str(pid).startswith(f"{C1DW}.")):
-            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw id never shares a home with another problem"
+        if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
+            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw or gf id never shares a home with another problem"
     return None
 
 
@@ -419,6 +459,21 @@ def label_gc_easy(p, q, a, b):
     return p
 
 
+def label_gf_easy(p, q, a, b, c):
+    """The grow-on-failure test's easy problem: the first word alone."""
+    return p
+
+
+def label_gf_hard(p, q, a, b, c):
+    """Its hard one: (p and q) xor (the third word is an odd one: ark, ash, bag or bed)."""
+    return (p & q) ^ (a & 1)
+
+
+def label_gf_mid(p, q, a, b, c):
+    """Its in-between one: p xor q."""
+    return p ^ q
+
+
 def check_folds(problem, seed):
     """The four-refit check's folds (G3 growth fix 4): the taught (R1, R2) cells, sorted, shuffled on
     the stream "cv:<seed>" and dealt round four hands; each fold is its cells' taught texts."""
@@ -449,7 +504,7 @@ class Problem:
         self.parts = parts
         if (
             teach_combos is not None
-        ):  # c1dw only (an attribute absent elsewhere keeps vars() unchanged)
+        ):  # c1dw and gf only (an attribute absent elsewhere keeps vars() unchanged)
             self.teach_combos = int(teach_combos)
         self.labelling = labelling
         self.intents = LABELS
@@ -470,6 +525,8 @@ class Problem:
         if self.kind == "combo":
             if self.family == C1DW:
                 parts, _ = c1dw_partition(seed, self.teach_combos)
+            elif self.family == GF:
+                parts = gf_partition(seed, self.teach_combos)
             else:
                 parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
@@ -608,7 +665,7 @@ class Problem:
 
     def n_union_codes(self):
         if self.kind == "combo":
-            return len(combo_items(C1DW_COMBOS if self.family == C1DW else COMBOS))
+            return len(combo_items(C1DW_COMBOS if self.family in (C1DW, GF) else COMBOS))
         return len(self.items(8000, "teach"))
 
 
@@ -656,10 +713,25 @@ DEV_PROBLEMS = {
 }
 
 
+#: The grow-on-failure test's three ids, for that test only: a CLOSED list that may be posed for growth and
+#: is NOT registered (PROBLEMS, its digest, B11 and CANONICAL_PROBLEMS do not move): 64 or more taught texts
+#: are above FIRST_BUDGET, which B11 refuses for a registered problem
+GF_PROBLEMS = {
+    pid: Problem(pid, "combo", family=GF, labelling=rule, teach_combos=GF_TEACH)
+    for pid, rule in (
+        ("gf.easy", label_gf_easy),
+        ("gf.hard", label_gf_hard),
+        ("gf.mid", label_gf_mid),
+    )
+}
+
+
 def resolve(pid):
-    """A registered problem, else a G4-dev one (c1dw). KeyError otherwise."""
+    """A registered problem, else a gf or a G4-dev one (c1dw). KeyError otherwise."""
     if pid in PROBLEMS:
         return PROBLEMS[pid]
+    if pid in GF_PROBLEMS:
+        return GF_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -689,7 +761,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS:
+    if pid in PROBLEMS or pid in GF_PROBLEMS:
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -720,7 +792,7 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    return PROBLEMS[pid] if pid in PROBLEMS else pg.problem(pid)
+    return resolve(pid) if pid in PROBLEMS or pid in GF_PROBLEMS else pg.problem(pid)
 
 
 def is_growth_problem(problem):
@@ -732,7 +804,7 @@ def is_growth_problem(problem):
         type(problem.id) is not str or type(problem.kind) is not str
     ):  # plain ids only (lens A round 4)
         return False
-    if PROBLEMS.get(problem.id) is problem:
+    if PROBLEMS.get(problem.id) is problem or GF_PROBLEMS.get(problem.id) is problem:
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

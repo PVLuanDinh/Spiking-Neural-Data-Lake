@@ -567,3 +567,10 @@ moved. The hold stands: batch 7 does not change the grid path's code. The A+B re
 **Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
 (`arc-a0a1-dev-1222/gate-seed5-main-f204597ee.jsonl`); the same four test groups as section 28 pass (move gate 411).
 No A-read was made.
+
+## 30. Dated note 2026-12-25: gate-driver re-pin at main ff35cfead (landing batch 8)
+
+`taught_problems.py` moved to 13335de4975cf8318e5438c8f356ecc8b8ff8ce9: the grow-on-failure test's `gf`
+problems were added. The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. No file
+under `reservoir/` and no line of `engine/brain.py` moved. The hold stands: batch 8 does not change the grid path's
+code. The A+B read owed in section 28 covers this too.

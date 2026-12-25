@@ -410,6 +410,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # the merged tree: 407.
     # 2026-12-23 (G9 screen driver): + instruments.g9_screen, measured by import on batch 6: 408.
     # 2026-12-23 (landing batch 7 on batch 6): measured by import on the merged tree: 408 still.
+    # 2026-12-23 (G3 grow on failure): + instruments.grow_on_failure, measured by import: 408.
+    # 2026-12-24 (landing batch 8 on batch 7): measured by import on the merged tree: 409.
     # 2026-12-22 (ARC exam thread, PR 106 merge of main 28dfb9291): + instruments.arc_task_gen,
     # arc_alevel_run, arc_examinee = 398, measured by import on the merged tree.
     # 2026-12-22 (PR 106 merge of main 84ad400c0): both of the above = 399, measured by import.
@@ -419,7 +421,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # import.
     # 2026-12-24 (PR 106 merge of main 19d081118, landing batch 6): 410, measured by import.
     # 2026-12-24 (PR 106 merge of main f204597ee, landing batch 7): 411, measured by import.
-    assert len(S._MOVED) == 411 and "claustrum" not in S._MOVED
+    # 2026-12-25 (PR 106 merge of main ff35cfead, landing batch 8): 412, measured by import.
+    assert len(S._MOVED) == 412 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
