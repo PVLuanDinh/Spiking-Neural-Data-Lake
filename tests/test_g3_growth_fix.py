@@ -214,6 +214,41 @@ def test_the_bound_lesson_plan_is_carried_by_reference_and_everything_else_is_co
         assert "added" not in bound["feed_law"] and bound["schedule"]
 
 
+def test_a_lesson_never_writes_out_the_bound_lesson_plan_again(brain, monkeypatch):
+    """The copy that a live lesson, or a trial's commit, takes for its rollback holds each posed
+    carrier by reference: a carrier is a saved state already. At 1,600 epochs the lesson plan alone
+    took nine tenths of a lesson (G10's thread, 2026-12-25)."""
+    from snn_data_lake.readout import interaction_learning as il
+
+    _, actor = _grown(brain)
+    plan = actor.factory["engine_binding"]["schedule"]
+    written, real = [], il._encode_state
+    monkeypatch.setattr(
+        il, "_encode_state", lambda obj: (written.append(obj == plan), real(obj))[1]
+    )
+    _teach(brain, n=1)
+    learner = brain._g9_actors["c1d"].reader.learner
+    (episode, *_), *_ = tp.PROBLEMS["c1d"].teach_epochs(SEED, 1)
+    brain._g9_trial_open("c1d")
+    brain._g9_trial_apply(
+        {
+            "op": "teach",
+            "problem_id": "c1d",
+            "turns": [list(turn) for turn in episode],
+            "shifted_label": None,
+            "neuron_mask": [True] * len(learner.neurons),
+            "return_mask": [True] * len(actor.port.rows),
+            "return_neutered": False,
+        }
+    )
+    body = {"problem_id": "c1d", "unit_ids": [], "epochs": 1, "solved": False, "report": {}}
+    brain._g9_trial_commit({**body, "held_gained": {}, "held_gained_then_lost": {}})
+    assert brain._g9_actors["c1d"].teaches == 2
+    assert written and not any(written)
+    brain.brain._ixn.state_dict()  # a checkpoint still writes it
+    assert sum(written) == 1
+
+
 def test_l3_a_v3_unit_is_stamped_at_birth_and_survives_a_restart():
     from snn_data_lake.substrate import home
 
