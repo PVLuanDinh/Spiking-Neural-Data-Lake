@@ -578,3 +578,11 @@ code. The A+B read owed in section 28 covers this too.
 **Checks** (merged build, cloud): gate on seed 5, L0 103 of 103, L1 PASS at epoch 11
 (`arc-a0a1-dev-1222/gate-seed5-main-ff35cfead.jsonl`); the same four test groups as section 28 pass (move gate 412).
 No A-read was made.
+
+## 31. Dated note 2026-12-25: main dbd4dd6bb (landing batch 9), no re-pin
+
+No gate driver and neither grid pin moved, and no file under `reservoir/` did. `engine/brain.py` changed so that more
+learner records are saved to and restored from a home at a restart. Red (h) hashes the whole home, so those records are
+inside its check. The hold stands: batch 9 does not change the grid path's code. Merged build (cloud): gate on seed 5,
+L0 103 of 103, L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-dbd4dd6bb.jsonl`); the same four test groups as
+section 28 pass (move gate 413). No A-read was made.
