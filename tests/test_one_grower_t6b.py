@@ -284,10 +284,13 @@ def test_budget_values_are_written_only_by_the_ledger_and_the_growers_pose():
                 writers.append(p.relative_to(SRC).as_posix())
     # instruments/g5_part_d2.py (2026-12-21, PR 134): _open_composite sets taught_values() around
     # open_composite exactly as pose_taught does, and restores the prior values (throwaway Brain)
+    # instruments/shared_home.py (2026-12-24, PR 185): `teach` does the same around the end of a
+    # problem that was never posed (throwaway homes)
     assert set(writers) == {
         "growth/grower.py",
         "growth/growth_loop.py",
         "instruments/g5_part_d2.py",
+        "instruments/shared_home.py",
     }
 
 

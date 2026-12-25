@@ -601,14 +601,14 @@ L0_TESTS = (
     "tests/test_g0b_route_consumption.py",
     "tests/test_g0c_learner_persists.py",
 )
-# Ladder prereg section 3: a driver at any other sha is refused. Git blobs, re-pinned at main ff35cfead (A0/A1
-# prereg section 30); a change here is a dated re-pin line, never a silent edit.
+# Ladder prereg section 3: a driver at any other sha is refused. Git blobs, re-pinned at main 549f93111 (A0/A1
+# prereg section 32); a change here is a dated re-pin line, never a silent edit.
 GATE_DRIVERS = {
     "tests/test_g0_correction.py": "359a22db5b75549e98f850fdfc67738abe1c0dcb",
     "tests/test_g0b_route_consumption.py": "23a62464d4e7ca6909336108284af0361ceee559",
     "tests/test_g0c_learner_persists.py": "efe2c0a8d1c4ca22640c4ecba09d8295a323901a",
     "src/snn_data_lake/instruments/taught_campaign.py": "c99e0699260505bad315941f1ec8f76437c63817",
-    "src/snn_data_lake/readout/taught_problems.py": "13335de4975cf8318e5438c8f356ecc8b8ff8ce9",
+    "src/snn_data_lake/readout/taught_problems.py": "d11f5e841305142fc6365c97f6dd7eb8eb223a0b",
 }
 GATE_LABEL = "ladder.exploratory.v1"
 

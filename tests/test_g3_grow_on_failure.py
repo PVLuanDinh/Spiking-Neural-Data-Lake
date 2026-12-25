@@ -726,10 +726,12 @@ def sweep(monkeypatch, tmp_path):
         seed, out = int(cmd[cmd.index("--seed") + 1]), cmd[cmd.index("--out") + 1]
         ran.append(seed)
         act = script.get(seed, ["row"]).pop(0) if script.get(seed) else "row"
-        if act == "row":
+        good = act == "row" or isinstance(act, dict)
+        if good:
+            row = _row("gf.easy", seed, 1, 1) | (act if isinstance(act, dict) else {})
             with open(out, "a", encoding="ascii") as f:
-                f.write(json.dumps({**_row("gf.easy", seed, 1, 1), "code": code}) + "\n")
-        failed = act if isinstance(act, int) else 0 if act == "row" else 1
+                f.write(json.dumps({**row, "code": code}) + "\n")
+        failed = act if isinstance(act, int) else 0 if good else 1
         return subprocess.CompletedProcess(cmd, failed, "", f"Traceback\nValueError: {act}\n")
 
     monkeypatch.setattr(gof.subprocess, "run", process)
@@ -765,9 +767,29 @@ def test_a_sweep_goes_on_after_the_machine_is_replaced_and_the_count_names_both(
     assert (got["passed"], got["machines"]) == (2, ["one", "two"])
 
 
+@pytest.mark.parametrize(
+    "change",
+    [{"held_wrong": [["t", "a", "b"]]}, {"exams": [_WRONG]}, {"attempts": 2}, {"units": 9}],
+)
+def test_a_machine_whose_trial_gives_another_answer_is_refused(sweep, change):
+    """Reviewer A: each start's trial is kept and must answer as the first one did."""
+    sweep.script[1] = [-9]
+    with pytest.raises(KeyboardInterrupt):
+        sweep.go()
+    sweep.code["machine"], sweep.script[TRIAL] = "two", [{**change, "cpu_s": 5.0}]
+    with pytest.raises(gof.Refused, match="TRIAL"):
+        sweep.go()
+    assert sweep.ran == [TRIAL, 1, TRIAL]
+    sweep.script[TRIAL] = [{"cpu_s": 7.0}]  # the seconds may differ
+    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    trials = (sweep.folder / "gf.easy-9900.trials.json").read_text("ascii").splitlines()
+    assert [json.loads(t)["code"]["machine"] for t in trials] == ["one", "two", "two"]
+
+
 def test_an_empty_row_file_is_no_row(sweep):
     (sweep.folder / "gf.easy-1.jsonl").touch()
-    assert [r["seed"] for r in sweep.go()] == [1, 2]
+    rows = sweep.go()
+    assert [r["seed"] for r in rows] == [1, 2] and "crashed_twice" not in rows[0]
     with pytest.raises(TypeError):
         gof._write(sweep.folder / "new.jsonl", {"a": {1}}, {})
     assert not (sweep.folder / "new.jsonl").exists()

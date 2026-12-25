@@ -451,6 +451,8 @@ REGIONS = {
         "growth_confirm",
         # G3 grow on failure (design r3, 2026-12-23): is the first growth decision, by an exam, right; offline
         "grow_on_failure",
+        # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
+        "shared_home",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline

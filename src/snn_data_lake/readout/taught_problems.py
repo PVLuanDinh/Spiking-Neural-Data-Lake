@@ -34,6 +34,7 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
 import functools
+import itertools
 import json
 import random
 import statistics
@@ -149,6 +150,8 @@ def combo_text(family, item):
         p, q, a, b, c = item
         f = C1DW_WORDS
         return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]} {f['R3'][c]}"
+    if family == GS:
+        return " ".join(GS_WORDS[k][w] for k, w in zip(GS_WORDS, item, strict=True))
     p, q, a, b = item
     f = COMBO_FAMILIES[family] if family in COMBO_FAMILIES else GROWTH_FAMILIES[family]
     text = f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
@@ -286,14 +289,102 @@ def _gf_draw(seed):
     raise RuntimeError("no admissible gf partition in 10,000 draws")
 
 
+# ---- gs: several five-word problems in one brain (g3-five-word-shared-home-DESIGN-1223.md r3, A and B) -----
+GS = "gs"
+GS_WORDS = {
+    "P": ("ace", "act"),
+    "Q": ("add", "ape"),
+    "R1": ("arc", "ark", "art", "ash", "axe", "bag"),
+    "R2": ("beg", "bet", "big", "bin", "bit", "bow"),
+    "R3": ("cue", "dam", "den", "dig", "doe", "dry"),
+}
+GS_COMBOS = tuple(itertools.product(range(6), repeat=3))  # 216 word groups, four texts each
+GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
+GS_TRIES = 10  # earlier problems a home can hold, each with a taught block of its own
+GS_NEW = "q"  # the new problem's slot
+#: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
+GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
+#: the ten even splits of a place's six words, each and its opposite once: the three "odd" ones
+GS_SPLITS = tuple((0, *rest) for rest in itertools.combinations(range(1, 6), 2))
+
+
+def _gs_counts(groups):
+    return [[sum(g[k] == w for g in groups) for w in range(6)] for k in range(3)]
+
+
+def _gs_block(rng, pool):
+    """GS_TEACH groups of `pool`, single groups swapped at random until each many-place word is in 5 or 6."""
+
+    def off(groups):
+        return sum(max(0, 5 - n) + max(0, n - 6) for place in _gs_counts(groups) for n in place)
+
+    block = rng.sample(pool, GS_TEACH)
+    rest = [g for g in pool if g not in set(block)]
+    cost = off(block)
+    for _ in range(20_000):
+        if not cost:
+            return tuple(block)
+        i, j = rng.randrange(len(block)), rng.randrange(len(rest))
+        block[i], rest[j] = rest[j], block[i]
+        now = off(block)
+        if now <= cost:
+            cost = now
+        else:
+            block[i], rest[j] = rest[j], block[i]
+    raise RuntimeError("GS_DEAL: no even taught block in 20,000 swaps: stop and report it")
+
+
+@functools.cache
+def gs_deal(seed):
+    """-> ({slot: {split: word groups}}, redraws). One shuffle per seed on `g3.gs-split:{seed}`: the new
+    problem's exam, held-out and taught groups, then the earlier problems' one shared exam and held-out set
+    and the 72 groups their taught blocks are drawn from. A shuffle is redrawn when a many-place word is in
+    fewer than 5 of those 72. No future_d."""
+    rng = random.Random(f"g3.gs-split:{seed}")
+    for redraws in range(10_000):  # noqa: B007 (read after the loop)
+        order = rng.sample(GS_COMBOS, len(GS_COMBOS))
+        tests, rest = order[: GS_EXAM + GS_HELD], order[GS_EXAM + GS_HELD :]
+        taught = _gs_block(rng, rest)
+        left = rng.sample([g for g in rest if g not in set(taught)], len(rest) - GS_TEACH)
+        shared = left[GS_EXAM + GS_HELD :]
+        if min(n for place in _gs_counts(shared) for n in place) >= 5:
+            break
+    else:
+        raise RuntimeError("no admissible gs deal in 10,000 draws")
+
+    def parts(tested, teach):
+        return {
+            "validation": tuple(tested[:GS_EXAM]),
+            "future": tuple(tested[GS_EXAM : GS_EXAM + GS_HELD]),
+            "teach": teach,
+        }
+
+    deal = {GS_NEW: parts(tests, taught)}
+    deal |= {f"t{k}": parts(left, _gs_block(rng, shared)) for k in range(GS_TRIES)}
+    return deal, redraws
+
+
+def _gs_home(history, pid):
+    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
+    if pid in history:  # it lives here already: a restart poses it again
+        return None
+    slot = pid.split(".")[1]
+    for old in history:
+        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in (slot, GS_NEW):
+            return f"SOLO_HOME: {pid!r} after {old!r}: a gs home holds gs ids, one for each slot, the new one last"
+    return None
+
+
 def solo_home(history, pid):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
     only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
     refusal, or None."""
-    solo = (f"{C1DW}.", f"{GF}.")
+    if str(pid).startswith(f"{GS}."):
+        return _gs_home(history, pid)
+    solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
     for old in history:
         if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
-            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw or gf id never shares a home with another problem"
+            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw, gf or gs id never shares a home with another problem"
     return None
 
 
@@ -527,6 +618,8 @@ class Problem:
                 parts, _ = c1dw_partition(seed, self.teach_combos)
             elif self.family == GF:
                 parts = gf_partition(seed, self.teach_combos)
+            elif self.family == GS:
+                parts = gs_deal(seed)[0][self.id.split(".")[1]]
             else:
                 parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
@@ -665,6 +758,8 @@ class Problem:
 
     def n_union_codes(self):
         if self.kind == "combo":
+            if self.family == GS:
+                return len(combo_items(GS_COMBOS))
             return len(combo_items(C1DW_COMBOS if self.family in (C1DW, GF) else COMBOS))
         return len(self.items(8000, "teach"))
 
@@ -726,12 +821,35 @@ GF_PROBLEMS = {
 }
 
 
+def _gs_label(kind, place, split):
+    """p, q or (kind "x", the new problem only) p xor q; xor: the word at `place` is one of the split's three."""
+
+    def label(p, q, *groups):
+        return {"p": p, "q": q, "x": p ^ q}[kind] ^ (groups[place] in GS_SPLITS[split])
+
+    return label
+
+
+#: `gs.<slot>.<kind><place 3-5>.<split>`: a CLOSED list like GF_PROBLEMS, posed on a (p)-marked ledger only.
+#: Slots t0-t9 are the earlier problems, in p and q kinds; slot q is the new one, which may also be p xor q.
+GS_PROBLEMS = {
+    pid: Problem(pid, "combo", family=GS, labelling=_gs_label(kind, place, split))
+    for slot in (*(f"t{k}" for k in range(GS_TRIES)), GS_NEW)
+    for kind in ("pqx" if slot == GS_NEW else "pq")
+    for place in range(3)
+    for split in range(len(GS_SPLITS))
+    for pid in (f"{GS}.{slot}.{kind}{place + 3}.{split}",)
+}
+#: the ids posed for growth beside the registered ones, under exam.v1 only
+EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
+
+
 def resolve(pid):
-    """A registered problem, else a gf or a G4-dev one (c1dw). KeyError otherwise."""
+    """A registered problem, else a gf, gs or G4-dev one (c1dw). KeyError otherwise."""
     if pid in PROBLEMS:
         return PROBLEMS[pid]
-    if pid in GF_PROBLEMS:
-        return GF_PROBLEMS[pid]
+    if pid in EXAM_PROBLEMS:
+        return EXAM_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -761,7 +879,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS or pid in GF_PROBLEMS:
+    if pid in PROBLEMS or pid in EXAM_PROBLEMS:
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -792,7 +910,7 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    return resolve(pid) if pid in PROBLEMS or pid in GF_PROBLEMS else pg.problem(pid)
+    return resolve(pid) if pid in PROBLEMS or pid in EXAM_PROBLEMS else pg.problem(pid)
 
 
 def is_growth_problem(problem):
@@ -804,7 +922,7 @@ def is_growth_problem(problem):
         type(problem.id) is not str or type(problem.kind) is not str
     ):  # plain ids only (lens A round 4)
         return False
-    if PROBLEMS.get(problem.id) is problem or GF_PROBLEMS.get(problem.id) is problem:
+    if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

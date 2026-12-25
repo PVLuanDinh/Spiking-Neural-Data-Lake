@@ -1883,6 +1883,8 @@ def teach_cap_for(problem_id, seed):
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
     )
+    if problem_id in tp.GS_PROBLEMS:  # (p) 7: each attempt is a new reader, taught GS_FIT_EPOCHS
+        return tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * sizes.pop()
     return TEACH_CAP_V1 * sizes.pop()
 
 
@@ -3387,7 +3389,9 @@ class PosedActor:
             rows = self.feed
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in rows]
+            hot = [(j, p) for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
+            feed = [sum((row[j] * p for j, p in hot), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
@@ -4200,6 +4204,10 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        elif staged.port is not None:
+            # the first units: their port starts at the actor's own time, or a brain saved before the
+            # next lesson is refused at restore (G9_RETURN_CLOCK_JOIN)
+            staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered

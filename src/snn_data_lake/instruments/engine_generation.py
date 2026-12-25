@@ -892,7 +892,7 @@ class CarriedLakeEngine:
             raise
         if self.budget_rule is not None:
             try:  # a refused or corrupt marker stops the run here: close the brain, no generation row
-                if not self.brain.grower.ledger.flat_first():
+                if self.brain.grower.ledger.flat_rule() != FLAT_FIRST_RULE:
                     if g != 0:  # amendment (n): written before any problem row, on the first boot
                         raise EngineRefused(
                             f"budget_rule: generation {g}'s ledger was never marked"

@@ -411,9 +411,12 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-23 (G9 screen driver): + instruments.g9_screen, measured by import on batch 6: 408.
     # 2026-12-23 (landing batch 7 on batch 6): measured by import on the merged tree: 408 still.
     # 2026-12-23 (G3 grow on failure): + instruments.grow_on_failure, measured by import: 408.
+    # 2026-12-24 (G3 shared brain): + instruments.shared_home, measured by import: 409.
     # 2026-12-24 (landing batch 8 on batch 7): measured by import on the merged tree: 409.
     # 2026-12-23 (restart records, part 2): + engine.learner_records, measured by import: 409.
     # 2026-12-24 (landing batch 9 on batch 8): measured by import on the merged tree: 410.
+    # 2026-12-24 (G3 shared brain on batch 8): measured by import on the merged tree: 410.
+    # 2026-12-24 (landing batch 10 on batch 9): measured by import on the merged tree: 411.
     # 2026-12-22 (ARC exam thread, PR 106 merge of main 28dfb9291): + instruments.arc_task_gen,
     # arc_alevel_run, arc_examinee = 398, measured by import on the merged tree.
     # 2026-12-22 (PR 106 merge of main 84ad400c0): both of the above = 399, measured by import.
@@ -425,7 +428,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-24 (PR 106 merge of main f204597ee, landing batch 7): 411, measured by import.
     # 2026-12-25 (PR 106 merge of main ff35cfead, landing batch 8): 412, measured by import.
     # 2026-12-25 (PR 106 merge of main dbd4dd6bb, landing batch 9): 413, measured by import.
-    assert len(S._MOVED) == 413 and "claustrum" not in S._MOVED
+    # 2026-12-25 (PR 106 merge of main 549f93111, landing batch 10): 414, measured by import.
+    assert len(S._MOVED) == 414 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

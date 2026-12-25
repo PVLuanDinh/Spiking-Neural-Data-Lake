@@ -148,9 +148,9 @@ def serve(store, home, inp, out):
         raise Unsealed(f"repeat sitting {key}: the first sitting counts")
     try:  # one world per store, registered problems never beside generated ones, no testbed-only family
         # c1dw design r1 fold 1 / Q4: G4-dev ids are never scored
-        if key["problem"] in tp.DEV_PROBLEMS or key["problem"] in tp.GF_PROBLEMS:
+        if key["problem"] in tp.DEV_PROBLEMS or key["problem"] in tp.EXAM_PROBLEMS:
             raise pg.Refused(
-                f"{key['problem']}: a G4-dev id (c1dw) or a gf id is never sat by the sealed scorer"
+                f"{key['problem']}: a G4-dev id (c1dw), a gf or a gs id is never sat by the sealed scorer"
             )
         pg.scoreable(key["problem"])
         pg.same_home([r["problem"] for r in read_scores(store)], key["problem"])

@@ -23,6 +23,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -290,7 +291,8 @@ def sweep(problem_id, folder, jobs):
     """Each claimed seed of one problem in its own process, `jobs` at a time, its row in its own file. A
     process that ends without a row has crashed: it runs once more, and after a second crash its row says so.
     Run again after a stop, it goes on where it was. An exposed seed must finish here first, so that a setup
-    fault is not written off as claimed seeds (reviewers C and D)."""
+    fault is not written off as claimed seeds (reviewers C and D), and must answer as it did at the first
+    start, so that a replaced machine gives the same answers (reviewer A)."""
     from snn_data_lake.readout.taught_problems import GF_TEACH
 
     code = gc.code_identity()
@@ -305,15 +307,28 @@ def sweep(problem_id, folder, jobs):
         said = _child(gc.EXPOSED[0], problem_id, trial)
         if not _lines(trial):
             raise Refused(f"SETUP: exposed seed {gc.EXPOSED[0]} left no row: {said}")
+        row = _lines(trial)[0]
     folder.mkdir(parents=True, exist_ok=True)
+    trials = folder / f"{problem_id}-{gc.EXPOSED[0]}.trials.json"  # no .jsonl: not a seed's row
+    _write(trials, row, row["code"])
+    if any(row[k] != _lines(trials)[0][k] for k in ("exams", "held_wrong", "attempts", "units")):
+        raise Refused(f"TRIAL: this machine does not answer as the first one did, see {trials}")
+
+    stopped = threading.Event()
 
     def one(seed):
+        if stopped.is_set():
+            return  # start no further seed
         _check(seed, problem_id)
         out = folder / f"{problem_id}-{seed}.jsonl"
         log = out.with_suffix(".crashes.json")
         crashes = [x["crash"] for x in _lines(log)]
         while not _lines(out) and len(crashes) < 2:
-            said = _child(seed, problem_id, out)
+            try:
+                said = _child(seed, problem_id, out)
+            except KeyboardInterrupt:
+                stopped.set()
+                raise
             if not _lines(out):
                 crashes.append(said)
                 _write(log, {"crash": said}, code)

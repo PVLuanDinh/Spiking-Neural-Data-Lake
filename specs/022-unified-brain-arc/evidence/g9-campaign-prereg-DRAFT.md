@@ -632,6 +632,10 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
 - **C4. Seed constraint vs G3's guard.** `GrowthLoop.__init__` and `make_admission` refuse seeds outside G3's block
   9000-9999. G9's blocks are therefore CARVED INSIDE 9000-9999, disjoint from G3's own confirmatory and pilot seeds and
   from F32's probe seeds; the guard is not changed by this file. The integrator claims the carve on the board (item 12).
+  - **Dated line, 2026-12-24 (A and B agree; the old text stands).** G9's seeds are the listed seeds of 672000-735999 (every
+    64th number, `g9-seed-block-PROPOSAL-1224.md`). The guard is to take this block by name; G3's default guard stays 9000-9999 for every
+    other caller, and fixtures stay in 9900-9999. The keeper checks the board before any claim. R1.11's development block
+    ("inside the C4 carve") takes its own eight seeds from the same list.
 - **C5. Drift reads under the fork rule.** Section 3.3's probes run on a per-episode copy. Registered before data:
   drift probes run on a RESET copy (matching R1.2's posed rule), so drift reads the pool's structure and grown units
   across the three timepoints, not carried running state; a carried-state drift reading is out of scope for G9.
