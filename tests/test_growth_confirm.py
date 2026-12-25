@@ -54,8 +54,19 @@ def brain(home):
 # ---- what it refuses ---------------------------------------------------------------------------
 
 
+def test_the_claim_is_the_frozen_one():
+    """g3-growth-loop.md, "The growth confirmation is frozen": 108 seeds, each with one use."""
+    assert gc.FROZEN and set(gc.CLAIMED) == set(gc.CONFIRM)
+    main = gc.CLAIMED["gc.m1"]["main"]
+    assert main == gc.CLAIMED["gc.u"]["main"] and len(main) == gc.SEEDS_MAIN
+    rest = [gc.CLAIMED[p]["admission"] for p in ("gc.m1", "gc.u")]
+    rest.append(gc.CLAIMED["gc.m1x6"]["report"])
+    assert [len(x) for x in rest] == [gc.SEEDS_ADMIT] * 3
+    seeds = [*main, *(s for x in rest for s in x)]
+    assert sorted(seeds) == [*range(9140, 9186), *range(9240, 9286), *range(9317, 9333)]
+
+
 def test_a_seed_nobody_claimed_is_refused():
-    assert gc.FROZEN is None and gc.CLAIMED == {}
     for seed in (9100, 9899, 9908):
         with pytest.raises(gc.ConfirmRefused, match="SEED"):
             gc.check_run(seed, "gc.m1", ("none",))

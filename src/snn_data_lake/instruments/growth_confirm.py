@@ -36,9 +36,15 @@ import time
 from pathlib import Path
 
 EXPOSED = range(9900, 9908)  # every design choice was made on these; rehearsal only
-#: Filled by the dated freeze line, never here by hand: {problem id: {use: its seeds, in claimed order}}
-CLAIMED = {}
-FROZEN = None
+#: {problem id: {use: its seeds, in claimed order}}, claimed in one commit with the freeze line below.
+#: gc.u is the reserve: its main seeds are gc.m1's, unused if gc.m1 failed its admission
+_MAIN = (*range(9140, 9186), *range(9240, 9278))
+CLAIMED = {
+    "gc.m1": {"admission": tuple(range(9278, 9286)), "main": _MAIN},
+    "gc.u": {"admission": tuple(range(9317, 9325)), "main": _MAIN},
+    "gc.m1x6": {"report": tuple(range(9325, 9333))},
+}
+FROZEN = "2026-12-25, g3-growth-loop.md, section 'The growth confirmation is frozen'"
 
 ARMS = ("learned", "none", "random", "shuffled", "planted", "today", "start")
 CONTROLS = ("none", "random", "shuffled")
