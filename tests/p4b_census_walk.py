@@ -3,6 +3,7 @@
 
   parent HOME KILL_HOME TICKS   live, meet a contact, save, print what moved
   child HOME                    restart, print every field and what was loaded
+  posed HOME                    solve two posed problems, live, restart, print both walks
   faults HOME EMPTY_HOME        restart on a spoiled record, then spoil live learners one by one
 """
 
@@ -39,6 +40,18 @@ def _plain(o):
     if isinstance(o, _BOX):
         return all(_plain(x) for x in o)
     return isinstance(o, (*_NUMBER, str, bytes, type(None)))
+
+
+def _shown(o):
+    """`o` with its kinds of box named and its keys sorted at every depth: the lake writes keys
+    sorted, so their order is not learned."""
+    if isinstance(o, dict):
+        return ["dict", *sorted(([_shown(k), _shown(v)] for k, v in o.items()), key=repr)]
+    if isinstance(o, (set, frozenset)):
+        return ["set", *sorted(map(_shown, o), key=repr)]
+    if isinstance(o, collections.deque):
+        return ["deque", o.maxlen, *map(_shown, o)]
+    return [type(o).__name__, *map(_shown, o)] if isinstance(o, (list, tuple)) else o
 
 
 def _fields(o):
@@ -87,11 +100,7 @@ def walk(root, unknown=None):
         elif (state := _generator_state(o)) is not None:
             out[path] = str(hash(repr(state)))
         elif isinstance(o, _BOX) and _plain(o):
-            if isinstance(o, dict):  # the lake writes keys sorted: their order is not learned
-                o = sorted(o.items(), key=repr)
-            elif isinstance(o, (set, frozenset)):
-                o = sorted(o, key=repr)
-            out[path] = str(hash(repr(o)))
+            out[path] = str(hash(repr(_shown(o))))
         elif isinstance(o, _BOX):
             for k, x in o.items() if isinstance(o, dict) else enumerate(o):
                 visit(x, f"{path}[{k}]")
@@ -166,6 +175,38 @@ def child(_home):
         "episodes": len(b._episodic),
         "recall": b._episodic.complete(cue).get("key"),
         "arm": _record_id(b.brain.arm.learner.state_dict()),
+    }
+
+
+def posed(_home):
+    """Two solved posed problems, the second grown through trials. The small texts and scripted
+    exams of tests/test_g3_shared_home.py: they check what comes back, not learning."""
+    import pytest
+    import test_g3_shared_home as t
+
+    patch = pytest.MonkeyPatch()
+    t._small(patch)
+    b = t.gc.make(t.SEED)
+    start = walk(b)
+    t.sh.mark(b.grower.ledger)
+    t._exams(patch, {t.ONE: 9, t.TWO: 9})
+    solved = [t.sh.teach(b, pid, t.SEED).state for pid in (t.ONE, t.TWO)]
+    for _ in range(40):
+        b.tick()
+    answers = [t._answers(b, pid) for pid in (t.ONE, t.TWO)]
+    b._flush_prototypes()
+    unknown = {}
+    end = walk(b, unknown)
+    b = t._restarted(b)
+    return {
+        "unknown": unknown,
+        "solved": solved,
+        "moved": {k: v for k, v in end.items() if start.get(k) != v},
+        "fields": walk(b),
+        # under one loose row with the activity, so the test compares them by name
+        "fixed": {k: v for k, v in end.items() if k.endswith(("arrays[thr]", "arrays[sign]"))},
+        "waiting": sorted(b._prototypes_carried),
+        "same answers": answers == [t._answers(b, pid) for pid in (t.ONE, t.TWO)],
     }
 
 

@@ -1310,7 +1310,36 @@ RESTART_RULINGS: tuple[tuple[str, str, str, str], ...] = (
         "_selfbuild_proposer.*",
     ),
     ("PASSING", "", "the last self-build cycle's report", "_selfbuild_last"),
-    ("PASSING", "", "digests of bound tables, taken again when needed", "_g9_fixed_digests"),
+    (
+        "PASSING",
+        "",
+        "caches read again from what they copy; a count of this process",
+        "_g9_fixed_digests _g9_birth_cache _g9_actors.reader.learner._g9_reader_clipped",
+    ),
+    (
+        "PASSING",
+        "",
+        "past answers a composite's event may name: a missing one is refused by name, and the live "
+        "home does not take that form",
+        "_g9_answers",
+    ),
+    (
+        "PASSING",
+        "",
+        "the activity of a posed problem's own copy of the reservoir, which every text starts afresh, "
+        "and the mark that guards the brain's reservoir, not a copy of it",
+        "_g9_actors.reader.drive._pool._kt._acc _g9_actors.reader.drive._pool._kt.state.arrays "
+        "_g9_actors.reader.drive._pool._kt.tick_index _g9_actors.reader.drive._pool._s "
+        "_g9_actors.reader.drive._pool.count _g9_actors.reader.drive._pool.swap_requires_journal",
+    ),
+    (
+        "REBUILT",
+        "the unit ledger",
+        "a posed problem's growth loop, its reads of the solved ones and its budget values: made at "
+        "its pose, and again from the ledger when it is posed again; the counts of refusals in a row "
+        "and of skipped backstops start at 0 at each pose, so a stopped run starts them again",
+        "grower.problems.* grower._held* grower.posed grower.percept.engine.unit_ledger.values.*",
+    ),
     ("SAVED", "the signal calibrators' record", "", "_salience_calib.* _recall_conf_calib.*"),
     (
         "SAVED",
