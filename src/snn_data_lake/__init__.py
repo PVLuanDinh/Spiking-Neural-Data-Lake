@@ -475,6 +475,11 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # GC (plan row T145): the synthetic ARC task generator for A1-A2, scorer-side only (programs never reach the examinee); no Brain, no lake
+        "arc_task_gen",
+        # R3 (A0/A1 prereg): the A-level runner/scorer and its examinee process (sealed: the examinee never sees outputs)
+        "arc_alevel_run",
+        "arc_examinee",
         # G10 held-out exam X1 (design g10-heldout-exam-DESIGN-1215 sec 12-13): the scorer-only side of hx.draw (rule table, draw, scorer copy, C-1..C-6); never imported by an examinee
         "hx_exam",
         # G10 held-out exam X1 B2: the compose examinee adapter (the brain side of an hx.draw sitting; sees the wire only)

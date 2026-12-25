@@ -1,0 +1,22 @@
+{"arm": "reservoir", "dev": true, "env": "Linux|numpy2.5.3|py3.13.18", "git_head": "c4587cd5328ffbf662def786216e101d433d6174", "interface": {"answer_grid_task_sha256": "1487125dc56e36fb1dc2472981174138503ec2cc06efac6593b71eeb8c1c3a86", "grid_answer_blob": "0654792790ad5b7c92e7bcd650916df35d7c7c14"}, "interface_note": null, "kind": "header", "label": "DEV (never counted)", "level": "A1", "source": {"pool_seed": 0}, "stateless": "(stateless, G-a/G-e N/A)"}
+{"demo_solved": [true], "id": "scored-A1-0-000", "kind": "task", "pass1": false, "pass2": true, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-001", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-002", "kind": "task", "pass1": true, "pass2": true, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-003", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-004", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-005", "kind": "task", "pass1": true, "pass2": true, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-006", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-007", "kind": "task", "pass1": true, "pass2": true, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-008", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-009", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-010", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-011", "kind": "task", "pass1": true, "pass2": true, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-012", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-013", "kind": "task", "pass1": false, "pass2": false, "passes": [3], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-014", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-015", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-016", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-017", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-018", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "scored-A1-0-019", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"arm": "reservoir", "baselines_pass2": {"constant": 0, "demo_colour_map": 20, "echo": 0, "most_common_fill": 0, "random_palette": 0}, "ceilings": {"demo_colour_map": 20}, "exact_pass1": 4, "exact_pass2": 5, "k": 10, "kind": "summary", "label": "DEV (never counted)", "level": "A1", "n": 20, "reads_ledger_before": 0, "recount_ok": true, "refused": 0, "seed": "0", "seed_pass": false, "wilson95_pass2": [0.11186170069997625, 0.46870087939258864]}

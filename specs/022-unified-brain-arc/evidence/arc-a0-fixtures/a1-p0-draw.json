@@ -1,0 +1,27 @@
+{
+ "best_non_ceiling": "random_palette",
+ "draws": 200,
+ "generator": "arc_task_gen.predrop_rate('A1','predrop',0,200)",
+ "hits": 2,
+ "k": 10,
+ "k_binomial": 3,
+ "k_floor": 10,
+ "p0_cp95_upper": 0.031143,
+ "report": {
+  "ceilings": [
+   "demo_colour_map"
+  ],
+  "draws": 200,
+  "hits": {
+   "constant": 0,
+   "demo_colour_map": 200,
+   "echo": 0,
+   "most_common_fill": 1,
+   "random_palette": 2
+  },
+  "level": "A1",
+  "seed": 0,
+  "stream": "predrop"
+ },
+ "schema": "arc.a1.p0.v1"
+}

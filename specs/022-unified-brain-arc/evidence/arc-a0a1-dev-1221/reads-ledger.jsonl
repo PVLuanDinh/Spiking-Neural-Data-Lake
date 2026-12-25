@@ -1,0 +1,4 @@
+{"arm": "reservoir", "dev": true, "level": "A0", "seed": "0"}
+{"arm": "reservoir", "dev": true, "level": "A1", "seed": "0"}
+{"arm": "percept", "dev": true, "level": "A0", "seed": "0"}
+{"arm": "percept", "dev": true, "level": "A1", "seed": "0"}

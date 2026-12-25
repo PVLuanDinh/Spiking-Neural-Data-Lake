@@ -1,0 +1,10 @@
+{"arm": "reservoir", "dev": true, "env": "Linux|numpy2.5.3|py3.13.18", "git_head": "c4587cd5328ffbf662def786216e101d433d6174", "interface": {"answer_grid_task_sha256": "1487125dc56e36fb1dc2472981174138503ec2cc06efac6593b71eeb8c1c3a86", "grid_answer_blob": "0654792790ad5b7c92e7bcd650916df35d7c7c14"}, "interface_note": null, "kind": "header", "label": "DEV (never counted)", "level": "A0", "source": {"pool_seed": 0}, "stateless": "(stateless, G-a/G-e N/A)"}
+{"demo_solved": [true], "id": "a0-0", "kind": "task", "pass1": false, "pass2": true, "passes": [4], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-1", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-2", "kind": "task", "pass1": true, "pass2": true, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-3", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-4", "kind": "task", "pass1": false, "pass2": false, "passes": [2], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-5", "kind": "task", "pass1": false, "pass2": false, "passes": [3], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-6", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"demo_solved": [true], "id": "a0-7", "kind": "task", "pass1": false, "pass2": false, "passes": [1], "refused": false, "start": ["zero"]}
+{"arm": "reservoir", "baselines_pass2": {"constant": 0, "demo_colour_map": 8, "echo": 0, "most_common_fill": 0, "random_palette": 0}, "exact_pass1": 1, "exact_pass2": 2, "kind": "summary", "label": "DEV (never counted)", "level": "A0", "n": 8, "reads_ledger_before": 0, "recount_ok": true, "refused": 0, "seed": "0", "wilson95_pass2": [0.07147921209795555, 0.5907245720727483]}
