@@ -1,0 +1,201 @@
+"""Posed-reader benchmark: the judge, and the power simulation that sized it (POSED-READER-BENCHMARK-PREREG-1225.md).
+
+usage: python judge.py.txt ROWS.jsonl SEEDS.txt   judge the block, once (SEEDS.txt: 48 claimed seeds, one a line)
+       python judge.py.txt --selftest   planted blocks: every verdict is reached
+       python judge.py.txt --sim        the numbers in the text's Sample size section (made-up rows, no brain, no seed)
+
+A row is one job: {"arm", "problem", "seed", "correct", "n_held", "shuffled"}. The pin line names SEEDS.txt's hash; this file is not edited.
+"""
+
+import json
+import sys
+from functools import lru_cache
+from itertools import combinations, permutations
+from math import comb
+
+import numpy as np
+
+PROBLEMS = ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "c1d", "ii.twin", "ii.xor", "i.S1C0.f16")
+GROUPS = {
+    "answer in the last turn": ("i.S0C0", "i.S0C1", "c1d"),
+    "needs an earlier turn": ("i.S1C0", "i.S1C1", "i.S1C0.f16"),
+    "word order": ("ii.twin", "ii.xor"),
+}
+ARMS = ("R.rule", "R.reward", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")
+READERS = ("R", "event.v1/raw", "event.v2/ticks4", "event.v3/vrls")  # also the tie order: earlier is kept
+N, SOLVED, WORSE = 48, 0.95, 0.25
+ALPHA = 0.05 / 12  # 12 ordered pairs of readers
+SHUF_PROBLEMS, SHUF_SEEDS, SHUF_MAX = ("i.S1C0", "c1d"), 8, 2
+
+
+def tail(k, n, p=WORSE):
+    """P(X <= k), X ~ Bin(n, p)."""
+    return sum(comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
+
+
+@lru_cache
+def bars(n):
+    """(most seeds lost that still show "no worse", fewest seeds lost that show "worse")."""
+    allow = max((k for k in range(n + 1) if tail(k, n) <= ALPHA), default=-1)
+    worse = min(k for k in range(1, n + 1) if 1 - tail(k - 1, n) <= ALPHA / len(PROBLEMS))
+    return allow, worse
+
+
+def decide(arms):
+    """arms[arm] = bool array, problems x seeds. R wins on its rule form alone; against others it is credited with
+    a seed if EITHER of its two forms solves it, so R goes only if both forms are covered."""
+    allow, worse = bars(arms["R.rule"].shape[1])
+    own = {r: arms["R.rule" if r == "R" else r] for r in READERS}
+    credit = {**own, "R": arms["R.rule"] | arms["R.reward"]}
+    lost = {(x, y): (credit[y] & ~own[x]).sum(1) for x, y in permutations(READERS, 2)}  # x loses, y solves
+    dull = [
+        g
+        for g, ps in GROUPS.items()
+        if max(own[r][PROBLEMS.index(p)].mean() for r in READERS for p in ps) < 0.5
+    ]
+    if dull:
+        return {"verdict": "NOT INFORMATIVE", "groups": dull, "lost": lost}
+    covers = {k: bool((v <= allow).all()) for k, v in lost.items()}
+    beaten = {k: bool((v >= worse).any()) for k, v in lost.items()}  # (x, y): x is shown worse than y somewhere
+    retires = {
+        (x, y): covers[x, y] and (beaten[y, x] or READERS.index(x) < READERS.index(y))
+        for x, y in permutations(READERS, 2)
+    }
+    left = [y for y in READERS if not any(retires[x, y] for x in READERS if x != y)]
+    out = {"left": left, "lost": lost, "retires": [k for k, v in retires.items() if v]}
+    if len(left) == 1 and all(retires[left[0], y] for y in READERS if y != left[0]):
+        x = left[0]
+        kind = "ADOPT" if all(beaten[y, x] for y in READERS if y != x) else "TIE"
+        return {"verdict": f"{kind} {x}", **out}
+    pairs = []
+    for x, z in combinations(left, 2):  # each shown worse than the other somewhere; together they cover every reader
+        both = own[x] | own[z]
+        if beaten[x, z] and beaten[z, x] and all(((credit[y] & ~both).sum(1) <= allow).all() for y in READERS):
+            pairs.append((int((~both).sum()), x, z))
+    if pairs:
+        return {"verdict": "MERGE " + " + ".join(min(pairs)[1:]), **out}
+    return {"verdict": "INCONCLUSIVE", **out}
+
+
+def judge(rows, seeds):
+    got = {}
+    for r in rows:
+        key = (r["arm"], r["problem"], r["seed"], bool(r["shuffled"]))
+        if key in got:
+            raise SystemExit(f"VOID: two rows for {key}")
+        if not (type(r["correct"]) is int and 0 <= r["correct"] <= r["n_held"]):
+            raise SystemExit(f"VOID: a score out of range in {key}")
+        got[key] = r["correct"] / r["n_held"] >= SOLVED
+    want = {(a, p, s, False) for a in ARMS for p in PROBLEMS for s in seeds}
+    want |= {(a, p, s, True) for a in ARMS for p in SHUF_PROBLEMS for s in seeds[:SHUF_SEEDS]}
+    if len(set(seeds)) != N or set(got) != want:
+        raise SystemExit(f"VOID: {len(want - set(got))} rows missing, {len(set(got) - want)} not registered")
+    for a in ARMS:
+        k = sum(got[a, p, s, True] for p in SHUF_PROBLEMS for s in seeds[:SHUF_SEEDS])
+        if k > SHUF_MAX:
+            raise SystemExit(f"VOID: {a} solves {k} of {SHUF_SEEDS * len(SHUF_PROBLEMS)} shuffled jobs")
+    return decide({a: np.array([[got[a, p, s, False] for s in seeds] for p in PROBLEMS]) for a in ARMS})
+
+
+#                 S0C0  S1C0  S0C1  S1C1  c1d   twin  xor   f16   (chance that a seed is solved)
+R_RULE = (0.80, 0.50, 0.12, 0.05, 0.10, 0.15, 0.05, 0.05)  # G5's practice and block rows; c1d and xor guessed
+R_REW = (0.50, 0.30, 0.10, 0.05, 0.10, 0.10, 0.05, 0.05)  # guessed: never measured
+EV1 = (0.90, 0.50, 0.50, 0.20, 0.50, 0.85, 0.55, 0.05)
+TICKS = (0.90, 0.50, 0.50, 0.20, 0.50, 0.98, 0.98, 0.05)
+
+
+def flat(p, **at):
+    return tuple(at.get(q.replace(".", "_"), p) for q in PROBLEMS)
+
+
+SCENES = {  # name -> (chances for ticks4, chances for vrls)
+    "vrls solves all, 3% missed": (TICKS, flat(0.97)),
+    "vrls solves all, 4% missed": (TICKS, flat(0.96)),
+    "vrls solves all, 5% missed": (TICKS, flat(0.95)),
+    "vrls solves all, 10% missed": (TICKS, flat(0.90)),
+    "split: vrls half on ii.xor": (TICKS, flat(0.97, ii_xor=0.5)),
+    "split: vrls none on ii.xor": (TICKS, flat(0.97, ii_xor=0.0)),
+    "both solve all, 3% missed": (flat(0.97), flat(0.97)),
+    "null edge: vrls misses 25% of ii.xor, ticks4 weak on c1d": (flat(1.0, c1d=0.2), flat(1.0, ii_xor=0.75)),
+    "nobody solves": (flat(0.1), flat(0.1)),
+}
+
+
+def sim(n, reps=20000):
+    rng = np.random.default_rng(0)
+    print(f"n = {n}: no worse at <= {bars(n)[0]} seeds lost, worse at >= {bars(n)[1]}")
+    for name, (t4, v) in SCENES.items():
+        weak = name == "nobody solves"
+        chance = dict(zip(ARMS, (flat(0.1),) * 3 if weak else (R_RULE, R_REW, EV1), strict=False))
+        chance.update({"event.v2/ticks4": t4, "event.v3/vrls": v})
+        seen, wrong = {}, 0
+        for _ in range(reps):
+            d = decide({a: rng.random((len(PROBLEMS), n)) < np.array(c)[:, None] for a, c in chance.items()})
+            seen[d["verdict"]] = seen.get(d["verdict"], 0) + 1
+            wrong += ("event.v3/vrls", "event.v2/ticks4") in d.get("retires", ())
+        top = ", ".join(f"{k} {v / reps:.3f}" for k, v in sorted(seen.items(), key=lambda kv: -kv[1])[:4])
+        print(f"  {name}: {top}; vrls retires ticks4 {wrong / reps:.4f}")
+
+
+def selftest():
+    def block(**solves):
+        full = {a: np.zeros((len(PROBLEMS), N), bool) for a in ARMS}
+        for a, ps in solves.items():
+            for p in ps:
+                full[dict(zip("rwetv", ARMS, strict=True))[a]][PROBLEMS.index(p)] = True
+        return full
+
+    every, order = PROBLEMS, ("ii.twin", "ii.xor")
+    no_order = tuple(p for p in PROBLEMS if p not in order)
+    cases = {
+        "ADOPT event.v3/vrls": block(v=every, t=order, e=("ii.twin",), r=("i.S0C0",)),
+        "ADOPT event.v2/ticks4": block(t=every, v=no_order, r=("i.S0C0",)),
+        "ADOPT R": block(r=every, t=order, v=no_order),
+        "TIE event.v2/ticks4": block(t=every, v=every, r=("i.S0C0",)),
+        "MERGE event.v2/ticks4 + event.v3/vrls": block(t=order, v=no_order, r=("i.S0C0",)),
+        "INCONCLUSIVE": block(t=order, v=("i.S1C0",), e=("i.S0C1",), r=("i.S0C0",)),
+        "NOT INFORMATIVE": block(v=no_order),
+    }
+    for want, arms in cases.items():
+        assert decide(arms)["verdict"] == want, (want, decide(arms))
+    # R's reward form alone solves one problem the winner misses: R must not be retired
+    d = decide(block(v=tuple(p for p in every if p != "i.S0C1"), w=("i.S0C1",), t=order))
+    assert ("event.v3/vrls", "R") not in d["retires"] and d["verdict"] == "INCONCLUSIVE", d
+    # the same rule from rows, and three VOIDs
+    seeds, arms = list(range(N)), cases["ADOPT event.v3/vrls"]
+    rows = [
+        {"arm": a, "problem": p, "seed": s, "correct": 16 * int(arms[a][i, s]), "n_held": 16, "shuffled": False}
+        for a in ARMS
+        for i, p in enumerate(PROBLEMS)
+        for s in seeds
+    ]
+    shuf = [
+        {"arm": a, "problem": p, "seed": s, "correct": 8, "n_held": 16, "shuffled": True}
+        for a in ARMS
+        for p in SHUF_PROBLEMS
+        for s in seeds[:SHUF_SEEDS]
+    ]
+    assert judge(rows + shuf, seeds)["verdict"] == "ADOPT event.v3/vrls"
+    leak = [{**r, "correct": 16} for r in shuf[:3]] + shuf[3:]
+    for bad in (rows[1:] + shuf, rows + shuf + shuf[:1], rows + leak):
+        try:
+            judge(bad, seeds)
+        except SystemExit as e:
+            assert str(e).startswith("VOID"), e
+        else:
+            raise AssertionError("a planted fault was read")
+    print(f"selftest OK: {len(cases) + 1} planted blocks, 3 planted faults")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--sim"]:
+        for n in (40, N, 56):
+            sim(n)
+    elif sys.argv[1:] == ["--selftest"]:
+        selftest()
+    else:
+        with open(sys.argv[1]) as f, open(sys.argv[2]) as g:
+            result = judge([json.loads(line) for line in f], [int(line) for line in g])
+        for (x, y), v in result.pop("lost").items():
+            print(f"{x} misses, {y} solves: {dict(zip(PROBLEMS, v.tolist(), strict=True))}")
+        print(json.dumps(result))

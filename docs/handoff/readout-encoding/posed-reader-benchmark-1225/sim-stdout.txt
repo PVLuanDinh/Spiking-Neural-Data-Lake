@@ -1,0 +1,30 @@
+n = 40: no worse at <= 2 seeds lost, worse at >= 21
+  vrls solves all, 3% missed: ADOPT event.v3/vrls 0.602, INCONCLUSIVE 0.398; vrls retires ticks4 0.6716
+  vrls solves all, 4% missed: INCONCLUSIVE 0.637, ADOPT event.v3/vrls 0.363; vrls retires ticks4 0.4510
+  vrls solves all, 5% missed: INCONCLUSIVE 0.811, ADOPT event.v3/vrls 0.189; vrls retires ticks4 0.2702
+  vrls solves all, 10% missed: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001; vrls retires ticks4 0.0050
+  split: vrls half on ii.xor: INCONCLUSIVE 0.620, MERGE event.v2/ticks4 + event.v3/vrls 0.380; vrls retires ticks4 0.0000
+  split: vrls none on ii.xor: MERGE event.v2/ticks4 + event.v3/vrls 0.972, INCONCLUSIVE 0.028; vrls retires ticks4 0.0000
+  both solve all, 3% missed: INCONCLUSIVE 0.612, TIE event.v2/ticks4 0.388; vrls retires ticks4 0.0000
+  null edge: vrls misses 25% of ii.xor, ticks4 weak on c1d: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001, MERGE event.v2/ticks4 + event.v3/vrls 0.000; vrls retires ticks4 0.0014
+  nobody solves: NOT INFORMATIVE 1.000; vrls retires ticks4 0.0000
+n = 48: no worse at <= 4 seeds lost, worse at >= 23
+  vrls solves all, 3% missed: ADOPT event.v3/vrls 0.957, INCONCLUSIVE 0.043; vrls retires ticks4 0.9655
+  vrls solves all, 4% missed: ADOPT event.v3/vrls 0.865, INCONCLUSIVE 0.135; vrls retires ticks4 0.8894
+  vrls solves all, 5% missed: ADOPT event.v3/vrls 0.723, INCONCLUSIVE 0.277; vrls retires ticks4 0.7694
+  vrls solves all, 10% missed: INCONCLUSIVE 0.938, ADOPT event.v3/vrls 0.062; vrls retires ticks4 0.1031
+  split: vrls half on ii.xor: MERGE event.v2/ticks4 + event.v3/vrls 0.620, INCONCLUSIVE 0.380; vrls retires ticks4 0.0000
+  split: vrls none on ii.xor: MERGE event.v2/ticks4 + event.v3/vrls 1.000, INCONCLUSIVE 0.000; vrls retires ticks4 0.0000
+  both solve all, 3% missed: TIE event.v2/ticks4 0.899, INCONCLUSIVE 0.101; vrls retires ticks4 0.0000
+  null edge: vrls misses 25% of ii.xor, ticks4 weak on c1d: INCONCLUSIVE 0.996, ADOPT event.v3/vrls 0.003, MERGE event.v2/ticks4 + event.v3/vrls 0.000; vrls retires ticks4 0.0034
+  nobody solves: NOT INFORMATIVE 1.000; vrls retires ticks4 0.0000
+n = 56: no worse at <= 5 seeds lost, worse at >= 26
+  vrls solves all, 3% missed: ADOPT event.v3/vrls 0.980, INCONCLUSIVE 0.020; vrls retires ticks4 0.9829
+  vrls solves all, 4% missed: ADOPT event.v3/vrls 0.926, INCONCLUSIVE 0.074; vrls retires ticks4 0.9389
+  vrls solves all, 5% missed: ADOPT event.v3/vrls 0.820, INCONCLUSIVE 0.180; vrls retires ticks4 0.8478
+  vrls solves all, 10% missed: INCONCLUSIVE 0.910, ADOPT event.v3/vrls 0.089; vrls retires ticks4 0.1381
+  split: vrls half on ii.xor: MERGE event.v2/ticks4 + event.v3/vrls 0.701, INCONCLUSIVE 0.299; vrls retires ticks4 0.0000
+  split: vrls none on ii.xor: MERGE event.v2/ticks4 + event.v3/vrls 1.000, INCONCLUSIVE 0.000; vrls retires ticks4 0.0000
+  both solve all, 3% missed: TIE event.v2/ticks4 0.955, INCONCLUSIVE 0.045; vrls retires ticks4 0.0000
+  null edge: vrls misses 25% of ii.xor, ticks4 weak on c1d: INCONCLUSIVE 0.997, ADOPT event.v3/vrls 0.002, MERGE event.v2/ticks4 + event.v3/vrls 0.000; vrls retires ticks4 0.0022
+  nobody solves: NOT INFORMATIVE 1.000; vrls retires ticks4 0.0000
