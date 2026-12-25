@@ -219,6 +219,22 @@ def test_a_stop_kills_every_seed_even_when_the_log_is_lost(fake, monkeypatch):
     assert len(procs) == 3 and all(p.returncode is not None for p in procs)
 
 
+def test_a_seed_that_waits_for_the_folder_is_moved_at_a_stop(fake, monkeypatch):
+    left = _fails_first(monkeypatch, runner.shutil, "copyfile", 1)
+    real = time.sleep
+
+    def stop(seconds):
+        if not left[0]:
+            raise KeyboardInterrupt
+        real(seconds)
+
+    monkeypatch.setattr(runner.time, "sleep", stop)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run("admission", "gc.m1", fake["out"], 1)
+    folder = runner.folder_of(fake["out"], "admission", "gc.m1")
+    assert [p.name for p in folder.glob("*.json")] == ["gc.m1-200.json"]
+
+
 def test_a_process_that_may_not_be_touched_is_passed_over(monkeypatch):
     class Gone:
         def suspend(self):
