@@ -134,6 +134,111 @@ def test_the_control_file_reads_words_and_numbers(tmp_path):
         assert runner.control(path, 12) == want
 
 
+@pytest.mark.parametrize("codec", ["utf-8", "utf-8-sig", "utf-16"])
+def test_the_control_file_may_come_from_any_windows_shell(tmp_path, codec):
+    path = tmp_path / "control.txt"
+    path.write_bytes("pause\r\n".encode(codec))
+    assert runner.control(path, 12) == (0, True)
+
+
+def test_a_control_file_that_cannot_be_read_keeps_the_last_setting(tmp_path, monkeypatch):
+    path = tmp_path / "control.txt"
+    for broken in (b"", b"\xff\xfe\x00", b"\x80\x81"):  # just emptied, or half written
+        path.write_bytes(broken)
+        assert runner.control(path, 12, last=(0, True)) == (0, True)
+    path.write_bytes(b"run")
+
+    def locked(self):
+        raise PermissionError(13, "in use")
+
+    monkeypatch.setattr(Path, "read_bytes", locked)
+    assert runner.control(path, 12, last=(3, False)) == (3, False)
+
+
+def _fails_first(monkeypatch, owner, name, times, when=lambda *a: True):
+    """`owner.name` raises OSError the first `times` times that `when` holds, then works."""
+    real, left = getattr(owner, name), [times]
+
+    def call(*args, **kw):
+        if left[0] and when(*args):
+            left[0] -= 1
+            raise OSError(5, "the folder is away")
+        return real(*args, **kw)
+
+    monkeypatch.setattr(owner, name, call)
+    return left
+
+
+@pytest.mark.parametrize("name", ["copyfile", "replace"])
+def test_a_finished_seed_is_moved_again_when_the_folder_was_away(fake, monkeypatch, name):
+    owner = {"copyfile": runner.shutil, "replace": runner.os}[name]
+    left = _fails_first(monkeypatch, owner, name, 3)
+    assert runner.run("admission", "gc.m1", fake["out"], 4) == []
+    assert left == [0] and _ticks(fake) == 8 * 20  # no seed ran twice
+    assert len(list(runner.folder_of(fake["out"], "admission", "gc.m1").glob("*.json"))) == 8
+
+
+def test_a_log_that_cannot_be_written_stops_no_seed_and_loses_no_line(fake, monkeypatch):
+    def is_log(path, *_):
+        return Path(path).name == "runs.log" or Path(path).parent.name == "logs"
+
+    left = [5]
+
+    def flaky(path, *args, **kw):
+        if left[0] and is_log(path):
+            left[0] -= 1
+            raise OSError(5, "the folder is away")
+        return open(path, *args, **kw)
+
+    monkeypatch.setattr(runner, "open", flaky, raising=False)
+    assert runner.run("admission", "gc.m1", fake["out"], 4) == []
+    log = (fake["out"] / "runs.log").read_text(encoding="utf-8")
+    assert left == [0] and log.count("begin") == 1
+    assert log.count(" start ") == log.count(" done ") == 8 and _ticks(fake) == 8 * 20
+
+
+def test_a_stop_kills_every_seed_even_when_the_log_is_lost(fake, monkeypatch):
+    procs, popen = [], runner.subprocess.Popen
+
+    def record(*args, **kw):
+        procs.append(popen(*args, **kw))
+        return procs[-1]
+
+    def stop(_):
+        if len(procs) == 3:
+            monkeypatch.setattr(runner, "open", lost, raising=False)
+            raise KeyboardInterrupt
+
+    def lost(*args, **kw):
+        raise OSError(5, "the folder is away")
+
+    monkeypatch.setattr(runner.subprocess, "Popen", record)
+    monkeypatch.setattr(runner.time, "sleep", stop)
+    with pytest.raises(KeyboardInterrupt):
+        runner.run("admission", "gc.m1", fake["out"], 3)
+    assert len(procs) == 3 and all(p.returncode is not None for p in procs)
+
+
+def test_a_process_that_may_not_be_touched_is_passed_over(monkeypatch):
+    class Gone:
+        def suspend(self):
+            raise runner.psutil.AccessDenied(1)
+
+    monkeypatch.setattr(runner, "tree", lambda proc: [Gone(), Gone()])
+    runner.each(None, "suspend")
+
+
+def test_a_decision_is_written_to_the_log(fake, monkeypatch):
+    monkeypatch.setattr(runner, "others_running", list)
+    monkeypatch.setattr(runner.psutil.Process, "nice", lambda *a: None)
+    _write(fake["out"], "admission", t._admission())
+    assert runner.main(["admission", "--out", str(fake["out"])]) == 0
+    _write(fake["out"], "first", t._rows(42, {"learned": 5, "none": 4}))
+    assert runner.main(["first", "--out", str(fake["out"])]) == 0
+    log = (fake["out"] / "runs.log").read_text(encoding="utf-8")
+    assert " ADMITTED gc.m1" in log and " LOOK: STOP gc.m1" in log
+
+
 def test_a_folder_of_other_code_is_refused(fake, monkeypatch):
     _write(fake["out"], "admission", t._admission()[:3])
     monkeypatch.setattr(gc, "code_identity", lambda: {**t.CODE, "machine": "other"})
