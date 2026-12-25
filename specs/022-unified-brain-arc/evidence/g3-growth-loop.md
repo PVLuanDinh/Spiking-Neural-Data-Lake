@@ -1947,6 +1947,55 @@ all-at-start arm takes the same 135 units inside its first draw (plan r4, sectio
 
 No seed is claimed before both have signed this text.
 
+## The growth confirmation is frozen, 2026-12-25
+
+**Plan:** `g3-growth-confirm-PLAN-1223.md`, plan r4 of 2026-12-23, byte for byte as reviewers A and B signed it
+(sha256 begins 36c37fef399a). Its title still says "draft"; this section freezes it. Nothing in it is changed here.
+
+| Use | Problem | Seeds, in this order |
+|---|---|---|
+| Admission, 8 | gc.m1 | 9278-9285 |
+| Main, 84; the look comes after the first 42 | gc.m1 | 9140-9185, 9240-9277 |
+| Admission of the reserve, 8 | gc.u | 9317-9324 |
+| Main, only if gc.m1 failed its admission | gc.u | gc.m1's 84, then unused |
+| Six words, reported only, 8 | gc.m1x6 | 9325-9332 |
+
+- **Claimed, 108 seeds** (seed board line 248; the releases below are lines 246 and 247). They stand in the driver as `CLAIMED`. 9186-9199, 9286-9299 and 9333-9346 stay empty.
+- **Neighbouring seeds share position draws.** A run draws its units' positions from at least 15 and at most 29 numbers
+  after its seed (15 when c1d is solved with one batch), so the draws can pass the empty stretch (reviewer C). That is
+  harmless here: on exposed seed 9900, with the position seed moved by 7, the saved reader kept every weight and differed
+  only in the units' positions and layers. This was seen with random units on gc.m1 (after 1, 3 and 4 attempts), and
+  with 135 learned units on gc.easy (one attempt; all 144 positions moved, every answer in the row equal; B's condition).
+  Learned units on gc.m1 itself were not tried, because they may not meet it before this freeze.
+- **Two old drafts named some of these seeds** and released them on 2026-12-25 (reviewers A and B): D5-PRE of
+  2026-11-06 named 9150, SRC1 of 2026-11-01 named 9216-9299. Neither reached the seed board. Released, never run on these
+  seeds as far as known. D5-PRE's first code step was built and tested (7c656421d); its log names no seed from 9100 to
+  9349. SRC1's only recorded run is a small probe on 9050-9051. The keeper found no output on the PC, and no branch on
+  GitHub holds one. Not searched: big files, binaries, and the inside of 170 PC entries that could not be opened. None
+  of those is a folder of either draft, and all were last changed before the drafts were written. If a draft is taken
+  up again, it takes new seeds.
+- **If an output on a claimed seed turns up.** An output is any record of a brain run on that seed, whatever the problem.
+  A mention in a text is none. Before the first claimed seed starts, the seed is struck and the next free spare from
+  section 11 of the grow-on-failure row takes its place in the order, in this commit. More than five struck seeds go back to A and B
+  first. After the start nothing is rerun or replaced: the verdict stays as the rule gives it, and the counts and the
+  verdict are also given without that seed. If the two verdicts differ, A and B decide what may be said.
+- **Code:** the commit that adds this section, on main ff35cfead (batch 8). It has its own folder until the last seed.
+  Batches that land meanwhile do not touch it. On seed 9900, no units and planted, this code's base, the driver's first
+  rehearsal (504e1a2d4) and batch 10 (05c8665d8) gave the same rows, times and code identity aside.
+- **How it runs:** `tools/growth_confirm_run.py`, stages practice, admission, first, rest, report, verdict. It starts the
+  main seeds only after a passed admission, and the second 42 only if the look did not say stop. It may hold back
+  seeds or freeze running ones in place. A seed that ends without a file has crashed and runs again whole; every start,
+  end, pause and crash is in `runs.log`.
+- **One folder.** Every claimed seed's result goes to one folder, `growth-confirm-out-1225`, and is read once there. On the PC it is
+  `D:\AI-project\lanes\growth-confirm-out-1225`, in the cloud `/mnt/project-files/g3/growth-confirm-out-1225`. The run
+  uses the one on its own machine, and the other is never created. No claimed seed is started except through the
+  runner, with `--out` naming that folder: the driver alone cannot see another folder, nor that the reserve problem
+  must wait (reviewer D). The practice seed writes there too, in its own subfolder.
+- **Passed is not fully right.** "Right" in the plan is all 12 held-out answers at the end of the run. That the check
+  passed is reported beside it, never in its place (reviewer A).
+- **Read by mistake, before this claim:** on 2026-12-23, about 14:26 to 14:32Z, a learner read the `future_d` split of the
+  exposed seeds 9900-9907, which is reserved for G6(d). Nothing in PR 169, the build this run uses, changed after it.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
