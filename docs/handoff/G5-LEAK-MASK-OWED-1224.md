@@ -7,12 +7,16 @@ g5-d1-cg-1215/leak-live-pool-row/ beside it. Those files are copies from draft P
 
 | # | Owed | Status | Owner | When |
 |---|---|---|---|---|
-| 1 | A no-harm read for R (the rank-code reader a live bind carries) with the mask on, on a multi-turn problem that R solves | NOT TESTED, PARKED 2026-12-24. Never "met", "no harm" or a null result | the G5 thread | before any home has both the mask and an R bind; decided again by 2027-02-28, not renewed silently |
+| 1 | A no-harm read for R (the rank-code reader) with the mask on, on a multi-turn problem that R solves | NOT TESTED, PARKED 2026-12-24. Never "met", "no harm" or a null result | the G5 thread | before any home has both the mask and an R bind; decided again by 2027-02-28, not renewed silently |
 | 2 | Two refusals, each with a failing test first: (a) the mask is refused while a reader without its own no-harm pass is bound; (b) such a bind is refused while the mask is on | not built | whoever writes the commit that first lets a live home turn the mask on | in that same commit |
 
 Readers without their own no-harm pass today: R, event.v1/raw, ticks2, ticks4 beyond its two one-turn problems (ii.xor and
 ii.twin), and the grid readers. vrls has one, on i.S1C0 with 16 fillers and a 256-unit pool only; vrls is not live. Turning the
 mask on also needs its own ask to Luan.
+
+Corrected 2026-12-25 (reviewer A): row 1 called R "the rank-code reader a live bind carries". At main ff35cfead a live home can
+make no new posed bind with any reader: READER_RULE_LIVE asks for label_margin_v1, and READER_RULE_DORMANT refuses it there.
+What is owed does not change.
 
 ## For whoever chooses the live reader
 On the brain's own pool with NO mask, R taught by label_margin_v1 does not reliably solve i.S0C0, whose answer is in the last

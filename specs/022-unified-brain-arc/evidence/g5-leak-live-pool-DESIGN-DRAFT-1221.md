@@ -680,3 +680,13 @@ mask and R in one brain.
 - target: power of at least 0.80 on those rules (size() gave at least 0.999 at n = 16) and at most 0.10 chance of a false no-harm fail (below 0.001 without ticks2, 13.2).
 - margin: 0.03
   The no-harm bar is the smaller of 0.95 and base - 0.03, so at a base of 1.000 it allows a mean loss of 0.05 (16).
+
+## 22. CORRECTION: no live home can bind R today (dated 2026-12-25; found by reviewer A; text only)
+Two sentences above are wrong, and 7.2 was right:
+- 13.3: "R is the only reader a new live bind can carry today".
+- 16: "R, the reader a live brain binds".
+
+At main ff35cfead a live home can make no new posed bind with any reader. READER_RULE_LIVE asks every new live bind for
+label_margin_v1, and READER_RULE_DORMANT refuses that rule on a live home. Read both sentences as: "R under label_margin_v1,
+with band and cap, is the form a new live bind would have to carry once the door allows one." No rule, score, verdict or
+ruling changes: the mask stays off, and R's no-harm read stays parked (20).
