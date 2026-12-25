@@ -586,3 +586,12 @@ learner records are saved to and restored from a home at a restart. Red (h) hash
 inside its check. The hold stands: batch 9 does not change the grid path's code. Merged build (cloud): gate on seed 5,
 L0 103 of 103, L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-dbd4dd6bb.jsonl`); the same four test groups as
 section 28 pass (move gate 413). No A-read was made.
+
+## 32. Dated note 2026-12-25: gate-driver re-pin at main 549f93111 (landing batch 10)
+
+`taught_problems.py` moved to d11f5e841305142fc6365c97f6dd7eb8eb223a0b: the shared-brain test's `gs` problems
+were added. The other drivers and both grid pins are unchanged, and so is the `i.S0C0` episode hash. No file under
+`reservoir/` moved. `engine/brain.py` changed in what a restart restores and saves (recall store, time clock), not in
+the grid path. The hold stands. The A+B read owed in section 28 covers this too. Merged build (cloud): gate on seed 5,
+L0 103 of 103, L1 PASS at epoch 11 (`arc-a0a1-dev-1222/gate-seed5-main-549f93111.jsonl`); the same four test groups as
+section 28 pass (move gate 414). No A-read was made.
