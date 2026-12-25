@@ -35,6 +35,8 @@ import zlib
 
 import numpy as np
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "LearnedAttention.learn": (
@@ -56,6 +58,8 @@ def _cos(a, b):
 
 class LearnedAttention:
     """A learned spiking reticular attention gate: divisive-normalized gain per band, plastic synapses."""
+
+    STATE_FORMAT = "learned_attention.v1"
 
     def __init__(self, dim, n_bands=4, seed=0):
         if dim < n_bands:
@@ -80,6 +84,32 @@ class LearnedAttention:
         self._elig = np.zeros(self.n_bands)  # last eligibility (post-gate x pre-salience)
         self._focus_band = 0
         self._focus_strength = 0.0
+
+    def state_dict(self):
+        """The plastic synapses and the running salience expectation (None before any attend)."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "dim": self.dim,
+            "n_bands": self.n_bands,
+            "w": self.w.tolist(),
+            "exp": None if self._exp is None else self._exp.tolist(),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or geometry, a bad value,
+        or a synapse outside [w_min, w_max]."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or "exp" not in d:
+            return False
+        if d.get("dim") != self.dim or d.get("n_bands") != self.n_bands:
+            return False
+        w, exp = d.get("w"), d["exp"]
+        if not finite_nest(w, self.n_bands) or not all(self.w_min <= v <= self.w_max for v in w):
+            return False
+        if exp is not None and not finite_nest(exp, self.n_bands):
+            return False
+        self.w = np.array(w, dtype=float)
+        self._exp = None if exp is None else np.array(exp, dtype=float)
+        return True
 
     def _bands(self, x):
         """Split a length-dim vector into n_bands contiguous chunks (last band absorbs any remainder)."""

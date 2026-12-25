@@ -42,6 +42,8 @@ import math
 import random
 import zlib
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "CounterfactualSim.learn": (
@@ -65,6 +67,8 @@ class CounterfactualSim:
     broadcast error; see module docstring), so the model improves online with every learn() call.
     """
 
+    STATE_FORMAT = "counterfactual_sim.v1"
+
     def __init__(self, dim, n_actions, seed=0, lr=LR_DEFAULT):
         self.dim = dim
         self.n_actions = n_actions
@@ -79,6 +83,31 @@ class CounterfactualSim:
         ]
         self.b = [[0.0] * dim for _ in range(n_actions)]
         self.last_surprise = {}  # action -> imagined surprise from the last counterfactual()
+
+    # ---- persistence ----
+    def state_dict(self):
+        return {
+            "fmt": self.STATE_FORMAT,
+            "dim": self.dim,
+            "n_actions": self.n_actions,
+            "W": [[[float(v) for v in row] for row in Wa] for Wa in self.W],
+            "b": [[float(v) for v in row] for row in self.b],
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or geometry, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if d.get("dim") != self.dim or d.get("n_actions") != self.n_actions:
+            return False
+        W, b = d.get("W"), d.get("b")
+        if not finite_nest(W, self.n_actions, self.dim, self.dim):
+            return False
+        if not finite_nest(b, self.n_actions, self.dim):
+            return False
+        self.W = [[[float(v) for v in row] for row in Wa] for Wa in W]
+        self.b = [[float(v) for v in row] for row in b]
+        return True
 
     # ---- forward model -------------------------------------------------------------------------
     def _predict(self, z, action):

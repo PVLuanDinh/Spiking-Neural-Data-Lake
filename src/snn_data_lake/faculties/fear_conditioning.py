@@ -82,6 +82,7 @@ seeds its own local random.Random, so two runs with the same seed are identical.
 import math
 import random
 
+from snn_data_lake.infra._mathutils import finite_nest
 from snn_data_lake.sensorimotor.spike_preprocessing import N, T, encode_latency
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -126,6 +127,8 @@ def _by_step(cs):
 class Amygdala:
     """A small spiking amygdala: BLA associative net + CeA threshold readout + extinction gate."""
 
+    STATE_FORMAT = "fear_conditioning.v1"
+
     def __init__(self, seed=0, n=N):
         self.n = n
         # Per-AVERSIVE-CATEGORY weights (us_id -> vector). Category 0 is the default single US, so a
@@ -145,6 +148,41 @@ class Amygdala:
         if us_id not in self.w_exc:
             self.w_exc[us_id] = [0.0] * self.n
             self.w_inh[us_id] = [0.0] * self.n
+
+    # ---- persistence --------------------------------------------------------
+    def state_dict(self):
+        """Every category's weights and the rest clock; category ids are text, as JSON keys are."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "n": self.n,
+            "w_exc": {str(k): [float(v) for v in w] for k, w in self.w_exc.items()},
+            "w_inh": {str(k): [float(v) for v in w] for k, w in self.w_inh.items()},
+            "elapsed": float(self.elapsed),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()` with integer category ids; False (unchanged) on another format
+        or width, a bad key or value, a weight outside [0, W_MAX], or category sets that differ or lack 0."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or d.get("n") != self.n:
+            return False
+        exc, inh, elapsed = d.get("w_exc"), d.get("w_inh"), d.get("elapsed")
+        if not (isinstance(exc, dict) and isinstance(inh, dict) and exc.keys() == inh.keys()):
+            return False
+        if "0" not in exc or not (finite_nest(elapsed) and elapsed >= 0.0):
+            return False
+        try:
+            keys = {k: int(k) for k in exc}
+        except (TypeError, ValueError):
+            return False
+        if any(str(i) != k for k, i in keys.items()):
+            return False
+        rows = (*exc.values(), *inh.values())
+        if not all(finite_nest(w, self.n) and all(0.0 <= v <= W_MAX for v in w) for w in rows):
+            return False
+        self.w_exc = {i: [float(v) for v in exc[k]] for k, i in keys.items()}
+        self.w_inh = {i: [float(v) for v in inh[k]] for k, i in keys.items()}
+        self.elapsed = float(elapsed)
+        return True
 
     # ---- spiking readout ----------------------------------------------------
     def _bla_spikes(self, by_step, us_current=0.0, us_id=0):
