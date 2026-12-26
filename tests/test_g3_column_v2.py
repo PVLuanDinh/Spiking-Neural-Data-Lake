@@ -87,6 +87,15 @@ def test_more_than_eight_words_are_refused():
             gl.column_batch(longer, labels, SEED, "x", 0, 9, kind, 9)
 
 
+def test_the_first_version_never_lists_every_set(monkeypatch):
+    """The list doubles with each word: 72 MB at 22 words (reviewer D)."""
+    monkeypatch.setattr(gl.itertools, "combinations", lambda *a: 1 / 0)
+    for kind in ("column.v1", "column.random.v1", "column.shuffled.v1"):
+        _batch(ONE, kind, 0)
+    with pytest.raises(ZeroDivisionError):
+        _batch(ONE, V2, 0)
+
+
 @pytest.mark.parametrize(
     "kind, digest",
     [
