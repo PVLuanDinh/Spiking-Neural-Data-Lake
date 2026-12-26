@@ -1,5 +1,5 @@
 """T131 vrls r1 red 14 (door parity): the G9 posed door reds re-run with every bind through
-Brain.bind_part_d_reader carrying `reader_code = event.v3/vrls` (some reds also build unmarked
+Brain.bind_part_d_reader carrying `reader_code = event.v3/vrls160` (some reds also build unmarked
 incumbent controls directly), the door's default arm RSTDP_BRAIN bound as RSTDP_D (the one arm
 the online ridge read takes: RSTDP_BRAIN teaches by a scalar reward, which has no ridge target).
 Reds whose form the marker refuses, or that read the incumbent's spike-timing weights, are

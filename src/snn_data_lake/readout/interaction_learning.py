@@ -1110,7 +1110,7 @@ def widen_lines(learner, k):
     if type(k) is not int or k < 1:
         raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
     # T131 vrls r1: refused before the ring check (a membrane percept below 0.0 is normal for this reader)
-    if getattr(learner, "CODE_RULE", "") == "event.v3/vrls":
+    if getattr(learner, "CODE_RULE", "") == "event.v3/vrls160":
         raise ValueError(
             "REFUSED: widen_lines does not extend the online ridge read's P, W and running statistics"
         )

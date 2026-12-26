@@ -1,10 +1,11 @@
-"""T131 readout encoding row: the online ridge read ("event.v3/vrls") for posed actors, a SUBCLASS of the incumbent.
+"""T131 readout encoding row: the online ridge read ("event.v3/vrls160") for posed actors, a SUBCLASS of the incumbent.
 
 Design: docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md (r1, folded after lens C+D round 1). The
 rule is r0's judged one (ONLINE-RIDGE-READ-DESIGN-R0-1221.md, frozen at 503bac424, MET on the fresh fixtures
 261019-261034): the pool's membrane v, standardized by a running mean and sd over the teach percepts (Welford, each
-percept counted first, population sd), read by recursive least squares toward one-hot label targets with P0 = I,
-no bias line and no forgetting. Answers are over the labels taught at least once; ties (within 1e-9 of the largest
+percept counted first, population sd), read by recursive least squares toward one-hot label targets, no bias
+line and no forgetting. The start is P = I/160 since 2026-12-26 (VRLS160-DESIGN-1226.md; r0 and r1 started at P = I,
+under the code name event.v3/vrls). Answers are over the labels taught at least once; ties (within 1e-9 of the largest
 term sum, r0's first_max) go to the lowest label index.
 
 Exactness. Every array step is an elementwise IEEE operation and every dot product is `math.fsum` of elementwise
@@ -28,7 +29,7 @@ GRADIENT_CLAIM = {
     "VrlsLearner.interact": (
         "DIRECT_SOLVE",
         "T131 vrls r1: recursive least squares, the exact online solve of the ridge normal equations "
-        "(regulariser 1, no bias, no forgetting) over running-standardized pool membranes, one teach per call. "
+        "(regulariser 160, no bias, no forgetting) over running-standardized pool membranes, one teach per call. "
         "No error is propagated through any network and no pool weight is touched; P and W are the solve's own "
         "state, updated by the Sherman-Morrison identity (the disposition of growth/feed_readout.py::e1_fit, "
         "online instead of batch)",
@@ -41,7 +42,10 @@ GRADIENT_CLAIM = {
 }
 
 #: the code rule a posed line stamp records for this reader (the incumbent's is posed_problem.RANK_RULE)
-CODE_RULE = "event.v3/vrls"
+CODE_RULE = "event.v3/vrls160"
+#: the start of P, a fixed ridge of 160 (P1 case (c): a constant of default-off code). A ridge of 1 learned the taught
+#: texts by heart; 160 was taken by A and B after its scores on spent seeds were seen, so only the fresh block judges it
+P0 = 1 / 160
 #: r0's two judged constants (P1 case (c): constants of default-off code): the guard in z = (v - m)/(s + EPS) and
 #: the tie tolerance (a taught label within EPS x the largest taught term sum of the top score is tied)
 EPS = 1e-9
@@ -57,15 +61,16 @@ def _dot(a, b):
 #   as it is (design r1, "P2"). readout/event_code.py -- the fired-mask readers this one competes with on the posed
 #   path; their P2 fate is the owed benchmark. Sites read 2026-12-21.
 class VrlsLearner(SpikingInteractionLearner):
-    """The posed label reader over the pool's membrane v: running-z, RLS (P0 = I), no bias, no forgetting.
+    """The posed label reader over the pool's membrane v: running-z, RLS (P0 = I/160), no bias, no forgetting.
 
     The incumbent's label neurons are kept untouched: the posed emission times its return packet with one of them.
     No R-STDP weight answers for this reader, so `_drive`, `_deposit` and `replay` refuse.
 
-    Dormant (P3, dated 2026-12-22, reviewer D item 1): no src caller binds reader_code event.v3/vrls, and a live
+    Dormant (P3, dated 2026-12-22, reviewer D item 1): no src caller binds reader_code event.v3/vrls160, and a live
     bind is refused (READER_CODE_LIVE). Trigger: the first src caller (the owed pre-registered posed read or G5's
     live-pool row instrument). Expiry 2027-02-28 (was 2026-12-31; A+B 2026-12-23), or the benchmark verdict if sooner: renewed by a dated line with
-    a reason, or retired. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
+    a reason, or retired. Renewed 2026-12-26 to 2027-02-28 (A+B): the verdict was INCONCLUSIVE, it chose no reader
+    and deletes nothing, and the cause of the c1d misses is being looked for. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
     this line fall together when the first caller lands."""
 
     CODE_RULE = CODE_RULE
@@ -78,7 +83,7 @@ class VrlsLearner(SpikingInteractionLearner):
             "taught": [0] * k,
             "mean": [0.0] * n,
             "m2": [0.0] * n,
-            "p": np.eye(n).tolist(),
+            "p": (np.eye(n) * P0).tolist(),
             "w": [[0.0] * n for _ in range(k)],
         }
 
@@ -209,18 +214,19 @@ class VrlsLearner(SpikingInteractionLearner):
         )
         if ok:
             p = np.array(b["p"])
-            ok = bool((p == p.T).all() and (np.diag(p) > 0.0).all())
+            # each teach subtracts u_i u_i / c >= 0, so no diagonal entry ever rises above the start
+            ok = bool((p == p.T).all() and (np.diag(p) > 0.0).all() and (np.diag(p) <= P0).all())
             if ok and not any(b["taught"]):
                 ok = (
                     not any(b["mean"])
                     and not any(b["m2"])
-                    and bool((p == np.eye(n)).all())
+                    and bool((p == np.eye(n) * P0).all())
                     and not any(any(row) for row in b["w"])
                 )
         if not ok:
             raise ValueError(
-                "VRLS_STATE: a malformed vrls block (shapes, counts >= 0, m2 >= 0, P symmetric with a positive "
-                "diagonal, the zero state at zero teaches)"
+                "VRLS_STATE: a malformed vrls block (shapes, counts >= 0, m2 >= 0, P symmetric with a diagonal "
+                "above 0 and at most P0, the zero state at zero teaches)"
             )
 
 
@@ -234,7 +240,7 @@ def main():
     assert lr.respond([0.5] * 6) == "A", "before any teach the answer is the first label"
     xs = [[rng.gauss(0.0, 1.0) for _ in range(6)] for _ in range(120)]
     ys = ["AB"[x[0] + x[1] > 0.0] for x in xs]  # "C" is never taught
-    m, m2, p, w = np.zeros(6), np.zeros(6), np.eye(6), np.zeros((3, 6))
+    m, m2, p, w = np.zeros(6), np.zeros(6), np.eye(6) / 160, np.zeros((3, 6))
     for t, (x, y) in enumerate(zip(xs, ys, strict=True), 1):
         lr.interact(x, y, _record=False)
         x = np.array(x)
