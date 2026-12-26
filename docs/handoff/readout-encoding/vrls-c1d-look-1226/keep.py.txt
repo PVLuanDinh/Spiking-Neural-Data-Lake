@@ -1,0 +1,148 @@
+"""Does vrls with P0 = I/1,600 keep the block's other seven problems? (VRLS-START-KEEP-PLAN-1226.md; spent seeds)
+
+usage, from the repo root:
+  python -P keep.py.txt one PROBLEM SEED ROWS OUT   percepts of the block's 1,600 lessons and held read, then the refits
+  python -P keep.py.txt read OUT                    every row -> the reading, once
+  python -P keep.py.txt selftest                    planted rows, each reading reached
+ROWS is the block's rows.jsonl.
+"""
+
+import importlib.util
+import json
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+import numpy as np
+
+VRLS, TEACHES, EPS, SOLVED = "event.v3/vrls", 1600, 1e-9, 0.95
+STARTS = (1, 160, 1600, 16000)  # P0 = I / start; 1 is today's, 1,600 is judged, the others are printed only
+JUDGED, GO, BAR = "1600", 4, 12  # seeds of 96 lost on a problem: go on up to GO, stop above BAR (the block's own)
+PROBLEMS = ("i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "ii.twin", "ii.xor", "i.S1C0.f16")
+SEEDS = range(261200, 261296)
+
+
+def said(x, lessons, asked, starts=STARTS):
+    """The reader's own recursion in closed form: its running standardisation, then the solve that P0 = I/start gives.
+    {start: the label for each asked episode}. x: episode -> percept."""
+    labels = sorted({y for _, y in lessons})
+    n = len(next(iter(x.values())))
+    mean, m2, s, b = np.zeros(n), np.zeros(n), np.zeros((n, n)), np.zeros((len(labels), n))
+    for i, (ep, y) in enumerate(lessons, 1):
+        v = x[ep]
+        d = v - mean
+        mean = mean + d / i
+        m2 = m2 + d * (v - mean)
+        z = (v - mean) / (np.sqrt(m2 / i) + EPS)
+        s += np.outer(z, z)
+        b[labels.index(y)] += z
+    q = (np.array([x[ep] for ep in asked]) - mean) / (np.sqrt(m2 / len(lessons)) + EPS)
+    return {str(a): [labels[k] for k in np.argmax(q @ np.linalg.solve(s + a * np.eye(n), b.T), axis=1)] for a in starts}
+
+
+def one(problem, seed, rows, out):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    here = Path(__file__).resolve().parent.parent / "posed-reader-benchmark-1225" / "driver.py.txt"
+    spec = importlib.util.spec_from_loader("driver", SourceFileLoader("driver", str(here)))
+    driver = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(driver)
+    old = [json.loads(line) for line in Path(rows).read_text().splitlines()]
+    key = (VRLS, problem, seed, False)
+    old = [r["answers"] for r in old if (r["arm"], r["problem"], r["seed"], r["shuffled"]) == key]
+    assert len(old) == 1, "VOID: no single block row"
+    P, teach = tp.PROBLEMS[problem], []
+    for epoch in P.teach_epochs(seed, TEACHES):
+        teach += epoch
+        if len(teach) >= TEACHES:
+            break
+    held = P.episodes(seed, "future")
+
+    def pair(ep):
+        return tuple((t.text, t.role) for t in ep), ep[-1].label
+
+    teach, held = [pair(e) for e in teach[:TEACHES]], [pair(e) for e in held]
+    x = {}
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver.factory(problem, VRLS, seed, list(brain.brain._ixn.responses)))
+            actor, got = brain._g9_actors[problem], []
+            kind = type(actor.reader.learner)
+            encode = kind.encode
+            kind.encode = lambda self, v: got.append(encode(self, v)) or got[-1]
+            for ep, _ in teach + held:
+                if ep not in x:
+                    got.clear()
+                    actor.read_held([(text, role, None) for text, role in ep])
+                    assert got and all(np.array_equal(g, got[0]) for g in got), ep
+                    x[ep] = got[0]
+        finally:
+            brain.close()
+    taught = list(dict.fromkeys(teach))
+    a = said(x, teach, [ep for ep, _ in held])
+    t = said(x, teach, [ep for ep, _ in taught])
+    row = {
+        "problem": problem,
+        "seed": seed,
+        "repeat_differs": sum(g != w for g, w in zip(a["1"], old[0], strict=True)),
+        "held": {k: float(np.mean([g == y for g, (_, y) in zip(v, held, strict=True)])) for k, v in a.items()},
+        "taught": {k: float(np.mean([g == y for g, (_, y) in zip(v, taught, strict=True)])) for k, v in t.items()},
+    }
+    keep = np.array(list(x.values()))
+    assert np.array_equal(keep, keep.astype(np.float32)), "a percept is not a float32"
+    np.savez_compressed(Path(out, f"{problem}_{seed}.npz"), v=keep.astype(np.float32), episodes=json.dumps(list(x)))
+    Path(out, f"{problem}_{seed}.json").write_text(json.dumps(row))
+
+
+def reading(rows):
+    """(word, {problem: [lost, gained]}): lost = today's vrls solves the seed and the judged start does not."""
+    if sorted((r["problem"], r["seed"]) for r in rows) != sorted((p, s) for p in PROBLEMS for s in SEEDS):
+        return "VOID: not every problem and seed once", {}
+    if any(r["repeat_differs"] for r in rows):
+        return "VOID: a refit does not repeat vrls's own answers", {}
+    n = {p: [0, 0] for p in PROBLEMS}
+    for r in rows:
+        old, new = r["held"]["1"] >= SOLVED, r["held"][JUDGED] >= SOLVED
+        n[r["problem"]][0] += old and not new
+        n[r["problem"]][1] += new and not old
+    worst = max(lost for lost, _ in n.values())
+    return "GO ON" if worst <= GO else "TO A AND B" if worst <= BAR else "STOP", n
+
+
+def read(out):
+    rows = [json.loads(p.read_text()) for p in sorted(Path(out).glob("*.json"))]
+    word, n = reading(rows)
+    for p in PROBLEMS if n else ():
+        for k in map(str, STARTS):
+            h, t = ([r[w][k] for r in rows if r["problem"] == p] for w in ("held", "taught"))
+            solved = sum(a >= SOLVED for a in h)
+            print(f"{p:11} start {k:>5}: solved {solved} of 96, held {np.mean(h):.4f}, taught {np.mean(t):.4f}")
+        print(f"{p:11} lost {n[p][0]}, gained {n[p][1]}")
+    print("reading:", word)
+
+
+def selftest():
+    def rows(lost=0, differs=0):
+        out = [{"problem": p, "seed": s, "held": {"1": 1.0, JUDGED: 1.0}} for p in PROBLEMS for s in SEEDS]
+        for i, r in enumerate(out):
+            r["repeat_differs"] = differs if i == 0 else 0
+            r["held"][JUDGED] = 0.9 if i >= len(out) - lost else 1.0
+        return out
+
+    words = [reading(r)[0] for r in (rows(4), rows(5), rows(12), rows(13), rows(differs=1), rows()[1:])]
+    assert words[:4] == ["GO ON", "TO A AND B", "TO A AND B", "STOP"], words
+    assert all(w.startswith("VOID") for w in words[4:]), words
+    print("selftest OK: go on at 4 lost, to A and B at 5 and 12, stop at 13, two VOIDs")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "one":
+        one(sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5])
+    elif sys.argv[1] == "read":
+        read(sys.argv[2])
+    else:
+        selftest()
