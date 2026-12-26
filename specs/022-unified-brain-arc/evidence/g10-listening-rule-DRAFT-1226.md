@@ -72,6 +72,32 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **Then, on each learned set that passed:** the covered problem and the three uncovered ones, with the ninth try's split, as in the plan's 10.2. If every batch hears the pair, no unit hears the three words of an uncovered problem, so all three are clean.
 - **Cost, a rough estimate:** a learned brain that stops at 72 to 90 units needs 36 to 44 attempts, about 1.5 core-hours with PR 199; one that runs to 135 about 3.5. Both arms and the look after it: 12 to 30. With the 38 spent, 50 to 68 in all, under the 80 the owner was told. It stops and asks before 80.
 
+**Result (2026-12-26 14:07Z, exploratory, exposed seeds): 4 of 4 learned brains pass with all 96 held-out right, 0 of 4 shuffled twins pass. By the table, a new stage 1 is written.** `regrow.py` sha256 9d50015c, all eight on merge 5734a07c3 (heads 8ac8a7784 and a94b73af2, `src/` tree 64e94389eb6e), clean, no restart. This tree has not been through a PC test run. The comparison with main, once both batches are there, is still owed.
+
+| Seed | Learned: units, all useful | Thinnest pair | Attempts | Core-hours | Shuffled twin at the same size: useful units | Wrong of 128 in its last four attempts | Its held-out wrong of 96 |
+|---|---|---|---|---|---|---|---|
+| 9000 | 81 | 5 | 40 | 1.93 | 0 | 49 to 60 | 48 |
+| 9015 | 63 | 3 | 32 | 1.38 | 0 | 34 to 36 | 26 |
+| 9030 | 45 | 1 | 24 | 0.93 | 0 | 33 to 36 | 21 |
+| 9048 | 63 | 2 | 32 | 1.41 | 45 | 1 or 2 | 3 |
+
+- **Every learned batch, 28 of 28, hears exactly the needed pair.** With `column.v1` it was 13 of 55.
+- **The twin is weaker as a control than it sounds.** Its labels are shuffled once per seed, so it makes much the same choice batch after batch: on 9000 the same wrong pair nine times, on 9048 the right pair five times of seven, by luck. That brain, with 45 useful units, came close and did not pass.
+- **What this does not show:** the rule searches exactly the form this family is built from. It is not discovery in general, and no arm here says it is better than `column.v1` at equal cost.
+- **Each learned set on the covered problem, another split (wrong of 128, wrong of 96, one pair per attempt):**
+
+| Seed | Units | Four attempts | Passed | Solved (all 96 right on the kept reader) |
+|---|---|---|---|---|
+| 9000 | 81 | [0,0] [0,1] [0,0] [0,0] | yes | yes |
+| 9015 | 63 | [1,0] [0,1] [0,1] [0,1] | yes | no |
+| 9030 | 45 | [2,2] [2,1] [1,2] [1,2] | no | no |
+| 9048 | 63 | [0,0] [0,0] [0,0] [0,0] | yes | yes |
+
+- **Uncovered problems:** all 12 were clean, with no unit on their three places, and none passed (48 attempts, 19 to 68 wrong of 128).
+- The copied sets answered as their owners. At most 1.4 GB a process. Cost 10.0 core-hours, about 51 in all.
+
+**What it means for the next plan (this thread's reading, not signed):** listening is no longer the weak point, size is. A brain stops at the first size that solves its own problem, and at 45 and 63 units that was too few to solve the covered one. At 2 solved of 4, a new stage 1 with a bar of 12 of 14 would very likely fail.
+
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
 
