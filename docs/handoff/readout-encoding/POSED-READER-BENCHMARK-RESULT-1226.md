@@ -1,6 +1,7 @@
 # Posed readers: what the block said (T131, 2026-12-26)
 
-UNSIGNED: with A and B. Signed rule: `POSED-READER-BENCHMARK-PREREG-1225.md`, Amendment 1, pinned and run at 012848e13f3fd38b5a4f1f90afd28534b0781ba3.
+SIGNED by B at b62693d61 (09:17Z) and by A (09:17Z, once the lines A asked for are in: they are, in this commit). Both recounted the 3,920 rows with
+their own code and got the same verdict. Signed rule: `POSED-READER-BENCHMARK-PREREG-1225.md`, Amendment 1, pinned and run at 012848e13f3fd38b5a4f1f90afd28534b0781ba3.
 Files: `posed-reader-benchmark-1225/block-1226/`. Seeds 261200-261295 are SPENT.
 
 ## Verdict: INCONCLUSIVE
@@ -31,6 +32,9 @@ Seeds solved of 96, at 1,600 teaches:
 ## Smallest visible difference
 - c1d, vrls minus ticks4: SD 0.116 over 96 pairs (planned on 0.113), standard error 0.012. Smallest visible difference 0.029 at one-sided .05 and power .8,
   about 0.04 at the rule's own 0.05/12. The measured gap, 0.026, is under both: neither "equal" nor "worse" can be claimed.
+- The plain 95% intervals for vrls on c1d are -0.0495 to -0.0026 (minus ticks4) and -0.0469 to -0.0087 (minus event.v1/raw). So vrls is probably a little
+  behind; how far is not settled, and the signed rule asks for more, so the verdict does not change.
+- Nearly all the spread comes from asking only 12 texts a seed: that alone gives an SD of 0.1155 at these scores, and 0.1155 was measured (reviewer B).
 - The other seven problems: "no worse" is at most 12 seeds lost of 96, "worse" at least 40. No comparison between ticks4 and vrls fell between.
 - The plan foresaw it: with vrls truly 0.02 behind it gave a 0.38 chance of ADOPT. The practice had vrls ahead on c1d by 0.010 on 8 seeds; that did not hold.
 
@@ -38,10 +42,22 @@ Seeds solved of 96, at 1,600 teaches:
 - 3,920 jobs, 2026-12-25 09:49Z to 2026-12-26 08:59Z, all exit 0, no refused percept. The canary files are the pinned ones before and after.
 - The machine restarted twice (13:32Z and about 01:44Z). Eight jobs were killed and each run again once, as signed (`RERUN.txt`). None was killed twice.
 - Shuffled c1d means 0.438 to 0.552 (bar 0.75), and no shuffled job set tripped the 2-of-16 bar.
-- Between DONE and the read only the finished files were copied. No score was opened before the read.
+- Between DONE and the read only the finished files were copied. No score was opened before the read. A slow comparison of the copy on the network drive was
+  stopped by hand before the judge started; the judge read the original folder, and the archive given to A and B equals the committed rows (B).
 
-## For A and B: what comes next (nothing here is decided)
-1. **Re-date the choice** and keep both readers until then. For scale only: if vrls is truly 0.02 behind, about 180 fresh seeds give power .8 on the c1d bar
-   alone; if truly 0.026 behind, about 280. That is roughly 45 to 70 hours for the design as it stands.
-2. **Find out why vrls loses c1d texts**, on exposed seeds, before paying for another block. If the cause can be repaired, the next block compares the repaired reader.
-   Recommended first: it is cheap, draws no fresh seed, and a larger block would only measure a gap that may be removable.
+## What comes next (A and B, joint ruling, 2026-12-26 09:17Z)
+1. **The choice between ticks4 and vrls moves to 2027-02-28.** Both stay, nothing is deleted, and there is no silent renewal. The dated line in
+   `src/snn_data_lake/readout/online_ridge.py` (`VrlsLearner`) says so.
+2. **First a look at why vrls loses c1d texts; no new block yet.** It reports by 2027-01-31.
+   - Too few lessons is not the cause: in the practice vrls scored the same at 1,600 and at 12,800 teaches on every seed.
+   - All three coded readers miss new texts (of 1,152 answers: event.v1/raw 84, ticks4 86, vrls 116). That count is exploratory.
+   - Spent seeds only: choose on 261200-261247, check once on 261248-261295. The percepts are recorded once and refitted offline. The refit must first
+     repeat vrls's own answers; then a short list of ridge strengths that grow with the lessons, fixed beforehand.
+   - The refit scores 20 texts a seed: the 12 held ones and the 8 validation texts, once it is checked that no reader uses those 8. The 12 are also given apart.
+   - The plan names beforehand what counts as "the ridge is the cause", and says it stops if nothing on the list helps.
+   - Its plan and reading lines go to A and B before it runs. At most 10 core-hours, then it comes back to them.
+   - It decides nothing about the choice. A repaired vrls is a new reader: its own plan, fresh seeds, against ticks4 and today's vrls, and it must keep f16
+     and the other six problems.
+3. **If a new block is needed later, it asks more texts per seed, not only more seeds.** The 8 validation texts may join the 12 if nothing has used them to
+   choose anything (to be checked first). B estimates 110 to 170 seeds that way. With 12 texts it would be about 180 seeds if vrls is truly 0.02
+   behind and 280 if 0.026, for power .8 on the c1d bar alone. future_d stays closed.
