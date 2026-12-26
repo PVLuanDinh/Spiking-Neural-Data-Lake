@@ -156,21 +156,22 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 
 **Coverage may be the better general rule (A and B; not shown).** In 6.1, sets with 5 or more units on the thinnest pair solved 31 of 31, the others 25 of 53. A brain can count that itself; 99 it can't know. A redrew the 12 sets: 5 per pair comes at 72 to 108 units. But size and coverage grow together here, so the two are not told apart. Stage 1 prints the thinnest pair of each set. No rule is built on it yet.
 
-### 6.3 The grown check of the floor (lines written 2026-12-26 18:04Z; with A and B, nothing has run)
+### 6.3 The grown check of the floor (A and B agreed to the lines and the merge, 2026-12-26 18:05Z, with point 6 and the digests; nothing has run)
 - **What:** `floor99.py`. Seeds 9000, 9015, 9030, 9048, the first problem of section 6, `exam.v2`, the setting `floor99.v1` of growth's amendment (p) 14. Arm "learned" on `column.v2`; arm "shuffled" on `column.shuffled.v3`, stopped after its four attempts at 99 units.
 
 | Learned, on every one of the four seeds | |
 |---|---|
 | 1 | it passes at exactly 99 units |
 | 2 | with all 96 held-out right |
-| 3 | its units, firing rule and feed column, equal 6.1's drawn ones one for one |
+| 3 | its units, firing rule and feed column, equal the drawn ones one for one: digests written on the size run's own tree, 5734a07c3, so a change in the new tree can't move both sides (B) |
 | 4 | the copied set answers as its owner |
 | 5 | the look's split gives 6.1's wrong counts at 99 units again |
 
-- **All five on all four seeds, and at most one twin passes:** ready, the new stage 1 may be prepared. Anything else goes to A and B by name.
-- **Printed:** exams, places heard, thinnest pair, held-out of every brain, and core-hours apart for growing and reading. They replace the rough cost in the plan.
+- **Point 6, a second problem on 9030 alone (A and B).** Every other brain grows only its first problem, which has no trial. A later problem in the same home takes the riskiest new path: eleven batches in one trial, eleven tickets, one undo, the never-forget check read once. So after its look the learned 9030 poses its second try's problem. It must pass at exactly 99 new units with all 96 held-out right; the new units equal the drawn ones for that problem; the first problem answers all its texts as before with unchanged weights; no ticket is left over. If this problem alone takes more than 3 core-hours, it is stopped. If only point 6 fails, points 1 to 5 still stand, and stage 1 waits.
+- **All six, and at most one twin passes:** ready, the new stage 1 may be prepared. Anything else goes to A and B by name. A learned brain that fails by one text is a finding, not a reason to run it again (B).
+- **Printed:** the second problem's seconds per attempt and memory with 198 units in the brain; exams, places heard, thinnest pair, held-out of every brain, and core-hours apart for growing and reading. They replace the rough cost in the plan.
 - **Point 5 is weak by itself:** 6.1's counts at 99 are zero everywhere. Points 3 and 4 carry the check.
-- **The tree (asked of A and B):** one local merge of batch 12's final head 2fadbc289 with growth's head for (p) 14, once C and D have confirmed it. Growth's branch lacks PR 199, without which a lesson takes several times as long. Tried with 12b9f6275: no conflict. All eight run on one merge to the end, and it is compared with main later, as in section 6.
+- **The tree:** one local merge of batch 12's final head 2fadbc289 with growth's head for (p) 14, once C and D have confirmed it. Growth's branch lacks PR 199, without which a lesson takes several times as long. Tried with 12b9f6275: no conflict. Both heads, the merge and its `src/` tree are written here before the start. `quiet.v1` is in that head too and stays off. All eight run on one merge to the end, and all of `src/` is compared with main later. A difference holds the result, as in section 6.
 
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
