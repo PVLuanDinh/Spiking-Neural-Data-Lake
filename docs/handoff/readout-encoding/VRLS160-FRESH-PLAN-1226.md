@@ -1,6 +1,7 @@
 # The repaired vrls against today's vrls and ticks4: fresh test, pre-registration (T131, r0, 2026-12-26)
 
-DRAFT for A and B. No fresh seed is claimed or drawn. It follows `VRLS160-DESIGN-1226.md` and A's and B's rulings of 2026-12-26 (10:44Z, 10:46Z). A signature freezes the
+**SIGNED by A (11:27Z) and B (11:27Z), 2026-12-26, at a44a93307**, on condition that their points are in (they are: sections 3, 4 and the seed check) and that C and D
+confirm the scripts. No fresh seed is claimed or drawn. It follows `VRLS160-DESIGN-1226.md` and A's and B's rulings of 2026-12-26 (10:44Z, 10:46Z). A signature freezes the
 arms, problems, bars, words and sample size below, and `vrls160-1226/judge3.py.txt`, `driver3.py.txt` and `run3.sh.txt`, once C and D have read them.
 
 ## 1. The question
@@ -23,7 +24,9 @@ hold on fresh seeds, and does it keep everything else? **160 was taken after its
 `driver3.py.txt`: the signed benchmark's bind and lessons in a throwaway home. The held read comes after 200, 400 and 1,600 lessons; **only the read at 1,600 is judged**, the
 other two are printed (ruling 3). A vrls160 job also refits itself at start 160. **If one refitted answer differs from the real one, nothing is read** (VOID): then today's
 vrls, measured by the same refit, is in doubt too, and A and B see the rows. The judge stops there before it prints a judged score. **If that is the block's only fault**, A and B
-may order today's vrls run as real code on the same seeds, with no score opened, and the block is then read once (A). So a rounding tie can't burn 96 seeds.
+may order today's vrls run as real code on the same seeds, with no score opened, and the block is then read once (A). So a rounding tie can't burn 96 seeds. B measured how near one is:
+  on the spent percepts, all eight problems at every read, the closest call between the two best labels is 4.5e-5 of the score's size, against the reader's tie rule of 1e-9.
+- **After a VOID or a stop the 96 seeds are spent.** Nothing is run again, on them or on new ones, before A and B have ruled (B).
 - **Seeds:** the runner and the judge both refuse every seed from 261000 to 261295: the read block that gave 160, and the used seeds of G5, G2(ii) and the practice (A).
 - **Shuffled labels**, as signed: vrls160 and ticks4 on i.S1C0 and c1d, the first 8 seeds. More than 2 of 16 solved, or a c1d mean above 0.75, is VOID.
 - 1,568 jobs: 96 seeds x 8 problems x 2 real arms, and 32 shuffled. One block, one read, no early look.
@@ -48,7 +51,8 @@ Checked in this order after VOID:
 
 - "Replaces" means the small diff of draft PR 207 lands, after its own review of G5's leak row, which was read with today's vrls and gets a dated line.
   **That landing also rebuilds the capacity table** (`capacity_family --write-table`, about 5 CPU hours, in a dated commit): the name in `interaction_learning.py` makes it stale, and
-  until then every problem it serves is refused (C). The block below does not read that table.
+  until then every problem it serves is refused (C). The block below does not read that table. The landing also
+  corrects the reader's docstring, which still says the cause of the c1d misses "is being looked for" (B); not before, so the tree stays as C and D read it.
 - **What any text about a PASS must say:** the reader learns f16, and below 400 lessons ii.xor, more slowly (spent seeds: f16 solved at 200 lessons 50 of 96, today's 94).
 - Not decided here: a live bind or a live default (Luan's), the slow-leak mask, a wider pool, more labels, or another start value. No other start is tried after this.
 - R and `event.v1/raw` are not arms, and **this block says nothing about them**. In the signed block ticks4 retired them. So if ticks4 itself goes, A and B first rule whether vrls160
