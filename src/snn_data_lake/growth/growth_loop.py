@@ -1538,7 +1538,9 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     rng = random.Random(f"col:{candidate_stream_key(seed, problem_id, ordinal)}")
     best = None
     tries = 1 if kind == "column.random.v1" else 2**m - 1 if every else 20
-    sets = every and [c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)]
+    sets = (
+        [c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)] if every else []
+    )
     for n_try in range(tries):
         positions = sets[n_try] if every else sorted(rng.sample(range(m), rng.randint(1, m)))
         order = rng.sample(range(len(texts)), len(texts))
