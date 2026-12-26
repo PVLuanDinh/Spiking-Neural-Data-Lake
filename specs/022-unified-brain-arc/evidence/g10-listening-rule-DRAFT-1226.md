@@ -98,6 +98,19 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 
 **What it means for the next plan (this thread's reading, not signed):** listening is no longer the weak point, size is. A brain stops at the first size that solves its own problem, and at 45 and 63 units that was too few to solve the covered one. At 2 solved of 4, a new stage 1 with a bar of 12 of 14 would very likely fail.
 
+### 6.1 How large must a set be for the next problem? (proposed 2026-12-26, not signed, not run)
+- **What:** `reserve.py`, planted units only, nothing grows. The same four exposed seeds; 45, 54, 63, 72, 81, 99 and 135 useful units, in batches drawn like grown ones. Now that every grown unit is useful, such a set stands in for a grown one.
+- **Three covered new problems per seed, 12 at each size:** the split the grown sets had, and two more. They share their texts and differ in how the many-place words are split, so they are not three independent draws.
+- **Judged** as a new problem in `exam.v2`: 3 of 4 with the fourth among them, a fifth attempt when only the fourth fails; solved needs all 96 held-out right.
+- **Control:** seed 9048 repeats the look's logged planted attempt, or nothing is concluded.
+
+| The smallest size at which 11 of 12 are solved, and at every larger size too | Then |
+|---|---|
+| one of the seven | a reserve is proposed: after the pass a brain grows (size - 45) / 9 more batches by the same rule. 45 is the smallest size at which a grown brain stopped. Growth's thread builds it, C and D read it, A and B sign the number first |
+| none | more units are not the answer; back to A and B |
+
+- **What it can't show:** that extra batches, grown after the pass, still hear the needed pair. Section 6 saw that only up to the pass; the search reads labels, not errors, so it should, and a grown check comes before any new stage 1.
+
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
 
