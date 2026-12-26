@@ -29,11 +29,17 @@ a.out.mkdir(parents=True, exist_ok=True)
 frozen = json.loads(a.freeze.read_text(encoding="utf-8"))
 
 
-def load(path):
+hosts = set()
+
+
+def load(path, seed, arm):
     rec = json.loads(path.read_text(encoding="utf-8"))
     pin = rec.pop("landing_pin")
+    if (rec["seed"], rec["arm"], rec["ticks"]) != (seed, arm, a.ticks):
+        raise SystemExit(f"{path} is not seed {seed}, arm {arm}, {a.ticks} ticks: refused")
     if any(pin[k] != frozen[k] for k in spc.FREEZE_KEYS):
         raise SystemExit(f"{path} ran under another freeze: void")
+    hosts.add((pin["python"], pin["torch"], pin["machine"]))
     return spc.ArmRun(**rec)
 
 
@@ -46,14 +52,14 @@ def run(seed, arm, name=None):
         cmd += ["--pinned", str(a.freeze)]
         if arm in spc.SABOTAGE_OF:
             sched = a.out / f"schedule_{seed}.json"
-            live = load(a.out / f"live_{seed}.json")
+            live = load(a.out / f"live_{seed}.json", seed, "live")
             sched.write_text(json.dumps(spc.schedule_of(live, spc.SABOTAGE_OF[arm])))
             cmd += ["--schedule", str(sched)]
         env = dict(os.environ, NORD_HOME=tempfile.mkdtemp(), SNDL_LIVE_HOME_GUARD="1")
         subprocess.run(cmd, check=True, env=env)
         part.replace(path)
         print("done", path.name, flush=True)
-    return load(path)
+    return load(path, seed, arm)
 
 
 with ThreadPoolExecutor(a.jobs) as pool:
@@ -69,5 +75,8 @@ out["p_dp_floor"] = {s: spc.outcome(r, "P-DP") for s, r in floor.items()}
 out["p_dp_sabotage"] = {s: spc.outcome(r, "P-DP") for s, r in twin.items()}
 out["sabotage_shortfall"] = {s: r.sabotage_shortfall for s, r in twin.items()}
 out["freeze"] = frozen
+out["hosts"] = sorted(hosts)  # one row unless Python, torch or the machine changed between runs
+out["omp_num_threads"] = os.environ.get("OMP_NUM_THREADS")
+out["script_commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 (a.out / "result.json").write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
 print(json.dumps(out, indent=1, sort_keys=True))

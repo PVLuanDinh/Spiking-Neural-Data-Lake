@@ -387,6 +387,16 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   not touch them. Steps (1a) and (1b) run through `g6-dev-calibration-1226/run_dev.py`, which only starts the
   pinned CLI and reports; R0's second live run is on 12001 and 12002.
 
+- **FREEZE, dated 2026-12-26 (before any G6 seed under this pin):** `g6-dev-calibration-1226/freeze.json`,
+  written on the PC by `--write-freeze` in a checkout of 18a5b1af5: pin 0a63fdfd5, instrument digest
+  59544e917c5c, the PC's own native build e151f3cc. (Sent with Windows line endings, committed with LF: same
+  values.) Reviewers A and B said yes to (1a) and (1b) with `run_dev.py`, with these conditions: a new, empty
+  output folder; default seeds and ticks; one fixed OMP_NUM_THREADS; the script unchanged until its
+  `result.json` exists; no finished run deleted or rerun; an errored run reported before it is started again;
+  all 26 records and the schedules committed whatever they show; no P-LL count quoted from them. A false R0,
+  incomplete window, sabotage shortfall, zero floor call or `t_ref_holds` false goes to both before step (2).
+  12001-12008 were read as dev seeds in December 2026 on older heads; they are read again here as dev, as E says.
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
