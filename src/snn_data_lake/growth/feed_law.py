@@ -12,7 +12,7 @@ import numpy as np
 def _feed_p(pool):
     """A2's feed coin: A4's 2/(N+1), frozen with the on-hold contrast. Not the join coin
     (KernelLsmPool._retarget_p, rescaled 2026-12-11); the contrast cannot run above 256 units
-    without its own amendment (the sign-mix drift moves expected_out_degree too)."""
+    without its own amendment (the sign-mix drift moves the expected out-degree too)."""
     return 2 / (pool.n + 1)
 
 
@@ -25,7 +25,7 @@ def join_law_feed_column(pool, seed, unit_id, sign):
     the column (hits on one row add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
     weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
     event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
-    The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
+    The column is fixed at admission: a pool unit added later
     takes a zero entry, never a re-derived one. Returns pool.n floats."""
     sign = 1 if sign > 0 else -1
     chance, bound = _feed_p(pool), float(pool.config["w"])

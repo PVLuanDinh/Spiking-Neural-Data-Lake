@@ -258,6 +258,11 @@ _OFF_CALL_SITES = {
         "relays turns to main over queues; never touches the brain (main reads and teaches, on "
         "an exam copy), so no persist=False brain's write can leave through it"
     ),
+    # dated 2026-12-24 (landing batch 8, PR 174)
+    ("snn_data_lake/instruments/grow_on_failure.py", "sweep", "ThreadPoolExecutor"): (
+        "campaign driver: a thread waits for a child process per seed and writes its row file; "
+        "it runs no Brain, and each child runs its own in a throwaway home"
+    ),
     ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
     ("snn_data_lake/instruments/g11_scale_run.py", "spawn", "Thread"): (
         "drains a worker subprocess's stdout; the worker runs under its own scratch NORD_HOME with "

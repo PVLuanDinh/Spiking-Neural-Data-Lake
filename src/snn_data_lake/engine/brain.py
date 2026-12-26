@@ -47,6 +47,7 @@ import hashlib
 import json
 import math
 import re
+import time
 
 from snn_data_lake.brainstem.arm_config import CONTACT
 from snn_data_lake.engine.live_brain import (
@@ -778,6 +779,9 @@ EPISODE_RETENTION_DAYS = 53
 #: 0.1 episodes per tick (10 per 100, flat over 1,200 ticks) against a ~12-tick wake window.
 #: Only the seed value -- `_episode_rate` is re-estimated from what the brain actually does.
 EPISODES_PER_DAY_AT_BOOT = 1.2
+#: A start says so when refilling the recall store takes longer. The scan reads every episode of the
+#: life; past this, save which episodes the cues recall instead (the ruling of 2026-12-24).
+RECALL_RELOAD_SLOW_S = 60.0
 SELFBUILD_EVERY = 8  # autonomous self-build cadence: run the gated self-build once per N completed nights (opt-in via NORD_SELFMOD=1)
 
 # LIVE theory-of-mind dialogue grammar (W2d): a small hand-specified surface parse feeding a REAL first-order
@@ -1958,7 +1962,11 @@ class Brain:
         self._prototypes_restore_note = None
         self._prototypes_carried = {}
         self._prototypes_kept = 0
+        self._prototypes_flush_faults = []  # the stores the last flush could not write
+        self._prototypes_flush_note = ""  # why, as the restore note says it
+        self._prototypes_flushes_held = 0  # flushes in a row that held at least one store
         self._perception_home = None  # the home's last flushed `perception` (PR 61 owed row 2)
+        self._arm_record_id = None  # the arm record this boot restored: what `arm_gains` binds to
         self._r2_cursor_rec = {}  # prototype journal r1: store -> its record's r2_cursor
         self._r2_cursor_live = {}  # store -> the last journal row the live learner has taken
         self._r2_adopted_rec = []  # (c'): the accepted arm record's r2_adopted lineage entries
@@ -1967,7 +1975,7 @@ class Brain:
         self._r2_proto_rebuild = None  # the boot line: what the rebuild replayed, added, refused
         self._proto_recruit_refused = 0  # vis/aud recruits refused because their row did not land
         if self._persist:
-            _rec, _ok, _used, _adopted = {}, {}, {}, []
+            _rec, _ok, _used, _adopted, _raised = {}, {}, {}, [], []
 
             def _accept(key, sub):
                 ok = _accept_store(key, sub)
@@ -2022,7 +2030,11 @@ class Brain:
                         continue
                     if _key in ("arm", "vis", "aud"):
                         self._r2_cursor_rec[_key] = "refused"  # until a record is accepted
-                    _ok[_key] = _accept(_key, _rec[_key])
+                    try:  # a load that raises refuses its own store; the later keys are read
+                        _ok[_key] = _accept(_key, _rec[_key])
+                    except Exception as _e:
+                        _ok[_key] = False
+                        _raised.append(f"{_key}: {_e}")
                     if _key == "arm":  # (c'): proofs only from the arm record itself, else void
                         if _ok[_key] and isinstance(_rec[_key].get("r2_adopted", []), list):
                             self._r2_adopted_rec = list(_rec[_key].get("r2_adopted", []))
@@ -2044,14 +2056,20 @@ class Brain:
                     if all(_ok.values())
                     else f"refused: {[k for k, v in _ok.items() if not v]}"
                     + (f"; adopted: {_adopted}" if _adopted else "")
+                    + (f"; raised: {_raised}" if _raised else "")
                 )
             except Exception as _e:  # a broken record must never block brain construction
                 self._prototypes_restore_note = f"restore raised: {_e}"
+            if "arm" in _used:
+                self._arm_record_id = _record_id(_used["arm"])
             if isinstance(_rec, dict):
                 self._prototypes_carried = {k: v for k, v in _rec.items() if v and not _ok.get(k)}
                 # PR 61 owed row 2: the last boot's perception is read, never carried back over
                 # this boot's own (the flush writes the current one)
                 self._perception_home = self._prototypes_carried.pop("perception", None)
+                _held = self._prototypes_carried.pop("held", None)
+                if _held:  # what this boot reads for these is older than the last flush
+                    self._add_restore_note(f"held at the last flush: {_held}")
         self._perception_boot = self._name_perception_boot()
         self._attach_percept_transitions()
 
@@ -2295,6 +2313,19 @@ class Brain:
         self._reflex_ever = False
         self._last_res = {}
         self._regions_live = set()
+        # P4b section 7.2: the learners beyond the prototype stores. Last, so every learner built at
+        # construction exists; one built on its first tick calls `_record_ready` instead.
+        self._learner_records = None
+        if self._persist:
+            from snn_data_lake.engine.learner_records import NAMES, LearnerRecords
+
+            self._learner_records = LearnerRecords(
+                self, self._perception_used()["assets"].get("SNN_EPROP_CKPT")
+            )
+            self.brain.arm.on_built = self._record_ready
+            for _name in NAMES:
+                self._restore_record(_name)
+            self._restore_recall()  # after the place map, whose places are cues
 
     # ---- THE RE-ENTRANT WORKSPACE, REACHABLE WITHOUT REACHING PAST THIS CLASS (specs/022 T039g) --
     @property
@@ -2726,6 +2757,7 @@ class Brain:
                     self._percept_readout = LaminarLocalReadout(
                         in_dim=len(percept), n_classes=10, seed=0
                     )
+                    self._record_ready("percept_readout")
                 self._percept_readout.observe(percept, label)  # online, local, no gradient
                 _pc, self._percept_conf = self._percept_readout.infer(percept)
                 # LC PART 2 (Aston-Jones-Cohen adaptive gain): phasic NE arousal on a salient event sharpens
@@ -2772,6 +2804,7 @@ class Brain:
                     )
 
                     self._spont_bootstrap_steps = bootstrap_percept_rule(self._percept_surprise)
+                    self._record_ready("percept_surprise")  # after the warm-up, which it replaces
                 self._surprise_signal = float(self._percept_surprise.observe(percept))
                 # T046a: the |LP| third factor's LIVE feed -- the same surprise scalar,
                 # into the cortex competence channel (the T028 dated disposition's
@@ -3700,8 +3733,8 @@ class Brain:
                     # absence of events.
                     if self._time_cells_grow:
                         try:
-                            if self._time_clock.grow_if_earned() is not None and self._persist:
-                                self._time_clock.save()
+                            if self._time_clock.grow_if_earned() is not None:
+                                self._flush_time_clock()
                         except Exception:
                             pass  # counted as `time_cells_failed`; never takes the tick down
                 self._elapsed_time, self._timing_sd = self._time_clock.tick()
@@ -4504,9 +4537,9 @@ class Brain:
         )
 
     def _restore_episodes(self):
-        """Refill the attractor from THE ONE LAKE, most recent first, up to its capacity.
+        """Refill the attractor from THE ONE LAKE: the most recent episodes, up to its capacity.
 
-        Most recent first because the attractor is bounded and the lake is not: when the lake holds
+        The most recent because the attractor is bounded and the lake is not: when the lake holds
         more episodes than the store can hold, the ones worth having resident are the recent ones.
         Older episodes remain in the lake and are reachable via `recall_episode_durable()` -- they
         are not lost, they are simply not in working memory.
@@ -4525,6 +4558,51 @@ class Brain:
             self._episode_window = list(eps)  # T057: the lake-derived recall window
         except Exception:
             self._episodes_restored = 0
+
+    def _restore_recall(self):
+        """Refill the completion store `_recall_value` is keyed to (P4b 7.4 item 5) from the lake:
+        the last episodes, and the one each known cue recalls (`EpisodicRecall.to_reload`). The
+        whole life would do too, but costs about 20 KB an episode and slows every recall."""
+        if self._episodic is None or self._episode_consolidator is None:
+            return
+        from snn_data_lake.substrate.home import iter_episodes
+        from snn_data_lake.substrate.lake_recall import PROVENANCE_SLOTS
+
+        def lake():
+            for ep in iter_episodes():
+                yield {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}  # R1 M2
+
+        started = time.monotonic()
+        last, notes = self._episode_consolidator.capacity, []
+        places = ["None", *(self._grid_place._places if self._grid_place is not None else ())]
+        moods = ["calm", "sad"]  # the wake tick's word for no mood, and one only chat uses
+        if self._affect_core is not None:
+            moods = list(dict.fromkeys([*moods, *self._affect_core.emotions]))
+        try:
+            back, gone, unread = self._episodic.to_reload(
+                lake, last, places, moods, {key for key, _ in self._recall_value}
+            )
+            if gone:
+                notes.append(f"recalled episodes with a value that the lake lacks: {len(gone)}")
+        except Exception as exc:  # a start must still think: the last ones, as the attractor has
+            notes.append(f"recall store: the last episodes only ({type(exc).__name__}: {exc})")
+            back = [
+                {k: v for k, v in ep.items() if k not in PROVENANCE_SLOTS}
+                for ep in self._episode_window
+            ]
+            unread = 0
+        for content in back:
+            try:
+                self._episodic.encode(content)
+            except Exception:  # one unreadable episode, not the whole refill
+                unread += 1
+        if unread:
+            notes.append(f"episodes the recall store could not read: {unread}")
+        took = time.monotonic() - started
+        if took > RECALL_RELOAD_SLOW_S:
+            notes.append(f"recall store: {len(back)} episodes took {took:.0f} s")
+        for note in notes:
+            self._add_restore_note(note)
 
     def recall_episode_durable(self, cue, min_conf=0.5):
         """Recall an episode, from working memory first and THE ONE LAKE second.
@@ -4825,6 +4903,7 @@ class Brain:
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
             self._flush_growth()
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
+            self._flush_time_clock()
             try:
                 from snn_data_lake.substrate.home import save_state
 
@@ -5301,6 +5380,7 @@ class Brain:
             "reservoir_leave_digests": list(self._reservoir_leave_digests),
             "prototypes_restore": self._prototypes_restore_note,
             "prototypes_refused_kept": self._prototypes_kept,
+            "prototypes_flushes_held": self._prototypes_flushes_held,
             # None = restored; else why a fresh day. Unlike `prototypes_restore`, a non-persist
             # brain is not None here: it says "not persisted" (panel #6911 MINOR-3)
             "circadian_restore": self._circadian_restore_note,
@@ -6291,11 +6371,14 @@ class Brain:
         one path that loses a refused record. A store can learn before the first flush -- the night
         learns a lifelong task before its flush, the SOM learns on every wake tick -- and that
         learning is never what loses one (R2-M1). A carried q goes with a superseded arm: its ids
-        name the old arm."""
+        name the old arm. Each store is built on its own: one that raises, or whose record holds
+        NaN or inf, keeps its last good record from the lake (the arm and its q always together), the
+        others are written, and `_prototypes_flush_faults` and the restore note say so
+        (`flush fault: [...]`, until a flush without one)."""
         if not self._persist:
             return False
         try:
-            from snn_data_lake.substrate.home import named_states, save_state
+            from snn_data_lake.substrate.home import load_state, named_states, save_state
 
             if not (
                 self.brain.arm.learner.n_units
@@ -6303,6 +6386,7 @@ class Brain:
                 or (self._aud_learner is not None and self._aud_learner.n_units)
                 or (self._affect_int is not None and self._affect_int.n_emotions)
                 or self._ll.n_units
+                or self._any_record_moved()
             ):
                 return False
             durable_units = int(self.brain.arm.learner.n_units)  # before the save: what it holds
@@ -6312,36 +6396,77 @@ class Brain:
             def _covered(store, rec):  # prototype journal r1: the last journal row this record took
                 return dict(rec, r2_cursor=cursors[store]) if store in cursors else rec
 
-            arm = _covered("arm", self.brain.arm.learner.state_dict())
-            adopted = self._r2_adopted_flushed()
-            if adopted:  # (c'): the lineage proof, carried forward on every flush until voided
-                arm = dict(arm, r2_adopted=adopted)
-            stores = {  # name: (its record, whether the live store has learned anything)
-                "arm": (arm, self.brain.arm.learner.n_units > 0),
-                "vis": (
+            def _arm():
+                arm = _covered("arm", self.brain.arm.learner.state_dict())
+                adopted = self._r2_adopted_flushed()
+                if adopted:  # (c'): the lineage proof, carried forward on every flush until voided
+                    arm = dict(arm, r2_adopted=adopted)
+                return arm, self.brain.arm.learner.n_units > 0
+
+            builders = {  # name: () -> (its record, whether the live store has learned anything)
+                "arm": _arm,
+                "vis": lambda: (
                     _covered("vis", vis.state_dict()) if vis else None,
                     bool(vis and vis.n_units),
                 ),
-                "aud": (
+                "aud": lambda: (
                     _covered("aud", aud.state_dict()) if aud else None,
                     bool(aud and aud.n_units),
                 ),
-                "q": (
-                    dict(self.brain.arm.q_state_dict(), arm=_record_id(arm)),
+                "q": lambda: (
+                    dict(self.brain.arm.q_state_dict(), arm=_record_id(stores["arm"][0])),
                     bool(self.brain.arm.q),
                 ),
-                "affect": (aff.state_dict() if aff else None, bool(aff and aff.n_emotions)),
-                "lifelong": (
+                "affect": lambda: (
+                    aff.state_dict() if aff else None,
+                    bool(aff and aff.n_emotions),
+                ),
+                "lifelong": lambda: (
                     dict(self._ll.state_dict(), i=int(self._ll_i), seed=self._seed),
                     self._ll.n_units > 0,
                 ),
             }
+            stores, faults, why = {}, [], []
+            if self._learner_records is not None:
+                from snn_data_lake.engine.learner_records import NAMES
+
+                for name in NAMES:
+                    builders[name] = lambda n=name: self._learner_records.record(
+                        n, _record_id(stores["arm"][0]) if n == "arm_gains" else None
+                    )
+            for k, build in builders.items():
+                try:
+                    # the ids in these name the arm record written with them
+                    if k in ("q", "arm_gains") and "arm" in faults:
+                        raise ValueError("held with the arm record")
+                    state, learned = build()
+                    json.dumps(state, allow_nan=False)  # NaN or inf raises
+                    stores[k] = (state, learned)
+                except Exception as e:
+                    faults.append(k)
+                    why.append(f"{k}: {e}")
+            if {"q", "arm_gains"} & set(faults):  # a kept one names the kept arm record
+                faults += [k for k in ("arm", "q", "arm_gains") if k not in faults]
+            self._prototypes_flush_faults = faults
+            self._prototypes_flushes_held = self._prototypes_flushes_held + 1 if faults else 0
+            # only the latest flush's faults stay in the note
+            note = (self._prototypes_restore_note or "").replace(self._prototypes_flush_note, "")
+            self._prototypes_restore_note = note.strip("; ") or None
+            self._prototypes_flush_note = (
+                f"flush fault: {faults} ({'; '.join(why)})" if faults else ""
+            )
+            if faults:  # P4b: a faulted store keeps its last good record; the others are written
+                last = load_state(PROTOTYPES_STATE, default=None) or {}
+                stores.update({k: (last.get(k), False) for k in faults})
+                self._add_restore_note(self._prototypes_flush_note)
             rec = {k: state for k, (state, _) in stores.items()}
             rec["perception"] = self._perception_used()  # PR 61 owed row 2 (Q2)
+            if faults:
+                rec["held"] = faults  # the next boot names what it reads as older
             carried = self._prototypes_carried
             superseded = {k for k in carried if k in stores and stores[k][1]}
-            if "arm" in superseded and "q" in carried:
-                superseded.add("q")
+            if "arm" in superseded:
+                superseded.update({"q", "arm_gains"} & carried.keys())
             kept = []
             for k in sorted(superseded):
                 if self._keep_refused(k, carried[k]):  # writes the lake
@@ -6357,6 +6482,7 @@ class Brain:
             saved = bool(save_state(PROTOTYPES_STATE, rec))
             if (
                 saved
+                and "arm" not in faults
                 and getattr(self, "_r2_proto_flushed", None) is not None
                 and getattr(self, "_class_vocab", None) is None  # D: K stays K (one unit)
             ):
@@ -6365,6 +6491,60 @@ class Brain:
             return saved
         except Exception:
             return False
+
+    def _add_restore_note(self, text):
+        note = self._prototypes_restore_note
+        if text not in str(note):
+            self._prototypes_restore_note = f"{note}; {text}" if note else text
+
+    def _any_record_moved(self):
+        """Whether any learner of `learner_records` differs from how it was built. One that cannot
+        be written counts: the flush then runs and names it."""
+        from snn_data_lake.engine.learner_records import NAMES
+
+        records = self._learner_records
+        for name in NAMES if records is not None else ():
+            try:
+                if records.record(name, None)[1]:
+                    return True
+            except Exception:
+                return True
+        return False
+
+    def _record_ready(self, name):
+        """Called by the code that builds a learner on its first tick (or rebuilds it at a new width),
+        before it learns: notes its fresh state and loads the record that waited for it."""
+        if self._learner_records is not None:
+            self._learner_records.note_fresh(name)
+            self._restore_record(name, built=True)
+
+    def _restore_record(self, name, built=False):
+        """Load one learner's record, by the prototype stores' rules: a refused one stays carried, is
+        retried from `_keep_refused`'s records and is named in the restore note. A record whose
+        learner is not built yet stays carried and is not a refusal."""
+        rec, records = self._prototypes_carried.get(name), self._learner_records
+        if not rec:
+            return
+
+        def accept(r):
+            return records.load(name, r, self._arm_record_id)
+
+        why, adopted = "", None
+        try:
+            if not built and records.waits(name, rec):
+                return
+            if accept(rec):
+                del self._prototypes_carried[name]
+                return
+        except Exception as e:
+            why = f" ({type(e).__name__}: {e})"
+        try:
+            adopted = self._adopt_kept(f"{REFUSED_PREFIX}{name}.", accept)
+        except Exception as e:
+            why += f" (kept records unread: {e})"
+        self._add_restore_note(
+            f"refused: ['{name}']{why}" + (f"; adopted: ['{adopted}']" if adopted else "")
+        )
 
     def _perception_used(self, boot=None):
         """PR 61 owed row 2 (A+B Q2): this boot's tier, real/audio and the content sha256 of each
@@ -7000,6 +7180,18 @@ class Brain:
         except Exception:
             return False
 
+    def _flush_time_clock(self):
+        """P4b: write the time clock's thresholds, which every reward moves, at the same two places
+        as `_flush_coverage`. Only a brain that read the saved ones may replace them: not one that
+        starts without the restore setting, nor one whose restore was refused."""
+        read = self._time_cells_restore_note in ("", "nothing persisted")
+        if not (self._persist and self._time_clock is not None and read):
+            return False
+        try:
+            return bool(self._time_clock.save())
+        except Exception:
+            return False
+
     def _g9_birth_records(self):
         import os
 
@@ -7052,25 +7244,22 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
-    def _g9_snapshot(self, *, chat=True):
+    def _g9_snapshot(self):
         # step 2d-i P3: the population is taken ONCE, before the actors (a join appends into the
         # first actor's own population, so a lone flag-on actor's population is taken too)
         pop = self._g9_population
         if pop is None and self._g9_port_mode and len(self._g9_actors) == 1:
             (pop,) = (a.population for a in self._g9_actors.values())
-        result = {
+        return {
             "population": (self._g9_population, pop, None if pop is None else pop.state()),
             "actors": dict(self._g9_actors),
             "states": {pid: actor.snapshot() for pid, actor in self._g9_actors.items()},
+            "chat": self.brain._ixn._snapshot(),
         }
-        if chat:
-            result["chat"] = self.brain._ixn._snapshot()
-        return result
 
     def _g9_restore(self, snapshot):
         # The common R2 latch is deliberately not reset on a rollback.
-        if "chat" in snapshot:
-            self.brain._ixn._restore_snapshot(snapshot["chat"])
+        self.brain._ixn._restore_snapshot(snapshot["chat"])
         ref, pop, state = snapshot["population"]
         if pop is not None:  # population first (its learned half keeps its identity), then actors
             pop.restore_in_place(state)
@@ -7090,9 +7279,9 @@ class Brain:
         Dated 2026-12-15 (merge of origin/main bd479a81a, P11b; lens B fold): the posed door no
         longer publishes a posed context to unnamed chat, so no production path calls this. It is
         the function a named chat-side read should call to install a context (P11b d1 section 3:
-        the read sets `_ixn._g9_context` itself), since it is the one home of three rules: a
+        the read sets `_ixn._g9_context` itself), since it is the one home of four rules: a
         composite actor gets None, a chat tau that differs from the actor's pruning tau is refused,
-        and the port's R-CHAT-OFF mask. Pinned by the reds that install a context through it:
+        the port's R-CHAT-OFF mask, and the same mask on a solved actor. Pinned by the reds that install a context through it:
         tests/test_multi_problem_port_2b.py (R-CHAT-OFF), tests/test_return_pending_prune.py (tau),
         tests/test_g10_unit_answer_path.py (composite), and the hand-installed contexts of the
         2d-i, 2d-ii, T6c retire, retire-guard, trial-door and certificate live-probe tests."""
@@ -7101,7 +7290,9 @@ class Brain:
         if self.brain._ixn.tau != actor.reader.learner.tau:  # prune_pending's exactness premise
             raise ValueError("G9 publish refused: chat tau differs from the actor's pruning tau")
         context = actor_context(actor)
-        if self._g9_port_mode:
+        # SOLVED-SYNC-GATE, form B (A+B 2026-12-06): the same mask once the actor carries a RECORDED
+        # solve, so chat never writes into a solved problem's grown units; they still drive chat
+        if self._g9_port_mode or actor.reader.solved is not None:
             context["out_eligible"] = [[False] * len(m) for m in context["out_eligible"]]
         return context
 
@@ -8784,7 +8975,9 @@ class Brain:
                         return None
             try:
                 self._r2_supported(self.brain._ixn)
-                before = self._g9_snapshot(chat=mode != "trial")
+                # a trial or a bracket works on copies that a raise drops whole (`_g9_trial_apply`,
+                # `_g9_trial_commit`), and neither takes a bind (TRIAL_OPS): only a live op rolls back
+                before = self._g9_snapshot() if mode == "live" else None
             except BaseException as exc:
                 if mode == "trial":
                     raise
@@ -8893,6 +9086,8 @@ class Brain:
                     self._g9_trial = None
                     raise
                 self._r2_close("g9_admitted_effect" if admitted else "g9_append", exc)
+                if before is None:
+                    raise
                 try:
                     self._g9_restore(before)
                 except BaseException as rollback:
@@ -8985,8 +9180,33 @@ class Brain:
         return reservoir_fork(self._reservoir_of()).fingerprint()
 
     def _g9_chat_digest(self):
-        blob = json.dumps(self.brain._ixn._snapshot(), sort_keys=True, default=repr)
-        return hashlib.sha256(blob.encode()).hexdigest()
+        """sha256 of the chat learner's whole snapshot, compared in memory only: a trial takes it twice
+        for every taught text. A posed carrier is a saved state already (plain JSON), so it goes in as
+        the digest of its own text, and its bound schedule and projections as a digest taken once for
+        each object: nothing edits them after the bind (`PosedActor._factory_copy`)."""
+
+        def sha(tree):
+            blob = json.dumps(tree, sort_keys=True, default=repr)
+            return hashlib.sha256(blob.encode()).hexdigest()
+
+        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        fixed, now, carriers = self.__dict__.setdefault("_g9_fixed_digests", {}), {}, {}
+        for pid, carrier in (ixn._g9_carriers or {}).items():
+            bound = (carrier.get("factory") or {}).get("engine_binding")
+            if type(bound) is dict:
+                slim = dict(bound)
+                for name in ("schedule", "projections"):
+                    part = bound.get(name)
+                    if type(part) not in (list, tuple, dict):
+                        continue
+                    # holds the object, so its id is not given out again
+                    now[id(part)] = fixed.get(id(part)) or (part, sha(part))
+                    slim[name] = now[id(part)][1]
+                carrier = {**carrier, "factory": {**carrier["factory"], "engine_binding": slim}}
+            carriers[pid] = sha(carrier)
+        self._g9_fixed_digests = now
+        ixn._g9_carriers = carriers
+        return sha(ixn._snapshot())
 
     def _g9_trial_open(self, problem_id):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
@@ -9137,6 +9357,7 @@ class Brain:
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
+            chat = self.brain._ixn._snapshot()  # one for the whole bracket: no op moves it (4D)
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
@@ -9161,11 +9382,12 @@ class Brain:
                 return closed
             except BaseException as exc:
                 self._g9_actors, self._g9_population = committed
+                if self._r2_fault is None:  # the latch closes before anything here can raise
+                    self._r2_close("g9_trial_commit", exc)
+                self.brain._ixn._restore_snapshot(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
-                if self._r2_fault is None:
-                    self._r2_close("g9_trial_commit", exc)
                 raise
             finally:
                 self._g9_bracket, self._g9_bracket_ids = None, []
@@ -10864,6 +11086,7 @@ class Brain:
         self._flush_reservoir()  # D14
         self._flush_grid_held()  # GD
         self._flush_coverage()  # T038
+        self._flush_time_clock()
         self._flush_interaction_learner()
         try:
             wm = self.brain.arm.lake_wm

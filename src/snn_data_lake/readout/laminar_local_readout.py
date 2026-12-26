@@ -66,6 +66,8 @@ import math
 
 import numpy as np
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "LaminarLocalReadout.train_step": (
@@ -89,6 +91,8 @@ class LaminarLocalReadout:
     but every parameter update is LOCAL: L2/3 by feedback alignment through a fixed random
     matrix B, L5 by a local delta rule, L6 is a fixed random top-down gain. See module
     docstring for the full mechanism (the variant-B' L4 -> L2/3 -> L5 -> L6 local-learning readout)."""
+
+    STATE_FORMAT = "laminar_local_readout.v1"
 
     def __init__(self, in_dim, n_classes=10, n4=96, n23=64, seed=0, use_l6=True):
         self.in_dim = int(in_dim)
@@ -145,6 +149,51 @@ class LaminarLocalReadout:
 
         self._frozen = np.zeros(n23, dtype=bool)  # per-L2/3-unit read-only mask
         self._grow_seed = self._seed * 100 + 7  # separate stream, mirrors the source exactly
+
+    def _binding(self):
+        """What a record must match: the geometry, and the seed the fixed random matrices come from."""
+        return {
+            "in_dim": self.in_dim,
+            "n_classes": self.n_classes,
+            "n4": self.n4,
+            "n23": self.n_hidden,
+            "seed": self._seed,
+        }
+
+    def state_dict(self):
+        """The plastic weights and biases (L2/3, L5) and the step-size energy baseline."""
+        base = self._energy_base
+        return {
+            "fmt": self.STATE_FORMAT,
+            **self._binding(),
+            "W1": self.W1.tolist(),
+            "b1": self.b1.tolist(),
+            "W2": self.W2.tolist(),
+            "b2": self.b2.tolist(),
+            "energy_base": None if base is None else float(base),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or binding, or a bad value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT or "energy_base" not in d:
+            return False
+        if any(d.get(k) != v for k, v in self._binding().items()):
+            return False
+        shapes = {
+            "W1": self.W1.shape,
+            "b1": self.b1.shape,
+            "W2": self.W2.shape,
+            "b2": self.b2.shape,
+        }
+        if not all(finite_nest(d.get(k), *shape) for k, shape in shapes.items()):
+            return False
+        base = d["energy_base"]
+        if base is not None and not (finite_nest(base) and base > 0.0):
+            return False
+        for k in shapes:
+            setattr(self, k, np.array(d[k], dtype=float))
+        self._energy_base = None if base is None else float(base)
+        return True
 
     @property
     def n_hidden(self):

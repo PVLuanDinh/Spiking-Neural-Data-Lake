@@ -387,6 +387,11 @@ PROVENANCE = {
         "neurogenesis.baseline_majority, measured on the SAME slice -- on a bursty stream the "
         "persistence floor is 0.9+ and an accuracy under it is the stream's inertia, not learning"
     ),
+    # The T0 capture (tests/test_grower.py) holds this text word for word, so what came later is
+    # said here. 'raised: [...]' names a load that raised; 'flush fault: [...]' names the stores a
+    # flush could not build (raised, NaN or inf), each written back as its last good record, and
+    # why; 'held at the last flush: [...]' names, at the next boot, the stores that are older than
+    # that flush. The 18 records of engine/learner_records.py follow the same rules (2026-12-23).
     "prototypes_restore": (
         "rank 2b (2026-09-02): None = every store of the growing_learners.json record restored "
         "clean from the lake or there was nothing to restore; a string names a refused/failed "

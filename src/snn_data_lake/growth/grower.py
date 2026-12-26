@@ -1368,8 +1368,8 @@ class Grower:
             raise AdmissionRefused(
                 "a values change needs a ledger, its dated amendment note and the amendment's record"
             )
-        if ledger.flat_first():  # G3 amendment (n): beta never enters a marked ledger
-            raise AdmissionRefused("no values change on a flat_first_gen_v1 ledger (amendment (n))")
+        if ledger.flat_first():  # G3 amendments (n), (p): beta never enters a marked ledger
+            raise AdmissionRefused(f"no values change on a {ledger.flat_rule()} ledger ((n), (p))")
         self._refuse_live_home()
         rows = [r for r in ledger.events() if r.get("kind") in (POSE_KIND, VALUES_KIND)]
         if not rows:
@@ -1450,7 +1450,13 @@ class Grower:
                     "G9_ATTEMPT_FIRST_HELD: attempt_first is posed without held="
                 )
             entry["attempt_first"] = True
-        want = {**{f: None for f in ("presize", "attempt_first")}, **entry}
+        if loop.get("fixed_schedule"):  # G9: a passed check ends nothing; recorded likewise
+            if held:  # a held trial commits a solve; here no pass is one: unruled
+                raise AdmissionRefused(
+                    "G9_FIXED_SCHEDULE_HELD: fixed_schedule is posed without held="
+                )
+            entry["fixed_schedule"] = True
+        want = {**{f: None for f in ("presize", "attempt_first", "fixed_schedule")}, **entry}
         rows, was = (
             [],
             None,
@@ -1463,7 +1469,7 @@ class Grower:
         if rows and was != want:
             raise AdmissionRefused(
                 f"problem {problem_id!r} was posed as {was}: a re-pose names the same arm, k and values "
-                "(and presize, attempt_first)"
+                "(and presize, attempt_first, fixed_schedule)"
             )
 
         closed = self.taught_closed(problem_id)
@@ -1707,9 +1713,11 @@ class Grower:
         to `for_brain`; omitted, it is G3's SEED_BLOCK."""
         from snn_data_lake.growth.growth_loop import (
             CONFIRM_PROBLEMS,
+            FLAT_SHARED_RULE,
             SEED_BLOCK,
             CanonicalGrowthAdapter,
             ConfirmGrowthAdapter,
+            ExamGrowthAdapter,
             GeneratedGrowthAdapter,
             ScorerSchedule,
             ServedGrowthAdapter,
@@ -1722,7 +1730,12 @@ class Grower:
             raise AdmissionRefused("a grower with no ledger holds no taught problem")
         if problem.id in self.problems:
             raise AdmissionRefused(f"problem {problem.id!r} is already held by the grower")
-        from snn_data_lake.readout.taught_problems import solo_home
+        from snn_data_lake.readout.taught_problems import (
+            EXAM_PROBLEMS,
+            GS_FIT_EPOCHS,
+            GS_PROBLEMS,
+            solo_home,
+        )
 
         held = [
             *ledger.problem_ids(),
@@ -1744,6 +1757,24 @@ class Grower:
                 "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
                 "learner, not the taught learner; only a run marked uncounted=True may run"
             )
+        fit = growth_fix.get("fit_epochs") if type(growth_fix) is dict else None
+        if fit is not None and fit != loop.get("epochs"):  # before the binding, so nothing is held
+            raise AdmissionRefused(f"EXAM_FIT: fit_epochs {fit!r} is one attempt's epochs")
+        if (
+            fit is None and ledger.flat_rule() == FLAT_SHARED_RULE
+        ):  # amendment (p) 3, before the binding
+            raise AdmissionRefused(f"SHARED_NO_EXAM: {problem.id!r} is posed only with exam.v1 (p)")
+        if fit is not None and loop.get("held") and problem.id not in GS_PROBLEMS:
+            raise AdmissionRefused("EXAM_HELD: exam.v1 is posed without held=")
+        if problem.id in GS_PROBLEMS and scope != {"train": [problem.id], "served": []}:
+            raise AdmissionRefused(f"SHARED_SCOPE: {problem.id!r} is posed for itself alone")
+        if problem.id in GS_PROBLEMS and fit != GS_FIT_EPOCHS:  # (p) 7: its limit counts these fits
+            raise AdmissionRefused(
+                f"SHARED_FIT: {problem.id!r}: one attempt is {GS_FIT_EPOCHS} epochs"
+            )
+        if fit is not None and loop.get("fixed_schedule"):  # a passed exam ends nothing there, and
+            # leaves fewer than EXAM_TRIES failures before the next batch: EXAM_NO_FAILURE mid-run
+            raise AdmissionRefused("EXAM_FIXED_SCHEDULE: exam.v1 is posed without fixed_schedule")
         served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
         if served:
             if loop.get("held"):
@@ -1805,6 +1836,8 @@ class Grower:
             if getattr(problem, "kind", None) == "gen"
             else ConfirmGrowthAdapter  # G3 growth confirmation: its own closed list
             if problem.id in CONFIRM_PROBLEMS
+            else ExamGrowthAdapter  # posed under exam.v1: gf and gs, closed lists
+            if problem.id in EXAM_PROBLEMS
             else CanonicalGrowthAdapter
         )
         adapter = kind.for_brain(

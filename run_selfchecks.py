@@ -539,6 +539,7 @@ CORE = [
     "gates.reservoir_rebuild_gate",  # D14 / P4d: reservoir rebuilt from its lake record; byte-flip red + tracking control (temp)
     "substrate.lake_migrate",  # 022 T009: per-tag identity migration + unknown-tag red (constructed multi-tag lake)
     "substrate.lake_engine",  # 022 T010-i: retention/disposition registries agree + constructed flood red
+    "engine.learner_records",  # P4b: integer, text and pair keys come back through JSON; bad rows refused
     "engine.signal_ring",  # 022 T011: journaller replay A/B + loud-loss overrun red on scratch rings
     "reservoir.kernel_state",  # 022 T013: SoA alignment/contiguity + scratch-lake round-trip + refusal reds
     "reservoir.kernel_tick",  # 022 T014: delay-ring arrival + T=1==T=4 train equality + imbalance + refusals
@@ -557,9 +558,12 @@ CORE = [
     "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
     "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
+    "instruments.g9_screen",  # G9 screen: a seed under the hold, a rehearsal on another problem and a missing row refuse by name
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
     "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
     "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
+    "instruments.grow_on_failure",  # G3 grow on failure: a check that disagrees with the truth stays and counts as not passed
+    "instruments.shared_home",  # G3 shared brain: two crashes end a problem, a kill ends it only without progress
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
     "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds

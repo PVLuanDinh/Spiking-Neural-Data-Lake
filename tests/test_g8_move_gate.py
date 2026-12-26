@@ -408,7 +408,16 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-23 (landing batch 6 on batch 4): measured by import on the merged tree: 406.
     # 2026-12-23 (G3 growth confirmation): + instruments.growth_confirm, measured by import on
     # the merged tree: 407.
-    assert len(S._MOVED) == 407 and "claustrum" not in S._MOVED
+    # 2026-12-23 (G9 screen driver): + instruments.g9_screen, measured by import on batch 6: 408.
+    # 2026-12-23 (landing batch 7 on batch 6): measured by import on the merged tree: 408 still.
+    # 2026-12-23 (G3 grow on failure): + instruments.grow_on_failure, measured by import: 408.
+    # 2026-12-24 (G3 shared brain): + instruments.shared_home, measured by import: 409.
+    # 2026-12-24 (landing batch 8 on batch 7): measured by import on the merged tree: 409.
+    # 2026-12-23 (restart records, part 2): + engine.learner_records, measured by import: 409.
+    # 2026-12-24 (landing batch 9 on batch 8): measured by import on the merged tree: 410.
+    # 2026-12-24 (G3 shared brain on batch 8): measured by import on the merged tree: 410.
+    # 2026-12-24 (landing batch 10 on batch 9): measured by import on the merged tree: 411.
+    assert len(S._MOVED) == 411 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

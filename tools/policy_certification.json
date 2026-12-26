@@ -1,7 +1,7 @@
 {
   "battery": {
     "mode": "selected",
-    "selected_since_full": 14,
+    "selected_since_full": 19,
     "selection_key": "py3.15.3t-win32"
   },
   "certified": true,
@@ -11,7 +11,7 @@
         "-m",
         "snn_data_lake.gates.dormancy_gate"
       ],
-      "seconds": 18.1,
+      "seconds": 19.49,
       "verdict": "PASS"
     },
     {
@@ -19,7 +19,7 @@
         "-m",
         "snn_data_lake.gates.method_dormancy_gate"
       ],
-      "seconds": 15.43,
+      "seconds": 17.3,
       "verdict": "PASS"
     },
     {
@@ -27,7 +27,7 @@
         "-m",
         "snn_data_lake.gates.import_manifest"
       ],
-      "seconds": 6.53,
+      "seconds": 7.01,
       "verdict": "PASS"
     },
     {
@@ -35,7 +35,7 @@
         "-m",
         "snn_data_lake.gates.replication_guard"
       ],
-      "seconds": 4.45,
+      "seconds": 4.82,
       "verdict": "PASS"
     },
     {
@@ -43,7 +43,7 @@
         "-m",
         "snn_data_lake.gates.lake_rebuild_gate"
       ],
-      "seconds": 0.46,
+      "seconds": 0.34,
       "verdict": "PASS"
     },
     {
@@ -51,7 +51,7 @@
         "-m",
         "snn_data_lake.gates.reservoir_rebuild_gate"
       ],
-      "seconds": 3.19,
+      "seconds": 3.26,
       "verdict": "PASS"
     },
     {
@@ -59,7 +59,7 @@
         "-m",
         "snn_data_lake.gates.unit_label_gate"
       ],
-      "seconds": 39.38,
+      "seconds": 43.66,
       "verdict": "PASS"
     },
     {
@@ -67,7 +67,7 @@
         "tools/p6_gate.py",
         "--assert"
       ],
-      "seconds": 9.16,
+      "seconds": 9.0,
       "verdict": "PASS"
     },
     {
@@ -75,7 +75,7 @@
         "tools/dependency_ledger.py",
         "--assert"
       ],
-      "seconds": 13.1,
+      "seconds": 13.77,
       "verdict": "PASS"
     },
     {
@@ -83,7 +83,7 @@
         "tools/red_reachability.py",
         "--assert"
       ],
-      "seconds": 3.66,
+      "seconds": 3.84,
       "verdict": "PASS"
     },
     {
@@ -91,7 +91,7 @@
         "-m",
         "snn_data_lake.gates.null_scale_gate"
       ],
-      "seconds": 1.4,
+      "seconds": 1.68,
       "verdict": "PASS"
     },
     {
@@ -99,7 +99,7 @@
         "-m",
         "snn_data_lake.gates.eprop_transport_gate"
       ],
-      "seconds": 23.0,
+      "seconds": 23.88,
       "verdict": "PASS"
     },
     {
@@ -107,7 +107,7 @@
         "-m",
         "snn_data_lake.gates.gradient_claim_gate"
       ],
-      "seconds": 4.09,
+      "seconds": 4.46,
       "verdict": "PASS"
     },
     {
@@ -115,7 +115,7 @@
         "tools/p4c_ratchet.py",
         "--assert"
       ],
-      "seconds": 0.24,
+      "seconds": 0.22,
       "verdict": "PASS"
     },
     {
@@ -124,7 +124,7 @@
         "snn_data_lake.gates.p5b_gate",
         "--assert"
       ],
-      "seconds": 0.59,
+      "seconds": 0.7,
       "verdict": "PASS"
     }
   ],
@@ -241,11 +241,11 @@
     "P8 amendment"
   ],
   "tree": {
-    "commit": "e294c524c2c7aa27c8a82176f5c6d5676e81f844",
+    "commit": "a0e5defc2ba58084c53f91d3428f6a6c90a78e7c",
     "dirty": false
   },
   "verdict": {
-    "head": "e294c524c2c7aa27c8a82176f5c6d5676e81f844",
+    "head": "a0e5defc2ba58084c53f91d3428f6a6c90a78e7c",
     "result": "GREEN"
   }
 }

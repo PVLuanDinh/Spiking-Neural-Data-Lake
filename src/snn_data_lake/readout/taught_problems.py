@@ -34,6 +34,7 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
 import functools
+import itertools
 import json
 import random
 import statistics
@@ -145,10 +146,12 @@ SPLIT_SIZES = {
 
 
 def combo_text(family, item):
-    if family == C1DW:
+    if family in (C1DW, GF):
         p, q, a, b, c = item
         f = C1DW_WORDS
         return f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]} {f['R3'][c]}"
+    if family == GS:
+        return " ".join(GS_WORDS[k][w] for k, w in zip(GS_WORDS, item, strict=True))
     p, q, a, b = item
     f = COMBO_FAMILIES[family] if family in COMBO_FAMILIES else GROWTH_FAMILIES[family]
     text = f"{f['P'][p]} {f['Q'][q]} {f['R1'][a]} {f['R2'][b]}"
@@ -248,12 +251,140 @@ def c1dw_partition(seed, teach_combos):
     raise RuntimeError("no admissible c1dw partition in 10,000 draws")
 
 
+# ---- gf: c1dw's texts for the grow-on-failure test (g3-grow-on-failure-ROW-1223.md r3, A and B) ----------
+GF = "gf"
+#: word groups (four texts each) per split. Its own stream, and NO future_d
+GF_HELD = {
+    "validation": 32,
+    "future": 24,
+}  # the exam: 64 texts passed readers still wrong (row section 9)
+GF_TEACH_SIZES = (16, 32, 64)
+#: The practice's choice (2026-12-23, seeds 9900-9907): at the attempt that decides, the easy problem is all
+#: right on 7 of 8 seeds at 16 groups and on 8 of 8 at 32
+GF_TEACH = 32
+
+
+def gf_partition(seed, teach_combos):
+    """One stream per seed, `random.Random(f"g3.gf-split-128:{seed}")`, shared by the three gf problems: the
+    shuffled 192 combos give validation, future, then teach. A draw whose first 16 taught combos miss a
+    word is redrawn, so the exam holds no untaught word at any size and the sizes nest. -> {split: combos}"""
+    if teach_combos not in GF_TEACH_SIZES:
+        raise ValueError(f"teach_combos {teach_combos} is not one of {GF_TEACH_SIZES}")
+    exam, held = GF_HELD["validation"], sum(GF_HELD.values())
+    order, _ = _gf_draw(seed)
+    return {
+        "validation": order[:exam],
+        "future": order[exam:held],
+        "teach": order[held : held + teach_combos],
+    }
+
+
+def _gf_draw(seed):
+    """-> (the shuffled combos, how many draws before it were redrawn)."""
+    rng, held = random.Random(f"g3.gf-split-128:{seed}"), sum(GF_HELD.values())
+    for redraws in range(10_000):
+        order = tuple(rng.sample(C1DW_COMBOS, len(C1DW_COMBOS)))
+        if _covers_teach_c1dw(order[held : held + min(GF_TEACH_SIZES)]):
+            return order, redraws
+    raise RuntimeError("no admissible gf partition in 10,000 draws")
+
+
+# ---- gs: several five-word problems in one brain (g3-five-word-shared-home-DESIGN-1223.md r3, A and B) -----
+GS = "gs"
+GS_WORDS = {
+    "P": ("ace", "act"),
+    "Q": ("add", "ape"),
+    "R1": ("arc", "ark", "art", "ash", "axe", "bag"),
+    "R2": ("beg", "bet", "big", "bin", "bit", "bow"),
+    "R3": ("cue", "dam", "den", "dig", "doe", "dry"),
+}
+GS_COMBOS = tuple(itertools.product(range(6), repeat=3))  # 216 word groups, four texts each
+GS_EXAM, GS_HELD, GS_TEACH, GS_SHARED = 32, 24, 32, 72  # groups
+GS_TRIES = 10  # earlier problems a home can hold, each with a taught block of its own
+GS_NEW = "q"  # the new problem's slot
+#: amendment (p) 7: a reader's 64 attempts of 25 epochs each, every one a new fit; 4 + 15 batches x 4
+GS_ATTEMPTS, GS_FIT_EPOCHS = 64, 25
+#: the ten even splits of a place's six words, each and its opposite once: the three "odd" ones
+GS_SPLITS = tuple((0, *rest) for rest in itertools.combinations(range(1, 6), 2))
+
+
+def _gs_counts(groups):
+    return [[sum(g[k] == w for g in groups) for w in range(6)] for k in range(3)]
+
+
+def _gs_block(rng, pool):
+    """GS_TEACH groups of `pool`, single groups swapped at random until each many-place word is in 5 or 6."""
+
+    def off(groups):
+        return sum(max(0, 5 - n) + max(0, n - 6) for place in _gs_counts(groups) for n in place)
+
+    block = rng.sample(pool, GS_TEACH)
+    rest = [g for g in pool if g not in set(block)]
+    cost = off(block)
+    for _ in range(20_000):
+        if not cost:
+            return tuple(block)
+        i, j = rng.randrange(len(block)), rng.randrange(len(rest))
+        block[i], rest[j] = rest[j], block[i]
+        now = off(block)
+        if now <= cost:
+            cost = now
+        else:
+            block[i], rest[j] = rest[j], block[i]
+    raise RuntimeError("GS_DEAL: no even taught block in 20,000 swaps: stop and report it")
+
+
+@functools.cache
+def gs_deal(seed):
+    """-> ({slot: {split: word groups}}, redraws). One shuffle per seed on `g3.gs-split:{seed}`: the new
+    problem's exam, held-out and taught groups, then the earlier problems' one shared exam and held-out set
+    and the 72 groups their taught blocks are drawn from. A shuffle is redrawn when a many-place word is in
+    fewer than 5 of those 72. No future_d."""
+    rng = random.Random(f"g3.gs-split:{seed}")
+    for redraws in range(10_000):  # noqa: B007 (read after the loop)
+        order = rng.sample(GS_COMBOS, len(GS_COMBOS))
+        tests, rest = order[: GS_EXAM + GS_HELD], order[GS_EXAM + GS_HELD :]
+        taught = _gs_block(rng, rest)
+        left = rng.sample([g for g in rest if g not in set(taught)], len(rest) - GS_TEACH)
+        shared = left[GS_EXAM + GS_HELD :]
+        if min(n for place in _gs_counts(shared) for n in place) >= 5:
+            break
+    else:
+        raise RuntimeError("no admissible gs deal in 10,000 draws")
+
+    def parts(tested, teach):
+        return {
+            "validation": tuple(tested[:GS_EXAM]),
+            "future": tuple(tested[GS_EXAM : GS_EXAM + GS_HELD]),
+            "teach": teach,
+        }
+
+    deal = {GS_NEW: parts(tests, taught)}
+    deal |= {f"t{k}": parts(left, _gs_block(rng, shared)) for k in range(GS_TRIES)}
+    return deal, redraws
+
+
+def _gs_home(history, pid):
+    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
+    if pid in history:  # it lives here already: a restart poses it again
+        return None
+    slot = pid.split(".")[1]
+    for old in history:
+        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in (slot, GS_NEW):
+            return f"SOLO_HOME: {pid!r} after {old!r}: a gs home holds gs ids, one for each slot, the new one last"
+    return None
+
+
 def solo_home(history, pid):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
-    only, so its buckets overlap the other families'). Returns the refusal, or None."""
+    only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
+    refusal, or None."""
+    if str(pid).startswith(f"{GS}."):
+        return _gs_home(history, pid)
+    solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
     for old in history:
-        if old != pid and (str(old).startswith(f"{C1DW}.") or str(pid).startswith(f"{C1DW}.")):
-            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw id never shares a home with another problem"
+        if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
+            return f"SOLO_HOME: {pid!r} and {old!r}: a c1dw, gf or gs id never shares a home with another problem"
     return None
 
 
@@ -419,6 +550,21 @@ def label_gc_easy(p, q, a, b):
     return p
 
 
+def label_gf_easy(p, q, a, b, c):
+    """The grow-on-failure test's easy problem: the first word alone."""
+    return p
+
+
+def label_gf_hard(p, q, a, b, c):
+    """Its hard one: (p and q) xor (the third word is an odd one: ark, ash, bag or bed)."""
+    return (p & q) ^ (a & 1)
+
+
+def label_gf_mid(p, q, a, b, c):
+    """Its in-between one: p xor q."""
+    return p ^ q
+
+
 def check_folds(problem, seed):
     """The four-refit check's folds (G3 growth fix 4): the taught (R1, R2) cells, sorted, shuffled on
     the stream "cv:<seed>" and dealt round four hands; each fold is its cells' taught texts."""
@@ -449,7 +595,7 @@ class Problem:
         self.parts = parts
         if (
             teach_combos is not None
-        ):  # c1dw only (an attribute absent elsewhere keeps vars() unchanged)
+        ):  # c1dw and gf only (an attribute absent elsewhere keeps vars() unchanged)
             self.teach_combos = int(teach_combos)
         self.labelling = labelling
         self.intents = LABELS
@@ -470,6 +616,10 @@ class Problem:
         if self.kind == "combo":
             if self.family == C1DW:
                 parts, _ = c1dw_partition(seed, self.teach_combos)
+            elif self.family == GF:
+                parts = gf_partition(seed, self.teach_combos)
+            elif self.family == GS:
+                parts = gs_deal(seed)[0][self.id.split(".")[1]]
             else:
                 parts, _ = combo_partition(self.family, seed)
             return combo_items(parts[split])
@@ -608,7 +758,9 @@ class Problem:
 
     def n_union_codes(self):
         if self.kind == "combo":
-            return len(combo_items(C1DW_COMBOS if self.family == C1DW else COMBOS))
+            if self.family == GS:
+                return len(combo_items(GS_COMBOS))
+            return len(combo_items(C1DW_COMBOS if self.family in (C1DW, GF) else COMBOS))
         return len(self.items(8000, "teach"))
 
 
@@ -647,15 +799,57 @@ PROBLEMS = {
 
 #: r1 fold 1: G4-dev ids, resolved by `resolve`, never registered (not in PROBLEMS, B11, the digest,
 #: CANONICAL_PROBLEMS or CAP_SCOREABLE); the G4 arm sets its own budget
+#: DATED P3 ROW 2026-12-23 (reviewer C on landing batch 6): no source caller poses a DEV_PROBLEMS id yet
+#: (sealed_exam reads the table only to refuse it). Owner: G4; trigger: its O2 arm poses a c1dw id
+#: (g10-large-item-kind-DESIGN-1221.md section 6), after c1dw is certified CAPACITY (section 4; no row yet).
+#: Expires 2027-02-28: posed by then, or back to the reviewers for deletion.
 DEV_PROBLEMS = {
     pid: Problem(pid, "combo", family=C1DW, teach_combos=n) for pid, n in C1DW_TEACH.items()
 }
 
 
+#: The grow-on-failure test's three ids, for that test only: a CLOSED list that may be posed for growth and
+#: is NOT registered (PROBLEMS, its digest, B11 and CANONICAL_PROBLEMS do not move): 64 or more taught texts
+#: are above FIRST_BUDGET, which B11 refuses for a registered problem
+GF_PROBLEMS = {
+    pid: Problem(pid, "combo", family=GF, labelling=rule, teach_combos=GF_TEACH)
+    for pid, rule in (
+        ("gf.easy", label_gf_easy),
+        ("gf.hard", label_gf_hard),
+        ("gf.mid", label_gf_mid),
+    )
+}
+
+
+def _gs_label(kind, place, split):
+    """p, q or (kind "x", the new problem only) p xor q; xor: the word at `place` is one of the split's three."""
+
+    def label(p, q, *groups):
+        return {"p": p, "q": q, "x": p ^ q}[kind] ^ (groups[place] in GS_SPLITS[split])
+
+    return label
+
+
+#: `gs.<slot>.<kind><place 3-5>.<split>`: a CLOSED list like GF_PROBLEMS, posed on a (p)-marked ledger only.
+#: Slots t0-t9 are the earlier problems, in p and q kinds; slot q is the new one, which may also be p xor q.
+GS_PROBLEMS = {
+    pid: Problem(pid, "combo", family=GS, labelling=_gs_label(kind, place, split))
+    for slot in (*(f"t{k}" for k in range(GS_TRIES)), GS_NEW)
+    for kind in ("pqx" if slot == GS_NEW else "pq")
+    for place in range(3)
+    for split in range(len(GS_SPLITS))
+    for pid in (f"{GS}.{slot}.{kind}{place + 3}.{split}",)
+}
+#: the ids posed for growth beside the registered ones, under exam.v1 only
+EXAM_PROBLEMS = {**GF_PROBLEMS, **GS_PROBLEMS}
+
+
 def resolve(pid):
-    """A registered problem, else a G4-dev one (c1dw). KeyError otherwise."""
+    """A registered problem, else a gf, gs or G4-dev one (c1dw). KeyError otherwise."""
     if pid in PROBLEMS:
         return PROBLEMS[pid]
+    if pid in EXAM_PROBLEMS:
+        return EXAM_PROBLEMS[pid]
     return DEV_PROBLEMS[pid]
 
 
@@ -685,7 +879,7 @@ def growth_refusal(pid):
     answer the membership tests)."""
     if type(pid) is not str:
         return f"a problem id is a plain str, got {type(pid).__name__}"
-    if pid in PROBLEMS:
+    if pid in PROBLEMS or pid in EXAM_PROBLEMS:
         return None
     if not pg.is_generated(pid):
         return f"{pid!r} is neither registered nor generated"
@@ -716,7 +910,7 @@ def growth_problem(pid):
     why = growth_refusal(pid)
     if why is not None:
         raise KeyError(why)
-    return PROBLEMS[pid] if pid in PROBLEMS else pg.problem(pid)
+    return resolve(pid) if pid in PROBLEMS or pid in EXAM_PROBLEMS else pg.problem(pid)
 
 
 def is_growth_problem(problem):
@@ -728,7 +922,7 @@ def is_growth_problem(problem):
         type(problem.id) is not str or type(problem.kind) is not str
     ):  # plain ids only (lens A round 4)
         return False
-    if PROBLEMS.get(problem.id) is problem:
+    if PROBLEMS.get(problem.id) is problem or EXAM_PROBLEMS.get(problem.id) is problem:
         return True
     if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
         return False

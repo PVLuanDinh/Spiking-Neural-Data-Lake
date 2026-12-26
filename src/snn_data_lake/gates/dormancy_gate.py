@@ -218,11 +218,29 @@ EXEMPT = {
         "grower's posed loop and sleep through Brain.tick, for g9_recut_run.run_row in scratch homes only. A governed "
         "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_arms.py and run_selfchecks.",
     ),
+    "g9_screen": (
+        "permanent",
+        "G9's screen driver (g9-first-counted-run-SIGNOFF-DRAFT-1223.md S5): four arms per seed through g9_recut_run.run_row "
+        "in scratch homes only, locked by HOLD until the growth confirmation passes. A governed measurement instrument, not "
+        "a mechanism, never reached from a live root. Consumers: tests/test_g9_screen.py and run_selfchecks.",
+    ),
     "growth_confirm": (
         "permanent",
         "G3's growth confirmation driver (plan r4, 2026-12-23): poses one new problem per unit source on copies of one "
         "saved brain, in throwaway homes only, and reads the pre-registered verdict. A governed measurement instrument, not "
         "a mechanism, never reached from a live root. Consumers: tests/test_growth_confirm.py and run_selfchecks.",
+    ),
+    "grow_on_failure": (
+        "permanent",
+        "G3's grow-on-failure driver (g3-grow-on-failure-ROW-1223.md r3): runs exam.v1 on three test-only problems in "
+        "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
+    ),
+    "shared_home": (
+        "permanent",
+        "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
+        "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
     ),
     "p9e_ab": (
         "permanent",

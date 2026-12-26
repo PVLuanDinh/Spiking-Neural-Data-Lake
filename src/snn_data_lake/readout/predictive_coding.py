@@ -70,6 +70,8 @@ import random
 
 import numpy as np
 
+from snn_data_lake.infra._mathutils import finite_nest
+
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "PredictiveCodingNetwork.learn_step": (
@@ -103,6 +105,7 @@ class PredictiveCodingNetwork:
     LEAK = 0.02  # membrane leak per step -> genuinely LEAKY integrate-and-fire
     PREC0 = 1.0  # precision (gain) on the input-level mismatch drive
     PREC1 = 1.0  # precision (gain) on the layer-1 mismatch drive
+    STATE_FORMAT = "predictive_coding.v1"
 
     def __init__(self, dims=(8, 4, 2), seed=0):
         self.d_in, self.d_r1, self.d_r2 = dims
@@ -120,6 +123,30 @@ class PredictiveCodingNetwork:
         )
         self.x = np.zeros(self.d_in, dtype=np.float64)
         self.reset()
+
+    def state_dict(self):
+        """The generative weights; causes and membranes are transient (reset())."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "dims": [self.d_in, self.d_r1, self.d_r2],
+            "w1": self.w1.tolist(),
+            "w2": self.w2.tolist(),
+        }
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) on another format or layer sizes, or a bad
+        value."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        if d.get("dims") != [self.d_in, self.d_r1, self.d_r2]:
+            return False
+        if not finite_nest(d.get("w1"), self.d_in, self.d_r1):
+            return False
+        if not finite_nest(d.get("w2"), self.d_r1, self.d_r2):
+            return False
+        self.w1 = np.array(d["w1"], dtype=np.float64)
+        self.w2 = np.array(d["w2"], dtype=np.float64)
+        return True
 
     def reset(self):
         """Clear the inferred causes r1, r2 and every LIF membrane/spike/counter (call before

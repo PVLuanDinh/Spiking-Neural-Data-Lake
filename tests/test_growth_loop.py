@@ -1427,3 +1427,16 @@ def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():
                         stores.append((path.name, fn.name))
     assert stores == []
     assert readers == [("growth_loop.py", "emit_solved")]
+
+
+def test_a_fixed_schedule_refuses_diagnosis_and_a_served_sitting(tmp_path):
+    for name in "abc":
+        (tmp_path / name).mkdir()
+    with pytest.raises(ValueError, match="fixed_schedule"):
+        _loop(tmp_path / "a", ScriptedLearner(["CAPACITY"]), diagnosis=True, fixed_schedule=True)
+    learner = ScriptedLearner(["CAPACITY"])
+    learner.served = True
+    kw = {"diagnosis": False, "served": True, "epochs": 1}
+    _loop(tmp_path / "b", learner, **kw)
+    with pytest.raises(ValueError, match="fixed_schedule"):
+        _loop(tmp_path / "c", learner, **kw, fixed_schedule=True)

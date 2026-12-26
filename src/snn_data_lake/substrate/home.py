@@ -1665,25 +1665,30 @@ def next_session(episodes=None, path=None):
     return 1 + max((n for n in map(session_number, episodes) if n is not None), default=0)
 
 
-def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
-    """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
-    is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
-    # M2 (piece 2): with a limit, only the last `limit` decoded episodes are ever held
-    out = collections.deque(maxlen=limit) if limit else []
+def iter_episodes(path=None, kinds=None, *, all_kinds=False):
+    """The lake's decoded episodes one at a time, oldest first, undecodable records skipped."""
     for payload in _log(path).replay():
         if payload[:1] != _T_EPISODE:
             continue
         try:
             episode = unpack_episode(payload[1:])
-            if all_kinds or (
+            wanted = all_kinds or (
                 is_autobiographical_episode(episode)
                 if kinds is None
                 else episode.get("kind") in kinds
-            ):
-                out.append(episode)
+            )
         except Exception:
             continue
-    return list(out)
+        if wanted:
+            yield episode
+
+
+def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
+    """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
+    is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
+    # M2 (piece 2): with a limit, only the last `limit` decoded episodes are ever held
+    episodes = iter_episodes(path, kinds, all_kinds=all_kinds)
+    return list(collections.deque(episodes, maxlen=limit) if limit else episodes)
 
 
 def chain_digest(digest, item):

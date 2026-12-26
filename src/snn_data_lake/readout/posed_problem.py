@@ -34,6 +34,14 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
     ),
+    "PosedActor._new_fit": (
+        "NOT_A_RULE",
+        "exam.v1: at the first teach of a new attempt, puts a start-weight reader in the learned one's place; reads no label or error.",
+    ),
+    "PosedActor._start_learner": (
+        "NOT_A_RULE",
+        "Constructs the reader the factory names, with its start weights, band and rate; no update.",
+    ),
     "PosedActor._effect": (
         "NOT_A_RULE",
         "Typed source orchestration calls the canonical learner and return port under masks.",
@@ -1875,6 +1883,8 @@ def teach_cap_for(problem_id, seed):
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
     )
+    if problem_id in tp.GS_PROBLEMS:  # (p) 7: each attempt is a new reader, taught GS_FIT_EPOCHS
+        return tp.GS_ATTEMPTS * tp.GS_FIT_EPOCHS * sizes.pop()
     return TEACH_CAP_V1 * sizes.pop()
 
 
@@ -3379,7 +3389,9 @@ class PosedActor:
             rows = self.feed
             if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
                 rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in rows]
+            hot = [(j, p) for j, p in enumerate(phi) if p]  # a silent unit adds exactly 0.0
+            _need(all(len(row) == len(phi) for row in rows), "one feed column per unit")
+            feed = [sum((row[j] * p for j, p in hot), 0.0) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))
@@ -3773,6 +3785,8 @@ class PosedActor:
 
     def _pose(self, value, *, event_id):
         """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        if value["op"] == "teach":
+            self._new_fit()
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -4110,6 +4124,31 @@ class PosedActor:
     def _out_v1(self):
         return self.factory.get("answer") == COMPOSITE_ANSWER
 
+    def _new_fit(self):
+        """Growth setting exam.v1: the first teach of each attempt after the first starts the reader over
+        from its start weights. A function of the teach count and the bind row, so a replay repeats it."""
+        binding = self.factory.get("engine_binding") or {}
+        fit = (binding.get("growth_fix") or {}).get("fit_epochs")
+        if fit is None or not self.teaches or self.reader.solved is not None:
+            return
+        if self.teaches % sum(map(len, binding["schedule"][:fit])):
+            return
+        _need(
+            not self.reader.joined and not self.reader.masked,
+            "GROWTH_FIX_EXAM: a reader widened over joined lines has no start weights",
+        )
+        self.reader.learner = self._start_learner()
+
+    def _start_learner(self):
+        """This actor's label learner with its start weights, as its factory names it."""
+        f = self.factory
+        learner = _reader_learner(self.reader.labels, f["seed"], f.get("reader_code"))
+        if "reader_band" in f:
+            learner._g9_reader_band = self.reader.learner._g9_reader_band
+        if "reader_lr" in f:
+            set_reader_rate(learner, f["reader_lr"])
+        return learner
+
     def _hand_reader(self, staged, admitting):
         """An admission hands this actor's reader to `staged` whole. Under the growth_fix restart
         setting the ADMITTING actor's learner starts over instead while the problem is unsolved
@@ -4165,6 +4204,10 @@ class PosedActor:
             for attr in ("clock", "last_event_id", "reset_count"):
                 setattr(staged.port, attr, getattr(self.port, attr))
             staged.port._validate_state()
+        elif staged.port is not None:
+            # the first units: their port starts at the actor's own time, or a brain saved before the
+            # next lesson is refused at restore (G9_RETURN_CLOCK_JOIN)
+            staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered

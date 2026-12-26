@@ -181,7 +181,11 @@ read, and not compared with a no-sleep twin" (FOLD1 finding 6).
     seeing the data.
 - **Contrasts and directions** (registered now; delta per contrast is OWED, section 6 item 4), in the fixed testing
   order of section 4.1:
-  - G-R9 (i): A0 > A5 on the problem(s) A5 fails (prospective). A0 > A6 is the P4d random-growth CONTROL contrast
+  - G-R9 (i): ~~A0 > A5 on the problem(s) A5 fails (prospective).~~ **DATED 2026-12-23: need, A0 > N0 and A0 > N0R, both.** Luan
+    ruled that the engine need not beat A5 to count as done ("The open question: no"; PLAN row G9's note, PR 173). A0 against A5 is
+    reported only while growth restarts the reader. This also governs every other line here that ties G-R9 (i) to A5: the set in
+    section 3.1's E1, leg L2 in section 4.1b, and the transport lapse, which now needs a failed **need** leg in a completed run of the
+    registered size. L2's new place in the testing order and its sizes are owed to C and D before the freeze. A0 > A6 is the P4d random-growth CONTROL contrast
     (POL:596-597; PLAN:2331 lists random growth in G-R9's control column), not G-R9 (i)'s own wording (Fold 1, C-m1).
   - G-R9 (ii), each attributed separately: A0 > A1, A0 > A2, A0 > A4, and the transport leg A0c > A3c / A0a > A3a
     (section 2.1's keep rule).
@@ -258,7 +262,7 @@ the shared A0, still far under .8), and the leg that misses sits at the cap with
 be filed a powered failure more often than a success. Two designs fix this; this draft picks **(ii), fixed-sequence**.
 
 - **The legs, in testing order** (K = 8 E1 legs; G-a and the damage checks are conditions, inside the simulation):
-  G-a (absolute solve, binomial) -> L1 A0 > A9 (G-b) -> **L2 A0 > A5, the named PRIMARY contrast** (G-R9 (i), the
+  G-a (absolute solve, binomial) -> L1 A0 > A9 (G-b) -> **L2 A0 > A5, the named PRIMARY contrast (superseded 2026-12-23 by need, see the contrast list)** (G-R9 (i), the
   owner's condition) -> L3 A0 > A6 -> L4 A0 > A1 -> L5 A0 > A2 -> L6 A0 > A4 -> L7 (vii) A0 vs A8-imp non-inferiority ->
   L8 transport, {A0c > A3c, A0a > A3a} at alpha_1/2 = .0151982 each (was .025), passing if either crosses (last, so its split passes no
   alpha onward). The order runs from the absolute gate, through the claim the engine exists for, to the attributions.
@@ -340,7 +344,7 @@ Per primary contrast, and then for the campaign:
 and the next campaign spends alpha_2. L2-L8 are NOT TESTED: section 4.1b's protections cover them (no NULL-RECORD, nothing deleted, transport not lapsed). One NULL-RECORD is written on the engine-floor axis (section 4.3) |
 | **NOT MET, powered** | decided only at a stop: a tested leg's boundary is not crossed (or futility taken) at a look whose mde <= delta at BOTH the pre-registered and the observed SD, or a G-R9 (iii)-(vi) count red fires, or (vii)'s powered superiority test of A8-imp over A0 fires. Legs after the failing one are NOT TESTED (section 4.1b) and carry no verdict | T117 stays OPEN (owner #6513, last section: only MET counts toward engine done): the measured failure is recorded, its
 NULL-RECORD written, and the engine routes to more work; a later G9 campaign spends the next alpha of the series (last section).
-Per part: an owner-drawn part is reverted, not claimed, owner decides; a decision-C part whose deciding test reds is deleted after its 10x re-test and the owner told; transport lapses only if G-R9 (i) fails or both forms' neuters are shown to change nothing by TOST at delta (section 2.1's keep rule; POL:595-600); a decision-C part is deleted only on its own TESTED, powered red, never on a NOT TESTED leg. Every null writes its NULL-RECORD |
+Per part: an owner-drawn part is reverted, not claimed, owner decides; a decision-C part whose deciding test reds is deleted after its 10x re-test and the owner told; transport lapses only if G-R9 (i) fails (since 2026-12-23: its need leg, never a tie or loss against A5) or both forms' neuters are shown to change nothing by TOST at delta (section 2.1's keep rule; POL:595-600); a decision-C part is deleted only on its own TESTED, powered red, never on a NOT TESTED leg. Every null writes its NULL-RECORD |
 | **INCONCLUSIVE (underpowered)** | the cap is reached, or futility read, with mde > delta | NOT a null (POL:971-974). The engine is NOT finished: T117 stays open, nothing is deleted, the mde is reported, and the owner decides whether to fund the powered count (ANSWERED 2026-10-29: funded; the campaign runs to
 its cap, last section). With the cap funded, an INCONCLUSIVE can arise only three ways: a VOID (contrast) leg with no preceding powered failure (row below); or, at
 the cap, the measured SD exceeds the
@@ -628,6 +632,10 @@ Section 4's paired SDs assume the new key; a pilot run on the old key is not a P
 - **C4. Seed constraint vs G3's guard.** `GrowthLoop.__init__` and `make_admission` refuse seeds outside G3's block
   9000-9999. G9's blocks are therefore CARVED INSIDE 9000-9999, disjoint from G3's own confirmatory and pilot seeds and
   from F32's probe seeds; the guard is not changed by this file. The integrator claims the carve on the board (item 12).
+  - **Dated line, 2026-12-24 (A and B agree; the old text stands).** G9's seeds are the listed seeds of 672000-735999 (every
+    64th number, `g9-seed-block-PROPOSAL-1224.md`). The guard is to take this block by name; G3's default guard stays 9000-9999 for every
+    other caller, and fixtures stay in 9900-9999. The keeper checks the board before any claim. R1.11's development block
+    ("inside the C4 carve") takes its own eight seeds from the same list.
 - **C5. Drift reads under the fork rule.** Section 3.3's probes run on a per-episode copy. Registered before data:
   drift probes run on a RESET copy (matching R1.2's posed rule), so drift reads the pool's structure and grown units
   across the three timepoints, not carried running state; a carried-state drift reading is out of scope for G9.

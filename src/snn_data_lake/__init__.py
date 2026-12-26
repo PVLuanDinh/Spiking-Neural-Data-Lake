@@ -445,8 +445,14 @@ REGIONS = {
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
         "g9_arms",
+        # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
+        "g9_screen",
         # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
         "growth_confirm",
+        # G3 grow on failure (design r3, 2026-12-23): is the first growth decision, by an exam, right; offline
+        "grow_on_failure",
+        # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
+        "shared_home",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
@@ -704,6 +710,8 @@ REGIONS = {
         "autonomous_loop",
         "brain",
         "learn_daemon",
+        # P4b: which learners a restart gives back, and what each record is bound to
+        "learner_records",
         "live_brain",
         # 022 T034: typed workspace-report snapshot; the broadcast's declared consumer
         "report_channel",

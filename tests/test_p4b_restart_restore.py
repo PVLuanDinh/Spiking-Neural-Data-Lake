@@ -11,10 +11,9 @@ Every home here is a fresh temp dir that passes `assert_not_live_home`; the live
 operator home are never touched.
 """
 
-import datetime
-import inspect
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -71,13 +70,14 @@ print("CHILD " + json.dumps(out))
 """
 )
 
-# Writes one hand-made `growing_learners.json` record (argv[2], JSON) into the home's lake.
+# Writes one hand-made `growing_learners.json` record (the file argv[2], JSON) into the home's lake.
 _SEED = r"""
 import json, os, sys
 os.environ["NORD_HOME"] = sys.argv[1]
 from snn_data_lake.engine.brain import PROTOTYPES_STATE
 from snn_data_lake.substrate.home import save_state
-print("SEED " + json.dumps(bool(save_state(PROTOTYPES_STATE, json.loads(sys.argv[2])))))
+rec = json.load(open(sys.argv[2], encoding="utf-8"))
+print("SEED " + json.dumps(bool(save_state(PROTOTYPES_STATE, rec))))
 """
 
 
@@ -105,6 +105,16 @@ def _run(code, home, tag, *args):
         if line.startswith(tag + " "):
             return json.loads(line[len(tag) + 1 :])
     raise AssertionError(f"{tag} produced no result (rc={p.returncode})\n{p.stderr[-2000:]}")
+
+
+def _seed(home, rec):
+    """Save `rec` as the home's record. By file: a whole record is too long for a command line."""
+    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as fh:
+        json.dump(rec, fh)
+    try:
+        return _run(_SEED, home, "SEED", fh.name)
+    finally:
+        os.unlink(fh.name)
 
 
 def _record_count(home):
@@ -240,7 +250,7 @@ def test_a_wrong_width_record_is_refused_and_the_store_stays_empty():
         "lifelong": _lifelong(_learner(2), i=1),
     }
     home = _home("refuse")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["q"] == "{}" and child["som"] == [] and child["ll"] == [], child
     assert (child["ll_i"], child["n_emotions"], child["lifelong_units"]) == (0, 0, 0), child
@@ -303,7 +313,7 @@ def test_one_refused_store_does_not_block_the_others():
         "lifelong": dict(_grown_consolidator().state_dict(), i=-1),
     }
     home = _home("mixed")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["note"] == "refused: ['lifelong']", child["note"]
     assert child["som"] == affect["prototypes"] and child["n_emotions"] == len(affect["prototypes"])
@@ -350,7 +360,7 @@ def _refused_lifelong_home(tag):
         "lifelong": dict(_grown_consolidator().state_dict(), i=-1),  # refused at restore
     }
     home = _home(tag)
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     return home, rec
 
 
@@ -386,7 +396,7 @@ def test_a_refused_affect_record_is_superseded_once_the_som_relearns():
     pytest.importorskip("torch")
     rec = {"arm": None, "vis": None, "aud": None, "affect": _learner(3)}  # wrong width: refused
     home = _home("supersede_affect")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     out = _run(_RELEARN, home, "RELEARN", "affect")
     assert out["note"] == "refused: ['affect']; superseded: ['affect']", out
     got = _run(_CONSOLIDATED, home, "READ")
@@ -470,7 +480,7 @@ def test_a_stale_q_table_is_never_bound_to_a_fresh_arm():
     q = {"fmt": Q_STATE_FMT, "rows": {"0": dict.fromkeys(ACTIONS, 1.0)}}
     rec = {"arm": _learner(2), "vis": None, "aud": None, "q": q}
     home = _home("stale_q")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     out = _run(_ARM_RELEARN, home, "ARMRL")
     assert out["units"] >= 1 and "superseded: ['arm', 'q']" in out["note"], out
     child = _run(_CHILD, home, "CHILD", "1")
@@ -487,7 +497,9 @@ def test_a_q_table_naming_another_arm_record_is_refused(restarted):
     rec = _run(_CONSOLIDATED, restarted[2], "READ")
     rec["q"]["arm"] = "0" * 16
     home = _home("q_id")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    # the parent's lake too: the record values an episode, and a start names one the lake lacks
+    shutil.copytree(restarted[2], home, dirs_exist_ok=True)
+    assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["q"] == "{}" and child["note"] == "refused: ['q']", child
 
@@ -501,7 +513,9 @@ def test_an_arc2_record_without_the_q_arm_id_or_the_seed_is_refused(restarted):
     rec["q"].pop("arm")
     rec["lifelong"].pop("seed")
     home = _home("legacy_shape")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    # the parent's lake too: the record values an episode, and a start names one the lake lacks
+    shutil.copytree(restarted[2], home, dirs_exist_ok=True)
+    assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["note"] == "refused: ['q', 'lifelong']", child["note"]
     assert child["q"] == "{}" and child["ll"] == [] and child["som"], child
@@ -532,10 +546,10 @@ def test_a_lifelong_record_of_another_seed_is_refused():
     ll = dict(_grown_consolidator().state_dict(), i=1, seed=8)
     home = _home("seed")
     rec = {"arm": None, "vis": None, "aud": None, "lifelong": ll}
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     child = _run(_CHILD, home, "CHILD", "1")
     assert child["note"] == "refused: ['lifelong']" and child["ll"] == [], child
-    assert _run(_SEED, home, "SEED", json.dumps(dict(rec, lifelong=dict(ll, seed=7))))
+    assert _seed(home, dict(rec, lifelong=dict(ll, seed=7)))
     assert _run(_CHILD, home, "CHILD", "1")["note"] is None  # the same record at its own seed
 
 
@@ -662,18 +676,19 @@ def test_an_adopted_arm_brings_back_the_q_kept_with_it(restarted):
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 @pytest.mark.slow
-def test_records_a_raising_restore_never_reached_are_carried():
-    """The arm's malformed width raises before any store is read: every sub-record is carried,
-    including a lifelong record the restore would have accepted."""
+def test_a_raising_record_is_carried_and_the_later_stores_still_load():
+    """P4b plan 7.4 item 1: the arm's malformed width raises on the first key read; the lifelong
+    record after it is still restored, and the arm record is carried unchanged."""
     pytest.importorskip("torch")
-    ll = dict(_grown_consolidator().state_dict(), i=1)
+    ll = dict(_grown_consolidator().state_dict(), i=1, seed=7)
     rec = {"arm": {"dim": "x"}, "vis": None, "aud": None, "lifelong": ll}
     home = _home("raised")
-    assert _run(_SEED, home, "SEED", json.dumps(rec))
+    assert _seed(home, rec)
     out = _run(_RELEARN, home, "RELEARN", "affect")
-    assert out["note"].startswith("restore raised:"), out
+    assert out["note"].startswith("refused: ['arm']; raised: [\"arm: invalid literal"), out
     got = _run(_CONSOLIDATED, home, "READ")
-    assert got["lifelong"] == ll and got["arm"] == {"dim": "x"}
+    assert got["lifelong"]["learner"] == ll["learner"] and got["lifelong"]["i"] == 1
+    assert got["arm"] == {"dim": "x"}
 
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
@@ -681,7 +696,7 @@ def test_records_a_raising_restore_never_reached_are_carried():
 def test_a_non_dict_record_does_not_block_construction():
     pytest.importorskip("torch")
     home = _home("nondict")
-    assert _run(_SEED, home, "SEED", json.dumps([1]))
+    assert _seed(home, [1])
     child = _run(_CHILD, home, "CHILD", "1")
     assert (child["note"] or "").startswith("restore raised:"), child
 
@@ -753,22 +768,3 @@ def test_q_codec_round_trips_and_refuses_untouched():
     a = arm_with_units()
     assert a.load_q_state_dict(d) and a.q == src.q
     assert not a.load_q_state_dict(d), "a table that already holds rows is never overwritten"
-
-
-#: P4b GAP, dated 2026-12-23 (reviewers A and B): three live learners no record saves, so a restart
-#: forgets them. Owner: the thread "Finish the revised SNDL Engine in the cloud"; plan:
-#: p4b-learner-persistence-DRAFT.md, last section. Passing the date never closes the gap: this
-#: stays red until `_flush_prototypes` names all three. This only searches its text: the build that
-#: saves them brings a kill-and-restart test for each, and this search then goes.
-UNSAVED_LEARNERS = ("arm.jepa", "arm._valence", "self._learned_attn")
-UNSAVED_LEARNERS_DUE = datetime.date(2027, 1, 31)
-
-
-def test_the_unsaved_live_learners_are_not_overdue():
-    from snn_data_lake.engine.brain import Brain
-
-    flush = inspect.getsource(Brain._flush_prototypes)
-    unsaved = [name for name in UNSAVED_LEARNERS if name not in flush]
-    assert not unsaved or datetime.date.today() <= UNSAVED_LEARNERS_DUE, (
-        f"P4b: a restart still forgets {unsaved}: save them; do not move the date"
-    )
