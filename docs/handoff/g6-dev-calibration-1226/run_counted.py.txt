@@ -33,6 +33,7 @@ NOTES = [
     "REFUSED here is possible and is no reason for another level.",
     "All three: where R4 is not met, harm is said only if off_beats_live is met. Otherwise the row reads "
     "INCONCLUSIVE, harm not excluded, whatever word the code prints, and nothing is retired for it.",
+    "All three: 'R4 met but neither R3 nor E' retires nothing by itself. RETIRE-OR-EXEMPT is never quoted alone.",
     "P-DP: the expected end, written before the read, is INCONCLUSIVE (amendment L).",
 ]
 
@@ -60,10 +61,13 @@ def state():
 before, level = state(), spc.ll_level()
 a.out.mkdir(parents=True, exist_ok=True)
 log = a.out / "starts.txt"
-if log.exists() and {ln.split()[1] for ln in log.read_text(encoding="utf-8").splitlines()} != {before[0]}:
-    raise SystemExit("an earlier start ran at another HEAD: refused")
+same = f"{before[0]} OMP_NUM_THREADS={os.environ.get('OMP_NUM_THREADS')}"
+if log.exists() and any(
+    ln.split(" ", 1)[1] != same for ln in log.read_text(encoding="utf-8").splitlines()
+):
+    raise SystemExit("an earlier start had another HEAD or OMP_NUM_THREADS: refused")
 with open(log, "a", encoding="utf-8") as fh:
-    fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} {before[0]}\n")
+    fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} {same}\n")
 hosts, asked = set(), Counter()
 
 

@@ -568,8 +568,15 @@ not a full one. Built, with reds.
   38 times in 100; power .8 needs about 23 seeds. The code reads "R4 not met" as RETIRE-OR-EXEMPT. So, for all
   three pruners: if R4 is not met, "harm" is said only if OFF beats live at t > 1.895 on the same 8 seeds.
   Otherwise the row is INCONCLUSIVE, "harm not excluded", whatever word the code prints, and nothing is retired
-  for it (P8 item 4). The driver lists that t for each pruner as `off_beats_live`.
-- **Restarts of the counted read (reviewer A):** the same command may go on, at the same HEAD on every start (the
-  driver refuses another). Nobody opens OUT before the end; files are only counted. The same run failing twice
-  stops the read and goes to the reviewers, and so does more than one row in `hosts`. starts.txt is committed with
-  all the records.
+  for it (P8 item 4). The driver lists that t for each pruner as `off_beats_live`. Reviewer B agrees, with an SD
+  of 2.3 items (96 standalone seeds, only the SD printed): R4 is then met 3 to 4 times in 10, and .8 needs about
+  24 to 32 seeds. P-EY's power is not known. B's additions, for all three pruners:
+  - "R4 met but neither R3 nor E" has the same gap ("no benefit" from 8 seeds). It retires nothing by itself; it
+    goes to A and B with the bound on the benefit.
+  - RETIRE-OR-EXEMPT is never quoted alone: this line's reading and the OFF-over-live t stand beside it. An
+    INCONCLUSIVE row gets a dated owed row with the number of seeds it needs.
+- **Restarts of the counted read (reviewers A and B):** only after a stop from outside (power, memory, sleep), with
+  the same command, OUTDIR, HEAD and OMP_NUM_THREADS=2 (the driver refuses another HEAD or thread count). Nothing in
+  OUTDIR is opened, edited or deleted before result.json exists; files are only counted. A refusal by the driver,
+  the same run failing twice, or more than one row in `hosts` stops the read and goes to the reviewers. starts.txt
+  and all 76 records are committed, with the reason for each stop.
