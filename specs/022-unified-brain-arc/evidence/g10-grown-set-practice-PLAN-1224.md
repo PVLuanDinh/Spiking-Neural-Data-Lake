@@ -280,4 +280,6 @@ A good design is stopped about as often as with one problem a seed, a bad one is
 - **19 tries:** at a solve rate of .75 a try, more than that comes up 1 time in 100; at .60, 19 times; at .50, half the time.
 - **Uncovered leaks are caught less often than with 14:** at one wrong pass in 10 seeds, two or more show up 26 times in 100 (14 seeds: 42).
 - **Cost, a rough estimate:** 0.4 core-hours to grow a set and 0.5 for the reads after it (six new problems), so about 9 for ten seeds at one try each. A second try grows beside the first set and costs more. The grown check before it about 4. With 57 used that gives about 70. **It stops and asks the owner before 80 in all.**
+- **"First growth undone"** (growth's amendment (p) 14 point 6: the 99 units were taken out again, by the never-forget check or by a stop, and the problem can't grow again): it counts as a used try and as one of the 19, the next split follows, and it goes to A and B by name with its cause. It can only happen from a seed's second try on. It is never "no set" by itself.
+- **The cost is measured again** on the grown check before it is quoted: a lesson with 99 units costs more than one with nine.
 - **Owed before it runs:** the grown check passed, the comparison with main, the program, D's reading.
