@@ -18,6 +18,7 @@ J = runpy.run_path(str(pathlib.Path(__file__).resolve().parent.parent / "posed-r
 PROBLEMS, C1D, OTHERS, SOLVED = J["PROBLEMS"], J["C1D"], J["OTHERS"], J["SOLVED"]
 NEW, OLD, TICKS4 = "event.v3/vrls160", "event.v3/vrls", "event.v2/ticks4"
 ARMS, READS, N = (NEW, OLD, TICKS4), (200, 400, 1600), 96
+USED = range(261000, 261296)  # G5's, G2(ii)'s and the practice's seeds, and the read block 261200-261295, which gave 160
 J["CANARY"].pop("vrls.f16_261003.json")  # it binds the old code name; one job of agree.py.txt stands in for it
 J["CANARY"]["c1d_261200.json"] = "f551cfd02e5feaab12cdf1440e40ac3847b8a2d6318b3b5f0f9e9f9f810cc4ac"
 WORDS = {
@@ -57,7 +58,7 @@ def rows_of(out):
 
 def judge(out, pin):
     seeds = pin["seeds"]
-    if len(seeds) != N or len(set(seeds)) != N or set(seeds) & set(J["PRACTICE"]):
+    if len(seeds) != N or len(set(seeds)) != N or set(seeds) & set(USED):
         J["void"](f"the pin does not hold {N} fresh seeds")
     few = [(p, s) for p in J["SHUF_PROBLEMS"] for s in seeds[: J["SHUF_SEEDS"]]]
     want = {(a, p, s, False, t) for a in ARMS for p in PROBLEMS for s in seeds for t in READS}

@@ -50,7 +50,7 @@ assert {k: env.get(k) for k in ("SRC_TREE", "PYTHON", "NUMPY", "POOL")} == pin["
 for name, sha in j["J"]["CANARY"].items():
     assert hashlib.sha256((out / "canary/before" / name).read_bytes()).hexdigest() == sha, f"canary {name} moved"
 s = pin["seeds"]
-assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["J"]["PRACTICE"]), "not the registered number of fresh seeds"
+assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["USED"]), "not the registered number of fresh seeds"
 text = pathlib.Path("docs/handoff/readout-encoding/VRLS160-FRESH-PLAN-1226.md").read_text()
 assert hashlib.sha256(raw).hexdigest() in text, "no pin line for this PIN.json"
 '

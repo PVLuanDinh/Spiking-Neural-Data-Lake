@@ -22,7 +22,9 @@ hold on fresh seeds, and does it keep everything else? **160 was taken after its
 ## 3. One job
 `driver3.py.txt`: the signed benchmark's bind and lessons in a throwaway home. The held read comes after 200, 400 and 1,600 lessons; **only the read at 1,600 is judged**, the
 other two are printed (ruling 3). A vrls160 job also refits itself at start 160. **If one refitted answer differs from the real one, nothing is read** (VOID): then today's
-vrls, measured by the same refit, is in doubt too, and A and B see the rows.
+vrls, measured by the same refit, is in doubt too, and A and B see the rows. The judge stops there before it prints a judged score. **If that is the block's only fault**, A and B
+may order today's vrls run as real code on the same seeds, with no score opened, and the block is then read once (A). So a rounding tie can't burn 96 seeds.
+- **Seeds:** the runner and the judge both refuse every seed from 261000 to 261295: the read block that gave 160, and the used seeds of G5, G2(ii) and the practice (A).
 - **Shuffled labels**, as signed: vrls160 and ticks4 on i.S1C0 and c1d, the first 8 seeds. More than 2 of 16 solved, or a c1d mean above 0.75, is VOID.
 - 1,568 jobs: 96 seeds x 8 problems x 2 real arms, and 32 shuffled. One block, one read, no early look.
 
@@ -49,7 +51,8 @@ Checked in this order after VOID:
   until then every problem it serves is refused (C). The block below does not read that table.
 - **What any text about a PASS must say:** the reader learns f16, and below 400 lessons ii.xor, more slowly (spent seeds: f16 solved at 200 lessons 50 of 96, today's 94).
 - Not decided here: a live bind or a live default (Luan's), the slow-leak mask, a wider pool, more labels, or another start value. No other start is tried after this.
-- R and `event.v1/raw` are not arms: the signed block already showed each worse than another coded reader.
+- R and `event.v1/raw` are not arms, and **this block says nothing about them**. In the signed block ticks4 retired them. So if ticks4 itself goes, A and B first rule whether vrls160
+  covers `event.v1/raw` on c1d; it was not compared there (A).
 
 ## Sample size (P1)
 - Measured SD on the 96 spent seeds, c1d: 0.066 for vrls160 minus today's vrls on 20 texts; 0.094 for vrls160 minus ticks4 on 12 texts (ticks4 was never asked the other 8).
