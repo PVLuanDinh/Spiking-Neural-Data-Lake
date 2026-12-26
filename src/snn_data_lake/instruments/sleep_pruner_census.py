@@ -650,12 +650,16 @@ class ArmRun:
     arm: str
     ticks: int
     nights: list = field(default_factory=list)  # [k (1-based reading), stored, correct of 36]
+    night_ticks: list = field(default_factory=list)  # the brain tick of each `nights` reading
     refits: list = field(default_factory=list)  # [grower tick, n_heldout, correct]
     expected_refits: int = 0
     ll: list = field(
         default_factory=list
     )  # [task, correct, total] at the run's end, learned tasks only
     ll_learned: int = 0
+    ll_level: float | None = (
+        None  # amendment G's pinned held-out noise; None = the benchmark's own set
+    )
     removals: dict = field(default_factory=dict)  # pid -> [[tick, n], ...]
     work: dict = field(default_factory=dict)  # pid -> executed operations (A11)
     sabotage_shortfall: int = (
@@ -841,6 +845,7 @@ LL_TWIN_PIN = 108  # of 120: the sabotage twin must fall to this or lower on EVE
 # The choosing read (dev seeds 12001-12008, 2026-12-05, G6-DEV-CALIBRATION-1205.md "P-LL harder set"):
 # no grid value met the pin (at 0.50 the twin reads 96-110; three seeds stay above 108). By F's rule
 # P-LL is REFUSED as blind and no further value is tried. None = no pinned sigma.
+# Amendment G's attempt may pin one: the campaign then reads it from the attempt's record (`ll_level`).
 LL_SIGMA = None
 
 
@@ -932,6 +937,16 @@ PIN_PATHS = (
 FREEZE_KEYS = ("pin", "instrument_digest", "build_fp", "pyd_sha256")
 #: amendment G's one-attempt record, at its committed path (never a caller's relative path)
 LL_G_RECORD = "docs/handoff/g6-dev-calibration-1205/ll_reopening.json"
+
+
+def ll_level(record=None):
+    """The noise level amendment G's one attempt pinned, or None (no attempt yet, or it refused)."""
+    path = _repo_root() / LL_G_RECORD if record is None else record
+    if not os.path.exists(path):
+        return LL_SIGMA
+    with open(path, encoding="utf-8") as fh:
+        rec = json.load(fh)
+    return rec["level"] if rec["outcome"] == "LEVEL PINNED" else LL_SIGMA
 
 
 class PinRefused(RuntimeError):
@@ -1180,7 +1195,7 @@ def _arm_patches(brain, arm, run, schedule):
     raise ValueError(f"unknown arm {arm!r}; arms are {ARMS}")
 
 
-def _outcome_patches(brain, run):
+def _outcome_patches(brain, run, rec):
     """Read the three outcomes off the counters the brain already computes (no extra read of learning)."""
     from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 
@@ -1189,6 +1204,7 @@ def _outcome_patches(brain, run):
 
     def wake(*a, **k):
         acc = float(brain._consolidation_acc)
+        run.night_ticks.append(rec.tick)
         run.nights.append(
             [len(run.nights) + 1, bool(brain._stored_any), int(round(acc * DP_TRIALS))]
         )
@@ -1245,7 +1261,7 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
     patches = (
         counting_patches(rec)
         + _work_patches(run)
-        + _outcome_patches(brain, run)
+        + _outcome_patches(brain, run, rec)
         + _arm_patches(brain, arm, run, list(schedule or []))
     )
     with _patched(patches):
@@ -1253,8 +1269,10 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
     neuro = brain.neuro
     run.expected_refits = (neuro.ticks // neuro.refit_every) if neuro is not None else 0
     run.ll_learned = int(brain._ll_i)
+    run.ll_level = ll_level()
+    hard = None if run.ll_level is None else ll_heldout(seed, run.ll_level, LL_G_PER_MODE)
     for t in range(run.ll_learned):
-        test = brain._ll_tasks[t]["test"]
+        test = brain._ll_tasks[t]["test"] if hard is None else hard[t]
         run.ll.append([t, sum(1 for x, y in test if brain._ll.classify(x) == y), len(test)])
     run.removals = {pid: [list(r) for r in rows] for pid, rows in sorted(rec.rows.items())}
     run.removals_not_recorded = [p for p in (ARM_PRUNER.get(arm),) if p and p not in rec.rows]
@@ -1386,14 +1404,13 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     r3 = superiority(f"{pid} R3 benefit", d)
     benefit_read, benefit_why = True, ""
     if pid == "P-DP":
-        # amendment H (b) as merged by reviewers A and B, 2026-12-05: a seed is READABLE for the
-        # benefit half if EITHER arm is below the ceiling (symmetric: selecting on OFF alone would
-        # favour live). Primary read = the readable subset at the bar of ITS degrees of freedom; the
+        # amendment H (b) as merged by reviewers A and B, 2026-12-05, narrowed by amendment L: a seed
+        # is READABLE for the benefit half if EITHER arm is below the ceiling (symmetric: selecting on
+        # OFF alone would favour live) at a reading after the live arm's first removal. Primary read = the readable subset at the bar of ITS degrees of freedom; the
         # all-eight read at T_BAR is reported beside it. Fewer than DP_BENEFIT_MIN readable seeds, or
         # the two reads disagreeing, leaves the benefit half INCONCLUSIVE (P8 item 4: not a null).
         # R2, C4, R4 and E are read on all eight seeds as before.
-        ceil = 1.0 - 1e-12
-        sub = [s for s in seeds if s["neuter"] < ceil or s["live"] < ceil]
+        sub = [s for s in seeds if s["readable"]]
         r["R3_readable_seeds"], r["R3_all_seeds"] = [s["seed"] for s in sub], r3
         if len(sub) < DP_BENEFIT_MIN:
             benefit_read = False
@@ -1439,6 +1456,17 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
     )
 
 
+def dp_readable(live, off):
+    """Amendment L: True if either arm misses (below DP_TRIALS) at a window reading taken AFTER the live
+    arm's first P-DP removal. An earlier miss cannot show the pruner's effect. No removal: not readable."""
+    first = next((t for t, n in live.removals.get("P-DP", []) if n > 0), None)
+    return first is not None and any(
+        k in NIGHTS and tick > first and correct < DP_TRIALS
+        for run in (live, off)
+        for (k, _, correct), tick in zip(run.nights, run.night_ticks, strict=True)
+    )
+
+
 def seed_readings(pid, runs):
     """Fold one seed's arms ({arm: ArmRun}) into `decide_pruner`'s per-seed dict."""
     arm = {"P-DP": "dp", "P-EY": "ey", "P-LL": "ll"}[pid]
@@ -1454,6 +1482,7 @@ def seed_readings(pid, runs):
             s["refused"].append(f"{name}: {why}")
     if pid == "P-DP":
         s["floor"] = _acc(runs["dp_floor"], pid)[0]
+        s["readable"] = dp_readable(runs["live"], runs["dp_neuter"])
     if pid == "P-LL" and "ll_random" in runs:
         s["random"] = _acc(runs["ll_random"], pid)[0]
     s["removals_live"] = sum(n for _, n in runs["live"].removals.get(pid, []))
@@ -1529,10 +1558,10 @@ def campaign_a(seeds, dev_seeds, *, runner=run_arm, ticks=TICKS, controls=contro
             clean, other = surgical_ok(by_arm["live"], by_arm[NEUTER_OF[pid]], pid)
             if not clean:
                 row["refused"].append(f"C5: neutering {pid} changed {other} on seed {seed}")
-            if pid == "P-LL" and LL_SIGMA is None:
+            if pid == "P-LL" and any(r.ll_level is None for r in by_arm.values()):
                 row["refused"].append(
-                    "F (2026-12-05): no harder held-out set separates the sabotage twin on the dev "
-                    "seeds; P-LL is blind"
+                    "F and G: no harder held-out level is pinned (the sabotage twin was not separated on "
+                    "the dev seeds, or the one reopening has not pinned one); P-LL is blind"
                 )
             if pid == "P-DP" and by_arm["dp_floor"].floor_calls == 0:
                 row["refused"].append(
@@ -1617,6 +1646,7 @@ def _constructed(
         }
         if floor is not None:
             s["floor"] = floor
+            s["readable"] = True
         if (
             pid == "P-LL" and random is not None
         ):  # -1: the default twin loses as the sabotage twin does

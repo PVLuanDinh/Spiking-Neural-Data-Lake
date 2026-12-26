@@ -313,10 +313,11 @@ def posed_bound(actors, problem_id, birth_records, *, brain=None):
 # all-eligible MINUS this named list. No all-eligible claim is made from it. A path leaves the list only
 # when a learning-OFF read of it has shown a reachable red on dev seeds. Dated expiry: after it the arm
 # refuses until the list is re-read. Re-read 2026-12-23: all seven stay out, the attractor for a new
-# reason; re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
+# reason. Re-read 2026-12-26 after the pinned P-DP dev read: all seven stay out. Re-read again before the
+# counted read of part (b), whatever the date.
 # Brain._grid_held (new since) is NOT listed: a brain that holds grid readers is refused by name.
 LEFT_OUT = {
-    "Brain.attractor": "no old task binds its part (a) read, whose red is shown only provisionally (469c7678)",
+    "Brain.attractor": "no old task binds its part (a) read (its red is shown on the pinned dev read, 2026-12-26)",
     "Brain.neuro._model": "its part (a) read (held-out refit accuracy) owes a reachable red first",
     "AutonomousArm.learner (brain.brain.arm.learner)": "no old task reads it",
     "Brain._reason": "no old task reads it",

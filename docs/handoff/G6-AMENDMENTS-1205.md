@@ -423,6 +423,9 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   equal to live on all 8 seeds; OFF was NOT read here. If that still holds, 3 of 8 seeds are readable (12001,
   12003, 12006), fewer than the 5 needed, so P-DP's benefit half would read INCONCLUSIVE at this difficulty.
   Live records also hold P-LL counts; none is quoted (amendment G's attempt is the only P-LL dev read).
+  Added after both reviewers accepted it, 2026-12-26: live's only misses are on night 2 (24, 24 and 12 of 36 on
+  12001, 12003, 12006), about 100 ticks before the pruner first removes anything (ticks 142 to 161, night 7).
+  The twin's misses are on nights 7 to 11, after it acted. See amendment L.
 
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
@@ -505,3 +508,31 @@ B confirmed the wider set (2026-12-17 23:48Z) and added: every instance records 
 domain's unit count (`pinned_record`: count, domain_units, share), and when more than half the units are
 pinned (`PINNED_NEAR_TRIVIAL` 0.5) the record carries `near_trivial: true`, read as a close-to-trivial search,
 not a full one. Built, with reds.
+
+## L. P-DP: a seed is readable only after the pruner has acted; no harder cue (DATED PRE-DATA AMENDMENT, 2026-12-26; reviewers A and B asked for both parts; 12011-12018 NOT READ)
+
+- **The harder P-DP level (amendment H's open option, step (2) of amendment I) is DECLINED.** The builder leaned
+  to cueing 1 neuron of 6 instead of 2. Both reviewers showed it would mislead: live recall is 36 of 36 from
+  night 3 on, on every dev seed, and a bare attractor net without pruning also reaches 36 of 36 with a
+  1-neuron cue after a few more stores (A: night 3; B: the 8th store, 20 seeds; no brain, no G6 seed). A harder
+  cue adds only misses from before the pruner acts, calls every seed readable, and ends in a false "no benefit".
+- **Amendment H (b) had the same hole at today's cue, and it is closed here.** It called a seed readable on ANY
+  miss in the window. On the dev runs every live miss is on night 2, before the first removal, where OFF must
+  equal live. At 3 readable seeds in 8, five or more of eight come up about 1 time in 7, and P-DP would then
+  read RETIRE-OR-EXEMPT for no reason. New rule (`sleep_pruner_census.dp_readable`): a seed is readable only if
+  live or OFF is below 36 of 36 at a window reading taken AFTER that seed's first removal in the LIVE arm (used
+  for both arms, never the OFF arm's). No removal: not readable. The tick of each night reading is recorded
+  (`ArmRun.night_ticks`), not inferred. The minimum of 5 seeds, the per-n bars and the all-eight read beside it
+  stay. R2, C4, R4 and E stay on all eight seeds. Reds in tests/test_g6_campaign_a.py; two fail under the old rule.
+- **Expected end, written before the read:** P-DP INCONCLUSIVE: no harm shown, benefit untested. "No harm shown"
+  then means on recall that is at its ceiling once the pruner acts. The twin does lose on nights 7 to 11, so the
+  read can see harm. INCONCLUSIVE counts toward nothing and carries the owed row in G6-BATTERY-OWED.md.
+- **In the same freeze, so that no third one is needed** (the builder's addition, for the reviewers):
+  - P-LL's level is read from amendment G's committed attempt record (`ll_level`): LEVEL PINNED gives the level,
+    anything else leaves P-LL REFUSED as today. Every arm then reads the held-out set at that level with G's
+    mixture, and records the level. No code changes after the attempt, whatever it shows.
+  - `g6_posed_binding.LEFT_OUT`, re-read after the pinned P-DP dev read: all seven stay out. The attractor's
+    reason no longer says its red is provisional; no old task binds its read. It is read again before part (b).
+- **The one second freeze** amendment I allows is written after both reviewers have read this change, before step
+  (3). The pin does not move. The (1a) and (1b) records stay valid under the first freeze: they were read under
+  it, the brain is the same, and nothing here changes what a run does except the fields it records.

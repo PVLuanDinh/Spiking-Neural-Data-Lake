@@ -30,6 +30,7 @@ def _fake(floor_calls=5, cross=False, seen=None):
         c = ACC[arm] + (seed % 3) * (2 if arm == "live" else 1)  # non-degenerate contrasts
         run = spc.ArmRun(seed=seed, arm=arm, ticks=ticks)
         run.nights = [[k, True, c] for k in range(1, 37)]
+        run.night_ticks = [25 * k for k in range(1, 37)]
         run.refits = [[20, 36, c]]
         run.expected_refits = 1
         run.ll = [[t, c, 36] for t in range(3)]
@@ -156,6 +157,7 @@ def _dp_rows(neuter, live_gain):
                 "seed": 12011 + i,
                 "live": live,
                 "neuter": off,
+                "readable": off < 1.0,
                 "sabotage": 0.6 - (i % 2) * 1e-3,
                 "floor": 0.4 + (i % 2) * 1e-3,
                 "removals_live": 5,
@@ -192,7 +194,7 @@ def test_arm_run_marks_removals_not_recorded_and_carries_the_pair_count():
 def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)
     # OFF at the ceiling, live below it: readable (not selected on OFF alone)
-    rows[0]["live"] = 0.98
+    rows[0].update(live=0.98, readable=True)
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert len(v.readings["R3_readable_seeds"]) == 5 and "R3_all_seeds" in v.readings
     # subset of five met, all eight (three zero ties dilute it) not met -> the halves disagree
@@ -202,6 +204,68 @@ def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert not v.readings["R3_all_seeds"].met and len(v.readings["R3_readable_seeds"]) == 5
     assert v.disposition == "INCONCLUSIVE" and "disagree" in v.words, v
+
+
+def _dp_runner(misses, removals=((150, 4),)):
+    """The campaign's fake, with P-DP at the ceiling except {(arm, night): correct} on five seeds.
+    Night k is read at tick 25k; the live arm first removes at tick 151, so night 7 is the first it
+    can move."""
+    base = _fake()
+
+    def runner(seed, arm, **kw):
+        run = base(seed, arm, **kw)
+        run.removals["P-DP"] = [[10, 0], *([t + 1, n] for t, n in removals)]
+        if arm == "dp_neuter":  # an OFF arm's own removal row must never be the one used
+            run.removals["P-DP"] = [[1, 9]]
+        if arm in ("live", "dp_neuter"):
+            hit = misses if seed - SEEDS[0] < 5 else {}
+            run.nights = [[k, True, hit.get((arm, k), 36)] for k in range(1, 37)]
+        return run.finish()
+
+    return runner
+
+
+@pytest.mark.parametrize("night, seeds_read", [(2, 0), (6, 0), (7, 5), (20, 5)])
+def test_a_miss_before_the_pruner_acted_does_not_make_a_seed_readable(night, seeds_read):
+    both = {("live", night): 24, ("dp_neuter", night): 24}  # OFF equals live throughout
+    verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=_dp_runner(both), controls=_ok)
+    v = verdicts["P-DP"]
+    assert len(v.readings["R3_readable_seeds"]) == seeds_read
+    # early misses alone never end in "no benefit"
+    assert v.disposition == ("RETIRE-OR-EXEMPT" if seeds_read else "INCONCLUSIVE"), v
+
+
+def test_a_seed_is_readable_from_either_arm_and_never_without_a_removal():
+    for arm in ("live", "dp_neuter"):
+        run = _dp_runner({(arm, 9): 24})
+        assert spc.dp_readable(run(SEEDS[0], "live"), run(SEEDS[0], "dp_neuter"))
+    none = _dp_runner({("live", 9): 24}, removals=())
+    assert not spc.dp_readable(none(SEEDS[0], "live"), none(SEEDS[0], "dp_neuter"))
+
+
+def test_the_campaign_takes_p_ll_level_only_from_a_pinned_attempt(tmp_path):
+    import json
+
+    rec = tmp_path / "ll.json"
+    assert spc.ll_level(rec) is None
+    for body, want in (
+        ({"started": True, "outcome": None}, None),
+        ({"level": 0.4, "outcome": "REFUSED: the live arm is under the floor at the level"}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED"}, 0.4),
+    ):
+        rec.write_text(json.dumps(body), encoding="utf-8")
+        assert spc.ll_level(rec) == want
+    base = _fake()
+
+    def pinned(seed, arm, **kw):
+        run = base(seed, arm, **kw)
+        run.ll_level = 0.4
+        return run.finish()
+
+    verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=pinned, controls=_ok)
+    assert "F and G" not in str(verdicts["P-LL"].readings.get("refused"))
+    blind, _ = spc.campaign_a(SEEDS, DEV, runner=base, controls=_ok)
+    assert "F and G" in str(blind["P-LL"].readings["refused"])
 
 
 # --- amendment G machinery. Reds seed 12031 only: 12041-12048 are the one attempt, never read ----
