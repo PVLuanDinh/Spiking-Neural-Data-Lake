@@ -2130,6 +2130,55 @@ not carry over.
 
 Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
 
+**(p) 13, 2026-12-26: an attempt may end early, `quiet.v1`** (nothing built). Found by reviewer D: the
+reader's rule (`label_margin_v1`) changes nothing once every taught text is answered right by its margin. For `gs.` problems.
+
+1. **Rule.** The reader keeps one number: its last lesson that made a deposit, or heard or left a waiting return signal. An
+   attempt ends once one of its own scheduled epochs, start to end (not any 128 lessons in a row), lies after it. So nothing is waiting when the quiet epoch begins, during it or at
+   its end (reviewer B). A deposit is the reader's label step, counted per lesson, not a comparison of weights. An attempt
+   without such an epoch takes its 25 epochs as today. Hopeless levels are not shortened; that would be another rule.
+2. **Why the reader is the same as after 25 epochs.** In a `gs.` problem
+   - what the reader hears of a text depends on the text, the units and waiting return signals only: the pool's state is reset
+     at every lesson, and a lesson changes no unit. The pool's structure is a copy of the brain's, taken again only at a
+     reset event; this needs it to stay the same through the attempt: no sleep, brain tick or reset between its lessons;
+   - a return signal comes only from the answer `EXPLORE`, which is never taught. A lesson without a deposit was answered
+     right, so it sends none;
+   - return weights move only with a reward. This rule gives none (0.0), and the trace is cleared at every lesson.
+
+   So each taught text of a quiet epoch, heard with nothing waiting, is heard the same, answered right and without a
+   deposit in any later order. After an `EXPLORE` answer the attempt goes on until its signal is no longer heard.
+3. **Watched, not assumed.** The build checks at the stop that the return weights, the units and the pool's structure
+   (its digest) are those of the quiet epoch's start. A difference is an error with a name, never a silent stop.
+4. **The rest of the attempt is used up by one journaled event** of the problem's reader, written before the exam: it moves
+   the lesson count to the attempt's end and nothing else, and is refused unless point 1 holds. The lesson cursor, (p) 9's
+   `epochs_due`, the new start of each attempt, the lesson limit of (p) 7 and the reader's `teach_cap` all count from that one
+   number, so none of them changes, and every later attempt gets the orders it gets today. Point 1's number is part
+   of the reader's saved state; a reader saved without it reads as "unknown", never as "none": no early end until a full epoch
+   has been watched (a red test). The event goes through the same door as the lessons, an open trial's included. The
+   attempt's row says how many epochs were taught.
+5. **What differs.** The reader's clock is earlier (only waiting signals and traces are timed by it; reads and exams start
+   cleared); the port's last post times (they reach only the trace, see point 2); last event id; the journal is shorter. The
+   landing test lists every other difference it finds, sleep and the grower's timing included, each with "harmless because".
+6. **Landing test,** on exposed seeds, each brain run both ways: `column.v1` and `column.v2`, through several levels of units,
+   one that ends solved, one that uses all its attempts, and one brain with a second problem. Equal: reader at every exam,
+   exam answers, growth decisions, units, end result. In the 25-epoch run, epochs after the stop that made a deposit are
+   counted; one such epoch stops the landing and goes to A and B. One attempt has an `EXPLORE` answer, so that a signal really
+   waits (planted if no exposed seed gives one); planted in the last lesson before a quiet epoch, it must not end the attempt
+   there.
+7. **Restart tests:** a stop inside the quiet epoch, between its end and the event, and between the event and the exam. Each
+   ends like the brain that never stopped.
+8. **One path.** Off unless the start row names it; a problem keeps what it started with. After landing, new `gs.` runs name
+   it, and the 25-epoch path for new `gs.` problems is removed by 2027-02-28 (owner: G3's thread). No program running or
+   frozen on 2026-12-26 takes it, the growth confirmation and G10's eight practice brains included.
+9. **Order.** No code before G10's look at twice the margin is read. If the margin changes, point 10 is measured again.
+10. **Measured** (exposed seeds 9900 to 9902, brain-grown units, the first 14 to 18 attempts of four brains, 67 in all; a
+    scratch script): in 35 the reader stopped changing, last at epoch 6 to 21, and never changed again; the other 32 changed
+    up to epoch 25, every one with no units among them. Lessons saved per brain: 12, 18, 30 and 44%. In three more attempts
+    with nine units each (9900, 9,600 lessons) no return signal was ever waiting, each text was heard the same way every
+    time, and no return weight or unit moved.
+
+Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
