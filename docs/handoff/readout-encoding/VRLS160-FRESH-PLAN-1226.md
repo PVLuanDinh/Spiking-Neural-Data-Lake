@@ -44,6 +44,7 @@ Checked in this order after VOID:
 
 | Word | When | What follows |
 |---|---|---|
+| NOT INFORMATIVE | in one of the signed benchmark's three groups (answer in the last turn, needs an earlier turn, word order) none of the three readers solves any problem on half the seeds | nothing is deleted; A and B see the rows. Without it "no worse" would be empty there (D) |
 | WORSE | vrls160 is shown worse than today's vrls | the draft branch is closed, today's vrls stays |
 | OPEN | not shown "no worse" than today's vrls, or the gain is not shown | nothing is deleted; the choice goes to A and B, due 2027-02-28 |
 | PASS | no worse than today's vrls, with the gain; and no worse than ticks4, while ticks4 is shown worse than it somewhere | it replaces today's vrls; ticks4 goes once no plan row reads through it (the signed benchmark's section 7) |

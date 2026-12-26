@@ -6,6 +6,7 @@ usage: python judge3.py.txt OUT PIN.json     judge the block, once
        python judge3.py.txt --sim            the plan's power table (made-up blocks; no brain, no seed)
 """
 
+import hashlib
 import json
 import pathlib
 import runpy
@@ -22,6 +23,7 @@ USED = range(261000, 261296)  # G5's, G2(ii)'s, the practice's, and the read blo
 J["CANARY"].pop("vrls.f16_261003.json")  # it binds the old code name; one job of agree.py.txt stands in for it
 J["CANARY"]["c1d_261200.json"] = "f551cfd02e5feaab12cdf1440e40ac3847b8a2d6318b3b5f0f9e9f9f810cc4ac"
 WORDS = {
+    "NOT INFORMATIVE": "nothing is deleted; A and B see the rows",
     "PASS": "it replaces today's vrls, and it retires ticks4 once no plan row reads through ticks4",
     "PASS ON VRLS": "it replaces today's vrls; ticks4 or it goes to A and B",
     "WORSE": "the draft branch is closed; today's vrls stays",
@@ -44,6 +46,9 @@ def bound(d, alpha=0.05):
 
 def decide(arms):
     new, old, ticks4 = (arms[a] for a in ARMS)
+    share = np.maximum.reduce([(v >= SOLVED).mean(1) for v in arms.values()])  # judge2's own check: the best reader's
+    if any(max(share[PROBLEMS.index(p)] for p in ps) < 0.5 for ps in J["GROUPS"].values()):
+        return "NOT INFORMATIVE"
     fine, worse, _ = against(new, old)
     if worse:
         return "WORSE"
@@ -101,6 +106,9 @@ def planted(**kw):
     if "twin" in kw:
         arms[TICKS4][0] = 1.0
         arms[NEW][PROBLEMS.index("ii.twin")][: kw["twin"]] = arms[OLD][PROBLEMS.index("ii.twin")][: kw["twin"]] = 0.5
+    for p in kw.get("dull", ()):  # no reader solves it
+        for v in arms.values():
+            v[PROBLEMS.index(p)] = 0.5
     return arms
 
 
@@ -112,6 +120,12 @@ def selftest():
         "40 lost on f16": ({"lost": 40}, "WORSE"),
         "no gain on c1d": ({"new": 0.90}, "OPEN"),
         "far behind on c1d": ({"new": 0.80}, "WORSE"),
+        "nobody reads word order": ({"dull": J["GROUPS"]["word order"]}, "NOT INFORMATIVE"),
+        "nobody reads an earlier turn, and c1d is far behind": (
+            {"dull": J["GROUPS"]["needs an earlier turn"], "new": 0.80},
+            "NOT INFORMATIVE",
+        ),
+        "nobody solves ii.xor alone": ({"dull": ("ii.xor",)}, "PASS"),
         "both vrls forms lose word order to ticks4": ({"twin": 30}, "PASS ON VRLS"),
     }
     for name, (kw, word) in cases.items():
@@ -152,5 +166,7 @@ if __name__ == "__main__":
     if sys.argv[1] in ("--selftest", "--sim"):
         {"--selftest": selftest, "--sim": sim}[sys.argv[1]]()
     else:
-        said = judge(pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text()))
+        raw = pathlib.Path(sys.argv[2]).read_bytes()
+        print(f"PIN.json sha256 {hashlib.sha256(raw).hexdigest()}")
+        said = judge(pathlib.Path(sys.argv[1]), json.loads(raw))
         print(f"\nVERDICT {said}: {WORDS[said]}")
