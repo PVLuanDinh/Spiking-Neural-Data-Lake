@@ -38,6 +38,10 @@ GRADIENT_CLAIM = {
         "NOT_A_RULE",
         "exam.v1: at the first teach of a new attempt, puts a start-weight reader in the learned one's place; reads no label or error.",
     ),
+    "PosedActor._quiet": (
+        "NOT_A_RULE",
+        "Predicate: whether the problem was posed with the early end of an attempt; changes nothing.",
+    ),
     "PosedActor._start_learner": (
         "NOT_A_RULE",
         "Constructs the reader the factory names, with its start weights, band and rate; no update.",
@@ -94,6 +98,11 @@ LINE_SET_OPS = ("solved",)
 #: return rule, and the op that adopts it on a pre-marker port actor with no port history
 TRACE_PER_EVENT = "per_event"
 TRACE_OPS = ("trace",)
+#: amendment (p) 13 (g3-growth-loop.md): the growth setting under which an attempt ends early, and the op
+#: that uses up the rest of its lessons.
+#: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
+QUIET_RULE = "quiet.v1"
+QUIET_OPS = ("rest",)
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
@@ -259,7 +268,7 @@ POOL_RETIRED = (
 
 #: posed trial fork (design r1, A+B 2026-12-06): the ops a trial runs and a bracket re-executes;
 #: an op inside a bracket carries `bracket` = the open mark's event id (membership by TAG)
-TRIAL_OPS = ("teach", "read", "admit")
+TRIAL_OPS = ("teach", "read", "admit", "rest")
 #: the three bracket marks; written only by the door's trial commit and the boot's abandon
 BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
 #: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
@@ -1186,6 +1195,7 @@ def posed_source(value):
             *LINE_SET_OPS,
             *TRACE_OPS,
             *CONSOLIDATE_OPS,
+            *QUIET_OPS,
         },
         "unknown typed posed operation",
     )
@@ -1697,6 +1707,13 @@ def posed_source(value):
         need(
             set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
             "trace row: the per_event marker only",
+        )
+    elif op == "rest":  # amendment (p) 13: the lessons an attempt that ends early leaves unused
+        need(
+            set(value) == common | {"lessons"}
+            and type(value["lessons"]) is int
+            and value["lessons"] > 0,
+            "rest row: the lessons it uses up, a whole number above 0",
         )
     else:
         need(set(value) == common, "reset/solved fields")
@@ -2881,6 +2898,8 @@ class PosedActor:
         self.return_neutered = False
         self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
+        # the count at the last lesson that made a deposit, or heard or left a waiting return signal
+        self.busy = 0
         # path piece 2 (A+B 23:12Z fold 2): S1 arm 1b's per-label sums, LEARNED state (carrier,
         # held digest, snapshot); empty unless an out_v1 actor runs arm 1b
         self.out_stats = {}
@@ -3177,6 +3196,7 @@ class PosedActor:
             "event": self.last_event_id,
             "reads": self.reads,
             "teaches": self.teaches,
+            "busy": self.busy,
             "out_stats": copy.deepcopy(self.out_stats),
         }
 
@@ -3193,6 +3213,7 @@ class PosedActor:
             self.units, self.feed = snap["units"], snap["feed"]
         self.clock, self.last_event_id = snap["clock"], snap["event"]
         self.reads, self.teaches = snap["reads"], snap["teaches"]
+        self.busy = snap["busy"]
 
     def apply(self, value, *, owner, event_id):
         """The owner has already admitted the exact canonical source; no second emit."""
@@ -3278,6 +3299,12 @@ class PosedActor:
                 and self.factory.get("trace") != TRACE_PER_EVENT
                 and self.teaches == 0,
                 "trace row: a pre-marker port actor with no port history only",
+            )
+            return
+        if value["op"] == "rest":
+            _need(
+                value["lessons"] == self.rest_due(),
+                "QUIET_NOT: no whole scheduled epoch of this attempt was quiet, or another lesson count",
             )
             return
         if value["op"] not in {"teach", "read"}:
@@ -3547,12 +3574,13 @@ class PosedActor:
         runs the learner's existing label step (+1 on the taught neuron, -1 on the wrong answer). No
         reward path, no other reader touched. Reader margin row r1 (`label_1a_margin`): a right answer
         counts as right only if the target's drive leads every other label's by m_r (out term
-        excluded); a thin right answer then gets the same label step (+1 on the target only)."""
+        excluded); a thin right answer then gets the same label step (+1 on the target only).
+        Returns whether it made a deposit (pa1_band_v1, which is not told apart: True)."""
         if self._teach_pass == "warm":  # cold teach r1: the reader learned in the cold pass
-            return
+            return False
         if self.factory.get("reader_teach") == READER_TEACH_PA1:
             self._pa1_step(value, event_id, features, label)
-            return
+            return True
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
@@ -3562,13 +3590,14 @@ class PosedActor:
         ):
             counted = margin_counted(learner, features, tgt, self.factory["m_r"])
         if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
-            return
+            return False
         old_mask = learner._g9_neuron_mask
         learner._g9_neuron_mask = list(value["neuron_mask"])
         try:
             learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
         finally:
             learner._g9_neuron_mask = old_mask
+        return True
 
     def _pa1_step(self, value, event_id, features, label):
         """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -
@@ -3738,6 +3767,11 @@ class PosedActor:
             self.factory = {**self.factory, "trace": TRACE_PER_EVENT}
             self.last_event_id = event_id
             return None
+        if value["op"] == "rest":  # amendment (p) 13: the lesson count moves, nothing else
+            self.validate_effect(value)
+            self.teaches += value["lessons"]
+            self.last_event_id = event_id
+            return None
         if value["op"] == "reset":  # the episode boundary
             # a fresh fork per posed episode, never the live pool (F32)
             self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
@@ -3844,6 +3878,7 @@ class PosedActor:
         from snn_data_lake.instruments import g5_readout_cells as cells
 
         learner = self.reader.learner
+        busy = self.port is not None and bool(self.port.pending)
         answer = learner.respond(features)  # out_v1: the pre-teach posed read, out term included
         reward, credit = 0.0, False
         if value["op"] == "teach":
@@ -3853,8 +3888,9 @@ class PosedActor:
                 else value["turns"][-1][2]
             )
             if self.factory.get("reader_teach") in READER_TEACH_GATED:  # READER_TEACH_RULE incl.
-                self._reader_label_1a(value, event_id, features, answer, label)
+                busy |= self._reader_label_1a(value, event_id, features, answer, label)
             elif self.reader.arm != "RSTDP_NOTUNE":
+                busy = True
                 if self.reader.producer is not None:
                     reward = float(
                         self.reader.producer.factor(
@@ -3931,6 +3967,9 @@ class PosedActor:
                 else self._unit_credit(value, ranks, tau, afferents),
             )
             self.port.prune_pending(tau)  # bounded carry: only arrivals a later read can feel
+            busy |= bool(self.port.pending)
+        if busy and value["op"] == "teach":
+            self.busy = self.teaches
         self.clock, self.last_event_id = end, event_id
         return answer
 
@@ -4117,9 +4156,50 @@ class PosedActor:
                 "out_stats": copy.deepcopy(self.out_stats),
                 "out_table": [list(u.out) for u in self.segment_units()],
             }
-            if self._out_v1()
+            if self._out_v1()  # a composite's, which never ends early
+            else {"quiet": self.busy}
+            if self._quiet()
             else {}
         )
+
+    def _quiet(self):
+        """Whether this problem was posed with amendment (p) 13's early end, for the reader it is for."""
+        f = self.factory
+        fix = (f.get("engine_binding") or {}).get("growth_fix") or {}
+        return (
+            fix.get("quiet") == QUIET_RULE
+            and f.get("reader_teach") == READER_TEACH_RULE
+            and not {"teach_key", "composite"} & set(f)
+        )
+
+    def quiet_epochs(self, start):
+        """How many scheduled epochs the attempt that began at lesson `start` needs: up to the end of
+        its first one with no busy lesson in or after it, or all."""
+        binding = self.factory["engine_binding"]
+        sizes = [len(e) for e in binding["schedule"][: binding["growth_fix"]["fit_epochs"]]]
+        for k, size in enumerate(sizes, 1):
+            if self.busy <= start:
+                return k
+            start += size
+        return len(sizes)
+
+    def rest_due(self):
+        """The lessons left of an attempt that may end here, else 0."""
+        if not self._quiet() or self.reader.solved is not None:
+            return 0
+        binding = self.factory["engine_binding"]
+        sizes = [len(e) for e in binding["schedule"][: binding["growth_fix"]["fit_epochs"]]]
+        used = self.teaches % sum(sizes)
+        ends = sum(sizes[: self.quiet_epochs(self.teaches - used)])
+        return sum(sizes) - used if used == ends else 0
+
+    def hearing(self):
+        """What decides, beside the text, how a lesson is heard when no return signal waits, and the
+        return weights: the units and the pool's structure (amendment (p) 13 point 3)."""
+        weights = None if self.port is None else list(self.port.weights)
+        pool = self.reader.drive._pool.params_fingerprint()
+        source = json.dumps([weights, unit_rows(self.units), pool])
+        return hashlib.sha256(source.encode()).hexdigest()
 
     def _out_v1(self):
         return self.factory.get("answer") == COMPOSITE_ANSWER
@@ -4210,6 +4290,7 @@ class PosedActor:
             staged.port.clock = self.clock
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -4269,6 +4350,7 @@ class PosedActor:
         staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         staged.out_stats = copy.deepcopy(self.out_stats)
         return staged
@@ -4322,6 +4404,7 @@ class PosedActor:
             staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -4357,6 +4440,7 @@ class PosedActor:
         staged.port._validate_state()
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
+        staged.busy = self.busy
         staged.return_neutered = self.return_neutered
         return staged
 
@@ -4388,6 +4472,7 @@ class PosedActor:
                 and saved["factory"].get("answer") == COMPOSITE_ANSWER
                 else set()
             )
+            | ({"quiet"} & set(saved))
             and saved["schema"]
             == (
                 SHARED_ACTOR_SCHEMA
@@ -4478,6 +4563,14 @@ class PosedActor:
         )
         staged.return_neutered = saved["neutered"]
         staged.reads, staged.teaches = saved["reads"], saved["teaches"]
+        # saved without the number: unknown, so a whole epoch is watched from here on
+        staged.busy = saved.get("quiet", staged.teaches)
+        _need(
+            type(staged.busy) is int
+            and 0 <= staged.busy <= staged.teaches
+            and ("quiet" not in saved or staged._quiet()),
+            "quiet: the count at the last lesson that was not quiet, on a problem posed with it",
+        )
         _need(
             not (staged.stale_trace_learner() and staged.teaches > 0),
             "G9_RETURN_TRACE_PREFIX: a carrier whose return rows learned under the stale trace "

@@ -105,7 +105,8 @@ def test_the_skipped_epochs_are_one_event_before_the_exam(brain, monkeypatch, qu
     rests = [n for op, n in ops if op == "rest"]
     taught = _taught(brain.grower.ledger._problem_rows(ONE))
     assert rests == [(EPOCHS - k) * LESSONS for k in taught if k < EPOCHS] and rests
-    assert sum(op == "teach" for op, _ in ops) == LESSONS * sum(taught)
+    machine_check = LESSONS  # one epoch of a reader outside the brain, amendment (p) 9 point 5
+    assert sum(op == "teach" for op, _ in ops) == machine_check + LESSONS * sum(taught)
     assert brain._g9_actors[ONE].teaches == LESSONS * EPOCHS * len(taught)
 
 
@@ -147,7 +148,10 @@ def test_a_reader_saved_without_the_number_watches_a_whole_epoch_first(brain, mo
     saved = actor.state_dict()
     assert saved.pop("quiet") == actor.busy < actor.teaches
     old = pp.PosedActor.restore(
-        saved, brain._g9_birth_records(), brain._reservoir_of, population=actor.population
+        saved,
+        brain._g9_birth_records(),
+        brain._reservoir_of,
+        population=actor.population if actor.shared else None,
     )
     assert old.busy == old.teaches and old.rest_due() == 0 < actor.rest_due()
 
