@@ -179,9 +179,12 @@ A and B fixed the order and the six reading lines before it ran; D read the prog
 ### 10.3 A new check for `gs.` problems: `exam.v2`
 A setting of its own, on `gs.` ids only. `exam.v1` and the frozen growth confirmation stay as they are. Growth's thread agrees to such a setting and builds it after both signatures; C and D read the code.
 1. **All four attempts at a level of units always run, and a problem counts as passed only with 3 of the 4.** Today one pass is enough. The look's planted sets passed 11 of 12 attempts. At that rate "three passes in a row" would refuse a good set about 1 time in 4, and 3 of 4 accepts it about 96 times in 100. Those passes were on 128 texts. On 288 the rate will be a bit lower; the planted run measures it.
-2. **The fourth attempt must be one of the passes** (growth's thread; A and B to confirm). Every attempt is a new reader, and the brain holds only the last one. A reader from an earlier attempt cannot be brought back without a new store. At 11 of 12 this accepts a good set about 90 times in 100 instead of 96. A refused one grows nine more units. **The held-out score is read on that fourth, kept reader.**
+2. **In growth, so for every earlier problem, the fourth attempt must be one of the passes** (growth's thread; A and B agree). Every attempt is a new reader, and the brain holds only the last one. A reader from an earlier attempt cannot be brought back without a new store. At 11 of 12 this accepts a good set about 90 times in 100 instead of 96. A refused one grows nine more units. **The held-out score is read on that fourth, kept reader.**
 3. **An earlier problem's attempt passes only when it is right on 288 texts:** the 128 of `exam.v1` and 160 more, from the 40 word groups that are in no part of that problem and in no part of the new problem's slot. So none of the 160 is a held-out text of either.
-4. **The new problem keeps its 128 texts,** because it has no 160 spare ones of its own. The 3 of 4 holds for it too, covered and uncovered alike and in every arm (A). In sections 2 and 5, "passed" and "solved" for the new problem then mean this, and the exam's amendment takes it over.
+4. **The new problem keeps its 128 texts,** because it has no 160 spare ones of its own. The 3 of 4 holds for it too, covered and uncovered alike and in every arm (A).
+   - **Which rule for the new problem on a set that already exists is open between A and B.** Point 2 is not taken over as it stands, because the two refusals cost different things: in growth a refused good set grows nine more units, here it is a covered miss. A: plain 3 of 4, the copy keeps its first passing reader, held-out read on that one. B: point 2, and when only the fourth fails, a fifth attempt that must pass. **It is settled before a new stage 1, from the measured rate per attempt.** If the new problem grows units of its own, point 2 holds for that growth.
+   - The build must leave room for a fifth attempt.
+   - In sections 2 and 5, "passed" and "solved" for the new problem then mean this, and the exam's amendment takes it over.
 5. **"Four failures in a row" becomes "four attempts at a level without a solve"** in growth's rules on when to grow, on restarts ((p) 9) and on a used-up draw ((p) 2).
 6. **A known weak point:** other earlier problems in the same home draw their taught texts from the same 40 groups, some with another label. On stage 1's 14 seeds, a second try's brain has already been taught 48 to 76 of the 160 texts (63 on average), a third try's 76 to 112. Each problem has its own reader and texts are read with learning off, so no answer is shared. But a unit grown for an earlier problem and given to a later one was taught on some of these texts, so the 288 could be easier than the held-out 96. The result therefore prints wrong counts on the 128 and the 160 apart, and for a second or later try the 160 split into texts a former try was taught and texts it was not. Passes with held-out errors stay counted.
 
@@ -203,7 +206,24 @@ Agreed by A and B before the program was written. `planted.py` runs only after D
 - **Why 54 (B, checked by A):** at 13 useful batches in 55, growth to 270 units brings 3 of the 4 brains to 54 useful units about 5 times in 6, and to 72 only about 1 time in 6.
 - "Useful" (hears exactly the needed places) is this thread's count. A brain cannot know it, and it never enters a rule for growth.
 
-### 10.5 Growing the four seeds again (only if 10.4 allows it)
+**Result, 2026-12-26 07:50Z (exploratory; `planted.py` sha256 a075652c, one clean tree at 549f93111, the control repeated the look): the size that counts is 72. So there is no growth to 270, and the listening document goes first.**
+
+| Planted useful units | Seeds that meet the check | ... with all 96 right | Attempts right on 288 | ... on the 128 alone | Mean wrong of 128 / 160 / 96 |
+|---|---|---|---|---|---|
+| 36 | 0 of 4 | 0 | 1 of 16 | 5 of 16 | 1.56 / 1.00 / 0.56 |
+| 54 | 2 of 4 | 2 | 8 of 16 | 13 of 16 | 0.31 / 0.50 / 0.75 |
+| 72 | 3 of 4 | 3 | 14 of 16 | 15 of 16 | 0.06 / 0.06 / 0.12 |
+| 90 | 4 of 4 | 4 | 16 of 16 | 16 of 16 | 0 / 0 / 0 |
+| 135 | 4 of 4 | 4 | 15 of 16 | 16 of 16 | 0 / 0.06 / 0 |
+
+- **The stricter reading gives 72 too:** 0, 1, 3, 4 and 3 seeds at the five sizes.
+- **The 128 texts alone are too easy a check:** at 54 units, 13 of 16 attempts pass them and 8 of 16 pass all 288.
+- **Rate per attempt from 72 units up:** 45 of 48 on the 288 texts, 47 of 48 on the 128. These are planted sets on their own problem, not on a new one.
+- The thinnest pair had 1 or 2 units at 36, 2 or 3 at 54, 3 to 5 at 72.
+- **Limit:** four exposed seeds and planted units, which hear exactly the needed pair and nothing else. A grown set with 72 such units also holds others, and nothing here says that those do no harm.
+- Cost: 1.3 core-hours. About 38 in all.
+
+### 10.5 Growing the four seeds again (not allowed by 10.4's result; kept for the later plan)
 - Seeds 9000, 9015, 9030, 9048 from an empty home, under the check of 10.3, **270 units at most** in place of 135. The first problem only.
 - **It needs changes that growth's thread must agree to, and code that C and D read before any growth.** The signed budget is 64 attempts and 135 units (amendment (p) 7). 270 units need 31 levels of 4, so 124 attempts and their lesson limit; six draws of 52 instead of three, as a constant for `gs.` ids alone; and 270 projections at the pose. The lessons of the first 64 attempts stay exactly as today, and a test shows it.
 - **Positions:** 270 units take 30 seeds in a row, not 15. The four seeds are 15 or 18 apart, so 9000 and 9015 would share positions, and so would 9015 with 9030 and 9030 with 9048. Growth's thread saw no answer change from shared positions (135 units, one exposed seed). The result states the overlap.
