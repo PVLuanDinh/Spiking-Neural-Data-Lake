@@ -339,16 +339,36 @@ def test_one_seed_without_a_removal_is_not_an_inert_pruner():
 
 @pytest.mark.parametrize("arm, twin", [("live", False), ("ll_sabotage", True)])
 def test_a_real_brain_scores_the_pinned_level_as_the_attempts_sweep_does(monkeypatch, arm, twin):
+    from snn_data_lake.sleep import lifelong_consolidation as lc
     from snn_data_lake.substrate.home import throwaway_home
 
-    level = spc.LL_G_GRID[0]
+    level, real = spc.LL_G_GRID[0], lc.LifelongConsolidator
     monkeypatch.setattr(spc, "ll_level", lambda: level)
+    # the brain as the counted read ran it: its pruner is off since 2026-12-26 (section N)
+    monkeypatch.setattr(
+        lc, "LifelongConsolidator", lambda *a, **k: real(*a, **{**k, "prune": True})
+    )
     with throwaway_home():
         run = spc.run_arm(12031, arm, ticks=160)
     assert run.ll_level == level and run.ll_learned == 3
     assert [n for _, _, n in run.ll] == [40, 40, 40]
     alone = spc.ll_twin_sweep([12031], [level], per_mode=spc.LL_G_PER_MODE, twin=twin)
     assert sum(c for _, c, _ in run.ll) == alone[level][12031]
+
+
+def test_the_live_brains_lifelong_learner_no_longer_prunes():
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.sleep.lifelong_consolidation import LifelongConsolidator
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        brain = make_brain(seed=12031)
+    pruned = LifelongConsolidator(dim=brain._ll.dim, budget=6, seed=12031)
+    for i, task in enumerate(brain._ll_tasks):
+        brain._ll.learn_task(i, task["train"])
+        pruned.learn_task(i, task["train"])
+    assert pruned.n_units == 6  # the red: what the retired prune left
+    assert brain._ll.n_units == 12 and sorted(brain._ll.labels) == sorted([*range(6), *range(6)])
 
 
 def test_the_attempts_marker_and_record_both_carry_the_pin(tmp_path):

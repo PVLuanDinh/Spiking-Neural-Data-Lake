@@ -651,3 +651,24 @@ the sleep tick swallowed it. No P-EY difference between arms has been read on an
   - Before any later P-EY read, A and B rule how a twin that cannot match live's cuts is handled. That rule is
     written from how the gate and the units work, and tried on exposed seeds outside 12001-12008. Nobody looks up
     whether the twin did better or worse on these eight before it is signed.
+
+## N. P-LL retired on the live site (OWNER DECISION, 2026-12-26; after section L's counted read)
+
+The owner chose "Switch it off (recommended)" on a card with two options (the other: a dated exemption to
+2027-02-28), after reviewers A and B jointly recommended it. P3 disposition 2.
+
+- **What changes:** `Brain._ll` is built with `prune=False`. The class, its `prune` option and its own self-check
+  stay. The learner ends its three tasks with 12 units instead of 6. The joint note and the owner's card said 14:
+  that is wrong. It is the number of units the PRUNING brain grows in all, because it grows some again.
+- **What bounds it now:** three fixed tasks, each learned once. `budget` is read by nothing while the prune is off.
+  An open-ended task stream on this learner would need a bound again, decided then.
+- **What it does not do:** a brain that already pruned gets nothing back. Its record restores as before, and only
+  tasks it learns later keep all their units. The change acts from the next start on this code. The record's format
+  is unchanged.
+- **Limits of the evidence:** three synthetic tasks, noise 0.50, the instrument's held-out set, 8 seeds, no claim at
+  a larger scale.
+- **The other site is untouched:** `faculties/wholistic_loop.py` builds its own consolidator, with its own prune, for
+  its A-B-C demo at birth. Section L did not read it.
+- **The instrument:** `P-LL` stays in the census, so on this code its live arm removes nothing and it reads INERT,
+  not as a new result. Section L's records stay readable at their own head and pin. The test that compares a real
+  brain with the attempt's sweep now turns the prune on for itself.

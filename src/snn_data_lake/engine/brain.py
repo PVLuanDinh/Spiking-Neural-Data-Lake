@@ -1277,9 +1277,12 @@ class Brain:
                 pass
 
         # ---- LIFELONG CONSOLIDATION (ladder L6+L11): the brain learns a SEQUENCE of tasks while it
-        # SLEEPS, RETAINS old ones via interleaved replay (non-regression), and PRUNES to a capacity
-        # budget (grow<->prune) so it never bloats. Cognition only; guarded. Realizes the continual-
-        # learning core of arxiv 2504.20109 from the project's own parts (bounded L6+L11, NOT AGI).
+        # SLEEPS and RETAINS old ones via interleaved replay (non-regression). Cognition only; guarded.
+        # Realizes the continual-learning core of arxiv 2504.20109 from the project's own parts
+        # (bounded L6+L11, NOT AGI). Its prune is OFF (P-LL retired, owner 2026-12-26): in G6's counted
+        # read the learner scored better without it (docs/handoff/G6-AMENDMENTS-1205.md, section N).
+        # What bounds it now is its three fixed tasks, each learned once; `budget` is read by nothing
+        # while `prune` is False, and an open-ended task stream here would need a bound again.
         # lazy import (keeps the top-level import block simple); names ordered for isort
         from snn_data_lake.sleep.lifelong_consolidation import D as _LL_DIM
         from snn_data_lake.sleep.lifelong_consolidation import (
@@ -1288,11 +1291,11 @@ class Brain:
         )
 
         self._ll_tasks = _make_tasks(seed=self._seed)
-        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, seed=self._seed)
+        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, prune=False, seed=self._seed)
         self._ll_i = 0
         self._ll_retention = 0.0  # oldest-task retention (non-regression)
         self._lg_base = 0.0  # running mean learn-gate -> the RELATIVE "reliable enough" criterion
-        self._ll_units = 0  # bounded by grow<->prune
+        self._ll_units = 0  # bounded by the three fixed tasks (no prune)
 
         # ---- CRITICALITY (ladder L7): a self-regulated spiking pool the brain holds at the EDGE OF
         # CHAOS (slightly sub-critical) so its substrate stays maximally learnable. Converged at
@@ -4766,7 +4769,7 @@ class Brain:
                 self._ll.learn_task(self._ll_i, self._ll_tasks[self._ll_i]["train"])
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
-            self._ll_units = self._ll.n_units  # bounded by the prune budget
+            self._ll_units = self._ll.n_units
         except Exception as exc:
             self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
@@ -5165,7 +5168,7 @@ class Brain:
             "reasoning_accuracy": self._reason_acc,  # held-out transitive-inference skill (grows in sleep)
             "reasoning_units": self._reason_units,  # neurogenesis: recruited rank units
             "lifelong_retention": self._ll_retention,  # OLD-task retention (non-regression; L11)
-            "lifelong_units": self._ll_units,  # bounded by grow<->prune (L6)
+            "lifelong_units": self._ll_units,  # every unit it grew (L6; no prune)
             "reliability": self._metacog_rel,  # metacognitive reliability (spike-count; L10)
             "metacog_hold": self._metacog_hold,  # confidence-based HOLD/abstain gate
             "metacog_explore": self._metacog_explore,  # explore-vs-exploit gate
