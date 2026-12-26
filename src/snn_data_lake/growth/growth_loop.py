@@ -30,6 +30,7 @@ with the grown-segment port after R2's P1.
 
 import copy
 import hashlib
+import itertools
 import json
 import os
 import random
@@ -516,12 +517,12 @@ class Ledger:
 
     # ---- the API -------------------------------------------------------------------------------------
     def open_problem(self, problem_id, n_codes, exam=False):
-        """`exam`: the problem is posed with exam.v1 (amendment (p) 3 opens a shared problem on no other)."""
+        """`exam`: the problem is posed with an exam (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
         rule = self.flat_rule()
         if rule == FLAT_SHARED_RULE and not exam:
-            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with exam.v1 (p)")
+            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
         if rule is not None:  # amendments (n), (p): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
@@ -661,16 +662,28 @@ class Ledger:
             self.set_state(problem_id, "OPEN")
 
     def failed_exams(self, problem_id):
-        """exam.v1: the attempts recorded with a wrong answer in a row, back to the last batch."""
+        """The attempts recorded without a solve in a row, back to the last batch: exam.v1's each hold a
+        wrong answer; under exam.v2 a right one that did not decide counts too (amendment (p) 11)."""
         failed = 0
         for row in reversed(self._problem_rows(problem_id)):
             if row["op"] == "spend" and row["units"]:
                 break
             if row["op"] == "attempt":
-                if row["solved"] or not (row.get("check") or {}).get("wrong"):
+                check = row.get("check") or {}
+                if row["solved"] or not (check.get("wrong") or check.get("rule") == "exam.v2"):
                     break
                 failed += 1
         return failed
+
+    def _level_rights(self, problem_id):
+        """exam.v2: whether each attempt recorded since the last batch was right, oldest first."""
+        rights = []
+        for row in self._problem_rows(problem_id):
+            if row["op"] == "spend" and row["units"]:
+                rights = []
+            elif row["op"] == "attempt":
+                rights.append(not row["check"]["wrong"])
+        return rights
 
     def run_ended(self, problem_id):
         """Amendment (p) 9: the last run wrote its end row (a run that was cut did not), and no further
@@ -1398,11 +1411,17 @@ def candidate_stream_key(seed, problem_id, ordinal):
 #: `fixed_schedule` (reviewer D, 2026-12-23) only by G9's instruments `g9_arms` and `g9_screen`; expires
 #: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
 GROWTH_FIXES = {
-    "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
+    "source": (
+        *("column.v1", "column.random.v1", "column.shuffled.v1"),
+        *("column.v2", "column.shuffled.v2"),  # P3 DISPOSITION: as exam.v2 below
+    ),
     "restart": ("start_weights.v1",),
-    "check": ("four_refits.v1", "exam.v1"),
-    "fit_epochs": range(1, 401),  # exam.v1 only: the epochs of one attempt, each a new fit
+    "check": ("four_refits.v1", "exam.v1", "exam.v2"),
+    "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
 }
+#: exam.v2 (amendment (p) 11): `gs.` problems only; `level_passed` is its rule
+#: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
+EXAMS = ("exam.v1", "exam.v2")
 #: exam.v1 (g3-grow-on-failure-ROW-1223.md r3, A and B): failed attempts recorded just before each batch.
 #: P3 DISPOSITION (2026-12-23): `exam.v1`, `fit_epochs` and GF_PROBLEMS have no live caller; expires
 #: 2027-03-31, then re-panelled for deletion unless the row's own test keeps them.
@@ -1415,6 +1434,24 @@ LESSON_LIMIT = "lesson limit reached"
 TRIALS_DISCARDED = "trials discarded, too few failed exams on record"
 
 
+def level_passed(rights, fifth=False):
+    """exam.v2 on the attempts made at one level of units, oldest first (True: every exam text right):
+    True passed, False not, None: run another. Four always run; three must be right and the fourth, whose
+    reader is kept, one of them. `fifth` (a new problem on a set that exists already, never in growth):
+    when only the fourth was wrong, one more attempt decides. Any other attempt after the fourth raises."""
+    if len(rights) < EXAM_TRIES:
+        return None
+    only_fourth = fifth and tuple(rights[:EXAM_TRIES]) == (True, True, True, False)
+    if len(rights) > EXAM_TRIES:
+        if not only_fourth or len(rights) > EXAM_TRIES + 1:
+            raise ValueError(f"EXAM_LEVEL: {len(rights)} attempts at one level: {rights}")
+        return rights[-1]
+    if only_fourth:
+        return None
+    return rights[-1] and sum(rights) >= EXAM_TRIES - 1
+
+
+COLUMN_V2_WORDS = 8  # column.v2 tries 2**words - 1 sets
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
 
 
@@ -1429,9 +1466,13 @@ def check_growth_fix(fix, problem):
         f"GROWTH_FIX_UNKNOWN: {fix!r} names a setting outside {GROWTH_FIXES}",
     )
     _need(
-        ("fit_epochs" in fix) == (fix.get("check") == "exam.v1")
+        ("fit_epochs" in fix) == (fix.get("check") in EXAMS)
         and type(fix.get("fit_epochs", 1)) is int,
-        "GROWTH_FIX_EXAM: exam.v1 names its fit_epochs, a whole number, and nothing else does",
+        "GROWTH_FIX_EXAM: an exam names its fit_epochs, a whole number, and nothing else does",
+    )
+    _need(
+        fix.get("check") != "exam.v2" or problem.id.startswith(SHARED_PREFIX),
+        f"GROWTH_FIX_EXAM_V2: exam.v2 is for {SHARED_PREFIX} problems only",
     )
     _need(
         "check" not in fix or problem.kind == "combo",
@@ -1446,7 +1487,9 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     taught `texts` (random order, repeated to `count`), each firing only when all its words are
     present. Of 20 candidates the one whose units' firing has the largest summed Eq. 6 contribution
     to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
-    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. The last unit is
+    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
+    "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
+    once, small sets first, for at most eight words. The last unit is
     inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
@@ -1475,8 +1518,11 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             (0.0,) * n_out,
         )
 
+    every = kind in ("column.v2", "column.shuffled.v2")
+    if every and m > COLUMN_V2_WORDS:
+        raise ValueError(f"COLUMN_V2_WORDS: {problem_id}: {m} words, at most {COLUMN_V2_WORDS}")
     y = list(labels)
-    if kind == "column.shuffled.v1":
+    if kind in ("column.shuffled.v1", "column.shuffled.v2"):
         y = random.Random(f"shuf:{seed}").sample(y, len(y))
     names = sorted(set(y))
     residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
@@ -1491,9 +1537,12 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
 
     rng = random.Random(f"col:{candidate_stream_key(seed, problem_id, ordinal)}")
     best = None
-    tries = 1 if kind == "column.random.v1" else 20
-    for _ in range(tries):
-        positions = sorted(rng.sample(range(m), rng.randint(1, m)))
+    tries = 1 if kind == "column.random.v1" else 2**m - 1 if every else 20
+    sets = (
+        [c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)] if every else []
+    )
+    for n_try in range(tries):
+        positions = sets[n_try] if every else sorted(rng.sample(range(m), rng.randint(1, m)))
         order = rng.sample(range(len(texts)), len(texts))
         met = {}  # one text per word combination, in drawn order
         for n in order:
@@ -1726,7 +1775,7 @@ class GrowthLoop:
         self.fixed_schedule = fixed_schedule
         # exam.v1: growth only on EXAM_TRIES failed exams recorded just before it (`_grow` checks)
         fix = getattr(learner, "growth_fix", dict)()
-        self.exam = fix.get("check") == "exam.v1"
+        self.exam, self.four = fix.get("check") in EXAMS, fix.get("check") == "exam.v2"
         if self.exam and (self.diagnosis or presize is not None):
             raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
         if self.exam and self.fixed_schedule:
@@ -1868,6 +1917,8 @@ class GrowthLoop:
         if self.shared:  # (p) 9: an attempt that a stop cut is finished, never replaced
             epochs = self.learner.epochs_due(self.ledger.ledger(self.problem_id).attempts, epochs)
         solved = bool(self.learner.attempt(epochs))
+        if self.four:  # exam.v2: a right attempt solves only as its level's fourth
+            solved = bool(level_passed([*self.ledger._level_rights(self.problem_id), solved]))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
         passed = {"passed": solved} if self.fixed_schedule else {}
@@ -3261,7 +3312,7 @@ class CanonicalGrowthAdapter:
         binding, actor = self._require_engine()
         with binding["owner"]._r2_lock:
             binding, actor = self._require_engine()
-            exam = self.growth_fix().get("check") == "exam.v1"
+            exam = self.growth_fix().get("check") in EXAMS
             if type(epochs) is not int or epochs < (0 if exam else 1):
                 raise LedgerError("attempt needs a positive exact epoch count")
             schedule = binding["schedule"]
@@ -3335,15 +3386,16 @@ class CanonicalGrowthAdapter:
             return right and sum(refits) == len(self._texts)
 
     def exam(self):
-        """exam.v1: this reader's answer to every text of the validation split, once, learning off, each
-        from a reset state. No event, no journal row. Returns the exam's size and each wrong answer as
-        [text, answer, label]."""
+        """exam.v1, exam.v2: this reader's answer to every text of the exam, once, learning off, each from a
+        reset state. No event, no journal row. Returns the exam's size and each wrong answer as [text,
+        answer, label], under exam.v2 with its name."""
         from snn_data_lake.readout import taught_problems as tp
 
         binding, _ = self._require_engine()
         with binding["owner"]._r2_lock:
             _, actor = self._require_engine()
-            items, wrong = self.problem.items(self.seed, "validation"), []
+            check = self.growth_fix()["check"]
+            items, wrong = tp.exam_items(self.problem, self.seed, check), []
             ids = actor.reader.learner._replay_ids
             kept = list(ids)
             if self._trial_open_here():
@@ -3359,7 +3411,8 @@ class CanonicalGrowthAdapter:
                         wrong.append([text, answer, label])
             finally:
                 ids[:] = kept
-        return {"exam": len(items), "wrong": wrong}
+        rule = {"rule": check} if check == "exam.v2" else {}
+        return {"exam": len(items), "wrong": wrong, **rule}
 
     def four_refits(self, epochs, folds=None):
         """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor
