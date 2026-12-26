@@ -662,9 +662,11 @@ The owner chose "Switch it off (recommended)" on a card with two options (the ot
   that is wrong. It is the number of units the PRUNING brain grows in all, because it grows some again.
 - **What bounds it now:** three fixed tasks, each learned once. `budget` is read by nothing while the prune is off.
   An open-ended task stream on this learner would need a bound again, decided then.
-- **What it does not do:** a brain that already pruned gets nothing back. Its record restores as before, and only
-  tasks it learns later keep all their units. The change acts from the next start on this code. The record's format
-  is unchanged.
+- **What it does not do:** a brain that has learned its three tasks gets nothing back: it restores with 6 units and
+  stays there. One saved after one or two tasks ends with 12, because the replay regrows the cut units (reviewers C
+  and D). The change acts from the next start on this code. The record's format is unchanged.
+- **The G3 T0 baseline:** all 21 of its runs hold `lifelong_units` 6. `tests/test_grower.py` admits exactly 6 to 12
+  for that key's two copies; the capture is not retaken.
 - **Limits of the evidence:** three synthetic tasks, noise 0.50, the instrument's held-out set, 8 seeds, no claim at
   a larger scale.
 - **The other site is untouched:** `faculties/wholistic_loop.py` builds its own consolidator, with its own prune, for
