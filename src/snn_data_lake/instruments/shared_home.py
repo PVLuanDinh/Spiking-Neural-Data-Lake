@@ -294,7 +294,10 @@ def teach(brain, problem_id, seed, seen=0):
         return ledger.ledger(problem_id)
 
     def notes():
-        """For one attempt: write down each lesson reached, trials included. The brain never reads it."""
+        """For one attempt: save the brain, so that a restart does only the lessons after this point again.
+        Then write down each lesson reached, trials included; the brain never reads that note."""
+        if not brain._flush_interaction_learner():  # the brain has closed itself: a disk fault
+            raise OSError(errno.ENOSPC, f"SAVE_POINT: the brain was not saved: {brain._r2_fault}")
         rows = _point(brain, problem_id)[0]
         start = len(_rows(ledger, problem_id, START_KIND))
         path = _reach_path(ledger, problem_id)
