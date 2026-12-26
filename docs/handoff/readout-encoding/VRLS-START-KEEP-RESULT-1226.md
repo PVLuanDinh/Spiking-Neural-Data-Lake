@@ -1,6 +1,6 @@
 # Does the repaired vrls keep the other seven problems? What the look said (T131, 2026-12-26)
 
-UNSIGNED: with A and B. Plan: `VRLS-START-KEEP-PLAN-1226.md` at f2402465b4a03f2b62b42d1a5c4a7c4bf6d2d863. Offline refits on spent seeds 261200-261295, exploratory, read once.
+SIGNED by A (10:43Z, at 909ad93f8, own refit of all 672 pairs with the same counts) and by B (joint text, 10:44Z). Plan: `VRLS-START-KEEP-PLAN-1226.md` at f2402465b4a03f2b62b42d1a5c4a7c4bf6d2d863. Offline refits on spent seeds 261200-261295, exploratory, read once.
 
 ## Reading: TO A AND B. Six seeds of 96 are lost on f16, none on the other six problems
 The bar was 0 to 4 to go on, 5 to 12 to come back, more than 12 to stop. Nothing is designed or claimed until A and B rule.
@@ -39,3 +39,7 @@ The chance that the new reader passes the signed "no worse" count on f16, by how
 Start 1,600 gains 0.060 (first half) and 0.055 (second half) of the untaught texts on c1d and costs about 1.2% of the answers on f16. Start 160 costs almost nothing on f16, and the first look had
 printed 0.047 and 0.035 for it on c1d (its row "0.1 x lessons"). But only 1,600 was judged and the ruling says that no second value is tried, so this text does
 not propose 160: taking it now would be a choice made after seeing the scores.
+
+## The ruling (A and B, joint, 10:44Z)
+Design the reader with P = I/160. A and B lifted their own "no second value" line for it, after seeing its scores, and say so. No other value follows, whatever a fresh block
+says. The refits claim nothing for it. The design: `VRLS160-DESIGN-1226.md`.
