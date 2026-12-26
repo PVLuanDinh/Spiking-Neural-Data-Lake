@@ -72,6 +72,8 @@ Checked in this order after VOID:
    shows little, because the start moved only 12 of them (3 texts of one c1d seed, each read four times) and none on f16. So f16 was also read earlier, with this test's own
    driver (`rehearsal-1226.jsonl`, 8 seeds, 256 answers a read): the start moved 12 answers after 200 lessons and 6 after 400, and 0 differ.
 3. **Done: the rehearsal**, 15 jobs of the driver on spent seeds, both arms, never evidence. All ended with 0; vrls160 took 95 to 140 s a job, ticks4 98 to 232 s.
+   The runner and judge were also run whole with a stand-in driver that makes answers up (all 1,568 jobs, real canaries, no fresh seed): a verdict comes out, and six planted
+   faults read VOID (a lost row, a failed job, a refit that differs, a moved canary, learned shuffled labels, a missing early read).
 4. Canary, before and after the block: G5's three files for ticks4, R and `event.v1/raw` on seed 261003, as signed; the vrls file can't bind on this tree, so one job of
    `agree.py.txt` (c1d, 261200) takes its place. A file that is not byte-identical is VOID.
 5. The coordinator gets the count (96) and the measured cost, and claims the seeds on the board. The pin line goes in here: PIN.json's sha256, the tree and the hashes.
