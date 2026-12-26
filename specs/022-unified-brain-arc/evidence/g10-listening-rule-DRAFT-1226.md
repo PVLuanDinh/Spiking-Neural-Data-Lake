@@ -156,7 +156,7 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 
 **Coverage may be the better general rule (A and B; not shown).** In 6.1, sets with 5 or more units on the thinnest pair solved 31 of 31, the others 25 of 53. A brain can count that itself; 99 it can't know. A redrew the 12 sets: 5 per pair comes at 72 to 108 units. But size and coverage grow together here, so the two are not told apart. Stage 1 prints the thinnest pair of each set. No rule is built on it yet.
 
-### 6.3 The grown check of the floor (lines written 2026-12-26 18:20Z; with A and B, nothing has run)
+### 6.3 The grown check of the floor (lines written 2026-12-26 18:04Z; with A and B, nothing has run)
 - **What:** `floor99.py`. Seeds 9000, 9015, 9030, 9048, the first problem of section 6, `exam.v2`, the setting `floor99.v1` of growth's amendment (p) 14. Arm "learned" on `column.v2`; arm "shuffled" on `column.shuffled.v3`, stopped after its four attempts at 99 units.
 
 | Learned, on every one of the four seeds | |
