@@ -124,7 +124,7 @@ An arm **fixes it** when 3 of 4 seeds pass with all 96 right. Fewer wrong answer
 - "ace ape bag beg cue" fails on seeds 9015 and 9030. Both of those problems use the same third place, so it is one labelling with two different taught halves, not two unrelated problems.
 - **For the exam's amendment (B):** until this is settled, anything in the exam that needs an uncovered problem solved after growth can't be met at 135 units.
 
-**Result of the look (2026-12-26 11:55Z): neither arm fixes it, and the cause is not named. By the lines above, nothing more runs until A and B answer.** `why.py` f68ab498 (read by D as 45f139df, then GO only), main 549f93111, 1.4 core-hours. The reading as it was repeated all 16 logged attempts.
+**Result of the look (2026-12-26 11:50Z): neither arm fixes it, and the cause is not named. By the lines above, nothing more runs until A and B answer.** `why.py` f68ab498 (read by D as 45f139df, then GO only), main 549f93111, 1.4 core-hours. The reading as it was repeated all 16 logged attempts.
 
 | Arm | Seeds that pass | ... with all 96 right | Attempts passed | Mean wrong of 128 / of 96 | Last epoch that changed a weight |
 |---|---|---|---|---|---|
@@ -139,6 +139,15 @@ An arm **fixes it** when 3 of 4 seeds pass with all 96 right. Fewer wrong answer
 - **The same few texts:** "ace ape bag beg cue" on seeds 9015 and 9030 and "act add ark bit dig" on 9048 make 10 of the 26 wrong answers as it was, 10 of 13 with 64 groups and 12 of 26 at twice the margin. On them the units push less than on the other texts of their triple, and the direct lines push the wrong way or less than usual.
 - **Looked at afterwards, not in the lines (features only, no reader taught, no answer read):** on all 864 texts of each of the four problems exactly the expected units fire. So a missing unit is not the cause. On "ace ape bag beg cue" of 9030 the units light 20 new lines of the 256, fewer than on any other text of its triple (22 to 31); on "act add axe bow den" of 9000 they light 6, near the least of all texts. On 9015 and 9048 the number is ordinary.
 - **A guess, not shown:** units and words write on the same 256 lines. Where a word already lights a line, a unit that also drives it changes nothing the reader can see.
+
+**A and B on this result (2026-12-26 11:56Z, both recounted the four files): nothing more runs now, the reader's margin stays, stage 1's next plan goes on with covered problems.** Before anything is built for uncovered problems, a check on features only, with its prediction written first and on practice seeds other than these four:
+
+1. B: within a triple and an attempt, texts on which the units light fewer new lines have a smaller units part. If that does not hold on at least 3 of 4 seeds, the idea of shared lines is dropped.
+2. A: for each text, how many of its lit lines are also lit by taught texts with the other answer. The texts this calls hard are listed before the wrong answers are looked at.
+3. B: beside it, how many taught texts lie close to the wrong one.
+4. A: what a line of its own for each unit costs (reader size, time per lesson at 135 and 1,000 units), beside the same number of extra shared lines.
+
+Too few new lines alone cannot be the answer: the two texts with a low count make 10 of the 39 wrong answers, the two with an ordinary count 16.
 
 ## 8. Rulings
 | Question | A | B |
