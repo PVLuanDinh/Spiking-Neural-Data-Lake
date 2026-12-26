@@ -183,6 +183,7 @@ CORE = [
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
+    "growth.feed_law",  # G3 F5 join law (PR 102); NO __main__ -- import smoke only; tests/test_g3_f5_feed_law.py pins it
     "growth.feed_readout",  # G3: paired-U null/degenerate reds and fixture control.
     "growth.grown_feed",  # G3 P5: C17 sign/dtype reds, C15 random arm norm-matched + seeded + scale-safe, unseeded refused
     "instruments.memory_diagnostic",  # G1 causal contract synthetic reds
@@ -199,6 +200,7 @@ CORE = [
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
     "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
+    "instruments.g10_pilot",  # G10 8e E5.11: pilot runner slice 1 on a FIXTURE binder; A/A + redraw read once per LOOP decision at the next begin; bad pins and OWED chooser values refuse; no Brain
     "instruments.g10_engine_binder",  # G10 prereg section 3: engine binder refusals (AMNESIC engine, score store under the engine root) and the A/A margin rule; no Brain
     "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
     "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
@@ -211,6 +213,8 @@ CORE = [
     "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
     "instruments.g10_selection_s1",  # G10 selection row S1 (A+B 21:49Z): dev read, arms 1-0/1a/1b, band ON; no seed, no Brain
     "instruments.g10_selection_s0",  # G10 selection row S0 (criteria r1): logging replay of spent N-B runs; no seed, no Brain
+    "instruments.hx_examinee",  # G10 held-out exam X1 B2: the compose examinee adapter; bare = import smoke (a sitting builds a brain: tests/test_hx_exam_b2.py, slow)
+    "instruments.hx_exam",  # G10 held-out exam X1: hx.draw's scorer side; C-1, C-2, C-4, C-5 on 4 dev seeds and the C-6 static red
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
@@ -220,7 +224,9 @@ CORE = [
     "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
     "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
+    "instruments.g5_part_d2",  # T113 (G5) Part D D2 step 1: TSHUF/ZERO context transforms, strict target refusal, PD-P2 reading (no Brain)
     "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
+    "instruments.g4_part_e",  # T112 (G4) Part E / T4 wiring half: Part B record gates, N / M / IMPOSED columns on a synthetic record (no arm scored)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -244,6 +250,8 @@ CORE = [
     "faculties.prefrontal_executive",
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
+    "readout.event_code",  # T131 E.S1 posed reader (reader_code marker); self-check learns a fired-mask rule
+    "readout.online_ridge",  # T131 vrls r1 posed reader (reader_code event.v3/vrls); self-check equals plain RLS
     "readout.interaction_learning",
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
@@ -524,6 +532,8 @@ CORE = [
     "substrate.lake_index",  # 022 T007: pointer-index round-trip + watermark persistence + divergence red (temp db)
     "substrate.episode_index",  # 022 T102 (R1) P3: index equals the exact scan, None trap refused, tail fold (temp lake)
     "instruments.recall_audit",  # 022 R1 audit: NO __main__ -- import smoke only; behaviour pinned by its tests (ARC 6 G1)
+    "instruments.aii_stage_a",  # AII stage A (O-3): RA-1 (+red), RA-2 x4, RA-3 on the stack fixture, Shapley, selection, pins; no brain
+    "instruments.aii_confirm",  # AII stage B (Fold 20): decision table at alpha_1, E3 + RD-3/RD-3b on the stack fixture; no brain
     "instruments.aii_o6_design",  # AII O-6 P1 design arithmetic, stdlib: derives section 4 + seeded Monte Carlo (~3 s) (ARC 6 G1)
     "gates.lake_rebuild_gate",  # 022 T008: rebuild equality + planted-divergence red + lake-tracking control (temp)
     "gates.reservoir_rebuild_gate",  # D14 / P4d: reservoir rebuilt from its lake record; byte-flip red + tracking control (temp)
@@ -549,6 +559,7 @@ CORE = [
     "instruments.g9_arms",  # G9 arms: unbuilt arms refuse by name, A10 on a gate-ignoring brain refuses G9_A10_SLEPT, A0/A10T sleep
     "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
     "instruments.g11_scale_run",  # G11 scale run: planted dropped/edited grown record REFUSED, extra tick CONTINUATION_DIFFERS, dense tick, MemoryError MACHINE, unguarded home refused; twins pass
+    "instruments.growth_confirm",  # G3 growth confirmation: an unclaimed seed, learned units before the freeze and a missing row refuse by name
     "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
     "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
     "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
@@ -563,6 +574,7 @@ CORE = [
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
     "instruments.g6_mask_binding",  # G6 T114 (b) integration: real domain, reversible apply, work meter, durable judgment, C1-d planted minimum
+    "instruments.g6_rem_v2_prereg",  # G6 T114 (e): REM v2 screen driver: pinned aii_confirm blob by hash, fixture v1+C, STAGED plan
     "instruments.g6_legacy_adapters",  # G6 T114 A6: whole-unit reversible overlays for the legacy census populations
     "instruments.g6_posed_binding",  # G6 T114 (b) posed binding: no-old-problem refusal, own-units domain, staged refit leaves live actors untouched (planted red)
     "instruments.sleep_pressure",  # G6 T114 (c): rescheduling budget, C12, A6 shuffle, A7 C23/C24, carrier
@@ -648,6 +660,7 @@ RESEARCH = [
 TORCH_GATED = [
     "growth.ng_snn",
     "growth.candidate_lifecycle",  # G3 P2: seed 9000 fingerprint byte-identical, reversed tie-break red, prune
+    "readout.grid_answer",  # GA/GB 2026-12-15: lossless frame, refusal, learning off on tests, neuter differs
     "readout.online_readout",  # L1c: delta beats batch-only on a drifting chain, sign flip below, neutered bit-identical
     "readout.growable_readout",  # PROMOTED 2026-08-11 (#10 lane 4b): grow-preservation 1.9e-06, freeze retention delta (8.4s)
     "engine.brain",

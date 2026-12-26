@@ -70,7 +70,7 @@ not the battery.
 
 - OWED, dated 2026-12-05 (amendment H ruling row). The readable-seed rule is the reviewers' merge (either
   arm below the ceiling; subset primary, all-eight beside it, disagreement = INCONCLUSIVE). If the
-  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2026-12-31, either a
+  campaign reads P-DP `INCONCLUSIVE`, that is not a resting place: owed then, by 2027-02-28 (was 2026-12-31; A+B 2026-12-23), either a
   dated pre-data line raising P-DP's difficulty (level chosen on the OFF arm alone, fresh claimed dev
   seeds) and a re-read, or a recorded decision by both reviewers to leave it. The builder proposes the
   difficulty line once the landing head is pinned.

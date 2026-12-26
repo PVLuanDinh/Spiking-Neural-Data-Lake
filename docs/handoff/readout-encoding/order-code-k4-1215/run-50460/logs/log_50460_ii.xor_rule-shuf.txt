@@ -1,0 +1,7 @@
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+{"seed": 50460, "problem": "ii.xor", "mode": "rule-shuf", "labels": "all", "epoch": 1, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 9.868085468828568, "n": 16, "code": "event.v2/ticks4", "distinct": 4, "min_hamming": 22}
+{"seed": 50460, "problem": "ii.xor", "mode": "rule-shuf", "labels": "all", "epoch": 5, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 16.08623326372556, "n": 16, "code": "event.v2/ticks4", "distinct": 4, "min_hamming": 22}
+{"seed": 50460, "problem": "ii.xor", "mode": "rule-shuf", "labels": "all", "epoch": 15, "answers": {"GOAL": 16}, "acc": 0.5, "margin_med": 9.689072760752282, "n": 16, "code": "event.v2/ticks4", "distinct": 4, "min_hamming": 22}
+{"seed": 50460, "problem": "ii.xor", "mode": "rule-shuf", "labels": "all", "epoch": 30, "answers": {"GOAL": 12, "GREET": 4}, "acc": 0.25, "margin_med": 4.077125188764484, "n": 16, "code": "event.v2/ticks4", "distinct": 4, "min_hamming": 22}
+{"seed": 50460, "problem": "ii.xor", "mode": "rule-shuf", "labels": "all", "epoch": 60, "answers": {"GREET": 16}, "acc": 0.5, "margin_med": 21.15143824887531, "n": 16, "code": "event.v2/ticks4", "distinct": 4, "min_hamming": 22}

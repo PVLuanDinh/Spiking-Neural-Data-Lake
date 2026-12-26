@@ -178,6 +178,8 @@ dir passing `assert_not_live_home`:
   It is not a stochastic effect, so there is no SD to measure and no power to state.
 - A fixed count is used, as a one-shot, which P1 item 3 allows for a non-stochastic claim. The reason is stated here.
 
+Target: every conjunct holds exactly on both seeds.
+
 **Seeds.**
 - The cross-process tests use seeds 7 and 11, the probe's seeds, both of which reach the lazy JEPA and Valence builds
   within 300 ticks.
@@ -510,3 +512,15 @@ Appended by the integrator (claude-engine-1024). Nothing above is edited.
 - **Closes:** 5.6's OPEN ruling (B6) and the policy-enforcer's MINOR-1 (#6248). The freeze cites this section, not 4.3.
 - **Still owed by the build commit (unchanged):** `jepa_world_model.py:634`'s docstring ("a `_T_*` record tag") is
   corrected to name the sub-record.
+
+## OPEN GAP, dated 2026-12-23 (reviewers A and B): three live learners are still forgotten at a restart
+
+- Completing section 2.4 closes this file's paperwork, not its gap. Of the four learners in section 1.2, `_plan_w` has
+  since been deleted (T125). The other three still learn live and `Brain._flush_prototypes` saves none of them: the JEPA
+  world model (`AutonomousArm.jepa`), `ValenceLearner` (`AutonomousArm._valence`) and `LearnedAttention`
+  (`Brain._learned_attn`). After a restart they start again from nothing.
+- Owner: the thread "Finish the revised SNDL Engine in the cloud". Due 2027-01-31: a re-cut of this plan to the three
+  learners at main's head; the build follows it.
+- This is Luan's never-forget rule (P4b). The date is a due date: passing it never closes the gap. Luan is told before the
+  first live restart.
+- Enforced by tests/test_p4b_restart_restore.py::test_the_unsaved_live_learners_are_not_overdue.

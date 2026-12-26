@@ -370,18 +370,31 @@ BAND_EXEMPT = {
     "growth.growth_loop:source": "unit construction at birth (out all zero)",
     "instruments.growth_campaign:source": "arm-path unit construction at birth (out all zero)",
     "instruments.growth_campaign:c16_embed": "C16 control unit construction (out all zero)",
+    # 2026-12-17 (PR 102, amendment (l) C16g instrument): every cell's units are built with out all
+    # zero (INCAPABLE re-plants w_in only; MASKED silences); outputs are then learned under the band
+    "instruments.growth_campaign:c16g_units": "C16g cell unit construction (out all zero)",
     "growth.capacity_certificate:accepted": "LP weights on a DETACHED copy (acceptance)",
     "growth.batch_reconciler:main": "module self-test",
     "growth.column_batch:main": "module self-test",
     "growth.grown_code:main": "module self-test",
     "growth.grown_feed:main": "module self-test",
     "readout.posed_problem:main": "module self-test",
+    # G5 Part D D2 (2026-12-21, PR 134): instrument-only, private throwaway Brain
+    "instruments.g5_part_d2:_planted": "PD-P2 planted return-path population (constructed)",
+    "instruments.g5_part_d2:_bind_planted_q": "D2-PC planted Q, one-hot out by construction",
+    "instruments.g5_part_d2:_bind_q": (
+        "birth: out zero or born_out <= out_w_max on GREET (G10 r3.1)"
+    ),
+    "instruments.g5_part_d2:_bind_stub_part": "silent constructed stub part (exam CONST arm)",
     # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
     "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
     "instruments.g10_shared_weights:pc_units": "PC unit construction at birth (out all zero)",
     "instruments.composition_family:item_units": "rung C item witness at birth (out all zero)",
     "instruments.g10_shared_weights:install_pc": "testbed positive control, planted outputs",
     "instruments.g10_shared_weights:witness_full": "why-look A2 witness on a scratch copy",
+    # G3 growth fix 2026-12-23 (PR 169, reviewer C)
+    "growth.growth_loop:unit": "column_batch's unit construction at birth (out all zero)",
+    "instruments.growth_confirm:planted_units": "the ceiling arm's units at birth (out all zero)",
     "instruments.g10_shared_weights:pr2_clip": "scales outputs by lam <= 1: never grows |out|",
 }
 
@@ -476,11 +489,12 @@ def test_r_band_one_constant_no_band_literal_on_the_deposit_path():
 
 def test_the_band_p3_line_has_not_outlived_its_expiry():
     """P3 dormancy exemption (DESIGN 2.3): reason "awaiting Luan's yes for a live learning path",
-    owner G3, dated 2026-12-06, expiry 2026-12-31: wired (Luan's yes) or retired by then."""
+    owner G3, dated 2026-12-06, expiry 2027-01-31 (A+B 2026-12-23): wired (Luan's own yes) or
+    retired by then."""
     import datetime
 
-    assert datetime.date.today() <= datetime.date(2026, 12, 31), (
-        "the out_band P3 line is past 2026-12-31: wire it (Luan's yes) or retire it"
+    assert datetime.date.today() <= datetime.date(2027, 1, 31), (
+        "the out_band P3 line is past 2027-01-31: wire it (Luan's yes) or retire it"
     )
 
 

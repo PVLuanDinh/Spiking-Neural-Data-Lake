@@ -310,17 +310,31 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-06: +1 for instruments.composition_family (G10 rung C) -> 360.
     # 2026-12-06: +1 for instruments.g10_selection_s0 (G10 selection row S0) -> 361.
     # 2026-12-06: +1 for instruments.g10_selection_s1 (G10 selection row S1) -> 362.
+    # 2026-12-15: +1 for instruments.g10_pilot (G10 stream pilot runner, slice 1) -> 363.
     # 2026-12-06, PR 44 merging PR 40 2c80dc3d: PR 40's own pin (348) is kept in its comment below;
     # merged count measured by import: 359 (PR 40 adds no REGIONS name beyond what PR 44 holds).
     # 2026-12-05 (G10, UNCERTIFIED drafts, merging PR 35 fb9a98e3): generation_twin and
     # engine_generation (+2; PR 35 leaves the twin unpinned): 346 + 2 = 348, measured by import.
     # 2026-12-14, adding PR 86 on PR 44 (G10 drafts, 362 above) to the composed landing (366 above):
     # measured by import on the merged tree, not summed: 382.
+    # 2026-12-15, G5 D2 (PR 91) merging PR 89 ae603096: + instruments.g5_part_d2 -> 383.
     # 2026-12-15, PR 81 (G4 T2 PC-X, UNCERTIFIED) merging PR 89 ae603096f: +2,
     # growth.grown_cascade (PR 45) and instruments.g4_t2_cascade, measured by import: 384.
     # 2026-12-15, fix-ulg on the PR 89 batch head 0ba4ff2f6: readout.problem_generator (PR 86,
     # unregistered; its bare name is instruments.problem_generator's) renamed and registered as
     # readout.problem_generator_pure, a REGIONS-only moved name: measured by import, 384 -> 385.
+    # 2026-12-15, PR 91 merging PR 89 5f6dd288 (+ instruments.g5_part_d2 on top),
+    # measured by import: 386.
+    # 2026-12-15, claude/g5-d2-es1-1215 = PR 93 (9f116a8c, + readout.event_code) with PR 91
+    # merged, measured by import: 387.
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
+    # in REGIONS), measured by import: 385.
+    # 2026-12-15, PR 95 merging PR 93 15c889d6, measured by import: 387.
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
+    # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
+    # by import, 386.
+    # 2026-12-15, PR 95 merging PR 93 f982172a, measured by import: 387.
+    # 2026-12-15, PR 95 merging G10's cq API 1de93483, measured by import: 387.
     # origin/main's own lines (to bd479a81a), kept as written there:
     # gates.ast_cache (2026-12-13, shared content-keyed ast.parse): 354.
     # growth.brian2_reference (2026-12-13, torch-free Brian2 child of brian2_backend): 355.
@@ -344,9 +358,57 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # g6_posed_binding + g9_arms + g11_scale_run.
     # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
     # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
+    # 2026-12-17 G2 A_ii repair branch (PR 19 line) merged with origin/main b4480db3:
+    # instruments.aii_stage_a,
+    # one REGIONS-only row, measured by import on the merged tree: 391.
+    # 2026-12-21 (same branch, Fold 20): instruments.aii_confirm, one more REGIONS-only row: 392.
     # 2026-12-17 (engine combined landing on the tools landing b4480db3): measured by import on
     # the merged tree: 395 = 390 + the five engine rows above (three G6, g9_arms, g11_scale_run).
-    assert len(S._MOVED) == 395 and "claustrum" not in S._MOVED
+    # 2026-12-21 (PR 116, G6 (e) REM v2 screen driver): instruments.g6_rem_v2_prereg.
+    # 2026-12-22 merging origin/main 28dfb9291 (combined landing) into PR 116, measured by
+    # import on the merged tree: 396.
+    # 2026-12-21 (G4 Part E, T4 wiring half, PR 128 merging main 28dfb929): instruments.g4_part_e,
+    # measured by import on the merged tree: 396.
+    # 2026-12-22 (landing batch 2, PR 128 on batch 1): measured by import on the merged tree: 397.
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
+    # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
+    # by import, 386.
+    # 2026-12-15, PR 93 merging PR 89 33711a2d5 (388 above): + readout.event_code, measured by
+    # import on the merged tree: 389.
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121), measured by
+    # import: gates.smoke_check (PR 121) + gates.delta_battery (PR 119): 390.
+    # 2026-12-21, PR 93 merging main b4480db3 (390 above): + readout.event_code, measured by
+    # import on the merged tree: 391.
+    # 2026-12-22, PR 139 (landing A) merging main 28dfb929 (395 above): + readout.event_code,
+    # measured by import on the merged tree: 396.
+    # 2026-12-15, PR 95 merging PR 93 (head after f982172a), measured by import: 390.
+    # 2026-12-15, PR 91 merging PR 89 33711a2d, measured by import: 389.
+    # 2026-12-15, PR 95 merging PR 91 1601eeb3, measured by import: 390.
+    # 2026-12-22, landing B (landing A 316539cd + PR 95 D2 stack): + instruments.g5_part_d2,
+    # measured by import on the merged tree: 397.
+    # 2026-12-15, G10 held-out exam X1 B1 on PR 95: + instruments.hx_exam, measured by import: 391.
+    # 2026-12-15, X1 B2: + instruments.hx_examinee, measured by import: 392.
+    # 2026-12-22, landing C (landing B 1eb649ea + G10 X1 B1/B2 940b3440): + the X1 hx modules,
+    # measured by import on the merged tree: 399.
+    # 2026-12-22 (landing batch 3 on batch 2): measured by import on the merged tree: 401.
+    # 2026-12-22 (G2 branch merging main 28dfb9291): recounted from both sides and measured by
+    # import on the merged tree: 397 = 390 + G2's two (aii_stage_a, aii_confirm) + main's five
+    # engine rows.
+    # 2026-12-22 (PR 125 on landing batch 2): measured by import on the merged tree: 399.
+    # 2026-12-22 (landing batch 3 on batch 2 with PR 125): measured by import on the merged tree:
+    # 403.
+    # 2026-12-15 (G10 thread): joining PR 86 (e863d27cb, the cap4d flip) into the T6b (m) stack
+    # (PR 103) adds instruments.g10_pilot (E5.11 runner).
+    # 2026-12-17 combined landing on main 55c5cf4a (owner-ordered, PRs 119-121): gates.smoke_check
+    # (PR 121) + gates.delta_battery (PR 119). PR 103 merging G3's base with both: measured by
+    # import on the merged tree, 391.
+    # 2026-12-22 (landing batch 4 on batch 3): + growth.feed_law (PR 102's
+    # split, registered here): measured by import on the merged tree: 405.
+    # 2026-12-21, T131 vrls r1 on PR 141 4595bccc: + readout.online_ridge, measured by import: 395.
+    # 2026-12-23 (landing batch 6 on batch 4): measured by import on the merged tree: 406.
+    # 2026-12-23 (G3 growth confirmation): + instruments.growth_confirm, measured by import on
+    # the merged tree: 407.
+    assert len(S._MOVED) == 407 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

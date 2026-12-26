@@ -631,3 +631,6 @@ Reds added to R-RETIRE-FROZEN's set:
   through) or problem-keyed rows, by its own design + red, A+B confirm.
 
 - LABEL (2026-12-06, eligibility row r1): pre-fix (stale return trace). This reading used return-row learning under the old port rule (no decay between abutting events). It stands as a reading of the code as it was, until re-read on the fixed port.
+
+
+DATED 2026-12-15 (A+B joint, G3 thread): "first Brain use" of the multi-problem port in this document means its first use on a live home (Luan's yes; the live home refuses the port). Port Brains on test, scratch and instrument homes are not it. Items owed before the first Brain use stay owed; G10 served sittings that admit on a port Brain without them run on discarded exam copies only, and the G10 write-up says so.

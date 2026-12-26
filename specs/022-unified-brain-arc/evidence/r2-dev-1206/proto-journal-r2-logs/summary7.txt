@@ -1,0 +1,4 @@
+m-mirror rc=1
+m-r2 rc=1
+m-junj rc=1
+ALLDONE

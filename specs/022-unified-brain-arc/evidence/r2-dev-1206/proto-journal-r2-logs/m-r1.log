@@ -1,0 +1,32 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail _____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-83/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-83/test_r1_the_rebuild_writes_not0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail(session1, tmp_path):
+        """R1 under (c'): construction appends nothing to the lake (the adoption proof rides the arm
+        record at the next flush); only the prototypes, the boot line and the adopted tail move."""
+        killed = shutil.copytree(session1, tmp_path / "killed")
+        at_kill = _run(killed, {"mode": "s2", "arm": 3})
+        with_r = _run(
+            shutil.copytree(killed, tmp_path / "with"),
+            {"mode": "restore", "tail_session": at_kill["session"]},
+        )
+        without = _run(
+            shutil.copytree(killed, tmp_path / "without"), {"mode": "restore", "no_rebuild": 1}
+        )
+        assert without["lake_after"] == without["lake_before"] and without["appended"] == {}
+>       assert with_r["appended"] == {} and with_r["lake_after"] == with_r["lake_before"]
+E       AssertionError: assert ({'note': 1} == {}
+E         
+E         Left contains 1 more item:
+E         {'note': 1}
+E         Use -v to get more diff)
+
+tests/test_r2_proto_journal.py:332: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail

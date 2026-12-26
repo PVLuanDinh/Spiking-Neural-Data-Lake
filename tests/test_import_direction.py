@@ -153,8 +153,17 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # instruments.sleep_mask_apply (the function-local __getattr__ re-export of check_applied_mask,
     # Ruling 33/D21) joins: now 14 statements in 6 files across 7 pairs reaching 4 instruments
     # modules (disclosed; it retires with commit 9).
+    # PR 93 ONTO MAIN 2026-12-21 (T131 posed E.S1 reader, merged with main b4480db3):
+    # readout.posed_problem -> instruments.g5_part_d_cells grows 3 -> 4 (_reader_learner; reason
+    # on the manifest row, lenses C+D read 15c889d60): now 14 statements in 5 files across 6 pairs
+    # reaching 4 instruments modules (disclosed; it retires with commit 8).
+    # PR 139 (landing A) MERGING MAIN 28dfb929 2026-12-22: both rows above hold (posed_problem ->
+    # g5_part_d_cells 4 and learner_events -> sleep_mask_apply): measured on the merged tree, 15
+    # statements in 6 files across 7 pairs reaching 4 instruments modules.
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 14
+    # 2026-12-22 (landing batch 4: PR 93's and PR 102's lines both in): measured on the merged tree.
+    # 2026-12-23 (landing batch 6): _pd_reader_learner folded into _reader_learner, 16 -> 15.
+    assert sum(allow.values()) == 15
     assert len({k[0] for k in allow}) == 6
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []

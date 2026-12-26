@@ -692,3 +692,7 @@ behind the causality assert: `ng_snn.marginal_holdout` picks by recency, so the 
 05:03Z plant writes) is always in the next refit's held-out slice and the write never reaches a fit. The plant is
 kept; `check_tap_read_only` now judges a byte digest of the grower's buffer and reports the downstream keys beside
 it (memory-diagnostic-causality-red-DESIGN-1211.md sec 8). The causality red is fixed in the same note (secs 3, 6).
+
+**Dated line 2026-12-23 (reviewers A and B; owner G3): CLOSED as a pre-registration.** The code it registers is built. No
+counted read was taken under it. The reads it still names (step 9's flip-rate report, the red-3 pass over 18000-18016 and
+the starvation read with its section 18 condition) are carried by GAP4's list, docs/handoff/gap4/README.md, "Owed reads".

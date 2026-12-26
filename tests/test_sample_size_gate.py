@@ -319,24 +319,14 @@ def test_docstring_does_not_claim_r1_is_a_subset_of_r2():
 def test_g2_is_grandfathered_g3_and_g5_are_deferred_by_name():
     ev = "specs/022-unified-brain-arc/evidence/"
     assert ev + "g2-taught-problems.md" in sg.GRANDFATHERED
-    # ARC 6 (c6ffc03c, enforcer AGREE #7778, D-74): two DRAFT pre-registrations deferred by name.
     # The pin stays an EXACT set: a new deferral must edit this line (seen in review).
+    # 2026-12-23 (A+B): eight of the thirteen rows closed, five re-dated one by one.
     assert set(sg.OWES_AT_FREEZE) == {
         ev + "g3-growth-loop.md",
         ev + "g5-readout-variants.md",
-        ev + "aii-stack-repair-prereg-DRAFT.md",
-        ev + "p4b-learner-persistence-DRAFT.md",
-        # G3 onto main 2026-12-10: eight pre-data registrations the G3 tip carried, none run
-        "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md",
         "docs/handoff/phase-b/D4-A22-DRAFT.md",
-        ev + "g10-posed-reader-band-DESIGN-1207.md",
         ev + "g4-part-d-amendment-DRAFT-1205.md",
-        ev + "g3-retention-fresh-block-PLAN-DRAFT-1205.md",
-        ev + "g3-context-witness-DESIGN-1208.md",
         ev + "g3-newborn-window-DESIGN-1208.md",
-        ev + "one-grower-d1-standing-renewal-1205.md",
-        # combined landing 2026-12-21: G9 item 4 values, pre-data draft, owed by 2026-12-31
-        ev + "g9-item4-values-DRAFT-1217.md",
     }
     assert not {ev + "g3-growth-loop.md", ev + "g5-readout-variants.md"} & sg.GRANDFATHERED
 

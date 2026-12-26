@@ -1,0 +1,103 @@
+{
+  "seeds": [
+    15000,
+    15001,
+    15002,
+    15003,
+    15004,
+    15005,
+    15006,
+    15007
+  ],
+  "part": "dev",
+  "invalid_seeds": [
+    15000,
+    15001,
+    15002,
+    15003,
+    15004,
+    15005,
+    15006,
+    15007
+  ],
+  "incomplete_seeds": [
+    15000,
+    15001,
+    15002,
+    15003,
+    15004,
+    15005,
+    15006,
+    15007
+  ],
+  "halted": true,
+  "red_fires_on_no_seed": [
+    "K1g:REORDER",
+    "K1g:MISSING"
+  ],
+  "R2-c1": "RED",
+  "R2-c2": "RED",
+  "R2-c3": "NOT MET",
+  "R2-c4": "RED",
+  "R2-c6": "RED",
+  "R2-c7": "RED",
+  "R2-c8": "RED",
+  "FAILWRITE": "RED",
+  "reds": {
+    "O_wm": true,
+    "O_hyd": true,
+    "O_rng": true,
+    "O_w": true,
+    "O_stack": true,
+    "O_rw": true,
+    "O_sleepskip": true,
+    "O_cursor": true,
+    "O_bout": true,
+    "CHRONO": true,
+    "MOTOR": true,
+    "FW:RED-KIND-teach": true,
+    "FW:RED-KIND-bout": true,
+    "FW:RED-RETRY": true,
+    "FW:RED-COUNT": true,
+    "FW:RED-CKPT": true,
+    "FW:RED-POSED": true,
+    "FW:RED-GATE": true,
+    "FW:RED-PARTIAL": true,
+    "FW:RED-ORACLE": true
+  },
+  "planted": {
+    "DUP": true,
+    "REORDER": false,
+    "HELDOUT": true,
+    "MISSING": false,
+    "CTXREAD": true,
+    "SLEEPDIGEST": true,
+    "BOUTDIGEST": true,
+    "BOUTPROGRESS": true
+  },
+  "verdict": "NOT MET",
+  "codex14": {
+    "memory_unit_unreconstructible": "UNVERIFIED",
+    "named_in": [],
+    "ctxread_producer": "absent on main"
+  },
+  "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the sleep carriers that touch it; the #1037 latch (FAILWRITE); K1g (R2-c7), the grower's percept transitions on CPU after a clean session 1; R2-c5 is pytest; I arms at base e1b3ae3c compare only to their own twins; sleep replay is retired on main (owner1039); the CTXREAD off arm filters its event out of `hydrate`, so it shows the guard is the only refuser, not a reachable fault effect (A10)",
+  "reading": "dev, cloud platform",
+  "stamp": {
+    "tree": "a1cede286ff8aabcdc535c40ffab4d7f2bc0903f",
+    "instrument_blob": "6f0397206dfbe86cbaa0fc80a827ffbbb93be5e9",
+    "platform": "cloud",
+    "machine": "x86_64",
+    "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "python": "3.14.6",
+    "numpy": "2.5.5",
+    "blas": [
+      [
+        "openblas",
+        "0.3.34.237.2",
+        4
+      ]
+    ],
+    "cpu_count": 4
+  }
+}

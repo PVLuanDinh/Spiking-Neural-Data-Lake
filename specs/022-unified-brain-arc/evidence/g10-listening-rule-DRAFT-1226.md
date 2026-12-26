@@ -1,0 +1,160 @@
+# G10: what new units listen to (r3, 2026-12-26)
+
+**Status: SIGNED by A and B on 2026-12-26 (r3, PR 92 567fa8df7). Added since: the result in section 7. No claim, no counted run, no fresh seed. No brain grows on this before C and D have read the code.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
+**Owner:** the thread "Build a larger G10 problem set". The code it changes belongs to growth's thread (G3).
+**Why:** the practice plan (`g10-grown-set-practice-PLAN-1224.md`, 10.4) found that a set needs about 72 units that hear exactly the two places its problem needs. The sets the brain grew held 27 to 36.
+
+## 1. The cause
+Each batch of nine units shares one set of word places. Today's rule, `column.v1`, draws 20 sets at random, builds a batch on each, and keeps the batch whose firing best explains the labels of the taught texts.
+- With five words there are 31 possible sets. One random draw is exactly the right pair with chance 1/5 x 1/10, so **20 draws contain it in only about a third of the batches** (growth's thread, calculated).
+- In the other batches the rule cannot pick it, however good its score is.
+
+So the score is not the weak part. The draw is.
+
+## 2. The rule: `column.v2`
+**Look at every non-empty set of word places once, from small sets to large, and keep the best batch. On a tie the first one wins.** Everything else stays as in `column.v1`: how a batch is built on a set, the score, nine units, the last one inhibitory, and the random stream's key.
+- **It uses only what the brain has:** the taught texts and their labels. It reads no exam text, no wrong exam answer, no held-out text and no list of needed places. So the exam stays an independent check.
+- **At most eight words,** 255 sets. More is refused, because the number of sets doubles with each word.
+- **Its cost:** 31 candidates in place of 20, so about half more search time per batch. That is small beside the lessons.
+- **A setting of its own,** beside `column.v1`, which is frozen while the growth confirmation runs. That confirmation's result will not carry over to `column.v2`.
+- **Its twins:** `column.shuffled.v2` looks at every set too, but scores against labels shuffled once per seed. `column.random.v1` stays as it is: one set, no score.
+
+## 3. What it aims at
+**Coverage as well as count (A):** 72 useful units, with every one of the twelve word pairs heard by several.
+- If every batch hears the right pair, 72 useful units are 8 batches. Each hears nine different pairs, the same way as the planted run's sets were drawn. There the thinnest pair had 3 to 5 units at 72.
+- **Which texts fail (B asked).** In the planted run at 54 units, nine texts were ever wrong, one of them on all four attempts (seed 9000). Five of the nine sat on a word pair with three or fewer excitatory units; about 3 in 10 of all pairs are that thin. The other four had four to six. So thin pairs are part of the cause, not all of it, and nine texts are few. At 72 units two texts were still wrong, one of them the same as before, and at 90 none.
+- This rule does not steer units to thin pairs. If brains still fail at 72 useful units or more, that is the next thing to change.
+
+## 4. What was already looked at (exploratory, and seen before this text)
+Taught texts and labels only: no reader, no answer. The four seeds, nine earlier problems each with stage 1's splits, 15 batches a problem. `draws.py` in the shared folder `g10/listening-1226`.
+
+| Rule | Batches that hear exactly the needed places | ... those and more words | ... something else |
+|---|---|---|---|
+| today, `column.v1` | 164 of 540 (30%) | 335 | 41 |
+| every set | **540 of 540** | 0 | 0 |
+| every set, shuffled labels | 16 of 540 (3%) | 70 | 454 |
+
+- The three uncovered problems, which need three places: 60 of 180 today, 180 of 180 with every set, 8 of 180 shuffled.
+- Stage 1's real batches had 13 of 55 (24%). **The share to beat is half:** half would give 72 useful units at about 144 grown ones, 24% needs about 305.
+- **Why it is so clean:** in this family the label follows from the needed places without any noise. A smaller set explains less, and a larger one fires on fewer texts.
+
+## 5. Limits, said before any run
+1. **It keeps choosing the same set.** A problem that needs two different sets of places may get only the better one, again and again. The union of the two is itself one of the sets, so a batch on it can carry the label. It bites when that union has far more word combinations than nine units and the taught texts can cover, or when a smaller set explains part of the label and scores higher (growth's thread). A label such as "(p xor q) or (third and fourth word odd)" could do the second. No problem of today's families has that form. Named, not solved (A, B). A brain with such a problem could grow without end. **Owed: a rule for a second set, or a stop. Owner: this thread. Due with the row review on 2027-01-31, and in any case before any live use of `column.v2` (A).**
+2. **Noise in the labels is tested offline only (B's own code):** with 10% of the taught labels wrong, the exact pair wins in 540 of 540 batches, at 20% in 530, at 30% in 389. A's own count, on fewer problems: 36 of 36 at 5% and at 10%, 35 at 20%, 24 at 30%.
+3. **It does not scale to long texts (A).** The number of sets doubles with each word, so this is not the rule for long texts. A later form should look only at small sets: up to three places, the number grows with the cube of the length.
+4. **Useful to listen to is not the same as learned.** Section 4 shows what units would hear, not that a reader gets better.
+5. **Whether units that are not useful do harm is not known.** Under this rule there would be almost none, so a good result cannot tell "more useful units" from "fewer useless ones".
+6. **The rule searches exactly the form this family is built from (B).** Every problem here is made from a set of word places, and the rule tries every such set, for at most eight words. A good result shows that the brain finds the right places when the answer has that form. **It is not discovery in general, and any text to the owner says so.**
+7. **No arm uses today's rule under `exam.v2`,** so no result is quoted as "better than `column.v1`" (A, B). Stage 1's results on the same seeds are printed beside it as history, not as a control. Showing "better" needs both rules on the same fresh seeds under `exam.v2`, in the new stage 1.
+8. It was found on the four seeds it is tested on in section 6. That test shows whether the whole path works, not how often.
+
+## 6. The test: grow the four seeds again
+**When:** after A and B sign, and after `exam.v2`, `column.v2`, and growth's PRs 199 and 201 are on main (C and D read the code). **Budget as signed today:** 135 units and 64 attempts. No growth to 270.
+
+**Dated line, 2026-12-26 09:50Z, before the first brain starts (agreed by A and B at 09:47Z): the eight brains run from one local merge, not from main.** The merge is commit 5734a07c3: batch 12's draft 8ac8a7784 (growth's PRs 199 and 201) and PR 204 at a94b73af2 (`exam.v2`, `column.v2`). No conflict; `src/` tree 64e94389eb6e.
+- **Why:** "on main" stood here so that C and D have read the code. They have confirmed all four PRs. Main gets them only after a run on the owner's PC, from about 2026-12-27 18:30Z, and these brains never count later.
+- All eight use this one commit to the end, restarts included. No fix or newer head comes in midway; if one is needed, the run stops and A and B are asked.
+- At most three brains at once until one has gone through 40 attempts and its memory is known.
+- **After both batches are on main,** every file under `src/` is compared with the merge and what differs is listed, `instruments/shared_home.py` and `growth_confirm.py` included. If anything this run uses differs, the result is held until A and B have seen it.
+
+- **Arm "learned":** seeds 9000, 9015, 9030, 9048, each from an empty home, stage 1's own first problem, `column.v2`, `exam.v2`.
+- **Arm "shuffled":** the same seeds with `column.shuffled.v2`. It stops at the number of units its partner used, or at 135.
+- Exploratory. Exposed seeds. These brains never count in a later stage 1.
+
+| Learned: brains that pass `exam.v2` with all 96 held-out right | Then |
+|---|---|
+| 3 or 4 of 4 | a new stage 1 is written, with its own bars, seeds and cost |
+| 3 or 4 of 4 pass `exam.v2`, but fewer than 3 have all 96 right | the brain listens well and stops too early: the stop rule is next, not listening (B) |
+| 2 or fewer pass `exam.v2` | back to A and B with the texts that failed. For a brain with 72 useful units or more, thin pairs are next. For one with fewer, the result says why the rule missed (A) |
+
+- **If the shuffled arm passes on 2 or more of 4,** nothing is concluded about listening.
+- **Printed for every brain:** "never passed" or "passed, held-out wrong" or "passed, all right", with its useful units at the stop. A brain that grows step by step can stop early: in the planted run, seed 9015 at 54 units meets `exam.v2` with 1 of 96 wrong on its fourth attempt. Also units, useful units, units on the thinnest pair, attempts, wrong counts on the 128 and the 160 apart, held-out, core-hours, and memory at the end.
+- **Then, on each learned set that passed:** the covered problem and the three uncovered ones, with the ninth try's split, as in the plan's 10.2. If every batch hears the pair, no unit hears the three words of an uncovered problem, so all three are clean.
+- **Cost, a rough estimate:** a learned brain that stops at 72 to 90 units needs 36 to 44 attempts, about 1.5 core-hours with PR 199; one that runs to 135 about 3.5. Both arms and the look after it: 12 to 30. With the 38 spent, 50 to 68 in all, under the 80 the owner was told. It stops and asks before 80.
+
+## 7. Owed before a new stage 1 or the exam
+**A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
+
+**Result (2026-12-26 09:02Z): no size meets the check. By the lines agreed before the run, the question goes back to A and B.** Exploratory. Seeds 9000, 9015, 9030 and 9048, one uncovered problem each, sets of units that all hear the three right words. Judged by growth's rule: 3 of 4 attempts pass the 128 exam texts, the fourth among them, and the fourth has all 96 held-out texts right.
+
+| Units | Seeds that pass | ... with all 96 right | Attempts passed | Mean wrong of 128 / of 96 |
+|---|---|---|---|---|
+| 72 | 0 of 4 | 0 | 0 of 16 | 9.75 / 5.94 |
+| 108 | 0 | 0 | 0 of 16 | 4.56 / 3.31 |
+| 135 | 0 | 0 | 1 of 16 | 2.12 / 1.19 |
+| 180 | 1 | 0 | 6 of 16 | 0.81 / 0.81 |
+| 216 | 0 | 0 | 7 of 16 | 0.62 / 0.56 |
+
+- **Today's budget of 135 is not enough for an uncovered problem here,** even with every unit on the right words.
+- **More units help up to 180, and little after that.** The step from 180 to 216 is too small to tell from chance with 16 attempts.
+- **From 180 units on, thin triples are not where it fails:** 0 of 184 answers wrong on triples with three or four units at 180, 0 of 124 on four or five at 216. At 180, all 13 wrong answers are on six texts; three of the six make 10 of the 13, wrong on 3 or 4 of the 4 attempts of their seed. So mostly the same few texts fail again and again.
+- **Not known: why.** Each triple has only 5 or 6 taught texts, about half of what a word pair has. Too few taught texts, or too few lessons, are both possible. Neither was tested.
+- With a fifth attempt (printed, not judged) one seed meets the check at 216, still no size.
+- **Limits:** the kindest case, since a brain that grows has some units on other words. Texts and splits were already used in the look, so nothing is claimed about uncovered problems.
+- **What it does not touch:** the test in section 6. Its first problem needs two places, where 72 useful units were enough.
+- Program `triple.py` dd273473 (read by D as 5767dcfa, then GO only), with `stage1.py` 3e9c3dc1 and, for the control, `planted.py` a075652c, on main 549f93111. The control repeated. 1.5 core-hours. Files in the shared folder `g10/grown-set-practice-1224/stage1/triple`.
+
+**The next look, lines fixed by A and B before it runs (2026-12-26 09:04Z): why do the last texts fail?** Exploratory, nothing grows, stop above 4 core-hours. Same four seeds, problems and splits, 180 planted units, four attempts each, judged as above. D reads `why.py` first.
+
+**The form was changed at 09:47Z, before any of the four seeds ran.** Reviewer D saw on practice seed 9900 that the reader changes no weight once every taught text leads by its fixed margin: after 5 to 8 of 25 epochs. More epochs would repeat the same reading, so the arms with 50 and 100 epochs are gone and a wider margin comes in.
+
+| Arm, a new reader for each attempt | Epochs |
+|---|---|
+| as it was: 32 groups. It must repeat the logged attempts, or nothing is concluded | 25 |
+| 64 groups. The 32 more are in no part of the new problem | until a whole epoch changes no weight, 100 at most |
+| wide margin: 32 groups, a taught text counts as learned only at twice the margin | the same |
+
+An arm **fixes it** when 3 of 4 seeds pass with all 96 right. Fewer wrong answers without that is "neither"; the totals are printed.
+
+| Result | Then |
+|---|---|
+| learning had stopped before epoch 25 on all 16 attempts as it was | "too few lessons is ruled out"; else the number of attempts goes to A and B |
+| only 64 groups fixes it | too few taught texts: the family's taught share goes to A and B |
+| only the wide margin | the reader stops too early: its margin goes to A and B, with growth's thread |
+| both | a wider margin is enough, the taught share is not raised |
+| neither | the wrong answers are counted by cause, below |
+| the wider margin, by the engine's own test, is reached by 95% of the last epoch's lessons on fewer than 12 of 16 attempts | nothing learned about the margin: to A and B |
+| an arm had not finished at 100 epochs | if it fails, that rules nothing out |
+
+- **Causes (B):** a wrong answer is held against the right texts on its own triple in the same attempt. "Direct": with their direct part it would be right, and with their units part still wrong. "Units", a weak push from the units: the other way round. "Mixed": neither. "Alone": no right text on that triple. More than half of all wrong answers decides; each count comes with its number of different texts, and for each arm apart.
+- **"Direct" and "units":** the lead is the right label's drive less its strongest rival's. "Direct" is that lead with every unit silenced, "units" is the rest.
+- **Why twice:** the first guess was four times. On practice seed 9900, only whether it can be reached was looked at: at four times 26% of the lessons in the last of 100 epochs were right by it and learning had not finished, with 412 of the reader's 2,304 weights at their limit. At twice, all 128 taught texts after 13 epochs, with 31. (A first count of "115 of 128 at four times" used a lower bar than the engine's and was wrong; reviewer D found it.) A and B agreed at 10:03Z. The program also printed exam counts for 9900. They were not opened; if anyone opens them later, that is written down here with the date.
+- **If the wide margin does not fix it,** the result says "twice the margin does not help", not "the margin is not the cause". Wider ones run into the weight limit for some texts, so a wider test needs another limit too: a question for A, B and growth's thread.
+- **Limits:** both arms show a cause, not a setting that could be used. In a real home the 32 more groups belong to earlier problems (B).
+- "ace ape bag beg cue" fails on seeds 9015 and 9030. Both of those problems use the same third place, so it is one labelling with two different taught halves, not two unrelated problems.
+- **For the exam's amendment (B):** until this is settled, anything in the exam that needs an uncovered problem solved after growth can't be met at 135 units.
+
+**Result of the look (2026-12-26 11:50Z): neither arm fixes it, and the cause is not named. By the lines above, nothing more runs until A and B answer.** `why.py` f68ab498 (read by D as 45f139df, then GO only), main 549f93111, 1.4 core-hours. The reading as it was repeated all 16 logged attempts.
+
+| Arm | Seeds that pass | ... with all 96 right | Attempts passed | Mean wrong of 128 / of 96 | Last epoch that changed a weight |
+|---|---|---|---|---|---|
+| as it was | 1 of 4 | 0 | 6 of 16 | 0.81 / 0.81 | 5 to 11 |
+| 64 groups | 1 | 1 | 5 of 16 | 0.69 / 0.12 | 4 to 14 |
+| twice the margin | 1 | 0 | 4 of 16 | 0.94 / 0.69 | 8 to 17 |
+
+- **Too few lessons is ruled out:** learning had stopped before the last epoch on every attempt, and every taught text was right.
+- **Twice the margin does not help.** It was reached on every attempt. That says nothing about wider ones.
+- **64 groups does not fix it.** Held-out answers were wrong 2 times in all instead of 13, exam answers 11 times instead of 13. Held-out was not the bar, and four seeds are few.
+- **Causes, both arms, 39 wrong answers:** direct 7, on 4 texts (2 + 5 by arm); units 0; mixed 32, on 7 texts (11 + 21); alone 0.
+- **The same few texts:** "ace ape bag beg cue" on seeds 9015 and 9030 and "act add ark bit dig" on 9048 make 10 of the 26 wrong answers as it was, 10 of 13 with 64 groups and 12 of 26 at twice the margin. On them the units push less than on the other texts of their triple, and the direct lines push the wrong way or less than usual.
+- **Looked at afterwards, not in the lines (features only, no reader taught, no answer read):** on all 864 texts of each of the four problems exactly the expected units fire. So a missing unit is not the cause. On "ace ape bag beg cue" of 9030 the units light 20 new lines of the 256, fewer than on any other text of its triple (22 to 31); on "act add axe bow den" of 9000 they light 6, near the least of all texts. On 9015 and 9048 the number is ordinary.
+- **A guess, not shown:** units and words write on the same 256 lines. Where a word already lights a line, a unit that also drives it changes nothing the reader can see.
+
+**A and B on this result (2026-12-26 11:56Z, both recounted the four files): nothing more runs now, the reader's margin stays, stage 1's next plan goes on with covered problems.** Before anything is built for uncovered problems, a check on features only, with its prediction written first and on practice seeds other than these four:
+
+1. B: within a triple and an attempt, texts on which the units light fewer new lines have a smaller units part. If that does not hold on at least 3 of 4 seeds, the idea of shared lines is dropped.
+2. A: for each text, how many of its lit lines are also lit by taught texts with the other answer. The texts this calls hard are listed before the wrong answers are looked at.
+3. B: beside it, how many taught texts lie close to the wrong one.
+4. A: what a line of its own for each unit costs (reader size, time per lesson at 135 and 1,000 units), beside the same number of extra shared lines.
+
+Too few new lines alone cannot be the answer: the two texts with a low count make 10 of the 39 wrong answers, the two with an ordinary count 16.
+
+## 8. Rulings
+| Question | A | B |
+|---|---|---|
+| "every set" is the brain's own search, because it reads only taught texts and labels | yes | yes |
+| the shuffled twin stops at its partner's number of units | yes | yes |
+| limit 1: name it and go on | yes, with an owed row and an owner | yes |
+
+**A's signature covers the text and the build, off by default. The run starts only after C and D have read the code.**
+**B's signature, once these edits are in, covers this test only:** four exposed seeds, 135 units, 64 attempts, C and D on the code first, stop and ask before 80 core-hours.
