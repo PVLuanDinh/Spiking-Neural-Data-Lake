@@ -2183,7 +2183,8 @@ reader's rule (`label_margin_v1`) changes nothing once every taught text is answ
 Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
 
 *Dated line, 2026-12-26: point 6's landing test was run* on exposed seeds 9900 to 9903, in the cloud, on the build as of
-b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways.
+b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways. Programs and records:
+project files, `g3/quiet-landing-1226/`.
 
 | seed | source, exam | attempts compared | most units | end, both ways | epochs taught, of |
 |---|---|---|---|---|---|
@@ -2197,13 +2198,16 @@ b311758d0 (`src/` has since changed only in what `outcome` names). Each brain wa
 - *A deposit after the stop:* none in the 25-epoch runs.
 - *`EXPLORE`, planted* in the last lesson before a quiet epoch: the attempt went on, 22 epochs instead of 14, and both ways
   ended equal.
-- *Every other difference* in the saved state of 9900, 9902 and 9903 (13,313 to 32,588 fields each), with why it is harmless:
+- *Every other difference* in the saved state of the four brains (4,900 to 32,588 fields a problem; 9901 with both its
+  problems, after 12 attempts of the second), with why it is harmless:
   the reader's and the port's clock (point 5); the port's last post times (they reach only the trace, cleared at every
   lesson); the last event ids (names, only checked against a repeat); the event ids of the remembered lessons
-  (the remembered lessons are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
+  (the remembered lessons and
+  the reader's random state are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
   setting's name); the setting's name and point 1's number, in the early run only.
-- *Not compared:* the second problem after its 13th attempt and the saved state of 9901, because those two runs were stopped
-  to save time; sleep, which no run here has.
+- *Limits.* The end of a second problem was compared only on the test file's two short problems, not on a grown brain; A and
+  B accepted this, 2026-12-26. Sleep was not tested: no run that sleeps between the lessons of an attempt names `quiet.v1`
+  until that has been compared (this also limits point 8).
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
