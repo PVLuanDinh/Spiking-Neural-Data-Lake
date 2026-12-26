@@ -137,3 +137,11 @@ so every current mask is closed and no result changes. Still open in the table (
 `joint_mask_search.py::_masked` (the search proposing only closed masks: refuse vs project-to-closure is a
 design choice for reviewers), `candidate_lifecycle.silence_units`, `growth_campaign.MASKED`, the T6c
 taught-trial retire.
+
+- OWED, dated 2026-12-26, due 2027-02-28 (amendment L; replaces the difficulty line in the 2026-12-05 row above,
+  which is DECLINED). If the counted read leaves P-DP `INCONCLUSIVE`, its benefit needs a new task with its own
+  plan and seeds: recall that is below the ceiling WITHOUT pruning, on readings taken after removals have
+  started, shown on the OFF arm first (for example overlapping or more patterns). Or the saving itself, once the
+  recurrent step is sparse (228 of 552 pairs are non-zero at the end of the dev runs).
+  TRIGGERED 2026-12-26: the counted read left P-DP `INCONCLUSIVE` with 0 of 8 readable seeds (5 needed). More seeds
+  at this cue do not help, because recall is at its ceiling once the pruner acts; the new task sets its own count.

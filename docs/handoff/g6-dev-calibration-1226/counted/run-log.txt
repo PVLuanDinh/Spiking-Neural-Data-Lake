@@ -1,0 +1,780 @@
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_if2rx0ua left behind after cleanup
+sleep_pruner_census self-check OK: census ['P-DP', 'P-EY', 'P-LAKE', 'P-LL', 'P-SR'] via 11 sites (551 unresolved receivers counted, 0 in the prune vocabulary); C1 add+delete red; C2 extractors exact; decision KEEP(beneficial)/KEEP(efficient)/INERT/REFUSED(R2)/REFUSED(C4)/REFUSED(no T_ref)/RETIRE x2; A9 degenerate rules; C25 the instrument counter; bar 1.895
+done live_12001.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_7pxl7stw left behind after cleanup
+done repeat_12001.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_zom7vhxm left behind after cleanup
+done live_12002.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_llu791bz left behind after cleanup
+done repeat_12002.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_uofz1k5d left behind after cleanup
+done live_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_d1krw85b left behind after cleanup
+done dp_neuter_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_eebxh89f left behind after cleanup
+done dp_sabotage_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_v4_hchog left behind after cleanup
+done dp_floor_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_g_iisukt left behind after cleanup
+done ey_neuter_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_nd7r8umm left behind after cleanup
+done ey_sabotage_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_psz6_jhh left behind after cleanup
+done ll_neuter_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_oitiovwy left behind after cleanup
+done ll_random_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_t4wfucqj left behind after cleanup
+done ll_sabotage_12011.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_z_r36v10 left behind after cleanup
+done live_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_qlvlsk58 left behind after cleanup
+done dp_neuter_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_zrlrcwkc left behind after cleanup
+done dp_sabotage_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home__v7ipge4 left behind after cleanup
+done dp_floor_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_6cy32fyy left behind after cleanup
+done ey_neuter_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home__zfa5sms left behind after cleanup
+done ey_sabotage_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_dvdambc9 left behind after cleanup
+done ll_neuter_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_6p60p0ke left behind after cleanup
+done ll_random_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_hozc5p17 left behind after cleanup
+done ll_sabotage_12012.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_4zb4y448 left behind after cleanup
+done live_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_x220c4ou left behind after cleanup
+done dp_neuter_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_8umnja05 left behind after cleanup
+done dp_sabotage_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_05mdhxl9 left behind after cleanup
+done dp_floor_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_g5p9tn3a left behind after cleanup
+done ey_neuter_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_ms11w06o left behind after cleanup
+done ey_sabotage_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_8av61wdo left behind after cleanup
+done ll_neuter_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home__qfk46hn left behind after cleanup
+done ll_random_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_kzubae5q left behind after cleanup
+done ll_sabotage_12013.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_nf24p8c4 left behind after cleanup
+done live_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_iylb_0kz left behind after cleanup
+done dp_neuter_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_yxf9qpt2 left behind after cleanup
+done dp_sabotage_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_j7p88vri left behind after cleanup
+done dp_floor_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_92b1art2 left behind after cleanup
+done ey_neuter_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_x1_s5ed4 left behind after cleanup
+done ey_sabotage_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_9un2hfpv left behind after cleanup
+done ll_neuter_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_d9l2oa8w left behind after cleanup
+done ll_random_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_awjo9r4y left behind after cleanup
+done ll_sabotage_12014.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_qbwoarfs left behind after cleanup
+done live_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_qbpr1sgn left behind after cleanup
+done dp_neuter_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_o_mb7uni left behind after cleanup
+done dp_sabotage_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_jrdfcsy0 left behind after cleanup
+done dp_floor_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_2j4d96b8 left behind after cleanup
+done ey_neuter_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_9m7psfqr left behind after cleanup
+done ey_sabotage_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_zrf4xhze left behind after cleanup
+done ll_neuter_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_n7xqmm0w left behind after cleanup
+done ll_random_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_k082_ss1 left behind after cleanup
+done ll_sabotage_12015.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_84xyuk7o left behind after cleanup
+done live_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_8bms0d0k left behind after cleanup
+done dp_neuter_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_90ixxd94 left behind after cleanup
+done dp_sabotage_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_tzrneio7 left behind after cleanup
+done dp_floor_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_t7jwx40b left behind after cleanup
+done ey_neuter_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_ixsb7zxf left behind after cleanup
+done ey_sabotage_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_csin3ggu left behind after cleanup
+done ll_neuter_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_myamvuhi left behind after cleanup
+done ll_random_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_j3kbcvid left behind after cleanup
+done ll_sabotage_12016.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_dvp0qsjp left behind after cleanup
+done live_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_1dfzfjza left behind after cleanup
+done dp_neuter_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_x22bcq5e left behind after cleanup
+done dp_sabotage_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_8qnepbcg left behind after cleanup
+done dp_floor_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_3ryavf4q left behind after cleanup
+done ey_neuter_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_qtb9ec7y left behind after cleanup
+done ey_sabotage_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_pwsfd7v1 left behind after cleanup
+done ll_neuter_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_715x_k8p left behind after cleanup
+done ll_random_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_zlxhfzz_ left behind after cleanup
+done ll_sabotage_12017.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_115tjy4m left behind after cleanup
+done live_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_and97wxv left behind after cleanup
+done dp_neuter_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_lyoqznbc left behind after cleanup
+done dp_sabotage_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_0lg3mb6l left behind after cleanup
+done dp_floor_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_neuter() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_449noeag left behind after cleanup
+done ey_neuter_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+sleep tick fault grow: TypeError: _ey_sabotage.<locals>.sab() got an unexpected keyword argument 'protect'
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_apyewzyd left behind after cleanup
+done ey_sabotage_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_lx3j66u5 left behind after cleanup
+done ll_neuter_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_q04j7wqr left behind after cleanup
+done ll_random_12018.json
+run env: platform=win32 python=3.15.3 free_threaded=True torch=2.15.0+cu132 torch_threads=2 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+perception boot: tier=eprop-snn real=True audio=True frozen=[] SNN_EPROP_CKPT=9b471619e39a SNN_PERCEPTION_PACK=9863a50ead61 SNN_EPROP_AUDIO_CKPT=6b32f9eb38be SNN_SHD_PACK=295eef1755e2
+throwaway_home: C:\Users\vinhl\AppData\Local\Temp\selfcheck_home_3f5qzelf left behind after cleanup
+done ll_sabotage_12018.json
+{
+ "P-DP": [
+  "INCONCLUSIVE",
+  "R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE (0 readable seeds, 5 needed). Not a null (P8 item 4); counts toward nothing; a dated owed row follows",
+  {
+   "name": "OFF > live",
+   "diffs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "t": 0.0,
+   "fpr": 0.0,
+   "degenerate": true,
+   "met": false
+  }
+ ],
+ "P-EY": [
+  "REFUSED",
+  "per-seed precondition failed",
+  null
+ ],
+ "P-LL": [
+  "RETIRE-OR-EXEMPT",
+  "R4 not met: retire (P3 disposition 2) or an owner-visible dated exemption",
+  {
+   "name": "OFF > live",
+   "diffs": [
+    0.025000000000000022,
+    0.016666666666666607,
+    0.033333333333333326,
+    0.016666666666666607,
+    0.04166666666666663,
+    0.02499999999999991,
+    0.025000000000000022,
+    -0.008333333333333415
+   ],
+   "t": 4.199999999999987,
+   "fpr": 0.0546875,
+   "degenerate": false,
+   "met": true
+  }
+ ]
+}
