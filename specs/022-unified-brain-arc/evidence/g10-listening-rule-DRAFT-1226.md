@@ -1,6 +1,6 @@
-# G10: what new units listen to (draft r2, 2026-12-26)
+# G10: what new units listen to (r3, 2026-12-26)
 
-**Status: draft text for reviewers A and B. No claim, no counted run, no fresh seed. Nothing is built, and no brain grows on this before both have signed.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
+**Status: A and B each said on 2026-12-26 that they sign once their edits are in; r3 holds all of them. No claim, no counted run, no fresh seed. No brain grows on this before C and D have read the code.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
 **Owner:** the thread "Build a larger G10 problem set". The code it changes belongs to growth's thread (G3).
 **Why:** the practice plan (`g10-grown-set-practice-PLAN-1224.md`, 10.4) found that a set needs about 72 units that hear exactly the two places its problem needs. The sets the brain grew held 27 to 36.
 
@@ -12,7 +12,7 @@ Each batch of nine units shares one set of word places. Today's rule, `column.v1
 So the score is not the weak part. The draw is.
 
 ## 2. The rule: `column.v2`
-**Look at every non-empty set of word places once, and keep the best batch.** Everything else stays as in `column.v1`: how a batch is built on a set, the score, nine units, the last one inhibitory, and the random stream's key.
+**Look at every non-empty set of word places once, from small sets to large, and keep the best batch. On a tie the first one wins.** Everything else stays as in `column.v1`: how a batch is built on a set, the score, nine units, the last one inhibitory, and the random stream's key.
 - **It uses only what the brain has:** the taught texts and their labels. It reads no exam text, no wrong exam answer, no held-out text and no list of needed places. So the exam stays an independent check.
 - **At most eight words,** 255 sets. More is refused, because the number of sets doubles with each word.
 - **Its cost:** 31 candidates in place of 20, so about half more search time per batch. That is small beside the lessons.
@@ -39,13 +39,14 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **Why it is so clean:** in this family the label follows from the needed places without any noise. A smaller set explains less, and a larger one fires on fewer texts.
 
 ## 5. Limits, said before any run
-1. **It keeps choosing the same set.** A problem that needs two different sets of places may get only the better one, again and again. The union of the two is itself one of the sets, so a batch on it can carry the label. It bites when that union has far more word combinations than nine units and the taught texts can cover, or when a smaller set explains part of the label and scores higher (growth's thread). A label such as "(p xor q) or (third and fourth word odd)" could do the second. No problem of today's families has that form. Named, not solved (B; growth's thread).
-2. **Noise in the labels is tested offline only (B's own code):** with 10% of the taught labels wrong, the exact pair wins in 540 of 540 batches, at 20% in 530, at 30% in 389.
-3. **Useful to listen to is not the same as learned.** Section 4 shows what units would hear, not that a reader gets better.
-4. **Whether units that are not useful do harm is not known.** Under this rule there would be almost none, so a good result cannot tell "more useful units" from "fewer useless ones".
-5. **The rule searches exactly the form this family is built from (B).** Every problem here is made from a set of word places, and the rule tries every such set, for at most eight words. A good result shows that the brain finds the right places when the answer has that form. **It is not discovery in general, and any text to the owner says so.**
-6. **No arm uses today's rule under `exam.v2`,** so no result is quoted as "better than `column.v1`" (B).
-7. It was found on the four seeds it is tested on in section 6. That test shows whether the whole path works, not how often.
+1. **It keeps choosing the same set.** A problem that needs two different sets of places may get only the better one, again and again. The union of the two is itself one of the sets, so a batch on it can carry the label. It bites when that union has far more word combinations than nine units and the taught texts can cover, or when a smaller set explains part of the label and scores higher (growth's thread). A label such as "(p xor q) or (third and fourth word odd)" could do the second. No problem of today's families has that form. Named, not solved (A, B). A brain with such a problem could grow without end. **Owed: a rule for a second set, or a stop. Owner: this thread. Due with the row review on 2027-01-31, and in any case before any live use of `column.v2` (A).**
+2. **Noise in the labels is tested offline only (B's own code):** with 10% of the taught labels wrong, the exact pair wins in 540 of 540 batches, at 20% in 530, at 30% in 389. A's own count, on fewer problems: 36 of 36 at 5% and at 10%, 35 at 20%, 24 at 30%.
+3. **It does not scale to long texts (A).** The number of sets doubles with each word, so this is not the rule for long texts. A later form should look only at small sets: up to three places, the number grows with the cube of the length.
+4. **Useful to listen to is not the same as learned.** Section 4 shows what units would hear, not that a reader gets better.
+5. **Whether units that are not useful do harm is not known.** Under this rule there would be almost none, so a good result cannot tell "more useful units" from "fewer useless ones".
+6. **The rule searches exactly the form this family is built from (B).** Every problem here is made from a set of word places, and the rule tries every such set, for at most eight words. A good result shows that the brain finds the right places when the answer has that form. **It is not discovery in general, and any text to the owner says so.**
+7. **No arm uses today's rule under `exam.v2`,** so no result is quoted as "better than `column.v1`" (A, B). Stage 1's results on the same seeds are printed beside it as history, not as a control. Showing "better" needs both rules on the same fresh seeds under `exam.v2`, in the new stage 1.
+8. It was found on the four seeds it is tested on in section 6. That test shows whether the whole path works, not how often.
 
 ## 6. The test: grow the four seeds again
 **When:** after A and B sign, and after `exam.v2`, `column.v2`, and growth's PRs 199 and 201 are on main (C and D read the code). **Budget as signed today:** 135 units and 64 attempts. No growth to 270.
@@ -57,7 +58,7 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 |---|---|
 | 3 or 4 of 4 | a new stage 1 is written, with its own bars, seeds and cost |
 | 3 or 4 of 4 pass `exam.v2`, but fewer than 3 have all 96 right | the brain listens well and stops too early: the stop rule is next, not listening (B) |
-| 2 or fewer pass `exam.v2` | back to A and B with the texts that failed |
+| 2 or fewer pass `exam.v2` | back to A and B with the texts that failed. For a brain with 72 useful units or more, thin pairs are next. For one with fewer, the result says why the rule missed (A) |
 
 - **If the shuffled arm passes on 2 or more of 4,** nothing is concluded about listening.
 - **Printed for every brain:** "never passed" or "passed, held-out wrong" or "passed, all right", with its useful units at the stop. A brain that grows step by step can stop early: in the planted run, seed 9015 at 54 units meets `exam.v2` with 1 of 96 wrong on its fourth attempt. Also units, useful units, units on the thinnest pair, attempts, wrong counts on the 128 and the 160 apart, held-out, core-hours, and memory at the end.
@@ -70,8 +71,9 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 ## 8. Rulings
 | Question | A | B |
 |---|---|---|
-| "every set" is the brain's own search, because it reads only taught texts and labels | open | yes |
-| the shuffled twin stops at its partner's number of units | open | yes |
-| limit 1: name it and go on | open | yes |
+| "every set" is the brain's own search, because it reads only taught texts and labels | yes | yes |
+| the shuffled twin stops at its partner's number of units | yes | yes |
+| limit 1: name it and go on | yes, with an owed row and an owner | yes |
 
+**A's signature covers the text and the build, off by default. The run starts only after C and D have read the code.**
 **B's signature, once these edits are in, covers this test only:** four exposed seeds, 135 units, 64 attempts, C and D on the code first, stop and ask before 80 core-hours.
