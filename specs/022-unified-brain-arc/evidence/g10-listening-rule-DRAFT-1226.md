@@ -87,6 +87,31 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **What it does not touch:** the test in section 6. Its first problem needs two places, where 72 useful units were enough.
 - Program `triple.py` dd273473 (read by D as 5767dcfa, then GO only), with `stage1.py` 3e9c3dc1 and, for the control, `planted.py` a075652c, on main 549f93111. The control repeated. 1.5 core-hours. Files in the shared folder `g10/grown-set-practice-1224/stage1/triple`.
 
+**The next look, lines fixed by A and B before it runs (2026-12-26 09:04Z): why do the last texts fail?** Exploratory, nothing grows, stop above 4 core-hours. Same four seeds, problems and splits, 180 planted units, four attempts each, judged as above. D reads `why.py` first.
+
+| Arm | Lessons |
+|---|---|
+| 32 groups, 25 epochs: read again on the way to 50. It must repeat the logged attempts, or nothing is concluded | 3,200 |
+| 32 groups, 50 epochs | 6,400 |
+| 64 groups, 25 epochs. The 32 more are in no part of the new problem | 6,400 |
+| 32 groups, 100 epochs: only if 50 is better than 25 (fewer wrong answers in all) and does not fix it. It then takes the place of 50 below | 12,800 |
+
+An arm **fixes it** when 3 of 4 seeds pass with all 96 right.
+
+| Which arm fixes it | Then |
+|---|---|
+| only 64 groups | too few taught texts: the family's taught share goes to A and B |
+| only more epochs | too few lessons: the lesson limit goes to A and B, with growth's thread |
+| both | more lessons is enough, the taught share is not raised (B) |
+| neither, and on more than half of the wrong answers the units favour the right label while the direct lines favour its rival | the reader's direct word lines are the cause: to A and B, nothing is changed on these rows (B) |
+| neither, otherwise | the cause is elsewhere: nothing more runs until A and B answer |
+
+- **"Direct" and "units":** the lead is the right label's drive less its strongest rival's. "Direct" is that lead with every unit silenced, "units" is the rest. "More than half" is this thread's number.
+- **Printed:** taught texts still wrong at each reading; for each wrong text its two parts, beside the right texts on the same triple.
+- **Limit (B):** in a real home the 32 more groups belong to earlier problems. That arm shows a cause, not a setting that could be used.
+- "ace ape bag beg cue" fails on seeds 9015 and 9030. Both of those problems use the same third place, so it is one labelling with two different taught halves, not two unrelated problems.
+- **For the exam's amendment (B):** until this is settled, anything in the exam that needs an uncovered problem solved after growth can't be met at 135 units.
+
 ## 8. Rulings
 | Question | A | B |
 |---|---|---|
