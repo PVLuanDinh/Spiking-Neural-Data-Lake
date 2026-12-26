@@ -102,6 +102,14 @@ def test_the_first_version_and_its_twins_draw_what_they_drew(kind, digest):
     assert hashlib.sha256(json.dumps(rows).encode()).hexdigest()[:16] == digest
 
 
+def test_an_unknown_source_is_refused_before_anything_is_written(brain):
+    with pytest.raises(LedgerError, match="SHARED_SETTING"):
+        sh.teach(brain, ONE, SEED, source="column.v3")
+    ledger = brain.grower.ledger
+    assert ONE not in ledger.problem_ids()
+    assert not [r for r in ledger.events() if r.get("kind") == sh.START_KIND]
+
+
 def test_a_shared_problem_grows_on_the_source_it_names_and_keeps_it(brain, monkeypatch):
     seen, real = [], gl.column_batch
     monkeypatch.setattr(gl, "column_batch", lambda *a, **k: (seen.append(a[6]), real(*a, **k))[1])
@@ -116,6 +124,6 @@ def test_a_shared_problem_grows_on_the_source_it_names_and_keeps_it(brain, monke
             sh.teach(brain, ONE, SEED)
         _levels(monkeypatch, {ONE: "f" * 8 + "p"})
         assert sh.teach(brain, ONE, SEED, source=V2).state == "SOLVED"
-        assert set(seen) == {V2}
+        assert set(seen) == {V2} and sh.outcome(brain, ONE)["source"] == V2
     finally:
         brain.close()

@@ -11,7 +11,7 @@ import os
 import time
 
 from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused, taught_values
-from snn_data_lake.growth.growth_loop import EXAMS, LedgerError
+from snn_data_lake.growth.growth_loop import EXAMS, GROWTH_FIXES, LedgerError
 from snn_data_lake.instruments import growth_confirm as gc
 from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 
@@ -245,15 +245,16 @@ def _start(brain, problem_id, seed, seen, exam, source):
 
 
 def _exam_counts(ledger, problem_id):
-    """The exam's name and, under exam.v2 (amendment (p) 11), for each attempt [units spent before it, wrong of the
+    """The names of source and exam and, under exam.v2 (amendment (p) 11), for each attempt [units spent before it, wrong of the
     problem's own exam texts, wrong of the spare ones an earlier problem here was taught, wrong of the
     other spare ones], and how many spare texts an earlier problem was taught."""
     from snn_data_lake.readout import taught_problems as tp
 
     starts = _rows(ledger, problem_id, START_KIND)
-    exam = starts[0].get("exam") if starts else None  # None: begun before (p) 11, or never
-    if exam != "exam.v2":
-        return {"exam": exam}
+    # None: begun before amendments (p) 11 and 12, or never
+    named = {k: starts[0].get(k) if starts else None for k in ("source", "exam")}
+    if named["exam"] != "exam.v2":
+        return named
     seed, problem, pids = starts[0]["seed"], tp.GS_PROBLEMS[problem_id], ledger.problem_ids()
     texts = lambda items: {tp.combo_text(tp.GS, i) for i in items}  # noqa: E731
     own = texts(problem.items(seed, "validation"))
@@ -268,7 +269,7 @@ def _exam_counts(ledger, problem_id):
             wrong = [w[0] for w in row["check"]["wrong"]]
             parts = (own, taught, spare - taught)
             counts.append([units, *(sum(t in part for t in wrong) for part in parts)])
-    return {"exam": exam, "exams": counts, "spare_taught_before": len(taught)}
+    return {**named, "exams": counts, "spare_taught_before": len(taught)}
 
 
 def outcome(brain, problem_id):
@@ -311,8 +312,9 @@ def teach(brain, problem_id, seed, seen=0, exam="exam.v1", source="column.v1"):
     `exam`: "exam.v1" or "exam.v2"; `source`: where its new units come from. Both stay the same at
     every start of one problem."""
     launched = time.monotonic()
-    if exam not in EXAMS:  # before anything is written: a wrong name must not end the problem
-        raise LedgerError(f"SHARED_SETTING: {exam!r} is not one of {EXAMS}")
+    for name, known in ((exam, EXAMS), (source, GROWTH_FIXES["source"])):
+        if name not in known:  # before anything is written: a wrong name must not end the problem
+            raise LedgerError(f"SHARED_SETTING: {name!r} is not one of {known}")
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import PosedRefused
