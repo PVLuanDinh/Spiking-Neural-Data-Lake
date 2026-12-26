@@ -1,7 +1,7 @@
 """T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls160"
-(design docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14 is
-test_posed_vrls_reader_door.py, red 15 the A/B vrls-r1/ab.py.txt). Fixtures only: every reader code
-is refused on the live home (READER_CODE_LIVE).
+(design docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14
+is test_posed_vrls_reader_door.py, red 15 the A/B vrls-r1/ab.py.txt). Fixtures only: every reader
+code is refused on the live home (READER_CODE_LIVE).
 
 Dated line 2026-12-26 (VRLS160-DESIGN-1226.md r1): the solve starts at P = I/160, not I, under the
 new code name; reds 17-19 are that change's own."""
