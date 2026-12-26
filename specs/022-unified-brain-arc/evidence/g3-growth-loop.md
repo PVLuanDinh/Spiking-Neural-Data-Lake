@@ -2088,6 +2088,24 @@ section 13) 2 of 315 in-between exams passed a reader that was still wrong, abou
 
 Agreed, (p) 10: reviewer A and reviewer B, 2026-12-25, with their points put in above.
 
+**(p) 11, 2026-12-26: a second exam, `exam.v2`.** (p) 10 point 7 named this as the first option if stage 1 of G10's
+practice showed too many wrong passes: 3 of its 3 passes had wrong held-out answers. The rule is
+`g10-grown-set-practice-PLAN-1224.md` section 10.3, signed by A and B on 2026-12-26; this line says how the engine keeps it.
+
+1. **A setting of its own,** for `gs.` problems only. `exam.v1` stays the default and is unchanged, and so is the frozen
+   growth confirmation. A problem keeps the exam it began with: a start under the other one is refused.
+2. **Four attempts at every level of units,** none left out. A problem passes with three of the four, and the fourth, whose
+   reader the brain keeps, must be one of them. The level with no units is a level like any other.
+3. **288 texts for an earlier problem:** its 128 and all 160 texts of the 40 word groups that are in no part of it and in no
+   part of the new problem. The new problem keeps its 128.
+4. **On the record,** a right attempt that did not decide is written as "not solved" with an empty list of wrong answers.
+   Where (p) 2, (p) 7 and (p) 9 say four failed exams, read: four recorded attempts at this level without a solve. Budget,
+   lesson limit and order of lessons stay: 135 units, 64 attempts.
+5. **A result gives,** for every attempt, the units spent before it and the wrong answers apart: on the 128, on those of the
+   160 that an earlier problem of this brain was taught, and on the rest.
+6. **The fifth attempt** of 10.3 point 4 is for a new problem on a set that exists already, never for growth. The rule is in
+   the code (`level_passed(..., fifth=True)`); the step that uses it comes with G10's build.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

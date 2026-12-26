@@ -1,6 +1,6 @@
-"""exam.v2 (amendment (p) 11; g10-grown-set-practice-PLAN-1224.md 10.3): four attempts at every level
-of units, passed with three of them of which the fourth is one, on 288 texts for an earlier problem.
-Tiny problems, throwaway homes and an exposed seed: the bookkeeping, not learning."""
+"""exam.v2 (amendment (p) 11; g10-grown-set-practice-PLAN-1224.md 10.3): four attempts at every
+level of units, passed with three of them of which the fourth is one, on 288 texts for an earlier
+problem. Tiny problems, throwaway homes and an exposed seed: the bookkeeping, not learning."""
 
 import itertools
 
@@ -35,8 +35,8 @@ def brain(monkeypatch):
 
 
 def _levels(monkeypatch, plan):
-    """Exams for real; the verdict is `plan`'s letter for this attempt (p: right), read off the ledger
-    alone, so a restart changes none. -> what each exam read: (its size, the reader's weights)."""
+    """Exams for real; the verdict is `plan`'s letter for this attempt (p: right), read off the
+    ledger alone, so a restart changes none. -> each exam's (size, the reader's weights)."""
     real, read = Adapter.exam, []
 
     def exam(self):
@@ -167,7 +167,7 @@ def test_a_problem_that_began_under_one_exam_does_not_go_on_under_the_other(brai
 
 
 def test_the_result_counts_the_wrong_answers_of_each_part_apart(brain, monkeypatch):
-    """Per attempt: units, wrong of the 128, and of the 160: those an earlier try was taught, the rest."""
+    """Per attempt: units, wrong of the 128, and of the 160: an earlier try was taught, the rest."""
     taught = tuple(tp.GS_PROBLEMS[ONE].items(SEED, "teach"))
     old, new = taught[:4], tuple(tp.combo_items(tp.gs_spare(SEED, "t1")[:1]))
     monkeypatch.setattr(
@@ -175,8 +175,9 @@ def test_the_result_counts_the_wrong_answers_of_each_part_apart(brain, monkeypat
         "gs_spare",
         lambda seed, slot: tuple({i[2:] for i in (*old, *new)}) if slot == "t1" else (),
     )
-    _levels(monkeypatch, {ONE: "ffffpppp"})
-    sh.teach(brain, ONE, SEED, exam=V2)
+    with monkeypatch.context() as m:
+        _levels(m, {ONE: "ffffpppp"})
+        sh.teach(brain, ONE, SEED, exam=V2)
     texts = [
         tp.combo_text(tp.GS, i)
         for i in (tp.GS_PROBLEMS[TWO].items(SEED, "validation")[0], *old[:2], *new[:3])

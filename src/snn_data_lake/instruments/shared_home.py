@@ -49,8 +49,8 @@ def _solved(ledger, problem_id):
     return solved
 
 
-def pose(brain, problem_id, seed):
-    """One `gs.` problem posed on `brain` under exam.v1, beside every problem it has solved. Its new units
+def pose(brain, problem_id, seed, exam="exam.v1"):
+    """One `gs.` problem posed on `brain` under `exam` (or "exam.v2", amendment (p) 11), beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
     and their feed are the growth confirmation's `learned` arm, "column.v1" on join_law_ordinal.v3: amendment
     (p) 8. Every result says "learned source, not compared with random units here"."""
@@ -70,7 +70,7 @@ def pose(brain, problem_id, seed):
     kw["projections"], kw["feed_law"] = fr.apply_feed_law(
         brain.reservoir, seed, problem_id, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
     )
-    kw["growth_fix"] = {"source": "column.v1", "check": "exam.v1", "fit_epochs": epochs}
+    kw["growth_fix"] = {"source": "column.v1", "check": exam, "fit_epochs": epochs}
     kw["scope"] = {"train": [problem_id], "served": []}
     kw["admission"] = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
@@ -194,7 +194,7 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen):
+def _start(brain, problem_id, seed, seen, exam):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -205,12 +205,16 @@ def _start(brain, problem_id, seed, seen):
     machine = code.pop("machine")
     if earlier and earlier[0]["code"] != code:
         raise LedgerError(f"SHARED_CODE: {problem_id!r} began on {earlier[0]['code']}, not {code}")
+    if earlier and earlier[0]["exam"] != exam:
+        raise LedgerError(f"SHARED_EXAM: {problem_id!r} began under {earlier[0]['exam']}")
     check = _machine_check(brain, problem_id, seed)
     if earlier and earlier[0]["check"] != check:
         raise LedgerError(f"SHARED_MACHINE: this machine does not answer as {problem_id!r}'s first")
     row = {
         "kind": START_KIND,
         "problem_id": problem_id,
+        "seed": seed,
+        "exam": exam,
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -235,6 +239,32 @@ def _start(brain, problem_id, seed, seen):
             )
     ledger.record_event(row)
     return end
+
+
+def _exam_counts(ledger, problem_id):
+    """Amendment (p) 11, under exam.v2 only: for each attempt [units spent before it, wrong of the
+    problem's own exam texts, wrong of the spare ones an earlier problem here was taught, wrong of the
+    other spare ones], and how many spare texts an earlier problem was taught."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    starts = _rows(ledger, problem_id, START_KIND)
+    if not starts or starts[0]["exam"] != "exam.v2":
+        return {}
+    seed, problem, pids = starts[0]["seed"], tp.GS_PROBLEMS[problem_id], ledger.problem_ids()
+    texts = lambda items: {tp.combo_text(tp.GS, i) for i in items}  # noqa: E731
+    own = texts(problem.items(seed, "validation"))
+    spare = texts(tp.exam_items(problem, seed, "exam.v2")) - own
+    before = pids[: pids.index(problem_id)] if problem_id in pids else []
+    taught = spare & {t for p in before for t in texts(tp.GS_PROBLEMS[p].items(seed, "teach"))}
+    counts, units = [], 0
+    for row in ledger._problem_rows(problem_id):
+        if row["op"] == "spend":
+            units += row["units"]
+        elif row["op"] == "attempt":
+            wrong = [w[0] for w in row["check"]["wrong"]]
+            parts = (own, taught, spare - taught)
+            counts.append([units, *(sum(t in part for t in wrong) for part in parts)])
+    return {"exams": counts, "spare_taught_before": len(taught)}
 
 
 def outcome(brain, problem_id):
@@ -266,13 +296,15 @@ def outcome(brain, problem_id):
             r["problem_id"] == problem_id and r["unit_id"] in held for r in ledger.units()
         ),
         "batches_lost": len(lost),
+        **_exam_counts(ledger, problem_id),
     }
 
 
-def teach(brain, problem_id, seed, seen=0):
+def teach(brain, problem_id, seed, seen=0, exam="exam.v1"):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
-    solved or ended by name is left as it is. `seen`: how many of its silent stops A and B have seen."""
+    solved or ended by name is left as it is. `seen`: how many of its silent stops A and B have seen.
+    `exam`: "exam.v1" or "exam.v2", the same at every start of one problem."""
     launched = time.monotonic()
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
@@ -330,13 +362,13 @@ def teach(brain, problem_id, seed, seen=0):
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
-    end = _start(brain, problem_id, seed, seen)
+    end = _start(brain, problem_id, seed, seen, exam)
     if end is not None and not solved():
         return ended(end)
     posed = False
     try:
         reconcile_batches(ledger, problem_id)
-        loop = pose(brain, problem_id, seed)
+        loop = pose(brain, problem_id, seed, exam)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():
             if next_draw():  # also at the start: a restart between two draws goes on with the next
