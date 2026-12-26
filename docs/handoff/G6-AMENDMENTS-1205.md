@@ -580,3 +580,23 @@ not a full one. Built, with reds.
   OUTDIR is opened, edited or deleted before result.json exists; files are only counted. A refusal by the driver,
   the same run failing twice, or more than one row in `hosts` stops the read and goes to the reviewers. starts.txt
   and all 76 records are committed, with the reason for each stop.
+- **PART (a) COUNTED READ, RESULT, dated 2026-12-26 (author's reading; reviewers A and B recount it):** 76 runs on the
+  PC at 8c5116b24, one start, exit 0, 04:41:05Z to 07:02:30Z; all records committed (297bec0f3) before anyone read
+  them: `g6-dev-calibration-1226/counted/`. R0 equal on 12001 and 12002. 12011-12018 are spent.
+  - **P-DP: INCONCLUSIVE**, as expected. Live equals OFF on every seed (R4 met, no harm shown on recall that is at its
+    ceiling once the pruner acts); 0 of 8 seeds readable, so the benefit is untested. R2 t = 37.3, C4 t = 18.6.
+  - **P-LL: harm, by the line above.** OFF beats live at t = 4.20 (bar 1.895): 3, 2, 4, 2, 5, 3, 3, -1 items of 120,
+    mean 2.6 (95% interval 1.1 to 4.1). Both twins lose (R2 t = 2.77, random t = 8.68). Live does about half of
+    OFF's work (E met), which does not save it, because R4 is not met. The code's word is RETIRE-OR-EXEMPT; nothing
+    is retired or exempted by this line. At noise 0.50, level read from record sha256 2b157e2a5ea6 in every arm.
+    It is the instrument's held-out set, not the brain's own retention number; the construction was changed AFTER a
+    first REFUSED, and its mixture favours whichever arm keeps the frequent mode; the random twin was not checked
+    when the level was chosen; a passing R2 shows only that the instrument can see a prune that keeps the rarer
+    prototype.
+  - **P-EY: REFUSED, by a fault in the instrument, not a finding.** `_ey_neuter` and `_ey_sabotage` (2026-10-06) do
+    not take the `protect` argument the grower has passed since e0478c561 (2026-12-05). Each refit in those two arms
+    raised TypeError and the sleep tick swallowed it: 175 times per arm in run-log.txt, 0 refits measured. Shown
+    again on reds seed 12031, 300 ticks: 0 of 7 refits as is, 7 of 7 when the replacements take `protect` and set
+    `self.pruned`, as the real method does. No earlier dev run used these arms, so nothing caught it. P-DP and P-LL
+    are read from other arms. Apart from that, live seed 12015 measured 20 of 22 refits (none at ticks 20 and 40),
+    which would also refuse P-EY.
