@@ -583,6 +583,47 @@ def test_a_full_disk_inside_a_note_leaves_the_last_one_readable(brain, monkeypat
         brain.close()
 
 
+def test_a_restart_teaches_only_the_lessons_since_the_attempt_began_again(brain, monkeypatch):
+    """The brain is saved as each attempt begins: without that a start does every lesson of the run
+    again, about a quarter of an hour at 64 attempts (G10's thread, 2026-12-26)."""
+    again, effect = [], pp.PosedActor.effect
+    monkeypatch.setattr(sh, "_machine_check", lambda *a: "same")  # it teaches a reader of its own
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        _exams(m, {ONE: 99})
+        _stop(m, "mid lessons", ONE, 19)  # eight lessons an attempt: the fourth lesson of the third
+        sh.teach(brain, ONE, SEED)
+    was = brain._g9_actors[ONE].state_dict()
+    brain._r2_close("killed", RuntimeError("a killed program saves nothing as it ends"))
+    with monkeypatch.context() as m:
+        m.setattr(
+            pp.PosedActor,
+            "effect",
+            lambda self, v, **k: (again.append(v["op"]), effect(self, v, **k))[1],
+        )
+        brain = _restarted(brain)
+    try:
+        now = brain._g9_actors[ONE]
+        assert now.teaches == 19 and now.state_dict() == was
+        assert again.count("teach") == 3
+    finally:
+        brain.close()
+
+
+def test_an_attempt_whose_save_fails_is_a_machine_fault_and_ends_no_problem(brain, monkeypatch):
+    """The brain closes itself when a save fails, so the next lesson would be refused, and a refusal
+    ends a problem for good. A full disk must not."""
+    with monkeypatch.context() as m, pytest.raises(OSError, match="SAVE_POINT"):
+        m.setattr(home, "save_state", lambda name, *a, **k: False)
+        sh.teach(brain, ONE, SEED)
+    brain = _restarted(brain)
+    try:
+        _exams(monkeypatch, {ONE: 0})
+        assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+        assert sh.outcome(brain, ONE)["restarts"] == ["machine fault"]
+    finally:
+        brain.close()
+
+
 @pytest.mark.parametrize("where", ["_save_on_solve", "_tell_solved"])
 def test_a_refusal_after_the_solved_row_never_unsolves_it(brain, monkeypatch, where):
     _exams(monkeypatch, {ONE: 0})
