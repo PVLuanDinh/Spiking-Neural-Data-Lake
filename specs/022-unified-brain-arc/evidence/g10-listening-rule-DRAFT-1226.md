@@ -110,6 +110,40 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **After it, as text only,** three ways are weighed, each with its units per problem and its effect on the exam's arms: a **reserve** (N extra units after the pass), a **floor** (at least N in all), a **top-up** (the best existing set is tried first, and batches are added beside it only if it falls short; such a problem counts as "grown", never as "picked"). No code before A and B sign.
 - A grown check comes before any new stage 1. There the twin's labels are shuffled afresh for each batch (A and B).
 
+**Result (2026-12-26 16:02Z, exploratory, exposed seeds): the size that counts is 81 units in all.** `reserve.py` sha256 d5b693b4 (read by D as 3d3d5e92, then GO only), merge 5734a07c3, 5.7 core-hours, about 57 in all. All five controls repeated.
+
+| Units | Solved of 12 | Passed the exam but not solved | Attempts right on the 128 | ... and on all 96 too | Thinnest pair |
+|---|---|---|---|---|---|
+| 45 | 4 | 3 | 29 of 48 | 16 | 1 to 3 |
+| 54 | 4 | 2 | 29 | 17 | 2 or 3 |
+| 63 | 5 | 3 | 34 | 25 | 2 to 4 |
+| 72 | 8 | 3 | 45 | 33 | 3 to 5 |
+| 81 | 11 | 0 | 46 | 42 | 4 or 5 |
+| 99 | 12 | 0 | 48 | 48 | 4 to 7 |
+| 135 | 12 | 0 | 47 | 47 | 6 to 9 |
+
+- 81 is the smallest size that meets the bar, with nothing to spare: one more miss and it would have been 99. At 99 no attempt had a wrong answer.
+- **They are 12 different sets, not 12 brains:** three stretches of one draw for each of four first problems, with shared texts.
+- For the look's split, the units beyond the stop: 0, 9, 36 and 0 (9000, 9015, 9030, 9048). A fixed extra does not fit all four.
+
+### 6.2 How a brain gets a set that large (text only, not signed; no code before A and B sign)
+
+| Way | Units a problem costs | Does it give a set that solves the next covered problem? | In the exam's arms |
+|---|---|---|---|
+| **Reserve:** N more after the pass | the stop + N. With N = 36, sets of 81 to 117; a brain that stops above 99 breaks the budget of 135 | yes, but N must fit the smallest set and the larger ones pay for it | all sets are larger; they differ in size, so a pick could follow size |
+| **Floor:** at least N in all | N, or more if the problem itself needs more | yes, at the size measured here | all sets of nearly one size, so a pick can't follow size |
+| **Top-up:** try the best set, add beside it if it fails | the stop, then more only where needed | **not by itself.** The brain sees the exam, not the held-out answers. In this run 11 of 48 sets below 81 passed the exam and were not solved: no top-up would start | a topped-up problem counts as "grown", so a covered start that needs one is a miss for part 2 |
+
+**This thread proposes the floor, at 99 units, and the top-up later as a rule for use outside the exam.**
+- **Why 99 and not 81:** 81 meets the line exactly, on 12 sets that are not independent. The next size had no wrong answer in 48 attempts. It costs two batches more. The number is chosen after seeing the result, so it needs the grown check below on other seeds.
+- **How it would grow:** four attempts without units, as today. If they fail, the first growth is **eleven batches at once**, then batches of nine as today, up to 135. `column.v2` reads only the taught texts and labels, never an error, so these are the same units, one for one, as eleven single steps would give. With a floor the exams in between would decide nothing.
+- **What it saves:** 8 attempts for a problem in place of 24 to 40. A rough estimate from section 6's times: 0.4 core-hours a brain instead of 0.75 to 1.7. A new stage 1 and the exam would get cheaper by about as much in their growing part. Later problems pay for more units per lesson.
+- **What it gives up:** a brain no longer finds the smallest set for a problem. Growing still starts only when the problem can't be solved with what exists.
+- **"All sets at once" gets harder:** six sets of 99 are 594 units on 256 lines. Crowding was already the reason that arm failed.
+- **Limits:** the number holds for this family, where a set hears two words of twelve pairs. It is no general law. A brain can't know that number for another kind of problem; there the top-up is the honest rule.
+
+**The grown check before a new stage 1:** seeds 9063, 9078, 9544 and 9752 from stage 1's list, `column.v2` with the floor, and a twin whose labels are shuffled afresh for each batch. It reads the first problem and three covered ones a seed. Lines, seeds and cost are written once A and B have chosen the way.
+
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
 
