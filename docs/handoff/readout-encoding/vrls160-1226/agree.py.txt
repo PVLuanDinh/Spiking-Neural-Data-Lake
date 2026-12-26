@@ -1,7 +1,7 @@
 """Does the real reader started at P = I/160 give the refit's answers? (VRLS160-DESIGN-1226.md; spent seeds)
 
 usage, from the repo root:
-  python -P agree.py.txt one PROBLEM SEED ROWS OUT   teach the real reader 1,600 lessons, read every held episode, refit, compare
+  python -P agree.py.txt one PROBLEM SEED ROWS OUT   teach the real reader 1,600 lessons, read, refit, compare
   python -P agree.py.txt read OUT                    the 16 rows -> AGREES, DIFFERS or VOID
 ROWS is the block's rows.jsonl: the refit at start 1 must repeat today's vrls there, or this tree's percepts moved.
 """
@@ -88,6 +88,8 @@ def read(out):
         return "VOID: not every problem and seed once"
     if any(r["refit_1_vs_block"] for r in rows):
         return "VOID: this tree's percepts do not repeat the block's"
+    for p in PROBLEMS:  # a problem where the start moved no answer says nothing about 160 (reviewer D)
+        print(f"{p}: {sum(r['real_vs_today'] for r in rows if r['problem'] == p)} answers moved from today's start")
     if not any(r["real_vs_today"] for r in rows):
         return "VOID: no answer moved from today's start, so agreement would show nothing"
     n = sum(r["real_vs_refit_160"] for r in rows)

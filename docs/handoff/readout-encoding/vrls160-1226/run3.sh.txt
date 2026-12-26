@@ -1,0 +1,99 @@
+#!/bin/bash
+# The fresh test of the repaired vrls. usage: PY=<python> bash run3.sh.txt OUT PIN.json env|block   (from a clean worktree root)
+# The signed benchmark's runner with another driver, judge, arm list, canary list and pin text (VRLS160-FRESH-PLAN-1226.md).
+# The same command after an outside stop goes on where it stopped: a job that left no exit code, or was killed by
+# SIGKILL or SIGTERM, runs once more from the start and is listed in OUT/RERUN.txt. Killed twice: it stops (A and B).
+# A job that ends by itself with an error stays as it is, and the judge reads VOID.
+set -u
+OUT=$(realpath -m "${1:?out}") PIN=$(realpath "${2:?pin}") MODE=${3:?mode} PY=${PY:?python}
+B=docs/handoff/readout-encoding/posed-reader-benchmark-1225 D=docs/handoff/readout-encoding/vrls160-1226
+LLP=1b795589967e70014060eef5e158c0d538969bd7  # git blob of G5's llp.py.txt (PR 195)
+STATUS=$(git status --porcelain | wc -l)
+if [ "$STATUS" != 0 ]; then echo "REFUSED: tree not clean" >&2; exit 2; fi
+case "$MODE" in env|block) ;; *) echo "REFUSED: mode $MODE" >&2; exit 2;; esac
+case "$OUT" in "$(git rev-parse --show-toplevel)"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac
+export PYTHONUTF8=1 PYTHONPATH=src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1
+export NORD_HOME=$OUT/home OUT PIN PY D MODE
+mkdir -p "$OUT"/{rows,canary/before,canary/after,home}
+exec 9> "$OUT/lock"  # every job inherits it, so jobs left over from a stopped run hold it too
+flock -n 9 || { echo "REFUSED: a run, or a job left over from one, still works in OUT" >&2; exit 2; }
+POOL='import json; from snn_data_lake.engine.brain import make_reservoir as m; p = m(3); print(json.dumps({"models":'
+POOL+=' p._spec.record(p.lam), "frac_bits": p.frac_bits, "p_parts": p.p_parts, "threads": p.threads}, sort_keys=True))'
+{
+  echo "HEAD $(git rev-parse HEAD)"
+  echo "STATUS_LINES $STATUS"
+  echo "SRC_TREE $(git rev-parse HEAD:src)"
+  echo "PYTHON $($PY -VV | tr '\n' ' ' | sed 's/ *$//')"
+  echo "NUMPY $($PY -c 'import numpy; print(numpy.__version__)')"
+  echo "POOL $($PY -P -c "$POOL")"
+  for f in $D/{driver3,judge3,agree}.py.txt $D/run3.sh.txt $B/{driver,judge2}.py.txt tools/{determinism,kernel_partition}_baseline.json; do
+    echo "BLOB $f $(git hash-object "$f")"
+  done
+} > "$OUT/ENV.new"
+if [ -e "$OUT/ENV.txt" ] && ! cmp -s "$OUT/ENV.new" "$OUT/ENV.txt"; then
+  echo "REFUSED: the tree or the Python changed since this run began" >&2; exit 2
+fi
+mv "$OUT/ENV.new" "$OUT/ENV.txt"
+if [ "$MODE" = env ]; then cat "$OUT/ENV.txt"; exit 0; fi
+RUN="$MODE $(sha256sum < "$PIN")"
+if [ -e "$OUT/RUN.txt" ] && [ "$(cat "$OUT/RUN.txt")" != "$RUN" ]; then
+  echo "REFUSED: OUT holds another mode's rows or another PIN's" >&2; exit 2
+fi
+echo "$RUN" > "$OUT/RUN.txt"
+READY='import hashlib, json, os, pathlib, runpy
+j, out = runpy.run_path(os.environ["D"] + "/judge3.py.txt"), pathlib.Path(os.environ["OUT"])
+raw = pathlib.Path(os.environ["PIN"]).read_bytes()
+pin, lines = json.loads(raw), [x.partition(" ") for x in (out / "ENV.txt").read_text().splitlines()]
+env = {k: v for k, _, v in lines if k != "BLOB"}
+assert dict(v.split(" ") for k, _, v in lines if k == "BLOB") == pin["blobs"], "blobs are not the pinned ones"
+assert {k: env.get(k) for k in ("SRC_TREE", "PYTHON", "NUMPY", "POOL")} == pin["env"], "the tree or Python is not pinned"
+for name, sha in j["J"]["CANARY"].items():
+    assert hashlib.sha256((out / "canary/before" / name).read_bytes()).hexdigest() == sha, f"canary {name} moved"
+s = pin["seeds"]
+assert len(s) == len(set(s)) == j["N"] and not set(s) & set(j["J"]["PRACTICE"]), "not the registered number of fresh seeds"
+text = pathlib.Path("docs/handoff/readout-encoding/VRLS160-FRESH-PLAN-1226.md").read_text()
+assert hashlib.sha256(raw).hexdigest() in text, "no pin line for this PIN.json"
+'
+
+canary() {  # before|after
+  git cat-file blob $LLP > "$OUT/llp.py" || exit 2
+  for c in t4.xor R_D.twin ev1.f16; do
+    [ -s "$OUT/canary/$1/${c}_261003.json" ] || echo "$c"
+  done | xargs -P 4 -I{} sh -c "$PY -P $OUT/llp.py {} 261003 --dev > $OUT/canary/$1/{}_261003.json 2> $OUT/canary/$1/{}.err"
+  [ -s "$OUT/canary/$1/c1d_261200.json" ] || $PY -P $D/agree.py.txt one c1d 261200 $B/block-1226/rows.jsonl "$OUT/canary/$1" 2> "$OUT/canary/$1/c1d.err"
+}
+job() {  # MODE ARM PROBLEM SEED
+  local f="$OUT/rows/$1__${2//\//_}__$3__$4" rc
+  rc=$(cat "$f.rc" 2>/dev/null)
+  case "$rc" in
+    137|143) ;;                         # the machine: run it again
+    "") [ -e "$f.json" ] || rc=new ;;   # started and left no exit code: again; never started: first run
+    *) return ;;
+  esac
+  if [ "$rc" != new ]; then
+    if grep -qxF "$(basename "$f")" "$OUT/RERUN.txt" 2>/dev/null; then echo "$f" >> "$OUT/KILLED-TWICE.txt"; return; fi
+    basename "$f" >> "$OUT/RERUN.txt"
+    rm -f "$f.rc"
+  fi
+  "$PY" -P $D/driver3.py.txt "$PIN" "$@" > "$f.json" 2> "$f.err"
+  echo $? > "$f.rc"
+}
+export -f job
+ARMS="event.v3/vrls160 event.v2/ticks4"
+PROBLEMS="i.S0C0 i.S1C0 i.S0C1 i.S1C1 c1d ii.twin ii.xor i.S1C0.f16"
+SEEDS=$($PY -c 'import json, sys; print(*json.load(open(sys.argv[1]))["seeds"])' "$PIN")
+list() {
+  for s in $SEEDS; do for p in $PROBLEMS; do for a in $ARMS; do echo "$MODE $a $p $s"; done; done; done
+  for s in $(echo $SEEDS | cut -d' ' -f1-8); do for p in i.S1C0 c1d; do for a in $ARMS; do
+    echo "shuffled $a $p $s"
+  done; done; done
+}
+canary before
+$PY -P -c "$READY" || { echo "REFUSED: not ready, no job was started" >&2; exit 2; }
+for pass in 1 2 3; do  # pass 2 runs the jobs a signal killed in pass 1; pass 3 finds the ones killed again
+  list | xargs -P "${PROCS:-4}" -L 1 bash -c 'job "$0" "$1" "$2" "$3"'
+done
+if [ -e "$OUT/KILLED-TWICE.txt" ]; then echo "STOPPED: killed twice, for A and B" >&2; exit 3; fi
+rm -f "$OUT"/canary/after/*
+canary after
+echo "DONE $(ls "$OUT"/rows/*.rc | wc -l) jobs, not zero: $(grep -LxF 0 "$OUT"/rows/*.rc | wc -l)" | tee "$OUT/DONE"

@@ -53,13 +53,15 @@ One reader, one class, one code name. Main keeps today's vrls untouched until th
 
 ## What a restart carries
 The same block as today: P, W, mean, m2 and the lesson counts, 1.53 MB of JSON at 256 lines. The start is not saved, because after the first lesson it is inside P. The class
-name does not change, so what tells an old saved vrls from the new one is **the reader code in its bind row**: a home bound with `event.v3/vrls` is refused (test 3).
+name does not change, so what tells an old saved vrls from the new one is **the reader code in its bind row**: a home bound with `event.v3/vrls` is refused (test 3):
+its bind row fails its own check and the home's whole learner replay stops, writer closed, nothing overwritten (D tried it with a home saved by the old code). **A kept home under
+the old name is read only with the old commit.** A saved block is checked too: a teach only lowers P's diagonal, so an entry above 1/160 is refused (D's change).
 State still grows with the square of the pool, and the parent design's bounded-pool limit stands.
 
 ## Failing tests first
 In the suite (fast; fixture seeds only):
 1. The learner equals a plain numpy ridge recursion started at I/160 (P and W within 1e-10), and the closed-form solve with ridge 160 gives the same scores.
-2. A fresh learner's saved zero-lesson block carries P = I/160 and restores; the same block with P = I is refused.
+2. A fresh learner's saved zero-lesson block carries P = I/160 and restores; the same block with P = I is refused, and so is a block taught from P = I (D).
 3. A home bound with the old code `event.v3/vrls` is refused at restore, and a new bind with it is refused.
 4. All of today's vrls tests (restart twin, bind refusals, mask, `reader_d1`, `widen_lines`, live refusal, digest, no caller) hold under the new name, with the pinned counts
    and numbers re-pinned by a dated line where the start or the name moves them.

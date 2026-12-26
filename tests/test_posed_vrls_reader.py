@@ -305,6 +305,20 @@ def test_18_a_zero_lesson_block_restores_and_one_with_the_old_start_is_refused()
         twin._restore_snapshot(old)
 
 
+def test_18_a_taught_block_that_started_at_the_old_identity_is_refused(monkeypatch):
+    """Reviewer D, 2026-12-26: a teach only lowers P's diagonal, so an entry above the start says that
+    the block began somewhere else."""
+    xs, ys = _stream(count=3)
+    snap = _taught(xs, ys)._snapshot()
+    twin = VrlsLearner(LABELS, len(xs[0]), seed=0)
+    twin._restore_snapshot(snap)
+    with monkeypatch.context() as m:
+        m.setattr(online_ridge, "P0", 1.0)
+        old = _taught(xs, ys)._snapshot()
+    with pytest.raises(ValueError, match="VRLS_STATE"):
+        twin._restore_snapshot(old)
+
+
 def test_12_a_learner_with_an_event_sink_refuses_a_teach_outside_the_r2_boundary():
     lr = VrlsLearner(LABELS, 4, seed=0)
     lr.event_sink = lambda *a: None

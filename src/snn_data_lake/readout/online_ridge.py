@@ -214,7 +214,8 @@ class VrlsLearner(SpikingInteractionLearner):
         )
         if ok:
             p = np.array(b["p"])
-            ok = bool((p == p.T).all() and (np.diag(p) > 0.0).all())
+            # each teach subtracts u_i u_i / c >= 0, so no diagonal entry ever rises above the start
+            ok = bool((p == p.T).all() and (np.diag(p) > 0.0).all() and (np.diag(p) <= P0).all())
             if ok and not any(b["taught"]):
                 ok = (
                     not any(b["mean"])
@@ -224,8 +225,8 @@ class VrlsLearner(SpikingInteractionLearner):
                 )
         if not ok:
             raise ValueError(
-                "VRLS_STATE: a malformed vrls block (shapes, counts >= 0, m2 >= 0, P symmetric with a positive "
-                "diagonal, the zero state at zero teaches)"
+                "VRLS_STATE: a malformed vrls block (shapes, counts >= 0, m2 >= 0, P symmetric with a diagonal "
+                "above 0 and at most P0, the zero state at zero teaches)"
             )
 
 

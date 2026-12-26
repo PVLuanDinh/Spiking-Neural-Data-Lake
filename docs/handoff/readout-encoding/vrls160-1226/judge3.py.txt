@@ -1,0 +1,154 @@
+"""The fresh test of the repaired vrls: the judge (VRLS160-FRESH-PLAN-1226.md, section 4). It takes the signed bars and
+the signed run checks from judge2.py.txt and adds one bar, the gain over today's vrls.
+
+usage: python judge3.py.txt OUT PIN.json     judge the block, once
+       python judge3.py.txt --selftest       planted blocks, every word reached, and planted faults
+       python judge3.py.txt --sim            the plan's power table (made-up blocks; no brain, no seed)
+"""
+
+import json
+import pathlib
+import runpy
+import sys
+from math import sqrt
+
+import numpy as np
+
+J = runpy.run_path(str(pathlib.Path(__file__).resolve().parent.parent / "posed-reader-benchmark-1225/judge2.py.txt"))
+PROBLEMS, C1D, OTHERS, SOLVED = J["PROBLEMS"], J["C1D"], J["OTHERS"], J["SOLVED"]
+NEW, OLD, TICKS4 = "event.v3/vrls160", "event.v3/vrls", "event.v2/ticks4"
+ARMS, READS, N = (NEW, OLD, TICKS4), (200, 400, 1600), 96
+J["CANARY"].pop("vrls.f16_261003.json")  # it binds the old code name; one job of agree.py.txt stands in for it
+J["CANARY"]["c1d_261200.json"] = "f551cfd02e5feaab12cdf1440e40ac3847b8a2d6318b3b5f0f9e9f9f810cc4ac"
+WORDS = {
+    "PASS": "it replaces today's vrls, and it retires ticks4 once no plan row reads through ticks4",
+    "PASS ON VRLS": "it replaces today's vrls; ticks4 or it goes to A and B",
+    "WORSE": "the draft branch is closed; today's vrls stays",
+    "OPEN": "nothing is deleted; the choice goes to A and B, due 2027-02-28",
+}
+
+
+def against(new, other):
+    """(new is no worse on all eight, new is worse somewhere, seeds only the other solves), by the signed bars."""
+    allow, worse = J["bars"](new.shape[1])
+    lost = ((other >= SOLVED) & (new < SOLVED)).sum(1)
+    c1d = J["c1d_test"](new[C1D], other[C1D])
+    return bool((lost[OTHERS] <= allow).all() and c1d[0]), bool((lost[OTHERS] >= worse).any() or c1d[1]), lost
+
+
+def bound(d, alpha=0.05):
+    """The one-sided lower bound of a paired mean."""
+    return d.mean() - J["t_bar"](alpha, len(d) - 1) * d.std(ddof=1) / sqrt(len(d))
+
+
+def decide(arms):
+    new, old, ticks4 = (arms[a] for a in ARMS)
+    fine, worse, _ = against(new, old)
+    if worse:
+        return "WORSE"
+    if not (fine and bound(new[C1D] - old[C1D]) > 0):
+        return "OPEN"
+    return "PASS" if against(new, ticks4)[0] and against(ticks4, new)[1] else "PASS ON VRLS"
+
+
+def rows_of(out):
+    return [json.loads(x) for f in sorted((out / "rows").glob("*.json")) for x in f.read_text().splitlines()]
+
+
+def judge(out, pin):
+    seeds = pin["seeds"]
+    if len(seeds) != N or len(set(seeds)) != N or set(seeds) & set(J["PRACTICE"]):
+        J["void"](f"the pin does not hold {N} fresh seeds")
+    few = [(p, s) for p in J["SHUF_PROBLEMS"] for s in seeds[: J["SHUF_SEEDS"]]]
+    want = {(a, p, s, False, t) for a in ARMS for p in PROBLEMS for s in seeds for t in READS}
+    got = J["load"](out, pin, want | {(a, p, s, True, t) for a in (NEW, TICKS4) for p, s in few for t in READS})
+    for a in (NEW, TICKS4):
+        k = sum(got[a, p, s, True, READS[-1]] >= SOLVED for p, s in few)
+        mean = np.mean([got[a, "c1d", s, True, READS[-1]] for s in seeds[: J["SHUF_SEEDS"]]])
+        print(f"shuffled labels, {a}: solves {k} of {len(few)}, mean on c1d {mean:.3f}")
+        if k > J["SHUF_MAX"] or mean > J["SHUF_MEAN"]:
+            J["void"](f"{a} learns shuffled labels")
+    differs = [r for r in rows_of(out) if r["arm"] == NEW and r["refit_differs"]]
+    differs = [(r["problem"], r["seed"], r["teaches"], r["refit_differs"]) for r in differs]
+    if differs:
+        J["void"](f"the refit is not the real reader, so today's vrls was not measured: {differs[:9]}")
+    for t in READS:
+        arms = {a: np.array([[got[a, p, s, False, t] for s in seeds] for p in PROBLEMS]) for a in ARMS}
+        print(f"\nafter {t} teaches" + ("" if t == READS[-1] else " (report only)"))
+        for a in ARMS:
+            solved = dict(zip(PROBLEMS, (arms[a] >= SOLVED).sum(1).tolist(), strict=True))
+            print(f"  {a}: solved of {N} {solved}, c1d mean {arms[a][C1D].mean():.3f}")
+        for other in (OLD, TICKS4):
+            d = arms[NEW][C1D] - arms[other][C1D]
+            lost = dict(zip(PROBLEMS, against(arms[NEW], arms[other])[2].tolist(), strict=True))
+            print(f"  seeds {other} solves and {NEW} does not: {lost}")
+            print(f"  c1d, {NEW} minus {other}: {d.mean():+.4f}, SD {d.std(ddof=1):.4f}")
+            print(f"    lower bound at 0.05/12 {bound(d, J['ALPHA']):+.4f} (bar {-J['MARGIN']}), at 0.05 {bound(d):+.4f}")
+    return decide(arms)
+
+
+def planted(**kw):
+    """Three readers that solve everything but c1d (SD 0.08 a seed); ticks4 never solves f16. kw moves one thing."""
+    rng = np.random.default_rng(0)
+    arms = {a: np.ones((8, N)) for a in ARMS}
+    arms[TICKS4][PROBLEMS.index("i.S1C0.f16")] = 0.5
+    for a, mean in ((NEW, kw.get("new", 0.94)), (OLD, kw.get("old", 0.90)), (TICKS4, 0.93)):
+        arms[a][C1D] = mean + rng.normal(0, 0.055, N)
+    if "lost" in kw:
+        arms[NEW][PROBLEMS.index("i.S1C0.f16")][: kw["lost"]] = 0.5
+    if "twin" in kw:
+        arms[TICKS4][0] = 1.0
+        arms[NEW][PROBLEMS.index("ii.twin")][: kw["twin"]] = arms[OLD][PROBLEMS.index("ii.twin")][: kw["twin"]] = 0.5
+    return arms
+
+
+def selftest():
+    cases = {
+        "better on c1d": ({}, "PASS"),
+        "12 lost on f16": ({"lost": 12}, "PASS"),
+        "13 lost on f16": ({"lost": 13}, "OPEN"),
+        "40 lost on f16": ({"lost": 40}, "WORSE"),
+        "no gain on c1d": ({"new": 0.90}, "OPEN"),
+        "far behind on c1d": ({"new": 0.80}, "WORSE"),
+        "both vrls forms lose word order to ticks4": ({"twin": 30}, "PASS ON VRLS"),
+    }
+    for name, (kw, word) in cases.items():
+        said = decide(planted(**kw))
+        print(f"{name}: {said}")
+        assert said == word, (name, said, word)
+    assert {w for _, w in cases.values()} == set(WORDS)
+
+
+SCENES = (  # name, true gain over today's vrls on c1d, true lead over ticks4 on c1d
+    ("equal to ticks4, gain 0.02", 0.02, 0.0),
+    ("0.01 behind ticks4, gain 0.02", 0.02, -0.01),
+    ("0.02 behind ticks4, gain 0.02", 0.02, -0.02),
+    ("as on spent seeds", 0.041, 0.02),
+    ("no gain", 0.0, 0.0),
+)
+
+
+def sim(reps=20000):
+    """Power of all bars together. c1d's spread is the spent block's: 0.066 against today's vrls on 20 texts; against
+    ticks4 0.094 on 12 texts, used as it is although 20 texts are steadier."""
+    rng = np.random.default_rng(0)
+    for n in (64, 80, 96, 112, 128):
+        allow, worse = J["bars"](n)
+        print(f"\n{n} seeds: no worse at <= {allow} lost, worse at >= {worse}; columns: true loss on f16 3% / 6% / 10%")
+        for name, gain, lead in SCENES:
+            line = []
+            for f16 in (0.03, 0.06, 0.10):
+                lost = np.maximum(rng.binomial(n, 0.02, (reps, 6)).max(1), rng.binomial(n, f16, reps)) <= allow
+                a, b = rng.normal(gain, 0.066, (reps, n)), rng.normal(lead, 0.094, (reps, n))
+                gains = a.mean(1) > J["t_bar"](0.05, n - 1) * a.std(1, ddof=1) / sqrt(n)
+                holds = b.mean(1) + J["MARGIN"] > J["t_bar"](J["ALPHA"], n - 1) * b.std(1, ddof=1) / sqrt(n)
+                line.append(f"{(lost & gains).mean():.3f} and {(lost & gains & holds).mean():.3f}")
+            print(f"  {name}: replaces vrls, and also retires ticks4: " + " / ".join(line))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] in ("--selftest", "--sim"):
+        {"--selftest": selftest, "--sim": sim}[sys.argv[1]]()
+    else:
+        said = judge(pathlib.Path(sys.argv[1]), json.loads(pathlib.Path(sys.argv[2]).read_text()))
+        print(f"\nVERDICT {said}: {WORDS[said]}")
