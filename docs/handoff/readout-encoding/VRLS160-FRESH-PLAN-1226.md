@@ -53,7 +53,7 @@ Checked in this order after VOID:
 - Measured SD on the 96 spent seeds, c1d: 0.066 for vrls160 minus today's vrls on 20 texts; 0.094 for vrls160 minus ticks4 on 12 texts (ticks4 was never asked the other 8).
   0.094 is used as it is, although 20 texts are steadier.
 - Effect: a gain of 0.02, half of the 0.041 seen, because 160 was taken after seeing that figure.
-- **Target and cap: 96 seeds**, one shot, no early stop: nothing can stop early while all eight problems must hold. Power of all bars together (`judge3.py.txt --sim`,
+- **Target and cap: 96 seeds**, one-shot, because nothing can stop early while all eight problems must hold: no interim looks, no spending function, no futility stop. Power of all bars together (`judge3.py.txt --sim`,
   20,000 made-up blocks, a true loss of 2% of seeds on the six other problems). In each cell: replaces today's vrls / and also retires ticks4.
 
 | If the truth on c1d is | f16 loses 3% | f16 loses 6% | f16 loses 10% |
@@ -68,10 +68,12 @@ Checked in this order after VOID:
 
 ## 5. Before a seed is drawn
 1. C and D read the reader's code (PR 207), the driver, runner and judge. A and B sign this text.
-2. `agree.py.txt`: the real code gives the refit's answers on 16 spent jobs. RESULT_LINE
-3. One job per arm on fixture seed 3, to see that it binds and to time it.
+2. **Done: the real code gives the refit's answers** on the spent seeds 261200-261207. At 1,600 lessons (`agree-1226/`) 0 of 640 held answers differ on c1d and f16. That alone
+   shows little, because the start moved only 12 of them (3 texts of one c1d seed, each read four times) and none on f16. So f16 was also read earlier, with this test's own
+   driver (`rehearsal-1226.jsonl`, 8 seeds, 256 answers a read): the start moved 12 answers after 200 lessons and 6 after 400, and 0 differ.
+3. **Done: the rehearsal**, 15 jobs of the driver on spent seeds, both arms, never evidence. All ended with 0; vrls160 took 95 to 140 s a job, ticks4 98 to 232 s.
 4. Canary, before and after the block: G5's three files for ticks4, R and `event.v1/raw` on seed 261003, as signed; the vrls file can't bind on this tree, so one job of
    `agree.py.txt` (c1d, 261200) takes its place. A file that is not byte-identical is VOID.
 5. The coordinator gets the count (96) and the measured cost, and claims the seeds on the board. The pin line goes in here: PIN.json's sha256, the tree and the hashes.
 
-COST_LINE
+**Cost:** about 48 core-hours, 12 to 13 hours at four at a time, from those times. The runner goes on where it stopped if the machine restarts.
