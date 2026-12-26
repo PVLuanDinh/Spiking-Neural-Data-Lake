@@ -1,7 +1,7 @@
 # The repaired vrls against today's vrls and ticks4: fresh test, pre-registration (T131, r0, 2026-12-26)
 
-**SIGNED by A (11:27Z) and B (11:27Z), 2026-12-26, at a44a93307**, on condition that their points are in (they are: sections 3, 4 and the seed check) and that C and D
-confirm the scripts. No fresh seed is claimed or drawn. It follows `VRLS160-DESIGN-1226.md` and A's and B's rulings of 2026-12-26 (10:44Z, 10:46Z). A signature freezes the
+**SIGNED by A (11:27Z) and B (11:27Z), 2026-12-26, at a44a93307**; both moved their signature to 65286c8e7 (11:35Z), and C and D confirmed the code and scripts there
+(D 11:35Z, C 11:36Z). It follows `VRLS160-DESIGN-1226.md` and A's and B's rulings of 2026-12-26 (10:44Z, 10:46Z). A signature freezes the
 arms, problems, bars, words and sample size below, and `vrls160-1226/judge3.py.txt`, `driver3.py.txt` and `run3.sh.txt`, once C and D have read them.
 
 ## 1. The question
@@ -87,5 +87,8 @@ Checked in this order after VOID:
 4. Canary, before and after the block: G5's three files for ticks4, R and `event.v1/raw` on seed 261003, as signed; the vrls file can't bind on this tree, so one job of
    `agree.py.txt` (c1d, 261200) takes its place. A file that is not byte-identical is VOID.
 5. The coordinator gets the count (96) and the measured cost, and claims the seeds on the board. The pin line goes in here: PIN.json's sha256, the tree and the hashes.
+   **Pin line, 2026-12-26:** seeds 261300-261395, claimed on SEEDS.md line 256; no branch head on GitHub uses them (438 heads searched, 11:58Z). `vrls160-1226/PIN.json`,
+   sha256 `5b5c594d16f55f3d109233637f980d5254dab22ed01818b7b2141069f5833731`, holds the seeds, the src tree `a08e52ee2`, Python 3.15.0b4 free-threading, numpy 2.5.5, the pool
+   and the git blobs of driver3, judge3, agree, run3, the signed driver and judge2, and the two baselines. Scripts and src are byte-identical to 65286c8e7.
 
 **Cost:** about 48 core-hours, 12 to 13 hours at four at a time, from those times. The runner goes on where it stopped if the machine restarts.
