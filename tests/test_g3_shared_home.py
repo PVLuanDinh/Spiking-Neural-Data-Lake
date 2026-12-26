@@ -583,15 +583,22 @@ def test_a_full_disk_inside_a_note_leaves_the_last_one_readable(brain, monkeypat
         brain.close()
 
 
-def test_a_restart_teaches_only_the_lessons_since_the_attempt_began_again(brain, monkeypatch):
-    """The brain is saved as each attempt begins: without that a start does every lesson of the run
-    again, about a quarter of an hour at 64 attempts (G10's thread, 2026-12-26)."""
-    again, effect = [], pp.PosedActor.effect
+def test_a_restart_teaches_only_the_lessons_since_the_last_save_again(brain, monkeypatch):
+    """The brain is saved at every fourth attempt's start: without that a start does every lesson of
+    the run again, about a quarter of an hour at 64 attempts (G10's thread, 2026-12-26)."""
+    again, saves, effect = [], [], pp.PosedActor.effect
     monkeypatch.setattr(sh, "_machine_check", lambda *a: "same")  # it teaches a reader of its own
+    flush = type(brain)._flush_interaction_learner
     with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(
+            type(brain),
+            "_flush_interaction_learner",
+            lambda self: (saves.append(self._g9_actors[ONE].teaches), flush(self))[1],
+        )
         _exams(m, {ONE: 99})
-        _stop(m, "mid lessons", ONE, 19)  # eight lessons an attempt: the fourth lesson of the third
+        _stop(m, "mid lessons", ONE, 8 * 5 + 3)  # eight lessons an attempt: in the sixth one
         sh.teach(brain, ONE, SEED)
+    assert saves == [0, 32]
     was = brain._g9_actors[ONE].state_dict()
     brain._r2_close("killed", RuntimeError("a killed program saves nothing as it ends"))
     with monkeypatch.context() as m:
@@ -603,23 +610,47 @@ def test_a_restart_teaches_only_the_lessons_since_the_attempt_began_again(brain,
         brain = _restarted(brain)
     try:
         now = brain._g9_actors[ONE]
-        assert now.teaches == 19 and now.state_dict() == was
-        assert again.count("teach") == 3
+        assert now.teaches == 43 and now.state_dict() == was
+        assert again.count("teach") == 43 - 32
     finally:
         brain.close()
 
 
-def test_an_attempt_whose_save_fails_is_a_machine_fault_and_ends_no_problem(brain, monkeypatch):
-    """The brain closes itself when a save fails, so the next lesson would be refused, and a refusal
-    ends a problem for good. A full disk must not."""
-    with monkeypatch.context() as m, pytest.raises(OSError, match="SAVE_POINT"):
-        m.setattr(home, "save_state", lambda name, *a, **k: False)
+@pytest.mark.parametrize(
+    "error, cause",
+    [
+        (OSError(errno.ENOSPC, "disk full"), "machine fault"),
+        (OSError(errno.EDQUOT, "quota"), "machine fault"),
+        (MemoryError("no memory"), "machine fault"),
+        (OSError(errno.EIO, "bad disk"), "crash"),
+        (None, "crash"),  # a number that is not finite: the brain cannot be saved
+    ],
+)
+def test_a_failed_save_is_a_machine_fault_only_for_the_errors_on_the_list(
+    brain, monkeypatch, error, cause
+):
+    """Amendment (p) 9 point 6. The brain closes itself, so the next lesson would be refused, and a
+    refusal ends a problem for good: a full disk must not."""
+    with (
+        monkeypatch.context() as m,
+        pytest.raises((OSError, MemoryError, RuntimeError), match="SAVE_POINT"),
+    ):
+        if error is None:
+            flush = type(brain)._flush_interaction_learner
+
+            def poisoned(self):
+                self.brain._ixn.neurons[0].w[0] = float("nan")
+                return flush(self)
+
+            m.setattr(type(brain), "_flush_interaction_learner", poisoned)
+        else:
+            m.setattr(home, "save_state", lambda *a, **k: (_ for _ in ()).throw(error))
         sh.teach(brain, ONE, SEED)
     brain = _restarted(brain)
     try:
         _exams(monkeypatch, {ONE: 0})
         assert sh.teach(brain, ONE, SEED).state == "SOLVED"
-        assert sh.outcome(brain, ONE)["restarts"] == ["machine fault"]
+        assert sh.outcome(brain, ONE)["restarts"] == [cause]
     finally:
         brain.close()
 
