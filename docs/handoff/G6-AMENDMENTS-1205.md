@@ -639,3 +639,15 @@ the sleep tick swallowed it. No P-EY difference between arms has been read on an
 - **How it closes (reviewers A and B, 2026-12-26):** if the count is about 100 or more, or the twin does not lose,
   P-EY ends INCONCLUSIVE and the reserve stays shut, with a dated owed row that gives the SD, the seed count and
   whether the twin lost. The row says "harm not measured", never "harmless" or "no benefit".
+- **What a null `twin_loses` means, dated 2026-12-26 (before the dev check; found by reviewers C and D, ruled by A
+  and B):** the twin can miss live's number of cuts through no fault in the arm: after different cuts its growth
+  gate can be shut where live cut (12031, 3 short), or it has too few units it may cut (9902, 1 of 3 cut). It missed
+  on 2 of C's 3 seeds, so this end is EXPECTED before the run. `twin_loses` null means the twin was not shown to
+  lose. P-EY then closes INCONCLUSIVE like "does not lose", whatever the seed count. The check still runs as frozen
+  at 59ded8b82, for the SD and the seed count, which use only live and OFF.
+  - The owed row then says the twin could not be matched on seeds N, not that it failed to lose; for each such seed,
+    the reason (gate shut, or too few units) and how many cuts it fell short; and the SD, the seed count, the date
+    and the words "harm not measured".
+  - Before any later P-EY read, A and B rule how a twin that cannot match live's cuts is handled. That rule is
+    written from how the gate and the units work, and tried on exposed seeds outside 12001-12008. Nobody looks up
+    whether the twin did better or worse on these eight before it is signed.
