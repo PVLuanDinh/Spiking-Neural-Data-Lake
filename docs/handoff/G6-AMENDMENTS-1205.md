@@ -399,6 +399,31 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   because the P4c ratchet counts Python files under docs. Only its docstring's file name differs.
   12001-12008 were read as dev seeds in December 2026 on older heads; they are read again here as dev, as E says.
 
+- **RESULT of (1a) and (1b), 2026-12-26 (dev, exploratory; nothing decided from it):** 26 of 26 runs on the PC in
+  one start, no error, one job, OMP_NUM_THREADS 2, under the freeze above; HEAD 561cc989f and a clean status
+  before and after. All records: `g6-dev-calibration-1226/runs/` (LF endings here; `SHA256SUMS.txt` is of the
+  PC's bytes, so only `result.json` differs from it). Recomputed from the records: equal to `result.json`.
+
+  | seed | live | decoy control | sabotage twin | P-EY held-out total |
+  |---|---|---|---|---|
+  | 12001 | 1248 | 700 | 1164 | 1070 |
+  | 12002 | 1260 | 420 | 1188 | 1060 |
+  | 12003 | 1248 | 420 | 1164 | 1108 |
+  | 12004 | 1260 | 561 | 1186 | 1057 |
+  | 12005 | 1260 | 420 | 1176 | 1081 |
+  | 12006 | 1236 | 420 | 1152 | 1111 |
+  | 12007 | 1260 | 419 | 1188 | 1064 |
+  | 12008 | 1260 | 665 | 1175 | 1076 |
+
+  P-DP counts are of 1260. The P-DP instrument can see on this pin: live is off chance (420) on every seed, above
+  the control (C4, t = 17.6) and above the twin (R2, t = 37.6), against the bar 1.895. T_ref holds (1111, seed
+  12006), every window is complete, R0 is equal on 12001 and 12002, no sabotage shortfall, no blind seed, floor
+  calls 147 to 149, one Python, torch and machine. None of the reviewers' stop conditions is met.
+  Disclosed: every count in the table equals the provisional read's at 469c7678. That read also had the OFF arm,
+  equal to live on all 8 seeds; OFF was NOT read here. If that still holds, 3 of 8 seeds are readable (12001,
+  12003, 12006), fewer than the 5 needed, so P-DP's benefit half would read INCONCLUSIVE at this difficulty.
+  Live records also hold P-LL counts; none is quoted (amendment G's attempt is the only P-LL dev read).
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
