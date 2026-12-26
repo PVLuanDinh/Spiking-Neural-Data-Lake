@@ -292,4 +292,4 @@ A good design is stopped about as often as with one problem a seed, a bad one is
   4. If the 13 core-hours stop the run, only the core-hours, the seeds done and the number of tries are looked at, no answers and no table, until the owner has said yes or no to more. A no reads as "not complete", never as a shorter test.
   5. Outputs and homes go to the shared folder before anyone reads them. Then A and B recount, and the owner hears after.
   6. After the first start nobody changes a bar, a split or a seed.
-- **Started 2026-12-26 22:25Z:** `ten.py` e55321cf, which is ada10a31 (D) with the GO line on.
+- **Started 2026-12-26 22:23Z:** `ten.py` e55321cf, which is ada10a31 (D) with the GO line on.

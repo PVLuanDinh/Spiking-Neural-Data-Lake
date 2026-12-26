@@ -984,3 +984,40 @@ dated amendment, after the blockers clear, with its own A and B round.
 | right set drawn uniformly; ALL gets equal attempts; joint power; shared texts | B | 4.3, 4.4, 4.8 |
 | whole-run bars; lucky passes; "no benefit shown"; section 2a replaced | A | 4.6, 4.5, top |
 | the ask quoted in full | B | top |
+
+## Dated amendment 5 DRAFT r1 (2026-12-26): the exam under `exam.v2`, `column.v2` and a first growth of 99 units. NOT SIGNED. PRE-DATA, text only
+**Why:** the practice plan's section 5 asks for it, and growth's rules changed since amendment 4. Written while the ten seeds of the plan's section 11 were running, before anyone had read an answer from them. Nothing is built, claimed or asked of the owner from it before that result is no longer "held". Amendment 4 stands where this names no change. The lower bounds of part 2's bars are not lowered.
+
+**Already agreed by A and B on 2026-12-24; carried over**
+
+| Point | Amendment 4 | Now |
+|---|---|---|
+| starts judged | 48 | **84** |
+| part 2, covered / uncovered | 44 / 46 of 48 (lower bounds .819 / .875) | **75 / 79 of 84** (.820 / .879) |
+| part 1, second bar | 24 of 48 | **42 of 84** |
+| seeds claimed | 72 | 126, **but see point 1** |
+| 4.5, "below .80 ..." | a chance of .80 at the observed rates and at their lower bounds | the plan's section 5: the list of allowed misses in 64 practice starts, with the lower-bound figure printed beside it for the owner |
+| 4.5 and 4.6, "exposed seeds" for the practice with grown sets | exposed only | new numbers are allowed too, marked "practice only" before they are drawn, never judged |
+| a fault in the machinery | "counts as not passed" | never helps the claim: the plan's section 5, arm by arm |
+
+**New, for A and B to rule on**
+
+1. **Ten tries and an unused split for Q need eleven splits; there are ten.** Proposal: **nine tries.** The other way is to let two kinds share a split, which would make earlier problems less different from each other. With nine tries fewer brains get six solved sets, so 126 seeds need a better rate per try than before:
+
+| Rate per try | Start in nine tries (in ten) | 126 seeds give 84 starts: nine tries (ten) | Seeds for a chance of .99, nine tries |
+|---|---|---|---|
+| .65 | .61 (.75) | .11 (.99) | 161 |
+| .70 | .73 (.85) | .95 (1.00) | 132 |
+| .75 | .83 (.92) | 1.00 (1.00) | 112 |
+| .80 | .91 (.97) | 1.00 (1.00) | 99 |
+| .90 | .99 (1.00) | 1.00 (1.00) | 87 |
+
+   The number claimed is fixed from the practice's rate per try, before the exam and never after its first seed. It assumes that tries are independent.
+2. **What an attempt and a step are.** `exam.v2` as in the plan's 10.3: every step runs four attempts, and passes with 3 of 4 when the fourth is one of them. If only the fourth fails, a fifth runs and must pass. "Solved" is read on the last, kept reader. "All 28 attempts failed" becomes **"steps 0 to 6 have each run their four or five attempts without a pass"** (28 to 35 attempts), in 4.3, in part 2's audit, in the labels and in test 1. ALL gets as many attempts as PICK had.
+3. **Lucky passes, worked out again** (if mistakes are independent): a reader right on 98% of texts passes one attempt 8 times in 100, a step 1 in 800, and one of seven steps 1 in 115. At 99% it is 28, 6 and 33 in 100. So near-misses are caught far better than before, but not at 99%.
+4. **Earlier problems** use 288 texts, `column.v2` and at least 99 units (`floor99.v1`), 135 at most. The rule of 2026-12-25 stands: a passed try with a wrong held-out answer is no set, and its kind is posed again. A brain can't do that by itself, so the count goes into the result and into every text to the owner.
+5. **Uncovered Q must be clean.** Before it is posed, the units of all six sets that hear exactly its three words are counted. The odd word's place is chosen by an order fixed per seed before any brain runs: the first of the three places without such a unit. A seed with none is no start for the uncovered bar. It is listed, and the first 84 starts are the first 84 with both kinds of Q.
+6. **Growth cannot solve an uncovered Q at 135 units** (listening document, section 7). Part 2 judges only that growth was allowed and done, so the bar stands. The result must say: "the new units were not expected to solve it, and nothing here shows that growing helps on such a problem". Proposal, to save cost: for an uncovered Q the run ends after the first growth of 99 units and its four attempts.
+7. **What may be said** gets one more limit: `column.v2` searches exactly the form this family is built from. A win here is no evidence about discovery in general, or about sets grown by another rule.
+
+**Still open, and it blocks the exam:** where 126 or more starts place their units (the plan's section 6), the cost of a start with six sets (not measured; the ten seeds measure one set), the restated size for part 1, and the rule for a second set or a stop for `column.v2` (by 2027-01-31).
