@@ -55,7 +55,8 @@ One reader, one class, one code name. Main keeps today's vrls untouched until th
 The same block as today: P, W, mean, m2 and the lesson counts, 1.53 MB of JSON at 256 lines. The start is not saved, because after the first lesson it is inside P. The class
 name does not change, so what tells an old saved vrls from the new one is **the reader code in its bind row**: a home bound with `event.v3/vrls` is refused (test 3):
 its bind row fails its own check and the home's whole learner replay stops, writer closed, nothing overwritten (D tried it with a home saved by the old code). **A kept home under
-the old name is read only with the old commit.** A saved block is checked too: a teach only lowers P's diagonal, so an entry above 1/160 is refused (D's change).
+the old name is read only with the old commit.** A saved block is checked too: a teach only lowers P's diagonal, so an entry above 1/160 is refused (D's change). That
+second check fades: after some hundreds of lessons an old block can pass it (C). The bind row's code stays the guard.
 State still grows with the square of the pool, and the parent design's bounded-pool limit stands.
 
 ## Failing tests first

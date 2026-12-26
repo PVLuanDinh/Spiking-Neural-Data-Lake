@@ -45,6 +45,8 @@ Checked in this order after VOID:
 | PASS ON VRLS | as PASS against today's vrls, but not against ticks4 | it replaces today's vrls; vrls160 or ticks4 goes to A and B |
 
 - "Replaces" means the small diff of draft PR 207 lands, after its own review of G5's leak row, which was read with today's vrls and gets a dated line.
+  **That landing also rebuilds the capacity table** (`capacity_family --write-table`, about 5 CPU hours, in a dated commit): the name in `interaction_learning.py` makes it stale, and
+  until then every problem it serves is refused (C). The block below does not read that table.
 - **What any text about a PASS must say:** the reader learns f16, and below 400 lessons ii.xor, more slowly (spent seeds: f16 solved at 200 lessons 50 of 96, today's 94).
 - Not decided here: a live bind or a live default (Luan's), the slow-leak mask, a wider pool, more labels, or another start value. No other start is tried after this.
 - R and `event.v1/raw` are not arms: the signed block already showed each worse than another coded reader.
