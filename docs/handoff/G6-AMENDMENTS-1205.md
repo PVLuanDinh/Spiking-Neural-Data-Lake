@@ -531,6 +531,13 @@ not a full one. Built, with reds.
   - P-LL's level is read from amendment G's committed attempt record (`ll_level`): LEVEL PINNED gives the level,
     anything else leaves P-LL REFUSED as today. Every arm then reads the held-out set at that level with G's
     mixture, and records the level. No code changes after the attempt, whatever it shows.
+    The attempt's marker and record now carry `landing_pin` (reviewer A: they did not, and amendment I voids a
+    record without it); a record without this pin gives no level.
+  - The attempt takes seconds, so its marker cannot be committed on its own while it runs. Instead the PC sends
+    the finished record unopened with its sha256, and it is committed and pushed before anyone reads it.
+  - Beside every P-LL number from here on: amendment G's three disclosures, and that the level is chosen on the
+    highest-utility twin alone. The random twin is not checked at that level, so P-LL can still end REFUSED in
+    the counted read, and that is no reason for another level (reviewer B).
   - `g6_posed_binding.LEFT_OUT`, re-read after the pinned P-DP dev read: all seven stay out. The attractor's
     reason no longer says its red is provisional; no old task binds its read. It is read again before part (b).
 - **The one second freeze** amendment I allows is written after both reviewers have read this change, before step

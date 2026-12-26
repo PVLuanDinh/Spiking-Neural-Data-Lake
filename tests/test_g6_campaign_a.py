@@ -248,10 +248,15 @@ def test_the_campaign_takes_p_ll_level_only_from_a_pinned_attempt(tmp_path):
 
     rec = tmp_path / "ll.json"
     assert spc.ll_level(rec) is None
+    pin = {"landing_pin": {"pin": spc.LANDING_PIN}}
+    low = "REFUSED: the live arm is under the floor at the level"
     for body, want in (
-        ({"started": True, "outcome": None}, None),
-        ({"level": 0.4, "outcome": "REFUSED: the live arm is under the floor at the level"}, None),
-        ({"level": 0.4, "outcome": "LEVEL PINNED"}, 0.4),
+        ({"started": True, "outcome": None, **pin}, None),
+        ({"level": 0.4, "outcome": low, **pin}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED"}, None),  # void: no landing_pin
+        ({"level": 0.4, "outcome": "LEVEL PINNED", "landing_pin": None}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED", "landing_pin": {"pin": "0" * 40}}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED", **pin}, 0.4),
     ):
         rec.write_text(json.dumps(body), encoding="utf-8")
         assert spc.ll_level(rec) == want
@@ -266,6 +271,34 @@ def test_the_campaign_takes_p_ll_level_only_from_a_pinned_attempt(tmp_path):
     assert "F and G" not in str(verdicts["P-LL"].readings.get("refused"))
     blind, _ = spc.campaign_a(SEEDS, DEV, runner=base, controls=_ok)
     assert "F and G" in str(blind["P-LL"].readings["refused"])
+
+
+@pytest.mark.parametrize("arm, twin", [("live", False), ("ll_sabotage", True)])
+def test_a_real_brain_scores_the_pinned_level_as_the_attempts_sweep_does(monkeypatch, arm, twin):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    level = spc.LL_G_GRID[0]
+    monkeypatch.setattr(spc, "ll_level", lambda: level)
+    with throwaway_home():
+        run = spc.run_arm(12031, arm, ticks=160)
+    assert run.ll_level == level and run.ll_learned == 3
+    assert [n for _, _, n in run.ll] == [40, 40, 40]
+    alone = spc.ll_twin_sweep([12031], [level], per_mode=spc.LL_G_PER_MODE, twin=twin)
+    assert sum(c for _, c, _ in run.ll) == alone[level][12031]
+
+
+def test_the_attempts_marker_and_record_both_carry_the_pin(tmp_path):
+    import json
+
+    rec, pin, seen = tmp_path / "a.json", {"pin": spc.LANDING_PIN}, []
+
+    def sweep(seeds, grid, **kw):
+        seen.append(json.loads(rec.read_text(encoding="utf-8"))["landing_pin"])
+        return {g: {s: 100 for s in seeds} for g in grid}
+
+    spc.ll_reopening(rec, [1], sweep=sweep, pin=pin)
+    assert seen[0] == pin and json.loads(rec.read_text(encoding="utf-8"))["landing_pin"] == pin
+    assert spc.ll_level(rec) == spc.LL_G_GRID[0]
 
 
 # --- amendment G machinery. Reds seed 12031 only: 12041-12048 are the one attempt, never read ----

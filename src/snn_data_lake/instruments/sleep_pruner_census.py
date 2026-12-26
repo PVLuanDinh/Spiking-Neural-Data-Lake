@@ -940,13 +940,15 @@ LL_G_RECORD = "docs/handoff/g6-dev-calibration-1205/ll_reopening.json"
 
 
 def ll_level(record=None):
-    """The noise level amendment G's one attempt pinned, or None (no attempt yet, or it refused)."""
+    """The noise level amendment G's one attempt pinned, or None: no attempt yet, it refused, or its
+    record does not carry this pin (amendment I: such a record is void)."""
     path = _repo_root() / LL_G_RECORD if record is None else record
     if not os.path.exists(path):
         return LL_SIGMA
     with open(path, encoding="utf-8") as fh:
         rec = json.load(fh)
-    return rec["level"] if rec["outcome"] == "LEVEL PINNED" else LL_SIGMA
+    pinned = (rec.get("landing_pin") or {}).get("pin") == LANDING_PIN
+    return rec["level"] if pinned and rec["outcome"] == "LEVEL PINNED" else LL_SIGMA
 
 
 class PinRefused(RuntimeError):
@@ -1112,20 +1114,22 @@ def _ll_record_unused(repo, record):
         raise PinRefused(f"amendment G allows ONE attempt and {record} already records one")
 
 
-def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep):
+def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep, pin=None):
     """Amendment G, in its order: the choosing read uses the sabotage twin ALONE (easiest level where
     it is at or under LL_TWIN_PIN on every seed); only then is the live arm read, once, at that level,
     as a gate (at or above LL_G_LIVE_FLOOR on every seed). ONE attempt: the result is written to
     `record` (a path) and an existing record refuses a second run before anything is read. A pass shows only that the instrument can see
-    a prune that keeps the rarer prototype; it is not a capability result."""
+    a prune that keeps the rarer prototype; it is not a capability result. `pin` (the CLI's checked
+    `landing_pin`) goes into the marker and the result: a record without it is void."""
     if os.path.exists(record):
         raise RuntimeError(f"amendment G allows ONE attempt and {record} already records it")
     # the attempt is spent before the first read: a crash mid-sweep leaves this marker, never a retry
     with open(record, "x", encoding="utf-8") as fh:
-        json.dump({"started": True, "seeds": list(seeds), "outcome": None}, fh, sort_keys=True)
+        marker = {"started": True, "seeds": list(seeds), "outcome": None, "landing_pin": pin}
+        json.dump(marker, fh, sort_keys=True)
     twin = sweep(seeds, LL_G_GRID, per_mode=LL_G_PER_MODE)
     level = choose_ll_sigma(twin)
-    out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None}
+    out = {"seeds": list(seeds), "twin": twin, "level": level, "live": None, "landing_pin": pin}
     if level is None:
         out["outcome"] = "REFUSED: no level puts the twin at or under the cut on every seed"
     else:
@@ -1783,8 +1787,8 @@ def _cli(argv):
         repo = _repo_root()
         _fetched(repo)
         _ll_record_unused(repo, LL_G_RECORD)
-        out = ll_reopening(str(repo / LL_G_RECORD))
-        print(json.dumps({**out, "landing_pin": pin}, sort_keys=True))
+        out = ll_reopening(str(repo / LL_G_RECORD), pin=pin)
+        print(json.dumps(out, sort_keys=True))
         return 0
     admit_seed(a.arm[0] if a.arm else a.seed)
     if (a.arm or a.census) and pin is None and not a.unpinned_dev:
