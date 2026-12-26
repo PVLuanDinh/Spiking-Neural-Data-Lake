@@ -2182,7 +2182,29 @@ reader's rule (`label_margin_v1`) changes nothing once every taught text is answ
 
 Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
 
-<<<<<<< HEAD
+*Dated line, 2026-12-26: point 6's landing test was run* on exposed seeds 9900 to 9903, in the cloud, on the build as of
+b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways.
+
+| seed | source, exam | attempts compared | most units | end, both ways | epochs taught, of |
+|---|---|---|---|---|---|
+| 9900 | `column.v1`, `exam.v2` | 48 | 99 | solved | 567 of 1,200 |
+| 9901, first problem and 13 attempts of a second | `column.v2`, `exam.v2` | 52 + 13 | 108 + 27 | solved; second problem not run to its end | 669 of 1,625 |
+| 9902 | `column.v1`, `exam.v1` | 26 | 54 | solved | 497 of 650 |
+| 9903, its exams counted as failed on purpose | `column.v2`, `exam.v2` | 64 | 135 | not solved within 135 units | 467 of 1,600 |
+
+- *Equal* at each of the 203 exams: reader weights, wrong answers, units, return weights and lesson count; for each finished
+  problem also the ledger's rows (without the epochs taught), the units spent and the end.
+- *A deposit after the stop:* none in the 25-epoch runs.
+- *`EXPLORE`, planted* in the last lesson before a quiet epoch: the attempt went on, 22 epochs instead of 14, and both ways
+  ended equal.
+- *Every other difference* in the saved state of 9900, 9902 and 9903 (13,313 to 32,588 fields each), with why it is harmless:
+  the reader's and the port's clock (point 5); the port's last post times (they reach only the trace, cleared at every
+  lesson); the last event ids (names, only checked against a repeat); the event ids of the remembered lessons
+  (the remembered lessons are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
+  setting's name); the setting's name and point 1's number, in the early run only.
+- *Not compared:* the second problem after its 13th attempt and the saved state of 9901, because those two runs were stopped
+  to save time; sleep, which no run here has.
+
 **(p) 14, 2026-12-26: the first growth is 99 units, `floor99.v1`** (built, off by default). Asked for by G10's thread
 (`g10-listening-rule-DRAFT-1226.md` section 6.2), ruled by A and B the same day. For `gs.` problems.
 
@@ -2250,30 +2272,6 @@ Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their 
     for new `gs.` problems, by 2027-02-28 (owner: G3's thread). No program running or frozen on 2026-12-26 takes this rule.
 
 Signed, (p) 14: reviewer A and reviewer B, 2026-12-26, on e63a2c746, with their edits put in above (points 6 and 11).
-=======
-*Dated line, 2026-12-26: point 6's landing test was run* on exposed seeds 9900 to 9903, in the cloud, on the build as of
-b311758d0 (`src/` has since changed only in what `outcome` names). Each brain was run both ways.
-
-| seed | source, exam | attempts compared | most units | end, both ways | epochs taught, of |
-|---|---|---|---|---|---|
-| 9900 | `column.v1`, `exam.v2` | 48 | 99 | solved | 567 of 1,200 |
-| 9901, first problem and 13 attempts of a second | `column.v2`, `exam.v2` | 52 + 13 | 108 + 27 | solved; second problem not run to its end | 669 of 1,625 |
-| 9902 | `column.v1`, `exam.v1` | 26 | 54 | solved | 497 of 650 |
-| 9903, its exams counted as failed on purpose | `column.v2`, `exam.v2` | 64 | 135 | not solved within 135 units | 467 of 1,600 |
-
-- *Equal* at each of the 203 exams: reader weights, wrong answers, units, return weights and lesson count; for each finished
-  problem also the ledger's rows (without the epochs taught), the units spent and the end.
-- *A deposit after the stop:* none in the 25-epoch runs.
-- *`EXPLORE`, planted* in the last lesson before a quiet epoch: the attempt went on, 22 epochs instead of 14, and both ways
-  ended equal.
-- *Every other difference* in the saved state of 9900, 9902 and 9903 (13,313 to 32,588 fields each), with why it is harmless:
-  the reader's and the port's clock (point 5); the port's last post times (they reach only the trace, cleared at every
-  lesson); the last event ids (names, only checked against a repeat); the event ids of the remembered lessons
-  (the remembered lessons are equal, so a replay would draw the same ones); each unit's attachment receipt (it covers the
-  setting's name); the setting's name and point 1's number, in the early run only.
-- *Not compared:* the second problem after its 13th attempt and the saved state of 9901, because those two runs were stopped
-  to save time; sleep, which no run here has.
->>>>>>> quiet-end
 
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
