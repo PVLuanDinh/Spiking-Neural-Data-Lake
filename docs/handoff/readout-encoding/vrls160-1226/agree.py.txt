@@ -1,0 +1,101 @@
+"""Does the real reader started at P = I/160 give the refit's answers? (VRLS160-DESIGN-1226.md; spent seeds)
+
+usage, from the repo root:
+  python -P agree.py.txt one PROBLEM SEED ROWS OUT   teach the real reader 1,600 lessons, read every held episode, refit, compare
+  python -P agree.py.txt read OUT                    the 16 rows -> AGREES, DIFFERS or VOID
+ROWS is the block's rows.jsonl: the refit at start 1 must repeat today's vrls there, or this tree's percepts moved.
+"""
+
+import json
+import runpy
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent.parent
+VRLS, TEACHES, PROBLEMS, SEEDS = "event.v3/vrls160", 1600, ("c1d", "i.S1C0.f16"), range(261200, 261208)
+
+
+def one(problem, seed, rows, out):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    driver = runpy.run_path(str(HERE / "posed-reader-benchmark-1225/driver.py.txt"))
+    said = runpy.run_path(str(HERE / "vrls-c1d-look-1226/keep.py.txt"))["said"]
+    driver["ARMS"][VRLS] = (VRLS, "RSTDP_D", False)
+    key = ("event.v3/vrls", problem, seed, False)
+    old = [json.loads(line) for line in Path(rows).read_text().splitlines()]
+    old = [r["answers"] for r in old if (r["arm"], r["problem"], r["seed"], r["shuffled"]) == key]
+    assert len(old) == 1, "VOID: no single block row"
+    P, teach = tp.PROBLEMS[problem], []
+    for epoch in P.teach_epochs(seed, TEACHES):
+        teach += epoch
+        if len(teach) >= TEACHES:
+            break
+    held = P.episodes(seed, "future")
+
+    def turns(ep):
+        return tuple((t.text, t.role) for t in ep)
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver["factory"](problem, VRLS, seed, list(brain.brain._ixn.responses)))
+            actor = brain._g9_actors[problem]
+            masks = {
+                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                "return_mask": [True] * len(actor.port.rows),
+                "return_neutered": False,
+            }
+            for ep in teach:
+                brain.learn_part_d_episode(problem, ep, **masks)
+            assert brain._r2_fault is None, brain._r2_fault
+            actor = brain._g9_actors[problem]
+            assert actor.teaches == TEACHES and actor.reader.line_stamp()["rule"] == VRLS
+            real = [actor.read_held([(t.text, t.role, None) for t in ep]) for ep in held]
+            kind, got, x = type(actor.reader.learner), [], {}
+            encode = kind.encode
+            kind.encode = lambda self, v: got.append(encode(self, v)) or got[-1]
+            for ep in map(turns, [*teach, *held]):
+                if ep not in x:
+                    got.clear()
+                    actor.read_held([(text, role, None) for text, role in ep])
+                    assert got and all(np.array_equal(g, got[0]) for g in got), ep
+                    x[ep] = got[0]
+        finally:
+            brain.close()
+    refit = said(x, [(turns(e), e[-1].label) for e in teach], [turns(e) for e in held], (1, 160))
+    row = {
+        "problem": problem,
+        "seed": seed,
+        "held": len(held),
+        "real_vs_refit_160": sum(a != b for a, b in zip(real, refit["160"], strict=True)),
+        "refit_1_vs_block": sum(a != b for a, b in zip(refit["1"], old[0], strict=True)),
+        "real_vs_today": sum(a != b for a, b in zip(real, old[0], strict=True)),
+        "right": sum(a == e[-1].label for a, e in zip(real, held, strict=True)),
+    }
+    Path(out, f"{problem}_{seed}.json").write_text(json.dumps(row) + "\n")
+
+
+def read(out):
+    rows = [json.loads(p.read_text()) for p in sorted(Path(out).glob("*.json"))]
+    for r in rows:
+        print(json.dumps(r))
+    if sorted((r["problem"], r["seed"]) for r in rows) != sorted((p, s) for p in PROBLEMS for s in SEEDS):
+        return "VOID: not every problem and seed once"
+    if any(r["refit_1_vs_block"] for r in rows):
+        return "VOID: this tree's percepts do not repeat the block's"
+    if not any(r["real_vs_today"] for r in rows):
+        return "VOID: no answer moved from today's start, so agreement would show nothing"
+    n = sum(r["real_vs_refit_160"] for r in rows)
+    return f"DIFFERS: {n} held answers" if n else f"AGREES: 0 of {sum(r['held'] for r in rows)} held answers differ"
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "one":
+        one(sys.argv[2], int(sys.argv[3]), *sys.argv[4:6])
+    else:
+        print(read(sys.argv[2]))

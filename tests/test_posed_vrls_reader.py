@@ -1,5 +1,5 @@
-"""T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls160" (design
-docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14 is
+"""T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls160"
+(design docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14 is
 test_posed_vrls_reader_door.py, red 15 the A/B vrls-r1/ab.py.txt). Fixtures only: every reader code
 is refused on the live home (READER_CODE_LIVE).
 
@@ -46,8 +46,9 @@ def _taught(xs, ys):
 
 def _reference(xs, ys, *, first=True, ddof=0, lam=160.0, bias=False, forget=1.0):
     """The frozen gate's rls() (vrls_gate.py.txt, sha256 e0a62adc...): Welford with the percept
-    counted first, population sd, z = (x - m)/(s + 1e-9), RLS with P0 = I/lam, no bias, no forgetting
-    (the gate ran lam 1, the start before 2026-12-26; vrls160 is lam 160); copied, with each plant as a switch. Returns the final statistics, P and W."""
+    counted first, population sd, z = (x - m)/(s + 1e-9), RLS with P0 = I/lam, no bias, no
+    forgetting (the gate ran lam 1, the start before 2026-12-26; vrls160 is lam 160); copied, with
+    each plant as a switch. Returns the final statistics, P and W."""
     n = len(xs[0])
     m, m2 = np.zeros(n), np.zeros(n)
     P, W, T = np.eye(n + bias) / lam, np.zeros((len(LABELS), n + bias)), np.eye(len(LABELS))
@@ -87,7 +88,8 @@ def _scores_hex(lr, probes):
 
 def test_1_exactness_equals_the_frozen_rule_and_every_plant_fails():
     """P and W equal the gate's rls() within 1e-12 relative, the answers are equal, and each plant
-    (counted after, ddof 1, the old start lambda 1, a bias line, forgetting 0.999, an all-9 argmax) differs."""
+    (counted after, ddof 1, the old start lambda 1, a bias line, forgetting 0.999, an all-9 argmax)
+    differs."""
     xs, ys = _stream()
     lr = _taught(xs, ys)
     m, sd, P, W = _reference(xs, ys)
@@ -281,11 +283,11 @@ def test_17_the_solve_is_the_ridge_of_160_over_the_standardized_teaches():
     xs, ys = _stream()
     lr = _taught(xs, ys)
     x = np.array(xs)
-    z = np.array(
-        [(x[t] - x[: t + 1].mean(0)) / (x[: t + 1].std(0) + EPS) for t in range(len(xs))]
-    )
+    z = np.array([(x[t] - x[: t + 1].mean(0)) / (x[: t + 1].std(0) + EPS) for t in range(len(xs))])
     y = np.eye(len(LABELS))[[LABELS.index(a) for a in ys]]
-    solve = {lam: np.linalg.solve(z.T @ z + lam * np.eye(z.shape[1]), z.T @ y).T for lam in (160, 1)}
+    solve = {
+        lam: np.linalg.solve(z.T @ z + lam * np.eye(z.shape[1]), z.T @ y).T for lam in (160, 1)
+    }
     got = np.array(lr._vrls["w"])
     assert np.allclose(got, solve[160], rtol=0, atol=1e-10)
     assert not np.allclose(got, solve[1], rtol=0, atol=1e-3)
@@ -375,8 +377,12 @@ def test_19_a_new_bind_under_the_old_code_name_is_refused(monkeypatch):
 @pytest.mark.pool
 def test_19_a_home_saved_under_the_old_code_name_is_refused_at_restart(monkeypatch):
     """The class name did not change with the start, so the bind row's code is what tells an old
-    saved solve (started at P = I) from this one."""
+    saved solve (started at P = I) from this one. The row's own check refuses the unknown code, and
+    a refused row stops the home's whole learner replay, not this one actor (true of any code a
+    build does not know). No live home can hold one: READER_CODE_LIVE."""
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
 
     old = "event.v3/vrls"
     with _private_brain() as (brain, _):
@@ -391,10 +397,14 @@ def test_19_a_home_saved_under_the_old_code_name_is_refused_at_restart(monkeypat
                 lambda f: real({**f, "reader_code": old, "arm": "RSTDP_D"}),
             )
             _saved_one_actor(brain)
+        rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+        bound = [json.loads(e["source"]) for e in rows if e["kind"] == "posed_problem"][0]
+        assert bound["factory"]["reader_code"] == old
+        with pytest.raises(ValueError, match="reader_code: only"):
+            posed_problem.posed_source(bound)
         again = make_brain(seed=0, persist=True)
         try:
-            assert "ii.xor" not in again._g9_actors
-            assert "reader_code" in f"{again._r2_fault} {again._g9_refused}"
+            assert again._r2_fault["phase"] == "reconcile" and "ii.xor" not in again._g9_actors
         finally:
             again.close()
 
@@ -566,7 +576,7 @@ def test_6_the_live_home_refuses_the_marker_on_all_three_routes(monkeypatch):
     with _private_brain() as (brain, _):
         with monkeypatch.context() as m:
             m.setattr(type(brain), "_g9_on_live_home", lambda self: True)
-            with pytest.raises(Exception, match=r"READER_CODE_LIVE.*event\.v3/vrls"):
+            with pytest.raises(Exception, match=r"READER_CODE_LIVE.*event\.v3/vrls160"):
                 _bind_vrls(brain, monkeypatch)
     with _private_brain() as (brain, _):
         _bind_vrls(brain, monkeypatch)

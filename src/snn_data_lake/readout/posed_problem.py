@@ -114,8 +114,9 @@ READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
 READER_CODE_TICKS4 = "event.v2/ticks4"
-#: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn
-READER_CODE_VRLS = "event.v3/vrls"
+#: the online ridge read (ONLINE-RIDGE-READ-R1-DESIGN-1221.md r1): the pool's membrane v after the last turn;
+#: started at P = I/160 (VRLS160-DESIGN-1226.md). The start before it was named event.v3/vrls and is refused
+READER_CODE_VRLS = "event.v3/vrls160"
 READER_CODES = {
     READER_CODE_EVENT: 1,
     READER_CODE_TICKS: 2,
@@ -1317,7 +1318,7 @@ def posed_source(value):
         need(
             f.get("reader_code") != READER_CODE_VRLS
             or (not {"reader_teach", "reader_band"} & set(f) and f["arm"] == "RSTDP_D"),
-            "VRLS_BIND: event.v3/vrls binds on arm RSTDP_D with no reader_teach or reader_band",
+            "VRLS_BIND: event.v3/vrls160 binds on arm RSTDP_D with no reader_teach or reader_band",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -1898,7 +1899,7 @@ def reader_d1(learner):
     which is the drive change one +1 deposit on that percept makes on that percept."""
     _need(
         getattr(learner, "CODE_RULE", None) != READER_CODE_VRLS,
-        "reader_d1: event.v3/vrls has no deposit kernel, so no D1",
+        "reader_d1: event.v3/vrls160 has no deposit kernel, so no D1",
     )
     n = learner.neurons[0]
     _need(
