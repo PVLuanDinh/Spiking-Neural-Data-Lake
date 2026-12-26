@@ -1,0 +1,22 @@
+n = 80: no worse at <= 9 seeds lost, worse at >= 34
+  c1d as measured: ADOPT event.v3/vrls 0.983, INCONCLUSIVE 0.017
+  coded readers truly equal on c1d: ADOPT event.v3/vrls 0.887, INCONCLUSIVE 0.113
+  equal, spread 20% larger: ADOPT event.v3/vrls 0.681, INCONCLUSIVE 0.319
+  vrls 0.02 behind: INCONCLUSIVE 0.731, ADOPT event.v3/vrls 0.269
+  vrls 0.05 behind: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001, MERGE event.v1/raw + event.v3/vrls 0.000
+  equal, the SD itself uncertain: ADOPT event.v3/vrls 0.734, INCONCLUSIVE 0.266
+  c1d alone, truly 0.05 behind, even: passes 0.0046
+  c1d alone, truly 0.05 behind, 3 texts on 20% of seeds: passes 0.0130
+  c1d alone, truly 0.05 behind, 6 texts on 10% of seeds, no other spread: passes 0.0349
+  c1d alone, truly 0.05 behind, all 12 texts on 5% of seeds, no other spread: passes 0.0866
+n = 96: no worse at <= 12 seeds lost, worse at >= 40
+  c1d as measured: ADOPT event.v3/vrls 0.996, INCONCLUSIVE 0.004
+  coded readers truly equal on c1d: ADOPT event.v3/vrls 0.950, INCONCLUSIVE 0.051
+  equal, spread 20% larger: ADOPT event.v3/vrls 0.798, INCONCLUSIVE 0.202
+  vrls 0.02 behind: INCONCLUSIVE 0.622, ADOPT event.v3/vrls 0.378
+  vrls 0.05 behind: INCONCLUSIVE 0.999, ADOPT event.v3/vrls 0.001, MERGE event.v1/raw + event.v3/vrls 0.000
+  equal, the SD itself uncertain: ADOPT event.v3/vrls 0.817, INCONCLUSIVE 0.183
+  c1d alone, truly 0.05 behind, even: passes 0.0047
+  c1d alone, truly 0.05 behind, 3 texts on 20% of seeds: passes 0.0094
+  c1d alone, truly 0.05 behind, 6 texts on 10% of seeds, no other spread: passes 0.0307
+  c1d alone, truly 0.05 behind, all 12 texts on 5% of seeds, no other spread: passes 0.0440

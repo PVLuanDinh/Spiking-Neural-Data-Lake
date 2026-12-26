@@ -547,3 +547,26 @@ def test_both_p_ll_twins_must_lose_ruling_31():
     assert gone.disposition == "REFUSED" and "missing" in gone.words
     # the other pruners keep their single twin (no random key needed)
     assert spc._decide("P-EY", spc._constructed("P-EY", 0.9, 0.8, 0.5)).disposition == "KEEP"
+
+
+def test_end_state_digest_sees_the_smallest_drift_in_each_judged_population():
+    from types import SimpleNamespace as NS
+
+    import numpy as np
+
+    from snn_data_lake.sleep.lifelong_consolidation import LifelongConsolidator
+
+    ll = LifelongConsolidator(2, 4)
+    ll.learner.observe([1.0, 0.0])
+    ll.labels, ll._utility = [0], type(ll._utility)([0.5])
+    model = NS(W=np.ones((1, 2)), b=np.ones(1), beta=np.ones((1, 2)))
+    brain = NS(attractor=NS(W=[[0.0, 0.1], [0.1, 0.0]]), _ll=ll, neuro=NS(_model=model))
+    seen = [spc.end_state_digest(brain)]
+    assert spc.end_state_digest(brain) == seen[0]
+    brain.attractor.W[0][1] = float(np.nextafter(0.1, 1.0))
+    seen.append(spc.end_state_digest(brain))
+    ll._utility.credit(0, 1e-15)
+    seen.append(spc.end_state_digest(brain))
+    model.beta[0, 1] = np.nextafter(1.0, 2.0)
+    seen.append(spc.end_state_digest(brain))
+    assert len(set(seen)) == 4

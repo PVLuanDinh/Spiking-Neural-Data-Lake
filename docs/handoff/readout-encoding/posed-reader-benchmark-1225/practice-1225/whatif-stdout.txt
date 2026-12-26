@@ -1,0 +1,18 @@
+c1d texts right of 12, by seed, at 1,600:
+  R.rule           [7, 6, 7, 6, 7, 6, 7, 2] mean 0.500
+  R.reward         [6, 6, 5, 4, 9, 7, 6, 8] mean 0.531
+  event.v1/raw     [12, 11, 11, 12, 11, 9, 11, 11] mean 0.917
+  event.v2/ticks4  [12, 10, 12, 11, 10, 11, 12, 11] mean 0.927
+  event.v3/vrls    [12, 12, 11, 12, 11, 12, 10, 10] mean 0.938
+c1d score identical at 1,600 and 12,800 on every seed: {'R.rule': False, 'R.reward': False, 'event.v1/raw': True, 'event.v2/ticks4': True, 'event.v3/vrls': True}
+c1d, vrls minus event.v1/raw: mean +0.021, paired SD 0.107; seeds event.v1/raw solves and vrls does not: 0 of 8
+c1d, vrls minus event.v2/ticks4: mean +0.010, paired SD 0.113; seeds event.v2/ticks4 solves and vrls does not: 2 of 8
+signed rule, 48 seeds, practice rates: INCONCLUSIVE 0.987, ADOPT event.v3/vrls 0.013
+signed rule, 96 seeds, practice rates: INCONCLUSIVE 0.945, ADOPT event.v3/vrls 0.055
+signed rule, 192 seeds, practice rates: INCONCLUSIVE 0.758, ADOPT event.v3/vrls 0.242
+signed rule, 48 seeds, practice seeds redrawn whole: INCONCLUSIVE 0.996, ADOPT event.v3/vrls 0.004, MERGE event.v2/ticks4 + event.v3/vrls 0.001
+c1d by mean score, 48 seeds, paired: ADOPT vrls as measured 0.800; true gap to ticks4 +0.000: 0.596; true gap to ticks4 -0.020: 0.163; true gap to ticks4 -0.050: 0.003
+c1d by mean score, 48 seeds, independent: ADOPT vrls as measured 0.861; true gap to ticks4 +0.000: 0.662; true gap to ticks4 -0.020: 0.178; true gap to ticks4 -0.050: 0.002
+c1d by mean score, 64 seeds, paired: ADOPT vrls as measured 0.945; true gap to ticks4 +0.000: 0.791; true gap to ticks4 -0.020: 0.267; true gap to ticks4 -0.050: 0.002
+c1d by mean score, 64 seeds, independent: ADOPT vrls as measured 0.975; true gap to ticks4 +0.000: 0.878; true gap to ticks4 -0.020: 0.308; true gap to ticks4 -0.050: 0.002
+c1d left out of the decision, 48 seeds: ADOPT event.v3/vrls 0.914, INCONCLUSIVE 0.086
