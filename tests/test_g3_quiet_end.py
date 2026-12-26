@@ -112,9 +112,10 @@ def test_the_skipped_epochs_are_one_event_before_the_exam(brain, monkeypatch, qu
 
 # ---- a stop ----
 def _stop_at(monkeypatch, where):
-    """`where`: "inside" the quiet epoch, "between" its end and the event, "after" the event."""
+    """`where`: "inside" the quiet epoch, "between" its end and the event, "after" the event; the
+    last also in a "trial" and, when that is written down, in its "bracket"."""
     Brain = __import__("snn_data_lake.engine.brain", fromlist=["Brain"]).Brain
-    lesson, source = Brain.learn_part_d_episode, Brain._g9_apply_source
+    lesson, source, door = Brain.learn_part_d_episode, Brain._g9_apply_source, Brain._g9_door
 
     def in_quiet_epoch(self, pid, *a, **k):
         actor = self._g9_actors[pid]
@@ -130,16 +131,27 @@ def _stop_at(monkeypatch, where):
             raise Stop(where)
         return out
 
+    def at_door(self, value, *, ticket=None, mode):
+        out = door(self, value, ticket=ticket, mode=mode)
+        if value["op"] == "rest" and mode == where:
+            raise Stop(where)
+        return out
+
+    monkeypatch.setattr(Brain, "_g9_door", at_door)
     monkeypatch.setattr(Brain, "learn_part_d_episode", in_quiet_epoch)
     monkeypatch.setattr(Brain, "_g9_apply_source", at_event)
 
 
-@pytest.mark.parametrize("where", ["inside", "between", "after"])
-def test_a_stop_around_the_early_end_changes_nothing(monkeypatch, runs, quiet, where):
+@pytest.mark.parametrize(
+    "where, pid",
+    [("inside", ONE), ("between", ONE), ("after", ONE), ("trial", TWO), ("bracket", TWO)],
+)
+def test_a_stop_around_the_early_end_changes_nothing(monkeypatch, runs, quiet, where, pid):
     want, read, _ = _quiet_run(monkeypatch, runs)
     monkeypatch.setattr(base, "_stop", lambda m, *a: _stop_at(m, where))
-    got, reread, outcome = _run_all(monkeypatch, BOTH, where, ONE)
-    assert got == want and outcome[ONE]["restarts"] == ["stopped"]
+    got, reread, outcome = _run_all(monkeypatch, BOTH, where, pid)
+    assert got == want and outcome[pid]["restarts"] == ["stopped"]
+    assert outcome[pid]["quiet"] == QUIET
     assert [x for k, x in enumerate(reread) if x not in reread[:k]] == read
 
 

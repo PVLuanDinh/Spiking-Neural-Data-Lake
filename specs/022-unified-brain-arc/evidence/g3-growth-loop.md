@@ -2149,6 +2149,9 @@ reader's rule (`label_margin_v1`) changes nothing once every taught text is answ
    deposit in any later order. After an `EXPLORE` answer the attempt goes on until its signal is no longer heard.
 3. **Watched, not assumed.** The build checks at the stop that the return weights, the units and the pool's structure
    (its digest) are those of the quiet epoch's start. A difference is an error with a name, never a silent stop.
+   *Dated line, 2026-12-26 (reviewers C and D):* after a restart inside the quiet epoch, or at its end, its start is not on
+   record, so that one comparison is skipped. Units and return weights then come back from the save and the journal, and the
+   frozen binding check covers the pool: one changed after the restart is refused (`G9_ENGINE_CONFIG_DRIFT`).
 4. **The rest of the attempt is used up by one journaled event** of the problem's reader, written before the exam: it moves
    the lesson count to the attempt's end and nothing else, and is refused unless point 1 holds. The lesson cursor, (p) 9's
    `epochs_due`, the new start of each attempt, the lesson limit of (p) 7 and the reader's `teach_cap` all count from that one

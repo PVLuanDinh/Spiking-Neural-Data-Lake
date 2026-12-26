@@ -250,14 +250,14 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet):
 
 
 def _exam_counts(ledger, problem_id):
-    """The names of source and exam and, under exam.v2 (amendment (p) 11), for each attempt [units spent before it, wrong of the
+    """The names of source, exam and early end and, under exam.v2 (amendment (p) 11), for each attempt [units spent before it, wrong of the
     problem's own exam texts, wrong of the spare ones an earlier problem here was taught, wrong of the
     other spare ones], and how many spare texts an earlier problem was taught."""
     from snn_data_lake.readout import taught_problems as tp
 
     starts = _rows(ledger, problem_id, START_KIND)
-    # None: begun before amendments (p) 11 and 12, or never
-    named = {k: starts[0].get(k) if starts else None for k in ("source", "exam")}
+    # None: begun before amendments (p) 11 to 13, or never (`quiet`: or without an early end)
+    named = {k: starts[0].get(k) if starts else None for k in ("source", "exam", "quiet")}
     if named["exam"] != "exam.v2":
         return named
     seed, problem, pids = starts[0]["seed"], tp.GS_PROBLEMS[problem_id], ledger.problem_ids()
