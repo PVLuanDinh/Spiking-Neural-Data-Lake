@@ -173,6 +173,28 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **Point 5 is weak by itself:** 6.1's counts at 99 are zero everywhere. Points 3 and 4 carry the check.
 - **The tree:** one local merge of batch 12's final head 2fadbc289 with growth's head for (p) 14, once C and D have confirmed it. Growth's branch lacks PR 199, without which a lesson takes several times as long. No conflict. **The one that runs: a89c647af = 2fadbc289 + 387207656 (growth's head, confirmed by C and D), `src/` tree fa830cf78aec.** Started 2026-12-26 20:27Z with floor99.py 962622da (405035f7 with the GO line on). `quiet.v1` is in that head too and stays off. All eight run on one merge to the end, and all of `src/` is compared with main later. A difference holds the result, as in section 6.
 
+**Result (2026-12-26 22:19Z): every line met, "ready: the new stage 1 may be prepared".** Exploratory, exposed seeds, the author's own reading. Eight brains, no restart, one clean commit a89c647af, floor99.py 962622da.
+
+| | Learned 9000 | 9015 | 9030 | 9048 |
+|---|---|---|---|---|
+| 1. Passes at | 99 units | 99 | 99 | 99 |
+| 2. Held-out wrong of 96 | 0 | 0 | 0 | 0 |
+| 3. Units equal the drawn ones | yes | yes | yes | yes |
+| 4. The copy answers as its owner | yes | yes | yes | yes |
+| 5. 6.1's counts again | yes | yes | yes | yes |
+| Units on the needed pair | 99 | 99 | 99 | 99 |
+| Units on the thinnest word pair | 6 | 6 | 5 | 5 |
+| Covered new problem | solved | solved | solved | solved |
+
+- **All 16 attempts at 99 units were right on every exam text and every held-out one.** The four attempts before growth got 22 to 50 of 128 wrong.
+- **Point 6, the second problem on 9030:** passed at 99 new units, 0 of 96 wrong, units equal the drawn ones (all 99 on the needed pair, thinnest 7). The first problem's answers and weights are unchanged, no ticket is left over.
+- **Shuffled twins: 0 of 4 pass** at 99 units. 24 to 43 of 96 held-out wrong, no unit on the needed pair.
+- **Cost: 4.9 core-hours in all.** A set takes 0.40 to 0.42 core-hours to grow; the copy check and one new problem 0.09 to 0.10 more. Memory peak 1.3 GB.
+- **A second problem costs more:** an attempt takes 281 to 308 s before its units are there and 273 to 457 s after (all with the first problem's 99 in the brain), against about 185 s for the first problem. The eight took 0.76 core-hours. Memory peak 2.3 GB with 198 units.
+- **What it does not show:** nothing on a new seed. 99 was chosen on these four seeds, and point 5 repeats a result already seen.
+
+**Compared with what will be main (22:30Z, before landing).** Merging batch 13's head 4d430cd44 (which holds batch 12) into a89c647af has no conflict and changes two files under `src/`: `instruments/g6_posed_binding.py` and `instruments/sleep_pruner_census.py`. Both belong to G6. The first is never loaded in such a run (checked in a whole fixture run); the second is loaded only because `sleep_pressure.py` takes `N_SEEDS` and `admit_seed` from it, and both are unchanged. So the brains ran on batch 13 plus growth's PR 209, as far as these heads stay the ones that land. PR 209 is not in batch 13, so main itself has this code only a batch later.
+
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
 
