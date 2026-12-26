@@ -30,6 +30,7 @@ with the grown-segment port after R2's P1.
 
 import copy
 import hashlib
+import itertools
 import json
 import os
 import random
@@ -1410,7 +1411,10 @@ def candidate_stream_key(seed, problem_id, ordinal):
 #: `fixed_schedule` (reviewer D, 2026-12-23) only by G9's instruments `g9_arms` and `g9_screen`; expires
 #: 2027-03-31, then re-panelled for deletion unless the growth confirmation's verdict keeps them.
 GROWTH_FIXES = {
-    "source": ("column.v1", "column.random.v1", "column.shuffled.v1"),
+    "source": (
+        *("column.v1", "column.random.v1", "column.shuffled.v1"),
+        *("column.v2", "column.shuffled.v2"),  # P3 DISPOSITION: as exam.v2 below
+    ),
     "restart": ("start_weights.v1",),
     "check": ("four_refits.v1", "exam.v1", "exam.v2"),
     "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
@@ -1447,6 +1451,7 @@ def level_passed(rights, fifth=False):
     return rights[-1] and sum(rights) >= EXAM_TRIES - 1
 
 
+COLUMN_V2_WORDS = 8  # column.v2 tries 2**words - 1 sets
 COLUMN_TAU = 8.0  # the learner's PSP time constant, as `grown_source` hands trace_train
 
 
@@ -1482,7 +1487,9 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     taught `texts` (random order, repeated to `count`), each firing only when all its words are
     present. Of 20 candidates the one whose units' firing has the largest summed Eq. 6 contribution
     to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
-    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. The last unit is
+    no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
+    "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
+    once, small sets first, for at most eight words. The last unit is
     inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
@@ -1511,8 +1518,11 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             (0.0,) * n_out,
         )
 
+    every = kind in ("column.v2", "column.shuffled.v2")
+    if every and m > COLUMN_V2_WORDS:
+        raise ValueError(f"COLUMN_V2_WORDS: {problem_id}: {m} words, at most {COLUMN_V2_WORDS}")
     y = list(labels)
-    if kind == "column.shuffled.v1":
+    if kind in ("column.shuffled.v1", "column.shuffled.v2"):
         y = random.Random(f"shuf:{seed}").sample(y, len(y))
     names = sorted(set(y))
     residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
@@ -1527,9 +1537,12 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
 
     rng = random.Random(f"col:{candidate_stream_key(seed, problem_id, ordinal)}")
     best = None
-    tries = 1 if kind == "column.random.v1" else 20
-    for _ in range(tries):
-        positions = sorted(rng.sample(range(m), rng.randint(1, m)))
+    tries = 1 if kind == "column.random.v1" else 2**m - 1 if every else 20
+    sets = (
+        [c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)] if every else []
+    )
+    for n_try in range(tries):
+        positions = sets[n_try] if every else sorted(rng.sample(range(m), rng.randint(1, m)))
         order = rng.sample(range(len(texts)), len(texts))
         met = {}  # one text per word combination, in drawn order
         for n in order:

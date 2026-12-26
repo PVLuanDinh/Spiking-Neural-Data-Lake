@@ -445,7 +445,7 @@ def test_a_batch_lost_with_its_trial_stays_spent_and_the_next_needs_four_new_fai
     assert outcome[TWO] == {
         "result": "passed",
         "restarts": ["stopped"], "units_spent": 18, "units_in_use": 9, "batches_lost": 1,
-        "exam": "exam.v1",
+        "source": "column.v1", "exam": "exam.v1",
     }  # fmt: skip
 
 

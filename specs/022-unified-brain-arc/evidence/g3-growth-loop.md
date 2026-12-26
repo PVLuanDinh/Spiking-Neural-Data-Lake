@@ -2112,6 +2112,24 @@ practice showed too many wrong passes: 3 of its 3 passes had wrong held-out answ
 Signed, (p) 11: reviewer A and reviewer B, 2026-12-26, on ccd242645, with their edits put in above (points 2 and 4, and
 `level_passed` refusing any other fifth attempt).
 
+**(p) 12, 2026-12-26: a second unit source, `column.v2`.** The rule is `g10-listening-rule-DRAFT-1226.md` section 2 (r3).
+It stands beside (p) 8, whose `column.v1` stays the default; the growth confirmation runs `column.v1`, so its result does
+not carry over.
+
+1. **Candidates:** every non-empty set of word places once, small sets first; on a tie the first wins. More than eight words
+   are refused. Batch, score, nine units, the inhibitory last one and the random stream's key are `column.v1`'s.
+2. **It reads** the taught texts and their labels, nothing else: no exam text, no wrong answer, no held-out text.
+3. **Twin:** `column.shuffled.v2`, the same search on labels shuffled once per seed. `column.random.v1` serves both.
+4. **A problem keeps its source:** a start with another one is refused.
+5. **Limits** as in that text's section 5: it chooses the same set again and again, and it is not for long texts. Neither is
+   solved here. Owed: a rule for a second set, or a stop; owner G10's thread, due 2027-01-31 and before any live use of
+   `column.v2`. It is no discovery in general, and no result is quoted as better than `column.v1`, unless both rules ran on
+   the same fresh seeds under `exam.v2`.
+6. **A result names its source and its exam.** (p) 8's sentence is for `column.v1` and `column.v2`, never for a shuffled or
+   random one.
+
+Signed, (p) 12: reviewer A and reviewer B, 2026-12-26, on 38d939b43, with their edits put in above (points 5 and 6).
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly

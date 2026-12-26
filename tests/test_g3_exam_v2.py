@@ -221,4 +221,6 @@ def test_the_result_counts_the_wrong_answers_of_each_part_apart(brain, monkeypat
     out = sh.outcome(brain, TWO)
     assert out["exams"] == [[0, 1, 2, 3]] * 4 + [[9, 0, 0, 0]] * 4
     assert out["spare_taught_before"] == 4 and out["result"] == "passed"
-    assert sh.outcome(brain, ONE)["spare_taught_before"] == 0
+    later = tuple({i[2:] for i in tp.GS_PROBLEMS[TWO].items(SEED, "teach")})
+    monkeypatch.setattr(tp, "gs_spare", lambda seed, slot: later)
+    assert sh.outcome(brain, ONE)["spare_taught_before"] == 0  # a later problem's texts don't count
