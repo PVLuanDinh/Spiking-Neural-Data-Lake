@@ -245,35 +245,39 @@ Agreed by A and B before the program was written. `planted.py` runs only after D
 ### 10.7 Not in this revision
 **What new units listen to** gets its own document (A's conditions): the rule may use only what the brain itself has, its lessons and its wrong answers, never the needed places. It is tested against a shuffled twin. It is not `column.v1`, so the growth confirmation's result will not carry over to it.
 
-## 11. The new stage 1 (DRAFT 2026-12-26, not signed; nothing runs from it)
+## 11. The new stage 1 (signed as text by A and B, joint, 2026-12-26 16:06Z, with their bar)
 **Before it:** the floor of 99 units is built and read by C and D, the grown check on the four exposed seeds has passed, and the merge those brains ran on has been compared with main (listening document, 6 and 6.2). Section 2 and its dated lines stand where this section names no change.
 
 **What it asks:** does a set that a brain grew under today's rules (`column.v2`, `exam.v2`, at least 99 units) solve a covered new problem on seeds nobody has looked at? It is also the first test of the number 99, which was chosen after its result was seen.
 
 - **Seeds:** the ten left of the list: 9063, 9078, 9544, 9752, 9908, 9923, 9938, 9953, 9968, 9983. On 9063 three failed exams of the stopped run were seen. No other seed fits (section 2), so ten is all there is. The four grown before never count.
-- **Per seed, as before:** an earlier problem is posed until a try is solved, nine tries at most. Then the copy check, the covered problem on the split kept for it, and the three uncovered ones, each with the count of units that hear exactly its places.
-- **The covered problem is judged** as in 10.3 point 4: 3 of 4 with the fourth among them, a fifth attempt when only the fourth fails, and all 96 held-out right on the last reader.
-- **Report-only:** two more covered problems a seed; the thinnest pair of each set, beside solved or not; whether the brain's units equal the redrawn ones.
+- **Per seed, as before:** an earlier problem is posed until a try is solved. Three of the ten splits are fixed beforehand for the new problems and used by no try, so **seven tries at most.** Then the copy check, three covered problems, one on each of the three splits, and the three uncovered ones, each with the count of units that hear exactly its places.
+- **Each covered problem is judged** as in 10.3 point 4: 3 of 4 with the fourth among them, a fifth attempt when only the fourth fails, and all 96 held-out right on the last reader.
+- **Report-only:** the thinnest pair of each set, beside solved or not; whether the brain's units equal the redrawn ones.
 
 | Result | Then |
 |---|---|
-| the covered problem solved on 9 or 10 of 10 | go on to the exam's amendment and the seed question to the owner |
-| 8 or fewer | stop; back to A and B |
-| with "no set" seeds | at most one miss among the rest, and at least 9 covered problems judged; fewer goes to A and B |
+| 27 or more of the 30 covered problems solved | go on to the exam's amendment and the seed question to the owner |
+| fewer | stop; back to A and B |
+| one "no set" seed | 24 or more of 27 to go on |
+| fewer than 9 seeds judged | stop; back to A and B |
 | a clean uncovered problem passes on 2 or more seeds | stop. On 1: to A and B with its cause |
 | more than 19 tries for the ten sets | to A and B |
 
-**What nine of ten can and cannot do,** as chances that it stops:
+**What 27 of 30 can and cannot do** (A and B, by simulation; the range runs from no link to a strong link between the three problems of one seed), as chances to go on:
 
-| True rate | 9 of 10 | 8 of 10 | *old: 12 of 14* |
-|---|---|---|---|
-| .95 | .09 | .01 | *.03* |
-| .90 | .26 | .07 | *.16* |
-| .80 | .62 | .32 | *.55* |
-| .70 | .85 | .62 | *.84* |
+| True rate | 27 of 30 | *one problem a seed, 9 of 10* |
+|---|---|---|
+| .95 | .88 to .94 | *.91* |
+| .90 | .64 to .65 | *.74* |
+| .80 | .12 to .24 | *.38* |
+| .70 | .01 to .06 | *.15* |
 
-Nine of ten catches a bad design as well as the old bar did and stops a good one more often. Eight of ten would let a rate of .70 through more than a third of the time. The later stages' rates of .95 and more are what the exam needs, so this thread proposes nine.
+A good design is stopped about as often as with one problem a seed, a bad one is caught far better.
+- **It is a rate per problem over ten brains, not thirty brains.** Any interval treats the seed as the unit.
+- A seed that misses all three is named, with its thinnest pair and its units. That doesn't change the word.
+- **The limit of 2026-12-25 is repeated with the result:** the harness removed the sets with a wrong held-out answer, with that count, so a pass says nothing about sets a brain merely passed.
 - **19 tries:** at a solve rate of .75 a try, more than that comes up 1 time in 100; at .60, 19 times; at .50, half the time.
 - **Uncovered leaks are caught less often than with 14:** at one wrong pass in 10 seeds, two or more show up 26 times in 100 (14 seeds: 42).
-- **Cost, a rough estimate:** 0.4 core-hours to grow a set and 0.5 for the reads after it, so about 9 for ten seeds at one try each. A second try grows beside the first set and costs more. The grown check before it about 4. With 57 used that gives about 70. **It stops and asks the owner before 80 in all.**
-- **Owed before it runs:** the program, D's reading, A's and B's signatures on this section.
+- **Cost, a rough estimate:** 0.4 core-hours to grow a set and 0.5 for the reads after it (six new problems), so about 9 for ten seeds at one try each. A second try grows beside the first set and costs more. The grown check before it about 4. With 57 used that gives about 70. **It stops and asks the owner before 80 in all.**
+- **Owed before it runs:** the grown check passed, the comparison with main, the program, D's reading.
