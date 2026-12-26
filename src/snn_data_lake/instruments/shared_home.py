@@ -23,6 +23,7 @@ MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)  # with MemoryError, 
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
+SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
 SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
 
 
@@ -101,6 +102,21 @@ def _start_factory(brain, problem_id, seed):
         "teach_cap": pp.teach_cap_for(problem_id, seed),
     }
     return factory, kw
+
+
+def _save(brain):
+    """Save the brain. A failed save is a machine fault only for the errors amendment (p) 9 point 6 lists;
+    the brain keeps the first error as text."""
+    if brain._flush_interaction_learner():
+        return
+    cause = (brain._r2_fault or {}).get("cause", "deferred")
+    why = f"SAVE_POINT: the brain was not saved: {cause}"
+    if cause.startswith("MemoryError"):
+        raise MemoryError(why)
+    for number in MACHINE_ERRNO:
+        if f"[Errno {number}]" in cause:
+            raise OSError(number, why)
+    raise RuntimeError(why)
 
 
 def _machine_check(brain, problem_id, seed):
@@ -294,7 +310,10 @@ def teach(brain, problem_id, seed, seen=0):
         return ledger.ledger(problem_id)
 
     def notes():
-        """For one attempt: write down each lesson reached, trials included. The brain never reads it."""
+        """For one attempt: write down each lesson reached, trials included. The brain never reads it.
+        Every fourth attempt also saves the brain, so that a restart repeats only what came after."""
+        if ledger.ledger(problem_id).attempts % SAVE_EVERY == 0:
+            _save(brain)
         rows = _point(brain, problem_id)[0]
         start = len(_rows(ledger, problem_id, START_KIND))
         path = _reach_path(ledger, problem_id)
