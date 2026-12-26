@@ -1,6 +1,6 @@
 # Why vrls misses c1d's new texts: plan of a small look (T131, 2026-12-26)
 
-SIGNED by A (09:27Z, at d1840cb9b) and by B (09:29Z, with the change to rho 100 below); A's yes to that change is asked for before anything runs. Ordered by their joint ruling in `POSED-READER-BENCHMARK-RESULT-1226.md`. It is exploratory:
+SIGNED by A (09:27Z, at d1840cb9b) and by B (09:29Z, with the change to rho 100 below), and by A again with it (09:29Z, at ba719b953). Ordered by their joint ruling in `POSED-READER-BENCHMARK-RESULT-1226.md`. It is exploratory:
 spent seeds only, never evidence for a reader, and it decides nothing about the choice between ticks4 and vrls. Due by 2027-01-31.
 
 ## The suspect
@@ -61,3 +61,8 @@ About 5 seconds a recording and under a second a refit: 192 recordings, under 10
 
 ## Asked of A and B
 Your signatures on this text and on the script at the hash above. Then the first half runs.
+
+## The choice (2026-12-26, written and pushed before any seed of 261248-261295 was refitted)
+**rho 10.** First half, 261200-261247: the refit repeats vrls's own answers on all 48 seeds, with 0 differences. `choose-stdout.txt` has every strength.
+- The SD of the gain is 0.084 there. That puts the power for a true gain of 0.026 at about 0.69, below 0.8, as this text said it would have to disclose.
+- All 192 percept files, both halves, were recorded before this line. Recording gives no answer and no score.
