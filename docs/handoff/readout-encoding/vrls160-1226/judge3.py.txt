@@ -83,7 +83,8 @@ def judge(out, pin):
             lost = dict(zip(PROBLEMS, against(arms[NEW], arms[other])[2].tolist(), strict=True))
             print(f"  seeds {other} solves and {NEW} does not: {lost}")
             print(f"  c1d, {NEW} minus {other}: {d.mean():+.4f}, SD {d.std(ddof=1):.4f}")
-            print(f"    lower bound at 0.05/12 {bound(d, J['ALPHA']):+.4f} (bar {-J['MARGIN']}), at 0.05 {bound(d):+.4f}")
+            low = bound(d, J["ALPHA"])
+            print(f"    lower bound at 0.05/12 {low:+.4f} (bar {-J['MARGIN']}), at 0.05 {bound(d):+.4f}")
     return decide(arms)
 
 

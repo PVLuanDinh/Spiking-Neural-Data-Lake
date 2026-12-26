@@ -306,8 +306,8 @@ def test_18_a_zero_lesson_block_restores_and_one_with_the_old_start_is_refused()
 
 
 def test_18_a_taught_block_that_started_at_the_old_identity_is_refused(monkeypatch):
-    """Reviewer D, 2026-12-26: a teach only lowers P's diagonal, so an entry above the start says that
-    the block began somewhere else."""
+    """Reviewer D, 2026-12-26: a teach only lowers P's diagonal, so an entry above the start says
+    that the block began somewhere else."""
     xs, ys = _stream(count=3)
     snap = _taught(xs, ys)._snapshot()
     twin = VrlsLearner(LABELS, len(xs[0]), seed=0)
