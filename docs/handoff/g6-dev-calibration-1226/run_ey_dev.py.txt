@@ -73,30 +73,36 @@ def run(seed, arm, live=None):
     return spc.ArmRun(**rec)
 
 
-rows, quiet, refused = [], [], []
+pairs, rows, quiet, refused, twin_refused = [], [], [], [], []
 for seed in SEEDS:
     live = run(seed, "live")
     arms = {"live": live, **{arm: run(seed, arm, live) for arm in EY[1:]}}
     row = spc.seed_readings("P-EY", arms)
     clean, other = spc.surgical_ok(live, arms["ey_neuter"], "P-EY")
-    refused += [f"{seed}: {why}" for why in row["refused"]]
+    accs, why = spc.ey_common([live, arms["ey_neuter"]])  # the SD never depends on the twin
+    pairs.append(accs)
+    refused += [f"{seed}: live and OFF: {why}"] if why else []
     refused += [] if clean else [f"{seed}: C5: neutering P-EY changed {other}"]
+    twin_refused += [f"{seed}: {w}" for w in row["refused"]]
     quiet += [seed] if row["removals_live"] <= 0 else []
     rows.append(row)
 if head() != before:
     raise SystemExit("HEAD moved during the runs: no result written")
 out = {
     "refused": refused,
+    "twin_refused": twin_refused,
+    "twin_loses": None,
     "seeds_without_a_cut": quiet,
     "freeze": frozen,
     "hosts": sorted(hosts),
     "script_commit": before,
 }
 if not refused:
-    sd = statistics.stdev(s["live"] - s["neuter"] for s in rows)
+    sd = statistics.stdev(live - off for live, off in pairs)
     out["sd_live_minus_off"] = sd
     # paired seeds for power .8 on R4 (one-sided .05, normal approximation) if live and OFF are equal
     out["seeds_for_r4_if_harmless"] = math.ceil(((1.645 + 0.842) * sd / spc.DELTA["P-EY"]) ** 2)
+if not refused and not twin_refused:
     out["twin_loses"] = spc.superiority("R2", [s["live"] - s["sabotage"] for s in rows]).met
 (a.out / "result.json").write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
 print(json.dumps(out, indent=1, sort_keys=True))

@@ -628,8 +628,14 @@ the sleep tick swallowed it. No P-EY difference between arms has been read on an
   freeze, `freeze-3.json`, on the same pin. It prints the SD of live minus OFF, the seeds a harmless pruner would
   need to meet R4 at power .8, whether the twin loses, and refusals. No score, mean or sign of live minus OFF is
   printed or worked out from the records. This freeze is allowed by this amendment only.
+    The SD and the count come from live and OFF alone, over the refits those two share; a refusal in the twin
+    leaves only "the twin loses" unread (reviewer A). A restart only after a stop from outside; a run that raises
+    goes to the reviewers. All 24 records and starts.txt are committed (reviewer B).
 - **(f) The reserve 12021-12028 opens only if** the twin loses there AND both reviewers see power .8 at a seed count
   we can afford, by a further dated line. Otherwise P-EY ends INCONCLUSIVE with a dated owed row.
 - **Expected end, written before the check:** P-EY INCONCLUSIVE. The margin is 1 item in 1111, so an SD of only 0.5
   percentage points already needs about 190 seeds. The twin may also not lose: on seed 12031 live cut 4 units in
   900 ticks and the twin did not score below it (looked at for this one bit only).
+- **How it closes (reviewers A and B, 2026-12-26):** if the count is about 100 or more, or the twin does not lose,
+  P-EY ends INCONCLUSIVE and the reserve stays shut, with a dated owed row that gives the SD, the seed count and
+  whether the twin lost. The row says "harm not measured", never "harmless" or "no benefit".
