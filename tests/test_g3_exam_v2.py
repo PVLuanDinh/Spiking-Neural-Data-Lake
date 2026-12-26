@@ -172,6 +172,28 @@ def test_a_problem_that_began_under_one_exam_does_not_go_on_under_the_other(brai
         brain.close()
 
 
+def test_an_unknown_exam_is_refused_before_anything_is_written(brain):
+    with pytest.raises(LedgerError, match="SHARED_SETTING"):
+        sh.teach(brain, ONE, SEED, exam="exam.v3")
+    ledger = brain.grower.ledger
+    assert ONE not in ledger.problem_ids()
+    assert not [r for r in ledger.events() if r.get("kind") == sh.START_KIND]
+
+
+def test_a_problem_from_before_the_setting_still_has_a_result(brain, monkeypatch):
+    _levels(monkeypatch, {ONE: "ffffp"})
+    assert sh.teach(brain, ONE, SEED).state == "SOLVED"
+    now, real = sh.outcome(brain, ONE), sh._rows
+    assert now["exam"] == "exam.v1" and "exams" not in now
+
+    def older(*a):  # start rows written before exam.v2 have neither field
+        return [{k: v for k, v in r.items() if k not in ("exam", "source")} for r in real(*a)]
+
+    monkeypatch.setattr(sh, "_rows", older)
+    then = sh.outcome(brain, ONE)
+    assert then["exam"] is None and then["result"] == now["result"] == "passed"
+
+
 def test_the_result_counts_the_wrong_answers_of_each_part_apart(brain, monkeypatch):
     """Per attempt: units, wrong of the 128, and of the 160: an earlier try was taught, the rest."""
     taught = tuple(tp.GS_PROBLEMS[ONE].items(SEED, "teach"))
