@@ -49,11 +49,11 @@ def _solved(ledger, problem_id):
     return solved
 
 
-def pose(brain, problem_id, seed, exam="exam.v1"):
+def pose(brain, problem_id, seed, exam="exam.v1", source="column.v1"):
     """One `gs.` problem posed on `brain` under `exam` (or "exam.v2", amendment (p) 11), beside every problem it has solved. Its new units
     reach this problem alone, and its batches are placed by its own count, not the whole brain's. The units
     and their feed are the growth confirmation's `learned` arm, "column.v1" on join_law_ordinal.v3: amendment
-    (p) 8. Every result says "learned source, not compared with random units here"."""
+    (p) 8; `source` "column.v2" or its shuffled twin is amendment (p) 12. Every result says "learned source, not compared with random units here"."""
     from snn_data_lake.growth import feed_readout as fr
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
@@ -70,7 +70,7 @@ def pose(brain, problem_id, seed, exam="exam.v1"):
     kw["projections"], kw["feed_law"] = fr.apply_feed_law(
         brain.reservoir, seed, problem_id, gc.BATCH, kw["projections"], name="join_law_ordinal.v3"
     )
-    kw["growth_fix"] = {"source": "column.v1", "check": exam, "fit_epochs": epochs}
+    kw["growth_fix"] = {"source": source, "check": exam, "fit_epochs": epochs}
     kw["scope"] = {"train": [problem_id], "served": []}
     kw["admission"] = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
@@ -194,7 +194,7 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen, exam):
+def _start(brain, problem_id, seed, seen, exam, source):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -207,6 +207,8 @@ def _start(brain, problem_id, seed, seen, exam):
         raise LedgerError(f"SHARED_CODE: {problem_id!r} began on {earlier[0]['code']}, not {code}")
     if earlier and earlier[0]["exam"] != exam:
         raise LedgerError(f"SHARED_EXAM: {problem_id!r} began under {earlier[0]['exam']}")
+    if earlier and earlier[0]["source"] != source:
+        raise LedgerError(f"SHARED_SOURCE: {problem_id!r} began on {earlier[0]['source']}")
     check = _machine_check(brain, problem_id, seed)
     if earlier and earlier[0]["check"] != check:
         raise LedgerError(f"SHARED_MACHINE: this machine does not answer as {problem_id!r}'s first")
@@ -215,6 +217,7 @@ def _start(brain, problem_id, seed, seen, exam):
         "problem_id": problem_id,
         "seed": seed,
         "exam": exam,
+        "source": source,
         "code": code,
         "machine": [machine, _boot_id()],
         "check": check,
@@ -300,11 +303,12 @@ def outcome(brain, problem_id):
     }
 
 
-def teach(brain, problem_id, seed, seen=0, exam="exam.v1"):
+def teach(brain, problem_id, seed, seen=0, exam="exam.v1", source="column.v1"):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
     solved or ended by name is left as it is. `seen`: how many of its silent stops A and B have seen.
-    `exam`: "exam.v1" or "exam.v2", the same at every start of one problem."""
+    `exam`: "exam.v1" or "exam.v2"; `source`: where its new units come from. Both stay the same at
+    every start of one problem."""
     launched = time.monotonic()
     from snn_data_lake.growth.batch_reconciler import reconcile_batches
     from snn_data_lake.readout import taught_problems as tp
@@ -362,13 +366,13 @@ def teach(brain, problem_id, seed, seen=0, exam="exam.v1"):
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
-    end = _start(brain, problem_id, seed, seen, exam)
+    end = _start(brain, problem_id, seed, seen, exam, source)
     if end is not None and not solved():
         return ended(end)
     posed = False
     try:
         reconcile_batches(ledger, problem_id)
-        loop = pose(brain, problem_id, seed, exam)
+        loop = pose(brain, problem_id, seed, exam, source)
         loop.learner.lesson_notes, posed = notes, True
         while rec is None or next_draw():
             if next_draw():  # also at the start: a restart between two draws goes on with the next

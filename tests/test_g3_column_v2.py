@@ -1,6 +1,6 @@
-"""Unit source column.v2 (amendment (p) 12; g10-listening-rule-DRAFT-1226.md section 2): a batch looks
-at every non-empty set of word places once and keeps the best. Taught texts and labels only, exposed
-seeds; the runs at the end use tiny problems in a throwaway home."""
+"""Unit source column.v2 (amendment (p) 12; g10-listening-rule-DRAFT-1226.md section 2): a batch
+looks at every non-empty set of word places once and keeps the best. Taught texts and labels only,
+exposed seeds; the run at the end uses tiny problems in a throwaway home."""
 
 import hashlib
 import json
@@ -75,12 +75,12 @@ def test_on_a_tie_the_first_and_smallest_set_wins():
 
 
 def test_more_than_eight_words_are_refused():
-    words = "ant bee cat dog elk fox gnu hen".split()
+    words = "ant bee cat elk fox gnu hen yak".split()  # eight input lines
     labels = [tp.LABELS[0], tp.LABELS[1]]
     texts = [" ".join(words), " ".join(reversed(words))]
     _, evals = gl.column_batch(texts, labels, SEED, "x", 0, 9, V2, 9)
     assert evals == 255 * 9 * 2
-    longer = [t + " yak" for t in texts]
+    longer = [t + " owl" for t in texts]
     gl.column_batch(longer, labels, SEED, "x", 0, 9, "column.v1", 9)
     for kind in (V2, SHUFFLED):
         with pytest.raises(ValueError, match="COLUMN_V2_WORDS"):
