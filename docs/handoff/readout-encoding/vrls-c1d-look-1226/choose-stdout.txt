@@ -1,0 +1,16 @@
+today of 20: 0.8958 of the 12 alone: 0.8941
+   minus today: mean 0.0 SD 0.0
+rho 0.01 of 20: 0.9271 of the 12 alone: 0.9306
+   minus today: mean 0.0312 SD 0.0697
+rho 0.1 of 20: 0.9427 of the 12 alone: 0.9479
+   minus today: mean 0.0469 SD 0.0747
+rho 1.0 of 20: 0.9562 of the 12 alone: 0.9566
+   minus today: mean 0.0604 SD 0.0792
+rho 10.0 of 20: 0.9656 of the 12 alone: 0.9688
+   minus today: mean 0.0698 SD 0.0836
+rho 100.0 of 20: 0.9635 of the 12 alone: 0.9653
+   minus today: mean 0.0677 SD 0.0782
+report only, v1's fired lines under today's ridge, of 20: 0.8322916666666667
+report only, on file, of the 12: event.v1/raw 0.9340277777777778
+report only, on file, of the 12: event.v2/ticks4 0.9253472222222222
+chosen: rho 10.0

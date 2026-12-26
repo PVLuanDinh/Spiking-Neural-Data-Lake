@@ -1,0 +1,192 @@
+"""Why vrls misses c1d's new texts: record the percepts once, refit offline (VRLS-C1D-LOOK-PLAN-1226.md).
+
+usage, from the repo root:
+  python -P look.py.txt record ARM SEED OUT   the percept of every c1d text (52), no teach -> OUT/ARM_SEED.json
+  python -P look.py.txt refit OUT ROWS A B    seeds A..B: the repeat check, then every ridge strength -> json on stdout
+  python -P look.py.txt choose REFIT          the first half's refit file -> the strength to check
+  python -P look.py.txt check REFIT NAME      the second half's refit file and the chosen strength -> the reading
+  python -P look.py.txt selftest              planted refits, each reading reached once
+ARM is vrls (the membrane v) or v1 (the fired lines). ROWS is the block's rows.jsonl.
+"""
+
+import importlib.util
+import json
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+import numpy as np
+
+ARMS = {"vrls": "event.v3/vrls", "v1": "event.v1/raw"}
+TEACHES, EPS = 1600, 1e-9  # the block's budget; online_ridge.EPS
+RHOS = (0.01, 0.1, 1.0, 10.0, 100.0)  # the ridge is rho x lessons; today's is 1 whatever the lessons
+SPLITS = {"future": 12, "validation": 8}
+HALVES = {"choose": range(261200, 261248), "check": range(261248, 261296)}
+NAMES = ("today", *(f"rho {r}" for r in RHOS))
+GAIN = 0.013  # half of the 0.026 that vrls was behind ticks4 in the block
+
+
+def texts(seed, split):
+    """[(text, role, label)] of the split's distinct texts, in first-seen order."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    seen = {}
+    for ep in tp.PROBLEMS["c1d"].episodes(seed, split):
+        assert len(ep) == 1
+        seen.setdefault(ep[0].text, (ep[0].text, ep[0].role, ep[0].label))
+    assert len(seen) == SPLITS[split], (split, len(seen))
+    return list(seen.values())
+
+
+def lessons(seed):
+    from snn_data_lake.readout import taught_problems as tp
+
+    out = []
+    for epoch in tp.PROBLEMS["c1d"].teach_epochs(seed, TEACHES):
+        out += [(ep[0].text, ep[0].role, ep[0].label) for ep in epoch]
+        if len(out) >= TEACHES:
+            return out[:TEACHES]
+
+
+def record(arm, seed, out):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.substrate import home
+
+    here = Path(__file__).resolve().parent.parent / "posed-reader-benchmark-1225" / "driver.py.txt"
+    spec = importlib.util.spec_from_loader("driver", SourceFileLoader("driver", str(here)))
+    driver = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(driver)
+    want = dict.fromkeys((t, r) for t, r, _ in lessons(seed) + texts(seed, "future") + texts(seed, "validation"))
+    assert len(want) == 52, len(want)
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver.factory("c1d", ARMS[arm], seed, list(brain.brain._ixn.responses)))
+            actor, got = brain._g9_actors["c1d"], []
+            kind = type(actor.reader.learner)
+            encode = kind.encode
+            kind.encode = lambda self, x: got.append(encode(self, x)) or got[-1]
+            rows = {}
+            for text, role in want:
+                got.clear()
+                actor.read_held([(text, role, None)])
+                assert got and all(np.array_equal(g, got[0]) for g in got), text
+                # a fired line reads 1 and a silent one (None) 0; vrls's percept is the membrane itself
+                rows[text] = [float(t is not None) for t in got[0]] if arm == "v1" else got[0].tolist()
+                assert np.isfinite(rows[text]).all() and any(rows[text]), text
+        finally:
+            brain.close()
+    Path(out, f"{arm}_{seed}.json").write_text(json.dumps(rows))
+
+
+def solve(x, seed):
+    """The reader's own running standardisation, then its ridge at each strength: {name: weights}, mean, sd, labels."""
+    ls = lessons(seed)
+    labels = sorted({y for _, _, y in ls})
+    n = len(next(iter(x.values())))
+    mean, m2, s, b = np.zeros(n), np.zeros(n), np.zeros((n, n)), np.zeros((len(labels), n))
+    for i, (text, _, y) in enumerate(ls, 1):
+        v = np.array(x[text])
+        d = v - mean
+        mean = mean + d / i
+        m2 = m2 + d * (v - mean)
+        z = (v - mean) / (np.sqrt(m2 / i) + EPS)
+        s += np.outer(z, z)
+        b[labels.index(y)] += z
+    ridge = {"today": 1.0} | {f"rho {r}": r * len(ls) for r in RHOS}
+    w = {k: np.linalg.solve(s + a * np.eye(n), b.T).T for k, a in ridge.items()}
+    return w, mean, np.sqrt(m2 / len(ls)), labels
+
+
+def refit(out, rows, first, last):
+    truth = {}
+    for line in Path(rows).read_text().splitlines():
+        r = json.loads(line)
+        if r["problem"] == "c1d" and not r["shuffled"]:
+            truth[r["arm"], r["seed"]] = r["answers"]
+    from snn_data_lake.readout import taught_problems as tp
+
+    for seed in range(first, last + 1):
+        res = {"seed": seed}
+        for arm in ARMS:
+            x = json.loads(Path(out, f"{arm}_{seed}.json").read_text())
+            w, mean, sd, labels = solve(x, seed)
+            for name, ww in w.items():
+                if arm == "v1" and name != "today":
+                    continue  # the swap: today's ridge on the fired lines, report only
+                said = {}
+                for split in SPLITS:
+                    for text, _, _ in texts(seed, split):
+                        said[text] = labels[int(np.argmax(ww @ ((np.array(x[text]) - mean) / (sd + EPS))))]
+                if arm == "vrls" and name == "today" and (ARMS["vrls"], seed) in truth:
+                    old = truth[ARMS["vrls"], seed]
+                    eps = tp.PROBLEMS["c1d"].episodes(seed, "future")
+                    res["repeat_differs"] = sum(said[e[0].text] != a for e, a in zip(eps, old, strict=True))
+                res[f"{arm} {name}"] = [sum(said[t] == y for t, _, y in texts(seed, sp)) for sp in SPLITS]
+        eps = tp.PROBLEMS["c1d"].episodes(seed, "future")
+        for a in ("event.v1/raw", "event.v2/ticks4"):
+            if (a, seed) in truth:
+                res[f"on file {a}"] = sum(e[0].label == g for e, g in zip(eps, truth[a, seed], strict=True)) // 4
+        print(json.dumps(res))
+
+
+def load(path, half):
+    got = [json.loads(line) for line in Path(path).read_text().splitlines()]
+    assert [g["seed"] for g in got] == list(HALVES[half]), "VOID: not this half's seeds, once each"
+    assert all(g["repeat_differs"] == 0 for g in got), "VOID: the refit does not repeat vrls's own answers"
+    return {k: np.array([sum(g[f"vrls {k}"]) / 20 for g in got]) for k in NAMES}, got
+
+
+def choose(share):
+    """The strength with the most of the 20 texts right; a tie goes to the weaker ridge (today's first)."""
+    return max(NAMES, key=lambda k: (round(share[k].mean(), 9), -NAMES.index(k)))
+
+
+def check(share, name):
+    from scipy.stats import t
+
+    if name == "today":
+        return "NO", 0.0, 0.0, 0.0
+    d = share[name] - share["today"]
+    half = t.ppf(0.95, len(d) - 1) * d.std(ddof=1) / np.sqrt(len(d))
+    low, high = d.mean() - half, d.mean() + half
+    word = "YES" if low > 0 and d.mean() >= GAIN else "NO" if high < GAIN else "UNSETTLED"
+    return word, d.mean(), low, high
+
+
+def report(share, got):
+    for k in NAMES:
+        twelve = np.mean([g[f"vrls {k}"][0] for g in got]) / 12
+        print(k, "of 20:", round(share[k].mean(), 4), "of the 12 alone:", round(twelve, 4))
+        d = share[k] - share["today"]
+        print("   minus today: mean", round(d.mean(), 4), "SD", round(d.std(ddof=1), 4))
+    print("report only, v1's fired lines under today's ridge, of 20:", np.mean([sum(g["v1 today"]) for g in got]) / 20)
+    for a in ("event.v1/raw", "event.v2/ticks4"):
+        print("report only, on file, of the 12:", a, np.mean([g[f"on file {a}"] for g in got]) / 12)
+
+
+def selftest():
+    rng = np.random.default_rng(0)
+    base = rng.binomial(20, 0.9, 48) / 20
+    flat = dict.fromkeys(NAMES, base)
+    assert choose(flat) == "today" and check(flat, "today")[0] == "NO"
+    up = {**flat, "rho 1.0": np.minimum(base + 0.05 * (rng.random(48) < 0.6), 1)}
+    assert choose(up) == "rho 1.0" and check(up, "rho 1.0")[0] == "YES"
+    assert check(flat, "rho 0.1")[0] == "NO"
+    wide = {**flat, "rho 10.0": base + np.resize([0.3, -0.27], 48)}
+    assert choose(wide) == "rho 10.0" and check(wide, "rho 10.0")[0] == "UNSETTLED"
+    print("selftest OK: NO twice, YES, UNSETTLED; a tie goes to today's ridge")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "record":
+        record(sys.argv[2], int(sys.argv[3]), sys.argv[4])
+    elif sys.argv[1] == "refit":
+        refit(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
+    elif sys.argv[1] == "selftest":
+        selftest()
+    else:
+        share, got = load(sys.argv[2], sys.argv[1])
+        report(share, got)
+        print("chosen:", choose(share)) if sys.argv[1] == "choose" else print("reading:", *check(share, sys.argv[3]))
