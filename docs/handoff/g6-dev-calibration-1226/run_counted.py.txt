@@ -1,0 +1,122 @@
+"""G6 part (a), the COUNTED read: `campaign_a` on 12011-12018, every run through the census CLI under the
+second freeze. R0 is a live run done twice on dev seeds 12001 and 12002. 76 runs of 900 ticks, one at a time.
+
+Nothing is decided here: `campaign_a` holds the rules, `ll_level` the P-LL level (or P-LL is REFUSED).
+Verdicts are printed and written only after the last run. If it stops, the same command goes on: a finished
+run is kept, never read again, and each start is a line in starts.txt.
+
+  python docs/handoff/g6-dev-calibration-1226/run_counted.py.txt FREEZE OUTDIR   (OUTDIR outside the checkout)
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from dataclasses import asdict
+from datetime import UTC, datetime
+from pathlib import Path
+
+from snn_data_lake.instruments import sleep_pruner_census as spc
+
+SEEDS, DEV = range(12011, 12019), (12001, 12002)
+NOTES = [
+    "P-LL: a passing R2 shows only that the instrument can see a prune that keeps the rarer prototype; it is "
+    "not a capability result.",
+    "P-LL: the construction was changed AFTER a first REFUSED, and the new mixture favours whichever arm keeps "
+    "the frequent mode.",
+    "P-LL: this is the instrument's held-out set, not the brain's own retention number.",
+    "P-LL: the level was chosen on the highest-utility twin alone. The random twin was not checked at it, so a "
+    "REFUSED here is possible and is no reason for another level.",
+    "P-DP: the expected end, written before the read, is INCONCLUSIVE (amendment L).",
+]
+
+p = argparse.ArgumentParser()
+p.add_argument("freeze", type=Path)
+p.add_argument("out", type=Path)
+a = p.parse_args()
+frozen = json.loads(a.freeze.read_text(encoding="utf-8"))
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True, cwd=spc._repo_root()).strip()
+
+
+def state():
+    """HEAD, and the attempt's record as committed; any change in the checkout refuses."""
+    if git("status", "--porcelain"):
+        raise SystemExit("the checkout is not clean: refused")
+    record = spc._repo_root() / spc.LL_G_RECORD
+    git("cat-file", "-e", f"HEAD:{spc.LL_G_RECORD}")  # the attempt is committed before this read
+    raw = record.read_bytes().replace(b"\r\n", b"\n")
+    return git("rev-parse", "HEAD"), hashlib.sha256(raw).hexdigest(), json.loads(raw)["outcome"]
+
+
+before, level = state(), spc.ll_level()
+a.out.mkdir(parents=True, exist_ok=True)
+with open(a.out / "starts.txt", "a", encoding="utf-8") as fh:
+    fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} {before[0]}\n")
+hosts, asked = set(), Counter()
+
+
+def load(path, seed, arm, ticks):
+    rec = json.loads(path.read_text(encoding="utf-8"))
+    pin = rec.pop("landing_pin")
+    if (rec["seed"], rec["arm"], rec["ticks"]) != (seed, arm, ticks):
+        raise SystemExit(f"{path} is not seed {seed}, arm {arm}, {ticks} ticks: refused")
+    if any(pin[k] != frozen[k] for k in spc.FREEZE_KEYS):
+        raise SystemExit(f"{path} ran under another freeze: void")
+    if rec["ll_level"] != level:
+        raise SystemExit(f"{path} read P-LL at {rec['ll_level']}, the attempt gives {level}: void")
+    hosts.add((pin["python"], pin["torch"], pin["machine"]))
+    return spc.ArmRun(**rec)
+
+
+def runner(seed, arm, *, ticks, schedule=None):
+    asked[seed, arm] += 1  # R0 asks for the same live run twice: the second is its own file
+    path = a.out / f"{arm if asked[seed, arm] == 1 else 'repeat'}_{seed}.json"
+    if not path.exists():
+        part = path.with_suffix(".part")
+        cmd = [sys.executable, "-m", "snn_data_lake.instruments.sleep_pruner_census"]
+        cmd += ["--arm", str(seed), arm, "--ticks", str(ticks), "--out", str(part)]
+        cmd += ["--pinned", str(a.freeze)]
+        if schedule is not None:
+            sched = a.out / f"schedule_{arm}_{seed}.json"
+            sched.write_text(json.dumps(schedule), encoding="utf-8")
+            cmd += ["--schedule", str(sched)]
+        env = dict(os.environ, NORD_HOME=tempfile.mkdtemp(), SNDL_LIVE_HOME_GUARD="1")
+        subprocess.run(cmd, check=True, env=env)
+        part.replace(path)
+        print("done", path.name, flush=True)
+    return load(path, seed, arm, ticks)
+
+
+verdicts, runs = spc.campaign_a(SEEDS, DEV, runner=runner)
+if state() != before:
+    raise SystemExit("HEAD or the attempt's record moved during the read: no result written")
+
+
+def plain(v):
+    return v._asdict() if hasattr(v, "_asdict") else v
+
+
+out = {
+    "verdicts": {
+        pid: {**asdict(v), "readings": {k: plain(x) for k, x in v.readings.items()}}
+        for pid, v in verdicts.items()
+    },
+    "per_seed": {
+        pid: [spc.seed_readings(pid, by_arm) for by_arm in runs.values()] for pid in spc.AB_SCOPE
+    },
+    "notes": NOTES,
+    "ll_attempt": {"sha256_lf": before[1], "outcome": before[2], "level_in_every_arm": level},
+    "freeze": frozen,
+    "hosts": sorted(hosts),
+    "omp_num_threads": os.environ.get("OMP_NUM_THREADS"),
+    "script_commit": before[0],
+}
+(a.out / "result.json").write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
+print(json.dumps({pid: [v.disposition, v.words] for pid, v in verdicts.items()}, indent=1))

@@ -548,3 +548,17 @@ not a full one. Built, with reds.
   build_fp 9928c813e5e4, native module e151f3cc7f15. Reviewers A and B both said yes to that head for the freeze
   and for the one P-LL attempt under it. sha256 of the PC's bytes (CRLF) 8eab4844ae82, as committed (LF)
   b2e3b0fc71d2.
+- **P-LL ATTEMPT, RESULT, dated 2026-12-26 (step (3); it cannot be repeated):** LEVEL PINNED at sample noise 0.50.
+  One start on the PC at c28235112, exit 0, 04:25:41Z to 04:25:46Z. The record and the output were committed and
+  pushed (0e16f13ba) before anyone read them. sha256 of the record: PC bytes 3fc12386a198, as committed (LF)
+  2b157e2a5ea6. At 0.50 the highest-utility twin scores 95 to 107 of 120 on 12041-12048 (cut 108; at 0.40 every
+  seed is above it) and the live arm 103 to 114 (floor 72). What this does and does not show:
+  - It shows only that the instrument can see a prune that keeps the rarer prototype. It is not a capability result.
+  - The construction was changed AFTER a first REFUSED, and the new mixture favours whichever arm keeps the
+    frequent mode.
+  - It is the instrument's held-out set, not the brain's own retention number.
+  - The random twin was not checked at this level, so P-LL can still end REFUSED in the counted read.
+- **The counted read's driver, dated 2026-12-26 (before 12011-12018):** `g6-dev-calibration-1226/run_counted.py.txt`
+  runs `campaign_a` over the pinned CLI, 76 runs, and refuses a run whose freeze or P-LL level is not the one above.
+  A stopped read may go on with the same command; every start is recorded and no verdict is formed before the last
+  run. It starts only after reviewers A and B have read it.
