@@ -543,3 +543,8 @@ not a full one. Built, with reds.
 - **The one second freeze** amendment I allows is written after both reviewers have read this change, before step
   (3). The pin does not move. The (1a) and (1b) records stay valid under the first freeze: they were read under
   it, the brain is the same, and nothing here changes what a run does except the fields it records.
+- **SECOND AND LAST FREEZE, dated 2026-12-26 (before step (3)):** `g6-dev-calibration-1226/freeze-2.json`, written
+  on the PC by `--write-freeze` in a clean checkout of 67ff6fa1b: pin 0a63fdfd5, instrument digest 11c17316982a,
+  build_fp 9928c813e5e4, native module e151f3cc7f15. Reviewers A and B both said yes to that head for the freeze
+  and for the one P-LL attempt under it. sha256 of the PC's bytes (CRLF) 8eab4844ae82, as committed (LF)
+  b2e3b0fc71d2.
