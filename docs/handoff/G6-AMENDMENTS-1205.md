@@ -378,6 +378,15 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   sha of the attractor, the lifelong learner and the grower's model at full precision (in the run digest, so R0's
   repeat check covers it; read by no decision).
 
+- **Re-point, dated 2026-12-26, the one the line above names (landing batch 11 is on main):** main =
+  **0a63fdfd5842987ea8d85689590f226b77c50ea2** (batch 11's closing record). `LANDING_PIN` now names it;
+  `PIN_BLOBS` stays EMPTY. Batches 7 to 11 move engine, growth, readout and faculty code
+  (`git diff --stat 19d081118 0a63fdfd5 -- src`), not claimed neutral; `native/`, `sleep/` and G6's instruments
+  are unchanged by them. No G6 seed was read under an earlier pin, and no freeze was written before this line.
+  The runs use a checkout of their own at this pin, so later landings (batch 12 changes `engine/brain.py`) do
+  not touch them. Steps (1a) and (1b) run through `g6-dev-calibration-1226/run_dev.py`, which only starts the
+  pinned CLI and reports; R0's second live run is on 12001 and 12002.
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to

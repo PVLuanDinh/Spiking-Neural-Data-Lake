@@ -905,7 +905,7 @@ LL_G_SEEDS = tuple(range(12041, 12049))
 
 # ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
 #: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
-LANDING_PIN = "19d081118fcf08d08872aa6ba9b2733ad2020f34"
+LANDING_PIN = "0a63fdfd5842987ea8d85689590f226b77c50ea2"
 #: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
 PIN_EXEMPT = (
     "src/snn_data_lake/instruments/sleep_pruner_census.py",
