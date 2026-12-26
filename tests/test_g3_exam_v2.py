@@ -93,6 +93,12 @@ def test_three_of_four_pass_and_the_fourth_is_one_of_them():
         assert gl.level_passed(rights, fifth=True) is (None if only_fourth else want)
     for last in (True, False):
         assert gl.level_passed((True, True, True, False, last), fifth=True) is last
+        with pytest.raises(ValueError, match="EXAM_LEVEL"):  # growth has no fifth attempt
+            gl.level_passed((True, True, True, False, last))
+        with pytest.raises(ValueError, match="EXAM_LEVEL"):  # and none after a decided level
+            gl.level_passed((True, False, True, False, last), fifth=True)
+        with pytest.raises(ValueError, match="EXAM_LEVEL"):
+            gl.level_passed((True, True, True, False, False, last), fifth=True)
 
 
 def test_only_a_gs_problem_takes_the_new_exam():

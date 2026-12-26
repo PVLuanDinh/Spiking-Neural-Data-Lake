@@ -516,12 +516,12 @@ class Ledger:
 
     # ---- the API -------------------------------------------------------------------------------------
     def open_problem(self, problem_id, n_codes, exam=False):
-        """`exam`: the problem is posed with exam.v1 (amendment (p) 3 opens a shared problem on no other)."""
+        """`exam`: the problem is posed with an exam (amendment (p) 3 opens a shared problem on no other)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
         rule = self.flat_rule()
         if rule == FLAT_SHARED_RULE and not exam:
-            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with exam.v1 (p)")
+            raise LedgerError(f"SHARED_NO_EXAM: {problem_id!r} opens only with an exam (p)")
         if rule is not None:  # amendments (n), (p): no baseline is read or written
             budget = self.budget_for(problem_id, n_codes)
             self._write(
@@ -1434,12 +1434,15 @@ def level_passed(rights, fifth=False):
     """exam.v2 on the attempts made at one level of units, oldest first (True: every exam text right):
     True passed, False not, None: run another. Four always run; three must be right and the fourth, whose
     reader is kept, one of them. `fifth` (a new problem on a set that exists already, never in growth):
-    when only the fourth was wrong, one more attempt decides."""
+    when only the fourth was wrong, one more attempt decides. Any other attempt after the fourth raises."""
     if len(rights) < EXAM_TRIES:
         return None
+    only_fourth = fifth and tuple(rights[:EXAM_TRIES]) == (True, True, True, False)
     if len(rights) > EXAM_TRIES:
+        if not only_fourth or len(rights) > EXAM_TRIES + 1:
+            raise ValueError(f"EXAM_LEVEL: {len(rights)} attempts at one level: {rights}")
         return rights[-1]
-    if fifth and not rights[-1] and all(rights[:-1]):
+    if only_fourth:
         return None
     return rights[-1] and sum(rights) >= EXAM_TRIES - 1
 
