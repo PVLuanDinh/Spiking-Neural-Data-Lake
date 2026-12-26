@@ -158,7 +158,7 @@ It also closes a gap in the exam (B's rule, A's details, both agreed on 2026-12-
 - **3 of 3 passes were wrong on held-out answers,** so no try gave a usable set. The harness removed all three.
 - These four seeds were started twice: first with a slower program (sha256 54964161), stopped for speed only, before any pass. Every ledger row it wrote is equal to the later run's. Its cost was 6.3 core-hours.
 - Two more tries (9015, 9030) and parts of two others (9000, 9048) had begun and were cut. Seed 9063 had 3 failed exams. Nothing is read from them.
-- **Why it was stopped:** a second try grows on top of the first and costs about 10 core-hours. At this rate the 14 sets would need far more than 25 tries and several hundred core-hours.
+- **Why it was stopped:** a second try grows on top of the first and costs about 10 core-hours. At this rate the 14 sets would need far more than 25 tries and several hundred core-hours. That is an estimate from the old speed; growth's faster build (PR 199) may lower it.
 
 ### 10.2 The look at the three nearly right sets (exploratory)
 A and B fixed the order and the six reading lines before it ran; D read the program (`look.py` sha256 5242beab). In brackets: wrong of 128 exam texts, wrong of 96 held-out texts, one pair per attempt.
@@ -176,32 +176,38 @@ A and B fixed the order and the six reading lines before it ran; D read the prog
 - **Why the sets are short (A and B, each from the ledgers, seen after the fact):** the same few texts fail on every attempt, so more readers on the same 128 texts say little about gaps elsewhere. And 13 of 55 grown batches hear exactly the two places the problem needs. The three sets hold 36, 36 and 27 such units.
 - **Cost so far:** about 37 core-hours: 6.3 the first start, 23.2 stage 1, 7.3 the look.
 
-### 10.3 A new check for `gs.` problems
-A setting of its own, on `gs.` ids only. `exam.v1` and the frozen growth confirmation stay as they are. It needs the yes of growth's thread, whose rules it touches.
-1. **All four attempts at a level of units always run. Growth stops when 3 of the 4 pass.** The look's planted sets passed 11 of 12 attempts. At that rate "three passes in a row" would refuse a good set about 1 time in 4, and 3 of 4 accepts it about 96 times in 100.
-2. **An earlier problem's attempt passes only when it is right on 288 texts:** the 128 of `exam.v1` and 160 more, from the 40 word groups that are in no part of that problem and in no part of the new problem's slot.
-3. **The new problem keeps its 128 texts.** It never had 160 spare ones of its own.
-4. **Which weights stand when growth stops:** those of the first passing attempt at that level. The held-out score is read on that attempt.
-5. **A known weak point:** other earlier problems in the same home draw their taught texts from the same 40 groups, some with another label. Each problem has its own reader, so no answer is shared, but a unit grown for one of them may have learned such a text. On stage 1's 14 seeds, a second try's brain has already been taught 48 to 76 of the 160 texts (63 on average), a third try's 76 to 112. The result therefore prints wrong counts on the 128 and the 160 apart.
+### 10.3 A new check for `gs.` problems: `exam.v2`
+A setting of its own, on `gs.` ids only. `exam.v1` and the frozen growth confirmation stay as they are. Growth's thread agrees to such a setting and builds it after both signatures; C and D read the code.
+1. **All four attempts at a level of units always run, and a problem counts as passed only with 3 of the 4.** Today one pass is enough. The look's planted sets passed 11 of 12 attempts. At that rate "three passes in a row" would refuse a good set about 1 time in 4, and 3 of 4 accepts it about 96 times in 100. Those passes were on 128 texts. On 288 the rate will be a bit lower; the planted run measures it.
+2. **The fourth attempt must be one of the passes** (growth's thread; A and B to confirm). Every attempt is a new reader, and the brain holds only the last one. A reader from an earlier attempt cannot be brought back without a new store. At 11 of 12 this accepts a good set about 90 times in 100 instead of 96. A refused one grows nine more units. **The held-out score is read on that fourth, kept reader.**
+3. **An earlier problem's attempt passes only when it is right on 288 texts:** the 128 of `exam.v1` and 160 more, from the 40 word groups that are in no part of that problem and in no part of the new problem's slot. So none of the 160 is a held-out text of either.
+4. **The new problem keeps its 128 texts,** because it has no 160 spare ones of its own. The 3 of 4 holds for it too, covered and uncovered alike and in every arm (A). In sections 2 and 5, "passed" and "solved" for the new problem then mean this, and the exam's amendment takes it over.
+5. **"Four failures in a row" becomes "four attempts at a level without a solve"** in growth's rules on when to grow, on restarts ((p) 9) and on a used-up draw ((p) 2).
+6. **A known weak point:** other earlier problems in the same home draw their taught texts from the same 40 groups, some with another label. On stage 1's 14 seeds, a second try's brain has already been taught 48 to 76 of the 160 texts (63 on average), a third try's 76 to 112. Each problem has its own reader and texts are read with learning off, so no answer is shared. But a unit grown for an earlier problem and given to a later one was taught on some of these texts, so the 288 could be easier than the held-out 96. The result therefore prints wrong counts on the 128 and the 160 apart, and for a second or later try the 160 split into texts a former try was taught and texts it was not. Passes with held-out errors stay counted.
 
 The held-out rule of 2026-12-25 stays as it is: an earlier problem that meets this check with a wrong held-out answer is still removed, and counted.
 
 ### 10.4 First a planted run, without growth
 Agreed by A and B before the program was written. `planted.py` runs only after D has read it.
-- **What:** seeds 9000, 9015, 9030, 9048. Each seed's first problem of stage 1, on 36, 54, 72, 90 and 135 planted units that hear exactly the two needed places. Four attempts at each size, all run, scored by 10.3.
+- **What:** seeds 9000, 9015, 9030, 9048. Each seed's first problem of stage 1, on 36, 54, 72, 90 and 135 planted units that hear exactly the two needed places. Four attempts at each size, all run. An attempt passes on the 288 texts, and a size meets the check at 3 of 4. Held-out is read on the first passing attempt. The stricter reading of 10.3 point 2 (the fourth must pass, held-out on the fourth) is reported beside it and decides nothing.
+- **The units are drawn like grown useful batches (B):** each batch of nine hears nine different word pairs of the twelve, by a fixed key per seed and batch, and a larger size keeps the smaller one's batches. An even spread would make small sizes look better than a grown set of that size.
+- **Printed beside it:** units on the thinnest pair, and wrong answers by the number of units on the text's own pair.
+- **Control:** seed 9048 must repeat the look's one planted attempt with a wrong answer (even spread, 135 units), or nothing is concluded.
 - **The size that counts:** the smallest at which 3 of 4 seeds meet the check with all 96 held-out right, and at every larger size too.
 
 | The size that counts | Then |
 |---|---|
-| 72 or fewer | 10.5 may start |
-| 90 or 135, or none | **no growth to 270.** The document on what new units listen to goes first, and the budget comes after it |
+| 54 or fewer | 10.5 may start, once A and B have signed |
+| 72, 90 or 135, or none | **no growth to 270.** The document on what new units listen to goes first, and the budget comes after it |
 
-- **The size found here is the least a grown set would need, not enough by itself (A):** planted units cover the twelve word pairs evenly, grown ones do not.
-- **At the rate seen so far, 270 grown units hold about 64 useful ones (A).** If the size comes out at 72, 270 is likely to fall short, and A and B choose when they sign.
+- **Why 54 (B, checked by A):** at 13 useful batches in 55, growth to 270 units brings 3 of the 4 brains to 54 useful units about 5 times in 6, and to 72 only about 1 time in 6.
 - "Useful" (hears exactly the needed places) is this thread's count. A brain cannot know it, and it never enters a rule for growth.
 
 ### 10.5 Growing the four seeds again (only if 10.4 allows it)
 - Seeds 9000, 9015, 9030, 9048 from an empty home, under the check of 10.3, **270 units at most** in place of 135. The first problem only.
+- **It needs changes that growth's thread must agree to, and code that C and D read before any growth.** The signed budget is 64 attempts and 135 units (amendment (p) 7). 270 units need 31 levels of 4, so 124 attempts and their lesson limit; six draws of 52 instead of three, as a constant for `gs.` ids alone; and 270 projections at the pose. The lessons of the first 64 attempts stay exactly as today, and a test shows it.
+- **Positions:** 270 units take 30 seeds in a row, not 15. The four seeds are 15 or 18 apart, so 9000 and 9015 would share positions, and so would 9015 with 9030 and 9030 with 9048. Growth's thread saw no answer change from shared positions (135 units, one exposed seed). The result states the overlap.
+- **Printed for each brain at the end:** its useful units, and the number on the thinnest word pair. In stage 1's ledgers the errors sit on pairs with none or one.
 - **3 or 4 of the 4 give a set with all 96 right:** a new stage 1 is written, with its own seeds, bars and cost. These four never count in it.
 - **2 or fewer:** the listening document goes first.
 - **Then, on each set:** the covered problem and the three uncovered ones, as in 10.2, exploratory.
@@ -210,6 +216,7 @@ Agreed by A and B before the program was written. `planted.py` runs only after D
 ### 10.6 "Partly covered" problems
 - **Before an uncovered problem is posed,** the units of the set that hear exactly its three words are counted, from the units alone, and the number is printed. With one or more such units the problem is **"partly covered"** and does not test the uncovered claim.
 - In the look: 9015 had 45 such units for place 4 (10 wrong of 128) and 9 for place 5 (41 wrong). 9030 and 9048 had 18 each, for the problems with 30 and 24 wrong. The problems without any had 52 or more wrong.
+- **How often (B):** 12 of the 55 batches hear exactly P, Q and one place, and 11 of those 12 hear the problem's own place. So at 270 units the uncovered problem at the own place will nearly always be partly covered, and the other two mostly clean.
 - **A pass on a partly covered problem** is no uncovered pass. It still goes to A and B before anything else runs.
 - **A seed on which all three are partly covered** gives no answer about uncovered problems. It is listed as "no clean uncovered problem". Its covered problem still counts. At least 12 seeds with a clean one are needed in a new stage 1; fewer goes to A and B.
 - **For the exam:** the new problem of an uncovered start must be a clean one, chosen by a fixed order before anything is posed. A start without a clean one cannot be judged for that bar. How many spare starts this needs goes into the exam's amendment.
