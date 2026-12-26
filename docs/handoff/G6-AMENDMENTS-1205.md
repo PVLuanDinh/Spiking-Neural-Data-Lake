@@ -56,7 +56,7 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   `actor_context` (the chat learner's grown context) and the posed actor's own `_effect`. No listed
   population is called from those sites directly. NOT traced: whether a chat turn's answer is later
   written into a listed population downstream (for example the reason codebook or the episode
-  consolidator recording a chat turn). That trace is owed; until it exists, harm to any left-out
+  consolidator recording a chat turn). That trace is owed (done 2026-12-24, below); harm to any left-out
   population from a mask is UNREAD by this arm and is disclosed as unread. The digest guard above
   covers the search's own reads only.
 - Re-read this item when posed problems share the brain's pool (the one-reservoir change).
@@ -73,7 +73,29 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   - NEW population: `Brain._grid_held` (PR 108) is neither judged nor listed. It has units only after a grid task
     is answered with carry; such a brain is refused by name. It is deliberately not added here.
   - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
-  - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
+
+- **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains at 9c66f93b5, no G6 seed; reviewer B's
+  edits folded):** no left-out population moved when every answer changed. By reading, the interaction learner's
+  answer goes to the reply text and to `Brain._route_pending` (one pending interpretation, used by the next typed
+  turn) and nowhere else; the episodes the consolidator stores, and reloads from the lake at a restart, are built
+  from tick state. By test (`g6-chat-answer-trace-1224/`: seed 99001, 300 ticks, 12 nights, persist on,
+  learned-route confirmations included): with every answer the learner gave replaced by a wrong label and its
+  weights zeroed at each wake, the state digests of all seven populations equal the unchanged run's at every
+  25-tick reading, while the routes and the learner's own digest differ. A repeat run is equal, and an answer
+  planted into the consolidator is seen at the first reading. So the "harm UNREAD" disclosure above is narrowed
+  by one path only: a changed chat answer did not reach a listed population on this trace.
+  - Limits: one seed; no restart inside the test; no confirmed SAFETY route in either arm; no posed problem and
+    no grown unit in the brain, so NO MASK was applied. Posed answers were not traced. Harm by that path, or by
+    any other, stays UNREAD. No arm command was typed (commands are read from the typed text, never from the
+    learned answer, and a confirmed route runs with `human=False`, which cannot move the arm).
+  - The turn count was NOT equal: 95 turns unchanged, 103 with wrong answers, because the answer decides whether
+    the brain asks "Did you mean", which adds a yes/no turn. Those extra turns moved nothing. Dropping the
+    teaching and the typed lines together moves five of the seven (not the attractor or the reason codebook);
+    the test does not separate the two.
+  - Equal turns are not enforced anywhere. Part (b) as built has no typed turns, ticks or sleep and checks the
+    seven digests after every read, so it does not need them. Any later arm with chat needs one fixed list of
+    turns, sent by position whatever the reply, its sha in each record, and a refusal when the shas differ.
+  - The downstream trace named above was not done in this re-read. CLOSED 2026-12-24: done, see the dated trace above.
 
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
 
@@ -341,6 +363,40 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   opt-in and RETIRED for new plans; v1 plans byte-identical; LIFECYCLE; drive-stage labels) and
   `gates/dormancy_gate.py` (the driver's retire row). All are behaviour-neutral on every v1 / live path
   (reds on PR 116). A G6 freeze written before this line is void against the new pin; none was written.
+- **Re-point, dated 2026-12-24 (landing batches 1 to 6 are on main):** main = **19d081118fcf08d08872aa6ba9b2733ad2020f34**
+  (batch 6's closing record). `LANDING_PIN` now names it and `PIN_BLOBS` is EMPTY, because every PR 116 edit is
+  inside the pin. Unlike the first re-point, this one moves brain code that is not PR 116's (engine, growth,
+  readout, plasticity and reservoir: `git diff --stat 28dfb9291 19d081118 -- src`), and nothing here claims those
+  changes are behaviour-neutral. So no earlier dev number carries over: every read in the order above is taken
+  fresh on this pin. A G6 freeze written before this line is void against the new pin; none was written. If a
+  later landing moves a pinned path before the freeze, the pin moves again by its own dated line.
+- **When the freeze is written, dated 2026-12-24 (reviewers A and B, jointly):** part (a) is frozen ONCE, after
+  landing batch 11 is on main: the pin moves there in one dated line, then `--write-freeze`. If batch 11 has not
+  started its battery by 2026-12-28, the pin is batch 10's closing record. After the freeze the pin stays,
+  whatever lands later; results name that build, and a claim about a later main needs the full read there. Until
+  the freeze, no G6 seed is read. Part (b) gets its own later pin. Each run record also carries `end_state`, one
+  sha of the attractor, the lifelong learner and the grower's model at full precision (in the run digest, so R0's
+  repeat check covers it; read by no decision).
+
+- **Re-point, dated 2026-12-26, the one the line above names (landing batch 11 is on main):** main =
+  **0a63fdfd5842987ea8d85689590f226b77c50ea2** (batch 11's closing record). `LANDING_PIN` now names it;
+  `PIN_BLOBS` stays EMPTY. Batches 7 to 11 move engine, growth, readout and faculty code
+  (`git diff --stat 19d081118 0a63fdfd5 -- src`), not claimed neutral; `native/`, `sleep/` and G6's instruments
+  are unchanged by them. No G6 seed was read under an earlier pin, and no freeze was written before this line.
+  The runs use a checkout of their own at this pin, so later landings (batch 12 changes `engine/brain.py`) do
+  not touch them. Steps (1a) and (1b) run through `g6-dev-calibration-1226/run_dev.py`, which only starts the
+  pinned CLI and reports; R0's second live run is on 12001 and 12002.
+
+- **FREEZE, dated 2026-12-26 (before any G6 seed under this pin):** `g6-dev-calibration-1226/freeze.json`,
+  written on the PC by `--write-freeze` in a checkout of 18a5b1af5: pin 0a63fdfd5, instrument digest
+  59544e917c5c, the PC's own native build e151f3cc. (Sent with Windows line endings, committed with LF: same
+  values.) Reviewers A and B said yes to (1a) and (1b) with `run_dev.py`, with these conditions: a new, empty
+  output folder; default seeds and ticks; one fixed OMP_NUM_THREADS; the script unchanged until its
+  `result.json` exists; no finished run deleted or rerun; an errored run reported before it is started again;
+  all 26 records and the schedules committed whatever they show; no P-LL count quoted from them. A false R0,
+  incomplete window, sabotage shortfall, zero floor call or `t_ref_holds` false goes to both before step (2).
+  12001-12008 were read as dev seeds in December 2026 on older heads; they are read again here as dev, as E says.
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to

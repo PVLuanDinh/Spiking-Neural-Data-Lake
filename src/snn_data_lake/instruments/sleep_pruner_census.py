@@ -669,6 +669,9 @@ class ArmRun:
     # POTENTIAL saving under a sparse recurrent step; NOT realised (the step is dense: every (i, k) pair
     # is visited) and read by no decision (pre-data line (a), 2026-12-05)
     dp_nonzero_pairs: int = 0
+    # sha of the end state at full precision (attractor.W, the lifelong learner, the grower's model): the
+    # counts above can match after a drift. Read by no decision (reviewer A, 2026-12-24)
+    end_state: str = ""
     digest: str = ""
 
     def finish(self):
@@ -902,7 +905,7 @@ LL_G_SEEDS = tuple(range(12041, 12049))
 
 # ---- amendment I: the landing-head pin for G6's dev runs (2026-12-17, reviewers A and B) ----
 #: main after the held engine batch (PR 89) landed; every brain-side file of a dev-run tree equals it
-LANDING_PIN = "28dfb9291d64636bb6fc270803023e4a69a9e74e"
+LANDING_PIN = "0a63fdfd5842987ea8d85689590f226b77c50ea2"
 #: the G6 instrument allowlist: the ONLY files that may float from the pin; frozen by the freeze file
 PIN_EXEMPT = (
     "src/snn_data_lake/instruments/sleep_pruner_census.py",
@@ -911,15 +914,9 @@ PIN_EXEMPT = (
     "src/snn_data_lake/instruments/joint_mask_search.py",
     "src/snn_data_lake/instruments/sleep_plasticity_ab.py",
 )
-#: PR 116's disclosed behaviour-neutral brain-side edits (amendment I), pinned to their git blob at the
-#: reviewed PR 116 head: they differ from the pin, but only in exactly this content
-#: 2026-12-22, landing batch 1: refreshed on the merged tree, so the content also holds PR 108's grid_answer
-#: row (__init__) and main's PR 144 (dormancy_gate); G6 re-pins after the landing, before any pinned run
-PIN_BLOBS = {
-    "src/snn_data_lake/__init__.py": "328d215776d309092cf624412834c59e8219ed53",
-    "src/snn_data_lake/engine/staged_sleep_bout.py": "52c435ac7bb9106cdf2b7bcf7ed1af771348b976",
-    "src/snn_data_lake/gates/dormancy_gate.py": "68424ff5c2bce83ec04419c1d5688e70ec88b199",
-}
+#: files that may differ from the pin, each only at its reviewed git blob (amendment I). Empty since the
+#: 2026-12-24 re-point: every PR 116 edit is inside the pin
+PIN_BLOBS = {}
 #: the pinned paths: the package, the determinism baseline a run refuses to boot without, and the
 #: native kernel's source and toolchain (the built extension is checked against its sidecar)
 PIN_PATHS = (
@@ -1265,7 +1262,18 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
     run.dp_nonzero_pairs = sum(
         1 for i in range(len(W)) for k in range(len(W)) if i != k and W[i][k] != 0.0
     )
+    run.end_state = end_state_digest(brain)
     return run.finish()
+
+
+def end_state_digest(brain):
+    """One sha of the three judged populations' state at full precision (no rounding)."""
+    from snn_data_lake.instruments.sleep_plasticity_ab import canonical_digest
+
+    W = [[float(w) for w in row] for row in brain.attractor.W]
+    model = getattr(brain.neuro, "_model", None)  # None until the first refit
+    grower = None if model is None else [getattr(model, k).tolist() for k in ("W", "b", "beta")]
+    return canonical_digest([W, brain._ll.state_dict(), grower])
 
 
 def schedule_of(live, pid):
