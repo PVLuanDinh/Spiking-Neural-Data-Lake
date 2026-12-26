@@ -64,5 +64,5 @@ Your signatures on this text and on the script at the hash above. Then the first
 
 ## The choice (2026-12-26, written and pushed before any seed of 261248-261295 was refitted)
 **rho 10.** First half, 261200-261247: the refit repeats vrls's own answers on all 48 seeds, with 0 differences. `choose-stdout.txt` has every strength.
-- The SD of the gain is 0.084 there. That puts the power for a true gain of 0.026 at about 0.69, below 0.8, as this text said it would have to disclose.
+- The SD of the gain is 0.084 there. That puts the power for a true gain of 0.026 at about 0.68, below 0.8, as this text said it would have to disclose.
 - All 192 percept files, both halves, were recorded before this line. Recording gives no answer and no score.
