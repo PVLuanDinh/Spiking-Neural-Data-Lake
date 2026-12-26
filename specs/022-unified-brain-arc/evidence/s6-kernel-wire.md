@@ -976,3 +976,9 @@ it at main `549f93111`, whose message names both runs. The reviewers' lines, as 
 **Owed.** The check's failure rate, 2 of 34 batteries by reviewer C's count before `batch10c`, has an owner, the thread
 "Finish the revised SNDL Engine in the cloud", and a date, **2027-01-31**. NOT changed here: the instrument, its test,
 `SHAM_NOISE_BAND`, `TOLERANCE`, `W_TICKS`, `RED_TICKS`, and the text of 3.8 and 3.9.
+
+**Two corrections to 3.10, dated 2026-12-26 (the text above is left as written).**
+
+- The title says "the live sham control". The check that failed is the constructed one, `red_sham_neuter`, which uses
+  no real brain. The live sham control did not fail.
+- "2 of 34 batteries by reviewer C's count" is the PC keeper's count. Reviewer C only quoted it.
