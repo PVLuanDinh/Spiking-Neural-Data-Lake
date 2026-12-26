@@ -2182,6 +2182,50 @@ reader's rule (`label_margin_v1`) changes nothing once every taught text is answ
 
 Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their edits put in above (points 1 to 4 and 6).
 
+**(p) 14, 2026-12-26: the first growth is 99 units, `floor99.v1`** (nothing built). Asked for by G10's thread
+(`g10-listening-rule-DRAFT-1226.md` section 6.2), ruled by A and B the same day. For `gs.` problems.
+
+1. **Rule.** Four attempts with what exists, as today. If they do not pass, the first growth is eleven batches of nine with no
+   attempt in between: 99 units. Then four attempts, and batches of nine as today, up to 135. So a problem has at most six
+   levels of units (0, 99, 108, 117, 126, 135) and 24 attempts.
+2. **A setting of its own,** off by default, named in the start row; a start under another one is refused. Only with
+   `exam.v2` and with `column.v2` or its twins (point 7). Refused beside any other way to add units before an attempt.
+3. **The same units as one by one.** Eleven calls of `column_batch` with nine units each, never one with 99. Each batch keeps
+   its own number, birth rows, inhibitory last unit, place and spend row, so units 1 to 99 equal those of eleven single steps
+   and those of G10's `reserve.py` (`grown_units`). `column.v2` reads the taught texts and their labels only, so the
+   attempts left out could not have changed them. The eleven spend rows carry the setting's name.
+4. **Budget.** Still three draws of 52, 135 units in all. The eleven batches use up draws one and two (45 each) and nine of
+   draw three. (p) 2 lets only the driver open a draw, and only after four failed exams: **within this first growth only, the
+   growth step opens draws two and three itself, without them.** Later batches and draws keep (p) 2.
+5. **One undo for all eleven.** In a brain with an earlier problem, the eleven batches and the attempt after them are one
+   trial. The never-forget check that decides is read once, at the end of that attempt; the reads after each batch are only
+   reported. A failure takes all 99 out.
+6. **A stop in between.**
+   - *First problem of a brain* (no trial): whole batches stay, and the next start goes on with the next batch, without
+     attempts. A half-written batch is "brain lost", as in (p) 9 point 7.
+   - *Later problem:* all batches of the trial are out, as in (p) 9 point 1. This holds until the first attempt after the
+     growth has ended.
+   - *After any undo of the 99* (a stop, the never-forget check, a discarded trial) the problem ends by name: "first growth
+     undone", with the cause. Spent units stay spent, so 99 do not fit a second time, and a smaller set would not be this
+     rule. It is listed apart from "not solved within 135 units".
+7. **A new twin,** `column.shuffled.v3`: the same search as `column.v2`, with the labels shuffled afresh for every batch (key:
+   seed, problem, the batch's first unit). With `column.shuffled.v2`'s one shuffle a brain, all eleven batches follow the
+   same wrong labels. `column.shuffled.v2` stays as it is.
+8. **(p) 7 and (p) 9 hold unchanged.** The lesson count, `epochs_due` and the lesson limit count lessons and attempts, never
+   units: attempts five to eight take lessons 12,801 to 25,600 whether the units are 9 or 99. The new reader at each attempt,
+   the machine check and `quiet.v1` do not read the unit count either.
+9. **What a result says.** The setting, and: "the smallest set was not looked for". No unit count under this rule is quoted
+   as what a problem needs, or compared with one from a run without it.
+10. **Limits.** 99 was chosen after seeing G10's size run, on 12 sets that are not independent; only the new stage 1, on other
+    seeds, tests it. It holds for this family, where a set hears two words of twelve pairs. It is no general law and not for
+    a live brain, which cannot know the number for another kind of problem.
+11. **Tests before use.** Units 1 to 99 equal to eleven single steps and to `grown_units`; a stop after a whole batch, inside
+    a batch, between draws and inside the attempt after, on a first and on a later problem; a failed never-forget check takes
+    out all 99 and ends the problem; without the setting every row is as today. Then G10's grown check on the four exposed
+    seeds.
+12. **One path.** The start at nine units stays the default until the new stage 1 is read. Then A and B keep one of the two
+    for new `gs.` problems, by 2027-02-28 (owner: G3's thread). No program running or frozen on 2026-12-26 takes this rule.
+
 ## Dated fault row 2026-12-23: carried return signals slow teaching (opened on reviewer A's ruling; nothing built)
 
 - **Fault.** `GrownReturnPort.prune_pending` drops a carried return signal only once its later effect is exactly
