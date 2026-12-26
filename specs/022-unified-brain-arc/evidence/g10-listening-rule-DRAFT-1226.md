@@ -50,6 +50,13 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 
 ## 6. The test: grow the four seeds again
 **When:** after A and B sign, and after `exam.v2`, `column.v2`, and growth's PRs 199 and 201 are on main (C and D read the code). **Budget as signed today:** 135 units and 64 attempts. No growth to 270.
+
+**Dated line, 2026-12-26 09:50Z, before the first brain starts (agreed by A and B at 09:47Z): the eight brains run from one local merge, not from main.** The merge is commit 5734a07c3: batch 12's draft 8ac8a7784 (growth's PRs 199 and 201) and PR 204 at a94b73af2 (`exam.v2`, `column.v2`). No conflict; `src/` tree 64e94389eb6e.
+- **Why:** "on main" stood here so that C and D have read the code. They have confirmed all four PRs. Main gets them only after a run on the owner's PC, from about 2026-12-27 18:30Z, and these brains never count later.
+- All eight use this one commit to the end, restarts included. No fix or newer head comes in midway; if one is needed, the run stops and A and B are asked.
+- At most three brains at once until one has gone through 40 attempts and its memory is known.
+- **After both batches are on main,** every file under `src/` is compared with the merge and what differs is listed, `instruments/shared_home.py` and `growth_confirm.py` included. If anything this run uses differs, the result is held until A and B have seen it.
+
 - **Arm "learned":** seeds 9000, 9015, 9030, 9048, each from an empty home, stage 1's own first problem, `column.v2`, `exam.v2`.
 - **Arm "shuffled":** the same seeds with `column.shuffled.v2`. It stops at the number of units its partner used, or at 135.
 - Exploratory. Exposed seeds. These brains never count in a later stage 1.
