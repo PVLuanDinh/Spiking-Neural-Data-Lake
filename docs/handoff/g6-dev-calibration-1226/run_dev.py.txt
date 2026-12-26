@@ -4,7 +4,7 @@
 (1b) the frozen-margin check on the same live runs, plus R0: a second live run on 12001 and 12002.
 Reports, decides nothing. Safe to start again: a finished run is kept, a run under another freeze refuses.
 
-  python docs/handoff/g6-dev-calibration-1226/run_dev.py FREEZE OUTDIR [--jobs 3]
+  python docs/handoff/g6-dev-calibration-1226/run_dev.py.txt FREEZE OUTDIR [--jobs 3]
 """
 
 import argparse
