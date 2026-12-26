@@ -19,7 +19,7 @@ import numpy as np
 
 ARMS = {"vrls": "event.v3/vrls", "v1": "event.v1/raw"}
 TEACHES, EPS = 1600, 1e-9  # the block's budget; online_ridge.EPS
-RHOS = (0.01, 0.1, 1.0, 10.0)  # the ridge is rho x lessons; today's is 1 whatever the lessons
+RHOS = (0.01, 0.1, 1.0, 10.0, 100.0)  # the ridge is rho x lessons; today's is 1 whatever the lessons
 SPLITS = {"future": 12, "validation": 8}
 HALVES = {"choose": range(261200, 261248), "check": range(261248, 261296)}
 NAMES = ("today", *(f"rho {r}" for r in RHOS))

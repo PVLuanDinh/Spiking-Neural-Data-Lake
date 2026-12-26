@@ -50,7 +50,7 @@ Seeds solved of 96, at 1,600 teaches:
    `src/snn_data_lake/readout/online_ridge.py` (`VrlsLearner`) says so.
 2. **First a look at why vrls loses c1d texts; no new block yet.** It reports by 2027-01-31.
    - Too few lessons is not the cause: in the practice vrls scored the same at 1,600 and at 12,800 teaches on every seed.
-   - All three coded readers miss new texts (of 1,152 answers: event.v1/raw 84, ticks4 86, vrls 116). That count is exploratory.
+   - All three coded readers miss new texts (of 1,152 texts: event.v1/raw 84, ticks4 86, vrls 116). That count is exploratory.
    - Spent seeds only: choose on 261200-261247, check once on 261248-261295. The percepts are recorded once and refitted offline. The refit must first
      repeat vrls's own answers; then a short list of ridge strengths that grow with the lessons, fixed beforehand.
    - The refit scores 20 texts a seed: the 12 held ones and the 8 validation texts, once it is checked that no reader uses those 8. The 12 are also given apart.
