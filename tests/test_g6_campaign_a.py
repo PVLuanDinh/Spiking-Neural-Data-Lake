@@ -339,14 +339,14 @@ def test_one_seed_without_a_removal_is_not_an_inert_pruner():
 
 @pytest.mark.parametrize("arm, twin", [("live", False), ("ll_sabotage", True)])
 def test_a_real_brain_scores_the_pinned_level_as_the_attempts_sweep_does(monkeypatch, arm, twin):
-    from snn_data_lake.sleep import lifelong_consolidation as lc
+    from snn_data_lake.sleep.lifelong_consolidation import LifelongConsolidator
     from snn_data_lake.substrate.home import throwaway_home
 
-    level, real = spc.LL_G_GRID[0], lc.LifelongConsolidator
+    level, born = spc.LL_G_GRID[0], LifelongConsolidator.__init__
     monkeypatch.setattr(spc, "ll_level", lambda: level)
     # the brain as the counted read ran it: its pruner is off since 2026-12-26 (section N)
     monkeypatch.setattr(
-        lc, "LifelongConsolidator", lambda *a, **k: real(*a, **{**k, "prune": True})
+        LifelongConsolidator, "__init__", lambda *a, **k: born(*a, **{**k, "prune": True})
     )
     with throwaway_home():
         run = spc.run_arm(12031, arm, ticks=160)
