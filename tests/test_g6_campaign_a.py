@@ -30,8 +30,10 @@ def _fake(floor_calls=5, cross=False, seen=None):
         c = ACC[arm] + (seed % 3) * (2 if arm == "live" else 1)  # non-degenerate contrasts
         run = spc.ArmRun(seed=seed, arm=arm, ticks=ticks)
         run.nights = [[k, True, c] for k in range(1, 37)]
-        run.refits = [[20, 36, c]]
-        run.expected_refits = 1
+        run.night_ticks = [25 * k for k in range(1, 37)]
+        run.refits = [[20 * k, 36, c] for k in range(1, 23)]
+        run.ey_cuts = [[25 * k, 20 * k, 2 if k == 1 else 0] for k in range(1, 23)]
+        run.expected_refits = 22
         run.ll = [[t, c, 36] for t in range(3)]
         run.ll_learned = 3
         run.removals = {pid: [[3, 2], [9, 1]] for pid in ("P-DP", "P-EY", "P-LL")}
@@ -63,7 +65,10 @@ def test_sabotage_twins_receive_the_live_arms_exact_schedule():
     per_seed = [s for s in seen if s[0] == SEEDS[0]]
     assert per_seed[0][1] == "live"  # the live arm runs first
     for _seed, arm, sched in per_seed:
-        assert sched == ([2, 1] if arm in spc.SABOTAGE_OF else None), arm
+        want = [2, 1] if arm in spc.SABOTAGE_OF else None
+        if arm == "ey_sabotage":  # amendment M: [grower tick, adopted cut] per refit
+            want = [[20 * k, 2 if k == 1 else 0] for k in range(1, 23)]
+        assert sched == want, arm
 
 
 def test_r0_needs_two_dev_seeds():
@@ -156,6 +161,7 @@ def _dp_rows(neuter, live_gain):
                 "seed": 12011 + i,
                 "live": live,
                 "neuter": off,
+                "readable": off < 1.0,
                 "sabotage": 0.6 - (i % 2) * 1e-3,
                 "floor": 0.4 + (i % 2) * 1e-3,
                 "removals_live": 5,
@@ -192,7 +198,7 @@ def test_arm_run_marks_removals_not_recorded_and_carries_the_pair_count():
 def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     rows = _dp_rows([1.0] * 4 + [0.9] * 4, 0.02)
     # OFF at the ceiling, live below it: readable (not selected on OFF alone)
-    rows[0]["live"] = 0.98
+    rows[0].update(live=0.98, readable=True)
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert len(v.readings["R3_readable_seeds"]) == 5 and "R3_all_seeds" in v.readings
     # subset of five met, all eight (three zero ties dilute it) not met -> the halves disagree
@@ -202,6 +208,161 @@ def test_dp_readable_seed_is_symmetric_and_a_disagreement_is_inconclusive():
     v = spc.decide_pruner("P-DP", rows, repeat_ok=True)
     assert not v.readings["R3_all_seeds"].met and len(v.readings["R3_readable_seeds"]) == 5
     assert v.disposition == "INCONCLUSIVE" and "disagree" in v.words, v
+
+
+def _dp_runner(misses, removals=((150, 4),)):
+    """The campaign's fake, with P-DP at the ceiling except {(arm, night): correct} on five seeds.
+    Night k is read at tick 25k; the live arm first removes at tick 151, so night 7 is the first it
+    can move."""
+    base = _fake()
+
+    def runner(seed, arm, **kw):
+        run = base(seed, arm, **kw)
+        run.removals["P-DP"] = [[10, 0], *([t + 1, n] for t, n in removals)]
+        if arm == "dp_neuter":  # an OFF arm's own removal row must never be the one used
+            run.removals["P-DP"] = [[1, 9]]
+        if arm in ("live", "dp_neuter"):
+            hit = misses if seed - SEEDS[0] < 5 else {}
+            run.nights = [[k, True, hit.get((arm, k), 36)] for k in range(1, 37)]
+        return run.finish()
+
+    return runner
+
+
+@pytest.mark.parametrize("night, seeds_read", [(2, 0), (6, 0), (7, 5), (20, 5)])
+def test_a_miss_before_the_pruner_acted_does_not_make_a_seed_readable(night, seeds_read):
+    both = {("live", night): 24, ("dp_neuter", night): 24}  # OFF equals live throughout
+    verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=_dp_runner(both), controls=_ok)
+    v = verdicts["P-DP"]
+    assert len(v.readings["R3_readable_seeds"]) == seeds_read
+    # early misses alone never end in "no benefit"
+    assert v.disposition == ("RETIRE-OR-EXEMPT" if seeds_read else "INCONCLUSIVE"), v
+
+
+def test_a_seed_is_readable_from_either_arm_and_never_without_a_removal():
+    for arm in ("live", "dp_neuter"):
+        run = _dp_runner({(arm, 9): 24})
+        assert spc.dp_readable(run(SEEDS[0], "live"), run(SEEDS[0], "dp_neuter"))
+    none = _dp_runner({("live", 9): 24}, removals=())
+    assert not spc.dp_readable(none(SEEDS[0], "live"), none(SEEDS[0], "dp_neuter"))
+
+
+def test_the_campaign_takes_p_ll_level_only_from_a_pinned_attempt(tmp_path):
+    import json
+
+    rec = tmp_path / "ll.json"
+    assert spc.ll_level(rec) is None
+    pin = {"landing_pin": {"pin": spc.LANDING_PIN}}
+    low = "REFUSED: the live arm is under the floor at the level"
+    for body, want in (
+        ({"started": True, "outcome": None, **pin}, None),
+        ({"level": 0.4, "outcome": low, **pin}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED"}, None),  # void: no landing_pin
+        ({"level": 0.4, "outcome": "LEVEL PINNED", "landing_pin": None}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED", "landing_pin": {"pin": "0" * 40}}, None),
+        ({"level": 0.4, "outcome": "LEVEL PINNED", **pin}, 0.4),
+    ):
+        rec.write_text(json.dumps(body), encoding="utf-8")
+        assert spc.ll_level(rec) == want
+    base = _fake()
+
+    def pinned(seed, arm, **kw):
+        run = base(seed, arm, **kw)
+        run.ll_level = 0.4
+        return run.finish()
+
+    verdicts, _ = spc.campaign_a(SEEDS, DEV, runner=pinned, controls=_ok)
+    assert "F and G" not in str(verdicts["P-LL"].readings.get("refused"))
+    blind, _ = spc.campaign_a(SEEDS, DEV, runner=base, controls=_ok)
+    assert "F and G" in str(blind["P-LL"].readings["refused"])
+
+
+# --- amendment M: the P-EY repair (2026-12-26).
+@pytest.mark.parametrize("arm", spc.ARMS)
+def test_every_arm_runs_on_a_real_brain_without_a_swallowed_sleep_fault(arm):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    sched = {"dp_sabotage": [0, 0, 0], "ey_sabotage": [[40, 1]], "ll_sabotage": [0]}.get(arm)
+    with throwaway_home():
+        run = spc.run_arm(12031, arm, ticks=160, schedule=sched)
+    assert run.expected_refits == len(run.refits) == len(run.ey_cuts) >= 3
+    if arm == "ey_neuter":
+        assert not any(n for *_, n in run.ey_cuts)
+    if arm == "ey_sabotage":
+        assert [t for _, t, n in run.ey_cuts if n] == [40] and run.sabotage_shortfall == 0
+
+
+def test_an_arm_with_a_stale_signature_is_void_not_a_result(monkeypatch):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    monkeypatch.setattr(spc, "_ey_neuter", lambda self, X, y, tol=0.0: 0)  # the 2026-10-06 form
+    with throwaway_home(), pytest.raises(RuntimeError, match="swallowed sleep faults.*grow"):
+        spc.run_arm(12031, "ey_neuter", ticks=90)
+
+
+def _ey_runs(edit=None, n=22):
+    runs = [spc.ArmRun(seed=1, arm=a, ticks=0) for a in ("live", "ey_neuter", "ey_sabotage")]
+    for k, run in enumerate(runs):
+        run.refits = [[20 * i, 10 + i, 5 + i - k] for i in range(1, n + 1)]
+    if edit:
+        edit(runs)
+    return runs
+
+
+def test_p_ey_scores_only_refits_every_arm_measured():
+    def drop(*arms):
+        return lambda runs: [runs[k].refits.pop(0) for k in arms]
+
+    def shift(runs):
+        runs[1].refits[4][1] += 1
+
+    full, why = spc.ey_common(_ey_runs())
+    assert why is None and full[0] > full[1] > full[2]
+    accs, why = spc.ey_common(_ey_runs(drop(0, 1, 2)))  # missing in all three: allowed
+    assert why is None and accs != full
+    for edit in (drop(1), drop(0, 2), shift):
+        accs, why = spc.ey_common(_ey_runs(edit))
+        assert accs is None and "do not share" in why
+    assert spc.ey_common(_ey_runs(n=spc.EY_MIN_REFITS))[1] is None
+    assert "18 needed" in spc.ey_common(_ey_runs(n=spc.EY_MIN_REFITS - 1))[1]
+
+
+def test_one_seed_without_a_removal_is_not_an_inert_pruner():
+    rows = spc._constructed("P-EY", 0.9, 0.7, 0.5)
+    rows[3]["removals_live"] = 0
+    v = spc.decide_pruner("P-EY", rows, repeat_ok=True)
+    assert v.disposition == "KEEP" and v.readings["inert_seeds"] == [3]
+    for row in rows:
+        row["removals_live"] = 0
+    assert spc.decide_pruner("P-EY", rows, repeat_ok=True).disposition == "INERT"
+
+
+@pytest.mark.parametrize("arm, twin", [("live", False), ("ll_sabotage", True)])
+def test_a_real_brain_scores_the_pinned_level_as_the_attempts_sweep_does(monkeypatch, arm, twin):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    level = spc.LL_G_GRID[0]
+    monkeypatch.setattr(spc, "ll_level", lambda: level)
+    with throwaway_home():
+        run = spc.run_arm(12031, arm, ticks=160)
+    assert run.ll_level == level and run.ll_learned == 3
+    assert [n for _, _, n in run.ll] == [40, 40, 40]
+    alone = spc.ll_twin_sweep([12031], [level], per_mode=spc.LL_G_PER_MODE, twin=twin)
+    assert sum(c for _, c, _ in run.ll) == alone[level][12031]
+
+
+def test_the_attempts_marker_and_record_both_carry_the_pin(tmp_path):
+    import json
+
+    rec, pin, seen = tmp_path / "a.json", {"pin": spc.LANDING_PIN}, []
+
+    def sweep(seeds, grid, **kw):
+        seen.append(json.loads(rec.read_text(encoding="utf-8"))["landing_pin"])
+        return {g: {s: 100 for s in seeds} for g in grid}
+
+    spc.ll_reopening(rec, [1], sweep=sweep, pin=pin)
+    assert seen[0] == pin and json.loads(rec.read_text(encoding="utf-8"))["landing_pin"] == pin
+    assert spc.ll_level(rec) == spc.LL_G_GRID[0]
 
 
 # --- amendment G machinery. Reds seed 12031 only: 12041-12048 are the one attempt, never read ----
