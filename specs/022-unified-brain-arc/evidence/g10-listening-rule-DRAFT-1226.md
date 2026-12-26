@@ -124,6 +124,22 @@ An arm **fixes it** when 3 of 4 seeds pass with all 96 right. Fewer wrong answer
 - "ace ape bag beg cue" fails on seeds 9015 and 9030. Both of those problems use the same third place, so it is one labelling with two different taught halves, not two unrelated problems.
 - **For the exam's amendment (B):** until this is settled, anything in the exam that needs an uncovered problem solved after growth can't be met at 135 units.
 
+**Result of the look (2026-12-26 11:55Z): neither arm fixes it, and the cause is not named. By the lines above, nothing more runs until A and B answer.** `why.py` f68ab498 (read by D as 45f139df, then GO only), main 549f93111, 1.4 core-hours. The reading as it was repeated all 16 logged attempts.
+
+| Arm | Seeds that pass | ... with all 96 right | Attempts passed | Mean wrong of 128 / of 96 | Last epoch that changed a weight |
+|---|---|---|---|---|---|
+| as it was | 1 of 4 | 0 | 6 of 16 | 0.81 / 0.81 | 5 to 11 |
+| 64 groups | 1 | 1 | 5 of 16 | 0.69 / 0.12 | 4 to 14 |
+| twice the margin | 1 | 0 | 4 of 16 | 0.94 / 0.69 | 8 to 17 |
+
+- **Too few lessons is ruled out:** learning had stopped before the last epoch on every attempt, and every taught text was right.
+- **Twice the margin does not help.** It was reached on every attempt. That says nothing about wider ones.
+- **64 groups does not fix it.** Held-out answers were wrong 2 times in all instead of 13, exam answers 11 times instead of 13. Held-out was not the bar, and four seeds are few.
+- **Causes, both arms, 39 wrong answers:** direct 7, on 4 texts (2 + 5 by arm); units 0; mixed 32, on 7 texts (11 + 21); alone 0.
+- **The same few texts:** "ace ape bag beg cue" on seeds 9015 and 9030 and "act add ark bit dig" on 9048 make 10 of the 26 wrong answers as it was, 10 of 13 with 64 groups and 12 of 26 at twice the margin. On them the units push less than on the other texts of their triple, and the direct lines push the wrong way or less than usual.
+- **Looked at afterwards, not in the lines (features only, no reader taught, no answer read):** on all 864 texts of each of the four problems exactly the expected units fire. So a missing unit is not the cause. On "ace ape bag beg cue" of 9030 the units light 20 new lines of the 256, fewer than on any other text of its triple (22 to 31); on "act add axe bow den" of 9000 they light 6, near the least of all texts. On 9015 and 9048 the number is ordinary.
+- **A guess, not shown:** units and words write on the same 256 lines. Where a word already lights a line, a unit that also drives it changes nothing the reader can see.
+
 ## 8. Rulings
 | Question | A | B |
 |---|---|---|
