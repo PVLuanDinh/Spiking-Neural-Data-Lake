@@ -17,7 +17,7 @@ Seeds solved of 96, by the start P = I/s:
 
 - The six seeds are near misses: 30 of 32 held answers right on five of them and 29 on one ("solved" needs 31). On f16, 65 seeds have no error at 1,600,
   25 have one, 5 have two and one has three.
-- The loss is real, not noise: held and taught answers both fall step by step as the start gets stronger, as the plan feared. ticks4 solves 2 of 96 here.
+- The loss looks real rather than noise: held and taught answers both fall step by step as the start gets stronger, as the plan feared. ticks4 solves 2 of 96 here.
 - Six of 96 is 6%, with a 95% interval of 2% to 13%.
 
 ## The power a fresh block would have (asked for by the plan)
@@ -36,6 +36,6 @@ The chance that the new reader passes the signed "no worse" count on f16, by how
 - 672 jobs, all exit 0, 3.8 core-hours of the 6 allowed. No score was opened before the last job ended. Rows: `vrls-c1d-look-1226/keep-1226/`.
 
 ## The trade, for A and B
-Start 1,600 gains 0.056 to 0.060 of the untaught texts on c1d and costs about 1.2% of the answers on f16. Start 160 costs almost nothing on f16, and the first look had
+Start 1,600 gains 0.060 (first half) and 0.055 (second half) of the untaught texts on c1d and costs about 1.2% of the answers on f16. Start 160 costs almost nothing on f16, and the first look had
 printed 0.047 and 0.035 for it on c1d (its row "0.1 x lessons"). But only 1,600 was judged and the ruling says that no second value is tried, so this text does
 not propose 160: taking it now would be a choice made after seeing the scores.
