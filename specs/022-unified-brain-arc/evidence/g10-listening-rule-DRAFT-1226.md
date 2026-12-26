@@ -1,6 +1,6 @@
 # G10: what new units listen to (r3, 2026-12-26)
 
-**Status: A and B each said on 2026-12-26 that they sign once their edits are in; r3 holds all of them. No claim, no counted run, no fresh seed. No brain grows on this before C and D have read the code.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
+**Status: SIGNED by A and B on 2026-12-26 (r3, PR 92 567fa8df7). Added since: the result in section 7. No claim, no counted run, no fresh seed. No brain grows on this before C and D have read the code.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
 **Owner:** the thread "Build a larger G10 problem set". The code it changes belongs to growth's thread (G3).
 **Why:** the practice plan (`g10-grown-set-practice-PLAN-1224.md`, 10.4) found that a set needs about 72 units that hear exactly the two places its problem needs. The sets the brain grew held 27 to 36.
 
@@ -67,6 +67,25 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
+
+**Result (2026-12-26 09:02Z): no size meets the check. By the lines agreed before the run, the question goes back to A and B.** Exploratory. Seeds 9000, 9015, 9030 and 9048, one uncovered problem each, sets of units that all hear the three right words. Judged by growth's rule: 3 of 4 attempts pass the 128 exam texts, the fourth among them, and the fourth has all 96 held-out texts right.
+
+| Units | Seeds that pass | ... with all 96 right | Attempts passed | Mean wrong of 128 / of 96 |
+|---|---|---|---|---|
+| 72 | 0 of 4 | 0 | 0 of 16 | 9.75 / 5.94 |
+| 108 | 0 | 0 | 0 of 16 | 4.56 / 3.31 |
+| 135 | 0 | 0 | 1 of 16 | 2.12 / 1.19 |
+| 180 | 1 | 0 | 6 of 16 | 0.81 / 0.81 |
+| 216 | 0 | 0 | 7 of 16 | 0.62 / 0.56 |
+
+- **Today's budget of 135 is not enough for an uncovered problem here,** even with every unit on the right words.
+- **More units help up to 180, and little after that.** The step from 180 to 216 is too small to tell from chance with 16 attempts.
+- **From 180 units on, thin triples are not where it fails:** 0 of 184 answers wrong on triples with three or four units at 180, 0 of 124 on four or five at 216. At 180, all 13 wrong answers are on six texts; three of the six make 10 of the 13, wrong on 3 or 4 of the 4 attempts of their seed. So mostly the same few texts fail again and again.
+- **Not known: why.** Each triple has only 5 or 6 taught texts, about half of what a word pair has. Too few taught texts, or too few lessons, are both possible. Neither was tested.
+- With a fifth attempt (printed, not judged) one seed meets the check at 216, still no size.
+- **Limits:** the kindest case, since a brain that grows has some units on other words. Texts and splits were already used in the look, so nothing is claimed about uncovered problems.
+- **What it does not touch:** the test in section 6. Its first problem needs two places, where 72 useful units were enough.
+- Program `triple.py` dd273473 (read by D as 5767dcfa, then GO only), with `stage1.py` 3e9c3dc1 and, for the control, `planted.py` a075652c, on main 549f93111. The control repeated. 1.5 core-hours. Files in the shared folder `g10/grown-set-practice-1224/stage1/triple`.
 
 ## 8. Rulings
 | Question | A | B |
