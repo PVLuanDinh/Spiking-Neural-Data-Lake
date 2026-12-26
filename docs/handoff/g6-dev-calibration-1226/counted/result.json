@@ -1,0 +1,602 @@
+{
+ "freeze": {
+  "build_fp": "9928c813e5e4f1e7ac05996e078bb6e63009e57ac4e7e187e947a4d02409c46f",
+  "head": "67ff6fa1b6f2bcd8b5d9ba42de4c02876dc744a1",
+  "instrument_digest": "11c17316982a08dd3183798cd72eb01d190c3204a8e54954008222c26714b2e4",
+  "pin": "0a63fdfd5842987ea8d85689590f226b77c50ea2",
+  "pyd_sha256": "e151f3cc7f15390ac02bb3e43571bab04e3a6966ec7948dc1a5bacc8cb1f30c9"
+ },
+ "hosts": [
+  [
+   "3.15.3 free-threading build (main, Dec 11 2026, 14:20:41) [MSC v.1952 64 bit (AMD64)]",
+   "2.15.0+cu132",
+   "Windows-11-10.0.26300-SP0"
+  ]
+ ],
+ "ll_attempt": {
+  "level_in_every_arm": 0.5,
+  "outcome": "LEVEL PINNED",
+  "sha256_lf": "2b157e2a5ea6f6fc7f13f8ab503c0ba60fdf7aad563e98a18e1defa0d9f5fd04"
+ },
+ "notes": [
+  "P-LL: a passing R2 shows only that the instrument can see a prune that keeps the rarer prototype; it is not a capability result.",
+  "P-LL: the construction was changed AFTER a first REFUSED, and the new mixture favours whichever arm keeps the frequent mode.",
+  "P-LL: this is the instrument's held-out set, not the brain's own retention number.",
+  "P-LL: the level was chosen on the highest-utility twin alone. The random twin was not checked at it, so a REFUSED here is possible and is no reason for another level.",
+  "All three: where R4 is not met, harm is said only if off_beats_live is met. Otherwise the row reads INCONCLUSIVE, harm not excluded, whatever word the code prints, and nothing is retired for it.",
+  "All three: 'R4 met but neither R3 nor E' retires nothing by itself. RETIRE-OR-EXEMPT is never quoted alone.",
+  "P-DP: the expected end, written before the read, is INCONCLUSIVE (amendment L)."
+ ],
+ "off_beats_live": {
+  "P-DP": {
+   "degenerate": true,
+   "diffs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fpr": 0.0,
+   "met": false,
+   "name": "OFF > live",
+   "t": 0.0
+  },
+  "P-EY": null,
+  "P-LL": {
+   "degenerate": false,
+   "diffs": [
+    0.025000000000000022,
+    0.016666666666666607,
+    0.033333333333333326,
+    0.016666666666666607,
+    0.04166666666666663,
+    0.02499999999999991,
+    0.025000000000000022,
+    -0.008333333333333415
+   ],
+   "fpr": 0.0546875,
+   "met": true,
+   "name": "OFF > live",
+   "t": 4.199999999999987
+  }
+ },
+ "omp_num_threads": "2",
+ "per_seed": {
+  "P-DP": [
+   {
+    "floor": 0.46825396825396826,
+    "live": 0.9809523809523809,
+    "neuter": 0.9809523809523809,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9142857142857143,
+    "seed": 12011,
+    "work_live": 188697600,
+    "work_neuter": 188697600
+   },
+   {
+    "floor": 0.28174603174603174,
+    "live": 0.9809523809523809,
+    "neuter": 0.9809523809523809,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9142857142857143,
+    "seed": 12012,
+    "work_live": 187453440,
+    "work_neuter": 187453440
+   },
+   {
+    "floor": 0.3333333333333333,
+    "live": 1.0,
+    "neuter": 1.0,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9428571428571428,
+    "seed": 12013,
+    "work_live": 190356480,
+    "work_neuter": 190356480
+   },
+   {
+    "floor": 0.3333333333333333,
+    "live": 0.9809523809523809,
+    "neuter": 0.9809523809523809,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9142857142857143,
+    "seed": 12014,
+    "work_live": 188282880,
+    "work_neuter": 188282880
+   },
+   {
+    "floor": 0.38412698412698415,
+    "live": 1.0,
+    "neuter": 1.0,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9428571428571428,
+    "seed": 12015,
+    "work_live": 189527040,
+    "work_neuter": 189527040
+   },
+   {
+    "floor": 0.5555555555555556,
+    "live": 0.9904761904761905,
+    "neuter": 0.9904761904761905,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9238095238095239,
+    "seed": 12016,
+    "work_live": 188282880,
+    "work_neuter": 188282880
+   },
+   {
+    "floor": 0.3055555555555556,
+    "live": 1.0,
+    "neuter": 1.0,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.942063492063492,
+    "seed": 12017,
+    "work_live": 189527040,
+    "work_neuter": 189527040
+   },
+   {
+    "floor": 0.3357142857142857,
+    "live": 0.9809523809523809,
+    "neuter": 0.9809523809523809,
+    "readable": false,
+    "refused": [],
+    "removals_live": 324,
+    "sabotage": 0.9142857142857143,
+    "seed": 12018,
+    "work_live": 187453440,
+    "work_neuter": 187453440
+   }
+  ],
+  "P-EY": [
+   {
+    "live": 0.823805060918463,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 36,
+    "sabotage": null,
+    "seed": 12011,
+    "work_live": 37968901,
+    "work_neuter": 119853349
+   },
+   {
+    "live": 0.835195530726257,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 11,
+    "sabotage": null,
+    "seed": 12012,
+    "work_live": 5857692,
+    "work_neuter": 53204446
+   },
+   {
+    "live": 0.9375591296121097,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 9,
+    "sabotage": null,
+    "seed": 12013,
+    "work_live": 10618785,
+    "work_neuter": 72501697
+   },
+   {
+    "live": 0.752548656163114,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 0,
+    "sabotage": null,
+    "seed": 12014,
+    "work_live": 3082343,
+    "work_neuter": 84368998
+   },
+   {
+    "live": null,
+    "neuter": null,
+    "refused": [
+     "live: P-EY: 20 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 1,
+    "sabotage": null,
+    "seed": 12015,
+    "work_live": 2325839,
+    "work_neuter": 87327706
+   },
+   {
+    "live": 0.8922651933701657,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 7,
+    "sabotage": null,
+    "seed": 12016,
+    "work_live": 5166363,
+    "work_neuter": 67770387
+   },
+   {
+    "live": 0.7523719165085389,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled"
+    ],
+    "removals_live": 5,
+    "sabotage": null,
+    "seed": 12017,
+    "work_live": 3333010,
+    "work_neuter": 59515045
+   },
+   {
+    "live": 0.8983812949640287,
+    "neuter": null,
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 23 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 23 scheduled"
+    ],
+    "removals_live": 1,
+    "sabotage": null,
+    "seed": 12018,
+    "work_live": 1740370,
+    "work_neuter": 63679846
+   }
+  ],
+  "P-LL": [
+   {
+    "live": 0.9,
+    "neuter": 0.925,
+    "random": 0.6166666666666667,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.85,
+    "seed": 12011,
+    "work_live": 308160,
+    "work_neuter": 604800
+   },
+   {
+    "live": 0.9333333333333333,
+    "neuter": 0.95,
+    "random": 0.625,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.8833333333333333,
+    "seed": 12012,
+    "work_live": 308160,
+    "work_neuter": 604800
+   },
+   {
+    "live": 0.8833333333333333,
+    "neuter": 0.9166666666666666,
+    "random": 0.7583333333333333,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.8916666666666667,
+    "seed": 12013,
+    "work_live": 316800,
+    "work_neuter": 622080
+   },
+   {
+    "live": 0.925,
+    "neuter": 0.9416666666666667,
+    "random": 0.6166666666666667,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.875,
+    "seed": 12014,
+    "work_live": 308160,
+    "work_neuter": 604800
+   },
+   {
+    "live": 0.9333333333333333,
+    "neuter": 0.975,
+    "random": 0.7916666666666666,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.95,
+    "seed": 12015,
+    "work_live": 316800,
+    "work_neuter": 622080
+   },
+   {
+    "live": 0.8916666666666667,
+    "neuter": 0.9166666666666666,
+    "random": 0.625,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.8333333333333334,
+    "seed": 12016,
+    "work_live": 308160,
+    "work_neuter": 604800
+   },
+   {
+    "live": 0.8833333333333333,
+    "neuter": 0.9083333333333333,
+    "random": 0.6416666666666667,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.8666666666666667,
+    "seed": 12017,
+    "work_live": 316800,
+    "work_neuter": 622080
+   },
+   {
+    "live": 0.925,
+    "neuter": 0.9166666666666666,
+    "random": 0.7583333333333333,
+    "refused": [],
+    "removals_live": 8,
+    "sabotage": 0.825,
+    "seed": 12018,
+    "work_live": 308160,
+    "work_neuter": 604800
+   }
+  ]
+ },
+ "script_commit": "8c5116b24a1a638a2bae2d87ae638f5b4e1f1b9e",
+ "verdicts": {
+  "P-DP": {
+   "disposition": "INCONCLUSIVE",
+   "pruner": "P-DP",
+   "readings": {
+    "C4": {
+     "degenerate": false,
+     "diffs": [
+      0.5126984126984127,
+      0.6992063492063492,
+      0.6666666666666667,
+      0.6476190476190475,
+      0.6158730158730159,
+      0.43492063492063493,
+      0.6944444444444444,
+      0.6452380952380952
+     ],
+     "fpr": 0.0390625,
+     "met": true,
+     "name": "P-DP C4 live > decoy-store control",
+     "t": 18.62992701251078
+    },
+    "C4_live_off_floor": true,
+    "E": {
+     "degenerate": true,
+     "diffs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "fpr": 0.0,
+     "met": false,
+     "name": "P-DP E executed work saved",
+     "t": 0.0
+    },
+    "R2": {
+     "degenerate": false,
+     "diffs": [
+      0.06666666666666665,
+      0.06666666666666665,
+      0.05714285714285716,
+      0.06666666666666665,
+      0.05714285714285716,
+      0.06666666666666665,
+      0.05793650793650795,
+      0.06666666666666665
+     ],
+     "fpr": 0.03515625,
+     "met": true,
+     "name": "P-DP R2 live > sabotage",
+     "t": 37.250279094570026
+    },
+    "R3": {
+     "degenerate": true,
+     "diffs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "fpr": 0.0,
+     "met": false,
+     "name": "P-DP R3 benefit",
+     "t": 0.0
+    },
+    "R3_all_seeds": {
+     "degenerate": true,
+     "diffs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "fpr": 0.0,
+     "met": false,
+     "name": "P-DP R3 benefit",
+     "t": 0.0
+    },
+    "R3_readable_seeds": [],
+    "R4": {
+     "degenerate": true,
+     "diffs": [
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937,
+      0.0007936507936507937
+     ],
+     "fpr": 0.0,
+     "met": true,
+     "name": "P-DP R4 non-inferiority (delta 0.000793651)",
+     "t": 0.0
+    },
+    "seeds": 8,
+    "union_bound": 0.1
+   },
+   "words": "R4 met (no harm shown) and no measured saving; the benefit half is INCONCLUSIVE (0 readable seeds, 5 needed). Not a null (P8 item 4); counts toward nothing; a dated owed row follows"
+  },
+  "P-EY": {
+   "disposition": "REFUSED",
+   "pruner": "P-EY",
+   "readings": {
+    "refused": [
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "live: P-EY: 20 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 22 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 22 scheduled",
+     "ey_neuter: P-EY: 0 refits measured, 23 scheduled",
+     "ey_sabotage: P-EY: 0 refits measured, 23 scheduled"
+    ],
+    "seeds": 8
+   },
+   "words": "per-seed precondition failed"
+  },
+  "P-LL": {
+   "disposition": "RETIRE-OR-EXEMPT",
+   "pruner": "P-LL",
+   "readings": {
+    "E": {
+     "degenerate": false,
+     "diffs": [
+      296640.0,
+      296640.0,
+      305280.0,
+      296640.0,
+      305280.0,
+      296640.0,
+      305280.0,
+      296640.0
+     ],
+     "fpr": 0.03515625,
+     "met": true,
+     "name": "P-LL E executed work saved",
+     "t": 189.68244417876323
+    },
+    "R2": {
+     "degenerate": false,
+     "diffs": [
+      0.050000000000000044,
+      0.050000000000000044,
+      -0.008333333333333415,
+      0.050000000000000044,
+      -0.016666666666666607,
+      0.05833333333333335,
+      0.016666666666666607,
+      0.10000000000000009
+     ],
+     "fpr": 0.04296875,
+     "met": true,
+     "name": "P-LL R2 live > sabotage",
+     "t": 2.7680610835316037
+    },
+    "R2_random": {
+     "degenerate": false,
+     "diffs": [
+      0.2833333333333333,
+      0.30833333333333335,
+      0.125,
+      0.30833333333333335,
+      0.14166666666666672,
+      0.2666666666666667,
+      0.24166666666666659,
+      0.16666666666666674
+     ],
+     "fpr": 0.046875,
+     "met": true,
+     "name": "P-LL R2 live > random",
+     "t": 8.675008825366401
+    },
+    "R3": {
+     "degenerate": false,
+     "diffs": [
+      -0.025000000000000022,
+      -0.016666666666666607,
+      -0.033333333333333326,
+      -0.016666666666666607,
+      -0.04166666666666663,
+      -0.02499999999999991,
+      -0.025000000000000022,
+      0.008333333333333415
+     ],
+     "fpr": 0.0546875,
+     "met": false,
+     "name": "P-LL R3 benefit",
+     "t": -4.199999999999987
+    },
+    "R4": {
+     "degenerate": false,
+     "diffs": [
+      -0.01666666666666669,
+      -0.008333333333333274,
+      -0.024999999999999994,
+      -0.008333333333333274,
+      -0.0333333333333333,
+      -0.01666666666666658,
+      -0.01666666666666669,
+      0.016666666666666746
+     ],
+     "fpr": 0.06640625,
+     "met": false,
+     "name": "P-LL R4 non-inferiority (delta 0.00833333)",
+     "t": -2.59999999999999
+    },
+    "seeds": 8,
+    "union_bound": 0.1
+   },
+   "words": "R4 not met: retire (P3 disposition 2) or an owner-visible dated exemption"
+  }
+ }
+}

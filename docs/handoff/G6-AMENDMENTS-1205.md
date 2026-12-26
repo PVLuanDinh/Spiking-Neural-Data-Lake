@@ -56,7 +56,7 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   `actor_context` (the chat learner's grown context) and the posed actor's own `_effect`. No listed
   population is called from those sites directly. NOT traced: whether a chat turn's answer is later
   written into a listed population downstream (for example the reason codebook or the episode
-  consolidator recording a chat turn). That trace is owed; until it exists, harm to any left-out
+  consolidator recording a chat turn). That trace is owed (done 2026-12-24, below); harm to any left-out
   population from a mask is UNREAD by this arm and is disclosed as unread. The digest guard above
   covers the search's own reads only.
 - Re-read this item when posed problems share the brain's pool (the one-reservoir change).
@@ -73,7 +73,29 @@ overlay), so they are NOT in the staged arm below and add nothing to its cost.
   - NEW population: `Brain._grid_held` (PR 108) is neither judged nor listed. It has units only after a grid task
     is answered with carry; such a brain is refused by name. It is deliberately not added here.
   - The list is re-read again after the pinned P-DP dev read and before the counted read, whatever the date.
-  - Still owed before the counted read: the downstream trace named above. It was not done in this re-read.
+
+- **The owed chat-answer trace, dated 2026-12-24 (pre-data; scratch brains at 9c66f93b5, no G6 seed; reviewer B's
+  edits folded):** no left-out population moved when every answer changed. By reading, the interaction learner's
+  answer goes to the reply text and to `Brain._route_pending` (one pending interpretation, used by the next typed
+  turn) and nowhere else; the episodes the consolidator stores, and reloads from the lake at a restart, are built
+  from tick state. By test (`g6-chat-answer-trace-1224/`: seed 99001, 300 ticks, 12 nights, persist on,
+  learned-route confirmations included): with every answer the learner gave replaced by a wrong label and its
+  weights zeroed at each wake, the state digests of all seven populations equal the unchanged run's at every
+  25-tick reading, while the routes and the learner's own digest differ. A repeat run is equal, and an answer
+  planted into the consolidator is seen at the first reading. So the "harm UNREAD" disclosure above is narrowed
+  by one path only: a changed chat answer did not reach a listed population on this trace.
+  - Limits: one seed; no restart inside the test; no confirmed SAFETY route in either arm; no posed problem and
+    no grown unit in the brain, so NO MASK was applied. Posed answers were not traced. Harm by that path, or by
+    any other, stays UNREAD. No arm command was typed (commands are read from the typed text, never from the
+    learned answer, and a confirmed route runs with `human=False`, which cannot move the arm).
+  - The turn count was NOT equal: 95 turns unchanged, 103 with wrong answers, because the answer decides whether
+    the brain asks "Did you mean", which adds a yes/no turn. Those extra turns moved nothing. Dropping the
+    teaching and the typed lines together moves five of the seven (not the attractor or the reason codebook);
+    the test does not separate the two.
+  - Equal turns are not enforced anywhere. Part (b) as built has no typed turns, ticks or sleep and checks the
+    seven digests after every read, so it does not need them. Any later arm with chat needs one fixed list of
+    turns, sent by position whatever the reply, its sha in each record, and a refusal when the shas differ.
+  - The downstream trace named above was not done in this re-read. CLOSED 2026-12-24: done, see the dated trace above.
 
 ## C. P-DP: the sensitive control, and the dev read that makes P-DP blind today
 
@@ -341,6 +363,70 @@ G's condition (i) wait on. G6's instrument code lands with PR 116 (main 55c5cf4a
   opt-in and RETIRED for new plans; v1 plans byte-identical; LIFECYCLE; drive-stage labels) and
   `gates/dormancy_gate.py` (the driver's retire row). All are behaviour-neutral on every v1 / live path
   (reds on PR 116). A G6 freeze written before this line is void against the new pin; none was written.
+- **Re-point, dated 2026-12-24 (landing batches 1 to 6 are on main):** main = **19d081118fcf08d08872aa6ba9b2733ad2020f34**
+  (batch 6's closing record). `LANDING_PIN` now names it and `PIN_BLOBS` is EMPTY, because every PR 116 edit is
+  inside the pin. Unlike the first re-point, this one moves brain code that is not PR 116's (engine, growth,
+  readout, plasticity and reservoir: `git diff --stat 28dfb9291 19d081118 -- src`), and nothing here claims those
+  changes are behaviour-neutral. So no earlier dev number carries over: every read in the order above is taken
+  fresh on this pin. A G6 freeze written before this line is void against the new pin; none was written. If a
+  later landing moves a pinned path before the freeze, the pin moves again by its own dated line.
+- **When the freeze is written, dated 2026-12-24 (reviewers A and B, jointly):** part (a) is frozen ONCE, after
+  landing batch 11 is on main: the pin moves there in one dated line, then `--write-freeze`. If batch 11 has not
+  started its battery by 2026-12-28, the pin is batch 10's closing record. After the freeze the pin stays,
+  whatever lands later; results name that build, and a claim about a later main needs the full read there. Until
+  the freeze, no G6 seed is read. Part (b) gets its own later pin. Each run record also carries `end_state`, one
+  sha of the attractor, the lifelong learner and the grower's model at full precision (in the run digest, so R0's
+  repeat check covers it; read by no decision).
+
+- **Re-point, dated 2026-12-26, the one the line above names (landing batch 11 is on main):** main =
+  **0a63fdfd5842987ea8d85689590f226b77c50ea2** (batch 11's closing record). `LANDING_PIN` now names it;
+  `PIN_BLOBS` stays EMPTY. Batches 7 to 11 move engine, growth, readout and faculty code
+  (`git diff --stat 19d081118 0a63fdfd5 -- src`), not claimed neutral; `native/`, `sleep/` and G6's instruments
+  are unchanged by them. No G6 seed was read under an earlier pin, and no freeze was written before this line.
+  The runs use a checkout of their own at this pin, so later landings (batch 12 changes `engine/brain.py`) do
+  not touch them. Steps (1a) and (1b) run through `g6-dev-calibration-1226/run_dev.py.txt`, which only starts the
+  pinned CLI and reports; R0's second live run is on 12001 and 12002.
+
+- **FREEZE, dated 2026-12-26 (before any G6 seed under this pin):** `g6-dev-calibration-1226/freeze.json`,
+  written on the PC by `--write-freeze` in a checkout of 18a5b1af5: pin 0a63fdfd5, instrument digest
+  59544e917c5c, the PC's own native build e151f3cc. (Sent with Windows line endings, committed with LF: same
+  values.) Reviewers A and B said yes to (1a) and (1b) with `run_dev.py.txt`, with these conditions: a new, empty
+  output folder; default seeds and ticks; one fixed OMP_NUM_THREADS; the script unchanged until its
+  `result.json` exists; no finished run deleted or rerun; an errored run reported before it is started again;
+  all 26 records and the schedules committed whatever they show; no P-LL count quoted from them. A false R0,
+  incomplete window, sabotage shortfall, zero floor call or `t_ref_holds` false goes to both before step (2).
+  Name only: the script was `run_dev.py` at 561cc989f, the commit the PC runs from; it is `run_dev.py.txt` here
+  because the P4c ratchet counts Python files under docs. Only its docstring's file name differs.
+  12001-12008 were read as dev seeds in December 2026 on older heads; they are read again here as dev, as E says.
+
+- **RESULT of (1a) and (1b), 2026-12-26 (dev, exploratory; nothing decided from it):** 26 of 26 runs on the PC in
+  one start, no error, one job, OMP_NUM_THREADS 2, under the freeze above; HEAD 561cc989f and a clean status
+  before and after. All records: `g6-dev-calibration-1226/runs/` (LF endings here; `SHA256SUMS.txt` is of the
+  PC's bytes, so only `result.json` differs from it). Recomputed from the records: equal to `result.json`.
+
+  | seed | live | decoy control | sabotage twin | P-EY held-out total |
+  |---|---|---|---|---|
+  | 12001 | 1248 | 700 | 1164 | 1070 |
+  | 12002 | 1260 | 420 | 1188 | 1060 |
+  | 12003 | 1248 | 420 | 1164 | 1108 |
+  | 12004 | 1260 | 561 | 1186 | 1057 |
+  | 12005 | 1260 | 420 | 1176 | 1081 |
+  | 12006 | 1236 | 420 | 1152 | 1111 |
+  | 12007 | 1260 | 419 | 1188 | 1064 |
+  | 12008 | 1260 | 665 | 1175 | 1076 |
+
+  P-DP counts are of 1260. The P-DP instrument can see on this pin: live is off chance (420) on every seed, above
+  the control (C4, t = 17.6) and above the twin (R2, t = 37.6), against the bar 1.895. T_ref holds (1111, seed
+  12006), every window is complete, R0 is equal on 12001 and 12002, no sabotage shortfall, no blind seed, floor
+  calls 147 to 149, one Python, torch and machine. None of the reviewers' stop conditions is met.
+  Disclosed: every count in the table equals the provisional read's at 469c7678. That read also had the OFF arm,
+  equal to live on all 8 seeds; OFF was NOT read here. If that still holds, 3 of 8 seeds are readable (12001,
+  12003, 12006), fewer than the 5 needed, so P-DP's benefit half would read INCONCLUSIVE at this difficulty.
+  Live records also hold P-LL counts; none is quoted (amendment G's attempt is the only P-LL dev read).
+  Added after both reviewers accepted it, 2026-12-26: live's only misses are on night 2 (24, 24 and 12 of 36 on
+  12001, 12003, 12006), about 100 ticks before the pruner first removes anything (ticks 142 to 161, night 7).
+  The twin's misses are on nights 7 to 11, after it acted. See amendment L.
+
 ## J. Which work count the mask-search verdict judges (DATED PRE-DATA AMENDMENT, 2026-12-17; r4 after reviewers A+B rounds 1-3)
 
 PR 89 added `GrownReturnPort.prune_pending`, which calls `grown_code._psp` per carried arrival per event to
@@ -422,3 +508,146 @@ B confirmed the wider set (2026-12-17 23:48Z) and added: every instance records 
 domain's unit count (`pinned_record`: count, domain_units, share), and when more than half the units are
 pinned (`PINNED_NEAR_TRIVIAL` 0.5) the record carries `near_trivial: true`, read as a close-to-trivial search,
 not a full one. Built, with reds.
+
+## L. P-DP: a seed is readable only after the pruner has acted; no harder cue (DATED PRE-DATA AMENDMENT, 2026-12-26; reviewers A and B asked for both parts; 12011-12018 NOT READ)
+
+- **The harder P-DP level (amendment H's open option, step (2) of amendment I) is DECLINED.** The builder leaned
+  to cueing 1 neuron of 6 instead of 2. Both reviewers showed it would mislead: live recall is 36 of 36 from
+  night 3 on, on every dev seed, and a bare attractor net without pruning also reaches 36 of 36 with a
+  1-neuron cue after a few more stores (A: night 3; B: the 8th store, 20 seeds; no brain, no G6 seed). A harder
+  cue adds only misses from before the pruner acts, calls every seed readable, and ends in a false "no benefit".
+- **Amendment H (b) had the same hole at today's cue, and it is closed here.** It called a seed readable on ANY
+  miss in the window. On the dev runs every live miss is on night 2, before the first removal, where OFF must
+  equal live. At 3 readable seeds in 8, five or more of eight come up about 1 time in 7, and P-DP would then
+  read RETIRE-OR-EXEMPT for no reason. New rule (`sleep_pruner_census.dp_readable`): a seed is readable only if
+  live or OFF is below 36 of 36 at a window reading taken AFTER that seed's first removal in the LIVE arm (used
+  for both arms, never the OFF arm's). No removal: not readable. The tick of each night reading is recorded
+  (`ArmRun.night_ticks`), not inferred. The minimum of 5 seeds, the per-n bars and the all-eight read beside it
+  stay. R2, C4, R4 and E stay on all eight seeds. Reds in tests/test_g6_campaign_a.py; two fail under the old rule.
+- **Expected end, written before the read:** P-DP INCONCLUSIVE: no harm shown, benefit untested. "No harm shown"
+  then means on recall that is at its ceiling once the pruner acts. The twin does lose on nights 7 to 11, so the
+  read can see harm. INCONCLUSIVE counts toward nothing and carries the owed row in G6-BATTERY-OWED.md.
+- **In the same freeze, so that no third one is needed** (the builder's addition, for the reviewers):
+  - P-LL's level is read from amendment G's committed attempt record (`ll_level`): LEVEL PINNED gives the level,
+    anything else leaves P-LL REFUSED as today. Every arm then reads the held-out set at that level with G's
+    mixture, and records the level. No code changes after the attempt, whatever it shows.
+    The attempt's marker and record now carry `landing_pin` (reviewer A: they did not, and amendment I voids a
+    record without it); a record without this pin gives no level.
+  - The attempt takes seconds, so its marker cannot be committed on its own while it runs. Instead the PC sends
+    the finished record unopened with its sha256, and it is committed and pushed before anyone reads it.
+  - Beside every P-LL number from here on: amendment G's three disclosures, and that the level is chosen on the
+    highest-utility twin alone. The random twin is not checked at that level, so P-LL can still end REFUSED in
+    the counted read, and that is no reason for another level (reviewer B).
+  - `g6_posed_binding.LEFT_OUT`, re-read after the pinned P-DP dev read: all seven stay out. The attractor's
+    reason no longer says its red is provisional; no old task binds its read. It is read again before part (b).
+- **The one second freeze** amendment I allows is written after both reviewers have read this change, before step
+  (3). The pin does not move. The (1a) and (1b) records stay valid under the first freeze: they were read under
+  it, the brain is the same, and nothing here changes what a run does except the fields it records.
+- **SECOND AND LAST FREEZE, dated 2026-12-26 (before step (3)):** `g6-dev-calibration-1226/freeze-2.json`, written
+  on the PC by `--write-freeze` in a clean checkout of 67ff6fa1b: pin 0a63fdfd5, instrument digest 11c17316982a,
+  build_fp 9928c813e5e4, native module e151f3cc7f15. Reviewers A and B both said yes to that head for the freeze
+  and for the one P-LL attempt under it. sha256 of the PC's bytes (CRLF) 8eab4844ae82, as committed (LF)
+  b2e3b0fc71d2.
+- **P-LL ATTEMPT, RESULT, dated 2026-12-26 (step (3); it cannot be repeated):** LEVEL PINNED at sample noise 0.50.
+  One start on the PC at c28235112, exit 0, 04:25:41Z to 04:25:46Z. The record and the output were committed and
+  pushed (0e16f13ba) before anyone read them. sha256 of the record: PC bytes 3fc12386a198, as committed (LF)
+  2b157e2a5ea6. At 0.50 the highest-utility twin scores 95 to 107 of 120 on 12041-12048 (cut 108; at 0.40 every
+  seed is above it) and the live arm 103 to 114 (floor 72). What this does and does not show:
+  - It shows only that the instrument can see a prune that keeps the rarer prototype. It is not a capability result.
+  - The construction was changed AFTER a first REFUSED, and the new mixture favours whichever arm keeps the
+    frequent mode.
+  - It is the instrument's held-out set, not the brain's own retention number.
+  - The random twin was not checked at this level, so P-LL can still end REFUSED in the counted read.
+- **The counted read's driver, dated 2026-12-26 (before 12011-12018):** `g6-dev-calibration-1226/run_counted.py.txt`
+  runs `campaign_a` over the pinned CLI, 76 runs, and refuses a run whose freeze or P-LL level is not the one above.
+  A stopped read may go on with the same command; every start is recorded and no verdict is formed before the last
+  run. It starts only after reviewers A and B have read it.
+- **R4's power, and what "R4 not met" may say, dated 2026-12-26 (reviewer A; before 12011-12018):** at noise 0.50
+  the P-LL live-minus-OFF difference has an SD of 1.9 items of 120 (reviewer A, 64 seeds outside G6's block, noise
+  only, no mean or sign printed). With 8 seeds and the one-item margin, a pruner that does NO harm meets R4 only
+  38 times in 100; power .8 needs about 23 seeds. The code reads "R4 not met" as RETIRE-OR-EXEMPT. So, for all
+  three pruners: if R4 is not met, "harm" is said only if OFF beats live at t > 1.895 on the same 8 seeds.
+  Otherwise the row is INCONCLUSIVE, "harm not excluded", whatever word the code prints, and nothing is retired
+  for it (P8 item 4). The driver lists that t for each pruner as `off_beats_live`. Reviewer B agrees, with an SD
+  of 2.3 items (96 standalone seeds, only the SD printed): R4 is then met 3 to 4 times in 10, and .8 needs about
+  24 to 32 seeds. P-EY's power is not known. B's additions, for all three pruners:
+  - "R4 met but neither R3 nor E" has the same gap ("no benefit" from 8 seeds). It retires nothing by itself; it
+    goes to A and B with the bound on the benefit.
+  - RETIRE-OR-EXEMPT is never quoted alone: this line's reading and the OFF-over-live t stand beside it. An
+    INCONCLUSIVE row gets a dated owed row with the number of seeds it needs.
+- **Restarts of the counted read (reviewers A and B):** only after a stop from outside (power, memory, sleep), with
+  the same command, OUTDIR, HEAD and OMP_NUM_THREADS=2 (the driver refuses another HEAD or thread count). Nothing in
+  OUTDIR is opened, edited or deleted before result.json exists; files are only counted. A refusal by the driver,
+  the same run failing twice, or more than one row in `hosts` stops the read and goes to the reviewers. starts.txt
+  and all 76 records are committed, with the reason for each stop.
+- **PART (a) COUNTED READ, RESULT, dated 2026-12-26 (author's reading; reviewers A and B recount it):** 76 runs on the
+  PC at 8c5116b24, one start, exit 0, 04:41:05Z to 07:02:30Z; all records committed (297bec0f3) before anyone read
+  them: `g6-dev-calibration-1226/counted/`. R0 equal on 12001 and 12002. 12011-12018 are spent.
+  - **P-DP: INCONCLUSIVE**, as expected. Live equals OFF on every seed (R4 met, no harm shown on recall that is at its
+    ceiling once the pruner acts); 0 of 8 seeds readable, so the benefit is untested. R2 t = 37.3, C4 t = 18.6.
+  - **P-LL: harm, by the line above.** OFF beats live at t = 4.20 (bar 1.895): 3, 2, 4, 2, 5, 3, 3, -1 items of 120,
+    mean 2.6 (95% interval 1.1 to 4.1). Both twins lose (R2 t = 2.77, random t = 8.68). Live does about half of
+    OFF's work (E met), which does not save it, because R4 is not met. The code's word is RETIRE-OR-EXEMPT; nothing
+    is retired or exempted by this line. At noise 0.50, level read from record sha256 2b157e2a5ea6 in every arm.
+    It is the instrument's held-out set, not the brain's own retention number; the construction was changed AFTER a
+    first REFUSED, and its mixture favours whichever arm keeps the frequent mode; the random twin was not checked
+    when the level was chosen; a passing R2 shows only that the instrument can see a prune that keeps the rarer
+    prototype.
+  - **P-EY: REFUSED, by a fault in the instrument, not a finding.** `_ey_neuter` and `_ey_sabotage` (2026-10-06) do
+    not take the `protect` argument the grower has passed since e0478c561 (2026-12-05). Each refit in those two arms
+    raised TypeError and the sleep tick swallowed it: 175 times per arm in run-log.txt, 0 refits measured. Shown
+    again on reds seed 12031, 300 ticks: 0 of 7 refits as is, 7 of 7 when the replacements take `protect` and set
+    `self.pruned`, as the real method does. No earlier dev run used these arms, so nothing caught it. P-DP and P-LL
+    are read from other arms. Apart from that, live seed 12015 measured 20 of 22 refits (none at ticks 20 and 40),
+    which would also refuse P-EY.
+- **Reviewers A and B, jointly, 2026-12-26, after recounting all 76 records:** every row above stands. P-DP
+  INCONCLUSIVE with its owed row in G6-BATTERY-OWED.md. P-LL: harm stands (t 4.20, and t 2.60 past the one-item
+  margin); they recommend RETIRE to the owner, with a dated exemption as the other option. Limits to say with it:
+  three synthetic tasks, noise 0.50, 14 units, no claim at a larger scale; the pruner saves little; a brain that
+  already pruned gets nothing back. P-EY: REFUSED; repaired by amendment M.
+
+## M. P-EY: the arms repaired, and a dev check before any new read (DATED PRE-DATA AMENDMENT, 2026-12-26; ruled jointly by reviewers A and B; 12021-12028 NOT READ and shut)
+
+Why: section L's counted read left P-EY REFUSED because both P-EY arms broke on the grower's `protect` argument and
+the sleep tick swallowed it. No P-EY difference between arms has been read on any seed.
+
+- **(a) A broken arm cannot read as a result.** `run_arm` raises if the brain counted any swallowed sleep fault
+  (`Brain._sleep_faults`), so the CLI writes no record and the driver stops. Every arm now runs on a real brain in
+  the tests (seed 12031, 160 ticks), and the old signature is a red. This holds for all nine arms.
+- **(b) The arms.** OFF takes the real method's nothing-to-drop exit and pays no scoring. The twin replaces only the
+  CHOICE inside the real `prune_unearned` (the units whose removal costs the most training-row error), so guard,
+  survivor mask, signs and re-solve are the grower's own, and it spares `protect` units as live does. A removal is a
+  cut the grower ADOPTED (`ArmRun.ey_cuts`), never a trial copy of the answer ladder or a cut on a model it did not
+  keep. The twin's count is keyed by the grower's tick, and any mismatch with live refuses the seed.
+- **(c) INERT only if NO seed removes anything** (`decide_pruner`, all three pruners). Seeds without a removal are
+  listed. Before, one was enough, and 12014 had none for P-EY. No verdict in section L changes: every seed removed
+  something for P-DP and P-LL.
+- **(d) Which refits score.** Those measured in all three arms, with the same held-out count. Missing in all three is
+  allowed; missing in only some, or a different held-out count, refuses the seed. At least 18 common refits.
+- **(e) The dev check, one time:** live, OFF and the twin on 12001-12008 (`run_ey_dev.py.txt`, 24 runs) under a new
+  freeze, `freeze-3.json`, on the same pin. It prints the SD of live minus OFF, the seeds a harmless pruner would
+  need to meet R4 at power .8, whether the twin loses, and refusals. No score, mean or sign of live minus OFF is
+  printed or worked out from the records. This freeze is allowed by this amendment only.
+    The SD and the count come from live and OFF alone, over the refits those two share; a refusal in the twin
+    leaves only "the twin loses" unread (reviewer A). A restart only after a stop from outside; a run that raises
+    goes to the reviewers. All 24 records and starts.txt are committed (reviewer B).
+- **(f) The reserve 12021-12028 opens only if** the twin loses there AND both reviewers see power .8 at a seed count
+  we can afford, by a further dated line. Otherwise P-EY ends INCONCLUSIVE with a dated owed row.
+- **Expected end, written before the check:** P-EY INCONCLUSIVE. The margin is 1 item in 1111, so an SD of only 0.5
+  percentage points already needs about 190 seeds. The twin may also not lose: on seed 12031 live cut 4 units in
+  900 ticks and the twin did not score below it (looked at for this one bit only).
+- **How it closes (reviewers A and B, 2026-12-26):** if the count is about 100 or more, or the twin does not lose,
+  P-EY ends INCONCLUSIVE and the reserve stays shut, with a dated owed row that gives the SD, the seed count and
+  whether the twin lost. The row says "harm not measured", never "harmless" or "no benefit".
+- **What a null `twin_loses` means, dated 2026-12-26 (before the dev check; found by reviewers C and D, ruled by A
+  and B):** the twin can miss live's number of cuts through no fault in the arm: after different cuts its growth
+  gate can be shut where live cut (12031, 3 short), or it has too few units it may cut (9902, 1 of 3 cut). It missed
+  on 2 of C's 3 seeds, so this end is EXPECTED before the run. `twin_loses` null means the twin was not shown to
+  lose. P-EY then closes INCONCLUSIVE like "does not lose", whatever the seed count. The check still runs as frozen
+  at 59ded8b82, for the SD and the seed count, which use only live and OFF.
+  - The owed row then says the twin could not be matched on seeds N, not that it failed to lose; for each such seed,
+    the reason (gate shut, or too few units) and how many cuts it fell short; and the SD, the seed count, the date
+    and the words "harm not measured".
+  - Before any later P-EY read, A and B rule how a twin that cannot match live's cuts is handled. That rule is
+    written from how the gate and the units work, and tried on exposed seeds outside 12001-12008. Nobody looks up
+    whether the twin did better or worse on these eight before it is signed.
