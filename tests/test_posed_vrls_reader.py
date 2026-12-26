@@ -1,7 +1,10 @@
-"""T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls" (design
+"""T131 vrls r1: the online ridge read behind the posed `reader_code` marker "event.v3/vrls160" (design
 docs/handoff/readout-encoding/ONLINE-RIDGE-READ-R1-DESIGN-1221.md, reds 1-13 and 16; red 14 is
 test_posed_vrls_reader_door.py, red 15 the A/B vrls-r1/ab.py.txt). Fixtures only: every reader code
-is refused on the live home (READER_CODE_LIVE)."""
+is refused on the live home (READER_CODE_LIVE).
+
+Dated line 2026-12-26 (VRLS160-DESIGN-1226.md r1): the solve starts at P = I/160, not I, under the
+new code name; reds 17-19 are that change's own."""
 
 import ast
 import copy
@@ -41,10 +44,10 @@ def _taught(xs, ys):
     return lr
 
 
-def _reference(xs, ys, *, first=True, ddof=0, lam=1.0, bias=False, forget=1.0):
+def _reference(xs, ys, *, first=True, ddof=0, lam=160.0, bias=False, forget=1.0):
     """The frozen gate's rls() (vrls_gate.py.txt, sha256 e0a62adc...): Welford with the percept
-    counted first, population sd, z = (x - m)/(s + 1e-9), RLS with P0 = I, no bias, no forgetting;
-    copied, with each plant as a switch. Returns the final statistics, P and W."""
+    counted first, population sd, z = (x - m)/(s + 1e-9), RLS with P0 = I/lam, no bias, no forgetting
+    (the gate ran lam 1, the start before 2026-12-26; vrls160 is lam 160); copied, with each plant as a switch. Returns the final statistics, P and W."""
     n = len(xs[0])
     m, m2 = np.zeros(n), np.zeros(n)
     P, W, T = np.eye(n + bias) / lam, np.zeros((len(LABELS), n + bias)), np.eye(len(LABELS))
@@ -84,7 +87,7 @@ def _scores_hex(lr, probes):
 
 def test_1_exactness_equals_the_frozen_rule_and_every_plant_fails():
     """P and W equal the gate's rls() within 1e-12 relative, the answers are equal, and each plant
-    (counted after, ddof 1, lambda 10, a bias line, forgetting 0.999, an all-9 argmax) differs."""
+    (counted after, ddof 1, the old start lambda 1, a bias line, forgetting 0.999, an all-9 argmax) differs."""
     xs, ys = _stream()
     lr = _taught(xs, ys)
     m, sd, P, W = _reference(xs, ys)
@@ -94,7 +97,7 @@ def test_1_exactness_equals_the_frozen_rule_and_every_plant_fails():
     probes = _stream(seed=4)[0] + [list(-np.array(x)) for x in xs[:20]]
     answers = [lr.respond(x) for x in probes]
     assert answers == _ref_answers(m, sd, W, probes, {GREET, GOAL})
-    for plant in ({"first": False}, {"ddof": 1}, {"lam": 10.0}, {"bias": True}, {"forget": 0.999}):
+    for plant in ({"first": False}, {"ddof": 1}, {"lam": 1.0}, {"bias": True}, {"forget": 0.999}):
         _, _, _, plant_w = _reference(xs, ys, **plant)
         assert plant_w.shape != got_w.shape or not np.allclose(got_w, plant_w, rtol=1e-6), plant
     nine = _ref_answers(m, sd, W, probes, {GREET, GOAL}, every_label=True)
@@ -110,7 +113,7 @@ def test_2_statistics_count_the_percept_first_and_a_read_moves_nothing():
     v = lr._vrls
     # counted first: the first teach standardizes to z = 0, so it moves neither W nor P
     assert v["mean"] == x and v["m2"] == [0.0] * 6 and v["taught"][GOAL] == 1
-    assert v["w"] == [[0.0] * 6] * len(LABELS) and v["p"] == np.eye(6).tolist()
+    assert v["w"] == [[0.0] * 6] * len(LABELS) and v["p"] == (np.eye(6) / 160).tolist()
     y = [1.0, -2.0, 0.25, 3.0, 0.0, 1.5]
     lr.interact(y, "GREET", _record=False)
     mean, sd = lr._stats()
@@ -272,6 +275,34 @@ def test_7_a_checkpoint_round_trips_rolls_back_and_a_malformed_block_is_refused_
         fresh._restore_snapshot(no_block)
 
 
+def test_17_the_solve_is_the_ridge_of_160_over_the_standardized_teaches():
+    """W equals the closed-form ridge solve W (Z'Z + 160 I) = Y'Z over the running-z sequence; the
+    same solve with ridge 1 (the start before 2026-12-26) does not."""
+    xs, ys = _stream()
+    lr = _taught(xs, ys)
+    x = np.array(xs)
+    z = np.array(
+        [(x[t] - x[: t + 1].mean(0)) / (x[: t + 1].std(0) + EPS) for t in range(len(xs))]
+    )
+    y = np.eye(len(LABELS))[[LABELS.index(a) for a in ys]]
+    solve = {lam: np.linalg.solve(z.T @ z + lam * np.eye(z.shape[1]), z.T @ y).T for lam in (160, 1)}
+    got = np.array(lr._vrls["w"])
+    assert np.allclose(got, solve[160], rtol=0, atol=1e-10)
+    assert not np.allclose(got, solve[1], rtol=0, atol=1e-3)
+
+
+def test_18_a_zero_lesson_block_restores_and_one_with_the_old_start_is_refused():
+    fresh = VrlsLearner(LABELS, 6, seed=0)
+    snap = fresh._snapshot()
+    twin = VrlsLearner(LABELS, 6, seed=0)
+    twin._restore_snapshot(snap)
+    assert twin._vrls == fresh._vrls and twin._vrls["p"] == (np.eye(6) / 160).tolist()
+    old = copy.deepcopy(snap)
+    old["state"]["tree"]["attrs"]["_vrls"]["items"]["p"] = np.eye(6).tolist()
+    with pytest.raises(ValueError, match="VRLS_STATE"):
+        twin._restore_snapshot(old)
+
+
 def test_12_a_learner_with_an_event_sink_refuses_a_teach_outside_the_r2_boundary():
     lr = VrlsLearner(LABELS, 4, seed=0)
     lr.event_sink = lambda *a: None
@@ -315,7 +346,7 @@ def _bind_vrls(brain, monkeypatch, **extra):
 
 @pytest.mark.pool
 def test_8_a_marked_actor_reads_teaches_and_survives_a_real_restart(monkeypatch):
-    """A bind carrying event.v3/vrls teaches and reads through VrlsLearner (its stamp names the
+    """A bind carrying event.v3/vrls160 teaches and reads through VrlsLearner (its stamp names the
     rule) and its carrier survives a restart in a new process with the same semantic state."""
     with _private_brain() as (brain, private):
         _, _, actor = _bind_vrls(brain, monkeypatch)
@@ -332,6 +363,40 @@ def test_8_a_marked_actor_reads_teaches_and_survives_a_real_restart(monkeypatch)
         restarted = _restart(private)
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
+
+
+@pytest.mark.pool
+def test_19_a_new_bind_under_the_old_code_name_is_refused(monkeypatch):
+    with _private_brain() as (brain, _):
+        with pytest.raises(ValueError, match="reader_code"):
+            _bind_vrls(brain, monkeypatch, reader_code="event.v3/vrls")
+
+
+@pytest.mark.pool
+def test_19_a_home_saved_under_the_old_code_name_is_refused_at_restart(monkeypatch):
+    """The class name did not change with the start, so the bind row's code is what tells an old
+    saved solve (started at P = I) from this one."""
+    from snn_data_lake.engine.brain import make_brain
+
+    old = "event.v3/vrls"
+    with _private_brain() as (brain, _):
+        real = brain.bind_part_d_reader
+        with monkeypatch.context() as m:  # the old build's name, for the save only
+            m.setattr(posed_problem, "READER_CODE_VRLS", old)
+            m.setitem(posed_problem.READER_CODES, old, 1)
+            m.setattr(VrlsLearner, "CODE_RULE", old)
+            m.setattr(
+                brain,
+                "bind_part_d_reader",
+                lambda f: real({**f, "reader_code": old, "arm": "RSTDP_D"}),
+            )
+            _saved_one_actor(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert "ii.xor" not in again._g9_actors
+            assert "reader_code" in f"{again._r2_fault} {again._g9_refused}"
+        finally:
+            again.close()
 
 
 def _held_reads(actor, monkeypatch):
@@ -507,7 +572,7 @@ def test_6_the_live_home_refuses_the_marker_on_all_three_routes(monkeypatch):
         _bind_vrls(brain, monkeypatch)
         rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
         event = [e for e in rows if e["kind"] == "posed_problem"][-1]
-        assert json.loads(event["source"])["factory"]["reader_code"] == "event.v3/vrls"
+        assert json.loads(event["source"])["factory"]["reader_code"] == "event.v3/vrls160"
         with monkeypatch.context() as m:
             m.setattr(type(brain), "_g9_on_live_home", lambda self: True)
             actors = {}
@@ -866,7 +931,7 @@ def _vrls_census(tree):
 
 def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
     """Reviewer D item 1 (P3, PR 150's form): until the first src caller lands (VrlsLearner's dated
-    docstring line, expiry 2027-02-28), no module under src/ binds reader_code event.v3/vrls, by
+    docstring line, expiry 2027-02-28), no module under src/ binds reader_code event.v3/vrls160, by
     name or through an alias (lens C low, 2026-12-22: an assignment, loop or import chain, or a
     module-level alias of the reader's own three files such as READER_CODES); no module outside
     those three files names the code at all; and inside them every naming is pinned per def, so a
@@ -890,14 +955,14 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
 @pytest.mark.parametrize(
     "src,kind",
     [
-        ("bind({'reader_code': 'event.v3/vrls'})", "bind"),
+        ("bind({'reader_code': 'event.v3/vrls160'})", "bind"),
         ("def f(pp):\n    return dict(reader_code=pp.READER_CODE_VRLS)", "bind"),
         ("def f(fac):\n    fac['reader_code'] = READER_CODE_VRLS", "bind"),
         ("def f(fac):\n    fac.setdefault('reader_code', VrlsLearner.CODE_RULE)", "bind"),
         ("def f(*, reader_code=online_ridge.CODE_RULE):\n    return reader_code", "bind"),
-        ("g = lambda: make(**{'reader_code': 'event.v3/vrls'})", "bind"),
+        ("g = lambda: make(**{'reader_code': 'event.v3/vrls160'})", "bind"),
         ("_V = READER_CODE_VRLS\ndef f(fac):\n    fac['reader_code'] = _V", "bind"),
-        ("A = 'event.v3/vrls'\nB = A\nbind(reader_code=B)", "bind"),
+        ("A = 'event.v3/vrls160'\nB = A\nbind(reader_code=B)", "bind"),
         (
             "def f(self, fac):\n    self._c = pp.READER_CODE_VRLS\n"
             "    fac['reader_code'] = self._c",
@@ -919,7 +984,7 @@ def test_16_no_src_caller_binds_the_vrls_code_while_the_reader_is_dormant():
             "codes = [c for c in READER_CODES]\nbind(reader_code=codes[-1])",
             "bind",
         ),
-        ("CODE = 'event.v3/vrls'", "name"),
+        ("CODE = 'event.v3/vrls160'", "name"),
         ("from snn_data_lake.readout.posed_problem import READER_CODE_VRLS as CODE", "name"),
         ("from snn_data_lake.readout.online_ridge import CODE_RULE", "name"),
         ("import snn_data_lake.readout.online_ridge", "name"),
@@ -935,7 +1000,7 @@ def test_16_the_dormancy_red_sees_each_form(src, kind):
         "def f(fac, reader_code=None):\n    fac['reader_code'] = reader_code",
         "bind({'reader_code': READER_CODE_TICKS4})",
         "def f(fac):\n    return fac.get('reader_code') == 'event.v2/ticks4'",
-        "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls) has no live caller'",
+        "MSG = 'READER_CODE_LIVE: reader_code (event.v3/vrls160) has no live caller'",
         "for code in (READER_CODE_EVENT, READER_CODE_TICKS4):\n    bind(reader_code=code)",
         "from snn_data_lake.readout.event_code import CODE_RULE\nbind(reader_code=CODE_RULE)",
     ],
