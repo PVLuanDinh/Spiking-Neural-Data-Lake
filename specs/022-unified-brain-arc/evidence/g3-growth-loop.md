@@ -2212,10 +2212,13 @@ Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their 
    - *First problem of a brain* (no trial): whole batches stay, and the next start goes on with the next batch, without
      attempts. A half-written batch is "brain lost", as in (p) 9 point 7.
    - *Later problem:* all batches of the trial are out, as in (p) 9 point 1. This holds until the first attempt after the
-     growth has ended.
+     growth has ended. A half-written batch (births without their spend row) is "brain lost" here too, as with nine units
+     today; eleven batches have eleven such moments (reviewer C).
    - *A refused batch, or a source that has none to give, in the middle* is no stop. The problem ends by today's name. The units
      it holds (fewer than 99) are never used or counted as a set, and the brain is listed apart, not usable as a start
-     (reviewer B).
+     (reviewer B). The engine's door also judges the earlier problems at each admission. A batch it refuses there ends the
+     problem as "refused", not as "first growth undone", with none of the units kept on a later problem; G10 counts it as the
+     brain's failure (reviewer C).
    - *After any undo of the 99* the problem ends by name: "first growth undone", with one of two causes that no result mixes
      (reviewer A). **By the brain:** the never-forget check failed, or its own rules discarded the trial. That is the brain's
      failure. **By a stop from outside** (kill, crash, lost machine): a machine fault, never "the brain could not solve it"; in

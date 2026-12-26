@@ -654,7 +654,9 @@ class Ledger:
         if (
             self.flat_rule() == FLAT_SHARED_RULE
             and not self.shared_draw_used_up(problem_id)
-            and not (self.filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget)
+            and not (
+                self._filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget
+            )
         ):
             raise LedgerError(
                 f"SHARED_DRAW_OPEN: {problem_id!r} is {rec.state} with {rec.spend_since_teach} of "
@@ -679,7 +681,7 @@ class Ledger:
                 failed += 1
         return failed
 
-    def filling(self, problem_id):
+    def _filling(self, problem_id):
         """Amendment (p) 14: the first growth is begun and not yet FLOOR_UNITS."""
         spent = [r for r in self._problem_rows(problem_id) if r["op"] == "spend" and r["units"]]
         return bool(spent) and "floor" in spent[-1] and sum(r["units"] for r in spent) < FLOOR_UNITS
@@ -1823,7 +1825,7 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
-        filling = self.ledger.filling(self.problem_id)
+        filling = self.ledger._filling(self.problem_id)
         if self.exam and not filling and self._failed_exams() < EXAM_TRIES:
             raise LedgerError(
                 f"EXAM_NO_FAILURE: problem {self.problem_id!r}: {self._failed_exams()} failed exams on "
@@ -2073,7 +2075,7 @@ class GrowthLoop:
             if undone:  # by a stop: the pose has just retired the units
                 return self._paused(undone)
             rec = self.ledger.ledger(self.problem_id)
-            tries, filling = 0, self.ledger.filling(self.problem_id)
+            tries, filling = 0, self.ledger._filling(self.problem_id)
             while self.exam and not filling and self._failed_exams() < EXAM_TRIES:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
                     return self._paused(TRIALS_DISCARDED)
