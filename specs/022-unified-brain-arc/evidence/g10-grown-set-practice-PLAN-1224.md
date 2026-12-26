@@ -142,8 +142,8 @@ It also closes a gap in the exam (B's rule, A's details, both agreed on 2026-12-
 | the copy must match the brain first; the planted set excuses nothing | A, B | 2 |
 | repairs restart on new seeds; a change to raise a rate is a new design | A, B | 3 |
 
-## 10. Stage 1's outcome and the revision (DRAFT r3, 2026-12-26; not signed)
-**Status: draft for A and B. Nothing in 10.3 to 10.6 is in force, and no brain grows, until both have signed.** Sections 1 to 9 stand where this section does not name a change.
+## 10. Stage 1's outcome and the revision (r3, 2026-12-26; signed by A and B)
+**Status: 10.1 to 10.4, 10.6 and 10.7 are signed by A and B, 2026-12-26 07:49Z. 10.5 is kept as text only and needs its own signatures: no unit budget of 270, no 124 attempts and no growth is signed here.** Growth's thread may build `exam.v2`; C and D read the code. Sections 1 to 9 stand where this section does not name a change.
 
 ### 10.1 What stage 1 gave
 **Stage 1 was stopped, not passed,** on 2026-12-26 at 04:00Z, after the first tries of 4 of the 14 seeds. This thread stopped it, and A and B agreed. No new problem had been read. Program: `stage1.py` sha256 3e9c3dc1, on main 549f93111. Units: learned source, not compared with random units here.
@@ -182,8 +182,9 @@ A setting of its own, on `gs.` ids only. `exam.v1` and the frozen growth confirm
 2. **In growth, so for every earlier problem, the fourth attempt must be one of the passes** (growth's thread; A and B agree). Every attempt is a new reader, and the brain holds only the last one. A reader from an earlier attempt cannot be brought back without a new store. At 11 of 12 this accepts a good set about 90 times in 100 instead of 96. A refused one grows nine more units. **The held-out score is read on that fourth, kept reader.**
 3. **An earlier problem's attempt passes only when it is right on 288 texts:** the 128 of `exam.v1` and 160 more, from the 40 word groups that are in no part of that problem and in no part of the new problem's slot. So none of the 160 is a held-out text of either.
 4. **The new problem keeps its 128 texts,** because it has no 160 spare ones of its own. The 3 of 4 holds for it too, covered and uncovered alike and in every arm (A).
-   - **Which rule for the new problem on a set that already exists is open between A and B.** Point 2 is not taken over as it stands, because the two refusals cost different things: in growth a refused good set grows nine more units, here it is a covered miss. A: plain 3 of 4, the copy keeps its first passing reader, held-out read on that one. B: point 2, and when only the fourth fails, a fifth attempt that must pass. **It is settled before a new stage 1, from the measured rate per attempt.** If the new problem grows units of its own, point 2 holds for that growth.
-   - The build must leave room for a fifth attempt.
+   - **For the new problem on a set that already exists, in every arm:** four attempts run, and it passes when at least 3 pass and the fourth is one of them. If the first three pass and only the fourth fails, one fifth attempt runs and must pass. Held-out is read on the last, kept reader. If the new problem grows units of its own, point 2 holds for that growth.
+   - Why it differs from point 2: in growth a refused good set grows nine more units, here a refusal is a covered miss.
+   - **Owed before a new stage 1:** its bars, worked out again from the measured rate per attempt.
    - In sections 2 and 5, "passed" and "solved" for the new problem then mean this, and the exam's amendment takes it over.
 5. **"Four failures in a row" becomes "four attempts at a level without a solve"** in growth's rules on when to grow, on restarts ((p) 9) and on a used-up draw ((p) 2).
 6. **A known weak point:** other earlier problems in the same home draw their taught texts from the same 40 groups, some with another label. On stage 1's 14 seeds, a second try's brain has already been taught 48 to 76 of the 160 texts (63 on average), a third try's 76 to 112. Each problem has its own reader and texts are read with learning off, so no answer is shared. But a unit grown for an earlier problem and given to a later one was taught on some of these texts, so the 288 could be easier than the held-out 96. The result therefore prints wrong counts on the 128 and the 160 apart, and for a second or later try the 160 split into texts a former try was taught and texts it was not. Passes with held-out errors stay counted.
@@ -218,7 +219,7 @@ Agreed by A and B before the program was written. `planted.py` runs only after D
 
 - **The stricter reading gives 72 too:** 0, 1, 3, 4 and 3 seeds at the five sizes.
 - **The 128 texts alone are too easy a check:** at 54 units, 13 of 16 attempts pass them and 8 of 16 pass all 288.
-- **Rate per attempt from 72 units up:** 45 of 48 on the 288 texts, 47 of 48 on the 128. These are planted sets on their own problem, not on a new one.
+- **Rate per attempt from 72 units up:** 45 of 48 on the 288 texts, 47 of 48 on the 128. These are planted sets on their own problem, not on a new one. The rate is rough: four seeds, and all three misses come from two of them (about .83 to .99 even if the attempts were independent).
 - The thinnest pair had 1 or 2 units at 36, 2 or 3 at 54, 3 to 5 at 72.
 - **Limit:** four exposed seeds and planted units, which hear exactly the needed pair and nothing else. A grown set with 72 such units also holds others, and nothing here says that those do no harm.
 - Cost: 1.3 core-hours. About 38 in all.
