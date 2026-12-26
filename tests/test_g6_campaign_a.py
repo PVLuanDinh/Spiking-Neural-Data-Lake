@@ -31,8 +31,9 @@ def _fake(floor_calls=5, cross=False, seen=None):
         run = spc.ArmRun(seed=seed, arm=arm, ticks=ticks)
         run.nights = [[k, True, c] for k in range(1, 37)]
         run.night_ticks = [25 * k for k in range(1, 37)]
-        run.refits = [[20, 36, c]]
-        run.expected_refits = 1
+        run.refits = [[20 * k, 36, c] for k in range(1, 23)]
+        run.ey_cuts = [[25 * k, 20 * k, 2 if k == 1 else 0] for k in range(1, 23)]
+        run.expected_refits = 22
         run.ll = [[t, c, 36] for t in range(3)]
         run.ll_learned = 3
         run.removals = {pid: [[3, 2], [9, 1]] for pid in ("P-DP", "P-EY", "P-LL")}
@@ -64,7 +65,10 @@ def test_sabotage_twins_receive_the_live_arms_exact_schedule():
     per_seed = [s for s in seen if s[0] == SEEDS[0]]
     assert per_seed[0][1] == "live"  # the live arm runs first
     for _seed, arm, sched in per_seed:
-        assert sched == ([2, 1] if arm in spc.SABOTAGE_OF else None), arm
+        want = [2, 1] if arm in spc.SABOTAGE_OF else None
+        if arm == "ey_sabotage":  # amendment M: [grower tick, adopted cut] per refit
+            want = [[20 * k, 2 if k == 1 else 0] for k in range(1, 23)]
+        assert sched == want, arm
 
 
 def test_r0_needs_two_dev_seeds():
@@ -271,6 +275,66 @@ def test_the_campaign_takes_p_ll_level_only_from_a_pinned_attempt(tmp_path):
     assert "F and G" not in str(verdicts["P-LL"].readings.get("refused"))
     blind, _ = spc.campaign_a(SEEDS, DEV, runner=base, controls=_ok)
     assert "F and G" in str(blind["P-LL"].readings["refused"])
+
+
+# --- amendment M: the P-EY repair (2026-12-26).
+@pytest.mark.parametrize("arm", spc.ARMS)
+def test_every_arm_runs_on_a_real_brain_without_a_swallowed_sleep_fault(arm):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    sched = {"dp_sabotage": [0, 0, 0], "ey_sabotage": [[40, 1]], "ll_sabotage": [0]}.get(arm)
+    with throwaway_home():
+        run = spc.run_arm(12031, arm, ticks=160, schedule=sched)
+    assert run.expected_refits == len(run.refits) == len(run.ey_cuts) >= 3
+    if arm == "ey_neuter":
+        assert not any(n for *_, n in run.ey_cuts)
+    if arm == "ey_sabotage":
+        assert [t for _, t, n in run.ey_cuts if n] == [40] and run.sabotage_shortfall == 0
+
+
+def test_an_arm_with_a_stale_signature_is_void_not_a_result(monkeypatch):
+    from snn_data_lake.substrate.home import throwaway_home
+
+    monkeypatch.setattr(spc, "_ey_neuter", lambda self, X, y, tol=0.0: 0)  # the 2026-10-06 form
+    with throwaway_home(), pytest.raises(RuntimeError, match="swallowed sleep faults.*grow"):
+        spc.run_arm(12031, "ey_neuter", ticks=90)
+
+
+def _ey_runs(edit=None, n=22):
+    runs = [spc.ArmRun(seed=1, arm=a, ticks=0) for a in ("live", "ey_neuter", "ey_sabotage")]
+    for k, run in enumerate(runs):
+        run.refits = [[20 * i, 10 + i, 5 + i - k] for i in range(1, n + 1)]
+    if edit:
+        edit(runs)
+    return runs
+
+
+def test_p_ey_scores_only_refits_every_arm_measured():
+    def drop(*arms):
+        return lambda runs: [runs[k].refits.pop(0) for k in arms]
+
+    def shift(runs):
+        runs[1].refits[4][1] += 1
+
+    full, why = spc.ey_common(_ey_runs())
+    assert why is None and full[0] > full[1] > full[2]
+    accs, why = spc.ey_common(_ey_runs(drop(0, 1, 2)))  # missing in all three: allowed
+    assert why is None and accs != full
+    for edit in (drop(1), drop(0, 2), shift):
+        accs, why = spc.ey_common(_ey_runs(edit))
+        assert accs is None and "do not share" in why
+    assert spc.ey_common(_ey_runs(n=spc.EY_MIN_REFITS))[1] is None
+    assert "18 needed" in spc.ey_common(_ey_runs(n=spc.EY_MIN_REFITS - 1))[1]
+
+
+def test_one_seed_without_a_removal_is_not_an_inert_pruner():
+    rows = spc._constructed("P-EY", 0.9, 0.7, 0.5)
+    rows[3]["removals_live"] = 0
+    v = spc.decide_pruner("P-EY", rows, repeat_ok=True)
+    assert v.disposition == "KEEP" and v.readings["inert_seeds"] == [3]
+    for row in rows:
+        row["removals_live"] = 0
+    assert spc.decide_pruner("P-EY", rows, repeat_ok=True).disposition == "INERT"
 
 
 @pytest.mark.parametrize("arm, twin", [("live", False), ("ll_sabotage", True)])

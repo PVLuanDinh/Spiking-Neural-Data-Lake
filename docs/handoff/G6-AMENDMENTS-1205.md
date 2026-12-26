@@ -600,3 +600,36 @@ not a full one. Built, with reds.
     `self.pruned`, as the real method does. No earlier dev run used these arms, so nothing caught it. P-DP and P-LL
     are read from other arms. Apart from that, live seed 12015 measured 20 of 22 refits (none at ticks 20 and 40),
     which would also refuse P-EY.
+- **Reviewers A and B, jointly, 2026-12-26, after recounting all 76 records:** every row above stands. P-DP
+  INCONCLUSIVE with its owed row in G6-BATTERY-OWED.md. P-LL: harm stands (t 4.20, and t 2.60 past the one-item
+  margin); they recommend RETIRE to the owner, with a dated exemption as the other option. Limits to say with it:
+  three synthetic tasks, noise 0.50, 14 units, no claim at a larger scale; the pruner saves little; a brain that
+  already pruned gets nothing back. P-EY: REFUSED; repaired by amendment M.
+
+## M. P-EY: the arms repaired, and a dev check before any new read (DATED PRE-DATA AMENDMENT, 2026-12-26; ruled jointly by reviewers A and B; 12021-12028 NOT READ and shut)
+
+Why: section L's counted read left P-EY REFUSED because both P-EY arms broke on the grower's `protect` argument and
+the sleep tick swallowed it. No P-EY difference between arms has been read on any seed.
+
+- **(a) A broken arm cannot read as a result.** `run_arm` raises if the brain counted any swallowed sleep fault
+  (`Brain._sleep_faults`), so the CLI writes no record and the driver stops. Every arm now runs on a real brain in
+  the tests (seed 12031, 160 ticks), and the old signature is a red. This holds for all nine arms.
+- **(b) The arms.** OFF takes the real method's nothing-to-drop exit and pays no scoring. The twin replaces only the
+  CHOICE inside the real `prune_unearned` (the units whose removal costs the most training-row error), so guard,
+  survivor mask, signs and re-solve are the grower's own, and it spares `protect` units as live does. A removal is a
+  cut the grower ADOPTED (`ArmRun.ey_cuts`), never a trial copy of the answer ladder or a cut on a model it did not
+  keep. The twin's count is keyed by the grower's tick, and any mismatch with live refuses the seed.
+- **(c) INERT only if NO seed removes anything** (`decide_pruner`, all three pruners). Seeds without a removal are
+  listed. Before, one was enough, and 12014 had none for P-EY. No verdict in section L changes: every seed removed
+  something for P-DP and P-LL.
+- **(d) Which refits score.** Those measured in all three arms, with the same held-out count. Missing in all three is
+  allowed; missing in only some, or a different held-out count, refuses the seed. At least 18 common refits.
+- **(e) The dev check, one time:** live, OFF and the twin on 12001-12008 (`run_ey_dev.py.txt`, 24 runs) under a new
+  freeze, `freeze-3.json`, on the same pin. It prints the SD of live minus OFF, the seeds a harmless pruner would
+  need to meet R4 at power .8, whether the twin loses, and refusals. No score, mean or sign of live minus OFF is
+  printed or worked out from the records. This freeze is allowed by this amendment only.
+- **(f) The reserve 12021-12028 opens only if** the twin loses there AND both reviewers see power .8 at a seed count
+  we can afford, by a further dated line. Otherwise P-EY ends INCONCLUSIVE with a dated owed row.
+- **Expected end, written before the check:** P-EY INCONCLUSIVE. The margin is 1 item in 1111, so an SD of only 0.5
+  percentage points already needs about 190 seeds. The twin may also not lose: on seed 12031 live cut 4 units in
+  900 ticks and the twin did not score below it (looked at for this one bit only).

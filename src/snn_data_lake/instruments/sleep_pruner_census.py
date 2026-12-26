@@ -515,6 +515,7 @@ class Recorder:
 
     def __init__(self):
         self.tick = 0
+        self.refit_tick = 0  # the grower tick of the refit now running (the P-EY twin's key)
         self.rows = {}
 
     def add(self, pid, n):
@@ -652,6 +653,8 @@ class ArmRun:
     nights: list = field(default_factory=list)  # [k (1-based reading), stored, correct of 36]
     night_ticks: list = field(default_factory=list)  # the brain tick of each `nights` reading
     refits: list = field(default_factory=list)  # [grower tick, n_heldout, correct]
+    # one row per `refits` row: [brain tick, grower tick, units the ADOPTED prune cut] (amendment M)
+    ey_cuts: list = field(default_factory=list)
     expected_refits: int = 0
     ll: list = field(
         default_factory=list
@@ -776,51 +779,47 @@ def _dp_sabotage(run, schedule):
     return sab
 
 
-def _ey_neuter(self, X, y, tol=0.0):
+def _ey_neuter(self, X, y, tol=0.0, protect=()):
+    """OFF: `NGSNN.prune_unearned`'s own nothing-to-drop exit, without the scoring it would have paid."""
     self.last_keep = None
+    self.pruned = True  # admission's guard 1 reads that the prune ran
     return 0
 
 
-def _ey_sabotage(run, schedule):
-    """Remove the SAME count per call as the live arm: the units whose removal costs the most
-    TRAINING-row RMSE (A8 -- never the held-out rows that are the outcome). Keeps >= 1 unit."""
-    import torch
+def _ey_sabotage(schedule, rec):
+    """Remove the count the live arm's ADOPTED prune cut at the same refit: the units whose removal costs
+    the most TRAINING-row RMSE (A8 -- never the held-out rows that are the outcome), sparing the
+    protected ones and at least one unit. Only the choice is replaced: the real `prune_unearned` keeps
+    its own bookkeeping (guard, survivor mask, signs, re-solve). `run_arm` counts any mismatch."""
+    from snn_data_lake.growth import candidate_lifecycle as lc
+    from snn_data_lake.growth.ng_snn import NGSNN, marginal_holdout
 
-    from snn_data_lake.growth.ng_snn import marginal_holdout
+    counts = {int(t): int(n) for t, n in schedule}
+    real = NGSNN.prune_unearned
 
-    calls = [0]
+    def costliest(S, Y, y_list, solve_beta, tol=0.0, eligible=None, signs=None):
+        import torch
 
-    def sab(self, X, y, tol=0.0):
-        i = calls[0]
-        calls[0] += 1
-        k = _scheduled(run, schedule, i)
-        self.last_keep = None
-        if k <= 0 or self.W is None or self.beta is None or int(self.W.shape[0]) <= 1:
-            run.sabotage_shortfall += max(0, k)
-            return 0
-        X = X.to(self.device).float()
-        y = y.to(self.device)
-        N, m = X.shape[0], int(self.beta.shape[1])
-        Y = torch.zeros(N, m, device=self.device)
-        Y[torch.arange(N, device=self.device), y] = 1.0
-        tr_list, _ = marginal_holdout(y.tolist(), max(8, int(0.2 * N)))
-        tr = torch.tensor(tr_list, device=self.device)
-        S = self._rates(X, self.W, self.b)
         L = int(S.shape[1])
+        tr_list, _ = marginal_holdout(y_list, max(8, int(0.2 * int(S.shape[0]))))
+        tr = torch.tensor(tr_list, device=S.device)
+        may = list(range(L)) if eligible is None else sorted(eligible)
+        n = min(counts.get(rec.refit_tick, 0), len(may), L - 1)
+        if n <= 0:
+            return lc.PruneResult(None, 0, tr)
 
         def tr_rmse(cols):
-            beta = self._solve_beta(S[tr][:, cols], Y[tr])
+            kw = {} if signs is None else {"signs": [signs[c] for c in cols]}
+            beta = solve_beta(S[tr][:, cols], Y[tr], **kw)
             return (Y[tr] - S[tr][:, cols] @ beta).pow(2).mean().sqrt().item()
 
-        cost = {j: tr_rmse([c for c in range(L) if c != j]) for j in range(L)}
-        n = min(k, L - 1)
-        run.sabotage_shortfall += k - n
-        drop = set(sorted(range(L), key=lambda j: (-cost[j], j))[:n])
-        keep = [c for c in range(L) if c not in drop]
-        self.last_keep = list(keep)
-        self.W, self.b = self.W[keep], self.b[keep]
-        self.beta = self._solve_beta(S[tr][:, keep], Y[tr])
-        return n
+        cost = {j: tr_rmse([c for c in range(L) if c != j]) for j in may}
+        drop = set(sorted(may, key=lambda j: (-cost[j], j))[:n])
+        return lc.PruneResult([c for c in range(L) if c not in drop], n, tr)
+
+    def sab(self, *a, **k):
+        with _patched([(lc, "heldout_prune", costliest)]):
+            return real(self, *a, **k)
 
     return sab
 
@@ -1143,7 +1142,7 @@ def ll_reopening(record, seeds=LL_G_SEEDS, *, sweep=ll_twin_sweep, pin=None):
     return out
 
 
-def _arm_patches(brain, arm, run, schedule):
+def _arm_patches(brain, arm, run, schedule, rec=None):
     from snn_data_lake.growth.ng_snn import NGSNN
 
     if arm in ("live", "dp_floor"):
@@ -1187,7 +1186,7 @@ def _arm_patches(brain, arm, run, schedule):
     ):  # CLASS level: the model is built inside `_refit`, no instance exists to patch
         return [(NGSNN, "prune_unearned", _ey_neuter)]
     if arm == "ey_sabotage":
-        return [(NGSNN, "prune_unearned", _ey_sabotage(run, schedule))]
+        return [(NGSNN, "prune_unearned", _ey_sabotage(schedule, rec))]
     if arm == "ll_neuter":
         brain._ll.prune_on = False
         return []
@@ -1215,9 +1214,13 @@ def _outcome_patches(brain, run, rec):
         return o_wake(*a, **k)
 
     def refit(self, *a, **k):
-        n0 = len(self.trajectory)
+        n0, before = len(self.trajectory), self._model
+        rec.refit_tick = int(self.ticks)
         out = o_refit(self, *a, **k)
         if len(self.trajectory) > n0:
+            # a kept model (gate closed, slot refused, no ladder rung) adopted no cut
+            cut = int(self._pruned) if self._model is not before else 0
+            run.ey_cuts.append([rec.tick, int(self.ticks), cut])
             n = int(self._heldout_n)
             run.refits.append([int(self.ticks), n, int(round(float(self._acc) * n))])
         return out
@@ -1266,10 +1269,16 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
         counting_patches(rec)
         + _work_patches(run)
         + _outcome_patches(brain, run, rec)
-        + _arm_patches(brain, arm, run, list(schedule or []))
+        + _arm_patches(brain, arm, run, list(schedule or []), rec)
     )
     with _patched(patches):
         _drive(brain, ticks, rec, teach)
+    faults = {site: n for site, n in brain._sleep_faults.items() if n}
+    if faults:  # the sleep tick swallows exceptions: a broken arm would otherwise read as a result
+        raise RuntimeError(
+            f"amendment M: seed {seed} arm {arm} is void, swallowed sleep faults {faults}, "
+            f"last {brain._sleep_fault_last}"
+        )
     neuro = brain.neuro
     run.expected_refits = (neuro.ticks // neuro.refit_every) if neuro is not None else 0
     run.ll_learned = int(brain._ll_i)
@@ -1279,6 +1288,11 @@ def run_arm(seed, arm, *, ticks=TICKS, schedule=None, teach=True):
         test = brain._ll_tasks[t]["test"] if hard is None else hard[t]
         run.ll.append([t, sum(1 for x, y in test if brain._ll.classify(x) == y), len(test)])
     run.removals = {pid: [list(r) for r in rows] for pid, rows in sorted(rec.rows.items())}
+    if "P-EY" in run.removals:  # adopted cuts only, never the answer ladder's trial copies
+        run.removals["P-EY"] = [[t, n] for t, _, n in run.ey_cuts]
+    if arm == "ey_sabotage":
+        got, want = {t: n for _, t, n in run.ey_cuts}, {int(t): int(n) for t, n in schedule or []}
+        run.sabotage_shortfall = sum(abs(got.get(t, 0) - want.get(t, 0)) for t in {*got, *want})
     run.removals_not_recorded = [p for p in (ARM_PRUNER.get(arm),) if p and p not in rec.rows]
     W = brain.attractor.W
     run.dp_nonzero_pairs = sum(
@@ -1299,7 +1313,10 @@ def end_state_digest(brain):
 
 
 def schedule_of(live, pid):
-    """The live arm's per-call removal counts for one pruner (what its sabotage twin must match)."""
+    """What one pruner's sabotage twin must match: the live arm's per-call removal counts, or for P-EY
+    [grower tick, adopted cut] per refit (its calls include the answer ladder's trial copies)."""
+    if pid == "P-EY":
+        return [[t, n] for _, t, n in live.ey_cuts]
     return [n for _, n in live.removals.get(pid, [])]
 
 
@@ -1330,6 +1347,23 @@ def outcome(run, pid):
             return None, None, f"P-LL: {run.ll_learned} of 3 tasks learned"
         return sum(r[1] for r in run.ll), sum(r[2] for r in run.ll), None
     raise ValueError(pid)
+
+
+EY_MIN_REFITS = 18  # amendment M (reviewers A and B): the least common refits for a P-EY score
+
+
+def ey_common(runs):
+    """Amendment M: ([accuracy per run], None) over the refits all of `runs` measured, or (None, reason).
+    A refit no run measured is allowed (the grower had too few rows or categories to score); one that only
+    some measured, or whose held-out count differs between runs, refuses."""
+    rows = [{t: (n, c) for t, n, c in run.refits} for run in runs]
+    ticks = set().union(*rows)
+    for t in sorted(ticks):
+        if any(t not in r for r in rows) or len({r[t][0] for r in rows}) != 1:
+            return None, f"P-EY: the arms do not share one scored refit at grower tick {t}"
+    if len(ticks) < EY_MIN_REFITS:
+        return None, f"P-EY: {len(ticks)} common refits, {EY_MIN_REFITS} needed"
+    return [sum(c for _, c in r.values()) / sum(n for n, _ in r.values()) for r in rows], None
 
 
 def _acc(run, pid):
@@ -1376,11 +1410,9 @@ def decide_pruner(pid, seeds, *, delta="registered", repeat_ok):
         return Verdict(pid, "REFUSED", "no registered margin (T_ref not frozen)", r)
     if not repeat_ok:
         return Verdict(pid, "REFUSED", "R0: nondeterministic instrument", r)
-    zero = [s["seed"] for s in seeds if s["removals_live"] <= 0]
-    if zero:
-        return Verdict(
-            pid, "INERT", f"R1: no removal over the run on seeds {zero}", {**r, "inert_seeds": zero}
-        )
+    r["inert_seeds"] = [s["seed"] for s in seeds if s["removals_live"] <= 0]
+    if len(r["inert_seeds"]) == len(seeds):  # amendment M: one quiet seed is not an inert pruner
+        return Verdict(pid, "INERT", "R1: no removal over the run on any seed", r)
     r2 = superiority(f"{pid} R2 live > sabotage", [s["live"] - s["sabotage"] for s in seeds])
     r["R2"] = r2
     if not r2.met:
@@ -1475,15 +1507,17 @@ def seed_readings(pid, runs):
     """Fold one seed's arms ({arm: ArmRun}) into `decide_pruner`'s per-seed dict."""
     arm = {"P-DP": "dp", "P-EY": "ey", "P-LL": "ll"}[pid]
     s = {"seed": runs["live"].seed, "refused": []}
-    for key, name in (
-        ("live", "live"),
-        ("neuter", f"{arm}_neuter"),
-        ("sabotage", f"{arm}_sabotage"),
-    ):
-        a, why = _acc(runs[name], pid)
-        s[key] = a
+    names = {"live": "live", "neuter": f"{arm}_neuter", "sabotage": f"{arm}_sabotage"}
+    if pid == "P-EY":
+        accs, why = ey_common([runs[name] for name in names.values()])
+        s.update(zip(names, accs or [None] * 3, strict=True))
         if why:
-            s["refused"].append(f"{name}: {why}")
+            s["refused"].append(why)
+    else:
+        for key, name in names.items():
+            s[key], why = _acc(runs[name], pid)
+            if why:
+                s["refused"].append(f"{name}: {why}")
     if pid == "P-DP":
         s["floor"] = _acc(runs["dp_floor"], pid)[0]
         s["readable"] = dp_readable(runs["live"], runs["dp_neuter"])
