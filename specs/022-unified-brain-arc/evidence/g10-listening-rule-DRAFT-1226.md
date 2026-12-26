@@ -126,7 +126,7 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **They are 12 different sets, not 12 brains:** three stretches of one draw for each of four first problems, with shared texts.
 - For the look's split, the units beyond the stop: 0, 9, 36 and 0 (9000, 9015, 9030, 9048). A fixed extra does not fit all four.
 
-### 6.2 How a brain gets a set that large (text only, not signed; no code before A and B sign)
+### 6.2 How a brain gets a set that large (A and B, joint, 2026-12-26 16:04Z: the floor, at 99 units, for `gs.` problems only; growth's thread writes its text next and A and B sign that before code)
 
 | Way | Units a problem costs | Does it give a set that solves the next covered problem? | In the exam's arms |
 |---|---|---|---|
@@ -142,9 +142,19 @@ Taught texts and labels only: no reader, no answer. The four seeds, nine earlier
 - **"All sets at once" gets harder:** six sets of 99 are 594 units on 256 lines. Crowding was already the reason that arm failed.
 - **Limits:** the number holds for this family, where a set hears two words of twelve pairs. It is no general law. A brain can't know that number for another kind of problem; there the top-up is the honest rule.
 
-**The grown check before a new stage 1:** the four exposed seeds once more, `column.v2` with the floor, beside a twin whose labels are shuffled afresh for each batch. It checks the built code and the twin, not the number. Its lines are written once A and B have chosen the way.
+**For growth's text (A and B):**
+1. Eleven calls of `column_batch` with nine units each, never one call with 99: that would give one inhibitory unit for all.
+2. One undo covers all eleven. After a crash in between, the step goes on or is undone as a whole.
+3. The never-forget check on earlier solved problems is read once, after all eleven. A failure undoes all 99.
+4. The result says that the smallest set was not looked for.
 
-**Seeds:** stage 1's list has ten seeds left that no result has been read from (9063 had three failed exams in the stopped run). They are kept for the new stage 1, which is also the test of the number 99. A four-seed check on them would leave six.
+**The grown check before a new stage 1:** the four exposed seeds once more. Units 1 to 99 equal `reserve.py`'s `grown_units` one for one; the first problem passes with all 96 right; the look's split repeats 6.1's wrong counts at 99. Beside it a twin whose labels are shuffled afresh for each batch. It checks the built code and the twin, not the number.
+
+**Seeds:** stage 1's list has ten seeds left that no result has been read from (9063 had three failed exams in the stopped run). They are kept for the new stage 1, which is also the test of the number 99. A four-seed check on them would leave six. With ten seeds and not fourteen, stage 1's bar is worked out again before any run, with its cost against the 80 core-hours the owner was told (57 used).
+
+**Not to be quoted as a gain:** "PICK beats ALL". The floor makes the ALL arm weaker.
+
+**Coverage may be the better general rule (A and B; not shown).** In 6.1, sets with 5 or more units on the thinnest pair solved 31 of 31, the others 25 of 53. A brain can count that itself; 99 it can't know. A redrew the 12 sets: 5 per pair comes at 72 to 108 units. But size and coverage grow together here, so the two are not told apart. Stage 1 prints the thinnest pair of each set. No rule is built on it yet.
 
 ## 7. Owed before a new stage 1 or the exam
 **A planted run on three places (B).** An uncovered problem has 24 word triples, not 12 pairs. 72 units give 6 for each pair; the same for each triple is 144 units, above the budget of 135. So an uncovered problem may fail to grow even when every unit hears the right places. How many units it needs is measured first, as in the plan's 10.4.
