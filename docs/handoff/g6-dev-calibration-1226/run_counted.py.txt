@@ -31,6 +31,8 @@ NOTES = [
     "P-LL: this is the instrument's held-out set, not the brain's own retention number.",
     "P-LL: the level was chosen on the highest-utility twin alone. The random twin was not checked at it, so a "
     "REFUSED here is possible and is no reason for another level.",
+    "All three: where R4 is not met, harm is said only if off_beats_live is met. Otherwise the row reads "
+    "INCONCLUSIVE, harm not excluded, whatever word the code prints, and nothing is retired for it.",
     "P-DP: the expected end, written before the read, is INCONCLUSIVE (amendment L).",
 ]
 
@@ -57,7 +59,10 @@ def state():
 
 before, level = state(), spc.ll_level()
 a.out.mkdir(parents=True, exist_ok=True)
-with open(a.out / "starts.txt", "a", encoding="utf-8") as fh:
+log = a.out / "starts.txt"
+if log.exists() and {ln.split()[1] for ln in log.read_text(encoding="utf-8").splitlines()} != {before[0]}:
+    raise SystemExit("an earlier start ran at another HEAD: refused")
+with open(log, "a", encoding="utf-8") as fh:
     fh.write(f"{datetime.now(UTC).isoformat(timespec='seconds')} {before[0]}\n")
 hosts, asked = set(), Counter()
 
@@ -99,6 +104,16 @@ if state() != before:
     raise SystemExit("HEAD or the attempt's record moved during the read: no result written")
 
 
+per_seed = {pid: [spc.seed_readings(pid, r) for r in runs.values()] for pid in spc.AB_SCOPE}
+
+
+def harm(rows):
+    """Amendment L: if R4 is not met, "harm" is said only when OFF beats live at the same bar."""
+    if any(s["live"] is None or s["neuter"] is None for s in rows):
+        return None
+    return spc.superiority("OFF > live", [s["neuter"] - s["live"] for s in rows])._asdict()
+
+
 def plain(v):
     return v._asdict() if hasattr(v, "_asdict") else v
 
@@ -108,9 +123,8 @@ out = {
         pid: {**asdict(v), "readings": {k: plain(x) for k, x in v.readings.items()}}
         for pid, v in verdicts.items()
     },
-    "per_seed": {
-        pid: [spc.seed_readings(pid, by_arm) for by_arm in runs.values()] for pid in spc.AB_SCOPE
-    },
+    "per_seed": per_seed,
+    "off_beats_live": {pid: harm(rows) for pid, rows in per_seed.items()},
     "notes": NOTES,
     "ll_attempt": {"sha256_lf": before[1], "outcome": before[2], "level_in_every_arm": level},
     "freeze": frozen,
@@ -119,4 +133,5 @@ out = {
     "script_commit": before[0],
 }
 (a.out / "result.json").write_text(json.dumps(out, indent=1, sort_keys=True), encoding="utf-8")
-print(json.dumps({pid: [v.disposition, v.words] for pid, v in verdicts.items()}, indent=1))
+short = {pid: [v.disposition, v.words, out["off_beats_live"][pid]] for pid, v in verdicts.items()}
+print(json.dumps(short, indent=1))

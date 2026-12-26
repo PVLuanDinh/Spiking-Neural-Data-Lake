@@ -562,3 +562,14 @@ not a full one. Built, with reds.
   runs `campaign_a` over the pinned CLI, 76 runs, and refuses a run whose freeze or P-LL level is not the one above.
   A stopped read may go on with the same command; every start is recorded and no verdict is formed before the last
   run. It starts only after reviewers A and B have read it.
+- **R4's power, and what "R4 not met" may say, dated 2026-12-26 (reviewer A; before 12011-12018):** at noise 0.50
+  the P-LL live-minus-OFF difference has an SD of 1.9 items of 120 (reviewer A, 64 seeds outside G6's block, noise
+  only, no mean or sign printed). With 8 seeds and the one-item margin, a pruner that does NO harm meets R4 only
+  38 times in 100; power .8 needs about 23 seeds. The code reads "R4 not met" as RETIRE-OR-EXEMPT. So, for all
+  three pruners: if R4 is not met, "harm" is said only if OFF beats live at t > 1.895 on the same 8 seeds.
+  Otherwise the row is INCONCLUSIVE, "harm not excluded", whatever word the code prints, and nothing is retired
+  for it (P8 item 4). The driver lists that t for each pruner as `off_beats_live`.
+- **Restarts of the counted read (reviewer A):** the same command may go on, at the same HEAD on every start (the
+  driver refuses another). Nobody opens OUT before the end; files are only counted. The same run failing twice
+  stops the read and goes to the reviewers, and so does more than one row in `hosts`. starts.txt is committed with
+  all the records.
