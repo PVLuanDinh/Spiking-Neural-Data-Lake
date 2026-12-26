@@ -1,0 +1,67 @@
+# G10: what new units listen to (draft r1, 2026-12-26)
+
+**Status: draft text for reviewers A and B. No claim, no counted run, no fresh seed. Nothing is built, and no brain grows on this before both have signed.** All figures here are exploratory, from four exposed seeds (9000, 9015, 9030, 9048).
+**Owner:** the thread "Build a larger G10 problem set". The code it changes belongs to growth's thread (G3).
+**Why:** the practice plan (`g10-grown-set-practice-PLAN-1224.md`, 10.4) found that a set needs about 72 units that hear exactly the two places its problem needs. The sets the brain grew held 27 to 36.
+
+## 1. The cause
+Each batch of nine units shares one set of word places. Today's rule, `column.v1`, draws 20 sets at random, builds a batch on each, and keeps the batch whose firing best explains the labels of the taught texts.
+- With five words there are 31 possible sets. One random draw is exactly the right pair with chance 1/5 x 1/10, so **20 draws contain it in only about a third of the batches** (growth's thread, calculated).
+- In the other batches the rule cannot pick it, however good its score is.
+
+So the score is not the weak part. The draw is.
+
+## 2. The rule: `column.v2`
+**Look at every non-empty set of word places once, and keep the best batch.** Everything else stays as in `column.v1`: how a batch is built on a set, the score, nine units, the last one inhibitory, and the random stream's key.
+- **It uses only what the brain has:** the taught texts and their labels. It reads no exam text, no wrong exam answer, no held-out text and no list of needed places. So the exam stays an independent check.
+- **At most eight words,** 255 sets. More is refused, because the number of sets doubles with each word.
+- **Its cost:** 31 candidates in place of 20, so about half more search time per batch. That is small beside the lessons.
+- **A setting of its own,** beside `column.v1`, which is frozen while the growth confirmation runs. That confirmation's result will not carry over to `column.v2`.
+- **Its twins:** `column.v2.shuffled` looks at every set too, but scores against labels shuffled once per seed. `column.random.v1` stays as it is: one set, no score.
+
+## 3. What it aims at
+**Coverage as well as count (A):** 72 useful units, with every one of the twelve word pairs heard by several.
+- If every batch hears the right pair, 72 useful units are 8 batches. Each hears nine different pairs, the same way as the planted run's sets were drawn. There the thinnest pair had 3 to 5 units at 72.
+- **Which texts fail (B asked).** In the planted run at 54 units, nine texts were ever wrong, one of them on all four attempts (seed 9000). Five of the nine sat on a word pair with three or fewer excitatory units; about 3 in 10 of all pairs are that thin. The other four had four to six. So thin pairs are part of the cause, not all of it, and nine texts are few. At 72 units two texts were still wrong, one of them the same as before, and at 90 none.
+- This rule does not steer units to thin pairs. If brains still fail at 72 useful units or more, that is the next thing to change.
+
+## 4. What was already looked at (exploratory, and seen before this text)
+Taught texts and labels only: no reader, no answer. The four seeds, nine earlier problems each with stage 1's splits, 15 batches a problem. `draws.py` in the shared folder `g10/listening-1226`.
+
+| Rule | Batches that hear exactly the needed places | ... those and more words | ... something else |
+|---|---|---|---|
+| today, `column.v1` | 164 of 540 (30%) | 335 | 41 |
+| every set | **540 of 540** | 0 | 0 |
+| every set, shuffled labels | 16 of 540 (3%) | 70 | 454 |
+
+- The three uncovered problems, which need three places: 60 of 180 today, 180 of 180 with every set, 8 of 180 shuffled.
+- Stage 1's real batches had 13 of 55 (24%). **The share to beat is half:** half would give 72 useful units at about 144 grown ones, 24% needs about 305.
+- **Why it is so clean:** in this family the label follows from the needed places without any noise. A smaller set explains less, and a larger one fires on fewer texts.
+
+## 5. Limits, said before any run
+1. **It keeps choosing the same set.** A problem that needs two different sets of places would get only the better one, again and again. No problem of this family needs two. A brain meeting other problems would. This rule does not claim to solve that.
+2. **Clean labels.** With noise in the labels, the best set may be the wrong one. Not tested.
+3. **Useful to listen to is not the same as learned.** Section 4 shows what units would hear, not that a reader gets better.
+4. **Whether units that are not useful do harm is not known.** Under this rule there would be almost none, so a good result cannot tell "more useful units" from "fewer useless ones".
+5. It was found on the four seeds it is tested on in section 6. That test shows whether the whole path works, not how often.
+
+## 6. The test: grow the four seeds again
+**When:** after A and B sign, and after `exam.v2`, `column.v2`, and growth's PRs 199 and 201 are on main (C and D read the code). **Budget as signed today:** 135 units and 64 attempts. No growth to 270.
+- **Arm "learned":** seeds 9000, 9015, 9030, 9048, each from an empty home, stage 1's own first problem, `column.v2`, `exam.v2`.
+- **Arm "shuffled":** the same seeds with `column.v2.shuffled`. It stops at the number of units its partner used, or at 135.
+- Exploratory. Exposed seeds. These brains never count in a later stage 1.
+
+| Learned: brains that pass `exam.v2` with all 96 held-out right | Then |
+|---|---|
+| 3 or 4 of 4 | a new stage 1 is written, with its own bars, seeds and cost |
+| 2 or fewer | back to A and B with the texts that failed |
+
+- **If the shuffled arm passes on 2 or more of 4,** nothing is concluded about listening.
+- **Printed for every brain:** units, useful units, units on the thinnest pair, attempts, wrong counts on the 128 and the 160 apart, held-out, core-hours, and memory at the end.
+- **Then, on each learned set that passed:** the covered problem and the three uncovered ones, with the ninth try's split, as in the plan's 10.2. If every batch hears the pair, no unit hears the three words of an uncovered problem, so all three are clean.
+- **Cost, a rough estimate:** a learned brain that stops at 72 to 90 units needs 36 to 44 attempts, about 1.5 core-hours with PR 199; one that runs to 135 about 3.5. Both arms and the look after it: 12 to 30. With the 38 spent, 50 to 68 in all, under the 80 the owner was told. It stops and asks before 80.
+
+## 7. Questions for A and B
+1. Is "every set" acceptable as the brain's own search, given that it reads only the taught labels?
+2. Is the shuffled twin at its partner's number of units enough, or must it run to 135?
+3. Limit 1 (the same set again and again): name it and go on, or solve it first? This thread recommends to name it and go on.
