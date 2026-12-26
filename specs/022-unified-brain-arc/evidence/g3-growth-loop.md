@@ -2200,6 +2200,14 @@ Signed, (p) 13: reviewer A and reviewer B, 2026-12-26, on 6f8d20185, with their 
 5. **One undo for all eleven.** In a brain with an earlier problem, the eleven batches and the attempt after them are one
    trial. The never-forget check that decides is read once, at the end of that attempt; the reads after each batch are only
    reported. A failure takes all 99 out.
+   *Dated line, 2026-12-26 (found at the build; confirmed by reviewers A and B, their conditions in):* ticket rule D of
+   `one-grower-t6-fold-1205.md` lets a trial hold one admission ticket. Within this first growth it holds eleven, one for
+   each batch. The number is fixed when the trial opens: eleven under `floor99.v1` while the problem has spent no unit, else
+   one, and the adapter and the engine's door both keep to it. A twelfth is refused, and so is one after the trial's first
+   lesson. Each ticket is held with its own batch's rows, and the commit pays each batch with that batch's ticket: a
+   missing, extra, repeated or swapped one is refused by name before anything is written. After a commit, a discard or an
+   error all eleven are used up. After a kill the tickets are gone with the process, the spend rows stand, the next start
+   settles them, and no start finds a ticket it can spend. Without the setting a second admission is refused in both places.
 6. **A stop in between.**
    - *First problem of a brain* (no trial): whole batches stay, and the next start goes on with the next batch, without
      attempts. A half-written batch is "brain lost", as in (p) 9 point 7.

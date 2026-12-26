@@ -3,6 +3,7 @@ batches of nine with no attempt in between. Tiny problems, throwaway homes and a
 bookkeeping, not learning. Exams are failed by script so that single steps reach 99 units too."""
 
 import functools
+import json
 import random
 
 import pytest
@@ -28,9 +29,23 @@ BY_STOP = "first growth undone by a stop from outside"
 teach = functools.partial(sh.teach, **NAMED, floor=FLOOR)
 
 
+@pytest.fixture(autouse=True)
+def few_exam_texts(monkeypatch):
+    """Two of the 40 spare word groups of exam.v2: these check the bookkeeping."""
+    real = tp.gs_spare
+    monkeypatch.setattr(tp, "gs_spare", lambda seed, slot: real(seed, slot)[:2])
+
+
 @pytest.fixture
 def floored(monkeypatch):
     monkeypatch.setattr(sh, "teach", teach)
+
+
+def _first(brain, monkeypatch, passes=99):
+    """ONE solved with nine units, without the setting, before TWO is taught with it."""
+    read = base._exams(monkeypatch, {ONE: 9, TWO: passes})
+    teach.func(brain, ONE, SEED, **NAMED)
+    return read
 
 
 def _born(brain, pid):
@@ -65,7 +80,11 @@ def test_the_first_growth_is_the_first_99_units_of_eleven_single_steps(small, mo
     assert at_once[2] == single[2]  # ids, batches, places, signs, digests
     assert [r.get("floor") for r in at_once[3]] == [FLOOR] * 11
     assert not any("floor" in r for r in single[3])
-    want = [u for o in range(0, 99, 9) for u in _batch(ONE, V2, o)[0]]
+    (epoch,) = tp.GS_PROBLEMS[ONE].teach_epochs(SEED, 1)  # as G10's `grown_units` takes them
+    taught = {turns[-1].text: turns[-1].label for turns in epoch}
+    want = []
+    for o in range(0, 99, 9):
+        want += gl.column_batch(tuple(taught), tuple(taught.values()), SEED, ONE, o, 9, V2, 0)[0]
     keys = ("w_in", "threshold", "window", "sign")
     assert [[list(u.w_in), u.threshold, u.window, u.sign] for u in want] == [
         [list(r["w_in"]) if k == "w_in" else r[k] for k in keys] for r in at_once[2]
@@ -178,8 +197,7 @@ def test_a_batch_refused_in_the_middle_ends_the_problem_by_todays_name(brain, mo
 def test_a_stop_before_the_commit_ends_a_later_problem_by_name(
     brain, monkeypatch, floored, where, after, spent
 ):
-    base._exams(monkeypatch, {ONE: 99, TWO: 99})
-    sh.teach(brain, ONE, SEED)
+    _first(brain, monkeypatch)
     before = _answers(brain, ONE)
     with monkeypatch.context() as m, pytest.raises(Stop):
         base._stop(m, where, TWO, after)
@@ -196,12 +214,43 @@ def test_a_stop_before_the_commit_ends_a_later_problem_by_name(
         brain.close()
 
 
+@pytest.mark.parametrize("closed", [False, True])
+def test_a_stop_in_the_commit_keeps_all_99_or_none(brain, monkeypatch, floored, closed):
+    """`closed`: the bracket is written and the grower's row is not, so the commit stands."""
+    _first(brain, monkeypatch)
+    door, record, seen = type(brain)._g9_door, gl.Ledger.record_event, []
+
+    def at_door(self, value, *, ticket=None, mode):
+        out = door(self, value, ticket=ticket, mode=mode)
+        seen.append((mode, value["op"]))
+        if not closed and seen.count(("bracket", "admit")) == 5:
+            raise Stop
+        return out
+
+    def at_row(self, row):
+        if closed and row["kind"] == "taught_commit" and len(row["unit_ids"]) == 99:
+            raise Stop
+        return record(self, row)
+
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(type(brain), "_g9_door", at_door)
+        m.setattr(gl.Ledger, "record_event", at_row)
+        sh.teach(brain, TWO, SEED)
+    brain = _restarted(brain)
+    try:
+        sh.teach(brain, TWO, SEED)
+        out = sh.outcome(brain, TWO)
+        want = ("passed", 99) if closed else (BY_STOP, 0)
+        assert (out["result"], out["units_in_use"], out["units_spent"]) == (*want, 99)
+    finally:
+        brain.close()
+
+
 @pytest.mark.parametrize("how", ["never-forget check", "discarded trial"])
 def test_a_failed_check_takes_out_all_99_and_ends_the_problem_by_name(
     brain, monkeypatch, floored, how
 ):
-    read = base._exams(monkeypatch, {ONE: 99, TWO: 99})
-    sh.teach(brain, ONE, SEED)
+    read = _first(brain, monkeypatch)
     before = _answers(brain, ONE)
     held = lambda: len(brain.grower._held[TWO]["since"])  # noqa: E731
     if how == "never-forget check":
@@ -226,8 +275,7 @@ def test_a_failed_check_takes_out_all_99_and_ends_the_problem_by_name(
 
 
 def test_a_later_batch_of_nine_lost_to_a_stop_is_not_the_first_growth(brain, monkeypatch, floored):
-    base._exams(monkeypatch, {ONE: 99, TWO: 117})
-    sh.teach(brain, ONE, SEED)
+    _first(brain, monkeypatch, 117)
     with monkeypatch.context() as m, pytest.raises(Stop):
         base._stop(m, "after a batch", TWO, 11)
         sh.teach(brain, TWO, SEED)
@@ -238,6 +286,126 @@ def test_a_later_batch_of_nine_lost_to_a_stop_is_not_the_first_growth(brain, mon
         assert sh.outcome(brain, TWO)["units_in_use"] == 108
     finally:
         brain.close()
+
+
+# ---- the tickets of one trial (ticket rule D, point 5's dated line) ----
+@pytest.fixture
+def held(brain, monkeypatch, floored):
+    """TWO stopped with its eleven batches in the open trial. -> (its adapter, the tickets held)."""
+    _first(brain, monkeypatch)
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        real = gl.CanonicalGrowthAdapter.attempt
+        discard = gl.CanonicalGrowthAdapter.trial_discard
+        full = lambda a: len(getattr(a, "_held_ticket", None) or ()) == 11  # noqa: E731
+
+        def attempt(self, epochs):
+            if full(self):
+                raise Stop
+            return real(self, epochs)
+
+        m.setattr(gl.CanonicalGrowthAdapter, "attempt", attempt)
+        # the stop leaves the trial open, as nothing of a killed program runs on
+        m.setattr(gl.CanonicalGrowthAdapter, "trial_discard", lambda a: full(a) or discard(a))
+        sh.teach(brain, TWO, SEED)
+    adapter = brain.grower.problems[TWO].learner
+    return adapter, [h["ticket"] for h in adapter._held_ticket]
+
+
+def _segment(brain, pid):
+    return brain._g9_actors[pid].segment_units()
+
+
+def test_a_trial_holds_one_ticket_for_each_batch_and_no_twelfth(brain, held):
+    adapter, tickets = held
+    assert [len(t.ids) for t in tickets] == [9] * 11
+    assert len(frozenset().union(*(t.ids for t in tickets))) == 99
+    assert all(adapter.holds_ticket(t) and not t.consumed for t in tickets)
+    trial = brain._g9_trial
+    assert trial["admissions"] == 11
+    admits = [json.loads(source) for source, _ in trial["ops"]]
+    with pytest.raises(pp.PosedRefused, match="G9_ADMISSIONS: 11"):
+        brain._g9_trial_apply(admits[-1])
+    units = brain._g9_trial["actors"][TWO].segment_units()[-9:]
+    births = [r for r in brain.grower.ledger.units() if r["unit_id"] in tickets[-1].ids]
+    with pytest.raises(pp.PosedRefused, match="G9_TICKET_HELD"):
+        adapter.admit(units, births, tickets[-1])
+    adapter.trial_discard()
+    assert all(t.consumed for t in tickets) and not _segment(brain, TWO)
+    adapter.trial_open()  # the growth is spent: the next trial holds one again
+    assert brain._g9_trial["admissions"] == 1
+    adapter.trial_discard()
+
+
+def test_no_admission_follows_a_lesson_of_the_trial(brain, held):
+    trial = brain._g9_trial
+    last = json.loads(trial["ops"][-1][0])
+    trial["ops"][-1] = ("a lesson", None)
+    with pytest.raises(pp.PosedRefused, match="after a lesson"):
+        brain._g9_trial_apply(last)
+    held[0].trial_discard()
+
+
+@pytest.mark.parametrize("how", ["swapped", "missing", "repeated", "extra"])
+def test_each_batch_is_paid_by_its_own_ticket(brain, held, how):
+    adapter, tickets = held
+    h = adapter._held_ticket
+    h[:] = {
+        "swapped": [h[1], h[0], *h[2:]],
+        "missing": h[:-1],
+        "repeated": [*h[:-1], h[0]],
+        "extra": [*h, h[0]],
+    }[how]
+    with pytest.raises(pp.PosedRefused, match="G9_TICKETS"):
+        adapter.trial_commit({"problem_id": TWO})
+    assert all(t.consumed for t in (x["ticket"] for x in h))
+    assert not _segment(brain, TWO) and brain._g9_trial is None
+
+
+def test_an_error_between_the_paid_batches_leaves_no_ticket_and_no_unit(brain, held, monkeypatch):
+    adapter, tickets = held
+    door, seen = type(brain)._g9_door, []
+
+    def at_door(self, value, *, ticket=None, mode):
+        if mode == "bracket" and len(seen) == 5:
+            raise base.Fault
+        seen.append(value["op"])
+        return door(self, value, ticket=ticket, mode=mode)
+
+    monkeypatch.setattr(type(brain), "_g9_door", at_door)
+    body = {"problem_id": TWO, "unit_ids": [], "epochs": 1, "solved": False, "report": {}}
+    with pytest.raises(base.Fault):
+        adapter.trial_commit({**body, "held_gained": {}, "held_gained_then_lost": {}})
+    assert seen == ["admit"] * 5 and all(t.consumed for t in tickets)
+    assert not _segment(brain, TWO) and brain._r2_fault is not None  # closed, as today
+
+
+def test_a_commit_that_leaves_one_ticket_unpaid_is_an_error(brain, held, monkeypatch):
+    adapter, tickets = held
+    monkeypatch.setattr(
+        type(brain),
+        "_g9_trial_commit",
+        lambda self, commit, tickets: [t.consume(h["rows"]) for t, h in paid[:-1]],
+    )
+    paid = [(h["ticket"], h) for h in adapter._held_ticket]
+    with pytest.raises(LedgerError, match="without paying"):
+        adapter.trial_commit({"problem_id": TWO})
+    assert not adapter.holds_ticket(tickets[-1])
+
+
+def test_without_the_setting_a_trial_holds_one_admission(brain, monkeypatch):
+    _first(brain, monkeypatch, 9)
+    door, seen = type(brain)._g9_door, []
+
+    def at_door(self, value, *, ticket=None, mode):
+        out = door(self, value, ticket=ticket, mode=mode)
+        if mode == "trial" and value["op"] == "admit":
+            seen.append(self._g9_trial["admissions"])
+            with pytest.raises(pp.PosedRefused, match="G9_ADMISSIONS: 1 "):
+                door(self, value, ticket=ticket, mode=mode)
+        return out
+
+    monkeypatch.setattr(type(brain), "_g9_door", at_door)
+    assert sh.teach(brain, TWO, SEED, **NAMED).state == "SOLVED" and seen == [1]
 
 
 # ---- the setting and the twin ----
