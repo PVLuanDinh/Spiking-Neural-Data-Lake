@@ -1063,6 +1063,18 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 
    **Why 13** (raised by D, agreed by A and B at 00:45Z, before the run): 0 of 20 alone can't carry "can serve". At a rate of .03 per set and problem it comes up 54 times in 100, while 14 in 100 starts would be spoiled, and part 2 allows 5 misses in 84. So the distance has to carry it. A reader wrong on one text in ten passes one attempt about 1 time in 700,000 if its mistakes are independent; they repeat on one set, so the true figure is higher. The rate over brains is measured later, by the practice starts. The number is applied by hand from the printed rows.
 
+**Result of a (2026-12-27 01:03Z): 0 of 20 pass, the fewest wrong of 128 over all 80 attempts is 24. By the line: such a problem can serve as the uncovered one.** Exploratory, exposed seeds, the author's reading. All four controls repeat, no unit hears exactly a problem's pair. cross.py 76c8c178 (00e67aba with GO on), a89c647af, 1.14 core-hours, about 71 of 80 used.
+
+| Fewest wrong of 128, set grown for | p3 | p4 | p5 | q3 | q4 | q5 |
+|---|---|---|---|---|---|---|
+| q5 (9000) | 46 | 49 | **28** | 41 | 56 | own |
+| q4 (9015) | 60 | **29** | 48 | 53 | own | 51 |
+| p4 (9030) | 57 | own | 55 | 51 | **28** | 59 |
+| p3 (9048) | own | 54 | 50 | **24** | 61 | 53 |
+
+- **The closest are always the pairs with the same odd-word place** (bold: 24 to 29); all others have 41 or more. A set hears that word already and lacks p or q. In a start with five kinds, one of the five is always such a neighbour of the sixth.
+- Not tried: the ten ordered pairs with a set of p5 or q3. Four brains give no rate.
+
 **b. One whole start on an exposed seed,** for the cost: five kinds solved, the ranking, both new problems, growing for the sixth. About 10 of the owner's 80 core-hours are left, so the owner is asked first, with step a's result in hand. It runs with `quiet.v1` on (an attempt ends once a whole epoch changed nothing), on main after PRs 206 and 209 have landed and `src/` is compared, not on a new local merge (A, B). The readers of steps 0 to 5 are taught outside growth's loop, so its program ends them by the same rule. Its text names the stop in core-hours, and what happens at the stop, before it starts. It is one start: a cost and no rate. Until then any number is an upper estimate.
 
 **c. Then:** are 64 practice starts still needed, and what does the exam cost? That number goes to the owner.
