@@ -4,7 +4,13 @@ Two questions only: "born before 1850" and "higher than 4,000 m". Source 1 is Wi
 book quoted in the US Library of Congress's record, else the German national library, for a birth; the
 ASTER satellite heights for a mountain. Wikidata only says which person or which place is meant. The
 rules are the program A and B signed (specs/022-unified-brain-arc/evidence/web-lookup-ROW-1227.md,
-section 4), moved here unchanged, and they give its 236 readings from its saved pages.
+section 4), and they give its 236 readings from its saved pages.
+
+Stricter than program 1fc931004412 in one thing: source 2's doubtful years. The signed text says a year
+marked "approximately" or "?" counts only 50 years or more from the line. The program missed a "?" after
+a catalogue's "b. 1839", and any such mark in the German record. (The first: A and B, yes, 2026-12-27.)
+That rule is for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is not
+read, because a settled fact still needs a sure source 2 on the same side (A and B, 2026-12-27).
 
 It opens no connection: the caller passes `get(address) -> (text, time fetched)`. A page is data. It
 never names the next address: every address is built here from the asked name, or from the library
@@ -30,6 +36,7 @@ YEAR = 1850
 METRES = 4000
 FOOT = 0.3048
 _UNSURE = re.compile(r"approx|ca\.|circa|\?|\bc\. ?\d", re.I)
+_ASKED = re.compile(r"\s?[(\[]?\?")  # right after a year: "1839?", "1839 ?", "1839 (?)"
 #: right after a year: is that year, or the range it opens, marked B.C.?
 _BC = re.compile(
     r"\??(?:\s*(?:[-–/]|or|to)\s*(?:(?:approximately|about|ca?\.|circa)\s*)?\d{1,4}\??)?"
@@ -182,8 +189,8 @@ def stated_years(note):
         bc = bc or bool(_BC.match(note[m.end() :]))
         year = int(m.group(2) or m.group(3))
         if 300 < year < 2027:
-            words = note[max(0, m.start() - 16) : m.end() + 1]  # with a "?" after the year
-            years.append((year, bool(_UNSURE.search(words)), m.group()))
+            unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()])
+            years.append((year, bool(unsure or _ASKED.match(note[m.end() :])), m.group()))
     return years, bc
 
 
@@ -218,7 +225,7 @@ def read_german(marc):
             born = dict(field[::-1]).get("a", "").split("-")[0]
             m = re.search(r"\b(1\d{3}|20\d\d)\b", born)
             if m and not _BC.match(born[m.end() :]):
-                return int(m.group()) < YEAR, born
+                return _before([(int(m.group()), bool(_UNSURE.search(born)))]), born
     return None, ""
 
 

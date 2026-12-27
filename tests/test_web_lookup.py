@@ -74,6 +74,10 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         # unsure years: only 50 years or more from the line
         (marc(book("(b. approximately 1839)")), None),
         (marc(book("(b. 1839?)")), None),
+        (marc(book("(b. 1839 ?)")), None),
+        (marc(book("(b. 1839 (?))")), None),
+        (marc(book("(b. 1839 [?])")), None),
+        (marc(book("(b. 1700?)")), True),
         (marc(book("(b. ca. 1700)")), True),
         # two statements on different sides of the line
         (marc(book("(b. 1839)"), book("(b. 1861)")), None),
@@ -101,6 +105,9 @@ def test_the_us_record(record, holds):
     [
         (marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Brockhaus")), True),
         (marc(("548", [("a", "03.05.1861-1903"), ("4", "datx")]), book("", "Brockhaus")), False),
+        (marc(("548", [("a", "ca. 1839-1903"), ("4", "datl")]), book("", "Brockhaus")), None),
+        (marc(("548", [("a", "1839?-1903"), ("4", "datl")]), book("", "Brockhaus")), None),
+        (marc(("548", [("a", "ca. 1700-1760"), ("4", "datl")]), book("", "Brockhaus")), True),
         (marc(("548", [("a", "1839-1903"), ("4", "datl")])), None),
         (marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Wikipedia")), None),
         (marc(("548", [("a", "1839-1903"), ("4", "datw")]), book("", "Brockhaus")), None),
