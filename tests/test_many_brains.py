@@ -205,6 +205,14 @@ def test_another_rule_is_refused_by_name(brain):
     actor.population.equal_pulse = frozenset()
     with pytest.raises(mb.CoreRefused, match="PULSE"):
         mb.from_actor(actor, _lessons(PID, 1))
+    actor, _, _ = _actor(brain, PID, 1)
+    actor.reader.arm = "RSTDP_BRAIN_SHUF"  # taught the shifted label, which the core never sees
+    with pytest.raises(mb.CoreRefused, match="arm"):
+        mb.from_actor(actor, _lessons(PID, 1))
+    actor, _, _ = _actor(brain, PID, 1)
+    actor.units = actor.units[::-1]
+    with pytest.raises(mb.CoreRefused, match="order"):
+        mb.from_actor(actor, _lessons(PID, 1))
 
 
 def test_a_unit_at_its_threshold_and_a_late_one_are_heard_as_the_engine_hears_them(brain):

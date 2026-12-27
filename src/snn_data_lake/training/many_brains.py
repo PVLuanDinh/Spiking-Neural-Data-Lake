@@ -153,8 +153,9 @@ def lessons(b, mask):
     m = mask.double()
     active = m.sum(2)
     k, largest = int(active.max()), max(b.band, float(b.w.abs().max())) * b.kernel
-    # a drive is a sum, then up to S changes to it
-    tie = max(_guard(k, largest), 4 * k * (k + S) * 2.0**-53 * largest)
+    # a drive is a sum, then up to S changes to it, each itself a sum of k steps once the band is near
+    each = largest + k * b.step * b.kernel
+    tie = max(_guard(k, largest), 4 * k * (k * largest + S * each) * 2.0**-53)
     used = torch.zeros((B, T + 1), dtype=torch.bool, device=dev)
     used.scatter_(1, torch.where(b.order < 0, T, b.order), True)
     used = used[:, :T]
@@ -305,7 +306,8 @@ def run(b):
 # ---- from and to the engine ------------------------------------------------------------------------------------
 def from_actor(actor, lessons_, more=()):
     """One brain's Batch (B 1) from a live `PosedActor` and [(text, label)] in teaching order; `more`: texts only
-    read, [(text, label)]. -> (Batch, the texts in the order of its text axis)."""
+    read, [(text, label)]. -> (Batch, the texts in the order of its text axis).
+    Not seen here, so the caller's to check: every lesson's neuron mask is all True and its label unshifted."""
     from snn_data_lake.growth.grown_code import _psp
     from snn_data_lake.instruments import inseparable_mapping as im
     from snn_data_lake.readout import inseparable_problem as ip
@@ -320,6 +322,7 @@ def from_actor(actor, lessons_, more=()):
         not {"teach_key", "composite", "answer"} & set(f),
         "FACTORY: a composite or cold-taught reader",
     )
+    _need(reader.arm == "RSTDP_BRAIN", f"READER: arm {reader.arm!r}")
     _need(learner.naca is None and learner.stack is None, "LEARNER: naca or stack")
     _need(learner._g9_reader_band is not None, "BAND: none")
     _need(
@@ -335,7 +338,9 @@ def from_actor(actor, lessons_, more=()):
     )
     _need(reader.born == pool.n, "POOL: wider than the reader")
     _need(all(u.active and not u.pre for u in units), "UNITS: linked or silenced")
-    _need({u.unit_id for u in units} <= set(people.equal_pulse or ()), "PULSE: not the equal pulse")
+    ids = [u.unit_id for u in units]
+    _need(ids == sorted(ids), "UNITS: not in unit id order")
+    _need(set(ids) <= set(people.equal_pulse or ()), "PULSE: not the equal pulse")
     silent = -1
     if actor.port is not None:
         heard = {r["source"] for r in actor.port.rows}
