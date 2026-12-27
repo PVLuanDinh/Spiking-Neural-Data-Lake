@@ -1225,6 +1225,23 @@ EXEMPT = {
         "the fetching process imports it, or the row is withdrawn and the module and its tests are "
         "deleted. Decided by 2027-02-28.",
     ),
+    "web_inbox": (
+        "wire",
+        "the brain's side of the web lookup, 2026-12-27, third slice of the same row as web_records (which "
+        "see): asks, and takes checked answers in. No live caller by design. Consumers today: web_fetch, "
+        "run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: the port "
+        "into a problem calls ask and take_inbox from a live path, or the row is withdrawn and the module "
+        "and its tests are deleted. Decided by 2027-02-28.",
+    ),
+    "web_fetch": (
+        "wire",
+        "the web lookup's fetching process, 2026-12-27, third slice of the same row as web_records (which "
+        "see). A process of its own that no brain code may import, so this row can only end with the "
+        "lookup: nothing starts it before the row's test has passed and the owner says yes. Consumers "
+        "today: run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "a start script names it as a process entry point, or the row is withdrawn and the module and its "
+        "tests are deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "

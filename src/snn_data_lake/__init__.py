@@ -539,6 +539,8 @@ REGIONS = {
         # what the brain looked up, apart from what it learns (nothing calls the writer yet)
         "web_records",
         "web_lookup",
+        "web_inbox",
+        "web_fetch",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],

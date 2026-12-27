@@ -79,3 +79,25 @@ The signed text beside this file is never edited. What A and B decided after sig
    decides. A German source with no US one before it means that Wikidata holds no US library number for this
    person. A and B: yes.
 5. A number of more than 12 characters in a fact box is no height. A and B: no objection.
+
+**2026-12-27, the fetching process and its inbox (`sensorimotor/web_fetch.py`, `sensorimotor/web_inbox.py`)**
+
+Built from section 3 of the signed text. Off, and nothing calls either side.
+
+- The brain's side (`web_inbox`) writes its own answer into the lake (schema `web-guess.v1`, the web tag),
+  then puts name and line into `<home>/web/outbox`. The fetching process answers into `<home>/web/inbox`
+  and never opens the lake. The brain makes each record again from what its sources say, under the name and
+  the line it asked for, and is the only writer.
+- Off switch: the file `<home>/web/ON`. It isn't there unless somebody makes it, so a scratch home is off.
+- Name list: every article title of the English Wikipedia, from Wikipedia's own file (19,399,828 titles on
+  2026-12-27, 427 MB on disk). Checked by the brain's side and again where the name would leave the PC.
+- Limits: 120 pages an hour, counted from the log; 8 MB a page; ten names a request; ten pages a minute to
+  the Library of Congress, and ten a minute to Wikipedia and Wikidata together. The last is Wikimedia's own
+  limit for a client that gives no contact data (mediawiki.org, Wikimedia APIs/Rate limits, read
+  2026-12-27). The signed text wants a plain name that isn't the project's, so this limit is ours.
+- "No answer" and "couldn't ask" are kept apart. A busy site or an offline PC ends the round: the questions
+  wait, and the next round comes after 10 minutes, then 20, up to 2 hours, one name at a time and in random
+  order. Only a page that was refused or can't be read, or a day of waiting, closes a question without an
+  answer. The first live try had closed two questions because Wikidata was busy.
+- `web_ingest.fetch_bytes` got a `user_agent`, and a name without an address is now `HostNotFound`, still a
+  ValueError, so that being offline can be told from a forbidden address.

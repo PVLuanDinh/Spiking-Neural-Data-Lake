@@ -18,7 +18,7 @@ and turning the lookup on is the owner's own yes after its test.
 
 import json
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
@@ -48,6 +48,8 @@ MAX_RAW = 300  # characters of the source's own words; a year or a height needs 
 MAX_NAME = 255  # Wikipedia's own limit for a title
 MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
 MAX_PAGES = 3  # a satellite's two requests and Wikidata's
+#: The brain's own answer, written before it looks, stands under the same tag with a schema of its own.
+GUESS = "web-guess.v1"
 
 
 class WebRecordRefused(ValueError):
@@ -164,15 +166,42 @@ def save_web_record(record, path=None):
     return written
 
 
+def save_guess(name, line, guess, path=None):
+    """Append the brain's own answer to one question, with the time. It is no web record and answers
+    nothing: it only shows later what the brain thought before it looked."""
+    _need(guess in ("yes", "no", "don't know"), "a guess is yes, no or don't know")
+    asked = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    held = {"schema": GUESS, "name": name, "line": line, "guess": guess, "asked": asked}
+    payload = _home._T_WEB + json.dumps(held, sort_keys=True).encode("utf-8")
+    if _home._log(path).append(payload):
+        _home.observe_append(_home._T_WEB, len(payload))
+
+
+def _stored(path):
+    """Everything under the web tag, oldest first; None for what isn't a JSON object."""
+    for payload in _home._log(path).replay():
+        if payload[:1] == _home._T_WEB:
+            try:
+                held = json.loads(payload[1:])
+            except ValueError:
+                held = None
+            yield held if isinstance(held, dict) else None
+
+
+def read_guesses(path=None):
+    """Every guess, oldest first."""
+    return [held for held in _stored(path) if held and held.get("schema") == GUESS]
+
+
 def read_web_records(path=None):
     """(every web record, oldest first, how many were skipped). A stored record that doesn't pass the
     checks is no answer to anything, so it is left out, and counted so that somebody sees it."""
     records, skipped = [], 0
-    for payload in _home._log(path).replay():
-        if payload[:1] != _home._T_WEB:
+    for held in _stored(path):
+        if held and held.get("schema") == GUESS:
             continue
         try:
-            records.append(_checked(json.loads(payload[1:])))
+            records.append(_checked(held))
         except ValueError:
             skipped += 1
     return records, skipped

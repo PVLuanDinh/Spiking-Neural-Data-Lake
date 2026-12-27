@@ -90,6 +90,10 @@ def _host_ips(host):
         return []
 
 
+class HostNotFound(OSError, ValueError):
+    """The name has no address: a wrong name, or this PC is offline. Still the ValueError it was."""
+
+
 def validate_url(url):
     """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard)."""
     p = urlparse(url)
@@ -104,7 +108,7 @@ def validate_url(url):
     except ValueError:
         ips = _host_ips(host)
         if not ips:
-            raise ValueError(f"cannot resolve host {host!r}") from None
+            raise HostNotFound(f"cannot resolve host {host!r}") from None
     bad = [ip for ip in ips if _addr_blocked(ip)]
     if bad:
         raise ValueError(f"blocked host {host!r} -> non-public IP {bad[0]} (SSRF guard)")
@@ -154,6 +158,7 @@ def fetch_bytes(
     extra_check=None,
     chunk=1 << 20,
     sink=None,
+    user_agent=_UA,
 ):
     """THE ONE firewalled download (specs/022 T062, P2). Returns raw bytes, or a byte count.
 
@@ -175,12 +180,14 @@ def fetch_bytes(
     response is refused without being buffered whole; a caller pulling a large object passes the
     size it verified from a manifest, so the cap is still a number somebody committed to rather
     than an absent bound. The refusal message is unchanged.
+
+    `user_agent` is what the site is told: the web lookup gives a plain name, not this project's.
     """
     validate_url(url)
     if extra_check is not None:
         extra_check(url)
     opener = urllib.request.build_opener(_ValidatingRedirectHandler(extra_check))
-    req = urllib.request.Request(url, headers={"User-Agent": _UA})
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent})
     buf = bytearray()
     total = 0
     with opener.open(req, timeout=timeout) as resp:

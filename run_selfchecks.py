@@ -483,6 +483,8 @@ CORE = [
     "sensorimotor.web_ingest",
     "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
     "sensorimotor.web_lookup",  # the signed source table's readers on made-up pages; no network
+    "sensorimotor.web_inbox",  # the brain's side of a lookup: off by default, a forged answer refused; no network
+    "sensorimotor.web_fetch",  # one question fetched and answered on made-up pages, off by default; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
