@@ -1,6 +1,6 @@
 # The repaired vrls on 96 fresh seeds: what the test said (T131, 2026-12-27)
 
-**NOT SIGNED YET: with A and B.** Signed rule: `VRLS160-FRESH-PLAN-1226.md`, pinned and run at f32aaab2d1f2f1314f61cc9d94af2962cf6c7350.
+**SIGNED by A (2026-12-27 03:31Z) at ec45cff77. B's recount gives the same PASS; B signs once its own refit of the percepts repeats.** Signed rule: `VRLS160-FRESH-PLAN-1226.md`, pinned and run at f32aaab2d1f2f1314f61cc9d94af2962cf6c7350.
 Files: `vrls160-1226/block-1227/`. The rows and the judge's printout were committed at d3ba8c230 before anyone read them. Seeds 261300-261395 are SPENT.
 
 ## Verdict: PASS
@@ -29,6 +29,7 @@ Seeds solved of 96, at 1,600 lessons:
 | ticks4 shown worse somewhere | at least 40 lost on one problem, or c1d | f16: 94 lost |
 
 - c1d seed by seed: against today's vrls better on 48, worse on 12, the same on 36. Against ticks4 47, 21 and 28.
+- Solved c1d seeds that change hands: vrls160 leaves unsolved 3 that today's vrls solves and 12 that ticks4 solves; it solves 29 and 32 that they do not (A, B).
 - c1d is new wording: 20 texts a seed that were never taught. "Solved" is a score of at least 0.95.
 
 ## Smallest visible difference
@@ -49,7 +50,13 @@ Seeds solved of 96, at 1,600 lessons:
 - Shuffled labels: no seed solved in 16 for either reader, c1d means 0.487 and 0.506.
 - During the run only job counts and exit codes were looked at.
 
-## What comes next, once A and B have signed
-1. PR 207 may take a seat in a batch. That landing owes: the capacity table rebuilt (about 5 CPU hours), the dated line on G5's leak row, the reader's docstring, and
-   its own code read. Homes bound under the old name are read with the old commit.
-2. ticks4 stays while G2(ii) and G5's D2 reader read through it. A and B rule on that and on `event.v1/raw`; due 2027-02-28.
+## What comes next (A's and B's rulings, 2026-12-27 03:31Z)
+1. **PR 207 may take a seat in a batch** once the text is signed by both and the landing duties are done: the capacity table rebuilt, the dated line on G5's leak
+   row, the reader's docstring, and C's and D's read of the final head, whose src may differ from f32aaab2d only by what they read. It changes no live bind.
+2. The line on G5's leak row says three things (A): that result was read with the old start and is not shown for vrls160; this departs from the benchmark plan's
+   section 7, where a row passes with the winner first; and who reads it again, by when. The slower leak stays off until then.
+3. **`event.v1/raw` on c1d counts as covered, with no new block.** A and B each refitted the first block's 96 seeds at start 160 and paired them with raw's real rows, 12
+   texts a seed: 0.945 against 0.927, mean +0.018, SD 0.081, lower bound at 0.05/12 -0.004 against the bar of -0.05. **This is exposed data: 160 was chosen on those
+   seeds, so it is a look and not a test.** It is enough because raw also fails ii.xor (52 of 96) and f16 (1 of 96), which vrls160 solves (B).
+4. That frees nothing by itself. raw stays while G3, G9 and G10 read through it, and vrls still refuses the growth bind. ticks4 stays until G2(ii) and G5's D2 pass
+   with vrls160. Before a row moves over, its lesson count is checked: below 400 lessons vrls160 is slower. The date stays 2027-02-28.
