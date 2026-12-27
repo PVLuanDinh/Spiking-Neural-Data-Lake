@@ -7244,6 +7244,18 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
+    def _g9_chat_snapshot(self):
+        """The chat learner's whole state for a rollback. The posed carriers go in by reference: each
+        is a saved state already, and a publish replaces the map, never edits it."""
+        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        carriers, ixn._g9_carriers = ixn._g9_carriers, {}
+        return ixn._snapshot(), carriers
+
+    def _g9_chat_restore(self, saved):
+        state, carriers = saved
+        self.brain._ixn._restore_snapshot(state)
+        self.brain._ixn._g9_carriers = carriers
+
     def _g9_snapshot(self):
         # step 2d-i P3: the population is taken ONCE, before the actors (a join appends into the
         # first actor's own population, so a lone flag-on actor's population is taken too)
@@ -7254,12 +7266,12 @@ class Brain:
             "population": (self._g9_population, pop, None if pop is None else pop.state()),
             "actors": dict(self._g9_actors),
             "states": {pid: actor.snapshot() for pid, actor in self._g9_actors.items()},
-            "chat": self.brain._ixn._snapshot(),
+            "chat": self._g9_chat_snapshot(),
         }
 
     def _g9_restore(self, snapshot):
         # The common R2 latch is deliberately not reset on a rollback.
-        self.brain._ixn._restore_snapshot(snapshot["chat"])
+        self._g9_chat_restore(snapshot["chat"])
         ref, pop, state = snapshot["population"]
         if pop is not None:  # population first (its learned half keeps its identity), then actors
             pop.restore_in_place(state)
@@ -9357,7 +9369,7 @@ class Brain:
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
-            chat = self.brain._ixn._snapshot()  # one for the whole bracket: no op moves it (4D)
+            chat = self._g9_chat_snapshot()  # one for the whole bracket: no op moves it (4D)
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
@@ -9384,7 +9396,7 @@ class Brain:
                 self._g9_actors, self._g9_population = committed
                 if self._r2_fault is None:  # the latch closes before anything here can raise
                     self._r2_close("g9_trial_commit", exc)
-                self.brain._ixn._restore_snapshot(chat)
+                self._g9_chat_restore(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
