@@ -1418,6 +1418,7 @@ GROWTH_FIXES = {
     "restart": ("start_weights.v1",),
     "check": ("four_refits.v1", "exam.v1", "exam.v2"),
     "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
+    "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
 }
 #: exam.v2 (amendment (p) 11): `gs.` problems only; `level_passed` is its rule
 #: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
@@ -1473,6 +1474,10 @@ def check_growth_fix(fix, problem):
     _need(
         fix.get("check") != "exam.v2" or problem.id.startswith(SHARED_PREFIX),
         f"GROWTH_FIX_EXAM_V2: exam.v2 is for {SHARED_PREFIX} problems only",
+    )
+    _need(
+        "quiet" not in fix or fix.get("check") in EXAMS and problem.id.startswith(SHARED_PREFIX),
+        f"GROWTH_FIX_QUIET: an early end is for {SHARED_PREFIX} problems under an exam only",
     )
     _need(
         "check" not in fix or problem.kind == "combo",
@@ -3322,7 +3327,17 @@ class CanonicalGrowthAdapter:
             owner, trial = binding["owner"], self._trial_open_here()
             taught = actor.teaches
             note = None if self.lesson_notes is None else self.lesson_notes()
+            quiet, heard = "quiet" in self.growth_fix(), None
             for epoch in schedule[completed : completed + epochs]:
+                if quiet:  # amendment (p) 13
+                    _, actor = self._require_engine()
+                    before, heard = heard, actor.hearing()
+                    if left := actor.rest_due():
+                        if before not in (None, heard):  # None: a start at the quiet epoch's end
+                            raise LedgerError("QUIET_MOVED: a quiet epoch changed what is heard")
+                        rest = {"op": "rest", "problem_id": self.problem.id, "lessons": left}
+                        (owner._g9_trial_apply if trial else owner._g9_apply_source)(rest)
+                        break
                 for episode in epoch[offset:]:
                     if trial:  # the trial door: the trial registry only, nothing journaled
                         owner._g9_trial_apply(
@@ -3352,6 +3367,10 @@ class CanonicalGrowthAdapter:
                 offset = 0
             if exam:
                 self.last_check = self.exam()
+                if quiet:
+                    _, actor = self._require_engine()
+                    fit = sum(map(len, schedule[: self.growth_fix()["fit_epochs"]]))
+                    self.last_check["epochs"] = actor.quiet_epochs(actor.teaches - fit)
                 return not self.last_check["wrong"]
 
             def read(episode):
