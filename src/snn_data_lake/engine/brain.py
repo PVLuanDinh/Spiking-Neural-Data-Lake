@@ -9311,7 +9311,7 @@ class Brain:
                 return self._g9_chat_digest(), self._g9_pool_structure()
 
             try:
-                before, sources, lessons = state(), {}, []
+                before, sources, lessons, checked = state(), {}, [], {}
                 cap = actor.factory.get("teach_cap")
                 _need(cap is None or actor.teaches + len(values) <= cap, "POSED_TEACH_CAP")
                 for value in values:
@@ -9319,11 +9319,12 @@ class Brain:
                     ((text, _, label),) = value["turns"]
                     lessons.append((text, label))
                     if lessons[-1] in sources:
+                        _need(value == checked[lessons[-1]], "another lesson than its first")
                         continue
                     _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
                     _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
                     _need(not value["return_neutered"], "a neutered return")
-                    sources[lessons[-1]] = posed_source(value)
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
                     actor.validate_effect(value)
                 done = many_brains.attempt(actor, lessons)
                 _need(state() == before, "the chat learner or the pool moved")

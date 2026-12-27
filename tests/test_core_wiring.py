@@ -361,9 +361,22 @@ def test_a_wrong_core_in_a_refused_trial_stops_before_its_row(ready, monkeypatch
 
 
 @pytest.mark.parametrize(
-    "why", ["SLEPT", "POSED_TEACH_CAP", "RETURN", "a partial mask", "registered target"]
+    "why, change",
+    [
+        ("SLEPT", None),
+        ("POSED_TEACH_CAP", None),
+        ("RETURN", None),
+        ("a partial mask", None),
+        ("registered target", None),
+        # a repeat is the lesson the checks saw, or it is refused (C's fold 2)
+        ("another lesson", {"neuron_mask": []}),
+        ("another lesson", {"shifted_label": "GOAL"}),
+        ("another lesson", {"return_neutered": True}),
+        ("another lesson", {"op": "read"}),
+        ("another lesson", {"problem_id": ONE}),
+    ],
 )
-def test_a_refusal_leaves_the_trial_to_the_engine(ready, monkeypatch, why):
+def test_a_refusal_leaves_the_trial_to_the_engine(ready, monkeypatch, why, change):
     real, lessons = type(ready)._g9_trial_core, mb.lessons
 
     def heard(b, mask):
@@ -386,6 +399,8 @@ def test_a_refusal_leaves_the_trial_to_the_engine(ready, monkeypatch, why):
                 sent[-1]["neuron_mask"][0] = False
             elif why == "registered target":
                 sent[-1]["shifted_label"] = "GOAL"
+            elif change:
+                sent.append({**sent[0], **change})
             said = real(self, sent)
             assert _whole([actor, trial["ops"]]) == before and "core" not in trial
         return said
