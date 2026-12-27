@@ -90,10 +90,6 @@ def _host_ips(host):
         return []
 
 
-class HostNotFound(OSError, ValueError):
-    """The name has no address: a wrong name, or this PC is offline. Still the ValueError it was."""
-
-
 def validate_url(url):
     """Raise ValueError unless url is http/https AND its host resolves ONLY to public IPs (SSRF guard)."""
     p = urlparse(url)
@@ -108,7 +104,7 @@ def validate_url(url):
     except ValueError:
         ips = _host_ips(host)
         if not ips:
-            raise HostNotFound(f"cannot resolve host {host!r}") from None
+            raise ValueError(f"cannot resolve host {host!r}") from None
     bad = [ip for ip in ips if _addr_blocked(ip)]
     if bad:
         raise ValueError(f"blocked host {host!r} -> non-public IP {bad[0]} (SSRF guard)")
@@ -151,6 +147,10 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
 #   reasoning/autonomous_enrich.py::learn_topic -- a CALLER of this module (through the gate's
 #   fetch_wikipedia), not a second downloader. All five sites read 2026-09-09; the guard matched on
 #   the words "Fetch"/"Returns", not on a capability.
+class TooLong(ValueError):
+    """The download went over the caller's limit."""
+
+
 def fetch_bytes(
     url,
     max_bytes=DEFAULT_MAX_BYTES,
@@ -205,7 +205,9 @@ def fetch_bytes(
             else:
                 sink(piece)
     if total > max_bytes:
-        raise ValueError(f"download exceeds the {max_bytes}-byte cap")
+        raise TooLong(f"download exceeds the {max_bytes}-byte cap")
+    if resp.length:  # http.client gives a body that breaks off early without a word
+        raise OSError(f"the download broke off {resp.length} bytes before its end")
     return total if sink is not None else bytes(buf)
 
 

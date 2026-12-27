@@ -5,6 +5,7 @@ connection: every page is made up here.
 """
 
 import gzip
+import http.client
 import io
 import json
 import os
@@ -46,14 +47,15 @@ class Site:
 
     def download(self, address):
         self.asked.append((address, self.now))
-        if self.trouble and self.trouble[0]:
-            raise self.trouble.pop(0)
-        if self.trouble:
-            self.trouble.pop(0)
+        trouble = self.trouble.pop(0) if self.trouble else None
+        if isinstance(trouble, Exception):
+            raise trouble
+        if trouble is not None:
+            return trouble.encode()
         url = urlsplit(address)
         if url.netloc == "id.loc.gov":
-            born = f'<datafield tag="670"><subfield code="b">b. {self.year}</subfield></datafield>'
-            return born.encode()
+            quoted = f'<subfield code="b">b. {self.year}</subfield>'
+            return f'<record><datafield tag="670">{quoted}</datafield></record>\n'.encode()
         names = [n for n in ("Ada Example", "Bo Example") if n in unquote_plus(url.query)]
         if url.netloc == "www.wikidata.org":
             number = {"rank": "normal", "mainsnak": {"datavalue": {"value": "n1"}}}
@@ -118,7 +120,17 @@ def test_switched_off_between_two_pages_the_next_one_is_not_asked(web):
 
 
 @pytest.mark.parametrize(
-    "name", ["Cy Example", "ada example", "Ada_Example", "Ada Example ", "K2\nK3", "K", "K2|K2", ""]
+    "name",
+    [
+        "Cy Example",
+        "ada example",
+        "Ada_Example",
+        "Ada Example ",
+        "K2\nK3",
+        "K",
+        "K2|K2",
+        "",
+    ],
 )
 def test_a_name_that_is_no_exact_title_never_goes_out(web, name):
     site = Site()
@@ -131,6 +143,9 @@ def test_a_name_that_is_no_exact_title_never_goes_out(web, name):
 def test_every_listed_title_is_found_and_without_a_list_nothing_goes_out(web):
     assert all(in_titles(name) for name in ("Ada Example", "Bo Example", "K2", "Zo\u00eb"))
     assert not ask("K2", "born before 1900", "yes"), "the table has no such line"
+    assert not ask("\ud800", BORN, "yes"), "no text that could stand in the list"
+    (web / "titles.txt").write_bytes(b"A\nK2")  # no last line end: found, and the search ends
+    assert in_titles("K2") and not in_titles("K3") and not in_titles("K")
     (web / "titles.txt").unlink()
     assert not ask("K2", HEIGHT, "yes")
 
@@ -221,6 +236,33 @@ def test_the_download_sends_that_name_and_stops_at_the_limit(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("head", "body", "whole"),
+    [
+        (b"Content-Length: 5000", b"x" * 5000, True),
+        (b"Content-Length: 5000", b"x" * 500, False),
+        (b"Transfer-Encoding: chunked", b"3\r\nxxx\r\n0\r\n\r\n", True),
+        (b"Transfer-Encoding: chunked", b"3\r\nxxx\r\n", False),
+    ],
+)
+def test_a_download_that_breaks_off_is_no_page(monkeypatch, head, body, whole):
+    class Line:
+        def makefile(self, *how):
+            return io.BytesIO(b"HTTP/1.1 200 OK\r\n" + head + b"\r\n\r\n" + body)
+
+    page = http.client.HTTPResponse(Line())
+    page.begin()
+    page.url = "https://id.loc.gov/x"
+    opener = type("Opener", (), {"open": lambda self, request, timeout: page})
+    monkeypatch.setattr(web_ingest, "validate_url", lambda url: None)
+    monkeypatch.setattr(web_ingest.urllib.request, "build_opener", lambda *handlers: opener())
+    if whole:
+        assert set(web_fetch.download(page.url)) == {ord("x")}
+    else:
+        with pytest.raises((OSError, http.client.IncompleteRead)):
+            web_fetch.download(page.url)
+
+
+@pytest.mark.parametrize(
     "addresses",
     [["https://id.loc.gov/x"], ["https://www.wikidata.org/w", "https://en.wikipedia.org/w"]],
 )
@@ -264,7 +306,16 @@ def test_it_waits_longer_each_time_and_as_long_as_the_site_says(web, trouble, sl
     assert [s for s in site.slept if s >= 10] == slept
 
 
-@pytest.mark.parametrize(("code", "text"), [(404, ""), (410, ""), (403, None), (500, None)])
+def test_what_wikipedia_asks_for_holds_for_wikidata_too(web):
+    site = Site(trouble=[refusal(429, "3000")])
+    get = site.getter()
+    for address in ("https://en.wikipedia.org/w", "https://www.wikidata.org/w"):
+        with pytest.raises(Stopped, match="wants us to wait"):
+            get(address)
+    assert len(site.asked) == 1 and get("https://id.loc.gov/x")
+
+
+@pytest.mark.parametrize(("code", "text"), [(404, ""), (410, ""), (400, None), (414, None)])
 def test_a_missing_page_says_nothing_and_a_refusal_is_not_asked_again(web, code, text):
     site = Site(trouble=[refusal(code)])
     if text is None:
@@ -281,7 +332,20 @@ def test_a_missing_page_says_nothing_and_a_refusal_is_not_asked_again(web, code,
         ([refusal(429) for _ in range(9)], 4),
         ([refusal(429, "86000")] * 2, 1),
         ([OSError()] * 9, 4),
-        ([web_ingest.HostNotFound("cannot resolve host")] * 9, 4),
+        ([ValueError("cannot resolve host")] * 9, 4),
+        ([ValueError("blocked host -> non-public IP")] * 9, 4),
+        ([refusal(403) for _ in range(9)], 4),
+        ([refusal(500) for _ in range(9)], 4),
+        ([refusal(302) for _ in range(9)], 4),
+        ([http.client.IncompleteRead(b"{")] * 9, 4),
+        ([http.client.BadStatusLine("")] * 9, 4),
+        (['{"error": {"code": "ratelimited"}}'] * 9, 4),
+        (['{"error": {"code": "maxlag"}, "entities": {}}'] * 9, 4),
+        (["<html>Please log in</html>"] * 9, 4),
+        (['{"entities": {"Q1": '] * 9, 4),
+        ([""] * 9, 4),
+        ([None, None] + ["<html>We are busy</html>"] * 9, 6),
+        ([None, None] + ["<record><datafield"] * 9, 6),
     ],
 )
 def test_when_a_site_does_not_answer_the_questions_wait_for_a_later_round(web, trouble, asked):
@@ -292,7 +356,7 @@ def test_when_a_site_does_not_answer_the_questions_wait_for_a_later_round(web, t
     assert not fetch_once(get) and len(site.asked) == asked and boxes() == [2, 0]
     site.trouble = []
     site.now += 600
-    assert fetch_once(get) == (asked == 4), "a site that wants a day gets its day"
+    assert fetch_once(get) == (asked > 1), "a site that wants a day gets its day"
     site.now += 85_600
     assert fetch_once(get) and [r["answer"] for _, _, r in take_inbox()] == ["yes", "yes"]
 
@@ -344,13 +408,43 @@ def test_after_a_stopped_round_it_pauses_longer_each_time_and_asks_one_name_at_a
 
 
 def test_a_page_too_long_refused_or_broken_spoils_only_its_own_name(web):
-    for trouble in (ValueError("over the cap"), refusal(500), refusal(403)):
-        site = Site(trouble=[None, None, trouble, None, None, None, None, None, trouble])
+    for trouble in (web_ingest.TooLong("over the cap"), refusal(400), "{}"):
+        first = [trouble] if trouble == "{}" else [None, None, trouble]
+        site = Site(trouble=[*first, None, None, None, *first])
         ask("Ada Example", BORN, "yes")
         ask("Bo Example", BORN, "yes")
         assert fetch_once(site.getter())
         answers = [(record or {}).get("answer", "none") for _, _, record in take_inbox()]
         assert sorted(answers) == ["none", "yes"]
+
+
+def test_a_broken_or_vanished_question_stops_neither_side(web, monkeypatch):
+    path, record = fetched("Ada Example")
+    [waiting] = folder("outbox").iterdir()
+    waiting.write_bytes(bytes(60))  # what a power cut can leave
+    assert take_inbox() == [] and boxes() == [0, 0]
+    for content in (b"", bytes(60), b"[]", b"{}", b"7"):
+        waiting.write_bytes(content)
+        assert fetch_once(Site().getter()) and boxes() == [0, 0]
+    gone = folder("outbox") / "gone.json"
+    monkeypatch.setattr(Path, "glob", lambda *a: [gone])
+    assert fetch_once(Site().getter())
+
+
+def test_while_the_lake_takes_no_writes_nothing_goes_out_and_no_answer_is_lost(web):
+    path, record = fetched("Ada Example")
+    with home.writes_off():
+        assert not ask("Bo Example", BORN, "yes") and take_inbox() == []
+    assert boxes() == [1, 1] and take_inbox() == [("Ada Example", BORN, record)]
+    assert read_web_records() == ([record], 0)
+
+
+def test_asking_again_while_a_question_waits_changes_nothing(web):
+    assert ask("Ada Example", BORN, "yes")
+    [waiting] = folder("outbox").iterdir()
+    os.utime(waiting, (NOW, NOW))
+    assert ask("Ada Example", BORN, "no") and waiting.stat().st_mtime == NOW
+    assert [g["guess"] for g in read_guesses()] == ["yes"]
 
 
 def test_the_fetching_process_never_opens_the_lake(web, monkeypatch):

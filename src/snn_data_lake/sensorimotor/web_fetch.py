@@ -12,7 +12,7 @@ What holds it back:
   * At most PER_HOUR pages an hour, counted from the log, so a restart doesn't start the count again. At
     most ten a minute to the Library of Congress, and to Wikipedia and Wikidata together: that is what
     they allow somebody who doesn't say who they are.
-  * When a site says wait, it waits. When a site doesn't answer at all, or the PC is offline, the
+  * When a site says wait, it waits. When it gives no answer or no whole page, or the PC is offline, the
     questions stay where they are and it tries again later, each time after a longer pause. A question
     that has waited for a day is closed without an answer.
   * A page of more than MAX_BYTES is dropped while it loads.
@@ -33,13 +33,14 @@ import gzip
 import json
 import os
 import random
+import re
 import time
 import urllib.error
 from datetime import UTC, datetime
 from urllib.parse import unquote_plus, urlsplit
 
-from snn_data_lake.sensorimotor.web_inbox import folder, in_titles, is_on, note, put
-from snn_data_lake.sensorimotor.web_ingest import fetch_bytes
+from snn_data_lake.sensorimotor.web_inbox import folder, in_titles, is_on, note, put, question
+from snn_data_lake.sensorimotor.web_ingest import TooLong, fetch_bytes
 from snn_data_lake.sensorimotor.web_lookup import look_up
 from snn_data_lake.sensorimotor.web_records import ASTER_MAP, LINES, SITES
 from snn_data_lake.substrate import home as _home
@@ -50,12 +51,14 @@ MAX_BYTES = 8_000_000  # Wikidata's page for ten names has about 2,000,000
 BATCH = 10  # names to a request
 PER_HOUR = 120
 #: Seconds between two pages of one site. https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits, read
-#: 2026-12-27: ten a minute for a client without contact data, here shared by its two sites.
-GAP = {"id.loc.gov": 6.5, "www.wikidata.org": 13.0, "en.wikipedia.org": 13.0}
+#: 2026-12-27: ten a minute for a client without contact data.
+GAP = {"id.loc.gov": 6.5, "www.wikidata.org": 6.5}
+SAME = {"en.wikipedia.org": "www.wikidata.org"}  # one owner, one limit, one waiting time
 OTHER_GAP = 1.0
 TRIES = 4
 LONGEST_WAIT = 300  # seconds inside one lookup; a site that wants more is asked in a later round
 PAUSE, LONGEST_PAUSE = 600, 7200  # seconds between two rounds after one that had to stop
+LIBRARIES = ("id.loc.gov", "d-nb.info")
 GIVE_UP = 86_400  # seconds a question waits at most
 
 
@@ -90,15 +93,30 @@ def pages_this_hour(now):
     return sum(line[20:27] == " asked " and line[:20] > since for line in lines)
 
 
+def _no_page(site, text):
+    """What is wrong with a page that came as "200 OK", or None. It may have been cut short, and a site
+    or a hotel's network may say "not now" that way."""
+    if site in LIBRARIES:
+        return None if re.search(r"</(\w+:)?record>\s*$", text) else "not a whole record"
+    try:
+        page = json.loads(text)
+    except ValueError:
+        return "not a whole page"
+    if not isinstance(page, dict) or "error" in page:
+        return f"it says {text[:200]}"
+    return None
+
+
 class Getter:
     """get(address) -> (text, time fetched), with every limit in it."""
 
     def __init__(self, download=download, clock=time.time, sleep=time.sleep):
         self.download, self.clock, self.sleep = download, clock, sleep
-        self.free = {}  # when each site may be asked again
+        self.free = {}  # when each site's owner may be asked again
 
     def _ask(self, address, site):
-        wait = self.free.get(site, 0) - self.clock()
+        owner = SAME.get(site, site)
+        wait = self.free.get(owner, 0) - self.clock()
         if wait > LONGEST_WAIT:
             raise Stopped(f"{site} wants us to wait {wait:.0f} s")
         self.sleep(max(0, wait))
@@ -107,7 +125,7 @@ class Getter:
         if pages_this_hour(self.clock()) >= PER_HOUR:
             raise Stopped(f"{PER_HOUR} pages this hour")
         note(f"asked {site}: {unquote_plus(address.split(site, 1)[1])[:200]}")
-        self.free[site] = self.clock() + GAP.get(site, OTHER_GAP)
+        self.free[owner] = self.clock() + GAP.get(owner, OTHER_GAP)
         return self.download(address)
 
     def _page(self, address):
@@ -116,18 +134,23 @@ class Getter:
         for tried in range(1, TRIES + 1):
             wait = 20 * tried
             try:
-                return self._ask(address, site).decode("utf-8", "replace")
+                text = self._ask(address, site).decode("utf-8", "replace")
+                why = _no_page(site, text)
+                if why is None:
+                    return text
+            except (Stopped, TooLong):
+                raise
             except urllib.error.HTTPError as exc:
                 if exc.code in (404, 410):  # the site has no such page: it says nothing
                     return ""
-                if exc.code not in (429, 502, 503, 504):  # it is this page's fault, not the site's
+                if exc.code in (400, 414):  # it is this page's fault, not the site's
                     raise ValueError(f"{site} refused this page: {exc}") from exc
                 asked = exc.headers.get("Retry-After") or ""
                 wait = max(wait, int(asked) + 1 if asked.isdecimal() else 0)
                 why = f"{exc}"
-            except OSError as exc:  # no answer, a broken line, or the PC is offline
+            except Exception as exc:  # no answer, a broken line, a login page, or the PC is offline
                 why = f"{type(exc).__name__}: {exc}"
-            self.free[site] = self.clock() + wait
+            self.free[SAME.get(site, site)] = self.clock() + wait
             note(f"{site} did not answer, {why}. Waiting {wait} s")
         raise Stopped(f"{site} did not answer {TRIES} times")
 
@@ -156,13 +179,13 @@ def fetch_once(get, batch=BATCH):
     if not is_on():
         return True
     waiting = {}
-    questions = [
-        p for p in folder("outbox").glob("*.json") if not (folder("inbox") / p.name).exists()
-    ]
-    random.shuffle(questions)
-    for path in questions:
-        asked = json.loads(path.read_text(encoding="utf-8"))
-        name, line = asked["name"], asked["line"]
+    paths = [p for p in folder("outbox").glob("*.json") if not (folder("inbox") / p.name).exists()]
+    random.shuffle(paths)
+    for path in paths:
+        asked = question(path)
+        if asked is None:  # the brain has just taken it back, or it was broken
+            continue
+        name, line = asked
         if get.clock() - path.stat().st_mtime > GIVE_UP:
             note(f"no answer for {name}: it has waited for a day")
             put("inbox", name, line, None)
@@ -225,7 +248,8 @@ def self_check():
     pages = {
         "www.wikidata.org": json.dumps({"entities": {"Q1": item}}),
         "en.wikipedia.org": json.dumps({"query": {"pages": [article]}}),
-        "id.loc.gov": '<datafield tag="670"><subfield code="b">b. 1839</subfield></datafield>',
+        "id.loc.gov": '<record><datafield tag="670"><subfield code="b">b. 1839</subfield></datafield>'
+        "</record>",
     }
 
     def made_up(address):

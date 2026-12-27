@@ -168,13 +168,15 @@ def save_web_record(record, path=None):
 
 def save_guess(name, line, guess, path=None):
     """Append the brain's own answer to one question, with the time. It is no web record and answers
-    nothing: it only shows later what the brain thought before it looked."""
+    nothing: it only shows later what the brain thought before it looked. False when writes are off."""
     _need(guess in ("yes", "no", "don't know"), "a guess is yes, no or don't know")
     asked = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
     held = {"schema": GUESS, "name": name, "line": line, "guess": guess, "asked": asked}
     payload = _home._T_WEB + json.dumps(held, sort_keys=True).encode("utf-8")
-    if _home._log(path).append(payload):
+    written = _home._log(path).append(payload)
+    if written:
         _home.observe_append(_home._T_WEB, len(payload))
+    return written
 
 
 def _stored(path):

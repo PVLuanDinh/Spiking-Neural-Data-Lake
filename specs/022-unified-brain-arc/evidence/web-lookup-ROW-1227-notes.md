@@ -95,9 +95,16 @@ Built from section 3 of the signed text. Off, and nothing calls either side.
   the Library of Congress, and ten a minute to Wikipedia and Wikidata together. The last is Wikimedia's own
   limit for a client that gives no contact data (mediawiki.org, Wikimedia APIs/Rate limits, read
   2026-12-27). The signed text wants a plain name that isn't the project's, so this limit is ours.
-- "No answer" and "couldn't ask" are kept apart. A busy site or an offline PC ends the round: the questions
-  wait, and the next round comes after 10 minutes, then 20, up to 2 hours, one name at a time and in random
-  order. Only a page that was refused or can't be read, or a day of waiting, closes a question without an
-  answer. The first live try had closed two questions because Wikidata was busy.
-- `web_ingest.fetch_bytes` got a `user_agent`, and a name without an address is now `HostNotFound`, still a
-  ValueError, so that being offline can be told from a forbidden address.
+- "No answer" and "couldn't ask" are kept apart. A busy or refusing site, an offline PC, a login page, a page
+  that was cut short or an error that came as "200 OK" ends the round: the questions wait, and the next
+  round comes after 10 minutes, then 20, up to 2 hours, one name at a time and in random order. Only a page
+  over the size limit, a request the site calls wrong, a whole page the readers can't read, or a day of
+  waiting closes a question without an answer. The first live try had closed two questions because Wikidata
+  was busy, and C and D found the other ways.
+- A page cut short is never read (C and D): cutting the 231 saved US records at 39 places each had turned
+  "can't tell" into a sure answer in 26 cases (C). `web_ingest.fetch_bytes` now refuses a body shorter than it was announced,
+  for all its callers, and a library page must end in `</record>`.
+- While the lake takes no writes, no question goes out and no answer is taken in.
+- Known: a redirect to another listed site is a page that isn't counted or logged. The two libraries
+  redirected in no try; the other three were not looked at for it.
+- `web_ingest.fetch_bytes` got a `user_agent`, and its size limit raises `TooLong`, still a ValueError.

@@ -32,6 +32,7 @@ from snn_data_lake.sensorimotor.web_records import (
     save_web_record,
 )
 from snn_data_lake.substrate import home as _home
+from snn_data_lake.substrate.binlog import WRITES_OFF
 
 MAX_ANSWER = 100_000  # bytes of one inbox file; the longest record so far has under 10,000
 
@@ -53,13 +54,32 @@ def note(text):
         log.write(f"{stamp} {' '.join(text.split())}\n")
 
 
+def _path(box, name, line):
+    return folder(box) / f"{hashlib.sha256(f'{line}|{name}'.encode()).hexdigest()[:24]}.json"
+
+
 def put(box, name, line, content):
-    """One question's file in a box, whole or not at all."""
-    key = hashlib.sha256(f"{line}|{name}".encode()).hexdigest()[:24]
-    path = folder(box) / f"{key}.json"
+    """One question's file in a box, whole or not at all, also when the power fails."""
+    path = _path(box, name, line)
     draft = path.with_suffix(".tmp")
-    draft.write_text(json.dumps(content), encoding="utf-8")
+    with open(draft, "w", encoding="utf-8") as file:
+        file.write(json.dumps(content))
+        file.flush()
+        os.fsync(file.fileno())
     os.replace(draft, path)
+
+
+def question(path):
+    """(name, line) of one file in the outbox. None when it is gone, or broken: then it is thrown away."""
+    try:
+        asked = json.loads(path.read_text(encoding="utf-8"))
+        return asked["name"], asked["line"]
+    except FileNotFoundError:
+        return None
+    except (ValueError, TypeError, KeyError):
+        note(f"threw away a broken question, {path.name}")
+        path.unlink(missing_ok=True)
+        return None
 
 
 def in_titles(name):
@@ -69,7 +89,7 @@ def in_titles(name):
         "_" in name or not path.exists() or not path.stat().st_size
     ):  # a title is written with spaces
         return False
-    want = name.replace(" ", "_").encode("utf-8")
+    want = name.replace(" ", "_").encode("utf-8", "surrogatepass")
     with (
         open(path, "rb") as file,
         mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as titles,
@@ -79,6 +99,7 @@ def in_titles(name):
             middle = (low + high) // 2
             start = titles.rfind(b"\n", low, middle) + 1 or low
             end = titles.find(b"\n", start)
+            end = len(titles) if end < 0 else end
             title = titles[start:end]
             if title == want:
                 return True
@@ -91,15 +112,18 @@ def in_titles(name):
 
 def ask(name, line, guess):
     """Put one question into the outbox, the brain's own answer into the lake first. False, and nothing
-    is written, when the lookup is off, the table has no such line or no article has this title."""
+    goes out, when the lookup is off, the table has no such line, no article has this title or the lake
+    takes no writes. A question that waits already stays as it is, with its first guess."""
     if not is_on() or line not in LINES or not in_titles(name):
         return False
-    save_guess(name, line, guess)
-    put("outbox", name, line, {"name": name, "line": line})
+    if not _path("outbox", name, line).exists():
+        if not save_guess(name, line, guess):
+            return False
+        put("outbox", name, line, {"name": name, "line": line})
     return True
 
 
-def _checked(asked, path):
+def _checked(name, line, path):
     """The record in one inbox file, or None when the fetching process found none. It must answer the
     question that was asked, and it is made again here from what its sources say."""
     if path.stat().st_size > MAX_ANSWER:
@@ -107,7 +131,7 @@ def _checked(asked, path):
     answer = json.loads(path.read_text(encoding="utf-8"))
     if answer is None:
         return None
-    record = make_web_record(asked["name"], asked["line"], answer.get("sources"))
+    record = make_web_record(name, line, answer.get("sources"))
     if record != answer:
         raise WebRecordRefused("not the question that was asked, or not what its sources say")
     return record
@@ -115,25 +139,27 @@ def _checked(asked, path):
 
 def take_inbox():
     """[(name, line, record or None)] for every answer that is here, each checked and written to the lake.
-    A file that nobody asked for, or that doesn't pass, is thrown away with a line in the log."""
+    A file that nobody asked for, or that doesn't pass, is thrown away with a line in the log. While the
+    lake takes no writes, everything stays where it is."""
     taken = []
+    if WRITES_OFF.get():
+        return taken
     for path in sorted(folder("inbox").glob("*.json")):
-        question = folder("outbox") / path.name
-        try:
-            asked = json.loads(question.read_text(encoding="utf-8"))
-        except FileNotFoundError:
+        waiting = folder("outbox") / path.name
+        asked = question(waiting)
+        if asked is None:
             note(f"refused {path.name}: nobody asked")
             path.unlink()
             continue
         record = None
         try:
-            record = _checked(asked, path)
+            record = _checked(*asked, path)
         except (ValueError, AttributeError, RecursionError) as exc:
-            note(f"refused the answer for {asked['name']}: {exc}")
+            note(f"refused the answer for {asked[0]}: {exc}")
         if record:
             save_web_record(record)
-        taken.append((asked["name"], asked["line"], record))
-        question.unlink()  # the question first: a stop between the two must not have it fetched again
+        taken.append((*asked, record))
+        waiting.unlink()  # the question first: a stop between the two must not have it fetched again
         path.unlink()
     return taken
 
