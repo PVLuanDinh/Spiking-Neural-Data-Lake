@@ -70,7 +70,9 @@ class VrlsLearner(SpikingInteractionLearner):
     bind is refused (READER_CODE_LIVE). Trigger: the first src caller (the owed pre-registered posed read or G5's
     live-pool row instrument). Expiry 2027-02-28 (was 2026-12-31; A+B 2026-12-23), or the benchmark verdict if sooner: renewed by a dated line with
     a reason, or retired. Renewed 2026-12-26 to 2027-02-28 (A+B): the verdict was INCONCLUSIVE, it chose no reader
-    and deletes nothing, and the cause of the c1d misses is being looked for. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
+    and deletes nothing. 2026-12-27: the cause of the c1d misses was the start P = I; I/160 passed its fresh test
+    (docs/handoff/readout-encoding/VRLS160-FRESH-RESULT-1227.md) and learns i.S1C0.f16 more slowly (after 200 lessons 46
+    of 96 seeds, the old start 86). The expiry stays. The static red test_16 in tests/test_posed_vrls_reader.py pins zero callers, so it and
     this line fall together when the first caller lands."""
 
     CODE_RULE = CODE_RULE
