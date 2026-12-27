@@ -2352,6 +2352,8 @@ def pairs_check(f):
     for u in f["units"]:
         if any(u["w_in"]) or any(u["out"]) or u["threshold"] != PAIRS_THRESHOLD:
             return "a unit hears no word, has no vote and fires only on both answers"
+        if not u["active"]:
+            return "every unit is switched on, or its pair is missing"
     if any(any(row) for row in f["out_eligible"]):
         return "no unit may learn to vote"
     web = f["composite"].get("web")

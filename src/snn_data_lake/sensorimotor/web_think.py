@@ -36,6 +36,8 @@ def work_out(brain, problem, sentence, names):
     if not is_on():
         return None
     with brain._r2_lock:
+        if brain._r2_fault is not None:  # stopped, maybe in the middle of a change
+            return None
         actor = (brain._g9_actors or {}).get(problem)
         if actor is None or not is_pairs(actor.factory) or "web" not in actor.factory["composite"]:
             raise WebRecordRefused(f"{problem}: no group that takes web facts")
@@ -88,7 +90,7 @@ def main():
         read_held=lambda turns, parts: yes if parts[0] != parts[1] else no,
         held_digest=lambda: "0" * 64,
     )
-    brain = SimpleNamespace(_g9_actors={"rule": stand_in}, _r2_lock=nullcontext())
+    brain = SimpleNamespace(_g9_actors={"rule": stand_in}, _r2_lock=nullcontext(), _r2_fault=None)
 
     def source(site, says, address, licence):
         page = {"address": address, "fetched": "2026-12-27T08:19:00Z", "licence": licence}

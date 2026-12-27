@@ -111,3 +111,5 @@ Built from section 3 of the signed text. Off, and nothing calls either side.
 
 **Fourth slice, 2026-12-27: into a problem (`web_think.py`, composite form `pairs.v1`).** Its text is
 `two-answers-group-DESIGN-1227.md` beside this file. A and B agreed to r1 with ten terms, and they are in it.
+D's read of the code added two rules after r3: a brain that closed its learning latch (`_r2_fault`) gives no answer,
+keeps none and asks nothing; and every unit of the form is switched on (an 18th way to break it).

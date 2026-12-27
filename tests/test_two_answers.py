@@ -168,6 +168,7 @@ def broken(f):
     other = next(label for label in labels if label not in LABELS)
     yield "a unit hears a word", unit(w_in=[0.1] + [0.0] * 51)
     yield "a unit fires on one answer", unit(threshold=PAIRS_THRESHOLD / 2)
+    yield "a unit is switched off", unit(active=False)
     yield "a unit votes", unit(out=[0.1] + [0.0] * (len(labels) - 1))
     yield (
         "a unit may learn to vote",
@@ -211,7 +212,7 @@ def test_each_rule_of_the_group_is_checked(brain):
         with pytest.raises(PosedRefused, match=(by or ["COMPOSITE_PAIRS"])[0]):
             make(brain, factory)
             pytest.fail(f"accepted: {name}")
-    assert len(names) == 17
+    assert len(names) == 18
 
 
 def test_a_unit_fires_on_its_own_pair_of_answers_and_on_nothing_less(brain):

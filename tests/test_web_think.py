@@ -150,6 +150,19 @@ def test_a_stored_answer_is_never_given_again(mind, monkeypatch):
     assert think(mind)["answer"] == "no"
 
 
+def test_a_stopped_brain_gives_no_answer_keeps_none_and_asks_nothing(mind, monkeypatch):
+    k2 = fact("K2", HEIGHT, "yes")
+    fact("Ada", BORN, "no")
+    held = think(mind)
+    withdraw(k2, "wrong page")
+    fact("K2", HEIGHT, "no", day=28)
+    monkeypatch.setattr(mind, "_r2_fault", {"phase": "commit", "cause": "x"})
+    assert think(mind) is None and open_answers() == [held]
+    assert think(mind, "K1", "Bob") is None and outbox() == []
+    monkeypatch.setattr(mind, "_r2_fault", None)
+    assert think(mind) and open_answers() == []
+
+
 def test_the_read_runs_under_the_brains_lock(mind, monkeypatch):
     fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
     held = []
