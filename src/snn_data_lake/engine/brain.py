@@ -8797,10 +8797,17 @@ class Brain:
                 _need(
                     trial is not None and pid in trial["slice"], "G9_NO_TRIAL: no open trial here"
                 )
-                _need(
-                    op != "admit" or not any(needs for _, needs in trial["ops"]),
-                    "one admission per trial: its ticket pays once, at the bracket",
-                )
+                if op == "admit":
+                    paid, limit = sum(bool(ids) for _, ids in trial["ops"]), trial["admissions"]
+                    _need(
+                        paid < limit,
+                        f"G9_ADMISSIONS: {limit} admission(s) per trial: a ticket pays once, at the "
+                        "bracket",
+                    )
+                    _need(  # amendment (p) 14: they stand together, before any lesson
+                        limit == 1 or paid == len(trial["ops"]),
+                        "G9_ADMISSIONS: no admission after a lesson of the trial",
+                    )
             else:
                 _need(value["bracket"] == self._g9_bracket, "the tag is not the open bracket")
             if self._g9_port_mode and op in ("admit", "retire"):
@@ -9082,7 +9089,8 @@ class Brain:
                         self._g9_record_answer(eid, pid, answer)
                 actor.last_event_id = eid
                 if mode == "trial":
-                    trial["ops"].append((source, consumed_rows is not None))
+                    ids = consumed_rows and frozenset(r["unit_id"] for r in consumed_rows)
+                    trial["ops"].append((source, ids))
                     return answer
                 if mode == "live":  # a bracket publishes once, and moves the cursor, at its swap
                     from snn_data_lake.readout.interaction_learning import _event_order
@@ -9223,10 +9231,11 @@ class Brain:
         ixn._g9_carriers = carriers
         return sha(ixn._snapshot())
 
-    def _g9_trial_open(self, problem_id):
+    def _g9_trial_open(self, problem_id, admissions=1):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
         committed slice's digest, the journal position and the pool's structure fingerprint.
-        Nothing is written or appended."""
+        `admissions`: how many the trial may hold, each with its own ticket (amendment (p) 14: eleven
+        in a first growth of 99 units). Nothing is written or appended."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -9252,7 +9261,8 @@ class Brain:
                 "slice": pids,
                 "actors": actors,
                 "population": population,
-                "ops": [],
+                "admissions": admissions,
+                "ops": [],  # (source, the unit ids an admission's ticket pays for, else None)
                 "open_digest": self._g9_slice_digest(committed, self._g9_population),
                 "slice_touched": 0,
                 "pool": self._g9_pool_structure(),
@@ -9342,7 +9352,7 @@ class Brain:
             self.brain._ixn._cursor = _event_order(eid)
         return eid
 
-    def _g9_trial_commit(self, commit, *, ticket=None):
+    def _g9_trial_commit(self, commit, *, tickets=()):
         """trial_commit (fork r1 3.4), one bracket under `_r2_lock` from the open append to the
         swap (change 2): open; the trial's ops re-executed through `_g9_door` (mode `bracket`,
         real ids, the tag) onto a staged copy of the committed slice; masked-digest equivalence;
@@ -9364,6 +9374,9 @@ class Brain:
                     raise exc
                 raise PosedRefused(f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}")
             pid, ops = trial["problem_id"], list(trial["ops"])
+            if [t.ids for t in tickets] != [ids for _, ids in ops if ids]:  # before any append
+                self._g9_trial = None
+                raise PosedRefused("G9_TICKETS: each admission is paid by its own batch's ticket")
             provisional = [f"trial:{k}" for k in range(len(ops))]
             masked = self._g9_slice_digest(trial["actors"], trial["population"], provisional)
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
@@ -9382,9 +9395,10 @@ class Brain:
             self._g9_bracket, self._g9_bracket_ids = opened, []
             try:
                 self._g9_actors, self._g9_population = staged, staged_population
-                for source, needs_ticket in ops:
+                owed = iter(tickets)  # one for each admission, in the trial's order
+                for source, ids in ops:
                     value = {**json.loads(source), "bracket": opened}
-                    self._g9_door(value, ticket=ticket if needs_ticket else None, mode="bracket")
+                    self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
                 slice_now = {p: self._g9_actors[p] for p in trial["slice"]}
                 real = list(self._g9_bracket_ids)
                 _need(

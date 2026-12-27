@@ -651,7 +651,13 @@ class Ledger:
             raise LedgerError(
                 f"problem {problem_id!r}: {self.values.k_max} budgets drawn; growth exhausted, OPEN"
             )
-        if self.flat_rule() == FLAT_SHARED_RULE and not self.shared_draw_used_up(problem_id):
+        if (
+            self.flat_rule() == FLAT_SHARED_RULE
+            and not self.shared_draw_used_up(problem_id)
+            and not (
+                self._filling(problem_id) and rec.spend_since_teach + SHARED_BATCH > rec.budget
+            )
+        ):
             raise LedgerError(
                 f"SHARED_DRAW_OPEN: {problem_id!r} is {rec.state} with {rec.spend_since_teach} of "
                 f"{rec.budget} units spent and {self.failed_exams(problem_id)} failed exams since; "
@@ -674,6 +680,11 @@ class Ledger:
                     break
                 failed += 1
         return failed
+
+    def _filling(self, problem_id):
+        """Amendment (p) 14: the first growth is begun and not yet FLOOR_UNITS."""
+        spent = [r for r in self._problem_rows(problem_id) if r["op"] == "spend" and r["units"]]
+        return bool(spent) and "floor" in spent[-1] and sum(r["units"] for r in spent) < FLOOR_UNITS
 
     def _level_rights(self, problem_id):
         """exam.v2: whether each attempt recorded since the last batch was right, oldest first."""
@@ -1413,13 +1424,20 @@ def candidate_stream_key(seed, problem_id, ordinal):
 GROWTH_FIXES = {
     "source": (
         *("column.v1", "column.random.v1", "column.shuffled.v1"),
-        *("column.v2", "column.shuffled.v2"),  # P3 DISPOSITION: as exam.v2 below
+        # P3 DISPOSITION: as exam.v2 below
+        *("column.v2", "column.shuffled.v2", "column.shuffled.v3"),
     ),
     "restart": ("start_weights.v1",),
     "check": ("four_refits.v1", "exam.v1", "exam.v2"),
     "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
     "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
+    "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
 }
+FLOOR_UNITS = 99
+FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
+#: the final ends of a problem whose first growth was taken out again, (p) 14 point 6
+FLOOR_UNDONE = "first growth undone by the brain"
+FLOOR_STOPPED = "first growth undone by a stop from outside"
 #: exam.v2 (amendment (p) 11): `gs.` problems only; `level_passed` is its rule
 #: P3 DISPOSITION (2026-12-26): no live caller; expires with exam.v1, 2027-03-31.
 EXAMS = ("exam.v1", "exam.v2")
@@ -1480,6 +1498,11 @@ def check_growth_fix(fix, problem):
         f"GROWTH_FIX_QUIET: an early end is for {SHARED_PREFIX} problems under an exam only",
     )
     _need(
+        "floor" not in fix
+        or (fix.get("check") == "exam.v2" and fix.get("source") in FLOOR_SOURCES),
+        "GROWTH_FIX_FLOOR: a first growth of 99 units needs exam.v2 and column.v2 or its twins",
+    )
+    _need(
         "check" not in fix or problem.kind == "combo",
         "GROWTH_FIX_CHECK: the refits hold out (R1, R2) cells, and the exam is a validation split "
         "that is never taught; only a combo problem has either",
@@ -1494,7 +1517,8 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     to the centred taught labels is kept (the first on a tie); "column.random.v1" draws one and reads
     no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
     "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
-    once, small sets first, for at most eight words. The last unit is
+    once, small sets first, for at most eight words; "column.shuffled.v3" (amendment (p) 14) is that
+    twin with the labels shuffled afresh for every batch. The last unit is
     inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
@@ -1523,12 +1547,14 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             (0.0,) * n_out,
         )
 
-    every = kind in ("column.v2", "column.shuffled.v2")
+    every = kind in ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
     if every and m > COLUMN_V2_WORDS:
         raise ValueError(f"COLUMN_V2_WORDS: {problem_id}: {m} words, at most {COLUMN_V2_WORDS}")
     y = list(labels)
     if kind in ("column.shuffled.v1", "column.shuffled.v2"):
         y = random.Random(f"shuf:{seed}").sample(y, len(y))
+    if kind == "column.shuffled.v3":
+        y = random.Random(f"shuf:{seed}:{problem_id}:{ordinal}").sample(y, len(y))
     names = sorted(set(y))
     residual = [[float(v == c) - y.count(c) / len(y) for c in names] for v in y]
     scored = {}
@@ -1781,6 +1807,7 @@ class GrowthLoop:
         # exam.v1: growth only on EXAM_TRIES failed exams recorded just before it (`_grow` checks)
         fix = getattr(learner, "growth_fix", dict)()
         self.exam, self.four = fix.get("check") in EXAMS, fix.get("check") == "exam.v2"
+        self.floor = fix.get("floor")
         if self.exam and (self.diagnosis or presize is not None):
             raise ValueError("GROWTH_FIX_EXAM: runs with diagnosis off and without a presize")
         if self.exam and self.fixed_schedule:
@@ -1798,7 +1825,8 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
-        if self.exam and self._failed_exams() < EXAM_TRIES:
+        filling = self.ledger._filling(self.problem_id)
+        if self.exam and not filling and self._failed_exams() < EXAM_TRIES:
             raise LedgerError(
                 f"EXAM_NO_FAILURE: problem {self.problem_id!r}: {self._failed_exams()} failed exams on "
                 f"record since its last batch; a batch needs {EXAM_TRIES}"
@@ -1869,6 +1897,8 @@ class GrowthLoop:
             return False
         self._mark_run()
         tag = {"presized": True} if self._presizing else {}
+        if self.floor and (filling or not self.ledger.ledger(self.problem_id).spend_units):
+            tag["floor"] = self.floor
         self.ledger.record_spend(self.problem_id, len(units), evals=evals, **report, **tag)
         before = tuple(self.learner.segment)
         self.learner.admit(
@@ -1898,6 +1928,19 @@ class GrowthLoop:
                 "admitted units (an extra, substituted or altered unit); the loop cannot un-admit"
             )
         return True
+
+    def _undone(self):
+        """Amendment (p) 14 point 6: how the first growth was taken out again, or None."""
+        from snn_data_lake.growth.grower import TRIAL_KIND
+
+        if not self.floor:
+            return None
+        born = [r for r in self.ledger.units() if r["problem_id"] == self.problem_id][:1]
+        for r in self.ledger.events() if born else ():
+            if r.get("kind") == TRIAL_KIND and born[0]["unit_id"] in r["unit_ids"]:
+                stopped = r["reason"].startswith("unfinished trial")
+                return FLOOR_STOPPED if stopped else FLOOR_UNDONE
+        return None
 
     def _failed_exams(self):
         return self.ledger.failed_exams(self.problem_id)
@@ -2028,9 +2071,12 @@ class GrowthLoop:
             # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
             # construction (a population switched ON before its first admission is refused here)
             _check_stop_rule(self.learner, self.stop_rule)
+            undone = self._undone()
+            if undone:  # by a stop: the pose has just retired the units
+                return self._paused(undone)
             rec = self.ledger.ledger(self.problem_id)
-            tries = 0
-            while self.exam and self._failed_exams() < EXAM_TRIES:
+            tries, filling = 0, self.ledger._filling(self.problem_id)
+            while self.exam and not filling and self._failed_exams() < EXAM_TRIES:
                 if tries == 2 * EXAM_TRIES:  # discarded trials leave no failed exam on record
                     return self._paused(TRIALS_DISCARDED)
                 tries += 1
@@ -2041,15 +2087,19 @@ class GrowthLoop:
                     return self._paused(LESSON_LIMIT)
                 if self._attempt():
                     return self.ledger.ledger(self.problem_id)
-                if self.stop:
-                    return self._paused()
+                undone = self._undone()
+                if self.stop or undone:
+                    return self._paused(undone)
             kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
                 self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
                 return self.ledger.ledger(self.problem_id)
             if kind in GROWTH_KINDS or kind == CAPACITY_IN_BAND:
                 if not self._may_grow(rec):
-                    return self._paused()
+                    if not filling:
+                        return self._paused()
+                    self.ledger.new_teaching(self.problem_id)  # (p) 14 point 4: only here
+                    continue
                 if not self._grow():
                     return self._paused()
                 idle = 0
@@ -2736,8 +2786,11 @@ class CanonicalGrowthAdapter:
             self._require_engine()  # a dropped trial raises here, never reopens silently
             return
         binding, _ = self._require_engine()
-        owner = binding["owner"]
-        owner._g9_trial_open(self.problem.id)
+        owner, first = binding["owner"], 1
+        if "floor" in self.growth_fix():  # (p) 14 point 5: until the first growth is spent
+            spent = owner.grower.ledger.ledger(self.problem.id).spend_units
+            first = 1 if spent else FLOOR_UNITS // SHARED_BATCH
+        owner._g9_trial_open(self.problem.id, first)
         self._trial = owner._g9_trial
 
     def trial_fault(self):
@@ -2752,22 +2805,24 @@ class CanonicalGrowthAdapter:
 
     def holds_ticket(self, ticket):
         """Ticket rule D (A+B 2026-12-06 05:26Z): True only for THIS exact ticket, held by an admit
-        inside THIS adapter's open trial. The loop's amendment (e) check accepts it in place of a
+        inside THIS adapter's open trial (several tickets in a first growth of amendment (p) 14,
+        one for each batch). The loop's amendment (e) check accepts it in place of a
         consumed ticket; it is consumed exactly once when the trial ends (the bracket's admit at
         commit, or `trial_discard`)."""
-        held = getattr(self, "_held_ticket", None)
-        return (
-            held is not None
-            and held["ticket"] is ticket
+        held = getattr(self, "_held_ticket", None) or ()
+        return any(
+            h["ticket"] is ticket
             and self._trial_open_here()
-            and held["trial"] is self._trial
+            and h["trial"] is self._trial
             and self._engine_binding["owner"]._g9_trial is self._trial
+            for h in held
         )
 
     def _settle_ticket(self):
         held, self._held_ticket = getattr(self, "_held_ticket", None), None
-        if held is not None and not held["ticket"].consumed:
-            held["ticket"].consume(held["rows"])
+        for h in held or ():
+            if not h["ticket"].consumed:
+                h["ticket"].consume(h["rows"])
 
     def trial_commit(self, commit):
         """The door's bracket (open, tagged re-execution, masked check, close carrying `commit`,
@@ -2776,10 +2831,10 @@ class CanonicalGrowthAdapter:
         if not self._trial_open_here():
             raise LedgerError("G9_NO_TRIAL: no posed trial of this adapter is open")
         binding, _ = self._require_engine()
-        held = getattr(self, "_held_ticket", None)
+        held = getattr(self, "_held_ticket", None) or ()
         try:
             closed = binding["owner"]._g9_trial_commit(
-                commit, ticket=None if held is None else held["ticket"]
+                commit, tickets=tuple(h["ticket"] for h in held)
             )
         except BaseException:
             self._settle_ticket()  # a ticket never outlives its trial in memory (C, D)
@@ -2787,7 +2842,7 @@ class CanonicalGrowthAdapter:
         finally:
             self._trial = None
         self._held_ticket = None
-        if held is not None and not held["ticket"].consumed:
+        if not all(h["ticket"].consumed for h in held):
             raise LedgerError("G9_TICKET_HELD: the bracket committed without paying the ticket")
         return closed
 
@@ -3229,9 +3284,11 @@ class CanonicalGrowthAdapter:
                     ticket=ticket,
                 )
                 return
-            # ticket rule D (A+B 2026-12-06 05:26Z): one held ticket at a time, keyed to this trial
+            # ticket rule D (A+B 2026-12-06 05:26Z): one held ticket at a time, keyed to this trial.
+            # Amendment (p) 14 point 5: a first growth holds one for each of its batches
+            held = getattr(self, "_held_ticket", None) or []
             _need(
-                getattr(self, "_held_ticket", None) is None,
+                len(held) < self._trial["admissions"],
                 "G9_TICKET_HELD: a second admit while this trial holds a ticket",
             )
             owner._g9_trial_apply(
@@ -3246,11 +3303,8 @@ class CanonicalGrowthAdapter:
                 ticket=ticket,
             )
             new_ids = {u.unit_id for u in new}
-            self._held_ticket = {
-                "ticket": ticket,
-                "trial": self._trial,
-                "rows": [r for r in births if r["unit_id"] in new_ids],
-            }
+            rows = [r for r in births if r["unit_id"] in new_ids]
+            self._held_ticket = [*held, {"ticket": ticket, "trial": self._trial, "rows": rows}]
 
     def on_solved(self):
         """R1: the loop's solve, told to the posed side as one journaled event (`emit_solved`)."""
