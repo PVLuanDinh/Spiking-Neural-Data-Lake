@@ -258,10 +258,11 @@ def _nudged(f, x, goal, tries=64):
     return best
 
 
-def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0]):
+def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_only=False):
     """(`count` brains' units and feeds with the masks the engine's own `_turn_features` gives, the count of each kind).
     Half have unit thresholds at a step's own drive or one rounding step off it; half have pool lines whose fed drive
-    lands on the half that decides `rint` to the threshold, or beside it."""
+    lands on the half that decides `rint` to the threshold, or beside it. Half have equal-pulse units, or all of them for
+    a core that covers no other pulse."""
     from types import SimpleNamespace
 
     from snn_data_lake.engine.brain import make_reservoir
@@ -276,7 +277,7 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0]):
     half = 2.0**pool.frac_bits * pool.THR - 0.5  # rint(x) reaches the threshold from here on
     scale = pool.g * 2**pool.frac_bits
     for j in range(count):
-        kind, flat, window = ("unit", "line")[j % 2], j % 4 < 2, 15
+        kind, flat, window = ("unit", "line")[j % 2], equal_pulse_only or j % 4 < 2, 15
         t_post = (6, 16)[
             j // 4 % 2
         ]  # at 6 a late first spike delivers nothing, at 16 every step does
@@ -545,8 +546,14 @@ def _watch(problem_id, want, out):
         moved = [i for i, n in enumerate(learner.neurons) if n.w != before[i]]
         a = max(range(len(drives)), key=lambda k: drives[k])
         gap = tie_gaps(drives, y, actor.factory["m_r"] * sum(1 for v in features if v))
+        # taught by the engine's own test, not by movement: at the band a taught label may not move
+        up = not (a == y and gap[1] >= 0.0)
+        band = learner._g9_reader_band
+        full = band is not None and all(before[y][i] >= band for i, v in enumerate(features) if v)
+        if (y in moved) != (up and not full) or set(moved) - {y, a}:
+            raise Refused("RECORD: the weights that moved are not the ones this lesson should move")
         crc = zlib.crc32(np.array([n.w for n in learner.neurons]).tobytes())
-        rec["lessons"].append((text, a, int(y in moved), a if a != y else -1, gap, crc))
+        rec["lessons"].append((text, a, int(up), a if a != y else -1, gap, crc))
         rec["last"] = actor
 
     def recorded(adapter, epochs):
@@ -760,7 +767,7 @@ def main(argv=None):
     if a.record:
         for case in record(a.record, a.seed, a.units, a.want):
             path = save(case, a.out)
-            print(path.name, len(case["order"]), "lessons,", int(case["up"].sum()), "changed a weight, closest",
+            print(path.name, len(case["order"]), "lessons,", int(case["up"].sum()), "taught, closest",
                   f"{np.abs(case['gap']).min():.3g},", "passed" if case["meta"]["right"] else "failed")  # fmt: skip
         return 0
     if a.judge:
@@ -768,7 +775,10 @@ def main(argv=None):
         core = getattr(importlib.import_module(module), name)()
         try:
             taught, kinds = made_up() if hasattr(core, "lessons") else ([], {})
-            fed, more = made_up_forward() if hasattr(core, "forward") else ([], {})
+            equal = bool(getattr(core, "equal_pulse_only", False))
+            fed, more = (
+                made_up_forward(equal_pulse_only=equal) if hasattr(core, "forward") else ([], {})
+            )
             print("choices tested:", json.dumps(thin(kinds | more)))
             print("made up:", judge(core, taught + fed))
             if a.cases:
@@ -778,7 +788,7 @@ def main(argv=None):
         except Different as exc:
             print("NOT THE SAME:", exc)
             return 1
-        print("SAME on these cases")
+        print("SAME on these cases" + ", equal-pulse units only" * equal)
         return 0
     print("training_core_check self-check OK:", self_check())
     return 0

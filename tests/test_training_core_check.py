@@ -57,6 +57,7 @@ class Core:
                     answer[b, s], up[b, s], down[b, s] = a, not right, -1 if a == y else a
                 if right:
                     continue
+                before = rows[y][:]
                 for label, d in [(y, 1.0)] + ([(a, -1.0)] if a != y else []):
                     for i in range(len(rows[label])) if f == "silent lines taught" else on:
                         old = rows[label][i]
@@ -69,6 +70,8 @@ class Core:
                         if abs(new) > cap and f != "no cap":
                             new = math.copysign(cap, new)
                         rows[label][i] = float(np.float32(new)) if f == "float32 weights" else new
+                if f == "taught told by movement":
+                    up[b, s] = rows[y] != before
             out[b], self.kept = rows, rows
         return out, answer, up, down
 
@@ -148,6 +151,7 @@ def test_a_second_exact_core_passes(taught, fed):
         "padding taught",
         "silent lines taught",
         "weights kept from the last call",
+        "taught told by movement",
     ],
 )
 def test_a_planted_lesson_fault_is_caught(taught, fault):
@@ -171,6 +175,16 @@ def test_a_planted_lesson_fault_is_caught(taught, fault):
 def test_a_planted_forward_fault_is_caught(fed, fault):
     with pytest.raises(tcc.Different):
         tcc.judge(Core(fault), fed[0])
+
+
+def test_a_core_for_equal_pulse_units_only_gets_a_full_set_of_its_own():
+    cases, kinds = tcc.made_up_forward(equal_pulse_only=True)
+    assert len(tcc.thin(kinds)) == len(tcc.FORWARD_KINDS) and all(
+        c["unit_flat"].all() for c in cases
+    )
+    assert tcc.judge(Core(), cases)["forward_cases"] == 1000
+    with pytest.raises(tcc.Different):
+        tcc.judge(Core("a late equal pulse delivered"), cases)
 
 
 def test_a_core_that_changes_its_inputs_is_caught(taught):
