@@ -5,7 +5,6 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 
 import contextlib
 import copy
-import errno
 import json
 import os
 import time
@@ -18,6 +17,7 @@ from snn_data_lake.growth.growth_loop import (
     FLOOR_STOPPED,
     FLOOR_UNDONE,
     GROWTH_FIXES,
+    MACHINE_ERRNO,
     LedgerError,
 )
 from snn_data_lake.instruments import growth_confirm as gc
@@ -27,11 +27,10 @@ from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 START_KIND = "shared_start"
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 CRASH, MACHINE_FAULT = "crash", "machine fault"
-MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)  # with MemoryError, the closed list
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"
-CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH")
+CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
@@ -363,6 +362,7 @@ def teach(
     `exam`: "exam.v1" or "exam.v2"; `source`: where its new units come from; `quiet`: "quiet.v1" ends an
     attempt after a whole epoch that taught it nothing (amendment (p) 13), None never; `floor`: "floor99.v1" makes the first growth 99
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
+    "many_brains.v2" the live attempts too (STEP-2-r2),
     None never. All five stay the same at every start of one problem."""
     launched = time.monotonic()
     known_as = (
