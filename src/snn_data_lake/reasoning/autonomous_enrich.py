@@ -9,15 +9,11 @@ and stores it as ONE durable fact in the shared KnowledgeLog (substrate/home.py)
 lean -- re-seeing a known topic never writes it twice. Because the log is append-only + fsynced, a fact
 learned in one run is REPLAYED by every later process: the brain never forgets what it learned.
 
-"LEARNING AT ALL TIMES" -- HONEST MEANING: this loop learns only while ITS PROCESS is alive. There is
-no hidden always-on daemon. For genuine round-the-clock learning, run the `--forever` mode in the
-background, or register it as a Windows Scheduled Task so the OS keeps it running / restarts it. One line:
-
-  schtasks /Create /SC ONLOGON /TN snn-enrich /TR ^
-    "cmd /c cd /d D:\AI-project\spiking-neural-data-lake && set PYTHONUTF8=1 && set PYTHONPATH=src && ^
-     .venv-lake\Scripts\python -m snn_data_lake.reasoning.autonomous_enrich --forever"
-
-  (or just: `PYTHONUTF8=1 PYTHONPATH=src .venv-lake/Scripts/python -m snn_data_lake.reasoning.autonomous_enrich --forever &`)
+LIVE MODES REFUSE (2026-12-27, reviewers A and B): --once, --rounds and --forever, and learn_topic on
+the real gate, fetch and write nothing. A fact in the lake keeps no trust, licence, date or address, the
+brain derives new facts from all triples every fourth night, and the chat is taught every stored fact at
+its start, so fetched text could become the brain's own knowledge. They come back only with a record type of
+its own for web text. The offline self-check still shows the loop on bundled summaries.
 
 SOURCES & LICENCE -- HONEST: it fetches SHORT encyclopedic summaries from Wikipedia (CC BY-SA) for
 PERSONAL LOCAL use only -- not republishing, not the full article. Every fetch is scholarly and
@@ -25,9 +21,6 @@ allowlisted, and passes the SSRF firewall + size cap before a byte is read; the 
 host + bytes + source. Sources: en.wikipedia.org / simple.wikipedia.org REST summary API.
 
   PYTHONPATH=src .venv-lake/Scripts/python -m snn_data_lake.reasoning.autonomous_enrich             # offline self-check demo
-  PYTHONPATH=src .venv-lake/Scripts/python -m snn_data_lake.reasoning.autonomous_enrich --once      # learn ONE new topic (live)
-  PYTHONPATH=src .venv-lake/Scripts/python -m snn_data_lake.reasoning.autonomous_enrich --rounds 20 # learn N topics (live)
-  PYTHONPATH=src .venv-lake/Scripts/python -m snn_data_lake.reasoning.autonomous_enrich --forever   # learn at all times (Ctrl-C to stop)
 Deps: stdlib only. Reuses web_ingest_gate.WebAccessGate (the doorway) + substrate.home.KnowledgeLog (durable memory).
 """
 
@@ -36,10 +29,11 @@ import os
 import random
 import re
 import sys
-import time
 
 from snn_data_lake.reasoning.web_ingest_gate import WebAccessGate
 from snn_data_lake.substrate.home import KnowledgeLog
+
+LIVE_REFUSAL = "REFUSED: fetched text may not become a lake fact; this waits for a web record type"
 
 # words that carry no retrieval signal -- stripped from cues (incl. the literal "what"/"is" of a query)
 _STOP = {
@@ -201,7 +195,10 @@ class AutonomousEnricher:
 
     def learn_topic(self, topic, simple=False):
         """Fetch `topic`'s summary through the gate and store it as a durable fact. Returns a result
-        dict {topic,title,learned,written,count}. learned=False (nothing stored) for a missing page."""
+        dict {topic,title,learned,written,count}. learned=False (nothing stored) for a missing page.
+        On the real gate it refuses before it fetches (LIVE_REFUSAL)."""
+        if isinstance(self.gate, WebAccessGate):
+            raise RuntimeError(LIVE_REFUSAL)
         self._attempted.add(topic)
         title, extract = self.gate.fetch_wikipedia(topic, simple=simple)
         if not extract:  # missing / redirect / disambiguation
@@ -387,7 +384,7 @@ def _selfcheck():
             f"self-check OK: the brain autonomously learned {len(topics)} scholarly concepts through the "
             f"guarded gate into its durable lake (count 0->{before}), each is a retrievable fact (cue overlaps "
             f"the topic), re-running does NOT grow the lake (dedup/lean), and every fact is REPLAYED by a fresh "
-            f"KnowledgeLog (durable, never forgotten). Run --forever (or a Scheduled Task) to learn at all times."
+            f"KnowledgeLog (durable, never forgotten). Live modes refuse until web records exist."
         )
         return 0
     finally:
@@ -404,66 +401,17 @@ def main(argv=None):
         description="The brain's autonomous self-improvement loop: learn scholarly concepts from "
         "Wikipedia into the durable lake so the chat learns new concepts between sessions.",
     )
-    ap.add_argument("--once", action="store_true", help="learn ONE new topic (live network fetch)")
-    ap.add_argument("--rounds", type=int, metavar="N", help="learn N topics (live network fetch)")
-    ap.add_argument(
-        "--forever",
-        action="store_true",
-        help="learn at all times: loop with a short sleep between rounds (Ctrl-C to stop)",
-    )
-    ap.add_argument(
-        "--simple", action="store_true", help="use simple.wikipedia.org (plainer summaries)"
-    )
-    ap.add_argument(
-        "--sleep", type=float, default=5.0, help="seconds between rounds in --forever (default 5)"
-    )
+    ap.add_argument("--once", action="store_true", help="refused until web records exist")
+    ap.add_argument("--rounds", type=int, metavar="N", help="refused until web records exist")
+    ap.add_argument("--forever", action="store_true", help="refused until web records exist")
     args = ap.parse_args(argv)
 
     # Default (no action flag / piped / not a tty) -> deterministic OFFLINE self-check demo.
     if not (args.once or args.rounds or args.forever):
         return _selfcheck()
 
-    # ---- LIVE modes: real gate + real durable home ----
-    from snn_data_lake.substrate.home import banner
-
-    enr = AutonomousEnricher()  # WebAccessGate + durable KnowledgeLog
-    print(banner("autonomous_enrich"))
-
-    def _do(res):
-        if res["topic"] is None:
-            print("[enrich] frontier empty -- nothing to learn")
-        elif res["learned"]:
-            tag = "learned" if res["written"] else "known (dedup)"
-            print(f"[enrich] {tag}: {res['title']}  (lake={res['count']} facts)")
-        else:
-            print(f"[enrich] no summary for {res['topic']!r} (missing/redirect) -- skipped")
-
-    def _guarded_round():
-        """One live round, resilient to a transient network error (Wikipedia can 403 / rate-limit) so
-        the always-on loop keeps running instead of dying on a single blip. Returns True on success."""
-        try:
-            _do(enr.run_once(simple=args.simple))
-            return True
-        except Exception as e:  # transient HTTP/network error
-            print(f"[enrich] fetch failed ({type(e).__name__}: {e}) -- will retry next round")
-            return False
-
-    if args.once:
-        _guarded_round()
-    elif args.rounds:
-        for _ in range(int(args.rounds)):
-            _guarded_round()
-    elif args.forever:
-        print(f"[enrich] learning at all times -- one topic every {args.sleep}s (Ctrl-C to stop)")
-        try:
-            while True:
-                _guarded_round()
-                time.sleep(max(0.0, args.sleep))
-        except KeyboardInterrupt:
-            print(
-                f"\n[enrich] stopped -- lake holds {enr.log.count()} durable facts (nothing forgotten)"
-            )
-    return 0
+    print(f"[enrich] {LIVE_REFUSAL}")
+    return 2
 
 
 if __name__ == "__main__":
