@@ -1080,3 +1080,24 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 **c. Then:** are 64 practice starts still needed, and what does the exam cost? That number goes to the owner.
 
 **Still open, and it blocks the exam:** where 85 or more starts place their units (the plan's section 6), and the rule for a second set or a stop for `column.v2` (by 2027-01-31).
+
+### 5.7 Step b, the text (r1, 2026-12-27; for A and B; written before it runs)
+**What it is:** one whole start on the exposed seed 9000, for its cost. `start.py`. One start gives a cost and no rate, and nothing it solves or misses is counted.
+
+- **Growing:** the order is q5 first (the grown check's own first problem), then four kinds by a fixed draw, nine tries at most, a failed kind again at once. `exam.v2`, `column.v2`, `floor99.v1`, `quiet.v1`. Never two brains, no parallel run of its own.
+- **Reading:** a covered problem (its kind drawn from the five) and the sixth kind, on the kept split. Each of the five sets alone, then all five together. Always four attempts, whatever they give, because this measures time. For the sixth kind the fewest wrong are printed for the neighbour set (same odd-word place) apart from the other four (A).
+- **Then growth for the sixth,** in the same brain.
+- **Early end of the readers outside growth's loop (B):** an attempt ends after a whole epoch without a busy lesson, by the engine's own count. Shown before the start on two logged readers of step a and the size run: same answers on every text, same weights, and the logged counts. In the run the covered problem's right set is read both ways first; another count there ends the run by name.
+- **What that showed:** a reader whose set can't solve its problem never falls quiet. It took all 25 epochs (q5's set on p5). **So `quiet.v1` saves on covered problems and on growth that succeeds, and nothing on the steps that fail.** Those are most of the exam's readings, as A said.
+- **Not run, but reckoned from the measured parts:** the ranking (five sets, four refits each, counted as full attempts), a fifth attempt at every step, and the five arms. Two figures: if the first set tried is right, and the most a start can take. FRESH is counted as the first problem's growth. The ranking is not built.
+
+| It ends as | Then |
+|---|---|
+| whole | the two figures, times the starts, go to A and B, then to the owner |
+| no start (fewer than five kinds in nine tries, or a unit hears the sixth's pair) | the parts' cost is printed; to A and B |
+| the early end changes an answer | the run stops; to A, B and growth's thread |
+| **the stop in core-hours** | no cost of a start is given. The finished parts are kept, and it goes on under a higher limit only after the owner's yes |
+
+- **The stop, `START_CPU_HOURS`:** 26 if the owner says yes to 100 (71 used, 3 left over for the problem that is running when the limit is met), 6 if not. Checked before every problem and every set that is read.
+- **A growth that was restarted** has too low a time; it is marked, and its figure is not used without a word.
+- **It runs** on main after PRs 206 and 209 have landed, `src/` is compared, and A, B and D have read text and program.
