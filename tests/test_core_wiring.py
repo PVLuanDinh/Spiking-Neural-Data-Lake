@@ -151,6 +151,54 @@ def test_a_later_attempt_an_attempt_cut_in_two_and_one_without_a_deposit(brain):
     _assert_twins(*actors)
 
 
+@pytest.mark.parametrize(
+    "fault, seen",
+    [
+        ("the old learner kept", "saved"),
+        # every label and the whole ring are written anew here, so only the count tells
+        ("the old learner kept by install alone", "in memory"),
+        ("a wrong ring id", "saved"),
+        ("a missed clip count", "in memory"),  # no digest sees it
+        ("a clock one lesson short", "saved"),
+    ],
+)
+def test_a_planted_fault_is_seen(brain, monkeypatch, fault, seen):
+    """Of WIRING-NOTE-r2 section 6 point 4. A clock multiplied instead of added is no fault to see:
+    each lesson adds a whole number, so both give the same float (asserted below)."""
+    bound = brain._g9_actors[tm.PID].factory["engine_binding"]
+    lessons = tm._lessons(tm.PID, 1)
+    actors = [tm._actor(brain, tm.PID, 1)[0] for _ in range(2)]
+    for actor in actors:
+        fix = {**bound["growth_fix"], "fit_epochs": 1}
+        actor.factory["engine_binding"] = {**bound, "growth_fix": fix}
+        actor.reader.learner._g9_reader_band = 0.31
+        tm._teach(actor, tm.PID, lessons)
+    _assert_twins(*actors)
+    engine, core = actors
+    before = engine.clock
+    tm._teach(engine, tm.PID, lessons, "1")
+    each = (engine.clock - before) / len(lessons)
+    assert each == int(each) and before + len(lessons) * each == engine.clock
+    if fault == "the old learner kept":
+        monkeypatch.setattr(mb, "_at_next_lesson", lambda actor, count: actor)
+    ids, done = [f"1-{i}" for i in range(len(lessons))], mb.attempt(core, lessons)
+    changed = done[1].lesson[0].tolist()
+    if fault.startswith("the old learner kept"):
+        monkeypatch.setattr(core, "_new_fit", lambda: None)
+    elif fault == "a wrong ring id":
+        ids[changed[-2]] = "another"
+    elif fault == "a missed clip count":
+        assert int(done[1].clipped[0]) > 0
+        done[1].clipped[0] = 0
+    mb.install(core, lessons, ids, done)
+    if fault == "a clock one lesson short":
+        core.clock -= each
+    monkeypatch.undo()
+    assert (engine.state_dict() != core.state_dict()) == (seen == "saved")
+    with pytest.raises(AssertionError):
+        _assert_twins(engine, core)
+
+
 def test_what_the_core_does_not_cover_is_refused_and_changes_nothing(brain, monkeypatch):
     lessons = tm._lessons(tm.PID, 1)
 
@@ -187,32 +235,41 @@ def _rows(brain, pid=TWO):
 
 @pytest.fixture
 def ready(small_brain, monkeypatch):  # noqa: F811
-    base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    base._exams(monkeypatch, {ONE: 9, TWO: 9, THREE: 9})
     assert teach(small_brain, ONE, SEED).state == "SOLVED"
     return small_brain
 
 
-BY = f"{CORE}, cpu"
+BY, THREE = f"{CORE}, cpu", "gs.t2.p4.2"
 
 
-def test_the_trial_is_the_cores_and_the_brain_ends_as_the_engines(ready, monkeypatch):
+@pytest.mark.parametrize("earlier", [1, 2])
+def test_the_trial_is_the_cores_and_the_brain_ends_as_the_engines(ready, monkeypatch, earlier):
     """Every trial once more by the engine before the commit, whose own comparison follows."""
     same, real = [], type(ready)._g9_trial_commit
 
     def commit(self, *a, **kw):
         self._g9_trial_recheck()
         trial = self._g9_trial
+        if "core" not in trial:  # the second problem, taught by the engine
+            return real(self, *a, **kw)
         first, actors, population = trial["core"]
         same.append(all(_whole(actors[p]) == _whole(trial["actors"][p]) for p in trial["slice"]))
         assert population.state() == trial["population"].state()
         return real(self, *a, **kw)
 
     monkeypatch.setattr(type(ready), "_g9_trial_commit", commit)
-    before = ready._g9_actors[ONE].state_dict()
-    rec = teach(ready, TWO, SEED, core=CORE)
+    pid = TWO if earlier == 1 else THREE
+    if earlier == 2:
+        assert teach(ready, TWO, SEED).state == "SOLVED"
+        same.clear()
+    others = [p for p in ready._g9_actors if p != pid]
+    assert len(others) == earlier
+    before = {p: ready._g9_actors[p].reader.state_dict() for p in others}
+    rec = teach(ready, pid, SEED, core=CORE)
     assert rec.state == "SOLVED" and rec.spend_units == 9 and same == [True] * 8
-    assert _checks(ready) == [BY] * 8 and ready._r2_fault is None
-    assert ready._g9_actors[ONE].reader.state_dict() == before["reader"]
+    assert _checks(ready, pid) == [BY] * 8 and ready._r2_fault is None
+    assert {p: ready._g9_actors[p].reader.state_dict() for p in others} == before
 
 
 def test_a_first_problem_is_taught_live_by_the_engine(small_brain, monkeypatch):  # noqa: F811
