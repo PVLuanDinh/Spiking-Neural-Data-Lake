@@ -131,6 +131,7 @@ def ask(name, line, guess):
 def ask_again(questions):
     """Later looks, only while fewer than ROOM questions wait, so that they don't hold up new ones. Returns
     how many had no room."""
+    questions = [asked for asked in questions if not _path("outbox", *asked).exists()]
     for tried, (name, line) in enumerate(questions):
         if len(list(folder("outbox").glob("*.json"))) >= ROOM:
             return len(questions) - tried

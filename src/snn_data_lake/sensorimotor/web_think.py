@@ -40,6 +40,8 @@ def work_out(brain, problem, sentence, names, known=None):
     anew at every call. `known`: the web rows, when the caller has read them already."""
     if not is_on():
         return None
+    if type(sentence) is not str:  # on the list it would stop every later step
+        raise WebRecordRefused("a sentence is text")
     with brain._r2_lock:
         if brain._r2_fault is not None:  # stopped, maybe in the middle of a change
             return None

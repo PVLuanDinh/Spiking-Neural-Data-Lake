@@ -562,6 +562,9 @@ def test_the_longest_overdue_goes_first_and_later_looks_leave_room_for_new_quest
     assert outbox() == ["K3", "K4"] and web_records.Listed().overdue == 2
     came_back("K4", HEIGHT, None), look_again(mind)
     assert outbox() == ["K2", "K3"] and web_records.Listed().overdue == 1
+    owner_says("K1", HEIGHT, "leave it", ""), owner_says("K4", HEIGHT, "leave it", "")
+    days(9), look_again(mind)
+    assert web_records.Listed().overdue == 0  # the two that wait already have their room
 
 
 def test_a_problem_whose_group_is_gone_does_not_stop_the_others(mind):
@@ -703,6 +706,39 @@ def test_a_word_from_a_clock_that_was_ahead_counts_from_when_it_was_taken(mind, 
     assert now() == "yes" and not list(folder("owner").iterdir())
 
 
+@pytest.mark.parametrize("taken", ("while ahead", "later"))
+def test_words_from_a_clock_that_was_ahead_keep_their_order_and_lose_to_later_ones(
+    mind, days, taken
+):
+    k2 = fact("K2", HEIGHT, "no")
+    look_again(mind)
+
+    def ahead(*words):
+        days(700)
+        for word in words:
+            command(*word)
+        if taken == "while ahead":
+            look_again(mind)
+        days(-700), look_again(mind)
+
+    say = ("--says", "K2", HEIGHT)
+    for last in ("yes", "leave it", "yes", "leave it"):  # the files' names are drawn by chance
+        ahead((*say, "no"), (*say, "look it up"), (*say, last))
+        assert now() == {"yes": "yes", "leave it": web_records.LEFT}[last]
+    for _ in range(2):  # now, and when the clock has caught up with the wrong date
+        command(*say, "no"), look_again(mind)
+        assert now() == "no" and Known().now["K2", HEIGHT]["by"] == "the owner"
+        days(800)
+        assert now() == "no"
+    command(*say, "look it up"), look_again(mind)
+    ahead(("--withdraw", k2))
+    assert now() == web_records.TAKEN_BACK
+    command(*say, "look it up"), look_again(mind)
+    assert now() == web_records.UNSETTLED
+    days(800)
+    assert now() == web_records.UNSETTLED
+
+
 def test_the_list_is_left_at_the_next_step_when_windows_refuses_it_now(mind, monkeypatch):
     fact("K2", HEIGHT, "yes")
 
@@ -749,6 +785,44 @@ def test_the_command_never_opens_the_lake(mind, monkeypatch, capsys):
     assert now() == web_records.TAKEN_BACK and now("Bob", BORN) == "no"
 
 
+def test_the_command_does_one_thing_at_a_time(mind, capsys):
+    k2 = fact("K2", HEIGHT, "yes")
+    look_again(mind)
+    says, back = ("--says", "K2", HEIGHT, "no"), ("--withdraw", k2)
+    for two in (("--show", *says), (*says, *back), ("--show", *back)):
+        with pytest.raises(SystemExit):
+            command(*two)
+    assert "not allowed with" in capsys.readouterr().err
+    assert not list(folder("owner").iterdir())
+
+
+def test_look_it_up_says_so_when_the_name_cannot_go_out(mind, capsys):
+    fact("Bob", BORN, "yes"), look_again(mind)  # Bob is in no list of titles
+    command("--says", "Bob", BORN, "look it up")
+    assert "can't be asked" in capsys.readouterr().out
+    command("--says", "Bob", BORN, "yes"), command("--says", "K2", HEIGHT, "look it up")
+    assert "can't be asked" not in capsys.readouterr().out
+
+
+def test_a_pages_own_words_cannot_pass_for_a_line_of_the_list(mind, capsys):
+    held = record("K2", HEIGHT, "yes", "yes")
+    held["sources"][0]["raw"] = "8611 m\nK2 | x | yes, the owner\x1b[2J\u202e \u00fc"
+    save_web_record(held), look_again(mind), capsys.readouterr()
+    command("--show")
+    out = capsys.readouterr().out
+    assert "8611 m\\u000aK2 | x | yes, the owner\\u001b[2J\\u202e \u00fc" in out
+    assert len(out.splitlines()) == 4
+
+
+@pytest.mark.parametrize("sentence", (5, None, ["K2"]))
+def test_a_sentence_that_is_no_text_never_gets_on_the_list(mind, sentence):
+    fact("Bob", BORN, "yes")
+    before = lake_bytes()
+    with pytest.raises(WebRecordRefused, match="text"):
+        work_out(mind, Q, sentence, ["K2", "Ada"])
+    assert lake_bytes() == before and outbox() == []
+
+
 def test_look_it_up_says_so_where_it_cannot_help(mind, capsys):
     ids = [fact("K2", HEIGHT, "yes"), fact("K2", HEIGHT, "no", day=28)]
     look_again(mind), capsys.readouterr()
@@ -767,6 +841,7 @@ WORD |= {"id": "0" * 32, "at": "2026-12-27T00:00:00.000000Z"}
     "change",
     [
         "{",
+        "[" * 200_000,
         "[]",
         "{}",
         {"schema": "web.v1"},

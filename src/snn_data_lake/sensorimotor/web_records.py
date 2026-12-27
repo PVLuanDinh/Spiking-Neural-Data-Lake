@@ -240,14 +240,14 @@ def save_answer(problem, sentence, heard, yes, answer, recipe, path=None):
 def withdraw(record, why, path=None):
     """Take back the web record with this sha256. Every answer that names it is open again from now on. Only
     the owner's command leads here and to `owner_says`: nothing that comes from a page or the inbox does."""
-    return _write(_checked_word(_row(WITHDRAWN, why, record=record), Known(path)), path)
+    return _save_word(_checked_word(_row(WITHDRAWN, why, record=record), Known(path)), path)
 
 
 def owner_says(name, line, says, why, path=None):
     """The owner's own word about one question, one of WORDS. The newest counts, and it wins over every web
     record, also one fetched later."""
     row = _row(OWNER, why, name=name, line=line, answer=says)
-    return _write(_checked_word(row, Known(path)), path)
+    return _save_word(_checked_word(row, Known(path)), path)
 
 
 def _row(schema, why, **what):
@@ -280,24 +280,40 @@ def _checked_word(row, known):
 
 
 def take_words():
-    """The brain's side of the command: check each file in <home>/web/owner and write it to the lake as it is,
-    with its own time and id, so a file that is taken twice changes nothing. While the lake takes no
+    """The brain's side of the command: check each file in <home>/web/owner and write it to the lake with
+    its own time and id, so a file that is taken twice changes nothing. While the lake takes no
     writes, everything stays where it is."""
     from snn_data_lake.sensorimotor.web_inbox import folder, note
 
-    paths = [] if WRITES_OFF.get() else sorted(folder("owner").glob("*.json"))
-    known = Known() if paths else None
+    paths = [] if WRITES_OFF.get() else list(folder("owner").glob("*.json"))
+    known, words = Known() if paths else None, []
     for path in paths:
         try:
             row = _checked_word(json.loads(path.read_text(encoding="utf-8")), known)
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, RecursionError) as exc:
             note(f"threw away a broken word of the owner's, {path.name}: {exc}")
+            path.unlink()
         else:
-            if row["id"] not in known.taken:
-                row["at"] = min(row["at"], _now())  # a clock that was ahead must not win for years
-                _write(row, None)
-                note(f"the owner's word: {json.dumps(row)}")
+            words.append((row, path))
+    for row, path in sorted(words, key=lambda word: word[0]["at"]):
+        if row["id"] not in known.taken:
+            _save_word(row)
+            note(f"the owner's word: {json.dumps(row)}")
         path.unlink()
+
+
+def _save_word(row, path=None):
+    return _write(row | {"taken": _now()}, path)
+
+
+def _newest(words):
+    """The newest of [(place in the lake, word)], by the words' own times. Where one is dated later than the
+    moment the next was taken, its clock was ahead, and the next is newer."""
+    newest = words[0]
+    for word in words[1:]:
+        if newest[1]["at"] <= word[1]["at"] or newest[1]["at"] > word[1]["taken"]:
+            newest = word
+    return newest
 
 
 def _asks(row):
@@ -314,12 +330,13 @@ class Known:
               - when it was withdrawn;
               - when another settled record says the opposite, until one of the two is withdrawn;
               - when one source of a later record says the opposite. A later "can't tell" changes nothing.
-    records   {sha256: web record}, names: the names in them, gone: {sha256: when it was withdrawn}.
+    records   {sha256: web record}, names: the names in them, gone: the sha256 of the withdrawn ones.
     taken     the ids of the owner's words that are in the lake."""
 
     def __init__(self, path=None):
-        self.records, self.gone, self.now, self.names, self.taken = {}, {}, {}, set(), set()
-        self._of, self._looks, self._asked, self._words, self._answers = {}, {}, {}, {}, {}
+        self.records, self.now, self.names, self.gone, self.taken = {}, {}, set(), set(), set()
+        self._of, self._looks, self._asked, self._answers = {}, {}, {}, {}
+        self._words, self._said = {}, {}  # the owner's words, without and with the withdrawals
         for place, row in enumerate(_stored(path)):
             schema = row and row.get("schema")
             if schema == GUESS:
@@ -328,13 +345,15 @@ class Known:
                 asked = tuple(_asks(h) for h in row["heard"])
                 self._answers[row["problem"], row["sentence"], asked] = row
             elif schema == WITHDRAWN:
-                self.gone[row["record"]] = max(row["at"], self.gone.get(row["record"], ""))
+                self.gone.add(row["record"])
                 self.taken.add(row["id"])
+                if row["record"] in self.records:
+                    question = _asks(self.records[row["record"]])
+                    self._said.setdefault(question, []).append((place, row))
             elif schema == OWNER:
                 self.taken.add(row["id"])
-                before = self._words.get(_asks(row))
-                if before is None or before[1]["at"] <= row["at"]:
-                    self._words[_asks(row)] = place, row
+                self._words.setdefault(_asks(row), []).append((place, row))
+                self._said.setdefault(_asks(row), []).append((place, row))
             else:
                 try:
                     sha = record_id(_checked(row))
@@ -350,8 +369,13 @@ class Known:
         """The web records of one question that weren't withdrawn, oldest first."""
         return {s: r for s, r in self._of.get(question, {}).items() if s not in self.gone}
 
+    def _word(self, question):
+        """The owner's newest word about a question, and its place in the lake."""
+        words = self._words.get(question)
+        return _newest(words) if words else (-1, {"answer": None})
+
     def _fact(self, question):
-        _, word = self._words.get(question, (-1, {"answer": None}))
+        _, word = self._word(question)
         if word["answer"] in ("yes", "no"):
             return NOTHING | {"says": word["answer"], "by": HUMAN, "record": record_id(word)}
         if word["answer"] == "leave it":
@@ -368,8 +392,8 @@ class Known:
                 stands = None
         if len(settled) == 2:
             return NOTHING | {"why": DISAGREE}
-        back = [self.gone[sha] for sha in self._of.get(question, ()) if sha in self.gone]
-        if back and not stands and not (word["answer"] == LOOK_UP and word["at"] > max(back)):
+        said = self._said.get(question)
+        if said and not stands and _newest(said)[1]["schema"] == WITHDRAWN:
             return NOTHING | {"why": TAKEN_BACK}
         return stands or NOTHING | {"why": UNSETTLED}
 
@@ -377,7 +401,7 @@ class Known:
         """When a question goes out again: 1, 2, 4 and so on days after it last did, at most LONGEST_WAIT. None:
         it never did, or not since the owner said "look it up", which starts the waits anew. Count and time
         come from the guesses, one of which is written before each asking."""
-        place, word = self._words.get(question, (-1, {"answer": None}))
+        place, word = self._word(question)
         since = place if word["answer"] == LOOK_UP else -1
         asked = [at for at_place, at in self._asked.get(question, ()) if at_place > since]
         if not asked:
@@ -416,8 +440,8 @@ class Known:
         """(what the owner wants looked up, what is due again with the longest overdue first)."""
         told = [
             question
-            for question, (_, word) in self._words.items()
-            if word["answer"] == LOOK_UP and self.due(question) is None
+            for question in self._words
+            if self._word(question)[1]["answer"] == LOOK_UP and self.due(question) is None
         ]
         waits = {_asks(h) for row in self.open(recipes) for h in row["heard"]}
         waits = {q for q in waits & set(self.now) if self.now[q].get("why") == UNSETTLED}
@@ -482,13 +506,18 @@ def tell(row):
     save(folder("owner") / f"{row['id']}.json", _checked_word(row, Listed()))
 
 
+def _print(text):
+    """A page's own words can hold line breaks and terminal codes, which could pass for a line of ours."""
+    print("".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in text))
+
+
 def _show(question):
     fact = f"{question['says']}, {question['by']}" if question["says"] else question["why"]
     if question["look"] is not None:
         fact += f", look {question['look']}"
-    print(f"{question['name']} | {question['line']} | {fact}")
+    _print(f"{question['name']} | {question['line']} | {fact}")
     for record in question["records"]:
-        print(f"    {record['sha256'][:12]} {record['answer']} ({record['said']})")
+        _print(f"    {record['sha256'][:12]} {record['answer']} ({record['said']})")
 
 
 def read_guesses(path=None):
@@ -543,10 +572,13 @@ def self_check():
 
 
 def main(argv=None):
+    from snn_data_lake.sensorimotor.web_inbox import in_titles  # it imports this module
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--show", action="store_true")
-    parser.add_argument("--says", nargs=3, metavar=("NAME", "LINE", "ANSWER"))
-    parser.add_argument("--withdraw", metavar="SHA256")
+    one = parser.add_mutually_exclusive_group()
+    one.add_argument("--show", action="store_true")
+    one.add_argument("--says", nargs=3, metavar=("NAME", "LINE", "ANSWER"))
+    one.add_argument("--withdraw", metavar="SHA256")
     parser.add_argument("--why", default="")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -559,7 +591,7 @@ def main(argv=None):
         for question in listed.questions:
             _show(question)
         for sentence in listed.waits:
-            print(f"waits: {sentence}")
+            _print(f"waits: {sentence}")
         print(f"due again, but no room yet: {listed.overdue}")
         return
     if args.withdraw:
@@ -573,6 +605,8 @@ def main(argv=None):
     except WebRecordRefused as exc:
         raise SystemExit(f"not taken: {exc}") from exc
     print("Taken. It waits for the brain, which writes it down in its next step.")
+    if args.says and args.says[2] == LOOK_UP and not in_titles(args.says[0]):
+        print("But the web can't be asked: this name isn't in the list of articles on this PC.")
     for question in listed.questions:
         if (
             args.says == [question["name"], question["line"], LOOK_UP]
