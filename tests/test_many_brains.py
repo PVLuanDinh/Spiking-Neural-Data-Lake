@@ -302,6 +302,13 @@ def test_a_later_attempt_starts_from_the_start_weights(brain):
     b, _ = mb.from_actor(actor, lessons)
     assert torch.equal(b.w, start) and actor.reader.learner is learner
     assert start[0].tolist() != [n.w for n in learner.neurons]
+    exam = _exam(PID)  # an exam between two attempts reads the reader as the first one left it
+    read, texts = mb.from_actor(actor, [], exam)
+    assert read.w[0].tolist() == [n.w for n in learner.neurons]
+    said = mb.exam(read, read.w, mb.forward(read))[0].tolist()
+    assert [learner.responses[said[texts.index(t)]] for t, _ in exam] == [
+        actor.read_held([[t, "probe", None]]) for t, _ in exam
+    ]
     w = mb.run(b)[0]
     half = len(lessons) // 2
     _teach(actor, PID, lessons[:half], "1")

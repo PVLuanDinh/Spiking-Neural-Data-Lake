@@ -315,7 +315,8 @@ def _at_next_lesson(actor, count):
         _need(actor.teaches % size + count <= size, "LESSONS: they run into the next attempt")
     view = copy.copy(actor)
     view.reader = copy.copy(actor.reader)
-    view._new_fit()
+    if count:  # without a lesson the reader is read as it stands
+        view._new_fit()
     return view
 
 
