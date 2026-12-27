@@ -9383,6 +9383,7 @@ class Brain:
         must teach; then nothing has changed. The rows hold inputs only, as the live door's: a
         restart teaches them again without the core. After the first change every error closes the
         latch, and all but a full machine carry the name G9_CORE_LIVE."""
+        from snn_data_lake.instruments.shared_home import MACHINE_ERRNO
         from snn_data_lake.readout.interaction_learning import _event_order
         from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
         from snn_data_lake.training import many_brains
@@ -9466,8 +9467,8 @@ class Brain:
                     "the live install differs from the copy's",
                 )
             except BaseException as exc:
-                full = isinstance(exc, MemoryError) or getattr(exc, "errno", None) is not None
-                if full or not isinstance(exc, Exception):
+                full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+                if full or isinstance(exc, MemoryError) or not isinstance(exc, Exception):
                     self._r2_close("g9_live_core", exc)
                     raise
                 fault = PosedRefused(f"G9_CORE_LIVE: {type(exc).__name__}: {exc}")

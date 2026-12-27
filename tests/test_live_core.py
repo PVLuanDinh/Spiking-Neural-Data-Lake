@@ -57,12 +57,21 @@ def _bare(x):
     return [_bare(v) for v in x] if isinstance(x, list) else x
 
 
+def _untold(row):
+    """An attempt's row without who taught it and the clip count only v2 writes there."""
+    told = ("taught_by", "clipped")
+    return {**row, "check": {k: v for k, v in row["check"].items() if k not in told}}
+
+
 def _end(brain, session=True):
     """Everything a run leaves, each lesson's event id by its place among the posed rows."""
     rows = [e for e in home.iter_episodes(kinds=("posed_problem",))]
     actor, ids = brain._g9_actors[ONE], [e["event_id"] for e in rows]
     sources = [json.loads(e["source"]) for e in rows]
     whole = [{**e, "source": s} for e, s in zip(rows, sources, strict=True)]
+    population, ixn = brain._g9_population, brain.brain._ixn
+    carriers, ixn._g9_carriers = ixn._g9_carriers, None  # they hold ids, so they go in as text
+    chat, ixn._g9_carriers = brain._g9_chat_digest(), carriers
     text = json.dumps(
         {
             "saved": json.loads(json.dumps(actor.state_dict(), default=repr)),
@@ -73,7 +82,13 @@ def _end(brain, session=True):
             # is right if the next start accepts it (below), so here the rows themselves
             "journal": [whole, brain.brain._ixn._cursor] if session else None,
             "exams": [r["check"]["wrong"] for r in _rows(brain)],
-        }
+            "attempts": [_untold(r) for r in _rows(brain)],
+            "population": None if population is None else population.state(),
+            "carriers": carriers,
+            "chat": chat,
+            "pool": brain._g9_pool_structure(),
+        },
+        default=repr,
     )
     place = {e: f"#{k}" for k, e in enumerate(ids)}
     text = re.sub('"([^"]*)"', lambda m: f'"{place.get(m[1], m[1])}"', text)
@@ -236,22 +251,30 @@ def test_a_fault_is_void(brain, ends, monkeypatch, fault, repeat, rows):
     assert not brain._g9_attempt_open and brain._g9_trial is None
 
 
-def test_a_full_disk_while_the_rows_are_written_is_a_machine_fault(brain, ends, monkeypatch):
-    def full(*a, **k):
-        raise OSError(errno.ENOSPC, "full")
+@pytest.mark.parametrize("number, machine", [(errno.ENOSPC, True), (errno.EIO, False)])
+def test_only_a_full_machine_is_a_machine_fault(brain, ends, monkeypatch, number, machine):
+    """A disk error while the rows are written: a full disk stops the run, any other is void."""
+
+    def broken(*a, **k):
+        raise OSError(number, "disk")
 
     real = type(brain)._g9_live_core
 
     def live(self, *a):
         with monkeypatch.context() as m:
-            m.setattr(type(self), "_append_learner_event", full)
+            m.setattr(type(self), "_append_learner_event", broken)
             return real(self, *a)
 
     monkeypatch.setattr(type(brain), "_g9_live_core", live)
-    with pytest.raises(OSError, match="full"):
-        teach(brain, ONE, SEED, core=CORE)
-    (row,) = sh._rows(brain.grower.ledger, ONE, sh.FAULT_KIND)
-    assert row["cause"] == sh.MACHINE_FAULT and brain._r2_fault is not None
+    if machine:
+        with pytest.raises(OSError, match="disk"):
+            teach(brain, ONE, SEED, core=CORE)
+        (row,) = sh._rows(brain.grower.ledger, ONE, sh.FAULT_KIND)
+        assert row["cause"] == sh.MACHINE_FAULT and brain._r2_fault is not None
+    else:
+        assert teach(brain, ONE, SEED, core=CORE).state == "UNSOLVED"
+        assert sh.outcome(brain, ONE)["result"] == sh.CORE_VOID
+        assert "G9_CORE_LIVE: OSError" in brain._r2_fault["cause"]
 
 
 # ---- refusals: the engine teaches, from the untouched state ----
