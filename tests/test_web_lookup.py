@@ -1,9 +1,10 @@
 """The signed source table's reading rules (specs/022 evidence web-lookup-ROW-1227.md, section 4).
 
 The rules' own proof is outside this file: on the signed program's 210 saved pages this module
-gives the same 236 readings (2026-12-27: 0 differ, 94 births and 96 heights settled, 0 wrong). The
-pages are 6 MB of other people's text, so they stay in the project folder. Here every rule meets a
-short made-up page that would read the other way without it.
+gives 233 of its 236 readings, and the other three follow from A and B's later birth year rule
+(2026-12-27: 95 births and 96 heights settled, 0 wrong). The pages are 6 MB of other people's text,
+so they stay in the project folder. Here every rule meets a short made-up page that would read the
+other way without it.
 """
 
 import json
@@ -30,6 +31,10 @@ def marc(*fields):
 
 def book(note, title="His letters, 1901"):
     return "670", [("a", title), ("b", note)]
+
+
+def heading(dates):
+    return "100", [("a", "Example, Ada,"), ("d", dates)]
 
 
 @pytest.mark.parametrize(
@@ -68,18 +73,55 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
 @pytest.mark.parametrize(
     "record, holds",
     [
+        # the heading holds the birth year: a quoted source counts where it states that same year
+        (marc(heading("1839-1903"), book("p. 3 (b. May 3, 1839)")), True),
+        (marc(heading("1861-1941"), book("(1861-1941)")), False),
+        (marc(heading("1839-1903"), book("(1839-1903)"), book("", title="Wikidata")), True),
+        (marc(heading("1839-1903"), book("(b. 1841)"), book("", title="Wikidata")), None),
+        # a reign, a job, pages: another year in a span says nothing, and doesn't block
+        (marc(heading("1819-1901"), book("(b. 1819)"), book("(queen, 1851-1901)")), True),
+        (marc(heading("1835-1901"), book("(Senator, 1881-1885)"), book("", "Wikidata")), None),
+        # a "b." or "born" on the other side of the line than the heading does block
+        (marc(heading("1839-1903"), book("(b. 1839)"), book("(b. 1861)")), None),
+        (marc(heading("1839-1903"), book("(b. 1861)")), None),
+        (marc(heading("1839-1903"), book("(b. 1861-1941)")), None),
+        (marc(heading("1839-1903"), book("(b. 1839)"), book("(b. ca. 1861)")), True),
+        (marc(heading("1839-1903"), book("(b. 1839)"), book("(b. 1841)")), True),
+        # a doubt mark in the heading: only 50 years or more from the line; "b. 1861" can't decide
+        (marc(heading("approximately 1839-1903"), book("(b. 1839)")), None),
+        (marc(heading("1839?-1903"), book("(b. 1839)"), book("(b. 1861)")), None),
+        (marc(heading("1849 or 1850-1903"), book("(b. 1849)")), None),
+        (marc(heading("approximately 1700-1760"), book("(b. 1700)")), True),
+        (marc(heading("1839-1903?"), book("(b. 1839)")), True),  # the doubt is about the death
+        (marc(heading("1839-1903"), book("(b. 1839?)"), book("", title="Wikidata")), None),
+        # a heading without a birth year: only "b." or "born", never a span
         (marc(book("p. 3 (b. May 3, 1839)")), True),
-        (marc(book("(1861-1941)")), False),
+        (marc(heading("-1903"), book("(born in York, 1839)")), True),
+        (marc(heading("d. 1903"), book("(b. 1839)")), True),
+        (marc(heading("active 1861"), book("(b. 1839)")), True),
+        (marc(heading("jin shi 1861"), book("(b. 1839)")), True),
+        (marc(book("(1861-1941)")), None),
+        (marc(book("(Senator, 1881-1885)")), None),
+        (marc(book("(born in Paris, studied there 1861-1865)")), None),
+        # Islamic years, 1310 is 1892
+        (marc(book("(b. 1310 H.)")), None),
+        (marc(book("(b. 1310 A.H.)")), None),
+        (marc(book("(b. 1310/1311 H.)")), None),
+        (marc(book("(b. 817 Q.)")), None),
+        (marc(heading("1892-1960"), book("(b. 1892)"), book("(b. 1310 H.)")), False),
         # who says it: a wiki or DBpedia is left out, whatever else is quoted
         (marc(book("(b. 1839)", title="Wikipedia, 2 May 2012")), None),
         (marc(book("(b. 1839)", title="DBpedia")), None),
         (marc(book("(b. 1839)", title="WikiTree"), book("(b. 1861)")), False),
+        (marc(heading("1861-1941"), book("(b. 1839)", "WikiTree"), book("(b. 1861)")), False),
         # unsure years: only 50 years or more from the line
         (marc(book("(b. approximately 1839)")), None),
         (marc(book("(b. 1839?)")), None),
         (marc(book("(b. 1839 ?)")), None),
         (marc(book("(b. 1839 (?))")), None),
         (marc(book("(b. 1839 [?])")), None),
+        (marc(book("(b. 1849 or 1850)")), None),
+        (marc(book("(b. 1849/1850)")), None),
         (marc(book("(b. 1700?)")), True),
         # a doubtful year near the line is left out: it doesn't block a sure one
         (marc(book("(b. 1839?)"), book("(b. 1881)")), False),
@@ -89,13 +131,18 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(book("(b. 1839)"), book("(b. 1841)")), True),
         # B.C. in a quoted source or in the record's own date
         (marc(book("(b. 500 B.C.)")), None),
-        (marc(("100", [("d", "approximately 145 B.C.-86 B.C.")]), book("(b. 1839)")), None),
+        (marc(heading("1839-1903"), book("(b. 1839)"), book("(500-430 B.C.)")), None),
+        (marc(heading("approximately 145 B.C.-86 B.C."), book("(b. 1839)")), None),
         # the record's own year: only with sources, none of them a wiki
-        (marc(("100", [("d", "1839-1903")]), book("no year here")), True),
-        (marc(("100", [("d", "1839-1903")])), None),
-        (marc(("100", [("d", "1839-1903")]), book("", title="Wikidata")), None),
-        (marc(("100", [("d", "active 1839")]), book("no year here")), None),
-        (marc(("100", [("d", "-1839")]), book("no year here")), None),
+        (marc(heading("1839-1903"), book("no year here")), True),
+        (marc(heading("b. 1839"), book("no year here")), True),
+        (marc(heading("1839-1903"), book("(b. 1841)")), True),
+        (marc(heading("approximately 1839-1903"), book("no year here")), None),
+        (marc(heading("1839-1903")), None),
+        (marc(heading("1839-1903"), book("", title="Wikidata")), None),
+        (marc(heading("active 1839"), book("no year here")), None),
+        (marc(heading("-1839"), book("no year here")), None),
+        (marc(heading("d. 1839"), book("no year here")), None),
         # page numbers are no years, and neither is a page count
         (marc(book("v. 13, p. 687-688 (Ada)")), None),
         (marc(book("pp. 687-688 (b. 1892)")), False),
@@ -323,6 +370,8 @@ def test_a_name_that_would_ask_for_two_titles_is_refused_before_any_request():
         ),
         (W.read_congress, marc(book("b. 1839" + " " * 200_000))),
         (W.read_congress, marc(book("b. " * 60_000))),
+        (W.read_congress, marc(heading("b. " * 60_000), book("b. 1839"))),
+        (W.read_congress, marc(heading("1839" + " " * 200_000), book("b. 1839"))),
         (W.read_german, '<datafield tag="670">' * 10_000),
     ],
 )

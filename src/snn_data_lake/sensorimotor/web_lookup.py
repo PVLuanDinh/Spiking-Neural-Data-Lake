@@ -8,15 +8,18 @@ section 4), and they give its 236 readings from its saved pages.
 
 It differs from program 1fc931004412 in three things.
 
-1. Source 2's doubtful years. The signed text says a year marked "approximately" or "?" counts only 50
+1. A birth in the US record (A and B's joint rule, 2026-12-27; `read_congress`). The record's own heading
+   holds the birth year, and a quoted source counts only where it states that same year. The program took
+   any year from a quoted source, so also a reign, a job, a page or an Islamic year: "(Senator,
+   1881-1885)" alone was a sure "no" for someone born in 1835. The rule was made after looking at the
+   236 facts, so they can't confirm it: its own fresh count stands in web-lookup-ROW-1227-notes.md.
+2. Source 2's doubtful years. The signed text says a year marked "approximately" or "?" counts only 50
    years or more from the line. The program missed a "?" after a catalogue's "b. 1839", and any such
    mark in the German record. A doubtful year near the line is left out, so it does not block a sure
-   year from another source. On 172,917 altered library records that turned 198 readings into "can't
-   tell", and in 23 a sure second source now decides where the program said "can't tell". The rule is
+   year from another source. The rule is
    for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is not read,
    because a settled fact still needs a sure source 2 on the same side. (A and B, yes to all of this,
    2026-12-27.)
-2. Page numbers in a quoted source, "p. 687-688", are no years: the program read them as a birth in 687.
 3. A number of more than 12 characters in a fact box is no height. (A and B, 2026-12-27.)
 
 It opens no connection: the caller passes `get(address) -> (text, time fetched)`. A page is data. It
@@ -50,12 +53,12 @@ YEAR = 1850
 METRES = 4000
 FOOT = 0.3048
 _UNSURE = re.compile(r"approx|ca\.|circa|\?|\bc\. ?\d", re.I)
-_ASKED = re.compile(r"\s?[(\[]?\?")  # right after a year: "1839?", "1839 ?", "1839 (?)"
-#: right after a year: is that year, or the range it opens, marked B.C.?
-_BC = re.compile(
-    r"\??(?:\s*(?:[-–/]|or|to)\s*(?:(?:approximately|about|ca?\.|circa)\s*)?\d{1,4}\??)?"
-    r"\s*,?\s*(?:B\.? ?C|v\. ?Chr)"
-)
+#: right after a year: "1839?", "1839 ?", "1839 (?)", "1849 or 1850", "1849/1850"
+_ASKED = re.compile(r"\s?[(\[]?\?|\s?(?:/|\bor\b)\s?\d")
+#: right after a year: is that year, or the range it opens, marked B.C.? Or Islamic, H., A.H. or Q.?
+_RANGE = r"\??(?:\s*(?:[-–/]|or|to)\s*(?:(?:approximately|about|ca?\.|circa)\s*)?\d{1,4}\??)?\s*"
+_BC = re.compile(_RANGE + r",?\s*(?:B\.? ?C|v\. ?Chr)")
+_ISLAMIC = re.compile(_RANGE + r"(?:A\.? ?)?[HQ]\b", re.I)
 AFTER = 80  # characters after a year that can still say B.C.
 _NUMBER = r"(?<![\d,.])([\d,.]++)"  # one whole number, never a part of one
 #: a birth year as a catalogue states it: "b. 12 May 1839", "born in 1839", "1839-1903"
@@ -63,8 +66,9 @@ _STATED = re.compile(
     r"\bb(?:\.|orn)\s([^;)]{0,70}?)\b(\d{3,4})\b(?!\s*(?:p\.|cm))"
     r"|(?<![\d-])(\d{3,4})\??\s?[-–]\s?(?:approximately |ca\. ?)?\d{3,4}\b"
 )
-#: right before a span: then "687-688" is pages, not years
-_PAGES = re.compile(r"\bp(?:p|ages?)?\.?\s?$", re.I)
+_SPAN = re.compile(r"\??\s?[-–]\s?\d")  # right after a year: it opens a span
+#: the birth year at the start of a heading: not "-1903", "d. 1903", "active 1839" or "jin shi 1839"
+_HEADING = re.compile(r"\s*(?:(?:b\.|born|approximately|ca?\.|circa)\s*)*(\d{3,4})\b", re.I)
 
 
 def _page(get, address):
@@ -202,45 +206,63 @@ def _copies(field):
 
 
 def _before(years):
-    """True, False or None from (year, unsure) pairs: an unsure year counts 50 years or more from
+    """True, False or None from (year, unsure, ...) rows: an unsure year counts 50 years or more from
     the line, and two statements on different sides say nothing."""
-    sides = {year < YEAR for year, unsure in years if not unsure or abs(year - YEAR) >= 50}
+    sides = {y[0] < YEAR for y in years if not y[1] or abs(y[0] - YEAR) >= 50}
     return sides.pop() if len(sides) == 1 else None
 
 
 def stated_years(note):
-    """([(year, unsure, the words)], is any marked B.C.) from one quoted source's note."""
+    """([(year, unsure, the words, after "b." or "born"?, opens a span?)], is any marked B.C.) from one
+    quoted source's note."""
     years, bc = [], False
     for m in _STATED.finditer(note):
-        bc = bc or bool(_BC.match(note[m.end() :][:AFTER]))
-        if m.group(3) and _PAGES.search(note[max(0, m.start() - 8) : m.start()]):
-            continue
+        after = note[m.end() :][:AFTER]
+        bc = bc or bool(_BC.match(after))
         year = int(m.group(2) or m.group(3))
-        if 300 < year < 2027:
-            unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()])
-            years.append((year, bool(unsure or _ASKED.match(note[m.end() :])), m.group()))
+        if 300 < year < 2027 and not _ISLAMIC.match(after):
+            unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()]) or _ASKED.match(after)
+            span = m.group(3) or _SPAN.match(after)
+            years.append((year, bool(unsure), m.group(), bool(m.group(2)), bool(span)))
     return years, bc
 
 
+def heading_year(dates):
+    """(year, unsure) of the birth in the heading's dates, or None. A doubt about the death is none."""
+    m = _HEADING.match(dates)
+    if not m or _ISLAMIC.match(dates[m.end() :]):
+        return None
+    doubt = _UNSURE.search(dates.split("-")[0]) or _ASKED.match(dates[m.end() :])
+    return int(m.group(1)), bool(doubt)
+
+
 def read_congress(marc):
-    """(holds, raw) from a Library of Congress name record."""
+    """(holds, raw) from a Library of Congress name record.
+
+    A quoted source counts where it states the heading's birth year; where none does, the heading alone
+    counts if the record shows sources and none is a wiki. A "b." or "born" on the other side of the line
+    than the heading leaves it open. Without a birth year in the heading only "b." or "born" counts,
+    never a span: that can be a reign, a job or pages."""
     quoted = _fields(marc, "670")
-    dates = [text for field in _fields(marc, "100") for code, text in field if code == "d"]
-    years, bc = [], any(re.search(r"B\.? ?C", text) for text in dates)
+    dates = " ".join(text for field in _fields(marc, "100") for code, text in field if code == "d")
+    years, bc = [], bool(re.search(r"B\.? ?C", dates))
     for field in quoted:
         if not _copies(field):
             more, old = stated_years(" ".join(text for code, text in field if code == "b"))
             years, bc = years + more, bc or old
     if bc:
         return None, "B.C."
-    if years:
-        return _before([y[:2] for y in years]), " | ".join(dict.fromkeys(y[2] for y in years))
-    own = " ".join(dates)
-    m = re.match(r"\D*(\d{3,4})", own)
-    if quoted and not any(map(_copies, quoted)) and m:
-        if "active" not in own and not own.strip().startswith("-"):
-            return _before([(int(m.group(1)), bool(_UNSURE.search(own.split("-")[0])))]), own
-    return None, ""
+    own, against = heading_year(dates), []
+    if own:
+        year, doubt = own
+        counted = [(y, doubt or unsure, words) for y, unsure, words, _, _ in years if y == year]
+        if not counted and quoted and not any(map(_copies, quoted)):
+            counted = [(year, doubt, dates)]
+        against = [y for y in years if y[3] and (y[0] < YEAR) != (year < YEAR)]
+    else:
+        counted = [y for y in years if y[3] and not y[4]]
+    holds = _before(counted) if _before(against) is None else None
+    return holds, " | ".join(dict.fromkeys(y[2] for y in counted + against))
 
 
 def read_german(marc):
