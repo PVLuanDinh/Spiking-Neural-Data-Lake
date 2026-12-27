@@ -6,11 +6,14 @@ ASTER satellite heights for a mountain. Wikidata only says which person or which
 rules are the program A and B signed (specs/022-unified-brain-arc/evidence/web-lookup-ROW-1227.md,
 section 4), and they give its 236 readings from its saved pages.
 
-Stricter than program 1fc931004412 in one thing: source 2's doubtful years. The signed text says a year
+It differs from program 1fc931004412 in one thing: source 2's doubtful years. The signed text says a year
 marked "approximately" or "?" counts only 50 years or more from the line. The program missed a "?" after
-a catalogue's "b. 1839", and any such mark in the German record. (The first: A and B, yes, 2026-12-27.)
-That rule is for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is not
-read, because a settled fact still needs a sure source 2 on the same side (A and B, 2026-12-27).
+a catalogue's "b. 1839", and any such mark in the German record. A doubtful year near the line is left
+out, so it does not block a sure year from another source. On 172,917 altered library records that turned
+198 readings into "can't tell", and in 23 a sure second source now decides where the program said "can't
+tell". The rule is for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is
+not read, because a settled fact still needs a sure source 2 on the same side. (A and B, yes to all of
+this, 2026-12-27.)
 
 It opens no connection: the caller passes `get(address) -> (text, time fetched)`. A page is data. It
 never names the next address: every address is built here from the asked name, or from the library

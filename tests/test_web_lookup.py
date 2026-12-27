@@ -78,6 +78,8 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(book("(b. 1839 (?))")), None),
         (marc(book("(b. 1839 [?])")), None),
         (marc(book("(b. 1700?)")), True),
+        # a doubtful year near the line is left out: it doesn't block a sure one
+        (marc(book("(b. 1839?)"), book("(b. 1881)")), False),
         (marc(book("(b. ca. 1700)")), True),
         # two statements on different sides of the line
         (marc(book("(b. 1839)"), book("(b. 1861)")), None),
