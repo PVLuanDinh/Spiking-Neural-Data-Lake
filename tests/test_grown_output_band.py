@@ -388,6 +388,9 @@ BAND_EXEMPT = {
     "instruments.g5_part_d2:_bind_stub_part": "silent constructed stub part (exam CONST arm)",
     # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
     "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
+    "instruments.training_core_check:made_up_forward": (
+        "made-up units for the forward check (out 0.0), never admitted, never deposited on"
+    ),
     "instruments.g10_shared_weights:pc_units": "PC unit construction at birth (out all zero)",
     "instruments.composition_family:item_units": "rung C item witness at birth (out all zero)",
     "instruments.g10_shared_weights:install_pc": "testbed positive control, planted outputs",
