@@ -106,3 +106,29 @@ def test_an_arm_command_that_names_a_problem_stays_a_command():
         _solved_brain(brain)
         out = brain.respond(f"{PID}: stop the arm", human=True)
         assert out["route"] == "act (gated arm/lake command)"
+
+
+def test_a_line_of_an_untaught_length_is_not_guessed():
+    with _private_brain() as (brain, _):
+        _solved_brain(brain)
+        text = _episode()[-1].text
+        for line, n in (("", 0), (text.split()[0], 1), (f"{text} {text}", 8)):
+            core = brain._posed_answer(f"{PID}: {line}")[0]
+            assert core == f"I was never taught a line of {n} words in {PID}."
+
+
+def test_a_problem_that_could_not_be_restored_is_named_so():
+    with _private_brain() as (brain, _):
+        _solved_brain(brain)
+        brain._g9_refused = {PID: {}}
+        del brain._g9_actors[PID]
+        assert "could not be restored" in brain._posed_answer(f"{PID}: anything")[0]
+
+
+def test_a_taught_word_at_an_untaught_place_is_not_guessed():
+    with _private_brain() as (brain, _):
+        _solved_brain(brain)
+        words = _episode()[-1].text.split()
+        for line in (" ".join(reversed(words)), " ".join(words[:1] * len(words))):
+            core = brain._posed_answer(f"{PID}: {line}")[0]
+            assert "at that place" in core
