@@ -1434,7 +1434,8 @@ GROWTH_FIXES = {
     "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
     # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
     # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
-    "core": ("many_brains.v1",),
+    # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
+    "core": ("many_brains.v1", "many_brains.v2"),
 }
 FLOOR_UNITS = 99
 FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
@@ -1507,7 +1508,7 @@ def check_growth_fix(fix, problem):
     )
     _need(
         "core" not in fix or fix.get("check") == "exam.v2" and "quiet" not in fix,
-        "GROWTH_FIX_CORE: the training core teaches trials under exam.v2, without an early end",
+        "GROWTH_FIX_CORE: the training core teaches under exam.v2, without an early end",
     )
     _need(
         "check" not in fix or problem.kind == "combo",
@@ -3395,13 +3396,23 @@ class CanonicalGrowthAdapter:
             note = None if self.lesson_notes is None else self.lesson_notes()
             quiet, heard = "quiet" in self.growth_fix(), None
             due, by = schedule[completed : completed + epochs], self.growth_fix().get("core")
-            if by is not None:  # WIRING-NOTE-r2 step 1: trials only; the row names who taught
+            core = by
+            if by is not None:  # WIRING-NOTE-r2: v1 trials only; the row names who taught
                 rest = [e for epoch in due for e in epoch][offset:]
-                why = "a live attempt"
+                why, repeated = "a live attempt", False
                 if trial and rest:
                     why = owner._g9_trial_core([self._trial_lesson(actor, e) for e in rest])
+                elif by == "many_brains.v2" and (
+                    offset or epochs != self.growth_fix()["fit_epochs"] or completed % epochs
+                ):
+                    why = "a cut attempt"
+                elif by == "many_brains.v2":
+                    fourth = len(owner.grower.ledger._level_rights(self.problem.id)) == 3
+                    why, repeated = owner._g9_live_core(
+                        [self._trial_lesson(actor, e) for e in rest], fourth
+                    )
                 if why is None:
-                    due, by = (), f"{by}, cpu"
+                    due, by = (), f"{by}, cpu" + ", repeated by the engine" * repeated
                     if note is not None:
                         note(taught + len(rest))
                 else:
@@ -3436,6 +3447,9 @@ class CanonicalGrowthAdapter:
                 self.last_check = self.exam()
                 if by is not None:
                     self.last_check["taught_by"] = by
+                if core == "many_brains.v2":
+                    _, actor = self._require_engine()
+                    self.last_check["clipped"] = actor.reader.learner._g9_reader_clipped
                 if quiet:
                     _, actor = self._require_engine()
                     fit = sum(map(len, schedule[: self.growth_fix()["fit_epochs"]]))
