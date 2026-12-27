@@ -236,11 +236,23 @@ EXEMPT = {
         "throwaway homes and counts right and wrong first growth decisions. A governed measurement instrument, not a "
         "mechanism, never reached from a live root. Consumers: tests/test_g3_grow_on_failure.py and run_selfchecks.",
     ),
+    "many_brains": (
+        "permanent",
+        "Training core (2026-12-27, Luan's order: a separate core, the engine stays as it is): the posed reader's lessons "
+        "for many small brains in one batch. Nothing calls it until reviewers A+B sign its wiring; no wiring by 2027-02-28 "
+        "retires it. Consumers: tests/test_many_brains.py and run_selfchecks.",
+    ),
     "shared_home": (
         "permanent",
         "G3's shared-brain driver (g3-five-word-shared-home-DESIGN-1223.md r3): marks a throwaway home's ledger under "
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
+    ),
+    "training_core_check": (
+        "permanent",
+        "The training core's judge (training-core-same-answers-RULE-1227.md): records whole engine attempts on exposed "
+        "seeds in throwaway homes and refuses a core with one differing byte. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_training_core_check.py and run_selfchecks.",
     ),
     "p9e_ab": (
         "permanent",

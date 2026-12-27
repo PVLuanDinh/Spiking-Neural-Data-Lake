@@ -639,3 +639,38 @@ the sleep tick swallowed it. No P-EY difference between arms has been read on an
 - **How it closes (reviewers A and B, 2026-12-26):** if the count is about 100 or more, or the twin does not lose,
   P-EY ends INCONCLUSIVE and the reserve stays shut, with a dated owed row that gives the SD, the seed count and
   whether the twin lost. The row says "harm not measured", never "harmless" or "no benefit".
+- **What a null `twin_loses` means, dated 2026-12-26 (before the dev check; found by reviewers C and D, ruled by A
+  and B):** the twin can miss live's number of cuts through no fault in the arm: after different cuts its growth
+  gate can be shut where live cut (12031, 3 short), or it has too few units it may cut (9902, 1 of 3 cut). It missed
+  on 2 of C's 3 seeds, so this end is EXPECTED before the run. `twin_loses` null means the twin was not shown to
+  lose. P-EY then closes INCONCLUSIVE like "does not lose", whatever the seed count. The check still runs as frozen
+  at 59ded8b82, for the SD and the seed count, which use only live and OFF.
+  - The owed row then says the twin could not be matched on seeds N, not that it failed to lose; for each such seed,
+    the reason (gate shut, or too few units) and how many cuts it fell short; and the SD, the seed count, the date
+    and the words "harm not measured".
+  - Before any later P-EY read, A and B rule how a twin that cannot match live's cuts is handled. That rule is
+    written from how the gate and the units work, and tried on exposed seeds outside 12001-12008. Nobody looks up
+    whether the twin did better or worse on these eight before it is signed.
+
+## N. P-LL retired on the live site (OWNER DECISION, 2026-12-26; after section L's counted read)
+
+The owner chose "Switch it off (recommended)" on a card with two options (the other: a dated exemption to
+2027-02-28), after reviewers A and B jointly recommended it. P3 disposition 2.
+
+- **What changes:** `Brain._ll` is built with `prune=False`. The class, its `prune` option and its own self-check
+  stay. The learner ends its three tasks with 12 units instead of 6. The joint note and the owner's card said 14:
+  that is wrong. It is the number of units the PRUNING brain grows in all, because it grows some again.
+- **What bounds it now:** three fixed tasks, each learned once. `budget` is read by nothing while the prune is off.
+  An open-ended task stream on this learner would need a bound again, decided then.
+- **What it does not do:** a brain that has learned its three tasks gets nothing back: it restores with 6 units and
+  stays there. One saved after one or two tasks ends with 12, because the replay regrows the cut units (reviewers C
+  and D). The change acts from the next start on this code. The record's format is unchanged.
+- **The G3 T0 baseline:** all 21 of its runs hold `lifelong_units` 6. `tests/test_grower.py` admits exactly 6 to 12
+  for that key's two copies; the capture is not retaken.
+- **Limits of the evidence:** three synthetic tasks, noise 0.50, the instrument's held-out set, 8 seeds, no claim at
+  a larger scale.
+- **The other site is untouched:** `faculties/wholistic_loop.py` builds its own consolidator, with its own prune, for
+  its A-B-C demo at birth. Section L did not read it.
+- **The instrument:** `P-LL` stays in the census, so on this code its live arm removes nothing and it reads INERT,
+  not as a new result. Section L's records stay readable at their own head and pin. The test that compares a real
+  brain with the attempt's sweep now turns the prune on for itself.

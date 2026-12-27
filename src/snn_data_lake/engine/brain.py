@@ -1277,9 +1277,12 @@ class Brain:
                 pass
 
         # ---- LIFELONG CONSOLIDATION (ladder L6+L11): the brain learns a SEQUENCE of tasks while it
-        # SLEEPS, RETAINS old ones via interleaved replay (non-regression), and PRUNES to a capacity
-        # budget (grow<->prune) so it never bloats. Cognition only; guarded. Realizes the continual-
-        # learning core of arxiv 2504.20109 from the project's own parts (bounded L6+L11, NOT AGI).
+        # SLEEPS and RETAINS old ones via interleaved replay (non-regression). Cognition only; guarded.
+        # Realizes the continual-learning core of arxiv 2504.20109 from the project's own parts
+        # (bounded L6+L11, NOT AGI). Its prune is OFF (P-LL retired, owner 2026-12-26): in G6's counted
+        # read the learner scored better without it (docs/handoff/G6-AMENDMENTS-1205.md, section N).
+        # What bounds it now is its three fixed tasks, each learned once; `budget` is read by nothing
+        # while `prune` is False, and an open-ended task stream here would need a bound again.
         # lazy import (keeps the top-level import block simple); names ordered for isort
         from snn_data_lake.sleep.lifelong_consolidation import D as _LL_DIM
         from snn_data_lake.sleep.lifelong_consolidation import (
@@ -1288,11 +1291,11 @@ class Brain:
         )
 
         self._ll_tasks = _make_tasks(seed=self._seed)
-        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, seed=self._seed)
+        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, prune=False, seed=self._seed)
         self._ll_i = 0
         self._ll_retention = 0.0  # oldest-task retention (non-regression)
         self._lg_base = 0.0  # running mean learn-gate -> the RELATIVE "reliable enough" criterion
-        self._ll_units = 0  # bounded by grow<->prune
+        self._ll_units = 0  # bounded by the three fixed tasks (no prune)
 
         # ---- CRITICALITY (ladder L7): a self-regulated spiking pool the brain holds at the EDGE OF
         # CHAOS (slightly sub-critical) so its substrate stays maximally learnable. Converged at
@@ -4766,7 +4769,7 @@ class Brain:
                 self._ll.learn_task(self._ll_i, self._ll_tasks[self._ll_i]["train"])
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
-            self._ll_units = self._ll.n_units  # bounded by the prune budget
+            self._ll_units = self._ll.n_units
         except Exception as exc:
             self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
@@ -5165,7 +5168,7 @@ class Brain:
             "reasoning_accuracy": self._reason_acc,  # held-out transitive-inference skill (grows in sleep)
             "reasoning_units": self._reason_units,  # neurogenesis: recruited rank units
             "lifelong_retention": self._ll_retention,  # OLD-task retention (non-regression; L11)
-            "lifelong_units": self._ll_units,  # bounded by grow<->prune (L6)
+            "lifelong_units": self._ll_units,  # every unit it grew (L6; no prune)
             "reliability": self._metacog_rel,  # metacognitive reliability (spike-count; L10)
             "metacog_hold": self._metacog_hold,  # confidence-based HOLD/abstain gate
             "metacog_explore": self._metacog_explore,  # explore-vs-exploit gate
@@ -8687,7 +8690,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
@@ -8794,10 +8797,17 @@ class Brain:
                 _need(
                     trial is not None and pid in trial["slice"], "G9_NO_TRIAL: no open trial here"
                 )
-                _need(
-                    op != "admit" or not any(needs for _, needs in trial["ops"]),
-                    "one admission per trial: its ticket pays once, at the bracket",
-                )
+                if op == "admit":
+                    paid, limit = sum(bool(ids) for _, ids in trial["ops"]), trial["admissions"]
+                    _need(
+                        paid < limit,
+                        f"G9_ADMISSIONS: {limit} admission(s) per trial: a ticket pays once, at the "
+                        "bracket",
+                    )
+                    _need(  # amendment (p) 14: they stand together, before any lesson
+                        limit == 1 or paid == len(trial["ops"]),
+                        "G9_ADMISSIONS: no admission after a lesson of the trial",
+                    )
             else:
                 _need(value["bracket"] == self._g9_bracket, "the tag is not the open bracket")
             if self._g9_port_mode and op in ("admit", "retire"):
@@ -9079,7 +9089,8 @@ class Brain:
                         self._g9_record_answer(eid, pid, answer)
                 actor.last_event_id = eid
                 if mode == "trial":
-                    trial["ops"].append((source, consumed_rows is not None))
+                    ids = consumed_rows and frozenset(r["unit_id"] for r in consumed_rows)
+                    trial["ops"].append((source, ids))
                     return answer
                 if mode == "live":  # a bracket publishes once, and moves the cursor, at its swap
                     from snn_data_lake.readout.interaction_learning import _event_order
@@ -9220,10 +9231,11 @@ class Brain:
         ixn._g9_carriers = carriers
         return sha(ixn._snapshot())
 
-    def _g9_trial_open(self, problem_id):
+    def _g9_trial_open(self, problem_id, admissions=1):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
         committed slice's digest, the journal position and the pool's structure fingerprint.
-        Nothing is written or appended."""
+        `admissions`: how many the trial may hold, each with its own ticket (amendment (p) 14: eleven
+        in a first growth of 99 units). Nothing is written or appended."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -9249,7 +9261,8 @@ class Brain:
                 "slice": pids,
                 "actors": actors,
                 "population": population,
-                "ops": [],
+                "admissions": admissions,
+                "ops": [],  # (source, the unit ids an admission's ticket pays for, else None)
                 "open_digest": self._g9_slice_digest(committed, self._g9_population),
                 "slice_touched": 0,
                 "pool": self._g9_pool_structure(),
@@ -9339,7 +9352,7 @@ class Brain:
             self.brain._ixn._cursor = _event_order(eid)
         return eid
 
-    def _g9_trial_commit(self, commit, *, ticket=None):
+    def _g9_trial_commit(self, commit, *, tickets=()):
         """trial_commit (fork r1 3.4), one bracket under `_r2_lock` from the open append to the
         swap (change 2): open; the trial's ops re-executed through `_g9_door` (mode `bracket`,
         real ids, the tag) onto a staged copy of the committed slice; masked-digest equivalence;
@@ -9361,6 +9374,9 @@ class Brain:
                     raise exc
                 raise PosedRefused(f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}")
             pid, ops = trial["problem_id"], list(trial["ops"])
+            if [t.ids for t in tickets] != [ids for _, ids in ops if ids]:  # before any append
+                self._g9_trial = None
+                raise PosedRefused("G9_TICKETS: each admission is paid by its own batch's ticket")
             provisional = [f"trial:{k}" for k in range(len(ops))]
             masked = self._g9_slice_digest(trial["actors"], trial["population"], provisional)
             close = {"op": "trial_commit_close", "problem_id": pid, "bracket": "?"}
@@ -9379,9 +9395,10 @@ class Brain:
             self._g9_bracket, self._g9_bracket_ids = opened, []
             try:
                 self._g9_actors, self._g9_population = staged, staged_population
-                for source, needs_ticket in ops:
+                owed = iter(tickets)  # one for each admission, in the trial's order
+                for source, ids in ops:
                     value = {**json.loads(source), "bracket": opened}
-                    self._g9_door(value, ticket=ticket if needs_ticket else None, mode="bracket")
+                    self._g9_door(value, ticket=next(owed) if ids else None, mode="bracket")
                 slice_now = {p: self._g9_actors[p] for p in trial["slice"]}
                 real = list(self._g9_bracket_ids)
                 _need(
