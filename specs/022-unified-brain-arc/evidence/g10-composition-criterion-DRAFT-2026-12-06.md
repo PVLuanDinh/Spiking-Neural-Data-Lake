@@ -985,7 +985,7 @@ dated amendment, after the blockers clear, with its own A and B round.
 | whole-run bars; lucky passes; "no benefit shown"; section 2a replaced | A | 4.6, 4.5, top |
 | the ask quoted in full | B | top |
 
-## Dated amendment 5 DRAFT r2 (2026-12-27): five sets, and a new problem that growing can solve. NOT SIGNED. PRE-DATA, text only
+## Dated amendment 5 DRAFT r2 (2026-12-27): five sets, and a new problem that growing can solve. SIGNED AS TEXT by A and B (2026-12-27 00:42Z), not ready before 5.6. PRE-DATA, text only
 **Why:** the practice plan's section 5 asks for an amendment, and growth's rules changed since amendment 4. r2 folds the joint answer of A and B (2026-12-27 00:38Z). Nothing is built, claimed or asked of the owner from it while the ten seeds' result is "held". Amendment 4 stands where this names no change. The lower bounds of part 2's bars are not lowered.
 
 ### 5.1 The start and the two new problems (replaces the same points of 4.3)
@@ -1038,7 +1038,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 | .7 | 1.00 / 1.00 | **1.00 / 1.00** |
 
 - **Part 3 asks for the solve rate of blocker 1, .75.** At a true rate of .75 it passes 56 times in 100, at .80 90, at .85 99, at .70 19.
-- Part 3 failing takes nothing from part 2, and the other way round. **Its label:** "when no set it had was enough, it grew one that solved the problem", with the count.
+- Part 3 failing takes nothing from part 2, and the other way round. **Its label:** "after each set it had failed alone (24 to 30 attempts), it grew one that solved the problem", with the count.
 - A start that fails part 2's uncovered line because an existing set passed counts as not solved in part 3.
 
 ### 5.4 Carried over, agreed by A and B on 2026-12-24
@@ -1055,12 +1055,13 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 | Result | Then |
 |---|---|
 | a problem passes, or a unit hears exactly its pair | to A and B by name |
-| none of the 20 | such a problem can serve as the uncovered one; step b |
+| a single attempt with six or fewer wrong of 128, even without a pass (B; read by hand from the printed rows) | to A and B by name |
+| none of these | such a problem can serve as the uncovered one; step b |
 | the control does not repeat | nothing is read |
 
-   Control: the first 45 of each brain's units give the size run's wrong counts again; three of the four have wrong answers there. The units are drawn again; the grown check showed them equal to the grown ones. Stop above 1 core-hour a seed. About 2 core-hours. D reads the program first. It uses none of the ten held seeds.
+   Control: the first 45 of each brain's units give the size run's wrong counts again; three of the four have wrong answers there. The units are drawn again; the grown check showed them equal to the grown ones. Stop above 1 core-hour a seed. About 2 core-hours. D reads the program first. It uses none of the ten held seeds. It tries sets of four kinds only (q5, q4, p4, p3), so 20 of the 30 ordered pairs of kinds; sets of p5 and q3 are not tried.
 
-**b. One whole start on an exposed seed,** for the cost: five kinds solved, the ranking, both new problems, growing for the sixth. About 10 of the owner's 80 core-hours are left, so it has a stop below that, or the owner is asked first.
+**b. One whole start on an exposed seed,** for the cost: five kinds solved, the ranking, both new problems, growing for the sixth. About 10 of the owner's 80 core-hours are left, so the owner is asked first, with step a's result in hand. It runs with `quiet.v1` on (an attempt ends once a whole epoch changed nothing), on main after PRs 206 and 209 have landed and `src/` is compared, not on a new local merge (A, B). The readers of steps 0 to 5 are taught outside growth's loop, so its program ends them by the same rule. Its text names the stop in core-hours, and what happens at the stop, before it starts. It is one start: a cost and no rate. Until then any number is an upper estimate.
 
 **c. Then:** are 64 practice starts still needed, and what does the exam cost? That number goes to the owner.
 
