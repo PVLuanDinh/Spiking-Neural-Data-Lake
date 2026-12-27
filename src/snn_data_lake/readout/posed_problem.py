@@ -2948,7 +2948,9 @@ class PosedActor:
         if "composite" in factory:  # alpha route r1: scope pins, before the actor exists
             _need(
                 self.port is not None
-                and all(q in tp.PROBLEMS for q in factory["composite"]["parts"])
+                and all(
+                    q in tp.PROBLEMS or q in tp.EXAM_PROBLEMS for q in factory["composite"]["parts"]
+                )
                 and all(u.window == COMPOSITE_WINDOW for u in self.units),
                 "composite: registered parts and target units of the gated window (12)",
             )

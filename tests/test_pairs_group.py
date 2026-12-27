@@ -22,10 +22,10 @@ from test_web_records import BORN, HEIGHT
 from test_web_think import RULE, WEB, fact, teach_at_the_door, think
 
 from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
-from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
-from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
+from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
 from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS
 from snn_data_lake.sensorimotor.web_inbox import folder
 from snn_data_lake.substrate import home
@@ -453,3 +453,39 @@ def test_on_a_shared_population_one_group_joins_and_no_solved_problem_answers_di
     assert brain.grower.ledger.ledger(AFTER).spend_units == 9
     assert [ask(actor, *row) for row in texts()[1]] == said
     assert [brain.held_output_record(p) for p in solved] == before
+
+
+# ---- parts from the closed list of the shared population (the old-answers practice, T9) ----
+
+
+def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(shared):
+    brain, parts = shared, [small.ONE, small.TWO]
+    f = start(brain, GROUP)
+    signs = dict.fromkeys(composite_sources(parts, f["labels"]), 1)
+    actor = grow_pairs(
+        brain,
+        {
+            **f,
+            "composite": {**f["composite"], "parts": parts},
+            "source_signs": {**dict.fromkeys(f["labels"], 1), **signs},
+        },
+        9900,
+    )
+    turns = [["ace add arc beg cue", "probe", None]]
+    said = [brain._g9_actors[p].read_held(turns) for p in parts]
+    assert brain.compose_held_read(GROUP, [turns, turns], turns) == actor.read_held(
+        turns, parts=said
+    )
+
+
+def test_a_part_that_is_no_problem_is_refused_at_the_bind():
+    with _private_brain() as (brain, _):
+        f = pairs_group.pairs_factory(brain, start(brain))
+        sources = composite_sources(["gs.t0.p3.77", PARTS[1]], f["labels"])
+        rename = dict(zip(composite_sources(PARTS, f["labels"]), sources, strict=True))
+        f["composite"]["parts"][0] = "gs.t0.p3.77"
+        f["source_signs"] = {rename.get(s, s): v for s, v in f["source_signs"].items()}
+        for row in f["attachments"]:
+            row["source"] = rename[row["source"]]
+        with pytest.raises(PosedRefused, match="composite: registered parts"):
+            PosedActor(f, {}, brain._reservoir_of)
