@@ -13,19 +13,13 @@ import pytest
 from test_g10_alpha_route import PARTS, Q, _q_factory
 from test_r2_replay_hydration import _private_brain
 
-from snn_data_lake.growth.feed_law import JOIN_LAW_ORDINAL_V3, ordinal_law_column
+from snn_data_lake.growth import pairs_group
 from snn_data_lake.growth.grown_code import latencies
 from snn_data_lake.readout.posed_problem import (
     COMPOSITE_OFFSETS,
-    COMPOSITE_PAIRS,
     PAIRS_THRESHOLD,
-    READER_CODE_EVENT,
-    READER_TEACH_RULE,
     PosedActor,
     PosedRefused,
-    _reader_learner,
-    reader_d1,
-    teach_cap_for,
 )
 from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS
 
@@ -42,45 +36,9 @@ def brain():
         yield brain
 
 
-def pairs_factory(brain, n=36):
-    """`n` units placed by hand: each hears one answer of each part, the four pairs in turn."""
-    f = _q_factory(brain)
-    labels, blank = f["labels"], f["units"][0]
-    seen = list(itertools.islice(itertools.cycle(itertools.product(LABELS, LABELS)), n))
-    feed = [ordinal_law_column(brain.reservoir, 0, Q, j, 9, JOIN_LAW_ORDINAL_V3) for j in range(n)]
-    return {
-        **f,
-        "arm": "RSTDP_D",
-        "units": [
-            {
-                **blank,
-                "unit_id": j,
-                "threshold": PAIRS_THRESHOLD,
-                "sign": -1 if j % 9 == 8 else 1,
-            }
-            for j in range(n)
-        ],
-        "w_feed": [list(row) for row in zip(*feed, strict=True)],
-        "out_eligible": [[False] * len(labels) for _ in range(n)],
-        "attachments": [
-            {
-                "source": f"{part}:{label}",
-                "target": j,
-                "sign": 1,
-                "weight": 1.0,
-                "delay": 0,
-                "receipt": "3" * 64,
-            }
-            for j, pair in enumerate(seen)
-            for part, label in zip(PARTS, pair, strict=True)
-        ],
-        "composite": {**f["composite"], "form": COMPOSITE_PAIRS},
-        "reader_code": READER_CODE_EVENT,
-        "reader_teach": READER_TEACH_RULE,
-        "trace": "per_event",
-        "m_r": reader_d1(_reader_learner(labels, 0, READER_CODE_EVENT)),
-        "teach_cap": teach_cap_for(Q, 0),
-    }
+def pairs_factory(brain, first=0):
+    """The group for Q, placed by hand."""
+    return pairs_group.pairs_factory(brain, _q_factory(brain), first)
 
 
 def make(brain, factory=None):
@@ -250,10 +208,7 @@ def test_it_binds_at_the_brains_own_door_on_a_throwaway_home():
     with _private_brain() as (brain, _):
         for part, first in zip(PARTS, (0, 10), strict=True):
             _bind(brain, problem_id=part, first=first, origin="constructed")
-        f = pairs_factory(brain)
-        f["units"] = [{**u, "unit_id": u["unit_id"] + 40} for u in f["units"]]
-        f["attachments"] = [{**r, "target": r["target"] + 40} for r in f["attachments"]]
-        brain.bind_part_d_reader(f)
+        brain.bind_part_d_reader(pairs_factory(brain, first=40))
         assert brain._r2_fault is None and Q in brain._g9_actors
 
 

@@ -62,9 +62,7 @@ def fact(name, line, says, day=27):
 def bind(brain, web=WEB):
     for part, first in zip(PARTS, (0, 10), strict=True):
         _bind(brain, problem_id=part, first=first, origin="constructed")
-    f = pairs_factory(brain)
-    f["units"] = [{**u, "unit_id": u["unit_id"] + 40} for u in f["units"]]
-    f["attachments"] = [{**r, "target": r["target"] + 40} for r in f["attachments"]]
+    f = pairs_factory(brain, first=40)
     if web:
         f["composite"] = {**f["composite"], "web": web}
     brain.bind_part_d_reader(f)

@@ -421,7 +421,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-27 (web lookup, readers): + sensorimotor.web_lookup, measured by import: 413.
     # 2026-12-27 (web lookup, fetching): + sensorimotor.web_inbox, web_fetch, by import: 415.
     # 2026-12-27 (web lookup, into a problem): + sensorimotor.web_think, by import: 416.
-    assert len(S._MOVED) == 416 and "claustrum" not in S._MOVED
+    # 2026-12-27 (web lookup, the group is born): + growth.pairs_group, by import: 417.
+    assert len(S._MOVED) == 417 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

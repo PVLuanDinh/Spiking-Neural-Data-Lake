@@ -1241,6 +1241,14 @@ EXEMPT = {
         "a start script names it as a process entry point, or the row is withdrawn and the module and its "
         "tests are deleted. Decided by 2027-02-28.",
     ),
+    "pairs_group": (
+        "wire",
+        "the brain grows the group of neurons that web_think thinks with, 2026-12-27, same row as "
+        "web_records (which see; evidence/pairs-group-born-DESIGN-1227.md). No live caller by design: it "
+        "refuses the living brain. Consumer today: tests/test_pairs_group.py. OWNER: the web lookup row. "
+        "RETIRE CONDITION: grow_pairs is called by the run of the old-answers test or of the row's own "
+        "test, or the row is withdrawn and the module and its tests are deleted. Decided by 2027-02-28.",
+    ),
     "web_think": (
         "wire",
         "two web facts through a rule that a group of neurons learned, 2026-12-27, fourth slice of the same "
