@@ -17,7 +17,8 @@ The signed text beside this file is never edited. What A and B decided after sig
    The builder read four things into it, each only towards "can't tell": a year after "d.", "active", "jin shi" or
    the like at the start of a heading is no birth year; "1849 or 1850" and "1849/1850" are doubtful; a span after
    "born in Paris, studied there" is still a span; if no quoted year counts, the heading alone counts under the
-   signed condition (sources shown, none a wiki).
+   signed condition (sources shown, none a wiki). A found one more: "186-?-1930" in an older heading is a
+   decade, the 1860s, and no birth year; the signed program read it as the year 186. A and B: yes.
 
    On the 236 facts: source 2 sure for 100 of 118 births, 0 wrong. Three readings differ from the signed program:
    Queen Victoria is now "yes"; Constantine and Kumarajiva are now "can't tell", also after their German records.

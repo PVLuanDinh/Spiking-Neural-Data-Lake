@@ -66,6 +66,8 @@ _STATED = re.compile(
     r"\bb(?:\.|orn)\s([^;)]{0,70}?)\b(\d{3,4})\b(?!\s*(?:p\.|cm))"
     r"|(?<![\d-])(\d{3,4})\??\s?[-–]\s?(?:approximately |ca\. ?)?\d{3,4}\b"
 )
+#: right after three digits: a hyphen that opens no span, so "186-?" is the 1860s and no year
+_DECADE = re.compile(r"[-–](?!\s?(?:approximately |ca\. ?)?\d)")
 _SPAN = re.compile(r"\??\s?[-–]\s?\d")  # right after a year: it opens a span
 #: the birth year at the start of a heading: not "-1903", "d. 1903", "active 1839" or "jin shi 1839"
 _HEADING = re.compile(r"\s*(?:(?:b\.|born|approximately|ca?\.|circa)\s*)*(\d{3,4})\b", re.I)
@@ -230,10 +232,12 @@ def stated_years(note):
 def heading_year(dates):
     """(year, unsure) of the birth in the heading's dates, or None. A doubt about the death is none."""
     m = _HEADING.match(dates)
-    if not m or _ISLAMIC.match(dates[m.end() :]):
+    if not m:
         return None
-    doubt = _UNSURE.search(dates.split("-")[0]) or _ASKED.match(dates[m.end() :])
-    return int(m.group(1)), bool(doubt)
+    year, after = int(m.group(1)), dates[m.end() :]
+    if _ISLAMIC.match(after) or (year < 1000 and _DECADE.match(after)):
+        return None
+    return year, bool(_UNSURE.search(dates.split("-")[0]) or _ASKED.match(after))
 
 
 def read_congress(marc):

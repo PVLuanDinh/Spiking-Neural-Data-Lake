@@ -93,6 +93,15 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(heading("1849 or 1850-1903"), book("(b. 1849)")), None),
         (marc(heading("approximately 1700-1760"), book("(b. 1700)")), True),
         (marc(heading("1839-1903?"), book("(b. 1839)")), True),  # the doubt is about the death
+        # "186-?" is a decade, the 1860s, and not the year 186
+        (marc(heading("186-?-1930"), book("no year here")), None),
+        (marc(heading("b. 186-?"), book("no year here")), None),
+        (marc(heading("186--1930"), book("no year here")), None),
+        (marc(heading("186-"), book("no year here")), None),
+        (marc(book("(b. 186-?)")), None),
+        (marc(heading("186-?-1930"), book("(b. 1861)")), False),
+        (marc(heading("780-855"), book("no year here")), True),
+        (marc(heading("780-approximately 855"), book("(b. 780)")), True),
         (marc(heading("1839-1903"), book("(b. 1839?)"), book("", title="Wikidata")), None),
         # a heading without a birth year: only "b." or "born", never a span
         (marc(book("p. 3 (b. May 3, 1839)")), True),
