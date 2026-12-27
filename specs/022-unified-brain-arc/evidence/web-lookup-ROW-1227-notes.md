@@ -22,8 +22,22 @@ The signed text beside this file is never edited. What A and B decided after sig
 
    On the 236 facts: source 2 sure for 100 of 118 births, 0 wrong. Three readings differ from the signed program:
    Queen Victoria is now "yes"; Constantine and Kumarajiva are now "can't tell", also after their German records.
-   The rule was made after looking at these facts, so they can't confirm it. **Its own count, on 118 new births,
-   run once with the frozen program: not run yet.**
+   The rule was made after looking at these facts, so they can't confirm it.
+
+   **Its own count, set 3: PASSED (2026-12-27, 10:09 UTC).** 118 new births from the same list and draw (draw(3) of
+   the signed program, none used before), read once with the frozen reader, sha256 b0ba4d547484... B's bar, fixed
+   before the reading: source 2 wrong on none of the births where it is sure.
+
+   | | births | source 2 sure | wrong | settled | wrong |
+   |---|---|---|---|---|---|
+   | before 1850 | 59 | 50 | 0 | 48 | 0 |
+   | 1850 or later | 59 | 51 | 0 | 51 | 0 |
+
+   So under 3% of the sure answers are wrong (95% confidence), under 6% for one side alone. The signed program is also
+   never wrong on set 3 (sure on 100): the new rule closes gaps that made-up records show, at no cost in answers, and
+   set 3 does not show that it is more often right. For births this reader's
+   sha replaces the signed one. Set 3 is excluded from the test, like sets 1 and 2. Its 157 pages with their sha256,
+   the readings and the script are in the project folder, architecture-1226/build-web-record/set3/.
 2. Source 2's doubtful years. "b. 1839?", "b. 1839 (?)", and "ca." or "?" in the German record count only 50
    years or more from the line, as the signed text says; the signed program missed these forms. A doubtful year
    near the line is left out, so it does not block a sure year from another source. Beside Wikipedia's year a
