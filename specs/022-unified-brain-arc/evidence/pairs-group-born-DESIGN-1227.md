@@ -60,3 +60,8 @@ Owner of all four: the architecture thread. Decided by 2027-02-28, and each befo
 
 ## Signed
 The text above, sha256 4c3dd0755e88, was signed by reviewer A (2026-12-27 14:51Z) and by reviewer B (2026-12-27 14:51Z). B's signature holds for a later sha when only wording or code fixes change and the eleven terms stay as they are. Both asked for two things of the code, and `tests/test_pairs_group.py` compares them: the trial before the births gets the same unit ids, feed, scope and birth rows as the bind, and a trial that fails halfway leaves every file and the brain's saved state as they were.
+
+## After signing (reviewers C and D's reading of the code, 2026-12-27)
+- **Section 3, point 1.** The bind's door also refuses while the brain has a problem that could not be restored, a bracket that was left open, an open bracket or an open trial. `grow_pairs` asks for all four before the first birth, for any problem and not only this one (`PAIRS_BUSY`).
+- **Section 3, point 3.** "The next call joins those" is not always true on a shared population. When another problem grew there after the stop, the units' ids are too low to join. The next call is then refused by name, writes nothing, and the problem stays closed for good, as T8 says for the other stops.
+- **A call that finishes earlier births takes its `start` as given.** The units must match their birth rows, but nothing checks that the rest, such as the web lines or the seed, is what the stopped call was given.

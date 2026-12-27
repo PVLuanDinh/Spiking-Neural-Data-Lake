@@ -12,8 +12,9 @@ The wiring is a written rule. The brain doesn't find the pairs; the reader learn
 mean yes.
 
 Birth rows can never be removed, so what the bind can refuse is asked before the first one. A call that was
-stopped after its spend row is finished by the next call, with the same units. One that was stopped earlier
-is refused by name (`batch_reconciler`), as in all growth, and its problem stays closed for good.
+stopped after its spend row is finished by the next call, with the same units, unless another problem grew on
+the shared population in between: then the units' ids are too low to join. That call, and one that was stopped
+before its spend row (`batch_reconciler`), is refused by name, and the problem stays closed for good.
 
 A part that is a recipe must be solved. The parts of a web group (`composite.web`) are questions, and their
 answers come from web records. What makes such a part ready is not settled, so they are not checked and
@@ -117,6 +118,14 @@ def grow_pairs(brain, start, seed):
     with brain._r2_lock:
         _need(not brain._g9_on_live_home(), "PAIRS_LIVE: no such group in the living brain")
         _need(brain._r2_fault is None, "PAIRS_STOPPED: the brain is stopped")
+        busy = {
+            "a problem that could not be restored": brain._g9_refused,
+            "a bracket that was left open": brain._g9_unabandoned,
+            "an open bracket": brain._g9_bracket,
+            "an open trial": brain._g9_trial,
+        }
+        busy = [name for name, held in busy.items() if held not in (None, {})]
+        _need(not busy, f"PAIRS_BUSY: the brain has {', '.join(busy)}")
         actors = brain._g9_actors
         _need(problem not in actors, f"PAIRS_BOUND: {problem} already has its neurons")
         away = [part for part in parts if part not in actors]

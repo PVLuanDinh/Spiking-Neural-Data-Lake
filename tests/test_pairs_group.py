@@ -210,6 +210,24 @@ def test_a_stopped_brain_grows_nothing(brain, monkeypatch):
     assert lake(brain) == before
 
 
+BUSY = {
+    "_g9_refused": {"other": {"reason": "set by the test"}},
+    "_g9_unabandoned": {"bracket": PARTS[0]},
+    "_g9_bracket": "bracket",
+    "_g9_trial": None,  # a real one, opened by the brain
+}
+
+
+@pytest.mark.parametrize("field", BUSY)
+def test_a_busy_brain_grows_nothing(brain, monkeypatch, field):
+    with monkeypatch.context() as m:
+        if BUSY[field]:
+            m.setattr(brain, field, BUSY[field])
+        else:
+            brain._g9_trial_open(PARTS[0])
+        refused(brain, "PAIRS_BUSY")
+
+
 def test_a_problem_that_is_not_open_is_refused(brain):
     refused(brain, "PAIRS_CLOSED", problem=OTHER)
 
@@ -378,6 +396,16 @@ def shared(monkeypatch):
             yield brain
         finally:
             brain.close()
+
+
+def test_births_that_another_problem_grew_past_never_join_a_shared_population(shared, monkeypatch):
+    brain = shared
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(brain, "bind_part_d_reader", stop)
+        grow(brain, GROUP)
+    assert brain.grower.ledger.unsettled(GROUP) == 0  # all born and paid for
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    refused(brain, "new unit ids must exceed every held id", problem=GROUP)
 
 
 def test_on_a_shared_population_one_group_joins_and_no_solved_problem_answers_differently(
