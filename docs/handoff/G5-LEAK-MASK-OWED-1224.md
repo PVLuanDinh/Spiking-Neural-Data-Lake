@@ -9,9 +9,11 @@ g5-d1-cg-1215/leak-live-pool-row/ beside it. Those files are copies from draft P
 |---|---|---|---|---|
 | 1 | A no-harm read for R (the rank-code reader) with the mask on, on a multi-turn problem that R solves | NOT TESTED, PARKED 2026-12-24. Never "met", "no harm" or a null result | the G5 thread | before any home has both the mask and an R bind; decided again by 2027-02-28, not renewed silently |
 | 2 | Two refusals, each with a failing test first: (a) the mask is refused while a reader without its own no-harm pass is bound; (b) such a bind is refused while the mask is on | not built | whoever writes the commit that first lets a live home turn the mask on | in that same commit |
+| 3 | Both slow-leak results for vrls read again with vrls160: the gain at 64 fillers and no-harm at 16 fillers | NOT SHOWN for vrls160. The results of 2026-12-24 (64 fillers 0.613 to 0.941; 16 fillers 0.996 to 1.000; seeds 261051-261066, 240 lessons) were read with the old start, P = I, and stand for that reader only. The re-read needs its own practice look on used seeds, lesson count, sample size and fresh block. Landing vrls160 first departs from the reader benchmark plan's section 7, where a row passes with the winner before the old reader goes (ruled by A and B, 2026-12-27) | the G5 thread | before the mask is on in any home; by 2027-02-28, not renewed silently |
 
 Readers without their own no-harm pass today: R, event.v1/raw, ticks2, ticks4 beyond its two one-turn problems (ii.xor and
-ii.twin), and the grid readers. vrls has one, on i.S1C0 with 16 fillers and a 256-unit pool only; vrls is not live. Turning the
+ii.twin), vrls160 (row 3), and the grid readers. vrls had one with its old start, on i.S1C0 with 16 fillers and a 256-unit pool
+only; vrls160 has none and is not live. Turning the
 mask on also needs its own ask to Luan.
 
 Corrected 2026-12-25 (reviewer A): row 1 called R "the rank-code reader a live bind carries". At main ff35cfead a live home can

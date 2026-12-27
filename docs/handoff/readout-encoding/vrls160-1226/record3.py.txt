@@ -1,0 +1,63 @@
+"""Record the fresh block's percepts for reviewer B's refit (c1d, i.S1C0.f16); only after it is judged and committed.
+
+usage, from the repo root: python -P record3.py.txt PROBLEM SEED OUT
+OUT/PROBLEM__SEED.npz: x (one row a text), teach (row of each of the 1,600 lessons, in order), held (row of each held
+question, in the driver's order), teach_y and held_y (labels). No scores are read. Percepts don't depend on teaching,
+so nothing is taught: every text goes through read_held on the bound vrls160 reader.
+"""
+
+import runpy
+import sys
+from pathlib import Path
+
+import numpy as np
+
+NEW, TEACHES = "event.v3/vrls160", 1600
+
+
+def main(problem, seed, out):
+    from snn_data_lake.engine import brain as eb
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    driver = runpy.run_path("docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt")
+    driver["ARMS"][NEW] = (NEW, "RSTDP_D", False)
+    P, teach = tp.PROBLEMS[problem], []
+    for epoch in P.teach_epochs(seed, TEACHES):
+        teach += epoch
+        if len(teach) >= TEACHES:
+            break
+    held = [*P.episodes(seed, "future"), *(P.episodes(seed, "validation") if problem == "c1d" else ())]
+    row, x, got = {}, [], []
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = eb.make_brain(seed=seed, persist=True)
+        try:
+            brain.bind_part_d_reader(driver["factory"](problem, NEW, seed, list(brain.brain._ixn.responses)))
+            actor = brain._g9_actors[problem]
+            kind = type(actor.reader.learner)
+            encode = kind.encode
+            kind.encode = lambda self, v: got.append(encode(self, v)) or got[-1]
+            for ep in teach + held:
+                key = tuple((t.text, t.role) for t in ep)
+                if key not in row:
+                    got.clear()
+                    actor.read_held([(text, role, None) for text, role in key])
+                    assert got and all(np.array_equal(g, got[0]) for g in got), "one episode, two percepts"
+                    row[key] = len(x)
+                    x.append(np.array(got[0]))
+        finally:
+            brain.close()
+
+    def at(eps):
+        return np.array([row[tuple((t.text, t.role) for t in ep)] for ep in eps])
+
+    np.savez_compressed(
+        Path(out) / f"{problem}__{seed}.npz",
+        **{"x": np.array(x), "teach": at(teach), "held": at(held)},
+        **{"teach_y": np.array([ep[-1].label for ep in teach]), "held_y": np.array([ep[-1].label for ep in held])},
+    )
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], int(sys.argv[2]), sys.argv[3])
