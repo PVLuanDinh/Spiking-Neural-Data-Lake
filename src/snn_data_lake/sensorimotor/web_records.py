@@ -24,6 +24,8 @@ from urllib.parse import urlsplit
 from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
 from snn_data_lake.substrate import home as _home
 
+#: web.v1's tables below never change: a stored record is checked against them again when it is read, so
+#: a changed licence or line would hide it. A change is a new schema with tables of its own.
 SCHEMA = "web.v1"
 #: The only sites a page may come from, each with the licence its pages carry.
 SITES = {
@@ -33,13 +35,19 @@ SITES = {
     "d-nb.info": "cc0-1.0",
     "api.opentopodata.org": "lpdaac-aster-gdem-v3",
 }
+#: The height site serves many maps. Only this one is signed, and the licence is this one's.
+ASTER_MAP = "https://api.opentopodata.org/v1/aster30m?"
 FIRST = "en.wikipedia.org"
-#: The signed table: which second source can settle which line. A line that isn't here can't settle.
+#: The signed table: which second sources can settle which line, in the order they are asked. A line that
+#: isn't here can't settle.
 LINES = {
     "born before 1850": ("id.loc.gov", "d-nb.info"),
     "higher than 4,000 m": ("api.opentopodata.org",),
 }
 MAX_RAW = 300  # characters of the source's own words; a year or a height needs far fewer
+MAX_NAME = 255  # Wikipedia's own limit for a title
+MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
+MAX_PAGES = 3  # a satellite's two requests and Wikidata's
 
 
 class WebRecordRefused(ValueError):
@@ -57,15 +65,22 @@ def _check_page(page):
         "a page holds address, fetched, licence and sha256",
     )
     _need(all(isinstance(v, str) for v in page.values()), "a page's fields are text")
-    url = urlsplit(page["address"])
-    _need(url.scheme == "https" and url.netloc in SITES, f"not a listed site: {page['address']!r}")
-    _need(page["licence"] == SITES[url.netloc], f"{url.netloc} carries {SITES[url.netloc]!r}")
+    address = page["address"]
+    _need(len(address) <= MAX_ADDRESS, f"an address is at most {MAX_ADDRESS} characters")
+    m = re.fullmatch(r"https://([a-z.-]+)/[!-~]*", address)  # printable, no space or newline
+    _need(m and m.group(1) in SITES, f"not a listed site: {address!r}")
+    site = m.group(1)
+    _need(
+        site != "api.opentopodata.org" or address.startswith(ASTER_MAP),
+        "only ASTER's map is signed",
+    )
+    _need(page["licence"] == SITES[site], f"{site} carries {SITES[site]!r}")
     _need(re.fullmatch(r"[0-9a-f]{64}", page["sha256"]), "sha256 is 64 lowercase hex digits")
     try:
         datetime.strptime(page["fetched"], "%Y-%m-%dT%H:%M:%SZ")
     except ValueError as exc:
         raise WebRecordRefused(f"fetched is a UTC time: {exc}") from exc
-    return url.netloc
+    return site
 
 
 def _check_source(source):
@@ -73,37 +88,54 @@ def _check_source(source):
         isinstance(source, dict) and set(source) == {"source", "says", "raw", "pages"},
         "a source holds source, says, raw and pages",
     )
+    _need(isinstance(source["source"], str), "source is a site's name")
     _need(source["says"] in ("yes", "no", "can't tell"), "says is yes, no or can't tell")
     raw = source["raw"]
     _need(isinstance(raw, str) and len(raw) <= MAX_RAW, f"raw is at most {MAX_RAW} characters")
-    _need(raw or source["says"] == "can't tell", "a yes or a no needs the source's own value")
-    _need(isinstance(source["pages"], list) and source["pages"], "a source needs its pages")
-    sites = {_check_page(page) for page in source["pages"]}
+    _need(
+        raw.strip() or source["says"] == "can't tell", "a yes or a no needs the source's own value"
+    )
+    pages = source["pages"]
+    _need(isinstance(pages, list) and 1 <= len(pages) <= MAX_PAGES, f"1 to {MAX_PAGES} pages")
+    sites = {_check_page(page) for page in pages}
     _need(
         source["source"] in sites and sites <= {source["source"], "www.wikidata.org"},
         "the pages are the source's own, besides Wikidata's",
     )
     try:
-        for page in source["pages"]:
+        for page in pages:
             guard(raw, page["licence"], page["address"])
     except LicenseRefused as exc:
         raise WebRecordRefused(str(exc)) from exc
 
 
 def make_web_record(name, line, sources):
-    """The checked record of one lookup. Raises WebRecordRefused."""
-    _need(isinstance(name, str) and name.strip(), "name is missing")
-    _need(isinstance(line, str) and line.strip(), "line is missing")
-    _need(isinstance(sources, list) and len(sources) in (1, 2), "one or two sources")
+    """The checked record of one lookup. Raises WebRecordRefused.
+
+    `sources` is Wikipedia, then each second source that was asked, in the table's order. The last one
+    decides, and each one before it is kept with its own words because it gave no sure answer. A German
+    source with no US one before it means that Wikidata holds no US library number for this person.
+    """
+    for text, what in ((name, "name"), (line, "line")):
+        _need(isinstance(text, str) and text.strip(), f"{what} is missing")
+        _need(
+            len(text) <= MAX_NAME and text.isprintable() and "|" not in text, f"{what}: one title"
+        )
+    _need(isinstance(sources, list) and 1 <= len(sources) <= 3, "one to three sources")
     for source in sources:
         _check_source(source)
     _need(sources[0]["source"] == FIRST, f"the first source is {FIRST}")
+    asked = [source["source"] for source in sources[1:]]
     _need(
-        len(sources) == 1 or sources[1]["source"] in LINES.get(line, ()),
-        f"the signed table has no such second source for {line!r}",
+        asked == [site for site in LINES.get(line, ()) if site in asked],
+        f"the signed table has no such second source, or not in this order, for {line!r}",
+    )
+    _need(
+        all(s["says"] == "can't tell" and s["raw"] != "B.C." for s in sources[1:-1]),
+        "a sure answer or a B.C. year ends the asking",
     )
     says = [source["says"] for source in sources]
-    settled = len(says) == 2 and says[0] == says[1] != "can't tell"
+    settled = len(says) > 1 and says[0] == says[-1] != "can't tell"
     return {
         "schema": SCHEMA,
         "name": name,
@@ -132,15 +164,18 @@ def save_web_record(record, path=None):
     return written
 
 
-def iter_web_records(path=None):
-    """Every web record, oldest first. One that no longer passes the checks is skipped: no answer."""
+def read_web_records(path=None):
+    """(every web record, oldest first, how many were skipped). A stored record that doesn't pass the
+    checks is no answer to anything, so it is left out, and counted so that somebody sees it."""
+    records, skipped = [], 0
     for payload in _home._log(path).replay():
         if payload[:1] != _home._T_WEB:
             continue
         try:
-            yield _checked(json.loads(payload[1:]))
+            records.append(_checked(json.loads(payload[1:])))
         except ValueError:
-            continue
+            skipped += 1
+    return records, skipped
 
 
 def main():
@@ -153,7 +188,8 @@ def main():
         }
 
     def source(site, says):
-        return {"source": site, "says": says, "raw": "8611 m", "pages": [page(f"https://{site}/x")]}
+        address = ASTER_MAP if site in ASTER_MAP else f"https://{site}/x"
+        return {"source": site, "says": says, "raw": "8611 m", "pages": [page(address)]}
 
     line, second = "higher than 4,000 m", "api.opentopodata.org"
     with _home.throwaway_home():
@@ -161,7 +197,7 @@ def main():
         split = make_web_record("K2", line, [source(FIRST, "yes"), source(second, "no")])
         assert yes["answer"] == "yes" and split["answer"] == "not settled"
         assert save_web_record(yes) and save_web_record(split) and not save_web_record(yes)
-        assert list(iter_web_records()) == [yes, split]
+        assert read_web_records() == ([yes, split], 0)
         assert _home.KnowledgeLog().count() == 0, "a web record must never be a fact"
         try:
             save_web_record(dict(split, answer="yes"))

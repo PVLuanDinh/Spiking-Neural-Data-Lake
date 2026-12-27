@@ -248,8 +248,8 @@ _T_GOAL = b"\x0b"
 # `segments/` directory and no `lake_index.db`, so both tags only ever saw scratch segment tiers
 # inside self-checks and tests. Their RETENTION rows and TAG_DISPOSITIONS rows went in the same
 # commit, so `registry_consistent()` stays true. The tag bytes 0x0C and 0x0D are FREE again --
-# the highest tag in use is 0x0B, which is what the next mint must check, per the 0x09/0x0A
-# lesson above.
+# the highest tag in use was 0x0B then and is 0x0E (below) since 2026-12-27, which is what the next
+# mint must check, per the 0x09/0x0A lesson above.
 
 # _T_WEB: one looked-up fact with its sources (sensorimotor/web_records.py; signed text specs/022
 # evidence/web-lookup-ROW-1227.md 3.1). A tag of its own because a FACT drops trust, licence, date and

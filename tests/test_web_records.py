@@ -15,8 +15,8 @@ import pytest
 from snn_data_lake.sensorimotor import ingest_guard
 from snn_data_lake.sensorimotor.web_records import (
     WebRecordRefused,
-    iter_web_records,
     make_web_record,
+    read_web_records,
     save_web_record,
 )
 from snn_data_lake.substrate import home
@@ -63,6 +63,11 @@ def library(says="yes", raw="b. 1809"):
     }
 
 
+def german(says="yes", raw="1809"):
+    pages = [page("https://d-nb.info/gnd/11X/about/marcxml", "cc0-1.0", 5)]
+    return {"source": "d-nb.info", "says": says, "raw": raw, "pages": pages}
+
+
 @pytest.fixture
 def scratch(tmp_path, monkeypatch):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
@@ -73,7 +78,7 @@ def test_every_field_comes_back_as_stored(scratch):
     assert record["answer"] == "yes" and record["trust"] == "untrusted-data"
     assert save_web_record(record) and not save_web_record(record)  # the same record once
     home._LOG_CACHE.clear()  # read from disk, not from this process
-    assert list(iter_web_records()) == [record]
+    assert read_web_records() == ([record], 0)
 
 
 @pytest.mark.parametrize(
@@ -87,6 +92,10 @@ def test_every_field_comes_back_as_stored(scratch):
         (HEIGHT, [wikipedia()], "not settled"),
         (BORN, [wikipedia(raw="1809"), library()], "yes"),
         ("higher than 5,000 m", [wikipedia()], "not settled"),
+        # the US library was asked first and gave no sure answer: the German one decides
+        (BORN, [wikipedia(), library("can't tell", "1809 | 1892"), german()], "yes"),
+        (BORN, [wikipedia(), library("can't tell", ""), german("can't tell", "")], "not settled"),
+        (BORN, [wikipedia(), german()], "yes"),
     ],
 )
 def test_only_two_agreeing_sources_settle(line, sources, answer):
@@ -101,6 +110,14 @@ def test_an_unsigned_line_or_a_source_of_another_line_is_refused():
     ):
         with pytest.raises(WebRecordRefused):
             make_web_record("K2", line, [wikipedia(), second])
+    for sources in (
+        [wikipedia(), german(), library()],  # not the signed order
+        [wikipedia(), library(), german()],  # a sure answer ends the asking
+        [wikipedia(), library("can't tell", "B.C."), german()],  # and so does a B.C. year
+        [wikipedia(), library("can't tell", ""), library()],
+    ):
+        with pytest.raises(WebRecordRefused):
+            make_web_record("Ada", BORN, sources)
     for sources in ([satellite()], [satellite(), wikipedia()], [wikipedia(), wikipedia()], []):
         with pytest.raises(WebRecordRefused):
             make_web_record("K2", HEIGHT, sources)
@@ -148,6 +165,24 @@ def _put(value, *path):
         _put("http://en.wikipedia.org/wiki/K2", "sources", 0, "pages", 0, "address"),
         _put("https://en.wikipedia.org.evil.org/", "sources", 0, "pages", 0, "address"),
         _put("https://u@en.wikipedia.org/", "sources", 0, "pages", 0, "address"),
+        _put("https://[bad", "sources", 0, "pages", 0, "address"),
+        _put("ht\ntps://en.wiki\npedia.org/x", "sources", 0, "pages", 0, "address"),
+        _put("https://en.wikipedia.org/wiki/K2\n", "sources", 0, "pages", 0, "address"),
+        # the same site's other height maps and pages: only ASTER is signed
+        _put(ASTER.replace("aster30m", "srtm30m"), "sources", 1, "pages", 1, "address"),
+        _put("https://api.opentopodata.org/health", "sources", 1, "pages", 1, "address"),
+        _put(["en.wikipedia.org"], "sources", 0, "source"),
+        _put({"a": 1}, "sources", 1, "source"),
+        # the lake never gives this tag's room back
+        _put("K" * 256, "name"),
+        _put("K2|Everest", "name"),
+        _put("K2\n", "name"),
+        _put("x" * 256, "line"),
+        _put(WIKI + "x" * 8000, "sources", 0, "pages", 0, "address"),
+        _put(
+            [page(ID, "cc0-1.0")] * 3 + [page(ASTER, "lpdaac-aster-gdem-v3")], "sources", 1, "pages"
+        ),
+        _put(" ", "sources", 0, "raw"),
     ],
 )
 def test_a_missing_or_wrong_field_is_never_stored_and_never_read(change, scratch):
@@ -157,7 +192,8 @@ def test_a_missing_or_wrong_field_is_never_stored_and_never_read(change, scratch
     with pytest.raises(WebRecordRefused):
         save_web_record(bad)
     home._log().append(home._T_WEB + json.dumps(bad).encode())
-    assert list(iter_web_records()) == []
+    assert save_web_record(record)
+    assert read_web_records() == ([record], 1)  # the bad row is counted and hides no other
 
 
 def test_the_guard_says_where_a_looked_up_fact_goes():
@@ -173,7 +209,7 @@ def test_the_guard_says_where_a_looked_up_fact_goes():
 LIFE = r"""
 import hashlib, json, sys
 from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.sensorimotor.web_records import iter_web_records, save_web_record
+from snn_data_lake.sensorimotor.web_records import read_web_records, save_web_record
 from snn_data_lake.substrate import home
 from snn_data_lake.substrate.binlog import BinLog
 from snn_data_lake.reasoning.spike_chat_lake import LakeChat, boot
@@ -205,7 +241,7 @@ print("RESULT" + json.dumps({
     "rest": [hashlib.sha256(p).hexdigest() for p in BinLog(home.knowledge_path()).replay()
              if p[:1] != home._T_WEB],
     "facts": [[r.get("src"), r["answer"]] for r in home.KnowledgeLog().replay()],
-    "known": chat.n_known, "said": said, "web": list(iter_web_records())}))
+    "known": chat.n_known, "said": said, "web": read_web_records()[0]}))
 """
 
 
