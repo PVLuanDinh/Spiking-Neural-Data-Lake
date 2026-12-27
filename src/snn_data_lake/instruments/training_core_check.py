@@ -15,7 +15,11 @@ A core is an object with
     down   i8: the label weakened, or -1              gap f64: the smallest distance to a tie, reported only
     (lessons at or past `length` read -1, 0, -1)
   forward(cases) -> one mask u8 [T, n] per case, side by side in one batch. Keys of a case: `_case`, "forward".
+  A case handed to `forward` holds only `FORWARD_INPUTS` and the constants in "meta", never an answer.
 A core may have one of the two.
+
+NOT judged here, though the rule asks for them: first-spike steps, the exam's answers, and every saved field but the
+reader's weights. "SAME" never covers them.
 
 `--record PROBLEM --seed N --units bare|few|many --out DIR` records; `--judge MODULE:NAME --cases DIR` judges; bare is
 the self-check."""
@@ -42,6 +46,10 @@ MADE_UP = 1000
 #: Rule section 4: at least this many of each kind of choice in a made-up set
 ENOUGH = 100
 NEAR = 1e-9  # the guard's floor
+#: All that `forward` is given of a case, besides these constants of its "meta"
+FORWARD_INPUTS = ("ranks", "unit_w", "unit_threshold", "unit_window", "unit_active", "unit_flat",
+                  "feed_line", "feed_unit", "feed_value", "base")  # fmt: skip
+FORWARD_CONSTANTS = ("tau", "t_post_g", "g", "frac_bits", "pool_threshold")
 LESSON_KINDS = (
     "label: exact tie",
     "label: near tie",
@@ -50,7 +58,13 @@ LESSON_KINDS = (
     "margin: near, over",
     "margin: near, under",
     "band: capped",
+    "wide: exact tie",
+    "wide: near tie",
+    "wide: a plain sum is over 1e-14 off and picks another",
+    "wide: margin, near or exact",
+    "wide: a plain margin decides otherwise",
 )
+WIDE = 64  # active lines from here on count as wide: real brains reach about 110
 FORWARD_KINDS = (
     "unit: exact",
     "unit: near, over",
@@ -123,29 +137,38 @@ class EngineCore:
         return w1, answer, up, down, gap
 
     def _count(self, learner, mask, drives, y, gaps):
-        lead, over = gaps
+        (lead, over), k, kinds = gaps, int(mask.sum()), self.kinds
         near = max(
-            NEAR,
-            guard(
-                int(mask.sum()), learner.kernel * max(max(map(abs, n.w)) for n in learner.neurons)
-            ),
+            NEAR, guard(k, learner.kernel * max(max(map(abs, n.w)) for n in learner.neurons))
         )
-        self.kinds["label: exact tie"] += lead == 0.0
-        self.kinds["label: near tie"] += 0.0 < lead < near
-        if lead < near:
-            plain = []
-            for n in learner.neurons:
-                v = 0.0
-                for i in np.flatnonzero(mask).tolist():
-                    v += n.w[i] * learner.kernel
-                plain.append(v)
-            self.kinds["label: a plain sum picks another"] += plain.index(
-                max(plain)
-            ) != drives.index(max(drives))
-        if drives.index(max(drives)) == y:  # only a right answer is asked for its margin
-            self.kinds["margin: exact"] += over == 0.0
-            self.kinds["margin: near, over"] += 0.0 < over < near
-            self.kinds["margin: near, under"] += -near < over < 0.0
+        top, wide = drives.index(max(drives)), k >= WIDE
+        asked = top == y and abs(over) < near  # only a right answer is asked for its margin
+        if lead >= near and not asked:
+            return
+        plain = []
+        for n in learner.neurons:
+            v = 0.0
+            for i in np.flatnonzero(mask).tolist():
+                v += n.w[i] * learner.kernel
+            plain.append(v)
+        other = plain.index(max(plain)) != top
+        kinds["label: exact tie"] += lead == 0.0
+        kinds["label: near tie"] += 0.0 < lead < near
+        kinds["label: a plain sum picks another"] += lead < near and other
+        kinds["wide: exact tie"] += wide and lead == 0.0
+        kinds["wide: near tie"] += wide and 0.0 < lead < near
+        kinds["wide: a plain sum is over 1e-14 off and picks another"] += (
+            wide and lead < near and other and tie_gaps(plain, y, 0.0)[0] > 1e-14
+        )
+        if asked:
+            kinds["margin: exact"] += over == 0.0
+            kinds["margin: near, over"] += over > 0.0
+            kinds["margin: near, under"] += over < 0.0
+            kinds["wide: margin, near or exact"] += wide
+            need = drives[y] - max(_others(drives, y)) - over
+            kinds["wide: a plain margin decides otherwise"] += wide and (
+                (tie_gaps(plain, y, need)[1] >= 0.0) != (over >= 0.0)
+            )
 
 
 def _others(drives, y):
@@ -194,14 +217,23 @@ def _drives(w, mask):
 
 
 def made_up(count=MADE_UP, seed=1227):
-    """(`count` small brains with the engine's end weights, how many choices of each kind they hold). The first lesson
+    """(`count` small brains and as many `wide` ones with the engine's end weights, how many choices of each kind they
+    hold). A wide one has 256 lines, up to 128 of them active, and weights up to the cap, as real brains do. The first lesson
     of each holds its kind's choice: two labels whose weights are one list in two orders tie exactly under the
     engine's sums and seldom under a plain one."""
     rng, (step, c), out, oracle = random.Random(seed), _constants(), [], EngineCore()
-    for j in range(count):
-        kind = ("tied", "near", "margin", "band", "near", "plain")[j % 6]
-        n_lab, n = rng.randint(2, 6), rng.choice((4, 16, 33, 64))
-        texts, lessons = rng.randint(2, 8), rng.randint(1, 30)
+    for j in range(2 * count):
+        wide = j >= count
+        kind = (
+            "tied",
+            "near",
+            "margin",
+            "tied" if wide else "band",
+            "near",
+            "margin" if wide else "plain",
+        )[j % 6]
+        n_lab, n = rng.randint(2, 6), 256 if wide else rng.choice((4, 16, 33, 64))
+        texts, lessons = rng.randint(2, 8), rng.randint(1, 8 if wide else 30)
         mask = np.zeros((texts, n), np.uint8)
         for t in range(texts):  # one-line masks included
             mask[t, rng.sample(range(n), rng.choice((1, 1 + n // 8, n // 2)))] = 1
@@ -209,20 +241,33 @@ def made_up(count=MADE_UP, seed=1227):
         target = [rng.randrange(n_lab) for _ in range(texts)]
         order = [rng.randrange(texts) for _ in range(lessons)]
         m_r, band, first = 0.06 * c * c, 4.0, order[0]
-        if kind in ("tied", "near"):
+        if wide:
             mask[first] = 0
-            mask[first, rng.sample(range(n), max(2, n // 2))] = 1
+            mask[first, rng.sample(range(n), rng.randint(WIDE, 128))] = 1
+            w = np.array([[rng.uniform(-3.7, 3.7) for _ in range(n)] for _ in range(n_lab)])
+        if kind in ("tied", "near"):
+            if not wide:
+                mask[first] = 0
+                mask[first, rng.sample(range(n), max(2, n // 2))] = 1
             on = np.flatnonzero(mask[first]).tolist()
             a, b = rng.sample(range(n_lab), 2)
-            w[[a, b]] += 0.2
+            if wide:  # the two highest: their inputs lean to the top
+                w[a, on] = [rng.uniform(-1.0, 3.7) for _ in on]
+            else:
+                w[[a, b]] += 0.2
             w[b, on] = w[a, rng.sample(on, len(on))]
             if kind == "near":
                 for i in rng.sample(on, 2):
-                    w[b, i] = math.nextafter(w[b, i], rng.choice((0.0, 1.0)))
+                    if wide:  # one rounding step of a weight is lost in a drive this large
+                        w[b, i] += rng.choice((-1.0, 1.0)) * 10.0 ** rng.uniform(-14.0, -12.0)
+                    else:
+                        w[b, i] = math.nextafter(w[b, i], rng.choice((0.0, 1.0)))
         elif kind == "margin":  # the lead is the margin itself, or one rounding step beside it
             d = _drives(w, mask[first])
             target[first] = d.index(max(d))
             exact = _exact_margin(d, target[first], int(mask[first].sum()))
+            if exact is None and wide:  # no margin per line gives an equality: the closest one
+                exact = tie_gaps(d, target[first], 0.0)[1] / int(mask[first].sum())
             if exact is not None:
                 m_r = (exact, math.nextafter(exact, 0.0), math.nextafter(exact, 1.0))[j // 6 % 3]
         elif kind == "band":  # some start past the cap, some reach it
@@ -261,8 +306,8 @@ def _nudged(f, x, goal, tries=64):
 def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_only=False):
     """(`count` brains' units and feeds with the masks the engine's own `_turn_features` gives, the count of each kind).
     Half have unit thresholds at a step's own drive or one rounding step off it; half have pool lines whose fed drive
-    lands on the half that decides `rint` to the threshold, or beside it. Half have equal-pulse units, or all of them for
-    a core that covers no other pulse."""
+    lands on the half that decides `rint` to the threshold, or beside it. Each unit has
+    its own window, its own pulse (all of them equal for a core that covers no other) and may be silenced."""
     from types import SimpleNamespace
 
     from snn_data_lake.engine.brain import make_reservoir
@@ -277,18 +322,21 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
     half = 2.0**pool.frac_bits * pool.THR - 0.5  # rint(x) reaches the threshold from here on
     scale = pool.g * 2**pool.frac_bits
     for j in range(count):
-        kind, flat, window = ("unit", "line")[j % 2], equal_pulse_only or j % 4 < 2, 15
-        t_post = (6, 16)[
+        kind, flat = ("unit", "line")[j % 2], set()
+        t_post = (6, 54)[
             j // 4 % 2
-        ]  # at 6 a late first spike delivers nothing, at 16 every step does
+        ]  # at 6 a late first spike delivers nothing, at 54 every step does
         texts = [
             " ".join(f"w{rng.randrange(10**6)}" for _ in range(rng.randint(2, 5))) for _ in range(2)
         ]
         ranks = [ip.ranks(t) for t in texts]
         units = []
-        for u in range(rng.randint(2, 9)):
+        for u in range(rng.randint(2, 9) if j % 3 else rng.randint(10, 20)):
+            window = rng.choice((3, 4, 9, 15, 24, 53))
+            if equal_pulse_only or rng.random() < 0.5:
+                flat.add(u)
             w = [rng.uniform(-0.2, 1.0) if rng.random() < 0.5 else 0.0 for _ in ranks[0]]
-            unit = GrownUnit(u, tuple(w), 1.0, window, 1, (0.0,))
+            unit = GrownUnit(u, tuple(w), 1.0, window, 1, (0.0,), active=rng.random() < 0.9)
             seen = [_drive(unit, ranks[0], tau, t) for t in range(1, window + 1)]
             at = rng.randrange(window)
             theta = max(max(seen[: at + 1]), 1e-3)
@@ -299,7 +347,7 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
             codes[i, : len(im.code(t))] = im.code(t)
         base = np.stack([drive(pool.w_in, x) for x in codes])
         phi = segment_psp(units, ranks[0], tau, t_post)
-        phi = [float(p > 0.0) if flat else p for p in phi]
+        phi = [float(p > 0.0) if k in flat else p for k, p in enumerate(phi)]
         feed = np.zeros((pool.n, len(units)))
         for line in rng.sample(range(pool.n), 40):
             feed[line] = [rng.uniform(-1.0, 1.0) for _ in units]
@@ -318,9 +366,7 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
                 feed[line, last] = v + rng.choice((0.0, 0.0, 1e-15, -1e-15, 1e-14, -1e-14))
         stand_in = SimpleNamespace(
             units=tuple(units),
-            population=SimpleNamespace(
-                equal_pulse=frozenset(range(len(units))) if flat else frozenset(), scopes=None
-            ),
+            population=SimpleNamespace(equal_pulse=frozenset(flat), scopes=None),
             feed=feed.tolist(),
             factory={"t_post_g": t_post, "problem_id": "made-up"},
             reader=SimpleNamespace(code="event.v1/raw", ticks=1, lines=list),
@@ -342,8 +388,8 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
             "unit_w": np.array([u.w_in for u in units]),
             "unit_threshold": np.array([u.threshold for u in units]),
             "unit_window": np.array([u.window for u in units], np.int32),
-            "unit_active": np.ones(len(units), np.uint8),
-            "unit_flat": np.full(len(units), flat, np.uint8),
+            "unit_active": np.array([u.active for u in units], np.uint8),
+            "unit_flat": np.array([u.unit_id in flat for u in units], np.uint8),
             "unit_step": np.array(steps, np.int32),
             "feed_line": line.astype(np.int32),
             "feed_unit": unit.astype(np.int32),
@@ -352,8 +398,10 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
             "meta": {"tau": tau, "t_post_g": t_post, "g": float(pool.g), "frac_bits": pool.frac_bits,
                      "pool_threshold": float(pool.THR)},
         }  # fmt: skip
-        for u in units:  # up to its first crossing: later steps decide nothing
-            for t in range(1, (steps[0][u.unit_id] if steps[0][u.unit_id] > 0 else window) + 1):
+        for u in (
+            u for u in units if u.active
+        ):  # up to its first crossing: later steps decide nothing
+            for t in range(1, (steps[0][u.unit_id] if steps[0][u.unit_id] > 0 else u.window) + 1):
                 d, plain = _drive(u, ranks[0], tau, t), 0.0
                 if abs(d - u.threshold) < NEAR:
                     for w, r in zip(u.w_in, ranks[0], strict=True):
@@ -369,7 +417,8 @@ def made_up_forward(count=MADE_UP, seed=1228, pool_seed=EXPOSED[0], equal_pulse_
                     kinds["unit: a plain sum decides otherwise"] += (plain >= u.threshold) != (
                         d >= u.threshold
                     )
-        phi = [float(p > 0.0) if flat else p for p in segment_psp(units, ranks[0], tau, t_post)]
+        phi = segment_psp(units, ranks[0], tau, t_post)
+        phi = [float(p > 0.0) if k in flat else p for k, p in enumerate(phi)]
         for i in range(pool.n):
             terms, plain = [float(feed[i, k]) * p for k, p in enumerate(phi) if p], 0.0
             x = float((pool.g * (base[0, i] + sum(terms, 0.0))) * 2**pool.frac_bits)
@@ -450,12 +499,44 @@ def _run(core, cases):
     return [tuple(x[i] for x in out) for i in range(len(cases))]
 
 
+def _forward(core, cases):
+    """The core's masks, from copies that hold no answer."""
+    given = [
+        {k: c[k].copy() for k in FORWARD_INPUTS}
+        | {"meta": {k: c["meta"][k] for k in FORWARD_CONSTANTS}}
+        for c in cases
+    ]
+    before = [{k: g[k].tobytes() for k in FORWARD_INPUTS} | g["meta"] for g in given]
+    masks = [np.array(m) for m in core.forward(given)]
+    if before != [{k: g[k].tobytes() for k in FORWARD_INPUTS} | g["meta"] for g in given]:
+        raise Different("INPUT: the core changed its own inputs")
+    return masks
+
+
 def _cut(core, case, at):
     """The attempt stopped before lesson `at` and gone on with from the returned weights."""
     first = {**case, "order": case["order"][:at]}
     a = _run(core, [first])[0]
     b = _run(core, [{**case, "w0": a[0], "order": case["order"][at:]}])[0]
     return (b[0], *(np.concatenate([a[k][:at], b[k]]) for k in (1, 2, 3)))
+
+
+def _largest(taught, fed, shapes, size):
+    """The rule's section 4: a pass holds up to these sizes and no further."""
+
+    def top(values):
+        return max(values, default=0)
+
+    return {
+        "units": top(len(c["unit_w"]) for c in fed),
+        "lines": top([c["w0"].shape[1] for c in taught] + [c["base"].shape[1] for c in fed]),
+        "active lines": top(int(c["mask"].sum(1).max()) for c in taught),
+        "labels": top(len(c["w0"]) for c in taught),
+        "texts": top([len(c["mask"]) for c in taught + fed]),
+        "lessons": top(len(c["order"]) for c in taught),
+        "brains per lesson batch": top(min(size, len(g)) for g in shapes.values()),
+        "brains per forward batch": min(size, len(fed)),
+    }
 
 
 def judge(core, cases, *, size=32, seed=0):
@@ -484,8 +565,7 @@ def judge(core, cases, *, size=32, seed=0):
         rng.shuffle(fed)
         for i in range(0, len(fed), step):
             part = fed[i : i + step]
-            for case, mask in zip(part, core.forward(part), strict=True):
-                mask = np.asarray(mask)
+            for case, mask in zip(part, _forward(core, part), strict=True):
                 if mask.shape != case["mask"].shape:
                     raise Different(f"{case['name']}: masks are {mask.shape}")
                 bad = np.argwhere(mask.astype(np.int64) != case["mask"].astype(np.int64))
@@ -499,6 +579,8 @@ def judge(core, cases, *, size=32, seed=0):
         "lessons": lessons,
         "lesson_batches": batches,
         "forward_cases": len(fed),
+        "recorded_attempts": sum("state0" in c for c in {id(c): c for c in taught + fed}.values()),
+        "largest": _largest(taught, fed, shapes, size),
     }
 
 
@@ -542,7 +624,7 @@ def _watch(problem_id, want, out):
             raise Refused("RECORD: one text gave two masks in one attempt")
         drives = learner._label_drives(learner.encode(features))
         before = [n.w[:] for n in learner.neurons]
-        step(actor, value, event_id, features, ranks, crossing, tau, afferents, delivered)
+        answer = step(actor, value, event_id, features, ranks, crossing, tau, afferents, delivered)
         moved = [i for i, n in enumerate(learner.neurons) if n.w != before[i]]
         a = max(range(len(drives)), key=lambda k: drives[k])
         gap = tie_gaps(drives, y, actor.factory["m_r"] * sum(1 for v in features if v))
@@ -555,6 +637,7 @@ def _watch(problem_id, want, out):
         crc = zlib.crc32(np.array([n.w for n in learner.neurons]).tobytes())
         rec["lessons"].append((text, a, int(up), a if a != y else -1, gap, crc))
         rec["last"] = actor
+        return answer
 
     def recorded(adapter, epochs):
         if adapter.problem.id != problem_id:
@@ -732,9 +815,9 @@ class _Planted(EngineCore):
 
 def self_check():
     cases, kinds = made_up(60)
-    fed, more = made_up_forward(12)
+    fed, more = made_up_forward(48)
     counts = judge(EngineCore(), cases)
-    assert counts["lesson_cases"] == 60 and all(thin(kinds | more, 1).values()), (
+    assert counts["lesson_cases"] == 120 and all(thin(kinds | more, 1).values()), (
         counts,
         kinds,
         more,
@@ -763,6 +846,7 @@ def main(argv=None):
     p.add_argument("--out")
     p.add_argument("--judge", metavar="MODULE:NAME")
     p.add_argument("--cases")
+    p.add_argument("--size", type=int, default=32, help="brains per batch")
     a = p.parse_args(argv)
     if a.record:
         for case in record(a.record, a.seed, a.units, a.want):
@@ -780,15 +864,19 @@ def main(argv=None):
                 made_up_forward(equal_pulse_only=equal) if hasattr(core, "forward") else ([], {})
             )
             print("choices tested:", json.dumps(thin(kinds | more)))
-            print("made up:", judge(core, taught + fed))
+            print("made up:", judge(core, taught + fed, size=a.size))
             if a.cases:
                 print(
-                    "recorded:", judge(core, [load(f) for f in sorted(Path(a.cases).glob("*.npz"))])
+                    "recorded:",
+                    judge(
+                        core, [load(f) for f in sorted(Path(a.cases).glob("*.npz"))], size=a.size
+                    ),
                 )
         except Different as exc:
             print("NOT THE SAME:", exc)
             return 1
-        print("SAME on these cases" + ", equal-pulse units only" * equal)
+        print("SAME on these cases" + ", equal-pulse units only" * equal, "up to the sizes printed. Not judged:",
+              "first-spike steps, exam answers, saved fields other than the reader's weights")  # fmt: skip
         return 0
     print("training_core_check self-check OK:", self_check())
     return 0

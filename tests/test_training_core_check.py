@@ -44,6 +44,11 @@ class Core:
                     continue
                 z, y = [add([r[i] * c[b] for i in on]) for r in rows], int(target[b, t])
                 a = z.index(max(z))
+                if f == "exact sums only within 1e-14":
+                    rough = [plain([r[i] * c[b] for i in on]) for r in rows]
+                    top = sorted(rough)
+                    if top[-1] - top[-2] > 1e-14:
+                        z, a = rough, rough.index(max(rough))
                 if f == "ties to the higher label":
                     a = len(z) - 1 - z[::-1].index(max(z))
                 lead, need = z[y] - max(v for i, v in enumerate(z) if i != y), m_r[b] * len(on)
@@ -79,7 +84,7 @@ class Core:
         return [self._one(c) for c in cases]
 
     def _one(self, c):
-        f, m, out = self.fault, c["meta"], np.zeros_like(c["mask"])
+        f, m, out = self.fault, c["meta"], np.zeros(c["base"].shape, np.uint8)
         add = plain if f in ("a plain sum over a unit's inputs", "plain sums") else sum
 
         def psp(dt):
@@ -90,13 +95,21 @@ class Core:
             phi = []
             for u, w in enumerate(c["unit_w"].tolist()):
                 last, theta = int(c["unit_window"][u]), c["unit_threshold"][u]
+                if f == "a window of 15 for all":
+                    last = 15
+                if not c["unit_active"][u] and f != "a silenced unit heard":
+                    phi.append(0.0)
+                    continue
                 hit = None
                 for k in range(1, last + (f != "the last step missing")):
                     d = add([x * psp(k - r) for x, r in zip(w, ranks, strict=True) if x != 0.0])
                     if d > theta or (d == theta and f != "> at a unit's threshold"):
                         hit = k
                         break
-                flat = c["unit_flat"][u] and f != "the pulse not equal"
+                flat = (
+                    c["unit_flat"][0 if f == "unit 0's pulse for all" else u]
+                    and f != "the pulse not equal"
+                )
                 p = 0.0 if hit is None else psp(m["t_post_g"] - hit)
                 late = f == "a late equal pulse delivered" and hit is not None
                 phi.append(1.0 if flat and (p > 0.0 or late) else p)
@@ -131,13 +144,24 @@ def test_the_made_up_sets_hold_enough_of_every_choice(taught, fed):
 
 def test_a_second_exact_core_passes(taught, fed):
     counts = tcc.judge(Core(), taught[0] + fed[0])
-    assert (counts["lesson_cases"], counts["forward_cases"]) == (1000, 1000)
+    assert counts["recorded_attempts"] == 0 and counts["largest"] == {
+        "units": 20,
+        "lines": 256,
+        "active lines": 128,
+        "labels": 6,
+        "texts": 8,
+        "lessons": 30,
+        "brains per lesson batch": 32,
+        "brains per forward batch": 32,
+    }
+    assert (counts["lesson_cases"], counts["forward_cases"]) == (2000, 1000)
 
 
 @pytest.mark.parametrize(
     "fault",
     [
         "plain sums",
+        "exact sums only within 1e-14",
         "float32 weights",
         "fused multiply-add",
         "the step from numpy's exp",
@@ -165,6 +189,9 @@ def test_a_planted_lesson_fault_is_caught(taught, fault):
         "a plain sum over a unit's inputs",
         "> at a unit's threshold",
         "the last step missing",
+        "a window of 15 for all",
+        "unit 0's pulse for all",
+        "a silenced unit heard",
         "the pulse not equal",
         "a late equal pulse delivered",
         "a plain feed sum",
@@ -187,15 +214,34 @@ def test_a_core_for_equal_pulse_units_only_gets_a_full_set_of_its_own():
         tcc.judge(Core("a late equal pulse delivered"), cases)
 
 
-def test_a_core_that_changes_its_inputs_is_caught(taught):
+def test_a_core_that_changes_its_inputs_is_caught(taught, fed):
     class Writes(Core):
         def lessons(self, w, *rest):
             out = super().lessons(w, *rest)
             w += 1.0
             return out
 
-    with pytest.raises(tcc.Different, match="INPUT"):
-        tcc.judge(Writes(), taught[0][:5])
+        def forward(self, cases):
+            out = super().forward(cases)
+            cases[0]["base"] += 1.0
+            return out
+
+    for cases in (taught[0][:5], fed[0][:5]):
+        with pytest.raises(tcc.Different, match="INPUT"):
+            tcc.judge(Writes(), cases)
+
+
+def test_a_core_is_never_handed_an_answer(fed):
+    seen = {}
+
+    class Looks(Core):
+        def forward(self, cases):
+            seen.update(cases[0])
+            return super().forward(cases)
+
+    tcc.judge(Looks(), fed[0][:2])
+    assert set(seen) == {*tcc.FORWARD_INPUTS, "meta"}
+    assert set(seen["meta"]) == set(tcc.FORWARD_CONSTANTS)
 
 
 def test_only_exposed_seeds_are_recorded_and_an_empty_judgement_is_refused(taught):
@@ -211,3 +257,28 @@ def test_a_saved_case_reads_back_byte_for_byte(taught, tmp_path):
     assert set(back) == set(case)
     for k in ("w0", "w1", "mask", "order", "gap"):
         assert back[k].tobytes() == case[k].tobytes() and back[k].dtype == case[k].dtype
+
+
+def test_a_recording_hands_the_engine_its_own_answer_back(monkeypatch):
+    from types import SimpleNamespace as N
+
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+    from snn_data_lake.readout.event_code import EventCodeLearner
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    monkeypatch.setattr(PosedActor, "_effect_read_teach", lambda *a: "b")
+    learner = EventCodeLearner(["a", "b"], 2)
+    learner.neurons[0].w, learner.neurons[1].w = [1.0, 1.0], [0.0, 0.0]  # right: nothing is to move
+    actor = N(reader=N(learner=learner), factory={"m_r": 0.0}, state_dict=dict)
+    value = {"problem_id": "p", "op": "teach", "turns": [["text", "probe", "a"]]}
+    got = []
+
+    def attempt(adapter, epochs):  # the wrapped teaching step is what an attempt calls
+        got.append(PosedActor._effect_read_teach(actor, value, 1, [1, 0], (1,), {}, 8.0, {}, None))
+        raise tcc._Stop
+
+    monkeypatch.setattr(CanonicalGrowthAdapter, "attempt", attempt)
+    adapter = N(problem=N(id="p"), _require_engine=lambda: (None, actor))
+    with tcc._watch("p", 1, []), pytest.raises(tcc._Stop):
+        CanonicalGrowthAdapter.attempt(adapter, 1)
+    assert got == ["b"]
