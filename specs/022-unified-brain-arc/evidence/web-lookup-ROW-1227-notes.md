@@ -33,11 +33,37 @@ The signed text beside this file is never edited. What A and B decided after sig
    | before 1850 | 59 | 50 | 0 | 48 | 0 |
    | 1850 or later | 59 | 51 | 0 | 51 | 0 |
 
-   So under 3% of the sure answers are wrong (95% confidence), under 6% for one side alone. The signed program is also
-   never wrong on set 3 (sure on 100): the new rule closes gaps that made-up records show, at no cost in answers, and
-   set 3 does not show that it is more often right. For births this reader's
-   sha replaces the signed one. Set 3 is excluded from the test, like sets 1 and 2. Its 157 pages with their sha256,
-   the readings and the script are in the project folder, architecture-1226/build-web-record/set3/.
+   So under 3% of the sure answers are wrong (95% confidence), under 6% for one side alone. The signed program is
+   also never wrong on set 3 (sure on 100): the new rule closes gaps that made-up records show, at no cost in
+   answers, and set 3 does not show that it is more often right. Its "other side" rule stopped three records there:
+   Jacques-Louis David (1748), where the US record also quotes a namesake "born August 30, 1978", and Khomeini
+   ("b. 1279") and Mosaddegh ("b. 1261"), Iranian solar years with no H. beside them. A and B each ran the reading
+   again from the saved pages with no network: the same file, byte for byte. Set 3 is excluded from the test, like
+   sets 1 and 2. Its 157 pages with their sha256, the readings and the scripts are in the project folder,
+   architecture-1226/build-web-record/set3/.
+
+   **Narrowed after set 3 (found by A, C and D, words by A and B, same day).** Only where the heading has no birth year:
+   - Between "b." or "born" and the year stand only names, a month, a day and small words (in, on, at, of, near, the,
+     about, around, approximately, ca.). So "b. not known, d. 972", "born in Agra A.H. 1135" and "moved to London in
+     1881" no longer count. Set 3 had the first two as a sure "yes", right only by luck.
+   - A year followed by "Hijri", "Shamsi", "S.H.", "Sh.", "(H)" or another year in brackets, "1310 [1931 or 1932]", does
+     not count.
+   - The wider reading still stops an answer: any year after "b." or "born" on the other side of 1850 gives "can't
+     tell". So the US reading can only lose sure answers against the frozen reader. On 220,500 made-up records it
+     gave none that the frozen reader does not give, and lost 41,265.
+   - With a birth year in the heading nothing changes. The narrow words would drop the doubtful year in heading
+     "1849-1903" with "b. in York, moved ca. 1849", and the heading alone would then decide.
+
+   The reader is now sha256 14bdc3f68cdb... Because it can only lose US answers, A and B asked for no new set. Sets 2 and 3 again from the saved pages, all
+   236 births: 0 wrong; set 2 sure on 100 and settled on 95 as before, set 3 sure on 100 (was 101) and settled on 99
+   as before. Changed: Sviatoslav I, "yes" to "can't tell". Mir Taqi Mir, the US "yes" to "can't tell", then "yes"
+   from the German record (1722), which is now asked: a fact as a whole can still become settled that way. For Prince
+   and Mulla Sadra one quoted note no longer counts, and the reading stays.
+
+   Known weak points: "b. 1279", "b. York, Senator 1881" and "b. Boston, Harvard, 1881" read as that birth year where
+   the heading has none; they can't be told from "b. Boston, Massachusetts, 1881" by their form. Wikipedia's reader
+   takes the introduction's first year, so "(died 3 May 1903)" reads as 1903. A wrong fact settles only when both
+   sources land on the same wrong side.
 2. Source 2's doubtful years. "b. 1839?", "b. 1839 (?)", and "ca." or "?" in the German record count only 50
    years or more from the line, as the signed text says; the signed program missed these forms. A doubtful year
    near the line is left out, so it does not block a sure year from another source. Beside Wikipedia's year a

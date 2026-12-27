@@ -87,6 +87,8 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(heading("1839-1903"), book("(b. 1861-1941)")), None),
         (marc(heading("1839-1903"), book("(b. 1839)"), book("(b. ca. 1861)")), True),
         (marc(heading("1839-1903"), book("(b. 1839)"), book("(b. 1841)")), True),
+        # with a birth year in the heading every "b." is read widely: this doubtful 1849 stays in
+        (marc(heading("1849-1903"), book("(b. in York, moved ca. 1849)")), None),
         # a doubt mark in the heading: only 50 years or more from the line; "b. 1861" can't decide
         (marc(heading("approximately 1839-1903"), book("(b. 1839)")), None),
         (marc(heading("1839?-1903"), book("(b. 1839)"), book("(b. 1861)")), None),
@@ -112,6 +114,28 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(book("(1861-1941)")), None),
         (marc(book("(Senator, 1881-1885)")), None),
         (marc(book("(born in Paris, studied there 1861-1865)")), None),
+        # ... and only with names, a date and small words before the year: else it's another year
+        (marc(book("(born at the Hall of York, near Leeds, on May 3, 1861)")), False),
+        (marc(heading("-1903"), book("(b. not known, d. 1861)")), None),
+        (marc(book("(b. York, d. 1861)")), None),
+        (marc(book("(born in Ireland, came to America 1861)")), None),
+        (marc(book("(born in Agra A.H. 1310)")), None),
+        # another calendar after it, or the same year given again in brackets
+        (marc(book("(b. 1310 Hijri)")), None),
+        (marc(book("(b. 1310 hijri)")), None),
+        (marc(book("(b. 1310 Shamsi)")), None),
+        (marc(book("(b. 1310 S.H.)")), None),
+        (marc(book("(b. 1310 Sh.)")), None),
+        (marc(book("(b. 1310 (H))")), None),
+        (marc(book("(b. 1310 [A.H.])")), None),
+        (marc(book("(b. 1310 [1931 or 1932])")), None),
+        (marc(book("(b. 1310/1311 (i.e. 1931))")), None),
+        (marc(book("(b. 1839 [in York])")), True),
+        (marc(book("(b. 1892)"), book("(b. 1310 [1892 or 1893])")), None),
+        # such a year can't count, but on the other side of the line it still blocks
+        (marc(book("(b. 1839)"), book("(b. in York, d. 1903)")), None),
+        (marc(book("(b. 1839)"), book("(born in Ireland, came to America 1861)")), None),
+        (marc(book("(b. 1839)"), book("(born in Ireland, came to America 1841)")), True),
         # Islamic years, 1310 is 1892
         (marc(book("(b. 1310 H.)")), None),
         (marc(book("(b. 1310 A.H.)")), None),

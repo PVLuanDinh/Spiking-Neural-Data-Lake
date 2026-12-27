@@ -13,6 +13,10 @@ It differs from program 1fc931004412 in three things.
    any year from a quoted source, so also a reign, a job, a page or an Islamic year: "(Senator,
    1881-1885)" alone was a sure "no" for someone born in 1835. The rule was made after looking at the
    236 facts, so they can't confirm it: its own fresh count stands in web-lookup-ROW-1227-notes.md.
+   Known weak points, where the heading has no birth year: a bare "b. 1279" (an Iranian solar year),
+   "b. York, Senator 1881" and "b. Boston, Harvard, 1881" read as that birth year, and only Wikipedia's
+   disagreement stops them. Wikipedia's reader takes the introduction's first year, so it reads "(died
+   3 May 1903)" as 1903, and only source 2 stops that.
 2. Source 2's doubtful years. The signed text says a year marked "approximately" or "?" counts only 50
    years or more from the line. The program missed a "?" after a catalogue's "b. 1839", and any such
    mark in the German record. A doubtful year near the line is left out, so it does not block a sure
@@ -66,9 +70,16 @@ _STATED = re.compile(
     r"\bb(?:\.|orn)\s([^;)]{0,70}?)\b(\d{3,4})\b(?!\s*(?:p\.|cm))"
     r"|(?<![\d-])(\d{3,4})\??\s?[-–]\s?(?:approximately |ca\. ?)?\d{3,4}\b"
 )
+#: "1310 Hijri", "Shamsi", "S.H.", "Sh.", "(H)", or a year again in brackets, "1310 [1931 or 1932]"
+_AGAIN = re.compile(
+    _RANGE + r"(?:Hijr|Shams|S\.? ?H\b|[(\[](?:A\.? ?)?[HQ]\b|[(\[][^\d)\]]{0,10}\d{3,4}\b)",
+    re.I,
+)
 #: right after three digits: a hyphen that opens no span, so "186-?" is the 1860s and no year
 _DECADE = re.compile(r"[-–](?!\s?(?:approximately |ca\. ?)?\d)")
 _SPAN = re.compile(r"\??\s?[-–]\s?\d")  # right after a year: it opens a span
+#: the only lower-case words between "born" and its own year; after any other it is another year
+_SMALL = set("in on at of near the about around approximately ca circa c".split())
 #: the birth year at the start of a heading: not "-1903", "d. 1903", "active 1839" or "jin shi 1839"
 _HEADING = re.compile(r"\s*(?:(?:b\.|born|approximately|ca?\.|circa)\s*)*(\d{3,4})\b", re.I)
 
@@ -214,9 +225,17 @@ def _before(years):
     return sides.pop() if len(sides) == 1 else None
 
 
+def _names_only(words):
+    """Do only names, a date and small words stand here? Not "d.", "A.H." or "came to America"."""
+    starts = [word.strip("()[].,:\"'") for word in words.split()]
+    return not re.search(r"\bA\.? ?H\b|\bDied\b", words) and not any(
+        word[:1].islower() and word not in _SMALL for word in starts
+    )
+
+
 def stated_years(note):
-    """([(year, unsure, the words, after "b." or "born"?, opens a span?)], is any marked B.C.) from one
-    quoted source's note."""
+    """([(year, unsure, the words, after "b." or "born"?, surely its year?)], is any marked B.C.) from
+    one quoted source's note."""
     years, bc = [], False
     for m in _STATED.finditer(note):
         after = note[m.end() :][:AFTER]
@@ -224,8 +243,10 @@ def stated_years(note):
         year = int(m.group(2) or m.group(3))
         if 300 < year < 2027 and not _ISLAMIC.match(after):
             unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()]) or _ASKED.match(after)
-            span = m.group(3) or _SPAN.match(after)
-            years.append((year, bool(unsure), m.group(), bool(m.group(2)), bool(span)))
+            born = bool(m.group(2))
+            other = _SPAN.match(after) or _AGAIN.match(after)
+            sure = born and not other and _names_only(m.group(1))
+            years.append((year, bool(unsure), m.group(), born, sure))
     return years, bc
 
 
@@ -244,9 +265,10 @@ def read_congress(marc):
     """(holds, raw) from a Library of Congress name record.
 
     A quoted source counts where it states the heading's birth year; where none does, the heading alone
-    counts if the record shows sources and none is a wiki. A "b." or "born" on the other side of the line
-    than the heading leaves it open. Without a birth year in the heading only "b." or "born" counts,
-    never a span: that can be a reign, a job or pages."""
+    counts if the record shows sources and none is a wiki. Without a birth year in the heading, and only
+    then, the words are read narrowly: "b." or "born", then names or a date, then the year; never a span,
+    which can be a reign, a job or pages. In both cases any year after "b." or "born" on the other side
+    of the line leaves it open."""
     quoted = _fields(marc, "670")
     dates = " ".join(text for field in _fields(marc, "100") for code, text in field if code == "d")
     years, bc = [], bool(re.search(r"B\.? ?C", dates))
@@ -256,15 +278,17 @@ def read_congress(marc):
             years, bc = years + more, bc or old
     if bc:
         return None, "B.C."
-    own, against = heading_year(dates), []
+    own = heading_year(dates)
     if own:
         year, doubt = own
         counted = [(y, doubt or unsure, words) for y, unsure, words, _, _ in years if y == year]
         if not counted and quoted and not any(map(_copies, quoted)):
             counted = [(year, doubt, dates)]
-        against = [y for y in years if y[3] and (y[0] < YEAR) != (year < YEAR)]
+        side = year < YEAR
     else:
-        counted = [y for y in years if y[3] and not y[4]]
+        counted = [y for y in years if y[4]]
+        side = _before(counted)
+    against = [y for y in years if y[3] and side is not None and (y[0] < YEAR) != side]
     holds = _before(counted) if _before(against) is None else None
     return holds, " | ".join(dict.fromkeys(y[2] for y in counted + against))
 
