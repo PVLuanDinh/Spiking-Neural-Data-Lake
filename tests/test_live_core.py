@@ -7,6 +7,7 @@ import errno
 import functools
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -74,8 +75,8 @@ def _end(brain, session=True):
             "exams": [r["check"]["wrong"] for r in _rows(brain)],
         }
     )
-    for k, e in enumerate(ids):
-        text = text.replace(f'"{e}"', f'"#{k}"')
+    place = {e: f"#{k}" for k, e in enumerate(ids)}
+    text = re.sub('"([^"]*)"', lambda m: f'"{place.get(m[1], m[1])}"', text)
     return _bare(json.loads(text))
 
 
