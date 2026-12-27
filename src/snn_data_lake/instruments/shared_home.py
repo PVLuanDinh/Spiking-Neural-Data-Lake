@@ -436,6 +436,26 @@ def teach(
     return rec
 
 
+def night_practice(
+    problems, seed, exam="exam.v2", source="column.v2", floor="floor99.v1", **settings
+):
+    """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
+    A problem that is over is left as `teach` leaves it, so one cut short goes on before a new one starts.
+    Throwaway homes only: `mark` and the pose refuse the live one."""
+
+    def night(brain):
+        ledger = brain.grower.ledger
+        if ledger.flat_rule() is None:
+            mark(ledger)
+        for pid in problems:
+            before = len(_rows(ledger, pid, START_KIND))
+            teach(brain, pid, seed, exam=exam, source=source, floor=floor, **settings)
+            if len(_rows(ledger, pid, START_KIND)) > before:
+                return
+
+    return night
+
+
 def main():
     same, on = [1, 8, 60.0], [1, 9, 70.0]
     assert _end([same], 2) == CRASHED_TWICE and _end([same], 1) is None

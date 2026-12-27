@@ -94,11 +94,11 @@ def test_an_open_trial_is_not_read():
             brain._g9_trial = None
 
 
-def test_the_live_home_never_answers_from_a_posed_reader(monkeypatch):
+def test_chat_reads_no_posed_reader_on_the_live_home(monkeypatch):
     with _private_brain() as (brain, _):
         _solved_brain(brain)
         monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
-        assert brain._posed_answer(f"{PID}: {_episode()[-1].text}") is None
+        assert "CHAT_POSED_LIVE:" in brain._posed_answer(f"{PID}: {_episode()[-1].text}")[0]
 
 
 def test_an_arm_command_that_names_a_problem_stays_a_command():
