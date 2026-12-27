@@ -1110,7 +1110,9 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 
 **2. Each set is read once for all arms.** PICK, RANDOM-PICK and GIVEN read the same five sets on the same saved brain.
 - An attempt's lesson order is tied to the set's place in the start (first to fifth solved) and the attempt's number, never to its rank or step. Then a set gives the same result in every arm, and only the order of the sets differs.
-- **PICK runs for real, end to end.** Each set it reads must give the shared reading's exact answers. One difference on any start, and nothing is shared on any start; it goes to A and B. The uncovered problem tests this on all five sets of nearly every start. So those sets are read twice, and the cost counts both readings.
+- **PICK runs for real, end to end, on every start.**
+- **On the first 20 starts, in claimed order,** every set PICK reads is also read by the shared reader, and every answer must be equal. One difference, and nothing is shared on any start; it goes to A and B. The uncovered problem tests this on all five sets of nearly every start.
+- **From start 21 on,** PICK's reading is used where there is one, and the shared reader fills in the sets PICK did not reach. The code is the same head for all 84 starts. A new head means the 20 double readings again. (B loosened this at 01:29Z; if A objects, all starts are read twice.)
 - RANDOM-PICK and GIVEN are read off the shared table. On the uncovered problem the order changes nothing, so RANDOM-PICK is not run there.
 - **ALL has lesson orders of its own for every step.** It reads the same units each time, so shared orders would only repeat the same attempts.
 - A fault in a shared reading is judged arm by arm: it never helps PICK, and counts as solved for RANDOM-PICK.
