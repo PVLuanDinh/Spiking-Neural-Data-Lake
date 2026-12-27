@@ -54,16 +54,21 @@ The signed text beside this file is never edited. What A and B decided after sig
    - With a birth year in the heading nothing changes. The narrow words would drop the doubtful year in heading
      "1849-1903" with "b. in York, moved ca. 1849", and the heading alone would then decide.
 
-   The reader is now sha256 14bdc3f68cdb... Because it can only lose US answers, A and B asked for no new set. Sets 2 and 3 again from the saved pages, all
+   The reader is now sha256 14bdc3f68cdb... Set 3's own count was made with b0ba4d547484; the new reader was then
+   read on the same pages, which is a repeat and not a fresh count. Because it can only lose US answers, A and B
+   asked for no new set. Sets 2 and 3 again from the saved pages, all
    236 births: 0 wrong; set 2 sure on 100 and settled on 95 as before, set 3 sure on 100 (was 101) and settled on 99
    as before. Changed: Sviatoslav I, "yes" to "can't tell". Mir Taqi Mir, the US "yes" to "can't tell", then "yes"
    from the German record (1722), which is now asked: a fact as a whole can still become settled that way. For Prince
    and Mulla Sadra one quoted note no longer counts, and the reading stays.
 
-   Known weak points: "b. 1279", "b. York, Senator 1881" and "b. Boston, Harvard, 1881" read as that birth year where
-   the heading has none; they can't be told from "b. Boston, Massachusetts, 1881" by their form. Wikipedia's reader
-   takes the introduction's first year, so "(died 3 May 1903)" reads as 1903. A wrong fact settles only when both
-   sources land on the same wrong side.
+   Known weak points: "b. 1279", "b. York, Senator 1881" and "b. Boston, Harvard, 1881" read as that birth year
+   where the heading has none; they can't be told from "b. Boston, Massachusetts, 1881" by their form. So do
+   "b. 1310, H.", "b. H. 1310", "b. 1780 Saka", "b. 1849, or 1851" and "his wife was born 1861" (C's list).
+   Wikipedia's reader takes the introduction's first year, so "(died 3 May 1903)" reads as 1903. A wrong fact
+   settles only when both sources land on the same wrong side.
+
+   A and B: yes to 14bdc3f68cdb as the birth reader in place of the signed program. C and D: confirmed.
 2. Source 2's doubtful years. "b. 1839?", "b. 1839 (?)", and "ca." or "?" in the German record count only 50
    years or more from the line, as the signed text says; the signed program missed these forms. A doubtful year
    near the line is left out, so it does not block a sure year from another source. Beside Wikipedia's year a
