@@ -10,10 +10,11 @@ each brain jumps to its next lesson that does; the batch takes as many steps as 
 Same as the engine, byte for byte: every weight change is the engine's own sum in the engine's own order, and a
 choice too near to its tie for a plain sum is redone with the engine's own sums. Every exp() is handed in from Python.
 Rules covered: reader event.v1/raw, label_margin_v1, the ratchet band, equal pulse, one pool tick, one turn, no
-return arrival heard. `from_actor` REFUSES anything else by name.
+return arrival heard. `from_actor` REFUSES anything else by name. A weight of -0.0 may come back as 0.0.
 
 B brains, T texts, N units, L labels, n reader lines, S lessons."""
 
+import copy
 import itertools
 import math
 import random
@@ -304,6 +305,20 @@ def run(b):
 
 
 # ---- from and to the engine ------------------------------------------------------------------------------------
+def _at_next_lesson(actor, count):
+    """A view of the actor with the learner its next lesson meets: a new attempt starts the reader over, by the
+    engine's own `_new_fit`. Refuses lessons that run past the attempt. The actor itself is not changed."""
+    binding = actor.factory.get("engine_binding") or {}
+    fit = (binding.get("growth_fix") or {}).get("fit_epochs")
+    if fit is not None:
+        size = sum(map(len, binding["schedule"][:fit]))
+        _need(actor.teaches % size + count <= size, "LESSONS: they run into the next attempt")
+    view = copy.copy(actor)
+    view.reader = copy.copy(actor.reader)
+    view._new_fit()
+    return view
+
+
 def from_actor(actor, lessons_, more=()):
     """One brain's Batch (B 1) from a live `PosedActor` and [(text, label)] in teaching order; `more`: texts only
     read, [(text, label)]. -> (Batch, the texts in the order of its text axis).
@@ -314,6 +329,7 @@ def from_actor(actor, lessons_, more=()):
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.reservoir.recurrent_pool import N_IN, drive
 
+    actor = _at_next_lesson(actor, len(lessons_))
     f, reader, pool, units = actor.factory, actor.reader, actor.reader.drive._pool, actor.units
     learner, people = reader.learner, actor.population
     _need(reader.code == pp.READER_CODE_EVENT, f"READER: {reader.code!r}")
@@ -403,7 +419,8 @@ def from_actor(actor, lessons_, more=()):
 
 
 def stack(ones):
-    """Many brains' Batches as one, each axis padded to the longest."""
+    """Many brains' Batches as one, each axis padded to the longest. A label can't be padding: it would answer."""
+    _need(len({b.w.shape[1] for b in ones}) == 1, "STACK: the brains differ in labels")
     out = {}
     for f in fields(Batch):
         parts = [getattr(b, f.name) for b in ones]

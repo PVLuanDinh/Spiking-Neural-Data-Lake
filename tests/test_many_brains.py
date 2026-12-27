@@ -87,13 +87,14 @@ def _actor(brain, pid, batches):
     )
 
 
-def _teach(actor, pid, lessons):
+def _teach(actor, pid, lessons, epoch="0"):
     """The engine's own lessons -> (the answer before each, whether it made a deposit)."""
     learner, seen = actor.reader.learner, []
+    kind = type(learner)  # the class: a new attempt puts a new learner in
+    respond = kind.respond
     for i, (text, label) in enumerate(lessons):
         said = []
-        respond = learner.respond
-        learner.respond = lambda x, said=said, f=respond: said.append(f(x)) or said[-1]
+        kind.respond = lambda self, x, said=said: said.append(respond(self, x)) or said[-1]
         actor.effect(
             {
                 "op": "teach",
@@ -104,9 +105,9 @@ def _teach(actor, pid, lessons):
                 "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
                 "return_neutered": False,
             },
-            event_id=f"0-{i}",
+            event_id=f"{epoch}-{i}",
         )
-        del learner.respond
+        kind.respond = respond
         seen.append((learner.responses.index(said[0]), actor.busy == actor.teaches))
     return seen
 
@@ -285,3 +286,34 @@ def test_an_attempt_cut_in_two_and_continued_is_the_uncut_one(brain):
         second, two = mb.lessons(replace(b, w=first, order=b.order[:, cut:]), mask)
         assert torch.equal(second, whole)
         assert int(one.count[0] + two.count[0]) == count
+
+
+def test_a_later_attempt_starts_from_the_start_weights(brain):
+    """With the engine's own binding, cut to attempts of one epoch."""
+    actor, _, _ = _actor(brain, PID, 1)
+    bound = brain._g9_actors[PID].factory["engine_binding"]
+    fix = {**bound["growth_fix"], "fit_epochs": 1}
+    actor.factory["engine_binding"] = {**bound, "growth_fix": fix}
+    lessons = _lessons(PID, 1)
+    assert [t for t, _ in lessons] == [e[-1][0] for e in bound["schedule"][0]]
+    start = mb.from_actor(actor, lessons)[0].w
+    _teach(actor, PID, lessons)
+    learner = actor.reader.learner
+    b, _ = mb.from_actor(actor, lessons)
+    assert torch.equal(b.w, start) and actor.reader.learner is learner
+    assert start[0].tolist() != [n.w for n in learner.neurons]
+    w = mb.run(b)[0]
+    half = len(lessons) // 2
+    _teach(actor, PID, lessons[:half], "1")
+    with pytest.raises(mb.CoreRefused, match="next attempt"):
+        mb.from_actor(actor, lessons)
+    rest = mb.run(mb.from_actor(actor, lessons[half:])[0])[0]  # an attempt cut in two goes on
+    _teach(actor, PID, lessons[half:], "2")
+    now = [n.w for n in actor.reader.learner.neurons]
+    assert actor.reader.learner is not learner and w[0].tolist() == rest[0].tolist() == now
+
+
+def test_brains_with_different_labels_are_not_stacked(brain):
+    b, _ = mb.from_actor(_actor(brain, PID, 0)[0], _lessons(PID, 1))
+    with pytest.raises(mb.CoreRefused, match="labels"):
+        mb.stack([b, replace(b, w=b.w[:, :2])])
