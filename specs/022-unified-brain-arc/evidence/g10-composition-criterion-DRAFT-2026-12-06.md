@@ -1055,11 +1055,13 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 | Result | Then |
 |---|---|
 | a problem passes, or a unit hears exactly its pair | to A and B by name |
-| a single attempt with six or fewer wrong of 128, even without a pass (B; read by hand from the printed rows) | to A and B by name |
-| none of these | such a problem can serve as the uncovered one; step b |
+| **any single attempt with fewer than 13 wrong of 128** | to A and B by name, with its texts and the two kinds. Not a refusal by itself: it is looked at |
+| 0 of 20 pass **and** the fewest wrong over every attempt is 13 or more | such a problem can serve as the uncovered one; step b |
 | the control does not repeat | nothing is read |
 
-   Control: the first 45 of each brain's units give the size run's wrong counts again; three of the four have wrong answers there. The units are drawn again; the grown check showed them equal to the grown ones. Stop above 1 core-hour a seed. About 2 core-hours. D reads the program first. It uses none of the ten held seeds. It tries sets of four kinds only (q5, q4, p4, p3), so 20 of the 30 ordered pairs of kinds; sets of p5 and q3 are not tried.
+   Control: the first 45 of each brain's units give the size run's wrong counts again; three of the four have wrong answers there. The units are drawn again; the grown check showed them equal to the grown ones. Stop above 1 core-hour a seed. About 2 core-hours. D reads the program first. It uses none of the ten held seeds. It tries sets of four kinds only (q5, q4, p4, p3), so 20 of the 30 ordered pairs of kinds; sets of p5 and q3 are not tried. The fewest wrong are printed per ordered pair of kinds.
+
+   **Why 13** (raised by D, agreed by A and B at 00:45Z, before the run): 0 of 20 alone can't carry "can serve". At a rate of .03 per set and problem it comes up 54 times in 100, while 14 in 100 starts would be spoiled, and part 2 allows 5 misses in 84. So the distance has to carry it. A reader wrong on one text in ten passes one attempt about 1 time in 700,000 if its mistakes are independent; they repeat on one set, so the true figure is higher. The rate over brains is measured later, by the practice starts. The number is applied by hand from the printed rows.
 
 **b. One whole start on an exposed seed,** for the cost: five kinds solved, the ranking, both new problems, growing for the sixth. About 10 of the owner's 80 core-hours are left, so the owner is asked first, with step a's result in hand. It runs with `quiet.v1` on (an attempt ends once a whole epoch changed nothing), on main after PRs 206 and 209 have landed and `src/` is compared, not on a new local merge (A, B). The readers of steps 0 to 5 are taught outside growth's loop, so its program ends them by the same rule. Its text names the stop in core-hours, and what happens at the stop, before it starts. It is one start: a cost and no rate. Until then any number is an upper estimate.
 
