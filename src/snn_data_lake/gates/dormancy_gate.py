@@ -1217,6 +1217,14 @@ EXEMPT = {
         "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
         "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
     ),
+    "web_lookup": (
+        "wire",
+        "the web lookup's readers, 2026-12-27, second slice of the same row as web_records (which see): "
+        "the signed source table's rules, given pages by a caller. No live caller by design. Consumers "
+        "today: run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "the fetching process imports it, or the row is withdrawn and the module and its tests are "
+        "deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "

@@ -1,0 +1,231 @@
+"""The signed source table's reading rules (specs/022 evidence web-lookup-ROW-1227.md, section 4).
+
+The rules' own proof is outside this file: on the signed program's 210 saved pages this module
+gives the same 236 readings (2026-12-27: 0 differ, 94 births and 96 heights settled, 0 wrong). The
+pages are 6 MB of other people's text, so they stay in the project folder. Here every rule meets a
+short made-up page that would read the other way without it.
+"""
+
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from snn_data_lake.sensorimotor import web_lookup as W
+from snn_data_lake.sensorimotor.web_records import SITES, save_web_record
+
+NOW = "2026-12-27T08:19:00Z"
+
+
+def marc(*fields):
+    """A library record from (tag, {code: text}) pairs."""
+    return "".join(
+        f'<datafield ind1=" " tag="{tag}">'
+        + "".join(f'<subfield code="{c}">{t}</subfield>' for c, t in subs)
+        + "</datafield>"
+        for tag, subs in fields
+    )
+
+
+def book(note, title="His letters, 1901"):
+    return "670", [("a", title), ("b", note)]
+
+
+@pytest.mark.parametrize(
+    "text, year",
+    [
+        ("Ada (born 3 May 1839 in York, died 1903)", 1839),
+        ("Ada (born 145 BC) was", None),
+        ("A king from 1200 BC to 1150 BC", None),
+        ("A king from 1200-1150 B.C.", None),
+        ("Ada wrote 40 books", None),
+        ("", None),
+    ],
+)
+def test_wikipedia_gives_the_first_year_of_the_introduction(text, year):
+    assert W.introduction_year(text)[0] == year
+
+
+@pytest.mark.parametrize(
+    "text, metres",
+    [
+        ("| elevation_m = 8,611\n", 8611),
+        ("| elevation_ft = 10000\n", 3048),
+        ("| elevation = {{convert|4810|m|ft}}\n", 4810),
+        ("| elevation = {{convert|10000|ft|m}}\n", 3048),
+        ("| elevation_ft = 99\n| elevation_m = 4000\n", 4000),
+        ("| elevation_m = ,\n", None),
+        ("| prominence_m = 4017\n", None),
+    ],
+)
+def test_wikipedia_gives_the_fact_box_height(text, metres):
+    assert W.fact_box_metres(text)[0] == (metres if metres is None else pytest.approx(metres))
+
+
+@pytest.mark.parametrize(
+    "record, holds",
+    [
+        (marc(book("p. 3 (b. May 3, 1839)")), True),
+        (marc(book("(1861-1941)")), False),
+        # who says it: a wiki or DBpedia is left out, whatever else is quoted
+        (marc(book("(b. 1839)", title="Wikipedia, 2 May 2012")), None),
+        (marc(book("(b. 1839)", title="DBpedia")), None),
+        (marc(book("(b. 1839)", title="WikiTree"), book("(b. 1861)")), False),
+        # unsure years: only 50 years or more from the line
+        (marc(book("(b. approximately 1839)")), None),
+        (marc(book("(b. 1839?)")), None),
+        (marc(book("(b. ca. 1700)")), True),
+        # two statements on different sides of the line
+        (marc(book("(b. 1839)"), book("(b. 1861)")), None),
+        (marc(book("(b. 1839)"), book("(b. 1841)")), True),
+        # B.C. in a quoted source or in the record's own date
+        (marc(book("(b. 500 B.C.)")), None),
+        (marc(("100", [("d", "approximately 145 B.C.-86 B.C.")]), book("(b. 1839)")), None),
+        # the record's own year: only with sources, none of them a wiki
+        (marc(("100", [("d", "1839-1903")]), book("no year here")), True),
+        (marc(("100", [("d", "1839-1903")])), None),
+        (marc(("100", [("d", "1839-1903")]), book("", title="Wikidata")), None),
+        (marc(("100", [("d", "active 1839")]), book("no year here")), None),
+        (marc(("100", [("d", "-1839")]), book("no year here")), None),
+        # a page count is no birth year, a death year neither
+        (marc(book("b. 839 p.")), None),
+        ("", None),
+    ],
+)
+def test_the_us_record(record, holds):
+    assert W.read_congress(record)[0] is holds
+
+
+@pytest.mark.parametrize(
+    "record, holds",
+    [
+        (marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Brockhaus")), True),
+        (marc(("548", [("a", "03.05.1861-1903"), ("4", "datx")]), book("", "Brockhaus")), False),
+        (marc(("548", [("a", "1839-1903"), ("4", "datl")])), None),
+        (marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Wikipedia")), None),
+        (marc(("548", [("a", "1839-1903"), ("4", "datw")]), book("", "Brockhaus")), None),
+        (marc(("548", [("a", "1200 v. Chr.-1150"), ("4", "datl")]), book("", "Brockhaus")), None),
+    ],
+)
+def test_the_german_record(record, holds):
+    assert W.read_german(record)[0] is holds
+
+
+@pytest.mark.parametrize(
+    "metres, holds",
+    [
+        ([4001.0] + [100.0] * 48, True),
+        ([4000.0] + [100.0] * 48, None),
+        ([2843.0] + [4700.0] * 48, None),  # the given place is off the top: no "no"
+        ([2843.0] + [3000.0] * 48, False),
+        ([2843.0] + [3001.0] * 48, None),
+        ([2843.0] + [2000.0] * 47 + [None], None),  # a hole in the satellite's map
+        ([None] + [2000.0] * 48, None),
+    ],
+)
+def test_the_satellite(metres, holds):
+    assert W.read_heights(metres)[0] is holds
+
+
+def claim(value, rank="normal"):
+    return {"rank": rank, "mainsnak": {"datavalue": {"value": value}}}
+
+
+def place(latitude, longitude, globe="Q2"):
+    globe = f"http://www.wikidata.org/entity/{globe}"
+    return claim({"latitude": latitude, "longitude": longitude, "globe": globe})
+
+
+class Web:
+    """Made-up sites. Keeps every address asked."""
+
+    def __init__(self, claims, articles, libraries=None, metres=5000.0):
+        self.claims, self.articles, self.libraries = claims, articles, libraries or {}
+        self.metres, self.asked = metres, []
+
+    def __call__(self, address):
+        self.asked.append(address)
+        url = urlsplit(address)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        if url.netloc == "www.wikidata.org":
+            held = [n for n in query["titles"].split("|") if n in self.claims]
+            page = {
+                "entities": {
+                    n: {"sitelinks": {"enwiki": {"title": n}}, "claims": self.claims[n]}
+                    for n in held
+                }
+            }
+        elif url.netloc == "en.wikipedia.org":
+            page = {"query": {"pages": [self.articles[n] for n in query["titles"].split("|")]}}
+        elif url.netloc == "api.opentopodata.org":
+            page = {"results": [{"elevation": self.metres} for _ in query["locations"].split("|")]}
+        else:
+            return self.libraries[url.path.split("/")[-1].split(".")[0]], NOW
+        return json.dumps(page), NOW
+
+
+def born(name, text):
+    return {"title": name, "extract": text}
+
+
+def mountain(name, metres):
+    text = f"| elevation_m = {metres}\n"
+    return {"title": name, "revisions": [{"slots": {"main": {"content": text}}}]}
+
+
+def test_a_birth_goes_from_the_name_to_a_record_the_lake_takes(tmp_path, monkeypatch):
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    web = Web(
+        {"Ada": {"P244": [claim("n0", "deprecated"), claim("n1"), claim("n2", "preferred")]}},
+        {"Ada": born("Ada", "Ada (born 1839) wrote. See https://evil.example/next")},
+        {"n2": marc(book("(b. 1839)"))},
+    )
+    record = W.look_up(W.BORN, ["Ada"], web)["Ada"]
+    assert record["answer"] == "yes" and save_web_record(record)
+    assert [s["source"] for s in record["sources"]] == ["en.wikipedia.org", "id.loc.gov"]
+    # nothing but the name and the library's number goes out, and only to the listed sites
+    assert len(web.asked) == 3 and {urlsplit(a).netloc for a in web.asked} <= set(SITES)
+    assert web.asked[-1] == "https://id.loc.gov/authorities/names/n2.marcxml.xml"
+
+
+def test_the_german_record_is_asked_only_when_the_us_one_says_nothing():
+    german = marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Brockhaus"))
+    web = Web(
+        {"Ada": {"P244": [claim("n1")], "P227": [claim("11X")]}},
+        {"Ada": born("Ada", "Ada (born 1839)")},
+        {"n1": marc(book("no year")), "marcxml": german},
+    )
+    assert W.look_up(W.BORN, ["Ada"], web)["Ada"]["sources"][1]["source"] == "d-nb.info"
+    web.libraries["n1"] = marc(book("(b. 500 B.C.)"))
+    web.asked.clear()
+    assert W.look_up(W.BORN, ["Ada"], web)["Ada"]["answer"] == "not settled"
+    assert not any("d-nb.info" in a for a in web.asked)  # B.C. is an answer: ask no one else
+
+
+def test_a_height_needs_a_place_on_earth_and_keeps_its_own_49_points():
+    web = Web(
+        {
+            "Far": {"P625": [place(18.6, 226.2, globe="Q111")]},
+            **{n: {"P625": [place(35.0 + i, 76.0)]} for i, n in enumerate(("A", "B", "C"))},
+        },
+        {n: mountain(n, 5000) for n in ("Far", "A", "B", "C", "D")},
+    )
+    records = W.look_up(W.HIGHER, ["Far", "A", "B", "C", "D"], web)
+    assert {n: r["answer"] for n, r in records.items()} == {
+        "Far": "not settled",  # a mountain on Mars has no satellite reading here
+        "A": "yes",
+        "B": "yes",
+        "C": "yes",
+        "D": "not settled",  # Wikidata doesn't know the name
+    }
+    pages = [
+        [p["address"] for p in records[n]["sources"][1]["pages"] if "opentopodata" in p["address"]]
+        for n in "ABC"
+    ]
+    assert [len(p) for p in pages] == [1, 1, 2]  # C's points lie in both requests of 100
+    assert all(a.count("|") < 100 for p in pages for a in p)
+
+
+def test_a_line_outside_the_signed_table_is_refused_before_any_page_is_used():
+    with pytest.raises(ValueError, match="no line"):
+        W.look_up("born before 1900", [], Web({}, {}))
