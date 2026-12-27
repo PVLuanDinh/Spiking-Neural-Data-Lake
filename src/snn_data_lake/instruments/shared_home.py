@@ -5,7 +5,6 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 
 import contextlib
 import copy
-import errno
 import json
 import os
 import time
@@ -18,6 +17,7 @@ from snn_data_lake.growth.growth_loop import (
     FLOOR_STOPPED,
     FLOOR_UNDONE,
     GROWTH_FIXES,
+    MACHINE_ERRNO,
     LedgerError,
 )
 from snn_data_lake.instruments import growth_confirm as gc
@@ -27,7 +27,6 @@ from snn_data_lake.instruments.growth_confirm import BUDGET_KIND, K_MAX
 START_KIND = "shared_start"
 FAULT_KIND = "shared_fault"  # an error the program raised, written before it ends
 CRASH, MACHINE_FAULT = "crash", "machine fault"
-MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)  # with MemoryError, the closed list
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"

@@ -29,6 +29,7 @@ with the grown-segment port after R2's P1.
 """
 
 import copy
+import errno
 import hashlib
 import itertools
 import json
@@ -1415,6 +1416,9 @@ def candidate_stream_key(seed, problem_id, ordinal):
     counts draw the same candidates. The lake-unique unit id is an identity only, never a seed."""
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
+
+#: with MemoryError the closed list of a full machine: a fault of the machine, not of the brain
+MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)
 
 #: G3 growth fix (2026-12-23, plan r2 section 10): the pose settings, each off unless named.
 #: P3 DISPOSITION (reviewer C, 2026-12-23): `growth_fix`, join_law_ordinal.v3 and `attempt_first` are

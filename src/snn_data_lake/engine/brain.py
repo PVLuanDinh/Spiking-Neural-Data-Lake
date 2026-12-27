@@ -9383,7 +9383,7 @@ class Brain:
         must teach; then nothing has changed. The rows hold inputs only, as the live door's: a
         restart teaches them again without the core. After the first change every error closes the
         latch, and all but a full machine carry the name G9_CORE_LIVE."""
-        from snn_data_lake.instruments.shared_home import MACHINE_ERRNO
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
         from snn_data_lake.readout.interaction_learning import _event_order
         from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
         from snn_data_lake.training import many_brains
