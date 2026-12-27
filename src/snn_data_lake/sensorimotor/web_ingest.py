@@ -127,6 +127,10 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+class TooLong(ValueError):
+    """The download went over the caller's limit."""
+
+
 # P2 DEBT, NAMED AND DATED 2026-09-09 (specs/022 T062) -- the one real duplicate of the loop below
 #   is `reasoning/web_ingest_gate.py::WebIngestGate.fetch_binary`: it already streams a large binary
 #   through THIS module's firewall (it imports `validate_url` and `_ValidatingRedirectHandler`
@@ -147,10 +151,6 @@ class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
 #   reasoning/autonomous_enrich.py::learn_topic -- a CALLER of this module (through the gate's
 #   fetch_wikipedia), not a second downloader. All five sites read 2026-09-09; the guard matched on
 #   the words "Fetch"/"Returns", not on a capability.
-class TooLong(ValueError):
-    """The download went over the caller's limit."""
-
-
 def fetch_bytes(
     url,
     max_bytes=DEFAULT_MAX_BYTES,
