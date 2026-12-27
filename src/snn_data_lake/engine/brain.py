@@ -5590,6 +5590,40 @@ class Brain:
             )
         return None
 
+    def _posed_answer(self, message):
+        """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
+        row P11b's settled default, every other line stays on the learned route. A held read: nothing is
+        taught or journaled. Never on the live home (its first use is Luan's own yes)."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        actors = self._g9_actors or {}
+        message = str(message)
+        pid = max((p for p in actors if message.startswith(f"{p}:")), key=len, default=None)
+        if pid is None or self._g9_on_live_home():
+            return None
+        route, text = f"posed reader ({pid})", message[len(pid) + 1 :].strip()
+        with self._r2_lock:
+            actor = actors[pid]
+            if actor.reader.solved is None:
+                return f"I have not solved {pid} yet.", route
+            if self._r2_fault is not None or self._g9_trial is not None:
+                return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
+            if "composite" in actor.factory:
+                return f"{pid} combines other answers; I cannot answer it from one line yet.", route
+            (epoch,) = growth_problem(pid).teach_epochs(actor.factory["seed"], 1)
+            if any(len(episode) > 1 for episode in epoch):
+                return f"{pid} needs more than one line; I cannot answer it here yet.", route
+            taught = {word for (turn,) in epoch for word in turn.text.split()}
+            new = [word for word in text.split() if word not in taught]
+            if new or not text:
+                words = " ".join(new) or "(no words)"
+                return f"I was never taught these words in {pid}: {words}.", route
+            try:
+                return f"{pid}: {actor.read_held([[text, 'probe', None]])}.", route
+            except PosedRefused as exc:
+                return f"I cannot read {pid}: {exc}", route
+
     def respond(self, message, *, human=False):
         """Reply as the whole brain, SPEAKING FROM THE SELF-MODEL (no fixed status template).
 
@@ -5659,7 +5693,14 @@ class Brain:
         )  # consult the nightly-learned reasoning faculty (read-only)
 
         low = str(message).lower()
-        if not is_command and low.split(None, 1)[0:1] in (["imagine"], ["picture"], ["visualize"]):
+        named = None if is_command else self._posed_answer(message)
+        if named is not None:  # a posed problem the line names (row P11b)
+            core, route = named
+        elif not is_command and low.split(None, 1)[0:1] in (
+            ["imagine"],
+            ["picture"],
+            ["visualize"],
+        ):
             cue = message.split(None, 1)[1].strip() if len(message.split(None, 1)) > 1 else message
             perc = self.imagine(cue)  # generative model DOWNWARD -> synthesized percept
             core = (
