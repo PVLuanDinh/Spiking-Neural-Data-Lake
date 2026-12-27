@@ -38,7 +38,8 @@ SITES = {
 #: The height site serves many maps. Only this one is signed, and the licence is this one's.
 ASTER_MAP = "https://api.opentopodata.org/v1/aster30m?"
 FIRST = "en.wikipedia.org"
-#: The signed table: which second source can settle which line. A line that isn't here can't settle.
+#: The signed table: which second sources can settle which line, in the order they are asked. A line that
+#: isn't here can't settle.
 LINES = {
     "born before 1850": ("id.loc.gov", "d-nb.info"),
     "higher than 4,000 m": ("api.opentopodata.org",),
@@ -46,7 +47,7 @@ LINES = {
 MAX_RAW = 300  # characters of the source's own words; a year or a height needs far fewer
 MAX_NAME = 255  # Wikipedia's own limit for a title
 MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
-MAX_PAGES = 3  # a satellite's two requests, or both libraries' records, and Wikidata's
+MAX_PAGES = 3  # a satellite's two requests and Wikidata's
 
 
 class WebRecordRefused(ValueError):
@@ -97,12 +98,9 @@ def _check_source(source):
     pages = source["pages"]
     _need(isinstance(pages, list) and 1 <= len(pages) <= MAX_PAGES, f"1 to {MAX_PAGES} pages")
     sites = {_check_page(page) for page in pages}
-    beside = {"www.wikidata.org"}
-    if source["source"] == "d-nb.info":
-        beside.add("id.loc.gov")  # asked first, and it said nothing
     _need(
-        source["source"] in sites and sites <= {source["source"]} | beside,
-        "the pages are the source's own, besides those that led to it",
+        source["source"] in sites and sites <= {source["source"], "www.wikidata.org"},
+        "the pages are the source's own, besides Wikidata's",
     )
     try:
         for page in pages:
@@ -112,22 +110,32 @@ def _check_source(source):
 
 
 def make_web_record(name, line, sources):
-    """The checked record of one lookup. Raises WebRecordRefused."""
+    """The checked record of one lookup. Raises WebRecordRefused.
+
+    `sources` is Wikipedia, then each second source that was asked, in the table's order. The last one
+    decides, and each one before it is kept with its own words because it gave no sure answer. A German
+    source with no US one before it means that Wikidata holds no US library number for this person.
+    """
     for text, what in ((name, "name"), (line, "line")):
         _need(isinstance(text, str) and text.strip(), f"{what} is missing")
         _need(
             len(text) <= MAX_NAME and text.isprintable() and "|" not in text, f"{what}: one title"
         )
-    _need(isinstance(sources, list) and len(sources) in (1, 2), "one or two sources")
+    _need(isinstance(sources, list) and 1 <= len(sources) <= 3, "one to three sources")
     for source in sources:
         _check_source(source)
     _need(sources[0]["source"] == FIRST, f"the first source is {FIRST}")
+    asked = [source["source"] for source in sources[1:]]
     _need(
-        len(sources) == 1 or sources[1]["source"] in LINES.get(line, ()),
-        f"the signed table has no such second source for {line!r}",
+        asked == [site for site in LINES.get(line, ()) if site in asked],
+        f"the signed table has no such second source, or not in this order, for {line!r}",
+    )
+    _need(
+        all(s["says"] == "can't tell" and s["raw"] != "B.C." for s in sources[1:-1]),
+        "a sure answer or a B.C. year ends the asking",
     )
     says = [source["says"] for source in sources]
-    settled = len(says) == 2 and says[0] == says[1] != "can't tell"
+    settled = len(says) > 1 and says[0] == says[-1] != "can't tell"
     return {
         "schema": SCHEMA,
         "name": name,

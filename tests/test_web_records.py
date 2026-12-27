@@ -63,6 +63,11 @@ def library(says="yes", raw="b. 1809"):
     }
 
 
+def german(says="yes", raw="1809"):
+    pages = [page("https://d-nb.info/gnd/11X/about/marcxml", "cc0-1.0", 5)]
+    return {"source": "d-nb.info", "says": says, "raw": raw, "pages": pages}
+
+
 @pytest.fixture
 def scratch(tmp_path, monkeypatch):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
@@ -87,6 +92,10 @@ def test_every_field_comes_back_as_stored(scratch):
         (HEIGHT, [wikipedia()], "not settled"),
         (BORN, [wikipedia(raw="1809"), library()], "yes"),
         ("higher than 5,000 m", [wikipedia()], "not settled"),
+        # the US library was asked first and gave no sure answer: the German one decides
+        (BORN, [wikipedia(), library("can't tell", "1809 | 1892"), german()], "yes"),
+        (BORN, [wikipedia(), library("can't tell", ""), german("can't tell", "")], "not settled"),
+        (BORN, [wikipedia(), german()], "yes"),
     ],
 )
 def test_only_two_agreeing_sources_settle(line, sources, answer):
@@ -101,6 +110,14 @@ def test_an_unsigned_line_or_a_source_of_another_line_is_refused():
     ):
         with pytest.raises(WebRecordRefused):
             make_web_record("K2", line, [wikipedia(), second])
+    for sources in (
+        [wikipedia(), german(), library()],  # not the signed order
+        [wikipedia(), library(), german()],  # a sure answer ends the asking
+        [wikipedia(), library("can't tell", "B.C."), german()],  # and so does a B.C. year
+        [wikipedia(), library("can't tell", ""), library()],
+    ):
+        with pytest.raises(WebRecordRefused):
+            make_web_record("Ada", BORN, sources)
     for sources in ([satellite()], [satellite(), wikipedia()], [wikipedia(), wikipedia()], []):
         with pytest.raises(WebRecordRefused):
             make_web_record("K2", HEIGHT, sources)

@@ -96,7 +96,9 @@ def test_wikipedia_gives_the_fact_box_height(text, metres):
         (marc(("100", [("d", "1839-1903")]), book("", title="Wikidata")), None),
         (marc(("100", [("d", "active 1839")]), book("no year here")), None),
         (marc(("100", [("d", "-1839")]), book("no year here")), None),
-        # a page count is no birth year, a death year neither
+        # page numbers are no years, and neither is a page count
+        (marc(book("v. 13, p. 687-688 (Ada)")), None),
+        (marc(book("pp. 687-688 (b. 1892)")), False),
         (marc(book("b. 839 p.")), None),
         ("", None),
     ],
@@ -207,18 +209,33 @@ def test_the_german_record_is_asked_only_when_the_us_one_says_nothing():
         {"Ada": born("Ada", "Ada (born 1839)")},
         {"n1": marc(book("no year")), "marcxml": german},
     )
-    second = W.look_up(W.BORN, ["Ada"], web)["Ada"]["sources"][1]
-    assert second["source"] == "d-nb.info"
-    # the record shows that the US library was asked first
-    assert [urlsplit(p["address"]).netloc for p in second["pages"]] == [
-        "d-nb.info",
-        "id.loc.gov",
-        "www.wikidata.org",
+    said = W.look_up(W.BORN, ["Ada"], web)["Ada"]
+    assert said["answer"] == "yes"  # the record keeps what each library said
+    assert [(s["source"], s["says"], s["raw"]) for s in said["sources"][1:]] == [
+        ("id.loc.gov", "can't tell", ""),
+        ("d-nb.info", "yes", "1839"),
     ]
+    # two US sources on both sides of the line don't stop the asking, and stay to be seen
+    web.libraries["n1"] = marc(book("(b. 1839)"), book("(b. 1892)"))
+    said = W.look_up(W.BORN, ["Ada"], web)["Ada"]
+    assert said["answer"] == "yes" and said["sources"][1]["raw"] == "b. 1839 | b. 1892"
     web.libraries["n1"] = marc(book("(b. 500 B.C.)"))
     web.asked.clear()
     assert W.look_up(W.BORN, ["Ada"], web)["Ada"]["answer"] == "not settled"
     assert not any("d-nb.info" in a for a in web.asked)  # B.C. is an answer: ask no one else
+
+
+def test_a_german_source_without_the_us_page_means_there_was_no_us_number():
+    german = marc(("548", [("a", "1839-1903"), ("4", "datl")]), book("", "Brockhaus"))
+    web = Web(
+        {"Ada": {"P227": [claim("11X")]}},
+        {"Ada": born("Ada", "Ada (born 1839)")},
+        {"marcxml": german},
+    )
+    record = W.look_up(W.BORN, ["Ada"], web)["Ada"]
+    sites = [urlsplit(p["address"]).netloc for p in record["sources"][1]["pages"]]
+    assert record["answer"] == "yes" and sites == ["d-nb.info", "www.wikidata.org"]
+    assert not any("id.loc.gov" in a for a in web.asked)
 
 
 def test_a_height_needs_a_place_on_earth_and_keeps_its_own_49_points():

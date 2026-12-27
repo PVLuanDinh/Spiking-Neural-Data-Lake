@@ -6,14 +6,18 @@ ASTER satellite heights for a mountain. Wikidata only says which person or which
 rules are the program A and B signed (specs/022-unified-brain-arc/evidence/web-lookup-ROW-1227.md,
 section 4), and they give its 236 readings from its saved pages.
 
-It differs from program 1fc931004412 in one thing: source 2's doubtful years. The signed text says a year
-marked "approximately" or "?" counts only 50 years or more from the line. The program missed a "?" after
-a catalogue's "b. 1839", and any such mark in the German record. A doubtful year near the line is left
-out, so it does not block a sure year from another source. On 172,917 altered library records that turned
-198 readings into "can't tell", and in 23 a sure second source now decides where the program said "can't
-tell". The rule is for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is
-not read, because a settled fact still needs a sure source 2 on the same side. (A and B, yes to all of
-this, 2026-12-27.)
+It differs from program 1fc931004412 in three things.
+
+1. Source 2's doubtful years. The signed text says a year marked "approximately" or "?" counts only 50
+   years or more from the line. The program missed a "?" after a catalogue's "b. 1839", and any such
+   mark in the German record. A doubtful year near the line is left out, so it does not block a sure
+   year from another source. On 172,917 altered library records that turned 198 readings into "can't
+   tell", and in 23 a sure second source now decides where the program said "can't tell". The rule is
+   for source 2 only, the B.C. rule is for both: a "c." or "?" beside Wikipedia's year is not read,
+   because a settled fact still needs a sure source 2 on the same side. (A and B, yes to all of this,
+   2026-12-27.)
+2. Page numbers in a quoted source, "p. 687-688", are no years: the program read them as a birth in 687.
+3. A number of more than 12 characters in a fact box is no height. (A and B, 2026-12-27.)
 
 It opens no connection: the caller passes `get(address) -> (text, time fetched)`. A page is data. It
 never names the next address: every address is built here from the asked name, or from the library
@@ -59,6 +63,8 @@ _STATED = re.compile(
     r"\bb(?:\.|orn)\s([^;)]{0,70}?)\b(\d{3,4})\b(?!\s*(?:p\.|cm))"
     r"|(?<![\d-])(\d{3,4})\??\s?[-–]\s?(?:approximately |ca\. ?)?\d{3,4}\b"
 )
+#: right before a span: then "687-688" is pages, not years
+_PAGES = re.compile(r"\bp(?:p|ages?)?\.?\s?$", re.I)
 
 
 def _page(get, address):
@@ -207,6 +213,8 @@ def stated_years(note):
     years, bc = [], False
     for m in _STATED.finditer(note):
         bc = bc or bool(_BC.match(note[m.end() :][:AFTER]))
+        if m.group(3) and _PAGES.search(note[max(0, m.start() - 8) : m.start()]):
+            continue
         year = int(m.group(2) or m.group(3))
         if 300 < year < 2027:
             unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()])
@@ -250,9 +258,10 @@ def read_german(marc):
 
 
 def _library(claims, page, get):
-    """The second source of one birth, or None when Wikidata knows neither library's number. The German
-    source keeps the US record's page too: it shows that the US library was asked first."""
-    first, asked = None, []
+    """What the libraries say of one birth, in the order asked; [] when Wikidata has no number of either.
+    If the US record gives no sure answer, also when its sources stand on both sides of the line, the
+    German record is asked. Only a B.C. year stops it. (B, 2026-12-27.)"""
+    said = []
     for prop, site, address, read in (
         ("P244", CONGRESS, "https://id.loc.gov/authorities/names/{}.marcxml.xml", read_congress),
         ("P227", GERMAN, "https://d-nb.info/gnd/{}/about/marcxml", read_german),
@@ -262,12 +271,10 @@ def _library(claims, page, get):
             continue
         marc, record = _page(get, address.format(number))
         holds, raw = read(marc)
-        asked.insert(0, record)
-        source = _source(site, holds, raw, [*asked, page])
+        said.append(_source(site, holds, raw, [record, page]))
         if holds is not None or raw == "B.C.":
-            return source
-        first = first or source
-    return first
+            break
+    return said
 
 
 # ---- source 2 for a height: the satellite ----
@@ -291,7 +298,7 @@ def read_heights(metres):
 
 
 def satellite(places, get):
-    """{name: source} for (name, latitude, longitude, Wikidata's page or None), 100 points a request."""
+    """{name: [source]} for (name, latitude, longitude, Wikidata's page or None), 100 points a request."""
     points = [point for _, lat, lon, _ in places for point in _around(lat, lon)]
     metres, pages = [], []
     for i in range(0, len(points), 100):
@@ -306,7 +313,7 @@ def satellite(places, get):
     for k, (name, _, _, named) in enumerate(places):
         first, last = 49 * k, 49 * k + 48
         used = pages[first // 100 : last // 100 + 1] + ([named] if named else [])
-        out[name] = _source(ASTER, *read_heights(metres[first : last + 1]), used)
+        out[name] = [_source(ASTER, *read_heights(metres[first : last + 1]), used)]
     return out
 
 
@@ -334,7 +341,7 @@ def look_up(line, names, get):
     else:
         raise ValueError(f"the signed table has no line {line!r}")
     return {
-        name: make_web_record(name, line, [s for s in (first[name], second.get(name)) if s])
+        name: make_web_record(name, line, [first[name], *second.get(name, [])])
         if name in first
         else None
         for name in names
