@@ -1038,7 +1038,7 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 | .7 | 1.00 / 1.00 | **1.00 / 1.00** |
 
 - **Part 3 asks for the solve rate of blocker 1, .75.** At a true rate of .75 it passes 56 times in 100, at .80 90, at .85 99, at .70 19.
-- Part 3 failing takes nothing from part 2, and the other way round. **Its label:** "after each set it had failed alone (24 to 30 attempts), it grew one that solved the problem", with the count.
+- Part 3 failing takes nothing from part 2, and the other way round. **Its label:** "after each set it had failed the exam alone, it grew one that solved the problem", with both counts (5.8).
 - A start that fails part 2's uncovered line because an existing set passed counts as not solved in part 3.
 
 ### 5.4 Carried over, agreed by A and B on 2026-12-24
@@ -1084,12 +1084,13 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 ### 5.7 Step b, the text (r1, 2026-12-27; for A and B; written before it runs)
 **What it is:** one whole start on the exposed seed 9000, for its cost. `start.py`. One start gives a cost and no rate, and nothing it solves or misses is counted.
 
-- **Growing:** the order is q5 first (the grown check's own first problem), then four kinds by a fixed draw, nine tries at most, a failed kind again at once. `exam.v2`, `column.v2`, `floor99.v1`, `quiet.v1`. Never two brains, no parallel run of its own.
+- **Growing:** the order is q5 first (the grown check's own first problem), then four kinds by a fixed draw, nine tries at most, a failed kind again at once. `exam.v2`, `column.v2`, `floor99.v1`, `quiet.v1`. 
 - **Reading:** a covered problem (its kind drawn from the five) and the sixth kind, on the kept split. Each of the five sets alone, then all five together. Always four attempts, whatever they give, because this measures time. For the sixth kind the fewest wrong are printed for the neighbour set (same odd-word place) apart from the other four (A).
 - **Then growth for the sixth,** in the same brain.
 - **Early end of the readers outside growth's loop (B):** an attempt ends after a whole epoch without a busy lesson, by the engine's own count. Shown before the start on two logged readers of step a and the size run: same answers on every text, same weights, and the logged counts. In the run the covered problem's right set is read both ways first; another count there ends the run by name.
 - **What that showed:** a reader whose set can't solve its problem never falls quiet. It took all 25 epochs (q5's set on p5). **So `quiet.v1` saves on covered problems and on growth that succeeds, and nothing on the steps that fail.** Those are most of the exam's readings, as A said.
-- **Not run, but reckoned from the measured parts:** the ranking (five sets, four refits each, counted as full attempts), a fifth attempt at every step, and the five arms. Two figures: if the first set tried is right, and the most a start can take. FRESH is counted as the first problem's growth. The ranking is not built.
+- **Not run, but reckoned from the measured parts:** the ranking (five sets, four refits each, counted as full attempts), a fifth attempt at every step, and the five arms. Two figures for a start: if the first set tried is right, and the most it can take. They err high (A). **A third for the whole exam with 5.8's two cuts,** at .7, .8 and .9 solved per try, with the seeds that give no start. FRESH is counted as the first problem's growth. The ranking is not built.
+- **By hand (B):** the first problem repeats the grown check, 99 units and nothing wrong. Otherwise nothing is read.
 
 | It ends as | Then |
 |---|---|
@@ -1101,3 +1102,24 @@ The number claimed is fixed from the practice's rate per try, before the exam's 
 - **The stop, `START_CPU_HOURS`:** 26 if the owner says yes to 100 (71 used, 3 left over for the problem that is running when the limit is met), 6 if not. Checked before every problem and every set that is read.
 - **A growth that was restarted** has too low a time; it is marked, and its figure is not used without a word.
 - **It runs** on main after PRs 206 and 209 have landed, `src/` is compared, and A, B and D have read text and program.
+
+### 5.8 Two cuts that change no verdict (A's proposal, B's conditions, 2026-12-27 01:23Z; replaces the same points of 4.3, 4.4 and 5.2)
+**1. A step ends at its second failure.** Passing takes 3 of 4, so nothing after two failures can pass it.
+- Only steps 1 to 5. Step 0 and growth's own levels run all four, because growth's loop runs them.
+- **No text says "24 to 30 attempts" or "failed four times" any more.** The audit, the labels and part 3 say "each set alone failed the exam", with the real count of attempts. The audit asks that every one of steps 0 to 5 has ended without a pass before a unit is added.
+
+**2. Each set is read once for all arms.** PICK, RANDOM-PICK and GIVEN read the same five sets on the same saved brain.
+- An attempt's lesson order is tied to the set's place in the start (first to fifth solved) and the attempt's number, never to its rank or step. Then a set gives the same result in every arm, and only the order of the sets differs.
+- **PICK runs for real, end to end.** Each set it reads must give the shared reading's exact answers. One difference on any start, and nothing is shared on any start; it goes to A and B. The uncovered problem tests this on all five sets of nearly every start.
+- RANDOM-PICK and GIVEN are read off the shared table. On the uncovered problem the order changes nothing, so RANDOM-PICK is not run there.
+- **ALL has lesson orders of its own for every step.** It reads the same units each time, so shared orders would only repeat the same attempts.
+- A fault in a shared reading is judged arm by arm: it never helps PICK, and counts as solved for RANDOM-PICK.
+- "Earlier answers unchanged" is claimed only for arms that ran.
+
+**3. ALL and FRESH, report-only, run on the first 20 starts in claimed order.** ALL is compared with PICK on those 20 only. "No benefit shown over reading every set" stays the label unless PICK wins there in the paired exact test.
+
+**4.8's "independent" sentence changes:** PICK and RANDOM-PICK share each set's result, so on a start where the right set fails both miss. Only the order is independent. Part 1's power at 84 starts (exact; the right set solves .7 / .9), both results:
+
+| PICK solves | no better than random | .5 | .6 | .7 |
+|---|---|---|---|---|
+| both part 1 results | .00 / .00 | .54 / .42 | .98 / .92 | 1.00 / 1.00 |

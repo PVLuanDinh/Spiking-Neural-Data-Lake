@@ -60,6 +60,8 @@
 - **What this costs: nothing with today's reader.** It tunes no return weight for anyone, Q's new units included. A borrowed set is never tuned, whatever the reader (A).
 
 ## 5. One run of Q, step by step
+**Dated line, 2026-12-27 (amendment 5, 5.8; before anything is built):** five sets, not six. Steps 1 to 5 end at their second failure. An attempt's lesson order is tied to the set's place in the start and the attempt's number, never to its rank or step. Where the steps below say otherwise, this line counts.
+
 **5.0 Which sets are offered (A).** The exam keeps an earlier problem only if its check passed **and** all its held-out answers are right. One that passed with a wrong held-out answer is posed again with another split. To the engine it is solved, so its units are a set, and such a brain has seven sets or more.
 In the recount this happened on 1 of 48 tries with 135 units and 8 of 48 with 45, so it will come up.
 - **Before any arm runs, the harness writes one start record, `set_offer`:** the six sets offered, and every other solved problem with units, each left out with its reason. **The only reason allowed** is "a held-out answer was wrong, so this kind was posed again". There is one record per saved start, the same for every arm that starts from it (B). It names problems and units only, no held-out text or answer.
