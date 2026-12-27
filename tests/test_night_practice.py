@@ -5,6 +5,7 @@ Eight taught and eight exam texts per problem, exposed seed 9900: bookkeeping, n
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from test_g3_shared_home import (
@@ -326,3 +327,13 @@ def test_chat_and_practice_never_read_the_same_brain_at_once(monkeypatch):
         finally:
             go_on.set()
             brain.close()
+
+
+def test_a_solved_problem_off_the_list_is_not_left_out_without_a_word():
+    states = {ONE: "SOLVED", "g.old": "SOLVED", "percept": "OPEN"}
+    ledger = SimpleNamespace(
+        problem_ids=lambda: list(states),
+        ledger=lambda p: SimpleNamespace(state=states[p]),
+        units=lambda: [{"problem_id": ONE}, {"problem_id": "percept"}],
+    )
+    assert sh._solved(ledger, TWO) == [ONE, "g.old"]

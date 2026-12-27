@@ -47,14 +47,12 @@ def mark(ledger):
 
 
 def _solved(ledger, problem_id):
-    """The other problems this brain has solved. A brain that lives also holds its own percept problem and
-    neurons in this ledger: they are no `gs.` problem and no unit set."""
+    """The other problems this brain has solved. A brain that lives also holds its own percept neurons in
+    this ledger: they are no unit set. (Its percept problem is never SOLVED: `set_state` refuses it.)"""
     from snn_data_lake.readout.taught_problems import GS_PROBLEMS
 
     solved = [
-        p
-        for p in ledger.problem_ids()
-        if p in GS_PROBLEMS and p != problem_id and ledger.ledger(p).state == "SOLVED"
+        p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
     ]
     taught = any(r["problem_id"] in GS_PROBLEMS for r in ledger.units())
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
