@@ -293,3 +293,23 @@ A good design is stopped about as often as with one problem a seed, a bad one is
   5. Outputs and homes go to the shared folder before anyone reads them. Then A and B recount, and the owner hears after.
   6. After the first start nobody changes a bar, a split or a seed.
 - **Started 2026-12-26 22:23Z:** `ten.py` e55321cf, which is ada10a31 (D) with the GO line on.
+
+**Result (2026-12-27 00:33Z), HELD: on a89c647af, not yet on main. By the program: "go on: 29 of 30 covered problems solved".** Practice, never evidence. The author's reading; A and B recount before the owner hears it. Outputs, homes and logs were in the shared folder (`g10/grown-set-practice-1224/stage1/ten`, with SHA256SUMS) before anyone read them.
+
+| Line | Result |
+|---|---|
+| seeds judged | 10 of 10, no "no set", none open, no restart |
+| tries | 10 for ten sets (19 allowed); every first try was solved |
+| units of the set | 99 on eight seeds, 108 on two (9923, 9938); every unit hears the needed pair; thinnest pair 6 or 7 |
+| covered new problems | **29 of 30 solved, 30 of 30 passed.** By seed: 3 of 3 on nine, 2 of 3 on one |
+| the miss | 9544, `gs.q.q5.3`: passed 4 of 4, but 1 of 96 held-out wrong on the last reader |
+| a fifth attempt | once: 9983, `gs.q.q4.5` (0, 0, 0, 2 wrong, then 0) |
+| uncovered problems | 0 of 30 passed, all 30 clean; 15 to 74 of 128 wrong |
+| the copy answers as its owner; units equal the redrawn ones | 10 of 10; 10 of 10 |
+| sets the harness removed for a wrong held-out answer | **0 here, 3 in the stopped stage 1.** A brain can't do this by itself; sets that merely passed are NOT TESTED |
+| cost | 8.0 core-hours (13 allowed); about 70 of the owner's 80 used |
+
+- **It is a rate per problem over ten brains, not thirty brains.** With the seed as the unit: nine of ten seeds solved all three.
+- **It says nothing about discovery in general:** `column.v2` searches exactly the form this family is built from. "Better than `column.v1`" is not shown: no arm compared them here.
+- **The miss shows the exam's own limit:** a reader right on all 128 texts four times can still be wrong on one held-out text, and a brain would not know.
+- "Go on" starts nothing until all of `src/` is compared after growth's PR 209 has landed (terms 1 to 3).
