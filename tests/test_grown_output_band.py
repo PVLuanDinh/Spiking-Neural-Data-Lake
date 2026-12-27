@@ -399,6 +399,7 @@ BAND_EXEMPT = {
     "growth.growth_loop:unit": "column_batch's unit construction at birth (out all zero)",
     "instruments.growth_confirm:planted_units": "the ceiling arm's units at birth (out all zero)",
     "instruments.g10_shared_weights:pr2_clip": "scales outputs by lam <= 1: never grows |out|",
+    "training.many_brains:columns": "the engine's own search units at birth (out all zero)",
 }
 
 

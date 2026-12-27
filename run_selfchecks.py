@@ -681,6 +681,7 @@ TORCH_GATED = [
     "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
     "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
     "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
+    "training.many_brains",  # training core 2026-12-27; NO __main__ -- import smoke only; tests/test_many_brains.py pins it to the engine byte for byte
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to
 # Nengo (sim + NengoLoihi deploy target); it imports `nengo` (optional). Run only where nengo is

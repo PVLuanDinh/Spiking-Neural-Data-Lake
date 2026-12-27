@@ -896,6 +896,9 @@ TORCH_TIER = {
     "faculties": [
         "language_acquisition",
     ],
+    "training": [
+        "many_brains",  # training core 2026-12-27: many small brains in one batch; nothing calls it yet
+    ],
 }
 
 # TRAIN-TIER ANNEX (added 2026-08-11, #10 lane-2 CI regression fix) -- region -> modules that
