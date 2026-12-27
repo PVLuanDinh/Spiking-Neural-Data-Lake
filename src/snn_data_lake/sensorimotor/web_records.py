@@ -221,23 +221,31 @@ def withdraw(record, why, path=None):
 def close_question(name, line, why, path=None):
     """The owner's correction: no web record answers this question, not one fetched later either, until
     `open_question`. Only a person calls these two, on this computer."""
-    return _write(_owner(name, line, True, why), path)
+    return _write(_owner(name, line, True, why, path), path)
 
 
 def open_question(name, line, why, path=None):
     """The owner lifts the correction."""
-    return _write(_owner(name, line, False, why), path)
+    return _write(_owner(name, line, False, why, path), path)
 
 
-def _owner(name, line, closed, why):
+def _owner(name, line, closed, why, path):
+    from snn_data_lake.sensorimotor.web_inbox import in_titles  # it imports this module
+
     _need(line in LINES, "a line of the signed table")
+    _need(  # a misspelled name would close nothing, and nobody would hear of it
+        type(name) is str
+        and name.strip()
+        and (any(h and h.get("name") == name for h in _stored(path)) or in_titles(name)),
+        "a name, letter for letter, that a web record or the list of articles has",
+    )
     held = {"schema": OWNER, "name": name, "line": line, "closed": closed, "why": why}
     return {**held, "at": _now()}
 
 
 def standing(path=None):
     """{(name, line): the web record that answers it now, or False when none does}. A question that was
-    never looked up isn't in it. One settled record answers, but not
+    never looked up isn't in it; one whose only record was withdrawn is, as False. One settled record answers, but not
     - when it was withdrawn or the owner closed the question;
     - when another settled record says the opposite, until one of the two is withdrawn;
     - when one source of a later record says the opposite. A later "can't tell" changes nothing."""
@@ -245,10 +253,10 @@ def standing(path=None):
     gone = {held["record"] for held in notes if held["schema"] == WITHDRAWN}
     now, settled = {}, {}
     for record in read_web_records(path)[0]:
-        if record_id(record) in gone:
-            continue
         question, answer = (record["name"], record["line"]), record["answer"]
         before = now.setdefault(question, False)
+        if record_id(record) in gone:
+            continue
         if answer != "not settled":
             settled.setdefault(question, set()).add(answer)
             now[question] = record

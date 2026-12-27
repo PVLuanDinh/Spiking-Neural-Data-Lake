@@ -330,6 +330,29 @@ def test_a_closed_question_that_was_never_looked_up_is_not_asked(mind):
 # ---- taking a fact back ----
 
 
+def test_a_withdrawn_question_is_not_asked_again_by_itself(mind):
+    withdraw(fact("K2", HEIGHT, "yes"), "wrong page")  # its only record
+    fact("Ada", BORN, "no")
+    assert standing()["K2", HEIGHT] is False and think(mind) is None and outbox() == []
+    fact("K2", HEIGHT, "no", day=28)
+    assert think(mind)["heard"][0]["says"] == "no"
+
+
+@pytest.mark.parametrize("name", ["K2 ", "k2", "", " ", None, "K3"])
+@pytest.mark.parametrize("change", [close_question, open_question])
+def test_a_correction_with_a_name_nothing_has_is_refused(mind, change, name):
+    fact("K2", HEIGHT, "yes")
+    with pytest.raises(WebRecordRefused, match="letter for letter"):
+        change(name, HEIGHT, "?")
+    assert standing()["K2", HEIGHT]
+
+
+def test_a_correction_may_name_a_record_or_a_listed_article(mind):
+    fact("Bob", BORN, "yes")  # no longer in the list
+    assert close_question("Bob", BORN, "?") and close_question("K2", HEIGHT, "never looked up")
+    assert standing() == {("Bob", BORN): False, ("K2", HEIGHT): False}
+
+
 def test_working_one_sentence_out_again_closes_no_other_sentence_about_the_same_two(mind):
     k2 = fact("K2", HEIGHT, "yes")
     fact("Ada", BORN, "no")

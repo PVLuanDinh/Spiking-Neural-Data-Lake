@@ -1812,7 +1812,9 @@ COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
 #: specs/022-unified-brain-arc/evidence/two-answers-group-DESIGN-1227.md, A+B 2026-12-27)
 COMPOSITE_PAIRS = "pairs.v1"
 #: halfway between one arrival's peak and two's (weight 1.0, both at the pinned offset, trace tau 8)
-PAIRS_THRESHOLD = 1.5 * math.exp(-1 / 8.0)
+PAIRS_THRESHOLD = (
+    1.3237453538768933  # 1.5 * exp(-1/8), written out: a saved group must match it exactly
+)
 #: alpha row (b) r1 (A+B 2026-12-06 22:15Z): the composite keyed rows' unit-own credit rule, and its
 #: margin = the learnability polytope's own m (pinned equal to composite_polytope_misses' default)
 COMPOSITE_CREDIT = "unit_error_v1"

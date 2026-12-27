@@ -6,6 +6,7 @@ by hand here, on a throwaway home. Nothing live builds such a group.
 
 import copy
 import itertools
+import math
 import random
 
 import pytest
@@ -148,6 +149,10 @@ def test_with_answers_that_belong_to_other_texts_it_can_only_guess(brain):
         brain, RULES["exactly one"], heard=lambda pair, k: (rng.randrange(2), rng.randrange(2))
     )
     assert wrong >= 16, wrong
+
+
+def test_the_threshold_is_the_written_number_between_one_arrival_and_two():
+    assert abs(PAIRS_THRESHOLD - 1.5 * math.exp(-1 / 8)) < 1e-15
 
 
 def broken(f):

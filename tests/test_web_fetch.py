@@ -593,5 +593,6 @@ def test_no_brain_code_names_the_fetching_process_and_nothing_calls_the_rest_yet
         "gates/dormancy_gate.py",
         "sensorimotor/web_fetch.py",
         "sensorimotor/web_inbox.py",
+        "sensorimotor/web_records.py",  # the owner's correction looks a name up in the title list
         "sensorimotor/web_think.py",
     }

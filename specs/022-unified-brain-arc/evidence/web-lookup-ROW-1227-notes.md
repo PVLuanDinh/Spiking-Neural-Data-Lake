@@ -113,3 +113,9 @@ Built from section 3 of the signed text. Off, and nothing calls either side.
 `two-answers-group-DESIGN-1227.md` beside this file. A and B agreed to r1 with ten terms, and they are in it.
 D's read of the code added two rules after r3: a brain that closed its learning latch (`_r2_fault`) gives no answer,
 keeps none and asks nothing; and every unit of the form is switched on (an 18th way to break it).
+C's read added three. A question whose only record was withdrawn is one that was looked up (section 2b), so it isn't
+asked again by itself; before, the same page could bring the same wrong answer back. A correction whose name no record
+and no listed article has, letter for letter, is refused; before, it closed nothing and said nothing. The threshold is
+a written number, because another math library may round `exp` differently and refuse a saved group.
+For growth (C): the admission door marks new units as allowed to vote, and this form refuses that. It must be handled
+before units of this form are born through the door.
