@@ -538,6 +538,12 @@ REGIONS = {
         "trained_brain",
         "wavefront_planner",
         "web_ingest",
+        # what the brain looked up, apart from what it learns (nothing calls the writer yet)
+        "web_records",
+        "web_lookup",
+        "web_inbox",
+        "web_fetch",
+        "web_think",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],
@@ -633,6 +639,8 @@ REGIONS = {
         "lif_neuron",
         # merges: recognizer ensemble / encoder bank / neuron population
         "neuron_zoo",
+        # the group that hears two answers, born whole at the bind (web lookup row); no caller yet
+        "pairs_group",
         # every grown unit gets a cortical depth, a layer and an immutable Dale sign
         "placement",
         # specs/022 T112 (G4) Part C: the anatomical attachment rule (layer target x tangential kernel x shared partners); fixtures only until T3/Part B gate its consumers

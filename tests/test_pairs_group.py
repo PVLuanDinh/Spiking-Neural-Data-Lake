@@ -1,0 +1,455 @@
+"""The brain grows the group that hears two answers: born whole, paid for, then joined.
+
+Design: specs/022-unified-brain-arc/evidence/pairs-group-born-DESIGN-1227.md. Scratch homes only,
+and nothing calls `grow_pairs`.
+"""
+
+import copy
+import itertools
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import test_g3_shared_home as small
+from test_g9_posed_actor import _bind
+from test_g10_alpha_route import PARTS, Q, _q_factory
+from test_r2_replay_hydration import _private_brain
+from test_two_answers import RULES, ask, learned, teach, texts
+from test_web_records import BORN, HEIGHT
+from test_web_think import RULE, WEB, fact, teach_at_the_door, think
+
+from snn_data_lake.gates.unit_label_gate import AdmissionTicket, UnitLabelRefused
+from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
+from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
+from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
+from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS
+from snn_data_lake.sensorimotor.web_inbox import folder
+from snn_data_lake.substrate import home
+
+OTHER = "aii"  # another problem over the same two parts
+GROUP, SECOND, AFTER = "gs.t2.p4.2", "gs.t3.q4.3", "gs.t4.p5.4"  # on the shared population
+
+
+def ledger(first=52):
+    """A ledger that opens problems with a budget of `first`. The brain's own one reads its rows."""
+    return Ledger(home.knowledge_path(), BudgetValues(first, None))
+
+
+def births(brain):
+    return brain.grower.ledger.birth_records()
+
+
+def start(brain, problem=Q, web=None):
+    f = _q_factory(brain)
+    composite = {**f["composite"], **({"web": web} if web else {})}
+    return {**f, "problem_id": problem, "composite": composite}
+
+
+def grow(brain, problem=Q, web=None):
+    return grow_pairs(brain, start(brain, problem, web), 9900)
+
+
+def ready(brain, solved=True):
+    """Both parts bound and marked solved by hand, and the problem open on the ledger."""
+    for part, first in zip(PARTS, (0, 10), strict=True):
+        _bind(brain, problem_id=part, first=first, origin="constructed")
+        if solved:
+            brain._g9_apply_source({"op": "solved", "problem_id": part})
+    ledger().open_problem(Q, 32)
+
+
+@pytest.fixture
+def brain():
+    with _private_brain() as (brain, _):
+        ready(brain)
+        yield brain
+
+
+@pytest.fixture(scope="module")
+def grown():
+    """A web group: its parts are questions, so they needn't be solved."""
+    with _private_brain() as (brain, _):
+        ready(brain, solved=False)
+        grow(brain, web=WEB)
+        yield brain
+
+
+def lake(brain):
+    return Path(brain._g9_store._bin.path).read_bytes()
+
+
+def whole(brain):
+    """Everything a refused try may not change: every file at home, and what the brain holds of the
+    posed problems, the shared population, the chat and the counts of refused joinings."""
+    root = Path(brain._g9_store._bin.path).parent
+    files = {str(p): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+    population = brain._g9_population
+    held = {
+        "population": None if population is None else population.state(),
+        "actors": {pid: actor.state_dict() for pid, actor in brain._g9_actors.items()},
+        "frozen": {pid: actor.population.state() for pid, actor in brain._g9_actors.items()},
+        "chat": brain.brain._ixn._snapshot(),
+        "counts": brain._g9_port_counts,
+        "percepts": brain._r2_pseq,
+    }
+    return files, json.dumps(held, sort_keys=True, default=_plain)
+
+
+def _plain(value):
+    return (
+        value.tolist()
+        if hasattr(value, "tolist")
+        else sorted(value)
+        if isinstance(value, set)
+        else vars(value)
+    )
+
+
+# ---- a born group is the hand-placed one, with births ----
+
+
+def test_the_group_is_born_paid_for_and_joined(grown):
+    actor, book, born = grown._g9_actors[Q], grown.grower.ledger, births(grown)
+    assert grown._r2_fault is None and len(actor.units) == PAIRS_UNITS == len(born)
+    assert {u.unit_id for u in actor.units} == set(born)
+    assert min(born) > max(u.unit_id for p in PARTS for u in grown._g9_actors[p].units)
+    assert {(r["problem_id"], r["batch_id"]) for r in born.values()} == {(Q, 0)}
+    assert book.ledger(Q).spend_units == PAIRS_UNITS and book.unsettled(Q) == 0
+
+
+def copy_of(brain):
+    """The born group, in an actor of its own, untaught."""
+    factory = copy.deepcopy(brain._g9_actors[Q].factory)
+    return PosedActor(factory, brain._g9_birth_records(), brain._reservoir_of)
+
+
+@pytest.mark.parametrize("rule", RULES)
+def test_a_born_group_learns_as_the_hand_placed_one_does(grown, rule):
+    by_hand, wrong = learned(grown, RULES[rule])
+    born, (taught, others) = copy_of(grown), texts()
+    for n, (k, (text, pair)) in itertools.product(range(12), enumerate(taught)):
+        teach(born, f"{n}-{k}", text, pair, RULES[rule](*pair))
+    assert [ask(born, *row) for row in others] == [ask(by_hand, *row) for row in others]
+    assert wrong <= 1, wrong
+
+
+def test_the_web_read_works_with_a_born_group(grown, tmp_path, monkeypatch):
+    actor = grown._g9_actors[Q]
+    for n, (k, (text, pair)) in itertools.product(range(12), enumerate(texts()[0])):
+        teach(actor, f"{n}-{k}", text, pair, RULES[RULE](*pair))
+    actor.reader.solved = actor.reader.line_stamp()
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    (folder() / "ON").touch()
+    fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
+    assert think(grown)["answer"] == "yes"
+
+
+AGAIN = r"""
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import test_pairs_group as t
+from snn_data_lake.engine.brain import make_brain
+b = make_brain(seed=0, persist=True)
+print("SAW " + json.dumps(t.seen(b)))
+b.close()
+"""
+
+
+def seen(brain):
+    actor = brain._g9_actors[Q]
+    said = [ask(actor, *row) for row in texts()[1]]
+    return [said, actor.held_digest(), [u.unit_id for u in actor.units], str(brain._r2_fault)]
+
+
+def test_a_restart_keeps_the_group_and_what_it_learned():
+    with _private_brain() as (brain, private):
+        ready(brain)
+        grow(brain)
+        teach_at_the_door(brain)
+        before = seen(brain)
+        brain.close()
+        brain._r2_draft_closed = True
+        env = {**os.environ, "NORD_HOME": str(private), "PYTHONUTF8": "1"}
+        args = [sys.executable, "-c", AGAIN, str(Path(__file__).parent)]
+        child = subprocess.run(args, env=env, capture_output=True, text=True, timeout=300)
+        assert child.returncode == 0, child.stderr[-3000:]
+        (line,) = [x for x in child.stdout.splitlines() if x.startswith("SAW ")]
+        assert json.loads(line[4:]) == before
+        wrong = sum(
+            said != LABELS[RULES[RULE](*pair)]
+            for said, (_, pair) in zip(before[0], texts()[1], strict=True)
+        )
+        assert wrong <= 1
+
+
+# ---- what refuses, refuses before the first birth ----
+
+
+def refused(brain, match, problem=Q, web=None):
+    before, actors = whole(brain), dict(brain._g9_actors)
+    with pytest.raises(PosedRefused, match=match):
+        grow(brain, problem, web)
+    assert whole(brain) == before and brain._g9_actors == actors and brain._r2_fault is None
+
+
+def test_the_living_brain_refuses_and_nothing_is_written(brain, monkeypatch):
+    monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+    refused(brain, "PAIRS_LIVE")
+
+
+def test_a_stopped_brain_grows_nothing(brain, monkeypatch):
+    before = lake(brain)
+    with monkeypatch.context() as m:
+        m.setattr(brain, "_r2_fault", "stopped")
+        with pytest.raises(PosedRefused, match="PAIRS_STOPPED"):
+            grow(brain)
+    assert lake(brain) == before
+
+
+BUSY = {
+    "_g9_refused": {"other": {"reason": "set by the test"}},
+    "_g9_unabandoned": {"bracket": PARTS[0]},
+    "_g9_bracket": "bracket",
+    "_g9_trial": None,  # a real one, opened by the brain
+}
+
+
+@pytest.mark.parametrize("field", BUSY)
+def test_a_busy_brain_grows_nothing(brain, monkeypatch, field):
+    with monkeypatch.context() as m:
+        if BUSY[field]:
+            m.setattr(brain, field, BUSY[field])
+        else:
+            brain._g9_trial_open(PARTS[0])
+        refused(brain, "PAIRS_BUSY")
+
+
+def test_a_problem_that_is_not_open_is_refused(brain):
+    refused(brain, "PAIRS_CLOSED", problem=OTHER)
+
+
+def test_a_part_that_is_not_bound_is_refused():
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=PARTS[0], first=0, origin="constructed")
+        ledger().open_problem(Q, 32)
+        refused(brain, "PAIRS_PARTS.*ii.twin.*not bound")
+
+
+def test_a_part_that_is_not_solved_is_refused():
+    with _private_brain() as (brain, _):
+        ready(brain, solved=False)
+        refused(brain, "PAIRS_PARTS.*ii.xor.*ii.twin.*not solved")
+
+
+def test_a_group_and_parts_taught_under_different_keys_are_refused(brain, monkeypatch):
+    monkeypatch.setitem(brain._g9_actors[PARTS[1]].factory, "teach_key", "cold_v1")
+    refused(brain, "PAIRS_TEACH_KEY")
+
+
+def test_a_form_that_is_not_valid_is_refused(brain):
+    refused(brain, "COMPOSITE_PAIRS", web={"lines": [HEIGHT], "yes": LABELS[1]})
+
+
+@pytest.mark.parametrize("spent", [0, 17])
+def test_too_little_budget_is_refused(spent):
+    with _private_brain() as (brain, _):
+        ledger(first=52 if spent else 35).open_problem(Q, 32)
+        ready(brain)  # it is open already
+        if spent:
+            ledger().record_spend(Q, spent, 0)
+        refused(brain, "PAIRS_BUDGET: 35")
+
+
+def test_a_second_call_is_refused(brain):
+    grow(brain)
+    refused(brain, "PAIRS_BOUND")
+
+
+def test_the_ticket_is_spent_against_the_rows_in_the_lake(brain, monkeypatch):
+    spend, spent = AdmissionTicket.consume, []
+
+    def spy(ticket, rows):
+        spent.append((ticket, copy.deepcopy(rows)))
+        return spend(ticket, rows)
+
+    monkeypatch.setattr(AdmissionTicket, "consume", spy)
+    grow(brain)
+    ((ticket, rows),) = spent
+    assert rows == list(births(brain).values())
+    with pytest.raises(UnitLabelRefused):
+        spend(ticket, rows)
+
+
+# ---- stopped in between ----
+
+
+class Stop(Exception):
+    pass
+
+
+def stop(*a, **k):
+    raise Stop
+
+
+def test_stopped_before_the_joining_the_next_call_uses_the_same_births(brain, monkeypatch):
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(brain, "bind_part_d_reader", stop)
+        grow(brain)
+    born = births(brain)
+    assert len(born) == PAIRS_UNITS and Q not in brain._g9_actors
+    actor = grow(brain)
+    assert {u.unit_id for u in actor.units} == set(born) == set(births(brain))
+    assert brain.grower.ledger.ledger(Q).spend_units == PAIRS_UNITS
+
+
+def test_stopped_before_it_was_paid_for_it_is_refused_by_name(brain, monkeypatch):
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(growth_loop.Ledger, "record_spend", stop)
+        grow(brain)
+    before = lake(brain)
+    with pytest.raises(LedgerError, match="restart refused"):
+        grow(brain)
+    assert lake(brain) == before and Q not in brain._g9_actors and brain._r2_fault is None
+
+
+def test_stopped_in_the_middle_of_the_births_it_is_refused_by_name(brain, monkeypatch):
+    write, left = growth_loop.Ledger._append_raw, iter(range(10))
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(
+            growth_loop.Ledger,
+            "_append_raw",
+            lambda self, row: write(self, row) if next(left, None) is not None else stop(),
+        )
+        grow(brain)
+    before = lake(brain)
+    assert len(births(brain)) == 10
+    with pytest.raises(LedgerError, match="restart refused"):
+        grow(brain)
+    assert lake(brain) == before and Q not in brain._g9_actors
+
+
+@pytest.mark.parametrize("change", [{"threshold": 1.0}, {"problem_id": OTHER}])
+def test_a_birth_row_that_was_changed_does_not_join(brain, monkeypatch, change):
+    bind, given = brain.bind_part_d_reader, []
+    with monkeypatch.context() as m:
+        m.setattr(brain, "bind_part_d_reader", given.append)
+        with pytest.raises(KeyError):  # nothing was bound
+            grow(brain)
+    (factory,) = given
+    factory["birth_rows"][0] = {**factory["birth_rows"][0], **change}
+    with pytest.raises(PosedRefused, match="IMMORTAL birth rows"):
+        bind(factory)
+    assert Q not in brain._g9_actors
+
+
+# ---- more than one group ----
+
+
+def test_a_second_group_changes_no_answer_of_the_first(brain):
+    ledger().open_problem(OTHER, 32)
+    first, (taught, others) = grow(brain), texts()
+    for n, (k, (text, pair)) in itertools.product(range(12), enumerate(taught)):
+        teach(first, f"{n}-{k}", text, pair, RULES[RULE](*pair))
+    before = [ask(first, *row) for row in others], first.held_digest()
+    second = grow(brain, OTHER)
+    assert ([ask(first, *row) for row in others], first.held_digest()) == before
+    assert not {u.unit_id for u in first.units} & {u.unit_id for u in second.units}
+    assert len(births(brain)) == 2 * PAIRS_UNITS
+
+
+@pytest.fixture
+def shared(monkeypatch):
+    """One population, with two problems that are grown and solved on it, the two parts without
+    units, and two problems open for groups. Its limits: the texts are small, the test sets the
+    exam's verdict, and the parts are marked solved by hand."""
+    small._small(monkeypatch)
+    passes = {small.ONE: 9, small.TWO: 18, AFTER: 9}
+    with home.throwaway_home():
+        brain = small.gc.make(small.SEED)
+        try:
+            small.sh.mark(brain.grower.ledger)
+            small._exams(monkeypatch, passes)
+            for problem in (small.ONE, small.TWO):
+                assert small.sh.teach(brain, problem, small.SEED).state == "SOLVED"
+            empty = {**start(brain), "units": [], "attachments": [], "out_eligible": []}
+            empty |= {"w_feed": [[] for _ in range(256)]}
+            empty["source_signs"] = dict.fromkeys(empty["labels"], 1)
+            del empty["composite"]
+            for part in PARTS:
+                brain.bind_part_d_reader({**empty, "problem_id": part})
+                actor = brain._g9_actors[part]
+                for episode in next(iter(PROBLEMS[part].teach_epochs(0, 1))):  # it gets some right
+                    brain.learn_part_d_episode(
+                        part,
+                        episode,
+                        neuron_mask=[True] * len(actor.reader.learner.neurons),
+                        return_mask=[True] * len(actor.port.rows),
+                        return_neutered=False,
+                    )
+                brain._g9_apply_source({"op": "solved", "problem_id": part})
+            for problem in (GROUP, SECOND):
+                brain.grower.ledger.open_problem(problem, 32, exam=True)
+            yield brain
+        finally:
+            brain.close()
+
+
+def test_births_that_another_problem_grew_past_never_join_a_shared_population(shared, monkeypatch):
+    brain = shared
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(brain, "bind_part_d_reader", stop)
+        grow(brain, GROUP)
+    assert brain.grower.ledger.unsettled(GROUP) == 0  # all born and paid for
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    refused(brain, "new unit ids must exceed every held id", problem=GROUP)
+
+
+def test_on_a_shared_population_one_group_joins_and_no_solved_problem_answers_differently(
+    shared, monkeypatch
+):
+    brain, solved = shared, (small.ONE, small.TWO)
+    before = [brain.held_output_record(p) for p in solved]
+    answers = [small._answers(brain, p) for p in solved]
+
+    # the try before the births joins for a moment: when it fails after that, nothing of it is left
+    join, tried, held = brain._g9_port_join, [], len(brain._g9_population.units)
+
+    def fails_late(actors, factory, rows):
+        tried.append((copy.deepcopy(factory), copy.deepcopy(rows)))
+        join(actors, factory, rows)
+        assert len(brain._g9_population.units) == held + PAIRS_UNITS
+        stop()
+
+    state, actors = whole(brain), dict(brain._g9_actors)
+    with monkeypatch.context() as m, pytest.raises(Stop):
+        m.setattr(brain, "_g9_port_join", fails_late)
+        grow(brain, GROUP)
+    assert whole(brain) == state and brain._g9_actors == actors and brain._r2_fault is None
+
+    with monkeypatch.context() as m:
+        m.setattr(
+            brain, "_g9_port_join", lambda *a: (tried.append(copy.deepcopy(a[1:])), join(*a))[1]
+        )
+        actor = grow(brain, GROUP)
+    born = [r for r in births(brain).values() if r["problem_id"] == GROUP]
+    # it was tried with the same units, feed, scope and birth rows as the bind then joined
+    assert len(tried) == 3 and tried[0] == tried[1] == tried[2]
+    assert tried[0][1] == births(brain)
+    assert {tuple(r["scope"]) for r in born} == {(GROUP,)} and len(born) == PAIRS_UNITS
+    assert [brain.held_output_record(p) for p in solved] == before
+    assert [small._answers(brain, p) for p in solved] == answers
+
+    # a second group is refused before its first birth, and the brain is as it was
+    refused(brain, f"fire on composite {GROUP}", problem=SECOND)
+    assert brain._g9_actors[GROUP] is actor
+
+    # an ordinary problem still grows here, batch by batch, through `admit`
+    said = [ask(actor, *row) for row in texts()[1]]
+    assert small.sh.teach(brain, AFTER, small.SEED).state == "SOLVED"
+    assert brain.grower.ledger.ledger(AFTER).spend_units == 9
+    assert [ask(actor, *row) for row in texts()[1]] == said
+    assert [brain.held_output_record(p) for p in solved] == before

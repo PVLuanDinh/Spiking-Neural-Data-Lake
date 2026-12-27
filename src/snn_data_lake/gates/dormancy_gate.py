@@ -1219,6 +1219,60 @@ EXEMPT = {
         "into a live path would be the dead consumer P3's own honesty guard forbids -- it OBSERVES "
         "the two curiosity chains and must not perturb them",
     ),
+    "web_records": (
+        "wire",
+        "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
+        "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
+        "live caller by design: the lookup stays off until its test has passed and the owner says yes. "
+        "Its command (the owner's word) is run by a person and never opens the lake. Consumers today: "
+        "web_inbox, web_think, run_selfchecks, tests/test_web_records.py and tests/test_web_think.py. "
+        "OWNER: the web lookup row. RETIRE CONDITION: the "
+        "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
+        "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
+    ),
+    "web_lookup": (
+        "wire",
+        "the web lookup's readers, 2026-12-27, second slice of the same row as web_records (which see): "
+        "the signed source table's rules, given pages by a caller. No live caller by design. Consumers "
+        "today: run_selfchecks and tests/test_web_lookup.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "the fetching process imports it, or the row is withdrawn and the module and its tests are "
+        "deleted. Decided by 2027-02-28.",
+    ),
+    "web_inbox": (
+        "wire",
+        "the brain's side of the web lookup, 2026-12-27, third slice of the same row as web_records (which "
+        "see): asks, and takes checked answers in. No live caller by design. Consumers today: web_fetch, "
+        "web_think, run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE "
+        "CONDITION: ask and take_inbox are called from a live path, or the row is withdrawn and the module "
+        "and its tests are deleted. Decided by 2027-02-28.",
+    ),
+    "web_fetch": (
+        "wire",
+        "the web lookup's fetching process, 2026-12-27, third slice of the same row as web_records (which "
+        "see). A process of its own that no brain code may import, so this row can only end with the "
+        "lookup: nothing starts it before the row's test has passed and the owner says yes. Consumers "
+        "today: run_selfchecks and tests/test_web_fetch.py. OWNER: the web lookup row. RETIRE CONDITION: "
+        "a start script names it as a process entry point, or the row is withdrawn and the module and its "
+        "tests are deleted. Decided by 2027-02-28.",
+    ),
+    "pairs_group": (
+        "wire",
+        "the brain grows the group of neurons that web_think thinks with, 2026-12-27, same row as "
+        "web_records (which see; evidence/pairs-group-born-DESIGN-1227.md). No live caller by design: it "
+        "refuses the living brain. Consumer today: tests/test_pairs_group.py. OWNER: the web lookup row. "
+        "RETIRE CONDITION: grow_pairs is called by the run of the old-answers test or of the row's own "
+        "test, or the row is withdrawn and the module and its tests are deleted. Decided by 2027-02-28.",
+    ),
+    "web_think": (
+        "wire",
+        "two web facts through a rule that a group of neurons learned, 2026-12-27, fourth slice of the same "
+        "row as web_records (which see; evidence/two-answers-group-DESIGN-1227.md and "
+        "web-again-and-corrections-DESIGN-1227.md). No live caller by "
+        "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
+        "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
+        "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
+        "tests are deleted. Decided by 2027-02-28.",
+    ),
     "everyday_battery": (
         "wire",
         "specs/022 Phase 4 row C0, DATED 2026-09-17: the L12 audit's 20-item everyday battery as a "

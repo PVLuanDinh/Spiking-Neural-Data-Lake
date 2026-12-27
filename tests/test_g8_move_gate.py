@@ -418,7 +418,13 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-24 (G3 shared brain on batch 8): measured by import on the merged tree: 410.
     # 2026-12-24 (landing batch 10 on batch 9): measured by import on the merged tree: 411.
     # 2026-12-27 (training core judge): + instruments.training_core_check, measured by import: 412.
-    assert len(S._MOVED) == 412 and "claustrum" not in S._MOVED
+    # 2026-12-27 (web lookup, record type): + sensorimotor.web_records, measured by import: 412.
+    # 2026-12-27 (web lookup, readers): + sensorimotor.web_lookup, measured by import: 413.
+    # 2026-12-27 (web lookup, fetching): + sensorimotor.web_inbox, web_fetch, by import: 415.
+    # 2026-12-27 (web lookup, into a problem): + sensorimotor.web_think, by import: 416.
+    # 2026-12-27 (web lookup, the group is born): + growth.pairs_group, by import: 417.
+    # 2026-12-27 (local merge of batch 14 and the web lookup): measured by import: 418.
+    assert len(S._MOVED) == 418 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
