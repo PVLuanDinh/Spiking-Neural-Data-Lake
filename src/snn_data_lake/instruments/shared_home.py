@@ -455,7 +455,7 @@ def teach(
         if solved():  # a late one takes nothing back
             raise
         cause = str((brain._r2_fault or {}).get("cause"))
-        if _raised_in_core(exc):
+        if core is not None and _raised_in_core(exc):
             brain._r2_close("training core", exc)
             cause = f"{type(exc).__name__}: {exc}"
         elif core is None or not any(name in cause for name in CORE_MISMATCH):
@@ -465,14 +465,15 @@ def teach(
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
-        if not (full or isinstance(exc, MemoryError)) and _raised_in_core(exc):
+        machine = full or isinstance(exc, MemoryError)
+        if core is not None and not machine and _raised_in_core(exc):
             brain._r2_close("training core", exc)
             return ended(CORE_VOID, refusal=f"{problem_id}: {type(exc).__name__}: {exc}")
         row = {
             "kind": FAULT_KIND,
             "problem_id": problem_id,
             "start": len(_rows(ledger, problem_id, START_KIND)),
-            "cause": MACHINE_FAULT if full or isinstance(exc, MemoryError) else CRASH,
+            "cause": MACHINE_FAULT if machine else CRASH,
             "error": f"{type(exc).__name__}: {exc}",
         }
         with contextlib.suppress(Exception):  # a row that can't be written: a stop
