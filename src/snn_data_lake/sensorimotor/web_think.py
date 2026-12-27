@@ -7,32 +7,37 @@ label can hold a web fact. The group's own factory says which question feeds whi
 means yes.
 
 What comes back is the stored answer with its mark: the sha256 of both web records. A fact that is missing,
-unsettled, contradicted, withdrawn or closed by the owner gives no answer. A question that was never looked
-up goes to the inbox, the brain's guess first.
+unsettled, contradicted, withdrawn or left alone by the owner gives no answer, and the problem waits on the
+practice list (`web_records.Known.open`). A question that was never looked up goes out, the brain's guess
+first. `look_again` works that list out again, and only it asks a question a second time.
 
-Design: specs/022-unified-brain-arc/evidence/two-answers-group-DESIGN-1227.md.
+Designs: two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1227.md, both in
+specs/022-unified-brain-arc/evidence.
 
-NOT WIRED: nothing calls `work_out`, the caller has to name the problem and the two things, and turning the
-lookup on in the living brain is the owner's own yes after its test.
+NOT WIRED: nothing calls `work_out` or `look_again`, the caller has to name the problem and the two things,
+and turning the lookup on in the living brain is the owner's own yes after its test.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_think
 """
 
 from snn_data_lake.readout.posed_problem import is_pairs
 from snn_data_lake.readout.taught_problems import LABELS
-from snn_data_lake.sensorimotor.web_inbox import ask, is_on
+from snn_data_lake.sensorimotor.web_inbox import ask, ask_again, is_on, take_inbox
 from snn_data_lake.sensorimotor.web_records import (
     LINES,
+    NOTHING,
+    Known,
     WebRecordRefused,
-    record_id,
+    leave_list,
     save_answer,
-    standing,
+    take_words,
 )
 
 
-def work_out(brain, problem, sentence, names):
+def work_out(brain, problem, sentence, names, known=None):
     """The marked answer (web_records.save_answer) to `sentence`, which asks `problem`'s rule about the two
-    `names`, in the parts' order. None: no answer now. Worked out anew at every call."""
+    `names`, in the parts' order. None: no answer now, and the problem waits on the practice list. Worked out
+    anew at every call. `known`: the web rows, when the caller has read them already."""
     if not is_on():
         return None
     with brain._r2_lock:
@@ -46,26 +51,56 @@ def work_out(brain, problem, sentence, names):
         parts, web = actor.factory["composite"]["parts"], actor.factory["composite"]["web"]
         if not set(web["lines"]) <= set(LINES):
             raise WebRecordRefused(f"{problem}: a question that isn't in the signed table")
-        questions, now = list(zip(names, web["lines"], strict=True)), standing()
-        for name, line in questions:
-            if (name, line) not in now:
-                ask(name, line, "don't know")  # it has no recipe of its own for these lines
-        records = [now.get(question) for question in questions]
-        if not all(records):
-            return None
+        known = known or Known()
+        questions = list(zip(names, web["lines"], strict=True))
+        for question in questions:
+            if question not in known.now:
+                ask(*question, "don't know")  # it has no recipe of its own for these lines
+        facts = [known.now.get(question, NOTHING) for question in questions]
         (no,) = set(LABELS) - {web["yes"]}
-        label = {"yes": web["yes"], "no": no}
-        said = actor.read_held(
-            [[sentence, "probe", None]], parts=[label[r["answer"]] for r in records]
-        )
-        if said not in LABELS:
-            return None
+        label, said = {"yes": web["yes"], "no": no}, None
+        if all(fact["says"] for fact in facts):
+            said = actor.read_held(
+                [[sentence, "probe", None]], parts=[label[fact["says"]] for fact in facts]
+            )
+        answer = {web["yes"]: "yes", no: "no"}.get(said)
         heard = [
-            {"part": p, "name": n, "line": q, "says": r["answer"], "record": record_id(r)}
-            for p, (n, q), r in zip(parts, questions, records, strict=True)
+            {"part": part, "name": name, "line": line} | {k: fact[k] for k in NOTHING}
+            for part, (name, line), fact in zip(parts, questions, facts, strict=True)
         ]
-        answer = "yes" if said == web["yes"] else "no"
-        return save_answer(problem, sentence, heard, web["yes"], answer, actor.held_digest())
+        if answer is None and known.is_open(problem, sentence, questions):
+            return None  # it is on the list already
+        kept = save_answer(problem, sentence, heard, web["yes"], answer, actor.held_digest())
+        return kept if answer else None
+
+
+def look_again(brain):
+    """The brain's own step between its questions. It takes the owner's words and what came back, works out
+    every problem on the practice list again, asks what is due and leaves the list for the owner to read.
+    Returns the new answers."""
+    if not is_on() or brain._r2_fault is not None:
+        return []
+    take_words()
+    take_inbox()
+    with brain._r2_lock:
+        recipes = {
+            problem: actor.held_digest()
+            for problem, actor in (brain._g9_actors or {}).items()
+            if is_pairs(actor.factory) and "web" in actor.factory["composite"]
+        }
+    known, answers = Known(), []
+    for row in known.open(recipes):
+        names = [heard["name"] for heard in row["heard"]]
+        try:
+            answers.append(work_out(brain, row["problem"], row["sentence"], names, known))
+        except WebRecordRefused:  # its group is gone; it stays on the list
+            continue
+    known = Known()
+    told, due = known.to_ask(recipes)
+    for question in told:
+        ask(*question, "don't know")
+    leave_list(known, ask_again(due), recipes)
+    return [answer for answer in answers if answer]
 
 
 def main():
@@ -76,7 +111,6 @@ def main():
     from snn_data_lake.sensorimotor.web_inbox import folder
     from snn_data_lake.sensorimotor.web_records import (
         make_web_record,
-        open_answers,
         save_web_record,
         withdraw,
     )
@@ -111,9 +145,9 @@ def main():
         assert work_out(brain, "rule", "?", ["K2", "Ben Nevis"]) is None, "off is the default"
         (folder() / "ON").touch()
         got = work_out(brain, "rule", "?", ["K2", "Ben Nevis"])
-        assert got["answer"] == "yes" and open_answers() == []
+        assert got["answer"] == "yes" and Known().open() == []
         withdraw(got["heard"][0]["record"], "self-check")
-        assert open_answers() == [got] and work_out(brain, "rule", "?", ["K2", "K2"]) is None
+        assert Known().open() == [got] and work_out(brain, "rule", "?", ["K2", "K2"]) is None
     print(
         "self-check OK: off by default, two web facts give one marked answer, and taking one back"
     )

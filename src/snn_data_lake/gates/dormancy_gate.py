@@ -1212,7 +1212,9 @@ EXEMPT = {
         "the web lookup's record type, 2026-12-27, first slice of the row A and B signed "
         "(evidence/web-lookup-ROW-1227.md, section 3). It reads and writes one tag of the lake and has no "
         "live caller by design: the lookup stays off until its test has passed and the owner says yes. "
-        "Consumers today: web_inbox, web_think, run_selfchecks and tests/test_web_records.py. OWNER: the web lookup row. RETIRE CONDITION: the "
+        "Its command (the owner's word) is run by a person and never opens the lake. Consumers today: "
+        "web_inbox, web_think, run_selfchecks, tests/test_web_records.py and tests/test_web_think.py. "
+        "OWNER: the web lookup row. RETIRE CONDITION: the "
         "inbox slice calls save_web_record from a live path (reachability then replaces this row), or the "
         "row is withdrawn and the module, its tag and its tests are deleted. Decided by 2027-02-28.",
     ),
@@ -1252,9 +1254,10 @@ EXEMPT = {
     "web_think": (
         "wire",
         "two web facts through a rule that a group of neurons learned, 2026-12-27, fourth slice of the same "
-        "row as web_records (which see; evidence/two-answers-group-DESIGN-1227.md). No live caller by "
+        "row as web_records (which see; evidence/two-answers-group-DESIGN-1227.md and "
+        "web-again-and-corrections-DESIGN-1227.md). No live caller by "
         "design: the living brain refuses such a group. Consumers today: run_selfchecks and "
-        "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out is called from a "
+        "tests/test_web_think.py. OWNER: the web lookup row. RETIRE CONDITION: work_out and look_again are called from a "
         "live path after the row's test and the owner's yes, or the row is withdrawn and the module and its "
         "tests are deleted. Decided by 2027-02-28.",
     ),

@@ -35,6 +35,7 @@ from snn_data_lake.substrate import home as _home
 from snn_data_lake.substrate.binlog import WRITES_OFF
 
 MAX_ANSWER = 100_000  # bytes of one inbox file; the longest record so far has under 10,000
+ROOM = 20
 
 
 def folder(name=""):
@@ -59,8 +60,12 @@ def _path(box, name, line):
 
 
 def put(box, name, line, content):
-    """One question's file in a box, whole or not at all, also when the power fails."""
-    path = _path(box, name, line)
+    """One question's file in a box."""
+    save(_path(box, name, line), content)
+
+
+def save(path, content):
+    """One JSON file, whole or not at all, also when the power fails."""
     draft = path.with_suffix(".tmp")
     with open(draft, "w", encoding="utf-8") as file:
         file.write(json.dumps(content))
@@ -121,6 +126,16 @@ def ask(name, line, guess):
             return False
         put("outbox", name, line, {"name": name, "line": line})
     return True
+
+
+def ask_again(questions):
+    """Later looks, only while fewer than ROOM questions wait, so that they don't hold up new ones. Returns
+    how many had no room."""
+    for tried, (name, line) in enumerate(questions):
+        if len(list(folder("outbox").glob("*.json"))) >= ROOM:
+            return len(questions) - tried
+        ask(name, line, "don't know")
+    return 0
 
 
 def _checked(name, line, path):

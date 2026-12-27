@@ -10,19 +10,31 @@ The question is `name` plus `line` ("K2", "higher than 4,000 m"). `answer` is wo
 what the two sources say, never taken from the caller. A record with one source, or whose sources
 disagree or can't tell, is "not settled": the chat may say it, no problem may take it.
 
+The owner's own word about a question stands under the same tag and wins over every web record. The brain
+never asks for it. The command below leaves it as a file. It never opens the lake, because on Windows a
+second program that reads or writes there can get in the way of the brain. The brain takes the file, and
+leaves a list of what stands and what waits, which `--show` prints.
+
 NOT WIRED: no live path writes one. Turning the lookup on is the owner's own yes after its test.
 
-  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_records
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_records             # self-check
+  ... web_records --show                                  # what stands, from whom, and what waits
+  ... web_records --says "K2" "higher than 4,000 m" yes   # or: no, "leave it", "look it up"
+  ... web_records --withdraw 3fa95c10e2b7                 # take back one web record, as --show names it
 """
 
+import argparse
 import hashlib
 import json
 import re
-from datetime import UTC, datetime
+import sys
+import uuid
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
 from snn_data_lake.substrate import home as _home
+from snn_data_lake.substrate.binlog import WRITES_OFF
 
 #: web.v1's tables below never change: a stored record is checked against them again when it is read, so
 #: a changed licence or line would hide it. A change is a new schema with tables of its own.
@@ -50,10 +62,24 @@ MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
 MAX_PAGES = 3  # a satellite's two requests and Wikidata's
 #: The brain's own answer, written before it looks, stands under the same tag with a schema of its own.
 GUESS = "web-guess.v1"
-#: What the brain worked out from web records, a record that was taken back, and a question that the owner
-#: closed or opened again. Under the same tag too, so no reader of facts sees them.
-ANSWER, WITHDRAWN, OWNER = "web-answer.v1", "web-withdrawn.v1", "web-owner.v1"
+#: What the brain worked out from web records, a record that was taken back, and what the owner said about
+#: a question. Under the same tag too, so no reader of facts sees them.
+ANSWER, WITHDRAWN, OWNER = "web-answer.v2", "web-withdrawn.v2", "web-owner.v2"
 NOTES = (GUESS, ANSWER, WITHDRAWN, OWNER)
+
+#: What the owner can say about a question: its answer, that nothing answers it, or that the web is asked.
+LOOK_UP = "look it up"
+WORDS = ("yes", "no", "leave it", LOOK_UP)
+#: Who said a fact that a problem heard.
+WEB, HUMAN = "the web", "the owner"
+#: Why a question has no answer now. Only the first one is asked again by itself; a person decides the rest.
+UNSETTLED, TAKEN_BACK = "not settled", "withdrawn"
+DISAGREE, LEFT = "two settled records disagree", "left alone by the owner"
+#: Days until a question that didn't settle goes out again: 1, 2, 4 and so on, never more than this.
+LONGEST_WAIT = 32
+#: What a problem hears of a question that nobody asked yet.
+NOTHING = {"says": None, "by": None, "record": None, "look": None}
+STAMP = "%Y-%m-%dT%H:%M:%S.%fZ"
 
 
 class WebRecordRefused(ValueError):
@@ -170,7 +196,7 @@ def _write(held, path):
 
 
 def _now():
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    return datetime.now(UTC).strftime(STAMP)
 
 
 def record_id(record):
@@ -193,8 +219,10 @@ def save_guess(name, line, guess, path=None):
 
 def save_answer(problem, sentence, heard, yes, answer, recipe, path=None):
     """Append what a group of neurons made of two web facts, and return it, or None when writes are off.
-    It carries the mark of what it came from: `heard` names, for each part of the problem, the question,
-    what its web record says and that record's sha256. It is a log. Nothing answers from it."""
+    It carries the mark of what it came from: `heard` names, for each part of the problem, the question and
+    the fact that answered it (`Known.now`): what it says, by whom, its row's sha256 and at which look the web
+    gave it. It is a log. Nothing answers from it. `answer` None: there is none yet, and the problem waits on
+    the practice list (`Known.open`)."""
     held = {
         "schema": ANSWER,
         "problem": problem,
@@ -210,81 +238,191 @@ def save_answer(problem, sentence, heard, yes, answer, recipe, path=None):
 
 
 def withdraw(record, why, path=None):
-    """Take back the web record with this sha256. Only a person calls this, on this computer: nothing that
-    comes from a page or the inbox does. Every answer that names the record is open again from now on."""
-    _need(
-        record in {record_id(r) for r in read_web_records(path)[0]}, "no web record has this sha256"
-    )
-    return _write({"schema": WITHDRAWN, "record": record, "why": why, "at": _now()}, path)
+    """Take back the web record with this sha256. Every answer that names it is open again from now on. Only
+    the owner's command leads here and to `owner_says`: nothing that comes from a page or the inbox does."""
+    return _write(_checked_word(_row(WITHDRAWN, why, record=record), Known(path)), path)
 
 
-def close_question(name, line, why, path=None):
-    """The owner's correction: no web record answers this question, not one fetched later either, until
-    `open_question`. Only a person calls these two, on this computer."""
-    return _write(_owner(name, line, True, why, path), path)
+def owner_says(name, line, says, why, path=None):
+    """The owner's own word about one question, one of WORDS. The newest counts, and it wins over every web
+    record, also one fetched later."""
+    row = _row(OWNER, why, name=name, line=line, answer=says)
+    return _write(_checked_word(row, Known(path)), path)
 
 
-def open_question(name, line, why, path=None):
-    """The owner lifts the correction."""
-    return _write(_owner(name, line, False, why, path), path)
+def _row(schema, why, **what):
+    return {"schema": schema, **what, "why": why, "at": _now(), "id": uuid.uuid4().hex}
 
 
-def _owner(name, line, closed, why, path):
+def _checked_word(row, known):
+    """`known` has the names and the records that there are: `Known`, or for the command `Listed`."""
     from snn_data_lake.sensorimotor.web_inbox import in_titles  # it imports this module
 
-    _need(line in LINES, "a line of the signed table")
-    _need(  # a misspelled name would close nothing, and nobody would hear of it
-        type(name) is str
-        and name.strip()
-        and (any(h and h.get("name") == name for h in _stored(path)) or in_titles(name)),
+    _need(isinstance(row, dict), "the owner's word is a dict")
+    what = {k: v for k, v in row.items() if k not in ("schema", "why", "at", "id")}
+    why, name = row.get("why"), row.get("name")
+    _need(isinstance(why, str) and len(why) <= MAX_RAW, f"why is at most {MAX_RAW} characters")
+    _need(re.fullmatch("[0-9a-f]{32}", str(row.get("id"))), "an id of its own")
+    at = str(row.get("at"))
+    _need(datetime.strptime(at, STAMP).strftime(STAMP) == at, "the time it was said")
+    if row.get("schema") == WITHDRAWN:
+        _need(set(what) == {"record"}, "a withdrawal names a record")
+        _need(what["record"] in known.records, "no web record has this sha256")
+        return row
+    _need(row.get("schema") == OWNER and set(what) == {"name", "line", "answer"}, "not a word")
+    _need(row["answer"] in WORDS, f"one of {WORDS}")
+    _need(row["line"] in LINES, "a line of the signed table")
+    _need(  # a misspelled name would change nothing, and nobody would hear of it
+        type(name) is str and name.strip() and (name in known.names or in_titles(name)),
         "a name, letter for letter, that a web record or the list of articles has",
     )
-    held = {"schema": OWNER, "name": name, "line": line, "closed": closed, "why": why}
-    return {**held, "at": _now()}
+    return row
 
 
-def standing(path=None):
-    """{(name, line): the web record that answers it now, or False when none does}. A question that was
-    never looked up isn't in it; one whose only record was withdrawn is, as False. One settled record answers, but not
-    - when it was withdrawn or the owner closed the question;
-    - when another settled record says the opposite, until one of the two is withdrawn;
-    - when one source of a later record says the opposite. A later "can't tell" changes nothing."""
-    notes = [held for held in _stored(path) if held and held.get("schema") in (WITHDRAWN, OWNER)]
-    gone = {held["record"] for held in notes if held["schema"] == WITHDRAWN}
-    now, settled = {}, {}
-    for record in read_web_records(path)[0]:
-        question, answer = (record["name"], record["line"]), record["answer"]
-        before = now.setdefault(question, False)
-        if record_id(record) in gone:
-            continue
-        if answer != "not settled":
-            settled.setdefault(question, set()).add(answer)
-            now[question] = record
-        elif before and {"yes": "no", "no": "yes"}[before["answer"]] in {
-            source["says"] for source in record["sources"]
-        }:
-            now[question] = False
-    now |= {question: False for question, answers in settled.items() if len(answers) == 2}
-    closed = {(h["name"], h["line"]): h["closed"] for h in notes if h["schema"] == OWNER}
-    return now | {question: False for question, shut in closed.items() if shut}
+def take_words():
+    """The brain's side of the command: check each file in <home>/web/owner and write it to the lake as it is,
+    with its own time and id, so a file that is taken twice changes nothing. While the lake takes no
+    writes, everything stays where it is."""
+    from snn_data_lake.sensorimotor.web_inbox import folder, note
+
+    paths = [] if WRITES_OFF.get() else sorted(folder("owner").glob("*.json"))
+    known = Known() if paths else None
+    for path in paths:
+        try:
+            row = _checked_word(json.loads(path.read_text(encoding="utf-8")), known)
+        except (ValueError, TypeError) as exc:
+            note(f"threw away a broken word of the owner's, {path.name}: {exc}")
+        else:
+            if row["id"] not in known.taken:
+                row["at"] = min(row["at"], _now())  # a clock that was ahead must not win for years
+                _write(row, None)
+                note(f"the owner's word: {json.dumps(row)}")
+        path.unlink()
 
 
-def open_answers(path=None):
-    """The answers that no longer stand on their web records, each the newest one for its problem, sentence
-    and two questions. Worked out from the lake at every call, so no list can miss one. Working the problem out
-    again is what closes one."""
-    now, newest, gone = standing(path), {}, set()
-    for held in _stored(path):
-        if held and held.get("schema") == WITHDRAWN:
-            gone.add(held["record"])
-        elif held and held.get("schema") == ANSWER:
-            asked = tuple((h["name"], h["line"]) for h in held["heard"])
-            newest[held["problem"], held["sentence"], asked] = held
-    return [
-        held
-        for held in newest.values()
-        if any(h["record"] in gone or not now.get((h["name"], h["line"])) for h in held["heard"])
-    ]
+def _asks(row):
+    return row["name"], row["line"]
+
+
+class Known:
+    """Everything under the web tag, read from the lake once, and what follows from it now.
+
+    now       {(name, line): fact} for every question that was asked, looked up or spoken about. A fact has
+              `says`, `by`, `record` and `look`; without an answer `says` is None and `why` tells the reason.
+              The owner's newest word goes first, by its own time. Without one, a settled record answers,
+              but not
+              - when it was withdrawn;
+              - when another settled record says the opposite, until one of the two is withdrawn;
+              - when one source of a later record says the opposite. A later "can't tell" changes nothing.
+    records   {sha256: web record}, names: the names in them, gone: {sha256: when it was withdrawn}.
+    taken     the ids of the owner's words that are in the lake."""
+
+    def __init__(self, path=None):
+        self.records, self.gone, self.now, self.names, self.taken = {}, {}, {}, set(), set()
+        self._of, self._looks, self._asked, self._words, self._answers = {}, {}, {}, {}, {}
+        for place, row in enumerate(_stored(path)):
+            schema = row and row.get("schema")
+            if schema == GUESS:
+                self._asked.setdefault(_asks(row), []).append((place, row["asked"]))
+            elif schema == ANSWER:
+                asked = tuple(_asks(h) for h in row["heard"])
+                self._answers[row["problem"], row["sentence"], asked] = row
+            elif schema == WITHDRAWN:
+                self.gone[row["record"]] = max(row["at"], self.gone.get(row["record"], ""))
+                self.taken.add(row["id"])
+            elif schema == OWNER:
+                self.taken.add(row["id"])
+                before = self._words.get(_asks(row))
+                if before is None or before[1]["at"] <= row["at"]:
+                    self._words[_asks(row)] = place, row
+            else:
+                try:
+                    sha = record_id(_checked(row))
+                except ValueError:  # `read_web_records` counts these
+                    continue
+                self.records[sha] = self._of.setdefault(_asks(row), {})[sha] = row
+                self._looks[sha] = len(self._asked.get(_asks(row), ()))
+                self.names.add(row["name"])
+        for question in sorted({*self._of, *self._asked, *self._words}):
+            self.now[question] = self._fact(question)
+
+    def of(self, question):
+        """The web records of one question that weren't withdrawn, oldest first."""
+        return {s: r for s, r in self._of.get(question, {}).items() if s not in self.gone}
+
+    def _fact(self, question):
+        _, word = self._words.get(question, (-1, {"answer": None}))
+        if word["answer"] in ("yes", "no"):
+            return NOTHING | {"says": word["answer"], "by": HUMAN, "record": record_id(word)}
+        if word["answer"] == "leave it":
+            return NOTHING | {"why": LEFT}
+        stands, settled = None, set()
+        for sha, record in self.of(question).items():
+            if record["answer"] != UNSETTLED:
+                settled.add(record["answer"])
+                look = self._looks[sha]
+                stands = {"says": record["answer"], "by": WEB, "record": sha, "look": look}
+            elif stands and {"yes": "no", "no": "yes"}[stands["says"]] in {
+                source["says"] for source in record["sources"]
+            }:
+                stands = None
+        if len(settled) == 2:
+            return NOTHING | {"why": DISAGREE}
+        back = [self.gone[sha] for sha in self._of.get(question, ()) if sha in self.gone]
+        if back and not stands and not (word["answer"] == LOOK_UP and word["at"] > max(back)):
+            return NOTHING | {"why": TAKEN_BACK}
+        return stands or NOTHING | {"why": UNSETTLED}
+
+    def due(self, question):
+        """When a question goes out again: 1, 2, 4 and so on days after it last did, at most LONGEST_WAIT. None:
+        it never did, or not since the owner said "look it up", which starts the waits anew. Count and time
+        come from the guesses, one of which is written before each asking."""
+        place, word = self._words.get(question, (-1, {"answer": None}))
+        since = place if word["answer"] == LOOK_UP else -1
+        asked = [at for at_place, at in self._asked.get(question, ()) if at_place > since]
+        if not asked:
+            return None
+        if asked[-1] > _now():  # a clock that was ahead
+            return ""  # now, before all others
+        wait = timedelta(days=min(2 ** (len(asked) - 1), LONGEST_WAIT))
+        return (datetime.strptime(asked[-1], STAMP) + wait).strftime(STAMP)
+
+    def open(self, recipes=None):
+        """The practice list: every problem without an answer that stands, each as its newest row for the
+        sentence and the two questions. Worked out from the lake every time, so no list can miss one. Working
+        the problem out again is what closes it. `recipes`: each group's held digest now."""
+        return [row for row in self._answers.values() if not self._stands(row, recipes)]
+
+    def is_open(self, problem, sentence, questions):
+        row = self._answers.get((problem, sentence, tuple(questions)))
+        return row is not None and not self._stands(row, None)
+
+    def _stands(self, row, recipes):
+        if row["answer"] is None:
+            return False
+        if recipes is not None and recipes.get(row["problem"]) != row["recipe"]:
+            return False
+        for heard in row["heard"]:
+            fact = self.now.get(_asks(heard), NOTHING)
+            if (
+                heard["record"] in self.gone
+                or fact["says"] != heard["says"]
+                or (heard["by"] == HUMAN and fact["by"] != HUMAN)  # that word was taken back
+            ):
+                return False
+        return True
+
+    def to_ask(self, recipes=None):
+        """(what the owner wants looked up, what is due again with the longest overdue first)."""
+        told = [
+            question
+            for question, (_, word) in self._words.items()
+            if word["answer"] == LOOK_UP and self.due(question) is None
+        ]
+        waits = {_asks(h) for row in self.open(recipes) for h in row["heard"]}
+        waits = {q for q in waits & set(self.now) if self.now[q].get("why") == UNSETTLED}
+        due = sorted((self.due(q), q) for q in waits if self.due(q) is not None)
+        return told, [question for when, question in due if when <= _now()]
 
 
 def _stored(path):
@@ -296,6 +434,61 @@ def _stored(path):
             except ValueError:
                 held = None
             yield held if isinstance(held, dict) else None
+
+
+def leave_list(known, overdue, recipes=None):
+    """<home>/web/stands.json: what stands, what waits and how many questions are due again but had no room,
+    for the command, which never opens the lake."""
+    from snn_data_lake.sensorimotor.web_inbox import folder, save
+
+    def records(question):
+        for sha, record in known.of(question).items():
+            said = ", ".join(f"{s['source']}: {s['raw'] or s['says']}" for s in record["sources"])
+            yield {"sha256": sha, "answer": record["answer"], "said": said}
+
+    questions = [
+        {"name": question[0], "line": question[1], **fact, "records": list(records(question))}
+        for question, fact in known.now.items()
+    ]
+    waits = [row["sentence"] for row in known.open(recipes)]
+    held = {"at": _now(), "questions": questions, "waits": waits, "overdue": overdue}
+    try:
+        save(folder() / "stands.json", held)
+    except (
+        PermissionError
+    ):  # Windows, while the command reads the old one: the next step tries again
+        pass
+
+
+class Listed:
+    """What the brain left in stands.json, for the command."""
+
+    def __init__(self):
+        from snn_data_lake.sensorimotor.web_inbox import folder
+
+        path = folder() / "stands.json"
+        held = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        self.at = held.get("at", "never")
+        self.questions, self.waits = held.get("questions", []), held.get("waits", [])
+        self.overdue = held.get("overdue", 0)
+        self.names = {question["name"] for question in self.questions}
+        self.records = {record["sha256"] for q in self.questions for record in q["records"]}
+
+
+def tell(row):
+    """The command's side of `take_words`: one file for each word, so none can be lost under another."""
+    from snn_data_lake.sensorimotor.web_inbox import folder, save
+
+    save(folder("owner") / f"{row['id']}.json", _checked_word(row, Listed()))
+
+
+def _show(question):
+    fact = f"{question['says']}, {question['by']}" if question["says"] else question["why"]
+    if question["look"] is not None:
+        fact += f", look {question['look']}"
+    print(f"{question['name']} | {question['line']} | {fact}")
+    for record in question["records"]:
+        print(f"    {record['sha256'][:12]} {record['answer']} ({record['said']})")
 
 
 def read_guesses(path=None):
@@ -317,7 +510,7 @@ def read_web_records(path=None):
     return records, skipped
 
 
-def main():
+def self_check():
     def page(address):
         return {
             "address": address,
@@ -347,6 +540,49 @@ def main():
         "self-check OK: two agreeing sources settle, a split doesn't, a forged answer is refused,"
     )
     print("both records come back as stored, and neither is a fact. Nothing calls the writer yet.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--show", action="store_true")
+    parser.add_argument("--says", nargs=3, metavar=("NAME", "LINE", "ANSWER"))
+    parser.add_argument("--withdraw", metavar="SHA256")
+    parser.add_argument("--why", default="")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")  # a name the console has no letters for
+    if not (args.show or args.says or args.withdraw):
+        return self_check()
+    listed = Listed()
+    if args.show:
+        print(f"as the brain left it: {listed.at}")
+        for question in listed.questions:
+            _show(question)
+        for sentence in listed.waits:
+            print(f"waits: {sentence}")
+        print(f"due again, but no room yet: {listed.overdue}")
+        return
+    if args.withdraw:
+        full = [sha for sha in listed.records if sha.startswith(args.withdraw)]
+        row = _row(WITHDRAWN, args.why, record=full[0] if len(full) == 1 else args.withdraw)
+    else:
+        name, line, says = args.says
+        row = _row(OWNER, args.why, name=name, line=line, answer=says)
+    try:
+        tell(row)
+    except WebRecordRefused as exc:
+        raise SystemExit(f"not taken: {exc}") from exc
+    print("Taken. It waits for the brain, which writes it down in its next step.")
+    for question in listed.questions:
+        if (
+            args.says == [question["name"], question["line"], LOOK_UP]
+            and question.get("why") == DISAGREE
+        ):
+            print(
+                "Looking it up can't help here: two settled records disagree. Nothing stands until the"
+            )
+            print("wrong one is withdrawn (--withdraw), or you say yes or no.")
+            _show(question)
 
 
 if __name__ == "__main__":

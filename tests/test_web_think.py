@@ -1,7 +1,8 @@
 """The brain thinks with what it looked up: two web facts go through a rule that a group learned.
 
 Signed text: specs/022-unified-brain-arc/evidence/web-lookup-ROW-1227.md, section 3, points 9 to 11,
-and two-answers-group-DESIGN-1227.md beside it (A and B, 2026-12-27). Off by default.
+two-answers-group-DESIGN-1227.md and web-again-and-corrections-DESIGN-1227.md beside it (A and B,
+2026-12-27). Off by default.
 """
 
 import itertools
@@ -10,6 +11,8 @@ import os
 import subprocess
 import sys
 import threading
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from test_g9_posed_actor import _bind
@@ -23,20 +26,18 @@ from snn_data_lake.readout.taught_problems import LABELS, Turn
 from snn_data_lake.sensorimotor import web_fetch, web_inbox, web_lookup, web_records, web_think
 from snn_data_lake.sensorimotor.web_inbox import folder
 from snn_data_lake.sensorimotor.web_records import (
+    Known,
     WebRecordRefused,
-    close_question,
     make_web_record,
-    open_answers,
-    open_question,
+    owner_says,
     read_web_records,
     record_id,
     save_web_record,
-    standing,
     withdraw,
 )
-from snn_data_lake.sensorimotor.web_think import work_out
+from snn_data_lake.sensorimotor.web_think import look_again, work_out
 from snn_data_lake.substrate import home
-from snn_data_lake.substrate.binlog import BinLog
+from snn_data_lake.substrate.binlog import WRITES_OFF, BinLog
 
 WEB = {"lines": [HEIGHT, BORN], "yes": LABELS[1]}
 RULE = "first yes, second no"
@@ -112,6 +113,10 @@ def think(brain, first="K2", second="Ada"):
     return work_out(brain, Q, SENTENCE.format(first, second), [first, second])
 
 
+def open_answers():
+    return Known().open()
+
+
 def outbox():
     return sorted(json.loads(p.read_text())["name"] for p in folder("outbox").iterdir())
 
@@ -129,9 +134,10 @@ def test_two_facts_go_through_the_learned_rule_and_change_nothing_in_the_brain(m
     got = think(mind)
     assert got["answer"] == says[RULES[RULE](a, b)]
     # the mark: where each fact came from, which question fed which part, which label is yes
+    web = {"by": "the web", "look": 0}  # these two came without a look of the brain's
     assert got["heard"] == [
-        {"part": PARTS[0], "name": "K2", "line": HEIGHT, "says": says[a], "record": ids[0]},
-        {"part": PARTS[1], "name": "Ada", "line": BORN, "says": says[b], "record": ids[1]},
+        {"part": PARTS[0], "name": "K2", "line": HEIGHT, "says": says[a], "record": ids[0]} | web,
+        {"part": PARTS[1], "name": "Ada", "line": BORN, "says": says[b], "record": ids[1]} | web,
     ]
     assert got["yes"] == LABELS[1] and got["trust"] == "untrusted-data"
     assert got["recipe"] == digests[Q] and got["sentence"] == SENTENCE.format("K2", "Ada")
@@ -188,13 +194,7 @@ def test_without_both_facts_there_is_no_answer_and_the_missing_one_is_asked_for(
         ("Ada", "don't know"),
     ]
     fact("K2", HEIGHT, "yes")
-    assert think(mind) is None and open_answers() == []
-
-
-def test_a_question_that_was_looked_up_and_did_not_settle_is_not_asked_again(mind):
-    save_web_record(record("K2", HEIGHT, "yes", "can't tell"))
-    fact("Ada", BORN, "no")
-    assert think(mind) is None and outbox() == []
+    assert think(mind) is None and len(web_records.read_guesses()) == 2
 
 
 def test_switched_off_it_answers_nothing_and_asks_nothing(mind):
@@ -263,24 +263,24 @@ def lake(tmp_path, monkeypatch):
     monkeypatch.setenv("NORD_HOME", str(tmp_path))
 
 
-def now():
-    held = standing().get(("K2", HEIGHT), "never looked up")
-    return held["answer"] if isinstance(held, dict) else held
+def now(name="K2", line=HEIGHT):
+    fact = Known().now.get((name, line), {"says": None, "why": "never looked up"})
+    return fact["says"] or fact["why"]
 
 
 def test_the_later_lookup_rule(lake):
     assert now() == "never looked up"
     save_web_record(record("K2", HEIGHT, "yes"))
-    assert now() is False  # one source
+    assert now() == web_records.UNSETTLED  # one source
     fact("K2", HEIGHT, "yes", day=1)
     assert now() == "yes"
     save_web_record(record("K2", HEIGHT, "can't tell", "can't tell", day=2))
     save_web_record(record("K2", HEIGHT, "yes", "can't tell", day=3))
     assert now() == "yes"  # a later "can't tell" changes nothing
     save_web_record(record("K2", HEIGHT, "yes", "no", day=4))
-    assert now() is False  # one later source says the opposite
+    assert now() == web_records.UNSETTLED  # one later source says the opposite
     save_web_record(record("K2", HEIGHT, "yes", "can't tell", day=5))
-    assert now() is False
+    assert now() == web_records.UNSETTLED
     fact("K2", HEIGHT, "yes", day=6)
     assert now() == "yes"  # looked up again, and settled again
 
@@ -288,7 +288,7 @@ def test_the_later_lookup_rule(lake):
 @pytest.mark.parametrize("which", (0, 1))
 def test_two_settled_records_that_contradict_give_no_answer_until_one_is_withdrawn(lake, which):
     ids = [fact("K2", HEIGHT, "yes", day=1), fact("K2", HEIGHT, "no", day=2)]
-    assert now() is False
+    assert now() == web_records.DISAGREE
     withdraw(ids[which], "wrong")
     assert now() == ["no", "yes"][which]
 
@@ -303,25 +303,30 @@ def test_only_a_known_record_can_be_withdrawn(lake):
 
 def test_nothing_that_handles_pages_can_take_a_fact_back_or_open_a_question():
     for module in (web_inbox, web_fetch, web_lookup, web_think):
-        assert not {"withdraw", "close_question", "open_question"} & set(vars(module)), module
+        assert not {"withdraw", "owner_says", "tell"} & set(vars(module)), module
 
 
 def test_the_owners_correction_wins_over_every_later_lookup(lake):
     fact("K2", HEIGHT, "no", day=1)
     fact("Ada", HEIGHT, "yes", day=1)
-    close_question("K2", HEIGHT, "it is 8,611 m")
-    assert now() is False
+    owner_says("K2", HEIGHT, "leave it", "that page is wrong")
+    assert now() == web_records.LEFT
     fact("K2", HEIGHT, "no", day=2)
-    assert now() is False  # the wrong fact came back, and still answers nothing
-    assert standing()["Ada", HEIGHT]["answer"] == "yes"  # that question alone
-    open_question("K2", HEIGHT, "the page is right now")
+    assert now() == web_records.LEFT  # the wrong fact came back, and still answers nothing
+    assert now("Ada") == "yes"  # that question alone
+    owner_says("K2", HEIGHT, "yes", "it is 8,611 m")
+    assert now() == "yes"
+    fact("K2", HEIGHT, "no", day=3)
+    assert now() == "yes"
+    owner_says("K2", HEIGHT, "look it up", "the page is right now")
     assert now() == "no"
-    with pytest.raises(WebRecordRefused, match="signed table"):
-        close_question("K2", "is red", "?")
+    for line, says, match in (("is red", "yes", "signed table"), (HEIGHT, "maybe", "one of")):
+        with pytest.raises(WebRecordRefused, match=match):
+            owner_says("K2", line, says, "?")
 
 
-def test_a_closed_question_that_was_never_looked_up_is_not_asked(mind):
-    close_question("K2", HEIGHT, "leave it")
+def test_a_question_left_alone_that_was_never_looked_up_is_not_asked(mind):
+    owner_says("K2", HEIGHT, "leave it", "")
     assert think(mind) is None and outbox() == ["Ada"]
 
 
@@ -331,24 +336,24 @@ def test_a_closed_question_that_was_never_looked_up_is_not_asked(mind):
 def test_a_withdrawn_question_is_not_asked_again_by_itself(mind):
     withdraw(fact("K2", HEIGHT, "yes"), "wrong page")  # its only record
     fact("Ada", BORN, "no")
-    assert standing()["K2", HEIGHT] is False and think(mind) is None and outbox() == []
+    assert now() == web_records.TAKEN_BACK and think(mind) is None and outbox() == []
     fact("K2", HEIGHT, "no", day=28)
     assert think(mind)["heard"][0]["says"] == "no"
 
 
 @pytest.mark.parametrize("name", ["K2 ", "k2", "", " ", None, "K3"])
-@pytest.mark.parametrize("change", [close_question, open_question])
-def test_a_correction_with_a_name_nothing_has_is_refused(mind, change, name):
+def test_a_correction_with_a_name_nothing_has_is_refused(mind, name):
     fact("K2", HEIGHT, "yes")
     with pytest.raises(WebRecordRefused, match="letter for letter"):
-        change(name, HEIGHT, "?")
-    assert standing()["K2", HEIGHT]
+        owner_says(name, HEIGHT, "leave it", "?")
+    assert now() == "yes"
 
 
 def test_a_correction_may_name_a_record_or_a_listed_article(mind):
     fact("Bob", BORN, "yes")  # no longer in the list
-    assert close_question("Bob", BORN, "?") and close_question("K2", HEIGHT, "never looked up")
-    assert standing() == {("Bob", BORN): False, ("K2", HEIGHT): False}
+    for name, line in (("Bob", BORN), ("K2", HEIGHT)):
+        assert owner_says(name, line, "leave it", "?")
+    assert now("Bob", BORN) == now() == web_records.LEFT
 
 
 def test_working_one_sentence_out_again_closes_no_other_sentence_about_the_same_two(mind):
@@ -386,9 +391,15 @@ def test_an_answer_opens_too_when_its_fact_no_longer_stands(mind):
     held = think(mind)
     fact("K2", HEIGHT, "yes", day=28)
     assert open_answers() == []  # another record that says the same
-    close_question("Ada", BORN, "she was born in 1815")
+    owner_says("Ada", BORN, "leave it", "?")
     assert open_answers() == [held]
-    open_question("Ada", BORN, "my mistake")
+    owner_says("Ada", BORN, "look it up", "my mistake")
+    assert open_answers() == []
+    owner_says("Ada", BORN, "no", "the same as the pages")
+    assert open_answers() == []
+    owner_says("Ada", BORN, "yes", "she was born in 1815")
+    assert open_answers() == [held]  # it heard the opposite
+    owner_says("Ada", BORN, "look it up", "my mistake")
     assert open_answers() == []
     save_web_record(record("K2", HEIGHT, "no", day=29))
     assert open_answers() == [held]
@@ -397,10 +408,419 @@ def test_an_answer_opens_too_when_its_fact_no_longer_stands(mind):
 def test_the_notes_are_no_web_records_and_the_old_readers_do_not_see_them(mind):
     k2 = fact("K2", HEIGHT, "yes")
     fact("Ada", BORN, "no")
-    think(mind), withdraw(k2, "wrong page"), close_question("Ada", BORN, "?")
+    think(mind), withdraw(k2, "wrong page"), owner_says("Ada", BORN, "yes", "?")
     records, skipped = read_web_records()
     assert len(records) == 2 and skipped == 0
     assert home.KnowledgeLog().count() == 0 and home.load_episodes(all_kinds=True) == []
+
+
+# ---- the practice list: looking again later ----
+
+
+@pytest.fixture
+def days(monkeypatch):
+    """The clock of the web rows. `days(n)` lets n days pass."""
+    clock = [datetime(2026, 12, 27, tzinfo=UTC)]
+
+    def tick():  # no two rows at the same moment
+        clock[0] += timedelta(milliseconds=1)
+        return clock[0].strftime(web_records.STAMP)
+
+    monkeypatch.setattr(web_records, "_now", tick)
+    return lambda n: clock.__setitem__(0, clock[0] + timedelta(days=n))
+
+
+def came_back(name, line, record):
+    """The fetching process answers one question."""
+    web_inbox.put("inbox", name, line, record)
+
+
+def asked(name="K2"):
+    return sum(g["name"] == name for g in web_records.read_guesses())
+
+
+def command(*args):
+    return web_records.main(list(args))
+
+
+def test_a_problem_without_an_answer_waits_once_and_is_worked_out_when_its_facts_come(mind):
+    assert think(mind) is None and think(mind) is None
+    (waiting,) = open_answers()
+    assert waiting["answer"] is None and waiting["sentence"] == SENTENCE.format("K2", "Ada")
+    assert [h["says"] for h in waiting["heard"]] == [None, None]
+    assert look_again(mind) == [] and open_answers() == [waiting] and asked() == 1
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
+    assert look_again(mind) == [] and open_answers() == [waiting]
+    came_back("Ada", BORN, record("Ada", BORN, "no", "no"))
+    (got,) = look_again(mind)
+    assert got["answer"] == "yes" and open_answers() == [] == look_again(mind)
+    assert [(h["says"], h["by"], h["look"]) for h in got["heard"]] == [
+        ("yes", "the web", 1),
+        ("no", "the web", 1),
+    ]
+
+
+@pytest.mark.parametrize("nothing", (False, True))
+def test_a_question_that_did_not_settle_goes_out_again_after_1_2_4_days_and_so_on(
+    mind, days, nothing
+):
+    fact("Ada", BORN, "no")
+    think(mind)
+    for n, wait in enumerate((1, 2, 4, 8, 16, 32, 32, 32), 1):
+        unsettled = record("K2", HEIGHT, "yes", "can't tell", day=n)
+        came_back("K2", HEIGHT, None if nothing else unsettled)
+        assert look_again(mind) == [] and outbox() == [] and asked() == n
+        days(wait - 0.01)
+        assert look_again(mind) == [] and outbox() == [] and asked() == n
+        days(0.01)
+        assert think(mind) is None and outbox() == []  # only `look_again` asks a second time
+        assert look_again(mind) == [] and outbox() == ["K2"] and asked() == n + 1
+        assert look_again(mind) == [] and asked() == n + 1
+    days(100)  # the PC was off: the question waits already
+    assert look_again(mind) == [] and asked() == 9
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
+    (got,) = look_again(mind)
+    assert got["answer"] == "yes" and got["heard"][0]["look"] == 9
+
+
+def test_a_clock_that_was_ahead_does_not_hold_a_question_back(mind, days):
+    fact("Ada", BORN, "no")
+    days(1000), think(mind), days(-1000)
+    came_back("K2", HEIGHT, None)
+    look_again(mind)
+    assert outbox() == ["K2"] and asked() == 2
+    came_back("K2", HEIGHT, None), look_again(mind)  # the waits count from the new asking
+    assert outbox() == []
+    days(2), look_again(mind)
+    assert outbox() == ["K2"] and asked() == 3
+
+
+def test_a_fact_that_one_later_source_denies_goes_out_again_and_can_come_back(mind, days):
+    fact("Ada", BORN, "no")
+    think(mind)
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
+    (held,) = look_again(mind)
+    save_web_record(record("K2", HEIGHT, "no", day=28))
+    days(1)
+    assert look_again(mind) == [] and outbox() == ["K2"] and open_answers() == [held]
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes", day=29))
+    assert look_again(mind) == [] == open_answers()  # it stands again
+
+
+@pytest.mark.parametrize("why", ("withdrawn", "two disagree", "left alone", "answered"))
+def test_where_a_person_decides_nothing_goes_out_again_until_the_person_says_so(mind, days, why):
+    fact("Ada", BORN, "no")
+    think(mind)
+    k2 = fact("K2", HEIGHT, "yes")
+    look_again(mind)
+    next(folder("outbox").iterdir()).unlink()
+    if why == "withdrawn":
+        withdraw(k2, "wrong page")
+    elif why == "two disagree":
+        fact("K2", HEIGHT, "no", day=28)
+    elif why == "left alone":
+        owner_says("K2", HEIGHT, "leave it", "")
+    for _ in range(9):
+        days(100)
+        look_again(mind)
+    assert outbox() == [] and asked() == 1
+    before = now()
+    command("--says", "K2", HEIGHT, "look it up")
+    for _ in range(3):
+        look_again(mind)
+    assert outbox() == ["K2"] and asked() == 2  # once, also when it has an answer
+    assert now() == {"answered": "yes", "two disagree": before, "left alone": "yes"}.get(
+        why, web_records.UNSETTLED
+    )
+
+
+def test_look_it_up_starts_the_waits_anew(mind, days):
+    fact("Ada", BORN, "no")
+    think(mind)
+    for wait in (1, 2, 4):
+        came_back("K2", HEIGHT, None), days(wait), look_again(mind)
+    came_back("K2", HEIGHT, None)
+    command("--says", "K2", HEIGHT, "look it up"), look_again(mind)
+    assert asked() == 5
+    came_back("K2", HEIGHT, None), look_again(mind)
+    assert outbox() == []
+    days(1), look_again(mind)
+    assert outbox() == ["K2"] and asked() == 6
+
+
+def test_the_longest_overdue_goes_first_and_later_looks_leave_room_for_new_questions(
+    mind, days, monkeypatch
+):
+    monkeypatch.setattr(web_inbox, "ROOM", 2)
+    names = ["K1", "K2", "K3", "K4"]
+    (folder() / "titles.txt").write_text("Ada\n" + "\n".join(names) + "\n")
+    for name in reversed(names):
+        think(mind, name), days(0.1)
+        came_back(name, HEIGHT, None)
+    came_back("Ada", BORN, None), look_again(mind)
+    fact("Ada", BORN, "no"), days(2), look_again(mind)
+    assert outbox() == ["K3", "K4"] and web_records.Listed().overdue == 2
+    came_back("K4", HEIGHT, None), look_again(mind)
+    assert outbox() == ["K2", "K3"] and web_records.Listed().overdue == 1
+
+
+def test_a_problem_whose_group_is_gone_does_not_stop_the_others(mind):
+    k2 = fact("K2", HEIGHT, "yes")
+    fact("Ada", BORN, "no")
+    gone = think(mind)
+    web_records.save_answer("gone", "?", gone["heard"], LABELS[1], "yes", gone["recipe"])
+    withdraw(k2, "wrong page"), fact("K2", HEIGHT, "yes", day=28)
+    assert [got["problem"] for got in look_again(mind)] == [Q]
+    assert [row["problem"] for row in open_answers()] == ["gone"]
+
+
+def test_a_group_that_says_nothing_leaves_the_problem_on_the_list(mind, monkeypatch):
+    fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
+    with monkeypatch.context() as m:
+        m.setattr(mind._g9_actors[Q], "read_held", lambda turns, parts: "ARM")
+        assert think(mind) is None and look_again(mind) == [] and len(open_answers()) == 1
+    assert [got["answer"] for got in look_again(mind)] == ["yes"] and open_answers() == []
+
+
+def test_an_answer_of_a_recipe_that_changed_is_worked_out_again(mind, monkeypatch):
+    fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
+    first = think(mind)
+    assert look_again(mind) == []
+    monkeypatch.setattr(mind._g9_actors[Q], "held_digest", lambda: "1" * 64)
+    (again,) = look_again(mind)
+    assert again["recipe"] == "1" * 64 != first["recipe"] and look_again(mind) == []
+
+
+def test_switched_off_or_stopped_it_takes_nothing_in_and_looks_nothing_up(mind, monkeypatch):
+    think(mind)
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes"))
+    (folder() / "ON").unlink()
+    command("--says", "Ada", BORN, "no")  # the command works, and waits
+    before = lake_bytes()
+    assert look_again(mind) == [] and lake_bytes() == before
+    (folder() / "ON").touch()
+    with monkeypatch.context() as m:
+        m.setattr(mind, "_r2_fault", {"phase": "commit", "cause": "x"})
+        assert look_again(mind) == [] and lake_bytes() == before
+    assert [got["answer"] for got in look_again(mind)] == ["yes"]
+
+
+def test_the_lake_is_read_as_often_for_three_problems_as_for_one(mind, monkeypatch):
+    reads, read = [], web_records._stored
+    monkeypatch.setattr(web_records, "_stored", lambda path: reads.append(1) or read(path))
+    counts = []
+    for name in ("K2", "K1", "K3"):
+        think(mind, name)
+        reads.clear()
+        assert look_again(mind) == []
+        counts.append(len(reads))
+    assert counts == [2, 2, 2]
+
+
+# ---- the owner's word ----
+
+
+def lake_bytes():
+    with open(home.knowledge_path(), "rb") as lake:
+        return lake.read()
+
+
+@pytest.mark.parametrize("later", (False, True))
+def test_the_owners_yes_or_no_is_the_answer_whatever_the_pages_say(mind, later):
+    fact("K2", HEIGHT, "no", day=1), fact("Ada", BORN, "no", day=1)
+    assert think(mind)["answer"] == "no"
+    command("--says", "K2", HEIGHT, "yes", "--why", "it is 8,611 m")
+    (got,) = look_again(mind)
+    if later:
+        fact("K2", HEIGHT, "no", day=2)
+        assert look_again(mind) == []
+        got = think(mind)
+    (word,) = [r for r in web_records._stored(None) if r["schema"] == web_records.OWNER]
+    assert got["answer"] == "yes" and open_answers() == [] and word["why"] == "it is 8,611 m"
+    assert got["heard"][0] == {
+        "part": PARTS[0],
+        "name": "K2",
+        "line": HEIGHT,
+        "says": "yes",
+        "by": "the owner",
+        "record": record_id(word),
+        "look": None,
+    }
+    assert got["heard"][1]["by"] == "the web" and got["trust"] == "untrusted-data"
+
+
+@pytest.mark.parametrize("back", ("leave it", "look it up"))
+def test_an_answer_that_rests_on_the_owners_word_opens_when_the_word_is_taken_back(mind, back):
+    fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
+    owner_says("K2", HEIGHT, "yes", "")
+    held = think(mind)
+    assert open_answers() == []
+    owner_says("K2", HEIGHT, back, "")
+    assert open_answers() == [held]  # also when the web says the same
+    assert [got["heard"][0]["by"] for got in look_again(mind)] == ["the web"] * (back != "leave it")
+
+
+def test_the_newest_word_counts_by_its_own_time_and_taking_one_twice_changes_nothing(mind, days):
+    fact("K2", HEIGHT, "no")
+    command("--says", "K2", HEIGHT, "leave it"), days(1), command("--says", "K2", HEIGHT, "yes")
+    older, newer = sorted(folder("owner").iterdir(), key=lambda p: json.loads(p.read_text())["at"])
+    kept = older.read_text()
+    older.unlink(), look_again(mind)
+    assert now() == "yes"
+    before = lake_bytes()
+    older.write_text(kept), look_again(mind)  # the older one comes last
+    assert now() == "yes" and len(lake_bytes()) > len(before)
+    before = lake_bytes()
+    older.write_text(kept), look_again(mind)
+    assert lake_bytes() == before and not list(folder("owner").iterdir())
+
+
+@pytest.mark.parametrize("ids", (("0", "1"), ("1", "0")))
+def test_withdrawn_and_then_looked_up_counts_in_the_order_it_was_said(mind, days, ids, monkeypatch):
+    k2, fresh = fact("K2", HEIGHT, "yes"), iter(ids)
+    look_again(mind)
+    with monkeypatch.context() as m:
+        named = lambda: SimpleNamespace(hex=next(fresh).zfill(32))  # noqa: E731
+        m.setattr(web_records.uuid, "uuid4", named)
+        command("--withdraw", k2), command("--says", "K2", HEIGHT, "look it up")
+    look_again(mind)  # both at once, and the files are taken by their names
+    assert now() == web_records.UNSETTLED and outbox() == ["K2"]
+    came_back("K2", HEIGHT, record("K2", HEIGHT, "yes", "yes", day=28)), look_again(mind)
+    assert now() == "yes"
+    command("--withdraw", record_id(record("K2", HEIGHT, "yes", "yes", day=28)))
+    look_again(mind)  # the older "look it up" doesn't lift this one
+    assert now() == web_records.TAKEN_BACK
+
+
+def test_a_word_from_a_clock_that_was_ahead_counts_from_when_it_was_taken(mind, days):
+    fact("K2", HEIGHT, "no")
+    days(1000), command("--says", "K2", HEIGHT, "leave it"), days(-1000)
+    (file,) = folder("owner").iterdir()
+    ahead = file.read_text()
+    look_again(mind)
+    command("--says", "K2", HEIGHT, "yes"), look_again(mind)
+    file.write_text(ahead), look_again(mind)  # a stop came between writing it down and deleting it
+    assert now() == "yes" and not list(folder("owner").iterdir())
+
+
+def test_the_list_is_left_at_the_next_step_when_windows_refuses_it_now(mind, monkeypatch):
+    fact("K2", HEIGHT, "yes")
+
+    def held_open(*args):
+        raise PermissionError
+
+    with monkeypatch.context() as m:
+        m.setattr(web_inbox.os, "replace", held_open)
+        assert look_again(mind) == [] and not (folder() / "stands.json").exists()
+    look_again(mind)
+    assert web_records.Listed().names == {"K2"}
+
+
+def test_a_word_from_a_clock_that_was_ahead_does_not_win_for_ever(mind, days):
+    fact("K2", HEIGHT, "no")
+    days(1000), command("--says", "K2", HEIGHT, "leave it"), days(-1000), look_again(mind)
+    assert now() == web_records.LEFT
+    command("--says", "K2", HEIGHT, "yes"), look_again(mind)
+    assert now() == "yes"
+
+
+def test_the_command_never_opens_the_lake(mind, monkeypatch, capsys):
+    k2 = fact("K2", HEIGHT, "yes")
+    fact("Bob", BORN, "yes"), look_again(mind)  # Bob is in no list of titles
+
+    def opened(*args):
+        raise AssertionError("the command opened the lake")
+
+    with monkeypatch.context() as m:
+        m.setattr(home, "_log", opened)
+        command("--show"), command("--says", "Bob", BORN, "no"), command("--withdraw", k2[:12])
+        for wrong in (
+            ("--says", "K9", HEIGHT, "yes"),
+            ("--says", "K2", "is red", "yes"),
+            ("--says", "K2", HEIGHT, "perhaps"),
+            ("--withdraw", "0" * 64),
+            ("--withdraw", "x"),
+        ):
+            with pytest.raises(SystemExit, match="not taken"):
+                command(*wrong)
+    assert "waits for the brain" in capsys.readouterr().out
+    assert len(list(folder("owner").iterdir())) == 2 and now() == "yes"
+    look_again(mind)
+    assert now() == web_records.TAKEN_BACK and now("Bob", BORN) == "no"
+
+
+def test_look_it_up_says_so_where_it_cannot_help(mind, capsys):
+    ids = [fact("K2", HEIGHT, "yes"), fact("K2", HEIGHT, "no", day=28)]
+    look_again(mind), capsys.readouterr()
+    command("--says", "K2", HEIGHT, "look it up")
+    out = capsys.readouterr().out
+    assert "can't help" in out and all(sha[:12] in out for sha in ids)
+    command("--says", "K2", HEIGHT, "yes")
+    assert "can't help" not in capsys.readouterr().out
+
+
+WORD = dict(schema=web_records.OWNER, name="K2", line=HEIGHT, answer="yes", why="")
+WORD |= {"id": "0" * 32, "at": "2026-12-27T00:00:00.000000Z"}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "{",
+        "[]",
+        "{}",
+        {"schema": "web.v1"},
+        {"name": "K9"},
+        {"name": 1},
+        {"answer": "perhaps"},
+        {"why": 1},
+        {"id": "1"},
+        {"at": "2026-12-27"},
+        {"at": "2026-12-27T00:00:00.1Z"},
+        {"more": 1},
+        {"schema": web_records.WITHDRAWN},
+    ],
+)
+def test_a_broken_word_is_thrown_away_and_said_so(mind, change):
+    fact("K2", HEIGHT, "no")
+    text = change if isinstance(change, str) else json.dumps(WORD | change)
+    (folder("owner") / "x.json").write_text(text)
+    before = lake_bytes()
+    look_again(mind)
+    assert lake_bytes() == before and not list(folder("owner").iterdir())
+    assert "threw away a broken word" in (folder() / "log.txt").read_text()
+    (folder("owner") / "x.json").write_text(json.dumps(WORD)), look_again(mind)
+    assert now() == "yes"
+
+
+def test_while_the_lake_takes_no_writes_a_word_waits(mind):
+    fact("K2", HEIGHT, "no")
+    command("--says", "K2", HEIGHT, "yes")
+    token = WRITES_OFF.set(True)
+    try:
+        look_again(mind)
+    finally:
+        WRITES_OFF.reset(token)
+    assert now() == "no" and len(list(folder("owner").iterdir())) == 1
+    look_again(mind)
+    assert now() == "yes"
+
+
+def test_show_says_what_stands_from_whom_and_what_waits(mind, capsys):
+    k2, bob = fact("K2", HEIGHT, "yes"), record("Bob", BORN, "yes", "can't tell")
+    save_web_record(bob), owner_says("Ada", BORN, "no", ""), owner_says("K2", BORN, "leave it", "")
+    think(mind, "K2", "Bob"), look_again(mind), capsys.readouterr()
+    command("--show")
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        f"Ada | {BORN} | no, the owner",
+        f"Bob | {BORN} | not settled",
+        f"    {record_id(bob)[:12]} not settled (en.wikipedia.org: raw, id.loc.gov: raw)",
+        f"K2 | {BORN} | left alone by the owner",
+        f"K2 | {HEIGHT} | yes, the web, look 0",
+        f"    {k2[:12]} yes (en.wikipedia.org: raw, api.opentopodata.org: raw)",
+        "waits: " + SENTENCE.format("K2", "Bob"),
+        "due again, but no room yet: 0",
+    ]
 
 
 # ---- eight nights and a restart ----
