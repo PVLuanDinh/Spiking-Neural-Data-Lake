@@ -1,6 +1,6 @@
-# A group of neurons that hears two answers, and the web fact as one of them: DESIGN r2
+# A group of neurons that hears two answers, and the web fact as one of them: DESIGN r3
 
-Dec 27, 2026. r1 (sha f7cca53e3ad9) had a yes from A and B to all four questions, with ten terms. They are in here, marked T1 to T10. It builds items 9 and 10 of the signed web text (section 3) and the "missing today" line of the signed old-answers text (section 3). Neither signed file changes. Switched off, scratch homes only, exposed seeds only. No counted run follows from this text.
+Dec 27, 2026. r1 (sha f7cca53e3ad9) had a yes from A and B to all four questions, with ten terms. They are in here, marked T1 to T10. It builds items 9 and 10 of the signed web text (section 3) and the "missing today" line of the signed old-answers text (section 3). Neither signed file changes. r2 (sha 2f80048a18a7) was signed by both; r3 only adds the lines that they asked for with it, marked r3. Switched off, scratch homes only, exposed seeds only. No counted run follows from this text.
 
 ## 1. The practice try behind it (exploratory)
 Programs and results: `code/two-answers-try/` (port2, port3, port4). Seeds 9900 to 9907, all exposed. **Units placed by hand, the two answers given by hand,** on the owner-drawn return port at the pinned offsets. Lessons: 24 texts, 25 rounds, today's reader rule (`label_margin_v1`). Wrong of 224 other texts:
@@ -15,7 +15,7 @@ Programs and results: `code/two-answers-try/` (port2, port3, port4). Seeds 9900 
 | Control (T2): the same, "both", 24 lessons | 0 on 6, 2 on one, 16 on one |
 | Taught "exactly one", then asked 100 sentences with names and words that no lesson held | 0 on 6, 1 on 2 (of 100 each) |
 
-**What it means, plainly (T2).** With all four pairs the group is a written-out table. Any rule over two answers is then easy, and the reader only learns which rows say yes. We chose the pairs; the brain didn't find them. The 224 texts are four cases in different words. The control shows that the reservoir alone mixes single answers a little, but not reliably. The number of units is fixed before any counted run.
+**What it means, plainly (T2).** With all four pairs the group is a written-out table. Any rule over two answers is then easy, and the reader only learns which rows say yes. We chose the pairs; the brain didn't find them. The 224 texts are four cases in different words. The control shows that the reservoir alone mixes single answers a little, but not reliably. For "both", units that hear one answer each do nearly as well (0 wrong on 6 of 8 seeds). So part 2 of the old-answers test, whose rule is "both", can't show that the pairs are needed (r3). The number of units is fixed before any counted run.
 
 It does not show: units born through the door, answers that come from real recipes and are sometimes wrong, or more than two answers.
 
@@ -54,3 +54,8 @@ Unchanged composites: today's composite tests.
 - Units born through the admission door, their number fixed.
 - One sentence form fixed before the draw, 180 different pairs of real titles, the same in all arms (T3).
 - The control arm with one answer per unit (T2).
+
+## 5. Owed (r3). Owner: the architecture thread
+- **Looking again later.** The signed web text (section 1) puts a question that didn't settle on the practice list and asks it again. Here it isn't asked again by itself. Owed before the web test and before the lookup is turned on.
+- **Luan's correction.** So far it only closes the question. Using what Luan said as the answer, and a command for it, are owed by the same time.
+- **The units' pulse in the digest.** `held_digest` doesn't cover it, so a recipe can forget its rule while its digest stays the same. For this form the pulse can't differ any more; for other hand-placed units the gap is older than this text. Before any counted run uses hand-placed units across a restart, the digest covers the pulse or the run checks it directly. The seal of the signed old-answers text (section 6) must include it. Decided by 2027-02-28.

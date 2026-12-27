@@ -262,8 +262,8 @@ def standing(path=None):
 
 
 def open_answers(path=None):
-    """The answers that no longer stand on their web records, each the newest one for its problem and two
-    questions. Worked out from the lake at every call, so no list can miss one. Working the problem out
+    """The answers that no longer stand on their web records, each the newest one for its problem, sentence
+    and two questions. Worked out from the lake at every call, so no list can miss one. Working the problem out
     again is what closes one."""
     now, newest, gone = standing(path), {}, set()
     for held in _stored(path):
@@ -271,7 +271,7 @@ def open_answers(path=None):
             gone.add(held["record"])
         elif held and held.get("schema") == ANSWER:
             asked = tuple((h["name"], h["line"]) for h in held["heard"])
-            newest[held["problem"], asked] = held
+            newest[held["problem"], held["sentence"], asked] = held
     return [
         held
         for held in newest.values()

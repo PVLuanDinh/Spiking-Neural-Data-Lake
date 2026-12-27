@@ -317,6 +317,18 @@ def test_a_closed_question_that_was_never_looked_up_is_not_asked(mind):
 # ---- taking a fact back ----
 
 
+def test_working_one_sentence_out_again_closes_no_other_sentence_about_the_same_two(mind):
+    k2 = fact("K2", HEIGHT, "yes")
+    fact("Ada", BORN, "no")
+    other = "tell me: " + SENTENCE.format("K2", "Ada")
+    first, second = think(mind), work_out(mind, Q, other, ["K2", "Ada"])
+    withdraw(k2, "wrong page")
+    fact("K2", HEIGHT, "no", day=28)
+    assert open_answers() == [first, second]
+    assert work_out(mind, Q, other, ["K2", "Ada"]) and open_answers() == [first]
+    assert think(mind) and open_answers() == []
+
+
 def test_a_withdrawn_record_opens_every_answer_that_names_it_and_no_other(mind):
     k2, ada = fact("K2", HEIGHT, "yes"), fact("Ada", BORN, "no")
     fact("K1", HEIGHT, "no"), fact("Bob", BORN, "yes")
