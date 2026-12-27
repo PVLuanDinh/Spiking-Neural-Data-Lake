@@ -3,6 +3,7 @@ leaves in a reader and in a brain is what the engine's own lessons leave. Tiny p
 homes and the exposed seed 9900: no measurement."""
 
 import copy
+import errno
 import functools
 import json
 
@@ -357,6 +358,68 @@ def test_a_wrong_core_in_a_refused_trial_stops_before_its_row(ready, monkeypatch
     assert teach(ready, TWO, SEED, core=CORE).state == "UNSOLVED"
     assert "G9_CORE_MISMATCH" in ready._r2_fault["cause"] and not _trials(ready)
     assert sh.outcome(ready, TWO)["result"] == sh.CORE_VOID
+
+
+@pytest.mark.parametrize("core", [None, CORE])
+def test_a_void_end_voids_every_later_problem_of_the_home(ready, monkeypatch, core):
+    with monkeypatch.context() as m:
+        _wrong(m)
+        teach(ready, TWO, SEED, core=CORE)
+    ready._r2_fault = None  # as after a restart
+    assert teach(ready, THREE, SEED, core=core).state == "UNSOLVED"
+    assert sh.outcome(ready, THREE)["result"] == sh.CORE_VOID
+    (end,) = [r for r in ready.grower.ledger._problem_rows(THREE) if r["op"] == "state"]
+    assert end["refusal"].startswith(TWO) and "MISMATCH" in end["refusal"]
+    assert not _rows(ready, THREE) and not sh._rows(ready.grower.ledger, THREE, sh.START_KIND)
+
+
+def _raising(monkeypatch, where, name, error):
+    def broken(*a, **kw):
+        raise error
+
+    monkeypatch.setattr(where, name, broken)
+
+
+@pytest.mark.parametrize(
+    "inside, error",
+    [
+        ("from_actor", IndexError("x")),  # in `attempt`
+        ("_hear", RuntimeError("DefaultCPUAllocator: can't allocate memory")),
+        ("install", IndexError("x")),
+        ("install", pp.PosedRefused("x")),  # while computing, a refusal leaves it to the engine
+    ],
+)
+def test_an_error_out_of_the_core_is_void_at_once(ready, monkeypatch, inside, error):
+    _raising(monkeypatch, mb, inside, error)
+    assert teach(ready, TWO, SEED, core=CORE).state == "UNSOLVED"
+    assert sh.outcome(ready, TWO)["result"] == sh.CORE_VOID and not _rows(ready)
+    assert not sh._rows(ready.grower.ledger, TWO, sh.FAULT_KIND)
+    assert ready._r2_fault["phase"] == "training core"
+
+
+@pytest.mark.parametrize(
+    "where, name, error, cause",
+    [
+        (mb, "attempt", MemoryError(), sh.MACHINE_FAULT),
+        (mb, "install", OSError(errno.ENOSPC, "full"), sh.MACHINE_FAULT),
+        ("brain", "_g9_copy_slice", IndexError("x"), sh.CRASH),  # the engine's, in the core's door
+    ],
+)
+def test_a_full_machine_and_an_engine_error_are_named_as_before(
+    ready, monkeypatch, where, name, error, cause
+):
+    real = type(ready)._g9_trial_core
+
+    def trial_core(self, values):
+        with monkeypatch.context() as m:
+            _raising(m, type(ready) if where == "brain" else where, name, error)
+            return real(self, values)
+
+    monkeypatch.setattr(type(ready), "_g9_trial_core", trial_core)
+    with pytest.raises(type(error)):
+        teach(ready, TWO, SEED, core=CORE)
+    (fault,) = sh._rows(ready.grower.ledger, TWO, sh.FAULT_KIND)
+    assert fault["cause"] == cause
 
 
 def test_the_engines_own_refusal_is_not_the_cores_fault(ready, monkeypatch):

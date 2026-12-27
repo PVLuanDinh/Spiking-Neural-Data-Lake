@@ -9,6 +9,7 @@ import errno
 import json
 import os
 import time
+import traceback
 
 from snn_data_lake.growth.grower import TRIAL_KIND, AdmissionRefused, taught_values
 from snn_data_lake.growth.growth_loop import (
@@ -35,6 +36,14 @@ CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
 SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
+
+
+def _raised_in_core(exc):
+    """An error out of the training core's two calls. A full memory in PyTorch is a RuntimeError, so it counts."""
+    from snn_data_lake.training import many_brains as mb
+
+    codes = (mb.attempt.__code__, mb.install.__code__)
+    return any(f.f_code in codes for f, _ in traceback.walk_tb(exc.__traceback__))
 
 
 def mark(ledger):
@@ -427,6 +436,9 @@ def teach(
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
+    for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
+        if row.get("reason") == CORE_VOID:
+            return ended(CORE_VOID, refusal=row["refusal"])
     end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core)
     if end is not None and not solved():
         return ended(end)
@@ -443,11 +455,19 @@ def teach(
         if solved():  # a late one takes nothing back
             raise
         cause = str((brain._r2_fault or {}).get("cause"))
-        if core is not None and any(name in cause for name in CORE_MISMATCH):
-            return ended(CORE_VOID, refusal=cause)
+        if _raised_in_core(exc):
+            brain._r2_close("training core", exc)
+            cause = f"{type(exc).__name__}: {exc}"
+        elif core is None or not any(name in cause for name in CORE_MISMATCH):
+            cause = None
+        if cause:
+            return ended(CORE_VOID, refusal=f"{problem_id}: {cause}")
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+        if not (full or isinstance(exc, MemoryError)) and _raised_in_core(exc):
+            brain._r2_close("training core", exc)
+            return ended(CORE_VOID, refusal=f"{problem_id}: {type(exc).__name__}: {exc}")
         row = {
             "kind": FAULT_KIND,
             "problem_id": problem_id,
