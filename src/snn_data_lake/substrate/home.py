@@ -251,6 +251,12 @@ _T_GOAL = b"\x0b"
 # the highest tag in use is 0x0B, which is what the next mint must check, per the 0x09/0x0A
 # lesson above.
 
+# _T_WEB: one looked-up fact with its sources (sensorimotor/web_records.py; signed text specs/022
+# evidence/web-lookup-ROW-1227.md 3.1). A tag of its own because a FACT drops trust, licence, date and
+# address and is learned from. 0x0E, not a freed 0x0C/0x0D: older texts still name those. Both
+# registries checked before minting.
+_T_WEB = b"\x0e"
+
 # FULL cadence: a fresh FULL every 64 deltas bounds a cold reconstruction to <= 64 delta applies
 # after the newest FULL. A storage-layer engineering constant (same class as lake_migrate's
 # seal_every), not brain behaviour -- P1's infrastructure exception.

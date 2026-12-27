@@ -481,6 +481,7 @@ CORE = [
     "infra.demo",
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
+    "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",
