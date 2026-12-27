@@ -541,6 +541,7 @@ REGIONS = {
         "web_lookup",
         "web_inbox",
         "web_fetch",
+        "web_think",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],

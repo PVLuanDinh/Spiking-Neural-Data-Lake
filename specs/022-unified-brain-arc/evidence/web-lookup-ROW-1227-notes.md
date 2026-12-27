@@ -108,3 +108,6 @@ Built from section 3 of the signed text. Off, and nothing calls either side.
 - Known: a redirect to another listed site is a page that isn't counted or logged. The two libraries
   redirected in no try; the other three were not looked at for it.
 - `web_ingest.fetch_bytes` got a `user_agent`, and its size limit raises `TooLong`, still a ValueError.
+
+**Fourth slice, 2026-12-27: into a problem (`web_think.py`, composite form `pairs.v1`).** Its text is
+`two-answers-group-DESIGN-1227.md` beside this file. A and B agreed to r1 with ten terms, and they are in it.

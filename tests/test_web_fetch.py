@@ -580,9 +580,9 @@ def test_the_brains_side_loads_nothing_that_can_open_a_connection():
     assert run.stdout.strip() == ""
 
 
-def test_no_brain_code_names_the_fetching_process_and_nothing_calls_the_inbox_yet():
+def test_no_brain_code_names_the_fetching_process_and_nothing_calls_the_rest_yet():
     package = SRC / "snn_data_lake"
-    names = re.compile(r"web_fetch|web_inbox")
+    names = re.compile(r"web_fetch|web_inbox|web_think")
     found = {
         str(path.relative_to(package)).replace(os.sep, "/")
         for path in package.rglob("*.py")
@@ -593,4 +593,5 @@ def test_no_brain_code_names_the_fetching_process_and_nothing_calls_the_inbox_ye
         "gates/dormancy_gate.py",
         "sensorimotor/web_fetch.py",
         "sensorimotor/web_inbox.py",
+        "sensorimotor/web_think.py",
     }

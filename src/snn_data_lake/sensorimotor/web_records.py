@@ -10,12 +10,12 @@ The question is `name` plus `line` ("K2", "higher than 4,000 m"). `answer` is wo
 what the two sources say, never taken from the caller. A record with one source, or whose sources
 disagree or can't tell, is "not settled": the chat may say it, no problem may take it.
 
-NOT WIRED: nothing calls the writer. The fetcher, the inbox and the port into a problem come later,
-and turning the lookup on is the owner's own yes after its test.
+NOT WIRED: no live path writes one. Turning the lookup on is the owner's own yes after its test.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sensorimotor.web_records
 """
 
+import hashlib
 import json
 import re
 from datetime import UTC, datetime
@@ -50,6 +50,10 @@ MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
 MAX_PAGES = 3  # a satellite's two requests and Wikidata's
 #: The brain's own answer, written before it looks, stands under the same tag with a schema of its own.
 GUESS = "web-guess.v1"
+#: What the brain worked out from web records, a record that was taken back, and a question that the owner
+#: closed or opened again. Under the same tag too, so no reader of facts sees them.
+ANSWER, WITHDRAWN, OWNER = "web-answer.v1", "web-withdrawn.v1", "web-owner.v1"
+NOTES = (GUESS, ANSWER, WITHDRAWN, OWNER)
 
 
 class WebRecordRefused(ValueError):
@@ -157,26 +161,122 @@ def _checked(record):
     return record
 
 
-def save_web_record(record, path=None):
-    """Append one web record to the one lake. True if written, False if the same record is there."""
-    payload = _home._T_WEB + json.dumps(_checked(record), sort_keys=True).encode("utf-8")
+def _write(held, path):
+    payload = _home._T_WEB + json.dumps(held, sort_keys=True).encode("utf-8")
     written = _home._log(path).append(payload)
     if written:
         _home.observe_append(_home._T_WEB, len(payload))
     return written
+
+
+def _now():
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def record_id(record):
+    """The sha256 that an answer names and a withdrawal needs."""
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def save_web_record(record, path=None):
+    """Append one web record to the one lake. True if written, False if the same record is there."""
+    return _write(_checked(record), path)
 
 
 def save_guess(name, line, guess, path=None):
     """Append the brain's own answer to one question, with the time. It is no web record and answers
     nothing: it only shows later what the brain thought before it looked. False when writes are off."""
     _need(guess in ("yes", "no", "don't know"), "a guess is yes, no or don't know")
-    asked = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    held = {"schema": GUESS, "name": name, "line": line, "guess": guess, "asked": asked}
-    payload = _home._T_WEB + json.dumps(held, sort_keys=True).encode("utf-8")
-    written = _home._log(path).append(payload)
-    if written:
-        _home.observe_append(_home._T_WEB, len(payload))
-    return written
+    held = {"schema": GUESS, "name": name, "line": line, "guess": guess, "asked": _now()}
+    return _write(held, path)
+
+
+def save_answer(problem, sentence, heard, yes, answer, recipe, path=None):
+    """Append what a group of neurons made of two web facts, and return it, or None when writes are off.
+    It carries the mark of what it came from: `heard` names, for each part of the problem, the question,
+    what its web record says and that record's sha256. It is a log. Nothing answers from it."""
+    held = {
+        "schema": ANSWER,
+        "problem": problem,
+        "sentence": sentence,
+        "heard": heard,
+        "yes": yes,
+        "answer": answer,
+        "recipe": recipe,
+        "trust": "untrusted-data",
+        "at": _now(),
+    }
+    return held if _write(held, path) else None
+
+
+def withdraw(record, why, path=None):
+    """Take back the web record with this sha256. Only a person calls this, on this computer: nothing that
+    comes from a page or the inbox does. Every answer that names the record is open again from now on."""
+    _need(
+        record in {record_id(r) for r in read_web_records(path)[0]}, "no web record has this sha256"
+    )
+    return _write({"schema": WITHDRAWN, "record": record, "why": why, "at": _now()}, path)
+
+
+def close_question(name, line, why, path=None):
+    """The owner's correction: no web record answers this question, not one fetched later either, until
+    `open_question`. Only a person calls these two, on this computer."""
+    return _write(_owner(name, line, True, why), path)
+
+
+def open_question(name, line, why, path=None):
+    """The owner lifts the correction."""
+    return _write(_owner(name, line, False, why), path)
+
+
+def _owner(name, line, closed, why):
+    _need(line in LINES, "a line of the signed table")
+    held = {"schema": OWNER, "name": name, "line": line, "closed": closed, "why": why}
+    return {**held, "at": _now()}
+
+
+def standing(path=None):
+    """{(name, line): the web record that answers it now, or False when none does}. A question that was
+    never looked up isn't in it. One settled record answers, but not
+    - when it was withdrawn or the owner closed the question;
+    - when another settled record says the opposite, until one of the two is withdrawn;
+    - when one source of a later record says the opposite. A later "can't tell" changes nothing."""
+    notes = [held for held in _stored(path) if held and held.get("schema") in (WITHDRAWN, OWNER)]
+    gone = {held["record"] for held in notes if held["schema"] == WITHDRAWN}
+    now, settled = {}, {}
+    for record in read_web_records(path)[0]:
+        if record_id(record) in gone:
+            continue
+        question, answer = (record["name"], record["line"]), record["answer"]
+        before = now.setdefault(question, False)
+        if answer != "not settled":
+            settled.setdefault(question, set()).add(answer)
+            now[question] = record
+        elif before and {"yes": "no", "no": "yes"}[before["answer"]] in {
+            source["says"] for source in record["sources"]
+        }:
+            now[question] = False
+    now |= {question: False for question, answers in settled.items() if len(answers) == 2}
+    closed = {(h["name"], h["line"]): h["closed"] for h in notes if h["schema"] == OWNER}
+    return now | {question: False for question, shut in closed.items() if shut}
+
+
+def open_answers(path=None):
+    """The answers that no longer stand on their web records, each the newest one for its problem and two
+    questions. Worked out from the lake at every call, so no list can miss one. Working the problem out
+    again is what closes one."""
+    now, newest, gone = standing(path), {}, set()
+    for held in _stored(path):
+        if held and held.get("schema") == WITHDRAWN:
+            gone.add(held["record"])
+        elif held and held.get("schema") == ANSWER:
+            asked = tuple((h["name"], h["line"]) for h in held["heard"])
+            newest[held["problem"], asked] = held
+    return [
+        held
+        for held in newest.values()
+        if any(h["record"] in gone or not now.get((h["name"], h["line"])) for h in held["heard"])
+    ]
 
 
 def _stored(path):
@@ -200,7 +300,7 @@ def read_web_records(path=None):
     checks is no answer to anything, so it is left out, and counted so that somebody sees it."""
     records, skipped = [], 0
     for held in _stored(path):
-        if held and held.get("schema") == GUESS:
+        if held and held.get("schema") in NOTES:
             continue
         try:
             records.append(_checked(held))
