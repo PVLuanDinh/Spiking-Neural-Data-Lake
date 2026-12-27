@@ -24,6 +24,8 @@ from urllib.parse import urlsplit
 from snn_data_lake.sensorimotor.ingest_guard import LicenseRefused, guard
 from snn_data_lake.substrate import home as _home
 
+#: web.v1's tables below never change: a stored record is checked against them again when it is read, so
+#: a changed licence or line would hide it. A change is a new schema with tables of its own.
 SCHEMA = "web.v1"
 #: The only sites a page may come from, each with the licence its pages carry.
 SITES = {
@@ -42,6 +44,9 @@ LINES = {
     "higher than 4,000 m": ("api.opentopodata.org",),
 }
 MAX_RAW = 300  # characters of the source's own words; a year or a height needs far fewer
+MAX_NAME = 255  # Wikipedia's own limit for a title
+MAX_ADDRESS = 8000  # the longest so far is a satellite request with 2,050
+MAX_PAGES = 3  # a satellite's two requests, or both libraries' records, and Wikidata's
 
 
 class WebRecordRefused(ValueError):
@@ -60,6 +65,7 @@ def _check_page(page):
     )
     _need(all(isinstance(v, str) for v in page.values()), "a page's fields are text")
     address = page["address"]
+    _need(len(address) <= MAX_ADDRESS, f"an address is at most {MAX_ADDRESS} characters")
     m = re.fullmatch(r"https://([a-z.-]+)/[!-~]*", address)  # printable, no space or newline
     _need(m and m.group(1) in SITES, f"not a listed site: {address!r}")
     site = m.group(1)
@@ -85,15 +91,21 @@ def _check_source(source):
     _need(source["says"] in ("yes", "no", "can't tell"), "says is yes, no or can't tell")
     raw = source["raw"]
     _need(isinstance(raw, str) and len(raw) <= MAX_RAW, f"raw is at most {MAX_RAW} characters")
-    _need(raw or source["says"] == "can't tell", "a yes or a no needs the source's own value")
-    _need(isinstance(source["pages"], list) and source["pages"], "a source needs its pages")
-    sites = {_check_page(page) for page in source["pages"]}
     _need(
-        source["source"] in sites and sites <= {source["source"], "www.wikidata.org"},
-        "the pages are the source's own, besides Wikidata's",
+        raw.strip() or source["says"] == "can't tell", "a yes or a no needs the source's own value"
+    )
+    pages = source["pages"]
+    _need(isinstance(pages, list) and 1 <= len(pages) <= MAX_PAGES, f"1 to {MAX_PAGES} pages")
+    sites = {_check_page(page) for page in pages}
+    beside = {"www.wikidata.org"}
+    if source["source"] == "d-nb.info":
+        beside.add("id.loc.gov")  # asked first, and it said nothing
+    _need(
+        source["source"] in sites and sites <= {source["source"]} | beside,
+        "the pages are the source's own, besides those that led to it",
     )
     try:
-        for page in source["pages"]:
+        for page in pages:
             guard(raw, page["licence"], page["address"])
     except LicenseRefused as exc:
         raise WebRecordRefused(str(exc)) from exc
@@ -101,8 +113,11 @@ def _check_source(source):
 
 def make_web_record(name, line, sources):
     """The checked record of one lookup. Raises WebRecordRefused."""
-    _need(isinstance(name, str) and name.strip(), "name is missing")
-    _need(isinstance(line, str) and line.strip(), "line is missing")
+    for text, what in ((name, "name"), (line, "line")):
+        _need(isinstance(text, str) and text.strip(), f"{what} is missing")
+        _need(
+            len(text) <= MAX_NAME and text.isprintable() and "|" not in text, f"{what}: one title"
+        )
     _need(isinstance(sources, list) and len(sources) in (1, 2), "one or two sources")
     for source in sources:
         _check_source(source)
@@ -141,15 +156,18 @@ def save_web_record(record, path=None):
     return written
 
 
-def iter_web_records(path=None):
-    """Every web record, oldest first. One that no longer passes the checks is skipped: no answer."""
+def read_web_records(path=None):
+    """(every web record, oldest first, how many were skipped). A stored record that doesn't pass the
+    checks is no answer to anything, so it is left out, and counted so that somebody sees it."""
+    records, skipped = [], 0
     for payload in _home._log(path).replay():
         if payload[:1] != _home._T_WEB:
             continue
         try:
-            yield _checked(json.loads(payload[1:]))
+            records.append(_checked(json.loads(payload[1:])))
         except ValueError:
-            continue
+            skipped += 1
+    return records, skipped
 
 
 def main():
@@ -171,7 +189,7 @@ def main():
         split = make_web_record("K2", line, [source(FIRST, "yes"), source(second, "no")])
         assert yes["answer"] == "yes" and split["answer"] == "not settled"
         assert save_web_record(yes) and save_web_record(split) and not save_web_record(yes)
-        assert list(iter_web_records()) == [yes, split]
+        assert read_web_records() == ([yes, split], 0)
         assert _home.KnowledgeLog().count() == 0, "a web record must never be a fact"
         try:
             save_web_record(dict(split, answer="yes"))

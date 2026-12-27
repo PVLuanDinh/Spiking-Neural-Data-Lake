@@ -52,6 +52,8 @@ _BC = re.compile(
     r"\??(?:\s*(?:[-–/]|or|to)\s*(?:(?:approximately|about|ca?\.|circa)\s*)?\d{1,4}\??)?"
     r"\s*,?\s*(?:B\.? ?C|v\. ?Chr)"
 )
+AFTER = 80  # characters after a year that can still say B.C.
+_NUMBER = r"(?<![\d,.])([\d,.]++)"  # one whole number, never a part of one
 #: a birth year as a catalogue states it: "b. 12 May 1839", "born in 1839", "1839-1903"
 _STATED = re.compile(
     r"\bb(?:\.|orn)\s([^;)]{0,70}?)\b(\d{3,4})\b(?!\s*(?:p\.|cm))"
@@ -130,18 +132,20 @@ def introduction_year(text):
     if not m:
         return None, ""
     words = text[max(0, m.start() - 60) : m.end() + 20]
-    return (None if _BC.match(text[m.end() :]) else int(m.group())), words
+    return (None if _BC.match(text[m.end() :][:AFTER]) else int(m.group())), words
 
 
 def fact_box_metres(text):
     """(metres or None, the line it stands in) from the article's fact box."""
     for pattern, unit in (
-        (r"\|\s*elevation_m\s*=\s*([\d,.]+)", 1),
-        (r"\|\s*elevation_ft\s*=\s*([\d,.]+)", FOOT),
-        (r"\|\s*elevation\s*=[^\n]*?([\d,.]+)\s*\|?\s*(?:m|(ft))\b", None),
+        (rf"\|\s*elevation_m\s*=\s*{_NUMBER}", 1),
+        (rf"\|\s*elevation_ft\s*=\s*{_NUMBER}", FOOT),
+        (rf"\|\s*elevation\s*=[^\n]{{0,300}}?{_NUMBER}\s{{0,9}}\|?\s{{0,9}}(?:m|(ft))\b", None),
     ):
         m = re.search(pattern, text)
         if m:
+            if len(m.group(1)) > 12:  # no height is that long
+                return None, m.group()
             unit = unit or (FOOT if m.group(2) else 1)
             try:
                 return float(m.group(1).replace(",", "")) * unit, m.group()
@@ -171,13 +175,19 @@ def _wikipedia_heights(names, get):
 
 # ---- source 2 for a birth: the two libraries ----
 def _fields(marc, tag):
-    """The (code, text) pairs of each field with this tag in a library's record."""
-    return [
-        re.findall(r'<(?:\w+:)?subfield code="(.)">(.*?)</', field, re.S)
-        for field in re.findall(
-            rf'<(?:\w+:)?datafield[^>]*tag="{tag}".*?</(?:\w+:)?datafield>', marc, re.S
-        )
-    ]
+    """The (code, text) pairs of each field with this tag in a library's record. It cuts at the closing
+    marks and looks for the opening one in each piece, so an unclosed page is read once, not again and
+    again."""
+    opens = re.compile(rf'<(?:\w{{1,20}}:)?datafield[^<>]*tag="{tag}"')
+    part = re.compile(r'<(?:\w{1,20}:)?subfield code="(.)">', re.S)
+    fields = []
+    for piece in re.split(r"</(?:\w{1,20}:)?datafield>", marc)[:-1]:
+        field = opens.search(piece)
+        if field:
+            texts = piece[field.end() :].split("</")
+            found = [(part.search(text), text) for text in texts]
+            fields.append([(m.group(1), text[m.end() :]) for m, text in found if m])
+    return fields
 
 
 def _copies(field):
@@ -196,7 +206,7 @@ def stated_years(note):
     """([(year, unsure, the words)], is any marked B.C.) from one quoted source's note."""
     years, bc = [], False
     for m in _STATED.finditer(note):
-        bc = bc or bool(_BC.match(note[m.end() :]))
+        bc = bc or bool(_BC.match(note[m.end() :][:AFTER]))
         year = int(m.group(2) or m.group(3))
         if 300 < year < 2027:
             unsure = _UNSURE.search(note[max(0, m.start() - 16) : m.end()])
@@ -234,14 +244,15 @@ def read_german(marc):
         if any(text in ("datl", "datx") for _, text in field):
             born = dict(field[::-1]).get("a", "").split("-")[0]
             m = re.search(r"\b(1\d{3}|20\d\d)\b", born)
-            if m and not _BC.match(born[m.end() :]):
+            if m and not _BC.match(born[m.end() :][:AFTER]):
                 return _before([(int(m.group()), bool(_UNSURE.search(born)))]), born
     return None, ""
 
 
 def _library(claims, page, get):
-    """The second source of one birth, or None when Wikidata knows neither library's number."""
-    first = None
+    """The second source of one birth, or None when Wikidata knows neither library's number. The German
+    source keeps the US record's page too: it shows that the US library was asked first."""
+    first, asked = None, []
     for prop, site, address, read in (
         ("P244", CONGRESS, "https://id.loc.gov/authorities/names/{}.marcxml.xml", read_congress),
         ("P227", GERMAN, "https://d-nb.info/gnd/{}/about/marcxml", read_german),
@@ -251,7 +262,8 @@ def _library(claims, page, get):
             continue
         marc, record = _page(get, address.format(number))
         holds, raw = read(marc)
-        source = _source(site, holds, raw, [record, page])
+        asked.insert(0, record)
+        source = _source(site, holds, raw, [*asked, page])
         if holds is not None or raw == "B.C.":
             return source
         first = first or source
@@ -307,7 +319,10 @@ def _place(claims):
 
 
 def look_up(line, names, get):
-    """{name: web record} for one line of the signed table. Reads pages, writes nothing."""
+    """{name: web record} for one line of the signed table, None for a name that no article carries as
+    its title. Reads pages, writes nothing."""
+    if any("|" in name for name in names):
+        raise ValueError("a name is one title")
     known = identify(names, get)
     if line == BORN:
         first = _wikipedia_births(names, get)
@@ -320,8 +335,9 @@ def look_up(line, names, get):
         raise ValueError(f"the signed table has no line {line!r}")
     return {
         name: make_web_record(name, line, [s for s in (first[name], second.get(name)) if s])
-        for name in names
         if name in first
+        else None
+        for name in names
     }
 
 

@@ -7,6 +7,7 @@ short made-up page that would read the other way without it.
 """
 
 import json
+import time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -55,6 +56,8 @@ def test_wikipedia_gives_the_first_year_of_the_introduction(text, year):
         ("| elevation = {{convert|10000|ft|m}}\n", 3048),
         ("| elevation_ft = 99\n| elevation_m = 4000\n", 4000),
         ("| elevation_m = ,\n", None),
+        ("| elevation_m = 8611000000000\n", None),  # no height has 13 digits
+        ("| elevation = {{convert|8611000000000|m|4810|m}}\n", None),
         ("| prominence_m = 4017\n", None),
     ],
 )
@@ -204,7 +207,14 @@ def test_the_german_record_is_asked_only_when_the_us_one_says_nothing():
         {"Ada": born("Ada", "Ada (born 1839)")},
         {"n1": marc(book("no year")), "marcxml": german},
     )
-    assert W.look_up(W.BORN, ["Ada"], web)["Ada"]["sources"][1]["source"] == "d-nb.info"
+    second = W.look_up(W.BORN, ["Ada"], web)["Ada"]["sources"][1]
+    assert second["source"] == "d-nb.info"
+    # the record shows that the US library was asked first
+    assert [urlsplit(p["address"]).netloc for p in second["pages"]] == [
+        "d-nb.info",
+        "id.loc.gov",
+        "www.wikidata.org",
+    ]
     web.libraries["n1"] = marc(book("(b. 500 B.C.)"))
     web.asked.clear()
     assert W.look_up(W.BORN, ["Ada"], web)["Ada"]["answer"] == "not settled"
@@ -261,6 +271,48 @@ def test_two_names_of_one_article_both_get_a_record():
 
     records = W.look_up(W.BORN, ["Ada B.", "A. B."], get)
     assert [r["sources"][0]["says"] for r in records.values()] == ["yes", "yes"]
+
+
+def test_a_name_no_article_carries_is_said_to_have_no_record():
+    page = {"normalized": [{"from": "k2", "to": "K2"}], "pages": [mountain("K2", 8611)]}
+
+    def get(address):
+        known = "wikidata" in address
+        return json.dumps({"entities": {}} if known else {"query": page}), NOW
+
+    records = W.look_up(W.HIGHER, ["k2", "K2"], get)
+    assert records["k2"] is None and records["K2"]["answer"] == "not settled"
+
+
+def test_a_name_that_would_ask_for_two_titles_is_refused_before_any_request():
+    web = Web({}, {})
+    with pytest.raises(ValueError, match="one title"):
+        W.look_up(W.HIGHER, ["K2|Everest"], web)
+    assert web.asked == []
+
+
+@pytest.mark.parametrize(
+    "read, text",
+    [
+        (W.fact_box_metres, "| elevation = " + "1" * 200_000),
+        (W.fact_box_metres, "| elevation = " + "1 " * 100_000),
+        (W.fact_box_metres, "| elevation = 1" + " " * 200_000),
+        (W.fact_box_metres, "|elevation=" * 20_000),
+        (W.introduction_year, "1839" + " " * 200_000),
+        (W.read_congress, '<datafield tag="670">' * 10_000),
+        (
+            W.read_congress,
+            '<datafield tag="670">' + '<subfield code="b">' * 10_000 + "</datafield>",
+        ),
+        (W.read_congress, marc(book("b. 1839" + " " * 200_000))),
+        (W.read_congress, marc(book("b. " * 60_000))),
+        (W.read_german, '<datafield tag="670">' * 10_000),
+    ],
+)
+def test_a_long_broken_page_is_read_in_time_that_grows_with_its_length(read, text):
+    start = time.perf_counter()
+    read(text)
+    assert time.perf_counter() - start < 2  # some took 10 to 40 s and more, growing as the square
 
 
 def test_a_line_outside_the_signed_table_is_refused_before_any_page_is_used():
