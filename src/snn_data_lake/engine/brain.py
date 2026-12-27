@@ -8331,7 +8331,7 @@ class Brain:
         item is the only pairing). Any other composite: part i's own first teach epoch at its seed, at
         the same index modulo its length (alpha route, unchanged)."""
         from snn_data_lake.readout.posed_problem import _need, is_compose
-        from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+        from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem, part_episode
 
         parts = registry[problem_id].factory["composite"]["parts"]
         if is_compose(problem_id):
@@ -8347,7 +8347,8 @@ class Brain:
             )
             return [[part_episode(p, x) for p, x in row] for row in rows]
         part_eps = [
-            next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1))) for p in parts
+            next(iter(growth_problem(p).teach_epochs(registry[p].factory["seed"], 1)))
+            for p in parts
         ]
         return [[pe[i % len(pe)] for pe in part_eps] for i in range(n)]
 
@@ -8382,12 +8383,12 @@ class Brain:
         (each episode of its first teach epoch at its seed, each part read on its paired episode,
         `_g9_part_episodes`), with `copies` (staged part actors) in place of the live ones. Answers,
         not correctness: any change counts. No event, no journal row."""
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import growth_problem
 
         actors = {**self._g9_actors, **copies}
         q = actors[problem_id]
         parts = q.factory["composite"]["parts"]
-        (q_epoch,) = PROBLEMS[problem_id].teach_epochs(q.factory["seed"], 1)
+        (q_epoch,) = growth_problem(problem_id).teach_epochs(q.factory["seed"], 1)
         paired = self._g9_part_episodes(problem_id, actors, len(q_epoch))
 
         def bare(ep):

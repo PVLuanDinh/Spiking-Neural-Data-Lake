@@ -26,7 +26,7 @@ from snn_data_lake.growth import growth_loop, pairs_group
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.growth.pairs_group import PAIRS_UNITS, grow_pairs
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused, composite_sources
-from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS
+from snn_data_lake.readout.taught_problems import LABELS, PROBLEMS, growth_problem
 from snn_data_lake.sensorimotor.web_inbox import folder
 from snn_data_lake.substrate import home
 
@@ -476,6 +476,41 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
     assert brain.compose_held_read(GROUP, [turns, turns], turns) == actor.read_held(
         turns, parts=said
     )
+
+    # it can be marked solved: each question of its own is paired with one text of each part's own
+    brain._g9_apply_source({"op": "solved", "problem_id": GROUP})
+    mark = actor.factory["composite_solved"]
+    (questions,) = growth_problem(GROUP).teach_epochs(actor.factory["seed"], 1)
+    texts_of = [
+        next(iter(growth_problem(p).teach_epochs(brain._g9_actors[p].factory["seed"], 1)))
+        for p in parts
+    ]
+    bare = [[[t.text, t.role, None] for t in q] for q in questions]
+    heard = [
+        [[[t.text, t.role, None] for t in own[i % len(own)]] for own in texts_of]
+        for i in range(len(questions))
+    ]
+    assert mark["probe"] == [
+        brain.compose_held_read(GROUP, h, q) for h, q in zip(heard, bare, strict=True)
+    ]
+    assert mark["parts"] == {
+        p: {
+            "solved": True,
+            "digest": brain._g9_actors[p].held_digest(),
+            "held_out": brain.held_output_record(p)["digest"],
+        }
+        for p in parts
+    }
+    assert brain._g9_composite_retire_check(GROUP, {}) == (len(questions), None)
+    # and a restart keeps the mark
+    records = [brain.held_output_record(p) for p in (*parts, GROUP)]
+    again = small._restarted(brain)
+    try:
+        assert again._g9_actors[GROUP].factory["composite_solved"] == mark
+        assert [again.held_output_record(p) for p in (*parts, GROUP)] == records
+        assert again._g9_composite_retire_check(GROUP, {}) == (len(questions), None)
+    finally:
+        again.close()
 
 
 def test_a_part_that_is_no_problem_is_refused_at_the_bind():
