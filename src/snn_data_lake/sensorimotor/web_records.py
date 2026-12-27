@@ -33,6 +33,8 @@ SITES = {
     "d-nb.info": "cc0-1.0",
     "api.opentopodata.org": "lpdaac-aster-gdem-v3",
 }
+#: The height site serves many maps. Only this one is signed, and the licence is this one's.
+ASTER_MAP = "https://api.opentopodata.org/v1/aster30m?"
 FIRST = "en.wikipedia.org"
 #: The signed table: which second source can settle which line. A line that isn't here can't settle.
 LINES = {
@@ -57,15 +59,21 @@ def _check_page(page):
         "a page holds address, fetched, licence and sha256",
     )
     _need(all(isinstance(v, str) for v in page.values()), "a page's fields are text")
-    url = urlsplit(page["address"])
-    _need(url.scheme == "https" and url.netloc in SITES, f"not a listed site: {page['address']!r}")
-    _need(page["licence"] == SITES[url.netloc], f"{url.netloc} carries {SITES[url.netloc]!r}")
+    address = page["address"]
+    m = re.fullmatch(r"https://([a-z.-]+)/[!-~]*", address)  # printable, no space or newline
+    _need(m and m.group(1) in SITES, f"not a listed site: {address!r}")
+    site = m.group(1)
+    _need(
+        site != "api.opentopodata.org" or address.startswith(ASTER_MAP),
+        "only ASTER's map is signed",
+    )
+    _need(page["licence"] == SITES[site], f"{site} carries {SITES[site]!r}")
     _need(re.fullmatch(r"[0-9a-f]{64}", page["sha256"]), "sha256 is 64 lowercase hex digits")
     try:
         datetime.strptime(page["fetched"], "%Y-%m-%dT%H:%M:%SZ")
     except ValueError as exc:
         raise WebRecordRefused(f"fetched is a UTC time: {exc}") from exc
-    return url.netloc
+    return site
 
 
 def _check_source(source):
@@ -73,6 +81,7 @@ def _check_source(source):
         isinstance(source, dict) and set(source) == {"source", "says", "raw", "pages"},
         "a source holds source, says, raw and pages",
     )
+    _need(isinstance(source["source"], str), "source is a site's name")
     _need(source["says"] in ("yes", "no", "can't tell"), "says is yes, no or can't tell")
     raw = source["raw"]
     _need(isinstance(raw, str) and len(raw) <= MAX_RAW, f"raw is at most {MAX_RAW} characters")
@@ -153,7 +162,8 @@ def main():
         }
 
     def source(site, says):
-        return {"source": site, "says": says, "raw": "8611 m", "pages": [page(f"https://{site}/x")]}
+        address = ASTER_MAP if site in ASTER_MAP else f"https://{site}/x"
+        return {"source": site, "says": says, "raw": "8611 m", "pages": [page(address)]}
 
     line, second = "higher than 4,000 m", "api.opentopodata.org"
     with _home.throwaway_home():

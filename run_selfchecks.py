@@ -481,8 +481,8 @@ CORE = [
     "infra.demo",
     "infra.brain_bundle",
     "sensorimotor.web_ingest",
-    "sensorimotor.web_records",
-    "sensorimotor.web_lookup",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
+    "sensorimotor.web_records",  # looked-up facts: two agreeing sources settle, a forged answer refused, never a fact; no network
+    "sensorimotor.web_lookup",  # the signed source table's readers on made-up pages; no network
     "substrate.lake_working_memory",
     "substrate.chat_memory",
     "substrate.signal_calibrator",

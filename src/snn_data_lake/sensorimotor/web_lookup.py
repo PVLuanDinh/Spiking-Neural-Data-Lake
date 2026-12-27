@@ -30,7 +30,14 @@ import math
 import re
 from urllib.parse import urlencode, urlsplit
 
-from snn_data_lake.sensorimotor.web_records import FIRST, LINES, MAX_RAW, SITES, make_web_record
+from snn_data_lake.sensorimotor.web_records import (
+    ASTER_MAP,
+    FIRST,
+    LINES,
+    MAX_RAW,
+    SITES,
+    make_web_record,
+)
 
 BORN, HIGHER = LINES
 CONGRESS, GERMAN = LINES[BORN]
@@ -110,11 +117,11 @@ def _articles(names, get, size, **query):
     for i in range(0, len(names), size):
         titles = "|".join(names[i : i + size])
         answer, page = _api(get, FIRST, action="query", **query, redirects=1, titles=titles)
-        asked = {r["to"]: r["from"] for r in answer["query"].get("redirects", [])}
+        redirects = answer["query"].get("redirects", [])
         for article in answer["query"]["pages"]:
-            yield article["title"], article, page
-            if article["title"] in asked:
-                yield asked[article["title"]], article, page
+            title = article["title"]
+            for name in [title] + [r["from"] for r in redirects if r["to"] == title]:
+                yield name, article, page
 
 
 def introduction_year(text):
@@ -277,8 +284,11 @@ def satellite(places, get):
     metres, pages = [], []
     for i in range(0, len(points), 100):
         asked = "|".join(f"{lat:.5f},{lon:.5f}" for lat, lon in points[i : i + 100])
-        text, page = _page(get, f"https://{ASTER}/v1/aster30m?locations={asked}")
-        metres += [result["elevation"] for result in json.loads(text)["results"]]
+        text, page = _page(get, f"{ASTER_MAP}locations={asked}")
+        heights = [result["elevation"] for result in json.loads(text)["results"]]
+        if len(heights) != asked.count("|") + 1:  # one missing would shift every later mountain
+            raise ValueError(f"{len(heights)} heights for {asked.count('|') + 1} points")
+        metres += heights
         pages.append(page)
     out = {}
     for k, (name, _, _, named) in enumerate(places):

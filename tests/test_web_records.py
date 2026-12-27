@@ -148,6 +148,14 @@ def _put(value, *path):
         _put("http://en.wikipedia.org/wiki/K2", "sources", 0, "pages", 0, "address"),
         _put("https://en.wikipedia.org.evil.org/", "sources", 0, "pages", 0, "address"),
         _put("https://u@en.wikipedia.org/", "sources", 0, "pages", 0, "address"),
+        _put("https://[bad", "sources", 0, "pages", 0, "address"),
+        _put("ht\ntps://en.wiki\npedia.org/x", "sources", 0, "pages", 0, "address"),
+        _put("https://en.wikipedia.org/wiki/K2\n", "sources", 0, "pages", 0, "address"),
+        # the same site's other height maps and pages: only ASTER is signed
+        _put(ASTER.replace("aster30m", "srtm30m"), "sources", 1, "pages", 1, "address"),
+        _put("https://api.opentopodata.org/health", "sources", 1, "pages", 1, "address"),
+        _put(["en.wikipedia.org"], "sources", 0, "source"),
+        _put({"a": 1}, "sources", 1, "source"),
     ],
 )
 def test_a_missing_or_wrong_field_is_never_stored_and_never_read(change, scratch):
@@ -157,7 +165,8 @@ def test_a_missing_or_wrong_field_is_never_stored_and_never_read(change, scratch
     with pytest.raises(WebRecordRefused):
         save_web_record(bad)
     home._log().append(home._T_WEB + json.dumps(bad).encode())
-    assert list(iter_web_records()) == []
+    assert save_web_record(record)
+    assert list(iter_web_records()) == [record]  # one bad row doesn't hide the others
 
 
 def test_the_guard_says_where_a_looked_up_fact_goes():

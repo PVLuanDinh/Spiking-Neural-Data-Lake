@@ -235,6 +235,34 @@ def test_a_height_needs_a_place_on_earth_and_keeps_its_own_49_points():
     assert all(a.count("|") < 100 for p in pages for a in p)
 
 
+def test_a_height_short_of_a_point_stops_the_whole_request():
+    """One point missing would shift every later mountain's heights by one, unseen."""
+    web = Web({"A": {"P625": [place(35.0, 76.0)]}}, {"A": mountain("A", 5000)})
+
+    def short(address):
+        text, fetched = web(address)
+        if "opentopodata" in address:
+            text = json.dumps({"results": json.loads(text)["results"][1:]})
+        return text, fetched
+
+    with pytest.raises(ValueError, match="48 heights for 49 points"):
+        W.look_up(W.HIGHER, ["A"], short)
+
+
+def test_two_names_of_one_article_both_get_a_record():
+    page = {
+        "redirects": [{"from": "Ada B.", "to": "Ada"}, {"from": "A. B.", "to": "Ada"}],
+        "pages": [born("Ada", "Ada (born 1839)")],
+    }
+
+    def get(address):
+        known = "wikidata" in address
+        return json.dumps({"entities": {}} if known else {"query": page}), NOW
+
+    records = W.look_up(W.BORN, ["Ada B.", "A. B."], get)
+    assert [r["sources"][0]["says"] for r in records.values()] == ["yes", "yes"]
+
+
 def test_a_line_outside_the_signed_table_is_refused_before_any_page_is_used():
     with pytest.raises(ValueError, match="no line"):
         W.look_up("born before 1900", [], Web({}, {}))
