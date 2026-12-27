@@ -242,6 +242,12 @@ EXEMPT = {
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
     ),
+    "training_core_check": (
+        "permanent",
+        "The training core's judge (training-core-same-answers-RULE-1227.md): records whole engine attempts on exposed "
+        "seeds in throwaway homes and refuses a core with one differing byte. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_training_core_check.py and run_selfchecks.",
+    ),
     "p9e_ab": (
         "permanent",
         "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
