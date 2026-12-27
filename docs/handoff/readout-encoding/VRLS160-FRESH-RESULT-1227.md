@@ -1,6 +1,7 @@
 # The repaired vrls on 96 fresh seeds: what the test said (T131, 2026-12-27)
 
-**SIGNED by A (2026-12-27 03:31Z) at ec45cff77. B's recount gives the same PASS; B signs once its own refit of the percepts repeats.** Signed rule: `VRLS160-FRESH-PLAN-1226.md`, pinned and run at f32aaab2d1f2f1314f61cc9d94af2962cf6c7350.
+**SIGNED by A (2026-12-27 03:31Z, at ec45cff77) and by B (05:33Z, at c946f11bc).** Both recounted all rows with their own code. B also refitted c1d and f16 from the
+recorded percepts of all 96 seeds: 0 of 64,512 answers differ. Signed rule: `VRLS160-FRESH-PLAN-1226.md`, pinned and run at f32aaab2d1f2f1314f61cc9d94af2962cf6c7350.
 Files: `vrls160-1226/block-1227/`. The rows and the judge's printout were committed at d3ba8c230 before anyone read them. Seeds 261300-261395 are SPENT.
 
 ## Verdict: PASS
