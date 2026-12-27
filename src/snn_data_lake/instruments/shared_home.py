@@ -28,6 +28,9 @@ FAULT_KIND = "shared_fault"  # an error the program raised, written before it en
 CRASH, MACHINE_FAULT = "crash", "machine fault"
 MACHINE_ERRNO = (errno.ENOSPC, errno.EDQUOT, errno.ENOMEM)  # with MemoryError, the closed list
 BRAIN_LOST, REFUSED = "brain lost", "refused"
+#: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
+CORE_VOID = "void: a fault of the training core"
+CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
@@ -316,7 +319,7 @@ def outcome(brain, problem_id):
         result = CRASHED_TWICE
     elif not ledger.run_ended(problem_id):
         result = "not ended"
-    elif ends[-1] in (FLOOR_UNDONE, FLOOR_STOPPED):
+    elif ends[-1] in (FLOOR_UNDONE, FLOOR_STOPPED, CORE_VOID):
         result = ends[-1]
     elif lost:  # its allowance was not all used to learn
         result = f"not solved, {sum(map(len, lost))} of its units lost to stops"
@@ -439,6 +442,9 @@ def teach(
     except (LedgerError, AdmissionRefused, PosedRefused) as exc:  # a refusal is no crash
         if solved():  # a late one takes nothing back
             raise
+        cause = str((brain._r2_fault or {}).get("cause"))
+        if core is not None and any(name in cause for name in CORE_MISMATCH):
+            return ended(CORE_VOID, refusal=cause)
         return ended(REFUSED if posed else BRAIN_LOST, refusal=f"{type(exc).__name__}: {exc}")
     except Exception as exc:
         full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO

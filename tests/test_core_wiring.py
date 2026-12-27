@@ -2,7 +2,6 @@
 leaves in a reader and in a brain is what the engine's own lessons leave. Tiny problems, throwaway
 homes and the exposed seed 9900: no measurement."""
 
-import contextlib
 import copy
 import functools
 import json
@@ -324,9 +323,9 @@ def _wrong(monkeypatch):
 
 def test_a_wrong_core_stops_at_the_commit(ready, monkeypatch):
     _wrong(monkeypatch)
-    with contextlib.suppress(Exception):
-        teach(ready, TWO, SEED, core=CORE)
+    assert teach(ready, TWO, SEED, core=CORE).state == "UNSOLVED"
     assert "G9_TRIAL_MISMATCH" in ready._r2_fault["cause"] and _checks(ready) == []
+    assert sh.outcome(ready, TWO)["result"] == sh.CORE_VOID
 
 
 def _refusing(brain, monkeypatch):
@@ -355,9 +354,18 @@ def test_a_refused_trial_is_repeated_by_the_engine_first(ready, monkeypatch):
 def test_a_wrong_core_in_a_refused_trial_stops_before_its_row(ready, monkeypatch):
     _refusing(ready, monkeypatch)
     _wrong(monkeypatch)
-    with contextlib.suppress(Exception):
-        teach(ready, TWO, SEED, core=CORE)
+    assert teach(ready, TWO, SEED, core=CORE).state == "UNSOLVED"
     assert "G9_CORE_MISMATCH" in ready._r2_fault["cause"] and not _trials(ready)
+    assert sh.outcome(ready, TWO)["result"] == sh.CORE_VOID
+
+
+def test_the_engines_own_refusal_is_not_the_cores_fault(ready, monkeypatch):
+    def refuse(self, *a, **kw):
+        raise LedgerError("another refusal")
+
+    monkeypatch.setattr(type(ready), "_g9_trial_commit", refuse)
+    teach(ready, TWO, SEED, core=CORE)
+    assert sh.outcome(ready, TWO)["result"] == sh.REFUSED
 
 
 @pytest.mark.parametrize(
