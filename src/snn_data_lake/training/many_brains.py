@@ -575,6 +575,7 @@ def columns(texts, labels, seed, problem_id, ordinals, count, kind, n_out):
         sorted((i for i, v in enumerate(text_features(t, ip.N_IN)) if v), key=r.__getitem__)
         for t, r in zip(texts, ranks, strict=True)
     ]
+    _need(kind not in gl.MATCHED_SOURCES, f"COLUMN: {kind} is not built in the training core")
     m, every = len(lines[0]), kind in gl.FLOOR_SOURCES
     _need(all(len(x) == m for x in lines), "COLUMN: one word count per text")
     _need(not every or m <= gl.COLUMN_V2_WORDS, "COLUMN: too many words")
