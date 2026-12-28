@@ -143,6 +143,19 @@ def test_nothing_is_shown_before_every_step_is_there(tmp_path, capsys):
     assert ru.show(tmp_path) is None and "not complete: 9923" in capsys.readouterr().out
 
 
+def test_only_the_longer_never_learned_brains_may_be_missing(tmp_path, capsys):
+    row = {"program": "p", "code": {"commit": "c", "clean": True}, "cost": {"cpu_s": 3600}, "solved": False}
+    for seed in ru.SEEDS:
+        os.makedirs(tmp_path / str(seed))
+        for s in set(ru.STEPS) - {"fresh_64", "fresh_128"}:
+            (tmp_path / str(seed) / f"{s}.json").write_text(json.dumps(row))
+    assert set(ru.show(tmp_path)) == set(ru.SEEDS)
+    said = capsys.readouterr().out
+    assert "planned, not run (core-hours): 9923 ['fresh_64', 'fresh_128']" in said and "0 of 4 brains" in said
+    os.remove(tmp_path / "9923" / "fresh_48.json")
+    assert ru.show(tmp_path) is None and "not complete: 9923" in capsys.readouterr().out
+
+
 def test_the_limit_counts_stopped_processes_and_stops_the_next_step(tmp_path):
     os.makedirs(tmp_path / "9923")
     rows = [{"process": "a", "cpu_s": 10}, {"process": "a", "cpu_s": 3600}, {"process": "b", "cpu_s": 17.1 * 3600}]

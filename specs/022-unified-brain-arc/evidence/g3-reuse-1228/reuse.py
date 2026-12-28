@@ -454,15 +454,18 @@ def judge(r):
 
 
 def show(root):
+    """The verdict of every brain. A never-learned brain at 64 or 128 lessons may be missing: `judge` doesn't use it."""
     results, codes = {}, set()
     for seed in SEEDS:
         folder = os.path.join(root, str(seed))
         away = [s for s in STEPS if not os.path.exists(os.path.join(folder, f"{s}.json"))]
         if away:
+            print(f"planned, not run (core-hours): {seed} {away}")
+        if set(away) - {"fresh_64", "fresh_128"}:
             print(f"not complete: {seed} lacks {away}")
             return None
         results[seed] = {}
-        for s in STEPS:
+        for s in (s for s in STEPS if s not in away):
             with open(os.path.join(folder, f"{s}.json"), encoding="utf-8") as f:
                 results[seed][s] = json.load(f)
             codes.add((results[seed][s]["program"], results[seed][s]["code"]["commit"], results[seed][s]["code"]["clean"]))
@@ -479,8 +482,9 @@ def show(root):
             print("   always the commoner answer:", pr.commoner(TRUTH, Run(seed, root).order, *pr.dealt(seed)[1:]))
             curves = r["groups"] | r["twin_groups"]
             bars = {k: first_met(curves[k]) for k in ("reuse", "other", "twin")}
-            good = [meets(r[f"fresh_{n}"]["wrong"]) for n in FRESH]
-            bars["never learned (48, 64 and 128 only)"] = next((n for k, n in enumerate(FRESH) if all(good[k:])), None)
+            ran = [n for n in FRESH if f"fresh_{n}" in r]
+            good = [meets(r[f"fresh_{n}"]["wrong"]) for n in ran]
+            bars[f"never learned ({ran} only)"] = next((n for k, n in enumerate(ran) if all(good[k:])), None)
             print("   lessons to the bar:", bars)
             print("   (the never-learned brain's growth stops on a pass of the 128 exam texts it is judged on: its advantage)")
             print("   units of A and B and of their twins:", twin_sizes(r))
@@ -488,6 +492,7 @@ def show(root):
             kept = {k: v for k, v in x.items() if k not in HIDDEN or (s, k) == ("in_brain", "quiet")}
             print(f"   {s}: {kept}; {x['cost']['cpu_s'] / 3600:.2f} core-hours")
     hours = sum(x["cost"]["cpu_s"] for r in results.values() for x in r.values()) / 3600
+    print(f"with the processes that were stopped: {spent(root):.1f} core-hours")
     print(f"{yes} of {len(SEEDS)} brains reuse what they learned; {hours:.1f} core-hours; programs and code: {sorted(codes)}")
     return results
 
