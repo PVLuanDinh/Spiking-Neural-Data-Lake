@@ -278,8 +278,9 @@ def check_real(learner, given, lessons):
 
 def _give(owner, problem_id, sets):
     for p, ids in sorted(sets.items()):
-        value = {"op": "grant", "problem_id": problem_id, "from": p, "unit_ids": ids, "v": 1}
-        owner._g9_trial_apply(value)
+        owner._g9_trial_apply(
+            {"op": "grant", "problem_id": problem_id, "from": p, "unit_ids": ids, "v": 1}
+        )
 
 
 def _earlier_same(owner, problem_id, given):

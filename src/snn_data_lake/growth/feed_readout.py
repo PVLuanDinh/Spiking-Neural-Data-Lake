@@ -1051,8 +1051,8 @@ RESERVOIR_READ_SITES = {
         "F5 bind check (check_feed_law): pool size, params fingerprint and weights read only; no "
         "held items; non-zero feed refused on the live home"
     ),
-    "growth/growth_loop.py::CanonicalGrowthAdapter.four_refits": (  # G3 growth fix 4, 2026-12-23
-        "the solved check's scratch actors: each reads reset forks of the pool, as the posed actor "
+    "growth/growth_loop.py::CanonicalGrowthAdapter._twin": (  # G3 growth fix 4, 2026-12-23
+        "the scratch actors of the solved check and of G10's set ranking: each reads reset forks of the pool, as the posed actor "
         "does, on taught texts only; writes nothing; not on the live home"
     ),
     # landing batch 4 (2026-12-23): PR 112's pose, the writer of the columns that check recomputes
