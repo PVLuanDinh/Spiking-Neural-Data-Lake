@@ -1369,6 +1369,8 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     seen = []
 
     class Actor:
+        factory = {}  # an ordinary problem, not a group
+
         def read_held(self, turns, *, pool=None, return_neutered=False):
             seen.append((tuple(map(tuple, turns)), pool))
             k = (len(seen) - 1) % len(epoch)
@@ -1395,6 +1397,25 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     Owner._g9_actors = {problem.id: Later()}
     gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
     assert left == [(7,)] * len(epoch)  # passed through; without it the keyword is not sent (above)
+
+    heard = []
+
+    class Part:
+        def read_held(self, turns, *, pool=None, left_units=()):
+            left.append(left_units)
+            return "yes"
+
+    class Group:  # it answers with its parts: they are read as if the same unit had left
+        factory = {"composite": {"form": "pairs.v1", "parts": ["one", "two"]}}
+
+        def read_held(self, turns, *, pool=None, left_units=(), parts=None):
+            heard.append((left_units, parts))
+
+    left.clear()
+    Owner._g9_actors = {problem.id: Group(), "one": Part(), "two": Part()}
+    gl.held_items(Owner(), problem, seed, pool=pool, left_units=[7])
+    assert left == [(7,)] * 2 * len(epoch)
+    assert heard == [((7,), ["yes", "yes"])] * len(epoch)
 
 
 def test_no_growth_side_code_writes_a_posed_readers_line_set_at_an_admit():

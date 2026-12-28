@@ -8,6 +8,7 @@ import copy
 import functools
 import hashlib
 import importlib
+import itertools
 import json
 import math
 import re
@@ -118,7 +119,8 @@ BLOCK_RULE = "block_rank v1"
 OWNER_SCHEMA_V5 = "g9.part_d.owner.v5"
 #: T131 posed reader code marker (design r1 2026-12-15, /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-
 #: R0-1215.md): a bind factory carrying `reader_code` = this reads through readout.event_code's E.S1 learner;
-#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors only.
+#: an actor without it keeps the incumbent rank reader. One-way (the bind row is the record); plain actors, and
+#: the pairs.v1 group below (event.v1/raw alone: it has no unit credit and no out vote, which read the rank code).
 READER_CODE_EVENT = "event.v1/raw"
 #: the order-carrying code (POSED-ORDER-CODE-DESIGN-R0-1215.md r1): ticks per read by code
 READER_CODE_TICKS = "event.v2/ticks2"
@@ -1313,7 +1315,8 @@ def posed_source(value):
             "reader_code" not in f
             or (
                 f["reader_code"] in READER_CODES
-                and not {"teach_key", "composite", "composite_port"} & set(f)
+                and "teach_key" not in f
+                and (is_pairs(f) or not {"composite", "composite_port"} & set(f))
                 and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
@@ -1431,7 +1434,8 @@ def posed_source(value):
         need(
             comp is None
             or type(comp) is dict
-            and set(comp) == {"parts", "offsets"}
+            and set(comp) - ({"web"} if is_pairs(f) else set())
+            == {"parts", "offsets"} | ({"form"} if is_pairs(f) else set())
             and type(comp["parts"]) is list
             and len(comp["parts"]) == 2
             and all(type(q) is str and q for q in comp["parts"])
@@ -1451,6 +1455,9 @@ def posed_source(value):
             type(f["attachments"]) is list and type(f["out_eligible"]) is list,
             "typed attachment and output-mask lists",
         )
+        if is_pairs(f):
+            why = pairs_check(f)
+            need(why is None, f"COMPOSITE_PAIRS: {why}")
     elif op in {"teach", "read"}:
         pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
         # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
@@ -1460,7 +1467,8 @@ def posed_source(value):
         # `delivered` (the door's fill from those answers) travel together, or not at all
         # owed line (a) (A+B 22:36Z): the on-demand form carries `part_reads` (provenance of the door's
         # cold part reads) instead of `part_events`; a composite teach also carries `part_solved`
-        form = [k for k in ("part_events", "part_reads") if k in value]
+        # a group that hears looked-up facts: `part_said` (the two facts its lesson states) instead
+        form = [k for k in ("part_events", "part_reads", "part_said") if k in value]
         composite = "delivered" in value and len(form) == 1
         extra = {"delivered", *form, "part_solved"} if composite else set()
         if op == "read" and "silenced" in value:
@@ -1498,6 +1506,8 @@ def posed_source(value):
                 and len(value["part_events"]) == 2
                 and all(type(e) is str and e for e in value["part_events"])
                 if form == ["part_events"]
+                else op == "teach" and said_facts(value["part_said"])
+                if form == ["part_said"]
                 else type(value["part_reads"]) is list
                 and len(value["part_reads"]) == 2
                 and all(
@@ -1519,7 +1529,7 @@ def posed_source(value):
                 type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
                 for d in value["delivered"]
             ),
-            "composite pose: two part events or part reads, two delivered (source, offset) packets, and "
+            "composite pose: two part events, part reads or stated facts, two delivered (source, offset) packets, and "
             "part_solved on a teach",
         )
         turns = value["turns"]
@@ -1625,10 +1635,13 @@ def posed_source(value):
             and all(type(u) is int and u >= 0 for u in frozen)
             and frozen == sorted(set(frozen))
             and type(base) is dict
+            and type(base.get("lessons", ""))
+            is str  # a web group's own list of lessons, its sha256
             and (
-                set(base) == {"parts", "probe"}
+                set(base) - {"lessons"} == {"parts", "probe"}
                 # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
-                or set(base) == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
+                or set(base) - {"lessons"}
+                == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
                 and base["digest_v"] == HELD_OUT_V
                 and type(base["held_out_key"]) is str
                 and base["held_out_key"]
@@ -1648,6 +1661,9 @@ def posed_source(value):
             and all(
                 type(p) is str
                 and type(r) is dict
+                and _web_part(r)
+                or type(p) is str
+                and type(r) is dict
                 and set(r)
                 == (
                     {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
@@ -1663,7 +1679,7 @@ def posed_source(value):
             )
             and type(base["probe"]) is list
             and all(type(a) is str for a in base["probe"]),
-            "composite solve row: every part solved, its digest, the probe answers",
+            "composite solve row: every part solved (or a ready web line), its digest, the probe answers",
         )
     elif op == "solved" and "frozen" in value:
         # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
@@ -1819,6 +1835,15 @@ SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
 # label, window 12. Opt-in by the factory's `composite` field; every other actor is unchanged.
 #: a composite actor's carrier schema; an older build refuses it (and its bind) by exact field set
 COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
+#: a group of units that hears two answers and learns any rule over them (design
+#: specs/022-unified-brain-arc/evidence/two-answers-group-DESIGN-1227.md, A+B 2026-12-27)
+COMPOSITE_PAIRS = "pairs.v1"
+#: a web group's solve row: this part is a question whose line and page reader were the signed ones
+WEB_LINE_READY = "web-line"
+#: halfway between one arrival's peak and two's (weight 1.0, both at the pinned offset, trace tau 8)
+PAIRS_THRESHOLD = (
+    1.3237453538768933  # 1.5 * exp(-1/8), written out: a saved group must match it exactly
+)
 #: alpha row (b) r1 (A+B 2026-12-06 22:15Z): the composite keyed rows' unit-own credit rule, and its
 #: margin = the learnability polytope's own m (pinned equal to composite_polytope_misses' default)
 COMPOSITE_CREDIT = "unit_error_v1"
@@ -2322,6 +2347,116 @@ def retention_digest(brain, problem_id):
 
 #: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
 SOURCE_SEP = ":"
+
+
+def is_pairs(factory):
+    """A composite of the pairs.v1 form: a group of units that hears two answers."""
+    comp = factory.get("composite")
+    return type(comp) is dict and comp.get("form") == COMPOSITE_PAIRS
+
+
+def pairs_check(f):
+    """Why the bind factory `f` is no pairs.v1 group, or None. Every unit hears one answer of each part and
+    nothing else, fires only on both, and has no vote; all four pairs of two answers occur. The reader alone
+    learns, so the group is a written-out table of the pairs and the lessons say which rows mean yes."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    if f.get("reader_code") != READER_CODE_EVENT or f.get("reader_teach") != READER_TEACH_RULE:
+        return f"read by {READER_CODE_EVENT} and taught by {READER_TEACH_RULE}"
+    if "credit" in f:  # an out vote needs it too
+        return "no unit credit and no out vote"
+    heard = {u["unit_id"]: [] for u in f["units"]}
+    for r in f["attachments"]:
+        sound = (r.get("sign"), r.get("weight"), r.get("delay")) == (1, 1.0, 0)
+        if not sound or r.get("target") not in heard:
+            return "every connection to a unit of the group, sign 1, weight 1.0, delay 0"
+        heard[r["target"]].append(str(r.get("source")))
+    parts = f["composite"]["parts"]
+    pairs = {
+        tuple(
+            composite_sources([part], [label])[0] for part, label in zip(parts, pair, strict=True)
+        )
+        for pair in itertools.product(LABELS, LABELS)
+    }
+    if {tuple(sorted(h)) for h in heard.values()} != {tuple(sorted(p)) for p in pairs}:
+        return "each unit hears one answer of each part, and all four pairs occur"
+    for u in f["units"]:
+        if any(u["w_in"]) or any(u["out"]) or u["threshold"] != PAIRS_THRESHOLD:
+            return "a unit hears no word, has no vote and fires only on both answers"
+        if not u["active"]:
+            return "every unit is switched on, or its pair is missing"
+    if any(any(row) for row in f["out_eligible"]):
+        return "no unit may learn to vote"
+    web = f["composite"].get("web")
+    if web is not None and not (
+        type(web) is dict
+        and set(web) == {"lines", "yes"}
+        and type(web["lines"]) is list
+        and len(web["lines"]) == 2
+        and all(type(line) is str and line for line in web["lines"])
+        and web["yes"] in LABELS
+    ):
+        return "web: the two questions, in the parts' order, and the answer that means yes"
+    return None
+
+
+def said_facts(said):
+    """What a lesson for a web group states: its two facts, yes or no, in the parts' order."""
+    return type(said) is list and len(said) == 2 and all(s in ("yes", "no") for s in said)
+
+
+def _web_part(row):
+    """A web group's solve row holds this for each part: the question's line and the page reader's sha256
+    at the mark. Its shape only: a reader that changes later undoes no mark."""
+    return (
+        set(row) == {"ready", "line", "reader"}
+        and row["ready"] == WEB_LINE_READY
+        and all(type(row[k]) is str and row[k] for k in ("line", "reader"))
+    )
+
+
+def web_labels(factory, said):
+    """Two facts, yes or no, as the answers that a web group's parts deliver."""
+    from snn_data_lake.readout.taught_problems import LABELS
+
+    yes = factory["composite"]["web"]["yes"]
+    (no,) = set(LABELS) - {yes}
+    return [{"yes": yes, "no": no}[fact] for fact in said]
+
+
+def _stated_problem(factory):
+    """A web group's problem: each of its lessons is a text, two facts and a label."""
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    problem = growth_problem(factory["problem_id"])
+    _need(
+        problem.kind == "stated",
+        f"WEB_FACTS_UNSTATED: {problem.id}'s lessons don't state their two facts",
+    )
+    return problem
+
+
+def stated_lessons(factory):
+    """sha256 of the lessons as the program lists them now, for a web group's mark. Each pair of facts must
+    be among them: one that isn't would never be checked."""
+    lessons = _stated_problem(factory).items(factory["seed"], "teach")
+    pairs = set(itertools.product(("yes", "no"), repeat=2)) - {tuple(row[1:3]) for row in lessons}
+    missing = "; ".join(", ".join(pair) for pair in sorted(pairs))
+    _need(not pairs, f"WEB_PAIRS_UNSTATED: no lesson of {factory['problem_id']} states {missing}")
+    return hashlib.sha256(json.dumps(lessons).encode()).hexdigest()
+
+
+def stated_answers(factory, seed):
+    """What a web group's two parts say on each lesson of its first round: the facts that the lesson itself
+    states. Every check of a web group asks this, so none reads the web, a record or the clock. The list
+    of lessons lives in the program: a marked group refuses another one than its mark names."""
+    problem = _stated_problem(factory)
+    mark = factory.get("composite_solved")
+    _need(
+        mark is None or mark.get("lessons") == stated_lessons(factory),
+        f"WEB_LESSONS_CHANGED: {problem.id} was marked on another list of lessons",
+    )
+    return [web_labels(factory, item[1:3]) for item in problem.items_in_order(seed, "teach", 1)]
 
 
 def check_source_namespace(names):
@@ -2849,6 +2984,8 @@ class PosedActor:
             v3 == (set(born) if law.get("name") == JOIN_LAW_ORDINAL_V3 else set()),
             "FEED_LAW_PULSE: the birth rows and the binding name different feed laws",
         )
+        if is_pairs(factory):  # the form says how its units are heard, born or placed by hand
+            v3 |= {u.unit_id for u in self.units}
         self.population.equal_pulse = frozenset(v3)
         feed = np.asarray(factory["w_feed"])
         _need(
@@ -2881,7 +3018,9 @@ class PosedActor:
         if "composite" in factory:  # alpha route r1: scope pins, before the actor exists
             _need(
                 self.port is not None
-                and all(q in tp.PROBLEMS for q in factory["composite"]["parts"])
+                and all(
+                    q in tp.PROBLEMS or q in tp.EXAM_PROBLEMS for q in factory["composite"]["parts"]
+                )
                 and all(u.window == COMPOSITE_WINDOW for u in self.units),
                 "composite: registered parts and target units of the gated window (12)",
             )

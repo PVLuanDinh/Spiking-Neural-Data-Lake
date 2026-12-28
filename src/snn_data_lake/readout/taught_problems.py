@@ -382,23 +382,26 @@ def exam_items(problem, seed, check):
     return items + combo_items(gs_spare(seed, problem.id.split(".")[1]))
 
 
-def _gs_home(history, pid):
-    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block."""
+def _gs_home(history, pid, marked=()):
+    """A gs id shares a home with gs ids only: one new problem, and one problem for each taught block.
+    The new problem is the last one, unless it is in `marked` (groups that hold their solved mark and
+    are solved on the ledger: each later trial checks their answers)."""
     if pid in history:  # it lives here already: a restart poses it again
         return None
     slot = pid.split(".")[1]
     for old in history:
-        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in (slot, GS_NEW):
+        last = (slot,) if old in marked else (slot, GS_NEW)
+        if not str(old).startswith(f"{GS}.") or str(old).split(".")[1] in last:
             return f"SOLO_HOME: {pid!r} after {old!r}: a gs home holds gs ids, one for each slot, the new one last"
     return None
 
 
-def solo_home(history, pid):
+def solo_home(history, pid, marked=()):
     """r1 fold 2: a c1dw id never shares a home with any other problem id (c1dw is B1-checked against itself
     only, so its buckets overlap the other families'); nor does a gf id, on the same words. Returns the
     refusal, or None."""
     if str(pid).startswith(f"{GS}."):
-        return _gs_home(history, pid)
+        return _gs_home(history, pid, marked)
     solo = (f"{C1DW}.", f"{GF}.", f"{GS}.")
     for old in history:
         if old != pid and (str(old).startswith(solo) or str(pid).startswith(solo)):
@@ -608,6 +611,7 @@ class Problem:
         delay_turns=0,
         parts=None,
         teach_combos=None,
+        lessons=None,
     ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
         self.parts = parts
@@ -615,6 +619,8 @@ class Problem:
             teach_combos is not None
         ):  # c1dw and gf only (an attribute absent elsewhere keeps vars() unchanged)
             self.teach_combos = int(teach_combos)
+        if lessons is not None:  # "stated" only: (text, "yes" or "no", "yes" or "no", label) each
+            self.lessons = tuple(tuple(lesson) for lesson in lessons)
         self.labelling = labelling
         self.intents = LABELS
         self.delay_turns = int(delay_turns)
@@ -643,6 +649,8 @@ class Problem:
             return combo_items(parts[split])
         if self.kind in ("i", "u", "us", "if"):
             return ITEMS_I
+        if self.kind == "stated":
+            return self.lessons
         if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
             demos, held_out, _ = hx_split(seed)
             return held_out if split == "future" else demos
@@ -661,6 +669,8 @@ class Problem:
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
             return (Turn(combo_text(self.family, item), "probe", label),)
+        if self.kind == "stated":
+            return (Turn(item[0], "probe", label),)
         if self.kind == "compose":
             return (Turn(CQ_CUE, "probe", label),)  # constant: Q's text never carries its label
         texts = TEXTS_AII if self.kind == "aii" else im.TEXTS
@@ -681,6 +691,8 @@ class Problem:
             return label_aii(*item)
         if self.kind == "compose":
             return self.labelling(seed, item)
+        if self.kind == "stated":
+            return item[3]
         return self.labelling(*item)
 
     # ---- compose only (2.19.1, 2.19.7 item 5): how a driver pairs a Q episode with its part episodes ---------
@@ -692,8 +704,9 @@ class Problem:
 
     def items_in_order(self, seed, split, epochs=None):
         """The items in the exact order `teach_epochs(seed, epochs)` (split "teach") or `episodes(seed, split)`
-        presents them, from the same streams; every Q episode has the same text, so this is the only pairing."""
-        if self.kind != "compose":
+        presents them, from the same streams; every Q episode has the same text, so this is the only pairing.
+        A "stated" problem (a group that hears looked-up facts) has it too: its items hold the facts."""
+        if self.kind not in ("compose", "stated"):
             raise ValueError(f"{self.id} is not a compose problem")
         items = self.items(seed, "teach")
         if split == "teach":

@@ -1015,6 +1015,13 @@ RESERVOIR_READ_SITES = {
     "instruments/g9_recut_run.py::learning_digest": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::pool_binding": "G9 re-cut driver: size + params; not live",
     "instruments/g9_recut_run.py::run_row": "G9 re-cut driver on a throwaway home: width rows; not live",
+    "growth/pairs_group.py::pairs_factory": (
+        "feed law: draws each new unit's feed column from the pool's units; reads no line; no held items"
+    ),
+    "growth/pairs_group.py::_try_join": (
+        "posed readers (a trial of the bind, dropped or rolled back whole): hands the accessor to a "
+        "staged PosedActor; no reader of it stays"
+    ),
     # 2026-12-17 PR 102 (F5 lift): bind's law check reads the pool's size + params fingerprint and
     # recomputes each ordinal's column from pool.w (read only); the live home refuses non-zero feed
     "growth/growth_loop.py::CanonicalGrowthAdapter.bind_engine": (

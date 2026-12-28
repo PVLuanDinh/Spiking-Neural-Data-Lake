@@ -263,7 +263,8 @@ def test_only_tests_can_switch_the_live_predicate_off():
     """B condition 2 (static): outside tests/ the name `_g9_on_live_home` occurs only in
     engine/brain.py, there only as its one def and as `self._g9_on_live_home()` calls (no
     assignment, setattr, getattr-by-string or other mention), and in growth/growth_loop.py as
-    exactly two `owner._g9_on_live_home()` reads (2026-12-21, C3); its body reads no environment
+    exactly two `owner._g9_on_live_home()` reads (2026-12-21, C3), and in growth/pairs_group.py as
+    exactly one `brain._g9_on_live_home()` read (2026-12-27); its body reads no environment
     variable and has no switch: persist flag + the one shared guard only."""
     import ast
     import inspect
@@ -283,14 +284,16 @@ def test_only_tests_can_switch_the_live_predicate_off():
     # two bind fences (O4_SCOPE_REFUSED in _check_o4_scope, FEED_COLUMN_LIVE in bind_engine); it
     # switches nothing. Pinned below: exactly those two no-arg `owner._g9_on_live_home()` calls
     # and no other mention (no def, assignment, setattr or string spelling).
+    # dated 2026-12-27 (reviewer C, the born pairs group): pairs_group.py reads it once, in
+    # `grow_pairs` before the first birth (PAIRS_LIVE), because the bind's door refuses only after
+    # the births, and a birth row can never be removed. Pinned the same way.
     assert hits == [
         "src/snn_data_lake/engine/brain.py",
         "src/snn_data_lake/growth/growth_loop.py",
+        "src/snn_data_lake/growth/pairs_group.py",
     ], hits
-    loop_src = (root / hits[1]).read_text(encoding="utf-8")
-    reads = []
 
-    def walk(node, scope):
+    def walk(node, scope, name, reads):
         for c in ast.iter_child_nodes(node):
             inner = [*scope, c.name] if isinstance(c, (ast.FunctionDef, ast.ClassDef)) else scope
             if (
@@ -298,16 +301,18 @@ def test_only_tests_can_switch_the_live_predicate_off():
                 and isinstance(c.func, ast.Attribute)
                 and c.func.attr == "_g9_on_live_home"
             ):
-                ok = isinstance(c.func.value, ast.Name) and c.func.value.id == "owner"
+                ok = isinstance(c.func.value, ast.Name) and c.func.value.id == name
                 reads.append((".".join(inner), ok and not c.args and not c.keywords))
-            walk(c, inner)
+            walk(c, inner, name, reads)
 
-    walk(ast.parse(loop_src), [])
-    assert sorted(reads) == [
-        ("CanonicalGrowthAdapter.bind_engine", True),
-        ("_check_o4_scope", True),
-    ], reads
-    assert loop_src.count("_g9_on_live_home") == len(reads)  # no other mention
+    for hit, name, expected in (
+        (hits[1], "owner", ["CanonicalGrowthAdapter.bind_engine", "_check_o4_scope"]),
+        (hits[2], "brain", ["grow_pairs"]),
+    ):
+        src, reads = (root / hit).read_text(encoding="utf-8"), []
+        walk(ast.parse(src), [], name, reads)
+        assert sorted(reads) == [(where, True) for where in expected], reads
+        assert src.count("_g9_on_live_home") == len(reads)  # no other mention
     brain_src = (root / hits[0]).read_text(encoding="utf-8")
     tree = ast.parse(brain_src)
     defs = [

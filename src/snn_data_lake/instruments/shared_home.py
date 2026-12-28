@@ -438,6 +438,11 @@ def teach(
 
     if ledger.run_ended(problem_id) and not next_draw():
         return ledger.ledger(problem_id)
+    groups = {c for p in brain._g9_actors for c in brain._g9_solved_composites_of(p)}
+    if unheld := sorted(groups - set(_solved(ledger, problem_id))):
+        raise LedgerError(  # growth would teach beside them without checking their answers
+            f"SHARED_MARKED_GROUP: {unheld} marked solved, but not on the ledger"
+        )
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)

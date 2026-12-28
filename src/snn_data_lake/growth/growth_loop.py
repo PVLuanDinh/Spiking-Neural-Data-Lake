@@ -2332,13 +2332,39 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     posed side refuses it if it names a live line of that reader."""
     kw = {"left_units": tuple(left_units)} if left_units else {}
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
-    actor = (owner._g9_actors if actors is None else actors)[problem.id]
+    registry = owner._g9_actors if actors is None else actors
+    actor = registry[problem.id]
+    from snn_data_lake.readout.posed_problem import stated_answers
+
+    parts = said = []
+    comp = actor.factory.get("composite")
+    if comp and "web" in comp:  # its lessons state what its two parts say
+        said = iter(stated_answers(actor.factory, seed))
+    elif comp:  # a group answers with its parts, which hear the same text
+        parts = [registry[p] for p in _held_group_parts(actor)]
     (epoch,) = problem.teach_epochs(seed, 1)
+
+    def answer(turns):
+        own = {}
+        if said:
+            own["parts"] = next(said)
+        elif parts:
+            own["parts"] = [part.read_held(turns, pool=pool, **kw) for part in parts]
+        return actor.read_held(turns, pool=pool, **kw, **own)
+
     return tuple(
-        actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
-        == episode[-1].label
+        answer([[turn.text, turn.role, None] for turn in episode]) == episode[-1].label
         for episode in epoch
     )
+
+
+def _held_group_parts(actor):
+    """The parts of a composite that growth can hold as an earlier problem (alpha route line (b)): a
+    pairs.v1 group of problems. Another form gives its parts other texts."""
+    from snn_data_lake.readout.posed_problem import _need, is_pairs
+
+    _need(is_pairs(actor.factory), "HELD_COMPOSITE: not a group of problems")
+    return actor.factory["composite"]["parts"]
 
 
 def _pose_batch(ledger, problem_id, named):
