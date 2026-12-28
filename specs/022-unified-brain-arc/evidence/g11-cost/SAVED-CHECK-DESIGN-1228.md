@@ -241,6 +241,10 @@ cannot change the rounding.
   about 200. By the number of units (one hand-placed problem, both codes at once): 82 to 62 ms at 210, 302 to 164 at 813, 1,093 to
   414 at 2,416. So the estimate of a full read at 25 problems falls from 50 to about 20 minutes, and the hours of the table to
   about 6 (19 reads), 40 (123) and 66 (205). An estimate, not measured on a brain of that size.
+- **Limit, dated 2026-12-28 (reviewer D, landing batch 23)**: a problem learned again (`Brain.relearn_posed`) has another reader than
+  the last `saved_full_read` row holds. Unless its answers and drives are bit for bit the old ones, the next start in that
+  process reads this as a missed change, once: learning closes, and nothing is lost. A home taught with the check before meets
+  it with `saved=False` too. `night_practice` refuses `relearn` with `saved` by name (`RELEARN_SAVED`).
 - **Off switch** (P3): owner this thread, expires 2027-02-28.
 - C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
   D read the join at 4c0041fd4 and found the changed path. D confirmed 6a234ee6. What A and B asked for at 10:04Z came after it.

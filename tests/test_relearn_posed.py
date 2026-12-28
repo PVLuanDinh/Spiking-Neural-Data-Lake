@@ -452,3 +452,9 @@ def test_a_picked_problem_is_judged_on_the_lessons_it_had(small, monkeypatch):  
             assert brain._g9_actors[TWO]._learner_mark() == was
         finally:
             brain.close()
+
+
+def test_relearn_does_not_run_beside_the_limited_check():
+    with pytest.raises(ValueError, match="RELEARN_SAVED"):
+        shared_home.night_practice([], 0, relearn=True, saved=True)
+    shared_home.night_practice([], 0, relearn=True, saved=False)
