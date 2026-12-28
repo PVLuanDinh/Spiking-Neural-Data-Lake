@@ -77,7 +77,7 @@ def epoch_texts(factory):
 def check_path(factory):
     """The reason this factory's path may not bind, or None."""
     path = factory["path"]
-    if type(path) is not dict or path.get("change") not in HOOKS.get(path.get("hook"), ()):
+    if type(path) is not dict or path.get("change") not in HOOKS.get(str(path.get("hook")), ()):
         return "a known hook and change"
     fields = HOOKS[path["hook"]][path["change"]]
     if set(path) != {"hook", "change", *fields}:

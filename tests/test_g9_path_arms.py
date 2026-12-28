@@ -88,6 +88,7 @@ def _factory(**path):
     "path",
     [
         None,
+        {"hook": ["reservoir"], "change": "removed"},
         {"hook": "reservoir"},
         {"hook": "reservoir", "change": "off"},
         {"hook": "return", "change": "removed"},
@@ -517,20 +518,30 @@ def test_an_arm_whose_switch_does_nothing_refuses(monkeypatch, arm_id, name, doe
             G9Arm(arm_id, pose=_c1d_pose, sleep_ticks=3).teach(brain, C1D)
 
 
-def test_the_random_units_differ_from_the_brains_only_in_direction():
-    paths, heard = {}, {}
+def test_the_random_units_are_the_brains_with_their_weights_shuffled():
+    paths, heard, rows = {}, {}, {}
     for arm_id in ("A0a", "A3a-rand"):
         with home.throwaway_home(), _owner() as brain:
             _percept_units(brain)
             kw = _bound(brain, arm_id)
-            _checked(brain, arm_id, kw)
+            rows[arm_id] = _checked(brain, arm_id, kw)
             paths[arm_id], heard[arm_id] = kw["factory"]["path"], _held(brain)
             if arm_id == "A3a-rand":  # planted: the brain's own units under the control's name
                 actor = brain._g9_actors[C1D]
                 actor.factory["path"] = kw["factory"]["path"] = paths["A0a"]
-                with pytest.raises(G9ArmRefused, match="^G9_A3A_RAND_NOT_RANDOM"):
+                with pytest.raises(G9ArmRefused, match="^G9_A3A_RAND_NOT_SHUFFLED"):
                     _checked(brain, arm_id, kw)
     own, drawn = (np.array(paths[a].pop("w")) for a in ("A0a", "A3a-rand"))
     assert paths["A0a"] == paths["A3a-rand"]  # the same biases and constants
-    assert np.allclose(np.linalg.norm(own, axis=1), np.linalg.norm(drawn, axis=1))
+    assert np.array_equal(np.sort(own, axis=1), np.sort(drawn, axis=1))
+    assert rows["A3a-rand"]["own_mean_rate"] == rows["A0a"]["mean_rate"] > 0
     assert not np.allclose(own, drawn) and heard["A0a"] != heard["A3a-rand"]
+
+
+def test_random_units_that_never_fire_are_scored_and_not_refused(monkeypatch):
+    real = gp.percept_units
+    monkeypatch.setattr(gp, "percept_units", lambda *a: {**real(*a), "v_th": 1e9})
+    with home.throwaway_home(), _owner() as brain:
+        _percept_units(brain)
+        row = _checked(brain, "A3a-rand", _bound(brain, "A3a-rand"))
+        assert row["distinct"] == 1 and row["mean_rate"] == 0.0
