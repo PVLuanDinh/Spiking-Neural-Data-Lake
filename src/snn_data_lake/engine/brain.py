@@ -9250,10 +9250,16 @@ class Brain:
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
             )
             pids = self._g9_slice_pids(problem_id)
+            loose = {
+                c
+                for p in pids
+                for c in self._g9_solved_composites_of(p)
+                if not {c, *self._g9_actors[c].factory["composite"]["parts"]} <= set(pids)
+            }
             _need(
-                not any(self._g9_solved_composites_of(p) for p in pids),
-                "COMPOSITE_PART_TRIAL: a trial touching a part of a solved composite waits for "
-                "composite support on the trial path (alpha route owed line (b))",
+                not loose,
+                f"COMPOSITE_PART_TRIAL: solved composite {sorted(loose)} is not in the trial with "
+                "all its parts, so its answers couldn't be judged there",
             )
             actors, population = self._g9_copy_slice(pids)
             committed = {p: self._g9_actors[p] for p in pids}
@@ -9323,6 +9329,12 @@ class Brain:
                     )
                 # VOID detects a committed move only on a span with no slice-touching append
                 return ("committed", "the committed slice moved with no journaled slice effect")
+            # alpha route line (b): a solved composite in the trial answers as before
+            for p in trial["slice"]:
+                if "composite" in committed[p].factory and committed[p].reader.solved is not None:
+                    _, refusal = self._g9_composite_retire_check(p, trial["actors"])
+                    if refusal is not None:
+                        return ("trial", f"solved composite {p}: {refusal[0]} {refusal[1]}")
             return None
 
     def _g9_trial_discard(self):

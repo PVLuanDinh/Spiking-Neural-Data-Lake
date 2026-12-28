@@ -506,8 +506,7 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
     own = [mark["held_out_records"][mark["parts"][p]["held_out"]]["items"] for p in parts]
     seen_pairs = {tuple(o[i % len(o)][0] for o in own) for i in range(len(questions))}
     assert seen_pairs == set(itertools.product(LABELS, repeat=2))
-    # no trial can touch a part of a marked group yet (alpha route, owed line (b)), so the next
-    # problem is refused before a row of it is written: refused later, it would be lost for good
+    # until the ledger holds the group as solved, growth wouldn't check it: nothing else is taught
     before = brain.grower.ledger.events()
     with pytest.raises(LedgerError, match="SHARED_MARKED_GROUP"):
         small.sh.teach(brain, AFTER, small.SEED)
@@ -524,6 +523,77 @@ def test_a_group_hears_two_problems_that_were_grown_on_the_shared_population(sha
         assert again._g9_composite_retire_check(GROUP, {}) == (len(questions), None)
     finally:
         again.close()
+
+
+@pytest.fixture
+def marked(shared):
+    """The shared population with a group on its two grown problems, solved on the ledger too."""
+    parts = [small.ONE, small.TWO]
+    f = start(shared, GROUP)
+    signs = dict.fromkeys(composite_sources(parts, f["labels"]), 1)
+    f |= {"composite": {**f["composite"], "parts": parts}}
+    grow_pairs(shared, {**f, "source_signs": {**dict.fromkeys(f["labels"], 1), **signs}}, 9900)
+    shared._g9_apply_source({"op": "solved", "problem_id": GROUP})
+    shared.grower.ledger.set_state(GROUP, "SOLVED")
+    return shared
+
+
+def group_state(brain):
+    """What later learning may not move: each answer of the group and its parts, with the drives."""
+    problems = (small.ONE, small.TWO, GROUP)
+    held = growth_loop.held_items(brain, growth_problem(GROUP), small.SEED)
+    return [brain.held_output_record(p) for p in problems], held
+
+
+def test_a_later_problem_is_learned_beside_a_marked_group_and_the_group_answers_as_before(marked):
+    brain, seen = marked, []
+    before, judge = group_state(brain), brain._g9_shared_admit_judge
+
+    def judged(value, born):
+        staged, trial = judge(value, born)
+        seen.append(trial["judged"])
+        return staged, trial
+
+    brain._g9_shared_admit_judge = judged
+    record = small.sh.teach(brain, AFTER, small.SEED)
+    del brain._g9_shared_admit_judge
+    assert (record.state, record.spend_units) == ("SOLVED", 9)
+    assert seen and all(GROUP in names for names in seen)  # each batch was judged on it
+    posed = [r for r in brain.grower.ledger.events() if r.get("held_assert") is not None][-1]
+    assert GROUP in posed["held_assert"]  # and the grower holds it as an earlier problem
+    assert group_state(brain) == before
+    assert brain._g9_composite_retire_check(GROUP, {})[1] is None
+    again = small._restarted(brain)
+    try:
+        assert group_state(again) == before
+        assert again._g9_actors[AFTER].reader.solved is not None
+    finally:
+        again.close()
+
+
+def test_the_grower_reads_a_group_as_it_answers_with_its_parts(marked):
+    (epoch,) = growth_problem(GROUP).teach_epochs(small.SEED, 1)
+    bare = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+    said = [marked.compose_held_read(GROUP, [turns, turns], turns) for turns in bare]
+    right = tuple(a == ep[-1].label for a, ep in zip(said, epoch, strict=True))
+    assert growth_loop.held_items(marked, growth_problem(GROUP), small.SEED) == right
+
+
+def test_a_trial_that_changes_a_marked_group_is_dropped_before_anything_is_written(marked):
+    brain = marked
+    before, rows = group_state(brain), len(brain.grower.ledger.events())
+    brain._g9_trial_open(small.ONE)
+    assert brain._g9_trial_fault() is None
+    part = brain._g9_trial["actors"][small.ONE]
+    read = part.read_held
+    part.read_held = lambda turns, **kw: LABELS[LABELS.index(read(turns, **kw)) ^ 1]
+    kind, why = brain._g9_trial_fault()
+    assert kind == "trial" and GROUP in why and "composite held items changed" in why
+    lake_before = lake(brain)
+    with pytest.raises(PosedRefused, match="G9_TRIAL_DISCARDED"):
+        brain._g9_trial_commit({"state": "none"})
+    assert lake(brain) == lake_before and brain._g9_trial is None and brain._r2_fault is None
+    assert group_state(brain) == before and len(brain.grower.ledger.events()) == rows
 
 
 def test_a_part_that_is_no_problem_is_refused_at_the_bind():
