@@ -1,7 +1,7 @@
 """The growth tests' own seed block 832000-879999, every 64th number.
 
-Rule: g3-growth-seed-block-PROPOSAL-1228.md. Only grid seeds that are not on the clean list are used,
-so none is ever claimed for a run: 832000, and the neighbours 834944 and 835008.
+Rule: g3-growth-seed-block-PROPOSAL-1228.md. Only grid seeds that are not on the clean list are
+used, so none is ever claimed for a run: 832000, and the neighbours 834944 and 835008.
 """
 
 import numpy as np
