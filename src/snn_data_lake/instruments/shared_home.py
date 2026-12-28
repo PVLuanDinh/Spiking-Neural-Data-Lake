@@ -5,12 +5,14 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 
 import contextlib
 import copy
+import functools
 import json
 import math
 import os
 import threading
 import time
 import traceback
+from pathlib import Path
 
 from snn_data_lake.growth.grower import (
     COMMIT_KIND,
@@ -300,6 +302,12 @@ def _pieces_too_small(ledger, problem_id, taught, piece):
         )
 
 
+@functools.cache  # once: the files may change under a process that runs on
+def _loaded():
+    """The bytes of every source file and compiled module this process runs."""
+    return gc.source_digest(Path(gc.__file__).resolve().parents[1])
+
+
 def _start(
     brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None, saved=False
 ):
@@ -569,7 +577,7 @@ def teach(
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:
         raise LedgerError("SHARED_SAVED: the limited check is on in this brain, say saved=True")
-    brain.saved_reads_settle()
+    brain.saved_reads_settle(start={"source": _loaded(), "core": core})
     if piece is not None:
         _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
     end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece, saved)

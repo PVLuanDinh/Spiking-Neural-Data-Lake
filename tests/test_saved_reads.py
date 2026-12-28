@@ -640,3 +640,99 @@ def test_an_answer_that_moved_before_a_stop_is_found_at_the_next_start(
                 brain.saved_reads_settle()  # lets it through
         finally:
             brain.close()
+
+
+def test_side_by_side_goes_on_over_a_restart(monkeypatch):
+    """A and B 2026-12-28 10:04Z: the last row carries what is left, for the same code only."""
+    _small(monkeypatch)
+    monkeypatch.setattr(sr.SavedReads.__init__, "__defaults__", (1, 6))
+    check, seen = sr.SavedReads.check, []
+
+    def noted(self, *a, **k):
+        out = check(self, *a, **k)
+        seen.append((self.last["full"], self.last["read"], self.beside))
+        return out
+
+    monkeypatch.setattr(sr.SavedReads, "check", noted)
+    with home.throwaway_home():
+        brain = growth_confirm.make(9900)
+        shared_home.mark(brain.grower.ledger)
+        _exams(monkeypatch, {ONE: 9, TWO: 27})
+        shared_home.teach(brain, ONE, 9900, saved=True)
+        committed = type(brain).saved_reads_committed
+
+        def stop(self):  # the stop between two rows: the first counts are not in one yet
+            if self._g9_saved.beside == 4:
+                raise Stop
+            committed(self)
+            if self._g9_saved.beside == 3:
+                raise Stop
+
+        with monkeypatch.context() as m, pytest.raises(Stop):
+            m.setattr(type(brain), "saved_reads_committed", stop)
+            shared_home.teach(brain, TWO, 9900, saved=True)
+        assert brain._g9_saved_rows()[-1]["beside"] == 3
+        brain = _restarted(brain)
+        seen.clear()
+        shared_home.teach(brain, TWO, 9900, saved=True)
+        first = next(k for k, (_, _, left) in enumerate(seen) if left == 0)
+        assert seen[0] == ("asked", 8, 3)
+        assert all(read == 8 for _, read, _ in seen[: first + 1])
+        assert ("", 1, 0) in seen[first + 1 :]  # 3 and 3: from here only what (e) reads
+
+        def left(source, on=True):
+            brain._g9_saved = None
+            brain._g9_saved_started = False
+            if on:
+                brain.saved_reads_on()
+            brain.saved_reads_settle(start={"source": source, "core": None})
+            assert on == (brain._g9_saved is not None)
+            return brain._g9_saved_rows()[-1]["beside"]
+
+        source, rows = shared_home._loaded(), len(brain._g9_saved_rows())
+        try:
+            assert left(source) == left(source, on=False) == left(source) == 0
+            assert left("other") == 6  # one byte of code
+            assert left(source) == 6  # the last row counts, never an older one that fits
+            brain._g9_saved.beside = 2
+            brain._g9_saved_started, brain._g9_saved.passed = True, True
+            brain.saved_reads_committed()
+            assert left(source, on=False) == 2 and left("other", on=False) == 6
+            assert len(brain._g9_saved_rows()) == rows + 8  # one full read at each start
+        finally:
+            brain.close()
+
+
+def test_a_start_reads_everything_though_no_commit_came_after_the_row(monkeypatch):
+    """B 2026-12-28 10:04Z. PLANTED: an old answer moves over a stop, no commit behind the
+    row. With the report taken away it goes on, held against no row up to the miss, from 25."""
+    _small(monkeypatch)
+    start = {"source": "one", "core": None}
+    with home.throwaway_home():
+        brain = growth_confirm.make(9900)
+        shared_home.mark(brain.grower.ledger)
+        _exams(monkeypatch, {ONE: 9})
+        shared_home.teach(brain, ONE, 9900, saved=True)
+        brain._g9_saved_started = False
+        brain.saved_reads_settle(start=start)
+        brain._g9_saved.beside, brain._g9_saved.passed = 2, True
+        brain.saved_reads_committed()
+        brain = _restarted(brain)
+        read = PosedActor.held_output
+        with monkeypatch.context() as m:
+            m.setattr(PosedActor, "held_output", lambda *a: [["wrong", d] for _, d in read(*a)])
+            brain.saved_reads_on()
+            with pytest.raises(sr.SavedReadsMissed):
+                brain.saved_reads_settle(start=start)
+        assert ONE in json.loads(brain._g9_saved_report().read_text())
+        assert brain._g9_saved_rows()[-1]["beside"] == 2  # a miss writes no row
+        with pytest.raises(PosedRefused, match="SAVED_READS_HOLD"):
+            brain.saved_reads_on()
+        brain = _restarted(brain)
+        try:
+            brain._g9_saved_report().unlink()  # A's and B's word
+            brain.saved_reads_on()
+            brain.saved_reads_settle(start=start)
+            assert brain._g9_saved.beside == brain._g9_saved_rows()[-1]["beside"] == 25
+        finally:
+            brain.close()

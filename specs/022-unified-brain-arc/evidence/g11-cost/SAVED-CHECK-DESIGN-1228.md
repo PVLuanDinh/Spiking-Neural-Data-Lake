@@ -79,8 +79,12 @@ For each solved problem the check keeps the outputs of its last real reads (answ
   - a commit of lessons alone may be limited. Before the run's end is written, and before another problem starts, everything is
     read in full if such commits stand after the last full read. That read comes after those commits: a miss there
     closes learning and is reported, and the row says so in place of an end, but the lessons are saved;
-  - each full read writes a `saved_full_read` row: the commits it stands behind and one digest per old problem. A start that finds
-    commits after the last row reads in full and holds it against that row, so a stop hides nothing.
+  - each full read writes a `saved_full_read` row: the commits it stands behind and one digest per old problem. The first start
+    in every new process reads in full and holds it against the last row, whether commits came after it or not, so a stop
+    hides nothing; it writes a row of its own;
+  - the row carries what is left of the 25 checks side by side and the code they ran on: the bytes of every source file and
+    compiled module, the platform and the training core. The next process on the same three goes on from there (A and B,
+    10:04Z); any difference, or a missed change, starts at 25 again.
   Before any live use this comes back to A and B.
 - (g) After a restart nothing is kept, so the first check is the full one. Only the digests of (f) are in the ledger.
 
@@ -195,31 +199,34 @@ cannot change the rounding.
 
   | | full reads at commits and ends | full reads elsewhere | in all | hours |
   |---|---|---|---|---|
-  | side by side over (`beside` 0) | 19 | 0 | 19 | 16 |
-  | as a new process starts (`beside` 25) | 45 | 78 | 123 | 103 |
+    | the first 25 checks of a new code, if they come at 25 problems | 45 | 78 | 123 | 103 |
+  | a later process on the same home and code | 19 | 0 | 19 | 16 |
   | the full check | | | 205 | 171 |
 
   The 19: the first commit after a start, 15 with new units, 3 at the ends of its runs. The other 48 commits held lessons
   only; the return port moved at none of them. A solved problem of 8 attempts takes 2 to 3 once side by side is over.
-- **OPEN for A and B: side by side starts at 25 again in every new process.** The practice problem of the shadow run had 23 checks after a
-  change of units, so a process that teaches one such problem never leaves it and saves nothing. Proposal: the
-  `saved_full_read` row carries what is left of the 25, and the next process on that home, with the same code, goes on from there.
-  Not built.
+  In a brain taught from its first problem the 25 come while a full read is still short. Keep one code for a whole practice row.
+- **Side by side over a restart** (A and B 10:04Z): only the last row counts. A stop between two rows repeats the checks made since
+  the last one and never invents any. A start with the check off hands the number on, or writes 25 if its code is another.
+- **After a miss** `saved_reads_missed.rows` stays beside the lake, also when A and B have taken the report away: no row up to
+  there is held against anything again or gives its count, so the home goes on, from 25 (D: before, every later start missed again).
+  An answer that moves between the miss and the next start is not looked for.
 - **Tests of rule (f)**: a commit after a return weight moved by one ulp is full, the same commit with nothing moved reads only
   the items of (e); a batch that came and was refused makes the next commit full; an old problem that reads otherwise after a stop behind a
-  limited commit is found at the next start, and is let through when the ledger's row is taken away.
+  limited commit is found at the next start, and is let through when the ledger's row is taken away; the same with no commit after the row; two processes that together make the
+  checks side by side, after which only the items of (e) are read; another source digest starts again; so does a home after a miss.
 - **Named limits of (f)**: the port's rows carry the ids of their events, which differ between a trial and the lake, so
   the port is marked from the committed brain right after the commit, whose state digest was checked against the trial's. An old answer
-  that is corrected between a stop and the next start reads as moved there: loud, and only in a home stopped
-  behind a limited commit. A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
+  that is corrected after the last row reads as moved at the next start in a new process, and with the check off at the next
+  start or end too (D). So does one whose drive a batch rightly changed, if the stop falls between the commit and its row (B).
+  Both are loud and lose nothing, but the home is held until A and B have looked. A void end (`CORE_VOID`) is written without the last read: it voids the home. A start with the
   check off settles too if the home was taught with it (C); a night in pieces on such a home then has one full read without stops.
-  A restart with no commit after the last row compares nothing, so an answer that moved over such a stop becomes the new
-  kept value (D).
-  A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`).
+  A start on another machine than the last full read's is refused by name (`SAVED_READS_KEY`) if commits stand after that read;
+  if none do, it reads everything, cannot compare it, and starts at 25.
 - **"Eleventh admission"**: no such code exists in the engine. The wording stands only in the threads of A and B and is
   replaced by this text.
 - **Joined with batches 16 to 20** (275da228d): a corrected answer counts as right (`newest_label`), with a test. Night practice
   in pieces refuses `saved`: its judge stops after each text and the limited check has no stop inside.
 - **Off switch** (P3): owner this thread, expires 2027-02-28.
 - C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
-  D read the join at 4c0041fd4 and found the changed path. The path rule and the new rule (f) need their word.
+  D read the join at 4c0041fd4 and found the changed path. D confirmed 6a234ee6. What A and B asked for at 10:04Z came after it.

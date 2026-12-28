@@ -1102,6 +1102,9 @@ class Brain:
         self._g9_port_mode = multi_problem_port is True
         self._g9_saved = None  # the limited check of saved answers: off (`saved_reads_on`)
         self._g9_saved_digests = {}  # its last full read's held_out.v1 digests, for the ledger's row
+        self._g9_saved_started = (
+            False  # this process has read everything once (`saved_reads_settle`)
+        )
         # one-grower T2 (record one-grower-t2t3-admission-1205.md r3, section 7): the owner's explicit
         # go for the ONE-TIME migration of pre-ledger percept growth into the lake. HARD STOP: it writes
         # permanent rows once; the first live-lake run needs the owner's go-ahead and a backup of
@@ -8956,7 +8959,15 @@ class Brain:
     def _g9_saved_miss(self, exc):
         self._g9_saved = None
         self._r2_close("g9_saved_reads", exc)
+        # outlives the report: no row up to here is compared with again, or gives its count (A 2026-12-28)
+        self._g9_saved_voided().write_text(str(len(self._g9_saved_rows())), encoding="ascii")
         self._g9_saved_report().write_text(json.dumps(exc.items), encoding="ascii")
+
+    def _g9_saved_voided(self):
+        return self._g9_saved_report().with_suffix(".rows")
+
+    def _g9_saved_rows(self):
+        return [r for r in self.grower.ledger.events() if r.get("kind") == "saved_full_read"]
 
     def _g9_saved_commits(self):
         return {p: len(c) for p, c in sorted(self._g9_closed_commits.items())}
@@ -8973,35 +8984,45 @@ class Brain:
                     "key": platform_key(),
                     "commits": self._g9_saved_commits(),
                     "held": self._g9_saved_digests,
+                    "code": self._g9_saved.code,
+                    "beside": self._g9_saved.beside,
                 }
             )
 
-    def saved_reads_settle(self):
-        """Before a problem starts and before its end is written: if commits stand after the last full
-        read, everything is read now. A new process has nothing kept to hold it against, so it is held
-        against the ledger's row; an answer that moved before the stop is found there (A+B 2026-12-28).
-        Also with the check off, where the home was taught with it before (C 2026-12-28)."""
+    def saved_reads_settle(self, start=None):
+        """Before a problem starts (`start`: the code this process runs) and before its end is written: if
+        commits stand after the last full read, everything is read now, and once in every new process
+        whatever stands there. A new process has nothing kept to hold it against, so it is held against
+        the ledger's row; an answer that moved over the stop is found there (A+B 2026-12-28). Also with
+        the check off, where the home was taught with it before (C 2026-12-28)."""
         from snn_data_lake.readout.posed_problem import _need, platform_key
         from snn_data_lake.readout.saved_reads import SavedReads, SavedReadsMissed
 
-        rows = [r for r in self.grower.ledger.events() if r.get("kind") == "saved_full_read"]
-        off = self._g9_saved is None
+        rows, off = self._g9_saved_rows(), self._g9_saved is None
         if off and not rows:
             return
         last = rows[-1] if rows else {"key": platform_key(), "commits": {}, "held": {}}
-        if last["commits"] == self._g9_saved_commits():
-            return
-        _need(
-            last["key"] == platform_key(), "SAVED_READS_KEY: go on on the last full read's machine"
-        )
+        voided = self._g9_saved_voided()
+        seen = voided.exists() and len(rows) <= int(voided.read_text(encoding="ascii"))
+        same = last["key"] == platform_key()
+        saved = SavedReads() if off else self._g9_saved
+        if (off or start is not None) and saved.code != (start or last.get("code")):
+            saved.code = start or last.get("code")
+            carried = same and not seen and saved.code == last.get("code")
+            saved.beside = last["beside"] if carried and "beside" in last else SavedReads().beside
         solved = sorted(
             p
             for p, a in self._g9_actors.items()
             if a.reader.solved is not None and "composite" not in a.factory
         )
-        if off:
-            self._g9_saved = SavedReads()
-        fresh = not self._g9_saved.kept
+        behind = last["commits"] != self._g9_saved_commits()
+        first = start is not None and not self._g9_saved_started and bool(solved)
+        self._g9_saved_started = self._g9_saved_started or start is not None
+        if not (behind or first):
+            return
+        _need(same or not behind, "SAVED_READS_KEY: go on on the last full read's machine")
+        self._g9_saved = saved
+        fresh = not saved.kept and same and not seen
         try:
             self._g9_saved_outputs(self._g9_actors, solved, full=True)
             moved = [p for p, d in last["held"].items() if self._g9_saved_digests.get(p) != d]

@@ -200,7 +200,7 @@ class SavedReads:
     says about itself. `always` items per check are read whatever the marks say, in turn: one of them always
     goes through the shared return port, and one that disagrees with its kept value raises.
     A new process has nothing kept: its first check is the full one. Until `beside` checks that came after a
-    real change of units have agreed, every check reads everything."""
+    real change of units have agreed, every check reads everything; the ledger's row carries what is left."""
 
     def __init__(self, always=8, beside=25):
         self.kept, self.always, self.turn, self.beside = {}, always, 0, beside
@@ -209,6 +209,8 @@ class SavedReads:
         # why the next commit needs a full read, the return port's weights and rows when the last one was
         # committed, and whether one passed whose commit is still to come
         self.owed, self.port, self.passed = "", None, False
+        # the code these checks ran on: only a process on the same goes on from this `beside`
+        self.code = None
 
     def check(self, actors, episodes, *, full=False):
         """{problem_id: held_output items} for `actors` {problem_id: actor} on `episodes`
