@@ -122,11 +122,10 @@ def feed_and_decide(stop, trajectory, region="cortex"):
     old = len(fresh) - 1 if stop.observed(region) == 0 else 0
     for i, (tick, units, accuracy) in enumerate(fresh):
         try:
-            stop.observe_refit(region, int(units), float(accuracy), read_lp=i >= old)
+            stop.observe_refit(region, units, accuracy, read_lp=i >= old)
         except (ValueError, TypeError):
             refused += 1
-        else:
-            stop.note_tick(region, tick)
+        stop.note_tick(region, tick)
     return stop.should_grow(region), refused
 
 
@@ -210,10 +209,9 @@ class GrowthStop:
         fed = len(ticks) - ticks[::-1].index(rec["tick"])
         for _t, units, acc in rows[:fed]:
             try:
-                self.observe_refit(region, int(units), float(acc), read_lp=False)
+                self.observe_refit(region, units, acc, read_lp=False)
             except (ValueError, TypeError):
                 continue  # refused before the restart too, and counted then
-        self._fed[region] = fed
         self._lp_hist[region] = list(rec["lp"])
         self._decisions[region] = [
             (n - rec["fed"] + fed, verdict, why) for n, verdict, why in rec["decisions"]
@@ -233,6 +231,8 @@ class GrowthStop:
         poisoned trajectory row would decide growth silently. No `pruned` parameter ON
         PURPOSE: the first draft carried one and the criterion never read it -- a dead
         input advertising evidence the verdict cannot feel (the T045 dead-sigma lesson)."""
+        # a refused row counts as fed: the cursor is a place in the trajectory, which holds it too
+        self._fed[region] = self._fed.get(region, 0) + 1
         u = int(n_units)
         a = float(heldout_acc)
         if u < 0 or not (math.isfinite(a) and 0.0 <= a <= 1.0):
@@ -242,7 +242,6 @@ class GrowthStop:
         h = self._hist.setdefault(region, [])
         h.append((u, a))
         del h[:-_WINDOW]  # trailing-window retention; reason at _WINDOW
-        self._fed[region] = self._fed.get(region, 0) + 1
         # record the |LP| seen AT this refit into the gate's own trailing history --
         # the self-relative comparison base. An unfed channel records nothing.
         lp_now = self._read_lp(region) if read_lp else None

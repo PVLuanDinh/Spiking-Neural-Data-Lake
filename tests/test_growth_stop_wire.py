@@ -254,3 +254,18 @@ def test_the_brain_saves_the_gate_and_gives_it_back(tmp_path, monkeypatch):
     assert [d[1:] for d in now["cortex"]["decisions"]] == [
         d[1:] for d in was["cortex"]["decisions"]
     ]
+
+
+@pytest.mark.parametrize("bad", [(None, 0.6), (3, float("nan")), (3, 1.5)])
+def test_a_refused_row_is_not_followed_by_a_good_row_taken_twice(bad):
+    from snn_data_lake.growth.growth_stop import GrowthStop, feed_and_decide
+
+    rows = [(1, 1, 0.5), (2, *bad), (3, 3, 0.6)]
+    stop = GrowthStop(lp_reader=_Motion())
+    assert feed_and_decide(stop, rows)[1] == 1 and stop.observed("cortex") == 3
+    assert feed_and_decide(stop, [*rows, (4, 4, 0.7)])[1] == 0
+    assert stop._hist["cortex"] == [(1, 0.5), (3, 0.6), (4, 0.7)]
+    again = GrowthStop(lp_reader=_Motion())
+    again.load_state_dict(stop.state_dict())
+    assert feed_and_decide(again, [*rows, (4, 4, 0.7)])[1] == 0  # counted once, before the restart
+    assert again._hist == stop._hist and again.observed("cortex") == 4
