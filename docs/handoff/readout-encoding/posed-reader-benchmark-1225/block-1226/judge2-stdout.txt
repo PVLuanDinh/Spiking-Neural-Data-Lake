@@ -1,0 +1,39 @@
+PIN.json sha256 8d890066503359b8629f9d98441899827bbe3a6c2d32a6160feb9d2d7bacdf1d
+killed by the machine and run again: block__event.v2_ticks4__ii.xor__261214, block__event.v3_vrls__ii.xor__261214, block__R.reward__i.S1C0.f16__261214, block__R.rule__i.S1C0.f16__261214, block__event.v3_vrls__ii.twin__261263, block__event.v2_ticks4__ii.xor__261263, block__event.v1_raw__ii.xor__261263, block__event.v3_vrls__ii.xor__261263
+shuffled c1d, R.rule: mean held score 0.500
+shuffled c1d, R.reward: mean held score 0.438
+shuffled c1d, event.v1/raw: mean held score 0.552
+shuffled c1d, event.v2/ticks4: mean held score 0.500
+shuffled c1d, event.v3/vrls: mean held score 0.448
+solved of 96, R.rule: {'i.S0C0': 65, 'i.S1C0': 45, 'i.S0C1': 17, 'i.S1C1': 11, 'c1d': 1, 'ii.twin': 11, 'ii.xor': 1, 'i.S1C0.f16': 0}
+solved of 96, R.reward: {'i.S0C0': 17, 'i.S1C0': 44, 'i.S0C1': 2, 'i.S1C1': 9, 'c1d': 0, 'ii.twin': 2, 'ii.xor': 0, 'i.S1C0.f16': 0}
+solved of 96, event.v1/raw: {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 42, 'ii.twin': 74, 'ii.xor': 52, 'i.S1C0.f16': 1}
+solved of 96, event.v2/ticks4: {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 40, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 2}
+solved of 96, event.v3/vrls: {'i.S0C0': 96, 'i.S1C0': 96, 'i.S0C1': 96, 'i.S1C1': 96, 'c1d': 31, 'ii.twin': 96, 'ii.xor': 96, 'i.S1C0.f16': 96}
+c1d mean held score: {'R.rule': 0.565, 'R.reward': 0.567, 'event.v1/raw': 0.927, 'event.v2/ticks4': 0.925, 'event.v3/vrls': 0.899}
+seeds event.v1/raw solves and R does not (95% upper bound): i.S0C0 31 (<= 0.41), i.S1C0 51 (<= 0.62), i.S0C1 79 (<= 0.88), i.S1C1 85 (<= 0.94), c1d 42 (<= 0.53), ii.twin 63 (<= 0.74), ii.xor 51 (<= 0.62), i.S1C0.f16 1 (<= 0.05)
+  c1d score, R minus event.v1/raw: -0.362, lower bound -0.398 against -0.05; seeds 3 or more texts of 12 behind: 85; no worse, worse: (np.False_, np.True_)
+seeds event.v2/ticks4 solves and R does not (95% upper bound): i.S0C0 31 (<= 0.41), i.S1C0 51 (<= 0.62), i.S0C1 79 (<= 0.88), i.S1C1 85 (<= 0.94), c1d 40 (<= 0.51), ii.twin 85 (<= 0.94), ii.xor 95 (<= 1.00), i.S1C0.f16 2 (<= 0.07)
+  c1d score, R minus event.v2/ticks4: -0.360, lower bound -0.394 against -0.05; seeds 3 or more texts of 12 behind: 88; no worse, worse: (np.False_, np.True_)
+seeds event.v3/vrls solves and R does not (95% upper bound): i.S0C0 31 (<= 0.41), i.S1C0 51 (<= 0.62), i.S0C1 79 (<= 0.88), i.S1C1 85 (<= 0.94), c1d 30 (<= 0.40), ii.twin 85 (<= 0.94), ii.xor 95 (<= 1.00), i.S1C0.f16 96 (<= 1.00)
+  c1d score, R minus event.v3/vrls: -0.334, lower bound -0.373 against -0.05; seeds 3 or more texts of 12 behind: 79; no worse, worse: (np.False_, np.True_)
+seeds R solves and event.v1/raw does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 1 (<= 0.05), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v1/raw minus R: +0.320, lower bound +0.285 against -0.05; seeds 3 or more texts of 12 behind: 0; no worse, worse: (np.True_, np.False_)
+seeds event.v2/ticks4 solves and event.v1/raw does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 19 (<= 0.28), ii.twin 22 (<= 0.31), ii.xor 44 (<= 0.55), i.S1C0.f16 1 (<= 0.05)
+  c1d score, event.v1/raw minus event.v2/ticks4: +0.002, lower bound -0.026 against -0.05; seeds 3 or more texts of 12 behind: 1; no worse, worse: (np.True_, np.False_)
+seeds event.v3/vrls solves and event.v1/raw does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 12 (<= 0.20), ii.twin 22 (<= 0.31), ii.xor 44 (<= 0.55), i.S1C0.f16 95 (<= 1.00)
+  c1d score, event.v1/raw minus event.v3/vrls: +0.028, lower bound +0.002 against -0.05; seeds 3 or more texts of 12 behind: 0; no worse, worse: (np.True_, np.False_)
+seeds R solves and event.v2/ticks4 does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 1 (<= 0.05), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v2/ticks4 minus R: +0.319, lower bound +0.283 against -0.05; seeds 3 or more texts of 12 behind: 0; no worse, worse: (np.True_, np.False_)
+seeds event.v1/raw solves and event.v2/ticks4 does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 21 (<= 0.30), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v2/ticks4 minus event.v1/raw: -0.002, lower bound -0.029 against -0.05; seeds 3 or more texts of 12 behind: 1; no worse, worse: (np.True_, np.False_)
+seeds event.v3/vrls solves and event.v2/ticks4 does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 14 (<= 0.22), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 94 (<= 1.00)
+  c1d score, event.v2/ticks4 minus event.v3/vrls: +0.026, lower bound -0.006 against -0.05; seeds 3 or more texts of 12 behind: 0; no worse, worse: (np.True_, np.False_)
+seeds R solves and event.v3/vrls does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 0 (<= 0.03), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v3/vrls minus R: +0.293, lower bound +0.255 against -0.05; seeds 3 or more texts of 12 behind: 0; no worse, worse: (np.True_, np.False_)
+seeds event.v1/raw solves and event.v3/vrls does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 23 (<= 0.32), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v3/vrls minus event.v1/raw: -0.028, lower bound -0.054 against -0.05; seeds 3 or more texts of 12 behind: 4; no worse, worse: (np.False_, np.False_)
+seeds event.v2/ticks4 solves and event.v3/vrls does not (95% upper bound): i.S0C0 0 (<= 0.03), i.S1C0 0 (<= 0.03), i.S0C1 0 (<= 0.03), i.S1C1 0 (<= 0.03), c1d 23 (<= 0.32), ii.twin 0 (<= 0.03), ii.xor 0 (<= 0.03), i.S1C0.f16 0 (<= 0.03)
+  c1d score, event.v3/vrls minus event.v2/ticks4: -0.026, lower bound -0.058 against -0.05; seeds 3 or more texts of 12 behind: 7; no worse, worse: (np.False_, np.False_)
+the c1d rule was chosen after the practice: 'all 12 new texts right' split readers of equal score by luck
+{"verdict": "INCONCLUSIVE", "left": ["event.v2/ticks4", "event.v3/vrls"], "retires": [["event.v1/raw", "R"], ["event.v2/ticks4", "R"], ["event.v2/ticks4", "event.v1/raw"], ["event.v3/vrls", "R"]]}

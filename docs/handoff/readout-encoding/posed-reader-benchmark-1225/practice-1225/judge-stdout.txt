@@ -1,0 +1,13 @@
+PIN.json sha256 703cb460b85243a385ab4b45b3b7a9d5d091876d04dbcbd1ad964e966a9355b1
+solved of 8, R.rule: {'i.S0C0': 6, 'i.S1C0': 4, 'i.S0C1': 1, 'i.S1C1': 0, 'c1d': 0, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+solved of 8, R.reward: {'i.S0C0': 1, 'i.S1C0': 2, 'i.S0C1': 0, 'i.S1C1': 0, 'c1d': 0, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+solved of 8, event.v1/raw: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 2, 'ii.twin': 7, 'ii.xor': 4, 'i.S1C0.f16': 0}
+solved of 8, event.v2/ticks4: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 3, 'ii.twin': 8, 'ii.xor': 8, 'i.S1C0.f16': 0}
+solved of 8, event.v3/vrls: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 4, 'ii.twin': 8, 'ii.xor': 8, 'i.S1C0.f16': 8}
+at the caps:
+solved of 8, R.rule: {'i.S0C0': 7, 'i.S1C0': 3, 'i.S0C1': 1, 'i.S1C1': 1, 'c1d': 0, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+solved of 8, R.reward: {'i.S0C0': 1, 'i.S1C0': 2, 'i.S0C1': 0, 'i.S1C1': 1, 'c1d': 0, 'ii.twin': 0, 'ii.xor': 0, 'i.S1C0.f16': 0}
+solved of 8, event.v1/raw: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 2, 'ii.twin': 7, 'ii.xor': 4, 'i.S1C0.f16': 0}
+solved of 8, event.v2/ticks4: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 3, 'ii.twin': 8, 'ii.xor': 8, 'i.S1C0.f16': 0}
+solved of 8, event.v3/vrls: {'i.S0C0': 8, 'i.S1C0': 8, 'i.S0C1': 8, 'i.S1C1': 8, 'c1d': 4, 'ii.twin': 8, 'ii.xor': 8, 'i.S1C0.f16': 8}
+{"teaches": {"i.S0C0": 1600, "i.S1C0": 1600, "i.S0C1": 1600, "i.S1C1": 1600, "c1d": 1600, "ii.twin": 1600, "ii.xor": 1600, "i.S1C0.f16": 1600}, "verdicts": {"INCONCLUSIVE": 0.9875, "ADOPT event.v3/vrls": 0.0125}, "best": [0.0125, "ADOPT event.v3/vrls"], "claim a block": false}

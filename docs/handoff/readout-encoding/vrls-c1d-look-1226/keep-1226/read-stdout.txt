@@ -1,0 +1,36 @@
+i.S0C0      start     1: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C0      start   160: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C0      start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C0      start 16000: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C0      lost 0, gained 0
+i.S1C0      start     1: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C0      start   160: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C0      start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C0      start 16000: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C0      lost 0, gained 0
+i.S0C1      start     1: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C1      start   160: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C1      start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C1      start 16000: solved 96 of 96, held 1.0000, taught 1.0000
+i.S0C1      lost 0, gained 0
+i.S1C1      start     1: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C1      start   160: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C1      start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C1      start 16000: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C1      lost 0, gained 0
+ii.twin     start     1: solved 96 of 96, held 1.0000, taught 1.0000
+ii.twin     start   160: solved 96 of 96, held 1.0000, taught 1.0000
+ii.twin     start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+ii.twin     start 16000: solved 96 of 96, held 1.0000, taught 1.0000
+ii.twin     lost 0, gained 0
+ii.xor      start     1: solved 96 of 96, held 1.0000, taught 1.0000
+ii.xor      start   160: solved 96 of 96, held 1.0000, taught 1.0000
+ii.xor      start  1600: solved 96 of 96, held 1.0000, taught 1.0000
+ii.xor      start 16000: solved 92 of 96, held 0.9818, taught 0.9818
+ii.xor      lost 0, gained 0
+i.S1C0.f16  start     1: solved 96 of 96, held 1.0000, taught 1.0000
+i.S1C0.f16  start   160: solved 96 of 96, held 0.9997, taught 0.9999
+i.S1C0.f16  start  1600: solved 90 of 96, held 0.9876, taught 0.9912
+i.S1C0.f16  start 16000: solved 62 of 96, held 0.9567, taught 0.9551
+i.S1C0.f16  lost 6, gained 0
+reading: TO A AND B

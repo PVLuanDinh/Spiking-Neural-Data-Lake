@@ -453,6 +453,8 @@ REGIONS = {
         "grow_on_failure",
         # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
         "shared_home",
+        # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
+        "training_core_check",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
         "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
@@ -536,6 +538,8 @@ REGIONS = {
         "trained_brain",
         "wavefront_planner",
         "web_ingest",
+        # what the brain looked up, apart from what it learns (nothing calls the writer yet)
+        "web_records",
         # PROMOTED 2026-08-11 (#10 family C2b): the curated world-KB (605 real triples) + masked-slot adapter
         "world_kb_stream",
     ],
@@ -664,7 +668,7 @@ REGIONS = {
         "inseparable_problem",
         # T131 (2026-12-15): the E.S1 event-code posed reader, selected by a posed bind's reader_code marker (dormant on the live home)
         "event_code",
-        # T131 vrls r1 (2026-12-21): the online ridge read on the posed path, selected by reader_code event.v3/vrls (dormant on the live home)
+        # T131 vrls r1 (2026-12-21): the online ridge read on the posed path, selected by reader_code event.v3/vrls160 (dormant on the live home)
         "online_ridge",
         "interaction_learning",
         "posed_problem",

@@ -58,11 +58,15 @@ def mark(ledger):
 
 
 def _solved(ledger, problem_id):
-    """The other problems this brain has solved."""
+    """The other problems this brain has solved. A brain that lives also holds its own percept neurons in
+    this ledger: they are no unit set. (Its percept problem is never SOLVED: `set_state` refuses it.)"""
+    from snn_data_lake.readout.taught_problems import GS_PROBLEMS
+
     solved = [
         p for p in ledger.problem_ids() if p != problem_id and ledger.ledger(p).state == "SOLVED"
     ]
-    if solved and not ledger.units():  # N39 B3, F8: no reader joins a brain without units
+    taught = any(r["problem_id"] in GS_PROBLEMS for r in ledger.units())
+    if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved
 
@@ -293,7 +297,8 @@ def _exam_counts(ledger, problem_id):
         named["note"] = "the smallest set was not looked for"
     if named["exam"] != "exam.v2":
         return named
-    seed, problem, pids = starts[0]["seed"], tp.GS_PROBLEMS[problem_id], ledger.problem_ids()
+    seed, problem = starts[0]["seed"], tp.GS_PROBLEMS[problem_id]
+    pids = [p for p in ledger.problem_ids() if p in tp.GS_PROBLEMS]  # not a living brain's percept
     texts = lambda items: {tp.combo_text(tp.GS, i) for i in items}  # noqa: E731
     own = texts(problem.items(seed, "validation"))
     spare = texts(tp.exam_items(problem, seed, "exam.v2")) - own
@@ -480,6 +485,36 @@ def teach(
             ledger.record_event(row)
         raise
     return rec
+
+
+def night_practice(
+    problems, seed, exam="exam.v2", source="column.v2", floor="floor99.v1", **settings
+):
+    """The brain's `night_practice` argument: each night teaches one whole problem of the list, in its order.
+    A problem already started goes first, also when a new list leaves it out: `teach` leaves it as it is if
+    it is over. Raises, and so stops practice, when the brain can't learn or a problem ended "brain lost".
+    Throwaway homes only: `mark` and the pose refuse the live one."""
+
+    def night(brain):
+        if not brain._g9_port_mode:
+            raise RuntimeError("NIGHT_NOT_READY: no multi_problem_port, no problem was opened")
+        for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
+            if getattr(brain, name, None):  # `teach` would end a listed problem for good
+                raise RuntimeError(f"NIGHT_NOT_READY: {name} is set, no problem was opened")
+        ledger = brain.grower.ledger
+        if ledger.flat_rule() is None:
+            mark(ledger)
+        started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
+        for pid in dict.fromkeys([*started, *problems]):
+            before = len(_rows(ledger, pid, START_KIND))
+            teach(brain, pid, seed, exam=exam, source=source, floor=floor, **settings)
+            if len(_rows(ledger, pid, START_KIND)) > before:
+                ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]
+                if ends[-1:] == [BRAIN_LOST]:
+                    raise RuntimeError(f"{pid} ended: {BRAIN_LOST}")
+                return
+
+    return night
 
 
 def main():

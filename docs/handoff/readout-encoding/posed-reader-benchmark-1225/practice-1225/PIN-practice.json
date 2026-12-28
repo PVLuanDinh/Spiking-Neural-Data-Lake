@@ -1,0 +1,17 @@
+{
+ "seeds": [],
+ "teaches": {},
+ "env": {
+  "SRC_TREE": "65115c8bb91c846b3cea19aec8c7f8db20b3f61c",
+  "PYTHON": "Python 3.15.0b4 free-threading build (main, Jul 18 2026, 17:01:06) [Clang 22.1.3 ]",
+  "NUMPY": "2.5.5",
+  "POOL": "{\"frac_bits\": 12, \"models\": {\"fps\": [699151012], \"names\": [\"lif\"], \"rule\": \"pure\", \"rule_seed\": null}, \"p_parts\": 1, \"threads\": 1}"
+ },
+ "blobs": {
+  "docs/handoff/readout-encoding/posed-reader-benchmark-1225/driver.py.txt": "5e8b74704d7e8e8ff2e8574983dd5f5307e5b491",
+  "docs/handoff/readout-encoding/posed-reader-benchmark-1225/judge.py.txt": "31977dab84bbeb317ae13b5ba0bf17e821e2f204",
+  "docs/handoff/readout-encoding/posed-reader-benchmark-1225/run.sh.txt": "9d04be5f7a823b2110a861b3005cde7b9b945a85",
+  "tools/determinism_baseline.json": "774358cc3d709969f8a5bdf87b121b4c314a0774",
+  "tools/kernel_partition_baseline.json": "2507119b8e2fdaf46ae305fe63b3c1fd0940c7fc"
+ }
+}

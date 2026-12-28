@@ -253,6 +253,35 @@ def test_an_op_in_a_trial_or_a_bracket_takes_no_rollback_copy_and_a_failed_one_l
         assert brain._g9_actors["ii.xor"] is actor and after[:2] == before[:2]
 
 
+@pytest.mark.parametrize("when", ["before the publish", "after the publish"])
+def test_a_failed_live_lesson_puts_the_whole_chat_learner_back(monkeypatch, when):
+    """Every saved field of the chat learner, posed carriers too, is as before the lesson."""
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        chat = brain.brain._ixn
+        before, publish, moved = json.dumps(chat._snapshot()), brain._g9_publish_context, []
+        assert '"ii.xor"' in before
+
+        def fail(*a, **kw):
+            if when == "after the publish":
+                publish(*a, **kw)
+                moved.append(json.dumps(chat._snapshot()) != before)
+            chat.neurons[0].w[0] += 1.0
+            raise RuntimeError("constructed op failure")
+
+        if when == "after the publish":
+            monkeypatch.setattr(brain, "_g9_publish_context", fail)
+        else:
+            monkeypatch.setattr(PosedActor, "apply", fail)
+        with pytest.raises(RuntimeError, match="constructed op failure"):
+            _teach(brain, brain._g9_actors["ii.xor"])
+        assert all(moved) and len(moved) == (when == "after the publish")
+        assert json.dumps(chat._snapshot()) == before
+
+
 def test_a_failed_commit_closes_the_latch_before_it_puts_the_chat_learner_back(monkeypatch):
     """Reviewer D: a mismatch leaves the latch open until the commit closes it. If putting the chat
     learner back fails too, learning is closed all the same and the first error is still named."""

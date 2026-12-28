@@ -1000,8 +1000,18 @@ class Brain:
         input_map=None,
         grower_kwargs=None,
         class_vocab=None,
+        night_practice=None,
     ):
         self._seed = int(seed)
+        # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
+        # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
+        # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
+        # expires 2027-02-28. Adopted = Luan's yes to live taught growth, with a worker so the tick returns
+        # fast; declined or lapsed = this argument and that function are removed.
+        self._night_practice, self._practice_fault = night_practice, None
+        self._practising = (
+            False  # written under `_r2_lock`; chat reads no posed reader while it is up
+        )
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
@@ -1277,9 +1287,12 @@ class Brain:
                 pass
 
         # ---- LIFELONG CONSOLIDATION (ladder L6+L11): the brain learns a SEQUENCE of tasks while it
-        # SLEEPS, RETAINS old ones via interleaved replay (non-regression), and PRUNES to a capacity
-        # budget (grow<->prune) so it never bloats. Cognition only; guarded. Realizes the continual-
-        # learning core of arxiv 2504.20109 from the project's own parts (bounded L6+L11, NOT AGI).
+        # SLEEPS and RETAINS old ones via interleaved replay (non-regression). Cognition only; guarded.
+        # Realizes the continual-learning core of arxiv 2504.20109 from the project's own parts
+        # (bounded L6+L11, NOT AGI). Its prune is OFF (P-LL retired, owner 2026-12-26): in G6's counted
+        # read the learner scored better without it (docs/handoff/G6-AMENDMENTS-1205.md, section N).
+        # What bounds it now is its three fixed tasks, each learned once; `budget` is read by nothing
+        # while `prune` is False, and an open-ended task stream here would need a bound again.
         # lazy import (keeps the top-level import block simple); names ordered for isort
         from snn_data_lake.sleep.lifelong_consolidation import D as _LL_DIM
         from snn_data_lake.sleep.lifelong_consolidation import (
@@ -1288,11 +1301,11 @@ class Brain:
         )
 
         self._ll_tasks = _make_tasks(seed=self._seed)
-        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, seed=self._seed)
+        self._ll = LifelongConsolidator(dim=_LL_DIM, budget=6, prune=False, seed=self._seed)
         self._ll_i = 0
         self._ll_retention = 0.0  # oldest-task retention (non-regression)
         self._lg_base = 0.0  # running mean learn-gate -> the RELATIVE "reliable enough" criterion
-        self._ll_units = 0  # bounded by grow<->prune
+        self._ll_units = 0  # bounded by the three fixed tasks (no prune)
 
         # ---- CRITICALITY (ladder L7): a self-regulated spiking pool the brain holds at the EDGE OF
         # CHAOS (slightly sub-critical) so its substrate stays maximally learnable. Converged at
@@ -4766,7 +4779,7 @@ class Brain:
                 self._ll.learn_task(self._ll_i, self._ll_tasks[self._ll_i]["train"])
                 self._ll_i += 1
             self._ll_retention = round(self._ll.accuracy(self._ll_tasks[0]["test"]), 4)  # old-task
-            self._ll_units = self._ll.n_units  # bounded by the prune budget
+            self._ll_units = self._ll.n_units
         except Exception as exc:
             self._note_sleep_fault("enter_lifelong", exc)
         try:  # CRITICALITY: hold the substrate at the edge
@@ -5014,7 +5027,8 @@ class Brain:
         self.clock.step(light)
         self._baseline = self.clock.baseline()
         asleep = self.clock.consolidation_gate()
-        if asleep and not self._was_asleep:
+        night_begins = asleep and not self._was_asleep
+        if night_begins:
             self._enter_sleep()
         elif (not asleep) and self._was_asleep:
             self._enter_wake()
@@ -5038,6 +5052,18 @@ class Brain:
                     self._append_flood_last = v[:200]
             except Exception:  # noqa: BLE001 - accounting must never leave the tick
                 pass
+        # last, on a finished tick: practice saves the brain, and a restart must not enter this night again
+        if night_begins and self._night_practice is not None and self._practice_fault is None:
+            with self._r2_lock:  # waits for a chat line that is being read
+                self._practising = True
+            try:
+                self._night_practice(self)
+            except Exception as exc:  # shown in state(); no more practice in this process
+                self._practice_fault = f"{type(exc).__name__}: {exc}"
+            finally:
+                self._practising = False
+            if self._append_budget is not None:  # a night's lessons are no flood of the next tick
+                self._append_budget.drop_tick()
         return "asleep" if asleep else "awake"
 
     # distinct-from: faculties/forward_model.py -- dynamics state, not telemetry.
@@ -5165,7 +5191,7 @@ class Brain:
             "reasoning_accuracy": self._reason_acc,  # held-out transitive-inference skill (grows in sleep)
             "reasoning_units": self._reason_units,  # neurogenesis: recruited rank units
             "lifelong_retention": self._ll_retention,  # OLD-task retention (non-regression; L11)
-            "lifelong_units": self._ll_units,  # bounded by grow<->prune (L6)
+            "lifelong_units": self._ll_units,  # every unit it grew (L6; no prune)
             "reliability": self._metacog_rel,  # metacognitive reliability (spike-count; L10)
             "metacog_hold": self._metacog_hold,  # confidence-based HOLD/abstain gate
             "metacog_explore": self._metacog_explore,  # explore-vs-exploit gate
@@ -5491,6 +5517,8 @@ class Brain:
         }
         if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
             out["harness_settings"] = dict(self._harness_settings)
+        if self._night_practice is not None:
+            out["night_practice"] = {"fault": self._practice_fault}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -5587,6 +5615,55 @@ class Brain:
             )
         return None
 
+    def _posed_answer(self, message):
+        """(reply, route) for a line "<problem id>: <text>" that names a posed reader of this brain, else None:
+        row P11b's settled default, every other line stays on the learned route. A held read: nothing is
+        taught or journaled."""
+        from snn_data_lake.readout.posed_problem import PosedRefused
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        actors = getattr(self, "_g9_actors", None) or {}
+        message, refused = str(message), getattr(self, "_g9_refused", None) or {}
+        pid = max(
+            (p for p in {*actors, *refused} if message.startswith(f"{p}:")), key=len, default=None
+        )
+        if pid is None:
+            return None
+        route, text = f"posed reader ({pid})", message[len(pid) + 1 :].strip()
+        if self._g9_on_live_home():
+            return f"I cannot read {pid}: CHAT_POSED_LIVE: the first live use is Luan's.", route
+        if pid not in actors:
+            return f"I cannot read {pid}: what I learned of it could not be restored.", route
+        with self._r2_lock:
+            if self._practising:
+                return f"I am practising now; ask me about {pid} again later.", route
+            actor = actors[pid]
+            if actor.reader.solved is None:
+                return f"I have not solved {pid} yet.", route
+            if self._r2_fault is not None or self._g9_trial is not None:
+                return f"I cannot read {pid} right now: my learning is stopped or mid-trial.", route
+            if "composite" in actor.factory:
+                return f"{pid} combines other answers; I cannot answer it from one line yet.", route
+            (epoch,) = growth_problem(pid).teach_epochs(actor.factory["seed"], 1)
+            if any(len(episode) > 1 for episode in epoch):
+                return f"{pid} needs more than one line; I cannot answer it here yet.", route
+            lines = [turn.text.split() for (turn,) in epoch]
+            taught = {word for line in lines for word in line}
+            words = text.split()
+            new = [word for word in words if word not in taught]
+            if new:
+                return f"I was never taught these words in {pid}: {' '.join(new)}.", route
+            same = [line for line in lines if len(line) == len(words)]
+            if not same:
+                return f"I was never taught a line of {len(words)} words in {pid}.", route
+            moved = [w for w, *place in zip(words, *same) if w not in place]
+            if moved:
+                return f"I was never taught these at that place in {pid}: {' '.join(moved)}.", route
+            try:
+                return f"{pid}: {actor.read_held([[text, 'probe', None]])}.", route
+            except PosedRefused as exc:
+                return f"I cannot read {pid}: {exc}", route
+
     def respond(self, message, *, human=False):
         """Reply as the whole brain, SPEAKING FROM THE SELF-MODEL (no fixed status template).
 
@@ -5656,7 +5733,14 @@ class Brain:
         )  # consult the nightly-learned reasoning faculty (read-only)
 
         low = str(message).lower()
-        if not is_command and low.split(None, 1)[0:1] in (["imagine"], ["picture"], ["visualize"]):
+        named = None if is_command else self._posed_answer(message)
+        if named is not None:  # a posed problem the line names (row P11b)
+            core, route = named
+        elif not is_command and low.split(None, 1)[0:1] in (
+            ["imagine"],
+            ["picture"],
+            ["visualize"],
+        ):
             cue = message.split(None, 1)[1].strip() if len(message.split(None, 1)) > 1 else message
             perc = self.imagine(cue)  # generative model DOWNWARD -> synthesized percept
             core = (
@@ -7244,6 +7328,18 @@ class Brain:
         for pid in problem_ids:
             reconcile_batches(ledger, pid)
 
+    def _g9_chat_snapshot(self):
+        """The chat learner's whole state for a rollback. The posed carriers go in by reference: each
+        is a saved state already, and a publish replaces the map, never edits it."""
+        ixn = copy.copy(self.brain._ixn)  # the live learner's attributes are never swapped
+        carriers, ixn._g9_carriers = ixn._g9_carriers, {}
+        return ixn._snapshot(), carriers
+
+    def _g9_chat_restore(self, saved):
+        state, carriers = saved
+        self.brain._ixn._restore_snapshot(state)
+        self.brain._ixn._g9_carriers = carriers
+
     def _g9_snapshot(self):
         # step 2d-i P3: the population is taken ONCE, before the actors (a join appends into the
         # first actor's own population, so a lone flag-on actor's population is taken too)
@@ -7254,12 +7350,12 @@ class Brain:
             "population": (self._g9_population, pop, None if pop is None else pop.state()),
             "actors": dict(self._g9_actors),
             "states": {pid: actor.snapshot() for pid, actor in self._g9_actors.items()},
-            "chat": self.brain._ixn._snapshot(),
+            "chat": self._g9_chat_snapshot(),
         }
 
     def _g9_restore(self, snapshot):
         # The common R2 latch is deliberately not reset on a rollback.
-        self.brain._ixn._restore_snapshot(snapshot["chat"])
+        self._g9_chat_restore(snapshot["chat"])
         ref, pop, state = snapshot["population"]
         if pop is not None:  # population first (its learned half keeps its identity), then actors
             pop.restore_in_place(state)
@@ -8675,7 +8771,7 @@ class Brain:
             # T131 event reader (design r1 2026-12-15): dormant until its pre-data line passes
             _need(
                 not self._g9_on_live_home(),
-                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls) has no live caller "
+                "READER_CODE_LIVE: reader_code (event.v1/raw, event.v2/ticks2/ticks4, event.v3/vrls160) has no live caller "
                 "yet (dormant landing; the pre-data line in design r1 comes first)",
             )
         value = self._g9_composite_fill(value, mode)
@@ -9639,7 +9735,7 @@ class Brain:
             staged_slice, staged_population = self._g9_copy_slice(trial["slice"])
             committed = (self._g9_actors, self._g9_population)
             staged = {**self._g9_actors, **staged_slice}
-            chat = self.brain._ixn._snapshot()  # one for the whole bracket: no op moves it (4D)
+            chat = self._g9_chat_snapshot()  # one for the whole bracket: no op moves it (4D)
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
@@ -9667,7 +9763,7 @@ class Brain:
                 self._g9_actors, self._g9_population = committed
                 if self._r2_fault is None:  # the latch closes before anything here can raise
                     self._r2_close("g9_trial_commit", exc)
-                self.brain._ixn._restore_snapshot(chat)
+                self._g9_chat_restore(chat)
                 # the chat learner's carrier slot may have been taken over the staged handles
                 # inside the span; it is re-derived from the committed registry
                 self.brain._ixn._g9_carriers = self._g9_carrier_map(committed[0])
