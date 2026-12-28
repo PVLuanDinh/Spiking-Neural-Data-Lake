@@ -17,6 +17,14 @@ from pathlib import Path
 from weakref import WeakValueDictionary
 
 GRADIENT_CLAIM = {
+    "_relearn_ok": (
+        "NOT_A_RULE",
+        "Checks the fields of a journal row; it reads no error signal and moves no weight.",
+    ),
+    "relearn_check": (
+        "NOT_A_RULE",
+        "Counts a finished reader's wrong answers on its check texts; it moves no weight.",
+    ),
     "_reader_learner": (
         "NOT_A_RULE",
         "T131 reader_code: constructs the posed reader's label learner (the incumbent, an E.S1 event reader or the online ridge read); it reads no error or reward and moves no weight.",

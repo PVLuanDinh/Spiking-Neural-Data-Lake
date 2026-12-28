@@ -761,6 +761,42 @@ def _record_id(rec):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "Brain.relearn_posed": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: runs the journaled lessons on a stand-in, checks the result and swaps it in; the posed reader's own rule makes every weight update.",
+    ),
+    "Brain._relearn_lessons": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: replays the journal through `_g9_replay_event` and copies frozen return weights from today's population; the reader's own rule learns.",
+    ),
+    "Brain._g9_replay_relearn": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: the two journal rows at boot; it marks a problem refused and moves no weight.",
+    ),
+    "Brain._relearn_entry": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: the refusals before it starts; it reads and writes no weight.",
+    ),
+    "Brain._relearn_rows": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads the journal's rows; it writes no weight.",
+    ),
+    "Brain._relearn_state": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: digests compared before and after; it writes no weight.",
+    ),
+    "Brain._relearn_stand_in": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: a throwaway copy of the brain's view; it writes no weight.",
+    ),
+    "Brain._relearn_snapshots": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: reads the solve snapshots; it writes no weight.",
+    ),
+    "Brain._relearn_keep": (
+        "NOT_A_RULE",
+        "Learning a refused problem again: saves the refused carrier as a lake record; it writes no weight.",
+    ),
     "Brain.consolidate_posed": (
         "DIRECT_SOLVE",
         "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
