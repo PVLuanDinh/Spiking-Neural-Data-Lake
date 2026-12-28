@@ -9707,7 +9707,6 @@ class Brain:
 
     def _g9_trial_discard(self):
         """trial_discard (fork r1 3.5): the trial registry is dropped; nothing was journaled."""
-
         with self._r2_lock:
             self._g9_trial_check_states()
             self._g9_trial = None
