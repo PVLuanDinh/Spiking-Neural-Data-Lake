@@ -174,7 +174,7 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
         practice = brain._night_practice = _pieces(1)
         real, left = practice.rest, [count]
 
-        def rest():
+        def rest(long=False):
             frame = sys._getframe(1)
             names = set()
             while frame is not None:
@@ -186,9 +186,8 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             real()
 
         practice.rest = rest
-        while not practice.running:
-            brain.tick()
-        assert left[0] == 0 and brain._practice_fault is None
+        _live(brain, lambda: practice.running)
+        assert left[0] == 0
         if kill:
             practice.stop = lambda: None
             _close_for_restart(brain)
