@@ -2,7 +2,9 @@
 teacher gives one saved text of a solved problem a new answer. Fixtures only (seed 0); refused on
 the live home (CORRECT_LIVE)."""
 
+import ast
 import copy
+from pathlib import Path
 
 import pytest
 from test_g9_posed_actor import _bind
@@ -14,7 +16,7 @@ from snn_data_lake.readout.posed_problem import PosedRefused
 from snn_data_lake.readout.taught_problems import PROBLEMS
 
 PID, OTHER = "c1d", "i.S0C0"
-WHO = {"teacher": "luan", "time": "2026-12-28T03:00:00Z"}
+WHO = {"teacher": "test:fixture", "time": "2026-12-28T03:00:00Z"}
 FLIP = {"GREET": "GOAL", "GOAL": "GREET"}
 
 
@@ -68,6 +70,9 @@ def test_one_answer_changes_no_other_does_and_it_can_be_undone(solved):
     turns = actor.saved_episodes()[3]
     row = brain.correct_posed(PID, turns, FLIP[before[3]], **WHO)
     assert row["op"] == "correct" and row["old"] == before[3] and brain._r2_fault is None
+    unseen = row["never_taught"]
+    assert unseen["read"] == len(actor.never_taught()) > 0
+    assert all([[t, "probe", None] for t in e] in actor.never_taught() for e in unseen["changed"])
     want = [*before[:3], FLIP[before[3]], *before[4:]]
     assert _answers(brain, PID) == want and brain.held_output_record(OTHER) == other
     assert actor.reader.solved is not None and len(actor.factory["corrections"]) == 1
@@ -114,7 +119,26 @@ def test_what_is_refused_by_name_before_anything_is_written(solved, monkeypatch)
             brain.correct_posed(PID, bad, new, **WHO)
     row = {"op": "correct", "problem_id": PID, "turns": turns, "old": old, "new": FLIP[old], **WHO}
     with pytest.raises(PosedRefused, match="CORRECT_ONE_TRANSACTION"):
-        brain._g9_apply_source({**row, "lessons": 1})
+        brain._g9_apply_source({**row, "lessons": 1, "never_taught": {"read": 0, "changed": []}})
+    for source in ("web:a page", "luan", "person:", 7):  # a looked-up page is no teacher
+        with pytest.raises(PosedRefused, match="CORRECT_TEACHER"):
+            brain.correct_posed(PID, turns, FLIP[old], **{**WHO, "teacher": source})
+    with monkeypatch.context() as m:  # a problem whose texts or answers differ by epoch
+        m.setattr(pp, "CORRECT_KINDS_REFUSED", (PROBLEMS[PID].kind,))
+        with pytest.raises(PosedRefused, match="CORRECT_KIND"):
+            brain.correct_posed(PID, turns, FLIP[old], **WHO)
+    with monkeypatch.context() as m:  # a copy that is off by one bit of one weight is no copy
+        real = brain._g9_copy_slice
+
+        def off(pids):
+            copies, rest = real(pids)
+            mark = copies[PID].held_digest
+            copies[PID].held_digest = lambda: mark() + "x"
+            return copies, rest
+
+        m.setattr(brain, "_g9_copy_slice", off)
+        with pytest.raises(PosedRefused, match="CORRECT_UNSOUND"):
+            brain.correct_posed(PID, turns, FLIP[old], **WHO)
     with pytest.raises(PosedRefused, match="G9_SOLVED_FROZEN"):
         brain.learn_part_d_episode(PID, PROBLEMS[PID].episodes(0, "future")[0], **_masks(actor))
     monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
@@ -148,3 +172,95 @@ def test_a_correction_survives_a_crash_and_a_restart(saved_first):
         restarted = _restart(private)
         assert restarted["fault"] is None and restarted["semantic"] == expected
         assert restarted["redo"] == (0 if saved_first else 1)
+
+
+#: every place in src/ that reads a turn's taught label in a file that also reads or teaches a posed
+#: problem, and why a corrected answer can't be judged by the old label there. A new place turns
+#: this red (reviewers A and B).
+OWN = "a runner that poses its own problems on a throwaway home and corrects none"
+OPEN = "acts on an open problem; a correction needs a solved one (CORRECT_UNSOLVED)"
+LABEL_READS = {
+    "engine/brain.py": {
+        "Brain._c1_tick": "no posed problem",
+        "Brain._reason_chunk_mastered": "no posed problem",
+        "Brain.reason": "no posed problem",
+        "Brain.consolidate_posed": OPEN,
+        "Brain.learn_part_d_episode": "hands the label over; a solved reader refuses it",
+        "Brain.read_part_d_episode": "hands the turns over; judges nothing",
+    },
+    "growth/growth_loop.py": {
+        "CanonicalGrowthAdapter.__init__": "the open problem's own item set",
+        "CanonicalGrowthAdapter.bind_engine": "the open problem's own schedule",
+        "CanonicalGrowthAdapter._retention_read": "newest_label for the final turn",
+        "CanonicalGrowthAdapter.attempt": OPEN,
+        "CanonicalGrowthAdapter.attempt.read": OPEN,
+        "CanonicalGrowthAdapter.exam": OPEN,
+        "CanonicalGrowthAdapter.four_refits": OPEN,
+        "ServedGrowthAdapter._turn": OPEN,
+        "ServedGrowthAdapter.attempt": OPEN,
+        "ServedGrowthAdapter._fill": OPEN,
+    },
+    "readout/posed_problem.py": {"PosedActor.newest_label": "the rule itself"},
+    "instruments/engine_generation.py": {
+        "examinee_session.teach": OWN,
+        "ServedFeed._work.teach": OWN,
+    },
+    "instruments/g5_part_d2.py": dict.fromkeys(
+        ("q_reattempt", "_part_held", "_ruled", "cq_parts_exact", "cq_read", "_plant_parts")
+        + ("cq_tshuf_screen", "posed_control_seed"),
+        OWN,
+    ),
+    "instruments/g6_posed_binding.py": dict.fromkeys(
+        ("PosedReader.refit", "PosedReader.route_old", "main"), OWN
+    ),
+    "instruments/grow_on_failure.py": {"_held_wrong": "never-taught texts only; and " + OWN},
+    "instruments/growth_campaign.py": dict.fromkeys(
+        ("ArmLearner.attempt", "ArmLearner.validation_rows", "taught_items"), OWN
+    ),
+    "instruments/hx_examinee.py": {"Adapter.teach": OWN},
+    "instruments/shared_home.py": {"_machine_check": OWN},
+}
+POSED = ("read_held", "_g9_actors", "learn_part_d_episode", "read_part_d_episode")
+
+
+def test_every_place_that_reads_a_taught_label_is_listed():
+    root, found = Path(pp.__file__).parents[1], {}
+
+    def visit(node, name, rel):
+        for child in ast.iter_child_nodes(node):
+            inner = isinstance(child, (ast.FunctionDef, ast.ClassDef))
+            at = f"{name}.{child.name}".lstrip(".") if inner else name
+            if isinstance(child, ast.Attribute) and child.attr == "label":
+                found.setdefault(rel, set()).add(at)
+            visit(child, at, rel)
+
+    for path in root.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if any(name in text for name in POSED):
+            visit(ast.parse(text), "", path.relative_to(root).as_posix())
+    assert found == {rel: set(known) for rel, known in LABEL_READS.items()}
+
+
+def test_a_later_growth_check_reads_the_corrected_answer():
+    """`_retention_read` (A14: did growth on one problem lose another?) asks for the newest."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    with _private_brain() as (brain, _):
+        actor = _solved(brain, OTHER, pp.READER_CODE_EVENT)
+        old = _answers(brain, OTHER)[0]
+        assert (
+            brain.correct_posed(OTHER, actor.saved_episodes()[0], FLIP[old], **WHO)["op"]
+            == "correct"
+        )
+        (epoch,) = PROBLEMS[OTHER].teach_epochs(0, 1)
+        adapter = SimpleNamespace(
+            _require_engine=lambda: ({"owner": brain}, None),
+            _registry=lambda owner: owner._g9_actors,
+        )
+        with brain._r2_lock:
+            snap = actor.snapshot()
+            reads = [CanonicalGrowthAdapter._retention_read(adapter, OTHER, ep)[-1] for ep in epoch]
+            actor.rollback(snap)
+        assert reads[0] == (FLIP[old], FLIP[old]) and all(a == b for a, b in reads)

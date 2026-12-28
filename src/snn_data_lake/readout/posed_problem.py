@@ -110,6 +110,10 @@ QUIET_OPS = ("rest",)
 CORRECT_OPS = ("correct", "correct_held")
 #: the most lessons on the corrected text, and the most passes over the other saved texts, in one correction
 CORRECT_LESSONS, CORRECT_PASSES = 1600, 50
+#: who may correct: "person:<name>" or "test:<name>". A looked-up page is no teacher until the web test has passed.
+CORRECT_TEACHERS = ("person", "test")
+#: kinds whose label or text differs by epoch: their first teach epoch is not what was taught
+CORRECT_KINDS_REFUSED = ("u", "us", "if")
 RANK_RULE = "rank_code v1"
 #: R2 live widening (docs/handoff/R2-LIVE-WIDENING-DESIGN-DRAFT-1217.md r1, lenses A+B 2026-12-17): an
 #: open reader widens by one line per join, ranked in the block form (born block, joined block). HELD
@@ -1174,6 +1178,15 @@ def line_owner(owner, unit_id):
     return None if row is None else row["problem_id"]
 
 
+def correct_teacher(teacher):
+    """The kinds of teacher a correction accepts, by name; every other source is refused."""
+    kind, _, name = teacher.partition(":") if type(teacher) is str else ("", "", "")
+    _need(
+        kind in CORRECT_TEACHERS and name,
+        f"CORRECT_TEACHER: one of {CORRECT_TEACHERS}, a colon and a name",
+    )
+
+
 def posed_source(value):
     """Strict canonical source JSON; no construction, feature extraction or draw."""
 
@@ -1727,7 +1740,7 @@ def posed_source(value):
     elif op in CORRECT_OPS:
         own = {"lessons"} if op == "correct" else {"fixed", "moved"}
         need(
-            set(value) == common | {"turns", "old", "new", "teacher", "time"} | own
+            set(value) == common | {"turns", "old", "new", "teacher", "time", "never_taught"} | own
             and all(type(value[k]) is str and value[k] for k in ("old", "new", "teacher", "time"))
             and type(value["turns"]) is list
             and value["turns"]
@@ -1736,6 +1749,19 @@ def posed_source(value):
                 for t in value["turns"]
             ),
             "correction fields: label-free turns, old, new, teacher, time",
+        )
+        correct_teacher(value["teacher"])
+        unseen = value["never_taught"]
+        need(
+            type(unseen) is dict
+            and set(unseen) == {"read", "changed"}
+            and type(unseen["read"]) is int
+            and type(unseen["changed"]) is list
+            and len(unseen["changed"]) <= unseen["read"]
+            and all(
+                type(e) is list and e and all(type(t) is str for t in e) for e in unseen["changed"]
+            ),
+            "correction: the never-taught texts read, and those whose answer changed",
         )
         if op == "correct":
             need(
@@ -3753,6 +3779,19 @@ class PosedActor:
         (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
         return [[[t.text, t.role, None] for t in ep] for ep in epoch]
 
+    def never_taught(self):
+        """The distinct held-out texts of this problem that no lesson taught, label-free."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
+        saved, out = self.saved_episodes(), []
+        for ep in growth_problem(self.factory["problem_id"]).episodes(
+            self.factory["seed"], "future"
+        ):
+            turns = [[t.text, t.role, None] for t in ep]
+            if turns not in saved and turns not in out:
+                out.append(turns)
+        return out
+
     def newest_label(self, episode):
         """The right answer to a taught episode: its newest correction, else its taught label."""
         turns = [[t.text, t.role, None] for t in episode]
@@ -3763,15 +3802,24 @@ class PosedActor:
 
     def correct_check(self, turns, old, new):
         """Which corrections may be tried, by name. Nothing moves."""
+        from snn_data_lake.readout.taught_problems import growth_problem
+
         f = self.factory
         _need("composite" not in f and "answer" not in f, "CORRECT_COMPOSITE: plain problems only")
+        _need(
+            growth_problem(f["problem_id"]).kind not in CORRECT_KINDS_REFUSED,
+            "CORRECT_KIND: a problem whose texts or answers differ by epoch",
+        )
         _need(
             self.reader.solved is not None,
             "CORRECT_UNSOLVED: an open problem is taught, not corrected",
         )
         _need(
-            self.reader.code == READER_CODE_VRLS or f.get("reader_teach") == READER_TEACH_RULE,
-            "CORRECT_READER: only event.v3/vrls160 or a label_margin_v1 reader",
+            self.reader.code == READER_CODE_VRLS
+            or (
+                self.reader.code == READER_CODE_EVENT and f.get("reader_teach") == READER_TEACH_RULE
+            ),
+            "CORRECT_READER: only event.v3/vrls160, or event.v1/raw taught by label_margin_v1",
         )
         _need(
             turns in self.saved_episodes(), "CORRECT_NOT_SAVED: not a taught text of this problem"

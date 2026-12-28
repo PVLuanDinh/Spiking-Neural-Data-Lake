@@ -2928,7 +2928,8 @@ class CanonicalGrowthAdapter:
                 event_id=f"g9.retention.off:{actor.reads}",
             )
             if turn.role == "probe":
-                result.append((answer, turn.label))
+                last = turn is episode[-1]
+                result.append((answer, actor.newest_label(episode) if last else turn.label))
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
