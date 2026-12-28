@@ -56,3 +56,8 @@ No test of its own is asked for. A and B: the 20-brain test of old answers comes
 - One near miss is enough to miss the bar (5 to 12 wrong, the bar is 4), but not by 20.
 - The group mends part of a slightly wrong answer from the words in some brains (9063: 12 against the table's 24) and adds mistakes of its own in others (9544: 27 against 17). It never mended enough.
 - After this run E's three changes went in: the saved file is tied to its brain, any brain but these eight is refused before part 2 says go, and an answer that is neither yes nor no is named. Brains 9048 and 9544 were run again with that version: the same figures.
+
+**2026-12-28 14:00Z, dated note to ADDITION-r2.md (8a149754fff5): when Luan is asked, and when it starts.** From the coordinator, and in line with contest-plan-NOTES-1227.md, entries of 11:40Z and 13:06Z. This replaces "Luan is asked together with the result of part 2" (section 6).
+- Luan is asked for the 23 core-hours once, by the coordinator, **before the 20 brains start** and in the same question as that test. Asking afterwards would show that it passed.
+- **It starts, or is dropped, only after the contest is frozen or called off, or seven days after the 20 brains' result is written,** the same moment as a second block. Until then nobody tells this thread how part 2 ended, this thread doesn't ask or open 20-BRAINS-VERDICT, and nothing visible changes here in either case.
+- Setting reuse.py's steps to the 20 brains, and the read by E or F, happen before the 20 brains start, whatever comes out. So that work gives nothing away either.
