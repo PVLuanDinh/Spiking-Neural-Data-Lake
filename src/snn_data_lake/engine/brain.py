@@ -8752,14 +8752,76 @@ class Brain:
         return value
 
     def rule_said(self, problem_id):
-        """What the two parts of a pairs.v1 group say on each of its saved texts, or None for any other problem."""
-        from snn_data_lake.readout.posed_problem import is_pairs
+        """What the two parts of a pairs.v1 group say on each of its saved texts, or None for any other problem.
+        Parts that are problems read the group's own text, as in its lessons and in `held_items`."""
+        from snn_data_lake.readout.posed_problem import _need, is_pairs
 
         actor = self._g9_actors[problem_id]
         if not is_pairs(actor.factory):
             return None
-        n = len(actor.saved_episodes())
-        return [list(pair) for pair in self._g9_parts_say(problem_id, self._g9_actors, n)]
+        saved = actor.saved_episodes()
+        if "web" in actor.factory["composite"]:
+            return [
+                list(pair) for pair in self._g9_parts_say(problem_id, self._g9_actors, len(saved))
+            ]
+        lost = [
+            p
+            for p in actor.factory["composite"]["parts"]
+            if p not in self._g9_actors or self._g9_actors[p].reader.solved is None
+        ]
+        _need(not lost, f"RULE_PARTS: {lost} not here or not solved")
+        said = [self._rule_pair(actor, turns) for turns in saved]
+        _need(
+            said == (actor.factory.get("composite_solved") or {}).get("said"),
+            "RULE_PARTS_MOVED: its parts don't say about its texts what they said when it was solved",
+        )
+        return said
+
+    def _rule_pair(self, actor, turns):
+        """What the two parts of a group of problems say about this text."""
+        return [self._g9_actors[p].read_held(turns) for p in actor.factory["composite"]["parts"]]
+
+    def _rule_probe(self, actor, tried, said, words, new):
+        """The questions of a group of recipes' solved mark, which every later check asks: each saved text, most
+        with a strange pair. They are judged by themselves, as the never-taught texts are. Returns what the
+        row keeps, and whether the correction fails here. `fixed`: the questions of this case. `harmed`: the
+        others that differ now from the mark, or from an earlier correction's answer; over all corrections of this
+        group they stay within RULE_REST."""
+        from snn_data_lake.readout.posed_problem import RULE_REST, RULE_SEEN, _need
+
+        pid = actor.factory["problem_id"]
+        asked = list(
+            zip(
+                actor.saved_episodes(),
+                map(list, self._g9_parts_say(pid, self._g9_actors, len(said))),
+                strict=True,
+            )
+        )
+        fixed = [k for k, (_, pair) in enumerate(asked) if pair == list(words)]
+        rest = [k for k in range(len(asked)) if k not in fixed]
+        # where the mark gives a text its own pair, it is a saved answer and is judged as one
+        case = [k for k in fixed if asked[k][1] != said[k]]
+        strange = [k for k in rest if asked[k][1] != said[k]]
+        _need(
+            len(case) >= RULE_SEEN[0] and len(strange) >= RULE_SEEN[1],
+            f"RULE_UNSEEN: {len(case)} questions of its mark in this case and {len(strange)} outside it; "
+            f"a rule is judged on at least {RULE_SEEN[0]} and {RULE_SEEN[1]}",
+        )
+        was, now = ([a.read_held(ep, parts=pair) for ep, pair in asked] for a in (actor, tried))
+        right = list(actor.factory["composite_solved"]["probe"])
+        for k, answer in (actor.factory.get("rule_probe") or {}).get("fixed", {}).items():
+            right[int(k)] = answer
+        follow = sum(now[k] == new for k in case)
+        changed = [k for k in strange if now[k] != was[k]]
+        harmed = {str(k): [right[k], now[k]] for k in rest if now[k] != right[k]}
+        row = {"case": [follow, len(case)], "read": len(strange), "changed": changed}
+        row |= {"fixed": fixed, "harmed": harmed}
+        worse = (
+            follow < len(case)
+            or len(changed) > RULE_REST * len(strange)
+            or len(harmed) > RULE_REST * len(rest)
+        )
+        return row, worse
 
     def correct_rule(self, problem_id, words, new, *, teacher, time):
         """CORRECTION RULE, rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): `teacher` says that every
@@ -8773,6 +8835,7 @@ class Brain:
             actor, trial = self._correct_copy(problem_id, teacher)
             said = self.rule_said(problem_id)
             texts, old = actor.rule_check(words, new, said)
+            recipes = said is not None and "web" not in actor.factory["composite"]
             saved = [
                 (ep, None if said is None else said[k])
                 for k, ep in enumerate(actor.saved_episodes())
@@ -8780,7 +8843,13 @@ class Brain:
             if said is None:
                 unseen = [(ep, None) for ep in actor.never_taught(("validation", "future"))]
                 case = [ask for ask in unseen if actor.in_case(words, ask[0])]
-            else:  # a group's new questions: each saved text with every pair of answers it was not taught with
+            elif recipes:  # the never-taught texts with what its parts say about them
+                unseen = [
+                    (ep, self._rule_pair(actor, ep))
+                    for ep in actor.never_taught(("validation", "future"))
+                ]
+                case = [ask for ask in unseen if ask[1] == list(words)]
+            else:  # a web group's new questions: each saved text with every pair it was not taught with
                 pairs = sorted({tuple(pair) for pair in said})
                 unseen = [(ep, list(p)) for ep, pair in saved for p in pairs if list(p) != pair]
                 case = [ask for ask in unseen if ask[1] == list(words)]
@@ -8812,7 +8881,11 @@ class Brain:
             if said is not None:
                 value["said"] = said
             value["rest"] = {"read": len(rest), "changed": changed}
-            if missed or moved or follow < len(case) or len(changed) > RULE_REST * len(rest):
+            wrong = missed or moved or follow < len(case) or len(changed) > RULE_REST * len(rest)
+            if recipes:
+                value["probe"], worse = self._rule_probe(actor, tried, said, words, new)
+                wrong = wrong or worse
+            if wrong:
                 value |= {"op": "correct_rule_held", "missed": missed, "moved": moved}
             else:
                 value |= {"op": "correct_rule", "lessons": lessons}
@@ -9429,8 +9502,13 @@ class Brain:
         if base is None:
             return 0, ("no solve baseline", {"composite": cid})
         # a corrected rule is what this group is held to from then on, not what its mark recorded
-        fixed = {json.dumps(r["turns"]): r["new"] for r in q.factory.get("corrections", ())}
-        asked = [json.dumps(ep) for ep in q.saved_episodes()]
+        if "web" in q.factory["composite"]:
+            fixed = {json.dumps(r["turns"]): r["new"] for r in q.factory.get("corrections", ())}
+            asked = [json.dumps(ep) for ep in q.saved_episodes()]
+        else:  # its questions pair a text with other texts' answers, so the correction named them by place
+            known = q.factory.get("rule_probe") or {"fixed": {}, "harmed": {}}
+            fixed = known["fixed"] | {k: now for k, (_, now) in known["harmed"].items()}
+            asked = [str(k) for k in range(len(base))]
         base = [fixed.get(ep, a) for ep, a in zip(asked, base, strict=True)]
         before = self._g9_composite_probe(cid, {})
         after = self._g9_composite_probe(cid, copies)
@@ -11425,7 +11503,12 @@ class Brain:
         Posing and teaching a composite with unsolved parts stays allowed; only the mark is refused.
         The parts of a web group are questions: there `web_records.ready` stands for solved, and the row
         keeps each part's line and the page reader's sha256."""
-        from snn_data_lake.readout.posed_problem import WEB_LINE_READY, _need, stated_lessons
+        from snn_data_lake.readout.posed_problem import (
+            WEB_LINE_READY,
+            _need,
+            is_pairs,
+            stated_lessons,
+        )
         from snn_data_lake.sensorimotor import web_records
 
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
@@ -11450,6 +11533,8 @@ class Brain:
         }
         if lines:
             solved["lessons"] = stated_lessons(actor.factory)
+        elif is_pairs(actor.factory):  # what its parts say about its own texts: a correction asks
+            solved["said"] = [self._rule_pair(actor, turns) for turns in actor.saved_episodes()]
         if actor.shared:  # SRC DIGEST ROW one-way door: a port Brain's row carries held_out.v1
             from snn_data_lake.readout.posed_problem import HELD_OUT_V, platform_key
 
