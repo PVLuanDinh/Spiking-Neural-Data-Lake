@@ -280,6 +280,20 @@ def test_two_held_recipes_need_their_own_number_and_all_four_pairs_of_answers():
     assert cp.beyond_luck(both, [a, a], grown=99, combined=8) is None
 
 
+def test_two_held_recipes_at_36_lessons_wait_for_as_many_as_a_grown_step():
+    """Until a night can build the group that combines two (A and B, 2026-12-28)."""
+    items = tp.GS_PROBLEMS[TWO].items(SEED, "teach")
+    a, b = [i[0] % 2 for i in items], [i[1] % 2 for i in items]
+    lessons = [(i, x & y) for i, x, y in zip(items, a, b, strict=True)]
+    usual = cp.Picker()
+    bits = [
+        cp.beyond_luck(lessons[:n], [a[:n], b[:n]], usual.grown, usual.combined)
+        for n in (36, 127, 128)
+    ]
+    assert bits[:2] == [None, None] and bits[2] > 0
+    assert cp.beyond_luck(lessons[:36], [a[:36], b[:36]], usual.grown, combined=36) > 0
+
+
 def test_a_brain_without_a_picker_is_taught_all_lessons_after_one_with_a_picker(small):
     """Both in one process: the short list sits on the problem itself."""
     for practice, n in ((_nightly(grown=24), 26), (sh.night_practice([TWO], SEED, **OLD), ALL)):
