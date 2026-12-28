@@ -258,6 +258,33 @@ def test_a_line_that_breaks_does_not_stop_the_next_one(awake, monkeypatch):
     assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
 
 
+def test_a_stop_while_a_waiting_rule_is_taken_back_leaves_no_rule_behind(awake, monkeypatch):
+    brain, before = awake, _answers(awake, PID)
+    monkeypatch.setattr(brain, "_asleep", True)
+    line = f"correct {PID}: every {' '.join(RULE)} = {_new(brain)}"
+    real = Path.unlink
+    for stops in (1, 2):  # the stop comes before the first or the second file is removed
+        corrections.say(line)
+        corrections.say(f"correct {PID}: undo")
+        left = [stops]
+
+        def unlink(self, *a, left=left):
+            left[0] -= 1
+            if not left[0]:
+                raise KeyboardInterrupt
+            real(self, *a)
+
+        with monkeypatch.context() as m:
+            m.setattr(Path, "unlink", unlink)
+            with pytest.raises(KeyboardInterrupt):
+                corrections.step(brain)
+        assert set(corrections.step(brain).values()) <= {
+            f"done: I will not try: {line}",
+            "taken back before it was tried",
+        }
+        assert not list(corrections.folder().glob("*.json")) and _answers(brain, PID) == before
+
+
 def test_a_line_taken_twice_after_a_crash_changes_nothing_more(awake):
     brain, old = awake, _answers(awake, PID)[0]
     text = brain._g9_actors[PID].saved_episodes()[0][-1][0]

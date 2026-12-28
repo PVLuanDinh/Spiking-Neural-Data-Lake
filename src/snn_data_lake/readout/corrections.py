@@ -66,10 +66,14 @@ def say(line, teacher=TEACHERS[1]):
         )
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     path = folder() / f"{time.time_ns()}-{uuid.uuid4().hex[:8]}.json"
-    part = path.with_suffix(".part")  # the brain never sees half a file
-    part.write_text(json.dumps({"line": line, "at": at, "teacher": teacher}), encoding="utf-8")
-    part.replace(path)
+    _write(path, {"line": line, "at": at, "teacher": teacher})
     return path
+
+
+def _write(path, held):
+    part = path.with_suffix(".part")  # the brain never sees half a file
+    part.write_text(json.dumps(held), encoding="utf-8")
+    part.replace(path)
 
 
 def _try(brain, said, at, teacher):
@@ -134,11 +138,18 @@ def step(brain):
             settle(path, {"line": path.name, "at": None}, f"thrown away, a broken file: {exc}")
             continue
         waiting = rules.setdefault(said["problem"], [])
-        if "new" not in said and waiting:  # an undo takes back a rule that was not tried yet first
-            rule = waiting.pop()
-            lines.remove(rule)
-            settle(path, held, f"done: I will not try: {rule[1]['line']}")
-            settle(rule[0], rule[1], "taken back before it was tried")
+        if "new" not in said and (waiting or "takes" in held):
+            # an undo takes back first a rule that was not tried yet. Its file names that rule before anything is
+            # removed, so that after a stop halfway the second try ends the same pair and touches no older rule.
+            if "takes" not in held:
+                held["takes"] = [waiting[-1][0].name, waiting[-1][1]["line"]]
+                _write(path, held)
+            name, line = held["takes"]
+            for rule in [r for r in waiting if r[0].name == name]:
+                waiting.remove(rule)
+                lines.remove(rule)
+                settle(rule[0], rule[1], "taken back before it was tried")
+            settle(path, held, f"done: I will not try: {line}")
             continue
         lines.append((path, held, said))
         if "words" in said:
