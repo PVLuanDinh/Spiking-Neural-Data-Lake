@@ -1,0 +1,106 @@
+"""The item-step look (PLAN-1228.md). usage: python -P look.py.txt PERCEPT.npz [--check]  -> one json line.
+
+--check also teaches the real VrlsLearner the same lessons and stops unless every answer agrees with the plain copy.
+"""
+
+import json
+import sys
+
+import numpy as np
+
+P0, EPS, LESSONS, PASSES, N = 1 / 160, 1e-9, 1600, 50, 32
+
+
+class Rls:
+    """online_ridge.VrlsLearner's rule in plain numpy, two labels, both taught."""
+
+    def __init__(self, n):
+        self.t, self.m, self.m2, self.p, self.w = 0, np.zeros(n), np.zeros(n), np.eye(n) * P0, np.zeros((2, n))
+
+    def copy(self):
+        new = object.__new__(Rls)
+        new.t, new.m, new.m2, new.p, new.w = self.t, self.m.copy(), self.m2.copy(), self.p.copy(), self.w.copy()
+        return new
+
+    def z(self, x):
+        return (x - self.m) / (np.sqrt(self.m2 / self.t) + EPS)
+
+    def teach(self, x, y):
+        self.t += 1
+        d = x - self.m
+        self.m = self.m + d / self.t
+        self.m2 = self.m2 + d * (x - self.m)
+        z = self.z(x)
+        u = self.p @ z
+        g = u / (1.0 + z @ u)
+        self.w += np.outer(np.eye(2)[y] - self.w @ z, g)
+        self.p -= np.outer(g, u)
+
+    def read(self, x):
+        terms = self.w[:, None, :] * self.z(x)[None]
+        s, tol = terms.sum(2), EPS * np.abs(terms).sum(2).max(0)
+        return (s[1] > s[0] + tol).astype(int)  # a tie goes to the lowest label
+
+
+def main(path, check):
+    f = np.load(path)
+    x, names = f["x"], sorted(set(f["teach_y"]), key=["GREET", "GOAL"].index if "GREET" in f["teach_y"] else None)
+    order, y = f["teach"], np.array([names.index(v) for v in f["teach_y"]])
+    assert len(order) == LESSONS and len(names) == 2
+    label = dict(zip(order.tolist(), y.tolist(), strict=True))
+    assert all(label[r] == v for r, v in zip(order.tolist(), y.tolist(), strict=True)), "one text, two labels"
+    saved = np.array(sorted(label))
+    held = np.array(sorted(set(f["held"].tolist()) - set(label)), dtype=int)
+    times = np.bincount(order, minlength=len(x))
+    base = Rls(x.shape[1])
+    for r, v in zip(order, y, strict=True):
+        base.teach(x[r], v)
+    before, before_held = base.read(x[saved]), base.read(x[held]) if len(held) else np.zeros(0, int)
+    if check:
+        from snn_data_lake.readout.online_ridge import VrlsLearner
+
+        real = VrlsLearner(names, x.shape[1], seed=0)
+        for r, v in zip(order, y, strict=True):
+            real.interact(x[r], names[v], _record=False)
+        assert [names.index(real.respond(v)) for v in x[saved]] == before.tolist(), "the plain copy is not the reader"
+    picks = saved if len(saved) == N else np.array(list(dict.fromkeys(order[::-1].tolist()))[:N])
+    rows = []
+    for r in picks.tolist():
+        at = int(np.flatnonzero(saved == r)[0])
+        old, new = int(before[at]), 1 - int(before[at])
+        for way in ("same", "plain", "replace", "replay", "rebuild"):
+            a, used = base.copy(), 0
+            if way == "same":
+                while used < 50:
+                    a.teach(x[r], old)
+                    used += 1
+            elif way == "plain":
+                while a.read(x[[r]])[0] != new and used < LESSONS:
+                    a.teach(x[r], new)
+                    used += 1
+            elif way == "replace":
+                a.w += np.outer(times[r] * (np.eye(2)[new] - np.eye(2)[label[r]]), a.p @ a.z(x[r]))
+            elif way == "replay":
+                want = {**label, r: new}
+                for _ in range(PASSES):
+                    for s in saved.tolist():
+                        a.teach(x[s], want[s])
+                        used += 1
+                    if (a.read(x[saved]) == [want[s] for s in saved.tolist()]).all():
+                        break
+            else:
+                a = Rls(x.shape[1])
+                for s, v in zip(order.tolist(), y.tolist(), strict=True):
+                    a.teach(x[s], new if s == r else v)
+                    used += 1
+            now = a.read(x[saved])
+            moved = [int(s) for s, b, n in zip(saved, before, now, strict=True) if b != n and s != r]
+            moved_held = int((a.read(x[held]) != before_held).sum()) if len(held) else 0
+            rows.append([way, r, int(now[at] == (old if way == "same" else new)), moved, moved_held, used])
+    wrong = int((before != [label[s] for s in saved.tolist()]).sum())
+    out = {"file": path.rsplit("/", 1)[-1], "saved": len(saved), "held": len(held), "wrong": wrong, "rows": rows}
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], "--check" in sys.argv)
