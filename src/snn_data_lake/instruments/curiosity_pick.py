@@ -131,8 +131,8 @@ class Picker:
     def _narrow(problem, items, seed):
         every, may = problem._items, frozenset(items)
         if len(may) < len(every(seed, "teach")):  # growth takes the listed object and no other
-            problem._items = lambda seed, split: tuple(
-                i for i in every(seed, split) if split != "teach" or i in may
+            problem._items = lambda seed, split, *more: tuple(
+                i for i in every(seed, split, *more) if split != "teach" or i in may
             )
 
     def pick(self, brain, problems, seed):

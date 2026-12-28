@@ -280,6 +280,21 @@ def test_two_held_recipes_need_their_own_number_and_all_four_pairs_of_answers():
     assert cp.beyond_luck(both, [a, a], grown=99, combined=8) is None
 
 
+def test_narrowed_lessons_pass_on_what_else_the_problem_is_asked(small, monkeypatch):
+    """PR 227 gives `_items` a third argument, and the exam's reads always pass it."""
+    asked, real = [], tp.Problem._items
+    monkeypatch.setattr(
+        tp.Problem,
+        "_items",
+        lambda self, seed, split, *more: asked.append(more) or real(self, seed, split),
+    )
+    problem = tp.GS_PROBLEMS[ONE]
+    cp.Picker._narrow(problem, _lessons(ONE, 5), SEED)
+    assert problem._items(SEED, "teach", "exam") == _lessons(ONE, 5)
+    assert len(problem._items(SEED, "validation", "exam")) == 8
+    assert asked.count(("exam",)) == 2
+
+
 def test_an_idea_that_luck_could_fit_is_not_ready():
     texts = [(p, 0, r, 0, 0) for p in (0, 1) for r in range(6)]  # each of p's twelve cells once
     bits = cp.beyond_luck([(i, i[0]) for i in texts], [], grown=12)
