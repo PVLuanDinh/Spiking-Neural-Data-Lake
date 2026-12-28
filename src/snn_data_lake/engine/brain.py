@@ -8184,6 +8184,8 @@ class Brain:
         if value["op"] in RELEARN_OPS:
             self._g9_replay_relearn(actors, event, value, before_checkpoint)
             staged._g9_carriers = self._g9_carrier_map(actors)
+            if late:  # the map just built holds the owed rows too, and no later row may move it
+                late.clear()
             return
         if value.get("bracket") in self._g9_bracket_skip:
             # an unclosed (or abandoned) bracket's op: never decided, so never applied (P4b: the
