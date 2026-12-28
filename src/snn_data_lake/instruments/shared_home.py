@@ -6,6 +6,7 @@ here, and nothing here gives a problem another one's units (that is G10's build)
 import contextlib
 import copy
 import json
+import math
 import os
 import threading
 import time
@@ -37,6 +38,8 @@ CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed
+NIGHT_TICKS = 12  # a night's ticks, the fewest seen (12 to 14)
+STARTS_WITHOUT_ATTEMPT = 3  # in pieces: then practice stops by name (reviewer B, 2026-12-28)
 SILENT_STOPS = 5  # stops that are no crash, then a hold until A and B have seen them
 
 
@@ -244,7 +247,21 @@ def _reached(brain, problem_id, start):
     return [*max((rows, lessons), _point(brain, problem_id)), seconds]
 
 
-def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None):
+def _pieces_too_small(ledger, problem_id, taught, piece):
+    """In pieces a stop inside a trial teaches it again from its start, at the nights' own pace. Refused
+    when the last three starts, none in larger pieces, finished no attempt and kept no lesson."""
+    last = _rows(ledger, problem_id, START_KIND)[-STARTS_WITHOUT_ATTEMPT:]
+    now = [ledger.ledger(problem_id).attempts, taught] if last else None
+    if len(last) == STARTS_WITHOUT_ATTEMPT and all(
+        r.get("pieces", 0) >= piece and [r["attempts"], r["point"][1]] == now for r in last
+    ):
+        raise LedgerError(
+            f"PIECES_TOO_SMALL: {problem_id!r} finished no attempt in {len(last)} starts with "
+            f"{piece} lessons a tick; its units and state stay, and a larger piece goes on"
+        )
+
+
+def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None, piece=None):
     """Amendment (p) 9 points 4 to 6: write this start's row, or refuse it before anything is written.
     `_end`'s answer."""
     ledger = brain.grower.ledger
@@ -284,8 +301,18 @@ def _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core=None)
         "point": list(_point(brain, problem_id)),
         "cause": None,
     }
-    if brain._practice_rest is not None:
-        row["pieces"] = True
+    if piece is not None:
+        from snn_data_lake.readout import taught_problems as tp
+
+        lessons = tp.GS_FIT_EPOCHS * len(
+            next(iter(tp.GS_PROBLEMS[problem_id].teach_epochs(seed, 1)))
+        )
+        row["pieces"] = piece
+        row["attempts"] = ledger.ledger(problem_id).attempts if earlier else 0
+        row["nights_an_attempt"] = math.ceil(lessons / (piece * NIGHT_TICKS))  # its lessons alone
+        # lessons of a trial that the last start's end took back
+        got = _reached(brain, problem_id, len(earlier)) if earlier else None
+        row["taught_again"] = max(0, got[1] - row["point"][1]) if got else 0
     end = None
     if earlier:
         was_paused = len(earlier) in paused  # an ordered stop is not judged
@@ -350,6 +377,8 @@ def outcome(brain, problem_id):
         for r in _rows(ledger, problem_id, TRIAL_KIND)
         if r["reason"].startswith("unfinished trial")
     ]
+    starts = _rows(ledger, problem_id, START_KIND)
+    again = [r["taught_again"] for r in starts if "taught_again" in r]
     paused = [r["attempts"] for r in _rows(ledger, problem_id, PAUSE_KIND) if r["in_trial"]]
     crashes = sum(r["cause"] == CRASH for r in _rows(ledger, problem_id, FAULT_KIND))
     ends = [r.get("reason") for r in ledger._problem_rows(problem_id) if r["op"] == "state"]
@@ -375,6 +404,7 @@ def outcome(brain, problem_id):
         "batches_lost": len(lost),
         # more than five in one trial, so with no attempt between, are for A and B to see; no end
         **({"pauses_in_one_trial": max(map(paused.count, paused))} if paused else {}),
+        **({"lessons": _point(brain, problem_id)[1], "taught_again": sum(again)} if again else {}),
         **_exam_counts(ledger, problem_id),
     }
 
@@ -389,6 +419,7 @@ def teach(
     quiet=None,
     floor=None,
     core=None,
+    piece=None,
 ):
     """Pose one problem and run it: a further draw only when the last one is used up. Its ledger record.
     Called again after a stop it goes on where the ledger stands (amendment (p) 9); a problem that is
@@ -398,8 +429,9 @@ def teach(
     units (amendment (p) 14), None nine; `core`: "many_brains.v1" lets the training core teach the trials (WIRING-NOTE-r2),
     "many_brains.v2" the live attempts too (STEP-2-r2),
     None never. All five stay the same at every start of one problem."""
+    # `piece`: how many lessons a tick of a night in pieces teaches, for the start row; None: not in pieces.
     # in pieces only the time spent practising counts, not the ticks and days between
-    clock = time.monotonic if brain._practice_rest is None else time.thread_time
+    clock = time.monotonic if piece is None else time.thread_time
     launched = clock()
     known_as = (
         (exam, EXAMS),
@@ -476,7 +508,9 @@ def teach(
     for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
         if row.get("reason") == CORE_VOID:
             return ended(CORE_VOID, refusal=row["refusal"])
-    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core)
+    if piece is not None:
+        _pieces_too_small(ledger, problem_id, _point(brain, problem_id)[1], piece)
+    end = _start(brain, problem_id, seed, seen, exam, source, quiet, floor, core, piece)
     if end is not None and not solved():
         return ended(end)
     posed = False
@@ -633,7 +667,7 @@ def night_practice(
         started = [r["problem_id"] for r in ledger.events() if r.get("kind") == START_KIND]
         for pid in dict.fromkeys([*started, *problems]):
             before = len(_rows(ledger, pid, START_KIND))
-            teach(brain, pid, seed, exam=exam, source=source, floor=floor, **settings)
+            teach(brain, pid, seed, exam=exam, source=source, floor=floor, piece=piece, **settings)
             if len(_rows(ledger, pid, START_KIND)) > before:
                 ends = [r.get("reason") for r in ledger._problem_rows(pid) if r["op"] == "state"]
                 if ends and ends[-1] in (BRAIN_LOST, CORE_VOID):

@@ -261,8 +261,8 @@ def test_a_brain_opened_from_its_journal_is_the_one_that_committed_in_pieces(mon
 def test_pauses_are_no_silent_stops_and_are_never_judged(monkeypatch):
     _exams(monkeypatch, PASSES)
     with home.throwaway_home():
-        for _ in range(sh.SILENT_STOPS + 2):
-            practice = _pieces(12)  # past the machine check, into the first lessons
+        for n in range(sh.SILENT_STOPS + 2):
+            practice = _pieces(12 + n)  # past the machine check, into the first lessons
             brain = _made(practice)
             while not practice.running:
                 brain.tick()
@@ -272,6 +272,41 @@ def test_pauses_are_no_silent_stops_and_are_never_judged(monkeypatch):
             _live(brain, lambda: ONE in _solved(brain))
             causes = sh.outcome(brain, ONE)["restarts"]
             assert causes == ["paused"] * (sh.SILENT_STOPS + 2)
+        finally:
+            brain.close()
+
+
+def test_three_starts_without_an_attempt_stop_practice_until_the_pieces_are_larger(monkeypatch):
+    _exams(monkeypatch, PASSES)
+
+    def until_in_a_trial(brain, size, lessons):
+        practice = brain._night_practice = _pieces(size)
+
+        def far():
+            trial = brain._g9_trial
+            done = trial and sum(json.loads(o)["op"] == "teach" for o, _ in trial["ops"])
+            return practice.running and bool(done) and done >= lessons
+
+        _live(brain, far)
+
+    with home.throwaway_home():
+        brain = _made(None)
+        _solve_one_first(brain)
+        for _ in range(sh.STARTS_WITHOUT_ATTEMPT + 1):
+            until_in_a_trial(brain, 5, 3)
+            brain.close()
+            brain = _made(None)
+        brain._night_practice = _pieces(5)
+        while brain._practice_fault is None:
+            brain.tick()
+        assert brain._practice_fault.startswith("LedgerError: PIECES_TOO_SMALL")
+        out = sh.outcome(brain, TWO)
+        assert out["batches_lost"] == 0 and out["taught_again"] >= 3 * sh.STARTS_WITHOUT_ATTEMPT
+        assert out["pauses_in_one_trial"] == sh.STARTS_WITHOUT_ATTEMPT + 1
+        brain.close()
+        brain = _made(_pieces(50))
+        try:
+            _live(brain, lambda: TWO in _solved(brain))
         finally:
             brain.close()
 
