@@ -233,6 +233,12 @@ cannot change the rounding.
   the full check, an actor that the last judge of the trial staged is held against that judge's record, so one that moved between two
   admissions is refused by both checks (C). A commit now reads the old problems once and not twice, so there are fewer checks than counted above,
   with either check. A memory unit (G3) counts as a unit that hears a unit: rule 3 (d), read all.
+- **The seconds and hours above were measured before PR 220, which makes a full read cheaper too.** On the join a third whole
+  growth was held against full reads (seed 9900, second problem, 8cc794aa): 63 checks, 23 after a change of units, 0
+  differences; 158 s in full, 13 s limited. A full read took about 19 ms per text at 99 to 189 units, before about 80 ms at
+  about 200. By the number of units (one hand-placed problem, both codes at once): 82 to 62 ms at 210, 302 to 164 at 813, 1,093 to
+  414 at 2,416. So the estimate of a full read at 25 problems falls from 50 to about 20 minutes, and the hours of the table to
+  about 6 (19 reads), 40 (123) and 66 (205). An estimate, not measured on a brain of that size.
 - **Off switch** (P3): owner this thread, expires 2027-02-28.
 - C and D confirmed the build on batch 15 (fb26c94e5; D with nothing open, C with three folds, made here).
   D read the join at 4c0041fd4 and found the changed path. D confirmed 6a234ee6. What A and B asked for at 10:04Z came after it.
