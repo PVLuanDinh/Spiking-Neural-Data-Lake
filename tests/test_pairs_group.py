@@ -177,6 +177,7 @@ def seen(brain):
     return [said, actor.held_digest(), [u.unit_id for u in actor.units], str(brain._r2_fault)]
 
 
+@pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 def test_a_restart_keeps_the_group_and_what_it_learned():
     with _private_brain() as (brain, private):
         ready(brain)

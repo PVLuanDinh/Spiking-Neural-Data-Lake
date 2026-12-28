@@ -570,7 +570,7 @@ def test_the_longest_overdue_goes_first_and_later_looks_leave_room_for_new_quest
 ):
     monkeypatch.setattr(web_inbox, "ROOM", 2)
     names = ["K1", "K2", "K3", "K4"]
-    (folder() / "titles.txt").write_text("Ada\n" + "\n".join(names) + "\n")
+    (folder() / "titles.txt").write_bytes(("Ada\n" + "\n".join(names) + "\n").encode())
     for name in reversed(names):
         think(mind, name), days(0.1)
         came_back(name, HEIGHT, None)
@@ -958,6 +958,7 @@ b.close()
 """
 
 
+@pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 def test_after_eight_nights_and_a_restart_nothing_was_learned_from_the_answers(tmp_path):
     runs, nights = {}, own_texts(tmp_path)
     for arm in ("none", "web"):

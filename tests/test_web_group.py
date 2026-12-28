@@ -132,6 +132,7 @@ def saved_lessons():
     return [v for v in (json.loads(e["source"]) for e in events) if v["op"] == "teach"]
 
 
+@pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
 def test_a_web_group_is_taught_marked_and_asked_and_a_restart_changes_nothing(tmp_path):
     saw = []
     for step in ("learn", "again"):
