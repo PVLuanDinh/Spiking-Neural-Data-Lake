@@ -111,10 +111,10 @@ def lift_void(brain, said):
     `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
     process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
     has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
-    not the exam's, and answers, not weights. A combined skill has no such record yet, so a home that holds one
-    is refused by name. Problems already ended void stay ended. The home may practise again, but never counts
-    for a measured claim (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from
-    another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
+    not the exam's, and answers, not weights. A skill with no such record refuses the lift by name. Problems
+    already ended void stay ended. The home may practise again, but never counts for a measured claim
+    (reviewer F, 2026-12-28): what the faulty core taught earlier can answer right from another state; the row
+    says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28.
     Returns the row."""
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import growth_problem
