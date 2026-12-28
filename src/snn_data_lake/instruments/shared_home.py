@@ -41,6 +41,7 @@ CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"
+VOID_LIFTED = "shared_void_lifted"  # the one way back after such an end (`lift_void`)
 CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE", "G9_CORE_EXAM")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
@@ -87,6 +88,68 @@ def _solved(ledger, problem_id):
     if solved and not taught:  # N39 B3, F8: no reader joins a brain without units
         raise LedgerError("NO_UNIT_SET: no unit set, this brain is not usable as a start")
     return solved
+
+
+def _void_rows(ledger):
+    """Every void end that stands against this home: none was lifted after it."""
+    found = []
+    for row in ledger.rows():
+        if row.get("kind") == VOID_LIFTED:
+            found = []
+        elif row.get("reason") == CORE_VOID:
+            found.append(row)
+    return found
+
+
+def void_row(ledger):
+    """The first of `_void_rows`, else None."""
+    return next(iter(_void_rows(ledger)), None)
+
+
+def lift_void(brain, said):
+    """The way back for a brain after one void end, which else ends every later problem too (A+B 2026-12-27).
+    `said`: the owner's words that allow it; they stand in the row. Allowed once in a home's life, in a new
+    process (the fault closed the old one's learning), and only if the brain, as its journal rebuilt it, still
+    has every answer right that it had right when it solved each problem: the taught texts of the first epoch,
+    not the exam's, and answers, not weights. Problems already ended void stay
+    ended. The home may practise again, but never counts for a measured claim (reviewer F, 2026-12-28): what
+    the faulty core taught earlier can answer right from another state; the row says so. P3 disposition, dated 2026-12-28: no caller; gone or in use by 2027-02-28. Returns the row."""
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    if not isinstance(said, str) or not said.strip():
+        raise LedgerError("VOID_WORDS: only the owner's own words lift a void end")
+    ledger = brain.grower.ledger
+    with brain._r2_lock:
+        voids = _void_rows(ledger)
+        if not voids:
+            raise LedgerError("VOID_NONE: no void end stands against this home")
+        if any(r.get("kind") == VOID_LIFTED for r in ledger.events()):
+            raise LedgerError("VOID_TWICE: one was lifted here before; this home stays void")
+        for name in ("_r2_fault", "_g9_refused", "_g9_unabandoned", "_g9_bracket", "_g9_trial"):
+            if getattr(brain, name, None):
+                raise LedgerError(f"VOID_NOT_READY: {name} is set; restart the brain first")
+        had, checked = brain.grower._solve_snapshots(), {}
+        for pid in (p for p in ledger.problem_ids() if ledger.ledger(p).state == "SOLVED"):
+            if pid not in had or pid not in brain._g9_actors:
+                raise LedgerError(f"VOID_UNCHECKED: nothing to compare {pid!r} with")
+            seed = brain._g9_actors[pid].factory["seed"]
+            now = held_items(brain, growth_problem(pid), seed)
+            if len(now) != len(had[pid]) or any(
+                was and not is_ for was, is_ in zip(had[pid], now, strict=True)
+            ):
+                raise LedgerError(f"VOID_LOST: {pid!r} lost answers it had; this home stays void")
+            checked[pid] = sum(map(bool, now))
+        row = {
+            "kind": VOID_LIFTED,
+            "problem_id": voids[0]["problem_id"],
+            "voids": [[v["problem_id"], v.get("refusal")] for v in voids],
+            "counts_for_a_claim": False,
+            "said": said,
+            "still_right": checked,
+        }
+        ledger.record_event(row)
+    return row
 
 
 def pose(
@@ -567,9 +630,9 @@ def teach(
     if problem_id in brain.grower.problems:  # after an error in this process: write nothing
         raise LedgerError(f"SHARED_HELD: this process ran {problem_id!r}; go on in a new one")
     _solved(ledger, problem_id)
-    for row in ledger.rows():  # A+B 2026-12-27: a void end voids its home, with or without the core
-        if row.get("reason") == CORE_VOID:
-            return ended(CORE_VOID, refusal=row["refusal"])
+    # A+B 2026-12-27: a void end voids its home, with or without the core, until it is lifted
+    if (void := void_row(ledger)) is not None:
+        return ended(CORE_VOID, refusal=void["refusal"])
     if saved and brain._g9_saved is None:  # refused before anything is written
         brain.saved_reads_on()
     if not saved and brain._g9_saved is not None:

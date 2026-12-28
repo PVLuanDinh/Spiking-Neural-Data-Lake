@@ -1055,6 +1055,7 @@ class Brain:
         grower_kwargs=None,
         class_vocab=None,
         night_practice=None,
+        practice_live=False,
     ):
         self._seed = int(seed)
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
@@ -1064,6 +1065,14 @@ class Brain:
         # fast; declined or lapsed = this argument and that function are removed.
         self._night_practice, self._practice_fault = night_practice, None
         self._practice_bytes = 0  # what this night's practice wrote (`_practice_wrote`)
+        # `practice_live`: the three rules a living brain's practice needs (`_practice_start`): limits on what
+        # it writes, pieces only, and a thread of its own, so the tick returns at once. P3 DISPOSITION, dated
+        # 2026-12-28: no live caller, and it opens nothing on the live home (every refusal there stands);
+        # owner = thread "Make night practice safe for the live brain"; expires with `night_practice`.
+        self._practice_live = bool(practice_live)
+        self._practice_worker = None  # the thread of the piece that runs now
+        self._practice_total = 0  # live: what practice wrote in this home's life
+        self._practice_waits = None  # live: why no piece starts now, though practice is not over
         self._practising = (
             False  # written under `_r2_lock`; chat reads no posed reader while it is up
         )
@@ -2383,6 +2392,7 @@ class Brain:
                 self._prev_append_observer = set_append_observer(self._append_budget.on_append)
             except Exception:  # noqa: BLE001 - accounting must never stop a brain from existing
                 self._append_budget = None
+        self._practice_restore()  # also without `practice_live`: a killed piece is settled at the next boot
         self._selfbuild_last = None  # last autonomous self-build result (opt-in via NORD_SELFMOD=1)
         self._selfbuild_proposer = (
             None  # lazily-built brain-native self-build proposer (three-factor learner)
@@ -5096,6 +5106,7 @@ class Brain:
     def tick(self):
         """One iteration. Advances the circadian clock, then runs a wake or a sleep tick. Returns
         "awake" or "asleep". Called under a lock -- returns fast."""
+        self.practice_busy(None)  # nothing of the brain runs beside a piece of practice
         light = self._schedule(self._step)
         self._step += 1
         self.clock.step(light)
@@ -5136,16 +5147,10 @@ class Brain:
         ):
             if night_begins:
                 self._practice_bytes = 0
-            with self._r2_lock:  # waits for a chat line that is being read
-                # a piece holds the lock from end to end, so chat waits for it and is then answered
-                self._practising = not hasattr(self._night_practice, "running")
-            try:
-                self._night_practice(self)
-            except Exception as exc:  # shown in state(); no more practice in this process
-                self._practice_fault = f"{type(exc).__name__}: {exc}"
-            finally:
-                self._practising = False
-            self._practice_wrote()
+            if self._practice_live:
+                self._practice_start()
+            else:
+                self._practise()
         return "asleep" if asleep else "awake"
 
     # distinct-from: faculties/forward_model.py -- dynamics state, not telemetry.
@@ -5604,6 +5609,12 @@ class Brain:
             out["harness_settings"] = dict(self._harness_settings)
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
+            if self._practice_live:
+                out["night_practice"] |= {
+                    "waits": self._practice_waits,
+                    "night_bytes": self._practice_bytes,
+                    "total_bytes": self._practice_total,
+                }
         return out
 
     _BENEVOLENCE_CUES = (
@@ -5705,17 +5716,120 @@ class Brain:
     #: problem so far. At that growth the limit is met near a brain's 23rd problem.
     PRACTICE_NIGHT_BYTES = 2**30
 
+    #: The limits with `practice_live`, builder's figures for reviewers A and B. A night: four times the most
+    #: one wrote in that run. A home's life: the first eight problems at that growth write 1.7 GB. Free disk:
+    #: five times the total, so practice is never what fills the disk under the brain's own memory.
+    PRACTICE_LIVE_NIGHT_BYTES = 4 * 102 * 10**6
+    PRACTICE_LIVE_TOTAL_BYTES = 2 * 2**30
+    PRACTICE_LIVE_FREE_BYTES = 10 * 2**30
+
+    def _practise(self):
+        """One call of the practice function: a whole problem, or one piece of it."""
+        with self._r2_lock:  # waits for a chat line that is being read
+            # a piece holds the lock from end to end, so chat waits for it and is then answered
+            self._practising = not hasattr(self._night_practice, "running")
+        try:
+            self._night_practice(self)
+        except Exception as exc:  # shown in state(); no more practice in this process
+            self._practice_fault = f"{type(exc).__name__}: {exc}"
+        finally:
+            self._practising = False
+        self._practice_wrote()
+
     def _practice_wrote(self):
         """Call after each piece of practice: its bytes are no flood of the next tick, so they are taken out
         of the tick's count and held against the night's own limit. Over it, practice stops by name."""
         if self._append_budget is None:
             return
-        self._practice_bytes += sum(self._append_budget.drop_tick().values())
-        if self._practice_bytes > self.PRACTICE_NIGHT_BYTES and self._practice_fault is None:
-            self._practice_fault = (
-                f"PRACTICE_BYTES: {self._practice_bytes} B in one night, over the limit of "
-                f"{self.PRACTICE_NIGHT_BYTES} B"
-            )
+        wrote, limit = sum(self._append_budget.drop_tick().values()), self.PRACTICE_NIGHT_BYTES
+        self._practice_bytes += wrote
+        if self._practice_live:
+            limit = self.PRACTICE_LIVE_NIGHT_BYTES
+            self._practice_total += wrote
+            self._practice_keep(None)
+        if self._practice_bytes > limit and self._practice_fault is None:
+            self._practice_fault = f"PRACTICE_BYTES: {self._practice_bytes} B in one night, over the limit of {limit} B"
+
+    @staticmethod
+    def _lake_bytes():
+        import os
+
+        from snn_data_lake.substrate.home import knowledge_path
+
+        path = knowledge_path()
+        return os.path.getsize(path) if os.path.exists(path) else 0
+
+    def _practice_keep(self, piece_from):
+        """Write down the home's total. `piece_from`: the lake's size as a piece starts, None once it ended."""
+        from snn_data_lake.substrate.home import save_state
+
+        save_state(PRACTICE_STATE, {"total": self._practice_total, "piece_from": piece_from})
+
+    def _practice_restore(self):
+        """At boot: the home's total. A piece that was killed counts all the lake grew since it started."""
+        from snn_data_lake.substrate.home import load_state
+
+        if self._append_budget is None:  # nothing is kept, or nothing counts: no practice
+            return
+        kept = load_state(PRACTICE_STATE)
+        if kept is None:
+            return
+        self._practice_total = kept["total"]
+        if kept["piece_from"] is not None:
+            self._practice_total += max(0, self._lake_bytes() - kept["piece_from"])
+            self._practice_keep(None)
+
+    def _practice_start(self):
+        """`practice_live`: start one piece on its own thread, unless a limit stands against it. The brain's
+        next tick waits for its end (`practice_busy`), so the order of work is the same as without a thread."""
+        import shutil
+        import threading
+
+        from snn_data_lake.substrate.home import home
+
+        try:
+            if not hasattr(self._night_practice, "running"):
+                raise RuntimeError("PRACTICE_LIVE_PIECES: a living brain practises in pieces only")
+            if self._append_budget is None:
+                raise RuntimeError("PRACTICE_LIVE_COUNT: nothing counts what practice writes")
+            if self._practice_total > self.PRACTICE_LIVE_TOTAL_BYTES:
+                raise RuntimeError(
+                    f"PRACTICE_TOTAL: {self._practice_total} B in this home's life, over the limit of "
+                    f"{self.PRACTICE_LIVE_TOTAL_BYTES} B"
+                )
+            free = shutil.disk_usage(home()).free
+            self._practice_waits = None
+            if (
+                free < self.PRACTICE_LIVE_FREE_BYTES
+            ):  # no fault: it goes on once there is room again
+                self._practice_waits = (
+                    f"PRACTICE_DISK: {free} B free, under {self.PRACTICE_LIVE_FREE_BYTES} B"
+                )
+                return
+            self._practice_keep(self._lake_bytes())
+        except Exception as exc:
+            self._practice_fault = f"{type(exc).__name__}: {exc}"
+            return
+
+        def piece():
+            try:
+                self._practise()
+            except BaseException as exc:  # nobody waits for a thread's error: it stands in state()
+                self._practice_fault = f"{type(exc).__name__}: {exc}"
+
+        self._practice_worker = threading.Thread(target=piece, daemon=True)
+        self._practice_worker.start()
+
+    def practice_busy(self, seconds=0):
+        """Whether a piece of live practice still runs after `seconds` at most (None: wait for its end). While
+        it does, a caller may touch the arm, and nothing else of the brain."""
+        if self._practice_worker is None:
+            return False
+        self._practice_worker.join(seconds)
+        if self._practice_worker.is_alive():
+            return True
+        self._practice_worker = None
+        return False
 
     @staticmethod
     def _untaught(pid, lines, epoch):
@@ -12482,6 +12596,7 @@ class Brain:
         the grown substrate, and release the self-model handle. Idempotent guard."""
         if self._closed:
             return
+        self.practice_busy(None)
         stop = getattr(self._night_practice, "stop", None)
         if stop is not None:  # practice in pieces: its thread ends before anything is saved
             stop()
@@ -12693,6 +12808,8 @@ del _name, _fn
 
 
 RUN_ENV_STATE = "run_env.json"
+#: what night practice wrote in this home's life (`Brain._practice_keep`)
+PRACTICE_STATE = "night_practice.json"
 _THREAD_ENV_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 _RUN_ENV_KEYS = ("platform", "python", "free_threaded", "torch", "torch_threads", *_THREAD_ENV_VARS)
 
