@@ -26,14 +26,26 @@ Named in the same commit, as the signed text asks:
 
 **Where it runs: proposed, the cloud.** Cost, an estimate: about 500 s an arm, taken from c1d (one A0 arm, 25 epochs, seed 9901), not
 measured on M1. At that rate the 32 arms are about 5 core-hours, plus the reads. C ruled the cloud fine from the code side on 2026-12-28, on the
-conditions below. A and B are asked to confirm the move. If it goes to the PC, only the folder changes.
+conditions below; A and B said yes to the move the same day, with the lines marked (A) and (B). Growth is confirmed on the PC and screened
+in the cloud. No screen row is ever pooled with PC rows (B).
 
 - One commit, one Python, one native build for all 32 arms, all named in every row; a seed's four arms in one container. The reading
   refuses anything else. Two seeds may come from two containers.
 - Every row also names the processor, the math settings and the perception tier with its four files' hashes. The settings and the files must
   be the same for all 32 arms. A claimed seed is refused (`MATH`) unless one thread and one kernel set are fixed before Python starts:
   `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_CORETYPE=Haswell`. It is refused (`PERCEPTION`) if one of the four
-  files is missing from `models/`: the two `.pt` files are not in the repository, so each new container needs them copied in first.
+  files in `models/` is missing or has another sha256 than the registered one (A). The two `.pt` files are not in the repository, so
+  each new container needs them copied in first: `eprop_nmnist.pt`
+  9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3, `eprop_shd.pt`
+  6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5. The two packs' hashes are in `g9_screen.PERCEPTION`.
+- **A container proves itself first (B).** Before each claimed seed the driver runs seed 9900's four arms (c1d, 1 epoch) in a process of
+  its own. Their rows, clocks and code record aside, must have the reference hash `g9_screen.FIXTURE`. If not, the seed is refused
+  (`FIXTURE`) and goes to A and B. The reference is the same in two cloud runs of 2026-12-28 on one machine; it is taken again on the landed tree.
+- **The machine as first suspect (A).** If A0 solves so few of 8 that the chance is under 5% at its planned rate (3 or fewer at .75, 2 or
+  fewer at .65; `machine_alarm`), the reading says `machine_suspect` and goes to A and B before any size is fixed.
+- **The setup follows the use (A, B).** The pilot and the campaign that take their size from here run on the same build, math settings and
+  perception files. On the PC or another build, the rates and the spread are measured again there.
+- **Cost stop:** at 10 core-hours for the whole screen, stop and ask (B; A's line was 20).
 - **Stopped from outside is a closed list:** signal 1, 2, 9 or 15, out of memory, disk full, container lost. A crash (signal 6 or 11) is
   not on it. The driver can't see the signal that ended it, so whoever starts a seed logs its exit status beside it. Such a seed is repeated whole
   (`--again REASON`). The cut file is kept in `parts/`, the new file names the reason and the start's number, and the reading refuses if a

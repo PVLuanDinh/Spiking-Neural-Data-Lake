@@ -4,6 +4,7 @@ Throwaway homes, problem c1d and the exposed fixture seed 9900 only.
 """
 
 import json
+from pathlib import Path
 
 import pytest
 import test_module_home_isolation
@@ -25,7 +26,7 @@ def lifted(monkeypatch):
     """The lock with a passing verdict filled in."""
     monkeypatch.setattr(sc, "VERDICT", PASS)
     monkeypatch.setattr(sc, "BOARD_LINE", 999)
-    monkeypatch.setattr(sc, "perception", lambda: {"tier": "eprop-snn", "assets": {"a": "x"}})
+    monkeypatch.setattr(sc, "perception", lambda: {"tier": "eprop-snn", "assets": sc.PERCEPTION})
     for name, value in sc.MATH.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(growth_confirm, "code_identity", lambda: CODE)
@@ -91,6 +92,7 @@ def test_a_claimed_seed_writes_to_the_one_folder_only(lifted, tmp_path, monkeypa
         sc.main(args)
     assert not list(tmp_path.glob("*.jsonl"))
     monkeypatch.setattr(sc, "OUT", str(tmp_path))
+    monkeypatch.setattr(sc, "fixture_digest", lambda: sc.FIXTURE)
     monkeypatch.setattr(sc, "run_seed", lambda *a: None)
     assert sc.main(args) == 0 and len(list(tmp_path.glob("*.jsonl"))) == 1
 
@@ -192,16 +194,58 @@ def test_a_rows_code_names_the_build_the_processor_and_the_perception_tier():
 
 
 def test_a_claimed_seed_needs_one_thread_and_the_perception_files(lifted, monkeypatch):
-    whole = {"tier": "eprop-snn", "assets": {"a": "x", "b": "y"}}
-    monkeypatch.setattr(sc, "perception", lambda: whole)
     sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
     monkeypatch.setenv("OPENBLAS_NUM_THREADS", "4")
     with pytest.raises(sc.ScreenRefused, match="^MATH"):
         sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
     monkeypatch.setenv("OPENBLAS_NUM_THREADS", "1")
-    monkeypatch.setattr(sc, "perception", lambda: {**whole, "assets": {"a": "x", "b": None}})
-    with pytest.raises(sc.ScreenRefused, match="^PERCEPTION"):
-        sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+    for sha in (None, "0" * 64):  # a missing file, and another file under the same name
+        assets = {**sc.PERCEPTION, "SNN_EPROP_CKPT": sha}
+        monkeypatch.setattr(sc, "perception", lambda assets=assets: {"assets": assets})
+        with pytest.raises(sc.ScreenRefused, match="^PERCEPTION: .*SNN_EPROP_CKPT"):
+            sc.check_run(CLAIMED[0], "gc.m1", sc.EPOCHS)
+
+
+def test_a_container_runs_a_claimed_seed_only_after_the_fixture_seed_reads_as_the_reference(
+    lifted, tmp_path, monkeypatch
+):
+    """Reviewer B, 2026-12-28: seed 9900's four arms, clocks aside, equal one reference."""
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(sc, "OUT", str(out))
+    monkeypatch.setattr(sc, "run_seed", lambda *a: None)
+    args = ["--seed", str(CLAIMED[0]), "--out", str(out)]
+    monkeypatch.setattr(sc, "fixture_digest", lambda: "f" * 64)
+    with pytest.raises(sc.ScreenRefused, match="^FIXTURE"):
+        sc.main(args)
+    assert not list(out.iterdir())
+    monkeypatch.setattr(sc, "fixture_digest", lambda: sc.FIXTURE)
+    assert sc.main(args) == 0
+
+
+def test_the_fixture_digest_is_that_of_the_rehearsals_file_clocks_aside(monkeypatch):
+    def child(command, **k):
+        assert command[-6:-1] == ["--seed", "9900", "--epochs", "1", "--out"] and k["check"]
+        rows = [{"arm": a, "void": None, "right": right, "cost": cost} for a in sc.ARMS]
+        text = "".join(json.dumps(r) + "\n" for r in [{"seed": 9900}, *rows])
+        (Path(command[-1]) / "c1d-9900.jsonl").write_text(text)
+
+    monkeypatch.setattr(sc.subprocess, "run", child)
+    right, cost = 48, 1.0
+    first = sc.fixture_digest()
+    cost = 2.0
+    assert len(first) == 64 and sc.fixture_digest() == first
+    right = 47
+    assert sc.fixture_digest() != first
+
+
+def test_too_few_right_a0_seeds_name_the_machine_as_the_first_suspect(lifted):
+    """Reviewer A, 2026-12-28: the count with under 5% chance at A0's planned rate."""
+    assert sc.machine_alarm(67) == 3  # planned at .75: 3 or fewer of 8 has chance .027, 4 has .114
+    assert sc.machine_alarm(59) == 2
+    few, enough = (dict(N0=0, N0R=0, A0=k, A5=8) for k in (2, 6))
+    assert sc.reading(_rows(few))["machine_suspect"] is True
+    assert sc.reading(_rows(enough))["machine_suspect"] is False
 
 
 def test_a_failure_in_a5_keeps_the_three_finished_arms(tmp_path, monkeypatch):

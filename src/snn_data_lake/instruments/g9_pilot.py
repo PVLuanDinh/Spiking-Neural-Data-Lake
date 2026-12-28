@@ -37,6 +37,9 @@ OUT = "/mnt/project-files/g9/pilot-1228"  # the one folder of the claimed seeds'
 CONFIRMED_OF = 84  # the growth confirmation's main seeds
 LEVEL = 0.8  # one-sided, for every planning limit
 GAP, FLOOR = 0.25, 0.5  # S7: no campaign at or under either
+MISSING_MOST = (
+    2  # pairs the A0-A5 spread may lack and still count as measured (reviewer D, 2026-12-28)
+)
 
 
 def hold():
@@ -75,26 +78,32 @@ def _score(row):
 
 
 def _spread(table):
-    """A0 minus A5 on `_score`, over the seeds where both rows are valid: reported, it sizes no need leg."""
+    """A0 minus A5 on `_score`, over the seeds where both rows are valid: reported, it sizes no need leg.
+    One of 12 held-out texts read otherwise moves a seed's score by 1/6."""
     from snn_data_lake.growth.feed_readout import sd_upper
 
-    pairs = [(table[s, "A0"], table[s, "A5"]) for s in SEEDS]
-    gaps = [_score(a) - _score(b) for a, b in pairs if a["void"] is None and b["void"] is None]
-    if len(gaps) < 2:
-        return {"n": len(gaps), "mean": None, "sd": None, "sd_80_upper": None}
+    pairs = {s: (table[s, "A0"], table[s, "A5"]) for s in SEEDS}
+    gaps = [_score(a) - _score(b) for a, b in pairs.values() if a["void"] is b["void"] is None]
+    missing = [s for s, (a, b) in pairs.items() if not a["void"] is b["void"] is None]
+    out = {"n": len(gaps), "missing": missing}
+    if len(missing) > MISSING_MOST:
+        why = f"more than {MISSING_MOST} pairs missing; it sizes no leg"
+        return {**out, "not_measured": why}
     sd = statistics.stdev(gaps)
     upper = sd_upper(sd, len(gaps), LEVEL)
-    return {"n": len(gaps), "mean": statistics.fmean(gaps), "sd": sd, "sd_80_upper": upper}
+    return {**out, "mean": statistics.fmean(gaps), "sd": sd, "sd_80_upper": upper}
 
 
 def _sleep_switch(table):
-    """A10 never slept, and A10T, the same switch with sleep let through, read as A0 did. None: void."""
+    """A10 never slept, and A10T, the same switch with sleep let through, read as A0 did."""
     a0, off, on = (table[SEEDS[0], a] for a in ("A0", "A10", "A10T"))
-    slept = None if off["void"] else any(s["asleep_ticks"] for s in off["slept"])
-    same = (
-        None if a0["void"] or on["void"] else sc._timeless(on["read"]) == sc._timeless(a0["read"])
-    )
-    return {"A10_slept": slept, "A10T_equals_A0": same}
+    if (
+        a0["void"] is off["void"] is on["void"] is None
+        and not any(s["asleep_ticks"] for s in off["slept"])
+        and sc._timeless(on["read"]) == sc._timeless(a0["read"])
+    ):
+        return "shown"
+    return "SLEEP SWITCH NOT SHOWN: no sleep leg may be carried; back to C and D for those legs"
 
 
 def reading(rows):

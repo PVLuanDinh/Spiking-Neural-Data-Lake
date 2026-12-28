@@ -20,7 +20,7 @@ def lifted(monkeypatch):
 
     monkeypatch.setattr(sc, "VERDICT", PASS)
     monkeypatch.setattr(sc, "BOARD_LINE", 998)
-    monkeypatch.setattr(sc, "perception", lambda: {"tier": "eprop-snn", "assets": {"a": "x"}})
+    monkeypatch.setattr(sc, "perception", lambda: {"tier": "eprop-snn", "assets": sc.PERCEPTION})
     for name, value in sc.MATH.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(growth_confirm, "code_identity", lambda: CODE)
@@ -110,6 +110,10 @@ def test_a_claimed_seed_writes_to_the_pilots_one_folder_only(lifted, tmp_path, m
     monkeypatch.setattr(sc, "run_arm", lambda seed, p, arm, *a: {**row, "seed": seed, "arm": arm})
     monkeypatch.setattr(sc, "code_named", lambda: CODE)
     monkeypatch.setattr(gp, "OUT", str(tmp_path))
+    monkeypatch.setattr(sc, "fixture_digest", lambda: "f" * 64)
+    with pytest.raises(sc.ScreenRefused, match="^FIXTURE"):
+        gp.main(["--seed", str(gp.SEEDS[1]), "--out", str(tmp_path)])
+    monkeypatch.setattr(sc, "fixture_digest", lambda: sc.FIXTURE)
     assert gp.main(["--seed", str(gp.SEEDS[1]), "--out", str(tmp_path)]) == 0
     assert [r["arm"] for r in sc.load(tmp_path / f"gc.m1-{gp.SEEDS[1]}.jsonl")] == list(sc.ARMS)
 
@@ -162,12 +166,37 @@ def test_the_spread_of_a0_minus_a5_is_on_the_plans_score_with_its_80_percent_lim
     assert out["sd_80_upper"] / sd == pytest.approx(1.2, abs=0.02)  # the sign-off text's factor
 
 
-def test_the_sleep_arms_are_checked_against_a0_and_against_no_sleep(lifted):
-    assert gp.reading(_rows())["sleep_switch"] == {"A10_slept": False, "A10T_equals_A0": True}
-    other = lambda i, arm: {"read": {"right": 47, "n": 48}} if arm == "A10T" else None  # noqa: E731
-    assert gp.reading(_rows(read=other))["sleep_switch"]["A10T_equals_A0"] is False
-    void = lambda i, arm: {"void": "planted"} if arm == "A10" else None  # noqa: E731
-    assert gp.reading(_rows(read=void))["sleep_switch"]["A10_slept"] is None
+def test_the_spread_is_not_measured_with_more_than_two_pairs_missing(lifted):
+    """Reviewer D, 2026-12-28: a void A5 need not be random, so the missing seeds are named."""
+
+    def void(k):
+        return lambda i, arm: {"void": "planted"} if i < k and arm == "A5" else None
+
+    two, three = (gp.reading(_rows(read=void(k))) for k in (2, 3))
+    assert two["a0_minus_a5"]["n"] == 15 and two["a0_minus_a5"]["sd"] is not None
+    assert two["a0_minus_a5"]["missing"] == list(gp.SEEDS[:2])
+    assert three["a0_minus_a5"] == {
+        "n": 14,
+        "missing": list(gp.SEEDS[:3]),
+        "not_measured": "more than 2 pairs missing; it sizes no leg",
+    }
+    assert three["reading"].startswith("SIZE IT")
+
+
+@pytest.mark.parametrize(
+    "arm, change",
+    [
+        ("A10", {"slept": [{"asleep_ticks": 10}]}),
+        ("A10", {"void": "planted"}),
+        ("A10T", {"read": {"right": 47, "n": 48}}),
+        ("A10T", {"void": "planted"}),
+    ],
+)
+def test_a_fault_of_the_sleep_switch_stops_the_sleep_legs_only(lifted, arm, change):
+    assert gp.reading(_rows())["sleep_switch"] == "shown"
+    out = gp.reading(_rows(read=lambda i, a: change if a == arm else None))
+    assert out["sleep_switch"].startswith("SLEEP SWITCH NOT SHOWN: no sleep leg may be carried")
+    assert out["reading"].startswith("SIZE IT")
 
 
 def test_the_reading_wants_every_row_and_one_code_version(lifted):
