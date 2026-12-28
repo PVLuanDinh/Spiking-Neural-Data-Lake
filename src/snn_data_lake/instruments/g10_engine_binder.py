@@ -1356,10 +1356,10 @@ class EngineBinder:
             **{k: e.meter[k] - meter[k] for k in meter},
         }
 
-    def fresh_sit(self, problem, values):
-        """One E8 sitting (N35.1): this binder's home is fresh and has been taught nothing; it is booted, put
-        to sleep and closed like any generation, then `problem` sits on a copy of it at `values`. One sitting
-        per binder: a second one, or one after `begin`, refuses (every E8 sitting has its own home)."""
+    def fresh_home(self, problem, values):
+        """Make this binder's untaught home ready for ONE E8 sitting of `problem` at `values` (N35.1): booted,
+        put to sleep and closed like any generation. Returns the sitting, to be called once. A binder that has
+        run anything refuses: every E8 sitting has its own home."""
         self._live()
         if self._ran != -1 or self.sittings or self.training:
             raise BinderRefused("an E8 sitting needs a binder and a home of its own")
@@ -1371,10 +1371,17 @@ class EngineBinder:
         e.make_learner()
         e.finish()
         self._ran = 0
-        with e.exam_copy(0) as copy:
-            row = self._sit("e8", 0, problem, copy, {FROM_RECORD: True, **values})
-            e._count_sitting(row)
-        return row
+
+        def sit():
+            raw = {}
+            with e.exam_copy(0) as copy:
+                row = self._sit("e8", 0, problem, copy, {FROM_RECORD: True, **values}, raw=raw)
+                # a dead examinee's row reads abandoned at the cap: refused here, never an unsolved sitting
+                eg.examinee_result(raw["returncode"], raw["stderr"])
+                e._count_sitting(row)
+            return row
+
+        return sit
 
     def _compare(self, kind, before, after, g, role="keep"):
         self._live()

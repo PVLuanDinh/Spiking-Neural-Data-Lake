@@ -931,7 +931,9 @@ def _e8_log(path, head):
     text = path.read_text(encoding="ascii") if path.exists() else ""
     if not text.endswith("\n"):
         text = text[: text.rfind("\n") + 1]
-        path.write_text(text, encoding="ascii", newline="\n")
+        whole = path.with_name(path.name + ".new")  # whole or not at all: a stop here loses no row
+        whole.write_text(text, encoding="ascii", newline="\n")
+        os.replace(whole, path)
     lines = [json.loads(x) for x in text.splitlines()]
     if not lines:
         _e8_append(path, head)
@@ -947,10 +949,12 @@ def _e8_append(path, row):
         os.fsync(f.fileno())
 
 
-def e8_run(spec, key, sit, log, *, main=None, at_cap=None):
+def e8_run(spec, key, open_sitting, log, *, main=None, at_cap=None):
     """E8's run half (N35.1, N35.7): sits every sitting of `key` that `log` has no row of, and returns
-    {"rows": e8_read's rows, "reruns": count}. `sit(seed, world, problem)` is ONE sitting on a fresh home
-    (`e8_sitter`). `log` is an append-only file: a sitting's start is written before it, its row after it.
+    {"rows": e8_read's rows, "reruns": count}. `open_sitting(seed, world, problem)` is a context manager that
+    makes a fresh home ready and gives the sitting to call (`e8_sitter`). An error while it makes ready is the
+    setup's: it is raised, and nothing is written. `log` is an append-only file of ONE runner at a time: a
+    sitting's start is written before it, its row after it.
     - A sitting with a start and no row was lost with the machine: rerun once, counted; a second miss refuses.
     - A sitting that raises is a fault: its row has `presentations` None and the run ends there, since the
       check reads REFUSED whatever follows. It is never rerun.
@@ -989,16 +993,15 @@ def e8_run(spec, key, sit, log, *, main=None, at_cap=None):
                 if starts.get(cell, 0) >= 2:
                     raise PilotRefused(f"E8: sitting {cell} was lost twice (N35.7)")
                 name = dict(zip(("seed", "world", "problem"), cell))
-                _e8_append(log, dict(name, what="start"))
-                starts[cell] = starts.get(cell, 0) + 1
-                try:
-                    row = dict(sit(*cell), **name)
-                except PilotRefused:  # the runner's own setup, not the sitting
-                    raise
-                except Exception as exc:
-                    fault = f"{type(exc).__name__}: {exc}".encode("ascii", "replace").decode()
-                    row = dict(name, presentations=None, solved=False, fault=fault)
-                _e8_append(log, dict(row, what="row"))
+                with open_sitting(*cell) as sit:
+                    _e8_append(log, dict(name, what="start"))
+                    starts[cell] = starts.get(cell, 0) + 1
+                    try:
+                        row = dict(sit(), **name)
+                    except Exception as exc:
+                        fault = f"{type(exc).__name__}: {exc}".encode("ascii", "replace").decode()
+                        row = dict(name, presentations=None, solved=False, fault=fault)
+                    _e8_append(log, dict(row, what="row"))
                 rows[cell] = row
     if source_digest() != head["source"]:
         raise PilotRefused(f"E8: {key}: a source file changed during the sittings (red 8)")
@@ -1006,17 +1009,24 @@ def e8_run(spec, key, sit, log, *, main=None, at_cap=None):
 
 
 def e8_sitter(spec, make_binder):
-    """`e8_run`'s `sit` over the engine. `make_binder(seed, world, problem)` is a context manager giving an
-    `EngineBinder` on a home nothing has used; the sitting runs at the rate's start value (N35.1)."""
+    """`e8_run`'s `open_sitting` over the engine. `make_binder(seed, world, problem)` is a context manager giving
+    an `EngineBinder` on a home AND a score store nothing has used, also when a lost sitting is rerun (the
+    scorer refuses a repeat sitting). The sitting runs at the rate's start value (N35.1)."""
 
-    def sit(seed, world, problem):
+    @contextlib.contextmanager
+    def open_sitting(seed, world, problem):
         with pinned(spec), make_binder(seed, world, problem) as b:
             if b.cap != e8_cap(spec):
                 raise PilotRefused(f"E8: the binder's cap {b.cap} is not E8's {e8_cap(spec)}")
-            row = b.fresh_sit(problem, initial_values(spec))
-        return {k: row[k] for k in ("presentations", "solved", "units_admitted")}
+            sit = b.fresh_home(problem, initial_values(spec))
 
-    return sit
+            def picked():
+                row = sit()
+                return {k: row[k] for k in ("presentations", "solved", "units_admitted")}
+
+            yield picked
+
+    return open_sitting
 
 
 def _e8_lines(key, got, out):
