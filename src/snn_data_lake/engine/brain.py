@@ -1001,8 +1001,15 @@ class Brain:
         grower_kwargs=None,
         class_vocab=None,
         night_practice=None,
+        sleep_on_solve=False,
     ):
         self._seed = int(seed)
+        # G6 (c), docs/handoff/G6-SOLVE-SLEEP-DESIGN-1228.md: True = a taught problem solved while awake moves
+        # the clock's next night to the next tick (`_solve_asks_sleep`). P3 DISPOSITION, dated 2026-12-28:
+        # no live caller; owner = thread "Let solved problems ask for sleep"; expires 2027-02-28. Adopted =
+        # Luan's yes after (c)'s deciding test; declined or lapsed = this argument and its method go.
+        self._sleep_on_solve = sleep_on_solve is True
+        self._sleep_asks = {"moved": 0, "absorbed": 0}
         # Called with this brain at the end of each night's first tick; None = no practice. The caller hands
         # it in (instruments/shared_home.py::night_practice), so the engine imports no instrument. P3
         # DISPOSITION, dated 2026-12-27: no live caller; owner = thread "Connect all built engine parts";
@@ -1491,7 +1498,7 @@ class Brain:
         self._circadian_flush_failed = 0
         self._circadian_restore_note = self._restore_circadian()
         self._baseline = self.clock.baseline()
-        self._was_asleep = self.clock.consolidation_gate()
+        self._was_asleep = self._sleeps_at(self._step - 1)
         self._asleep = self._was_asleep
 
         # ---- neurogenesis (torch tier, LAZY): grow neurons to predict own perception ----
@@ -1505,6 +1512,8 @@ class Brain:
         self._prototype_faults = 0  # rank 2b: percepts the prototype learners could not take
         eng = self._make_neuro(self._seed, device)
         self.grower = Grower(PerceptProblem(eng)) if eng is not None else None
+        if self._sleep_on_solve and self.grower is not None:
+            self.grower.solved_sink = self._solve_asks_sleep
 
         # ---- the LIQUID RESERVOIR (P4d; README deciding path step 1, D14): ONE pool
         # (`make_reservoir`), restored from the lake when persisted (`_restore_reservoir`).
@@ -5018,6 +5027,33 @@ class Brain:
             self._maybe_autonomous_self_build()
         self._flush_interaction_learner()
 
+    def _solve_asks_sleep(self, record):
+        """The grower's `solved_sink`: a solve while awake moves the clock's next night to the next tick, with
+        that night's own length; the brain is then awake until the scheduled night would have ended. The
+        rule of `instruments/sleep_pressure.py::Rescheduler`, so nights and sleep ticks stay as many. A
+        solve while asleep, a second one before that end, or one just before the night itself is absorbed."""
+        t = self._step  # the next tick's index
+        night = self._moved_night
+        if not self._asleep and (night is None or t >= night["until"]):
+            start, end = self.clock.next_night(self._schedule, t)
+            if start > t:
+                self._moved_night = {
+                    "problem_id": record.problem_id,
+                    "from": t,
+                    "to": t + end - start,
+                    "until": end,
+                }
+                self._sleep_asks["moved"] += 1
+                return
+        self._sleep_asks["absorbed"] += 1
+
+    def _sleeps_at(self, t):
+        """The one sleep decision for tick index `t`: the clock's gate, except inside a moved night."""
+        gate, night = self.clock.consolidation_gate(), self._moved_night
+        return (
+            t < night["to"] if night is not None and night["from"] <= t < night["until"] else gate
+        )
+
     # ---- public API ----------------------------------------------------------------------------
     def tick(self):
         """One iteration. Advances the circadian clock, then runs a wake or a sleep tick. Returns
@@ -5026,7 +5062,7 @@ class Brain:
         self._step += 1
         self.clock.step(light)
         self._baseline = self.clock.baseline()
-        asleep = self.clock.consolidation_gate()
+        asleep = self._sleeps_at(self._step - 1)
         night_begins = asleep and not self._was_asleep
         if night_begins:
             self._enter_sleep()
@@ -5519,6 +5555,8 @@ class Brain:
             out["harness_settings"] = dict(self._harness_settings)
         if self._night_practice is not None:
             out["night_practice"] = {"fault": self._practice_fault}
+        if self._sleep_on_solve:
+            out["sleep_on_solve"] = {**self._sleep_asks, "night": self._moved_night}
         return out
 
     _BENEVOLENCE_CUES = (
@@ -6730,6 +6768,7 @@ class Brain:
         night-cadence gates read `_nights`, so `state()` shows a resumed step beside a fresh night
         count, as before this record existed. Never raises."""
         self._circadian_carried = self._circadian_restored = None
+        self._moved_night = None  # G6 (c): the night a solve moved, see `_solve_asks_sleep`
         self._circadian_reread = False
         if not self._persist:
             return "not persisted: fresh day"
@@ -6793,10 +6832,16 @@ class Brain:
         >= `floor`; True if adopted, else the clock is untouched."""
         if not (isinstance(rec, dict) and rec.keys() >= self._circadian_binding().keys()):
             return False
-        step = rec.get("step")
+        step, night = rec.get("step"), rec.get("moved_night")
+        if night is not None and not (
+            type(night) is dict
+            and all(type(night.get(k)) is int for k in ("from", "to", "until"))
+            and night["from"] < night["to"] < night["until"]
+        ):
+            return False
         if not (type(step) is int and step >= floor and self.clock.load_state_dict(rec)):
             return False
-        self._step = step
+        self._step, self._moved_night = step, night
         self._circadian_restored = {"step": step, "phase": self.clock.phase}
         return True
 
@@ -6827,6 +6872,8 @@ class Brain:
                 self._circadian_restore_note = f"{self._circadian_restore_note}; kept: {[name]}"
                 self._circadian_carried = None
             rec = dict(self.clock.state_dict(), step=self._step, **self._circadian_binding())
+            if self._moved_night is not None and self._step < self._moved_night["until"]:
+                rec["moved_night"] = self._moved_night
             return bool(save_state(CIRCADIAN_STATE, rec))
         except Exception:
             self._circadian_flush_failed += 1
