@@ -2938,12 +2938,14 @@ class CanonicalGrowthAdapter:
     def trial_discard(self):
         """The trial registry is dropped (nothing was journaled); a held ticket is consumed with
         the refused rows here, so it can never pay for another batch (ticket rule D)."""
-        if self._trial_open_here():
-            owner = self._engine_binding["owner"]
-            if owner._g9_trial is self._trial:
-                owner._g9_trial_discard()
+        try:
+            if self._trial_open_here():
+                owner = self._engine_binding["owner"]
+                if owner._g9_trial is self._trial:
+                    owner._g9_trial_discard()  # raises when the trial edited a saved state
+        finally:
             self._trial = None
-        self._settle_ticket()
+            self._settle_ticket()
 
     def closed_commit(self, commit):
         """R-CLOSE-BODY: True iff a closed bracket of this problem carries exactly `commit`."""
@@ -3534,6 +3536,8 @@ class CanonicalGrowthAdapter:
                     if note is not None:
                         note(taught)
                 offset = 0
+            if trial:  # ruling 4D as amended: the lessons edited no solved problem's saved state
+                owner._g9_trial_check_states()
             if exam:
                 self.last_check = self.exam()
                 if by is not None:
