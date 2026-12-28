@@ -170,6 +170,7 @@ def test_r_sel_4_no_other_module_or_script_reaches_the_o2_arm():
     allowed = {
         "src/snn_data_lake/instruments/g4_t2_cascade.py",
         "tests/test_g4_t2_o2.py",
+        "tests/test_out_of_trial_guard.py",  # names the class in its list of `units` writers, runs nothing
         # evidence scripts are kept as .py.txt (p4c_ratchet), so none of them is listed here
     }
     hits = []
