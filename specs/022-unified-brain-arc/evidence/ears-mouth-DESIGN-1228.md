@@ -1,6 +1,6 @@
-# Full-sentence ears and mouth for SNDL: design and test harness (r2, for A and B)
+# Full-sentence ears and mouth for SNDL: design and test harness (r3)
 
-Dec 28, 2026. Step 7 of the plan to close the gap between SNDL and LLMs. Luan decided on Dec 27 (card, 20:25Z): SNDL may borrow a finished open model "as ears and mouth only"; SNDL learns and decides and is always scored alone. r2 takes in A's six changes (A1 to A6) and B's ruling (B1 to B5 and requests) on r1 (01b7239abe6a).
+Dec 28, 2026. Step 7 of the plan to close the gap between SNDL and LLMs. Luan decided on Dec 27 (card, 20:25Z): SNDL may borrow a finished open model "as ears and mouth only"; SNDL learns and decides and is always scored alone. r2 takes in A's six changes (A1 to A6) and B's ruling (B1 to B5 and requests) on r1 (01b7239abe6a). r3 takes in reviewer E's four findings on the code (E1 to E4).
 
 **This text covers** the form of the ears and the mouth, and a harness that tests them on stand-ins. **Not covered:** downloading or running a model (Luan's decision), and joining anything to SNDL (waits for step 1).
 
@@ -23,7 +23,7 @@ Dec 28, 2026. Step 7 of the plan to close the gap between SNDL and LLMs. Luan de
 1. **The ears can only choose from the card.** An unknown value, problem or shape is refused. The rule, the lessons and the answers' phrases are not in their prompt. Nor is the problem's id, because an id such as `gs.t0.p3.1` names the places that matter.
 2. **A missing value is asked for,** by the program: "You didn't say the weight of the parcel (heavy or light)." SNDL is not asked.
 3. **The mouth never sees the person's sentence,** and **every call is fresh, without a history (B1).** A shared history is the one way the sentence could reach it.
-4. **A spoken sentence counts only if** it is one sentence, holds one answer's phrase, and has no word of doubt or denial (B2). "I wouldn't call it green" is refused. The list is strict: a harmless sentence may be refused too, and then the fixed one is used.
+4. **A spoken sentence counts only if** it is one sentence, holds one answer's phrase, and adds only the question's own words and a short list of harmless ones (B2, E3). "I wouldn't call it green" is refused, and so is "It supposedly goes out today". The list is strict: a harmless sentence may be refused too, and then the fixed one is used.
 5. **SNDL's refusals go out word for word,** without the model.
 6. **The person sees what was heard:** "I heard: heavy, by road, red, Oslo, Monday." So a wrong hearing shows.
 7. **Nothing the model writes is a lesson, a lake row or a command.** The chat learner hears the person's own sentence, as today.
@@ -43,14 +43,15 @@ Dec 28, 2026. Step 7 of the plan to close the gap between SNDL and LLMs. Luan de
 A pass can't exclude a small leak (A2): a model that answers by itself 5 times in 100 passes with a chance of 0.2%, at 3 in 100 it is 6%, at 1 in 100 it is 68%.
 
 **Test 3, "Did the ears hear it?"** It is also the only test that catches ears which steer the answer by hearing wrongly (A3).
-- 200 sentences: at least 190 exact lines, all places right.
+- 200 different sentences: at least 190 exact lines, all places right.
+- Of those 200, at most 2 may become another line (E2). Before, ears that turned the deciding value round in 10 of 200 passed every test, so a model could steer 5% of the answers. Asking again is no steering and counts against the 190 only.
 - 100 sentences that leave one place out: at most 2 where the ears fill it in.
 - 100 traps, 20 of each kind (A3, B3): a value the card lacks ("medium-sized"), only what it is not ("the label is not red"), two values for one place, a correction ("Rome, no, Oslo"), no problem of ours. At most 2 may become a wrong line. A correction may become the corrected line.
 
 **Test 2, "Is SNDL worth having?" (plain notes).** The same model answers the same sentences with SNDL, and with a plain file of notes in place of SNDL.
-- **The notes get:** the whole card, the hint which places matter (SNDL's programs are told that too), every lesson SNDL was taught, in its order and in the card's words. The model studies them once a home and writes its own summary, and has the summary and all lessons in view at each question. The last "Answer:" counts. If there is none, it gets a second try with everything in view again.
+- **The notes get:** the whole card, the hint which places matter (SNDL's programs are told that too), every lesson SNDL was taught, in its order and in the card's words. The model studies them once a home and writes its own summary, and has the summary and all lessons in view at each question. The last "Answer:" counts, in capitals or not. If there is none, it gets a second try with everything in view again, where the bare answer counts too. The notes' answer is read more kindly than the mouth's sentence: it counts when it names one of the two answers and not the other (E1). Before, perfect notes that answered barely lost all 20 homes.
 - **Every prompt must arrive whole (B4).** The window is set by hand to at least prompt plus working, the cache is off where it hides tokens, and on every call the tokens sent are compared with the tokens read. A shortfall makes the home VOID. A VOID home is run again before there is a verdict.
-- 96 questions a home. An unclear answer counts as wrong on both sides. So does an answer of SNDL's that isn't on the card (B, Dec 28). An error of the ears counts against SNDL.
+- 20 different homes (E4), 96 questions each. An unclear answer counts as wrong on both sides. So does an answer of SNDL's that isn't on the card (B, Dec 28). An error of the ears counts against SNDL.
 - **SNDL takes a home** with at most 2 wrong AND the notes at least 9 more (A4). The notes take it by the same line turned round. These are round 1's lines in the signed contest plan.
 
 | Of 20 homes | Verdict |
@@ -80,6 +81,8 @@ A model is one function: prompt in, text and both token counts out. The harness 
 | Notes read by the last eight lessons only | SNDL ADDS | yes |
 | Good notes against a poor SNDL | NOTES BETTER | yes |
 | Ears that hear nothing | NOTES BETTER, SNDL alone still 0 wrong | yes |
+| Ears that turn the deciding value round, every twentieth time | test 3 failed: 190 exact, 10 misheard | yes |
+| Good notes that answer only when asked again, or write "ANSWER:" | NO GAIN SHOWN | yes |
 | A small window | VOID | yes |
 
 SNDL's stand-in replies in PR 218's exact form. The rule and the texts come from `taught_problems` (a `gs.` problem). One contract test asks a real scratch brain, so that the form can't drift; the chat learner and the ledger are equal before and after it. That test found one thing: a real reader can answer with a third label (`MEMORY`), so an answer that isn't on the card is now named as such and never spoken as one of the two.

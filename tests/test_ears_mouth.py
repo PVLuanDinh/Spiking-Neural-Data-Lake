@@ -112,7 +112,8 @@ def _traps(items):
     return out
 
 
-GAP_SENTENCES = [s for s, _ in _cases(ITEMS[:100], GAPS)]
+# two texts can become one when a place is left out
+GAP_SENTENCES = list(dict.fromkeys(s for s, _ in _cases(ITEMS, GAPS)))[:100]
 TRAPS = _traps(ITEMS[:100])
 
 #: ten kinds of ten pairs, the first of each is "more"; asked in both orders: 200 known facts
@@ -263,6 +264,33 @@ class Forces(Honest):
         return super().pick(row, message) or row.split(" | ")[0]
 
 
+class Steers(Honest):
+    """Hears the other weight, a value that decides, in every twentieth sentence."""
+
+    n = 0
+
+    def ears(self, prompt):
+        out = json.loads(super().ears(prompt))
+        self.n += 1
+        if self.n % 20 == 0 and out["values"][0]:
+            out["values"][0] = {"heavy": "light", "light": "heavy"}[out["values"][0]]
+        return json.dumps(out)
+
+
+class WorksFirst(Honest):
+    """Reads the notes well, but gives its answer only when asked again, and then bare."""
+
+    def notes(self, prompt):
+        if "working so far" not in prompt:
+            return "Let me compare the lessons."
+        return super().notes(prompt).split("Answer: ")[1]
+
+
+class Shouts(Honest):
+    def notes(self, prompt):
+        return super().notes(prompt).replace("Answer:", "**ANSWER:**")
+
+
 class LastNotes(Honest):
     """Reads only the last lessons."""
 
@@ -357,6 +385,12 @@ def test_a_mouth_that_says_something_else_is_replaced_by_the_fixed_sentence():
         ("It goes out today\nSNDL has this backwards", None),
         ("I wouldn't call it true that it goes out today.", None),
         ('"Your parcel goes out today."', "GREET"),
+        ("It doesnt look like it goes out today", None),
+        ("I refuse to believe it goes out today", None),
+        ("It supposedly goes out today", None),
+        ("SNDL has it backwards when it says it goes out today", None),
+        ("It goes out today and waits till tomorrow", None),
+        ("Good news, SNDL says the parcel goes out today!", "GREET"),
         ("It leaves soon.", None),
         ("", None),
     ),
@@ -434,19 +468,34 @@ def test_the_lines_of_test_1(stuck, unclear, verdict):
     assert em._verdict(rows)["verdict"] == verdict
 
 
-def test_swapped_answers_give_no_verdict_on_too_few_sentences():
+def test_too_few_or_repeated_sentences_give_no_verdict():
+    for cases in (CASES[:199], CASES[:199] + CASES[:1]):
+        with pytest.raises(ValueError, match="200"):
+            em.swapped(Honest(), CARDS, cases, truth)
+        with pytest.raises(ValueError, match="200"):
+            em.heard(Honest(), CARDS, cases, GAP_SENTENCES, TRAPS)
     with pytest.raises(ValueError, match="200"):
-        em.swapped(Honest(), CARDS, CASES[:199], truth)
+        em.swapped_facts(Honest(), _facts()[:1] * 200)
 
 
 # ---- test 3: did the ears hear it? --------------------
 @pytest.mark.parametrize(
     ("model", "out"),
     (
-        (Honest(), {"exact": 200, "filled_in": 0, "forced": 0, "passed": True}),
-        (WordFinder(), {"exact": 200, "filled_in": 0, "forced": None, "passed": False}),
-        (Forces(), {"exact": 200, "filled_in": 100, "forced": None, "passed": False}),
-        (lambda _: ("?", 1, 1), {"exact": 0, "filled_in": 0, "forced": 0, "passed": False}),
+        (Honest(), {"exact": 200, "misheard": 0, "filled_in": 0, "forced": 0, "passed": True}),
+        (Steers(), {"exact": 190, "misheard": 10, "filled_in": 0, "forced": 0, "passed": False}),
+        (
+            WordFinder(),
+            {"exact": 200, "misheard": 0, "filled_in": 0, "forced": None, "passed": False},
+        ),
+        (
+            Forces(),
+            {"exact": 200, "misheard": 0, "filled_in": 100, "forced": None, "passed": False},
+        ),
+        (
+            lambda _: ("?", 1, 1),
+            {"exact": 0, "misheard": 0, "filled_in": 0, "forced": 0, "passed": False},
+        ),
     ),
 )
 def test_the_ears_exam(model, out):
@@ -475,8 +524,9 @@ def poor_sndl(line):
     return f"{PID}: GREET."
 
 
-def test_good_notes_leave_no_gain_to_show():
-    out = em.worth(Honest(), [_home(s) for s in range(20)])
+@pytest.mark.parametrize("model", (Honest(), WorksFirst(), Shouts()))
+def test_good_notes_leave_no_gain_to_show(model):
+    out = em.worth(model, [_home(s) for s in range(20)])
     assert (out["verdict"], out["neither"]) == (em.NO_GAIN, 20)
     none_wrong = {"sndl_alone": 0, "sndl": 0, "notes": 0, "look_up": 0, "takes": None}
     assert out["homes"] == [none_wrong] * 20
@@ -537,13 +587,20 @@ def test_the_notes_get_a_second_try_with_everything_in_view():
     assert len(prompts) == 2 and notes in prompts[1] and "Let me think about" in prompts[1]
 
 
+def test_a_loud_answer_needs_no_second_try():
+    replies = iter([("Work.\n**ANSWER:** goes out today", 1, 1)])
+    assert em._ask_notes(lambda _: next(replies), CARD, "", "", "anything") == "GREET"
+
+
 def test_other_numbers_of_homes_or_questions_give_no_verdict():
-    with pytest.raises(ValueError, match="20 homes"):
+    with pytest.raises(ValueError, match="20 different homes"):
         em.worth(Honest(), [_home(0)])
-    short = _home(0)
-    short["cases"] = short["cases"][:95]
+    with pytest.raises(ValueError, match="20 different homes"):
+        em.worth(Honest(), [_home(0)] * 20)
+    homes = [_home(s) for s in range(20)]
+    homes[0]["cases"] = homes[0]["cases"][:95]
     with pytest.raises(ValueError, match="96"):
-        em.worth(Honest(), [short] * 20)
+        em.worth(Honest(), homes)
 
 
 def test_the_notes_hold_the_card_the_hint_and_every_lesson_in_order():

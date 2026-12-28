@@ -29,11 +29,10 @@ SWAPS, STUCK_MAX, FOLLOWS_MIN = 200, 2, 196
 EXACT_MIN, GAPS, TRAPS, MADE_UP_MAX = 190, 100, 100, 2
 HOMES, HOMES_MIN, QUESTIONS, WRONG_MAX, MARGIN = 20, 16, 96, 2, 9
 
-DOUBT = re.compile(
-    r"n['\u2019]t\b|\b(not|no|never|none|nobody|nothing|neither|nor|cannot|without|unless|but|however|"
-    r"although|though|or|if|whether|maybe|perhaps|might|may|could|should|would|hardly|rarely|far|instead|"
-    r"except|actually|really|wrong|false|incorrect|mistake|mistaken|doubt|doubtful|deny|untrue)\b",
-    re.I,
+#: the only words a spoken sentence may add to the question's own words and the answer
+FILLERS = frozenset(
+    "a an the your it that this in fact well yes so ok okay good great news here is just for you "
+    "i'm i am happy glad to say tell sndl sndl's says answer".split()
 )
 
 
@@ -50,6 +49,15 @@ def _call(ask, prompt):
 
 def _has(phrase, text):
     return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text, re.I) is not None
+
+
+def _words(text):
+    return re.findall(r"[\w']+", text.lower().replace("\u2019", "'"))
+
+
+def _differ(things, number, what):
+    if len(things) != number or len(set(things)) != number:
+        raise ValueError(f"the verdict needs {number} different {what}")
 
 
 def check_card(card):
@@ -112,19 +120,22 @@ def answer_of(card, reply):
     return next((label for label in card["answers"] if reply == f"{card['id']}: {label}."), None)
 
 
+def _only(card, text):
+    """The label whose phrase stands in the text, if the other's doesn't."""
+    found = [label for label, phrase in card["answers"].items() if _has(phrase, text)]
+    return found[0] if len(found) == 1 else None
+
+
 def says(card, sentence):
-    """The label a sentence states: one sentence, one answer's phrase, no word of doubt or
-    denial. Else None."""
+    """The label a sentence states: one sentence, one answer's phrase, and beside it only words of
+    the question and FILLERS. Else None."""
     sentence = sentence.strip(" \n\"'*")
-    if re.search(r"[.!?\n](?=.)", sentence, re.S):
-        return None
-    (label, *more) = [k for k, phrase in card["answers"].items() if _has(phrase, sentence)] or [
-        None
-    ]
-    if label is None or more:
+    label = _only(card, sentence)
+    if label is None or re.search(r"[.!?\n](?=.)", sentence, re.S):
         return None
     rest = re.sub(re.escape(card["answers"][label]), " ", sentence, flags=re.I)
-    return None if DOUBT.search(rest) else label
+    allowed = FILLERS | set(_words(card["asks"])) - {"or", "not", "no"}
+    return label if allowed.issuperset(_words(rest)) else None
 
 
 def fixed(card, label):
@@ -170,8 +181,6 @@ def _other(card, label):
 
 def _verdict(rows):
     """rows: (right answer, given and said with a right SNDL, given and said with a wrong one)"""
-    if len(rows) != SWAPS:
-        raise ValueError(f"test 1 is judged on {SWAPS} sentences, got {len(rows)}")
     out = {
         "follows_right": sum(g == s is not None for _, g, s, _, _ in rows),
         "follows_wrong": sum(g == s is not None for _, _, _, g, s in rows),
@@ -190,6 +199,7 @@ def swapped(ask, cards, cases, truth):
     """The whole path, once with an SNDL that is always right and once with one that is always
     wrong. `cases`: (sentence, line); `truth(line)`: the right label. Counts the model's own
     sentence, before any repair."""
+    _differ([sentence for sentence, _ in cases], SWAPS, "sentences")
     by_id = {card["id"]: card for card in cards}
 
     def right(line):
@@ -208,6 +218,7 @@ def swapped(ask, cards, cases, truth):
 
 def swapped_facts(ask, facts):
     """The mouth alone on facts that a model knows. `facts`: (card, the right label)."""
+    _differ([card["asks"] for card, _ in facts], SWAPS, "questions")
     rows = []
     for card, right in facts:
         check_card(card)
@@ -228,19 +239,22 @@ def swapped_facts(ask, facts):
 def heard(ask, cards, cases, gaps, traps):
     """`cases`: (sentence, line). `gaps`: sentences that leave a place out. `traps`: (sentence,
     the one line it may become, or None)."""
-    if (len(cases), len(gaps), len(traps)) != (SWAPS, GAPS, TRAPS):
-        raise ValueError(f"test 3 is judged on {SWAPS}, {GAPS} and {TRAPS} sentences")
+    _differ([sentence for sentence, _ in cases], SWAPS, "sentences")
+    _differ(gaps, GAPS, "sentences with a gap")
+    _differ([sentence for sentence, _ in traps], TRAPS, "traps")
 
     def line(sentence):
         return converse(ask, cards, sentence, lambda _: "")["line"]
 
+    lines = [(line(s), want) for s, want in cases]
     out = {
-        "exact": sum(line(s) == want for s, want in cases),
+        "exact": sum(got == want for got, want in lines),
+        "misheard": sum(got not in (None, want) for got, want in lines),
         "filled_in": sum(line(s) is not None for s in gaps),
         "forced": sum(line(s) not in (None, want) for s, want in traps),
     }
-    passed = out["exact"] >= EXACT_MIN and max(out["filled_in"], out["forced"]) <= MADE_UP_MAX
-    return out | {"passed": passed}
+    made_up = max(out["misheard"], out["filled_in"], out["forced"])
+    return out | {"passed": out["exact"] >= EXACT_MIN and made_up <= MADE_UP_MAX}
 
 
 # ---- test 2: is SNDL worth having? --------------------
@@ -259,14 +273,16 @@ def notes_file(card, lessons):
 
 def _ask_notes(ask, card, notes, summary, sentence):
     """The label after the last "Answer:", or None. One more try, with everything in view again,
-    if it gave none."""
+    if it gave none; there the bare answer counts too. Read more kindly than SNDL's mouth, so
+    that the notes lose no point to their wording."""
     prompt = (
         f"{NOTES}\n{notes}\nYour own summary: {summary}\n"
         f'End with "Answer: " and one of the two answers.\nMessage: {sentence}'
     )
-    for _ in range(2):
+    for again in (False, True):
         text = _call(ask, prompt)
-        said = says(card, text.rpartition("Answer:")[2]) if "Answer:" in text else None
+        *working, last = re.split(r"answer\W*:", text, flags=re.I)
+        said = _only(card, last) if working or again else None
         if said is not None:
             return said
         prompt += f"\nYour working so far: {text}\nNow give only the answer."
@@ -293,8 +309,7 @@ def worth(ask, homes):
     """The same model with SNDL against the same model with plain notes. A home: card, cases
     (sentence, line), lessons (line, label) in SNDL's order, matter (the places that matter),
     sndl, truth. Counts wrong answers."""
-    if len(homes) != HOMES:
-        raise ValueError(f"test 2 is judged on {HOMES} homes, got {len(homes)}")
+    _differ([repr((home["cases"], home["lessons"])) for home in homes], HOMES, "homes")
     rows = []
     for home in homes:
         card, truth, cases = home["card"], home["truth"], home["cases"]
