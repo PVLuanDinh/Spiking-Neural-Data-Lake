@@ -9717,7 +9717,7 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
             pid, first = trial["problem_id"], len(trial["ops"])
-            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
+            if self._rewirer is not None and not self._g9_core_v3(pid):
                 return "SLEPT: this brain has slept"
             if "core" in trial:
                 return "AGAIN: the core taught in this trial already"
@@ -9802,11 +9802,14 @@ class Brain:
             finally:
                 self._g9_trial = trial
 
-    def _g9_core_of(self, pid):
-        """The pose setting `core` of a problem. v3 also teaches a brain that has slept: a night's own
-        learning rewires the chat learner alone, which no posed lesson reads or writes."""
+    def _g9_core_v3(self, pid):
+        """Whether a problem was posed with the setting `core` at v3. It also teaches a brain that
+        has slept: a night's own learning rewires the chat learner alone, which no posed lesson
+        reads or writes."""
+        from snn_data_lake.growth.growth_loop import CORE_V3
+
         binding = self._g9_actors[pid].factory.get("engine_binding") or {}
-        return (binding.get("growth_fix") or {}).get("core")
+        return (binding.get("growth_fix") or {}).get("core") in CORE_V3
 
     def _g9_live_core(self, values, repeat):
         """STEP-2-r2 (A+B 2026-12-27): the training core teaches one whole live attempt. None and
@@ -9823,7 +9826,7 @@ class Brain:
             _need(values, "no lesson")
             pid = values[0]["problem_id"]
             actor = self._g9_actors[pid]
-            if self._rewirer is not None and self._g9_core_of(pid) != "many_brains.v3":
+            if self._rewirer is not None and not self._g9_core_v3(pid):
                 return "SLEPT: this brain has slept", False
             if any("composite" in a.factory for a in self._g9_actors.values()):
                 return "COMPOSITE: a composite is bound", False
@@ -9862,6 +9865,8 @@ class Brain:
                 pids, ids = self._g9_slice_pids(pid), [f"trial:{k}" for k in range(len(lessons))]
                 actors, population = self._g9_copy_slice(pids)
                 answers = self._g9_core_answers(actors[pid], lessons, done)
+                if self._g9_core_v3(pid):
+                    self._g9_core_gate(actors[pid], lessons, done)
                 many_brains.install(actors[pid], lessons, ids, done)
                 clipped = actors[pid].reader.learner._g9_reader_clipped
                 repeat = bool(repeat or clipped and actor.units)
@@ -9909,9 +9914,9 @@ class Brain:
                 self._g9_attempt_open = False
             return None, repeat
 
-    def _g9_core_exam(self, actor, texts, whole):
-        """STEP-3 (draft): the training core answers an exam's texts. The engine reads the last one
-        again, or all of them (`whole`). ({text: answer}, None), or (None, why the engine must read).
+    def _g9_core_exam(self, actor, texts, again):
+        """STEP-3 (draft): the training core answers an exam's texts, and the engine reads those in
+        `again` once more. ({text: answer}, None), or (None, why the engine must read).
         Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM); so
         does the engine's own refusal of a text the core answered, for the two then disagree."""
         from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
@@ -9921,7 +9926,7 @@ class Brain:
         with self._r2_lock:
             try:
                 said = many_brains.answers(actor, texts)
-                for text in texts if whole else texts[-1:]:
+                for text in again:
                     _need(
                         actor.read_held([[text, "probe", None]]) == said[text],
                         f"the engine answers {text!r} otherwise than the core",
@@ -9960,6 +9965,21 @@ class Brain:
             "the replayed deposits leave other weights or another clip count than the core's",
         )
         return said
+
+    def _g9_core_gate(self, actor, lessons, done):
+        """STEP-3 (A+B 2026-12-28): the engine's own rule says of every lesson, at its place and on the
+        lines the engine heard, whether it writes. The core must have written there and nowhere else."""
+        from snn_data_lake.readout.posed_problem import _need, margin_counted
+
+        _, trace, heard = done
+        learner, wrote = copy.deepcopy(actor.reader.learner), set(trace.lesson[0].tolist())
+        for s, (text, label) in enumerate(lessons):
+            features, tgt = heard[text][0], learner.responses.index(label)
+            right = learner.respond(features) == label
+            right = right and margin_counted(learner, features, tgt, actor.factory["m_r"]) == tgt
+            _need(right != (s in wrote), f"lesson {s}: the engine writes, or not, unlike the core")
+            if not right:
+                learner.interact(features, label, _record=False)
 
     def _g9_live_repeat(self, pid, pids, values):
         """The engine teaches the attempt itself, through the trial door on a copy of the slice ->
@@ -10075,6 +10095,7 @@ class Brain:
                 first, actors, _ = trial["core"]
                 try:
                     self._g9_core_answers(actors[pid], *by_core)
+                    self._g9_core_gate(actors[pid], *by_core)
                 except Exception as exc:
                     self._g9_trial, fault = None, self._g9_core_fault(exc)
                     self._r2_close("g9_trial_commit", fault)

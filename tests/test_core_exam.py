@@ -2,6 +2,8 @@
 Tiny problems, throwaway homes and the exposed seed 9900: no measurement."""
 
 import errno
+from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 import test_g3_shared_home as base
@@ -11,6 +13,7 @@ from test_g3_shared_home import small as small  # noqa: PLC0414
 from test_live_core import _differ, _end, _rows, _spare, teach
 from test_r2_replay_hydration import _close_for_restart
 
+from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
 from snn_data_lake.instruments import shared_home as sh
 from snn_data_lake.training import many_brains as mb
@@ -62,26 +65,31 @@ def ends(monkeypatch):
     base._exams(monkeypatch, {ONE: 9})
 
 
-def test_the_engine_reads_the_last_text_and_the_whole_fourth_exam(brain, ends, monkeypatch):
+def test_the_engine_reads_some_texts_and_the_whole_fourth_exam(brain, ends, monkeypatch):
     real, asked = type(brain)._g9_core_exam, []
+    monkeypatch.setattr(gl, "CORE_EXAM_TEXTS", 3)
+    drawn = set()
 
-    def exam(self, actor, texts, whole):
+    def exam(self, actor, texts, again):
         held, seen = actor.read_held, []
         actor.read_held = lambda t: seen.append(t[0][0]) or held(t)
-        said = real(self, actor, texts, whole)
+        said = real(self, actor, texts, again)
         del actor.read_held
-        asked.append(seen == (texts if whole else texts[-1:]) and len(texts) > 1)
+        drawn.add(tuple(again))
+        asked.append((seen == again, len(seen) == len(texts), seen[-1] == texts[-1]))
         return said
 
     monkeypatch.setattr(type(brain), "_g9_core_exam", exam)
     assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
-    assert asked == [True] * 8
+    assert asked == ([(True, False, True)] * 3 + [(True, True, True)]) * 2
+    assert len(drawn) > 4  # not the same few after every attempt
 
 
 @pytest.mark.parametrize("fault, attempts", [("the last", 0), ("the first", 3), ("an error", 0)])
 def test_a_wrong_answer_or_an_error_is_void(brain, ends, monkeypatch, fault, attempts):
     """A wrong answer to the first text is seen where the engine reads the whole exam."""
     real = mb.answers
+    monkeypatch.setattr(gl, "CORE_EXAM_TEXTS", 1)
 
     def answers(actor, texts):
         said = real(actor, texts)
@@ -306,3 +314,50 @@ def test_a_commit_that_met_the_band_with_units_is_the_engines(brain, monkeypatch
     rows = [r["check"] for r in _rows(brain, TWO)]
     assert all(r["clipped"] > 0 for r in rows)
     assert [r["taught_by"] for r in rows] == [WHOLE] * 8  # it hears ONE's units
+
+
+@pytest.mark.parametrize("fault", ["a lesson passed over", "a line that did not fire"])
+@pytest.mark.parametrize("pid", [ONE, TWO])
+def test_the_engines_rule_sees_it_on_an_attempt_it_does_not_repeat(brain, monkeypatch, fault, pid):
+    """A live problem and one in trials: void before the fourth attempt."""
+    base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    if pid == TWO:
+        assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
+    lessons, forward = mb.lessons, mb.forward
+    if fault == "a lesson passed over":
+        monkeypatch.setattr(mb, "lessons", lambda b, m: lessons(replace(b, margin=b.margin / 2), m))
+    else:
+
+        def missed(b):
+            mask = forward(b)
+            mask[0, 0, int(mask[0, 0].nonzero()[0])] = 0
+            return mask
+
+        monkeypatch.setattr(mb, "forward", missed)
+        monkeypatch.setattr(mb, "answers", lambda actor, texts: _engine_reads(actor, texts))
+    assert teach(brain, pid, SEED, core=CORE).state == "UNSOLVED"
+    assert sh.outcome(brain, pid)["result"] == sh.CORE_VOID
+    assert len(_rows(brain, pid)) < 3
+
+
+def _engine_reads(actor, texts):
+    return {t: actor.read_held([[t, "probe", None]]) for t in texts}
+
+
+def test_checked_repeats_everything(brain, monkeypatch):
+    base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    core = f"{CORE}.checked"
+    for pid in (ONE, TWO):
+        assert teach(brain, pid, SEED, core=core).state == "SOLVED"
+        by = [f"{core}, cpu, repeated by the engine"] * 8
+        assert _read_by(brain, pid) == by and brain._r2_fault is None
+        assert [r["check"]["taught_by"] for r in _rows(brain, pid)] == by
+
+
+@pytest.mark.parametrize("before", range(6))
+def test_which_attempts_the_engine_repeats(before):
+    rights = SimpleNamespace(_level_rights=lambda pid: [True] * before)
+    owner = SimpleNamespace(grower=SimpleNamespace(ledger=rights))
+    one = SimpleNamespace(_engine_binding={"owner": owner}, problem=SimpleNamespace(id=ONE))
+    asks = [Adapter._engine_repeats(one, c) for c in ("many_brains.v2", CORE, f"{CORE}.checked")]
+    assert asks == [before == 3, before >= 3, True]
