@@ -420,7 +420,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-27 (training core judge): + instruments.training_core_check, measured by import: 412.
     # 2026-12-27 (web lookup, record type): + sensorimotor.web_records, measured by import: 412.
     # 2026-12-28 (landing batch 15 on batch 14): measured by import on the merged tree: 413.
-    assert len(S._MOVED) == 413 and "claustrum" not in S._MOVED
+    # 2026-12-28 (G9 wiring, freeze): + instruments.g9_wiring_freeze, measured by import: 414.
+    assert len(S._MOVED) == 414 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -1,5 +1,5 @@
 # distinct-from: instruments/sleep_pressure.py::gate_from -- that closes one gate (A10's sleep off); this makes every event of an arm write nothing
-"""G9 controls: the whole-engine freeze (A11) with its planted twin, and the drift reading they share.
+"""G9 controls: the whole-engine freeze (A11, A11-planted) and the drawn wirings (A8-imp, A8-rand, A8-rule).
 
 Instruments, not mechanisms: nothing here runs unless a G9 arm names it (`g9_arms.CONTROL_MODULES`).
 
@@ -21,21 +21,35 @@ Instruments, not mechanisms: nothing here runs unless a G9 arm names it (`g9_arm
 `drift` reads the four D1 metrics (prereg section 3.3) on one probe set, from a reset copy of the pool:
 the population vector's, the ensemble rate's and the tuning curves' correlation, and `rsa_drift`. 1.0 is
 no drift, lower is drift.
+
+  * A8-imp, A8-rand, A8-rule (prereg section 2.1, A8): the units A0's own source gives, on one sheet at
+    H01's density, with exactly the same number of links between them, of the same size, drawn inside
+    imposed columns, at random, or from the measured distance rule. A8-rule is a reference (reviewers A
+    and B, 2026-12-28): A0's units have no links, so it is the only side imposed and random can be read
+    against. It is drawn, never grown; it decides nothing, stands in for A0 nowhere, and G-R9 (vii) stays
+    not tested. The engine's two admission gates on linked units stay shut (a `kept` reader, a measured
+    placement source), so an arm refuses by the engine's own message until reviewers A and B open them.
+    NOT READABLE on S1's source (measured 2026-12-28, seed 9900): a `column.v1` unit first fires at the
+    last step of its window, so on c1d (every window 4) no link can act inside another unit's window and
+    every wiring gives the same answers. `G9_A8_INERT` refuses that row instead of reporting "no
+    difference". P3 DISPOSITION: dormant, `WIRING` is None; owner the G9 arms thread; review and, without
+    a use, deletion by 2027-02-28.
 """
 
 import contextlib
 import dataclasses
 import hashlib
+import types
 import weakref
 import zlib
 
 from snn_data_lake.instruments.g9_arms import Control, G9ArmRefused
 
-#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
-GRADIENT_CLAIM = {}
-
 HANDLERS = ("_enter_sleep", "_sleep_tick", "_enter_wake", "_wake_tick")  # all that Brain.tick calls
-COUNTERS = ("_cursor", "_g9_carriers")  # the chat learner's last event id and the posed reads' clock
+COUNTERS = (
+    "_cursor",
+    "_g9_carriers",
+)  # the chat learner's last event id and the posed reads' clock
 PLANT = 2.0  # the planted twin's factor on one input row
 
 _state = weakref.WeakKeyDictionary()  # brain -> what one arm has recorded on it
@@ -166,6 +180,7 @@ def freeze_teach(brain, pid):
 def check_frozen(brain, pid, kw):
     """A11's red: everything was presented, nothing was written. Returns the drift floor."""
     rec = _state[brain]
+    _same(brain, rec["digest"], "the teaching")
     values, batch = brain.grower.ledger.values, brain.grower.posed[pid]["batch"]
     slots = values.k_max * int(brain.grower.ledger.ledger(pid).budget // batch)
     if rec["heard"] != len(rec["lessons"]) or rec["slots"] != slots:
@@ -173,7 +188,6 @@ def check_frozen(brain, pid, kw):
             f"G9_A11_EVENTS: {rec['heard']} lessons of {len(rec['lessons'])}, "
             f"{rec['slots']} growth slots of {slots}"
         )
-    _same(brain, rec["digest"], "the teaching")
     return {
         "heard": rec["heard"],
         "slots": rec["slots"],
@@ -271,7 +285,9 @@ def draw_wiring(form, m, *, xy, kernel, column, batch, windows, delays, seed):
         targets = {j for _, j in edges}
         if all(_chain(edges, delays, n)[j] <= windows[j] for j in targets):
             return edges, t + 1
-    raise G9ArmRefused(f"G9_A8_NOT_HOSTABLE: {form}: no draw of {m} links in {DRAWS} fits the units")
+    raise G9ArmRefused(
+        f"G9_A8_NOT_HOSTABLE: {form}: no draw of {m} links in {DRAWS} fits the units"
+    )
 
 
 def overlap(xy, kernel, batch):
@@ -296,7 +312,11 @@ def wiring_pose(brain, problem, kw):
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         plan = _state[brain]
         labels = [
-            {**plan["sheet"][plan["ids"].index(u.unit_id)], "unit_id": u.unit_id, "batch_id": batch_id}
+            {
+                **plan["sheet"][plan["ids"].index(u.unit_id)],
+                "unit_id": u.unit_id,
+                "batch_id": batch_id,
+            }
             for u in units
         ]
         return labels, require_admissible(
@@ -311,20 +331,14 @@ def _plan(form, kw, learner, batch, pid):
     positions for them, and the links between them."""
     import numpy as np
 
-    from snn_data_lake.growth.growth_loop import column_batch
     from snn_data_lake.growth.placement import place_labeled
     from snn_data_lake.instruments.g4_part_e import SITE
 
     record, kernel, density = _record()
     n, seed = len(kw["projections"]), kw["factory"]["seed"]
-    units = [
-        u
-        for o in range(0, n, batch)
-        for u in column_batch(
-            *(learner._texts, learner._labels, seed, pid, o, batch, kw["growth_fix"]["source"]),
-            len(kw["factory"]["labels"]),
-        )[0]
-    ]
+    unborn = types.SimpleNamespace(next_unit_id=lambda: 0, units=lambda: [])
+    ahead = learner.grown_source(unborn)  # the engine's own source, drawn once ahead of the births
+    units = [u for _ in range(0, n, batch) for u in ahead(batch)[0]]
     sheet = place_labeled(
         n,
         unit_ids=range(n),
@@ -339,23 +353,28 @@ def _plan(form, kw, learner, batch, pid):
     )
     sheet = [{**r, "placement_source": PLACED + record["edges_sha256"][:12]} for r in sheet]
     xy = np.array([r["position"][2:4] for r in sheet])
-    edges, draws = draw_wiring(
-        form,
-        WIRING["links"],
-        xy=xy,
-        kernel=kernel,
-        column=WIRING["column"],
-        batch=batch,
-        windows=[u.window for u in units],
-        delays=_distances(xy) // record["um_per_step"],
-        seed=seed,
-    )
+    drawn = {
+        f: draw_wiring(
+            f,
+            WIRING["links"],
+            xy=xy,
+            kernel=kernel,
+            column=WIRING["column"],
+            batch=batch,
+            windows=[u.window for u in units],
+            delays=_distances(xy) // record["um_per_step"],
+            seed=seed,
+        )
+        for f in FORMS.values()
+    }
+    edges, draws = drawn[form]
     return {
         "units": units,
         "sheet": sheet,
         "xy": xy,
         "edges": edges,
         "draws": draws,
+        "shared": {f: len(set(e) & set(edges)) for f, (e, _) in drawn.items() if f != form},
         "ids": [],
         "um_per_step": record["um_per_step"],
         "overlap": overlap(xy, kernel, batch),
@@ -364,7 +383,13 @@ def _plan(form, kw, learner, batch, pid):
 
 def _linked(unit, plan, by_id):
     """`unit` with the links the plan gives its ordinal (the unit itself when it has none)."""
-    from snn_data_lake.growth.grown_cascade import Link, chain_of, delay_of, depth_of, link_distance_um
+    from snn_data_lake.growth.grown_cascade import (
+        Link,
+        chain_of,
+        delay_of,
+        depth_of,
+        link_distance_um,
+    )
 
     ordinal, step, links = plan["ids"].index(unit.unit_id), plan["um_per_step"], []
     for source in (by_id[plan["ids"][i]] for i, j in plan["edges"] if j == ordinal):
@@ -445,7 +470,9 @@ def check_wiring_arm(form):
 
         plan, actor = _state[brain], brain._g9_actors[pid]
         ids, edges = plan["ids"], plan["edges"]
-        held = sorted((ids.index(k.source), ids.index(u.unit_id)) for u in actor.units for k in u.pre)
+        held = sorted(
+            (ids.index(k.source), ids.index(u.unit_id)) for u in actor.units for k in u.pre
+        )
         if len(ids) != len(plan["units"]) or held != edges or len(edges) != WIRING["links"]:
             raise G9ArmRefused(
                 f"G9_A8_WIRING: {len(held)} links on {len(ids)} units, "
@@ -455,7 +482,9 @@ def check_wiring_arm(form):
         inside = sum(int(column[i] == column[j]) for i, j in edges)
         if form == "imposed" and inside != len(edges):
             raise G9ArmRefused(f"G9_A8_COLUMNS: {len(edges) - inside} links leave their column")
-        moved = _crossings_moved(actor, sorted({e[-1].text for ep in kw["teach_schedule"] for e in ep}))
+        moved = _crossings_moved(
+            actor, sorted({e[-1].text for ep in kw["teach_schedule"] for e in ep})
+        )
         if not moved:
             raise G9ArmRefused("G9_A8_INERT: no link moves any unit's spike on the taught texts")
         um = _distances(plan["xy"])
@@ -475,6 +504,7 @@ def check_wiring_arm(form):
             "inhibitory_links": sum(plan["units"][i].sign < 0 for i, _ in edges),
             "deepest": max(u.depth for u in actor.units),
             "draws": plan["draws"],
+            "links_shared_with": plan["shared"],
             "spikes_moved": moved,
         }
 
@@ -484,7 +514,9 @@ def check_wiring_arm(form):
 _WIRED = frozenset({"admission", "kept", "wiring_record"})
 CONTROLS = {
     "A11": Control(check=check_frozen, teach=freeze_teach, sleep=freeze_sleep, frozen=True),
-    "A11-planted": Control(check=check_planted, teach=freeze_teach, sleep=freeze_sleep, frozen=True),
+    "A11-planted": Control(
+        check=check_planted, teach=freeze_teach, sleep=freeze_sleep, frozen=True
+    ),
     **{
         arm_id: Control(
             check=check_wiring_arm(form),
@@ -495,3 +527,56 @@ CONTROLS = {
         for arm_id, form in FORMS.items()
     },
 }
+
+
+# ---- self-check -------------------------------------------------------------------------------------
+
+
+def planted_checks():
+    """(name, passed) for the drift reading and the drawn wirings; no brain is built."""
+    import numpy as np
+
+    def refuses(fn, name):
+        try:
+            fn()
+        except G9ArmRefused as e:
+            return str(e).startswith(name)
+        return False
+
+    rng = np.random.default_rng(0)
+    pre = rng.random((6, 20))
+    post = pre.copy()
+    post[:, 3] = 3.0 * pre[::-1, 3]
+    same, moved = drift(pre, pre), drift(pre, post)
+    xy = rng.uniform(-400.0, 400.0, (90, 2))
+    kw = {"xy": xy, "kernel": _record()[1], "column": 9, "batch": 9, "windows": [12] * 90}
+    kw |= {"delays": np.zeros((90, 90)), "seed": 9900}
+    counts = {len(set(draw_wiring(f, 45, **kw)[0])) for f in FORMS.values()}
+    return [
+        ("the same responses read no drift", all(same[m] > 1.0 - 1e-9 for m in METRICS)),
+        ("one changed line reads as drift in every metric", all(moved[m] < 1.0 for m in METRICS)),
+        ("a flat response refuses", refuses(lambda: drift(pre, 0 * pre), "G9_DRIFT_FLAT")),
+        ("every form draws the same number of links", counts == {45}),
+        (
+            "too many links for the columns refuse",
+            refuses(lambda: draw_wiring("imposed", 455, **kw), "G9_A8_INFEASIBLE"),
+        ),
+        (
+            "an unregistered wiring refuses",
+            refuses(lambda: wiring_pose(None, None, {}), "G9_A8_UNREGISTERED"),
+        ),
+    ]
+
+
+def main():
+    checks = planted_checks()
+    for name, ok in checks:
+        print(f"{'OK' if ok else 'FAIL'} {name}")
+    print(f"g9_wiring_freeze self-check: {sum(ok for _, ok in checks)}/{len(checks)}")
+    return 0 if all(ok for _, ok in checks) else 1
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())
