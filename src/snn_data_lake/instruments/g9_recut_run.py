@@ -288,17 +288,22 @@ def _save(brain):
         raise G9RunRefused("G9_SAVE_FAILED: a checkpoint or the reservoir record was not written")
 
 
-def run_row(order, arm, *, seed=0, timeout=1200):
+def run_row(order, arm, *, seed=0, timeout=1200, twins=()):
     """E-RET for one arm and seed. `arm.teach(brain, pid)` teaches one problem (solved or paused at
     its budget) and `arm.sleep(brain)` is its sleep; the driver saves after each. Returns the row:
     the width row at birth and after every sleep (every posed actor's pool is checked too), the
-    saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
+    saved binding, the fresh process's VOID reason (or None) and its reads, first problem first.
+    `twins`: read-only controls of A0 (A9, A0-shuf), read last from the same saved brain (`twin_reads`)."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.g9_arms import CONTROL_MODULES
     from snn_data_lake.instruments.growth_confirm import return_signals
     from snn_data_lake.substrate import home
 
     _check_seed(seed)
+    _need_run(
+        not twins or getattr(arm, "id", None) == "A0" and set(twins) <= set(CONTROL_MODULES),
+        f"G9_TWIN_OF_A0: {twins!r} are read from A0's saved brain only, each a named control",
+    )
     order = tuple(order)
     if not order or len(set(order)) != len(order):
         raise G9RunRefused(f"G9_ORDER: a registered order of distinct problems, got {order!r}")
@@ -326,6 +331,8 @@ def run_row(order, arm, *, seed=0, timeout=1200):
         child += ["--silence", json.dumps(silence)]
         if getattr(arm, "control", None) is not None:  # its switch is set again in the child
             child += ["--control", f"{CONTROL_MODULES[arm.id]}:{arm.id}"]
+        if twins:
+            child += ["--twins", ",".join(f"{CONTROL_MODULES[t]}:{t}" for t in twins)]
         try:
             done = subprocess.run(
                 child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
@@ -353,10 +360,11 @@ def run_row(order, arm, *, seed=0, timeout=1200):
     }
 
 
-def fresh_read(order, seed, saved, silence=None, control=None):
+def fresh_read(order, seed, saved, silence=None, control=None, twins=()):
     """The fresh-process half: boot the saved scratch brain, check (a) and the booted state, read
     every problem once in the registered order with (b) (the first is E-RET's headline), close. A
-    control arm's own read switch (`g9_arms.Control.read`) is on for every read."""
+    control arm's own read switch (`g9_arms.Control.read`) is on for every read. Each of `twins` then
+    reads every problem under its own switch, which must leave the brain as it was."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.g9_arms import control_of
     from snn_data_lake.substrate import home
@@ -393,7 +401,18 @@ def fresh_read(order, seed, saved, silence=None, control=None):
                     off.append(read(p, seed, silence[p]))
                 except (ValueError, RuntimeError) as e:
                     off.append({"problem": p, "refused": f"{type(e).__name__}: {e}"})
-        return {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
+        row = {"fresh_width": width, "void": void, "reads": reads, "silenced_reads": off}
+        for name in twins if void is None else ():
+            module, twin = name.split(":")
+            try:  # as a silenced read: a refusal is recorded and voids no other read
+                with control_of(module, twin).read(brain) as did:
+                    _need_run(type(did) is dict, f"G9_NOT_A_TWIN: {twin} has no read switch")
+                    got = {"control": did, "reads": [eret_read(brain, p, seed) for p in order]}
+            except (ValueError, RuntimeError) as e:
+                got = {"refused": f"{type(e).__name__}: {e}"}
+            _need_run(state_binding(brain) == booted, f"G9_TWIN_MOVED_A0: {twin} left A0 changed")
+            row.setdefault("twin_reads", {})[twin] = got
+        return row
     finally:
         brain.close()
 
@@ -571,6 +590,7 @@ def main(argv=None):
     ap.add_argument("--saved", help="the saved pool binding (JSON)")
     ap.add_argument("--silence", default="{}", help="SC-012b: {problem: unit ids} (JSON)")
     ap.add_argument("--control", help="MODULE:ARM, whose read switch the child sets again")
+    ap.add_argument("--twins", default="", help="MODULE:ARM,...: read-only twins, read last")
     a = ap.parse_args(argv)
     if a.read:
         from snn_data_lake.instruments.growth_confirm import return_signals
@@ -582,6 +602,7 @@ def main(argv=None):
                 json.loads(a.saved),
                 json.loads(a.silence),
                 a.control,
+                tuple(filter(None, a.twins.split(","))),
             )
         row["return_signals"] = signals[0]
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)

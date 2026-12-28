@@ -93,12 +93,8 @@ GRADIENT_CLAIM = {
 
 #: The plan's arms (sections 2.1-2.3) this module does not build, and what each lacks on the posed path.
 UNBUILT = {
-    "A2": "no norm-matched random feed source",
-    "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
     "A8-imp": "no imposed-column wiring arm",
     "A8-rand": "no random-attachment wiring arm",
-    "A9": "no untrained twin at the engine's final topology",
-    "A0-shuf": "no weight-shuffled twin",
     "A11": "no composed whole-engine freeze",
     "A11-planted": "no planted-change twin (needs A11)",
     "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
@@ -107,7 +103,9 @@ UNBUILT = {
 
 #: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
 _PATHS = "snn_data_lake.instruments.g9_path_arms"
-CONTROL_MODULES = dict.fromkeys(("A0a", "A0c", "A1", "A3a", "A3c", "A4", "A4-shuf"), _PATHS)
+CONTROL_MODULES = dict.fromkeys(
+    ("A0a", "A0c", "A1", "A3a", "A3c", "A4", "A4-shuf"), _PATHS
+) | dict.fromkeys(("A2", "A6", "A9", "A0-shuf"), "snn_data_lake.instruments.g9_feed_controls")
 
 
 class G9ArmRefused(ValueError):

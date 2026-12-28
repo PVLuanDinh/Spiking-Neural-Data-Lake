@@ -38,7 +38,7 @@ import random
 import re
 import statistics
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from snn_data_lake.gates.unit_label_gate import LABEL_FIELDS, require_admissible
@@ -1430,6 +1430,8 @@ GROWTH_FIXES = {
         *("column.v1", "column.random.v1", "column.shuffled.v1"),
         # P3 DISPOSITION: as exam.v2 below
         *("column.v2", "column.shuffled.v2", "column.shuffled.v3"),
+        # G9's arms A6 and A2 (instruments/g9_feed_controls.py), MATCHED_SOURCES below
+        *("column.random.v2", "unit.random.v1"),
     ),
     "restart": ("start_weights.v1",),
     "check": ("four_refits.v1", "exam.v1", "exam.v2"),
@@ -1443,6 +1445,10 @@ GROWTH_FIXES = {
 }
 FLOOR_UNITS = 99
 FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
+#: random units matched to the batch "column.v1" would keep: by inputs per unit, or by firing.
+#: P3 DISPOSITION (2026-12-28): named in src only by G9's test instrument `g9_feed_controls`, no live
+#: caller; expires 2027-03-31, then re-panelled for deletion unless G9's campaign uses A2 or A6.
+MATCHED_SOURCES = ("column.random.v2", "unit.random.v1")
 #: the final ends of a problem whose first growth was taken out again, (p) 14 point 6
 FLOOR_UNDONE = "first growth undone by the brain"
 FLOOR_STOPPED = "first growth undone by a stop from outside"
@@ -1530,7 +1536,11 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     no label; "column.shuffled.v1" scores against the labels shuffled once per seed. "column.v2" and
     "column.shuffled.v2" (amendment (p) 12) draw no positions: their candidates are every non-empty set
     once, small sets first, for at most eight words; "column.shuffled.v3" (amendment (p) 14) is that
-    twin with the labels shuffled afresh for every batch. The last unit is
+    twin with the labels shuffled afresh for every batch. MATCHED_SOURCES run "column.v1"'s search and
+    then replace the batch it keeps, reading the labels through one number only: "column.random.v2" (G9
+    A6) redraws the set of positions at the kept set's size, so every unit has as many inputs;
+    "unit.random.v1" (G9 A2) swaps each unit for one drawn from every word combination that fires on as
+    many taught texts, so an equal-pulse feed column drives the pool as strongly. The last unit is
     inhibitory. Returns (units, unit-by-text evaluations), the search's cost as `trace_train`'s."""
     from snn_data_lake.growth.candidate_lifecycle import contribution
     from snn_data_lake.growth.grown_code import GrownUnit, _psp, latency
@@ -1559,8 +1569,11 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             (0.0,) * n_out,
         )
 
+    def fires(u):
+        return sum(latency(u, r, COLUMN_TAU) is not None for r in ranks)
+
     every = kind in ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
-    if every and m > COLUMN_V2_WORDS:
+    if (every or kind == "unit.random.v1") and m > COLUMN_V2_WORDS:
         raise ValueError(f"COLUMN_V2_WORDS: {problem_id}: {m} words, at most {COLUMN_V2_WORDS}")
     y = list(labels)
     if kind in ("column.shuffled.v1", "column.shuffled.v2"):
@@ -1578,7 +1591,16 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
             scored[key] = contribution(fired, residual)
         return scored[key]
 
-    rng = random.Random(f"col:{candidate_stream_key(seed, problem_id, ordinal)}")
+    def draw(rng, positions):
+        order = rng.sample(range(len(texts)), len(texts))
+        met = {}  # one text per word combination, in drawn order
+        for n in order:
+            met.setdefault(tuple(lines[n][j] for j in positions), n)
+        met = list(met.values())
+        return [unit(met[k % len(met)], positions, k) for k in range(count)]
+
+    key = candidate_stream_key(seed, problem_id, ordinal)
+    rng = random.Random(f"col:{key}")
     best = None
     tries = 1 if kind == "column.random.v1" else 2**m - 1 if every else 20
     sets = (
@@ -1586,16 +1608,25 @@ def column_batch(texts, labels, seed, problem_id, ordinal, count, kind, n_out, f
     )
     for n_try in range(tries):
         positions = sets[n_try] if every else sorted(rng.sample(range(m), rng.randint(1, m)))
-        order = rng.sample(range(len(texts)), len(texts))
-        met = {}  # one text per word combination, in drawn order
-        for n in order:
-            met.setdefault(tuple(lines[n][j] for j in positions), n)
-        met = list(met.values())
-        batch = [unit(met[k % len(met)], positions, k) for k in range(count)]
+        batch = draw(rng, positions)
         total = 0.0 if tries == 1 else sum(map(score, batch))
         if best is None or total > best[0]:
-            best = (total, batch)
-    return best[1], tries * count * len(texts)
+            best = (total, batch, len(positions))
+    _, batch, size = best
+    if kind == "column.random.v2":
+        rng = random.Random(f"matched:{key}")
+        batch = draw(rng, sorted(rng.sample(range(m), size)))
+    if kind == "unit.random.v1":
+        rng, same = random.Random(f"matched:{key}"), {}
+        for positions in (c for k in range(1, m + 1) for c in itertools.combinations(range(m), k)):
+            for n in range(len(texts)):
+                u = unit(n, positions, 0)
+                same.setdefault(fires(u), {})[u.w_in, u.threshold, u.window] = u
+        batch = [
+            replace(rng.choice(list(same[fires(u)].values())), unit_id=u.unit_id, sign=u.sign)
+            for u in batch
+        ]
+    return batch, tries * count * len(texts)
 
 
 def make_admission(
