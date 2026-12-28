@@ -1439,8 +1439,12 @@ GROWTH_FIXES = {
     # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
     # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
     # v2 = STEP-2-r2 (A+B 2026-12-27): the live attempts too, compared with the engine once a level
-    "core": ("many_brains.v1", "many_brains.v2"),
+    # v3 = STEP-3 (A+B): exams and commits too; ".checked" = the engine repeats everything, as a
+    # counted run needs
+    "core": ("many_brains.v1", "many_brains.v2", "many_brains.v3", "many_brains.v3.checked"),
 }
+CORE_V3 = ("many_brains.v3", "many_brains.v3.checked")
+CORE_EXAM_TEXTS = 16  # an exam's texts the engine reads again where it does not read them all
 FLOOR_UNITS = 99
 FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
 #: the final ends of a problem whose first growth was taken out again, (p) 14 point 6
@@ -3381,6 +3385,12 @@ class CanonicalGrowthAdapter:
             raise LedgerError(f"SHARED_LESSONS: {attempts} attempts on record, {due} epochs due")
         return due
 
+    def _engine_repeats(self, core):
+        """Whether the engine does this attempt's lessons and exam again: a level's fourth; under v3
+        every later one too, and all of them when checked."""
+        before = len(self._engine_binding["owner"].grower.ledger._level_rights(self.problem.id))
+        return before == 3 or core in CORE_V3 and (before > 3 or core.endswith(".checked"))
+
     def attempt(self, epochs):
         """Resume the durable teaching cursor; never redraw an epoch after restart."""
         from snn_data_lake.readout import taught_problems as tp
@@ -3405,15 +3415,19 @@ class CanonicalGrowthAdapter:
                 rest = [e for epoch in due for e in epoch][offset:]
                 why, repeated = "a live attempt", False
                 if trial and rest:
-                    why = owner._g9_trial_core([self._trial_lesson(actor, e) for e in rest])
-                elif by == "many_brains.v2" and (
+                    v3 = by in CORE_V3
+                    why = owner._g9_trial_core(
+                        [self._trial_lesson(actor, e) for e in rest],
+                        not v3 or self._engine_repeats(by),
+                    )
+                    repeated = v3 and why is None and "core_commits" not in owner._g9_trial
+                elif by != "many_brains.v1" and (
                     offset or epochs != self.growth_fix()["fit_epochs"] or completed % epochs
                 ):
                     why = "a cut attempt"
-                elif by == "many_brains.v2":
-                    fourth = len(owner.grower.ledger._level_rights(self.problem.id)) == 3
+                elif by != "many_brains.v1":
                     why, repeated = owner._g9_live_core(
-                        [self._trial_lesson(actor, e) for e in rest], fourth
+                        [self._trial_lesson(actor, e) for e in rest], self._engine_repeats(by)
                     )
                 if why is None:
                     due, by = (), f"{by}, cpu" + ", repeated by the engine" * repeated
@@ -3451,7 +3465,7 @@ class CanonicalGrowthAdapter:
                 self.last_check = self.exam()
                 if by is not None:
                     self.last_check["taught_by"] = by
-                if core == "many_brains.v2":
+                if core in ("many_brains.v2", *CORE_V3):
                     _, actor = self._require_engine()
                     self.last_check["clipped"] = actor.reader.learner._g9_reader_clipped
                 if quiet:
@@ -3513,6 +3527,7 @@ class CanonicalGrowthAdapter:
             _, actor = self._require_engine()
             check = self.growth_fix()["check"]
             items, wrong = tp.exam_items(self.problem, self.seed, check), []
+            said, read = None, {}
             ids = actor.reader.learner._replay_ids
             kept = list(ids)
             if self._trial_open_here():
@@ -3520,16 +3535,29 @@ class CanonicalGrowthAdapter:
                 # ids or None; a read with learning off draws nothing from the ring
                 ids[:] = [None if str(e).startswith("trial:") else e for e in ids]
             try:
+                if (core := self.growth_fix().get("core")) in CORE_V3:  # the core reads the exam
+                    texts = [tp.combo_text(self.problem.family, item) for item in items]
+                    if whole := self._engine_repeats(core):
+                        again = texts
+                    else:  # the last and some more, others after each attempt
+                        draw = random.Random(f"{self.seed}:{self.problem.id}:{actor.teaches}")
+                        again = (
+                            draw.sample(texts[:-1], min(CORE_EXAM_TEXTS, len(texts)) - 1)
+                            + texts[-1:]
+                        )
+                    said, why = binding["owner"]._g9_core_exam(actor, texts, again)
+                    by = f"{core}, cpu" + ", repeated by the engine" * whole
+                    read = {"read_by": by if why is None else f"engine: {why}"}
                 for item in items:
                     text = tp.combo_text(self.problem.family, item)
-                    answer = actor.read_held([[text, "probe", None]])
+                    answer = said[text] if said else actor.read_held([[text, "probe", None]])
                     label = self.problem.label(self.seed, item)
                     if answer != label:
                         wrong.append([text, answer, label])
             finally:
                 ids[:] = kept
         rule = {"rule": check} if check == "exam.v2" else {}
-        return {"exam": len(items), "wrong": wrong, **rule}
+        return {"exam": len(items), "wrong": wrong, **rule, **read}
 
     def four_refits(self, epochs, folds=None):
         """G3 growth fix 4: for each of `folds` (None: `taught_problems.check_folds`), a scratch copy of this actor

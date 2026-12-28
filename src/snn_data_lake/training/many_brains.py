@@ -453,6 +453,27 @@ def attempt(actor, lessons_):
     return w, trace, heard
 
 
+def answers(actor, texts):
+    """The reader's answers to `texts` with learning off, each from a reset state -> {text: label}. Nothing is
+    changed. Refuses, beside `from_actor`, what a held read of the engine would record or refuse."""
+    from snn_data_lake.readout.posed_problem import reservoir_fork
+
+    learner = actor.reader.learner
+    _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
+    _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
+    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
+    drive, taught_on = actor.reader.drive, actor.reader.drive._pool
+    try:  # as `read_held`: THE reservoir now, not the fork the lessons were heard on
+        drive._pool = reservoir_fork(actor.reader.reservoir_of())
+        b, order = from_actor(actor, (), [(text, learner.responses[0]) for text in texts])
+    finally:
+        drive._pool = taught_on
+    mask = forward(b)
+    _need(bool(mask.any(2).all()), "TEXT: one fires no line")
+    said = exam(b, b.w, mask)[0].tolist()
+    return {text: learner.responses[k] for text, k in zip(order, said, strict=True)}
+
+
 def _hear(actor, pool, text):
     """The engine's own reading of one text with no return spike on its way -> (features, unit crossings)."""
     pool.reset_carriers()
