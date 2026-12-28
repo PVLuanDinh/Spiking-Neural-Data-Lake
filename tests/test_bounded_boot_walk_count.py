@@ -68,3 +68,38 @@ def test_a_reopen_copies_the_posed_problems_no_more_often_with_more_rows(monkeyp
             assert brain.brain._ixn._g9_carriers == brain._g9_carrier_map(brain._g9_actors)
         brain.close()
     assert counts[0] == counts[1], counts
+
+
+def test_a_chat_row_after_a_refused_problems_row_puts_it_in_the_map():
+    """Reviewer E, 2026-12-28: the map also holds what a refused problem missed. RED: leave
+    `or self._g9_refused` out of `_g9_replay_event`, and the live map misses the lesson."""
+    from test_g9_posed_actor import _teach
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _twin_episode, _two
+    from test_r2_replay_hydration import _close_for_restart
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        real = brain._g9_carrier_map
+
+        def damaged(*a, **k):
+            carriers = real(*a, **k)
+            carriers["ii.twin"]["units"][0]["threshold"] = 0.25
+            return carriers
+
+        brain._g9_carrier_map = damaged
+        brain.brain._ixn._g9_carriers = damaged(brain._g9_actors)
+        assert brain._flush_interaction_learner()
+        brain._flush_interaction_learner = lambda *a, **k: True  # a kill: nothing more is saved
+        brain._g9_carrier_map = real
+        _teach(brain, brain._g9_actors["ii.twin"], _twin_episode())
+        ixn = brain.brain._ixn
+        ixn.learn_turn("hello", ixn.responses[0])
+        _close_for_restart(brain)
+        brain = B.make_brain(seed=0, persist=True, multi_problem_port=True)
+        try:
+            assert brain._r2_fault is None and set(brain._g9_refused) == {"ii.twin"}
+            assert brain._g9_refused["ii.twin"]["skipped"] == 1
+            assert brain.brain._ixn._g9_carriers == brain._g9_carrier_map(brain._g9_actors)
+        finally:
+            brain.close()

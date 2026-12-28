@@ -200,6 +200,8 @@ def test_a_begun_build_that_was_ended_for_good_does_not_hold_up_practice(ready, 
     assert cs.begun(ledger) == [NEW]
     ledger.set_state(NEW, "UNSOLVED", reason=sh.CORE_VOID)
     assert cs.begun(ledger) == []
+    assert cs.combine(brain, NEW, SEED) is False  # a list that still names it doesn't go on with it
+    assert ledger.ledger(NEW).state == "UNSOLVED"
 
 
 def test_off_nothing_is_looked_for(ready, monkeypatch):

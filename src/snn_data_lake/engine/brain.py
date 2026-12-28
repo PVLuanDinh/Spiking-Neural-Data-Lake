@@ -8001,7 +8001,9 @@ class Brain:
         )
 
         if event["kind"] != "posed_problem":
-            if staged._g9_context is not None:  # else it changes no posed problem: the map stands
+            # else it changes no posed problem: the map stands. A refused problem's row changes the
+            # refusal ledger, and this row puts it in the map
+            if staged._g9_context is not None or self._g9_refused:
                 self._g9_sync_context(ixn=staged, actors=actors)
             return
         value = json.loads(event["source"])
@@ -8178,7 +8180,7 @@ class Brain:
         actor.last_event_id = event["event_id"]
         self._g9_set_aside(staged, "displaced")
         staged._g9_context = None  # P11b: as _g9_publish_context
-        if late is not None:
+        if late is not None and not self._g9_refused:
             late.append(pid)
             return
         staged._g9_carriers = self._g9_carrier_map(actors)

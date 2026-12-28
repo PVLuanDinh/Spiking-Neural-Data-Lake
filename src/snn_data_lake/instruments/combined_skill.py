@@ -209,7 +209,9 @@ def combine(brain, problem_id, seed):
     """Build the group for `problem_id`, or finish one. False: there is none to build, grow as before."""
     ledger = brain.grower.ledger
     rows = [r for r in ledger.events() if r.get("problem_id") == problem_id]
-    if problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED":
+    if problem_id in ledger.problem_ids() and (
+        ledger.ledger(problem_id).state == "SOLVED" or ledger.run_ended(problem_id)
+    ):
         return False
     looked = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND)]
     if not looked:
