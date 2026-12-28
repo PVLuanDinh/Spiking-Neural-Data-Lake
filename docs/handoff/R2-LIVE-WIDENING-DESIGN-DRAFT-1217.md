@@ -393,6 +393,9 @@ record carries leave rows"), so once a pool has had one leave it never takes the
 measured the row-by-row route at about 3.4 to 4.5 times slower. To close it, let the one pass cover records with
 leave rows (joins and leaves placed by `n`, the same refusals), or take the v4 journal route. No pool has a leave
 today: there is no live leave caller (T117a).
+Built 2026-12-28 (code review by C and D still owed): `rebuild_joins(rows, leaves)` places each leave row by `n` in the same pass, with
+apply_leave's checks, and the restored pool equals the row-by-row one (tests/test_reservoir_resize.py). Not covered: the
+params of a leave that another structure row follows, which only the audit route checks, as for the joins between.
 
 **Also owed before `R2_LIVE` is turned on (reviewers C and D on PR 158, 2026-12-22):** a widening rule or a named wait
 for an open posed reader with a `reader_code` (event.v1, event.v2). It has no block form and refuses `widen_for_join`
