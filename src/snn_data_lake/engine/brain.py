@@ -8418,6 +8418,67 @@ class Brain:
             del self._g9_consolidate_pass
         return value
 
+    def correct_posed(self, problem_id, turns, new, *, teacher, time):
+        """CORRECTION RULE, item step (plan row G5; docs/handoff/g5-correction-1228/DESIGN-1228.md): `teacher` says
+        the solved problem's saved text `turns` has the answer `new`. ONE transaction: the lessons run on a copy of
+        the problem, every saved answer is read before and after, and the `correct` row is journaled only if the
+        text reads `new` and no other saved answer moved; else a `correct_held` row says why and nothing changes.
+        Only this problem's own reader learns, so no other problem is read here. Never-taught texts whose answer
+        changed are named in the row, not guarded. Returns the row."""
+        from snn_data_lake.readout.posed_problem import _need, correct_teacher
+
+        _need(
+            not self._g9_on_live_home(),
+            "CORRECT_LIVE: a correction has no live caller yet (dormant; the first live use is Luan's)",
+        )
+        correct_teacher(teacher)
+        with self._r2_lock:
+            _need(problem_id in (self._g9_actors or {}), "correct: no such posed actor")
+            _need(self._g9_trial is None, "G9_TRIAL_OPEN: a posed trial is open")
+            parts = [
+                q
+                for q, a in self._g9_actors.items()
+                if problem_id in (a.factory.get("composite") or {}).get("parts", ())
+            ]
+            _need(not parts, f"CORRECT_PART: {parts} are answered through {problem_id}")
+            actor = self._g9_actors[problem_id]
+            turns = [[text, role, None] for text, role, _ in turns]
+            old = actor.read_held(turns)
+            actor.correct_check(turns, old, new)
+            copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+            staged = {**self._g9_actors, problem_id: copies[problem_id]}
+            _need(
+                copies[problem_id].held_digest() == actor.held_digest(),
+                "CORRECT_UNSOUND: the copy is not the problem, to the last bit, before any change",
+            )
+            before = self.held_output_record(problem_id)
+            unseen = actor.never_taught()
+            was = [actor.read_held(ep) for ep in unseen]
+            lessons = copies[problem_id]._correct_lessons(turns, new, actor.last_event_id)
+            after = self.held_output_record(problem_id, staged)
+            at = actor.saved_episodes().index(turns)
+            pairs = zip(before["items"], after["items"], strict=True)
+            moved = [k for k, (b, a) in enumerate(pairs) if k != at and b[0] != a[0]]
+            fixed = after["items"][at][0] == new
+            value = {"problem_id": problem_id, "turns": turns, "old": old, "new": new}
+            value |= {"teacher": teacher, "time": time}
+            changed = [
+                [text for text, _, _ in ep]
+                for ep, a in zip(unseen, was, strict=True)
+                if copies[problem_id].read_held(ep) != a
+            ]
+            value["never_taught"] = {"read": len(unseen), "changed": changed}
+            if fixed and not moved:
+                value |= {"op": "correct", "lessons": lessons}
+            else:
+                value |= {"op": "correct_held", "fixed": fixed, "moved": moved}
+            self._g9_correct_pass = problem_id
+            try:
+                self._g9_apply_source(value)
+            finally:
+                del self._g9_correct_pass
+            return value
+
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
         PR 48 BATTERY-OWED-f32.md): a retire of posed actor `problem_id`'s unit `unit_id` as ONE
@@ -8584,7 +8645,7 @@ class Brain:
 
                     def held(a):
                         return tuple(
-                            a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label
+                            a.read_held([[t.text, t.role, None] for t in ep]) == a.newest_label(ep)
                             for ep in epoch
                         )
 
@@ -8623,7 +8684,8 @@ class Brain:
     @staticmethod
     def _g9_held(actor, epoch):
         return tuple(
-            actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
+            actor.read_held([[t.text, t.role, None] for t in ep]) == actor.newest_label(ep)
+            for ep in epoch
         )
 
     def _g9_solved_composites_of(self, problem_id):
@@ -8958,6 +9020,11 @@ class Brain:
             _need(
                 getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
                 "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
+            )
+        if value.get("op") in posed_problem.CORRECT_OPS:
+            _need(
+                getattr(self, "_g9_correct_pass", None) == value.get("problem_id"),
+                "CORRECT_ONE_TRANSACTION: a correction goes through correct_posed",
             )
         if (
             mode == "live"

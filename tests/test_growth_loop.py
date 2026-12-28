@@ -1369,6 +1369,9 @@ def test_held_items_reads_each_taught_episode_through_the_given_pool_copy():
     seen = []
 
     class Actor:
+        def newest_label(self, episode):  # 2026-12-28, G5: no correction, so the taught label
+            return episode[-1].label
+
         def read_held(self, turns, *, pool=None, return_neutered=False):
             seen.append((tuple(map(tuple, turns)), pool))
             k = (len(seen) - 1) % len(epoch)

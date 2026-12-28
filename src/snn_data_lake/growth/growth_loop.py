@@ -2345,7 +2345,7 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     (epoch,) = problem.teach_epochs(seed, 1)
     return tuple(
         actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
-        == episode[-1].label
+        == actor.newest_label(episode)
         for episode in epoch
     )
 
@@ -2954,7 +2954,8 @@ class CanonicalGrowthAdapter:
                 event_id=f"g9.retention.off:{actor.reads}",
             )
             if turn.role == "probe":
-                result.append((answer, turn.label))
+                last = turn is episode[-1]
+                result.append((answer, actor.newest_label(episode) if last else turn.label))
         return tuple(result)
 
     def read_retention(self, problem_id, *, meter=None):
