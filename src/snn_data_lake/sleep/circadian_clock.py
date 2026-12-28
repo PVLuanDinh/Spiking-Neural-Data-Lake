@@ -43,7 +43,6 @@ Credit: Pittendrigh & Daan 1976 (free-run + PRC entrainment); Czeisler et al. 19
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.sleep.circadian_clock
 """
 
-import copy
 import math
 import random
 
@@ -169,22 +168,6 @@ class CircadianClock:
         """Memory-consolidation gate: open during the subjective-night rest phase (same as is_rest).
         Downstream replay/consolidation is permitted only while this gate is open."""
         return self.is_rest(phase)
-
-    def next_night(self, schedule, step):
-        """(start, end) of the next night at or after step index `step` under `schedule`, end excluded: read
-        off a COPY by `is_rest`, so the clock does not move and a harness's gate (`gate_from`) is not asked. (step, step) if it is night at `step` already."""
-        ahead, t = copy.deepcopy(self), step
-        ahead.step(schedule(t))
-        if ahead.is_rest():
-            return step, step
-        while not ahead.is_rest():
-            t += 1
-            ahead.step(schedule(t))
-        start = t
-        while ahead.is_rest():
-            t += 1
-            ahead.step(schedule(t))
-        return start, t
 
     def baseline(self, phase=None):
         """Cortisol-like diurnal baseline in [0, 1]: peaks at subjective dawn (phase 0) and troughs
