@@ -78,8 +78,9 @@ This design makes no claim from a run. The looks use 16 spent seeds x 32 correct
 8. **PR 247 keeps a solved problem's answers in memory (`_said`).** A correction in the same process would leave them stale. Nobody
    does both today; whoever merges the two clears that cache on a `correct` row (reviewer F).
 9. **The census of taught-label reads sees `.label` only,** not a label read as `[2]` (reviewer E).
-10. **More than eight corrections in a row are untested,** and later ones tend to need more lessons (ROW-RESULT-1228.md). Owed before live
-   use, by this thread.
+10. **More than eight corrections in a row:** changed never-taught answers add up, and later corrections need more lessons, so some may
+   be refused (stops: 1,600 lessons on the text, 50 passes over the others). Practice with all 32 texts, in two orders: look 6 in
+   RESULT-1228.md.
 
 ## What it may claim
 "Changes that answer only" is for problems like c1d, 32 texts taught many times each. On i.S1C0 with 16 fillers, extra lessons
