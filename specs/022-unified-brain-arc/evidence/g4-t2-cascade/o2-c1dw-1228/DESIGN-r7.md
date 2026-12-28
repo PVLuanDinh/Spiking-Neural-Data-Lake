@@ -89,7 +89,7 @@ limit is 1.8e-4, six times under the bound (`null256-200k.json`).
   DESIGN-PCX. Added: CORRECT under `o2_sham` on the same 8 seeds must adopt nothing on at least 7 of 8 seeds, else
   REFUSED. (A and B: is 7 of 8 right? By section 6's worst cell, a 64-unit run adopts by
   chance in at most 10.6 % of runs counting all nine labels, and 2.4 % counting the two the problem uses. At 2.4 %
-  a clean arm passes 7 of 8 with probability 0.98, and at 10.6 % with 0.79.)
+  a clean arm passes 7 of 8 with probability 0.99, and at 10.6 % with 0.80.)
 - **SEPARATES may say:** with a known right kernel at the planted density, wiring by distance reaches a useful unit
   sooner than the same units shuffled, and earned credit turns that into an earlier solve. It lets T2 be designed.
 - **It may not say:** anything about H01's kernel or density (this is 30 um at 9e3 per mm^2, all excitatory); that
