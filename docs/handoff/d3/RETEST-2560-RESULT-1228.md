@@ -1,4 +1,4 @@
-# Result of the 2,560-unit re-test, 2026-12-28 (signed by A; with B, C and D)
+# Result of the 2,560-unit re-test, 2026-12-28 (signed by A and B, confirmed by C and D)
 
 Plan: `RETEST-2560-PREDATA-1228.md` d2, signed by A and B and confirmed by C and D at PR 34 7f942de30. Run at that commit in
 one cloud container, 03:09Z to 04:05Z, 4 processes. Seeds 52860-52891 (D3) and 52892-52899 (D2), now SPENT. Every
@@ -14,14 +14,16 @@ seed started once and finished; none was repeated. The reader ran once. Rows, st
 | criticality mask | **NULL REPEATED** | all 8 seeds below the band; largest upper bound 0.786, band from 0.95 |
 
 - **Per-tick rule.** It still beats constant 1.0 (rank1 +1.300, multi +0.970), so the measure works, but the simpler twin does
-  the same job slightly better on both streams. Detectable effects 0.016 and 0.025, line 0.10. Both upper bounds are below
+  the same job slightly better on both streams, though not at every gain (D: rank1 at 0.1 is +0.001, multi at 1 and 10 is
+  +0.017 and +0.033; none near 0.10). Detectable effects 0.016 and 0.025, line 0.10. Both upper bounds are below
   zero. As predicted.
 - **Mask.** As predicted by C and D.
 - **Twin.** D's prediction (the advantage vanishes at W) is **not confirmed**. The seeds spread more than planned: the half
   width is 0.075, against 0.031 at 256 units, so the read could not settle a mean near 0.09. The control passed (+0.398 at
   spread 0.30). The other spreads do not form a trend: 0.000 at 0, +0.044 at 0.05, -0.106 [-0.159, -0.052] at 0.15.
 - **Twin against constant 1.0** (reported, no line registered): worse at every spread, by 1.257 [1.157, 1.357] at W. At 256
-  units it was worse by 0.289; both the pool (256 to 2,560) and the run length (600 to 6,000 ticks) changed in between.
+  units it was worse by 0.289; both the pool (256 to 2,560) and the run length (600 to 6,000 ticks) changed in between,
+  and the whole score grew: the twin keeps about half of constant 1.0's memory at both sizes (0.318 of 0.607; 1.139 of 2.395) (C).
   This part first evens out each tick's strength. In the C4 part of the same run, where the input's strength carries the
   answer, the twin beats constant 1.0 on both streams at all five gains, by +0.30 to +2.94 (A).
 

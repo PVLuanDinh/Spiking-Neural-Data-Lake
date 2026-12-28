@@ -19,7 +19,7 @@ sys.path.insert(0, str(HERE))
 import retest2560 as rt  # noqa: E402
 import retest2560_read as rr  # noqa: E402
 
-SEEDS = ()  # 16, from the board, in the freeze commit
+SEEDS = tuple(range(54500, 54516))  # board line 265
 LINE = -0.10
 CELLS = {("harm", "broken"), ("harm", "const"), ("control", "broken"), ("control", "const")}
 
