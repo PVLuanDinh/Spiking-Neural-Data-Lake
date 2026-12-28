@@ -39,7 +39,7 @@ import sys
 # T131 order codes (PR 93), taught by label_margin_v1 + band. ticks4 is RELEASED (second attempt, 50460-50467,
 # SEEDS.md line 163); ticks2 is NOT RELEASED (50452-50459, line 162) and stays dev only.
 ORDER_CODES = ("event.v2/ticks2", "event.v2/ticks4")
-VRLS_CODE = "event.v3/vrls160"  # the ridge reader: arm RSTDP_D, no teach rule, no band
+VRLS_CODE = "event.v3/vrls160"  # the ridge reader (2026-12-28): arm RSTDP_D, no teach rule, no band
 D2_READER = "event.v2/ticks4"
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go

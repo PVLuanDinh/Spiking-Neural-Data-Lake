@@ -1,0 +1,35 @@
+#!/bin/bash
+# The D2 repeat with vrls160. usage: bash run.sh.txt OUT  (from the worktree root; OUT outside it). PLAN-1228.md
+# Started again on the same OUT after an outside stop, it runs only the halves that have no file yet.
+set -u
+FROZEN=no  # "yes" only in the commit that A and B sign
+ROOT=$(git rev-parse --show-toplevel); D=docs/handoff/g5-d2-vrls160-1228; OUT=$(realpath -m "$1")
+if [ "$FROZEN" != yes ]; then echo "REFUSED: not frozen" >&2; exit 2; fi
+if [ -n "$(git status --porcelain)" ]; then echo "REFUSED: tree not clean" >&2; exit 2; fi
+case "$OUT" in "$ROOT"*) echo "REFUSED: OUT inside the worktree" >&2; exit 2;; esac
+PY=${PY:-$HOME/.sndl-precheck-venv315/bin/python}
+export PYTHONPATH=$ROOT/src OMP_NUM_THREADS=1 MUJOCO_GL=disable SNDL_LIVE_HOME_GUARD=1 NORD_HOME=$OUT/home
+mkdir -p "$OUT/home" "$OUT/canary"
+ENV="HEAD $(git rev-parse HEAD) SRC_TREE $(git rev-parse HEAD:src) RUN $(git hash-object $D/run.py.txt) READ $(git hash-object $D/read.py.txt)"
+if [ -e "$OUT/ENV.txt" ] && [ "$(head -1 "$OUT/ENV.txt")" != "$ENV" ]; then echo "REFUSED: OUT ran on other code" >&2; exit 2; fi
+[ -e "$OUT/ENV.txt" ] || { echo "$ENV"; $PY -VV; $PY -c 'import numpy, snn_data_lake; print(numpy.__version__, snn_data_lake.__file__)'; } > "$OUT/ENV.txt"
+echo "start $(date -u +%FT%TZ)" >> "$OUT/ENV.txt"
+half() {  # "SEED PROBLEM" lines on stdin, EPOCHS, DIR
+  xargs -P "${PROCS:-4}" -L 1 sh -c "[ -e \"$2/\$0_\$1.json\" ] || $PY -P $D/run.py.txt \$0 \$1 $1 \"$2/\$0_\$1.json\" 2> \"$2/\$0_\$1.err\""
+}
+printf '9528 cq.and\n9528 cq.null\n' | half 8 "$OUT/canary"
+$PY - "$OUT/canary" $D/canary <<'P' || { echo "CANARY MISMATCH: no block seed runs" >&2; exit 3; }
+import json, sys
+for p in ("cq.and", "cq.null"):
+    a, b = (json.load(open(f"{d}/9528_{p}.json")) for d in sys.argv[1:])
+    for r in (a, b):
+        r.pop("wall_s"), r.pop("module_path")
+    assert a == b, p
+P
+for s in $(seq 9520 9527); do echo "$s cq.and"; echo "$s cq.null"; done | half 2048 "$OUT"
+for s in 9537 9538 9540 9541 9542 9543; do  # the reserve: one seed at a time, only until 8 are READ
+  N=$($PY -P $D/read.py.txt "$OUT" --count 2>/dev/null) || exit 4
+  [ "$N" -ge 8 ] && break
+  printf "$s cq.and\n$s cq.null\n" | half 2048 "$OUT"
+done
+echo "DONE $(date -u +%FT%TZ)" | tee -a "$OUT/ENV.txt" > "$OUT/DONE"
