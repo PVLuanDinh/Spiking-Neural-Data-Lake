@@ -20,8 +20,8 @@ FIXTURE = Path(__file__).parent / "fixtures" / "d3_legacy_reservoir.json"
 
 def _arrays(blob, prefix=""):
     """What a kernel record holds: every array's name, type, shape and bytes, also inside
-    state_blob, which is a zip of its own. A zip names the system that wrote it (3 on Linux, 0 on Windows), so
-    the raw bytes of the same record differ between machines."""
+    state_blob, which is a zip of its own. A zip names the system that wrote it
+    (3 on Linux, 0 on Windows), so the raw bytes of the same record differ between machines."""
     out = {}
     with np.load(io.BytesIO(blob), allow_pickle=False) as z:
         for name in z.files:
