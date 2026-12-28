@@ -66,6 +66,10 @@ def ready(monkeypatch):
         held[0].close()
 
 
+def _stop(*a, **k):
+    raise small.Stop
+
+
 def again(held, practice):
     """The brain, stopped and opened again with another practice."""
     _close_for_restart(held[0])
@@ -150,6 +154,38 @@ def test_without_the_switch_and_with_a_failed_try_the_problem_is_grown_as_before
     assert "composite" not in brain._g9_actors[NEW].factory
     assert brain.grower.ledger.ledger(NEW).spend_units == 9
     assert [r["wrong"] is not None for r in cp._rows(brain.grower.ledger, cs.TRY_KIND)] == [True]
+
+
+def test_an_old_problem_that_was_corrected_can_be_a_part(ready):
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    for part in (ONE, TWO):  # a mark that a reader gets after its joining, no field of one
+        brain._g9_actors[part].factory["corrections"] = []
+    _night(brain)
+    assert brain.state()["night_practice"] == {"fault": None}
+    assert brain.grower.ledger.ledger(NEW).state == "SOLVED"
+
+
+def test_a_problem_that_growth_would_refuse_gets_no_group(ready, monkeypatch):
+    brain = again(ready, None)
+    monkeypatch.setattr(tp, "solo_home", lambda history, pid, marked=(): f"SOLO_HOME: {pid}")
+    assert cs.combine(brain, NEW, SEED) is False
+    assert not cp._rows(brain.grower.ledger, cs.TRY_KIND)
+    assert not cp._rows(brain.grower.ledger, cs.BUILD_KIND)
+
+
+def test_a_begun_build_is_never_handed_to_growth(ready, monkeypatch):
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    with monkeypatch.context() as m, pytest.raises(small.Stop):
+        m.setattr(brain, "learn_part_d_episode", _stop)
+        _night(brain)
+    brain = again(ready, sh.night_practice([NEW], SEED, **OLD))
+    rows = len(brain.grower.ledger._problem_rows(NEW))
+    _night(brain)
+    assert "COMBINED_BEGUN" in brain.state()["night_practice"]["fault"]
+    assert len(brain.grower.ledger._problem_rows(NEW)) == rows
+    brain = again(ready, sh.night_practice([NEW], SEED, combine=True, **OLD))
+    _night(brain)
+    assert brain.grower.ledger.ledger(NEW).state == "SOLVED"
 
 
 def test_off_nothing_is_looked_for(ready, monkeypatch):

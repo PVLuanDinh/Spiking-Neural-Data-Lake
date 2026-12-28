@@ -22,8 +22,10 @@ from snn_data_lake.growth.pairs_group import grow_pairs, pairs_factory
 from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout import taught_problems as tp
 
-TRY_KIND = "combined_try"  # a try beside the brain: its pair, or none, and its wrong exam answers
-BUILD_KIND = "combined_build"  # written before the first birth
+TRY_KIND = "combined_try"  # nothing to build: the pair, or none, and its wrong exam answers
+BUILD_KIND = (
+    "combined_build"  # a try that passed, and what `grow_pairs` needs; before the first birth
+)
 WRONG = 2  # exam texts of 128
 
 
@@ -82,8 +84,8 @@ def _start(brain, problem_id, seed, parts):
     readers carry (one brain, one reader rate and one trace rule)."""
     from snn_data_lake.instruments.shared_home import _start_factory
 
-    bound = brain._g9_actors[parts[0]].factory
-    factory = {k: copy.deepcopy(v) for k, v in bound.items() if k != "engine_binding"}
+    bound, later = brain._g9_actors[parts[0]].factory, ("engine_binding", *pp.POST_BIND_MARKS)
+    factory = {k: copy.deepcopy(v) for k, v in bound.items() if k not in later}
     factory |= _start_factory(brain, problem_id, seed)[0]
     sources = [*factory["labels"], *pp.composite_sources(parts, factory["labels"])]
     return factory | {
@@ -122,7 +124,8 @@ def _tried(brain, start, seed, heard):
 
 
 def _look(brain, problem_id, seed):
-    """The start of a group that is worth building, or None. One row says what was found."""
+    """Try a group for `problem_id`. The row that says what was found: a BUILD_KIND one, with the group's start,
+    when it is worth building."""
     recipes = [
         p
         for p, actor in brain._g9_actors.items()
@@ -135,16 +138,17 @@ def _look(brain, problem_id, seed):
     parts = pair_of({p: list(h.values()) for p, h in heard.items()}, list(right.values()))
     start = parts and _start(brain, problem_id, seed, parts)
     wrong = _tried(brain, start, seed, heard) if start else None
-    brain.grower.ledger.record_event(
-        {
-            "kind": TRY_KIND,
-            "problem_id": problem_id,
-            "parts": parts and list(parts),
-            "lessons": len(right),
-            "wrong": wrong,
-        }
-    )
-    return start if start and wrong <= WRONG else None
+    row = {
+        "kind": TRY_KIND,
+        "problem_id": problem_id,
+        "parts": parts and list(parts),
+        "lessons": len(right),
+        "wrong": wrong,
+    }
+    if start and wrong <= WRONG:  # one row, so no stop can lose a passed try
+        row |= {"kind": BUILD_KIND, "start": start}
+    brain.grower.ledger.record_event(row)
+    return row
 
 
 def _open(ledger, problem_id, seed):
@@ -176,22 +180,27 @@ def _teach(brain, problem_id, seed):
         practice_rest(brain)
 
 
+def begun(ledger):
+    """The problems whose group was begun and isn't solved yet."""
+    rows = [r["problem_id"] for r in ledger.events() if r.get("kind") == BUILD_KIND]
+    known = ledger.problem_ids()
+    return [p for p in rows if p not in known or ledger.ledger(p).state != "SOLVED"]
+
+
 def combine(brain, problem_id, seed):
     """Build the group for `problem_id`, or finish one. False: there is none to build, grow as before."""
     ledger = brain.grower.ledger
     rows = [r for r in ledger.events() if r.get("problem_id") == problem_id]
     if problem_id in ledger.problem_ids() and ledger.ledger(problem_id).state == "SOLVED":
         return False
-    begun = [r["start"] for r in rows if r.get("kind") == BUILD_KIND]
-    if begun:
-        start = begun[0]
-    elif any(r.get("kind") == TRY_KIND for r in rows):
-        return False
-    else:
-        start = _look(brain, problem_id, seed)
-        if start is None:
+    looked = [r for r in rows if r.get("kind") in (TRY_KIND, BUILD_KIND)]
+    if not looked:
+        if brain.grower.solo_refusal(brain, problem_id):  # growth refuses it by name
             return False
-        ledger.record_event({"kind": BUILD_KIND, "problem_id": problem_id, "start": start})
+        looked = [_look(brain, problem_id, seed)]
+    if looked[0]["kind"] == TRY_KIND:
+        return False
+    start = looked[0]["start"]
     if problem_id not in brain._g9_actors:
         if problem_id not in ledger.problem_ids():
             _open(ledger, problem_id, seed)
