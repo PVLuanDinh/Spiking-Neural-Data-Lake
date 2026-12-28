@@ -3,6 +3,10 @@
 Eight taught and eight exam texts per problem, exposed seed 9900: bookkeeping, not learning."""
 
 import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 from test_g3_shared_home import ONE, SEED, TWO, _exams, _small
@@ -49,6 +53,17 @@ def _posed(brain):
             if value["op"] == "trial_commit_open":
                 out.append(value["n_ops"])
     return out
+
+
+def _kill(brain):
+    """The process ends here: whatever closing it writes is taken back."""
+    where = Path(os.environ["NORD_HOME"])
+    with tempfile.TemporaryDirectory() as kept:
+        shutil.copytree(where, kept, dirs_exist_ok=True)
+        brain._night_practice.stop = lambda: None
+        _close_for_restart(brain)
+        shutil.rmtree(where)
+        shutil.copytree(kept, where)
 
 
 def _live(brain, until, limit=6000):
@@ -155,9 +170,12 @@ PLACES = {
     "a lesson of the first attempt": ("note", 3),
     "a lesson with new units in the trial": ("note", 37),
     "an exam": ("exam", 12),
+    "the judge of an admission": ("_g9_shared_admit_judge", 13),
     "a re-read of the solved problem": ("held_items", 5),
     "the re-execution at a commit": ("_g9_rehearse", 35),
     "the machine check": ("_machine_check", 4),
+    "between the start row and the pose": ("teach", 1),  # `teach` itself asks for it
+    "inside the pose": ("pose", 2),
 }
 
 
@@ -174,9 +192,11 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
         practice = brain._night_practice = _pieces(1)
         real, left = practice.rest, [count]
 
-        def rest():
+        def rest(long=False):
             frame = sys._getframe(1)
-            names = set()
+            names = {frame.f_back.f_code.co_name} if name == "teach" else set()
+            if names:
+                frame = None
             while frame is not None:
                 names.add(frame.f_code.co_name)
                 frame = frame.f_back
@@ -186,12 +206,10 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             real()
 
         practice.rest = rest
-        while not practice.running:
-            brain.tick()
-        assert left[0] == 0 and brain._practice_fault is None
+        _live(brain, lambda: practice.running)
+        assert left[0] == 0
         if kill:
-            practice.stop = lambda: None
-            _close_for_restart(brain)
+            _kill(brain)
         else:
             brain.close()
             assert not practice.running
@@ -204,6 +222,43 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
             assert out["batches_lost"] == 0 and out["result"] == "passed"
             started = name != "_machine_check"
             assert out["restarts"] == (["stopped" if kill else "paused"] if started else [])
+            if place not in ("an exam", "a re-read of the solved problem"):  # those may be either
+                early = list(PLACES)[-3:]  # every attempt of a later problem stands in a trial
+                one = place not in early and not kill
+                assert out.get("pauses_in_one_trial") == (1 if one else None)
+        finally:
+            brain.close()
+
+
+def test_a_brain_opened_from_its_journal_is_the_one_that_committed_in_pieces(monkeypatch):
+    _exams(monkeypatch, PASSES)
+
+    def whole(brain):
+        states = {p: a.state_dict() for p, a in brain._g9_actors.items()}
+        return json.dumps([states, brain._g9_population.state()], sort_keys=True, default=repr)
+
+    with home.throwaway_home():
+        brain = _made(None)
+        _solve_one_first(brain)
+        assert brain._flush_interaction_learner()
+        brain._night_practice = _pieces(1)
+        real, done = Brain._g9_trial_commit, []
+        with monkeypatch.context() as m:
+            m.setattr(Brain, "_flush_interaction_learner", lambda self, *a, **k: False)
+            m.setattr(sh, "_save", lambda brain: None)
+
+            def commit(self, *a, **k):
+                closed = real(self, *a, **k)
+                done.append(closed)
+                return closed
+
+            m.setattr(Brain, "_g9_trial_commit", commit)
+            _live(brain, lambda: done, limit=20000)
+        living = whole(brain)
+        _kill(brain)
+        brain = _made(None)
+        try:
+            assert whole(brain) == living
         finally:
             brain.close()
 
@@ -211,8 +266,8 @@ def test_a_stop_between_two_pieces_loses_nothing(monkeypatch, plain, place, kill
 def test_pauses_are_no_silent_stops_and_are_never_judged(monkeypatch):
     _exams(monkeypatch, PASSES)
     with home.throwaway_home():
-        for _ in range(sh.SILENT_STOPS + 2):
-            practice = _pieces(12)  # past the machine check, into the first lessons
+        for n in range(sh.SILENT_STOPS + 2):
+            practice = _pieces(12 + n)  # past the machine check, into the first lessons
             brain = _made(practice)
             while not practice.running:
                 brain.tick()
@@ -222,6 +277,41 @@ def test_pauses_are_no_silent_stops_and_are_never_judged(monkeypatch):
             _live(brain, lambda: ONE in _solved(brain))
             causes = sh.outcome(brain, ONE)["restarts"]
             assert causes == ["paused"] * (sh.SILENT_STOPS + 2)
+        finally:
+            brain.close()
+
+
+def test_three_starts_without_an_attempt_stop_practice_until_the_pieces_are_larger(monkeypatch):
+    _exams(monkeypatch, PASSES)
+
+    def until_in_a_trial(brain, size, lessons):
+        practice = brain._night_practice = _pieces(size)
+
+        def far():
+            trial = brain._g9_trial
+            done = trial and sum(json.loads(o)["op"] == "teach" for o, _ in trial["ops"])
+            return practice.running and bool(done) and done >= lessons
+
+        _live(brain, far)
+
+    with home.throwaway_home():
+        brain = _made(None)
+        _solve_one_first(brain)
+        for _ in range(sh.STARTS_WITHOUT_ATTEMPT + 1):
+            until_in_a_trial(brain, 5, 3)
+            brain.close()
+            brain = _made(None)
+        brain._night_practice = _pieces(5)
+        while brain._practice_fault is None:
+            brain.tick()
+        assert brain._practice_fault.startswith("LedgerError: PIECES_TOO_SMALL")
+        out = sh.outcome(brain, TWO)
+        assert out["batches_lost"] == 0 and out["taught_again"] >= 3 * sh.STARTS_WITHOUT_ATTEMPT
+        assert out["pauses_in_one_trial"] == sh.STARTS_WITHOUT_ATTEMPT + 1
+        brain.close()
+        brain = _made(_pieces(50))
+        try:
+            _live(brain, lambda: TWO in _solved(brain))
         finally:
             brain.close()
 
@@ -259,22 +349,33 @@ def test_an_error_in_a_piece_is_shown_and_its_trial_is_not_taken_up_again(monkey
             brain.close()
 
 
-def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(monkeypatch):
+@pytest.mark.parametrize("inside", [False, True])
+def test_a_kill_in_the_middle_of_a_first_growth_of_99_does_not_end_the_problem(monkeypatch, inside):
+    """Killed before the fifth batch, or inside it: born and paid, not yet admitted."""
     _exams(monkeypatch, {ONE: 9, TWO: 99})
+    texts = tp.exam_items  # eight of the 256: the verdict is scripted
+    monkeypatch.setattr(tp, "exam_items", lambda *a: texts(*a)[:8])
     settings = {"exam": "exam.v2", "source": "column.v2", "floor": "floor99.v1"}
     with home.throwaway_home():
         brain = _made(None)
         _solve_one_first(brain)
-        practice = brain._night_practice = _pieces(4, **settings)
-        grown = gl.GrowthLoop._grow
-        born = []
-        monkeypatch.setattr(gl.GrowthLoop, "_grow", lambda self: (born.append(1), grown(self))[1])
-        while len(born) < 5:
-            brain.tick()
-            assert brain._practice_fault is None
-        practice.stop = lambda: None
-        _close_for_restart(brain)
-        practice = _pieces(50, **settings)
+        practice = brain._night_practice = _pieces(10_000, **settings)
+        grown, born = gl.GrowthLoop._grow, []
+
+        def grow(self):
+            born.append(1)
+            if inside and len(born) == 5:
+                practice._left = 1
+            return grown(self)
+
+        with monkeypatch.context() as m:
+            m.setattr(gl.GrowthLoop, "_grow", grow)
+            _live(brain, lambda: len(born) == (5 if inside else 4))
+        assert practice.running
+        assert brain.grower.ledger.ledger(TWO).spend_units == (45 if inside else 36)
+        assert len(brain._g9_trial["actors"][TWO].segment_ids()) == 36
+        _kill(brain)
+        practice = _pieces(10_000, **settings)
         brain = _made(practice)
         try:
             _live(brain, lambda: TWO in _solved(brain) and not practice.running)
@@ -293,3 +394,29 @@ def test_a_piece_is_a_positive_number_of_lessons(size):
 def test_the_training_core_does_not_teach_in_pieces():
     with pytest.raises(ValueError, match="engine alone"):
         _pieces(5, core="many_brains.v1")
+
+
+def test_a_stop_inside_a_judge_shows_the_brain_its_own_readers(monkeypatch):
+    _exams(monkeypatch, PASSES)
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _solve_one_first(brain)
+            practice = brain._night_practice = _pieces(1)
+            real, seen = Brain._g9_rest_inside, []
+
+            def inside(self):
+                seen.append(None)
+                real(self)
+
+            monkeypatch.setattr(Brain, "_g9_rest_inside", inside)
+            _live(brain, lambda: len(seen) > 2)
+            assert practice.running and brain._g9_aside is None
+            assert brain._g9_actors[TWO] is not brain._g9_trial["actors"][TWO]
+            before = brain._g9_chat_digest()
+            brain.correct("hello there", "GOAL")
+            assert brain._g9_chat_digest() != before
+            _live(brain, lambda: TWO in _solved(brain))
+            assert brain._r2_fault is None
+        finally:
+            brain.close()

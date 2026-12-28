@@ -1016,6 +1016,9 @@ class Brain:
         # Practice in pieces (`shared_home.Pieces`): called on its thread where teaching may stop for a
         # tick, each time with `_r2_lock` held and nothing half done. None = nothing stops anywhere.
         self._practice_rest = None
+        # while a trial op works on the trial registry: the committed (actors, population) set aside,
+        # and the chat learner's digest (None: not checked), see `_g9_rest_inside`
+        self._g9_aside = None
         # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
         # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
         # Read by adopt and by posed_reader_lr (G3 N37.0: stamps a new posed bind's reader_lr).
@@ -5627,8 +5630,9 @@ class Brain:
             )
         return None
 
-    #: what one night of practice may write to the lake: a full-size problem solved at the eighth attempt wrote
-    #: at most 64 MB (measured 2026-12-28, seed 9900), so this leaves room for about 130 attempts
+    #: what one night of practice may write to the lake. Measured 2026-12-28 (seed 9900, two full-size
+    #: problems, eight attempts each): 58 MB for the first, 102 MB for the second, since each save holds every
+    #: problem so far. At that growth the limit is met near a brain's 23rd problem.
     PRACTICE_NIGHT_BYTES = 2**30
 
     def _practice_wrote(self):
@@ -8455,10 +8459,13 @@ class Brain:
                 self._g9_retire_pass = self._g9_retire_staged = None
 
     @staticmethod
-    def _g9_held(actor, epoch):
-        return tuple(
-            actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
-        )
+    def _g9_held(actor, epoch, rest=None):
+        right = []
+        for ep in epoch:
+            right.append(actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label)
+            if rest is not None:
+                rest()
+        return tuple(right)
 
     def _g9_solved_composites_of(self, problem_id):
         """Alpha route piece 2: the SOLVED composite actors that name `problem_id` as a part."""
@@ -8580,9 +8587,38 @@ class Brain:
         record = {
             "v": HELD_OUT_V,
             "key": platform_key(),
-            "items": actor.held_output([bare(ep) for ep in epoch], parts_list),
+            "items": self._g9_held_items(actor, [bare(ep) for ep in epoch], parts_list),
         }
         return {**record, "digest": held_out_digest(record)}
+
+    def _g9_held_items(self, actor, episodes, parts_list):
+        """`held_output`; in practice in pieces one text at a time, with a stop after each."""
+        if self._practice_rest is None or self._g9_aside is None:
+            return actor.held_output(episodes, parts_list)
+        items = []
+        for k, turns in enumerate(episodes):
+            items += actor.held_output([turns], None if parts_list is None else [parts_list[k]])
+            self._g9_rest_inside()
+        return items
+
+    def _g9_rest_inside(self):
+        """Practice in pieces: a stop inside a trial op's judge. The committed registry goes back in
+        place for the ticks and the chat between, and what chat learned there is no fault of the op."""
+        aside = self._g9_aside
+        if self._practice_rest is None or aside is None:
+            return
+        moved = aside["chat"] is not None and self._g9_chat_digest() != aside["chat"]
+        trial = (self._g9_actors, self._g9_population)
+        self._g9_actors, self._g9_population = aside["committed"]
+        self._g9_aside = None
+        try:
+            self._practice_rest()
+        finally:
+            aside["committed"] = (self._g9_actors, self._g9_population)
+            self._g9_actors, self._g9_population = trial
+            self._g9_aside = aside
+            if aside["chat"] is not None and not moved:  # else the op itself moved it: void
+                aside["chat"] = self._g9_chat_digest()
 
     def composite_held_digest(self, problem_id):
         """Alpha route piece 2 (r1 sec 10 item 4): a composite's held digest includes each part's held
@@ -8687,8 +8723,8 @@ class Brain:
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
             else:
                 (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
-                before = self._g9_held(live, epoch)
-                after = self._g9_held(copy_, epoch)
+                before = self._g9_held(live, epoch, self._g9_rest_inside)
+                after = self._g9_held(copy_, epoch, self._g9_rest_inside)
                 if not any(before):
                     raise PosedRefused(f"shared admit: held read holds no item ({p})")
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
@@ -9433,14 +9469,16 @@ class Brain:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             saved = (self._g9_actors, self._g9_population)
-            chat = self._g9_chat_digest()
+            aside = {"committed": saved, "chat": self._g9_chat_digest()}
+            self._g9_aside = aside
             self._g9_actors, self._g9_population = trial["actors"], trial["population"]
             try:
                 answer = self._g9_door(value, ticket=ticket, mode="trial")
             finally:
                 trial["actors"], trial["population"] = self._g9_actors, self._g9_population
-                self._g9_actors, self._g9_population = saved
-            if self._g9_chat_digest() != chat:  # ruling 4D: R-NO-CHAT, checked per op
+                self._g9_actors, self._g9_population = aside["committed"]
+                self._g9_aside = None
+            if self._g9_chat_digest() != aside["chat"]:  # ruling 4D: R-NO-CHAT, checked per op
                 self._g9_trial = None
                 exc = PosedRefused("G9_TRIAL_VOID: a trial op moved the chat learner")
                 self._r2_close("g9_trial_chat", exc)
@@ -9842,12 +9880,14 @@ class Brain:
         try:
             for source, ids in ops:
                 saved, value = (self._g9_actors, self._g9_population), json.loads(source)
+                self._g9_aside = aside = {"committed": saved, "chat": None}
                 self._g9_actors, self._g9_population = trial["actors"], trial["population"]
                 try:
                     self._g9_door(value, ticket=next(owed) if ids else None, mode="trial")
                 finally:
                     trial["actors"], trial["population"] = self._g9_actors, self._g9_population
-                    self._g9_actors, self._g9_population = saved
+                    self._g9_actors, self._g9_population = aside["committed"]
+                    self._g9_aside = None
                 self._practice_rest()
         except BaseException:  # nothing was journaled; also when the brain closes at a stop
             self._g9_trial = None
