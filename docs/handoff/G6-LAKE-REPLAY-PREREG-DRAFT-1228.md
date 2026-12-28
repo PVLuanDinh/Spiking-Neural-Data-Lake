@@ -68,6 +68,8 @@ Each of the first two is judged against `ring` AND against `none`, and both must
 - CORRECTION LOST: on any seed, `lake` answers more than 1 S line with the first answer and more than `ring` does.
 - ADOPT AS THE CANDIDATE RULE: brings back, does not cost the newest, and no correction lost. If the C bound is
   the only part missed, the result is INCONCLUSIVE on cost. Any other miss is NOT ADOPTED.
+- UNDERPOWERED MISS: if D misses its bar and the counted read's own SD would have needed more seeds than it used,
+  the result is INCONCLUSIVE, not NOT ADOPTED (reviewer A). An SD from 8 seeds can come out a third too low.
 - Adopted means only that the row may build the persistent form. First live use stays on Luan's restart list.
 
 ## Sample size
