@@ -94,7 +94,9 @@ def test_one_row_of_the_group_changes_also_for_new_texts_and_no_other_does(brain
             said = real(turns, parts=parts)
             return FLIP[said] if turns == text else said
 
-        staged = SimpleNamespace(factory=actor.factory, read_held=moved)
+        staged = SimpleNamespace(
+            factory=actor.factory, read_held=moved, first_round=actor.first_round
+        )
         items, (why, fields) = brain._g9_composite_retire_check(GROUP, {GROUP: staged})
         assert (items, why) == (16, "composite held items changed") and fields["changed"] == [k]
         assert fields["corrected"] == 4
