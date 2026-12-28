@@ -186,11 +186,22 @@ def test_a_rehearsal_is_checked_before_the_commits_first_row(opened, monkeypatch
     _plant(brain, monkeypatch, at, plant)
     brain._g9_trial_apply(lesson)
     brain._g9_trial_apply(lesson)
+    brain._practice_rest()  # a tick during the exam, before the rehearsal
     if harm is None:
         brain._g9_trial_commit(_commit_body())
         assert brain._r2_fault is None
     else:
         _void(brain, rows, brain._g9_trial_commit, _commit_body())
+
+
+def test_an_edit_before_a_tick_after_the_last_lesson_is_void_before_the_first_row(opened):
+    brain, lesson, rows = opened
+    brain._practice_rest = _tick(brain)
+    brain._g9_trial_apply(lesson)
+    brain._g9_trial_apply(lesson)
+    brain.brain._ixn._g9_carriers["ii.xor"]["clock"] = "moved"
+    brain._practice_rest()  # its new states cover the edit; the trial still holds the old ones
+    _void(brain, rows, brain._g9_trial_commit, _commit_body())
 
 
 # ---- whole problems ----

@@ -10392,6 +10392,7 @@ class Brain:
         owed = iter(tickets)
         try:
             for source, ids in ops:
+                self._g9_chat_follow()  # also for a tick since the trial's last lesson
                 saved, value = (self._g9_actors, self._g9_population), json.loads(source)
                 self._g9_aside = aside = {"committed": saved, "chat": None}
                 self._g9_actors, self._g9_population = trial["actors"], trial["population"]
@@ -10403,7 +10404,6 @@ class Brain:
                     self._g9_aside = None
                 self._g9_op_moved_chat(aside)
                 self._practice_rest()
-                self._g9_chat_follow()
             self._g9_trial_check_states()
         except BaseException:  # nothing was journaled; also when the brain closes at a stop
             if self._r2_fault is None and self._g9_chat_edited(trial["chat"]):
