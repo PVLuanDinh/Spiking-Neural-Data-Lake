@@ -228,12 +228,24 @@ def test_an_e8_sitting_is_the_same_on_two_fresh_homes_and_one_per_binder(root):
     for name in ("one", "two"):
         with _engine(root / name) as e:
             b = _binder(e, root / name, lambda g: [], lambda g: [])
-            rows.append(b.fresh_sit(IDS[1], INITIAL))
+            rows.append(b.fresh_home(IDS[1], INITIAL)())
             assert b.training == [] and rows[-1]["role"] == "e8"
             with pytest.raises(gb.BinderRefused, match="a home of its own"):
-                b.fresh_sit(IDS[2], INITIAL)
+                b.fresh_home(IDS[2], INITIAL)
     keys = ("problem", "presentations", "solved", "taught", "ticks", "units_admitted")
     assert {k: rows[0][k] for k in keys} == {k: rows[1][k] for k in keys}
+
+
+def test_red_a_dead_examinee_is_no_unsolved_e8_sitting(root, monkeypatch):
+    """Reviewer E, PR 277: a dead examinee's row is closed at the cap; it is a fault."""
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        sit = b.fresh_home(IDS[1], INITIAL)
+        dies = ["-c", "import sys; sys.stdin.readline(); sys.exit(7)"]
+        argv = e.examinee_argv
+        monkeypatch.setattr(e, "examinee_argv", lambda *a: [argv(*a)[0], *dies])
+        with pytest.raises(eg.EngineRefused):
+            sit()
 
 
 def test_run_arm_drives_generations_through_the_engine_binder(root):

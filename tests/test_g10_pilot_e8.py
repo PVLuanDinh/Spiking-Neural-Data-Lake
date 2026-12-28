@@ -2,6 +2,7 @@
 statistic, null, plants and outcomes, on fixture rows; then the run half (`e8_run`) on a fixture
 sitting and step E6.3."""
 
+import contextlib
 import random
 
 import pytest
@@ -289,6 +290,14 @@ def _sit(seed, world, problem):
     return {"presentations": 50 + 3 * seed, "solved": True, "units_admitted": 1}
 
 
+def _opens(sit):
+    return lambda *cell: contextlib.nullcontext(lambda: sit(*cell))
+
+
+def _run(spec, key, sit, log, **kw):
+    return gp.e8_run(spec, key, _opens(sit), log, **kw)
+
+
 def test_the_plan_is_n35s_sittings():
     """9 sittings per (seed, world) cell on cap4r; 28 and 49 on cap4d's two phases (N35.7)."""
     for family, key, m, base, n in (
@@ -313,9 +322,9 @@ def test_a_run_sits_every_cell_once_and_reads_pass(tmp_path):
         asked.append(cell)
         return _sit(*cell)
 
-    got = gp.e8_run(spec, "cap4r", sit, tmp_path / "e8")
+    got = _run(spec, "cap4r", sit, tmp_path / "e8")
     assert len(asked) == len(set(asked)) == len(got["rows"]) == 16 * 4 * 9 and got["reruns"] == 0
-    assert gp.e8_run(spec, "cap4r", sit, tmp_path / "e8") == got  # every row is on file
+    assert _run(spec, "cap4r", sit, tmp_path / "e8") == got  # every row is on file
     assert len(asked) == 16 * 4 * 9
     lines, status = gp.step_crossed({"spec": spec, "e8": {"cap4r": got}})
     assert status == gp.REPORT and any("null p of the cap plant per world" in x for x in lines)
@@ -338,27 +347,27 @@ def _stop_at(n):
 
 
 def test_a_lost_sitting_is_rerun_once_counted_and_a_second_miss_refuses(tmp_path):
-    spec, whole = _spec(), gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "whole")
+    spec, whole = _spec(), _run(_spec(), "cap4r", _sit, tmp_path / "whole")
     log = tmp_path / "e8"
     with pytest.raises(_Stopped):
-        gp.e8_run(spec, "cap4r", _stop_at(5), log)
-    got = gp.e8_run(spec, "cap4r", _sit, log)
+        _run(spec, "cap4r", _stop_at(5), log)
+    got = _run(spec, "cap4r", _sit, log)
     assert got["reruns"] == 1 and got["rows"] == whole["rows"]
     log = tmp_path / "twice"
     for n in (5, 0):
         with pytest.raises(_Stopped):
-            gp.e8_run(spec, "cap4r", _stop_at(n), log)
+            _run(spec, "cap4r", _stop_at(n), log)
     with pytest.raises(gp.PilotRefused, match="lost twice"):
-        gp.e8_run(spec, "cap4r", _sit, log)
+        _run(spec, "cap4r", _sit, log)
 
 
 def test_a_row_cut_short_by_the_stop_is_no_row(tmp_path):
     spec, log = _spec(), tmp_path / "e8"
     with pytest.raises(_Stopped):
-        gp.e8_run(spec, "cap4r", _stop_at(2), log)
+        _run(spec, "cap4r", _stop_at(2), log)
     lines = log.read_text().splitlines(keepends=True)
     log.write_text("".join(lines[:-2]) + lines[-2][:20])  # the second row is torn
-    assert gp.e8_run(spec, "cap4r", _sit, log)["reruns"] == 1
+    assert _run(spec, "cap4r", _sit, log)["reruns"] == 1
 
 
 def test_a_fault_ends_the_run_is_never_rerun_and_suppresses(tmp_path):
@@ -366,9 +375,9 @@ def test_a_fault_ends_the_run_is_never_rerun_and_suppresses(tmp_path):
         raise ValueError("planted fault")
 
     spec, log = _spec(), tmp_path / "e8"
-    got = gp.e8_run(spec, "cap4r", faulty, log)
+    got = _run(spec, "cap4r", faulty, log)
     assert [r["presentations"] for r in got["rows"]] == [None]
-    assert gp.e8_run(spec, "cap4r", _sit, log) == got  # not rerun
+    assert _run(spec, "cap4r", _sit, log) == got  # not rerun
     lines, status = gp.step_crossed({"spec": spec, "e8": {"cap4r": got}})
     assert status == gp.SUPPRESS and any("REFUSED: fault" in x for x in lines)
 
@@ -376,12 +385,12 @@ def test_a_fault_ends_the_run_is_never_rerun_and_suppresses(tmp_path):
 def test_red_no_real_seed_other_code_or_undue_reserve_runs(tmp_path, monkeypatch):
     real = dict(gp.SPECS["cap4r"], loose=LOOSE)
     with pytest.raises(gp.PilotRefused, match="not all shown"):
-        gp.e8_run(real, "cap4r", _sit, tmp_path / "real")
+        _run(real, "cap4r", _sit, tmp_path / "real")
     assert not (tmp_path / "real").exists()
-    gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "e8")
+    _run(_spec(), "cap4r", _sit, tmp_path / "e8")
     monkeypatch.setattr(gp, "source_digest", lambda: "other")
     with pytest.raises(gp.PilotRefused, match="other code"):
-        gp.e8_run(_spec(), "cap4r", _sit, tmp_path / "e8")
+        _run(_spec(), "cap4r", _sit, tmp_path / "e8")
     monkeypatch.undo()
     free = {"B": False, "G": False}
     for main, cap in (
@@ -391,12 +400,10 @@ def test_red_no_real_seed_other_code_or_undue_reserve_runs(tmp_path, monkeypatch
         ({"cap4r": "VOID"}, {"B": True, "G": False}),
     ):
         with pytest.raises(gp.PilotRefused, match="not due"):
-            gp.e8_run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main=main, at_cap=cap)
+            _run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main=main, at_cap=cap)
     with pytest.raises(gp.PilotRefused, match="waits for E6.7"):
-        gp.e8_run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"})
-    got = gp.e8_run(
-        _spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"}, at_cap=free
-    )
+        _run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"})
+    got = _run(_spec(), "cap4r:reserve", _sit, tmp_path / "r", main={"cap4r": "VOID"}, at_cap=free)
     assert {r["seed"] for r in got["rows"]} == set(range(17, 25))
     assert not gp.e8_reserve_due({"cap4d:pre": "VOID", "cap4d:post": "FAIL"}, free)
     assert gp.e8_reserve_due({"cap4d:pre": "VOID", "cap4d:post": "PASS"}, free)
@@ -430,19 +437,37 @@ def test_step_e6_3_maps_each_outcome(monkeypatch):
         step(pre="PASS", post="VOID", reserve_pre="PASS")
 
 
-def test_the_sitter_runs_at_the_start_rate_and_refuses_another_cap():
-    import contextlib
+def test_a_setup_error_writes_nothing_and_the_sitting_is_not_lost(tmp_path):
+    spec, log = _spec(), tmp_path / "e8"
 
+    def broken(*cell):
+        raise TypeError("the binder was built wrong")
+
+    for _ in range(3):  # never "lost twice"
+        with pytest.raises(TypeError, match="built wrong"):
+            gp.e8_run(spec, "cap4r", broken, log)
+    assert len(log.read_text().splitlines()) == 1  # the head alone
+    assert _run(spec, "cap4r", _sit, log)["reruns"] == 0
+
+
+def test_the_sitter_runs_at_the_start_rate_and_refuses_another_cap():
     class Binder:
         cap = 400
 
-        def fresh_sit(self, problem, values):
+        def fresh_home(self, problem, values):
             assert values[gp.RATE] == gp.PILOT_START
-            return {"presentations": 7, "solved": True, "units_admitted": 2, "role": "e8"}
+            return lambda: {
+                "presentations": 7,
+                "solved": True,
+                "units_admitted": 2,
+                "role": "e8",
+            }
 
     b = Binder()
-    sit = gp.e8_sitter(_spec(), lambda *cell: contextlib.nullcontext(b))
-    assert sit(1, 100, "p") == {"presentations": 7, "solved": True, "units_admitted": 2}
+    opens = gp.e8_sitter(_spec(), lambda *cell: contextlib.nullcontext(b))
+    with opens(1, 100, "p") as sit:
+        assert sit() == {"presentations": 7, "solved": True, "units_admitted": 2}
     b.cap = 399
     with pytest.raises(gp.PilotRefused, match="cap 399"):
-        sit(1, 100, "p")
+        with opens(1, 100, "p"):
+            pass

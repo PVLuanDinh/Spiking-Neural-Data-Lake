@@ -260,8 +260,9 @@ refuse, the diff's return code is checked, and the correlation is not printed wh
 
 The three instruments that `read` waited for. No reading rule changes; no seed is spent; `E5_SHOWN` stays False.
 
-**E8, the run half (E6.3).** `e8_run` sits one key's sittings (N35.1, N35.9) through `EngineBinder.fresh_sit`: a
-home nothing has used, booted, slept and closed, then one problem on a copy at the rate's start value. An
+**E8, the run half (E6.3).** `e8_run` sits one key's sittings (N35.1, N35.9) through `EngineBinder.fresh_home`: a
+home nothing has used, booted, slept and closed, then one problem on a copy at the rate's start value. An error
+while the home is made ready is the setup's: nothing is written. A dead examinee is a fault, never unsolved. An
 append-only log holds each sitting's start and row: a start without a row is a machine stop, rerun once and
 counted; a second miss refuses; a sitting that raises is a fault, ends the run and is never rerun (N35.7). The
 log names the source digest, so no other code continues it. A reserve key refuses unless N35.8's trigger is met.
@@ -286,3 +287,7 @@ comparison, and the examinee's peak memory are kept. E6.8 prints the seed-to-see
    says so: the claimed effect is owed (14b), so the campaign's own cap doesn't exist yet.
 5. The runner's peak memory is the process's so far, so it never falls from one arm to the next.
 6. Any exception in an E8 sitting is a fault, running out of memory included.
+
+**Open after reviewer E (2026-12-28).** Readings 2, 3 and 6 need a dated yes from A and B; on 6: one MemoryError
+ends the whole check. Older than this slice: an arm's own EXAM sitting (`_sit_exam`) on `cap4r` still takes a dead
+examinee's row as unsolved at the cap; owed before any `cap4r` pilot seed.
