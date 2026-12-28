@@ -436,9 +436,10 @@ def test_one_faulty_store_never_stops_the_others_on_flush_or_restore():
     for k in ("arm", "q", "aud", "lifelong"):
         assert second[k] != first[k], f"{k} was not written beside the faulty stores"
     assert "flush fault: ['vis', 'affect']" in got["note"], got["note"]
-    # q's ids name the arm record written with it: a fault in q holds both back
+    # q's ids name the arm record written with it: a fault in q holds back all that share them
     assert all(got["third"][k] == second[k] for k in ("arm", "q")), "q was parted from its arm"
-    assert got["faults"] == [["vis", "affect"], ["q", "arm", "arm_gains"], []], got["faults"]
+    same_ids = ["q", "arm", "arm_gains", "curiosity", "day_buffer"]
+    assert got["faults"] == [["vis", "affect"], same_ids, []], got["faults"]
     assert got["clean"] is None, "a clean flush leaves no fault in the note"
 
     child = _run(_RESTORE, home, "RESTORE")
