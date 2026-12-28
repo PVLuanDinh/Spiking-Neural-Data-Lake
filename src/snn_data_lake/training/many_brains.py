@@ -349,8 +349,8 @@ def from_actor(actor, lessons_, more=()):
     _need(reader.code == pp.READER_CODE_EVENT, f"READER: {reader.code!r}")
     _need(f.get("reader_teach") == pp.READER_TEACH_RULE, f"READER_TEACH: {f.get('reader_teach')!r}")
     _need(
-        not {"teach_key", "composite", "answer"} & set(f),
-        "FACTORY: a composite or cold-taught reader",
+        not {"teach_key", "composite", "answer", "path"} & set(f),
+        "FACTORY: a composite or cold-taught reader, or a changed path",
     )
     _need(reader.arm == "RSTDP_BRAIN", f"READER: arm {reader.arm!r}")
     _need(learner.naca is None and learner.stack is None, "LEARNER: naca or stack")
@@ -451,6 +451,27 @@ def attempt(actor, lessons_):
     for text in texts:  # what the ring, the traces and the return rows keep of a text
         heard[text] = _hear(actor, pool, text)
     return w, trace, heard
+
+
+def answers(actor, texts):
+    """The reader's answers to `texts` with learning off, each from a reset state -> {text: label}. Nothing is
+    changed. Refuses, beside `from_actor`, what a held read of the engine would record or refuse."""
+    from snn_data_lake.readout.posed_problem import reservoir_fork
+
+    learner = actor.reader.learner
+    _need("_g9_key_capture" not in learner.__dict__, "CAPTURE: the reader's keys are recorded")
+    _need(actor._g10_routing_capture is None, "CAPTURE: the routing is recorded")
+    _need("installed" not in actor.factory, "SLEPT: a reader that sleep has written")
+    drive, taught_on = actor.reader.drive, actor.reader.drive._pool
+    try:  # as `read_held`: THE reservoir now, not the fork the lessons were heard on
+        drive._pool = reservoir_fork(actor.reader.reservoir_of())
+        b, order = from_actor(actor, (), [(text, learner.responses[0]) for text in texts])
+    finally:
+        drive._pool = taught_on
+    mask = forward(b)
+    _need(bool(mask.any(2).all()), "TEXT: one fires no line")
+    said = exam(b, b.w, mask)[0].tolist()
+    return {text: learner.responses[k] for text, k in zip(order, said, strict=True)}
 
 
 def _hear(actor, pool, text):
@@ -575,6 +596,7 @@ def columns(texts, labels, seed, problem_id, ordinals, count, kind, n_out):
         sorted((i for i, v in enumerate(text_features(t, ip.N_IN)) if v), key=r.__getitem__)
         for t, r in zip(texts, ranks, strict=True)
     ]
+    _need(kind not in gl.MATCHED_SOURCES, f"COLUMN: {kind} is not built in the training core")
     m, every = len(lines[0]), kind in gl.FLOOR_SOURCES
     _need(all(len(x) == m for x in lines), "COLUMN: one word count per text")
     _need(not every or m <= gl.COLUMN_V2_WORDS, "COLUMN: too many words")

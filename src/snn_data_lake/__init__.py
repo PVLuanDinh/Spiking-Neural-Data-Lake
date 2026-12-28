@@ -445,6 +445,14 @@ REGIONS = {
         "g9_recut_run",
         # G9 re-cut arms (prereg 2.1, 2.3): teach on the grower's posed loop and the brain's real sleep, per arm; offline
         "g9_arms",
+        # G9 controls (prereg 2.1, 2.3): the whole-engine freeze with its planted twin, and drawn wirings between grown units; offline
+        "g9_wiring_freeze",
+        # G9 path arms (prereg 2.1): A1, A4, A0c, A3c, A0a, A3a, one path of a posed read changed by its bind row; offline
+        "g9_path_arms",
+        # G9 feed and source controls (prereg 2.1, 2.2): A2 and A6 as matched growth sources, A9 and A0-shuf as twin reads of A0; offline
+        "g9_feed_controls",
+        # G9 O3 shams (prereg 2.2, 3.4): per path the neuter arm's hook passing the signal unchanged, and its planted twin; offline
+        "g9_shams",
         # G9 screen (sign-off text r9 S5, 2026-12-23): 8 seeds, arms N0, N0R, A0, A5 on one problem; locked by HOLD; offline
         "g9_screen",
         # G3 growth confirmation (plan r4, 2026-12-23): per seed, every unit source grows one new problem from one saved brain; offline
@@ -455,6 +463,8 @@ REGIONS = {
         "shared_home",
         # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
         "curiosity_pick",
+        # Guard across problems (row P5b, 2026-12-28): solved problems sharing sentences with a new one, read before and after it; offline
+        "problem_overlap",
         # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
         "training_core_check",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
@@ -674,6 +684,8 @@ REGIONS = {
         "online_ridge",
         "interaction_learning",
         "posed_problem",
+        # G9 path arms (2026-12-28): one path of a posed read changed by its bind row; refused on the live home, off by default
+        "posed_path",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --
         # engine/brain.py constructs it lazily on every real percept; numpy-only, CORE tier.

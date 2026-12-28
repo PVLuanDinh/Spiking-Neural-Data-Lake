@@ -70,6 +70,7 @@ from snn_data_lake.faculties.vsa_reasoning import (
     hv,
     is_spike_code,
 )
+from snn_data_lake.infra._mathutils import finite_nest
 
 _MODALITIES = ("vision", "audio")
 
@@ -82,6 +83,8 @@ class CrossModalBinder:
     pair; `recall` recovers the object from a single modality; `recover_complement` unbinds the
     other modality out of a bound code. Deterministic (per-instance / crc32 seeding),
     algebra over discrete spike codes, no gradient learning."""
+
+    STATE_FORMAT = "crossmodal.v1"
 
     def __init__(self, cue_strength=0.055, recog_margin=0.15, seed=0):
         # cue_strength: weak collicular drive per modality (weak regime -> super-additive when
@@ -131,6 +134,33 @@ class CrossModalBinder:
         }
         self._rebuild_memory()
         return str(handle)
+
+    def state_dict(self):
+        """The two latents each object was taught with: its codes follow from them."""
+        return {
+            "fmt": self.STATE_FORMAT,
+            "objects": [
+                [h, list(o["vision_latent"]), list(o["audio_latent"])]
+                for h, o in self.objects.items()
+            ],
+        }
+
+    def load_state_dict(self, d):
+        """Teach the saved objects again; False (unchanged) on another format or a bad row."""
+        if not isinstance(d, dict) or d.get("fmt") != self.STATE_FORMAT:
+            return False
+        rows = d["objects"]
+        for handle, *latents in rows:
+            if type(handle) is not str or len(latents) != 2:
+                return False
+            if not all(type(x) is list and x and finite_nest(x, len(x)) for x in latents):
+                return False
+        if len({row[0] for row in rows}) != len(rows):
+            return False
+        self.objects = {}
+        for row in rows:
+            self.register(*row)
+        return True
 
     def _rebuild_memory(self):
         """Bundle role(object-handle) -> filler(modality code) into ONE memory code per modality.

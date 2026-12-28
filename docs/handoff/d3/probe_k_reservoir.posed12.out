@@ -1,0 +1,15 @@
+host: frac_bits 12 p_parts 1 threads 1 python 3.14.6 gil_disabled 1 machine x86_64 processor x86_64
+posed seed 104: inputs 220 pool steps 220 mean|drive| 0.67385 (step sd 0.02118) const-THR rate 0.1516 mean|ext| 0.66709
+posed seed 105: inputs 220 pool steps 220 mean|drive| 0.65260 (step sd 0.03020) const-THR rate 0.1744 mean|ext| 0.64562
+posed seed 106: inputs 220 pool steps 220 mean|drive| 0.67590 (step sd 0.02016) const-THR rate 0.1705 mean|ext| 0.66823
+posed seed 107: inputs 220 pool steps 220 mean|drive| 0.65398 (step sd 0.02041) const-THR rate 0.1556 mean|ext| 0.64666
+posed seed 108: inputs 220 pool steps 220 mean|drive| 0.68760 (step sd 0.02252) const-THR rate 0.1819 mean|ext| 0.67935
+posed seed 109: inputs 220 pool steps 220 mean|drive| 0.65756 (step sd 0.03236) const-THR rate 0.1469 mean|ext| 0.65145
+posed seed 110: inputs 220 pool steps 220 mean|drive| 0.65926 (step sd 0.01736) const-THR rate 0.1328 mean|ext| 0.65438
+posed seed 111: inputs 220 pool steps 220 mean|drive| 0.65586 (step sd 0.02179) const-THR rate 0.1536 mean|ext| 0.65172
+posed seed 112: inputs 220 pool steps 220 mean|drive| 0.66258 (step sd 0.01878) const-THR rate 0.1403 mean|ext| 0.66110
+posed seed 113: inputs 220 pool steps 220 mean|drive| 0.64951 (step sd 0.02193) const-THR rate 0.1396 mean|ext| 0.64019
+posed seed 114: inputs 220 pool steps 220 mean|drive| 0.68256 (step sd 0.02076) const-THR rate 0.1460 mean|ext| 0.67360
+posed seed 115: inputs 220 pool steps 220 mean|drive| 0.67412 (step sd 0.02129) const-THR rate 0.1434 mean|ext| 0.67115
+posed ALL: mean|drive| 0.66545 sd_seed 0.01276 (1.92% of k) rate 0.1530 -> k = 0.66545, c_q = 98484
+posed ALL ext-only: mean|ext| 0.65921 sd_seed 0.01260 (1.91%) -> k_ext = 0.65921, c_q_ext = 99416

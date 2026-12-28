@@ -90,6 +90,17 @@ class LearningProgress:
         self._n[region] = self._n.get(region, 0) + 1
         return self.lp(region)
 
+    def state_dict(self):
+        return {"drive": self._drive.state_dict()}
+
+    def load_state_dict(self, d):
+        """Restore `state_dict()`; False (unchanged) if the drive refuses it. A region's count is the
+        drive's own visit count."""
+        if not isinstance(d, dict) or not self._drive.load_state_dict(d["drive"]):
+            return False
+        self._n = {region: s["n"] for region, s in self._drive._ctx.items()}
+        return True
+
     def consume_surprise(self, surprise):
         """THE discharged T028 consumer: the brain's per-tick percept surprise (level01)
         feeds the cortex channel -- surprise IS the normalized prediction error of the one

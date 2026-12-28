@@ -64,12 +64,18 @@ len(unit_ids)) and
 each fresh read carries `cpu_s` (per answer = cpu_s / n; `g9_recut_run.eret_read`). Its metric and
 direction are the pre-registration's (values draft, item C-COST); same machine only.
 
+The other controls live in their own modules (`CONTROL_MODULES`), each as one `Control`: A0's pose is
+checked first, then the control changes only what it declares, runs, and shows that its switch took.
 Every other arm the plan names refuses `G9_ARM_UNBUILT` with what it lacks (`UNBUILT`).
 """
 
 import contextlib
+import copy
+import dataclasses
+import importlib
 import os
 import time
+from collections.abc import Callable
 
 from snn_data_lake.engine.brain import _force
 from snn_data_lake.instruments.growth_campaign import RED_SEEDS
@@ -87,26 +93,53 @@ GRADIENT_CLAIM = {
 
 #: The plan's arms (sections 2.1-2.3) this module does not build, and what each lacks on the posed path.
 UNBUILT = {
-    "A0c": "no transport-form switch on the posed path (section 6 item 14a)",
-    "A0a": "no transport-form switch on the posed path (section 6 item 14a)",
-    "A1": "no switch removes the reservoir from the posed read (R-ONE-POOL ledger, item 15)",
-    "A2": "no norm-matched random feed source",
-    "A3c": "no encoder swap on THE reservoir (R1.15)",
-    "A3a": "no time-shuffled brain drive",
-    "A4": "the bound adapter's attempt fixes return_neutered=False; no time-shuffled return control",
-    "A6": "pose_taught fixes the adapter's grown_source; no budget-matched random source",
-    "A8-imp": "no imposed-column wiring arm",
-    "A8-rand": "no random-attachment wiring arm",
-    "A9": "no untrained twin at the engine's final topology",
-    "A0-shuf": "no weight-shuffled twin",
-    "A11": "no composed whole-engine freeze",
-    "A11-planted": "no planted-change twin (needs A11)",
-    "O3-sham": "per path (one per neuter arm and workspace row); no sham hooks",
+    "O3-sham": "the two workspaces' shams: neither workspace is on the posed path",
+}
+
+
+#: {arm id: the module whose `CONTROLS[arm id]` is its `Control`}
+CONTROL_MODULES = {
+    arm_id: f"snn_data_lake.instruments.{module}"
+    for module, arm_ids in {
+        "g9_path_arms": ("A0a", "A0c", "A1", "A3a", "A3a-rand", "A3c", "A4", "A4-shuf"),
+        "g9_feed_controls": ("A2", "A6", "A9", "A0-shuf"),
+        "g9_wiring_freeze": ("A8-imp", "A8-rand", "A8-rule", "A11", "A11-planted"),
+        "g9_shams": [
+            f"{a}-{k}" for a in ("A1", "A2", "A3a", "A3c", "A4") for k in ("sham", "planted")
+        ],
+    }.items()
+    for arm_id in arm_ids
 }
 
 
 class G9ArmRefused(ValueError):
     """A G9 arm refused by name (the message starts with the name)."""
+
+
+def _nothing(*_):
+    return contextlib.nullcontext()
+
+
+@dataclasses.dataclass(frozen=True)
+class Control:
+    """An arm that is A0 with one thing changed. `check(brain, pid, kw)` runs after the teaching: it
+    refuses by name when the switch did not take, else returns what it measured (the row's `control`).
+    `read` also wraps the fresh process's reads: a switch the journal does not carry is set there."""
+
+    check: Callable
+    pose: Callable = lambda brain, problem, kw: kw
+    changes: frozenset = frozenset()  # the pose keywords `pose` may change
+    teach: Callable = _nothing  # (brain, pid) -> context around the pose and every run
+    sleep: Callable = _nothing  # (brain) -> context around the sleep
+    read: Callable = _nothing  # (brain) -> context around every fresh-process read
+    #: a whole-engine freeze (A11) teaches and grows nothing by design: the short-schedule and
+    #: short-units refusals are off, and its own `check` must show the lessons were heard
+    frozen: bool = False
+
+
+def control_of(module, arm_id):
+    """The `Control` named `arm_id` in `module`."""
+    return importlib.import_module(module).CONTROLS[arm_id]
 
 
 def _posed_marks(brain):
@@ -165,7 +198,9 @@ class G9Arm:
     def __init__(self, arm_id, *, pose, sleep_ticks, after_attempt=None):
         if arm_id in UNBUILT:
             raise G9ArmRefused(f"G9_ARM_UNBUILT: {arm_id}: {UNBUILT[arm_id]}")
-        if arm_id not in BUILT:
+        module = CONTROL_MODULES.get(arm_id)
+        self.control = None if module is None else control_of(module, arm_id)
+        if self.control is None and arm_id not in BUILT:
             raise G9ArmRefused(f"G9_ARM_UNKNOWN: {arm_id!r}")
         if type(sleep_ticks) is not int or sleep_ticks <= 0:
             raise G9ArmRefused(f"G9_SLEEP_TICKS: a positive int, got {sleep_ticks!r}")
@@ -180,7 +215,7 @@ class G9Arm:
             self.taught, self.slept, self._brain = [], [], brain
 
     def _pose(self, brain, problem):
-        kw = dict(self.pose(brain, problem, self.id))
+        kw = dict(self.pose(brain, problem, "A0" if self.control else self.id))
         if self.id == "A7":
             if kw.get("unit_arm") == "SINGLE":
                 raise G9ArmRefused(
@@ -221,9 +256,27 @@ class G9Arm:
             if fix != {"source": SOURCE}:
                 raise G9ArmRefused(f"G9_GROWTH_FIX: S1 signs source {SOURCE} alone, not {fix}")
             _check_return_rows(kw["projections"])
+        return kw if self.control is None else self._controlled(brain, problem, kw)
+
+    def _controlled(self, brain, problem, base):
+        """A0's checked pose with the control's own change, and no other."""
+        kw = self.control.pose(brain, problem, copy.deepcopy(base))  # an edit in place shows too
+        moved = {k for k in {*base, *kw} if k not in base or k not in kw or kw[k] != base[k]}
+        if moved - self.control.changes:
+            undeclared = sorted(moved - self.control.changes)
+            raise G9ArmRefused(f"G9_CONTROL_CHANGED: {self.id} also changed {undeclared}")
         return kw
 
     def teach(self, brain, pid):
+        """Teach one problem, under the control's switch when the arm has one."""
+        if self.control is None:
+            self._teach(brain, pid)
+            return
+        with self.control.teach(brain, pid):
+            kw = self._teach(brain, pid)
+        self.taught[-1]["control"] = self.control.check(brain, pid, kw)
+
+    def _teach(self, brain, pid):
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
         self._rows_for(brain)
@@ -256,7 +309,7 @@ class G9Arm:
         if self.id == "A5":
             _check_presized(grower.ledger, pid, kw["presize"])
         teaches = brain._g9_actors[pid].teaches
-        if kw.get("fixed_schedule"):
+        if kw.get("fixed_schedule") and not (self.control and self.control.frozen):
             full, values = sum(map(len, kw["teach_schedule"])), grower.ledger.values
             if teaches != full:
                 raise G9ArmRefused(f"G9_SCHEDULE_SHORT: {pid}: {teaches} teaches of {full}")
@@ -295,6 +348,7 @@ class G9Arm:
                 **grower.posed[pid],
             }
         )
+        return kw
 
     def _gate(self, brain):
         if self.id == "A10":
@@ -310,7 +364,8 @@ class G9Arm:
         self._rows_for(brain)
         was, faults0 = brain._was_asleep, dict(brain._sleep_faults)
         posed0 = _posed_marks(brain)
-        with self._gate(brain):
+        around = self._gate(brain) if self.control is None else self.control.sleep(brain)
+        with around:
             modes = _force(brain, WAKE, 1) if was else []
             modes += _force(brain, SLEEP, self.sleep_ticks) + _force(brain, WAKE, 1)
         row = {"entered": _entries(was, modes), "asleep_ticks": modes.count("asleep")}

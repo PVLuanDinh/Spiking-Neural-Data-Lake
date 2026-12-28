@@ -226,6 +226,7 @@ def _brain_stub(actors):
         _g9_refused=set(),
         _g9_population=None,
         brain=SimpleNamespace(_ixn=SimpleNamespace(_g9_context=None)),
+        reservoir=SimpleNamespace(_unit_ids={}, left_unit_ids=lambda: []),  # nothing joined
     )
 
 
