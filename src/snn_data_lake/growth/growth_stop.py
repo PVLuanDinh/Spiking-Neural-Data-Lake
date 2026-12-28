@@ -113,13 +113,20 @@ GRADIENT_CLAIM = {
 
 
 def feed_and_decide(stop, trajectory, region="cortex"):
-    """Feed unseen refit rows, counting poisoned rows, then ask the gate."""
-    refused = 0
-    for _tick, units, accuracy in list(trajectory)[stop.observed(region) :]:
+    """Feed unseen refit rows, counting poisoned rows, then ask the gate. After a restart the rows the
+    gate had already judged come back first (`resume`); a gate that starts on a whole trajectory
+    reads |LP| for the newest row only, because the older rows' readings are gone."""
+    refused, rows = 0, list(trajectory)
+    stop.resume(region, rows)
+    fresh = rows[stop.observed(region) :]
+    old = len(fresh) - 1 if stop.observed(region) == 0 else 0
+    for i, (tick, units, accuracy) in enumerate(fresh):
         try:
-            stop.observe_refit(region, int(units), float(accuracy))
+            stop.observe_refit(region, int(units), float(accuracy), read_lp=i >= old)
         except (ValueError, TypeError):
             refused += 1
+        else:
+            stop.note_tick(region, tick)
     return stop.should_grow(region), refused
 
 
@@ -143,6 +150,75 @@ class GrowthStop:
         # budget pause is a second verdict of this ONE gate, not a second stop module: problem ->
         # (solved, spend, allowance, batch). A disjoint namespace -- region verdicts never read it.
         self._problems = {}
+        self._tick = {}  # region -> the tick of the last row fed (what a restart finds it by)
+        self._saved = {}  # region -> a restored record that waits for the trajectory (`resume`)
+
+    # ---- restart (specs/022 p4b 7.7; the growth owner's rule of 2026-12-28) --------------------
+    def note_tick(self, region, tick):
+        self._tick[region] = int(tick)
+
+    def state_dict(self):
+        """What the rows of the saved trajectory cannot give back. The rows themselves are saved with
+        the grown units; a problem's state is fed before every decision, so neither is here."""
+        waiting = {r: rec for r, rec in self._saved.items() if r not in self._tick}
+        return waiting | {
+            region: {
+                "tick": tick,
+                "fed": self._fed[region],
+                "lp": list(self._lp_hist.get(region, [])),
+                "decisions": [list(d) for d in self._decisions.get(region, [])],
+            }
+            for region, tick in self._tick.items()
+        }
+
+    def load_state_dict(self, d):
+        """Check a record and keep it for the next `feed_and_decide`. ValueError if it is malformed."""
+
+        def count(x):
+            return type(x) is int and x >= 0
+
+        def ok(rec):
+            return (
+                set(rec) == {"tick", "fed", "lp", "decisions"}
+                and count(rec["tick"])
+                and count(rec["fed"])
+                and max(len(rec["lp"]), len(rec["decisions"])) <= _WINDOW
+                and all(type(v) is float and math.isfinite(v) and v >= 0.0 for v in rec["lp"])
+                and all(
+                    type(n) is int and n <= rec["fed"] and type(v) is bool and type(why) is str
+                    for n, v, why in rec["decisions"]
+                )
+            )
+
+        try:
+            good = all(type(region) is str and ok(rec) for region, rec in d.items())
+        except (AttributeError, TypeError, ValueError, KeyError):
+            good = False
+        if not good:
+            raise ValueError("REFUSED: a malformed growth-stop record")
+        self._saved = {region: dict(rec) for region, rec in d.items()}
+
+    def resume(self, region, rows):
+        """Go on from a restored record: the rows up to the last one the gate had judged fill its
+        history without a new |LP| reading, and its verdicts move to their places in this
+        trajectory, which is shorter than the one they were given on. A record whose last row is not
+        in `rows` is dropped: the gate is then rebuilt from the rows alone."""
+        rec = self._saved.pop(region, None)
+        ticks = [int(t) for t, _u, _a in rows]
+        if rec is None or self._fed.get(region) or rec["tick"] not in ticks:
+            return
+        fed = len(ticks) - ticks[::-1].index(rec["tick"])
+        for _t, units, acc in rows[:fed]:
+            try:
+                self.observe_refit(region, int(units), float(acc), read_lp=False)
+            except (ValueError, TypeError):
+                continue  # refused before the restart too, and counted then
+        self._fed[region] = fed
+        self._lp_hist[region] = list(rec["lp"])
+        self._decisions[region] = [
+            (n - rec["fed"] + fed, verdict, why) for n, verdict, why in rec["decisions"]
+        ]
+        self.note_tick(region, rec["tick"])
 
     # ---- evidence ----------------------------------------------------------------------------
     # distinct-from: growth/learning_progress.py -- its observe() feeds ERROR levels
@@ -151,7 +227,7 @@ class GrowthStop:
     # distinct-from: plasticity/r_stdp.py, brain_atlas.py, sensorimotor/signal_loop.py --
     #   eligibility measurement, region lookup, unknowns store; the matcher fired on
     #   generic feed/observe verbs. Sites read.
-    def observe_refit(self, region, n_units, heldout_acc):
+    def observe_refit(self, region, n_units, heldout_acc, *, read_lp=True):
         """One refit's outcome for `region`, in the engine's own trajectory vocabulary
         (tick, n_units, acc) minus the tick. Refuses non-finite / out-of-range inputs: a
         poisoned trajectory row would decide growth silently. No `pruned` parameter ON
@@ -169,7 +245,7 @@ class GrowthStop:
         self._fed[region] = self._fed.get(region, 0) + 1
         # record the |LP| seen AT this refit into the gate's own trailing history --
         # the self-relative comparison base. An unfed channel records nothing.
-        lp_now = self._read_lp(region)
+        lp_now = self._read_lp(region) if read_lp else None
         if lp_now is not None:
             lh = self._lp_hist.setdefault(region, [])
             lh.append(lp_now)

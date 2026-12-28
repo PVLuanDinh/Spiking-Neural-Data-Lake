@@ -645,3 +645,17 @@ only when the average is still 0, so a restored average is blended, not replaced
 Still not saved, same owner and date (2027-01-31): `_growth_stop` (its refit rows come back from the saved trajectory, its record of learning
 progress at each refit does not; the growth owner is asked) and the chat beliefs (`_recursive_tom`, `_tom_obj`, `_false_beliefs`).
 `NORD_TIME_CELLS_RESTORE` is unchanged.
+
+### 7.7 Dated note, 2026-12-28: the growth stop
+
+Replaces the `_growth_stop` line at the end of 7.6. The growth owner answered on 2026-12-28 and measured it: today 17 of 18 held stops
+reopen after a restart. A twenty-ninth record, `growth_stop`, now holds what the saved trajectory cannot give back: the |LP| reading at each
+refit, the verdicts, and the tick of the last row the gate was fed. Not reviewed yet.
+
+- The record is used only if that tick is in the restored trajectory. The rows up to it fill the gate's history without a new |LP| reading,
+  the count of rows fed becomes their number, and the counts in the verdicts move by the same difference. Later rows are fed as usual.
+- With no record, a malformed one, or no matching tick, the gate is rebuilt from the rows, and |LP| is read for the newest row only.
+- A problem's state (`_problems`) is not saved: the growth loop feeds it before every decision.
+
+Still not saved: the chat beliefs. Reviewer A's condition (2026-12-28): if the first live restart comes before 2027-01-31, either they are
+saved by then or Luan is told beforehand that this restart loses them.

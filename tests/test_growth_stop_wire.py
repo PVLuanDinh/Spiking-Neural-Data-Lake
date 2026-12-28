@@ -116,3 +116,141 @@ def test_brain_engine_carries_the_gate_and_surfaces_verdicts():
     assert b._growth_gate_verdict([(20, 3, 0.5), (40, 4, 0.55), (60, 5, float("nan"))]) is True
     assert b._growth_feed_refusals == before + 1
     assert b.state()["growth_gate"].get("feed_refusals") == before + 1
+
+
+# -- the gate across a restart (p4b 7.7, the growth owner's rule of 2026-12-28) -------------------
+
+
+class _Motion:
+    """A |LP| reader whose reading is set by hand."""
+
+    value = 0.0
+
+    def lp(self, _region):
+        return self.value
+
+
+def _life(seed, refits, restart_at=(), tail=36, keep_record=True):
+    """One gated run of `refits` refits on a curve that peaks and then declines, growing 3 units
+    when the gate is open. At each refit in `restart_at` the process ends: the trajectory comes back
+    as its saved tail, the gate as its record. Returns (verdicts, the last gate, its trajectory)."""
+    import json
+    import random
+
+    from snn_data_lake.growth.growth_stop import GrowthStop, feed_and_decide
+
+    rng, motion = random.Random(seed), _Motion()
+    stop, rows, units, verdicts = GrowthStop(lp_reader=motion), [], 0, []
+    for i in range(refits):
+        if i in restart_at:
+            saved = json.loads(json.dumps(stop.state_dict()))
+            stop, rows = GrowthStop(lp_reader=motion), rows[-tail:]
+            if keep_record:
+                stop.load_state_dict(saved)
+        motion.value = max(0.0, rng.gauss(0.0, 0.01)) + (0.3 if i in (70, 71, 72) else 0.0)
+        verdict, _ = feed_and_decide(stop, rows)
+        verdicts.append((verdict, stop.decisions("cortex")[-1][2]))
+        units += 3 if verdict else 0
+        acc = 0.5 + 0.4 * min(units, 30) / 30 - 0.004 * max(0, units - 30) + rng.gauss(0.0, 0.01)
+        rows.append((20 * (i + 1), units, min(1.0, max(0.0, acc))))
+    return verdicts, stop, rows
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_a_restarted_gate_gives_the_verdicts_of_one_that_never_stopped(seed):
+    whole = _life(seed, 110)[0]
+    assert not all(v for v, _ in whole), "the run must reach a stop"
+    assert _life(seed, 110, restart_at=(5, 40, 60, 71, 90))[0] == whole
+
+
+def test_a_held_stop_holds_after_a_restart_and_is_lost_without_its_record():
+    held = lost = 0
+    for seed in range(10):
+        whole = _life(seed, 60)[0]
+        if whole[-1][0]:
+            continue  # open at this refit: nothing to hold
+        held += 1
+        assert not _life(seed, 60, restart_at=(59,))[0][-1][0]
+        lost += _life(seed, 60, restart_at=(59,), keep_record=False)[0][-1][0]
+    assert held >= 5 and lost >= 1, (held, lost)  # the fault this record ends
+
+
+def test_the_next_refit_reaches_a_restarted_gate():
+    from snn_data_lake.growth.growth_stop import GrowthStop, feed_and_decide
+
+    _, stop, rows = _life(3, 80)
+    again = GrowthStop(lp_reader=_Motion())
+    again.load_state_dict(stop.state_dict())
+    rows = rows[-36:]
+    feed_and_decide(again, rows)
+    assert again.observed("cortex") == 36 and again._hist["cortex"][-1] == rows[-1][1:]
+    log = len(again.decisions("cortex"))
+    feed_and_decide(again, [*rows, (9999, 40, 0.75)])
+    assert again._hist["cortex"][-1] == (40, 0.75) and again.observed("cortex") == 37
+    assert again.decisions("cortex")[-1][0] == 37 and len(again.decisions("cortex")) == log
+
+
+def test_without_a_matching_row_the_gate_is_rebuilt_and_reads_motion_once():
+    """No record, or one whose last row is not in the trajectory: the rows alone, and one |LP|
+    reading (today's reading is not the older rows' reading)."""
+    from snn_data_lake.growth.growth_stop import GrowthStop, feed_and_decide
+
+    _, stop, rows = _life(3, 80)
+    foreign = stop.state_dict()
+    foreign["cortex"]["tick"] = 7
+    for record in ({}, foreign):
+        again = GrowthStop(lp_reader=_Motion())
+        again.load_state_dict(record)
+        feed_and_decide(again, rows[-36:])
+        assert again.observed("cortex") == 36 and again._lp_hist["cortex"] == [0.0]
+        assert len(again.decisions("cortex")) == 1
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        lambda r: r.pop("tick"),
+        lambda r: r.update(tick=-1),
+        lambda r: r["lp"].append(float("nan")),
+        lambda r: r["lp"].append(-0.1),
+        lambda r: r["lp"].extend([0.0] * 40),
+        lambda r: r["decisions"].append([10**6, False, "later than the last row"]),
+        lambda r: r["decisions"].append([1, 0, "not a verdict"]),
+        lambda r: r["decisions"].append("not a row"),
+    ],
+)
+def test_a_malformed_record_is_refused_whole(spoil):
+    import copy
+
+    from snn_data_lake.growth.growth_stop import GrowthStop
+
+    record = copy.deepcopy(_life(3, 60)[1].state_dict())
+    GrowthStop().load_state_dict(copy.deepcopy(record))
+    spoil(record["cortex"])
+    fresh = GrowthStop()
+    with pytest.raises(ValueError, match="malformed growth-stop record"):
+        fresh.load_state_dict(record)
+    assert fresh.state_dict() == {}
+
+
+def test_the_brain_saves_the_gate_and_gives_it_back(tmp_path, monkeypatch):
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path))
+    rows = [(20 * i, min(3 * i, 60), 0.5 + 0.01 * min(i, 10) - 0.002 * i) for i in range(1, 41)]
+    brain = make_brain(seed=7, persist=True)
+    for n in range(1, len(rows) + 1):
+        verdict = brain._growth_gate_verdict(rows[:n])
+    assert verdict is False
+    was = brain._growth_stop.state_dict()
+    assert brain._flush_prototypes() is not False
+    assert load_state(PROTOTYPES_STATE)["growth_stop"]["state"]
+    again = make_brain(seed=7, persist=True)
+    assert again._growth_stop is None  # built when a refit asks, and the record waits until then
+    assert again._growth_gate_verdict(rows[-36:]) is False
+    now = again._growth_stop.state_dict()
+    assert now["cortex"]["lp"] == was["cortex"]["lp"] and now["cortex"]["tick"] == 800
+    assert [d[1:] for d in now["cortex"]["decisions"]] == [
+        d[1:] for d in was["cortex"]["decisions"]
+    ]

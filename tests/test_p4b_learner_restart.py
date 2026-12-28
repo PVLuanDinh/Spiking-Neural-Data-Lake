@@ -216,9 +216,9 @@ def test_the_census_has_a_reachable_red_of_every_kind():
     assert gaps({"brain._salience_calib.w": "2"}) == {"unreturned": ["brain._salience_calib.w"]}
     assert gaps({"brain._episode_window": "2", "brain._skills_state": "2"}) == {}
     # a dated line, before and after its date
-    assert gaps({"brain._growth_stop._fed": "2"}) == {}
-    assert gaps({"brain._growth_stop._fed": "2"}, today="2027-02-01") == {
-        "overdue": ["brain._growth_stop._fed"]
+    assert gaps({"brain._false_beliefs": "2"}) == {}
+    assert gaps({"brain._false_beliefs": "2"}, today="2027-02-01") == {
+        "overdue": ["brain._false_beliefs"]
     }
 
 
