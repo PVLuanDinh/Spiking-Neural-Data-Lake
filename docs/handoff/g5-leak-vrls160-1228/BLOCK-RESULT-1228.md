@@ -1,0 +1,54 @@
+# The slow leak read again with the repaired reader: result (G5, 2026-12-28)
+
+**MET, by the frozen reader's one read.** Not signed yet: for reviewers A and B. Plan: ROW-PLAN-1228.md r2 at a6c6278a0, signed by A
+(05:34Z) and B (05:36Z) before any seed was drawn. Block 261401-261416 is spent.
+
+The slow leak's gain and no-harm, on i.S1C0 with a 256-unit pool after a restart, hold for `event.v3/vrls160` at 480 lessons.
+
+| Bar | Result | Needed |
+|---|---|---|
+| Slow mean, 64 fillers | 0.936 | at least 0.90 |
+| Mean gain, 64 fillers | 0.654 to 0.936, +0.281 | at least +0.10 |
+| Sign test over seeds | 13 up, 1 down, 2 equal; p = 0.0009 | below 0.05 |
+| No harm, 16 fillers | 0.984 to 1.000 | at least 0.95 |
+| Shuffled control | 0.482 base, 0.523 slow | at most 0.625 |
+
+| Seed | 64 fillers: base, slow (of 32) | 16 fillers: base, slow |
+|---|---|---|
+| 261401 | 30, 32 | 32, 32 |
+| 261402 | 32, 32 | 32, 32 |
+| 261403 | 17, 29 | 32, 32 |
+| 261404 | 32, 31 | 29, 32 |
+| 261405 | 19, 30 | 32, 32 |
+| 261406 | 20, 31 | 31, 32 |
+| 261407 | 14, 30 | 32, 32 |
+| 261408 | 20, 30 | 30, 32 |
+| 261409 | 18, 28 | 32, 32 |
+| 261410 | 15, 26 | 31, 32 |
+| 261411 | 17, 32 | 32, 32 |
+| 261412 | 26, 30 | 32, 32 |
+| 261413 | 32, 32 | 32, 32 |
+| 261414 | 14, 27 | 32, 32 |
+| 261415 | 14, 27 | 31, 32 |
+| 261416 | 15, 32 | 32, 32 |
+
+**The slow leak does not make the problem perfect.** With it, 12 of 16 seeds reach 29 of 32 (the "solved" mark), against 4 without.
+Seed 261404 lost one answer. The mean, 0.936, is a little below practice (0.965) and 0.036 above its bar.
+
+## The run
+- One start, 05:38Z to about 06:11Z, in the cloud, PROCS=4, from a clean checkout of a6c6278a0. 48 of 48 jobs ended with code 0. It took
+  33 minutes, not the 15 the plan guessed.
+- The three fixture rows and the repeat of gain.f64 261401 matched byte for byte.
+- Rehearsal jobs of another row were paused in memory on the same machine; they used no processor time.
+- block/ holds the 48 rows, ENV.txt, the repeat and the reader's print.
+
+## What it does not say
+- Nothing about other problems, larger pools, other readers or a live home. **The mask stays off everywhere.** A pass meets row 3 of
+  docs/handoff/G5-LEAK-MASK-OWED-1224.md only; rows 1 and 2, and the owner's own yes, stand between it and any home.
+- The code is batch 14's (`src/` tree e96954284f89, commit 4f9157675), not on main. When it lands, one line here says whether
+  `src/` is the same. If a file this row loads differs, A and B decide what is needed.
+- Earlier use of the seeds was searched for in main, this branch, the lanes' text files, the memory folders and all 486 branch heads.
+  The PC's other lanes, binary files and run outputs were not searched.
+
+## Sample size (P1)
+n = 16 seeds, as planned; one read, no added seed.
