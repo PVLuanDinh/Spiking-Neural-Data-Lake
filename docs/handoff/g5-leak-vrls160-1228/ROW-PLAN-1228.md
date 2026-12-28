@@ -1,6 +1,6 @@
 # The slow leak read again with the repaired reader: the counted row (G5, 2026-12-28)
 
-DRAFT r0, for reviewers A and B. Not frozen: no block is claimed, and the scripts refuse every block seed until it is.
+r1. Text signed by B (05:08Z) and A (05:09Z) on r0 (6e57d5b1f); r1 holds only their edits. Not frozen: no block is claimed, and the scripts refuse every block seed until it is.
 It answers row 3 of docs/handoff/G5-LEAK-MASK-OWED-1224.md. A pass does not turn the mask on; that needs row 2's refusals and
 the owner's own yes.
 
@@ -25,6 +25,10 @@ Arms: base (no mask) and slow. 16 fresh seeds x 3 configs = 48 jobs, about 15 mi
 4. No harm: slow mean at 16 fillers at least the lower of 0.95 and base minus 0.03. If base is below 0.90 there: NOT TESTED.
 5. The control's mean is at most 0.625 in both arms, or the row is VOID.
 
+The five come from the signed row's reader, `leak-live-pool-row/read.py.txt` under
+specs/022-unified-brain-arc/evidence/g5-d1-cg-1215/ (blob e84f4f3d27c4, frozen at PR 25 commit bd4797600): SLOW_BAR, GAIN, ALPHA,
+HARM with HARM_CAP, and SHUF.
+
 Order: VOID, NOT MET (names every failing bar), UNINFORMATIVE (base at 64 fillers at 0.90 or more, fewer than 6 seeds differ, or
 bar 4 not tested), MET. `read.py.txt` reads the block once. Its `--selftest` plants each fault and each verdict.
 
@@ -43,8 +47,16 @@ stays off wherever it is bound.
 ## Sample size (P1)
 n = 16 seeds. From the 8 practice seeds at 480 lessons: base 0.672, slow 0.965 (SD 0.054), gain 0.293 (SD 0.211), 7 up, 0 down.
 With the signed row's floors (slow mean 0.949, sign share 0.9, 14 of 16 seeds differing) the chance to pass bars 1 to 3 together is
-at least 0.95. The chance of a false no-harm failure is below 0.001 (paired SD 0.016, times 1.353). No smaller n is proposed: 16
+about 0.95. The chance of a false no-harm failure is below 0.001 (paired SD 0.016, times 1.353). No smaller n is proposed: 16
 is the signed row's minimum. Boundary: one read, no early stop, no added seeds.
+
+## If the run stops
+- **A stop from outside** (signals 1, 2, 9 or 15, full memory or disk, a lost machine): all 48 jobs run again on the same seeds in
+  a new OUT. The first folder stays unread, and the result names every start. The script's own planned kill of the child brain is
+  not such a stop.
+- **Anything else** (a job that ends without a row, a canary or repeat that differs) is our own error: the row is VOID and goes to
+  A and B first, with no score looked at and no second start before they answer.
+- No score is opened before the file DONE exists.
 
 ## Rehearsed
 `row.py.txt` ran all three configs on the 8 used seeds (rows/rehearsal.jsonl): 24 of 24 ended clean, and every score at 64 and 16
@@ -53,4 +65,4 @@ canary/ holds the fixture seed's three rows; the run repeats them byte for byte 
 
 ## Order
 1. A and B on this text. 2. The seed keeper claims 16 seeds (proposed: 261401-261416). 3. Freeze: BLOCK, SLOW_COUNT, SEEDS, PINS
-and SRC_TREE filled and nothing else changed. 4. A and B sign the freeze. 5. One run, one read, both sign the result.
+and SRC_TREE filled and nothing else changed; this text names the commit beside SRC_TREE and says whether it is on main. 4. A and B sign the freeze. 5. One run, one read, both sign the result.
