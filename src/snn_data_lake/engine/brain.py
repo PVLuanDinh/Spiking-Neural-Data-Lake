@@ -9298,6 +9298,100 @@ class Brain:
                 raise exc
             return answer
 
+    def _g9_trial_core(self, values):
+        """WIRING-NOTE-r2 step 1 (A+B 2026-12-27): the training core teaches these lessons, the open
+        trial's next ones, in place of the trial door. None, or why the engine must teach them; then
+        nothing has changed. The commit teaches them again, a discard through `_g9_trial_recheck`."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            trial = self._g9_trial
+            _need(trial is not None and values, "G9_NO_TRIAL: no posed trial is open")
+            pid, first = trial["problem_id"], len(trial["ops"])
+            if self._rewirer is not None:
+                return "SLEPT: this brain has slept"
+            if "core" in trial:
+                return "AGAIN: the core taught in this trial already"
+            actor = trial["actors"][pid]
+
+            def state():
+                """The door's checks on the state, before the core computes and before it is installed."""
+                _need(self._r2_fault is None, "common all-learning latch is closed")
+                _need(
+                    not self._g9_unabandoned and not self._g9_refused, "a bracket or an actor waits"
+                )
+                self._g9_scope_tripwire({pid: actor})
+                self._r2_supported(self.brain._ixn)
+                return self._g9_chat_digest(), self._g9_pool_structure()
+
+            try:
+                before, sources, lessons, checked = state(), {}, [], {}
+                cap = actor.factory.get("teach_cap")
+                _need(cap is None or actor.teaches + len(values) <= cap, "POSED_TEACH_CAP")
+                for value in values:
+                    _need(len(value["turns"]) == 1, "a lesson of more than one turn")
+                    ((text, _, label),) = value["turns"]
+                    lessons.append((text, label))
+                    if lessons[-1] in sources:
+                        _need(value == checked[lessons[-1]], "another lesson than its first")
+                        continue
+                    _need(value["op"] == "teach" and value["problem_id"] == pid, "not its lesson")
+                    _need(all(value["neuron_mask"]) and all(value["return_mask"]), "a partial mask")
+                    _need(not value["return_neutered"], "a neutered return")
+                    sources[lessons[-1]], checked[lessons[-1]] = posed_source(value), value
+                    actor.validate_effect(value)
+                done = many_brains.attempt(actor, lessons)
+                _need(state() == before, "the chat learner or the pool moved")
+            except (many_brains.CoreRefused, PosedRefused) as exc:
+                return str(exc)
+            saved = (self._g9_actors, self._g9_population)
+            self._g9_actors, self._g9_population = trial["actors"], trial["population"]
+            try:
+                start = self._g9_copy_slice(trial["slice"])
+                many_brains.install(
+                    actor, lessons, [f"trial:{first + k}" for k in range(len(values))], done
+                )
+            except BaseException:  # as the trial door: a raise drops the trial whole
+                self._g9_trial = None
+                raise
+            finally:
+                self._g9_actors, self._g9_population = saved
+            trial["core"] = (first, *start)
+            trial["ops"] += [(sources[x], None) for x in lessons]
+            return None
+
+    def _g9_trial_recheck(self):
+        """Before a trial is refused: the engine teaches the core's lessons again on the copy the core
+        began from. Another state than the core's closes the latch, so no refusal rests on a wrong core."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        with self._r2_lock:
+            trial = self._g9_trial
+            if trial is None or "core" not in trial:
+                return
+            first, actors, population = trial["core"]
+            again = {
+                **trial,
+                "actors": actors,
+                "population": population,
+                "ops": trial["ops"][:first],
+            }
+            self._g9_trial = again
+            try:
+                for source, _ in trial["ops"][first:]:
+                    self._g9_trial_apply(json.loads(source))
+                _need(
+                    self._g9_slice_digest(again["actors"], again["population"])
+                    == self._g9_slice_digest(trial["actors"], trial["population"]),
+                    "G9_CORE_MISMATCH: the engine's own lessons leave another state than the core's",
+                )
+            except BaseException as exc:
+                self._r2_close("g9_trial_recheck", exc)
+                raise
+            finally:
+                self._g9_trial = trial
+
     def _g9_trial_fault(self):
         """trial_fault (fork r1 3.3, ruling 4D): ("trial", why) and ("concurrent", why) drop the
         trial (the problem stays open, a new trial may follow); ("committed", why), a committed

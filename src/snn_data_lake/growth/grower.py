@@ -2196,6 +2196,9 @@ class Grower:
             if fault is None:
                 held.update(since=(), trial_reads=[], in_a_row=0)
                 return True
+        by = (getattr(learner, "last_check", None) or {}).get("taught_by")
+        if fault is None and by is not None:  # the training core: its lessons are repeated first
+            learner.trial_recheck()
         learner.trial_discard()
         if fault is not None:
             why, lost_rows = f"trial fork: {fault[1]}", {}
@@ -2229,6 +2232,7 @@ class Grower:
                 "teaching_undone": True,
                 "epochs": int(epochs),
                 **({"concurrent": True} if fault is not None and fault[0] == "concurrent" else {}),
+                **({} if by is None else {"taught_by": by}),
             }
         )
         for unit in units:

@@ -1432,6 +1432,9 @@ GROWTH_FIXES = {
     "fit_epochs": range(1, 401),  # the exams only: the epochs of one attempt, each a new fit
     "quiet": ("quiet.v1",),  # amendment (p) 13: posed_problem.QUIET_RULE, `gs.` problems only
     "floor": ("floor99.v1",),  # amendment (p) 14: the first growth is FLOOR_UNITS, `gs.` only
+    # WIRING-NOTE-r2 (A+B 2026-12-27) step 1: training/many_brains.py teaches the trials, `gs.` only
+    # P3 DISPOSITION (2026-12-27): no live caller; expires 2027-02-28 unless a counted run uses it
+    "core": ("many_brains.v1",),
 }
 FLOOR_UNITS = 99
 FLOOR_SOURCES = ("column.v2", "column.shuffled.v2", "column.shuffled.v3")
@@ -1501,6 +1504,10 @@ def check_growth_fix(fix, problem):
         "floor" not in fix
         or (fix.get("check") == "exam.v2" and fix.get("source") in FLOOR_SOURCES),
         "GROWTH_FIX_FLOOR: a first growth of 99 units needs exam.v2 and column.v2 or its twins",
+    )
+    _need(
+        "core" not in fix or fix.get("check") == "exam.v2" and "quiet" not in fix,
+        "GROWTH_FIX_CORE: the training core teaches trials under exam.v2, without an early end",
     )
     _need(
         "check" not in fix or problem.kind == "combo",
@@ -2846,6 +2853,11 @@ class CanonicalGrowthAdapter:
             raise LedgerError("G9_TICKET_HELD: the bracket committed without paying the ticket")
         return closed
 
+    def trial_recheck(self):
+        """Before a refusal is written: the engine repeats what the training core taught (WIRING-NOTE-r2)."""
+        if self._trial_open_here():
+            self._engine_binding["owner"]._g9_trial_recheck()
+
     def trial_discard(self):
         """The trial registry is dropped (nothing was journaled); a held ticket is consumed with
         the refused rows here, so it can never pay for another batch (ticket rule D)."""
@@ -3382,7 +3394,19 @@ class CanonicalGrowthAdapter:
             taught = actor.teaches
             note = None if self.lesson_notes is None else self.lesson_notes()
             quiet, heard = "quiet" in self.growth_fix(), None
-            for epoch in schedule[completed : completed + epochs]:
+            due, by = schedule[completed : completed + epochs], self.growth_fix().get("core")
+            if by is not None:  # WIRING-NOTE-r2 step 1: trials only; the row names who taught
+                rest = [e for epoch in due for e in epoch][offset:]
+                why = "a live attempt"
+                if trial and rest:
+                    why = owner._g9_trial_core([self._trial_lesson(actor, e) for e in rest])
+                if why is None:
+                    due, by = (), f"{by}, cpu"
+                    if note is not None:
+                        note(taught + len(rest))
+                else:
+                    by = f"engine: {why}"
+            for epoch in due:
                 if quiet:  # amendment (p) 13
                     _, actor = self._require_engine()
                     before, heard = heard, actor.hearing()
@@ -3394,18 +3418,7 @@ class CanonicalGrowthAdapter:
                         break
                 for episode in epoch[offset:]:
                     if trial:  # the trial door: the trial registry only, nothing journaled
-                        owner._g9_trial_apply(
-                            {
-                                "op": "teach",
-                                "problem_id": self.problem.id,
-                                "turns": [[t.text, t.role, t.label] for t in episode],
-                                "shifted_label": None,
-                                "neuron_mask": [True] * len(actor.reader.learner.neurons),
-                                "return_mask": [True]
-                                * (0 if actor.port is None else len(actor.port.rows)),
-                                "return_neutered": False,
-                            }
-                        )
+                        owner._g9_trial_apply(self._trial_lesson(actor, episode))
                     else:
                         owner.learn_part_d_episode(
                             self.problem.id,
@@ -3421,6 +3434,8 @@ class CanonicalGrowthAdapter:
                 offset = 0
             if exam:
                 self.last_check = self.exam()
+                if by is not None:
+                    self.last_check["taught_by"] = by
                 if quiet:
                     _, actor = self._require_engine()
                     fit = sum(map(len, schedule[: self.growth_fix()["fit_epochs"]]))
@@ -3457,6 +3472,17 @@ class CanonicalGrowthAdapter:
             refits = self.four_refits(schedule[completed : completed + epochs]) if right else None
             self.last_check = {"validation": right, "refits": refits}
             return right and sum(refits) == len(self._texts)
+
+    def _trial_lesson(self, actor, episode):
+        return {
+            "op": "teach",
+            "problem_id": self.problem.id,
+            "turns": [[t.text, t.role, t.label] for t in episode],
+            "shifted_label": None,
+            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+            "return_mask": [True] * (0 if actor.port is None else len(actor.port.rows)),
+            "return_neutered": False,
+        }
 
     def exam(self):
         """exam.v1, exam.v2: this reader's answer to every text of the exam, once, learning off, each from a
