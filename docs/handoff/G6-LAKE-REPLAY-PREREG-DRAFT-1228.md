@@ -191,3 +191,46 @@ nothing is retired, and the row stays open with the G6 thread as owner, review b
 
 Reported beside them, not a candidate: `wake`, all 56 current answers taught awake in one shuffled mixture for the same
 number of deposits (1,792) on a copy of the taught learner. It shows what this small learner can hold at all.
+
+### What the changed nights gave (practice, 12041-12048, records in docs/handoff/g6-lake-replay-1228/variants/)
+
+| arm | D of 16 | B of 16 | C of 16 | S first of 8 | S corrected of 8 | current answers right of 56 |
+|---|---|---|---|---|---|---|
+| none (from the practice) | 0.00 | 0.00 | 16.00 | 0.00 | 0.12 | 16.1 |
+| lake (from the practice) | 6.88 | 7.00 | 6.00 | 0.00 | 4.50 | 24.4 |
+| mix | 6.88 | 6.88 | 8.12 | 0.00 | 4.00 | 25.9 |
+| fine | 7.88 | 5.50 | 7.75 | 0.00 | 3.62 | 24.8 |
+| fine_mix | 5.38 | 5.75 | 7.75 | 0.38 | 4.62 | 23.5 |
+| wake, not a candidate | 5.12 | 6.38 | 11.25 | 0.00 | 3.25 | 26.0 |
+
+By the pick rule the night is `mix`: D gains at least 4 against both rivals, and it loses the fewest C lines, 7.88 of
+16. The cost bar is 2, so no seed count can meet it. **So there is no counted read, by the ruling above.** Nothing is
+adopted and nothing is retired. 12011-12018 were not run, because no SD could change that. 781000-781017 are not claimed.
+
+`fine` did not cut the loss below `mix`, so shorter blocks are not the answer, and the reading above (each bout overwrites
+the last) is not supported.
+
+### Why: the fixture asks this learner to hold about four times what it can (exploratory, waking only, no night)
+
+docs/handoff/g6-lake-replay-1228/size_fixture.py.txt teaches all current answers awake in one shuffled mixture, on the
+same 8 seeds, and reads the share right over the last 5 passes:
+
+| inputs | 32 passes, mean (lowest seed) | 128 passes, mean (lowest seed) |
+|---|---|---|
+| 7 | 0.99 (0.94) | 0.99 (0.94) |
+| 14 | 0.94 (0.83) | 0.96 (0.87) |
+| 21 | 0.74 (0.63) | 0.79 (0.72) |
+| 28 | 0.64 (0.50) | 0.70 (0.56) |
+| 56 | 0.46 (0.39) | 0.48 (0.40) |
+
+Four times the teaching hardly helps. With this rule, this encoder and these random four-word lines, the learner holds
+about 14 inputs. At 56, bringing one lesson back has to cost another, whatever a night draws. This says nothing about a
+bigger or grown reader, or about lines that share a pattern.
+
+### What is open
+
+- The row stays open. Owner: the G6 thread, review by 2027-02-28. A second read needs a new text.
+- PROPOSED for it: the same question on 14 inputs (D 4, B 4, S 2, C 4), where the learner can hold everything, with the
+  bars at the same shares (a gain of a quarter of D, a loss under an eighth of C).
+- For the never-forget row: replay from the lake can share out what a learner can hold. It can't add room. Past that
+  point only growth can.
