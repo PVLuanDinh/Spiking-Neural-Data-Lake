@@ -118,7 +118,7 @@ CORRECT_OPS = ("correct", "correct_held")
 #: the rule step (docs/handoff/rule-correction-1228/DESIGN-1228-r2.md): the teacher names a case by words, and every
 #: saved text of it gets the new answer in one row. Same expiry, same lock.
 RULE_OPS = ("correct_rule", "correct_rule_held", "correct_rule_undo")
-#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r3.md): a problem whose saved reader was refused at a restart was
+#: LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a problem whose saved reader was refused at a restart was
 #: taught its journaled lessons again (`relearn`), or tried and failed its check (`relearn_failed`). Records, not
 #: recipes: boot never repeats the lessons. P3 DISPOSITION (2026-12-28): no live caller (RELEARN_LIVE); expires 2027-02-28.
 RELEARN_OPS = ("relearn", "relearn_failed")

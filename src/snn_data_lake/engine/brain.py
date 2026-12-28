@@ -8668,11 +8668,12 @@ class Brain:
             return self._correct_apply(value | {"teacher": teacher, "time": time})
 
     def relearn_posed(self, problem_id):
-        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r3.md): a solved plain problem whose saved reader was
+        """LEARNED AGAIN (docs/handoff/relearn-1228/DESIGN-1228-r4.md): a solved plain problem whose saved reader was
         refused at a restart is taught its journaled lessons again, on the same units, and must pass the whole check
         it was solved by. No unit is born or changed. The lessons run on a stand-in without the lock; the live brain is
-        touched only by the swap at the end. A failed check writes a `relearn_failed` row and raises, and the problem
-        stays refused. Any no-forgetting claim goes on counting such a problem as lost. Returns the `relearn` row."""
+        touched only at the end, under the lock: the solved groups that hear the problem are asked, then the swap. A
+        failed check writes a `relearn_failed` row and raises, and the problem stays refused. Any no-forgetting claim
+        goes on counting such a problem as lost. Returns the `relearn` row."""
         from snn_data_lake.growth.growth_loop import held_items, level_passed
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need
@@ -8703,7 +8704,7 @@ class Brain:
                         {k: value[k] for k in at} != at,
                         "RELEARN_SAME_AGAIN: it failed its check on these units and this code before",
                     )
-            stand = self._relearn_stand_in()
+            stand = self._relearn_stand_in(born)
         rights = stand._relearn_lessons(problem_id, rows, shared)
         done = stand._g9_actors[problem_id]
         today = None if shared is None else pp.GrownPopulation.from_state(shared)
@@ -8733,13 +8734,7 @@ class Brain:
 
         saved = saved_texts(tried)
         lost = [i for i, ok in enumerate(must) if ok and not (i < len(saved) and saved[i])]
-        stand._g9_actors = {**self._g9_actors, problem_id: tried}
-        groups = [
-            c
-            for c in stand._g9_solved_composites_of(problem_id)
-            if set(stand._g9_actors[c].factory["composite"]["parts"]) <= set(stand._g9_actors)
-            and stand._g9_composite_retire_check(c, {})[1] is not None
-        ]
+        stand._g9_actors = {problem_id: tried}
         value = {"problem_id": problem_id, "check": [wrong, read], "attempts": rights}
         value["saved"] = [sum(saved), len(saved)]
         same = pp.retention_digest(stand, problem_id) in digests if digests else None
@@ -8759,6 +8754,14 @@ class Brain:
                 self._relearn_entry(problem_id) is entry and self._relearn_state() == start,
                 "RELEARN_MOVED: the brain changed during the lessons; nothing was swapped",
             )
+            # a group and its other parts are the live ones, and a read moves them for a moment: under the lock
+            stand._g9_actors = {**self._g9_actors, problem_id: tried}
+            groups = [
+                c
+                for c in stand._g9_solved_composites_of(problem_id)
+                if set(stand._g9_actors[c].factory["composite"]["parts"]) <= set(stand._g9_actors)
+                and stand._g9_composite_retire_check(c, {})[1] is not None
+            ]
             if not passed or lost or groups:
                 value |= {"lost": lost, "groups": groups}
                 self._g9_mark_append({"op": "relearn_failed", **value, **at})
@@ -8857,9 +8860,10 @@ class Brain:
             "pool": self._g9_pool_structure(),
         }
 
-    def _relearn_stand_in(self):
+    def _relearn_stand_in(self, born):
         """A throwaway view of this brain with an empty posed registry and its own fork of THE reservoir:
-        `_g9_replay_event` on it takes the journal exactly as a boot does. It never appends or saves."""
+        `_g9_replay_event` on it takes the journal exactly as a boot does, with the birth records `born` that were read
+        under the lock. It never appends or saves: its mark append raises."""
         from snn_data_lake.readout.posed_problem import reservoir_fork
 
         stand = copy.copy(self)
@@ -8871,6 +8875,8 @@ class Brain:
         stand._g9_port_counts = copy.deepcopy(self._g9_port_counts)
         stand._g9_bracket_skip = set()  # its rows are left out already
         stand._g9_carrier_map = lambda actors, bind=False: {}  # nothing is saved, so none is built
+        stand._g9_birth_records = lambda: born
+        stand._g9_mark_append = None  # not callable: a stand-in writes no row
         return stand
 
     def _relearn_lessons(self, problem_id, rows, today):
