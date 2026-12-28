@@ -150,3 +150,40 @@ it.
   run note says "writer not found". The order rests on D12's equality check (memmap row i = train file recording i).
 - **One commit for the whole run.** The reader refuses rows from more than one code identity, and that includes the
   commit. The worktree moves to this commit before seed 1 and stays there until the read is done.
+
+## 10. AMENDMENT 1 (2026-12-28, proposed): run the 62 seeds in the cloud, not on the PC
+
+Pre-data: no seed of 50500-50561 has run anywhere as far as this thread knows. The PC keeper confirms that again and
+takes 1b out of the PC queue before the first cloud seed. If any PC file exists for these seeds, this amendment is void.
+
+**Why.** Luan, 2026-12-28 02:19Z: "Run as much as you can on the cloud, everything". The run has waited for the PC since
+Dec 21.
+
+**What changes: where it runs, and the native build. Nothing else.** The frames, seeds, arms, blocks, probes, reds,
+lines, runner (8d76197e1dec) and src tree (39ace358010b) all stay as frozen.
+
+1. **Frames.** The PC keeper packs `framesA_f32.npy` with `wg_longwake_train_carry.py pack`. The counts are whole
+   numbers, so uint8 holds them exactly (pack refuses otherwise). In the cloud, `unpack` rebuilds the float32 file and
+   refuses unless its full sha256 equals the PC file's, so the runner opens the same bytes. Section 3 said the frames
+   never leave the machine; this replaces that sentence. SHD is a public dataset, and the file holds no labels, no
+   speakers and nothing from the lake. It goes to the project's shared folder, not to GitHub.
+2. **Native build.** NATIVE_SHA becomes 79ecb06ffe48..., one Linux cp314t `_native` built with maturin from this
+   branch's `native/` at fecff0f9 (in a temporary copy, `requires-python` lowered from 3.15 to 3.14; no Rust source
+   changed). Every container uses that one file. It replaces the PC's cp315t build 1f304aabf4cc, which never ran a seed.
+   On the 28,000-tick fixture (seed 0) its arm rows equal the earlier Linux build's exactly. No Windows-Linux
+   comparison was made. TUNED and W1 always run on the same build, so the paired lines do not depend on it.
+3. **Several containers.** Seeds are split over containers, 4 processes each, with OMP and OPENBLAS threads at 1. All
+   check out the one commit that carries the signed text; the reader refuses a second commit, src tree, build or
+   frames file.
+4. **Interruptions.** A container can be reclaimed mid-seed. Each finished `.jsonl` is copied to the shared folder at
+   once. A seed cut off by its container or by a time limit is re-run once from the start, listed by seed in the
+   result note, and its `.part` is kept where it survives (row (b) part M's precedent). A seed that stops on a red or
+   a Python error is not re-run. Until all 62 are in, only file names and counts are looked at, never values. The
+   reader then runs once.
+
+**Cost, measured on the fixture:** about 4.2 ms per tick alone, twice that with 4 processes, so roughly 100 minutes per
+seed at 4 per container. That is about 26 hours on one container and 3.5 hours on eight. At 812,000 ticks a process is
+estimated at 1.5 GB, so 4 fit in a 15 GB container.
+
+**Checked:** `pack` then `unpack` on a full-size fixture (8,156 recordings, the pack tiled) returns the same sha256; the
+packed file is 37 MB and packing takes about 30 seconds. `pack` refuses the 312-recording fixture.
