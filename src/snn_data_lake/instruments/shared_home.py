@@ -30,7 +30,7 @@ CRASH, MACHINE_FAULT = "crash", "machine fault"
 BRAIN_LOST, REFUSED = "brain lost", "refused"
 #: the training core taught another state than the engine (A+B 2026-12-27): no answer about the brain
 CORE_VOID = "void: a fault of the training core"
-CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE")
+CORE_MISMATCH = ("G9_CORE_MISMATCH", "G9_TRIAL_MISMATCH", "G9_CORE_LIVE", "G9_CORE_EXAM")
 CRASHED_TWICE = "crashed twice"
 NO_PROGRESS = "no progress after two starts"
 SAVE_EVERY = 4  # attempts: each save holds every problem's whole state, and none is removed

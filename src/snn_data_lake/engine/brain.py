@@ -9478,6 +9478,33 @@ class Brain:
                 self._g9_attempt_open = False
             return None, repeat
 
+    def _g9_core_exam(self, actor, texts, whole):
+        """STEP-3 (draft): the training core answers an exam's texts. The engine reads the last one
+        again, or all of them (`whole`). ({text: answer}, None), or (None, why the engine must read).
+        Another answer than the engine's, or an error of the core, closes the latch (G9_CORE_EXAM)."""
+        from snn_data_lake.growth.growth_loop import MACHINE_ERRNO
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need
+        from snn_data_lake.training import many_brains
+
+        with self._r2_lock:
+            try:
+                said = many_brains.answers(actor, texts)
+                for text in texts if whole else texts[-1:]:
+                    _need(
+                        actor.read_held([[text, "probe", None]]) == said[text],
+                        f"the engine answers {text!r} otherwise than the core",
+                    )
+            except many_brains.CoreRefused as exc:
+                return None, str(exc)
+            except BaseException as exc:
+                full = isinstance(exc, OSError) and exc.errno in MACHINE_ERRNO
+                if full or isinstance(exc, MemoryError) or not isinstance(exc, Exception):
+                    raise
+                fault = PosedRefused(f"G9_CORE_EXAM: {type(exc).__name__}: {exc}")
+                self._r2_close("g9_core_exam", fault)
+                raise fault from exc
+            return said, None
+
     def _g9_core_answers(self, actor, lessons, done):
         """STEP-2-r2 section 3: what the reader answers after each lesson. The core's deposits once
         more, by the engine's own `interact`, on a new learner of the copy `actor`; the weights and

@@ -1,0 +1,142 @@
+"""The training core reads the exams (STEP-3 draft, many_brains.v3): every answer is the engine's.
+Tiny problems, throwaway homes and the exposed seed 9900: no measurement."""
+
+import pytest
+import test_g3_shared_home as base
+from test_g3_shared_home import ONE, SEED, TWO
+from test_g3_shared_home import brain as brain  # noqa: PLC0414
+from test_g3_shared_home import small as small  # noqa: PLC0414
+from test_live_core import _differ, _end, _rows, _spare, teach
+
+from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter as Adapter
+from snn_data_lake.instruments import shared_home as sh
+from snn_data_lake.training import many_brains as mb
+
+CORE = "many_brains.v3"
+BY = f"{CORE}, cpu"
+WHOLE = f"{BY}, repeated by the engine"
+
+
+@pytest.fixture(autouse=True)
+def few_exam_texts(monkeypatch):
+    _spare(monkeypatch)
+
+
+def _read_by(brain, pid=ONE):
+    return [r["check"].get("read_by") for r in _rows(brain, pid)]
+
+
+def _run(monkeypatch, core):
+    """A brain's first problem and a second one, whose attempts are trials."""
+    read = base._exams(monkeypatch, {ONE: 9, TWO: 9})
+    with base.home.throwaway_home():
+        made = base.gc.make(SEED)
+        sh.mark(made.grower.ledger)
+        made._session = "0" * len(made._session)
+        try:
+            assert teach(made, ONE, SEED, core=core).state == "SOLVED"
+            first = _end(made)
+            assert teach(made, TWO, SEED, core=core).state == "SOLVED"
+            assert made._r2_fault is None
+            return first, read, _read_by(made) + _read_by(made, TWO)
+        finally:
+            made.close()
+
+
+def test_every_exam_reads_as_the_engines(small, monkeypatch):
+    with monkeypatch.context() as m:
+        engine, theirs, none = _run(m, None)
+    with monkeypatch.context() as m:
+        core, ours, by = _run(m, CORE)
+    assert none == [None] * 16 and by == ([BY] * 3 + [WHOLE]) * 4
+    assert len({len(wrong) for _, wrong, _ in theirs}) > 2  # so the exams tell readers apart
+    assert ours == theirs  # each exam's wrong answers and the reader's weights
+    assert _differ(engine, core) == []
+
+
+@pytest.fixture
+def ends(monkeypatch):
+    base._exams(monkeypatch, {ONE: 9})
+
+
+def test_the_engine_reads_the_last_text_and_the_whole_fourth_exam(brain, ends, monkeypatch):
+    real, asked = type(brain)._g9_core_exam, []
+
+    def exam(self, actor, texts, whole):
+        held, seen = actor.read_held, []
+        actor.read_held = lambda t: seen.append(t[0][0]) or held(t)
+        said = real(self, actor, texts, whole)
+        del actor.read_held
+        asked.append(seen == (texts if whole else texts[-1:]) and len(texts) > 1)
+        return said
+
+    monkeypatch.setattr(type(brain), "_g9_core_exam", exam)
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED"
+    assert asked == [True] * 8
+
+
+@pytest.mark.parametrize("fault, attempts", [("the last", 0), ("the first", 3), ("an error", 0)])
+def test_a_wrong_answer_or_an_error_is_void(brain, ends, monkeypatch, fault, attempts):
+    """A wrong answer to the first text is seen where the engine reads the whole exam."""
+    real = mb.answers
+
+    def answers(actor, texts):
+        said = real(actor, texts)
+        if fault == "an error":
+            raise RuntimeError("the core")
+        text = texts[-1 if fault == "the last" else 0]
+        labels = actor.reader.learner.responses
+        said[text] = labels[labels.index(said[text]) - 1]
+        return said
+
+    monkeypatch.setattr(mb, "answers", answers)
+    assert teach(brain, ONE, SEED, core=CORE).state == "UNSOLVED"
+    assert sh.outcome(brain, ONE)["result"] == sh.CORE_VOID
+    assert "G9_CORE_EXAM" in brain._r2_fault["cause"] and len(_rows(brain)) == attempts
+
+
+def test_a_full_memory_is_a_machine_fault(brain, ends, monkeypatch):
+    def full(*a):
+        raise MemoryError("full")
+
+    monkeypatch.setattr(mb, "answers", full)
+    with pytest.raises(MemoryError, match="full"):
+        teach(brain, ONE, SEED, core=CORE)
+    (row,) = sh._rows(brain.grower.ledger, ONE, sh.FAULT_KIND)
+    assert row["cause"] == sh.MACHINE_FAULT
+
+
+@pytest.mark.parametrize("why", ["CAPTURE", "SLEPT", "TEXT"])
+def test_a_refusal_leaves_the_exam_to_the_engine(brain, ends, monkeypatch, why):
+    real = mb.answers
+
+    def answers(actor, texts):
+        with monkeypatch.context() as m:
+            if why == "CAPTURE":
+                m.setattr(actor, "_g10_routing_capture", [])
+            elif why == "SLEPT":
+                m.setitem(actor.factory, "installed", {})
+            else:
+                forward = mb.forward
+                m.setattr(mb, "forward", lambda b: forward(b) & False)
+            return real(actor, texts)
+
+    monkeypatch.setattr(mb, "answers", answers)
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED" and brain._r2_fault is None
+    assert all(by.startswith(f"engine: {why}") for by in _read_by(brain))
+
+
+def test_the_exam_changes_nothing_in_the_reader(brain, ends, monkeypatch):
+    from test_core_wiring import _whole
+
+    real, seen = Adapter.exam, []
+
+    def exam(self):
+        actor = self._require_engine()[1]
+        before = _whole(actor)
+        out = real(self)
+        seen.append(_whole(self._require_engine()[1]) == before)
+        return out
+
+    monkeypatch.setattr(Adapter, "exam", exam)
+    assert teach(brain, ONE, SEED, core=CORE).state == "SOLVED" and seen == [True] * 8
