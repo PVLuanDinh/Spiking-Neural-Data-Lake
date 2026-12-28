@@ -2458,6 +2458,8 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
     actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
+    if getattr(owner, "_practice_rest", None) is None:
+        kw["snap"] = actor.snapshot()  # one for every read: each leaves the actor as it found it
     right = []
     for episode in epoch:
         turns = [[turn.text, turn.role, None] for turn in episode]

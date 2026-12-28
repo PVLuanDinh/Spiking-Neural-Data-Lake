@@ -79,6 +79,8 @@ def test_one_answer_changes_no_other_does_and_it_can_be_undone(solved):
     # the newest answer is what a later check counts as right
     (epoch,) = PROBLEMS[PID].teach_epochs(0, 1)
     assert all(brain._g9_held(actor, epoch))
+    # also when the admit judge takes the answers from the record it compares, reading nothing again
+    assert all(brain._g9_held(actor, epoch, brain.held_output_record(PID)))
     # and back again: a wrong correction is undone by another one, nothing is deleted
     brain.correct_posed(PID, turns, before[3], **WHO)
     assert _answers(brain, PID) == before and len(actor.factory["corrections"]) == 2

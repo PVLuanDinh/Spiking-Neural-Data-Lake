@@ -88,6 +88,29 @@ def test_the_capture_seam_leaves_every_held_read_byte_identical():
         assert [a.read_held([[t.text, t.role, None] for t in ep]) for ep in eps] == plain
 
 
+def test_many_held_reads_take_one_copy_of_the_actor_and_leave_it_as_it_was(monkeypatch):
+    """2026-12-28: a held read's own copy was over a third of its cost, the same copy every time."""
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout.posed_problem import PosedActor
+    from snn_data_lake.readout.taught_problems import growth_problem
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        before, ring = a.state_dict(), a.reader.learner._snapshot()
+        problem, seed = growth_problem("ii.xor"), a.factory["seed"]
+        (epoch,) = problem.teach_epochs(seed, 1)
+        plain = tuple(
+            a.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
+        )
+        taken, real = [], PosedActor.snapshot
+        monkeypatch.setattr(PosedActor, "snapshot", lambda self: taken.append(1) or real(self))
+        assert held_items(brain, problem, seed) == plain and len(taken) == 1 < len(epoch)
+        bare = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        assert a.held_output(bare) == a.held_output(bare)
+        assert len(taken) == 3
+        assert a.state_dict() == before and a.reader.learner._snapshot() == ring
+
+
 def test_record_shape_exact_bits_and_platform_key():
     with _port_brain() as (brain, _):
         _quiet_parts(brain)

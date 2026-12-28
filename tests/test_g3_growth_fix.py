@@ -180,7 +180,9 @@ def test_l2_l7_each_unit_delivers_by_its_own_law(brain, monkeypatch, flat):
     _, actor = _grown(brain, batches=0, law=None)
     _two_units(actor, flat)
     steps = {0: 1, 1: 12}
-    monkeypatch.setattr(gcode, "latency", lambda u, *a, **k: steps[u.unit_id])
+    monkeypatch.setattr(
+        gcode, "kept_latencies", lambda units, *a, **k: [steps[u.unit_id] for u in units]
+    )
     drive = _drive(actor, "awl bee cab dip")
     fades = [gcode._psp(13.0 - steps[u], actor.reader.learner.tau) for u in (0, 1)]
     assert fades[0] != fades[1]

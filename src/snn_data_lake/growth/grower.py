@@ -2046,12 +2046,12 @@ class Grower:
     def _retention_loss(self, pid):
         """None, or which held items (right at the pose's baseline) the current state (the trial,
         when one is open) reads wrong. Item by item, never a net count: one item lost and another
-        gained is a loss."""
+        gained is a loss. The read is left in the pose's record as `now`."""
         held = self._held.get(pid)
         if held is None:
             return None
-        lost = {}
-        for other, now in self._held_now(pid).items():
+        lost, held["now"] = {}, self._held_now(pid)
+        for other, now in held["now"].items():
             gone = [
                 i for i, (was, is_) in enumerate(zip(held["baseline"][other], now)) if was > is_
             ]
@@ -2168,7 +2168,7 @@ class Grower:
         lost = None if fault is not None else self._retention_loss(pid)
         if fault is None and lost is None:
             gained, gone = {}, {}
-            for other, now in self._held_now(pid).items():
+            for other, now in held.pop("now").items():  # the read just judged
                 was, seen = held["baseline"][other], held["gained"][other]
                 gone[other] = sorted(i for i in seen if not now[i])
                 seen |= {i for i, ok in enumerate(now) if ok and not was[i]}
