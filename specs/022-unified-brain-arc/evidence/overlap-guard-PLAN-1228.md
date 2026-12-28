@@ -156,6 +156,22 @@ No tolerance on line patterns. 12 read seeds per fixture are enough for a check 
 The instrument stays while growth can go live. If no run is claimed by 2027-02-28 it goes back to the
 reviewers for deletion.
 
+## Freeze, 2026-12-28, written before the first named seed
+- **Instrument:** `problem_overlap.py` as at 1da58ad18, confirmed by E and F. Every seed runs from one checkout
+  that nobody touches.
+- **Seeds:** the board holds the 16 since 04:38Z (SEEDS.md line 267, "used again, exposed").
+- **`four` runs first, alone** (A, B and the coordinator, 2026-12-28), 4 to 6 core-hours. If it ends OPEN only
+  because too few seeds learned gc.u, it gets no further seeds and the result says: "nothing was disturbed on N
+  seeds; too few solves beside solved problems".
+- **`five` keeps this rule and these seeds**, whatever `four` shows. Only its size may change, by its cost. Above 40
+  core-hours in all it stops at 8 read seeds, taken in the named order, so first 9354, 9356, 9358, 9360, 9362, 9568,
+  9570 and 9572; a NOT READ one is replaced by the next in the order. The limit is then 31 %. At least 4 of the 8 must
+  have learned the new problem, and it goes on past 8 for that reason only if the hours allow it.
+- If the instrument must change for `five`, `four`'s seeds stay valid only if the change cannot touch `four`, and E
+  or F says so.
+- **MET needs both fixtures.** Until `five` is read, `four`'s result is "half of the row". A and B see every result
+  before it is quoted, with all seeds in order and their verdict lines.
+
 ## Practice lines (exposed seeds, no evidence)
 **Seed 9900, `four` in r1's layout, older code of this instrument (2026-12-28).** c1d, gc.easy and gc.u were
 solved (9, 0 and 72 units). gc.m1 spent its whole budget, 135 units in 16 attempts, and stayed unsolved. All
@@ -181,3 +197,10 @@ spent budget were all decided by A and B on exposed seeds 9900 and 9901, before 
 changes to the rules. After the cost, the plan and the instrument are frozen at one commit. A further weak spot in
 practice brings the whole design back to A and B. One on a named seed stops the run, and no rule changes between
 named seeds.
+
+**Seed 9902, `four`, 7f84e481e.** gc.u was not learned (135 units, 16 attempts). Nothing had changed in c1d and
+gc.easy, also after a restart. So gc.u was learned on 1 of 3 practice seeds. If it is one in three, a fixture has 4 learned
+ones within its 16 seeds about 83 times in 100.
+
+**Cost of `four`:** 13, 28 and 24 core-minutes for the three seeds, about 1.3 GB of memory. For 12 to 16 seeds
+that is 4 to 6 core-hours.
