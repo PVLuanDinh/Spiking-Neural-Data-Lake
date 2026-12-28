@@ -10216,9 +10216,12 @@ class Brain:
                         raise ValueError("R2 closed: checkpoint boundary/carrier is unbound")
                     if checkpoint["schema"] != "r2.v1":
                         raise ValueError("R2 closed: legacy g0c migration is unbound")
-                    staged.load_state_dict(
-                        {"schema": checkpoint["schema"], "tree": checkpoint["tree"]}
-                    )
+                    from snn_data_lake.engine.learner_records import unpack_plans
+
+                    tree = checkpoint["tree"]
+                    if type(tree) is dict and type(tree.get("attrs")) is dict:
+                        unpack_plans(tree["attrs"].get("_g9_carriers"))
+                    staged.load_state_dict({"schema": checkpoint["schema"], "tree": tree})
                     if checkpoint["rewirer"] is not None:
                         from snn_data_lake.sleep.structural_rewiring import StructuralRewiring
 
@@ -11299,7 +11302,8 @@ class Brain:
                 # digest here (binding item 2), in the PAYLOAD only: the live learner is never
                 # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
                 # 2026-12-06); restore re-derives the digest and compares it with the saved one
-                from snn_data_lake.readout.interaction_learning import _encode_state, _pack_plans
+                from snn_data_lake.engine.learner_records import pack_plans
+                from snn_data_lake.readout.interaction_learning import _encode_state
 
                 learner = self.brain._ixn.state_dict()
                 attrs = learner["tree"]["attrs"]
@@ -11308,7 +11312,7 @@ class Brain:
                 attrs["_g9_carriers"] = _encode_state(
                     self._g9_carrier_map(self._g9_actors, bind=True)
                 )
-                _pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
+                pack_plans(attrs["_g9_carriers"])  # the file only, never a digest
                 requested = {
                     **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
