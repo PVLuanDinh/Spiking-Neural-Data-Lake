@@ -112,8 +112,8 @@ def _leaves(node, path=()):
 
 
 def test_every_kind_of_change_to_the_restored_network_is_refused(tmp_path):
-    """Reviewer C, 2026-12-28: one leaf of every carrier field in turn (feed row, readout weight,
-    threshold, flag), then one mask entry; a digest that leaves a field out would pass one of them."""
+    """Reviewer C, 2026-12-28: one leaf of every carrier field in turn (feed, readout weight,
+    threshold, flag), then one mask entry. A digest that leaves a field out would pass one."""
     ledger, bound, net, row, reader = _save(tmp_path, RED, keep=lambda e: True)
     good, fields = net.factory, {}
     for path, value in _leaves(good):
