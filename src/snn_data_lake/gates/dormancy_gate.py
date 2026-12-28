@@ -242,6 +242,13 @@ EXEMPT = {
         "amendment (p). A governed measurement instrument, not a mechanism, never reached from a live root. "
         "Consumers: tests/test_g3_shared_budget.py and run_selfchecks.",
     ),
+    "curiosity_pick": (
+        "wire",
+        "Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md, signed by A and B 2026-12-28): which unsolved problem of a "
+        "list night practice teaches next. Off by default, throwaway homes only; its one caller, shared_home.night_practice, "
+        "is itself never reached from a live root. Consumers: tests/test_curiosity_pick.py and run_selfchecks. Goes by "
+        "2027-02-28 unless a list run uses it.",
+    ),
     "training_core_check": (
         "permanent",
         "The training core's judge (training-core-same-answers-RULE-1227.md): records whole engine attempts on exposed "

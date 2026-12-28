@@ -453,6 +453,8 @@ REGIONS = {
         "grow_on_failure",
         # G3 shared brain (design r3, 2026-12-24): several five-word problems in one throwaway home; offline
         "shared_home",
+        # Curiosity's picker (curiosity-pick-DESIGN-1228-r3.md): which unsolved problem of a list night practice teaches next; off
+        "curiosity_pick",
         # Training core judge (evidence/training-core-same-answers-RULE-1227.md): is a batched core byte-identical to the engine; offline
         "training_core_check",
         # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
