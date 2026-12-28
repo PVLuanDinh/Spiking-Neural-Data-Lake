@@ -53,6 +53,7 @@ read on G3's populations waits on T103 (2.10) and is not run here.
 
 import contextlib
 import copy
+import uuid
 
 from snn_data_lake.instruments import joint_mask_search as jms
 from snn_data_lake.instruments import sleep_mask_apply as sma
@@ -78,6 +79,9 @@ KINDS = ("unit", "feed", "readout", "return")
 FINAL_KIND = "g6_final_judgment"  # the durable once-only consumption row (A4 (b))
 RESOLVE_KIND = "g6_saved_resolve"  # (d)'s once-only read of `future_d` (A5)
 RESOLVE_ARMS = ("fresh", "twin")  # a new process on the saved network; the process that saved it
+PROCESS_ID = (
+    uuid.uuid4().hex
+)  # one per import: tells (d)'s two arms' processes apart (a fork keeps it)
 FUTURE_D_SPENT = frozenset(range(9900, 9908))  # A5's dated line, 2026-12-23
 
 
@@ -849,7 +853,8 @@ def ring_census(history, ring, tasks=None):
 def home_ring_census(learner_checkpoint, tasks=None):
     """`ring_census` of the current home, which must be a scratch home or a copy (refused on the live one).
     The history is the teach and turn events `r2_events` verifies; the ring is their last `_REPLAY_CAP`,
-    which is what a boot rebuilds."""
+    which is what a boot rebuilds. ASSUMED until tested (reviewer F, 2026-12-28): a boot orders events with
+    one time stamp as the brain did."""
     from snn_data_lake.readout.interaction_learning import _REPLAY_CAP, _utterance_key
     from snn_data_lake.substrate import home
 
@@ -877,6 +882,7 @@ def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
         judged,
         f"mask {prepared['mask_digest']} was never judged by (b); (d) saves only (b)'s winner",
     )
+    _need(_passed(judged), f"mask {prepared['mask_digest']} failed its judgment by (b)")
     # a saved mask is a closed set, checked before the transaction opens (no row is written for an open
     # one); `MaskedNetwork.apply_mask` applies it as one carrier swap, so leaf-first holds by construction
     check_closed(factory, domain, mask_from_prepared(domain, prepared))
@@ -885,6 +891,10 @@ def save_winner(ledger, factory, domain, prepared, *, store, crash_at=None):
         ledger, net, prepared, verdict_rows(prepared), store=store, crash_at=crash_at
     )
     return commit, net
+
+
+def _passed(judged):
+    return any(r["future_ok"] and r["retention_ok"] for r in judged)
 
 
 def _rows_of(ledger, kind, seed, prepared):
@@ -910,6 +920,7 @@ def resolve_saved(ledger, net, prepared, reader, problem, seed, *, arm="fresh"):
     _need(seed not in FUTURE_D_SPENT, f"future_d on seed {seed} is spent (A5, 2026-12-23)")
     judged = [r for r in _rows_of(ledger, FINAL_KIND, seed, prepared) if r["stage"] == "result"]
     _need(judged, f"mask {prepared['mask_digest']} was never judged by (b) on seed {seed}")
+    _need(_passed(judged), f"mask {prepared['mask_digest']} failed its judgment by (b)")
     commits = [
         r
         for r in ledger.events()
@@ -929,6 +940,7 @@ def resolve_saved(ledger, net, prepared, reader, problem, seed, *, arm="fresh"):
         "seed": seed,
         "arm": arm,
         "problem_id": problem.id,
+        "process_id": PROCESS_ID,
         **{k: prepared[k] for k in ("sleep_id", "tick", "mask_digest")},
     }
     ledger.record_event({**base, "stage": "open"})
@@ -957,7 +969,8 @@ def resolve_saved(ledger, net, prepared, reader, problem, seed, *, arm="fresh"):
 
 def decide_d(ledger, seed, prepared):
     """(d) on one seed, from the lake: PASS only if the fresh process solved it AND gave the twin's own
-    answers; a missing arm (a crash, or never run) is REFUSED, never a pass."""
+    answers; a missing arm (a crash, or never run), two arms from one process, or two problems is REFUSED,
+    never a pass."""
     got = {
         r["arm"]: r
         for r in _rows_of(ledger, RESOLVE_KIND, seed, prepared)
@@ -966,6 +979,10 @@ def decide_d(ledger, seed, prepared):
     missing = [a for a in RESOLVE_ARMS if a not in got]
     if missing:
         return "REFUSED", f"no result for {missing}"
+    if got["fresh"]["process_id"] == got["twin"]["process_id"]:
+        return "REFUSED", "both arms ran in one process"
+    if got["fresh"]["problem_id"] != got["twin"]["problem_id"]:
+        return "REFUSED", "the arms read different problems"
     if got["fresh"]["answers"] != got["twin"]["answers"]:
         return "FAIL", "the fresh process answers differently from the process that saved it"
     if not got["fresh"]["solved"]:
