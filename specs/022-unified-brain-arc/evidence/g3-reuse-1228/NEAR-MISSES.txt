@@ -1,0 +1,40 @@
+9000 all lines hold {'near1': 72, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [7, 9, 3, 13], 16 of 224; a table over the same answers 18
+   one near: [3, 3, 5, 1], 6 of 224; a table over the same answers 10
+   other: [39, 27, 27, 39], 66 of 224; a table over the same answers 56
+9015 all lines hold {'near1': 73, 'near2': 72} 235664052850 294fe16d4
+   right: [1, 0, 0, 1], 1 of 224; a table over the same answers 1
+   near: [12, 8, 16, 4], 20 of 224; a table over the same answers 21
+   one near: [2, 3, 1, 4], 5 of 224; a table over the same answers 6
+   other: [29, 25, 12, 42], 54 of 224; a table over the same answers 56
+9030 all lines hold {'near1': 73, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [11, 3, 12, 2], 14 of 224; a table over the same answers 14
+   one near: [4, 1, 4, 1], 5 of 224; a table over the same answers 4
+   other: [39, 20, 46, 13], 59 of 224; a table over the same answers 38
+9048 all lines hold {'near1': 73, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [9, 4, 10, 3], 13 of 224; a table over the same answers 16
+   one near: [7, 3, 10, 0], 10 of 224; a table over the same answers 10
+   other: [40, 25, 36, 29], 65 of 224; a table over the same answers 64
+9063 all lines hold {'near1': 72, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [7, 5, 9, 3], 12 of 224; a table over the same answers 24
+   one near: [7, 0, 6, 1], 7 of 224; a table over the same answers 12
+   other: [40, 27, 41, 26], 67 of 224; a table over the same answers 56
+9078 all lines hold {'near1': 72, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [12, 6, 4, 14], 18 of 224; a table over the same answers 19
+   one near: [6, 3, 0, 9], 9 of 224; a table over the same answers 10
+   other: [42, 24, 22, 44], 66 of 224; a table over the same answers 56
+9544 all lines hold {'near1': 72, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 1, 0, 1], 1 of 224; a table over the same answers 1
+   near: [16, 11, 9, 18], 27 of 224; a table over the same answers 17
+   one near: [5, 6, 1, 10], 11 of 224; a table over the same answers 11
+   other: [34, 23, 9, 48], 57 of 224; a table over the same answers 56
+9752 all lines hold {'near1': 72, 'near2': 72} 235664052850 294fe16d4
+   right: [0, 0, 0, 0], 0 of 224; a table over the same answers 0
+   near: [9, 8, 6, 11], 17 of 224; a table over the same answers 18
+   one near: [7, 5, 4, 8], 12 of 224; a table over the same answers 8
+   other: [45, 26, 41, 30], 71 of 224; a table over the same answers 59
