@@ -240,6 +240,8 @@ class SavedReads:
         `rest`: called after each text read, to let the brain live in between (practice in pieces). None
         comes back, and nothing is kept, if anything a mark covers moved in one: the caller starts again."""
         plan, why, marks = {}, {}, self._marks(actors)
+        if rest is not None and any(None in m[:2] for m in marks.values()):
+            return None  # no mark could say that nothing moved in a stop
         for pid, actor in actors.items():
             own, pool, units = marks[pid]
             keys = [json.dumps(turns) for turns in episodes[pid]]
@@ -265,9 +267,7 @@ class SavedReads:
         if rest is not None:
             now = self._marks(actors)
             for pid, (own, pool, units) in marks.items():
-                if None in (own, pool) or now[pid][:2] != (own, pool):
-                    return None
-                if not now[pid][2].still(units):
+                if now[pid][:2] != (own, pool) or not now[pid][2].still(units):
                     return None
         out = {}
         for pid, (keys, touched, own, pool, units) in plan.items():
@@ -298,7 +298,8 @@ class SavedReads:
                 now = actors[pid].held_output(episodes[pid])
                 was = before[pid]["items"] if pid in before else {}
                 wrong = [k for k, x in enumerate(now) if not touched[k] and was[keys[k]] != x]
-                missed |= {pid: wrong} if wrong else {}
+                if wrong:
+                    missed[pid] = sorted({*missed.get(pid, ()), *wrong})
             raise SavedReadsMissed(missed)
         # "all units" (reordered, linked): everything was touched, so nothing was held against anything
         self.beside -= self.beside > 0 and any(
@@ -403,6 +404,8 @@ def on_own_units(actor):
 def _read(actor, episodes, todo, whole, rest):
     """({text: its item} for `todo`, the texts of `whole` that read otherwise on all units, whether every read
     was cold). A read that was not cold heard the return port: then all is read, on all units."""
+    from snn_data_lake.growth import grown_code
+
     own, cold = on_own_units(actor), True
 
     def items(who, texts):
@@ -415,7 +418,11 @@ def _read(actor, episodes, todo, whole, rest):
                 rest()
         return out
 
+    memos = [(memo, list(memo)) for memo in (grown_code._QUIET, grown_code._CHECKED)]
     got = items(own, todo)
+    if own is not actor:  # they keep the last two populations': the brain's, not this copy's
+        for memo, was in memos:
+            memo[:] = was
     real = got if own is actor else items(actor, whole)
     if not cold:
         got = real = items(actor, list(range(len(episodes))))

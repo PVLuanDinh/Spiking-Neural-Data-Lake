@@ -3117,15 +3117,15 @@ class CanonicalGrowthAdapter:
         where that check is off."""
         binding, _ = self._require_engine()
         owner = binding["owner"]
+        if owner._g9_saved is None:
+            return {}
         actors = {**owner._g9_actors, **self._registry(owner)}
         plain = [
             p
             for p, seed in held
             if "composite" not in actors[p].factory and actors[p].factory["seed"] == seed
         ]
-        if owner._g9_saved is None or not plain:
-            return {}
-        read = owner._g9_saved_outputs(actors, plain, full=full)
+        read = owner._g9_saved_outputs(actors, plain, full=full) if plain else {}
         return {p: right for p, (_, right) in read.items()}
 
     def saved_reads(self, committed):

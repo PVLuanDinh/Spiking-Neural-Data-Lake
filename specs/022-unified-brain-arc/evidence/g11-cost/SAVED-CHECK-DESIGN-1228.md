@@ -277,7 +277,7 @@ every unit in the brain, heard or not.
    6 hours to under 1, the 123 from about 40 to about 5. Not measured on a brain of that size.
 5. **Practice in pieces may use it.** The check stops after each text, as the full judge does. After the last stop all marks are
    taken again. If anything they cover moved, nothing is kept or judged, and it starts again; the third time it reads
-   without a stop, so that a brain that learns at every tick does get an answer. This also puts stops into the full reads of rule (f) at a
+   without a stop, so that a brain that learns at every tick does get an answer. Chat waits for that one read (E). This also puts stops into the full reads of rule (f) at a
    start and an end.
 6. **Beside a group of problems** (a composite) the plain problems now stay limited. Before, one group among the old problems sent all of
    them back to full reads. The group itself is read in full, on all units, every time, and is in no mark: its answers also
@@ -289,7 +289,11 @@ The start row says `touched.v2`. A home taught by another code starts at 25 side
 `tests/test_saved_reads.py`, all of it. New there: own-unit and whole reads equal on each planted change; a copy that leaves a heard unit out is
 loud; a move inside a stop keeps nothing; two small problems taught at night seven lessons a tick end equal with and
 without the check. Point 6 is tested with stand-ins, not with a grown group.
-**Owed before it is used for a counted run**: one whole growth held against full reads on all units, as for sections 4 and 7.
+**Owed before it is used for a counted run**: one whole growth held against full reads on all units, as for sections 4 and 7;
+a night in pieces and one real group belong to it (F).
+E and F confirmed b5722b1de by reading. E's folds: with the switch off nothing is looked at first, and a report also names the texts on
+which only the two ways of reading differ. Two folds from F: what can't be marked goes straight to the read without stops, and reads on
+own units leave the brain's kept latencies in place, which the next lesson needs.
 
 **Asked of A and B**: (i) is a read on the units a problem hears good enough for rule (f), with the alarm of point 3?
 (ii) is point 5's "third time without a stop" right?

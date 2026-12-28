@@ -22,7 +22,7 @@ from test_multi_problem_port_2di import _two
 from test_night_practice import OLD, PASSES, _made, _result
 from test_r2_replay_hydration import _private_brain
 
-from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth import grown_code, growth_loop
 from snn_data_lake.growth.grower import REFUSAL_KIND
 from snn_data_lake.growth.growth_loop import LedgerError, held_items
 from snn_data_lake.instruments import g11_cost as g
@@ -633,6 +633,50 @@ def test_a_check_with_stops_keeps_nothing_when_something_moved_in_one(kept):
     assert saved.check({PID: actor}, {PID: texts}, full=True, rest=move) is None
     assert saved.kept == was and not saved.passed
     assert saved.check({PID: actor}, {PID: texts}) == {PID: actor.held_output(texts)}
+
+
+def test_a_report_keeps_the_texts_that_only_the_two_ways_of_reading_differ_on(kept, monkeypatch):
+    """E 2026-12-28: 0 and 2 differ between the two ways, 1 from what was kept."""
+    actor, texts, _, saved = kept
+    saved.kept[PID]["items"][json.dumps(texts[1])] = ["wrong", []]
+    real = sr._read
+    monkeypatch.setattr(sr, "_read", lambda *a: (real(*a)[0], {0, 2}, True))
+    with pytest.raises(sr.SavedReadsMissed) as missed:
+        saved.check({PID: actor}, {PID: texts}, full=True)
+    assert missed.value.items == {PID: [0, 1, 2]}
+
+
+def test_with_the_check_off_no_held_problem_is_looked_at():
+    """E 2026-12-28: the way it was before."""
+    owner = SimpleNamespace(_g9_saved=None)
+    adapter = SimpleNamespace(_require_engine=lambda: ({"owner": owner}, None))
+    many = growth_loop.CanonicalGrowthAdapter.held_items_many
+    assert many(adapter, [(ONE, 1)], False) == {}
+
+
+def test_what_cannot_be_marked_is_not_read_with_stops_only_to_be_thrown_away(kept):
+    """F 2026-12-28: no mark can say that nothing moved."""
+    actor, texts, before, saved = kept
+    actor.population.something_new = lambda: 1
+    stops = []
+    try:
+        assert saved.check({PID: actor}, {PID: texts}, rest=lambda: stops.append(1)) is None
+        assert not stops
+        assert saved.check({PID: actor}, {PID: texts}) == {PID: before}
+    finally:
+        del actor.population.something_new
+
+
+def test_reads_on_own_units_leave_the_brain_its_kept_latencies(kept):
+    """F 2026-12-28: only the last two populations' are kept: the next lesson needs the brain's."""
+    actor, texts, *_ = kept
+    g.add_units(actor.population, 5, ("another",))
+    actor.held_output(texts)
+    was = list(grown_code._QUIET), list(grown_code._CHECKED)
+    got, differ, cold = sr._read(actor, texts, list(range(len(texts))), [], None)
+    assert len(got) == len(texts) and not differ and cold
+    now = list(grown_code._QUIET), list(grown_code._CHECKED)
+    assert [[id(x) for x in memo] for memo in now] == [[id(x) for x in memo] for memo in was]
 
 
 def test_what_moves_at_every_stop_is_read_without_a_stop_in_the_end(monkeypatch):
