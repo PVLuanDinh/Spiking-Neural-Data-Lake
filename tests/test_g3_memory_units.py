@@ -306,7 +306,7 @@ def test_a_row_without_its_digest_or_with_another_is_refused(brain):
 
 
 def test_what_fires_on_the_taught_texts_is_read_with_the_memory(brain):
-    """The cue word fires a unit at the cue; a word of no episode never does; no bound changes it."""
+    """The cue word fires a unit; a word of no episode never does; no bound changes it."""
     _, actor, _ = _grown(brain)
     cue = next(iter(tp.resolve(PID).teach_epochs(SEED, 1)))[0][0].text.split()[0]
     units = [_unit("autapse", 90, (cue,)), _unit("autapse", 91, ("zzz",))]
