@@ -4015,9 +4015,13 @@ class PosedActor:
 
     def saved_episodes(self):
         """The saved texts of this problem: its first teach epoch at the actor's seed (`held_output_record`'s
-        items), label-free, in teach order."""
+        items), label-free, in teach order. Where a schedule was bound, that one: a picked problem was
+        taught fewer texts, and after a restart only its own binding knows which."""
         from snn_data_lake.readout.taught_problems import growth_problem
 
+        bound = (self.factory.get("engine_binding") or {}).get("schedule")
+        if type(bound) is list:
+            return [[[text, role, None] for text, role, *_ in ep] for ep in bound[0]]
         (epoch,) = growth_problem(self.factory["problem_id"]).teach_epochs(self.factory["seed"], 1)
         return [[[t.text, t.role, None] for t in ep] for ep in epoch]
 

@@ -354,3 +354,31 @@ def test_the_look_is_told_no_exam_text(small, monkeypatch):
             assert set(asked) == {"teach"}
         finally:
             brain.close()
+
+
+def test_corrections_of_a_picked_problem_survive_a_crash(small):
+    """The picker narrows a problem in this process only, and the journal is replayed before any
+    night: a correction finds the taught texts in the actor's own binding (reviewer C)."""
+    who = {"teacher": "test:fixture", "time": "2026-12-28T06:00:00Z"}
+    with home.throwaway_home():
+        brain = _made(None)
+        try:
+            _arrive(brain, TWO, 26)
+            _nightly([TWO], grown=24)(brain)
+            actor = brain._g9_actors[TWO]
+            assert actor.reader.solved is not None and len(actor.saved_episodes()) == 26
+            assert brain._flush_interaction_learner()
+            for turns in actor.saved_episodes()[:4]:
+                new = next(x for x in actor.reader.labels if x != actor.read_held(turns))
+                brain.correct_posed(TWO, turns, new, **who)
+                actor = brain._g9_actors[TWO]
+            digest = actor.held_digest()
+            brain._r2_close("constructed_crash", RuntimeError("after the corrections"))
+            vars(tp.GS_PROBLEMS[TWO]).pop("_items", None)  # a fresh process has not met the picker
+            _close_for_restart(brain)
+            brain = _made(None)
+            assert brain._r2_fault is None and not brain._g9_refused
+            actor = brain._g9_actors[TWO]
+            assert actor.held_digest() == digest and len(actor.saved_episodes()) == 26
+        finally:
+            brain.close()
